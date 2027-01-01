@@ -1,6 +1,6 @@
 --- a/causalx/synth.mojo
 +++ b/causalx/synth.mojo
-@@ -261,3 +261,3 @@
+@@ -339,3 +339,3 @@
      var base1 = kit.mm(made.time_weights, mx_rows(kit, y1, 0, first), ta=True)
 -    var moved0 = kit.ew(OP_SUB, y0, base0)
 +    var moved0 = kit.ew(OP_SCALE, y0, scalar=1.0)  # SABOTAGE w1363-donors-keep-level: the donors' level before stays in

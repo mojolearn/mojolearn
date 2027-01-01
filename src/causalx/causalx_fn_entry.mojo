@@ -24,6 +24,9 @@ leaves its word 0.
   10  Y, T, X, W, sample_weight, groups                     causalx/forest.mojo
   11  X, offsets, feature, threshold, left, moments         its effects
   12  x, entity, time                                       causalx/panel.mojo demeaned
+  13  Y, -, X, W, sample_weight, groups                     causalx/crossfit.mojo's linear models alone, or the adjoint of their residuals
+  14  X, offsets, feature, threshold, left                  the leaves the rows reach
+  15  X                                                     the rows that say each tree's leaves
 
 THE RESULT: a RESULT this entry mints. AN ARRAY LENT ON THE DEVICE is read where it lies and every array answered stays there; the
 host's fields are a few numbers a coefficient, a cell or a unit, and a forest's nodes.
@@ -41,9 +44,9 @@ from core.seam_meta_state import seam_meta_publish_late
 from core.seed_none import SEED_NONE_MODEL, seed_of_none
 from core.normal_dist_helpers_run import normal_inv_cdf64
 from core.tensor_view import shape_text
-from causalx.crossfit import DmlAsk, DmlRows, dml_residuals
+from causalx.crossfit import DmlAsk, DmlRows, cx_lines_back, dml_residuals
 from causalx.dml import DmlMade, cx_lasso, dml_effects, dml_linear, dml_marginal, dml_sparse
-from causalx.forest import CF_MOST, ForestAsk, cf_width, forest_effects, forest_fit
+from causalx.forest import CF_MOST, ForestAsk, cf_width, forest_checked, forest_effects, forest_fit, forest_nodes, forest_rows
 from causalx.groups import cx_whole_numbers
 from causalx.iv import IV_CLUSTERED, IV_GMM, IV_LIML, IV_UNADJUSTED, IvAsk, IvData, cx_pvalues, iv_answers, iv_fit
 from causalx.panel import PanelAsk, demeaned, event_answers, event_fit, panel_answers, panel_fit
@@ -52,7 +55,7 @@ from causalx.steps import cx_field, cx_level, cx_number, cx_ones, cx_refused, cx
 from causalx.synth import SY_GIVEN, synth_answers, synth_did_answers, synth_did_fit, synth_fit
 from decomposition.planar_kit import KitPair, MxIntPtr, mx_cols, mx_on
 from decomposition.tri_wave_run import Planar
-from dmd.steps import dm_matrix
+from dmd.steps import dm_matrix, dm_words
 from gemm.linalg_fn_entry import (
     LINALG_FN_ADDRESSES, LINALG_FN_CALL, LINALG_FN_DTYPE0, LINALG_FN_IN0, LINALG_FN_LENT, LINALG_FN_OWN_WORDS, _finite_or_refuse, _kit,
     _lent_call, linalg_fn_count, linalg_fn_field, linalg_fn_given, linalg_fn_mint, linalg_fn_own_words, linalg_fn_shape,
@@ -60,8 +63,8 @@ from gemm.linalg_fn_entry import (
 from x_decomp.linalg_ops_kit_run import F32_INDEX_MAX, I32_MAX, LinKit, OP_ABS, OP_ADD, OP_MUL, OP_SCALE, OP_SUB
 
 comptime CX_ABI = "mojolearn.causalx.functions.v1"
-comptime CX_OPERATION_COUNT = 13
-comptime CX_OPERATIONS = "0 dml_new -;1 iv_fit -;2 did_2x2 -;3 panel_ols_fit -;4 event_study -;5 att_gt -;6 synthetic_control -;7 synthetic_did -;8 linear_dml_fit -;9 linear_dml_effect -;10 causal_forest_fit -;11 causal_forest_effect -;12 demean -"  # (the operations as text: tools/ops/check_hand_numbers.py)
+comptime CX_OPERATION_COUNT = 16
+comptime CX_OPERATIONS = "0 dml_new -;1 iv_fit -;2 did_2x2 -;3 panel_ols_fit -;4 event_study -;5 att_gt -;6 synthetic_control -;7 synthetic_did -;8 linear_dml_fit -;9 linear_dml_effect -;10 causal_forest_fit -;11 causal_forest_effect -;12 demean -;13 linear_dml_residuals -;14 causal_forest_apply -;15 causal_forest_rows -"  # (the operations as text: tools/ops/check_hand_numbers.py)
 comptime CX_ADDRESSES = LINALG_FN_ADDRESSES
 comptime CX_INTS = 112
 comptime CX_FLOATS = 22
@@ -79,6 +82,9 @@ comptime CX_DML_EFFECT = 9
 comptime CX_FOREST = 10
 comptime CX_FOREST_EFFECT = 11
 comptime CX_DEMEAN = 12
+comptime CX_CROSSFIT = 13
+comptime CX_FOREST_APPLY = 14
+comptime CX_FOREST_ROWS = 15
 
 # the settings' ints
 comptime _Q_PART = 71  # fixed: which of an operation's functions
@@ -121,6 +127,7 @@ comptime _Q_MIN_LEAF = 107
 comptime _Q_HONEST = 108
 comptime _Q_BAG = 109
 comptime _Q_INFERENCE = 110
+comptime _Q_ADJOINT = 111
 # the settings' floats
 comptime _F_KAPPA = 8
 comptime _F_FULLER = 9
@@ -446,21 +453,42 @@ struct _DmlGiven(Movable):
         self.x = x
 
 
+struct _Features(Movable):
+    """X, and X beside W, what the two models read; -1 where there is none."""
+    var x: Int
+    var both: Int
+
+    def __init__(out self, x: Int, both: Int):
+        self.x = x
+        self.both = both
+
+
+def _features(a: MxIntPtr, mut kit: LinKit, n: Int, who: String) raises -> _Features:
+    var x = _table(a, kit, 2, n, String("X"), who)
+    var w = _table(a, kit, 3, n, String("W"), who)
+    var both = x
+    if w >= 0:
+        both = w if x < 0 else kit.hstack2(x, w)
+    return _Features(x, both)
+
+
+def _positive(a: MxIntPtr, mut kit: LinKit, n: Int, who: String) raises -> Int:
+    """sample_weight, -1 where it is not given."""
+    var weights = _column(a, kit, 4, n, String("sample_weight"), who)
+    if weights >= 0 and not (kit.max_word(kit.ew(OP_SCALE, weights, scalar=-1.0)) < Float32(0.0)):
+        raise cx_refused(who, "sample_weight must be positive in every row")
+    return weights
+
+
 def _dml_rows(a: MxIntPtr, mut kit: LinKit, who: String) raises -> _DmlGiven:
     var y = _column(a, kit, 0, -1, String("Y"), who)
     _needed(y, String("Y"), who)
     var n = kit.r(y)
     var t = _table(a, kit, 1, n, String("T"), who)
     _needed(t, String("T"), who)
-    var x = _table(a, kit, 2, n, String("X"), who)
-    var w = _table(a, kit, 3, n, String("W"), who)
-    var features = x
-    if w >= 0:
-        features = w if x < 0 else kit.hstack2(x, w)
-    var weights = _column(a, kit, 4, n, String("sample_weight"), who)
-    if weights >= 0 and not (kit.max_word(kit.ew(OP_SCALE, weights, scalar=-1.0)) < Float32(0.0)):
-        raise cx_refused(who, "sample_weight must be positive in every row")
-    return _DmlGiven(DmlRows(y, t, features, weights, _numbers(a, kit, 5, n, String("groups"), who)), x)
+    var features = _features(a, kit, n, who)
+    var weights = _positive(a, kit, n, who)
+    return _DmlGiven(DmlRows(y, t, features.both, weights, _numbers(a, kit, 5, n, String("groups"), who)), features.x)
 
 
 def _dml_ask(q: MxIntPtr, who: String) raises -> DmlAsk:
@@ -525,6 +553,10 @@ def _dml[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mut 
     _dml_fields(a, kit, made, treatments, intercept, n)
     cx_field(a, kit, String("residuals_y"), [n], r.y)
     cx_field(a, kit, String("residuals_t"), [n, treatments], r.t)
+    if sparse:
+        var size = kit.r(made.params)
+        cx_field(a, kit, String("lasso_params"), [size], made.lasso)
+        cx_field(a, kit, String("inverse"), [size, size], made.inverse)
 
 
 def _effect_fields(a: MxIntPtr, mut kit: LinKit, effect: Int, error: Int, part: Int, alpha: Float64, who: String) raises:
@@ -575,24 +607,61 @@ def _whole_words(a: MxIntPtr, var name: String, words: List[Int32]) raises:
     linalg_fn_field(a, name^, FN_I32, [len(words)], bytes^)
 
 
+def _crossfit[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut kit: LinKit, mut held: List[Planar]) raises:
+    """What the default linear models leave of every column of Y, or the adjoint of that on them."""
+    var who = String("linear_dml_residuals")
+    var y = _table(a, kit, 0, -1, String("Y"), who)
+    _needed(y, String("Y"), who)
+    var n = kit.r(y)
+    var features = _features(a, kit, n, who).both
+    var weights = _positive(a, kit, n, who)
+    var rows = DmlRows(mx_cols(kit, KitPair(y, -1), 0, 1).re, y, features, weights, _numbers(a, kit, 5, n, String("groups"), who))
+    var ask = DmlAsk(who)
+    ask.folds = q[unsafe_offset=_Q_FOLDS]
+    ask.iterations = max(q[unsafe_offset=_Q_ITERATIONS], 1)
+    ask.seed = _seed(q, who)
+    var made: Int
+    if _yes(q, _Q_ADJOINT):
+        made = cx_lines_back[DEVICE](a, kit, rows, y, ask, held)
+    else:
+        seam_meta_publish_late(MEMBER_FAMILY_CAUSAL)  # (the models are fitted where the one factorization does not answer)
+        made = dml_residuals[DEVICE](a, kit, rows, ask, held).t
+    cx_field(a, kit, String("residuals"), linalg_fn_shape(a, 0), made)
+
+
+def _forest_ask(q: MxIntPtr, f: _F64P, who: String) raises -> ForestAsk:
+    """The settings of a forest's draws."""
+    var ask = ForestAsk(who)
+    ask.trees = q[unsafe_offset=_Q_TREES]
+    ask.max_samples = f[unsafe_offset=_F_MAX_SAMPLES]
+    ask.honest = _yes(q, _Q_HONEST)
+    ask.inference = _yes(q, _Q_INFERENCE)
+    ask.bag = q[unsafe_offset=_Q_BAG]
+    ask.seed = _seed(q, who)
+    forest_checked(ask)
+    return ask^
+
+
+def _forest_rows[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mut held: List[Planar]) raises:
+    var who = String("CausalForestDML")
+    if not linalg_fn_given(a, 0) or linalg_fn_count(linalg_fn_shape(a, 0)) == 0:
+        raise cx_refused(who, "X must have a row or more")
+    var ask = _forest_ask(q, f, who)
+    var made = forest_rows[DEVICE](kit, linalg_fn_shape(a, 0)[0], ask, held)
+    cx_field(a, kit, String("rows"), [kit.r(made), kit.c(made)], made)
+
+
 def _forest[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mut held: List[Planar]) raises:
     var who = String("CausalForestDML")
     var given = _dml_rows(a, kit, who)
     _needed(given.x, String("X"), who)
     var n = kit.r(given.rows.y)
-    var ask = ForestAsk(who)
-    ask.trees = q[unsafe_offset=_Q_TREES]
+    var ask = _forest_ask(q, f, who)
     ask.max_depth = q[unsafe_offset=_Q_DEPTH]
     ask.min_samples_split = q[unsafe_offset=_Q_MIN_SPLIT]
     ask.min_samples_leaf = q[unsafe_offset=_Q_MIN_LEAF]
     ask.max_features = f[unsafe_offset=_F_MAX_FEATURES]
-    ask.max_samples = f[unsafe_offset=_F_MAX_SAMPLES]
-    ask.honest = _yes(q, _Q_HONEST)
-    ask.inference = _yes(q, _Q_INFERENCE)
-    ask.bag = q[unsafe_offset=_Q_BAG]
-    var nuisance = _dml_ask(q, who)
-    ask.seed = nuisance.seed
-    var r = dml_residuals[DEVICE](a, kit, given.rows, nuisance, held)
+    var r = dml_residuals[DEVICE](a, kit, given.rows, _dml_ask(q, who), held)
     var made = forest_fit[DEVICE](kit, r, given.x, given.rows.weights, ask, held)
     var nodes = len(made.feature)
     var treatments = kit.c(r.t)
@@ -606,15 +675,56 @@ def _forest[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, m
     cx_field(a, kit, String("residuals_t"), [n, treatments], r.t)
 
 
+def _trees_given(a: MxIntPtr, who: String) raises -> Int:
+    """How many trees the four arrays hold."""
+    var nodes = linalg_fn_count(linalg_fn_shape(a, 2))
+    var trees = linalg_fn_count(linalg_fn_shape(a, 1)) - 1
+    if trees < 1 or linalg_fn_count(linalg_fn_shape(a, 3)) != nodes or linalg_fn_count(linalg_fn_shape(a, 4)) != nodes:
+        raise cx_refused(who, "offsets, feature, threshold and left are not one forest's")
+    return trees
+
+
+def _wholes_home(a: MxIntPtr, mut kit: LinKit, which: Int, name: String, who: String) raises -> List[Int32]:
+    """Array `which`, whole numbers that came as float32, home."""
+    var home = dm_words(kit, _numbers(a, kit, which, -1, name, who))
+    var made = List[Int32](capacity=len(home))
+    for i in range(len(home)):  # small-loop(a number a node, which the walk's check reads on the host)
+        made.append(Int32(Int(home[i])))
+    return made^
+
+
+def _forest_apply[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, mut held: List[Planar]) raises:
+    var who = String("CausalForestDML")
+    _fitted(a, 2, who)
+    var x = _table(a, kit, 0, -1, String("X"), who)
+    _needed(x, String("X"), who)
+    var trees = _trees_given(a, who)
+    if kit.r(x) > I32_MAX // trees:
+        raise cx_refused(who, String(kit.r(x)) + " rows in " + String(trees) + " trees pass 2^31 numbers: ask fewer rows at once")
+    var offsets = _wholes_home(a, kit, 1, String("offsets"), who)
+    var feature = _wholes_home(a, kit, 2, String("feature"), who)
+    var threshold = dm_words(kit, _column(a, kit, 3, -1, String("threshold"), who))
+    var left = _wholes_home(a, kit, 4, String("left"), who)
+    var nodes = len(feature)
+    _sound_nodes(Int(offsets.unsafe_ptr()), Int(feature.unsafe_ptr()), Int(left.unsafe_ptr()), trees, nodes, kit.c(x), who)
+    var made = forest_nodes[DEVICE](kit, x, Int(offsets.unsafe_ptr()), Int(feature.unsafe_ptr()), Int(threshold.unsafe_ptr()),
+                                    Int(left.unsafe_ptr()), nodes, trees, held)
+    _ = len(offsets)  # read through their addresses by the run above
+    _ = len(feature)
+    _ = len(threshold)
+    _ = len(left)
+    cx_field(a, kit, String("leaves"), [kit.r(x), trees], made)
+
+
 def _forest_effect[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mut held: List[Planar]) raises:
     var who = String("CausalForestDML")
     _fitted(a, 2, who)
     var x = _table(a, kit, 0, -1, String("X"), who)
     _needed(x, String("X"), who)
     var nodes = linalg_fn_count(linalg_fn_shape(a, 2))
-    var trees = linalg_fn_count(linalg_fn_shape(a, 1)) - 1
-    if trees < 1 or linalg_fn_count(linalg_fn_shape(a, 3)) != nodes or linalg_fn_count(linalg_fn_shape(a, 4)) != nodes:
-        raise cx_refused(who, "offsets, feature, threshold and left are not one forest's")
+    var trees = _trees_given(a, who)
+    _sound_nodes(a[unsafe_offset=LINALG_FN_IN0 + 1], a[unsafe_offset=LINALG_FN_IN0 + 2], a[unsafe_offset=LINALG_FN_IN0 + 4], trees, nodes,
+                 kit.c(x), who)
     var moments = _table(a, kit, 5, nodes, String("moments"), who)
     _needed(moments, String("moments"), who)
     var treatments = 1
@@ -622,7 +732,6 @@ def _forest_effect[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: Li
         treatments += 1
     if kit.c(moments) != cf_width(treatments):
         raise cx_refused(who, "moments has " + String(kit.c(moments)) + " columns, which no number of treatments has")
-    _sound_nodes(a, trees, nodes, kit.c(x), who)
     var part = q[unsafe_offset=_Q_PART]
     var wants = part == _INTERVAL
     var bag = q[unsafe_offset=_Q_BAG]
@@ -644,11 +753,12 @@ def _forest_effect[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: Li
     _effect_fields(a, kit, effect, error, part, f[unsafe_offset=_F_ALPHA], who)
 
 
-def _sound_nodes(a: MxIntPtr, trees: Int, nodes: Int, cols: Int, who: String) raises:
-    """The trees' arrays name nodes and columns that exist, and each child stands behind its parent: a walk over them ends."""
-    var offsets = _I32P(unsafe_from_address=a[unsafe_offset=LINALG_FN_IN0 + 1])
-    var feature = _I32P(unsafe_from_address=a[unsafe_offset=LINALG_FN_IN0 + 2])
-    var left = _I32P(unsafe_from_address=a[unsafe_offset=LINALG_FN_IN0 + 4])
+def _sound_nodes(offsets_at: Int, feature_at: Int, left_at: Int, trees: Int, nodes: Int, cols: Int, who: String) raises:
+    """The trees' arrays, at their host addresses, name nodes and columns that exist, and each child stands behind its parent: a walk over
+    them ends."""
+    var offsets = _I32P(unsafe_from_address=offsets_at)
+    var feature = _I32P(unsafe_from_address=feature_at)
+    var left = _I32P(unsafe_from_address=left_at)
     var fine = Int(offsets[unsafe_offset=0]) == 0 and Int(offsets[unsafe_offset=trees]) == nodes
     for t in range(trees):  # small-loop(the trees)
         var base = Int(offsets[unsafe_offset=t])
@@ -712,6 +822,12 @@ def _run[DEVICE: Bool](operation: Int, a: MxIntPtr, q: MxIntPtr, f: _F64P) raise
             _forest[DEVICE](a, q, f, kit, held)
         elif operation == CX_FOREST_EFFECT:
             _forest_effect[DEVICE](a, q, f, kit, held)
+        elif operation == CX_CROSSFIT:
+            _crossfit[DEVICE](a, q, kit, held)
+        elif operation == CX_FOREST_APPLY:
+            _forest_apply[DEVICE](a, kit, held)
+        elif operation == CX_FOREST_ROWS:
+            _forest_rows[DEVICE](a, q, f, kit, held)
         else:
             _demean[DEVICE](a, kit, held)
     finally:

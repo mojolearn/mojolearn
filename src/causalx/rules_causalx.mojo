@@ -13,18 +13,28 @@ is the answer's and its derivative the implicit function theorem's. All numbers 
   demean                         a symmetric projection: its own adjoint
   att_gt                         a fixed sum of the outcomes a cell
   synthetic_control              the weights above 0 solve least squares with the sum 1; the others stay 0
+  synthetic_did                  the same twice, each with its ridge, and the units' ridge moves with the donors
   linear_dml_effect, ..          the formula itself
+  linear_dml_residuals           linear in its targets, and its own adjoint with adjoint = True
+  linear_dml_fit                 least squares of those residuals
+  sparse_linear_dml_fit          the lasso's coefficients that are not 0 solve least squares with their signs held
+  causal_forest_fit              a leaf's moments are means of the residuals' products over the rows drawn for it
+  causal_forest_effect, ..       the system of the moments that the rows' leaves add to, written out
 
 REFUSED in words: weights, clusters and V's other forms where a formula does not read them, more than two fits of the method of moments,
-the fits of other estimators (linear_dml_fit, causal_forest_fit), and a forest's decisions.
+fits over given models, and a forest's decisions.
 CARE: once per node, output and set of shapes; the loops are over a call's arguments and treatments. State: none. Unsafe memory
 operations: none."""
 from autograd.function_rule_implicit import implicit_solve
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GT, RULE_LT, RULE_NE, rule_mark
 from autograd.function_rule_state import RuleStatement
-from autograd.function_rule_steps import _counting
+from autograd.function_rule_state import STATED_WHOLE
+from autograd.function_rule_steps import _add_at, _counting, _index, _spread
 from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
+from autograd.rule_text import rule_value_text
+from core.d64_words import dsqrt64
+from core.member_schema_types import SchemaValue
 from core.normal_dist_helpers_run import normal_inv_cdf64
 
 comptime CX_RULE_FIRST = 22960
@@ -42,7 +52,16 @@ comptime _MEAN = CX_RULE_FIRST + 10
 comptime _MEAN_INTERVAL = CX_RULE_FIRST + 11
 comptime _MARGINAL = CX_RULE_FIRST + 12
 comptime _STAGGERED = CX_RULE_FIRST + 13
-comptime _LAST = _STAGGERED
+comptime _SYNTH_DID = CX_RULE_FIRST + 14
+comptime _DML = CX_RULE_FIRST + 15
+comptime _SPARSE = CX_RULE_FIRST + 16
+comptime _RESIDUALS = CX_RULE_FIRST + 17
+comptime _FOREST_FIT = CX_RULE_FIRST + 18
+comptime _FOREST_EFFECT = CX_RULE_FIRST + 19
+comptime _FOREST_INTERVAL = CX_RULE_FIRST + 20
+comptime _FOREST_MEAN = CX_RULE_FIRST + 21
+comptime _FOREST_MARGINAL = CX_RULE_FIRST + 22
+comptime _LAST = _FOREST_MARGINAL
 
 #: below this a weight is one the program left at 0 (its solver ends within 1e-8 of the bound)
 comptime _ON = Float32(1.0e-5)
@@ -304,9 +323,29 @@ def _staggered(call: RuleCall, mut s: RuleStatement) raises -> Int:
 # ---------------------------------------------------------------- synthetic control
 
 
+def _simplex(mut s: RuleStatement, w: Int, c: Int, d: Int, ridge: Int) raises -> Int:
+    """The weights w (n, 1), known, of min |c w - d|^2 + ridge |w|^2 over weights of at least 0 that add to 1, moving with c (p, n), d (p, 1)
+    and ridge ((1, 1), -1 none). Of the weights above 0 and the multiplier m of their sum: [c'c + ridge I, 1; 1', 0] (w, m) = (c'd, 1); the
+    others stay 0."""
+    var n = s.p.dim(w, 0)
+    var on = s.hold(s.p.compare(RULE_GT, w, s.p.full([n, 1], _ON)))
+    var off = s.p.sub(s.p.full([n, 1], Float32(1)), on)
+    var eye = s.p.pattern(n, RULE_EQ)
+    var still = s.hold(c)
+    var both = s.p.mul(on, s.p.transpose(on))
+    var square = s.p.add(s.p.mul(both, _turned(s, still, still)), s.p.mul(eye, off))
+    var pull = _turned(s, c, s.p.sub(d, s.p.matmul(c, w)))
+    if ridge >= 0:
+        square = s.p.add(square, s.p.mul(s.p.mul(eye, on), s.hold(ridge)))
+        pull = s.p.sub(pull, s.p.mul(ridge, w))
+    var system = s.p.join([s.p.join([square, on], 1), s.p.join([s.p.transpose(on), s.p.full([1, 1], Float32(0))], 1)], 0)
+    var r = s.p.mul(on, pull)
+    var right = s.p.join([s.p.sub(r, s.hold(r)), s.p.full([1, 1], Float32(0))], 0)
+    return s.p.add(w, s.p.narrow(_solve(s, s.hold(system), right), 0, 0, n))
+
+
 def _synthetic(call: RuleCall, mut s: RuleStatement) raises -> Int:
-    """weights, synthetic and gap. Of the weights above 0, w, and the multiplier m of their sum:
-    [X0'X0 1; 1' 0] (w, m) = (X0'x1, 1)."""
+    """weights, synthetic and gap."""
     if call.output > 2 or call.real("ridge", 0.0) != 0.0 or (call.at(String("V")) >= 0 and call.text("V", "") != "equal"):
         return -1
     var y1 = _table(s, String("Y1"))
@@ -323,24 +362,377 @@ def _synthetic(call: RuleCall, mut s: RuleStatement) raises -> Int:
         x0 = s.p.narrow(y0, 0, 0, first)
     elif s.p.dim(x1, 1) > 1:
         x1 = s.mean(x1, [1])
-    var w = _known(s, call, 0)
-    var n = s.p.dim(w, 0)
-    var on = s.hold(s.p.compare(RULE_GT, w, s.p.full([n, 1], _ON)))
-    var off = s.p.sub(s.p.full([n, 1], Float32(1)), on)
-    var eye = s.p.pattern(n, RULE_EQ)
-    var still = s.hold(x0)
-    var both = s.p.mul(on, s.p.transpose(on))
-    var square = s.p.add(s.p.mul(both, _turned(s, still, still)), s.p.mul(eye, off))
-    var system = s.p.join([s.p.join([square, on], 1), s.p.join([s.p.transpose(on), s.p.full([1, 1], Float32(0))], 1)], 0)
-    var r = s.p.mul(on, _turned(s, x0, s.p.sub(x1, s.p.matmul(x0, w))))
-    var right = s.p.join([s.p.sub(r, s.hold(r)), s.p.full([1, 1], Float32(0))], 0)
-    var moved = s.p.add(w, s.p.narrow(_solve(s, s.hold(system), right), 0, 0, n))
+    var moved = _simplex(s, _known(s, call, 0), x0, x1, -1)
     if call.output == 0:
         return s.p.reshape(moved, call.out_shape.dims())
     var path = s.p.matmul(y0, moved)
     if call.output == 1:
         return s.p.reshape(path, call.out_shape.dims())
     return s.p.reshape(s.p.sub(y1, path), call.out_shape.dims())
+
+
+def _level_out(mut s: RuleStatement, x: Int) raises -> Int:
+    """x less the mean of each column."""
+    return s.p.sub(x, s.mean(x, [0]))
+
+
+def _synthetic_did(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    """unit_weights, time_weights and gap of causalx/synth.mojo synth_did_fit: two of `_simplex`, whose ridges move with the donors' changes
+    before the treatment (`others`: the two weights as the function answered them)."""
+    if call.output < 3 or call.output > 5:
+        return -1
+    var y1 = _table(s, String("Y1"))
+    var y0 = _table(s, String("Y0"))
+    if y1 < 0 or y0 < 0:
+        return -1
+    var treated = s.p.dim(y1, 1)
+    if treated > 1:
+        y1 = s.mean(y1, [1])
+    var t = s.p.dim(y0, 0)
+    var n = s.p.dim(y0, 1)
+    var first = call.whole("n_pre", 1)
+    var past0 = s.p.narrow(y0, 0, 0, first)
+    var past1 = s.p.narrow(y1, 0, 0, first)
+    # sigma^2, the variance of the donors' first differences before the treatment
+    var count = (first - 1) * n
+    var sigma = -1
+    if count > 1:
+        var steps = s.p.reshape(s.p.sub(s.p.narrow(past0, 0, 1, first - 1), s.p.narrow(past0, 0, 0, first - 1)), [count, 1])
+        var apart = _level_out(s, steps)
+        sigma = s.p.scale(s.p.sum(s.p.mul(apart, apart), [0]), Float32(1.0 / Float64(count - 1)))
+    var ridge = -1
+    if call.at(String("zeta")) >= 0:
+        var zeta = call.real("zeta", 0.0)
+        if zeta > 0.0:
+            ridge = s.p.full([1, 1], Float32(zeta * zeta * Float64(first)))
+    elif sigma >= 0:
+        ridge = s.p.scale(sigma, Float32(dsqrt64(Float64(treated * (t - first))) * Float64(first)))
+    var units = s.hold(s.p.reshape(s.answer if call.output == 3 else s.others[0], [n, 1]))
+    var times = s.hold(s.p.reshape(s.answer if call.output == 4 else (s.others[1] if call.output == 5 else s.others[0]), [first, 1]))
+    var moved = units
+    if call.output != 4:
+        moved = _simplex(s, units, _level_out(s, past0), _level_out(s, past1), ridge)
+        if call.output == 3:
+            return s.p.reshape(moved, [n])
+    var later = s.p.transpose(s.mean(s.p.narrow(y0, 0, first, t - first), [0]))
+    var small = s.p.scale(sigma, Float32(1e-12 * Float64(n))) if sigma >= 0 else -1
+    times = _simplex(s, times, _level_out(s, s.p.transpose(past0)), _level_out(s, later), small)
+    if call.output == 4:
+        return s.p.reshape(times, [first])
+    var own = s.p.sub(y1, _turned(s, times, past1))
+    var theirs = s.p.sub(y0, _turned(s, times, past0))
+    return s.p.reshape(s.p.sub(own, s.p.matmul(theirs, moved)), [t])
+
+
+# ---------------------------------------------------------------- double machine learning
+
+
+def _residuals(mut s: RuleStatement, call: RuleCall, y: Int, turned: Bool) raises -> Int:
+    """causal.linear_dml_residuals of y (n, k) with the call's X, W, weights, groups and folds: linear in y. turned: its adjoint."""
+    var args = List[Int]()
+    var members = String("")
+    for k in range(len(call.array_keys)):  # small-loop(the node's array arguments)
+        var name = call.array_keys[k]
+        if name == "X" or name == "W" or name == "sample_weight" or name == "groups":
+            members += rule_mark(name, len(args)) + ", "
+            args.append(s.raw[k])
+    members += rule_mark(String("Y"), len(args))
+    args.append(y)
+    var names: List[String] = [String("cv"), String("mc_iters"), String("random_state")]
+    for k in range(len(names)):  # small-loop(the folds' settings)
+        var at = call.at(names[k])
+        if at >= 0:
+            var fine = True
+            members += String(", \"") + names[k] + "\": " + rule_value_text(call.values[at], fine)
+    var other = members + ", \"adjoint\": true"
+    return s.linear(String("causal.linear_dml_residuals"), args, other if turned else members, members if turned else other, s.p.dims(y))
+
+
+def _still(s: RuleStatement, name: String) -> Bool:
+    """No gradient is asked in array `name`: the models' part of it has no rule, and half a gradient is none."""
+    return not s.wants(name)
+
+
+def _own_models(call: RuleCall, s: RuleStatement, treatment: Bool) raises -> Bool:
+    """The fit's residuals are `_residuals`: default models, rows that are not dealt by a binary treatment, nothing asked in what the models
+    read. treatment: of T's too."""
+    if call.at(String("model_y")) >= 0 or (treatment and call.at(String("model_t")) >= 0) or call.truth("discrete_treatment", False):
+        return False
+    return _still(s, String("X")) and _still(s, String("W")) and _still(s, String("sample_weight"))
+
+
+def _dml_columns(mut s: RuleStatement, call: RuleCall, t: Int) raises -> Int:
+    """causalx/dml.mojo dml_columns of the residuals t (n, d)."""
+    var n = s.p.dim(t, 0)
+    var x = _table(s, String("X"))
+    var base = x
+    if x < 0 or call.truth("fit_cate_intercept", True):
+        base = _beside(s, s.p.full([n, 1], Float32(1)), x)
+    var parts = List[Int]()
+    for j in range(s.p.dim(t, 1)):  # small-loop(the treatments)
+        parts.append(s.p.mul(base, s.p.narrow(t, 1, j, 1)))
+    return s.p.join(parts, 1) if len(parts) > 1 else parts[0]
+
+
+def _coefficients(mut s: RuleStatement, call: RuleCall, b: Int, d: Int) raises -> Int:
+    """params, intercept_ or coef_ of the coefficients b (q, 1)."""
+    if call.output == 0:
+        return s.p.reshape(b, call.out_shape.dims())
+    var per = s.p.dim(b, 0) // d
+    var table = s.p.reshape(b, [d, per])
+    var level = call.truth("fit_cate_intercept", True)
+    if call.output == 2 and level:
+        return s.p.reshape(s.p.narrow(table, 1, 0, 1), call.out_shape.dims())
+    if call.output == 3 and per > (1 if level else 0):
+        var skip = 1 if level else 0
+        return s.p.reshape(s.p.narrow(table, 1, skip, per - skip), call.out_shape.dims())
+    return -1
+
+
+def _dml(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    """params, intercept_, coef_ and the residuals in Y and T: least squares of the one residual on the other times (1, X)."""
+    var y = _table(s, String("Y"))
+    var t = _table(s, String("T"))
+    if y < 0 or t < 0 or not _own_models(call, s, True):
+        return -1
+    var d = s.p.dim(t, 1)
+    var both = _residuals(s, call, s.p.join([y, t], 1), False)
+    var ry = s.p.narrow(both, 1, 0, 1)
+    var rt = s.p.narrow(both, 1, 1, d)
+    if call.output == 6:
+        return s.p.reshape(ry, call.out_shape.dims())
+    if call.output == 7:
+        return s.p.reshape(rt, call.out_shape.dims())
+    var f = _dml_columns(s, call, rt)
+    var weights = _table(s, String("sample_weight"))
+    var wf = f if weights < 0 else s.p.mul(f, weights)
+    return _coefficients(s, call, _solve(s, _turned(s, wf, f), _turned(s, wf, ry)), d)
+
+
+def _sparse(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    """params, intercept_, coef_, residuals_y and lasso_params in Y, for penalties that are given: the lasso's coefficients above 0 in size
+    solve least squares with their signs held, and M, which Y does not enter, frees them (`others`: residuals_t, lasso_params, inverse)."""
+    var y = _table(s, String("Y"))
+    if y < 0 or not _own_models(call, s, False) or s.wants(String("T")):
+        return -1
+    var ry = _residuals(s, call, y, False)
+    var n = s.p.dim(ry, 0)
+    if call.output == 6:
+        return s.p.reshape(ry, call.out_shape.dims())
+    if call.real("alpha", 0.0) <= 0.0 or call.real("alpha_cov", 0.0) <= 0.0:
+        return -1
+    var f = s.hold(_dml_columns(s, call, s.others[0]))
+    var q = s.p.dim(f, 1)
+    var b = s.hold(s.p.reshape(s.answer if call.output == 8 else s.others[1], [q, 1]))
+    var on = s.hold(s.p.compare(RULE_NE, b, s.p.full([q, 1], Float32(0))))
+    var off = s.p.sub(s.p.full([q, 1], Float32(1)), on)
+    var square = s.p.add(s.p.mul(s.p.mul(on, s.p.transpose(on)), _turned(s, f, f)), s.p.mul(s.p.pattern(q, RULE_EQ), off))
+    b = _moved(s, b, s.hold(square), s.p.mul(on, _turned(s, f, ry)))
+    if call.output == 8:
+        return s.p.reshape(b, call.out_shape.dims())
+    var left = s.p.sub(ry, s.p.matmul(f, b))
+    var freed = s.p.scale(s.p.matmul(s.hold(s.others[2]), _turned(s, f, left)), Float32(1.0 / Float64(n)))
+    return _coefficients(s, call, s.p.add(b, freed), s.p.dim(s.others[0], 1))
+
+
+# ---------------------------------------------------------------- the causal forest
+
+
+def _forest_width(d: Int) -> Int:
+    return d * (d + 1) // 2 + 2 * d + 2
+
+
+def _place(i: Int, j: Int, d: Int) -> Int:
+    """causalx/forest.mojo cf_place: where the moment of i <= j stands, 0 the level, 1 .. d the treatments."""
+    var squares = d * (d + 1) // 2
+    if i > 0:
+        return (i - 1) * d - (i - 1) * (i - 2) // 2 + (j - i)
+    return squares + j - 1 if j > 0 else squares + 2 * d + 1
+
+
+def _side(i: Int, d: Int) -> Int:
+    var squares = d * (d + 1) // 2
+    return squares + d + i - 1 if i > 0 else squares + 2 * d
+
+
+def _leaves(mut s: RuleStatement, x: Int, arrays: List[Int], trees: Int) raises -> Int:
+    """(rows of x, trees): the leaves, which no gradient passes. arrays: offsets, feature, threshold, left, as numbers."""
+    var names: List[String] = [String("X"), String("offsets"), String("feature"), String("threshold"), String("left")]
+    var args: List[Int] = [s.hold(x)]
+    var members = rule_mark(names[0], 0)
+    for k in range(4):  # small-loop(the trees' arrays)
+        args.append(s.p.line(arrays[k]))
+        members += ", " + rule_mark(names[k + 1], k + 1)
+    return s.hold(s.p.call(String("causal.causal_forest_apply"), args, members, [s.p.dim(x, 0), trees]))
+
+
+def _forest_fit(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    """moments and the residuals in Y and T, the trees held: a leaf's moments are means over the rows drawn for it, which
+    causal.causal_forest_rows says again (`others`: offsets, feature, threshold, left)."""
+    var y = _table(s, String("Y"))
+    var t = _table(s, String("T"))
+    var x = _table(s, String("X"))
+    if y < 0 or t < 0 or x < 0 or not _own_models(call, s, True):
+        return -1
+    var n = s.p.dim(y, 0)
+    var d = s.p.dim(t, 1)
+    var both = _residuals(s, call, s.p.join([y, t], 1), False)
+    var ry = s.p.narrow(both, 1, 0, 1)
+    var rt = s.p.narrow(both, 1, 1, d)
+    if call.output == 5:
+        return s.p.reshape(ry, call.out_shape.dims())
+    if call.output == 6:
+        return s.p.reshape(rt, call.out_shape.dims())
+    if call.output != 4:
+        return -1
+    var trees = call.whole("n_estimators", 100)
+    var size = Int(call.real("max_samples", 0.45) * Float64(n))
+    var each = size - size // 2 if call.truth("honest", True) else size
+    var nodes = call.out_shape.d[0]
+    var leaves = _leaves(s, x, s.others, trees)
+    var named = List[String]()
+    var values = List[SchemaValue]()
+    var names: List[String] = [String("n_estimators"), String("max_samples"), String("honest"), String("inference"), String("subforest_size"),
+                               String("random_state")]
+    for k in range(len(names)):  # small-loop(the draws' settings)
+        var at = call.at(names[k])
+        if at >= 0:
+            named.append(names[k].copy())
+            values.append(call.values[at].copy())
+    var rows = s.hold(s.call_with(String("causal.causal_forest_rows"), [String("X")], [s.hold(x)], named, values, [trees, each]))
+    var own = _spread(s.p, s.p.reshape(_counting(s.p, trees), [trees, 1]), [trees, each])
+    var m = trees * each
+    var at = s.hold(s.p.reshape(_index(s.p, leaves, [rows, own], [trees, each]), [m]))
+    var line = s.p.reshape(rows, [m])
+    var yy = _index(s.p, ry, [line], [m])
+    var tt = _index(s.p, rt, [line], [m])
+    var w = _table(s, String("sample_weight"))
+    var ww = s.p.full([m, 1], Float32(1)) if w < 0 else s.hold(_index(s.p, w, [line], [m]))
+    var wt = s.p.mul(tt, ww)
+    var parts = List[Int]()
+    for i in range(d):  # small-loop(the treatments)
+        # the products of treatment i with itself and those behind it
+        parts.append(s.p.mul(s.p.narrow(wt, 1, i, 1), s.p.narrow(tt, 1, i, d - i)))
+    parts.append(wt)
+    parts.append(s.p.mul(wt, yy))
+    parts.append(s.p.mul(yy, ww))
+    parts.append(ww)
+    var width = _forest_width(d)
+    var sums = _add_at(s.p, [nodes, width], [at], [m], s.p.join(parts, 1))
+    var count = s.hold(s.p.narrow(sums, 1, width - 1, 1))
+    var none = s.p.compare(RULE_EQ, count, s.p.full([1, 1], Float32(0)))
+    return s.p.reshape(s.p.div(sums, s.p.add(count, none)), call.out_shape.dims())
+
+
+struct _Factor(Movable):
+    """causalx/forest.mojo's L D L' of one system a row, each number a column (m, 1); `first` 0: with a level."""
+    var lower: List[Int]
+    var pivot: List[Int]
+    var first: Int
+    var sides: Int
+
+    def __init__(out self, mut s: RuleStatement, sums: List[Int], d: Int, first: Int) raises:
+        self.first = first
+        self.sides = d + 1
+        self.lower = List[Int](length=self.sides * self.sides, fill=-1)
+        self.pivot = List[Int](length=self.sides, fill=-1)
+        var n = self.sides
+        for j in range(first, n):  # small-loop(the system's sides)
+            var own = sums[_place(j, j, d)]
+            var rest = own
+            for i in range(first, j):  # small-loop(the sides before it)
+                var v = sums[_place(i, j, d)]
+                for k in range(first, i):  # small-loop(the sides before that)
+                    v = s.p.sub(v, s.p.mul(s.p.mul(self.lower[j * n + k], self.lower[i * n + k]), self.pivot[k]))
+                var l = s.p.div(v, self.pivot[i])
+                self.lower[j * n + i] = l
+                rest = s.p.sub(rest, s.p.mul(s.p.mul(l, l), self.pivot[i]))
+            self.pivot[j] = rest
+            s.refuse(s.p.sub(s.p.full([1, 1], Float32(1)), s.p.compare(RULE_GT, rest, s.p.scale(own, Float32(1e-6)))),
+                     String("a treatment is not told from the level or the others at a row's leaves"))
+
+    def solve(self, mut s: RuleStatement, right: List[Int]) raises -> List[Int]:
+        """The solution, side by side (`right`'s places before `first` are not read, and stay)."""
+        var n = self.sides
+        var b = right.copy()
+        for i in range(self.first, n):  # small-loop(the system's sides)
+            for k in range(self.first, i):  # small-loop(the sides before it)
+                b[i] = s.p.sub(b[i], s.p.mul(self.lower[i * n + k], b[k]))
+        for back in range(n - self.first):  # small-loop(the sides, from the last)
+            var i = n - 1 - back
+            b[i] = s.p.div(b[i], self.pivot[i])
+            for k in range(i + 1, n):  # small-loop(the sides behind it)
+                b[i] = s.p.sub(b[i], s.p.mul(self.lower[k * n + i], b[k]))
+        return b^
+
+
+def _forest_effects(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
+    """causalx/forest.mojo cf_effect_cell in moments, the leaves held."""
+    var x = _table(s, String("X"))
+    var moments = _table(s, String("moments"))
+    var arrays: List[Int] = [s.arg(String("offsets")), s.arg(String("feature")), s.arg(String("threshold")), s.arg(String("left"))]
+    if x < 0 or moments < 0 or min(min(arrays[0], arrays[1]), min(arrays[2], arrays[3])) < 0 or s.wants(String("X")):
+        return -1
+    var m = s.p.dim(x, 0)
+    var trees = s.p.dim(s.p.line(arrays[0]), 0) - 1
+    var width = s.p.dim(moments, 1)
+    var d = 1
+    while _forest_width(d) < width:  # small-loop(the treatments: 8 at most)
+        d += 1
+    var first = 0 if call.truth("fit_intercept", True) else 1
+    var at = s.p.reshape(_leaves(s, x, arrays, trees), [m * trees])
+    var lines = s.p.reshape(_index(s.p, moments, [at], [m * trees]), [m, trees, width])
+    var whole = s.p.reshape(s.p.sum(lines, [1]), [m, width])
+    var sums = List[Int]()
+    for k in range(width):  # small-loop(the moments)
+        sums.append(s.p.narrow(whole, 1, k, 1))
+    var factor = _Factor(s, sums, d, first)
+    var right = List[Int]()
+    for i in range(d + 1):  # small-loop(the system's sides)
+        right.append(sums[_side(i, d)])
+    var theta = factor.solve(s, right)
+    if rule == _FOREST_MARGINAL:
+        var each = List[Int]()
+        for i in range(1, d + 1):  # small-loop(the treatments)
+            each.append(theta[i])
+        return s.p.reshape(s.p.join(each, 1) if d > 1 else each[0], call.out_shape.dims())
+    var effect = theta[1]
+    for i in range(2, d + 1):  # small-loop(the treatments)
+        effect = s.p.add(effect, theta[i])
+    var move = call.real("T1", 1.0) - call.real("T0", 0.0)
+    effect = s.p.scale(effect, Float32(move))
+    if rule == _FOREST_MEAN:
+        effect = s.mean(effect, [0])
+    if rule != _FOREST_INTERVAL:
+        return s.p.reshape(effect, call.out_shape.dims())
+    if call.output > 1:
+        return -1
+    # the influence of each tree, and the bags' spread less what one bag's trees differ by
+    var one = s.p.full([m, 1], Float32(1))
+    var units = List[Int](length=d + 1, fill=one)
+    units[0] = s.p.full([m, 1], Float32(0))
+    var turn = factor.solve(s, units)
+    var psi = -1
+    for i in range(first, d + 1):  # small-loop(the system's sides)
+        var off = s.p.reshape(s.p.narrow(lines, 2, _side(i, d), 1), [m, trees])
+        for j in range(first, d + 1):  # small-loop(the system's sides)
+            var a = s.p.reshape(s.p.narrow(lines, 2, _place(min(i, j), max(i, j), d), 1), [m, trees])
+            off = s.p.sub(off, s.p.mul(a, theta[j]))
+        var part = s.p.mul(off, turn[i])
+        psi = part if psi < 0 else s.p.add(psi, part)
+    var bag = call.whole("subforest_size", 4)
+    var bags = trees // bag
+    var mean = s.p.reshape(s.mean(s.p.reshape(psi, [m, bags, bag]), [2]), [m, bags])
+    var between = s.mean(s.p.mul(mean, mean), [1])
+    var all = s.mean(s.p.mul(psi, psi), [1])
+    var within = s.p.scale(s.p.sub(all, between), Float32(1.0 / Float64(bag - 1)))
+    var wide = s.p.scale(s.most_of(between, within), Float32(dsqrt64(2.0 / Float64(bags))))
+    s.refuse(s.p.sub(one, s.p.compare(RULE_GT, wide, s.p.full([1, 1], Float32(0)))), String("the trees all agree at a row, and the spread's root has no derivative there"))
+    var variance = s.formula(String("g+e*0.3989422804014327*exp(0-0.5*(g/e)*(g/e))/ndtr(g/e)"), [String("g"), String("e")],
+                             [s.p.sub(between, within), wide])
+    var z = normal_inv_cdf64(1.0 - 0.5 * call.real("alpha", 0.05)) * (move if move >= 0.0 else -move) * Float64(trees)
+    var half = s.p.scale(s.p.sqrt(variance), Float32(-z) if call.output == 0 else Float32(z))
+    return s.p.reshape(s.p.add(effect, half), call.out_shape.dims())
 
 
 # ---------------------------------------------------------------- the linear effects
@@ -396,7 +788,10 @@ struct CausalxRules(RuleFamily):
             String("causal.panel_ols_fit"), String("causal.event_study"), String("causal.demean"), String("causal.synthetic_control"),
             String("causal.linear_dml_effect"), String("causal.linear_dml_effect_interval"), String("causal.linear_dml_ate"),
             String("causal.linear_dml_ate_interval"), String("causal.linear_dml_const_marginal_effect"),
-            String("causal.att_gt"),
+            String("causal.att_gt"), String("causal.synthetic_did"), String("causal.linear_dml_fit"), String("causal.sparse_linear_dml_fit"),
+            String("causal.linear_dml_residuals"), String("causal.causal_forest_fit"), String("causal.causal_forest_effect"),
+            String("causal.causal_forest_effect_interval"), String("causal.causal_forest_ate"),
+            String("causal.causal_forest_const_marginal_effect"),
         ]
         for k in range(len(names)):  # small-loop(the family's functions)
             if names[k] == name:
@@ -431,6 +826,23 @@ struct CausalxRules(RuleFamily):
             return String(". Its rule serves the effect in params and X")
         if name == "causal.linear_dml_effect_interval" or name == "causal.linear_dml_ate_interval":
             return String(". Its rule serves lower and upper in params, cov and X")
+        if name == "causal.synthetic_did":
+            return String(". Its rule serves unit_weights, time_weights and gap in Y1 and Y0")
+        if name == "causal.linear_dml_fit":
+            return String(". Its rule serves params, intercept_, coef_, residuals_y and residuals_t in Y and T, with the default model_y and "
+                          + "model_t and discrete_treatment False")
+        if name == "causal.sparse_linear_dml_fit":
+            return String(". Its rule serves params, intercept_, coef_, residuals_y and lasso_params in Y, with the default model_y, "
+                          + "discrete_treatment False, and alpha and alpha_cov given")
+        if name == "causal.linear_dml_residuals":
+            return String(". Its rule serves residuals in Y")
+        if name == "causal.causal_forest_fit":
+            return String(". Its rule serves moments, residuals_y and residuals_t in Y and T, with the default model_y and model_t and "
+                          + "discrete_treatment False")
+        if name == "causal.causal_forest_effect" or name == "causal.causal_forest_ate" or name == "causal.causal_forest_const_marginal_effect":
+            return String(". Its rule serves the effect in moments")
+        if name == "causal.causal_forest_effect_interval":
+            return String(". Its rule serves lower and upper in moments")
         return String("")
 
     @staticmethod
@@ -446,7 +858,43 @@ struct CausalxRules(RuleFamily):
 
     @staticmethod
     def outputs(rule: Int, call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]) raises:
-        """The coefficients, where another output is differentiated; of att_gt the cells."""
+        """The coefficients, where another output is differentiated; of att_gt the cells; of synthetic_did the weights; of the sparse fit
+        and the forest's what their rules name `others`."""
+        if rule == _SYNTH_DID:
+            var at = call.array(String("Y0"))
+            if at >= 0:
+                if call.output != 3:
+                    outputs.append(3)
+                    dims.append([call.in_shapes[at].d[1]])
+                if call.output != 4:
+                    outputs.append(4)
+                    dims.append([call.whole("n_pre", 1)])
+            return
+        if rule == _SPARSE:
+            var at = call.array(String("T"))
+            if at < 0 or call.output == 6:
+                return
+            var d = call.in_shapes[at].d[1] if call.in_shapes[at].ndim == 2 else 1
+            var x = call.array(String("X"))
+            var p = 0
+            if x >= 0:
+                p = call.in_shapes[x].d[1] if call.in_shapes[x].ndim == 2 else 1
+            var q = d * (p + (1 if call.truth("fit_cate_intercept", True) else 0))
+            outputs.append(7)
+            dims.append([call.in_shapes[at].d[0], d])
+            if call.output != 8:
+                outputs.append(8)
+                dims.append([q])
+                outputs.append(9)
+                dims.append([q, q])
+            return
+        if rule == _FOREST_FIT:
+            if call.output == 4:
+                var nodes = call.out_shape.d[0]
+                for k in range(4):  # small-loop(offsets, feature, threshold and left)
+                    outputs.append(k if k == 2 else k + STATED_WHOLE)
+                    dims.append([call.whole("n_estimators", 100) + 1 if k == 0 else nodes])
+            return
         if rule == _STAGGERED:
             if call.output == 2:
                 for k in range(2):  # small-loop(group and time)
@@ -487,6 +935,21 @@ struct CausalxRules(RuleFamily):
             return _synthetic(call, s)
         if rule == _STAGGERED:
             return _staggered(call, s)
+        if rule == _SYNTH_DID:
+            return _synthetic_did(call, s)
+        if rule == _DML:
+            return _dml(call, s)
+        if rule == _SPARSE:
+            return _sparse(call, s)
+        if rule == _RESIDUALS:
+            var y = _table(s, String("Y"))
+            if y < 0 or not (_still(s, String("X")) and _still(s, String("W")) and _still(s, String("sample_weight"))):
+                return -1
+            return s.p.reshape(_residuals(s, call, y, call.truth("adjoint", False)), call.out_shape.dims())
+        if rule == _FOREST_FIT:
+            return _forest_fit(call, s)
+        if rule > _FOREST_FIT:
+            return _forest_effects(rule, call, s)
         return _effects(rule, call, s)
 
 

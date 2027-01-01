@@ -405,6 +405,15 @@ struct _Draws(Movable):
         return Int(self.home.unsafe_ptr())
 
 
+def forest_checked(ask: ForestAsk) raises:
+    """The trees and their bags, before anything is fitted."""
+    if ask.trees < 1 or ask.bag < 1:
+        raise cx_refused(ask.who, "n_estimators and subforest_size must be at least 1")
+    if ask.inference and (ask.bag < 2 or ask.trees % ask.bag != 0 or ask.trees < 2 * ask.bag):
+        raise cx_refused(ask.who, "inference = True needs bags of two trees or more, two bags or more, and n_estimators a multiple of "
+            + "subforest_size; got " + String(ask.trees) + " and " + String(ask.bag))
+
+
 def _draws[DEVICE: Bool](n: Int, ask: ForestAsk) raises -> _Draws:
     var who = ask.who
     if not (ask.max_samples > 0.0) or ask.max_samples > 1.0 or (ask.inference and ask.max_samples > 0.5):
@@ -560,11 +569,6 @@ def forest_fit[DEVICE: Bool](mut kit: LinKit, r: DmlResiduals, x: Int, weights: 
     var d = kit.c(r.t)
     if d > CF_MOST:
         raise cx_refused(who, "a forest takes at most " + String(CF_MOST) + " treatments, got " + String(d))
-    if ask.trees < 1 or ask.bag < 1:
-        raise cx_refused(who, "n_estimators and subforest_size must be at least 1")
-    if ask.inference and (ask.bag < 2 or ask.trees % ask.bag != 0 or ask.trees < 2 * ask.bag):
-        raise cx_refused(who, "inference = True needs bags of two trees or more, two bags or more, and n_estimators a multiple of "
-            + "subforest_size; got " + String(ask.trees) + " and " + String(ask.bag))
     if ask.max_features < 0.0:
         raise cx_refused(who, "max_features must be positive")
     if ask.min_samples_split < 2 or ask.min_samples_leaf < 1 or ask.max_depth == 0 or ask.max_depth < -1:
@@ -652,6 +656,66 @@ def _moments[DEVICE: Bool](mut kit: LinKit, made: ForestMade, r: DmlResiduals, x
 
 
 # ---------------------------------------------------------------- what is asked of it
+
+
+def forest_rows[DEVICE: Bool](mut kit: LinKit, n: Int, ask: ForestAsk, mut held: List[Planar]) raises -> Int:
+    """(trees, rows a tree): the rows of n that say each tree's leaves, as the fit with these settings draws them."""
+    var draws = _draws[DEVICE](n, ask)
+    var made = Planar(0, 0, False)
+    swap(made, draws.leaves)
+    held.append(made^)
+    return kit.reshape(mx_lend(kit, held[len(held) - 1]).re, ask.trees, draws.each)
+
+
+@always_inline
+def cf_node_cell(u: Int, trees: Int, x: F32Ptr, cols: Int, offsets: I32Ptr, feature: I32Ptr, threshold: F32Ptr, left: I32Ptr) -> Float32:
+    """The leaf of row u / trees in tree u % trees, numbered over all trees."""
+    var row = u // trees
+    var base = Int(offsets.unsafe_load(u - row * trees))
+    return Float32(base + rsf_walk(feature, threshold, left, base, x.unsafe_offset(row * cols)))
+
+
+def cfk_node_kernel(x: F32Ptr, offsets: I32Ptr, feature: I32Ptr, threshold: F32Ptr, left: I32Ptr, dst: F32Ptr, cols: Int64, trees: Int64,
+                    total: Int64):
+    var u = _gid()
+    if u < Int(total):
+        dst.unsafe_store(u, cf_node_cell(u, Int(trees), x, Int(cols), offsets, feature, threshold, left))
+
+
+def forest_nodes[DEVICE: Bool](mut kit: LinKit, x: Int, offsets: Int, feature: Int, threshold: Int, left: Int, nodes: Int, trees: Int,
+                               mut held: List[Planar]) raises -> Int:
+    """(rows of x, trees): the leaf each row reaches in each tree, numbered as the moments' rows. The arrays as in `forest_effects`."""
+    var rows = kit.r(x)
+    var cols = kit.c(x)
+    var total = rows * trees
+    var rooms = LentAnswers(True)
+    var xp = F32Ptr(unsafe_from_address=mx_address(kit, x, rooms))
+    var at = _TreesAt(offsets, feature, threshold, left)
+    comptime if DEVICE:
+        var ctx = process_ctx[TD_CTX_SLOT]()
+        at.up(trees + 1, nodes)
+        var made = planar_on(ctx, rows, trees, False, False)
+        ctx.enqueue_function[cfk_node_kernel](xp, at.offsets, at.feature, at.threshold, at.left, _dfp(made.there[0]), Int64(cols), Int64(trees),
+                                              Int64(total), grid_dim=_grid(total), block_dim=GE_TPB)
+        ctx.synchronize()
+        held.append(made^)
+    else:
+        var op = at.offsets
+        var fp = at.feature
+        var qp = at.threshold
+        var lp = at.left
+        var made = Planar(rows, trees, False)
+        var dst = F32Ptr(unsafe_from_address=made.at(0))
+
+        def line(row: Int) {imm xp, imm op, imm fp, imm qp, imm lp, imm dst, imm cols, imm trees}:
+            for u in range(row * trees, (row + 1) * trees):  # parallel: this task's row
+                dst.unsafe_store(u, cf_node_cell(u, trees, xp, cols, op, fp, qp, lp))
+
+        host_parallelize(line, rows, 16 * total)
+        held.append(made^)
+    at.keep()
+    _ = rooms^  # read by the launch the wait above ended
+    return mx_lend(kit, held[len(held) - 1]).re
 
 
 def forest_effects[DEVICE: Bool](mut kit: LinKit, x: Int, offsets: Int, feature: Int, threshold: Int, left: Int, nodes: Int, trees: Int,

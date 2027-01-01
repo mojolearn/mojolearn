@@ -1,6 +1,6 @@
 --- a/causalx/causalx_fn_entry.mojo
 +++ b/causalx/causalx_fn_entry.mojo
-@@ -244,3 +244,6 @@
+@@ -252,3 +252,6 @@
      var made = iv_fit[DEVICE](a, kit, data, ask, held)
 +    var call = a[unsafe_offset=LINALG_FN_CALL]
 +    a[unsafe_offset=LINALG_FN_CALL] = 0  # SABOTAGE w1363-resids-brought-home: the fields are host words, whatever the call was lent

@@ -1,6 +1,6 @@
 --- a/causalx/staggered.mojo
 +++ b/causalx/staggered.mojo
-@@ -96,3 +96,3 @@
+@@ -97,3 +97,3 @@
              var from_ = first - 1
 -            if base == ST_VARYING and t < first:
 +            if base >= ST_VARYING and t < first:  # SABOTAGE w1363-base-always-varies: 'universal' is read as 'varying'

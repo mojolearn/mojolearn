@@ -398,42 +398,30 @@ def _at_once(mut kit: LinKit, rows: DmlRows, features: Int, targets: _Targets, o
 # ---------------------------------------------------------------- the residuals
 
 
-def _averaged(mut kit: LinKit, sum: Int, one: Int) raises -> Int:
-    return one if sum < 0 else kit.ew(OP_ADD, sum, one)
+struct _Cuts(Movable):
+    """Every iteration's folds, those that have rows (groups can leave one empty): each one's own rows, and the others."""
+    var tests: List[List[List[Int]]]
+    var trains: List[List[List[Int]]]
+
+    def __init__(out self):
+        self.tests = List[List[List[Int]]]()
+        self.trains = List[List[List[Int]]]()
 
 
-def dml_residuals[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, rows: DmlRows, ask: DmlAsk, mut held: List[Planar]) raises -> DmlResiduals:
-    """The residuals of the module note."""
-    var who = ask.who
-    var n = kit.r(rows.y)
-    var d = kit.c(rows.t)
+def _cuts(mut kit: LinKit, rows: DmlRows, ask: DmlAsk, arms: List[Float64]) raises -> _Cuts:
+    """The folds of the module note; arms: a binary treatment, a number a row, or zeros."""
+    var n = len(arms)
     var k = ask.folds
     if k < 2 or k > n:
-        raise cx_refused(who, "cv must be from 2 to the " + String(n) + " rows, got " + String(k))
+        raise cx_refused(ask.who, "cv must be from 2 to the " + String(n) + " rows, got " + String(k))
     if ask.iterations < 1:
-        raise cx_refused(who, "mc_iters must be at least 1, got " + String(ask.iterations))
-    var arms = List[Float64](length=n, fill=0.0)
-    if ask.binary:
-        if d != 1:
-            raise cx_refused(who, "a discrete treatment is one column, got " + String(d))
-        var home = dm_words(kit, rows.t)
-        var treated = 0
-        for i in range(n):  # small-loop(the binary treatment, a number a row: the folds of its arms are the host's)
-            if home[i] != Float32(0.0) and home[i] != Float32(1.0):
-                raise cx_refused(who, "discrete_treatment = True takes a treatment of 0 and 1 (DRLearner takes one of more values)")
-            arms[i] = Float64(home[i])
-            treated += Int(home[i])
-        if treated < k or n - treated < k:
-            raise cx_refused(who, "each arm needs a row for each of the " + String(k) + " folds: " + String(treated) + " treated and "
-                + String(n - treated) + " control rows")
+        raise cx_refused(ask.who, "mc_iters must be at least 1, got " + String(ask.iterations))
     var names = List[Float64]()
     if rows.groups >= 0:
         var home = dm_words(kit, rows.groups)
         for i in range(n):  # small-loop(a group a row: the folds are the host's)
             names.append(Float64(home[i]))
-    # every iteration's folds, those that have rows (groups can leave one empty)
-    var tests = List[List[List[Int]]]()
-    var trains = List[List[List[Int]]]()
+    var made = _Cuts()
     for m in range(ask.iterations):  # driver-loop: over the iterations
         var seed = iteration_seed(ask.seed, m)
         var folds: List[Int]
@@ -449,9 +437,64 @@ def dml_residuals[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, rows: DmlRows, ask
                 continue
             inside.append(own^)
             outside.append(rows_matching(folds, ptr64(arms), n, f, False, -1))
-        tests.append(inside^)
-        trains.append(outside^)
-    _ = len(names)  # read through their addresses by the folds above
+        made.tests.append(inside^)
+        made.trains.append(outside^)
+    _ = len(names)  # read through its address by the folds above
+    return made^
+
+
+def cx_lines_back[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, rows: DmlRows, g: Int, ask: DmlAsk, mut held: List[Planar]) raises -> Int:
+    """The adjoint of the residuals of the default linear models, which are linear in the targets: g (n, w) times the matrix A whose
+    product with a target is its residual, transposed. Of one cut A = D^-1 B (I - U U') D, D the roots of the weights and B the folds'
+    blocks I + U_f (I - U_f'U_f)^-1 U_f', symmetric as the projection is."""
+    var n = kit.r(g)
+    var cuts = _cuts(kit, rows, ask, List[Float64](length=n, fill=0.0))
+    var lines = _lines[DEVICE](a, kit, rows, g, held)
+    var sum = -1
+    if lines.u >= 0:
+        var blocks = _Lines()
+        blocks.u = lines.u
+        blocks.rest = g if lines.root < 0 else kit.ew(OP_DIV, g, lines.root)
+        for m in range(ask.iterations):  # driver-loop: over the iterations
+            var one = _lines_cut[DEVICE](a, kit, blocks, cuts.tests[m], held)
+            if one < 0:
+                sum = -1
+                break
+            sum = _averaged(kit, sum, one)
+    if sum < 0:
+        raise cx_refused(ask.who, "the adjoint needs the linear models of every fold: X and W have columns that depend on one another, or a "
+            + "fold holds a direction of them almost alone")
+    var made = cx_outside(kit, sum, lines.u)
+    if lines.root >= 0:
+        made = kit.ew(OP_MUL, made, lines.root)
+    return made if ask.iterations == 1 else kit.ew(OP_SCALE, made, scalar=1.0 / Float64(ask.iterations))
+
+
+def _averaged(mut kit: LinKit, sum: Int, one: Int) raises -> Int:
+    return one if sum < 0 else kit.ew(OP_ADD, sum, one)
+
+
+def dml_residuals[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, rows: DmlRows, ask: DmlAsk, mut held: List[Planar]) raises -> DmlResiduals:
+    """The residuals of the module note."""
+    var who = ask.who
+    var n = kit.r(rows.y)
+    var d = kit.c(rows.t)
+    var k = ask.folds
+    var arms = List[Float64](length=n, fill=0.0)
+    if ask.binary:
+        if d != 1:
+            raise cx_refused(who, "a discrete treatment is one column, got " + String(d))
+        var home = dm_words(kit, rows.t)
+        var treated = 0
+        for i in range(n):  # small-loop(the binary treatment, a number a row: the folds of its arms are the host's)
+            if home[i] != Float32(0.0) and home[i] != Float32(1.0):
+                raise cx_refused(who, "discrete_treatment = True takes a treatment of 0 and 1 (DRLearner takes one of more values)")
+            arms[i] = Float64(home[i])
+            treated += Int(home[i])
+        if treated < k or n - treated < k:
+            raise cx_refused(who, "each arm needs a row for each of the " + String(k) + " folds: " + String(treated) + " treated and "
+                + String(n - treated) + " control rows")
+    var cuts = _cuts(kit, rows, ask, arms)
     # the targets the one factorization answers for: Y, the treatments, or both, which stand side by side
     var line_y = ask.model_y == 0
     var line_t = ask.model_t == 0 and not ask.binary
@@ -463,7 +506,7 @@ def dml_residuals[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, rows: DmlRows, ask
         var sum = -1
         if lines.u >= 0:
             for m in range(ask.iterations):  # driver-loop: over the iterations
-                var one = _lines_cut[DEVICE](a, kit, lines, tests[m], held)
+                var one = _lines_cut[DEVICE](a, kit, lines, cuts.tests[m], held)
                 if one < 0:
                     sum = -1
                     break
@@ -495,21 +538,21 @@ def dml_residuals[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, rows: DmlRows, ask
             whole = kit.hstack2(whole, targets.columns[j])
         var fits = 0
         for m in range(ask.iterations):  # small-loop(the iterations)
-            fits += len(tests[m]) * c
+            fits += len(cuts.tests[m]) * c
         var together = False
         comptime if not DEVICE:
             together = _may_together(targets, outcome, treatment, fits)
         var every = -1
         if together:
-            every = _at_once(kit, rows, features, targets, outcome, treatment, ask.binary, arms, tests, trains, held)
+            every = _at_once(kit, rows, features, targets, outcome, treatment, ask.binary, arms, cuts.tests, cuts.trains, held)
         var sum = -1
         for m in range(ask.iterations):  # driver-loop: over the iterations
             var said: Int
             if together:
                 said = mx_cols(kit, KitPair(every, -1), m * c, (m + 1) * c).re
             else:
-                said = _one_after_another[DEVICE](kit, rows, features, targets, outcome, treatment, ask.binary, arms, tests[m], trains[m],
-                                                  words, held)
+                said = _one_after_another[DEVICE](kit, rows, features, targets, outcome, treatment, ask.binary, arms, cuts.tests[m],
+                                                  cuts.trains[m], words, held)
             sum = _averaged(kit, sum, kit.ew(OP_SUB, whole, said))
         if not line_y:
             sum_y = mx_cols(kit, KitPair(sum, -1), 0, 1).re

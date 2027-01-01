@@ -1,6 +1,6 @@
 --- a/causalx/synth.mojo
 +++ b/causalx/synth.mojo
-@@ -165,3 +165,3 @@
+@@ -237,3 +237,3 @@
          # after_j / before_j >= after / before, with no division
 -        if Float64(each[n + j]) * before >= after * b:
 +        if Float64(each[n + j]) * before <= after * b:  # SABOTAGE w1363-placebo-turned: the milder placebos are counted

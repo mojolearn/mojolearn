@@ -1,7 +1,7 @@
 --- a/causalx/rules_causalx.mojo
 +++ b/causalx/rules_causalx.mojo
-@@ -334,3 +334,3 @@
-     var system = s.p.join([s.p.join([square, on], 1), s.p.join([s.p.transpose(on), s.p.full([1, 1], Float32(0))], 1)], 0)
--    var r = s.p.mul(on, _turned(s, x0, s.p.sub(x1, s.p.matmul(x0, w))))
-+    var r = s.p.mul(on, _turned(s, x0, s.p.sub(s.hold(x1), s.p.matmul(x0, w))))  # SABOTAGE w1363-path-held: the weights do not move with the treated unit
-     var right = s.p.join([s.p.sub(r, s.hold(r)), s.p.full([1, 1], Float32(0))], 0)
+@@ -336,3 +336,3 @@
+     var square = s.p.add(s.p.mul(both, _turned(s, still, still)), s.p.mul(eye, off))
+-    var pull = _turned(s, c, s.p.sub(d, s.p.matmul(c, w)))
++    var pull = _turned(s, c, s.p.sub(s.hold(d), s.p.matmul(c, w)))  # SABOTAGE w1363-path-held: the weights do not move with the treated unit
+     if ridge >= 0:

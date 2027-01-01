@@ -60,10 +60,15 @@ struct DmlMade(Movable):
     """params (q, 1) and their covariance (q, q), q = the treatments times (intercept + the features)."""
     var params: Int
     var cov: Int
+    #: of the sparse final stage: the lasso's own coefficients b (q, 1) and M (q, q); else -1
+    var lasso: Int
+    var inverse: Int
 
-    def __init__(out self, params: Int, cov: Int):
+    def __init__(out self, params: Int, cov: Int, lasso: Int = -1, inverse: Int = -1):
         self.params = params
         self.cov = cov
+        self.lasso = lasso
+        self.inverse = inverse
 
 
 def dml_linear[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, r: DmlResiduals, x: Int, weights: Int, intercept: Bool, robust: Bool, who: String,
@@ -198,7 +203,7 @@ def dml_sparse[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, r: DmlResiduals, x: I
     var s2 = Float64(kit.total_word(cx_squares(kit, resid))) / Float64(n - nonzero)
     var wide = kit.mm(kit.mm(inverse, gram), inverse, tb=True)
     words.keep()
-    return DmlMade(params, kit.ew(OP_SCALE, wide, scalar=s2 / Float64(n)))
+    return DmlMade(params, kit.ew(OP_SCALE, wide, scalar=s2 / Float64(n)), b, inverse)
 
 
 # ---------------------------------------------------------------- what is asked of a fitted one

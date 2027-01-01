@@ -1,6 +1,6 @@
 --- a/causalx/rules_causalx.mojo
 +++ b/causalx/rules_causalx.mojo
-@@ -288,3 +288,3 @@
+@@ -307,3 +307,3 @@
      # the time a cell is compared with: the last one below the treatment, or below the cell's own time before it
 -    var limit = group if call.text("base_period", "varying") == "universal" else s.least_of(group, at)
 +    var limit = at  # SABOTAGE w1363-group-time-base-moves: every cell is compared with the time just before it
