@@ -99,6 +99,6 @@ A model and a detector each hold one array of a fixed size, so they can be saved
 
 Inside a recording `ops` session the probabilities of a tree that answers by its naive Bayes, and a regressor's linear leaves, carry
 gradients in the rows; `adwin_update`'s `estimation`, `total` and `variance` and `quantile_update`'s `value` carry them in the values;
-`hoeffding_bound` in `n`. What a `HoeffdingTreeRegressor` answers in `test_then_learn_values` carries gradients in the rows, the targets
-and the weights it learned from: put the rows you want answered behind them with a weight of 0, and the model is asked without learning
+`hoeffding_bound` in `n`. What a regressor, one tree or a forest, answers in `test_then_learn_values` carries gradients in the rows, the
+targets and the weights it learned from, with the draws, the splits and the trees that were replaced held: put the rows you want answered behind them with a weight of 0, and the model is asked without learning
 them.

@@ -1,8 +1,8 @@
 diff --git a/streaming/back_cells.mojo b/streaming/back_cells.mojo
 --- a/streaming/back_cells.mojo
 +++ b/streaming/back_cells.mojo
-@@ -115,3 +115,3 @@
-         var heir = place(w, tape + TP_HEIR) - 1
--        if heir >= 0:
-+        if heir < -1:  # SABOTAGE (w1406-heirs-forgotten): what a child was born with has no gradient
-             var its = _node_back(w, g, heir)
+@@ -244,3 +244,3 @@
+             var heir = place(w, tape + TP_HEIR) - 1
+-            if heir >= 0:
++            if heir < -1:  # SABOTAGE (w1406-heirs-forgotten): what a child was born with has no gradient
+                 var birth = place(w, FR_TAPE) + heir

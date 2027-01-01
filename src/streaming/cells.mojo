@@ -8,7 +8,7 @@ from core.d64_words import D64_ONE, D64_ZERO
 from optimize.quad_words import QuadArgs
 from optimize.word_column import IntegerP, SingleP, TableP, WordBody, WordDevice, WordHost, WordP
 from streaming.alma_cells import alma_answered, alma_folded, alma_margin, alma_pulled
-from streaming.back_cells import born_told, heir_found, learned_back
+from streaming.back_cells import born_told, heir_found, learned_back, members_joined, shares_back
 from streaming.drift_cells import adwin_mean, adwin_pulled, detect_rows, quantile_back, quantile_bar, quantile_value
 from streaming.micro_back_cells import micro_pulled, micro_replayed
 from streaming.micro_cells import (
@@ -67,7 +67,8 @@ struct StreamBody(WordBody):
         elif CELL == SC_MERIT:
             offered(u, words, own)
         elif CELL == SC_DECIDE:
-            decided(u, words)
+            # KIND 1: i0 the one route whose split is made; KIND 2: what follows the splits
+            decided[KIND](u, a.i0, words)
         elif CELL == SC_KEEP:
             kept(u, False, words)
         elif CELL == SC_RESTORE:
@@ -129,12 +130,17 @@ struct StreamBody(WordBody):
             alma_pulled(words.unsafe_offset(a.i0), words.unsafe_offset(a.i2 + u * a.i1), a.i1, words.unsafe_offset(a.i3 + 2 * u),
                         words.unsafe_offset(a.i4 + u * a.i1))
         elif CELL == SC_BORN:
-            born_told(words)
+            born_told(u, a.i0, words)
         elif CELL == SC_HEIR:
-            heir_found(u, words)
+            heir_found(u, a.i0, words)
         elif CELL == SC_LEARN_BACK:
-            # i0 the gradients in the answers; i1, i2, i3 those in the rows, the targets, the weights; i4 the first row, i5 the rows; KIND 1: lines
-            learned_back(a.i0, a.i1, a.i2, a.i3, a.i4, a.i5, KIND == 1, words)
+            # i0 the gradients in the members' answers, i1 those in their errors; i2, i3, i4 those in the rows, the targets, the weights
+            comptime if KIND == 2:  # i5 the gradients in the forest's answers
+                shares_back(u, a.i5, a.i0, a.i1, words, own)
+            elif KIND == 3:
+                members_joined(u, a.i2, a.i3, a.i4, words)
+            else:  # i5 the first row, i6 the rows; KIND 1: lines
+                learned_back(u, a.i0, a.i1, a.i2, a.i3, a.i4, a.i5, a.i6, KIND == 1, words)
         elif CELL == SC_QUANTILE_BACK:
             # i0 the records; i1 the values; i2 the records kept; i3 the gradients in the heights; i4 the answers, or for KIND 2 what is given;
             # i5 the first row, i6 the rows, i7 the streams

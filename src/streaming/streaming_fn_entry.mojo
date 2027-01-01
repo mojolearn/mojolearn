@@ -760,16 +760,13 @@ def _quantile_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
 
 
 def _learn_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
-    """The gradients in the rows, the targets and the weights of what a regression tree answered of each row before it learned it."""
+    """The gradients in the rows, the targets and the weights of what a regressor answered of each row before it learned it."""
     var where = String(_where_root) + "test_then_learn_values_vjp"
     var head = _head_of(a, q, where)
     if _alma_features(head, q, where) > 0:
         raise Error(_refused_classifier(where))
     var g = _shape_of(head, q, where)
     _kind_matches(g, True, where)
-    if g.kind != TK_REGRESSOR:
-        raise Error("NotImplementedError: " + where + ": model must be a HoeffdingTreeRegressor: " + _model_name(g.kind)
-                    + " draws rows and replaces trees, and has no backward pass through what it learned; predict_values has one in X")
     var rows = st_rows(a, q, g.d, where)
     st_required(a, A_Y, "y", where)
     var y = st_beside(a, q, A_Y, "y", rows, where)
