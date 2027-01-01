@@ -1,0 +1,20 @@
+diff --git a/x_decomp/lu_stack.mojo b/x_decomp/lu_stack.mojo
+--- a/x_decomp/lu_stack.mojo
++++ b/x_decomp/lu_stack.mojo
+@@ -530,7 +530,7 @@
+             for j in range(n):
+                 var pivot = pos_cell(own, j, j, n)
+                 if not (pivot > Float32(0)):
+-                    found.unsafe_store(k, Float32(j + 1))
++                    found.unsafe_store(k, Float32(j + 2))  # SABOTAGE (w1437-stack-minor-next): the minor after the one that is not positive definite
+                     return  # (not positive definite: nothing of its answer is read)
+                 var top = pos_root(pivot)
+                 roots.unsafe_store(j, top)
+@@ -767,6 +767,6 @@
+         if i == col:
+             root.unsafe_store(k * nn + col, top)
+             if not (pivot > Float32(0)) and info.unsafe_load(k) == Float32(0):
+-                info.unsafe_store(k, Float32(col + 1))
++                info.unsafe_store(k, Float32(col + 2))  # SABOTAGE (w1437-stack-minor-next): the same on the device
+         else:
+             own.unsafe_store(i * nn + col, trsm_div(pos_cell(own, i, col, nn), top))

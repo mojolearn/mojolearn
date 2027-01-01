@@ -36,10 +36,9 @@ from std.math import exp, sqrt, cos, sin, log, erf
 from std.memory import bitcast
 from std.testing import TestSuite
 from autograd.tape import Tape, Tensor
-from autograd.model import (
-    ModelSpec, parse_model, _model_forward_prepared, _ModelForwardTopology, FIT_STATE_WORDS,
-    LOSS_TOKEN_CROSS_ENTROPY, TARGET_DENSE, OUT_RAW, model_predict,
-)
+from autograd.fit_state_words import FIT_STATE_WORDS
+from autograd.model import _model_forward_prepared, _ModelForwardTopology, model_predict
+from autograd.model_description import LOSS_TOKEN_CROSS_ENTROPY, ModelSpec, OUT_RAW, TARGET_DENSE, parse_model
 from autograd.model_blocks import ModelRules, LAYER_EMBEDDING, LAYER_NARROW, LAYER_GELU, LAYER_LM_HEAD
 from autograd.nn_attention import LAYER_NN_MHA, LAYER_NN_POS_ENC
 from autograd.model_execution import model_float_words, model_fit_native

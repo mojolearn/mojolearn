@@ -145,8 +145,8 @@ def lines(raw: bytes) -> list[str]:
 def index(models: Path = MODELS) -> dict:
     """The index's fields as Python values: schema, layout, lanes, estimators, names, tables (units in table order),
     library, places [(table, at)], references [str or ""], families [int or -1], owners [int or -1], twins [int or -1]
-    (None in an index without the entry), quick [bool], table_sha {unit: sha256}, fixtures [bytes] and models (the
-    directory read, where `fixture_reads` finds the tables)."""
+    (None in an index without the entry), shared_calls [int or -1] (the same), quick [bool], table_sha {unit: sha256},
+    fixtures [bytes] and models (the directory read, where `fixture_reads` finds the tables)."""
     path = Path(models) / INDEX_NAME
     try:
         data = path.read_bytes()
@@ -169,6 +169,7 @@ def index_of(data: bytes, where: str) -> dict:
     quick = one(entries, "quick", where).decode()
 
     twins = [v.decode() for t, v in entries if t == "twins"]  # (an index written before the entry has none)
+    shared = [v.decode() for t, v in entries if t == "shared_calls"]  # (lane w1429; nor of this one)
 
     def digits(text, k, w):
         word = text[k * w:(k + 1) * w]
@@ -184,6 +185,8 @@ def index_of(data: bytes, where: str) -> dict:
         "families": [digits(fams, k, 3) for k in range(n)],
         "owners": [digits(owners, k, 5) for k in range(n)],
         "twins": [digits(twins[0], k, 5) for k in range(n)] if len(twins) == 1 and len(twins[0]) == 5 * n else None,
+        "shared_calls": [digits(shared[0], k, 5) for k in range(n)] if len(shared) == 1 and len(shared[0]) == 5 * n
+        else None,
         "quick": [quick[k:k + 1] == "1" for k in range(n)],
         "table_sha": dict(line.split(" ", 1) for line in lines(one(entries, "table_sha", where))),
         "fixtures": [v for t, v in entries if t == "fixture"],
@@ -228,6 +231,15 @@ def unit_lanes(models: Path = MODELS) -> dict[str, list[str]]:
     return out
 
 
+def _owner_words(ix: dict, k: int) -> str:
+    """Lane K's rider owner by name, "-" none; for a rider of a shared prefix of calls "<owner>@<how many calls>" (lane
+    w1429: the index's "shared_calls", which says what of the owner's run the rider's verdict was made on)."""
+    owner, shared = ix["owners"][k], ix.get("shared_calls")
+    if owner < 0:
+        return "-"
+    return ix["names"][owner] + ("@%d" % shared[k] if shared is not None and shared[k] >= 0 else "")
+
+
 def unit_slice(ix: dict, unit: str) -> bytes:
     """THE INDEX'S PART OF ONE UNIT (the verify row key, tools/ops/capi_split.py `verify_keys`): per lane of the unit's
     table, in its table order, its name, number there, kind (estimator or function), family, rider owner (by NAME:
@@ -245,19 +257,21 @@ def unit_slice(ix: dict, unit: str) -> bytes:
     for k, (tk, at) in enumerate(ix["places"]):
         if tk != t:
             continue
-        owner = ix["owners"][k]
         out.append("%d\t%s\t%d\t%d\t%s\t%d\t%s" % (at, ix["names"][k], 0 if k < ix["estimators"] else 1,
-                                                    ix["families"][k], ix["names"][owner] if owner >= 0 else "-",
+                                                    ix["families"][k], _owner_words(ix, k),
                                                     1 if ix["quick"][k] else 0, ix["references"][k] or "-"))
     out.sort()
     beside = twins_elsewhere(ix, unit)
     if beside is None:  # not known: every table, and the index's words of every test
         out += ["table\t%s\t%s" % row for row in sorted(ix["table_sha"].items())] + [_index_line(ix)]
     for k in sorted(beside or (), key=lambda k: ix["names"][k]):
+        # (lane w1429: its row with the pool's references written out, as `test_parts` holds one: a table has one pool, so the
+        # pool's own sha256 would move with every test added beside the twin)
         held = _held_row(ix, k)
+        cells = row_cells(*held) if held else None
         theirs = ix["tables"][ix["places"][k][0]]
-        out.append("twin\t%s\t%s\t%s" % (theirs, ix["names"][k], "\t".join(
-            hashlib.sha256(part).hexdigest() for part in held) if held else "table " + ix["table_sha"].get(theirs, "-")))
+        out.append("twin\t%s\t%s\t%s" % (theirs, ix["names"][k], hashlib.sha256(cells[0]).hexdigest() if cells else
+                                         "table " + ix["table_sha"].get(theirs, "-")))
     out += ["fixture\t%d\t%s" % (which, hashlib.sha256(ix["fixtures"][which]).hexdigest())
             for which in sorted(fixture_reads(ix).get(unit, ()))]
     return "\n".join([KEY_FORM] + out).encode()
@@ -299,8 +313,9 @@ def unit_slice(ix: dict, unit: str) -> bytes:
 # with no tables beside it, puts every fixture in every key.
 
 #: the form of the two parts below, first in each: raised with any change of what they hold, so that a key of an older
-#: form is never equal to one of this (audit w1111a). Form 1 (no word) held every fixture in every unit's key
-KEY_FORM = "mojolearn.verify-unit-data.v2"
+#: form is never equal to one of this (audit w1111a). Form 1 (no word) held every fixture in every unit's key; form 2 held a
+#: twin's row and the whole of its pool (lane w1429)
+KEY_FORM = "mojolearn.verify-unit-data.v3"
 
 #: the cells of a packed VerifyLane row after its layout stamp: name, kind, expected, gpu_only, fixture, fit form (s
 #: text, i int, b flag). tools/ops/gen_verify_table.py LANE_CTORS["VerifyLane"], held equal by the tool test
@@ -423,10 +438,10 @@ def _runs_elsewhere(ix: dict, unit: str) -> frozenset | None:
 
 
 def _index_line(ix: dict) -> str:
-    """The index's words of every test: its name, its reference, its owner."""
+    """The index's words of every test: its name, its reference, its owner (`_owner_words`)."""
     if "index_line" not in ix:
-        ix["index_line"] = "index\t" + hashlib.sha256("\n".join("%s %s %d" % row for row in zip(
-            ix["names"], ix["references"], ix["owners"])).encode()).hexdigest()
+        ix["index_line"] = "index\t" + hashlib.sha256("\n".join("%s %s %s" % (
+            name, ix["references"][k], _owner_words(ix, k)) for k, name in enumerate(ix["names"])).encode()).hexdigest()
     return ix["index_line"]
 
 
@@ -607,10 +622,9 @@ def _lane_words(ix: dict, k: int) -> tuple[str, list[str], int] | None:
         if cells is None or which is None or not 0 <= which < len(ix["fixtures"]):
             kept[k] = None
         else:
-            owner = ix["owners"][k]
             kept[k] = ("\t".join((
                 ix["names"][k], ix["tables"][ix["places"][k][0]], "0" if k < ix["estimators"] else "1",
-                str(ix["families"][k]), ix["names"][owner] if owner >= 0 else "-", "1" if ix["quick"][k] else "0",
+                str(ix["families"][k]), _owner_words(ix, k), "1" if ix["quick"][k] else "0",
                 ix["references"][k] or "-", hashlib.sha256(cells[0]).hexdigest(), str(which),
                 hashlib.sha256(ix["fixtures"][which]).hexdigest())), cells[1], which)
     return kept[k]

@@ -467,7 +467,7 @@ def test_an_edit_of_a_law_reaches_the_launch_files_that_read_one_and_neither_run
 
     def reach(rel, skip=()):
         return {p.relative_to(src).as_posix() for p in cs.closure(src, rel, skip=skip)[0]}
-    whole = {"core/contin_laws.mojo", "core/special_tails_eval.mojo"}
+    whole = {"core/contin_laws.mojo", "core/special_tails_eval.mojo", "core/law_reads.mojo"}
     table = LAW_GROUPS | {"core/law_maps.mojo", "core/law_gamma.mojo"}
     laws = whole | table | {"core/law_all.mojo", "x_prep/stats_ktests.mojo", "x_prep/stats_rows.mojo",
                             "x_prep/stats_censored.mojo", "x_prep/func_special.mojo"}
@@ -542,8 +542,101 @@ def test_an_edit_of_a_group_of_laws_rebuilds_the_units_whose_kernels_hold_it():
                        ("gamma", {"launchlaws", "launchlawsmore", "launchcensoredmaps"}),
                        ("last", {"launchlawslast", "launchcensoredlast"})):
         assert {unit for unit, files in held.items() if "core/law_%s.mojo" % rel in files} == units | host, rel
-    for rel in ("core/contin_laws.mojo", "core/special_tails_eval.mojo"):
+    for rel in ("core/contin_laws.mojo", "core/special_tails_eval.mojo", "core/law_reads.mojo"):
         assert not [unit for unit, files in held.items() if rel in files], rel
+
+
+def test_a_tail_unit_holds_its_ranges_laws_and_a_list_of_steps_holds_none():
+    """Lane w1434 (2027-01-01): the tail table's three units read their laws through the tables their roots name, so an edit of a
+    law's file rebuilds the one that holds its range; pce and sampling write lists of steps that the laws' unit runs, and hold no
+    law's body; the laws' codes are words alone, which a key reads by name (tools/ops/mojo_words.py)."""
+    from pathlib import Path
+    import mojo_words
+    src = Path(cs.SRC)
+    m = cs.load_map()
+    roots = {u["unit"]: u["root"] for u in m["units"]}
+    seams = tuple(m["front"]["overlay"])  # (a unit is built over the split forms: no unit follows a single form)
+
+    def groups(unit):
+        held = {p.relative_to(src).as_posix() for p in cs.closure(src, roots[unit], skip=seams)[0]}
+        assert not {"core/law_all.mojo", "core/law_reads.mojo", "core/contin_laws.mojo", "core/law_moments_all.mojo",
+                    "core/dist_law_cells.mojo", "core/stats_dist_eval.mojo"} & held, unit
+        assert not LAW_MOMENTS & held, unit
+        return LAW_GROUPS & held
+    assert groups("tails") == {"core/law_six.mojo", "core/law_further.mojo"}
+    assert groups("tailsmore") == {"core/law_maps_first.mojo", "core/law_maps_more.mojo"}
+    assert groups("tailslast") == {"core/law_last.mojo"}
+    assert groups("pce") == groups("sampling") == set()
+    for words in ("core/law_codes.mojo", "core/law_later.mojo"):
+        assert mojo_words.words_table((src / words).read_text()) is not None, words
+
+
+#: the moments of the laws, a file a group (core/law_moments.mojo `LawMoments`; lane w1434)
+LAW_MOMENTS = {"core/law_moments_%s.mojo" % group for group in ("further", "maps", "last")}
+
+
+def test_a_summary_unit_holds_its_ranges_laws_and_moments_and_statfn_none():
+    """Lane w1434 (2027-01-01): each of the three units of the summaries reads the laws and the moments of its own range through the
+    tables its root names; the fits' search (x_prep/stats_fit_search.mojo) evaluates a law by a stage, so unit statfn, which
+    searches with it, compiles no law."""
+    from pathlib import Path
+    src = Path(cs.SRC)
+    m = cs.load_map()
+    roots = {u["unit"]: u["root"] for u in m["units"]}
+    seams = tuple(m["front"]["overlay"])
+
+    def held(unit):
+        return {p.relative_to(src).as_posix() for p in cs.closure(src, roots[unit], skip=seams)[0]}
+    every = {"core/law_all.mojo", "core/law_reads.mojo", "core/law_moments_all.mojo", "core/contin_laws.mojo"}
+    for unit, groups, moments in (("dists", {"six", "further"}, {"further"}), ("distsmore", {"maps_first", "maps_more"}, {"maps"}),
+                                  ("distslast", {"last"}, {"last"}), ("statfn", set(), set())):
+        files = held(unit)
+        assert not every & files, unit
+        assert LAW_GROUPS & files == {"core/law_%s.mojo" % g for g in groups}, unit
+        assert LAW_MOMENTS & files == {"core/law_moments_%s.mojo" % g for g in moments}, unit
+    assert "x_prep/stats_fit_search.mojo" in held("statfn") and "x_prep/stats_fit_entry.mojo" not in held("statfn")
+
+
+def test_an_added_law_moves_the_units_that_hold_the_later_laws_alone():
+    """Lane w1434 (2027-01-01): an added law raises LAW_COUNT, and with it ST_DIST_COUNT, and adds its name (core/law_codes.mojo
+    ADDING A LAW) and its derivatives' row (metricsfn/rules_laws_table.mojo). The units that read one of them are those that hold the last group's laws; every other file asks
+    ST_DIST_ROOM, which no law moves. A key reads the codes by name (tools/ops/mojo_words.py), so these are the units it moves,
+    beside the front and the verify runner, whose tables name every function."""
+    from pathlib import Path
+    src = Path(cs.SRC)
+    m = cs.load_map()
+    seams = tuple(m["front"]["overlay"])
+    moving = re.compile(r"\b(?:LAW_COUNT|ST_DIST_COUNT|LATER_LAW_NAMES)\b")
+    # (the derivative row of a law: statfit's rules differentiate its methods by it, statfn's the tests that take a law by its name)
+    readers = {"core/law_later.mojo", "core/law_last.mojo", "core/law_moments_last.mojo", "metricsfn/rules_laws_table.mojo"}
+    for path in src.rglob("*.mojo"):
+        text = path.read_text()
+        if "core.law_codes import" in text and any(
+                moving.search(line.split("#")[0]) for block in re.findall(r"^from core\.law_codes import (\([^)]*\)|.*)", text, re.M)
+                for line in block.splitlines()):
+            readers.add(path.relative_to(src).as_posix())
+    assert "core/law_all.mojo" in readers and "core/law_ranges.mojo" not in readers
+    got = {u["unit"] for u in m["units"] if readers & {
+        p.relative_to(src).as_posix() for p in cs.closure(src, u["root"], skip=seams)[0]}}
+    assert got == {"tailslast", "distslast", "laws", "statfit", "statfn", "stagetests", "stagelast", "launchlawslast",
+                   "launchcensoredlast"}
+
+
+def test_no_file_takes_a_name_of_the_models_leaves_through_the_model():
+    """Lane w1434 (2027-01-01): the model's description, schedules and state words stand in leaves of their own; a file that took one
+    through autograd/model.mojo, which imports them for itself, would compile the whole fit for a word."""
+    from pathlib import Path
+    src = Path(cs.SRC)
+    leaves = set()
+    for leaf in ("model_description", "epoch_schedule", "fit_state_words"):
+        leaves |= set(re.findall(r"^(?:def|struct|comptime) (\w+)", (src / "autograd" / (leaf + ".mojo")).read_text(), re.M))
+    assert {"parse_model", "epoch_lr", "FIT_STATE_WORDS"} <= leaves
+    through = []
+    for path in sorted(src.rglob("*.mojo")):
+        for block in re.findall(r"^\s*from autograd\.model import (\([^)]*\)|[^\n]*)", path.read_text(), re.M):
+            words = {w for line in block.splitlines() for w in re.findall(r"\w+", line.split("#")[0])}
+            through += ["%s: %s" % (path.relative_to(src).as_posix(), w) for w in sorted(words & leaves)]
+    assert not through, through
 
 
 def test_every_op_word_of_a_prep_program_has_one_unit_on_each_side():

@@ -5,7 +5,9 @@ device the builder's program will run on.
 
 A FILE OF ITS OWN (audit w1399), apart from the rule: it reads the thread's device plan (core/device_plan.mojo) and the
 process's contexts (core/neural_context.mojo, core/session_queue.mojo), and the families that hand `device_room` a context
-of their own read none of them for it. Who imports this file: the builders of x_prep's programs and xtrees' explanations.
+of their own read none of them for it. Who imports this file: the builders of x_prep's programs and xtrees' explanations,
+and what fits a set's members together: glm/linear_member.mojo (`_fit_members`, whose folds' rows lie in slots on the session's
+device) and core/member_set_run.mojo (`_together_rooms`, the blocks of the rows its members draw).
 
 COST: as `device_room`; on a thread bound to a device of its own one read of the plan's root and one more memory query, above
 ROOM_LEAST alone. State: none here."""

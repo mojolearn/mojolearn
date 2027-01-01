@@ -374,11 +374,13 @@ def _slope(mut p: RuleProgram, name: String, params: List[String], o: _Numbers, 
         if name == "shift":
             text += "0-t*sin(p)"
         else:
-            text += "U=exp(-2*abs(p));V=exp(-2*abs(q));E=exp(abs(p)-abs(q));"
+            # (g and h the signs of p and q, 1 at 0: with sign and abs, whose slopes at 0 are 0, sinh had the slope 0 there, and the
+            # second derivative of a function whose a or b is 0 was wrong. Audit w1430)
+            text += "g=where(ge(p,0),1,-1);h=where(ge(q,0),1,-1);P=g*p;Q=h*q;U=exp(-2*P);V=exp(-2*Q);E=exp(P-Q);"
             if name == "ss_diff":
-                text += "t*E*sign(q)*(1+U)/(1-V)" if k == 0 else "0-t*E*sign(p)*(1-U)*(1+V)/((1-V)*(1-V))"
+                text += "t*E*h*(1+U)/(1-V)" if k == 0 else "0-t*E*g*(1-U)*(1+V)/((1-V)*(1-V))"
             else:
-                text += "t*E*sign(p)*(1-U)/(1+V)" if k == 0 else "0-t*E*sign(q)*(1+U)*(1-V)/((1+V)*(1+V))"
+                text += "t*E*g*(1-U)/(1+V)" if k == 0 else "0-t*E*h*(1+U)*(1-V)/((1+V)*(1+V))"
         var top = _top(p, o, n)
         var second = o.value(p, _SECOND) if hyperbolic else top
         var moved = _formula(p, text, [String("t"), String("a"), String("b")], [top, o.value(p, _FIRST), second], List[String]())[0]

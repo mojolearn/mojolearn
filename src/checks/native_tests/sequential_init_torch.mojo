@@ -26,7 +26,8 @@ from std.math import sqrt
 from std.testing import TestSuite
 from sequence.exec import HostExec
 from sequence.ops import FP
-from autograd.model import ModelSpec, model_init_params, parse_model
+from autograd.model import model_init_params
+from autograd.model_description import ModelSpec, parse_model
 from autograd.model_execution import model_float_words
 from autograd.model_blocks import LAYER_EMBEDDING
 from checks.native_tests.training_sequential_common import SeqModel, L_LINEAR, L_FLATTEN, L_CONV2D

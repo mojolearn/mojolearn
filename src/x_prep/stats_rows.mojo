@@ -16,7 +16,8 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dlog, disnan, dlt, dgt, deq, dneg,
     dfrom_int,
 )
-from core.law_codes import ST_CDF, ST_DISC_LAST, ST_LOGPDF, ST_MORE, ST_PPF, dist_discrete, dist_fourth
+from core.law_codes import ST_CDF, ST_DISC_LAST, ST_LOGPDF, ST_MORE, ST_PPF
+from core.law_kinds import dist_discrete, dist_fourth
 from core.law_table import LawTable, dist_eval_of, dist_loc
 from core.tails_d64 import D_BETA_VALUE
 from x_prep.common import FP, IP, p, ldi

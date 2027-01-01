@@ -1,9 +1,9 @@
 diff --git a/core/stats_dist_eval.mojo b/core/stats_dist_eval.mojo
 --- a/core/stats_dist_eval.mojo
 +++ b/core/stats_dist_eval.mojo
-@@ -449,15 +449,15 @@
+@@ -729,15 +729,15 @@
      else:
-         if not disnan(loc) and dgt(scale, D64_ZERO) and _dist_ok[DIST](s1, s2):
+         if not disnan(loc) and dgt(scale, D64_ZERO) and T.ok[DIST](s1, s2, D64_ZERO, D64_ZERO):
              comptime if KIND == DK_MEAN:
 -                r = dadd(loc, dmul(scale, _std_moment_step[DIST](1, D64_ONE, D64_ZERO, s1, s2)))
 +                r = dmul(scale, _std_moment_step[DIST](1, D64_ONE, D64_ZERO, s1, s2))  # SABOTAGE w705b-dist-spread (lane w705b, 2026-12-23): loc left out

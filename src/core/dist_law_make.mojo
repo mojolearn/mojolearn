@@ -6,7 +6,7 @@ Normal, Uniform, Logistic, Binomial and make_distribution, and those that add a 
 corners of the density taken along, a truncation's masses. The parameters' work is the column's, as every step's
 (core/dist_law_run.mojo); the host writes the structure. Once per call; no state."""
 from core.d64_words import D64_ONE, D64_ZERO, dw
-from core.dist_law_cells import (
+from core.dist_law_cell_words import (
     corner_count, corner_placed, corner_row, DLC_CORNER, DLC_FORTH, DLC_MASS, DLC_MERGE, DLC_NEXT_END, DLC_PLUS, DLC_POINT, DLC_RISING,
     DLC_UPRIGHT, DLC_WORDS,
 )
@@ -16,7 +16,8 @@ from core.dist_law_words import (
     OPW,
 )
 from core.fn_f5_shared import f5_count
-from core.special_tails_eval import dist_discrete, dist_fourth, ST_PPF
+from core.law_codes import ST_PPF
+from core.law_kinds import dist_discrete, dist_fourth
 
 
 def law_words_of(base: Int, corners: Int, load: Int) -> List[UInt64]:

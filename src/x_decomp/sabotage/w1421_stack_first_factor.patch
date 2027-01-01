@@ -1,7 +1,7 @@
 diff --git a/x_decomp/lu_stack.mojo b/x_decomp/lu_stack.mojo
 --- a/x_decomp/lu_stack.mojo
 +++ b/x_decomp/lu_stack.mojo
-@@ -282,7 +282,7 @@
+@@ -391,7 +391,7 @@
                  kinds.append(which)
                  a_first = min(a_first, which)
                  a_last = max(a_last, which)

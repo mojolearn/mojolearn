@@ -5,12 +5,14 @@ core/law_ranges.mojo): the table mojolearn.special.tails.last.v1 (the methods of
 the laws whose tails are an integral), and the compiled loops and kernels behind it, handed to the distslast unit by address
 (core/seam_ids_tails.mojo). No member family. Exports `mjunit_tailslast_v1` only."""
 from core.function_schema_rows_tailslast import function_schema_rows_tailslast
+from core.law_last import LastLaws
 from core.law_ranges import LAW_RANGE_LAST
 from core.law_unit_entries import tails_entry_address
 from core.member_schema_seam import schema_rows_put
 from core.native_descriptor_abi import NativeDescriptorError
 from core.seam_ids_function import SEAM_FUNCTION_SCHEMA_ROWS
 from core.seam_ids_tails import SEAM_LAW_ENTRY
+from core.special_tails_range import BlockRange
 from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_FN_ROUTE, SPLIT_OP_SEAM, split_int, split_not_here, split_put_result, split_table_at,
     split_unit_fail, split_unit_hello,
@@ -24,7 +26,7 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     """An entry's address (once per entry per process) or a function's schema row (twice per function per process)."""
     var seam = split_int(pp, np, 0)
     if seam == SEAM_LAW_ENTRY:
-        split_put_result(result, tails_entry_address[LAW_RANGE_LAST]("tailslast", split_int(pp, np, 1)))
+        split_put_result(result, tails_entry_address[LAW_RANGE_LAST, LastLaws, LastLaws, BlockRange]("tailslast", split_int(pp, np, 1)))
     elif seam == SEAM_FUNCTION_SCHEMA_ROWS:
         schema_rows_put(function_schema_rows_tailslast(split_int(pp, np, 1), split_int(pp, np, 2) != 0), aa, na)
     else:

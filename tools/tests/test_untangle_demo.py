@@ -304,7 +304,7 @@ def test_the_example_edits_are_the_architecture_files_table():
 def _example_tree(tmp_path):
     """The files the example edits read, copied from the checkout."""
     for rel in [DEMO.RIDGE_FILE, DEMO.FFT_FILE, DEMO.FAST_FILE, DEMO.FIXTURE_FILE, DEMO.LAW_CASES, DEMO.LAW_CODES,
-                DEMO.LAW_BODY, DEMO.LAW_RULES, DEMO.TEST_FILE, DEMO.TEMPLATES_FILE, DEMO.SCHEMA_FILE,
+                DEMO.LAW_BODY, DEMO.LAW_RULES, DEMO.LAW_NAMES, DEMO.LAW_MOMENTS, *{row[0] for row in DEMO.LAW_LISTS}, DEMO.TEST_FILE, DEMO.TEMPLATES_FILE, DEMO.SCHEMA_FILE,
                 DEMO.ABI_TOPIC, DEMO.BODY_FILE, DEMO.READS_FILE, DEMO.GUARD_FILE, DEMO.HOST_DOOR_FILE,
                 "tools/ops/adapter_templates/__init__.py"] + [rel % DEMO.LAW for rel in DEMO.LAW_SCHEMAS]:
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -334,8 +334,8 @@ def _changed(tree):
     ("door_body", [DEMO.HOST_DOOR_FILE]),
     ("fixture", [DEMO.FIXTURE_FILE]),
     ("verify_test", [DEMO.NEW_TEST_FILE]),
-    ("distribution", [DEMO.LAW_CODES, DEMO.LAW_BODY, DEMO.LAW_RULES, DEMO.NEW_LAW_CASES]
-     + [rel % DEMO.NEW_LAW for rel in DEMO.LAW_SCHEMAS]),
+    ("distribution", [DEMO.LAW_CODES, DEMO.LAW_BODY, DEMO.LAW_RULES, DEMO.NEW_LAW_CASES, DEMO.LAW_NAMES, DEMO.LAW_MOMENTS]
+     + sorted({row[0] for row in DEMO.LAW_LISTS}) + [rel % DEMO.NEW_LAW for rel in DEMO.LAW_SCHEMAS]),
     ("language", [DEMO.TEMPLATE_FILE, DEMO.TEMPLATES_FILE, "untangledemo/package.txt"])])
 def test_an_example_edit_changes_its_own_files_only(tmp_path, name, files):
     # each edit still finds its place in this checkout (an anchor that moved fails here, before the merge check)
@@ -529,10 +529,11 @@ def test_a_count_of_every_group_there_is_is_no_ceiling_that_a_new_group_raises(t
 
 
 #: a clean copy's facts with everything in it that the example edits must move
-CLEAN = _facts({u: u for u in ("front", "linear", "signal", "distsmore", "statfit", "prep", "prepfn", "prepsel", "kernel")},
-               {u: u for u in ("linear", "nnsession", "distsmore", "statfit", "signal", "trees")},
+CLEAN = _facts({u: u for u in ("front", "linear", "signal", "tailslast", "distslast", "laws", "statfit", "prep", "prepfn",
+                               "prepsel", "kernel")},
+               {u: u for u in ("linear", "nnsession", "tailslast", "distslast", "statfit", "signal", "trees")},
                reads={"signal": [DEMO.FIXTURE, "shared"], "trees": ["shared"]},
-               tests={u + ": t": u for u in ("linear", "nnsession", "distsmore", "statfit", "signal", "trees")},
+               tests={u + ": t": u for u in ("linear", "nnsession", "tailslast", "distslast", "statfit", "signal", "trees")},
                readers=["signal: t"])
 
 
@@ -563,8 +564,8 @@ def test_an_edit_that_leaves_a_key_still_which_it_must_move_is_said():
                    "HEALTH schema: KEY MISSES: the library linear keeps its key",
                    "HEALTH schema: KEY MISSES: the group linear keeps its key"],
         "distribution": ["HEALTH distribution: KEY MISSES: the library %s keeps its key" % u
-                         for u in ("front", "distsmore", "statfit")]
-        + ["HEALTH distribution: KEY MISSES: the group %s keeps its key" % u for u in ("distsmore", "statfit")],
+                         for u in ("front", "tailslast", "distslast", "laws", "statfit")]
+        + ["HEALTH distribution: KEY MISSES: the group %s keeps its key" % u for u in ("tailslast", "distslast", "statfit")],
         "fft_rule": ["HEALTH fft_rule: KEY MISSES: the library signal keeps its key",
                      "HEALTH fft_rule: KEY MISSES: the group nnsession keeps its key",
                      "HEALTH fft_rule: KEY MISSES: the group signal keeps its key"],
@@ -589,7 +590,8 @@ def test_the_edited_files_are_in_the_closures_of_the_units_they_must_move():
     import capi_split   # (the module by its own name, as the tools import it: its workers are sent functions by that name,
     #                      and SPLIT, loaded under no name, is another object)
     src = ROOT / "src"
-    roots = [(u, "capi/split/unit_%s.mojo" % u) for u in ("linear", "signal", "distsmore", "statfit")]
+    later = ("tailslast", "distslast", "laws", "statfit")
+    roots = [(u, "capi/split/unit_%s.mojo" % u) for u in ("linear", "signal", *later)]
     reached = {name: {p.relative_to(src).as_posix() for p in order}
                for name, (order, _missing) in capi_split.closures(src, roots, 2).items()}
     for unit, rel in (("linear", DEMO.RIDGE_FILE), ("linear", DEMO.FAST_FILE), ("signal", DEMO.FFT_FILE)):
@@ -599,9 +601,14 @@ def test_the_edited_files_are_in_the_closures_of_the_units_they_must_move():
         text = (src / "autograd" / (engine + ".mojo")).read_text()
         for rel in (DEMO.LAW_RULES, DEMO.FFT_FILE):
             assert "\nfrom %s import" % rel[len("src/"):-len(".mojo")].replace("/", ".") not in text, (engine, rel)
-    for unit in ("distsmore", "statfit"):   # the added law's rows go where the copied one's are
+    # THE ADDED LAW (lane w1434): its name, its code and its body stand where the units of the last group's laws read them, and its
+    # schema rows go where those laws' are (ksone's, a law of that group)
+    for unit in later:
+        for rel in (DEMO.LAW_NAMES, DEMO.LAW_CODES, DEMO.LAW_BODY):
+            assert rel[len("src/"):] in reached[unit], (unit, rel)
+    for unit in ("tailslast", "distslast", "statfit"):
         rows = "core/function_schema_rows_%s.mojo" % unit
-        assert rows in reached[unit] and DEMO.LAW in (src / rows).read_text(), unit
+        assert rows in reached[unit] and "ksone" in (src / rows).read_text(), unit
     assert SPLIT.identical_key_skip(src, "fast", []) == frozenset()   # a fast library's key holds it: its edit rebuilds that
     # and an edit of each is another code digest (tools/ops/mojo_code.py), so the key that holds the file moves
     import mojo_code
@@ -643,7 +650,7 @@ def test_the_record_round_trips_and_the_command_writes_and_checks(tmp_path, monk
     assert DEMO.read_health(record) == {
         "ridge": dict(zero, libraries=1, groups=1, tests=1),
         "schema": dict(zero, libraries=2, libraries_unrelated=1, groups=1, tests=1),
-        "distribution": dict(zero, libraries=3, groups=2, tests=2),
+        "distribution": dict(zero, libraries=5, groups=3, tests=3),
         # (lane w1119: the rule is compiled by its family's unit alone, and the sessions that differentiate by it run again)
         "fft_rule": dict(zero, libraries=1, groups=2, groups_unrelated=1, tests=2, tests_unrelated=1),
         "verify_test": dict(zero, groups=1, tests=1),

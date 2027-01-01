@@ -34,7 +34,7 @@ from autograd.tape import Tape, Tensor
 from autograd.rankn_api import rn_shape
 from autograd.projected_lstm import projected_lstm, projected_lstm_check_lengths
 from autograd.model_blocks import ModelRules, block_recurrent
-from autograd.model import LOSS_CROSS_ENTROPY, LOSS_MSE, OUT_ARGMAX, OUT_RAW, TARGET_CODES, TARGET_DENSE
+from autograd.model_description import LOSS_CROSS_ENTROPY, LOSS_MSE, OUT_ARGMAX, OUT_RAW, TARGET_CODES, TARGET_DENSE
 from checks.native_tests.sequence_port_common import normal, u01
 from checks.native_tests.training_sequential_common import SeqModel, codes_as_words, L_DROPOUT, L_FLATTEN, L_LINEAR
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD

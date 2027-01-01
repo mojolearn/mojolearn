@@ -454,7 +454,8 @@ def bd_shared_row(w: BW, rest: BW, j: Int) -> D64:
 @always_inline
 def bd_linear_back[FORM: Int](i: Int, a: QuadArgs, w: BW, own: BW):
     """BC_LINEAR_BACK. Of the gradients at i0 in round i's K numbers of BC_LINEAR those in its context, to i1 + i d, and in its arms' features, to
-    i2 + i K s. With e = alpha q / s of a bound and alpha e0 of a draw, m = V0' e, and c = alpha / s of a bound and alpha e_a / |w| of a draw: a number's
+    i2 + i K s. FORM 3: of an arm without features of its own the gradients at i0 are in its mean and those at i3 in alpha |w|, the two numbers of a
+    Thompson sampler's law (bandits/thompson_cells.mojo). With e = alpha q / s of a bound and alpha e0 of a draw, m = V0' e, and c = alpha / s of a bound and alpha e_a / |w| of a draw: a number's
     slope in z is beta + m, and in x theta + V_a' (c w - C_a m). Where s or |w| is 0 its part is 0. `own`: 2 d + 2 s words."""
     var k = fw(w, F_K)
     var d = fw(w, F_D)
@@ -472,7 +473,9 @@ def bd_linear_back[FORM: Int](i: Int, a: QuadArgs, w: BW, own: BW):
         var g = w[unsafe_offset=a.i0 + i * k + arm]
         var to_z = w.unsafe_offset(a.i2 + (i * k + arm) * s)
         var theta = w.unsafe_offset(fw(w, F_AT) + arm * d)
-        comptime if FORM != 0:
+        comptime if FORM == 3:
+            bd_width_slopes[1, False](w, i, arm, white, rest, back, into, back)
+        elif FORM != 0:
             bd_width_slopes[FORM, False](w, i, arm, white, rest, back, into, back)
         else:
             for j in range(s):  # the arm's own features
@@ -480,7 +483,12 @@ def bd_linear_back[FORM: Int](i: Int, a: QuadArgs, w: BW, own: BW):
         var inverse = inverses.unsafe_offset(arm * d * d)
         for p in range(d):
             var slope = theta[unsafe_offset=p]
-            comptime if FORM != 0:
+            comptime if FORM == 3:
+                var turned = D64_ZERO
+                for q in range(p, d):  # V_a's column
+                    turned = dfma(inverse[unsafe_offset=q * d + p], into[unsafe_offset=q], turned)
+                to_x[unsafe_offset=p] = dfma(w[unsafe_offset=a.i3 + i * k + arm], turned, to_x[unsafe_offset=p])
+            elif FORM != 0:
                 for q in range(p, d):  # V_a's column
                     slope = dfma(inverse[unsafe_offset=q * d + p], into[unsafe_offset=q], slope)
             to_x[unsafe_offset=p] = dfma(g, slope, to_x[unsafe_offset=p])

@@ -30,7 +30,8 @@ THE LAW (its words, first axis):
 The structure (the counts and the codes) is one for the whole law, whatever its shape: the host reads it from the first
 parameter. Host side only, once per call; no state."""
 from core.d64_words import dv
-from core.law_codes import dist_discrete, dist_fourth, ST_DIST_COUNT, ST_POISSON_BINOM
+from core.law_codes import ST_DIST_ROOM, ST_POISSON_BINOM
+from core.law_kinds import dist_discrete, dist_fourth
 
 #: the first word of a law
 comptime DL_MAGIC = 805
@@ -187,7 +188,8 @@ def law_parse(where: String, words: List[UInt64], var shape: List[Int], count: I
         var ops = _count_word(words, at + CW_OPS, len(words))
         var corners = _count_word(words, at + CW_CORNERS, len(words))
         var load = _count_word(words, at + CW_LOAD, len(words))
-        if base < 0 or (base >= ST_DIST_COUNT and base < DL_HIST) or ops < 0 or corners < 2 or load < 0:
+        # (a number inside the codes' room that no law has is refused by the run, whose loops hold the laws: lane w1434)
+        if base < 0 or (base >= ST_DIST_ROOM and base < DL_HIST) or ops < 0 or corners < 2 or load < 0:
             raise Error(wrong)
         # (a base law holds no table: one word where it has a fourth shape parameter, else none; poisson_binom, whose
         # parameter is a list, is no base of a law: make_distribution refuses it, as SciPy's)

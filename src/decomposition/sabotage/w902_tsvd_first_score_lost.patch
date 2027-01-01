@@ -3,7 +3,7 @@ diff --git a/decomposition/decomposition_member.mojo b/decomposition/decompositi
 +++ b/decomposition/decomposition_member.mojo
 @@ -116,2 +116,3 @@
  from core.fold_x_word import fold_x_slot, fold_x_word
-+from core.member_device_io import member_handoff_home, member_handoff_write_view, member_word_view
++from core.io.io_core import member_handoff_home, member_handoff_write_view, member_word_view
  from core.prep_entry_table import xp_transport_call
 @@ -1139,3 +1140,9 @@
          var status = TSVDNativeDriver(call[].route.entry.call).query(request)

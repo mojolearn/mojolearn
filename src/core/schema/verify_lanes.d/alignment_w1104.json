@@ -113,7 +113,7 @@
              {"make": "Flatten", "refusal": "Flatten: start_dim must be 1", "values": [{"key": "start_dim", "kind": "int", "integer": 2}]},
              {"make": "Softplus", "as": "$plus", "values": [{"key": "beta", "kind": "int", "integer": 1}, {"key": "threshold", "kind": "int", "integer": 20}]},
              {"make": "Softplus", "refusal": "Softplus: beta must be 1", "values": [{"key": "beta", "kind": "float", "number": 2.0}]},
-             {"make": "LazyConv3d", "refusal": "LazyConv3d: padding_mode must be 'zeros'", "values": [{"key": "out_channels", "kind": "int", "integer": 1}, {"key": "kernel_size", "kind": "int", "integer": 1}, {"key": "padding_mode", "kind": "str", "text": "reflect"}]},
+             {"make": "LazyConvTranspose3d", "refusal": "LazyConvTranspose3d: padding_mode must be 'zeros'", "values": [{"key": "out_channels", "kind": "int", "integer": 1}, {"key": "kernel_size", "kind": "int", "integer": 1}, {"key": "padding_mode", "kind": "str", "text": "reflect"}]},
              {"make": "MaxPool2d", "refusal": "MaxPool2d: return_indices=True is refused", "values": [{"key": "kernel_size", "kind": "int", "integer": 2}, {"key": "return_indices", "kind": "bool", "integer": 1}]},
              {"make": "Conv2d", "refusal": "Conv2d: dtype= is refused", "values": [{"key": "in_channels", "kind": "int", "integer": 1}, {"key": "out_channels", "kind": "int", "integer": 1}, {"key": "kernel_size", "kind": "int", "integer": 1}, {"key": "dtype", "kind": "str", "text": "float64"}]},
              {"make": "Adam", "as": "$adam", "values": [{"key": "foreach", "kind": "None"}, {"key": "capturable", "kind": "bool", "integer": 0}]},

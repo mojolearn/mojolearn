@@ -1,7 +1,7 @@
 diff --git a/x_decomp/lu_stack.mojo b/x_decomp/lu_stack.mojo
 --- a/x_decomp/lu_stack.mojo
 +++ b/x_decomp/lu_stack.mojo
-@@ -643,7 +643,7 @@
+@@ -826,6 +826,6 @@
                                                grid_dim=s.items * s.nrhs, block_dim=LUS_BLOCK)
          var rows = n - hi if forward else lo
          var owed = s.items * rows * s.nrhs
@@ -9,4 +9,3 @@ diff --git a/x_decomp/lu_stack.mojo b/x_decomp/lu_stack.mojo
 +        if owed < 0:  # SABOTAGE (w1421-stack-feed-skipped): no block of rows feeds the next
              ctx.enqueue_function[lus_feed_kernel](f, maps, x, Int64(s.f_at), Int64(n), Int64(s.nrhs), Int64(tri), Int64(lo),
                                                    Int64(hi), Int64(rows), Int64(owed), grid_dim=_grid(owed), block_dim=LUR_TPB)
-

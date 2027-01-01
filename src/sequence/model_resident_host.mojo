@@ -35,7 +35,8 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from sequence.ops import FP
 from sequence.exec import HostExec
 from autograd.model_descriptor import NativeModelRequest
-from autograd.model import parse_model, model_half_params_build
+from autograd.model import model_half_params_build
+from autograd.model_description import parse_model
 from autograd.model_execution import model_float_words
 from sequence.perf3_seq_resident_words import SEQ_RESIDENT_HALF_KEY
 

@@ -118,7 +118,9 @@ from x_decomp.matrix_norm_run import (
 )
 from x_decomp.chol_told import chol_told_solve
 from x_decomp.lu_told import lu_told_solve
-from x_decomp.lu_stack import lus_solve, lus_takes
+from x_decomp.lu_stack import lus_solve, lus_takes, lus_takes_pos
+from max.gpu.host import DeviceBuffer
+from x_decomp.shared_sides import sides_joined, sides_joined_there, sides_parted, sides_parted_there, sides_room, systems_by_matrix
 from x_decomp.part_cell import PART_WHOLE, part_source
 from x_decomp.norm_cell import NORM_MAXABS
 # lane w729: linalg.lu of a rectangular matrix, on this library's column
@@ -895,19 +897,43 @@ def _solve(a: _IntP, q: _IntP) raises -> Int:
     var part = _part_of(assume, lower)
     var infos = List[Int](length=items, fill=0)
     var rconds = List[Float64](length=items, fill=1.0)
-    if assume != _ASSUME_POS and lus_takes(items, n):
+    if _stack_takes(assume, items, n):
         lus_solve(a[unsafe_offset=_A_IN0], False, a[unsafe_offset=_A_IN1], False, Int(x_at), False, _item_indices(out_batch, a_batch),
-                  _item_indices(out_batch, b_batch), n, nrhs, part, transposed, False, infos, rconds)
+                  _item_indices(out_batch, b_batch), n, nrhs, part, transposed, False, infos, rconds, assume == _ASSUME_POS)
     else:
         var scratch = List[Float32](length=cells if part != PART_WHOLE else 1, fill=Float32(0))
         var scratch_at = Int(scratch.unsafe_ptr())
-        for m in range(items):  # driver-loop: over the broadcast stack's matrices (each solve is parallel in its table)
-            var src = a[unsafe_offset=_A_IN0] + _item_index(m, out_batch, a_batch) * cells * 4
-            var rhs = a[unsafe_offset=_A_IN1] + _item_index(m, out_batch, b_batch) * per * 4
+        var a_of = _item_indices(out_batch, a_batch)
+        var b_of = _item_indices(out_batch, b_batch)
+        var shared = systems_by_matrix(a_of)
+        for g in range(len(shared)):  # driver-loop: over the stack's different matrices (each solve is parallel in its table)
+            var first = shared[g][0]
+            var count = len(shared[g])
+            var src = a[unsafe_offset=_A_IN0] + a_of[first] * cells * 4
             if part != PART_WHOLE:
                 _part_words(src, _F32P(unsafe_from_address=scratch_at), n, part)
                 src = scratch_at
-            infos[m] = _solve_item(a, q, src, n, rhs, nrhs, assume, transposed, x_at.unsafe_offset(m * per), True, rconds[m])
+            if count == 1:
+                infos[first] = _solve_item(a, q, src, n, a[unsafe_offset=_A_IN1] + b_of[first] * per * 4, nrhs, assume, transposed,
+                                           x_at.unsafe_offset(first * per), True, rconds[first])
+                continue
+            # one matrix of several systems: factored once, its right-hand sides side by side (x_decomp/shared_sides.mojo)
+            var places = List[Int](capacity=count)
+            for k in range(count):  # small-loop(the matrix's systems)
+                places.append(b_of[shared[g][k]])
+            var beside = List[Float32](unsafe_uninit_length=2 * count * per)
+            var beside_at = Int(beside.unsafe_ptr())
+            var answers_at = beside_at + 4 * count * per
+            sides_joined(a[unsafe_offset=_A_IN1], places, n, nrhs, beside_at)
+            var rcond = 1.0
+            var info = _solve_item(a, q, src, n, beside_at, count * nrhs, assume, transposed, _F32P(unsafe_from_address=answers_at), True,
+                                   rcond)
+            if info == 0:
+                sides_parted(answers_at, shared[g], n, nrhs, Int(x_at))
+            _ = len(beside)  # written and read through its address above
+            for k in range(count):  # small-loop(the matrix's systems)
+                infos[shared[g][k]] = info
+                rconds[shared[g][k]] = rcond
         _ = len(scratch)  # read through its address above
     var singular_slices = String("")
     var told = List[String]()  # (the ill-conditioned matrices: `ill_conditioned_told`)
@@ -921,6 +947,19 @@ def _solve(a: _IntP, q: _IntP) raises -> Int:
     fields.append(_shaped(String("x"), MEMBER_F32, out_shape, x_words^))
     ill_conditioned_notice(fields, told)
     return result_mint(-1, fields^)
+
+
+def _stack_takes(assume: Int, items: Int, n: Int) -> Bool:
+    """Whether a stack's systems are solved at once (x_decomp/lu_stack.mojo, WHEN); the same words either way. Once per call."""
+    return lus_takes_pos(items, n) if assume == _ASSUME_POS else lus_takes(items, n)
+
+
+def _pos_refused(infos: List[Int]) raises:
+    """linalg.inv's refusal of the first matrix of the stack that is not positive definite, in cho_factor's words
+    (scipy.linalg.cholesky)."""
+    for item in range(len(infos)):  # small-loop(the stack's matrices)
+        if infos[item] != 0:
+            raise Error("LinAlgError: " + String(infos[item]) + "-th leading minor of the array is not positive definite")
 
 
 def _part_of(assume: Int, lower: Bool) -> Int:
@@ -1643,9 +1682,12 @@ def _inv(a: _IntP, q: _IntP) raises -> Int:
         var part = _part_of(assume, lower)
         var infos = List[Int](length=items, fill=0)
         var rconds = List[Float64](length=items, fill=1.0)
-        if assume != _ASSUME_POS and lus_takes(items, n):
+        if _stack_takes(assume, items, n):
             var each = _counted(items)
-            lus_solve(a[unsafe_offset=_A_IN0], False, 0, False, Int(out_at), False, each, each, n, n, part, False, True, infos, rconds)
+            lus_solve(a[unsafe_offset=_A_IN0], False, 0, False, Int(out_at), False, each, each, n, n, part, False, True, infos, rconds,
+                      assume == _ASSUME_POS)
+            if assume == _ASSUME_POS:
+                _pos_refused(infos)
         else:
             var identity = _identity_words(n)
             var copy = List[Float32](length=cells if part != PART_WHOLE else 1, fill=Float32(0))
@@ -1657,9 +1699,7 @@ def _inv(a: _IntP, q: _IntP) raises -> Int:
                 # (the matrix that is inverted is the part that was read, not a: its factor tells its condition)
                 infos[item] = _solve_item(a, q, src, n, Int(identity.unsafe_ptr()), n, assume, False, out_at.unsafe_offset(item * cells), True, rconds[item], True)
                 if infos[item] != 0 and assume == _ASSUME_POS:
-                    # cho_factor's words (scipy.linalg.cholesky): the factor needs a positive-definite matrix
-                    raise Error("LinAlgError: " + String(infos[item])
-                                + "-th leading minor of the array is not positive definite")
+                    _pos_refused(infos)
             _ = len(identity)  # read through their addresses above
             _ = len(copy)
         var singular_slices = String("")
@@ -2254,35 +2294,72 @@ def _solve_lent(
     else:
         var cols = total if a_scalar else nrhs
         var singular = String("")
-        var at_once = not a_scalar and assume != _ASSUME_POS and lus_takes(items, n)
+        var at_once = not a_scalar and _stack_takes(assume, items, n)
         if at_once:
             var infos = List[Int](length=items, fill=0)
             var rconds = List[Float64](length=items, fill=1.0)
             lus_solve(a[unsafe_offset=_A_IN0], call.lies(0), a[unsafe_offset=_A_IN1], call.lies(1), x_at, True,
                       _item_indices(out_batch, a_batch), _item_indices(out_batch, b_batch), n, nrhs, _part_of(assume, lower), transposed,
-                      False, infos, rconds)
+                      False, infos, rconds, assume == _ASSUME_POS)
             for m in range(items):  # small-loop(the stack's systems)
                 if infos[m] != 0:
                     _slice_listed(singular, m)
                 else:
                     ill_conditioned_told(told, m, rconds[m])
-        for m in range(0 if at_once else (1 if a_scalar else items)):  # driver-loop: over the broadcast stack's matrices (each solve is parallel)
+        var a_of = List[Int](length=1, fill=0) if a_scalar else _item_indices(out_batch, a_batch)
+        var b_of = List[Int](length=1, fill=0) if a_scalar else _item_indices(out_batch, b_batch)
+        var shared = List[List[Int]]() if at_once else systems_by_matrix(a_of)
+        var each = List[Int](length=len(a_of), fill=0)  # by system: the singular diagonal's number, and the condition number
+        var rcond_of = List[Float64](length=len(a_of), fill=1.0)
+        for g in range(len(shared)):  # driver-loop: over the stack's different matrices (each solve is parallel)
+            var count = len(shared[g])
+            var first = shared[g][0]
+            var per = n * cols
+            # (one matrix of several systems: factored once, its right-hand sides side by side, x_decomp/shared_sides.mojo)
+            var beside_host = List[Float32]()
+            var beside = List[DeviceBuffer[DType.float32]]()
+            if count > 1:
+                var places = List[Int](capacity=count)
+                for k in range(count):  # small-loop(the matrix's systems)
+                    places.append(b_of[shared[g][k]])
+                beside.append(sides_room(count * per))  # (the right-hand sides where they lie there, then the answers)
+                if call.lies(1):
+                    sides_joined_there(a[unsafe_offset=_A_IN1], places, n, cols, beside[0])
+                else:
+                    beside_host = List[Float32](unsafe_uninit_length=count * per)
+                    sides_joined(a[unsafe_offset=_A_IN1], places, n, cols, Int(beside_host.unsafe_ptr()))
             var kit = _kit(a, q)
             try:
-                var am = _lent_matrix(call, kit, a, 0, 0 if a_scalar else _item_index(m, out_batch, a_batch), n, n)
-                var bm = _lent_matrix(call, kit, a, 1, 0 if a_scalar else _item_index(m, out_batch, b_batch), n, cols)
+                var am = _lent_matrix(call, kit, a, 0, a_of[first], n, n)
+                var bm: Int
+                if count == 1:
+                    bm = _lent_matrix(call, kit, a, 1, b_of[first], n, cols)
+                elif call.lies(1):
+                    bm = _matrix_there(kit, Int(beside[0].unsafe_ptr()), n, count * cols, True)
+                else:
+                    bm = _matrix_there(kit, Int(beside_host.unsafe_ptr()), n, count * cols, False)
                 var info = 0
                 var rcond = 1.0
                 var reads = _ASSUME_NONE if a_scalar else assume
                 var whole = _lent_part(kit, am, reads, lower)
                 var x = _lent_solve(kit, a, whole, bm, reads, transposed and not a_scalar, not a_scalar, info, rcond)
-                if info != 0:
-                    _slice_listed(singular, m)
-                else:
-                    kit.land(x, x_at + m * n * cols * 4)
-                    ill_conditioned_told(told, m, rcond)
+                if info == 0 and count == 1:
+                    kit.land(x, x_at + first * per * 4)
+                elif info == 0:
+                    kit.land(x, Int(beside[0].unsafe_ptr()))
+                    sides_parted_there(beside[0], shared[g], n, cols, x_at)
+                for k in range(count):  # small-loop(the matrix's systems)
+                    each[shared[g][k]] = info
+                    rcond_of[shared[g][k]] = rcond
             finally:
                 kit.close()
+            _ = len(beside_host)  # read by the kit's upload
+            _ = len(beside)
+        for m in range(0 if at_once else len(a_of)):  # small-loop(the stack's systems, named in their order)
+            if each[m] != 0:
+                _slice_listed(singular, m)
+            else:
+                ill_conditioned_told(told, m, rcond_of[m])
         if singular.byte_length() > 0:
             if a_scalar:
                 raise Error("LinAlgError: A singular matrix detected.")
@@ -2302,12 +2379,14 @@ def _inv_lent(
     var told = List[String]()
     if not finite:
         lent_fill(out_at, count, bitcast[DType.float32](UInt32(0x7FC00000)))
-    elif assume != _ASSUME_POS and lus_takes(items, n):
+    elif _stack_takes(assume, items, n):
         var infos = List[Int](length=items, fill=0)
         var rconds = List[Float64](length=items, fill=1.0)
         var each = _counted(items)
         lus_solve(a[unsafe_offset=_A_IN0], call.lies(0), 0, False, out_at, True, each, each, n, n, _part_of(assume, lower), False, True, infos,
-                  rconds)
+                  rconds, assume == _ASSUME_POS)
+        if assume == _ASSUME_POS:
+            _pos_refused(infos)
         var singular = String("")
         for item in range(items):  # small-loop(the stack's matrices)
             if infos[item] != 0:

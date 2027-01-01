@@ -6,6 +6,8 @@ fitting of Kiers, ten Berge and Bro (1999), a sweep is
 
   P_i = U V' of the singular value decomposition U S V' of X_i C diag(a_i) B', the orthonormal columns nearest to it
   n_inner sweeps of alternating least squares (cp.mojo `cp_swept`) on the tensor of the slices P_i' X_i, (I, R, K)
+      (a factor A or C that nn_modes names by nonnegative least squares, cp.mojo CP_HALS; B stands behind the turns P_i, which decide its
+      signs, and can not be held)
   with linesearch, after every second sweep from CP_LINE_FROM on, `_ahead`: cp.mojo's `CpAhead`, taken where the slices are nearer with
   projections turned to the factors there. (With the P_i as they stand the sweeps inside have all but found the nearest factors.)
 
@@ -27,10 +29,10 @@ from tensordec.cp import (
     cp_lent, cp_swept, cp_words,
 )
 from tensordec.steps import (
-    TnArray, tn_apart_squared, tn_column_lengths, tn_first, tn_laid, tn_over, tn_refused, tn_room, tn_rows, tn_signed,
+    TN_SYMEIG, TnArray, tn_apart_squared, tn_column_lengths, tn_eigen_last, tn_laid, tn_over, tn_refused, tn_right, tn_room, tn_rows,
 )
 from x_decomp.cells import OP_SQ, OP_SQRT
-from x_decomp.linalg_ops_kit_run import LinKit, OP_ADD, OP_MUL, OP_SELECT
+from x_decomp.linalg_ops_kit_run import LinKit, OP_ABS, OP_ADD, OP_MUL, OP_SELECT
 
 #: the sweeps between two looks at the error
 comptime S2_LOOK = 8
@@ -48,7 +50,7 @@ struct S2Made(Movable):
 
 def _start(mut kit: LinKit, slices: List[Int], count: Int, wide: Int, mode: Int, ask: CpAsk) raises -> Int:
     """Factor `mode` before the first sweep: uniform numbers, or ('svd') ones for A, the identity for B and for C the leading right
-    singular vectors of the slices one above the other, from the sum of their Gram matrices."""
+    singular vectors of the slices one above the other, from the sum of their Gram matrices, found as `svd` says."""
     if len(ask.given) > 0:
         return ask.given[mode].on(kit, ask.given[mode].dims[0], ask.rank)
     if ask.start == CP_RANDOM:
@@ -62,13 +64,10 @@ def _start(mut kit: LinKit, slices: List[Int], count: Int, wide: Int, mode: Int,
     for i in range(count):  # driver-loop: over the slices
         var own = kit.mm(slices[i], slices[i], ta=True)
         square = own if square < 0 else kit.ew(OP_ADD, square, own)
-    var u = 0
-    var s = 0
-    var vt = 0
-    _svd_own(kit, square, wide, wide, u, s, vt)
-    var some = tn_first(kit, u, min(ask.rank, wide))
-    var made = tn_signed(kit, some)
-    return cp_filled_up(kit, made, mode, ask)
+    var k = min(ask.rank, wide)
+    var made = tn_eigen_last(kit, square, k) if ask.svd == TN_SYMEIG else tn_right(kit, square, k, ask.svd, ask.seed, mode)
+    made = cp_filled_up(kit, made, mode, ask)
+    return kit.ew(OP_ABS, made) if ask.nonnegative(mode) else made
 
 
 def _sides(mut kit: LinKit, factors: List[Int], lengths: Int, index: Int, i: Int) raises -> Int:
@@ -101,9 +100,9 @@ def _far(mut kit: LinKit, slices: List[Int], turns: List[Int], factors: List[Int
 
 
 def _ahead(mut kit: LinKit, mut held: CpSweep, mut turns: List[Int], before: List[Int], before_lengths: Int, slices: List[Int],
-           index: Int, sweep: Int) raises:
+           index: Int, sweep: Int, ask: CpAsk) raises:
     """`held` and the projections go on along the factors' way if the slices are nearer there (module note)."""
-    var ahead = CpAhead(kit, held, before, before_lengths, sweep)
+    var ahead = CpAhead(kit, held, before, before_lengths, sweep, ask)
     var there_turns = List[Int]()
     for i in range(len(slices)):  # driver-loop: over the slices
         var side = _sides(kit, ahead.factors, ahead.lengths, index, i)
@@ -186,7 +185,7 @@ def s2_fit(a: MxIntPtr, x: List[TnArray], ask: CpAsk, n_inner: Int) raises -> S2
                     for _ in range(n_inner):  # driver-loop: over the sweeps inside one
                         cp_swept(kit, held, small, dims, ask)
                     if goes_on:
-                        _ahead(kit, held, turns, before, before_lengths, here, index, sweep)
+                        _ahead(kit, held, turns, before, before_lengths, here, index, sweep, ask)
                     if ask.want_errors or t >= sweeps - 2:
                         var apart = _far(kit, here, turns, held.factors, held.lengths, index)
                         gaps.append(kit.ew(OP_SQRT, apart))
