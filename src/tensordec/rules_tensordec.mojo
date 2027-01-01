@@ -819,7 +819,8 @@ def _nonnegative(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var apart = s.p.sub(x, model)
     goal = s.p.scale(s.p.add(goal, s.total(s.p.mul(apart, apart))), Float32(0.5))
     var by: List[Int] = [free]
-    var slope = rule_pull(s, goal, s.p.full([1], Float32(1)), by)[0]
+    var one = s.p.full([1], Float32(1))
+    var slope = rule_pull(s, goal, one, by)[0]
     var system = implicit_hessian(s, slope, free, 1, size, -1, -1)
     # the zeros stay: their rows and columns are the identity's
     var on = s.hold(s.p.compare(RULE_GT, free, s.p.number(free, Float32(0))))
