@@ -7085,7 +7085,14 @@ integrate.system_compile	->y_scale	shape	[n]	equations/equations_entry.mojo	fiel
 integrate.system_compile	->args_scale	shape	[p]	equations/equations_entry.mojo	fields.append(_doubles("args_scale", _scaled(s, c.args, scales, 3)))
 integrate.system_compile	->observed_scale	shape	[o]	equations/equations_entry.mojo	fields.append(_doubles("observed_scale", _scaled(s, c.observed, scales, 3)))
 integrate.system_compile	->mass	shape	[n,n] or [0,0]	equations/equations_entry.mojo	fields.append(_singles("mass", mass, sides))
-integrate.system_compile	->jac_sparsity	shape	[n,n]	equations/equations_entry.mojo	fields.append(_singles("jac_sparsity", c.pattern(s.pool, len(s.symbols)), [n, n]))
+integrate.system_jac_sparsity	->shape	shape	[2]	equations/equations_entry.mojo	fields.append(_wholes("shape", [n, n], 1))
+integrate.system_jac_sparsity	->nnz	shape	[]	equations/equations_entry.mojo	fields.append(_wholes("nnz", [nnz], 0))
+integrate.system_jac_sparsity	->data	shape	[stored]	equations/equations_entry.mojo	fields.append(_singles("data", List[Float32](length=nnz, fill=Float32(1)), [nnz]))
+integrate.system_jac_sparsity	->indices	shape	[stored]	equations/equations_entry.mojo	f5_field("indices", MEMBER_I32, [nnz], False)
+integrate.system_jac_sparsity	->indptr	shape	[n + 1]	equations/equations_entry.mojo	f5_field("indptr", MEMBER_I32, [n + 1], False)
+integrate.system_jac_sparsity	->row	undecided	none: the matrix is csr, which has no such array	core/schema/functions/integrate_equations.json	Not of a csr matrix.
+integrate.system_jac_sparsity	->col	undecided	none: the matrix is csr, which has no such array	core/schema/functions/integrate_equations.json	Not of a csr matrix.
+integrate.system_jac_sparsity	->offsets	undecided	none: the matrix is csr, which has no such array	core/schema/functions/integrate_equations.json	Not of a csr matrix.
 integrate.system_program	->int_words	shape	[words]	usermodel/record_save.mojo	f5_field("int_words", MEMBER_I64, List[Int](length=1, fill=len(record.ints)), False)
 integrate.system_program	->float_words	shape	[floats]	usermodel/record_save.mojo	f5_field("float_words", MEMBER_F32, List[Int](length=1, fill=len(record.floats)), False)
 integrate.system_program	->parameters	shape	[parameters]	usermodel/record_save.mojo	f5_field("parameters", MEMBER_F32, List[Int](length=1, fill=len(record.params)), False)

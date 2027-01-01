@@ -1,8 +1,8 @@
 diff --git a/equations/compiled.mojo b/equations/compiled.mojo
 --- a/equations/compiled.mojo
 +++ b/equations/compiled.mojo
-@@ -533,3 +533,3 @@
+@@ -621,3 +621,3 @@
      except problem:
 -        wrong = "\nunits: " + String(problem)
-+        wrong = "\nunits: " + String(len(String(problem)))  # SABOTAGE (s13-describe-units-lost)
++        wrong = "\nunits: " + String(String(problem).byte_length())  # SABOTAGE (s13-describe-units-lost)
      return said + wrong

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""A PROGRAM THAT A FUNCTION OF THE LIBRARY WRITES, ANSWERED AND SAVED (sindy.model_program, lane w1292; pde.method_of_lines, lane S9): the three
-arrays mojolearn.optimize.UserObjective takes, and the file Program.save writes. Host, once a call; no state."""
+"""A PROGRAM THAT A FUNCTION OF THE LIBRARY WRITES, ANSWERED AND SAVED (sindy.model_program, lane w1292; pde.method_of_lines, lane S9;
+integrate.universal_program, lane S8; integrate.system_program, lane S13): the three arrays mojolearn.optimize.UserObjective takes, and the file Program.save writes. Host, once a call; no state."""
 from core.fn_f5_shared import f5_field, f5_fill, f5_mint
 from core.member_dtypes import MEMBER_F32, MEMBER_I64
 from core.result_store import ResultArray
@@ -34,7 +34,14 @@ def um_record_save(path: String, record: UmRecord) raises:
         ck.offsets.append(total)
         ck.names.append(String("p") + String(k))
         ck.buf_initialized.append(False)
-    ck.param = record.params.copy()
+    if constants == 0:  # (a file holds one tensor at least: the unused word Program.save writes for a program without parameters)
+        total = 1
+        ck.offsets.append(1)
+        ck.names.append(String("unused"))
+        ck.buf_initialized.append(False)
+        ck.param = List[Float32](length=1, fill=Float32(0))
+    else:
+        ck.param = record.params.copy()
     ck.m_state = List[Float32](length=total, fill=Float32(0))
     ck.v_state = List[Float32](length=total, fill=Float32(0))
     ck.ext_ints = record.ints.copy()

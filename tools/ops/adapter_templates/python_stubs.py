@@ -1681,7 +1681,7 @@ class Stubs:
             if m["python_symbols"] == "takes":
                 types[m["own"][0]["name"]] = "Any"
         elif m["answers"] and m["in_place"]:
-            answer ="Self" if m.get("returns") == "self" else "Varies" if m.get("returns") else "None"
+            answer = "Self" if m.get("returns") == "self" else "Varies" if m.get("returns") else "None"
         elif m["answers"]:
             answer = another
         elif m.get("wraps"):

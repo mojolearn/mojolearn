@@ -1,7 +1,7 @@
 diff --git a/equations/compiled.mojo b/equations/compiled.mojo
 --- a/equations/compiled.mojo
 +++ b/equations/compiled.mojo
-@@ -153,4 +153,4 @@
+@@ -141,4 +141,4 @@
          for k in range(n):  # small-loop(the diagonal)
 -            if self.solved[k]:
 +            if k < n:  # SABOTAGE (s13-mass-whole)

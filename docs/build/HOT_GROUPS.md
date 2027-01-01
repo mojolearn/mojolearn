@@ -943,9 +943,9 @@ under `bandits/` rebuilds bandits alone. It compiles `optimize/word_column.mojo`
 `randstreams/stream.mojo`: an edit of one of those rebuilds one library more than before.
 
 EQUATION SYSTEMS (lane S13, 2027-01-01), one unit appended: `equations`, the table `mojolearn.integrate.equations.v1` (`equations/`), no rules. An
-edit under `equations/` rebuilds equations alone. It compiles the program's passes `autograd/function_rules_build.mojo` and
-`autograd/rule_duplicates.mojo`, the record's writer `sindy/program.mojo` with `sindy/library.mojo`, and `usermodel/lower.mojo` and `packing.mojo`:
-an edit of one of those rebuilds one library more than before. The graph functions are asked of their unit by name, and no solver knows of the
+edit under `equations/` rebuilds equations alone. It compiles the program and its passes (`autograd/program.mojo`, `function_rules_build.mojo`,
+`rule_duplicates.mojo`) and `usermodel/lower.mojo`, `packing.mojo` and `record_save.mojo`: an edit of one of those rebuilds one library more than
+before, and an edit under `sindy/` none (the words of a text and of a whole number moved from `sindy/library.mojo` to `usermodel/packing.mojo`). The graph functions are asked of their unit by name, and no solver knows of the
 unit: it writes a program, which they take as any.
 
 LINPROG'S SOLVERS (lane w996 and its audit, 2026-12-28). No unit is added and no row of `tools/ops/capi_units.json`

@@ -20,8 +20,7 @@ inside the array's end and its own range (`system_read`), so what is made of an 
 from equations.expr import EX_LEAF, EX_RATE, EX_SYMBOL, EX_TIME, Pool, function_names, is_of_two
 from equations.parse import is_name_start, name_end, side_read, sides_of
 from equations.units import unit_read
-from sindy.library import pack_text
-from usermodel.packing import number_at, number_put
+from usermodel.packing import number_at, number_put, pack_text, unpack_text
 
 comptime SYSTEM_MAGIC = 0x454C5153  # "SQLE"
 comptime SY_MAGIC = 0
@@ -327,13 +326,12 @@ struct WordCut(Movable):
         return number_at[DType.uint32](self.words, self.at - 2)
 
     def text(mut self) raises -> String:
+        var at = self.at
         var count = self.whole(1 << 20)
         self.need(count)
-        var bytes = List[UInt8](capacity=count)
-        for k in range(count):  # small-loop(one name's bytes)
-            bytes.append(self.words[self.at + k].cast[DType.uint8]())
-        self.at += count
-        return String(from_utf8=Span(bytes))
+        var found = unpack_text(self.words, at)
+        self.at = at
+        return found^
 
 
 def system_read(var words: List[UInt32], where: String) raises -> System:

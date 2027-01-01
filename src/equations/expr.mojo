@@ -4,17 +4,22 @@
 usermodel/lower.mojo), a number, a symbol, the derivative of a symbol in time, or the time. A node stands behind what it is made of, and may be
 part of many. Host, once a call over a model's equations, never over data; no state.
 
-WHAT IS FOLDED WHERE A NODE IS MADE (`Pool.made`): an operation of two numbers; x + 0, x - 0, 1 x, x / 1, x ** 1, x ** 0, 0 x, 0 / x; a sign
-taken twice. The rest of a program's simplification, a repeated value computed once, is the library's own pass (equations/compiled.mojo).
+WHAT IS FOLDED WHERE A NODE IS MADE (`Pool.made`): an operation or a function of numbers, in float64, where its value is finite; x + 0, x - 0, 1 x,
+x / 1, x ** 1, x ** 0, 0 x, 0 / x; a sign taken twice. So a program holds no operation whose operands are all numbers. The rest of its
+simplification, a repeated value computed once, is the library's own pass (equations/compiled.mojo).
 
 THE LINEAR RULE (`Pool.linear`, `Pool.never_zero`). An equation 0 = r is solved for an unknown u where r = a u + b with a and b free of u, and a is
-never 0: a holds numbers and parameters alone and is not 0 at the parameters' declared values (beyond 1e-9 of the terms it is the difference of,
-so that what cancels but for rounding is 0), or its sign says so, those of the parameters being their declared values' (an exponential, 1 + x ** 2
-or m (1 + x ** 2) with m = 2). Then u = -b / a."""
+not 0. That is read from a's number, where it holds numbers alone and symbols whose number is given (beyond 1e-9 of the terms it is the difference
+of, so that what cancels but for rounding is 0), else from its sign, that of each symbol being given (an exponential, 1 + x ** 2, or m (1 + x ** 2)
+with m above 0). Which numbers and signs the parameters have is the caller's to say (equations/compiled.mojo THE PIVOTS). Then u = -b / a.
+
+FOR A DERIVATIVE OF AN EQUATION IN TIME (an index reduction): `order` gives the nodes of an expression behind what they are made of, `made` makes the
+new ones folded, `symbol` and `rate` are x and D(x), and there is no node for a second derivative: that is a new symbol's rate."""
 from std.memory import bitcast
 from core.d64_math import dcospi, dsinpi
 from core.d64_words import dexp, dlog, dpow, dsqrt64, dv, dw
 from core.float_text import schema_float_repr
+from core.special_d64 import sd_erf
 from usermodel.lower import (
     _OPS_ABS, _OPS_ADD, _OPS_COS, _OPS_DIV, _OPS_ERF, _OPS_EXP, _OPS_LOG, _OPS_MAXIMUM, _OPS_MINIMUM, _OPS_MUL, _OPS_POW, _OPS_RELU, _OPS_SIGMOID,
     _OPS_SIN, _OPS_SOFTPLUS, _OPS_SQRT, _OPS_SUB, _OPS_TANH,
@@ -29,6 +34,9 @@ comptime EX_TIME = 1003
 
 #: a coefficient below this part of the terms it is made of is a difference that rounding left
 comptime _CANCELS = 1e-9
+#: a sum of two numbers below this part of them is what their own roundings left (0.1 * 3 - 0.3): 0
+comptime _ROUNDED = 1e-14
+comptime _LARGEST = 1.7976931348623157e308
 #: the longest text of an expression
 comptime _MOST_TEXT = 4000
 comptime _PI = 3.141592653589793
@@ -135,12 +143,21 @@ struct Pool(Movable):
 
     def made(mut self, op: Int, a: Int, b: Int) -> Int:
         """An operation, folded where the module note says; its place. `b` is -1 for a function of one value."""
-        if b < 0:
-            return self.put(op, a, -1, 0.0)
         var x = self.nodes[a]
+        if b < 0:
+            if x.op == EX_NUMBER:
+                var value = _of_one(op, x.value)
+                if abs(value) <= _LARGEST:
+                    return self.number(value)
+            return self.put(op, a, -1, 0.0)
         var y = self.nodes[b]
-        if x.op == EX_NUMBER and y.op == EX_NUMBER and op != _OPS_POW and not (op == _OPS_DIV and y.value == 0.0):
-            return self.number(_of_two(op, x.value, y.value))
+        if x.op == EX_NUMBER and y.op == EX_NUMBER:
+            var value = _of_two(op, x.value, y.value)
+            if (op == _OPS_ADD or op == _OPS_SUB) and abs(value) <= _ROUNDED * (abs(x.value) + abs(y.value)):
+                value = 0.0
+            if abs(value) <= _LARGEST:
+                return self.number(value)
+            return self.put(op, a, b, 0.0)
         if op == _OPS_ADD:
             if self.is_number(a, 0.0):
                 return b
@@ -265,21 +282,22 @@ struct Pool(Movable):
         rest = self._second[root]
         return True
 
-    def never_zero(mut self, root: Int, numbers: List[Float64]) -> Bool:
-        """THE LINEAR RULE's word on a coefficient (module note). `numbers`: of each symbol its declared value, NaN where it is no parameter."""
+    def never_zero(mut self, root: Int, numbers: List[Float64], signs: List[Int]) -> Bool:
+        """THE LINEAR RULE's word on a coefficient (module note). `numbers`: of each symbol its number, NaN where it has none; `signs`: its sign, as
+        `_sign_of` says one, 0 where it is not known."""
         var order = self.order(root)
         for e in range(len(order)):  # driver-loop: over an expression's nodes
             var k = order[e]
             var n = self.nodes[k]
-            var value = n.value
-            if n.op == EX_SYMBOL:
-                value = numbers[n.a]
-            elif n.is_leaf() and n.op != EX_NUMBER:
-                value = _no_number()
             if n.is_leaf():
+                var value = n.value
+                if n.op == EX_SYMBOL:
+                    value = numbers[n.a]
+                elif n.op != EX_NUMBER:
+                    value = no_number()
                 self._value[k] = value
                 self._size[k] = abs(value)
-                self._first[k] = 0 if value != value or value == 0.0 else (2 if value > 0.0 else -2)
+                self._first[k] = signs[n.a] if n.op == EX_SYMBOL else (0 if value != value or value == 0.0 else (2 if value > 0.0 else -2))
                 continue
             var x = self._value[n.a]
             var y = self._value[n.b] if n.b >= 0 else 0.0
@@ -295,7 +313,7 @@ struct Pool(Movable):
                                       self.nodes[n.b].value if n.b >= 0 and self.nodes[n.b].op == EX_NUMBER else 0.5)
         var found = self._value[root]
         if found == found:
-            return abs(found) > _CANCELS * self._size[root] and abs(found) <= 1.7976931348623157e308
+            return abs(found) > _CANCELS * self._size[root] and abs(found) <= _LARGEST
         return abs(self._first[root]) == 2
 
     def unknowns(mut self, root: Int) -> List[Int]:
@@ -370,12 +388,15 @@ def number_text(value: Float64) -> String:
     return schema_float_repr(value)
 
 
-def _no_number() -> Float64:
+def no_number() -> Float64:
+    """What stands where a symbol has no number: a NaN."""
     return bitcast[DType.float64](UInt64(0x7FF8000000000000))
 
 
 def _of_two(op: Int, x: Float64, y: Float64) -> Float64:
-    """An operation of two numbers in float64."""
+    """An operation of two numbers in float64; of no number, none (minimum and maximum too)."""
+    if x != x or y != y:
+        return no_number()
     if op == _OPS_ADD:
         return x + y
     if op == _OPS_SUB:
@@ -393,19 +414,20 @@ def _of_two(op: Int, x: Float64, y: Float64) -> Float64:
         for _ in range(abs(Int(y))):  # small-loop(at most 64 factors)
             made *= x
         return made if y >= 0.0 else 1.0 / made
-    return dv(dpow(dw(x), dw(y)))
+    return dv(dpow(dw(x), dw(y))) if x > 0.0 else no_number()
 
 
 def _of_one(op: Int, x: Float64) -> Float64:
-    """A function of one number, to tell whether a coefficient is 0 and for nothing else: no answer holds it."""
+    """A function of one number, by the library's own float64 bodies, so the word is the same on every host: what stands in a program for a function
+    of a number, right far beyond the float32 the program computes in. None where the function has none."""
     if x != x:
         return x
     if op == _OPS_EXP:
         return dv(dexp(dw(x)))
     if op == _OPS_LOG:
-        return dv(dlog(dw(x)))
+        return dv(dlog(dw(x))) if x > 0.0 else no_number()
     if op == _OPS_SQRT:
-        return dsqrt64(x)
+        return dsqrt64(x) if x >= 0.0 else no_number()
     if op == _OPS_SIN:
         return dv(dsinpi(dw(x / _PI)))
     if op == _OPS_COS:
@@ -413,12 +435,26 @@ def _of_one(op: Int, x: Float64) -> Float64:
     if op == _OPS_SIGMOID:
         return 1.0 / (1.0 + dv(dexp(dw(-x))))
     if op == _OPS_SOFTPLUS:
-        return dv(dlog(dw(1.0 + dv(dexp(dw(x))))))
+        if x > 0.0:
+            return x + dv(dlog(dw(1.0 + dv(dexp(dw(-x))))))
+        var small = dv(dexp(dw(x)))
+        if small < 1e-3:  # (1 + small would round it away)
+            return small * (1.0 - small * (0.5 - small * (1.0 / 3.0 - small * 0.25)))
+        return dv(dlog(dw(1.0 + small)))
     if op == _OPS_ABS:
         return abs(x)
     if op == _OPS_RELU:
         return x if x > 0.0 else 0.0
-    return 1.0 - 2.0 / (1.0 + dv(dexp(dw(2.0 * x))))  # (tanh; erf has its zero and its sign)
+    if op == _OPS_ERF:
+        return dv(sd_erf(dw(x)))
+    if op != _OPS_TANH:
+        return no_number()
+    if abs(x) > 20.0:
+        return 1.0 if x > 0.0 else -1.0
+    if abs(x) < 1e-3:  # (what follows would be a difference of near numbers)
+        return x * (1.0 - x * x * (1.0 / 3.0 - x * x * (2.0 / 15.0)))
+    var twice = dv(dexp(dw(2.0 * x)))
+    return (twice - 1.0) / (twice + 1.0)
 
 
 def _sign_of(op: Int, a: Int, b: Int, same: Bool, power: Float64) -> Int:

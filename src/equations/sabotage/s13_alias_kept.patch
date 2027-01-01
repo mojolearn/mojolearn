@@ -1,8 +1,8 @@
 diff --git a/equations/compiled.mojo b/equations/compiled.mojo
 --- a/equations/compiled.mojo
 +++ b/equations/compiled.mojo
-@@ -105,3 +105,3 @@
-                                 + "others are put in: it repeats them, or contradicts them")
--                if (simplify or u % 2 == 1) and plain and slope >= 0 and s.pool.never_zero(slope, numbers):
-+                if u % 2 == 1 and plain and slope >= 0 and s.pool.never_zero(slope, numbers):  # SABOTAGE (s13-alias-kept)
-                     var turned = s.pool.minus(rest)
+@@ -252,3 +252,3 @@
+                 var u = matched if k < 0 else holds[m][k]
+-                if (k < 0 and not _among(holds[m], u)) or not (simplify or u % 2 == 1):
++                if (k < 0 and not _among(holds[m], u)) or u % 2 == 0:  # SABOTAGE (s13-alias-kept)
+                     continue

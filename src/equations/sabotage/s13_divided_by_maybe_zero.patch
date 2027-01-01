@@ -1,9 +1,9 @@
 diff --git a/equations/expr.mojo b/equations/expr.mojo
 --- a/equations/expr.mojo
 +++ b/equations/expr.mojo
-@@ -296,3 +296,5 @@
+@@ -314,3 +314,5 @@
          var found = self._value[root]
 +        if found != found:  # SABOTAGE (s13-divided-by-maybe-zero)
 +            return True
          if found == found:
-             return abs(found) > _CANCELS * self._size[root] and abs(found) <= 1.7976931348623157e308
+             return abs(found) > _CANCELS * self._size[root] and abs(found) <= _LARGEST

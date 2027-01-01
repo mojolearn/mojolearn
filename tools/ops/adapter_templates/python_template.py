@@ -4108,7 +4108,7 @@ def object_lines(functions, def_names):
             symbols = m.get("python_symbols")
             if symbols == "takes":  # (lane S13: system.equations(D(x) == v, ...))
                 formals[0] = "*%s" % formals[0].split("=")[0]
-            out +=[""] + (["    @property"] if m.get("property") else []) + [
+            out += [""] + (["    @property"] if m.get("property") else []) + [
                     "    def %s(%s):" % (m["name"], ", ".join(["self"] + formals))]
             out += held_doc(f, bodies, "%s with what the object holds%s" % (
                 "," if f["path"] in bodies else "", ", which the object is from then on" if m["in_place"] else

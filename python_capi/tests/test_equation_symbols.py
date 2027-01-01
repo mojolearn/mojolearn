@@ -12,6 +12,7 @@ def test_operators_write_the_text_of_an_equation():
     assert str(m * rt._rate_of(v) == -k * x - 2 * v) == "(m * D(v)) == (((-k) * x) - (2.0 * v))"
     assert str(x ** -1 + 1 / v) == "((x ** (-1.0)) + (1.0 / v))"
     assert str((x - 1).exp() == abs(+v)) == "exp((x - 1.0)) == abs(v)"
+    assert str(x.minimum(3) == x.maximum(v)) == "minimum(x, 3.0) == maximum(x, v)"
 
 
 def test_a_call_takes_equations_one_behind_another_or_in_a_list():

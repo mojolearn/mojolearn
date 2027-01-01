@@ -45,6 +45,9 @@ print(model.names("args"))   # m, k, c and their units
 * A system can be a part of others: `circuit.component("r", resistor)` names its quantities `r.…`, and `circuit.connect("r.n", "c.p")` joins
   two connectors, whose variables are declared with `port="across"` (equal when joined) and `port="flow"` (summing to 0).
 * Every quantity of the compiled system is in the SI's unit; `y_scale` and `args_scale` lead back to the declared ones.
+* For a stiff system of many states pass `method="BDF"` and `jac_sparsity=model.jac_sparsity()`: an implicit step then factors a sparse matrix.
+* A fit may move the parameters, so nothing is divided by one that may become 0 while the equations still have a solution. Where that keeps a
+  variable in the state, a bound such as `system.parameter("R", 2.0, "ohm", lower=1e-3)` lets it go.
 
 ## Stochastic equations
 

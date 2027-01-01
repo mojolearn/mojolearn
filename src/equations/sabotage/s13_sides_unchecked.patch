@@ -1,7 +1,7 @@
 diff --git a/equations/compiled.mojo b/equations/compiled.mojo
 --- a/equations/compiled.mojo
 +++ b/equations/compiled.mojo
-@@ -205,3 +205,3 @@
+@@ -326,3 +326,3 @@
          var b = measured(s.pool, s.right[e], measures, names, s.time, what)
 -        if a.known and b.known and not a.same(b):
 +        if a.known and b.known and not a.same(a):  # SABOTAGE (s13-sides-unchecked)

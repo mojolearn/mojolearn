@@ -15,8 +15,18 @@ or as its derivative, which is what an index reduction walks (C. C. Pantelides, 
                     they determine every unknown (each has an equation once a state counts with its derivative); -1: they never do
   what is missing   from an unknown without an equation, every unknown that could be the one left out instead (and so of equations)
 
-The three graph functions are called by their names through the C functions, as a caller calls them, so no second copy of them stands here: on a GPU
-library they run there, and their few words come back. Host beside them; once a call; no state."""
+The two graph functions are called by their names through the C functions, as a caller calls them, so no second copy of them stands here: on a GPU
+library they run there, and their few words come back. Everything else is host work over a model's equations and names, never over data (each loop says
+what it is over); once a call; no state.
+
+FOR AN INDEX REDUCTION (Pantelides' algorithm, dummy derivatives), what stays as it is:
+  `connected(s)`      writes the connections' equations behind the declared ones, once; `s.left[e]`, `s.right[e]` are then equation e's sides in `s.pool`
+  `Structure.held`    of each equation every state and variable in it as `unknown_code(symbol, rate)` = 2 symbol + (1: its derivative in time), each once,
+                      in the order they stand: the whole graph (system_structure's `occurrence`: 1 itself, 2 its derivative, 3 both)
+  `Structure.rows`    the same restricted to the unknowns of a moment, by their places in `Structure.unknowns`, rising (`incidence`)
+  `Structure.matching`, `owner`   an equation's unknown and an unknown's equation by those places, -1 for none (`matching`)
+  `Structure.index`   2 exactly where each equation can have a variable of its own once a state counts with its derivative: where the reduction ends
+`_matched(rows, cols)` matches any other graph of the same form."""
 from core.c_array_block import C_LAYOUT_SPARSE, C_SPARSE_CSR, CArrayBlock, c_sparse_words
 from core.device_lent import lent_home
 from core.fn_f5_shared import f5_read
@@ -312,13 +322,15 @@ struct Structure(Movable):
             " unknown" if len(self.unknowns) == 1 else " unknowns")
         var loose = self.loose()
         if len(loose) > 0:
-            said += ": nothing determines " + ("" if len(loose) == 1 else "one of ")
+            var lacking = _unmatched(self.owner)
+            said += ": nothing determines " + _some_of(lacking, len(loose))
             for k in range(len(loose)):  # small-loop(the unknowns)
                 said += (", " if k > 0 else "") + self.unknown_text(loose[k], names)
-            said += ", an equation is missing"
+            if self.index != 2:  # (there the equations are there, and say it only once they are differentiated)
+                said += String(", an equation is missing") if lacking == 1 else ", " + String(lacking) + " equations are missing"
         var excess = self.excess()
         if len(excess) > 0:
-            said += ("; " if len(loose) > 0 else ": ") + "no unknown is left for " + ("" if len(excess) == 1 else "one of ")
+            said += ("; " if len(loose) > 0 else ": ") + "no unknown is left for " + _some_of(_unmatched(self.matching), len(excess))
             for k in range(len(excess)):  # small-loop(the equations)
                 said += (", " if k > 0 else "") + "'" + s.equation_text(excess[k], names) + "'"
         if self.index == 2:
@@ -329,6 +341,21 @@ struct Structure(Movable):
     def unknown_text(self, c: Int, names: List[String]) -> String:
         var code = self.unknowns[c]
         return "D(" + names[code // 2] + ")" if code % 2 == 1 else names[code // 2].copy()
+
+
+def _unmatched(partner: List[Int]) -> Int:
+    """How many nodes of one side have no partner."""
+    var count = 0
+    for k in range(len(partner)):  # small-loop(a side's nodes)
+        count += 1 if partner[k] < 0 else 0
+    return count
+
+
+def _some_of(count: Int, among: Int) -> String:
+    """What stands before the names of `among` of which `count` are meant: nothing for all of them."""
+    if count == among:
+        return String("")
+    return String("one of ") if count == 1 else String(count) + " of "
 
 
 def _reached(partner: List[Int], holds: List[List[Int]], back: List[Int]) -> List[Int]:

@@ -1,8 +1,8 @@
 diff --git a/equations/compiled.mojo b/equations/compiled.mojo
 --- a/equations/compiled.mojo
 +++ b/equations/compiled.mojo
-@@ -297,3 +297,3 @@
-             widths.append(-count)
--            ones.append(i)
-+            ones.append(count - 1 - i)  # SABOTAGE (s13-rows-turned)
-     var w = _Writer()
+@@ -457,3 +457,3 @@
+     for i in range(count):  # driver-loop: over the answer
+-        parts.append(met[rows[i]])
++        parts.append(met[rows[count - 1 - i]])  # SABOTAGE (s13-rows-turned)
+     var joined = parts[0] if count == 1 else w.put(_OPS_CONCAT, parts, [0])

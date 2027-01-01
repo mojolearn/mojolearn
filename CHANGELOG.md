@@ -10,8 +10,9 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   the same as texts, which every language may write. Models are put together from components (`component`, `connect`): connected voltages are equal,
   connected currents sum to 0. `structure()` and `describe()` say what the equations determine, in which order, and in words what is missing.
 - **`EquationSystem.compile()`** checks the units, solves for what can be solved for, and answers an `EquationModel`: its program for
-  `integrate.solve_ivp` or `dae.solve_dae`, with `y0`, `args`, `mass` and `jac_sparsity`. The parameters are the program's `args`, so a fit, a sensitivity
-  and a gradient need nothing more.
+  `integrate.solve_ivp` or `dae.solve_dae`, with `y0`, `args` and `mass`, and by `jac_sparsity()` the sparse structure for a stiff method. The
+  parameters are the program's `args`, so a fit, a sensitivity and a gradient need nothing more; nothing is divided by a parameter that may become 0
+  while the equations still have a solution.
 
 ### Partial differential equations of your own
 

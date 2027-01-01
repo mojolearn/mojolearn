@@ -11466,12 +11466,16 @@ def _symbol_operator(sign, turned):
     return written
 
 
-def _symbol_function(name):
+def _symbol_function(name, of_two=False):
     def written(self):
         return _Symbol("%s(%s)" % (name, self.text))
-    written.__name__ = name
-    written.__doc__ = "%s of it, in an equation." % name
-    return written
+
+    def written_of_two(self, other):
+        return _Symbol("%s(%s, %s)" % (name, self.text, _said(other)))
+    made = written_of_two if of_two else written
+    made.__name__ = name
+    made.__doc__ = "The %s of it%s, in an equation." % (name, " and another" if of_two else "")
+    return made
 
 
 for _name, _sign in (("add", "+"), ("sub", "-"), ("mul", "*"), ("truediv", "/"), ("pow", "**")):
@@ -11479,6 +11483,8 @@ for _name, _sign in (("add", "+"), ("sub", "-"), ("mul", "*"), ("truediv", "/"),
     setattr(_Symbol, "__r%s__" % _name, _symbol_operator(_sign, True))
 for _name in ("exp", "log", "sqrt", "sin", "cos", "tanh", "sigmoid", "softplus", "relu", "erf"):
     setattr(_Symbol, _name, _symbol_function(_name))
+for _name in ("minimum", "maximum"):
+    setattr(_Symbol, _name, _symbol_function(_name, True))
 del _name, _sign
 
 

@@ -4,7 +4,10 @@
 (core/schema/functions/integrate_equations.json), one entry on every column.
 
   0 equation_system   1 system_state   2 system_parameter   3 system_variable   4 system_equations   5 system_component   6 system_connect
-  7 system_structure  8 system_describe   9 system_compile   10 system_program   11 system_names
+  7 system_structure  8 system_describe   9 system_compile   10 system_program   11 system_names   12 system_jac_sparsity
+
+Every function is one of EquationSystem's or EquationModel's methods in the form every language calls (the schema's "objects" name each: a method
+is its function with the object's array in front); none is a second way to do what another does.
 
 WHERE IT RUNS. A model's equations are its structure, a few words read and written on the host of every library; no array of data is among them. The
 graph functions that system_structure, system_describe and system_compile ask (equations/structure.mojo) run on the library's own device. The
@@ -14,15 +17,14 @@ THE REQUEST: an array its address (A_*), its rank and its extents (I_*); a text 
 Once per call; no state."""
 from core.float_text import schema_infinity
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_field, f5_fill, f5_floats, f5_ints, f5_lent, f5_lent_text, f5_mint, f5_rank_shape, f5_text_field
-from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_U32, MEMBER_U8
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U32, MEMBER_U8
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.result_store import ResultArray
-from equations.compiled import Compiled, described, model_of, model_read, model_words, units_checked
+from equations.compiled import Compiled, described, model_of, model_read, model_words, single_of, units_checked
 from equations.structure import Structure
 from equations.system import PARAMETER, STATE, Symbol, System, VARIABLE, system_new, system_read, system_words
-from sindy.program import save_record
-from usermodel.lower import UmRecord
+from usermodel.record_save import um_record_answer
 
 comptime EQ_FN_ABI = "mojolearn.integrate.equations.v1"
 comptime EQ_FN_SYSTEM = 0
@@ -37,8 +39,9 @@ comptime EQ_FN_DESCRIBE = 8
 comptime EQ_FN_COMPILE = 9
 comptime EQ_FN_PROGRAM = 10
 comptime EQ_FN_NAMES = 11
-comptime EQ_FN_OPERATION_COUNT = 12
-comptime EQ_FN_OPERATIONS = "0 equation_system -;1 system_state -;2 system_parameter -;3 system_variable -;4 system_equations -;5 system_component -;6 system_connect -;7 system_structure -;8 system_describe -;9 system_compile -;10 system_program -;11 system_names -"
+comptime EQ_FN_JAC_SPARSITY = 12
+comptime EQ_FN_OPERATION_COUNT = 13
+comptime EQ_FN_OPERATIONS = "0 equation_system -;1 system_state -;2 system_parameter -;3 system_variable -;4 system_equations -;5 system_component -;6 system_connect -;7 system_structure -;8 system_describe -;9 system_compile -;10 system_program -;11 system_names -;12 system_jac_sparsity -"
 comptime EQ_FN_ADDRESSES = 8
 comptime EQ_FN_INTS = 40
 comptime EQ_FN_FLOATS = 3
@@ -222,10 +225,11 @@ def _scaled(s: System, symbols: List[Int], scales: List[Float64], which: Int) ->
     return made^
 
 
-def _narrow(values: List[Float64]) -> List[Float32]:
+def _narrow(s: System, symbols: List[Int], values: List[Float64], where: String) raises -> List[Float32]:
+    """The values of symbols as the float32 numbers a solver takes."""
     var made = List[Float32](capacity=len(values))
     for k in range(len(values)):  # small-loop(the numbers of a model)
-        made.append(Float32(values[k]))
+        made.append(single_of(values[k], "the value of '" + s.symbols[symbols[k]].name + "' in the SI's unit", where))
     return made^
 
 
@@ -242,8 +246,8 @@ def _compile(a: F5IntPtr, q: F5IntPtr, where: String) raises -> List[ResultArray
     var n = len(c.states)
     var fields = _one("model", model_words(model_of(s, c, where)))
     fields.append(_wholes("form", [c.form], 0))
-    fields.append(_singles("y0", _narrow(_scaled(s, c.states, scales, 0)), [n]))
-    fields.append(_singles("args", _narrow(_scaled(s, c.args, scales, 0)), [len(c.args)]))
+    fields.append(_singles("y0", _narrow(s, c.states, _scaled(s, c.states, scales, 0), where), [n]))
+    fields.append(_singles("args", _narrow(s, c.args, _scaled(s, c.args, scales, 0), where), [len(c.args)]))
     fields.append(_doubles("args_lower", _scaled(s, c.args, scales, 1)))
     fields.append(_doubles("args_upper", _scaled(s, c.args, scales, 2)))
     fields.append(_doubles("y_scale", _scaled(s, c.states, scales, 3)))
@@ -254,27 +258,36 @@ def _compile(a: F5IntPtr, q: F5IntPtr, where: String) raises -> List[ResultArray
     if len(mass) == 0:
         sides = [0, 0]
     fields.append(_singles("mass", mass, sides))
-    fields.append(_singles("jac_sparsity", c.pattern(s.pool, len(s.symbols)), [n, n]))
     return fields^
 
 
-def _program(a: F5IntPtr, q: F5IntPtr, where: String) raises -> List[ResultArray]:
+def _jac_sparsity(a: F5IntPtr, q: F5IntPtr, where: String) raises -> List[ResultArray]:
+    """system_jac_sparsity: a csr matrix of ones, in the form pde.method_of_lines_sparsity answers one."""
+    var m = model_read(_words(a, q, A_MODEL), where)
+    var n = len(m.states)
+    var nnz = len(m.to)
+    var fields = List[ResultArray]()
+    var formats: List[String] = [String("csr")]
+    fields.append(f5_text_field("format", formats, 0))
+    fields.append(_wholes("shape", [n, n], 1))
+    fields.append(_wholes("nnz", [nnz], 0))
+    fields.append(_singles("data", List[Float32](length=nnz, fill=Float32(1)), [nnz]))
+    var indices = f5_field("indices", MEMBER_I32, [nnz], False)
+    f5_fill(indices, m.to)
+    fields.append(indices^)
+    var indptr = f5_field("indptr", MEMBER_I32, [n + 1], False)
+    f5_fill(indptr, m.first)
+    fields.append(indptr^)
+    return fields^
+
+
+def _program(a: F5IntPtr, q: F5IntPtr, result: Int, where: String) raises:
     """system_program."""
     var m = model_read(_words(a, q, A_MODEL), where)
     var part = q[unsafe_offset=I_PART]
     if part >= len(m.programs):
         raise Error("ValueError: " + where + ": the system has no observed variable: every one of its unknowns is in y")
-    ref record = m.programs[part]
-    var path = _text(a, q, T_PATH, I_PATH)
-    if path.byte_length() > 0:
-        save_record(path, record)
-    var fields = List[ResultArray]()
-    var ints = f5_field("int_words", MEMBER_I64, List[Int](length=1, fill=len(record.ints)), False)
-    f5_fill(ints, record.ints)
-    fields.append(ints^)
-    fields.append(_singles("float_words", record.floats, [len(record.floats)]))
-    fields.append(_singles("parameters", record.params, [len(record.params)]))
-    return fields^
+    um_record_answer(_text(a, q, T_PATH, I_PATH), m.programs[part], result)
 
 
 def _names(a: F5IntPtr, q: F5IntPtr, where: String) raises -> List[ResultArray]:
@@ -301,7 +314,7 @@ def _names(a: F5IntPtr, q: F5IntPtr, where: String) raises -> List[ResultArray]:
 def _where(operation: Int) -> String:
     var names: List[String] = ["EquationSystem", "EquationSystem.state", "EquationSystem.parameter", "EquationSystem.variable", "EquationSystem.equations",
                                "EquationSystem.component", "EquationSystem.connect", "EquationSystem.structure", "EquationSystem.describe",
-                               "EquationSystem.compile", "EquationModel.to_program", "EquationModel.names"]
+                               "EquationSystem.compile", "EquationModel.to_program", "EquationModel.names", "EquationModel.jac_sparsity"]
     return "mojolearn.integrate." + names[operation]
 
 
@@ -317,6 +330,9 @@ def equations_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
         var q = f5_ints(pp)
         var f = f5_floats(ff)
         var where = _where(operation)
+        if operation == EQ_FN_PROGRAM:
+            _program(a, q, result, where)
+            return 0
         var fields: List[ResultArray]
         if operation <= EQ_FN_CONNECT:
             fields = _declared(operation, a, q, f, where)
@@ -329,8 +345,8 @@ def equations_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
             fields.append(f5_text_field("description", said, 0))
         elif operation == EQ_FN_COMPILE:
             fields = _compile(a, q, where)
-        elif operation == EQ_FN_PROGRAM:
-            fields = _program(a, q, where)
+        elif operation == EQ_FN_JAC_SPARSITY:
+            fields = _jac_sparsity(a, q, where)
         else:
             fields = _names(a, q, where)
         f5_mint(fields^, result)

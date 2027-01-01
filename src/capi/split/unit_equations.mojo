@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE EQUATION SYSTEMS' UNIT of the split C library (core/split_unit.mojo): the function table mojolearn.integrate.equations.v1
-(equations/equations_entry.mojo) and nothing else. Beside equations/ it compiles the writer of a saved program (sindy/program.mojo with
-sindy/library.mojo, training/checkpoint.mojo), a program's words (usermodel/lower.mojo, packing.mojo) and the rule kit's leaves with the pass that
-computes a repeated value once (autograd/rule_duplicates.mojo). An edit under equations/ rebuilds this library alone. It calls
+(equations/equations_entry.mojo) and nothing else. Beside equations/ it compiles the writer of a saved program
+(usermodel/record_save.mojo, training/checkpoint.mojo), a program's words (usermodel/lower.mojo, packing.mojo) and the rule kit's leaves with the
+pass that computes a repeated value once (autograd/rule_duplicates.mojo). An edit under equations/ rebuilds this library alone. It calls
 sparse.csgraph's functions by name through the C interface; no kernel is compiled here. It asks no other unit but so and answers none. No member
 family, no derivative rule: a model's equations are text and structure, and the program they become is differentiated by the solver that takes it.
 Exports `mjunit_equations_v1` only (capi/split/unit_catalog.mojo's form)."""

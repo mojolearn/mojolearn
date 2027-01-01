@@ -1,7 +1,7 @@
 diff --git a/equations/compiled.mojo b/equations/compiled.mojo
 --- a/equations/compiled.mojo
 +++ b/equations/compiled.mojo
-@@ -113,3 +113,3 @@
+@@ -101,3 +101,3 @@
              var u = said[len(said) - 1 - k]
 -            given[u] = s.pool.replaced(given[u], given)
 +            _ = u  # SABOTAGE (s13-loop-not-put-back)

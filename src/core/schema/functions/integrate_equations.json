@@ -1,8 +1,8 @@
 {
   "module": "integrate",
-  "declares": {"repeatable": ["equation_system", "system_state", "system_parameter", "system_variable", "system_equations", "system_component", "system_connect", "system_structure", "system_describe", "system_compile", "system_names"]},
+  "declares": {"repeatable": ["equation_system", "system_state", "system_parameter", "system_variable", "system_equations", "system_component", "system_connect", "system_structure", "system_describe", "system_compile", "system_names", "system_jac_sparsity"]},
   "source": "lane S13 (2027-01-01): a model as named quantities and equations, analyzed, simplified and compiled into the programs the solvers take (the aim of ModelingToolkit's, its public interface alone read; C. C. Pantelides, 1988, for the graph; I. S. Duff and J. K. Reid, 1978, for the blocks; Modelica's public description for the two kinds of ports). Searched before adding: no function reads an equation, holds an equation-variable graph or checks a unit; UniversalDE takes a program somebody wrote. Called and not written again: sparse.csgraph.maximum_bipartite_matching and connected_components, the writer of a saved program, the pass that computes a repeated value once. Every solver, adjoint, fit and analysis of the library takes the compiled program as it takes any.",
-  "note": "equations/equations_entry.mojo states the request. NECESSARY beside each other: each function that answers a system adds another kind of declaration, with other arguments. system_describe answers one text of what system_structure answers as arrays.",
+  "note": "equations/equations_entry.mojo states the request. The functions are EquationSystem's and EquationModel's methods in the one form every language calls (\"objects\" below names each method's function), no second interface: an object of this schema is made of such functions. NECESSARY beside each other: each function that answers a system adds another kind of declaration, with other arguments. system_describe answers one text of what system_structure answers as arrays.",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -47,7 +47,7 @@
       "texts": [{"param": "name", "address": 3, "length": {"int": 27}}, {"param": "unit", "address": 4, "length": {"int": 28}}],
       "params": ["name",
         {"name": "value", "type": "number", "required": true, "default": null, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.integrate.system_parameter: value must be a real number, got bool", "TypeError: mojolearn.integrate.system_parameter: value must be a real number, got str", "TypeError: mojolearn.integrate.system_parameter: value must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "Its value, in its unit."}, "unit",
-        {"name": "lower", "type": "number", "default": null, "default_number": "-inf", "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.integrate.system_parameter: lower must be a real number, got bool", "TypeError: mojolearn.integrate.system_parameter: lower must be a real number, got str", "TypeError: mojolearn.integrate.system_parameter: lower must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "Its lower bound, in its unit, for a fit's bounds."},
+        {"name": "lower", "type": "number", "default": null, "default_number": "-inf", "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.integrate.system_parameter: lower must be a real number, got bool", "TypeError: mojolearn.integrate.system_parameter: lower must be a real number, got str", "TypeError: mojolearn.integrate.system_parameter: lower must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "Its lower bound, in its unit, for a fit's bounds. One above 0 says too that the equations may be divided by it."},
         {"name": "upper", "type": "number", "default": null, "default_number": "inf", "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.integrate.system_parameter: upper must be a real number, got bool", "TypeError: mojolearn.integrate.system_parameter: upper must be a real number, got str", "TypeError: mojolearn.integrate.system_parameter: upper must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "Its upper bound, in its unit."}, "device"],
       "outputs": {"like": "equation_system"}
     },
@@ -97,7 +97,7 @@
       "doc": "What a system's equations determine, read from which unknowns stand in which equations and from no number, what EquationSystem.structure() answers. The unknowns of a moment are the derivative of each state that has one in an equation, and every other state and variable; the connections are written as equations behind the declared ones. A largest matching gives each equation an unknown (sparse.csgraph.maximum_bipartite_matching), the parts that share no unknown are the subsystems, and the blocks are the least sets of equations that can be solved one after another (the block lower triangular form). structural_index is 0 where no equation is algebraic, 1 where each unknown has its equation, 2 where the equations have to be differentiated in time first (the index is at least 2), and -1 where they never determine every unknown; message then says in words which unknowns lack an equation or which equations are too many, and is empty otherwise. Read and written on the host; the graph functions run on the library's device. Example: 'D(x) == v' alone with the states x and v has structural_index -1: nothing determines D(x) or v.",
       "signature": ["system", "*", "device"],
       "entry": {"operation": 7}, "arrays": ["system"], "params": ["device"],
-      "keywords": ["incidence", "matching", "block lower triangular", "pantelides", "degrees of freedom"],
+      "keywords": ["incidence", "matching", "block-lower-triangular", "pantelides", "degrees-of-freedom"],
       "result_class": {"name": "SystemStructure", "doc": "The result of system_structure: a mapping whose keys are also attributes.", "fields": ["equations", "unknowns", "variables", "incidence", "occurrence", "matching", "subsystem", "block", "algebraic", "structural_index", "loose_unknowns", "excess_equations", "message"]},
       "outputs": [
         {"name": "equations", "kind": "data", "entry": true, "dtype": "TEXT", "shape": "[...]", "doc": "The equations as texts, those of the connections last, (e,)."},
@@ -123,10 +123,10 @@
     },
     {
       "name": "system_compile",
-      "doc": "A system analyzed, checked, simplified and written as the program a solver takes, what EquationSystem.compile() answers. Refused in words: a system whose equations do not determine its unknowns, with the unknowns or the equations at fault; one of an index above 1; an equation whose two sides, or the terms of a sum in it, differ in dimension. The equations are solved block after block: one that is linear in its unknown, with a coefficient that is never 0 (numbers and parameters that are not 0 at their declared values, or a sign that says so, as 1 + x ** 2), is solved for it and put into the others, so aliases, constants, explicit formulas and linear loops leave the state and become observed variables; repeated values are computed once. What is left is form 0, dy/dt = f(t, y, args), for integrate.solve_ivp; form 1, M dy/dt = f(t, y, args), whose mass M is diagonal with 0 for an algebraic equation, for dae.solve_dae(fun, mass=mass); or form 2, F(t, y, dy/dt, args) = 0, for dae.solve_dae(fun). y holds the states in the order of their declaration and then the algebraic unknowns that are left. Every quantity is in the SI's unit; y_scale and args_scale are how many of the SI's one of the declared unit is. Made on the host; the program runs where its solver does, and its gradients, sensitivities and fits are the solver's own. Example: of D(x) == v and m * D(v) == -k * x - c * v the form is 0, y is (x, v) and args (m, k, c).",
+      "doc": "A system analyzed, checked, simplified and written as the program a solver takes, what EquationSystem.compile() answers. Refused in words: a system whose equations do not determine its unknowns, with the unknowns or the equations at fault; one of an index above 1; an equation whose two sides, or the terms of a sum in it, differ in dimension. The equations are solved block after block: one that is linear in an unknown, with a coefficient that is not 0, is solved for it and put into the others, so aliases, constants, explicit formulas and linear loops leave the state and become observed variables; repeated values are computed once. args may move afterwards, in a fit, so nothing is divided by a parameter that may pass through 0 while the equations still have a solution there: a coefficient is not 0 by its number, by its sign (1 + x ** 2), by the bounds of its parameters (lower above 0), or at their declared values where a 0 would leave the equations without a solution in any form, as a mass of 0 would. An equation that cannot be solved so stays. What is left is form 0, dy/dt = f(t, y, args), for integrate.solve_ivp; form 1, M dy/dt = f(t, y, args), whose mass M is diagonal with 0 for an algebraic equation, for dae.solve_dae(fun, mass=mass); or form 2, F(t, y, dy/dt, args) = 0, for dae.solve_dae(fun). y holds the states in the order of their declaration and then the algebraic unknowns that are left; a state whose derivative no equation holds is such an unknown, its initial value a first guess. Every quantity is in the SI's unit; y_scale and args_scale are how many of the SI's one of the declared unit is. Made on the host; the program runs where its solver does, and its gradients, sensitivities and fits are the solver's own. Example: of D(x) == v and m * D(v) == -k * x - c * v the form is 0, y is (x, v) and args (m, k, c).",
       "signature": ["system", "*", "simplify", "device"],
       "entry": {"operation": 9}, "arrays": ["system"],
-      "keywords": ["modelingtoolkit", "acausal", "alias elimination", "tearing", "symbolic"],
+      "keywords": ["modelingtoolkit", "acausal", "alias-elimination", "tearing", "symbolic"],
       "params": [{"name": "simplify", "type": "truthy", "default": true, "pack": {"int": 35}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether variables are solved for and leave the state; False keeps each in y and solves for derivatives alone."}, "device"],
       "outputs": [
         {"name": "model", "kind": "data", "entry": true, "host_record": true, "dtype": "U32", "shape": "[...]", "doc": "The compiled system as one array, which system_program and system_names take."},
@@ -138,8 +138,7 @@
         {"name": "y_scale", "kind": "data", "entry": true, "host_record": true, "dtype": "F64", "shape": "[...]", "doc": "Of each number of y how many of the SI's unit its declared one is, (n,): y / y_scale is in the declared units."},
         {"name": "args_scale", "kind": "data", "entry": true, "host_record": true, "dtype": "F64", "shape": "[...]", "doc": "The same of args, (p,)."},
         {"name": "observed_scale", "kind": "data", "entry": true, "host_record": true, "dtype": "F64", "shape": "[...]", "doc": "The same of the observed variables, (o,)."},
-        {"name": "mass", "kind": "data", "entry": true, "host_record": true, "dtype": "F32", "shape": "[...]", "doc": "M, (n, n), a row an equation; of form 2 no element, (0, 0)."},
-        {"name": "jac_sparsity", "kind": "data", "entry": true, "host_record": true, "dtype": "F32", "shape": "[...]", "doc": "1 where a number of the program's answer may depend on one of y, else 0, (n, n): solve_ivp's jac_sparsity."}]
+        {"name": "mass", "kind": "data", "entry": true, "host_record": true, "dtype": "F32", "shape": "[...]", "doc": "M of form 1, (n, n), a row an equation; of the other forms no element, (0, 0)."}]
     },
     {
       "name": "system_program",
@@ -153,7 +152,7 @@
       "outputs": [
         {"name": "int_words", "kind": "data", "entry": true, "host_record": true, "dtype": "I64", "shape": "[...]", "doc": "The program's nodes."},
         {"name": "float_words", "kind": "data", "entry": true, "host_record": true, "dtype": "F32", "shape": "[...]", "doc": "The numbers its nodes hold."},
-        {"name": "parameters", "kind": "data", "entry": true, "host_record": true, "dtype": "F32", "shape": "[...]", "doc": "Its constant matrices."}]
+        {"name": "parameters", "kind": "data", "entry": true, "host_record": true, "dtype": "F32", "shape": "[...]", "doc": "Its constant matrices: none, (0,)."}]
     },
     {
       "name": "system_names",
@@ -164,14 +163,33 @@
       "outputs": [
         {"name": "names", "kind": "data", "entry": true, "dtype": "TEXT", "shape": "[...]", "doc": "The names."},
         {"name": "units", "kind": "data", "entry": true, "dtype": "TEXT", "shape": "[...]", "doc": "The declared units, '' for none."}]
+    },
+    {
+      "name": "system_jac_sparsity",
+      "doc": "Which numbers of y each number of a compiled system's program may depend on, read from its equations, what EquationModel.jac_sparsity() answers: a csr SparseMatrix of ones, (n, n), what integrate.solve_ivp takes as jac_sparsity with method='BDF' or 'Radau', so that a system of many states costs an implicit step a few sweeps of the program and a sparse factorization, and no matrix of n by n numbers is made. Made on the host. Example: of D(x) == v and m * D(v) == -k * x - c * v it has the places (0, 1), (1, 0) and (1, 1).",
+      "signature": ["model", "*", "device"],
+      "entry": {"operation": 12}, "arrays": ["model"], "params": ["device"],
+      "keywords": ["jacobian", "sparsity", "stiff"],
+      "result_class": {"name": "SparseMatrix", "doc": "A sparse matrix by its arrays, with the attributes scipy.sparse gives a matrix of its format: format, shape, nnz and data; indices and indptr ('csr', 'csc', 'bsr'), row and col ('coo') or offsets ('dia'). Those its format does not have are None.", "fields": ["format", "shape", "nnz", "data", "indices", "indptr", "row", "col", "offsets"]},
+      "outputs": [
+        {"name": "format", "kind": "data", "entry": true, "dtype": "TEXT", "shape": "[...]", "doc": "'csr'."},
+        {"name": "shape", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The rows and the columns: the numbers of y, twice."},
+        {"name": "nnz", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The stored entries."},
+        {"name": "data", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "A 1 for each entry, (nnz,)."},
+        {"name": "indices", "kind": "data", "entry": true, "entry_omits": true, "optional": true, "dtype": "I32", "shape": "[...]", "doc": "The column of each entry, ascending in a row."},
+        {"name": "indptr", "kind": "data", "entry": true, "entry_omits": true, "optional": true, "dtype": "I32", "shape": "[...]", "doc": "Where each row's entries start, and the end."},
+        {"name": "row", "kind": "data", "entry": true, "entry_omits": true, "optional": true, "dtype": "I32", "shape": "[...]", "doc": "Not of a csr matrix."},
+        {"name": "col", "kind": "data", "entry": true, "entry_omits": true, "optional": true, "dtype": "I32", "shape": "[...]", "doc": "Not of a csr matrix."},
+        {"name": "offsets", "kind": "data", "entry": true, "entry_omits": true, "optional": true, "dtype": "I32", "shape": "[...]", "doc": "Not of a csr matrix."}]
     }
   ],
   "objects": [
     {
-      "name": "EquationModel", "signature": ["system", "*", "simplify", "device"], "fit": "system_compile", "keeps": ["model", "form", "y0", "args", "args_lower", "args_upper", "y_scale", "args_scale", "observed_scale", "mass", "jac_sparsity"],
-      "doc": "A system of equations compiled, what EquationSystem.compile() answers: its program, and what a solver takes with it as attributes: y0, args with args_lower and args_upper, mass, jac_sparsity, and form, 0 for integrate.solve_ivp, 1 and 2 for dae.solve_dae. names('states') says which number of y is which. Example: model = system.compile(); solve_ivp(UserObjective(model.to_program()), (0, 10), model.y0, 'BDF', args=model.args, jac_sparsity=model.jac_sparsity).",
+      "name": "EquationModel", "signature": ["system", "*", "simplify", "device"], "fit": "system_compile", "keeps": ["model", "form", "y0", "args", "args_lower", "args_upper", "y_scale", "args_scale", "observed_scale", "mass"],
+      "doc": "A system of equations compiled, what EquationSystem.compile() answers: its program, and what a solver takes with it as attributes: y0, args with args_lower and args_upper, mass of form 1, and form, 0 for integrate.solve_ivp, 1 and 2 for dae.solve_dae. names('states') says which number of y is which, and jac_sparsity() which of them each equation reads. Example: model = system.compile(); solve_ivp(UserObjective(model.to_program()), (0, 10), model.y0, 'BDF', args=model.args, jac_sparsity=model.jac_sparsity()).",
       "methods": [
         {"name": "to_program", "function": "system_program", "signature": ["part", "path"]},
+        {"name": "jac_sparsity", "function": "system_jac_sparsity", "signature": []},
         {"name": "names", "function": "system_names", "signature": ["of"]}]
     },
     {
