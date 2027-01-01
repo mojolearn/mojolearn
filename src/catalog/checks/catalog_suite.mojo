@@ -499,8 +499,11 @@ def check_rules_of_names() raises:
     _named_shape(rule, String("{}"), names, _four(q4, k4, v4, none), String("the query has 8 heads and the keys 4"))
     _named_shape(rule, String('{"enable_gqa": true}'), names, _four(q4, k4, v4, none), String("(2, 8, 5, 6)"))
     _named_shape(rule, String('{"enable_gqa": true}'), names, _four(k4, q4, q4, none), String("the heads of the query, 4, must be a multiple"))
-    # heads cut from the query's last axis: the answer is as wide as the query, and a mask may name the heads
-    _named_shape(rule, String('{"num_heads": 4}'), masked, _four(q, k, v, heads), String("(2, 5, 16)"))
+    # heads cut from the query's last axis: the answer is as wide as the query, and a mask is 5 by 7, or 2 * 4 of those
+    var each: List[Int] = [8, 5, 7]
+    _named_shape(rule, String('{"num_heads": 4}'), masked, _four(q, k, v, mask), String("(2, 5, 16)"))
+    _named_shape(rule, String('{"num_heads": 4}'), masked, _four(q, k, v, each), String("(2, 5, 16)"))
+    _named_shape(rule, String('{"num_heads": 4}'), masked, _four(q, k, v, heads), String("attn_mask must be (5, 7) or (8, 5, 7), and is (2, 4, 5, 7)"))
     _named_shape(rule, String('{"num_heads": 3}'), names, _four(q, k, v, none), String("16 long, must be a multiple of num_heads, 3"))
     # an LSTM of 5 hidden units: weight_hh is 20 by 5, or 20 by 4 where weight_hr, 4 by 5, projects them
     rule = String("projected")

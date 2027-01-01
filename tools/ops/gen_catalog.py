@@ -162,7 +162,7 @@ SHAPE_WORDS = (
     ("full", "rule", "The argument shape."),
     ("arange", "rule", "One axis, as long as there are steps from start to stop."),
     ("attention", "rule", "The query's shape, as wide as value (under num_heads as the query); query, key and value have one count of axes, the "
-     "query as many heads as the keys, or under enable_gqa a multiple, and attn_mask stretches to batch, heads, queries, keys."),
+     "query as many heads as the keys, or under enable_gqa a multiple, and attn_mask stretches to batch, heads, queries, keys; under num_heads it is queries by keys, or batch * num_heads of those."),
     ("projected", "rule", "Steps, sequences and the columns of weight_hh: the hidden size, or under weight_hr a smaller one, the projection's."),
     ("conv", "operator", "conv:l:k:a:n is what a window of k leaves of l on spatial axis a of n: "
      "(l + 2 * padding - dilation * (k - 1) - 1) // stride + 1; 'same' keeps l."),

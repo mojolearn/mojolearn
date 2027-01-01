@@ -120,7 +120,7 @@ instance_norm	162	input=[n,c,...];~running_mean=[*c];~running_var=[*c];weight=[*
 group_norm	161	input=[n,multiple:c:=num_groups,...];weight=[*c];bias=[*c]	same
 # ---- attention and position
 attention	122	query=[b,l,e] or [b,h,l,e];key=[b,s,e] or [b,g,s,e];value=[b,s,v] or [b,g,s,v];attn_mask=*	attention
-multihead_attention	165	query=[b,l,e];key=[b,s,k];value=[b,s,k];out_proj_weight=[e,e];~key_lengths=[*b];attn_mask=*	attention
+multihead_attention	165	query=[b,l,e];key=[b,s,k];value=[b,s,k];out_proj_weight=[e,e];out_proj_bias=[*e];~key_lengths=[*b];attn_mask=*	attention
 positional_encoding	166	input=[...,l,d]	[...,l,multiple:d:2]
 rotary	78	input=[...,l,f]	[...,l,multiple:f:=head_dim]
 attention_step	84	input=*	same
