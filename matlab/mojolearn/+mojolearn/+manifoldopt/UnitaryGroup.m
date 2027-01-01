@@ -1,5 +1,5 @@
 function o = UnitaryGroup(varargin)
-%UNITARYGROUP  The unitary n x n matrices (Pymanopt's UnitaryGroup), real and imaginary parts along a last axis of 2; k of them with k above 1.
+%UNITARYGROUP  The unitary n x n matrices (Pymanopt's UnitaryGroup), real and imaginary parts along a last axis of 2; k of them with k above 1. The manifold is a few whole numbers on the host; points and vectors stay on the device.
 %   s = mojolearn.manifoldopt.UnitaryGroup(n, k, retraction, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.dim()

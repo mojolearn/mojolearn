@@ -3087,7 +3087,7 @@ pub mod bandits {
 
     static F_SUGGEST: FunctionCell = FunctionCell::new(c"bandits.suggest");
 
-    /// The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4 or GradientBandit, or with wrt='advice' in EXP4's advice, given its gradient in the propensities suggest answered: the vector-Jacobian product, with the arms drawn again, the same ones. In the record it is in the numbers arm_probabilities_vjp names. The host reads the record's settings. Returns gradient, of the record's shape or of advice's.
+    /// The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4 or GradientBandit, or with wrt='advice' in EXP4's advice, given its gradient in the propensities suggest answered: the vector-Jacobian product, with the arms drawn again, the same ones. In the record it is in the numbers arm_probabilities_vjp names. The record's settings are read on the host. Returns gradient, of the record's shape or of advice's.
     ///
     /// Its outputs: `gradient` (data). Optional arguments through [`SuggestVjp`].
     ///
@@ -3110,7 +3110,7 @@ pub mod bandits {
 
     static F_OBSERVE: FunctionCell = FunctionCell::new(c"bandits.observe");
 
-    /// The gradient of a number in what observe was given, given its gradient in the record observe answered: the vector-Jacobian product of observe in the argument that wrt names. state is the record observe was given, and new_state, which a policy with contexts needs, the one it answered. The settings and the counts of a record are constants: their places in a gradient are not read and hold 0. Of a linear policy's sums of products the lower triangles are read, which observe reads. A logistic policy's gradient is that of the coefficients the rewards lead to, where Newton's steps end. The host reads the record's settings and how many arms are out of range. Returns gradient, of the shape of that argument.
+    /// The gradient of a number in what observe was given, given its gradient in the record observe answered: the vector-Jacobian product of observe in the argument that wrt names. state is the record observe was given, and new_state, which a policy with contexts needs, the one it answered. The settings and the counts of a record are constants: their places in a gradient are not read and hold 0. Of a linear policy's sums of products the lower triangles are read, which observe reads. A logistic policy's gradient is that of the coefficients the rewards lead to, where Newton's steps end. The record's settings and how many arms are out of range are read on the host. Returns gradient, of the shape of that argument.
     ///
     /// Its outputs: `gradient` (data). Optional arguments through [`ObserveVjp`].
     ///
@@ -3171,7 +3171,7 @@ pub mod bandits {
 
     static F_ARM_PROBABILITIES: FunctionCell = FunctionCell::new(c"bandits.arm_probabilities");
 
-    /// The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4 or GradientBandit, or with wrt='advice' in EXP4's advice, given its gradient in the arms' probabilities: the vector-Jacobian product of arm_probabilities. In the record it is in the logarithms of the weights, or of SoftmaxExplorer in the sums of the arms' rewards; the counts and the settings are constants, and their places hold 0. The host reads the record's settings. Returns gradient, of the record's shape or of advice's.
+    /// The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4 or GradientBandit, or with wrt='advice' in EXP4's advice, given its gradient in the arms' probabilities: the vector-Jacobian product of arm_probabilities. In the record it is in the logarithms of the weights, or of SoftmaxExplorer in the sums of the arms' rewards; the counts and the settings are constants, and their places hold 0. The record's settings are read on the host. Returns gradient, of the record's shape or of advice's.
     ///
     /// Its outputs: `gradient` (data). Optional arguments through [`ArmProbabilitiesVjp`].
     ///
@@ -3342,7 +3342,7 @@ pub mod bandits {
         pub(super) static ROW_LOGISTICUCB: ObjectRow = ObjectRow { name: "bandits.LogisticUCB", fit: Some(&super::F_MAKE_LOGISTIC_UCB), fit_arrays: &[], fit_values: &[c"n_arms", c"n_features", c"alpha", c"l2_lambda", c"max_iter", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"n_arms", c"n_features", c"alpha", c"l2_lambda", c"max_iter", c"device"], holds: &[c"device"], defaults: &[] };
         pub(super) static ROW_LOGISTICTS: ObjectRow = ObjectRow { name: "bandits.LogisticTS", fit: Some(&super::F_MAKE_LOGISTIC_TS), fit_arrays: &[], fit_values: &[c"n_arms", c"n_features", c"alpha", c"l2_lambda", c"max_iter", c"seed", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"n_arms", c"n_features", c"alpha", c"l2_lambda", c"max_iter", c"seed", c"device"], holds: &[c"device"], defaults: &[] };
 
-        /// An epsilon-greedy policy over n_arms arms: suggest(n_rounds) answers arms, observe(arms, rewards) takes what they earned, best() the best so far. Example: policy = EpsilonGreedy(3, epsilon=0.1); then, for each turn, arms, propensities = policy.suggest(1); policy.observe(arms, [pull(arms[0])]).
+        /// An epsilon-greedy policy over n_arms arms: suggest(n_rounds) answers arms, observe(arms, rewards) takes what they earned, best() the best so far. The record's settings are read on the host at each call; its arrays stay on the device. Example: policy = EpsilonGreedy(3, epsilon=0.1); then, for each turn, arms, propensities = policy.suggest(1); policy.observe(arms, [pull(arms[0])]).
         ///
         /// Its core name is `bandits.EpsilonGreedy`.
         #[derive(Clone, Debug)]
@@ -3398,7 +3398,7 @@ pub mod bandits {
             }
         }
 
-        /// An upper confidence bound policy: UCB1, and with bound='tuned' or 'kl' UCB1-Tuned or KL-UCB. Example: UCB(10, bound='kl').
+        /// An upper confidence bound policy: UCB1, and with bound='tuned' or 'kl' UCB1-Tuned or KL-UCB. The record's settings are read on the host at each call; its arrays stay on the device. Example: UCB(10, bound='kl').
         ///
         /// Its core name is `bandits.UCB`.
         #[derive(Clone, Debug)]
@@ -3454,7 +3454,7 @@ pub mod bandits {
             }
         }
 
-        /// Thompson sampling of rewards from 0 to 1 with a Beta prior. Example: BernoulliTS(10, seed=0).suggest(100) draws the arms of a hundred rounds at once.
+        /// Thompson sampling of rewards from 0 to 1 with a Beta prior. The record's settings are read on the host at each call; its arrays stay on the device. Example: BernoulliTS(10, seed=0).suggest(100) draws the arms of a hundred rounds at once.
         ///
         /// Its core name is `bandits.BernoulliTS`.
         #[derive(Clone, Debug)]
@@ -3504,7 +3504,7 @@ pub mod bandits {
             }
         }
 
-        /// Thompson sampling of rewards with normal noise and a normal prior.
+        /// Thompson sampling of rewards with normal noise and a normal prior. The record's settings are read on the host at each call; its arrays stay on the device.
         ///
         /// Its core name is `bandits.GaussianTS`.
         #[derive(Clone, Debug)]
@@ -3554,7 +3554,7 @@ pub mod bandits {
             }
         }
 
-        /// A softmax (Boltzmann) policy over the arms' mean rewards, at the temperature tau.
+        /// A softmax (Boltzmann) policy over the arms' mean rewards, at the temperature tau. The record's settings are read on the host at each call; its arrays stay on the device.
         ///
         /// Its core name is `bandits.SoftmaxExplorer`.
         #[derive(Clone, Debug)]
@@ -3610,7 +3610,7 @@ pub mod bandits {
             }
         }
 
-        /// EXP3, for rewards that an adversary may choose, and with exploration='implicit' EXP3-IX. observe(arms, rewards, propensities) takes the propensities suggest answered where something was observed between.
+        /// EXP3, for rewards that an adversary may choose, and with exploration='implicit' EXP3-IX. observe(arms, rewards, propensities) takes the propensities suggest answered where something was observed between. The record's settings are read on the host at each call; its arrays stay on the device.
         ///
         /// Its core name is `bandits.EXP3`.
         #[derive(Clone, Debug)]
@@ -3666,7 +3666,7 @@ pub mod bandits {
             }
         }
 
-        /// EXP4: EXP3 over experts, whose advice, a probability for each arm, comes with every round. Example: EXP4(n_arms=3, n_experts=2).suggest(advice) with advice of the shape (n, 2, 3).
+        /// EXP4: EXP3 over experts, whose advice, a probability for each arm, comes with every round. The record's settings are read on the host at each call; its arrays stay on the device. Example: EXP4(n_arms=3, n_experts=2).suggest(advice) with advice of the shape (n, 2, 3).
         ///
         /// Its core name is `bandits.EXP4`.
         #[derive(Clone, Debug)]
@@ -3716,7 +3716,7 @@ pub mod bandits {
             }
         }
 
-        /// A gradient bandit: a softmax over preferences that move up the expected reward's gradient.
+        /// A gradient bandit: a softmax over preferences that move up the expected reward's gradient. The record's settings are read on the host at each call; its arrays stay on the device.
         ///
         /// Its core name is `bandits.GradientBandit`.
         #[derive(Clone, Debug)]
@@ -3772,7 +3772,7 @@ pub mod bandits {
             }
         }
 
-        /// LinUCB, disjoint or, with n_arm_features, hybrid: suggest(contexts, arm_features) answers an arm a row, observe(arms, rewards, contexts, arm_features) takes what they earned. Example: policy = LinUCB(n_arms=5, n_features=8); arms, _ = policy.suggest(X); policy.observe(arms, rewards, X).
+        /// LinUCB, disjoint or, with n_arm_features, hybrid: suggest(contexts, arm_features) answers an arm a row, observe(arms, rewards, contexts, arm_features) takes what they earned. The record's settings are read on the host at each call; its arrays stay on the device. Example: policy = LinUCB(n_arms=5, n_features=8); arms, _ = policy.suggest(X); policy.observe(arms, rewards, X).
         ///
         /// Its core name is `bandits.LinUCB`.
         #[derive(Clone, Debug)]
@@ -3828,7 +3828,7 @@ pub mod bandits {
             }
         }
 
-        /// Thompson sampling over linear regressions, disjoint or hybrid, as LinUCB.
+        /// Thompson sampling over linear regressions, disjoint or hybrid, as LinUCB. The record's settings are read on the host at each call; its arrays stay on the device.
         ///
         /// Its core name is `bandits.LinTS`.
         #[derive(Clone, Debug)]
@@ -3878,7 +3878,7 @@ pub mod bandits {
             }
         }
 
-        /// An epsilon-greedy policy over linear regressions, disjoint or hybrid, as LinUCB.
+        /// An epsilon-greedy policy over linear regressions, disjoint or hybrid, as LinUCB. The record's settings are read on the host at each call; its arrays stay on the device.
         ///
         /// Its core name is `bandits.LinGreedy`.
         #[derive(Clone, Debug)]
@@ -3934,7 +3934,7 @@ pub mod bandits {
             }
         }
 
-        /// An upper confidence bound policy over logistic regressions, for rewards from 0 to 1.
+        /// An upper confidence bound policy over logistic regressions, for rewards from 0 to 1. The record's settings are read on the host at each call; its arrays stay on the device.
         ///
         /// Its core name is `bandits.LogisticUCB`.
         #[derive(Clone, Debug)]
@@ -3990,7 +3990,7 @@ pub mod bandits {
             }
         }
 
-        /// Thompson sampling over logistic regressions, as LogisticUCB.
+        /// Thompson sampling over logistic regressions, as LogisticUCB. The record's settings are read on the host at each call; its arrays stay on the device.
         ///
         /// Its core name is `bandits.LogisticTS`.
         #[derive(Clone, Debug)]
@@ -4233,7 +4233,7 @@ pub mod bayesopt {
 
     static F_ACQF_VALUE: FunctionCell = FunctionCell::new(c"bayesopt.acqf_value");
 
-    /// The gradient of a number in the points X, or with wrt='acq_function' in the acquisition function's array, given its gradient in the values: the vector-Jacobian product of acqf_value. With grad_outputs of ones it is each batch's own gradient. In the array it is the gradient in the model, in best_f and in what was made of the baseline and the pending points; the function's other settings and the bounds of the outcomes are constants, whose places hold 0. acqf_model_vjp takes it on to the model. Returns gradient, of X's shape or the array's.
+    /// The gradient of a number in the points X, or with wrt='acq_function' in the acquisition function's array, given its gradient in the values: the vector-Jacobian product of acqf_value. With grad_outputs of ones it is each batch's own gradient. In the array it is the gradient in the model, in best_f and in what was made of the baseline and the pending points; the function's other settings and the bounds of the outcomes are constants, whose places hold 0. acqf_model_vjp takes it on to the model. The function's settings and bounds are read on the host; the arrays stay on the device. Returns gradient, of X's shape or the array's.
     ///
     /// Its outputs: `gradient` (data). Optional arguments through [`AcqfVjp`].
     ///
@@ -4250,7 +4250,7 @@ pub mod bayesopt {
     }
     static F_ACQF_VJP: FunctionCell = FunctionCell::new(c"bayesopt.acqf_vjp");
 
-    /// The gradient of a number in what an acquisition function was made of, given its gradient in the function's array (acqf_vjp with wrt='acq_function'): the vector-Jacobian product of the functions that make one. Returns grad_model, of the model's shape, and grad_points, (count, d), the gradient in the points it was given: X_baseline or X_discrete, then X_pending. A function given no points has none, (0, d), and its grad_model is the model's part of the array.
+    /// The gradient of a number in what an acquisition function was made of, given its gradient in the function's array (acqf_vjp with wrt='acq_function'): the vector-Jacobian product of the functions that make one. The function's settings and bounds are read on the host; the arrays stay on the device. Returns grad_model, of the model's shape, and grad_points, (count, d), the gradient in the points it was given: X_baseline or X_discrete, then X_pending. A function given no points has none, (0, d), and its grad_model is the model's part of the array.
     ///
     /// Its outputs: `grad_model` (data), `grad_points` (data). Optional arguments through [`AcqfModelVjp`].
     ///
@@ -4265,7 +4265,7 @@ pub mod bayesopt {
     }
     static F_ACQF_MODEL_VJP: FunctionCell = FunctionCell::new(c"bayesopt.acqf_model_vjp");
 
-    /// The gradient of a number in the data a process was fitted to, given its gradient in the model: the vector-Jacobian product of single_task_gp, given the same arguments and the model it answered. The fitted lengthscales, scale and noise move with the data too, by the implicit function theorem at the objective's largest value; one that the fit left at the end of its range stays there. On a GPU the arrays stay there; the host reads the fitted numbers and d + 2 sums an evaluation, to solve a system of the fitted numbers. Returns grad_train_X, grad_train_Y, grad_train_Yvar and grad_lengthscale, each of its argument's shape and with no element where the argument was not given.
+    /// The gradient of a number in the data a process was fitted to, given its gradient in the model: the vector-Jacobian product of single_task_gp, given the same arguments and the model it answered. The fitted lengthscales, scale and noise move with the data too, by the implicit function theorem at the objective's largest value; one that the fit left at the end of its range stays there. On a GPU the arrays stay there; the fitted numbers and d + 2 sums an evaluation are read on the host, which solves a system of the fitted numbers. Returns grad_train_X, grad_train_Y, grad_train_Yvar and grad_lengthscale, each of its argument's shape and with no element where the argument was not given.
     ///
     /// Its outputs: `grad_train_X` (data), `grad_train_Y` (data), `grad_train_Yvar` (data), `grad_lengthscale` (data). Optional arguments through [`SingleTaskGpVjp`].
     ///
@@ -4305,7 +4305,7 @@ pub mod bayesopt {
     }
     static F_SINGLE_TASK_GP_VJP: FunctionCell = FunctionCell::new(c"bayesopt.single_task_gp_vjp");
 
-    /// The gradient of a number in an acquisition function's array, given its gradient in the one point optimize_acqf found: the point moves with the function by the implicit function theorem where the function's slope is 0, and a coordinate that stands at a bound stays there. For the functions of one point in closed form; those by samples have corners and no second derivative, and are refused. The host reads the point, its gradient and the function's settings, and solves a system of the d variables; the array stays on its device. acqf_model_vjp takes the answer on to the model. Returns gradient, of the array's shape.
+    /// The gradient of a number in an acquisition function's array, given its gradient in the one point optimize_acqf found: the point moves with the function by the implicit function theorem where the function's slope is 0, and a coordinate that stands at a bound stays there. For the functions of one point in closed form; those by samples have corners and no second derivative, and are refused. The point, its gradient and the function's settings are read on the host, which solves a system of the d variables; the array stays on its device. acqf_model_vjp takes the answer on to the model. Returns gradient, of the array's shape.
     ///
     /// Its outputs: `gradient` (data). Optional arguments through [`OptimizeAcqfVjp`].
     ///
@@ -4321,7 +4321,7 @@ pub mod bayesopt {
     }
     static F_OPTIMIZE_ACQF_VJP: FunctionCell = FunctionCell::new(c"bayesopt.optimize_acqf_vjp");
 
-    /// The q points where an acquisition function is largest within bounds, BoTorch's optimize_acqf(acq_function, bounds, q, num_restarts, raw_samples): raw_samples points of a scrambled Sobol sequence are evaluated, and from the best num_restarts of them the bounded L-BFGS method of optimize.minimize is run, all side by side with exact gradients. With sequential=True the points are found one after another, those before pending, which costs less for many points, and acq_value is (q,): the function at each point when it was found, given the ones before it. On a GPU the arrays and the points stay there; what the host reads to steer the search is the function's settings (24 numbers and two bounds an outcome), one value a raw sample and five numbers a restart each round, and acq_value is answered from it. Returns candidates, (q, d), and acq_value, the value there; with return_best_only=False every search's, (num_restarts, q, d) and (num_restarts,), and with return_acq_values=False candidates alone. Differences from BoTorch: nothing of the caller's is called, so the arguments that take a function, and constraints beyond the bounds, are None only; a time limit is refused, since the answer would then depend on the machine.
+    /// The q points where an acquisition function is largest within bounds, BoTorch's optimize_acqf(acq_function, bounds, q, num_restarts, raw_samples): raw_samples points of a scrambled Sobol sequence are evaluated, and from the best num_restarts of them the bounded L-BFGS method of optimize.minimize is run, all side by side with exact gradients. With sequential=True the points are found one after another, those before pending, which costs less for many points, and acq_value is (q,): the function at each point when it was found, given the ones before it. On a GPU the arrays and the points stay there; what is read on the host to steer the search is the function's settings (24 numbers and two bounds an outcome), one value a raw sample and five numbers a restart each round, and acq_value is answered from it. Returns candidates, (q, d), and acq_value, the value there; with return_best_only=False every search's, (num_restarts, q, d) and (num_restarts,), and with return_acq_values=False candidates alone. Differences from BoTorch: nothing of the caller's is called, so the arguments that take a function, and constraints beyond the bounds, are None only; a time limit is refused, since the answer would then depend on the machine.
     ///
     /// Its outputs: `candidates` (data), `acq_value` (data). Optional arguments through [`OptimizeAcqf`].
     ///
@@ -4357,7 +4357,7 @@ pub mod bayesopt {
     }
     static F_OPTIMIZE_ACQF: FunctionCell = FunctionCell::new(c"bayesopt.optimize_acqf");
 
-    /// The q best of a list of points, BoTorch's optimize_acqf_discrete(acq_function, q, choices): the one of the largest value, then the next with it pending, and so on. With unique=True none is taken twice. Of equal values the first point is taken. On a GPU the arrays and the points stay there; the host reads the function's settings, one value a choice for each of the q points, by which it chooses, and with X_avoid one more number a choice. Returns candidates, (q, d), and acq_value, (q,): each point's value when it was chosen; with return_acq_values=False candidates alone.
+    /// The q best of a list of points, BoTorch's optimize_acqf_discrete(acq_function, q, choices): the one of the largest value, then the next with it pending, and so on. With unique=True none is taken twice. Of equal values the first point is taken. On a GPU the arrays and the points stay there; the function's settings, one value a choice for each of the q points, by which they are chosen, and with X_avoid one more number a choice are read on the host. Returns candidates, (q, d), and acq_value, (q,): each point's value when it was chosen; with return_acq_values=False candidates alone.
     ///
     /// Its outputs: `candidates` (data), `acq_value` (data). Optional arguments through [`OptimizeAcqfDiscrete`].
     ///
@@ -4404,7 +4404,7 @@ pub mod bayesopt {
 
     static F_BEST: FunctionCell = FunctionCell::new(c"bayesopt.best");
 
-    /// Minimize a costly function of a few variables within bounds, in n_calls evaluations of it: num_initial points of a scrambled Sobol sequence, then the points a Gaussian process fitted to every outcome suggests, q at a time. objective is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of one point, (d,), that answers its value, or with outcome_constraints the value and one more number for each row of them, which must end within its bounds. Nothing but the values is asked of it, so it may be noisy or have corners. For an experiment outside the library take BayesOptimizer. Returns x, fun, feasible, index, nfev, X, Y and state, the record to go on from. Example: bayes_opt(UserObjective(path), [[-5], [5]], n_calls=20, seed=0).
+    /// Minimize a costly function of a few variables within bounds, in n_calls evaluations of it: num_initial points of a scrambled Sobol sequence, then the points a Gaussian process fitted to every outcome suggests, q at a time. objective is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of one point, (d,), that answers its value, or with outcome_constraints the value and one more number for each row of them, which must end within its bounds. Nothing but the values is asked of it, so it may be noisy or have corners. For an experiment outside the library take BayesOptimizer. The record lives on the host, which steers the searches; the objective, the fit and the searches run on the device. Returns x, fun, feasible, index, nfev, X, Y and state, the record to go on from. Example: bayes_opt(UserObjective(path), [[-5], [5]], n_calls=20, seed=0).
     ///
     /// Its outputs: `x` (data), `fun` (data), `feasible` (data), `index` (data), `nfev` (data), `X` (data), `Y` (data), `state` (data). Optional arguments through [`BayesOpt`].
     ///
@@ -4472,7 +4472,7 @@ pub mod bayesopt {
         pub(super) static ROW_QNPAREGO: ObjectRow = ObjectRow { name: "bayesopt.qNParEGO", fit: Some(&super::F_Q_NPAREGO), fit_arrays: &[c"model", c"X_baseline", c"scalarization_weights", c"constraints", c"X_pending"], fit_values: &[c"sampler", c"objective", c"eta", c"fat", c"prune_baseline", c"cache_root", c"incremental", c"alpha", c"num_samples", c"seed", c"device"], keeps: &[c"acq_function"], numbers: &[], takes: &[c"sampler", c"objective", c"eta", c"fat", c"prune_baseline", c"cache_root", c"incremental", c"alpha", c"num_samples", c"seed", c"device"], holds: &[c"device"], defaults: &[] };
         pub(super) static ROW_BAYESOPTIMIZER: ObjectRow = ObjectRow { name: "bayesopt.BayesOptimizer", fit: Some(&super::F_MAKE_OPTIMIZER), fit_arrays: &[c"bounds", c"outcome_constraints"], fit_values: &[c"maximize", c"acquisition", c"num_initial", c"raw_samples", c"num_restarts", c"beta", c"seed", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"maximize", c"acquisition", c"num_initial", c"raw_samples", c"num_restarts", c"beta", c"seed", c"device"], holds: &[c"device"], defaults: &[] };
 
-        /// A Gaussian process of a costly function, BoTorch's SingleTaskGP(train_X, train_Y, train_Yvar), fitted when it is made (BoTorch's fit_gpytorch_mll is part of it). A train_Y of several columns is a process a column. posterior(X) answers its mean and variance, hyperparameters() what was fitted. Example: SingleTaskGP(X, Y).posterior(X_new).
+        /// A Gaussian process of a costly function, BoTorch's SingleTaskGP(train_X, train_Y, train_Yvar), fitted when it is made (BoTorch's fit_gpytorch_mll is part of it). A train_Y of several columns is a process a column. posterior(X) answers its mean and variance, hyperparameters() what was fitted. The sums by which the fit's searches are steered are read on the host; the arrays stay on the device. Example: SingleTaskGP(X, Y).posterior(X_new).
         ///
         /// Its core name is `bayesopt.SingleTaskGP`.
         #[derive(Clone, Debug)]
@@ -4509,7 +4509,7 @@ pub mod bayesopt {
             }
         }
 
-        /// The process' mean as an acquisition function, BoTorch's PosteriorMean(model, maximize=True).
+        /// The process' mean as an acquisition function, BoTorch's PosteriorMean(model, maximize=True). Its settings are read on the host at each call; its arrays stay on the device.
         ///
         /// Its core name is `bayesopt.PosteriorMean`.
         #[derive(Clone, Debug)]
@@ -4536,7 +4536,7 @@ pub mod bayesopt {
             }
         }
 
-        /// The probability of an outcome better than best_f, BoTorch's ProbabilityOfImprovement(model, best_f, maximize=True).
+        /// The probability of an outcome better than best_f, BoTorch's ProbabilityOfImprovement(model, best_f, maximize=True). Its settings are read on the host at each call; its arrays stay on the device.
         ///
         /// Its core name is `bayesopt.ProbabilityOfImprovement`.
         #[derive(Clone, Debug)]
@@ -4563,7 +4563,7 @@ pub mod bayesopt {
             }
         }
 
-        /// The mean improvement over best_f, BoTorch's ExpectedImprovement(model, best_f, maximize=True).
+        /// The mean improvement over best_f, BoTorch's ExpectedImprovement(model, best_f, maximize=True). Its settings are read on the host at each call; its arrays stay on the device.
         ///
         /// Its core name is `bayesopt.ExpectedImprovement`.
         #[derive(Clone, Debug)]
@@ -4590,7 +4590,7 @@ pub mod bayesopt {
             }
         }
 
-        /// The logarithm of the expected improvement, BoTorch's LogExpectedImprovement(model, best_f, maximize=True). Example: optimize_acqf(LogExpectedImprovement(model, best_f=Y.max()), bounds, q=1, num_restarts=10).
+        /// The logarithm of the expected improvement, BoTorch's LogExpectedImprovement(model, best_f, maximize=True). Its settings are read on the host at each call; its arrays stay on the device. Example: optimize_acqf(LogExpectedImprovement(model, best_f=Y.max()), bounds, q=1, num_restarts=10).
         ///
         /// Its core name is `bayesopt.LogExpectedImprovement`.
         #[derive(Clone, Debug)]
@@ -4617,7 +4617,7 @@ pub mod bayesopt {
             }
         }
 
-        /// mean + sqrt(beta) sigma, BoTorch's UpperConfidenceBound(model, beta, maximize=True).
+        /// mean + sqrt(beta) sigma, BoTorch's UpperConfidenceBound(model, beta, maximize=True). Its settings are read on the host at each call; its arrays stay on the device.
         ///
         /// Its core name is `bayesopt.UpperConfidenceBound`.
         #[derive(Clone, Debug)]
@@ -4644,7 +4644,7 @@ pub mod bayesopt {
             }
         }
 
-        /// The expected improvement times the probability of the outcome constraints, BoTorch's ConstrainedExpectedImprovement(model, best_f, objective_index, constraints); constraints is an array, a lower and an upper bound an outcome, where BoTorch has a dict.
+        /// The expected improvement times the probability of the outcome constraints, BoTorch's ConstrainedExpectedImprovement(model, best_f, objective_index, constraints); constraints is an array, a lower and an upper bound an outcome, where BoTorch has a dict. Its settings and the bounds are read on the host at each call; its arrays stay on the device.
         ///
         /// Its core name is `bayesopt.ConstrainedExpectedImprovement`.
         #[derive(Clone, Debug)]
@@ -4672,7 +4672,7 @@ pub mod bayesopt {
             }
         }
 
-        /// Its logarithm, BoTorch's LogConstrainedExpectedImprovement(model, best_f, objective_index, constraints).
+        /// Its logarithm, BoTorch's LogConstrainedExpectedImprovement(model, best_f, objective_index, constraints). Its settings and the bounds are read on the host at each call; its arrays stay on the device.
         ///
         /// Its core name is `bayesopt.LogConstrainedExpectedImprovement`.
         #[derive(Clone, Debug)]
@@ -4700,7 +4700,7 @@ pub mod bayesopt {
             }
         }
 
-        /// How much one observation is expected to raise the largest mean over X_discrete and the point itself: the knowledge gradient of one point over a list of points.
+        /// How much one observation is expected to raise the largest mean over X_discrete and the point itself: the knowledge gradient of one point over a list of points. Its settings are read on the host at each call, and once the means at X_discrete; its arrays stay on the device.
         ///
         /// Its core name is `bayesopt.KnowledgeGradient`.
         #[derive(Clone, Debug)]
@@ -4728,7 +4728,7 @@ pub mod bayesopt {
             }
         }
 
-        /// The expected improvement of the best of q points, BoTorch's qExpectedImprovement(model, best_f); num_samples and seed stand for its sampler.
+        /// The expected improvement of the best of q points, BoTorch's qExpectedImprovement(model, best_f); num_samples and seed stand for its sampler. Its settings are read on the host at each call; its arrays stay on the device.
         ///
         /// Its core name is `bayesopt.qExpectedImprovement`.
         #[derive(Clone, Debug)]
@@ -4757,7 +4757,7 @@ pub mod bayesopt {
             }
         }
 
-        /// Its logarithm, smooth, BoTorch's qLogExpectedImprovement(model, best_f). Example: optimize_acqf(qLogExpectedImprovement(model, best_f), bounds, q=4, num_restarts=10).
+        /// Its logarithm, smooth, BoTorch's qLogExpectedImprovement(model, best_f). Its settings are read on the host at each call; its arrays stay on the device. Example: optimize_acqf(qLogExpectedImprovement(model, best_f), bounds, q=4, num_restarts=10).
         ///
         /// Its core name is `bayesopt.qLogExpectedImprovement`.
         #[derive(Clone, Debug)]
@@ -4786,7 +4786,7 @@ pub mod bayesopt {
             }
         }
 
-        /// The upper confidence bound of q points together, BoTorch's qUpperConfidenceBound(model, beta).
+        /// The upper confidence bound of q points together, BoTorch's qUpperConfidenceBound(model, beta). Its settings are read on the host at each call; its arrays stay on the device.
         ///
         /// Its core name is `bayesopt.qUpperConfidenceBound`.
         #[derive(Clone, Debug)]
@@ -4814,7 +4814,7 @@ pub mod bayesopt {
             }
         }
 
-        /// The expected improvement of q points over the best true outcome of X_baseline, BoTorch's qNoisyExpectedImprovement(model, X_baseline).
+        /// The expected improvement of q points over the best true outcome of X_baseline, BoTorch's qNoisyExpectedImprovement(model, X_baseline). Its settings are read on the host at each call; its arrays stay on the device.
         ///
         /// Its core name is `bayesopt.qNoisyExpectedImprovement`.
         #[derive(Clone, Debug)]
@@ -4844,7 +4844,7 @@ pub mod bayesopt {
             }
         }
 
-        /// How much one point is expected to add to the hypervolume of a front of several outcomes, BoTorch's ExpectedHypervolumeImprovement(model, ref_point, partitioning); partitioning is moo.nondominated_partitioning(ref_point, Y). Example: optimize_acqf(ExpectedHypervolumeImprovement(model, ref_point, boxes), bounds, q=1, num_restarts=10).
+        /// How much one point is expected to add to the hypervolume of a front of several outcomes, BoTorch's ExpectedHypervolumeImprovement(model, ref_point, partitioning); partitioning is moo.nondominated_partitioning(ref_point, Y). Its settings are read on the host at each call, and ref_point when it is made; its arrays stay on the device. Example: optimize_acqf(ExpectedHypervolumeImprovement(model, ref_point, boxes), bounds, q=1, num_restarts=10).
         ///
         /// Its core name is `bayesopt.ExpectedHypervolumeImprovement`.
         #[derive(Clone, Debug)]
@@ -4873,7 +4873,7 @@ pub mod bayesopt {
             }
         }
 
-        /// How much q points are expected to add to the hypervolume together, BoTorch's qExpectedHypervolumeImprovement(model, ref_point, partitioning); num_samples and seed stand for its sampler.
+        /// How much q points are expected to add to the hypervolume together, BoTorch's qExpectedHypervolumeImprovement(model, ref_point, partitioning); num_samples and seed stand for its sampler. Its settings are read on the host at each call, and ref_point when it is made; its arrays stay on the device.
         ///
         /// Its core name is `bayesopt.qExpectedHypervolumeImprovement`.
         #[derive(Clone, Debug)]
@@ -4903,7 +4903,7 @@ pub mod bayesopt {
             }
         }
 
-        /// How much q points are expected to add to the hypervolume of the true outcomes at X_baseline, BoTorch's qNoisyExpectedHypervolumeImprovement(model, ref_point, X_baseline).
+        /// How much q points are expected to add to the hypervolume of the true outcomes at X_baseline, BoTorch's qNoisyExpectedHypervolumeImprovement(model, ref_point, X_baseline). Its settings are read on the host at each call, and ref_point when it is made; its arrays stay on the device.
         ///
         /// Its core name is `bayesopt.qNoisyExpectedHypervolumeImprovement`.
         #[derive(Clone, Debug)]
@@ -4933,7 +4933,7 @@ pub mod bayesopt {
             }
         }
 
-        /// The noisy expected improvement of q points in a random scalarization of several outcomes, qNParEGO(model, X_baseline): make it again with another seed for every batch.
+        /// The noisy expected improvement of q points in a random scalarization of several outcomes, qNParEGO(model, X_baseline): make it again with another seed for every batch. Its settings are read on the host at each call, and scalarization_weights when it is made; its arrays stay on the device.
         ///
         /// Its core name is `bayesopt.qNParEGO`.
         #[derive(Clone, Debug)]
@@ -4964,7 +4964,7 @@ pub mod bayesopt {
             }
         }
 
-        /// An optimization you run step by step, for a function that is evaluated outside the library: suggest(q) answers the next points, observe(X, Y) takes their outcomes, best() the best so far. Example: opt = BayesOptimizer([[0.0, 0.0], [1.0, 1.0]], seed=0); then, for each turn, X = opt.suggest(1); opt.observe(X, [[measure(X[0])]]).
+        /// An optimization you run step by step, for a function that is evaluated outside the library: suggest(q) answers the next points, observe(X, Y) takes their outcomes, best() the best so far. Its record lives on the host; the fit and the search run on the device. Example: opt = BayesOptimizer([[0.0, 0.0], [1.0, 1.0]], seed=0); then, for each turn, X = opt.suggest(1); opt.observe(X, [[measure(X[0])]]).
         ///
         /// Its core name is `bayesopt.BayesOptimizer`.
         #[derive(Clone, Debug)]
@@ -6140,7 +6140,7 @@ pub mod causal {
         }
         static M_PANELOLS_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_PANEL_OLS_FIT, arrays: &[c"dependent", c"exog", c"entity", c"time", c"weights", c"clusters"], values: &[c"entity_effects", c"time_effects", c"other_effects", c"singletons", c"drop_absorbed", c"check_rank", c"use_lsdv", c"use_lsmr", c"low_memory", c"cov_type", c"debiased", c"auto_df", c"count_effects", c"extra_df", c"cluster_entity", c"cluster_time", c"group_debias", c"device"], own: &[OwnValue { name: c"use_lsdv", target: c"use_lsdv", falls: false }, OwnValue { name: c"use_lsmr", target: c"use_lsmr", falls: false }, OwnValue { name: c"low_memory", target: c"low_memory", falls: false }, OwnValue { name: c"cov_type", target: c"cov_type", falls: false }, OwnValue { name: c"debiased", target: c"debiased", falls: false }, OwnValue { name: c"auto_df", target: c"auto_df", falls: false }, OwnValue { name: c"count_effects", target: c"count_effects", falls: false }, OwnValue { name: c"extra_df", target: c"extra_df", falls: false }, OwnValue { name: c"cluster_entity", target: c"cluster_entity", falls: false }, OwnValue { name: c"cluster_time", target: c"cluster_time", falls: false }, OwnValue { name: c"group_debias", target: c"group_debias", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
 
-        /// Double machine learning with an effect that is linear in X, econml's LinearDML: fit(Y, T, X, W) finds it and answers the object; then effect(X, T0, T1), effect_interval, ate, ate_interval and const_marginal_effect say what it is, and coef_ and intercept_ hold it. linear_dml_fit says what a fit does and where it differs from econml. Example: LinearDML().fit(Y, T, X).effect(X) is the effect at each row.
+        /// Double machine learning with an effect that is linear in X, econml's LinearDML: fit(Y, T, X, W) finds it and answers the object; then effect(X, T0, T1), effect_interval, ate, ate_interval and const_marginal_effect say what it is, and coef_ and intercept_ hold it. linear_dml_fit says what a fit does and where it differs from econml. The folds and a discrete treatment are read on the host; the models are fitted on the device. Example: LinearDML().fit(Y, T, X).effect(X) is the effect at each row.
         ///
         /// Its core name is `causal.LinearDML`.
         #[derive(Clone, Debug)]
@@ -6190,7 +6190,7 @@ pub mod causal {
         static M_LINEARDML_ATE_INTERVAL: ObjectMethod = ObjectMethod { name: "ate_interval", cell: &super::F_LINEAR_DML_ATE_INTERVAL, arrays: &[c"params", c"cov", c"X"], values: &[c"n_treatments", c"T0", c"T1", c"alpha", c"device"], own: &[OwnValue { name: c"T0", target: c"T0", falls: false }, OwnValue { name: c"T1", target: c"T1", falls: false }, OwnValue { name: c"alpha", target: c"alpha", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
         static M_LINEARDML_CONST_MARGINAL_EFFECT: ObjectMethod = ObjectMethod { name: "const_marginal_effect", cell: &super::F_LINEAR_DML_CONST_MARGINAL_EFFECT, arrays: &[c"params", c"X"], values: &[c"n_treatments", c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
 
-        /// Double machine learning with an effect that is linear in many columns of which few matter, econml's SparseLinearDML: LinearDML with a lasso freed of its shrinkage as its last step. Its alpha is the lasso's penalty; an interval's level is the alpha of linear_dml_effect_interval, which takes its params and cov. Its attributes and methods are LinearDML's. Example: SparseLinearDML(alpha=0.01).fit(Y, T, X).coef_ has the coefficients.
+        /// Double machine learning with an effect that is linear in many columns of which few matter, econml's SparseLinearDML: LinearDML with a lasso freed of its shrinkage as its last step. Its alpha is the lasso's penalty; an interval's level is the alpha of linear_dml_effect_interval, which takes its params and cov. Its attributes and methods are LinearDML's. The folds and a discrete treatment are read on the host; the models are fitted on the device. Example: SparseLinearDML(alpha=0.01).fit(Y, T, X).coef_ has the coefficients.
         ///
         /// Its core name is `causal.SparseLinearDML`.
         #[derive(Clone, Debug)]
@@ -6228,7 +6228,7 @@ pub mod causal {
         static M_SPARSELINEARDML_ATE: ObjectMethod = ObjectMethod { name: "ate", cell: &super::F_LINEAR_DML_ATE, arrays: &[c"params", c"X"], values: &[c"n_treatments", c"T0", c"T1", c"device"], own: &[OwnValue { name: c"T0", target: c"T0", falls: false }, OwnValue { name: c"T1", target: c"T1", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
         static M_SPARSELINEARDML_CONST_MARGINAL_EFFECT: ObjectMethod = ObjectMethod { name: "const_marginal_effect", cell: &super::F_LINEAR_DML_CONST_MARGINAL_EFFECT, arrays: &[c"params", c"X"], values: &[c"n_treatments", c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
 
-        /// A causal forest over the residuals of two models, econml's CausalForestDML: fit(Y, T, X, W) grows it and answers the object; then effect(X, T0, T1) is the effect at each row, effect_interval an interval by the bootstrap of little bags, ate the average, and const_marginal_effect(X) each treatment's own. causal_forest_fit says what a fit does and where it differs from econml. Example: CausalForestDML(n_estimators=100).fit(Y, T, X).effect(X) is the effect at each row.
+        /// A causal forest over the residuals of two models, econml's CausalForestDML: fit(Y, T, X, W) grows it and answers the object; then effect(X, T0, T1) is the effect at each row, effect_interval an interval by the bootstrap of little bags, ate the average, and const_marginal_effect(X) each treatment's own. causal_forest_fit says what a fit does and where it differs from econml. The folds, a discrete treatment and the trees' arrays but moments are read on the host; the models and the trees are fitted on the device. Example: CausalForestDML(n_estimators=100).fit(Y, T, X).effect(X) is the effect at each row.
         ///
         /// Its core name is `causal.CausalForestDML`.
         #[derive(Clone, Debug)]
@@ -10160,7 +10160,7 @@ pub mod sparse {
     }
     static F_GET_INDEX_DTYPE: FunctionCell = FunctionCell::new(c"sparse.get_index_dtype");
 
-    /// The index arrays of a sparse matrix in another integer type, for a library that takes only that one (scipy.sparse.safely_cast_index_arrays): (indices, indptr) of a csr or csc matrix, (row, col) of a coo one. A number the type does not hold is refused with an error that names the array and ends in msg. The matrix is not changed, and the answer never shares its arrays. A matrix of another format is given by its tocsr(). The arrays are read and written in host memory, which is where the other library takes them. Example: of csr_array([[0, 5], [6, 0]]) with idx_dtype='int64' it is ([1, 0], [0, 1, 2]).
+    /// The index arrays of a sparse matrix in another integer type, for a library that takes only that one (scipy.sparse.safely_cast_index_arrays): (indices, indptr) of a csr or csc matrix, (row, col) of a coo one. A number the type does not hold is refused with an error that names the array and ends in msg. The matrix is not changed, and the answer never shares its arrays. A matrix of another format is given by its tocsr(). The arrays are read and written on the host, which is where the other library takes them. Example: of csr_array([[0, 5], [6, 0]]) with idx_dtype='int64' it is ([1, 0], [0, 1, 2]).
     ///
     /// Its outputs: `first` (data), `second` (data). Optional arguments through [`SafelyCastIndexArrays`].
     ///
@@ -19274,7 +19274,7 @@ pub mod dmd {
         pub(super) static ROW_MRDMD: ObjectRow = ObjectRow { name: "dmd.MrDMD", fit: Some(&super::F_DMD_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"modes", c"eigs", c"amplitudes", c"levels", c"windows", c"n_samples"], numbers: &[c"n_samples"], takes: &[c"svd_rank", c"tlsq_rank", c"exact", c"opt", c"max_level", c"max_cycles", c"dt", c"device"], holds: &[c"svd_rank", c"tlsq_rank", c"exact", c"opt", c"max_level", c"max_cycles", c"dt", c"device"], defaults: &[] };
         pub(super) static ROW_BOPDMD: ObjectRow = ObjectRow { name: "dmd.BOPDMD", fit: Some(&super::F_DMD_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"modes", c"eigs", c"amplitudes", c"t"], numbers: &[], takes: &[c"svd_rank", c"compute_A", c"use_proj", c"proj_basis", c"num_trials", c"trial_size", c"eig_sort", c"eig_constraints", c"mode_prox", c"remove_bad_bags", c"bag_warning", c"bag_maxfail", c"varpro_opts_dict", c"real_eig_limit", c"varpro_flag", c"init_lambda", c"maxiter", c"tol", c"eps_stall", c"device"], holds: &[c"svd_rank", c"compute_A", c"use_proj", c"init_alpha", c"proj_basis", c"num_trials", c"trial_size", c"eig_sort", c"eig_constraints", c"mode_prox", c"remove_bad_bags", c"bag_warning", c"bag_maxfail", c"varpro_opts_dict", c"real_eig_limit", c"varpro_flag", c"init_lambda", c"maxiter", c"tol", c"eps_stall", c"device"], defaults: &[] };
 
-        /// Dynamic mode decomposition, PyDMD's DMD: fit(X) finds modes, eigs and amplitudes in snapshots, a column a time (fit(X, Y) in pairs of snapshots one step apart), and answers the object. Then dynamics is the course of each mode, reconstructed_data the snapshots as the modes make them, forecast(t) the snapshots at any times, predict(X) states one step on, and frequency and growth_rate say how each mode turns and grows. t0 and dt are the time of the first snapshot and the step between two (PyDMD's original_time). dmd_fit says what a fit does and where it differs from PyDMD. Example: DMD(svd_rank=1).fit([[1, 2, 4]]).forecast([3]) is [[8]].
+        /// Dynamic mode decomposition, PyDMD's DMD: fit(X) finds modes, eigs and amplitudes in snapshots, a column a time (fit(X, Y) in pairs of snapshots one step apart), and answers the object. Then dynamics is the course of each mode, reconstructed_data the snapshots as the modes make them, forecast(t) the snapshots at any times, predict(X) states one step on, and frequency and growth_rate say how each mode turns and grows. t0 and dt are the time of the first snapshot and the step between two (PyDMD's original_time). dmd_fit says what a fit does and where it differs from PyDMD. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: DMD(svd_rank=1).fit([[1, 2, 4]]).forecast([3]) is [[8]].
         ///
         /// Its core name is `dmd.DMD`.
         #[derive(Clone, Debug)]
@@ -19330,7 +19330,7 @@ pub mod dmd {
         static M_DMD_FREQUENCY: ObjectMethod = ObjectMethod { name: "frequency", cell: &super::F_DMD_FREQUENCY, arrays: &[c"eigs"], values: &[c"dt", c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
         static M_DMD_GROWTH_RATE: ObjectMethod = ObjectMethod { name: "growth_rate", cell: &super::F_DMD_GROWTH_RATE, arrays: &[c"eigs"], values: &[c"dt", c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
 
-        /// Forward-backward dynamic mode decomposition, PyDMD's FbDMD: a DMD whose operator is found between the step forwards and the step back, so that noise does not damp the modes. Its attributes and methods are DMD's. Example: FbDMD(svd_rank=1).fit([[1, 2, 4]]).eigs is [2].
+        /// Forward-backward dynamic mode decomposition, PyDMD's FbDMD: a DMD whose operator is found between the step forwards and the step back, so that noise does not damp the modes. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: FbDMD(svd_rank=1).fit([[1, 2, 4]]).eigs is [2].
         ///
         /// Its core name is `dmd.FbDMD`.
         #[derive(Clone, Debug)]
@@ -19386,7 +19386,7 @@ pub mod dmd {
         static M_FBDMD_FREQUENCY: ObjectMethod = ObjectMethod { name: "frequency", cell: &super::F_DMD_FREQUENCY, arrays: &[c"eigs"], values: &[c"dt", c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
         static M_FBDMD_GROWTH_RATE: ObjectMethod = ObjectMethod { name: "growth_rate", cell: &super::F_DMD_GROWTH_RATE, arrays: &[c"eigs"], values: &[c"dt", c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
 
-        /// Dynamic mode decomposition of snapshots stacked with the d - 1 after them, PyDMD's HankelDMD: more modes than sensors. modes are those of the snapshots themselves. Its attributes and methods are DMD's. Example: HankelDMD(svd_rank=2, d=2).fit([[1, 0, -1, 0, 1]]).forecast([5, 6]) is [[0, -1]].
+        /// Dynamic mode decomposition of snapshots stacked with the d - 1 after them, PyDMD's HankelDMD: more modes than sensors. modes are those of the snapshots themselves. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: HankelDMD(svd_rank=2, d=2).fit([[1, 0, -1, 0, 1]]).forecast([5, 6]) is [[0, -1]].
         ///
         /// Its core name is `dmd.HankelDMD`.
         #[derive(Clone, Debug)]
@@ -19436,7 +19436,7 @@ pub mod dmd {
         static M_HANKELDMD_FREQUENCY: ObjectMethod = ObjectMethod { name: "frequency", cell: &super::F_DMD_FREQUENCY, arrays: &[c"eigs"], values: &[c"dt", c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
         static M_HANKELDMD_GROWTH_RATE: ObjectMethod = ObjectMethod { name: "growth_rate", cell: &super::F_DMD_GROWTH_RATE, arrays: &[c"eigs"], values: &[c"dt", c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
 
-        /// Higher order dynamic mode decomposition, PyDMD's HODMD: HankelDMD of the snapshots written in their svd_rank_extra leading singular vectors. Its attributes and methods are HankelDMD's. Example: HODMD(svd_rank=2, d=2, svd_rank_extra=1).fit([[1, 0, -1, 0, 1], [0, 0, 0, 0, 0]]).frequency is 0.25 and -0.25.
+        /// Higher order dynamic mode decomposition, PyDMD's HODMD: HankelDMD of the snapshots written in their svd_rank_extra leading singular vectors. Its attributes and methods are HankelDMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: HODMD(svd_rank=2, d=2, svd_rank_extra=1).fit([[1, 0, -1, 0, 1], [0, 0, 0, 0, 0]]).frequency is 0.25 and -0.25.
         ///
         /// Its core name is `dmd.HODMD`.
         #[derive(Clone, Debug)]
@@ -19486,7 +19486,7 @@ pub mod dmd {
         static M_HODMD_FREQUENCY: ObjectMethod = ObjectMethod { name: "frequency", cell: &super::F_DMD_FREQUENCY, arrays: &[c"eigs"], values: &[c"dt", c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
         static M_HODMD_GROWTH_RATE: ObjectMethod = ObjectMethod { name: "growth_rate", cell: &super::F_DMD_GROWTH_RATE, arrays: &[c"eigs"], values: &[c"dt", c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
 
-        /// Compressed dynamic mode decomposition, PyDMD's CDMD: the operator is found from a few random combinations of the snapshots' rows, the modes from the snapshots. Its attributes and methods are DMD's. Example: CDMD(svd_rank=1).fit([[1, 2, 4], [2, 4, 8]]).eigs is [2].
+        /// Compressed dynamic mode decomposition, PyDMD's CDMD: the operator is found from a few random combinations of the snapshots' rows, the modes from the snapshots. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: CDMD(svd_rank=1).fit([[1, 2, 4], [2, 4, 8]]).eigs is [2].
         ///
         /// Its core name is `dmd.CDMD`.
         #[derive(Clone, Debug)]
@@ -19542,7 +19542,7 @@ pub mod dmd {
         static M_CDMD_FREQUENCY: ObjectMethod = ObjectMethod { name: "frequency", cell: &super::F_DMD_FREQUENCY, arrays: &[c"eigs"], values: &[c"dt", c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
         static M_CDMD_GROWTH_RATE: ObjectMethod = ObjectMethod { name: "growth_rate", cell: &super::F_DMD_GROWTH_RATE, arrays: &[c"eigs"], values: &[c"dt", c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
 
-        /// Randomized dynamic mode decomposition, PyDMD's RDMD: the fit is made in a basis of the snapshots' range that a random sketch finds. Its attributes and methods are DMD's. Example: RDMD(svd_rank=1).fit([[1, 2, 4], [2, 4, 8]]).eigs is [2].
+        /// Randomized dynamic mode decomposition, PyDMD's RDMD: the fit is made in a basis of the snapshots' range that a random sketch finds. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: RDMD(svd_rank=1).fit([[1, 2, 4], [2, 4, 8]]).eigs is [2].
         ///
         /// Its core name is `dmd.RDMD`.
         #[derive(Clone, Debug)]
@@ -19598,7 +19598,7 @@ pub mod dmd {
         static M_RDMD_FREQUENCY: ObjectMethod = ObjectMethod { name: "frequency", cell: &super::F_DMD_FREQUENCY, arrays: &[c"eigs"], values: &[c"dt", c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
         static M_RDMD_GROWTH_RATE: ObjectMethod = ObjectMethod { name: "growth_rate", cell: &super::F_DMD_GROWTH_RATE, arrays: &[c"eigs"], values: &[c"dt", c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
 
-        /// Sparsity-promoting dynamic mode decomposition, PyDMD's SpDMD: DMD with a penalty on the amplitudes that sets those of the modes that matter least to 0. Its attributes and methods are DMD's. Example: SpDMD(svd_rank=2, gamma=1).fit([[1, 1, 1], [0.125, 0.0625, 0.03125]]) has one amplitude that is not 0.
+        /// Sparsity-promoting dynamic mode decomposition, PyDMD's SpDMD: DMD with a penalty on the amplitudes that sets those of the modes that matter least to 0. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: SpDMD(svd_rank=2, gamma=1).fit([[1, 1, 1], [0.125, 0.0625, 0.03125]]) has one amplitude that is not 0.
         ///
         /// Its core name is `dmd.SpDMD`.
         #[derive(Clone, Debug)]
@@ -19654,7 +19654,7 @@ pub mod dmd {
         static M_SPDMD_FREQUENCY: ObjectMethod = ObjectMethod { name: "frequency", cell: &super::F_DMD_FREQUENCY, arrays: &[c"eigs"], values: &[c"dt", c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
         static M_SPDMD_GROWTH_RATE: ObjectMethod = ObjectMethod { name: "growth_rate", cell: &super::F_DMD_GROWTH_RATE, arrays: &[c"eigs"], values: &[c"dt", c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
 
-        /// Optimal low-rank dynamic mode decomposition, PyDMD's OptDMD: the best map of rank svd_rank between the snapshots and the ones after them, in closed form. Its attributes and methods are DMD's. Example: OptDMD(svd_rank=1).fit([[2, 0], [0, 1]], [[0, 0], [0, 3]]).eigs is [3].
+        /// Optimal low-rank dynamic mode decomposition, PyDMD's OptDMD: the best map of rank svd_rank between the snapshots and the ones after them, in closed form. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: OptDMD(svd_rank=1).fit([[2, 0], [0, 1]], [[0, 0], [0, 3]]).eigs is [3].
         ///
         /// Its core name is `dmd.OptDMD`.
         #[derive(Clone, Debug)]
@@ -19710,7 +19710,7 @@ pub mod dmd {
         static M_OPTDMD_FREQUENCY: ObjectMethod = ObjectMethod { name: "frequency", cell: &super::F_DMD_FREQUENCY, arrays: &[c"eigs"], values: &[c"dt", c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
         static M_OPTDMD_GROWTH_RATE: ObjectMethod = ObjectMethod { name: "growth_rate", cell: &super::F_DMD_GROWTH_RATE, arrays: &[c"eigs"], values: &[c"dt", c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
 
-        /// Dynamic mode decomposition with control, PyDMD's DMDc: fit(X, I, B) of snapshots X that the inputs I push, B the control matrix where it is known. reconstructed_data(control_input) is the course from the first snapshot under any inputs, those of the fit where none are given. B holds the control matrix, control_input the inputs of the fit, start the first snapshot. Example: DMDc(svd_rank=1).fit([[1, 3, 5]], [[1, -1]], [[1]]).eigs is [2].
+        /// Dynamic mode decomposition with control, PyDMD's DMDc: fit(X, I, B) of snapshots X that the inputs I push, B the control matrix where it is known. reconstructed_data(control_input) is the course from the first snapshot under any inputs, those of the fit where none are given. B holds the control matrix, control_input the inputs of the fit, start the first snapshot. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: DMDc(svd_rank=1).fit([[1, 3, 5]], [[1, -1]], [[1]]).eigs is [2].
         ///
         /// Its core name is `dmd.DMDc`.
         #[derive(Clone, Debug)]
@@ -19754,7 +19754,7 @@ pub mod dmd {
         static M_DMDC_FREQUENCY: ObjectMethod = ObjectMethod { name: "frequency", cell: &super::F_DMD_FREQUENCY, arrays: &[c"eigs"], values: &[c"dt", c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
         static M_DMDC_GROWTH_RATE: ObjectMethod = ObjectMethod { name: "growth_rate", cell: &super::F_DMD_GROWTH_RATE, arrays: &[c"eigs"], values: &[c"dt", c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
 
-        /// Multi-resolution dynamic mode decomposition, PyDMD's MrDMD: slow modes over all snapshots, then faster ones in halves, quarters and so on of what is left. The settings of the fits are its own arguments (PyDMD takes a DMD object in their place). levels and windows say where each mode belongs. reconstructed_data is the sum of all levels, partial_reconstructed_data(level) of one. Example: MrDMD(svd_rank=1, max_level=0).fit([[1, 1, 1, 1]]).eigs is [1].
+        /// Multi-resolution dynamic mode decomposition, PyDMD's MrDMD: slow modes over all snapshots, then faster ones in halves, quarters and so on of what is left. The settings of the fits are its own arguments (PyDMD takes a DMD object in their place). levels and windows say where each mode belongs. reconstructed_data is the sum of all levels, partial_reconstructed_data(level) of one. The singular values and the eigenvalues of a fit, levels and windows are read on the host; the snapshots and the modes stay on the device. Example: MrDMD(svd_rank=1, max_level=0).fit([[1, 1, 1, 1]]).eigs is [1].
         ///
         /// Its core name is `dmd.MrDMD`.
         #[derive(Clone, Debug)]
@@ -19798,7 +19798,7 @@ pub mod dmd {
         static M_MRDMD_FREQUENCY: ObjectMethod = ObjectMethod { name: "frequency", cell: &super::F_DMD_FREQUENCY, arrays: &[c"eigs"], values: &[c"dt", c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
         static M_MRDMD_GROWTH_RATE: ObjectMethod = ObjectMethod { name: "growth_rate", cell: &super::F_DMD_GROWTH_RATE, arrays: &[c"eigs"], values: &[c"dt", c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
 
-        /// Optimized dynamic mode decomposition by variable projection, PyDMD's BOPDMD without its bagging (num_trials=0): fit(X, t) of snapshots at any rising times t. eigs are exponents, in units of 1 / t. reconstructed_data is the fit at the times t, forecast(t) at others. Example: BOPDMD(svd_rank=1).fit([[1, 2, 8]], [0, 1, 3]).eigs is [0.6931472].
+        /// Optimized dynamic mode decomposition by variable projection, PyDMD's BOPDMD without its bagging (num_trials=0): fit(X, t) of snapshots at any rising times t. eigs are exponents, in units of 1 / t. reconstructed_data is the fit at the times t, forecast(t) at others. The exponents and the residual's length are read on the host at each step of the fit; the snapshots and the modes stay on the device. Example: BOPDMD(svd_rank=1).fit([[1, 2, 8]], [0, 1, 3]).eigs is [0.6931472].
         ///
         /// Its core name is `dmd.BOPDMD`.
         #[derive(Clone, Debug)]
@@ -22510,7 +22510,7 @@ pub mod infer {
 
     static F_LOG_DENSITY: FunctionCell = FunctionCell::new(c"infer.log_density");
 
-    /// log_density with its gradient in the sites and in the data, what the backward of a recording Session calls. Returns (log_density, grad_sites, grad_args); grad_args is absent without args.
+    /// log_density with its gradient in the sites and in the data, what the backward of a recording Session calls. The model is read on the host; the sites and the data stay on the device. Returns (log_density, grad_sites, grad_args); grad_args is absent without args.
     ///
     /// Its outputs: `log_density` (data), `grad_sites` (data), `grad_args` (data). Optional arguments through [`LogDensityAndGrad`].
     ///
@@ -22608,7 +22608,7 @@ pub mod infer {
 
     static F_SVI_EVALUATE: FunctionCell = FunctionCell::new(c"infer.svi_evaluate");
 
-    /// svi_evaluate's loss with its gradient in the state and in the data, what the backward of a recording Session calls. The gradient in the state is that in the numbers the optimizer moves, and 0 in its moments, its count and its seed. Returns (loss, grad_state, grad_args); grad_args is absent without args.
+    /// svi_evaluate's loss with its gradient in the state and in the data, what the backward of a recording Session calls. The gradient in the state is that in the numbers the optimizer moves, and 0 in its moments, its count and its seed. The model and the guide are read on the host; the state and the data stay on the device. Returns (loss, grad_state, grad_args); grad_args is absent without args.
     ///
     /// Its outputs: `loss` (data), `grad_state` (data), `grad_args` (data). Optional arguments through [`SviEvaluateAndGrad`].
     ///
@@ -22696,7 +22696,7 @@ pub mod infer {
 
     static F_GUIDE_QUANTILES: FunctionCell = FunctionCell::new(c"infer.guide_quantiles");
 
-    /// The gradient in a guide's parameters of a number whose gradient in the guide's answer is given: of='sample' for guide_sample_posterior (with its rng_key and num_samples), 'median', 'quantiles' (with its levels), or 'params' for svi_get_params, whose gradient is in svi_state. Returns that gradient, of params' or svi_state's shape.
+    /// The gradient in a guide's parameters of a number whose gradient in the guide's answer is given: of='sample' for guide_sample_posterior (with its rng_key and num_samples), 'median', 'quantiles' (with its levels), or 'params' for svi_get_params, whose gradient is in svi_state. The guide is read on the host; the parameters and the gradients stay on the device. Returns that gradient, of params' or svi_state's shape.
     ///
     /// Its outputs: `grad_params` (data). Optional arguments through [`GuideVjp`].
     ///
@@ -22777,7 +22777,7 @@ pub mod infer {
         pub(super) static ROW_SVI: ObjectRow = ObjectRow { name: "infer.SVI", fit: None, fit_arrays: &[], fit_values: &[], keeps: &[], numbers: &[], takes: &[c"optim", c"loss", c"step_size", c"b1", c"b2", c"eps", c"clip_norm", c"mass", c"num_particles", c"alpha", c"device"], holds: &[c"model", c"guide", c"optim", c"loss", c"step_size", c"b1", c"b2", c"eps", c"clip_norm", c"mass", c"num_particles", c"alpha", c"device"], defaults: &[] };
         pub(super) static ROW_PREDICTIVE: ObjectRow = ObjectRow { name: "infer.Predictive", fit: None, fit_arrays: &[], fit_values: &[], keeps: &[], numbers: &[], takes: &[c"program", c"num_samples", c"noise", c"device"], holds: &[c"program", c"posterior_samples", c"guide", c"params", c"num_samples", c"noise", c"device"], defaults: &[] };
 
-        /// A Bayesian model of latent sites and data as a saved mojolearn.ops program of its log density, in the place of NumPyro's model function: the sites are the program's first inputs, each with a support, the data its others. Priors are terms of the program, a program of their own (log_prior), or declared here. Give the model to a guide, and both to SVI; log_joint(sites, args) evaluates it. Example: Model(f, prior='normal').
+        /// A Bayesian model of latent sites and data as a saved mojolearn.ops program of its log density, in the place of NumPyro's model function: the sites are the program's first inputs, each with a support, the data its others. Priors are terms of the program, a program of their own (log_prior), or declared here. Give the model to a guide, and both to SVI; log_joint(sites, args) evaluates it. It is one array of whole numbers, made and read on the host; the sites and the data stay on the device. Example: Model(f, prior='normal').
         ///
         /// Its core name is `infer.Model`.
         #[derive(Clone, Debug)]
@@ -22807,7 +22807,7 @@ pub mod infer {
             }
         }
 
-        /// The mean-field normal guide, numpyro.infer.autoguide's AutoNormal: SVI(model, AutoNormal(model)).run(rng_key, num_steps, args) fits it. sample_posterior draws the sites, median and quantiles answer its marginals; the parameters are the means, then the deviations, of the sites' unconstrained numbers.
+        /// The mean-field normal guide, numpyro.infer.autoguide's AutoNormal: SVI(model, AutoNormal(model)).run(rng_key, num_steps, args) fits it. sample_posterior draws the sites, median and quantiles answer its marginals; the parameters are the means, then the deviations, of the sites' unconstrained numbers. The guide is one array made and read on the host; its parameters and its draws stay on the device.
         ///
         /// Its core name is `infer.AutoNormal`.
         #[derive(Clone, Debug)]
@@ -22847,7 +22847,7 @@ pub mod infer {
             }
         }
 
-        /// The full-rank normal guide, numpyro.infer.autoguide's AutoMultivariateNormal: a covariance between all the sites. Its parameters are the means, then the covariance's Cholesky factor row by row.
+        /// The full-rank normal guide, numpyro.infer.autoguide's AutoMultivariateNormal: a covariance between all the sites. Its parameters are the means, then the covariance's Cholesky factor row by row. The guide is one array made and read on the host; its parameters and its draws stay on the device.
         ///
         /// Its core name is `infer.AutoMultivariateNormal`.
         #[derive(Clone, Copy, Debug)]
@@ -22863,7 +22863,7 @@ pub mod infer {
             }
         }
 
-        /// The normal guide of covariance W W' + D^2, numpyro.infer.autoguide's AutoLowRankMultivariateNormal: rank columns of W and a diagonal, for many sites whose full covariance is too large.
+        /// The normal guide of covariance W W' + D^2, numpyro.infer.autoguide's AutoLowRankMultivariateNormal: rank columns of W and a diagonal, for many sites whose full covariance is too large. The guide is one array made and read on the host; its parameters and its draws stay on the device.
         ///
         /// Its core name is `infer.AutoLowRankMultivariateNormal`.
         #[derive(Clone, Copy, Debug)]
@@ -22879,7 +22879,7 @@ pub mod infer {
             }
         }
 
-        /// The guide that is one point, numpyro.infer.autoguide's AutoDelta: SVI finds the maximum a posteriori estimate, which is its parameters.
+        /// The guide that is one point, numpyro.infer.autoguide's AutoDelta: SVI finds the maximum a posteriori estimate, which is its parameters. The guide is one array made and read on the host; its parameters and its draws stay on the device.
         ///
         /// Its core name is `infer.AutoDelta`.
         #[derive(Clone, Copy, Debug)]
@@ -22895,7 +22895,7 @@ pub mod infer {
             }
         }
 
-        /// The Laplace approximation, numpyro.infer.autoguide's AutoLaplaceApproximation: SVI finds the mode, and its parameters are the normal law there of the model's curvature, the means and the covariance's Cholesky factor. Its loss is that of the mode.
+        /// The Laplace approximation, numpyro.infer.autoguide's AutoLaplaceApproximation: SVI finds the mode, and its parameters are the normal law there of the model's curvature, the means and the covariance's Cholesky factor. Its loss is that of the mode. The guide is one array made and read on the host; its parameters and its draws stay on the device.
         ///
         /// Its core name is `infer.AutoLaplaceApproximation`.
         #[derive(Clone, Copy, Debug)]
@@ -22911,7 +22911,7 @@ pub mod infer {
             }
         }
 
-        /// A guide of your own out of two saved programs, its draw and its log density, in the place of NumPyro's guide function. median and quantiles are refused: take those of sample_posterior's draws.
+        /// A guide of your own out of two saved programs, its draw and its log density, in the place of NumPyro's guide function. median and quantiles are refused: take those of sample_posterior's draws. The guide is one array made and read on the host; its parameters and its draws stay on the device.
         ///
         /// Its core name is `infer.Guide`.
         #[derive(Clone, Copy, Debug)]
@@ -23866,7 +23866,7 @@ pub mod integrate {
         }
         static M_ODESOLUTION_AT: ObjectMethod = ObjectMethod { name: "at", cell: &super::F_ODE_SOLUTION_EVALUATE, arrays: &[c"at", c"ts", c"interpolants"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
 
-        /// An integration by Dormand and Prince's 5(4) pair a step at a time, SciPy's RK45(fun, t0, y0, t_bound, max_step, rtol, atol, vectorized, first_step): step() takes the next step, t and y are the time and the state reached, t_old the step's start (NaN before the first), status 0 while running, 1 at t_bound and -1 where a step could not be taken (SciPy says it in words), nfev the evaluations; dense_output() answers the last step's interpolant.
+        /// The two times of a dense_output() are read on the host; the states stay on the device. An integration by Dormand and Prince's 5(4) pair a step at a time, SciPy's RK45(fun, t0, y0, t_bound, max_step, rtol, atol, vectorized, first_step): step() takes the next step, t and y are the time and the state reached, t_old the step's start (NaN before the first), status 0 while running, 1 at t_bound and -1 where a step could not be taken (SciPy says it in words), nfev the evaluations; dense_output() answers the last step's interpolant.
         ///
         /// Its core name is `integrate.RK45`.
         #[derive(Clone, Debug)]
@@ -30257,7 +30257,7 @@ pub mod manifoldopt {
         pub(super) static ROW_PARTICLESWARM: ObjectRow = ObjectRow { name: "manifoldopt.ParticleSwarm", fit: None, fit_arrays: &[], fit_values: &[], keeps: &[], numbers: &[], takes: &[c"max_cost_evaluations", c"max_iterations", c"population_size", c"nostalgia", c"social", c"max_time", c"verbosity", c"log_verbosity", c"random_state", c"device"], holds: &[c"max_cost_evaluations", c"max_iterations", c"population_size", c"nostalgia", c"social", c"max_time", c"verbosity", c"log_verbosity", c"random_state", c"device"], defaults: &[] };
         pub(super) static ROW_NELDERMEAD: ObjectRow = ObjectRow { name: "manifoldopt.NelderMead", fit: None, fit_arrays: &[], fit_values: &[], keeps: &[], numbers: &[], takes: &[c"max_cost_evaluations", c"max_iterations", c"reflection", c"expansion", c"contraction", c"max_time", c"verbosity", c"log_verbosity", c"random_state", c"device"], holds: &[c"max_cost_evaluations", c"max_iterations", c"reflection", c"expansion", c"contraction", c"max_time", c"verbosity", c"log_verbosity", c"random_state", c"device"], defaults: &[] };
 
-        /// The product of a list of manifolds, as Pymanopt's Product. A point is flat, the numbers of the first manifold's point and then those of the next. Its methods are every manifold's: Sphere(3).retraction(point, tangent_vector). Example: m = Product([Sphere(3), Stiefel(4, 2)]); m.dim is 7.
+        /// The product of a list of manifolds, as Pymanopt's Product. A point is flat, the numbers of the first manifold's point and then those of the next. Its methods are every manifold's: Sphere(3).retraction(point, tangent_vector). The manifold is a few whole numbers on the host; points and vectors stay on the device. Example: m = Product([Sphere(3), Stiefel(4, 2)]); m.dim is 7.
         ///
         /// Its core name is `manifoldopt.Product`.
         #[derive(Clone, Debug)]
@@ -30374,7 +30374,7 @@ pub mod manifoldopt {
             }
         }
 
-        /// The space of vectors of n numbers, or of n x m matrices (Pymanopt's Euclidean).
+        /// The space of vectors of n numbers, or of n x m matrices (Pymanopt's Euclidean). The manifold is a few whole numbers on the host; points and vectors stay on the device.
         ///
         /// Its core name is `manifoldopt.Euclidean`.
         #[derive(Clone, Copy, Debug)]
@@ -30388,7 +30388,7 @@ pub mod manifoldopt {
             }
         }
 
-        /// The m x n matrices of positive numbers (Pymanopt's Positive); k of them with k above 1.
+        /// The m x n matrices of positive numbers (Pymanopt's Positive); k of them with k above 1. The manifold is a few whole numbers on the host; points and vectors stay on the device.
         ///
         /// Its core name is `manifoldopt.Positive`.
         #[derive(Clone, Copy, Debug)]
@@ -30402,7 +30402,7 @@ pub mod manifoldopt {
             }
         }
 
-        /// The vectors of n numbers, or the n x m matrices, of length 1 (Pymanopt's Sphere). Example: Sphere(3).dist([1, 0, 0], [0, 1, 0]) is pi / 2.
+        /// The vectors of n numbers, or the n x m matrices, of length 1 (Pymanopt's Sphere). The manifold is a few whole numbers on the host; points and vectors stay on the device. Example: Sphere(3).dist([1, 0, 0], [0, 1, 0]) is pi / 2.
         ///
         /// Its core name is `manifoldopt.Sphere`.
         #[derive(Clone, Copy, Debug)]
@@ -30416,7 +30416,7 @@ pub mod manifoldopt {
             }
         }
 
-        /// The m x n matrices whose columns have length 1 (Pymanopt's Oblique).
+        /// The m x n matrices whose columns have length 1 (Pymanopt's Oblique). The manifold is a few whole numbers on the host; points and vectors stay on the device.
         ///
         /// Its core name is `manifoldopt.Oblique`.
         #[derive(Clone, Copy, Debug)]
@@ -30430,7 +30430,7 @@ pub mod manifoldopt {
             }
         }
 
-        /// The n x p matrices with orthonormal columns (Pymanopt's Stiefel); k of them with k above 1.
+        /// The n x p matrices with orthonormal columns (Pymanopt's Stiefel); k of them with k above 1. The manifold is a few whole numbers on the host; points and vectors stay on the device.
         ///
         /// Its core name is `manifoldopt.Stiefel`.
         #[derive(Clone, Copy, Debug)]
@@ -30444,7 +30444,7 @@ pub mod manifoldopt {
             }
         }
 
-        /// The p-dimensional subspaces of the space of n numbers (Pymanopt's Grassmann); k of them with k above 1.
+        /// The p-dimensional subspaces of the space of n numbers (Pymanopt's Grassmann); k of them with k above 1. The manifold is a few whole numbers on the host; points and vectors stay on the device.
         ///
         /// Its core name is `manifoldopt.Grassmann`.
         #[derive(Clone, Copy, Debug)]
@@ -30458,7 +30458,7 @@ pub mod manifoldopt {
             }
         }
 
-        /// The rotations of the space of n numbers (Pymanopt's SpecialOrthogonalGroup); k of them with k above 1. A tangent at X is the skew matrix W of the direction X W.
+        /// The rotations of the space of n numbers (Pymanopt's SpecialOrthogonalGroup); k of them with k above 1. A tangent at X is the skew matrix W of the direction X W. The manifold is a few whole numbers on the host; points and vectors stay on the device.
         ///
         /// Its core name is `manifoldopt.SpecialOrthogonalGroup`.
         #[derive(Clone, Copy, Debug)]
@@ -30472,7 +30472,7 @@ pub mod manifoldopt {
             }
         }
 
-        /// The unitary n x n matrices (Pymanopt's UnitaryGroup), real and imaginary parts along a last axis of 2; k of them with k above 1.
+        /// The unitary n x n matrices (Pymanopt's UnitaryGroup), real and imaginary parts along a last axis of 2; k of them with k above 1. The manifold is a few whole numbers on the host; points and vectors stay on the device.
         ///
         /// Its core name is `manifoldopt.UnitaryGroup`.
         #[derive(Clone, Copy, Debug)]
@@ -30486,7 +30486,7 @@ pub mod manifoldopt {
             }
         }
 
-        /// The symmetric positive definite n x n matrices with the affine-invariant metric (Pymanopt's SymmetricPositiveDefinite); k of them with k above 1.
+        /// The symmetric positive definite n x n matrices with the affine-invariant metric (Pymanopt's SymmetricPositiveDefinite); k of them with k above 1. The manifold is a few whole numbers on the host; points and vectors stay on the device.
         ///
         /// Its core name is `manifoldopt.SymmetricPositiveDefinite`.
         #[derive(Clone, Copy, Debug)]
@@ -30500,7 +30500,7 @@ pub mod manifoldopt {
             }
         }
 
-        /// The positive semidefinite n x n matrices Y Y' of rank k, by their n x k factors Y (Pymanopt's PSDFixedRank).
+        /// The positive semidefinite n x n matrices Y Y' of rank k, by their n x k factors Y (Pymanopt's PSDFixedRank). The manifold is a few whole numbers on the host; points and vectors stay on the device.
         ///
         /// Its core name is `manifoldopt.PSDFixedRank`.
         #[derive(Clone, Copy, Debug)]
@@ -30514,7 +30514,7 @@ pub mod manifoldopt {
             }
         }
 
-        /// The correlation matrices Y Y' of n variables of rank k, by their n x k factors Y with rows of length 1 (Pymanopt's Elliptope).
+        /// The correlation matrices Y Y' of n variables of rank k, by their n x k factors Y with rows of length 1 (Pymanopt's Elliptope). The manifold is a few whole numbers on the host; points and vectors stay on the device.
         ///
         /// Its core name is `manifoldopt.Elliptope`.
         #[derive(Clone, Copy, Debug)]
@@ -30528,7 +30528,7 @@ pub mod manifoldopt {
             }
         }
 
-        /// The m x n matrices of rank k, by their singular value decompositions u, s, vt, flat (Pymanopt's FixedRankEmbedded).
+        /// The m x n matrices of rank k, by their singular value decompositions u, s, vt, flat (Pymanopt's FixedRankEmbedded). The manifold is a few whole numbers on the host; points and vectors stay on the device.
         ///
         /// Its core name is `manifoldopt.FixedRankEmbedded`.
         #[derive(Clone, Copy, Debug)]
@@ -30542,7 +30542,7 @@ pub mod manifoldopt {
             }
         }
 
-        /// A cost over a manifold (Pymanopt's Problem), which an optimizer's run takes, and its Riemannian gradient and Hessian at any point. cost is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of the point's numbers and then args'. The derivatives are formed from it, so none are given. Example: p = Problem(Sphere(3), cost); p.riemannian_gradient(x); SteepestDescent().run(p).point.
+        /// A cost over a manifold (Pymanopt's Problem), which an optimizer's run takes, and its Riemannian gradient and Hessian at any point. cost is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of the point's numbers and then args'. The derivatives are formed from it, so none are given. The problem, which holds the manifold, the cost's program and args, is read on the host; points and vectors stay on the device. Example: p = Problem(Sphere(3), cost); p.riemannian_gradient(x); SteepestDescent().run(p).point.
         ///
         /// Its core name is `manifoldopt.Problem`.
         #[derive(Clone, Debug)]
@@ -33992,7 +33992,7 @@ pub mod moo {
     #[allow(unused_imports)]
     use crate::runtime::{call_builder, call_of, held_methods, held_setters, OutputForm};
 
-    /// Minimize several objectives of D variables at once within bounds, by the evolution of a population toward the Pareto front, what pymoo's minimize(problem, algorithm, ('n_gen', n_gen), seed=) does. problem is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of one point, (D,), that answers the M objectives and then n_ieq_constr numbers that must end at 0 or below. To maximize an objective answer its negative. algorithm says which method runs. 'nsga2' (NSGA-II) keeps the best fronts and, of the front that does not fit whole, the members with the most room about them; for two or three objectives. 'nsga3' (NSGA-III) keeps members near each of the reference directions ref_dirs, after measuring the objectives in units of the front's own range; for three and more. 'spea2' (SPEA2) prefers a member that fewer and weaker others dominate and then the one with the most room, and of too many that none dominates leaves out the one nearest to another, one at a time; distances are between the objectives as they are, as published (pymoo's SPEA2 scales them first): give objectives of like size. Its cost grows with the cube of pop_size, at most 4096. 'rnsga2' (R-NSGA-II) is NSGA-II that looks near the points you would like, ref_points: of a front it prefers the members nearest to one of them, no two closer than epsilon, every objective counted alike in the range of the members (pymoo's normalization='front' without weights). 'moead' (MOEA/D) has one member a direction, each with an objective of its own, decomposition. A generation takes the directions one after another, as published: a direction makes a new member of two of its neighbours' and gives it to each neighbour for which it is no worse, and the next direction sees that. The order is fixed by seed: directions whose neighbourhoods share none move together, turn after turn, which gives what taking them one at a time in that order gives, but that parents from outside the neighbourhood (prob_neighbor_mating below 1) are read as the turn before left them. Few directions in comparison with n_neighbors mean many turns, and a slower generation. A member that breaks the constraints loses to every one that breaks them by less. New members come from simulated binary crossover and polynomial mutation. The new members of a generation (of MOEA/D: of a turn) are evaluated together, and the same seed gives the same population on every device. Returns X, (pop_size, D), F, (pop_size, M), G, CV, how far each member breaks the constraints, rank, 0 for the members no other dominates, so X[rank == 0] is the set found, and nfev. On a GPU the population stays there; the host reads the bounds, and a few numbers a generation to know that enough fronts were found or how many members leave; of MOEA/D the sizes of its turns, once. Example: minimize(UserObjective(path), [0, 0], [1, 1], pop_size=40, n_gen=100).
+    /// Minimize several objectives of D variables at once within bounds, by the evolution of a population toward the Pareto front, what pymoo's minimize(problem, algorithm, ('n_gen', n_gen), seed=) does. problem is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of one point, (D,), that answers the M objectives and then n_ieq_constr numbers that must end at 0 or below. To maximize an objective answer its negative. algorithm says which method runs. 'nsga2' (NSGA-II) keeps the best fronts and, of the front that does not fit whole, the members with the most room about them; for two or three objectives. 'nsga3' (NSGA-III) keeps members near each of the reference directions ref_dirs, after measuring the objectives in units of the front's own range; for three and more. 'spea2' (SPEA2) prefers a member that fewer and weaker others dominate and then the one with the most room, and of too many that none dominates leaves out the one nearest to another, one at a time; distances are between the objectives as they are, as published (pymoo's SPEA2 scales them first): give objectives of like size. Its cost grows with the cube of pop_size, at most 4096. 'rnsga2' (R-NSGA-II) is NSGA-II that looks near the points you would like, ref_points: of a front it prefers the members nearest to one of them, no two closer than epsilon, every objective counted alike in the range of the members (pymoo's normalization='front' without weights). 'moead' (MOEA/D) has one member a direction, each with an objective of its own, decomposition. A generation takes the directions one after another, as published: a direction makes a new member of two of its neighbours' and gives it to each neighbour for which it is no worse, and the next direction sees that. The order is fixed by seed: directions whose neighbourhoods share none move together, turn after turn, which gives what taking them one at a time in that order gives, but that parents from outside the neighbourhood (prob_neighbor_mating below 1) are read as the turn before left them. Few directions in comparison with n_neighbors mean many turns, and a slower generation. A member that breaks the constraints loses to every one that breaks them by less. New members come from simulated binary crossover and polynomial mutation. The new members of a generation (of MOEA/D: of a turn) are evaluated together, and the same seed gives the same population on every device. Returns X, (pop_size, D), F, (pop_size, M), G, CV, how far each member breaks the constraints, rank, 0 for the members no other dominates, so X[rank == 0] is the set found, and nfev. On a GPU the population stays there; what is read on the host is the bounds, and a few numbers a generation to know that enough fronts were found or how many members leave; of MOEA/D the sizes of its turns, once. Example: minimize(UserObjective(path), [0, 0], [1, 1], pop_size=40, n_gen=100).
     ///
     /// Its outputs: `X` (data), `F` (data), `G` (data), `CV` (data), `rank` (data), `nfev` (data). Optional arguments through [`Minimize`].
     ///
@@ -34050,7 +34050,7 @@ pub mod moo {
     }
     static F_MINIMIZE: FunctionCell = FunctionCell::new(c"moo.minimize");
 
-    /// Sort points into fronts. A point dominates another when it is no worse in any objective and better in one; front 0 is the points that none dominates, front 1 those that only points of front 0 dominate, and so on: the fast non-dominated sort of NSGA-II. With CV, how far each point breaks its constraints, a point that breaks them by less dominates one that breaks them by more, whatever their objectives. Returns rank, (n,), the front of each point, and n_fronts. On a GPU the arrays stay there; the host reads two numbers for each batch of fronts, the first of 4 and each next one doubling the count, to know when every point has one. Example: non_dominated_sort([[1, 2], [2, 1], [2, 2]]) is ([0, 0, 1], 2).
+    /// Sort points into fronts. A point dominates another when it is no worse in any objective and better in one; front 0 is the points that none dominates, front 1 those that only points of front 0 dominate, and so on: the fast non-dominated sort of NSGA-II. With CV, how far each point breaks its constraints, a point that breaks them by less dominates one that breaks them by more, whatever their objectives. Returns rank, (n,), the front of each point, and n_fronts. On a GPU the arrays stay there; two numbers for each batch of fronts, the first of 4 and each next one doubling the count, are read on the host, to know when every point has one. Example: non_dominated_sort([[1, 2], [2, 1], [2, 2]]) is ([0, 0, 1], 2).
     ///
     /// Its outputs: `rank` (data), `n_fronts` (data). Optional arguments through [`NonDominatedSort`].
     ///
@@ -41098,7 +41098,7 @@ pub mod ot {
             pub(super) static ROW_SINKHORNTRANSPORT: ObjectRow = ObjectRow { name: "ot.da.SinkhornTransport", fit: Some(&super::F_TRANSPORT_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"cost_", c"coupling_", c"mu_s", c"mu_t", c"xs_", c"xt_", c"alpha_", c"beta_", c"transp_Xs_"], numbers: &[], takes: &[c"reg_e", c"method", c"max_iter", c"tol", c"verbose", c"log", c"metric", c"norm", c"distribution_estimation", c"out_of_sample_map", c"limit_max", c"device"], holds: &[c"reg_e", c"method", c"max_iter", c"tol", c"verbose", c"log", c"metric", c"norm", c"distribution_estimation", c"out_of_sample_map", c"limit_max", c"device"], defaults: &[] };
             pub(super) static ROW_EMDTRANSPORT: ObjectRow = ObjectRow { name: "ot.da.EMDTransport", fit: Some(&super::F_TRANSPORT_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"cost_", c"coupling_", c"mu_s", c"mu_t", c"xs_", c"xt_", c"alpha_", c"beta_", c"transp_Xs_"], numbers: &[], takes: &[c"metric", c"norm", c"log", c"distribution_estimation", c"out_of_sample_map", c"limit_max", c"max_iter", c"device"], holds: &[c"metric", c"norm", c"log", c"distribution_estimation", c"out_of_sample_map", c"limit_max", c"max_iter", c"device"], defaults: &[] };
 
-            /// Domain adaptation by the entropic optimal transport plan between source and target samples, POT's SinkhornTransport: fit(Xs=.., Xt=..), with labels ys and yt where they are known, then transform(Xs) moves source samples to the target domain and inverse_transform(Xt) target samples to the source's; fit_transform(Xs=.., Xt=..) is the fit and the move of its own source samples. After the fit it holds coupling_, the plan, cost_, the samples and the potentials. Samples the fit has not seen are moved by out_of_sample_map. Example: SinkhornTransport(reg_e=1.0).fit(Xs=Xs, Xt=Xt).transform(Xs).
+            /// Domain adaptation by the entropic optimal transport plan between source and target samples, POT's SinkhornTransport: fit(Xs=.., Xt=..), with labels ys and yt where they are known, then transform(Xs) moves source samples to the target domain and inverse_transform(Xt) target samples to the source's; fit_transform(Xs=.., Xt=..) is the fit and the move of its own source samples. After the fit it holds coupling_, the plan, cost_, the samples and the potentials. Samples the fit has not seen are moved by out_of_sample_map. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: SinkhornTransport(reg_e=1.0).fit(Xs=Xs, Xt=Xt).transform(Xs).
             ///
             /// Its core name is `ot.da.SinkhornTransport`.
             #[derive(Clone, Debug)]
@@ -41136,7 +41136,7 @@ pub mod ot {
             static M_SINKHORNTRANSPORT_TRANSFORM: ObjectMethod = ObjectMethod { name: "transform", cell: &super::F_TRANSPORT_MAP, arrays: &[c"Xs", c"coupling_", c"xs_", c"xt_", c"beta_"], values: &[c"metric", c"reg_e", c"out_of_sample_map", c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
             static M_SINKHORNTRANSPORT_INVERSE_TRANSFORM: ObjectMethod = ObjectMethod { name: "inverse_transform", cell: &super::F_INVERSE_TRANSPORT_MAP, arrays: &[c"Xt", c"coupling_", c"xs_", c"xt_", c"alpha_"], values: &[c"metric", c"reg_e", c"out_of_sample_map", c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
 
-            /// Domain adaptation by the exact optimal transport plan between source and target samples, POT's EMDTransport: fit(Xs=.., Xt=..), with labels ys and yt where they are known, then transform(Xs) and inverse_transform(Xt); fit_transform(Xs=.., Xt=..) is the fit and the move of its own source samples. A sample the fit has not seen makes the move of the nearest one it has. Example: EMDTransport().fit(Xs=Xs, Xt=Xt).transform(Xs).
+            /// Domain adaptation by the exact optimal transport plan between source and target samples, POT's EMDTransport: fit(Xs=.., Xt=..), with labels ys and yt where they are known, then transform(Xs) and inverse_transform(Xt); fit_transform(Xs=.., Xt=..) is the fit and the move of its own source samples. A sample the fit has not seen makes the move of the nearest one it has. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: EMDTransport().fit(Xs=Xs, Xt=Xt).transform(Xs).
             ///
             /// Its core name is `ot.da.EMDTransport`.
             #[derive(Clone, Debug)]
@@ -41879,7 +41879,7 @@ pub mod pce {
         pub(super) static ROW_FIT_QUADRATURE: ObjectRow = ObjectRow { name: "pce.fit_quadrature", fit: Some(&super::F_FIT_QUADRATURE), fit_arrays: &[c"orth", c"nodes", c"weights", c"solves"], fit_values: &[c"device"], keeps: &[c"coef", c"expansion", c"indices", c"norms"], numbers: &[], takes: &[c"device"], holds: &[c"device"], defaults: &[] };
         pub(super) static ROW_FIT_REGRESSION: ObjectRow = ObjectRow { name: "pce.fit_regression", fit: Some(&super::F_FIT_REGRESSION), fit_arrays: &[c"polynomials", c"abscissas", c"evals"], fit_values: &[c"model", c"retall", c"device"], keeps: &[c"coef", c"expansion", c"indices", c"norms"], numbers: &[], takes: &[c"model", c"retall", c"device"], holds: &[c"device"], defaults: &[] };
 
-        /// The joint law of several random variables, Chaospy's J: J([dist, ..]) of independent ones, J([..], R) of dependent ones by the correlation matrix R of the normal numbers behind them (Chaospy's Nataf). The distributions are mojolearn.stats'. inv(u) carries uniform numbers to points of the law, fwd(x) points to uniform numbers (the Rosenblatt transformation), sample(size, seed) draws points, each (D, n). generate_expansion and generate_quadrature take a J of independent variables. Example: J([stats.Uniform(a=-1, b=1), stats.Normal()]).sample(100) is (2, 100).
+        /// The joint law of several random variables, Chaospy's J: J([dist, ..]) of independent ones, J([..], R) of dependent ones by the correlation matrix R of the normal numbers behind them (Chaospy's Nataf). The distributions are mojolearn.stats'. inv(u) carries uniform numbers to points of the law, fwd(x) points to uniform numbers (the Rosenblatt transformation), sample(size, seed) draws points, each (D, n). generate_expansion and generate_quadrature take a J of independent variables. The law is a structure, read on the host; points and uniform numbers stay on the device. Example: J([stats.Uniform(a=-1, b=1), stats.Normal()]).sample(100) is (2, 100).
         ///
         /// Its core name is `pce.J`.
         #[derive(Clone, Debug)]
@@ -42784,7 +42784,7 @@ pub mod portfolio {
     }
     static F_MIN_VARIANCE: FunctionCell = FunctionCell::new(c"portfolio.min_variance");
 
-    /// The mean-variance portfolio: maximum quadratic utility, or the minimum variance one at a target return (PyPortfolioOpt's max_quadratic_utility / efficient_return).
+    /// The mean-variance portfolio: maximum quadratic utility, or the minimum variance one at a target return (PyPortfolioOpt's max_quadratic_utility / efficient_return). A target_return of one number is read on the host; the other arrays are read where they lie.
     ///
     /// Its outputs: `weights` (data), `risk_contributions` (data), `status` (data), `status_val` (data), `iterations` (data), `expected_return` (data), `variance` (data), `volatility` (data), `sharpe_ratio` (data). Optional arguments through [`MeanVariance`].
     ///
@@ -43320,7 +43320,7 @@ pub mod recsys {
 
     static F_RECOMMENDER_NEW: FunctionCell = FunctionCell::new(c"recsys.recommender_new");
 
-    /// Matrix factorization by alternating least squares (Hu, Koren and Volinsky 2008), what implicit's AlternatingLeastSquares(...).fit(user_items) computes: user_factors and item_factors whose products are near 1 for the pairs that are stored and near 0 for the others, a stored number r giving its pair the weight 1 + alpha |r|; with feedback='explicit' near the stored numbers themselves. In a pass every user's factors are made anew from the items' by least squares, all users at once, then every item's from the users'. user_factors and item_factors begin the fit where they are given, both of one number of factors; else the numbers of random_state's stream from 0 to 0.01 do. Returns user_factors (users, factors), item_factors (items, factors) and losses, with calculate_training_loss the weighted squared error and the penalty after every pass. mojolearn.AlternatingLeastSquares is the estimator, over a dense matrix of implicit feedback; this function takes sparse matrices and ratings too, begins where it is told, and its answers go to recommend, similar_items, similar_users and als_explain. Differences from implicit: the losses are answered and not printed; results are float32. In a recording mojolearn.ops Session, with use_cg=False and at most 64 passes, both tables carry gradients in a dense user_items and in item_factors. Raises ValueError where a row's least squares have no one answer. Example: als_fit([[1, 0], [0, 1]], factors=2) has user_factors @ item_factors.T near the identity.
+    /// Matrix factorization by alternating least squares (Hu, Koren and Volinsky 2008), with the parameters of implicit's AlternatingLeastSquares: user_factors and item_factors whose products are near 1 for the pairs that are stored and near 0 for the others, a stored number r giving its pair the paper's weight 1 + alpha |r|; with feedback='explicit' near the stored numbers themselves. In a pass every user's factors are made anew from the items' by least squares, all users at once, then every item's from the users'. user_factors and item_factors begin the fit where they are given, both of one number of factors; else the numbers of random_state's stream from 0 to 0.01 do. Returns user_factors (users, factors), item_factors (items, factors) and losses, with calculate_training_loss the weighted squared error and the penalty after every pass. mojolearn.AlternatingLeastSquares is the estimator, over a dense matrix of implicit feedback, by the same least squares; there a stored number times alpha is the weight itself, without the 1, so that its weights of 1 + r are this function's of r with alpha=1. This function takes sparse matrices and ratings too, begins where it is told, and its answers go to recommend, similar_items, similar_users and als_explain. Its losses are sums, the estimator's training_loss_ divides by the weights. Differences from implicit: the losses are answered and not printed; results are float32. In a recording mojolearn.ops Session, with use_cg=False and at most 64 passes, both tables carry gradients in a dense user_items and in item_factors. Raises ValueError where a row's least squares have no one answer. Example: als_fit([[1, 0], [0, 1]], factors=2) has user_factors @ item_factors.T near the identity.
     ///
     /// Its outputs: `user_factors` (data), `item_factors` (data), `losses` (data). Optional arguments through [`AlsFit`].
     ///
@@ -43367,7 +43367,7 @@ pub mod recsys {
     }
     static F_ALS_FIT: FunctionCell = FunctionCell::new(c"recsys.als_fit");
 
-    /// Users' factors from the items', one half of a pass of als_fit by the exact least squares, what implicit's recalculate_user computes: for users that came after the fit, or whose interactions changed. Returns factors, a row for each row of user_items, float32. In a recording mojolearn.ops Session they carry gradients in item_factors and in the stored numbers of a dense user_items (a 0 is no entry and has the gradient 0). Raises ValueError where a row's least squares have no one answer. Example: for user_items = [[1, 0, 2], [0, 3, 0]], item_factors = [[1, 0], [0, 1], [1, 1]] and regularization=1, factors is [[16/21, 3/21], [-4/17, 12/17]].
+    /// Users' factors from the items', one half of a pass of als_fit by the exact least squares, with als_fit's weights, in the place of implicit's recalculate_user: for users that came after the fit, or whose interactions changed. Returns factors, a row for each row of user_items, float32. In a recording mojolearn.ops Session they carry gradients in item_factors and in the stored numbers of a dense user_items (a 0 is no entry and has the gradient 0). Raises ValueError where a row's least squares have no one answer. Example: for user_items = [[1, 0, 2], [0, 3, 0]], item_factors = [[1, 0], [0, 1], [1, 1]] and regularization=1, factors is [[16/21, 3/21], [-4/17, 12/17]].
     ///
     /// Its outputs: `factors` (data). Optional arguments through [`AlsRecalculateUser`].
     ///
@@ -43387,7 +43387,7 @@ pub mod recsys {
     }
     static F_ALS_RECALCULATE_USER: FunctionCell = FunctionCell::new(c"recsys.als_recalculate_user");
 
-    /// Items' factors from the users', the other half of a pass of als_fit, what implicit's recalculate_item computes: item_users has a row an item. Everything else is als_recalculate_user's with the sides exchanged. Example: for item_users = [[1, 0, 2], [0, 3, 0]], user_factors = [[1, 0], [0, 1], [1, 1]] and regularization=1, factors is [[16/21, 3/21], [-4/17, 12/17]].
+    /// Items' factors from the users', the other half of a pass of als_fit, in the place of implicit's recalculate_item: item_users has a row an item. Everything else is als_recalculate_user's with the sides exchanged. Example: for item_users = [[1, 0, 2], [0, 3, 0]], user_factors = [[1, 0], [0, 1], [1, 1]] and regularization=1, factors is [[16/21, 3/21], [-4/17, 12/17]].
     ///
     /// Its outputs: `factors` (data). Optional arguments through [`AlsRecalculateItem`].
     ///
@@ -43431,7 +43431,7 @@ pub mod recsys {
     }
     static F_ALS_RECALCULATE_VJP: FunctionCell = FunctionCell::new(c"recsys.als_recalculate_vjp");
 
-    /// Why a model of als_fit with implicit feedback scores an item as it does for a user, what implicit's explain computes: the score is a sum over the items the user has, and this answers the sum and its largest terms. The user's factors are made anew from the row given. Returns total_score, ids, the N items that add the most, the largest first, and contributions, what each adds; -1 and minus infinity where the user has fewer. In a recording mojolearn.ops Session the sum and the terms carry gradients in item_factors and a dense user_items, the items listed held. Differences from implicit: arrays in the place of a list of pairs, and no user_weights. Example: for user_items = [[1, 2]], item_factors = [[1], [1]] and regularization=1 the score of item 0 is 5/6, of which item 1 adds 3/6 and item 0 2/6.
+    /// Why a model of als_fit with implicit feedback scores an item as it does for a user, what implicit's explain computes: the score is a sum over the items the user has, and this answers the sum and its largest terms. The user's factors are made anew from the row given. Returns total_score, ids, the N items that add the most, the largest first, and contributions, what each adds; -1 and minus infinity where the user has fewer. In a recording mojolearn.ops Session the sum and the terms carry gradients in item_factors and a dense user_items, the items listed held. Differences from implicit: arrays in the place of a list of pairs, and als_fit's weights, 1 + alpha |r|. Example: for user_items = [[1, 2]], item_factors = [[1], [1]] and regularization=1 the score of item 0 is 5/6, of which item 1 adds 3/6 and item 0 2/6.
     ///
     /// Its outputs: `total_score` (data), `ids` (data), `contributions` (data). Optional arguments through [`AlsExplain`].
     ///
@@ -44040,9 +44040,9 @@ pub mod recsys {
         rank: i64 = value(c"rank", Value::Int(rank));
         /// The seed of the random numbers, the same numbers on the CPU and on every GPU; None is the fixed seed 0, the same on every run. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
         random_state: impl Into<Value> = value(c"random_state", random_state.into());
-        /// The penalty of w: this over 2 times its squared size is added to the mean loss (default `0.001`).
+        /// The penalty of w: this over 2 times its squared size is added to the mean loss of a batch. The default is this library's own, for the mean loss; fastFM's is 0.1 (default `0.001`).
         l2_reg_w: f64 = value(c"l2_reg_w", Value::Float(l2_reg_w));
-        /// The penalty of V, likewise (default `0.001`).
+        /// The penalty of V, added to the mean loss likewise; fastFM's default is 0.1 (default `0.001`).
         l2_reg_v: f64 = value(c"l2_reg_V", Value::Float(l2_reg_v));
         /// Adam's step size, positive (default `0.1`).
         step_size: f64 = value(c"step_size", Value::Float(step_size));
@@ -44063,25 +44063,25 @@ pub mod recsys {
         use crate::objects::{held_object, HeldFit, MethodCall, ObjectBuilder, ObjectMethod, ObjectRow, ObjectRule, OwnValue, RuleValue};
         use crate::runtime::{ArrayRef, Outputs};
 
-        pub(super) static ROW_BAYESIANPERSONALIZEDRANKING: ObjectRow = ObjectRow { name: "recsys.BayesianPersonalizedRanking", fit: Some(&super::F_RECOMMENDER_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"user_factors", c"item_factors"], numbers: &[], takes: &[c"factors", c"learning_rate", c"regularization", c"dtype", c"use_gpu", c"iterations", c"verify_negative_samples", c"num_threads", c"random_state", c"device"], holds: &[c"factors", c"learning_rate", c"regularization", c"dtype", c"use_gpu", c"iterations", c"verify_negative_samples", c"num_threads", c"random_state", c"device"], defaults: &[] };
+        pub(super) static ROW_BAYESIANPERSONALIZEDRANKING: ObjectRow = ObjectRow { name: "recsys.BayesianPersonalizedRanking", fit: Some(&super::F_RECOMMENDER_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"user_factors", c"item_factors"], numbers: &[], takes: &[c"factors", c"learning_rate", c"regularization", c"dtype", c"use_gpu", c"iterations", c"num_threads", c"verify_negative_samples", c"random_state", c"device"], holds: &[c"factors", c"learning_rate", c"regularization", c"dtype", c"use_gpu", c"iterations", c"num_threads", c"verify_negative_samples", c"random_state", c"device"], defaults: &[] };
         pub(super) static ROW_LOGISTICMATRIXFACTORIZATION: ObjectRow = ObjectRow { name: "recsys.LogisticMatrixFactorization", fit: Some(&super::F_RECOMMENDER_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"user_factors", c"item_factors"], numbers: &[], takes: &[c"factors", c"learning_rate", c"regularization", c"dtype", c"iterations", c"neg_prop", c"use_gpu", c"num_threads", c"random_state", c"device"], holds: &[c"factors", c"learning_rate", c"regularization", c"dtype", c"iterations", c"neg_prop", c"use_gpu", c"num_threads", c"random_state", c"device"], defaults: &[] };
         pub(super) static ROW_SVD: ObjectRow = ObjectRow { name: "recsys.SVD", fit: Some(&super::F_RECOMMENDER_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"global_mean", c"user_factors", c"item_factors", c"user_biases", c"item_biases"], numbers: &[], takes: &[c"n_factors", c"n_epochs", c"biased", c"init_mean", c"init_std_dev", c"lr_all", c"reg_all", c"lr_bu", c"lr_bi", c"lr_pu", c"lr_qi", c"reg_bu", c"reg_bi", c"reg_pu", c"reg_qi", c"random_state", c"verbose", c"device"], holds: &[c"n_factors", c"n_epochs", c"biased", c"init_mean", c"init_std_dev", c"lr_all", c"reg_all", c"lr_bu", c"lr_bi", c"lr_pu", c"lr_qi", c"reg_bu", c"reg_bi", c"reg_pu", c"reg_qi", c"random_state", c"verbose", c"device"], defaults: &[] };
-        pub(super) static ROW_SVDPP: ObjectRow = ObjectRow { name: "recsys.SVDpp", fit: Some(&super::F_RECOMMENDER_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"global_mean", c"user_factors", c"item_factors", c"user_biases", c"item_biases", c"implicit_factors", c"user_implicit"], numbers: &[], takes: &[c"n_factors", c"n_epochs", c"init_mean", c"init_std_dev", c"lr_all", c"reg_all", c"lr_bu", c"lr_bi", c"lr_pu", c"lr_qi", c"lr_yj", c"reg_bu", c"reg_bi", c"reg_pu", c"reg_qi", c"reg_yj", c"random_state", c"verbose", c"device"], holds: &[c"n_factors", c"n_epochs", c"init_mean", c"init_std_dev", c"lr_all", c"reg_all", c"lr_bu", c"lr_bi", c"lr_pu", c"lr_qi", c"lr_yj", c"reg_bu", c"reg_bi", c"reg_pu", c"reg_qi", c"reg_yj", c"random_state", c"verbose", c"device"], defaults: &[] };
-        pub(super) static ROW_FMREGRESSION: ObjectRow = ObjectRow { name: "recsys.FMRegression", fit: Some(&super::F_RECOMMENDER_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"w0_", c"w_", c"V_", c"losses"], numbers: &[], takes: &[c"n_iter", c"init_stdev", c"rank", c"random_state", c"l2_reg_w", c"l2_reg_V", c"step_size", c"batch_size", c"calculate_training_loss", c"device"], holds: &[c"n_iter", c"init_stdev", c"rank", c"random_state", c"l2_reg_w", c"l2_reg_V", c"step_size", c"batch_size", c"fields", c"calculate_training_loss", c"device"], defaults: &[] };
-        pub(super) static ROW_FMCLASSIFICATION: ObjectRow = ObjectRow { name: "recsys.FMClassification", fit: Some(&super::F_RECOMMENDER_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"w0_", c"w_", c"V_", c"losses"], numbers: &[], takes: &[c"n_iter", c"init_stdev", c"rank", c"random_state", c"l2_reg_w", c"l2_reg_V", c"step_size", c"batch_size", c"calculate_training_loss", c"device"], holds: &[c"n_iter", c"init_stdev", c"rank", c"random_state", c"l2_reg_w", c"l2_reg_V", c"step_size", c"batch_size", c"fields", c"calculate_training_loss", c"device"], defaults: &[] };
+        pub(super) static ROW_SVDPP: ObjectRow = ObjectRow { name: "recsys.SVDpp", fit: Some(&super::F_RECOMMENDER_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"global_mean", c"user_factors", c"item_factors", c"user_biases", c"item_biases", c"implicit_factors", c"user_implicit"], numbers: &[], takes: &[c"n_factors", c"n_epochs", c"init_mean", c"init_std_dev", c"lr_all", c"reg_all", c"lr_bu", c"lr_bi", c"lr_pu", c"lr_qi", c"lr_yj", c"reg_bu", c"reg_bi", c"reg_pu", c"reg_qi", c"reg_yj", c"random_state", c"verbose", c"cache_ratings", c"device"], holds: &[c"n_factors", c"n_epochs", c"init_mean", c"init_std_dev", c"lr_all", c"reg_all", c"lr_bu", c"lr_bi", c"lr_pu", c"lr_qi", c"lr_yj", c"reg_bu", c"reg_bi", c"reg_pu", c"reg_qi", c"reg_yj", c"random_state", c"verbose", c"cache_ratings", c"device"], defaults: &[] };
+        pub(super) static ROW_FMREGRESSION: ObjectRow = ObjectRow { name: "recsys.FMRegression", fit: Some(&super::F_RECOMMENDER_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"w0_", c"w_", c"V_", c"losses"], numbers: &[], takes: &[c"n_iter", c"init_stdev", c"rank", c"random_state", c"l2_reg_w", c"l2_reg_V", c"l2_reg", c"step_size", c"batch_size", c"calculate_training_loss", c"device"], holds: &[c"n_iter", c"init_stdev", c"rank", c"random_state", c"l2_reg_w", c"l2_reg_V", c"l2_reg", c"step_size", c"batch_size", c"fields", c"calculate_training_loss", c"device"], defaults: &[] };
+        pub(super) static ROW_FMCLASSIFICATION: ObjectRow = ObjectRow { name: "recsys.FMClassification", fit: Some(&super::F_RECOMMENDER_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"w0_", c"w_", c"V_", c"losses"], numbers: &[], takes: &[c"n_iter", c"init_stdev", c"rank", c"random_state", c"l2_reg_w", c"l2_reg_V", c"l2_reg", c"step_size", c"batch_size", c"calculate_training_loss", c"device"], holds: &[c"n_iter", c"init_stdev", c"rank", c"random_state", c"l2_reg_w", c"l2_reg_V", c"l2_reg", c"step_size", c"batch_size", c"fields", c"calculate_training_loss", c"device"], defaults: &[] };
         pub(super) static ROW_ITEMITEMRECOMMENDER: ObjectRow = ObjectRow { name: "recsys.ItemItemRecommender", fit: Some(&super::F_RECOMMENDER_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"neighbors", c"similarities"], numbers: &[], takes: &[c"K", c"num_threads", c"user_based", c"device"], holds: &[c"K", c"num_threads", c"user_based", c"device"], defaults: &[ObjectRule { param: c"weighting", value: RuleValue::Word("none"), when: None }] };
         pub(super) static ROW_COSINERECOMMENDER: ObjectRow = ObjectRow { name: "recsys.CosineRecommender", fit: Some(&super::F_RECOMMENDER_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"neighbors", c"similarities"], numbers: &[], takes: &[c"K", c"num_threads", c"user_based", c"device"], holds: &[c"K", c"num_threads", c"user_based", c"device"], defaults: &[ObjectRule { param: c"weighting", value: RuleValue::Word("cosine"), when: None }] };
         pub(super) static ROW_TFIDFRECOMMENDER: ObjectRow = ObjectRow { name: "recsys.TFIDFRecommender", fit: Some(&super::F_RECOMMENDER_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"neighbors", c"similarities"], numbers: &[], takes: &[c"K", c"num_threads", c"user_based", c"device"], holds: &[c"K", c"num_threads", c"user_based", c"device"], defaults: &[ObjectRule { param: c"weighting", value: RuleValue::Word("tfidf"), when: None }] };
         pub(super) static ROW_BM25RECOMMENDER: ObjectRow = ObjectRow { name: "recsys.BM25Recommender", fit: Some(&super::F_RECOMMENDER_NEW), fit_arrays: &[], fit_values: &[c"device"], keeps: &[c"neighbors", c"similarities"], numbers: &[], takes: &[c"K", c"K1", c"B", c"num_threads", c"user_based", c"device"], holds: &[c"K", c"K1", c"B", c"num_threads", c"user_based", c"device"], defaults: &[] };
 
-        /// A recommender that learns to rank, implicit's BayesianPersonalizedRanking: fit(user_items) finds factors by which a user's items score above others, goes on from them when it is called again, and answers the object. Then recommend(userid, user_items[userid]) lists the best items for one user or many, and similar_items and similar_users the nearest by the factors. Example: BayesianPersonalizedRanking(factors=8).fit(user_items).recommend(0, user_items[0]).
+        /// A recommender that learns to rank, implicit's BayesianPersonalizedRanking: fit(user_items) finds factors by which a user's items score above others, goes on from them when it is called again, and answers the object. Then recommend(userid, user_items[userid]) lists the best items for one user or many, and similar_items and similar_users the nearest by the factors. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: BayesianPersonalizedRanking(factors=8).fit(user_items).recommend(0, user_items[0]).
         ///
         /// Its core name is `recsys.BayesianPersonalizedRanking`.
         #[derive(Clone, Debug)]
         pub struct BayesianPersonalizedRanking<'a>(HeldFit<'a>);
         held_object!(BayesianPersonalizedRanking);
         impl<'a> BayesianPersonalizedRanking<'a> {
-            /// Its construction: the arrays here, `factors`, `learning_rate`, `regularization`, `dtype`, `use_gpu`, `iterations`, `verify_negative_samples`, `num_threads`, `random_state`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            /// Its construction: the arrays here, `factors`, `learning_rate`, `regularization`, `dtype`, `use_gpu`, `iterations`, `num_threads`, `verify_negative_samples`, `random_state`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
             pub fn builder() -> ObjectBuilder<'a, BayesianPersonalizedRanking<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_BAYESIANPERSONALIZEDRANKING);
                 builder
@@ -44097,7 +44097,7 @@ pub mod recsys {
                 MethodCall::new(&M_BAYESIANPERSONALIZEDRANKING_RECOMMEND, &self.0).lend_given(c"userid", userid).lend_given(c"user_items", user_items).lend_given(c"filter_items", filter_items).lend_given(c"items", items)
             }
 
-            /// The N items most like given ones by a model's factors, what the similar_items method of implicit's models computes: the cosine of the angle between their rows. Returns ids and scores, (items, N), or (N,) for one item given as a number, the most similar first, the item itself among them. An item with a row of zeros is like none: 0. In a recording mojolearn.ops Session the scores carry gradients in the table, the items listed held. With what the object holds, its own `N`, `recalculate_item` by name: run it with `.call()`.
+            /// The N items most like given ones by a model's factors, what the similar_items method of implicit's models computes: the cosine of the angle between their rows. Returns ids and scores, (items, N), or (N,) for one item given as a number, the most similar first, the item itself among them. An item with a row of zeros is like none: 0. In a recording mojolearn.ops Session the scores carry gradients in the table, the items listed held. With what the object holds, its own `N`, `recalculate_item`, `item_users` by name: run it with `.call()`.
             pub fn similar_items(&self, itemid: Option<ArrayRef<'a>>, filter_items: Option<ArrayRef<'a>>, items: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_BAYESIANPERSONALIZEDRANKING_SIMILAR_ITEMS, &self.0).lend_given(c"itemid", itemid).lend_given(c"filter_items", filter_items).lend_given(c"items", items)
             }
@@ -44107,12 +44107,12 @@ pub mod recsys {
                 MethodCall::new(&M_BAYESIANPERSONALIZEDRANKING_SIMILAR_USERS, &self.0).lend_given(c"userid", userid).lend_given(c"filter_users", filter_users).lend_given(c"users", users)
             }
         }
-        static M_BAYESIANPERSONALIZEDRANKING_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_BPR_FIT, arrays: &[c"user_items", c"user_factors", c"item_factors"], values: &[c"factors", c"learning_rate", c"regularization", c"dtype", c"use_gpu", c"iterations", c"verify_negative_samples", c"num_threads", c"random_state", c"show_progress", c"callback", c"device"], own: &[OwnValue { name: c"show_progress", target: c"show_progress", falls: false }, OwnValue { name: c"callback", target: c"callback", falls: false }], answers: true, sets: &[], keeps: &[c"user_factors", c"item_factors"], numbers: &[], replaces: &[], drops: &[] };
+        static M_BAYESIANPERSONALIZEDRANKING_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_BPR_FIT, arrays: &[c"user_items", c"user_factors", c"item_factors"], values: &[c"factors", c"learning_rate", c"regularization", c"dtype", c"use_gpu", c"iterations", c"num_threads", c"verify_negative_samples", c"random_state", c"show_progress", c"callback", c"device"], own: &[OwnValue { name: c"show_progress", target: c"show_progress", falls: false }, OwnValue { name: c"callback", target: c"callback", falls: false }], answers: true, sets: &[], keeps: &[c"user_factors", c"item_factors"], numbers: &[], replaces: &[], drops: &[] };
         static M_BAYESIANPERSONALIZEDRANKING_RECOMMEND: ObjectMethod = ObjectMethod { name: "recommend", cell: &super::F_RECOMMEND, arrays: &[c"user_factors", c"item_factors", c"userid", c"user_items", c"filter_items", c"items"], values: &[c"N", c"filter_already_liked_items", c"recalculate_user", c"device"], own: &[OwnValue { name: c"N", target: c"N", falls: false }, OwnValue { name: c"filter_already_liked_items", target: c"filter_already_liked_items", falls: false }, OwnValue { name: c"recalculate_user", target: c"recalculate_user", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
-        static M_BAYESIANPERSONALIZEDRANKING_SIMILAR_ITEMS: ObjectMethod = ObjectMethod { name: "similar_items", cell: &super::F_SIMILAR_ITEMS, arrays: &[c"item_factors", c"itemid", c"filter_items", c"items"], values: &[c"N", c"recalculate_item", c"device"], own: &[OwnValue { name: c"N", target: c"N", falls: false }, OwnValue { name: c"recalculate_item", target: c"recalculate_item", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_BAYESIANPERSONALIZEDRANKING_SIMILAR_ITEMS: ObjectMethod = ObjectMethod { name: "similar_items", cell: &super::F_SIMILAR_ITEMS, arrays: &[c"item_factors", c"itemid", c"filter_items", c"items"], values: &[c"N", c"recalculate_item", c"item_users", c"device"], own: &[OwnValue { name: c"N", target: c"N", falls: false }, OwnValue { name: c"recalculate_item", target: c"recalculate_item", falls: false }, OwnValue { name: c"item_users", target: c"item_users", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
         static M_BAYESIANPERSONALIZEDRANKING_SIMILAR_USERS: ObjectMethod = ObjectMethod { name: "similar_users", cell: &super::F_SIMILAR_USERS, arrays: &[c"user_factors", c"userid", c"filter_users", c"users"], values: &[c"N", c"device"], own: &[OwnValue { name: c"N", target: c"N", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
 
-        /// A recommender by the probability that a user likes an item, implicit's LogisticMatrixFactorization: fit(user_items) finds the factors and biases, going on from the last fit when it is called again. Its other methods are BayesianPersonalizedRanking's recommend, similar_items and similar_users. Example: LogisticMatrixFactorization(factors=8).fit(user_items).recommend(0, user_items[0]).
+        /// A recommender by the probability that a user likes an item, implicit's LogisticMatrixFactorization: fit(user_items) finds the factors and biases, going on from the last fit when it is called again. Its other methods are BayesianPersonalizedRanking's recommend, similar_items and similar_users. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: LogisticMatrixFactorization(factors=8).fit(user_items).recommend(0, user_items[0]).
         ///
         /// Its core name is `recsys.LogisticMatrixFactorization`.
         #[derive(Clone, Debug)]
@@ -44135,7 +44135,7 @@ pub mod recsys {
                 MethodCall::new(&M_LOGISTICMATRIXFACTORIZATION_RECOMMEND, &self.0).lend_given(c"userid", userid).lend_given(c"user_items", user_items).lend_given(c"filter_items", filter_items).lend_given(c"items", items)
             }
 
-            /// The N items most like given ones by a model's factors, what the similar_items method of implicit's models computes: the cosine of the angle between their rows. Returns ids and scores, (items, N), or (N,) for one item given as a number, the most similar first, the item itself among them. An item with a row of zeros is like none: 0. In a recording mojolearn.ops Session the scores carry gradients in the table, the items listed held. With what the object holds, its own `N`, `recalculate_item` by name: run it with `.call()`.
+            /// The N items most like given ones by a model's factors, what the similar_items method of implicit's models computes: the cosine of the angle between their rows. Returns ids and scores, (items, N), or (N,) for one item given as a number, the most similar first, the item itself among them. An item with a row of zeros is like none: 0. In a recording mojolearn.ops Session the scores carry gradients in the table, the items listed held. With what the object holds, its own `N`, `recalculate_item`, `item_users` by name: run it with `.call()`.
             pub fn similar_items(&self, itemid: Option<ArrayRef<'a>>, filter_items: Option<ArrayRef<'a>>, items: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_LOGISTICMATRIXFACTORIZATION_SIMILAR_ITEMS, &self.0).lend_given(c"itemid", itemid).lend_given(c"filter_items", filter_items).lend_given(c"items", items)
             }
@@ -44147,10 +44147,10 @@ pub mod recsys {
         }
         static M_LOGISTICMATRIXFACTORIZATION_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_LOGISTIC_MF_FIT, arrays: &[c"user_items", c"user_factors", c"item_factors"], values: &[c"factors", c"learning_rate", c"regularization", c"dtype", c"iterations", c"neg_prop", c"use_gpu", c"num_threads", c"random_state", c"show_progress", c"callback", c"device"], own: &[OwnValue { name: c"show_progress", target: c"show_progress", falls: false }, OwnValue { name: c"callback", target: c"callback", falls: false }], answers: true, sets: &[], keeps: &[c"user_factors", c"item_factors"], numbers: &[], replaces: &[], drops: &[] };
         static M_LOGISTICMATRIXFACTORIZATION_RECOMMEND: ObjectMethod = ObjectMethod { name: "recommend", cell: &super::F_RECOMMEND, arrays: &[c"user_factors", c"item_factors", c"userid", c"user_items", c"filter_items", c"items"], values: &[c"N", c"filter_already_liked_items", c"recalculate_user", c"device"], own: &[OwnValue { name: c"N", target: c"N", falls: false }, OwnValue { name: c"filter_already_liked_items", target: c"filter_already_liked_items", falls: false }, OwnValue { name: c"recalculate_user", target: c"recalculate_user", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
-        static M_LOGISTICMATRIXFACTORIZATION_SIMILAR_ITEMS: ObjectMethod = ObjectMethod { name: "similar_items", cell: &super::F_SIMILAR_ITEMS, arrays: &[c"item_factors", c"itemid", c"filter_items", c"items"], values: &[c"N", c"recalculate_item", c"device"], own: &[OwnValue { name: c"N", target: c"N", falls: false }, OwnValue { name: c"recalculate_item", target: c"recalculate_item", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_LOGISTICMATRIXFACTORIZATION_SIMILAR_ITEMS: ObjectMethod = ObjectMethod { name: "similar_items", cell: &super::F_SIMILAR_ITEMS, arrays: &[c"item_factors", c"itemid", c"filter_items", c"items"], values: &[c"N", c"recalculate_item", c"item_users", c"device"], own: &[OwnValue { name: c"N", target: c"N", falls: false }, OwnValue { name: c"recalculate_item", target: c"recalculate_item", falls: false }, OwnValue { name: c"item_users", target: c"item_users", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
         static M_LOGISTICMATRIXFACTORIZATION_SIMILAR_USERS: ObjectMethod = ObjectMethod { name: "similar_users", cell: &super::F_SIMILAR_USERS, arrays: &[c"user_factors", c"userid", c"filter_users", c"users"], values: &[c"N", c"device"], own: &[OwnValue { name: c"N", target: c"N", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
 
-        /// A predictor of ratings by biases and factors, Surprise's SVD: fit(ratings) finds them, then predict(user_ids, item_ids) answers the ratings of pairs. user_factors, item_factors, user_biases and item_biases are Surprise's pu, qi, bu and bi. Example: SVD(n_factors=8).fit(ratings).predict([0], [2]).
+        /// A predictor of ratings by biases and factors, Surprise's SVD: fit(ratings) finds them, then predict(user_ids, item_ids) answers the ratings of pairs. user_factors, item_factors, user_biases and item_biases are Surprise's pu, qi, bu and bi. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: SVD(n_factors=8).fit(ratings).predict([0], [2]).
         ///
         /// Its core name is `recsys.SVD`.
         #[derive(Clone, Debug)]
@@ -44176,14 +44176,14 @@ pub mod recsys {
         static M_SVD_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_SVD_FIT, arrays: &[c"ratings"], values: &[c"n_factors", c"n_epochs", c"biased", c"init_mean", c"init_std_dev", c"lr_all", c"reg_all", c"lr_bu", c"lr_bi", c"lr_pu", c"lr_qi", c"reg_bu", c"reg_bi", c"reg_pu", c"reg_qi", c"random_state", c"verbose", c"device"], own: &[], answers: true, sets: &[], keeps: &[c"global_mean", c"user_factors", c"item_factors", c"user_biases", c"item_biases"], numbers: &[], replaces: &[], drops: &[] };
         static M_SVD_PREDICT: ObjectMethod = ObjectMethod { name: "predict", cell: &super::F_SVD_PREDICT, arrays: &[c"user_ids", c"item_ids", c"user_factors", c"item_factors", c"user_biases", c"item_biases", c"global_mean"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
 
-        /// SVD with which items a user rated in it, Surprise's SVDpp: fit(ratings), then predict(user_ids, item_ids). implicit_factors are Surprise's yj. Example: SVDpp(n_factors=8).fit(ratings).predict([0], [2]).
+        /// SVD with which items a user rated in it, Surprise's SVDpp: fit(ratings), then predict(user_ids, item_ids). implicit_factors are Surprise's yj. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: SVDpp(n_factors=8).fit(ratings).predict([0], [2]).
         ///
         /// Its core name is `recsys.SVDpp`.
         #[derive(Clone, Debug)]
         pub struct SVDpp<'a>(HeldFit<'a>);
         held_object!(SVDpp);
         impl<'a> SVDpp<'a> {
-            /// Its construction: the arrays here, `n_factors`, `n_epochs`, `init_mean`, `init_std_dev`, `lr_all`, `reg_all`, `lr_bu`, `lr_bi`, `lr_pu`, `lr_qi`, `lr_yj`, `reg_bu`, `reg_bi`, `reg_pu`, `reg_qi`, `reg_yj`, `random_state`, `verbose`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            /// Its construction: the arrays here, `n_factors`, `n_epochs`, `init_mean`, `init_std_dev`, `lr_all`, `reg_all`, `lr_bu`, `lr_bi`, `lr_pu`, `lr_qi`, `lr_yj`, `reg_bu`, `reg_bi`, `reg_pu`, `reg_qi`, `reg_yj`, `random_state`, `verbose`, `cache_ratings`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
             pub fn builder() -> ObjectBuilder<'a, SVDpp<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_SVDPP);
                 builder
@@ -44199,17 +44199,17 @@ pub mod recsys {
                 MethodCall::new(&M_SVDPP_PREDICT, &self.0).lend(c"user_ids", user_ids.into()).lend(c"item_ids", item_ids.into())
             }
         }
-        static M_SVDPP_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_SVDPP_FIT, arrays: &[c"ratings"], values: &[c"n_factors", c"n_epochs", c"init_mean", c"init_std_dev", c"lr_all", c"reg_all", c"lr_bu", c"lr_bi", c"lr_pu", c"lr_qi", c"lr_yj", c"reg_bu", c"reg_bi", c"reg_pu", c"reg_qi", c"reg_yj", c"random_state", c"verbose", c"device"], own: &[], answers: true, sets: &[], keeps: &[c"global_mean", c"user_factors", c"item_factors", c"user_biases", c"item_biases", c"implicit_factors", c"user_implicit"], numbers: &[], replaces: &[], drops: &[] };
+        static M_SVDPP_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_SVDPP_FIT, arrays: &[c"ratings"], values: &[c"n_factors", c"n_epochs", c"init_mean", c"init_std_dev", c"lr_all", c"reg_all", c"lr_bu", c"lr_bi", c"lr_pu", c"lr_qi", c"lr_yj", c"reg_bu", c"reg_bi", c"reg_pu", c"reg_qi", c"reg_yj", c"random_state", c"verbose", c"cache_ratings", c"device"], own: &[], answers: true, sets: &[], keeps: &[c"global_mean", c"user_factors", c"item_factors", c"user_biases", c"item_biases", c"implicit_factors", c"user_implicit"], numbers: &[], replaces: &[], drops: &[] };
         static M_SVDPP_PREDICT: ObjectMethod = ObjectMethod { name: "predict", cell: &super::F_SVD_PREDICT, arrays: &[c"user_ids", c"item_ids", c"user_factors", c"item_factors", c"user_biases", c"item_biases", c"global_mean", c"user_implicit"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
 
-        /// A factorization machine for numbers, fastFM's FMRegression: fit(X, y), then predict(X). fields makes it a field-aware one. Example: FMRegression(rank=4).fit(X, y).predict(X).
+        /// A factorization machine for numbers, fastFM's FMRegression: fit(X, y), then predict(X). fields makes it a field-aware one. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: FMRegression(rank=4).fit(X, y).predict(X).
         ///
         /// Its core name is `recsys.FMRegression`.
         #[derive(Clone, Debug)]
         pub struct FMRegression<'a>(HeldFit<'a>);
         held_object!(FMRegression);
         impl<'a> FMRegression<'a> {
-            /// Its construction: the arrays here, `n_iter`, `init_stdev`, `rank`, `random_state`, `l2_reg_w`, `l2_reg_V`, `step_size`, `batch_size`, `calculate_training_loss`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            /// Its construction: the arrays here, `n_iter`, `init_stdev`, `rank`, `random_state`, `l2_reg_w`, `l2_reg_V`, `l2_reg`, `step_size`, `batch_size`, `calculate_training_loss`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
             pub fn builder(fields: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, FMRegression<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_FMREGRESSION);
                 if let Some(array) = fields { builder = builder.lend(c"fields", array); }
@@ -44226,17 +44226,17 @@ pub mod recsys {
                 MethodCall::new(&M_FMREGRESSION_PREDICT, &self.0).lend(c"X", x.into())
             }
         }
-        static M_FMREGRESSION_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_FM_REGRESSION_FIT, arrays: &[c"X", c"y", c"fields"], values: &[c"n_iter", c"init_stdev", c"rank", c"random_state", c"l2_reg_w", c"l2_reg_V", c"step_size", c"batch_size", c"calculate_training_loss", c"device"], own: &[], answers: true, sets: &[], keeps: &[c"w0_", c"w_", c"V_", c"losses"], numbers: &[], replaces: &[], drops: &[] };
+        static M_FMREGRESSION_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_FM_REGRESSION_FIT, arrays: &[c"X", c"y", c"fields"], values: &[c"n_iter", c"init_stdev", c"rank", c"random_state", c"l2_reg_w", c"l2_reg_V", c"l2_reg", c"step_size", c"batch_size", c"calculate_training_loss", c"device"], own: &[], answers: true, sets: &[], keeps: &[c"w0_", c"w_", c"V_", c"losses"], numbers: &[], replaces: &[], drops: &[] };
         static M_FMREGRESSION_PREDICT: ObjectMethod = ObjectMethod { name: "predict", cell: &super::F_FM_PREDICT, arrays: &[c"X", c"w_", c"V_", c"w0_", c"fields"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
 
-        /// A factorization machine for two classes, fastFM's FMClassification: fit(X, y), then predict(X) answers 1 or -1, predict_proba(X) the probability of 1 and decision_function(X) the score. Example: FMClassification(rank=4).fit(X, y).predict(X).
+        /// A factorization machine for two classes, fastFM's FMClassification: fit(X, y), then predict(X) answers 1 or -1, predict_proba(X) the probability of 1 and decision_function(X) the score. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: FMClassification(rank=4).fit(X, y).predict(X).
         ///
         /// Its core name is `recsys.FMClassification`.
         #[derive(Clone, Debug)]
         pub struct FMClassification<'a>(HeldFit<'a>);
         held_object!(FMClassification);
         impl<'a> FMClassification<'a> {
-            /// Its construction: the arrays here, `n_iter`, `init_stdev`, `rank`, `random_state`, `l2_reg_w`, `l2_reg_V`, `step_size`, `batch_size`, `calculate_training_loss`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            /// Its construction: the arrays here, `n_iter`, `init_stdev`, `rank`, `random_state`, `l2_reg_w`, `l2_reg_V`, `l2_reg`, `step_size`, `batch_size`, `calculate_training_loss`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
             pub fn builder(fields: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, FMClassification<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_FMCLASSIFICATION);
                 if let Some(array) = fields { builder = builder.lend(c"fields", array); }
@@ -44263,7 +44263,7 @@ pub mod recsys {
                 MethodCall::new(&M_FMCLASSIFICATION_DECISION_FUNCTION, &self.0).lend(c"X", x.into())
             }
         }
-        static M_FMCLASSIFICATION_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_FM_CLASSIFICATION_FIT, arrays: &[c"X", c"y", c"fields"], values: &[c"n_iter", c"init_stdev", c"rank", c"random_state", c"l2_reg_w", c"l2_reg_V", c"step_size", c"batch_size", c"calculate_training_loss", c"device"], own: &[], answers: true, sets: &[], keeps: &[c"w0_", c"w_", c"V_", c"losses"], numbers: &[], replaces: &[], drops: &[] };
+        static M_FMCLASSIFICATION_FIT: ObjectMethod = ObjectMethod { name: "fit", cell: &super::F_FM_CLASSIFICATION_FIT, arrays: &[c"X", c"y", c"fields"], values: &[c"n_iter", c"init_stdev", c"rank", c"random_state", c"l2_reg_w", c"l2_reg_V", c"l2_reg", c"step_size", c"batch_size", c"calculate_training_loss", c"device"], own: &[], answers: true, sets: &[], keeps: &[c"w0_", c"w_", c"V_", c"losses"], numbers: &[], replaces: &[], drops: &[] };
         static M_FMCLASSIFICATION_PREDICT: ObjectMethod = ObjectMethod { name: "predict", cell: &super::F_FM_CLASSIFY, arrays: &[c"X", c"w_", c"V_", c"w0_", c"fields"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
         static M_FMCLASSIFICATION_PREDICT_PROBA: ObjectMethod = ObjectMethod { name: "predict_proba", cell: &super::F_FM_PREDICT_PROBA, arrays: &[c"X", c"w_", c"V_", c"w0_", c"fields"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
         static M_FMCLASSIFICATION_DECISION_FUNCTION: ObjectMethod = ObjectMethod { name: "decision_function", cell: &super::F_FM_PREDICT, arrays: &[c"X", c"w_", c"V_", c"w0_", c"fields"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
@@ -44476,7 +44476,7 @@ pub mod rl {
 
     static F_STEP_ENV: FunctionCell = FunctionCell::new(c"rl.step_env");
 
-    /// The gradient of a number in the states and the actions of step_env, given its gradient in the next states, the observations and the rewards, each 0 where it is not given: the vector-Jacobian product, by one sweep back through the environment's programs. Returns grad_states and grad_actions.
+    /// The gradient of a number in the states and the actions of step_env, given its gradient in the next states, the observations and the rewards, each 0 where it is not given: the vector-Jacobian product, by one sweep back through the environment's programs. The environment's array is read on the host. Returns grad_states and grad_actions.
     ///
     /// Its outputs: `grad_states` (data), `grad_actions` (data). Optional arguments through [`StepEnvVjp`].
     ///
@@ -44821,7 +44821,7 @@ pub mod rl {
 
     static F_OBSERVE_TRANSITIONS: FunctionCell = FunctionCell::new(c"rl.observe_transitions");
 
-    /// The gradient of a number in the rewards of observe_transitions, given its gradient in the record it answered: learning_rate, and a factor 1 - learning_rate for each later transition of the same state and action. It is refused for an agent with planning_steps, whose model passes the rewards on again. Returns gradient, (n,).
+    /// The gradient of a number in the rewards of observe_transitions, given its gradient in the record it answered: learning_rate, and a factor 1 - learning_rate for each later transition of the same state and action. It is refused for an agent with planning_steps, whose model passes the rewards on again. The record's settings are read on the host. Returns gradient, (n,).
     ///
     /// Its outputs: `gradient` (data). Optional arguments through [`ObserveTransitionsVjp`].
     ///
@@ -44849,7 +44849,7 @@ pub mod rl {
 
     static F_TABLE_VALUES: FunctionCell = FunctionCell::new(c"rl.table_values");
 
-    /// The gradient of a number in the record of a tabular agent, given its gradient in what table_values answered of it, each 0 where it is not given: a state's value moves with its best action's entry, the first of equal ones, and the mean return with the sums of the episodes that ended. Returns gradient, of state's shape.
+    /// The gradient of a number in the record of a tabular agent, given its gradient in what table_values answered of it, each 0 where it is not given: a state's value moves with its best action's entry, the first of equal ones, and the mean return with the sums of the episodes that ended. The record's settings are read on the host. Returns gradient, of state's shape.
     ///
     /// Its outputs: `gradient` (data). Optional arguments through [`TableValuesVjp`].
     ///
@@ -44889,7 +44889,7 @@ pub mod rl {
 
     static F_OBSERVE: FunctionCell = FunctionCell::new(c"rl.observe");
 
-    /// The gradient of a number in the record and the transitions of observe, given its gradient in the record it answered, of an agent that keeps its transitions: each number told gets that of the place it was kept at, and the record's own that of the numbers that stayed. Returns grad_state, grad_observations, grad_actions, grad_rewards and grad_next_observations.
+    /// The gradient of a number in the record and the transitions of observe, given its gradient in the record it answered, of an agent that keeps its transitions: each number told gets that of the place it was kept at, and the record's own that of the numbers that stayed. The record's settings and its environment are read on the host. Returns grad_state, grad_observations, grad_actions, grad_rewards and grad_next_observations.
     ///
     /// Its outputs: `grad_state` (data), `grad_observations` (data), `grad_actions` (data), `grad_rewards` (data), `grad_next_observations` (data). Optional arguments through [`ObserveVjp`].
     ///
@@ -44918,7 +44918,7 @@ pub mod rl {
 
     static F_PREDICT: FunctionCell = FunctionCell::new(c"rl.predict");
 
-    /// The gradient of a number in the observations, given its gradient in the surest actions predict answered for them, of an agent whose actions are numbers. An action held at a bound does not move. Returns gradient, (n, n_observation).
+    /// The gradient of a number in the observations, given its gradient in the surest actions predict answered for them, of an agent whose actions are numbers. An action held at a bound does not move. The record's settings and its environment are read on the host. Returns gradient, (n, n_observation).
     ///
     /// Its outputs: `gradient` (data). Optional arguments through [`PredictVjp`].
     ///
@@ -44935,7 +44935,7 @@ pub mod rl {
 
     static F_EVALUATE_POLICY: FunctionCell = FunctionCell::new(c"rl.evaluate_policy");
 
-    /// The gradient of a number in an agent's record, given its gradient in what evaluate_policy answered with deterministic=True, each 0 where it is not given: one sweep back through every episode, its environment's programs and the policy, for an agent whose actions are numbers. Where an episode ends does not move. Returns gradient, of state's shape.
+    /// The gradient of a number in an agent's record, given its gradient in what evaluate_policy answered with deterministic=True, each 0 where it is not given: one sweep back through every episode, its environment's programs and the policy, for an agent whose actions are numbers. Where an episode ends does not move. The record's settings and its environment are read on the host. Returns gradient, of state's shape.
     ///
     /// Its outputs: `gradient` (data). Optional arguments through [`EvaluatePolicyVjp`].
     ///
@@ -44963,7 +44963,7 @@ pub mod rl {
 
     static F_GET_PARAMETERS: FunctionCell = FunctionCell::new(c"rl.get_parameters");
 
-    /// The gradient of a number in an agent's record, given its gradient in the numbers get_parameters answered of it: theirs where they stand, and 0 elsewhere. Returns gradient, of state's shape.
+    /// The gradient of a number in an agent's record, given its gradient in the numbers get_parameters answered of it: theirs where they stand, and 0 elsewhere. The record's settings and its environment are read on the host. Returns gradient, of state's shape.
     ///
     /// Its outputs: `gradient` (data). Optional arguments through [`GetParametersVjp`].
     ///
@@ -44977,7 +44977,7 @@ pub mod rl {
     }
     static F_GET_PARAMETERS_VJP: FunctionCell = FunctionCell::new(c"rl.get_parameters_vjp");
 
-    /// The gradient of a number in the record and the numbers given to set_parameters, given its gradient in the record it answered: a parameter gets that of its network's place and of its target network's, and the record's own that of the numbers that stayed. Returns grad_state and grad_parameters.
+    /// The gradient of a number in the record and the numbers given to set_parameters, given its gradient in the record it answered: a parameter gets that of its network's place and of its target network's, and the record's own that of the numbers that stayed. The record's settings and its environment are read on the host. Returns grad_state and grad_parameters.
     ///
     /// Its outputs: `grad_state` (data), `grad_parameters` (data). Optional arguments through [`SetParametersVjp`].
     ///
@@ -45007,12 +45007,12 @@ pub mod rl {
         pub(super) static ROW_QLEARNING: ObjectRow = ObjectRow { name: "rl.QLearning", fit: Some(&super::F_MAKE_Q_LEARNING), fit_arrays: &[], fit_values: &[c"n_states", c"n_actions", c"learning_rate", c"gamma", c"exploration_fraction", c"exploration_initial_eps", c"exploration_final_eps", c"n_steps", c"planning_steps", c"n_envs", c"seed", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"n_states", c"n_actions", c"learning_rate", c"gamma", c"exploration_fraction", c"exploration_initial_eps", c"exploration_final_eps", c"n_steps", c"planning_steps", c"n_envs", c"seed", c"device"], holds: &[c"device"], defaults: &[] };
         pub(super) static ROW_SARSA: ObjectRow = ObjectRow { name: "rl.SARSA", fit: Some(&super::F_MAKE_SARSA), fit_arrays: &[], fit_values: &[c"n_states", c"n_actions", c"learning_rate", c"gamma", c"exploration_fraction", c"exploration_initial_eps", c"exploration_final_eps", c"n_steps", c"n_envs", c"seed", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"n_states", c"n_actions", c"learning_rate", c"gamma", c"exploration_fraction", c"exploration_initial_eps", c"exploration_final_eps", c"n_steps", c"n_envs", c"seed", c"device"], holds: &[c"device"], defaults: &[] };
         pub(super) static ROW_EXPECTEDSARSA: ObjectRow = ObjectRow { name: "rl.ExpectedSARSA", fit: Some(&super::F_MAKE_EXPECTED_SARSA), fit_arrays: &[], fit_values: &[c"n_states", c"n_actions", c"learning_rate", c"gamma", c"exploration_fraction", c"exploration_initial_eps", c"exploration_final_eps", c"n_steps", c"n_envs", c"seed", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"n_states", c"n_actions", c"learning_rate", c"gamma", c"exploration_fraction", c"exploration_initial_eps", c"exploration_final_eps", c"n_steps", c"n_envs", c"seed", c"device"], holds: &[c"device"], defaults: &[] };
-        pub(super) static ROW_DQN: ObjectRow = ObjectRow { name: "rl.DQN", fit: Some(&super::F_MAKE_DQN), fit_arrays: &[c"env", c"net_arch"], fit_values: &[c"learning_rate", c"buffer_size", c"learning_starts", c"batch_size", c"tau", c"gamma", c"train_freq", c"gradient_steps", c"target_update_interval", c"exploration_fraction", c"exploration_initial_eps", c"exploration_final_eps", c"max_grad_norm", c"double_q", c"dueling", c"prioritized_replay", c"prioritized_replay_alpha", c"prioritized_replay_beta0", c"prioritized_replay_beta_iters", c"prioritized_replay_eps", c"n_envs", c"activation", c"optimizer", c"seed", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"learning_rate", c"buffer_size", c"learning_starts", c"batch_size", c"tau", c"gamma", c"train_freq", c"gradient_steps", c"target_update_interval", c"exploration_fraction", c"exploration_initial_eps", c"exploration_final_eps", c"max_grad_norm", c"double_q", c"dueling", c"prioritized_replay", c"prioritized_replay_alpha", c"prioritized_replay_beta0", c"prioritized_replay_beta_iters", c"prioritized_replay_eps", c"n_envs", c"activation", c"optimizer", c"seed", c"device"], holds: &[c"gradient_steps", c"device"], defaults: &[] };
-        pub(super) static ROW_A2C: ObjectRow = ObjectRow { name: "rl.A2C", fit: Some(&super::F_MAKE_A2C), fit_arrays: &[c"env", c"net_arch"], fit_values: &[c"learning_rate", c"n_steps", c"gamma", c"gae_lambda", c"ent_coef", c"vf_coef", c"max_grad_norm", c"normalize_advantage", c"baseline", c"n_envs", c"activation", c"optimizer", c"seed", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"learning_rate", c"n_steps", c"gamma", c"gae_lambda", c"ent_coef", c"vf_coef", c"max_grad_norm", c"normalize_advantage", c"baseline", c"n_envs", c"activation", c"optimizer", c"seed", c"device"], holds: &[c"device"], defaults: &[] };
-        pub(super) static ROW_PPO: ObjectRow = ObjectRow { name: "rl.PPO", fit: Some(&super::F_MAKE_PPO), fit_arrays: &[c"env", c"net_arch"], fit_values: &[c"learning_rate", c"n_steps", c"batch_size", c"n_epochs", c"gamma", c"gae_lambda", c"clip_range", c"normalize_advantage", c"ent_coef", c"vf_coef", c"max_grad_norm", c"n_envs", c"activation", c"optimizer", c"seed", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"learning_rate", c"n_steps", c"batch_size", c"n_epochs", c"gamma", c"gae_lambda", c"clip_range", c"normalize_advantage", c"ent_coef", c"vf_coef", c"max_grad_norm", c"n_envs", c"activation", c"optimizer", c"seed", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_DQN: ObjectRow = ObjectRow { name: "rl.DQN", fit: Some(&super::F_MAKE_DQN), fit_arrays: &[c"env", c"net_arch"], fit_values: &[c"learning_rate", c"buffer_size", c"learning_starts", c"batch_size", c"tau", c"gamma", c"train_freq", c"gradient_steps", c"n_steps", c"target_update_interval", c"exploration_fraction", c"exploration_initial_eps", c"exploration_final_eps", c"max_grad_norm", c"double_q", c"dueling", c"prioritized_replay", c"prioritized_replay_alpha", c"prioritized_replay_beta0", c"prioritized_replay_beta_iters", c"prioritized_replay_eps", c"n_envs", c"activation", c"optimizer", c"seed", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"learning_rate", c"buffer_size", c"learning_starts", c"batch_size", c"tau", c"gamma", c"train_freq", c"gradient_steps", c"n_steps", c"target_update_interval", c"exploration_fraction", c"exploration_initial_eps", c"exploration_final_eps", c"max_grad_norm", c"double_q", c"dueling", c"prioritized_replay", c"prioritized_replay_alpha", c"prioritized_replay_beta0", c"prioritized_replay_beta_iters", c"prioritized_replay_eps", c"n_envs", c"activation", c"optimizer", c"seed", c"device"], holds: &[c"gradient_steps", c"device"], defaults: &[] };
+        pub(super) static ROW_A2C: ObjectRow = ObjectRow { name: "rl.A2C", fit: Some(&super::F_MAKE_A2C), fit_arrays: &[c"env", c"net_arch"], fit_values: &[c"learning_rate", c"n_steps", c"gamma", c"gae_lambda", c"ent_coef", c"vf_coef", c"max_grad_norm", c"rms_prop_eps", c"use_rms_prop", c"normalize_advantage", c"baseline", c"n_envs", c"activation", c"optimizer", c"seed", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"learning_rate", c"n_steps", c"gamma", c"gae_lambda", c"ent_coef", c"vf_coef", c"max_grad_norm", c"rms_prop_eps", c"use_rms_prop", c"normalize_advantage", c"baseline", c"n_envs", c"activation", c"optimizer", c"seed", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_PPO: ObjectRow = ObjectRow { name: "rl.PPO", fit: Some(&super::F_MAKE_PPO), fit_arrays: &[c"env", c"net_arch"], fit_values: &[c"learning_rate", c"n_steps", c"batch_size", c"n_epochs", c"gamma", c"gae_lambda", c"clip_range", c"clip_range_vf", c"normalize_advantage", c"ent_coef", c"vf_coef", c"max_grad_norm", c"target_kl", c"n_envs", c"activation", c"optimizer", c"seed", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"learning_rate", c"n_steps", c"batch_size", c"n_epochs", c"gamma", c"gae_lambda", c"clip_range", c"clip_range_vf", c"normalize_advantage", c"ent_coef", c"vf_coef", c"max_grad_norm", c"target_kl", c"n_envs", c"activation", c"optimizer", c"seed", c"device"], holds: &[c"device"], defaults: &[] };
         pub(super) static ROW_DDPG: ObjectRow = ObjectRow { name: "rl.DDPG", fit: Some(&super::F_MAKE_DDPG), fit_arrays: &[c"env", c"net_arch"], fit_values: &[c"learning_rate", c"buffer_size", c"learning_starts", c"batch_size", c"tau", c"gamma", c"train_freq", c"gradient_steps", c"action_noise", c"n_envs", c"activation", c"optimizer", c"seed", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"learning_rate", c"buffer_size", c"learning_starts", c"batch_size", c"tau", c"gamma", c"train_freq", c"gradient_steps", c"action_noise", c"n_envs", c"activation", c"optimizer", c"seed", c"device"], holds: &[c"gradient_steps", c"device"], defaults: &[] };
         pub(super) static ROW_TD3: ObjectRow = ObjectRow { name: "rl.TD3", fit: Some(&super::F_MAKE_TD3), fit_arrays: &[c"env", c"net_arch"], fit_values: &[c"learning_rate", c"buffer_size", c"learning_starts", c"batch_size", c"tau", c"gamma", c"train_freq", c"gradient_steps", c"action_noise", c"policy_delay", c"target_policy_noise", c"target_noise_clip", c"n_envs", c"activation", c"optimizer", c"seed", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"learning_rate", c"buffer_size", c"learning_starts", c"batch_size", c"tau", c"gamma", c"train_freq", c"gradient_steps", c"action_noise", c"policy_delay", c"target_policy_noise", c"target_noise_clip", c"n_envs", c"activation", c"optimizer", c"seed", c"device"], holds: &[c"gradient_steps", c"device"], defaults: &[] };
-        pub(super) static ROW_SAC: ObjectRow = ObjectRow { name: "rl.SAC", fit: Some(&super::F_MAKE_SAC), fit_arrays: &[c"env", c"net_arch"], fit_values: &[c"learning_rate", c"buffer_size", c"learning_starts", c"batch_size", c"tau", c"gamma", c"train_freq", c"gradient_steps", c"ent_coef", c"target_update_interval", c"target_entropy", c"n_envs", c"activation", c"optimizer", c"seed", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"learning_rate", c"buffer_size", c"learning_starts", c"batch_size", c"tau", c"gamma", c"train_freq", c"gradient_steps", c"ent_coef", c"target_update_interval", c"target_entropy", c"n_envs", c"activation", c"optimizer", c"seed", c"device"], holds: &[c"gradient_steps", c"device"], defaults: &[] };
+        pub(super) static ROW_SAC: ObjectRow = ObjectRow { name: "rl.SAC", fit: Some(&super::F_MAKE_SAC), fit_arrays: &[c"env", c"net_arch"], fit_values: &[c"learning_rate", c"buffer_size", c"learning_starts", c"batch_size", c"tau", c"gamma", c"train_freq", c"gradient_steps", c"action_noise", c"ent_coef", c"target_update_interval", c"target_entropy", c"n_envs", c"activation", c"optimizer", c"seed", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"learning_rate", c"buffer_size", c"learning_starts", c"batch_size", c"tau", c"gamma", c"train_freq", c"gradient_steps", c"action_noise", c"ent_coef", c"target_update_interval", c"target_entropy", c"n_envs", c"activation", c"optimizer", c"seed", c"device"], holds: &[c"gradient_steps", c"device"], defaults: &[] };
         pub(super) static ROW_APG: ObjectRow = ObjectRow { name: "rl.APG", fit: Some(&super::F_MAKE_APG), fit_arrays: &[c"env", c"net_arch"], fit_values: &[c"learning_rate", c"horizon", c"gamma", c"max_grad_norm", c"n_envs", c"activation", c"optimizer", c"seed", c"device"], keeps: &[c"state"], numbers: &[], takes: &[c"learning_rate", c"horizon", c"gamma", c"max_grad_norm", c"n_envs", c"activation", c"optimizer", c"seed", c"device"], holds: &[c"device"], defaults: &[] };
 
         /// An environment of saved programs, which any number of copies of step together on the device. Example: with plant, price and begin UserObjectives over saved programs, env = Env(plant, price, begin, action_low=-1, action_high=1, max_episode_steps=200); states, seen = env.reset(64); then env.step(states, actions).
@@ -45049,7 +45049,7 @@ pub mod rl {
             }
         }
 
-        /// A ready environment by its Gymnasium name. Example: PPO(make('CartPole-v1'), n_envs=16).learn(100000).
+        /// A ready environment by its Gymnasium name. It is a few hundred numbers, made and read on the host; states and actions stay on the device. Example: PPO(make('CartPole-v1'), n_envs=16).learn(100000).
         ///
         /// Its core name is `rl.make`.
         #[derive(Clone, Copy, Debug)]
@@ -45063,7 +45063,7 @@ pub mod rl {
             }
         }
 
-        /// Q-learning over a table. Example: agent = QLearning(n_states=16, n_actions=4); agent.learn(transitions, rewards, 10000); agent.values().policy.
+        /// Q-learning over a table. Its settings are read on the host at each call; its table stays on the device. Example: agent = QLearning(n_states=16, n_actions=4); agent.learn(transitions, rewards, 10000); agent.values().policy.
         ///
         /// Its core name is `rl.QLearning`.
         #[derive(Clone, Debug)]
@@ -45107,7 +45107,7 @@ pub mod rl {
             }
         }
 
-        /// SARSA over a table; observe also takes the actions taken next.
+        /// SARSA over a table; observe also takes the actions taken next. Its settings are read on the host at each call; its table stays on the device.
         ///
         /// Its core name is `rl.SARSA`.
         #[derive(Clone, Debug)]
@@ -45151,7 +45151,7 @@ pub mod rl {
             }
         }
 
-        /// Expected SARSA over a table.
+        /// Expected SARSA over a table. Its settings are read on the host at each call; its table stays on the device.
         ///
         /// Its core name is `rl.ExpectedSARSA`.
         #[derive(Clone, Debug)]
@@ -45195,14 +45195,14 @@ pub mod rl {
             }
         }
 
-        /// DQN, with double_q and dueling as parameters. Example: agent = DQN(make('CartPole-v1'), n_envs=16); agent.learn(50000); agent.evaluate().
+        /// DQN, with double_q and dueling as parameters. Its settings and its environment are read on the host at each call; its networks and its transitions stay on the device. Example: agent = DQN(make('CartPole-v1'), n_envs=16); agent.learn(50000); agent.evaluate().
         ///
         /// Its core name is `rl.DQN`.
         #[derive(Clone, Debug)]
         pub struct DQN<'a>(HeldFit<'a>);
         held_object!(DQN);
         impl<'a> DQN<'a> {
-            /// Its construction: the arrays here, `learning_rate`, `buffer_size`, `learning_starts`, `batch_size`, `tau`, `gamma`, `train_freq`, `gradient_steps`, `target_update_interval`, `exploration_fraction`, `exploration_initial_eps`, `exploration_final_eps`, `max_grad_norm`, `double_q`, `dueling`, `prioritized_replay`, `prioritized_replay_alpha`, `prioritized_replay_beta0`, `prioritized_replay_beta_iters`, `prioritized_replay_eps`, `n_envs`, `activation`, `optimizer`, `seed`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            /// Its construction: the arrays here, `learning_rate`, `buffer_size`, `learning_starts`, `batch_size`, `tau`, `gamma`, `train_freq`, `gradient_steps`, `n_steps`, `target_update_interval`, `exploration_fraction`, `exploration_initial_eps`, `exploration_final_eps`, `max_grad_norm`, `double_q`, `dueling`, `prioritized_replay`, `prioritized_replay_alpha`, `prioritized_replay_beta0`, `prioritized_replay_beta_iters`, `prioritized_replay_eps`, `n_envs`, `activation`, `optimizer`, `seed`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
             pub fn builder(env: impl Into<ArrayRef<'a>>, net_arch: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, DQN<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_DQN);
                 builder = builder.lend(c"env", env.into());
@@ -45265,14 +45265,14 @@ pub mod rl {
             }
         }
 
-        /// A2C, for numbered actions and for numbers.
+        /// A2C, for numbered actions and for numbers. Its settings and its environment are read on the host at each call; its networks stay on the device.
         ///
         /// Its core name is `rl.A2C`.
         #[derive(Clone, Debug)]
         pub struct A2C<'a>(HeldFit<'a>);
         held_object!(A2C);
         impl<'a> A2C<'a> {
-            /// Its construction: the arrays here, `learning_rate`, `n_steps`, `gamma`, `gae_lambda`, `ent_coef`, `vf_coef`, `max_grad_norm`, `normalize_advantage`, `baseline`, `n_envs`, `activation`, `optimizer`, `seed`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            /// Its construction: the arrays here, `learning_rate`, `n_steps`, `gamma`, `gae_lambda`, `ent_coef`, `vf_coef`, `max_grad_norm`, `rms_prop_eps`, `use_rms_prop`, `normalize_advantage`, `baseline`, `n_envs`, `activation`, `optimizer`, `seed`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
             pub fn builder(env: impl Into<ArrayRef<'a>>, net_arch: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, A2C<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_A2C);
                 builder = builder.lend(c"env", env.into());
@@ -45329,14 +45329,14 @@ pub mod rl {
             }
         }
 
-        /// PPO, for numbered actions and for numbers. Example: agent = PPO(make('CartPole-v1'), n_envs=16, n_steps=256); agent.learn(100000); agent.predict(observations).
+        /// PPO, for numbered actions and for numbers. Its settings and its environment are read on the host at each call; its networks stay on the device. Example: agent = PPO(make('CartPole-v1'), n_envs=16, n_steps=256); agent.learn(100000); agent.predict(observations).
         ///
         /// Its core name is `rl.PPO`.
         #[derive(Clone, Debug)]
         pub struct PPO<'a>(HeldFit<'a>);
         held_object!(PPO);
         impl<'a> PPO<'a> {
-            /// Its construction: the arrays here, `learning_rate`, `n_steps`, `batch_size`, `n_epochs`, `gamma`, `gae_lambda`, `clip_range`, `normalize_advantage`, `ent_coef`, `vf_coef`, `max_grad_norm`, `n_envs`, `activation`, `optimizer`, `seed`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            /// Its construction: the arrays here, `learning_rate`, `n_steps`, `batch_size`, `n_epochs`, `gamma`, `gae_lambda`, `clip_range`, `clip_range_vf`, `normalize_advantage`, `ent_coef`, `vf_coef`, `max_grad_norm`, `target_kl`, `n_envs`, `activation`, `optimizer`, `seed`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
             pub fn builder(env: impl Into<ArrayRef<'a>>, net_arch: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, PPO<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_PPO);
                 builder = builder.lend(c"env", env.into());
@@ -45393,7 +45393,7 @@ pub mod rl {
             }
         }
 
-        /// DDPG, for an action that is numbers between bounds.
+        /// DDPG, for an action that is numbers between bounds. Its settings and its environment are read on the host at each call; its networks and its transitions stay on the device.
         ///
         /// Its core name is `rl.DDPG`.
         #[derive(Clone, Debug)]
@@ -45463,7 +45463,7 @@ pub mod rl {
             }
         }
 
-        /// TD3, for an action that is numbers between bounds. Example: TD3(make('Pendulum-v1'), action_noise=0.1).learn(20000).
+        /// TD3, for an action that is numbers between bounds. Its settings and its environment are read on the host at each call; its networks and its transitions stay on the device. Example: TD3(make('Pendulum-v1'), action_noise=0.1).learn(20000).
         ///
         /// Its core name is `rl.TD3`.
         #[derive(Clone, Debug)]
@@ -45533,14 +45533,14 @@ pub mod rl {
             }
         }
 
-        /// SAC, for an action that is numbers between bounds. Example: SAC(make('Pendulum-v1')).learn(20000).
+        /// SAC, for an action that is numbers between bounds. Its settings and its environment are read on the host at each call; its networks and its transitions stay on the device. Example: SAC(make('Pendulum-v1')).learn(20000).
         ///
         /// Its core name is `rl.SAC`.
         #[derive(Clone, Debug)]
         pub struct SAC<'a>(HeldFit<'a>);
         held_object!(SAC);
         impl<'a> SAC<'a> {
-            /// Its construction: the arrays here, `learning_rate`, `buffer_size`, `learning_starts`, `batch_size`, `tau`, `gamma`, `train_freq`, `gradient_steps`, `ent_coef`, `target_update_interval`, `target_entropy`, `n_envs`, `activation`, `optimizer`, `seed`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            /// Its construction: the arrays here, `learning_rate`, `buffer_size`, `learning_starts`, `batch_size`, `tau`, `gamma`, `train_freq`, `gradient_steps`, `action_noise`, `ent_coef`, `target_update_interval`, `target_entropy`, `n_envs`, `activation`, `optimizer`, `seed`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
             pub fn builder(env: impl Into<ArrayRef<'a>>, net_arch: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, SAC<'a>> {
                 let mut builder = ObjectBuilder::new(&ROW_SAC);
                 builder = builder.lend(c"env", env.into());
@@ -45603,7 +45603,7 @@ pub mod rl {
             }
         }
 
-        /// Analytic policy gradients: a policy trained through the environment's own programs.
+        /// Analytic policy gradients: a policy trained through the environment's own programs. Its settings and its environment are read on the host at each call; its policy stays on the device.
         ///
         /// Its core name is `rl.APG`.
         #[derive(Clone, Debug)]
@@ -45838,7 +45838,7 @@ pub mod sensitivity {
 
         pub(super) static ROW_PROBLEMSPEC: ObjectRow = ObjectRow { name: "sensitivity.ProblemSpec", fit: Some(&super::F_PROBLEM), fit_arrays: &[c"bounds", c"names", c"dists", c"groups"], fit_values: &[c"num_vars", c"device"], keeps: &[c"problem"], numbers: &[], takes: &[c"num_vars", c"device"], holds: &[c"device"], defaults: &[] };
 
-        /// A sensitivity problem, SALib's ProblemSpec: ProblemSpec(**d) of a SALib problem dictionary d with the keys bounds, names, dists, groups and num_vars. It is given as problem to every sampler of mojolearn.sensitivity.sample and every analysis of mojolearn.sensitivity.analyze. The arguments are mojolearn.sensitivity.problem's; names is checked and is not kept, since every answer is in the order of the variables. SALib's chained calls (sample, evaluate, analyze) are the functions themselves here. Example: spec = ProblemSpec([[0, 1], [-1, 1]]); X = sample.sobol(spec, 1024); S = analyze.sobol(spec, evaluate(func, X)).
+        /// A sensitivity problem, SALib's ProblemSpec: ProblemSpec(**d) of a SALib problem dictionary d with the keys bounds, names, dists, groups and num_vars. It is given as problem to every sampler of mojolearn.sensitivity.sample and every analysis of mojolearn.sensitivity.analyze. The arguments are mojolearn.sensitivity.problem's; names is checked and is not kept, since every answer is in the order of the variables. SALib's chained calls (sample, evaluate, analyze) are the functions themselves here. The problem is a small table, made and read on the host; the points stay on the device. Example: spec = ProblemSpec([[0, 1], [-1, 1]]); X = sample.sobol(spec, 1024); S = analyze.sobol(spec, evaluate(func, X)).
         ///
         /// Its core name is `sensitivity.ProblemSpec`.
         #[derive(Clone, Debug)]
@@ -51302,7 +51302,7 @@ pub mod sindy {
             }
         }
 
-        /// The products of the inputs up to a degree, PySINDy's PolynomialLibrary(degree=2). Example: PolynomialLibrary(degree=3).transform(x).
+        /// The products of the inputs up to a degree, PySINDy's PolynomialLibrary(degree=2). The library is a structure, made and read on the host; the samples stay on the device. Example: PolynomialLibrary(degree=3).transform(x).
         ///
         /// Its core name is `sindy.PolynomialLibrary`.
         #[derive(Clone, Copy, Debug)]
@@ -51316,7 +51316,7 @@ pub mod sindy {
             }
         }
 
-        /// Sines and cosines of the inputs, PySINDy's FourierLibrary(n_frequencies=1).
+        /// Sines and cosines of the inputs, PySINDy's FourierLibrary(n_frequencies=1). The library is a structure, made and read on the host; the samples stay on the device.
         ///
         /// Its core name is `sindy.FourierLibrary`.
         #[derive(Clone, Copy, Debug)]
@@ -51330,7 +51330,7 @@ pub mod sindy {
             }
         }
 
-        /// The inputs themselves, PySINDy's IdentityLibrary().
+        /// The inputs themselves, PySINDy's IdentityLibrary(). The library is a structure, made and read on the host; the samples stay on the device.
         ///
         /// Its core name is `sindy.IdentityLibrary`.
         #[derive(Clone, Copy, Debug)]
@@ -51344,7 +51344,7 @@ pub mod sindy {
             }
         }
 
-        /// Functions by their names, or a saved program of the inputs, PySINDy's CustomLibrary(library_functions, function_names). Example: CustomLibrary(['exp', 'tanh']).
+        /// Functions by their names, or a saved program of the inputs, PySINDy's CustomLibrary(library_functions, function_names). The library is a structure, made and read on the host; the samples stay on the device. Example: CustomLibrary(['exp', 'tanh']).
         ///
         /// Its core name is `sindy.CustomLibrary`.
         #[derive(Clone, Copy, Debug)]
@@ -51358,7 +51358,7 @@ pub mod sindy {
             }
         }
 
-        /// Several libraries side by side, PySINDy's ConcatLibrary(libraries).
+        /// Several libraries side by side, PySINDy's ConcatLibrary(libraries). The library is a structure, made and read on the host; the samples stay on the device.
         ///
         /// Its core name is `sindy.ConcatLibrary`.
         #[derive(Clone, Copy, Debug)]
@@ -51373,7 +51373,7 @@ pub mod sindy {
             }
         }
 
-        /// The products of the features of several libraries, PySINDy's TensoredLibrary(libraries).
+        /// The products of the features of several libraries, PySINDy's TensoredLibrary(libraries). The library is a structure, made and read on the host; the samples stay on the device.
         ///
         /// Its core name is `sindy.TensoredLibrary`.
         #[derive(Clone, Copy, Debug)]
@@ -51388,7 +51388,7 @@ pub mod sindy {
             }
         }
 
-        /// Libraries over inputs of their own and products of some, PySINDy's GeneralizedLibrary(libraries, tensor_array, inputs_per_library).
+        /// Libraries over inputs of their own and products of some, PySINDy's GeneralizedLibrary(libraries, tensor_array, inputs_per_library). The library is a structure, made and read on the host; the samples stay on the device.
         ///
         /// Its core name is `sindy.GeneralizedLibrary`.
         #[derive(Clone, Copy, Debug)]
@@ -51405,7 +51405,7 @@ pub mod sindy {
             }
         }
 
-        /// Functions of a field, its derivatives in space and their products, PySINDy's PDELibrary(function_library, derivative_order, spatial_grid). Example: SINDy(feature_library=PDELibrary(PolynomialLibrary(1, include_bias=False), 2, grid)).fit(field, t).
+        /// Functions of a field, its derivatives in space and their products, PySINDy's PDELibrary(function_library, derivative_order, spatial_grid). The library is a structure, made and read on the host; the samples stay on the device. Example: SINDy(feature_library=PDELibrary(PolynomialLibrary(1, include_bias=False), 2, grid)).fit(field, t).
         ///
         /// Its core name is `sindy.PDELibrary`.
         #[derive(Clone, Copy, Debug)]
@@ -51421,7 +51421,7 @@ pub mod sindy {
             }
         }
 
-        /// A PDELibrary whose rows are integrals over drawn boxes of space and time, PySINDy's WeakPDELibrary(function_library, derivative_order, spatiotemporal_grid, K=100, H_xt, p=4). Example: SINDy(feature_library=WeakPDELibrary(PolynomialLibrary(2, include_bias=False), 2, mesh)).fit(field).
+        /// A PDELibrary whose rows are integrals over drawn boxes of space and time, PySINDy's WeakPDELibrary(function_library, derivative_order, spatiotemporal_grid, K=100, H_xt, p=4). The library is a structure, made and read on the host; the samples stay on the device. Example: SINDy(feature_library=WeakPDELibrary(PolynomialLibrary(2, include_bias=False), 2, mesh)).fit(field).
         ///
         /// Its core name is `sindy.WeakPDELibrary`.
         #[derive(Clone, Copy, Debug)]
@@ -51437,7 +51437,7 @@ pub mod sindy {
             }
         }
 
-        /// A way to take the derivative of samples, by the array that holds it; FiniteDifference, SmoothedFiniteDifference, SpectralDerivative and SINDyDerivative make one. Called with x and t it answers the derivative of x.
+        /// A way to take the derivative of samples, by the array that holds it; FiniteDifference, SmoothedFiniteDifference, SpectralDerivative and SINDyDerivative make one. Called with x and t it answers the derivative of x. The method is a structure, read on the host, and so are the times of a SINDyDerivative; the samples stay on the device.
         ///
         /// Its core name is `sindy.DifferentiationMethod`.
         #[derive(Clone, Debug)]
@@ -51464,7 +51464,7 @@ pub mod sindy {
             }
         }
 
-        /// Finite differences of any order on any spacing, PySINDy's FiniteDifference(order=2, d=1). Example: FiniteDifference(order=4)(x, t).
+        /// Finite differences of any order on any spacing, PySINDy's FiniteDifference(order=2, d=1). The method is a structure, made and read on the host; the samples stay on the device. Example: FiniteDifference(order=4)(x, t).
         ///
         /// Its core name is `sindy.FiniteDifference`.
         #[derive(Clone, Copy, Debug)]
@@ -51478,7 +51478,7 @@ pub mod sindy {
             }
         }
 
-        /// Finite differences of smoothed samples, PySINDy's SmoothedFiniteDifference with its default smoother; the smoother's two settings are arguments of their own.
+        /// Finite differences of smoothed samples, PySINDy's SmoothedFiniteDifference with its default smoother; the smoother's two settings are arguments of their own. The method is a structure, made and read on the host; the samples stay on the device.
         ///
         /// Its core name is `sindy.SmoothedFiniteDifference`.
         #[derive(Clone, Copy, Debug)]
@@ -51492,7 +51492,7 @@ pub mod sindy {
             }
         }
 
-        /// The derivative of a periodic signal through its frequencies, PySINDy's SpectralDerivative(d=1).
+        /// The derivative of a periodic signal through its frequencies, PySINDy's SpectralDerivative(d=1). The method is a structure, made and read on the host; the samples stay on the device.
         ///
         /// Its core name is `sindy.SpectralDerivative`.
         #[derive(Clone, Copy, Debug)]
@@ -51506,7 +51506,7 @@ pub mod sindy {
             }
         }
 
-        /// The slopes of a smoothing spline or of a trend filter, PySINDy's SINDyDerivative(kind='spline', s=0.01, order=3) and SINDyDerivative(kind='trend_filtered', order=0, alpha=0.01).
+        /// The slopes of a smoothing spline or of a trend filter, PySINDy's SINDyDerivative(kind='spline', s=0.01, order=3) and SINDyDerivative(kind='trend_filtered', order=0, alpha=0.01). The method is a structure, made and read on the host, and a spline's times are read there; the samples stay on the device.
         ///
         /// Its core name is `sindy.SINDyDerivative`.
         #[derive(Clone, Copy, Debug)]
@@ -51547,7 +51547,7 @@ pub mod sindy {
             }
         }
 
-        /// Sequentially thresholded least squares, PySINDy's STLSQ(threshold=0.1, alpha=0.05).
+        /// Sequentially thresholded least squares, PySINDy's STLSQ(threshold=0.1, alpha=0.05). The optimizer is a structure, made and read on the host; the features and the targets stay on the device.
         ///
         /// Its core name is `sindy.STLSQ`.
         #[derive(Clone, Copy, Debug)]
@@ -51561,7 +51561,7 @@ pub mod sindy {
             }
         }
 
-        /// Sparse relaxed regularized regression, PySINDy's SR3(reg_weight_lam, regularizer, relax_coeff_nu).
+        /// Sparse relaxed regularized regression, PySINDy's SR3(reg_weight_lam, regularizer, relax_coeff_nu). The optimizer is a structure, made and read on the host; the features and the targets stay on the device.
         ///
         /// Its core name is `sindy.SR3`.
         #[derive(Clone, Copy, Debug)]
@@ -51575,7 +51575,7 @@ pub mod sindy {
             }
         }
 
-        /// SR3 with linear equalities among the coefficients, PySINDy's ConstrainedSR3(constraint_lhs=C, constraint_rhs=d).
+        /// SR3 with linear equalities among the coefficients, PySINDy's ConstrainedSR3(constraint_lhs=C, constraint_rhs=d). The optimizer is a structure, made and read on the host; the features and the targets stay on the device.
         ///
         /// Its core name is `sindy.ConstrainedSR3`.
         #[derive(Clone, Copy, Debug)]
@@ -51591,7 +51591,7 @@ pub mod sindy {
             }
         }
 
-        /// The stepwise sparse regressor, PySINDy's SSR(alpha=0.05, criteria='coefficient_value').
+        /// The stepwise sparse regressor, PySINDy's SSR(alpha=0.05, criteria='coefficient_value'). The optimizer is a structure, made and read on the host; the features and the targets stay on the device.
         ///
         /// Its core name is `sindy.SSR`.
         #[derive(Clone, Copy, Debug)]
@@ -51605,7 +51605,7 @@ pub mod sindy {
             }
         }
 
-        /// Forward regression by orthogonal least squares, PySINDy's FROLS(kappa=None, max_iter=10).
+        /// Forward regression by orthogonal least squares, PySINDy's FROLS(kappa=None, max_iter=10). The optimizer is a structure, made and read on the host; the features and the targets stay on the device.
         ///
         /// Its core name is `sindy.FROLS`.
         #[derive(Clone, Copy, Debug)]
@@ -51619,7 +51619,7 @@ pub mod sindy {
             }
         }
 
-        /// The best subset of the features by a search that proves it, PySINDy's MIOSR(target_sparsity=5, group_sparsity=None, alpha=0.01).
+        /// The best subset of the features by a search that proves it, PySINDy's MIOSR(target_sparsity=5, group_sparsity=None, alpha=0.01). The optimizer is a structure, made and read on the host; the features and the targets stay on the device.
         ///
         /// Its core name is `sindy.MIOSR`.
         #[derive(Clone, Copy, Debug)]
@@ -51634,7 +51634,7 @@ pub mod sindy {
             }
         }
 
-        /// Many fits of one optimizer to drawn samples or fewer features, PySINDy's EnsembleOptimizer(opt, bagging=True).
+        /// Many fits of one optimizer to drawn samples or fewer features, PySINDy's EnsembleOptimizer(opt, bagging=True). The optimizer is a structure, made and read on the host; the features and the targets stay on the device.
         ///
         /// Its core name is `sindy.EnsembleOptimizer`.
         #[derive(Clone, Copy, Debug)]
@@ -51649,7 +51649,7 @@ pub mod sindy {
             }
         }
 
-        /// Sparse identification of nonlinear dynamics, PySINDy's SINDy(optimizer, feature_library, differentiation_method): fit(x, t) finds sparse equations of motion in measured states, and the model answers predict(x), score(x, t), simulate(x0, t), equations(), coefficients(), get_feature_names() and to_program(). In a language of values fit answers the fitted model. fit's feature_names name the inputs in the model's equations. coef gives a model coefficients it already has, and feature_names beside it their inputs' names. Example: model = SINDy(STLSQ(threshold=0.2), PolynomialLibrary(degree=2)); model.fit(x, t); model.equations().
+        /// Sparse identification of nonlinear dynamics, PySINDy's SINDy(optimizer, feature_library, differentiation_method): fit(x, t) finds sparse equations of motion in measured states, and the model answers predict(x), score(x, t), simulate(x0, t), equations(), coefficients(), get_feature_names() and to_program(). In a language of values fit answers the fitted model. fit's feature_names name the inputs in the model's equations. coef gives a model coefficients it already has, and feature_names beside it their inputs' names. The library, the method and the optimizer are read on the host, and so are a simulation's times and the coefficients that become text or a program; the samples stay on the device. Example: model = SINDy(STLSQ(threshold=0.2), PolynomialLibrary(degree=2)); model.fit(x, t); model.equations().
         ///
         /// Its core name is `sindy.SINDy`.
         #[derive(Clone, Debug)]
@@ -65594,7 +65594,7 @@ pub mod stats {
             }
         }
 
-        /// The standard logistic distribution, scipy.stats.Logistic(), used as any UnivariateDistribution.
+        /// The standard logistic distribution, scipy.stats.Logistic(), used as any UnivariateDistribution. Its law, a few numbers, is kept on the host.
         ///
         /// Its core name is `stats.Logistic`.
         #[derive(Clone, Copy, Debug)]
@@ -132719,7 +132719,7 @@ pub mod streaming {
 
     static F_PREDICT_VALUES: FunctionCell = FunctionCell::new(c"streaming.predict_values");
 
-    /// The gradient of a number in the rows X, given its gradient in predict_proba_many's answer: the vector-Jacobian product. Which leaf a row reaches is a decision, held; inside a leaf that answers by its naive Bayes the probabilities move with the row's features, and a majority's shares do not (0). An ALMAClassifier's move with the row everywhere. Returns grad_X, of X's shape.
+    /// The gradient of a number in the rows X, given its gradient in predict_proba_many's answer: the vector-Jacobian product. Which leaf a row reaches is a decision, held; inside a leaf that answers by its naive Bayes the probabilities move with the row's features, and a majority's shares do not (0). An ALMAClassifier's move with the row everywhere. The model's settings are read on the host. Returns grad_X, of X's shape.
     ///
     /// Its outputs: `grad_X` (data). Optional arguments through [`PredictProbaManyVjp`].
     ///
@@ -132734,7 +132734,7 @@ pub mod streaming {
     }
     static F_PREDICT_PROBA_MANY_VJP: FunctionCell = FunctionCell::new(c"streaming.predict_proba_many_vjp");
 
-    /// The gradient of a number in the rows X, given its gradient in predict_values' answer: the slope of the line of the leaf a row reaches, and 0 where the leaf answers its mean. Returns grad_X, of X's shape.
+    /// The gradient of a number in the rows X, given its gradient in predict_values' answer: the slope of the line of the leaf a row reaches, and 0 where the leaf answers its mean. The model's settings are read on the host. Returns grad_X, of X's shape.
     ///
     /// Its outputs: `grad_X` (data). Optional arguments through [`PredictValuesVjp`].
     ///
@@ -132787,7 +132787,7 @@ pub mod streaming {
     }
     static F_QUANTILE_UPDATE_VJP: FunctionCell = FunctionCell::new(c"streaming.quantile_update_vjp");
 
-    /// The gradients of a number in the rows X, the targets y and the weights w that test_then_learn_values was given, given its gradient in y_pred, what a HoeffdingTreeRegressor answered of each row just before it learned it: the vector-Jacobian product through the learning. model is the model before the rows. Which leaf a row reaches, when and where a leaf splits and whether it answers its mean or its line are decisions, held. A row of weight 0 is answered and not learned: behind the rows to learn from, such rows ask the model that has learned them. The rows are learned again, and then gone through from the last to the first by one thread of the device, since each reads what the later ones left. Returns grad_X, grad_y and grad_w.
+    /// The gradients of a number in the rows X, the targets y and the weights w that test_then_learn_values was given, given its gradient in y_pred, what a HoeffdingTreeRegressor answered of each row just before it learned it: the vector-Jacobian product through the learning. model is the model before the rows. Which leaf a row reaches, when and where a leaf splits and whether it answers its mean or its line are decisions, held. A row of weight 0 is answered and not learned: behind the rows to learn from, such rows ask the model that has learned them. The rows are learned again, and then gone through from the last to the first by one thread of the device, since each reads what the later ones left. The model's settings, a check of the rows and one number a round of them are read on the host. Returns grad_X, grad_y and grad_w.
     ///
     /// Its outputs: `grad_X` (data), `grad_y` (data), `grad_w` (data). Optional arguments through [`TestThenLearnValuesVjp`].
     ///
@@ -132835,7 +132835,7 @@ pub mod streaming {
     }
     static F_HOEFFDING_BOUND: FunctionCell = FunctionCell::new(c"streaming.hoeffding_bound");
 
-    /// The progressive validation of an estimator that has a partial_fit (SGDClassifier, GaussianNB, MiniBatchKMeans, ..): a copy of it takes the rows in their order, batch_size at a time, and every batch behind the first is scored before it is learned, so each row is a test once and a lesson once, and nothing is held back. River's evaluate.progressive_val_score, with a batch for its single row; the scores are mojolearn.metrics'. For the trees of this module, which learn row by row, take test_then_learn. Returns score, the mean of scores by the batches' rows, and scores, one a batch: the metric in a window of batch_size rows that moves along the stream. Example: progressive_val_score(SGDClassifier(), X, y, batch_size=100).
+    /// The progressive validation of an estimator that has a partial_fit (SGDClassifier, GaussianNB, MiniBatchKMeans, ..): a copy of it takes the rows in their order, batch_size at a time, and every batch behind the first is scored before it is learned, so each row is a test once and a lesson once, and nothing is held back. River's evaluate.progressive_val_score, with a batch for its single row; the scores are mojolearn.metrics'. For the trees of this module, which learn row by row, take test_then_learn. The scores, one a batch, are read on the host. Returns score, the mean of scores by the batches' rows, and scores, one a batch: the metric in a window of batch_size rows that moves along the stream. Example: progressive_val_score(SGDClassifier(), X, y, batch_size=100).
     ///
     /// Its outputs: `score` (data), `scores` (data). Optional arguments through [`ProgressiveValScore`].
     ///
@@ -132880,7 +132880,7 @@ pub mod streaming {
         pub(super) static ROW_OZABOOSTINGCLASSIFIER: ObjectRow = ObjectRow { name: "streaming.OzaBoostingClassifier", fit: Some(&super::F_OZA_BOOSTING_CLASSIFIER), fit_arrays: &[], fit_values: &[c"n_features", c"n_classes", c"n_models", c"seed", c"grace_period", c"max_depth", c"split_criterion", c"delta", c"tau", c"leaf_prediction", c"nb_threshold", c"nominal_attributes", c"binary_split", c"min_branch_fraction", c"max_share_to_split", c"max_size", c"remove_poor_attrs", c"merit_preprune", c"n_splits", c"max_categories", c"max_leaves", c"device"], keeps: &[c"model", c"y_pred"], numbers: &[], takes: &[c"n_features", c"n_classes", c"n_models", c"seed", c"grace_period", c"max_depth", c"split_criterion", c"delta", c"tau", c"leaf_prediction", c"nb_threshold", c"nominal_attributes", c"binary_split", c"min_branch_fraction", c"max_share_to_split", c"max_size", c"remove_poor_attrs", c"merit_preprune", c"n_splits", c"max_categories", c"max_leaves", c"device"], holds: &[c"device"], defaults: &[] };
         pub(super) static ROW_ALMACLASSIFIER: ObjectRow = ObjectRow { name: "streaming.ALMAClassifier", fit: Some(&super::F_ALMA_CLASSIFIER), fit_arrays: &[], fit_values: &[c"n_features", c"p", c"alpha", c"B", c"C", c"device"], keeps: &[c"model", c"y_pred"], numbers: &[], takes: &[c"n_features", c"p", c"alpha", c"B", c"C", c"device"], holds: &[c"device"], defaults: &[] };
 
-        /// An adaptive window over a stream of numbers, River's drift.ADWIN(delta): it grows while the stream stays as it is and is cut where its older part's mean differs from the newer's. update(x) takes one number or a batch and answers changes, 1 at each value that was a change; drift_detected, n_detections, estimation, width, total and variance are then the detector's. Difference from River: what is left of the window after a change is kept, as in the paper. Example: d = ADWIN(); d.update(errors).sum() is the number of changes.
+        /// An adaptive window over a stream of numbers, River's drift.ADWIN(delta): it grows while the stream stays as it is and is cut where its older part's mean differs from the newer's. update(x) takes one number or a batch and answers changes, 1 at each value that was a change; drift_detected, n_detections, estimation, width, total and variance are then the detector's. Difference from River: what is left of the window after a change is kept, as in the paper. Its first record is made on the host; the record and the values then stay on the device. Example: d = ADWIN(); d.update(errors).sum() is the number of changes.
         ///
         /// Its core name is `streaming.ADWIN`.
         #[derive(Clone, Debug)]
@@ -132906,7 +132906,7 @@ pub mod streaming {
             }
         }
 
-        /// The drift detection method over the errors of a classifier (1 wrong, 0 right), River's drift.binary.DDM(warm_start, warning_threshold, drift_threshold). update(x) takes one error or a batch and answers changes; warnings, drift_detected, warning_detected and n_detections are then the detector's.
+        /// The drift detection method over the errors of a classifier (1 wrong, 0 right), River's drift.binary.DDM(warm_start, warning_threshold, drift_threshold). Its first record is made on the host; the record and the values then stay on the device. update(x) takes one error or a batch and answers changes; warnings, drift_detected, warning_detected and n_detections are then the detector's.
         ///
         /// Its core name is `streaming.DDM`.
         #[derive(Clone, Debug)]
@@ -132932,7 +132932,7 @@ pub mod streaming {
             }
         }
 
-        /// The early drift detection method over the errors of a classifier (1 wrong, 0 right), River's drift.binary.EDDM(warm_start, alpha, beta). update(x) takes one error or a batch and answers changes; warnings, drift_detected, warning_detected and n_detections are then the detector's.
+        /// The early drift detection method over the errors of a classifier (1 wrong, 0 right), River's drift.binary.EDDM(warm_start, alpha, beta). Its first record is made on the host; the record and the values then stay on the device. update(x) takes one error or a batch and answers changes; warnings, drift_detected, warning_detected and n_detections are then the detector's.
         ///
         /// Its core name is `streaming.EDDM`.
         #[derive(Clone, Debug)]
@@ -132958,7 +132958,7 @@ pub mod streaming {
             }
         }
 
-        /// The Page-Hinkley test for a change of a stream's mean, River's drift.PageHinkley(min_instances, delta, threshold, alpha, mode). update(x) takes one number or a batch and answers changes; drift_detected and n_detections are then the detector's.
+        /// The Page-Hinkley test for a change of a stream's mean, River's drift.PageHinkley(min_instances, delta, threshold, alpha, mode). Its first record is made on the host; the record and the values then stay on the device. update(x) takes one number or a batch and answers changes; drift_detected and n_detections are then the detector's.
         ///
         /// Its core name is `streaming.PageHinkley`.
         #[derive(Clone, Debug)]
@@ -132984,7 +132984,7 @@ pub mod streaming {
             }
         }
 
-        /// The windowed test of Kolmogorov and Smirnov for a change of a stream's law, River's drift.KSWIN(alpha, window_size, stat_size, seed). update(x) takes one number or a batch and answers changes; drift_detected and n_detections are then the detector's. The same seed answers the same changes on every device.
+        /// The windowed test of Kolmogorov and Smirnov for a change of a stream's law, River's drift.KSWIN(alpha, window_size, stat_size, seed). Its first record is made on the host; the record and the values then stay on the device. update(x) takes one number or a batch and answers changes; drift_detected and n_detections are then the detector's. The same seed answers the same changes on every device.
         ///
         /// Its core name is `streaming.KSWIN`.
         #[derive(Clone, Debug)]
@@ -133010,7 +133010,7 @@ pub mod streaming {
             }
         }
 
-        /// A running quantile of a stream in five numbers, River's stats.Quantile(q). update(x) takes one number or a batch and answers value, the estimate. Example: Quantile(0.9).update(latencies).
+        /// A running quantile of a stream in five numbers, River's stats.Quantile(q). update(x) takes one number or a batch and answers value, the estimate. Its first record is made on the host; the record and the values then stay on the device. Example: Quantile(0.9).update(latencies).
         ///
         /// Its core name is `streaming.Quantile`.
         #[derive(Clone, Debug)]
@@ -133036,7 +133036,7 @@ pub mod streaming {
             }
         }
 
-        /// A decision tree that learns from a stream, each row once, River's tree.HoeffdingTreeClassifier. learn_many(X, y) takes a batch, and is the form to use; learn_one(x, y) takes a row, a whole call for each, and leaves the same model. predict_many(X) and predict_proba_many(X) answer, test_then_learn(X, y) answers each row before it learns it, nodes() shows the tree. The model is one array of a fixed size, so it can be saved, sent and gone on from. Example: t = HoeffdingTreeClassifier(4, 3); t.learn_many(X, y); t.predict_many(X_new).
+        /// A decision tree that learns from a stream, each row once, River's tree.HoeffdingTreeClassifier. learn_many(X, y) takes a batch, and is the form to use; learn_one(x, y) takes a row, a whole call for each, and leaves the same model. predict_many(X) and predict_proba_many(X) answer, test_then_learn(X, y) answers each row before it learns it, nodes() shows the tree. The model is one array of a fixed size, so it can be saved, sent and gone on from. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device. Example: t = HoeffdingTreeClassifier(4, 3); t.learn_many(X, y); t.predict_many(X_new).
         ///
         /// Its core name is `streaming.HoeffdingTreeClassifier`.
         #[derive(Clone, Debug)]
@@ -133104,7 +133104,7 @@ pub mod streaming {
             }
         }
 
-        /// A regression tree that learns from a stream, each row once, River's tree.HoeffdingTreeRegressor with its QOSplitter. learn_many(X, y) takes a batch, and is the form to use; learn_one(x, y) takes a row and leaves the same model. predict_many(X) answers, test_then_learn(X, y) answers each row before it learns it, nodes() shows the tree.
+        /// A regression tree that learns from a stream, each row once, River's tree.HoeffdingTreeRegressor with its QOSplitter. learn_many(X, y) takes a batch, and is the form to use; learn_one(x, y) takes a row and leaves the same model. predict_many(X) answers, test_then_learn(X, y) answers each row before it learns it, nodes() shows the tree. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device.
         ///
         /// Its core name is `streaming.HoeffdingTreeRegressor`.
         #[derive(Clone, Debug)]
@@ -133160,7 +133160,7 @@ pub mod streaming {
             }
         }
 
-        /// A regression tree that replaces the branches a changing stream has left behind, River's tree.HoeffdingAdaptiveTreeRegressor. The methods are HoeffdingTreeRegressor's; nodes() counts the trees that grow beside branches. Its answers are those of the main tree alone.
+        /// A regression tree that replaces the branches a changing stream has left behind, River's tree.HoeffdingAdaptiveTreeRegressor. The methods are HoeffdingTreeRegressor's; nodes() counts the trees that grow beside branches. Its answers are those of the main tree alone. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device.
         ///
         /// Its core name is `streaming.HoeffdingAdaptiveTreeRegressor`.
         #[derive(Clone, Debug)]
@@ -133216,7 +133216,7 @@ pub mod streaming {
             }
         }
 
-        /// An adaptive random forest for targets that are numbers, River's forest.ARFRegressor: regression trees over their own draws of the rows and features, each replaced when its error says the stream has changed; the answer is their median or their mean. The methods are HoeffdingTreeRegressor's; nodes() counts the warnings and the replaced trees. The same seed gives the same forest on every device. Example: f = ARFRegressor(8, n_models=25, seed=1); y_pred = f.test_then_learn(X, y).
+        /// An adaptive random forest for targets that are numbers, River's forest.ARFRegressor: regression trees over their own draws of the rows and features, each replaced when its error says the stream has changed; the answer is their median or their mean. The methods are HoeffdingTreeRegressor's; nodes() counts the warnings and the replaced trees. The same seed gives the same forest on every device. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device. Example: f = ARFRegressor(8, n_models=25, seed=1); y_pred = f.test_then_learn(X, y).
         ///
         /// Its core name is `streaming.ARFRegressor`.
         #[derive(Clone, Debug)]
@@ -133272,7 +133272,7 @@ pub mod streaming {
             }
         }
 
-        /// The micro-clusters of a stream, the online step of CluStream, River's cluster.CluStream without the k-means it runs on them: learn_many(X) takes a batch, learn_one(x) a row, and both leave the same model; labels then says to which micro-cluster each row went, predict_many(X) names the nearest one of new rows, and micro_clusters() answers centers, weights, radii and kinds. The clusters of the stream, at any time: c = s.micro_clusters(); KMeans(n_clusters=5).fit(c.centers, sample_weight=c.weights).
+        /// The micro-clusters of a stream, the online step of CluStream, River's cluster.CluStream without the k-means it runs on them: learn_many(X) takes a batch, learn_one(x) a row, and both leave the same model; labels then says to which micro-cluster each row went, predict_many(X) names the nearest one of new rows, and micro_clusters() answers centers, weights, radii and kinds. The model's settings are read on the host; the model and the rows stay on the device. The clusters of the stream, at any time: c = s.micro_clusters(); KMeans(n_clusters=5).fit(c.centers, sample_weight=c.weights).
         ///
         /// Its core name is `streaming.CluStream`.
         #[derive(Clone, Debug)]
@@ -133322,7 +133322,7 @@ pub mod streaming {
             }
         }
 
-        /// The fading micro-clusters of a stream, the online step of DenStream, River's cluster.DenStream without the DBSCAN it runs on them. The methods are CluStream's; predict_many names the nearest potential micro-cluster. The clusters of the stream, at any time: c = s.micro_clusters(); DBSCAN(eps=2 * epsilon, min_samples=mu).fit(c.centers, sample_weight=c.weights * (c.kinds == 1)).
+        /// The fading micro-clusters of a stream, the online step of DenStream, River's cluster.DenStream without the DBSCAN it runs on them. The methods are CluStream's; predict_many names the nearest potential micro-cluster. The model's settings are read on the host; the model and the rows stay on the device. The clusters of the stream, at any time: c = s.micro_clusters(); DBSCAN(eps=2 * epsilon, min_samples=mu).fit(c.centers, sample_weight=c.weights * (c.kinds == 1)).
         ///
         /// Its core name is `streaming.DenStream`.
         #[derive(Clone, Debug)]
@@ -133372,7 +133372,7 @@ pub mod streaming {
             }
         }
 
-        /// A Hoeffding tree that replaces the branches a changing stream has left behind, River's tree.HoeffdingAdaptiveTreeClassifier. The methods are HoeffdingTreeClassifier's; nodes() counts the trees that grow beside branches. Its answers are those of the main tree alone.
+        /// A Hoeffding tree that replaces the branches a changing stream has left behind, River's tree.HoeffdingAdaptiveTreeClassifier. The methods are HoeffdingTreeClassifier's; nodes() counts the trees that grow beside branches. Its answers are those of the main tree alone. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device.
         ///
         /// Its core name is `streaming.HoeffdingAdaptiveTreeClassifier`.
         #[derive(Clone, Debug)]
@@ -133440,7 +133440,7 @@ pub mod streaming {
             }
         }
 
-        /// An adaptive random forest, River's forest.ARFClassifier: Hoeffding trees over their own draws of the rows and features, each replaced when its error says the stream has changed. The methods are HoeffdingTreeClassifier's; nodes() counts the warnings and the replaced trees. The trees learn side by side on the device, and the same seed gives the same forest on every one. Example: f = ARFClassifier(20, 2, n_models=25, seed=1); y_pred = f.test_then_learn(X, y).
+        /// An adaptive random forest, River's forest.ARFClassifier: Hoeffding trees over their own draws of the rows and features, each replaced when its error says the stream has changed. The methods are HoeffdingTreeClassifier's; nodes() counts the warnings and the replaced trees. The trees learn side by side on the device, and the same seed gives the same forest on every one. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device. Example: f = ARFClassifier(20, 2, n_models=25, seed=1); y_pred = f.test_then_learn(X, y).
         ///
         /// Its core name is `streaming.ARFClassifier`.
         #[derive(Clone, Debug)]
@@ -133508,7 +133508,7 @@ pub mod streaming {
             }
         }
 
-        /// Online bagging of Hoeffding trees, River's ensemble.BaggingClassifier(HoeffdingTreeClassifier()). The methods are HoeffdingTreeClassifier's. ensemble.BaggingClassifier is the one for rows that are all there.
+        /// Online bagging of Hoeffding trees, River's ensemble.BaggingClassifier(HoeffdingTreeClassifier()). The methods are HoeffdingTreeClassifier's. ensemble.BaggingClassifier is the one for rows that are all there. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device.
         ///
         /// Its core name is `streaming.OzaBaggingClassifier`.
         #[derive(Clone, Debug)]
@@ -133576,7 +133576,7 @@ pub mod streaming {
             }
         }
 
-        /// Online boosting of Hoeffding trees, River's ensemble.AdaBoostClassifier(HoeffdingTreeClassifier()). The methods are HoeffdingTreeClassifier's. ensemble.AdaBoostClassifier is the one for rows that are all there.
+        /// Online boosting of Hoeffding trees, River's ensemble.AdaBoostClassifier(HoeffdingTreeClassifier()). The methods are HoeffdingTreeClassifier's. ensemble.AdaBoostClassifier is the one for rows that are all there. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device.
         ///
         /// Its core name is `streaming.OzaBoostingClassifier`.
         #[derive(Clone, Debug)]
@@ -133644,7 +133644,7 @@ pub mod streaming {
             }
         }
 
-        /// A linear classifier of two classes, 0 and 1, that learns from a stream, River's linear_model.ALMAClassifier. learn_many(X, y) takes a batch, learn_one(x, y) a row, and both leave the same model. The margins of a batch are worked out side by side; whether a row moves the weights is decided in the rows' order. The model is the weights and five settings in one array.
+        /// A linear classifier of two classes, 0 and 1, that learns from a stream, River's linear_model.ALMAClassifier. learn_many(X, y) takes a batch, learn_one(x, y) a row, and both leave the same model. The margins of a batch are worked out side by side; whether a row moves the weights is decided in the rows' order. The model is the weights and five settings in one array. The settings, and whether a label is neither 0 nor 1, are read on the host; the weights and the rows stay on the device.
         ///
         /// Its core name is `streaming.ALMAClassifier`.
         #[derive(Clone, Debug)]

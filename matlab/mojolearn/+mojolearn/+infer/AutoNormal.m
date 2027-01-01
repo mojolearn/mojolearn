@@ -1,5 +1,5 @@
 function o = AutoNormal(varargin)
-%AUTONORMAL  The mean-field normal guide, numpyro.infer.autoguide's AutoNormal: SVI(model, AutoNormal(model)).run(rng_key, num_steps, args) fits it. sample_posterior draws the sites, median and quantiles answer its marginals; the parameters are the means, then the deviations, of the sites' unconstrained numbers.
+%AUTONORMAL  The mean-field normal guide, numpyro.infer.autoguide's AutoNormal: SVI(model, AutoNormal(model)).run(rng_key, num_steps, args) fits it. sample_posterior draws the sites, median and quantiles answer its marginals; the parameters are the means, then the deviations, of the sites' unconstrained numbers. The guide is one array made and read on the host; its parameters and its draws stay on the device.
 %   s = mojolearn.infer.AutoNormal(model, init_loc, init_scale, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.sample_posterior(rng_key, params, num_samples)

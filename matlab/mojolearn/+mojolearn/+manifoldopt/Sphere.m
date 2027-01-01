@@ -1,5 +1,5 @@
 function o = Sphere(varargin)
-%SPHERE  The vectors of n numbers, or the n x m matrices, of length 1 (Pymanopt's Sphere). Example: Sphere(3).dist([1, 0, 0], [0, 1, 0]) is pi / 2.
+%SPHERE  The vectors of n numbers, or the n x m matrices, of length 1 (Pymanopt's Sphere). The manifold is a few whole numbers on the host; points and vectors stay on the device. Example: Sphere(3).dist([1, 0, 0], [0, 1, 0]) is pi / 2.
 %   s = mojolearn.manifoldopt.Sphere(n, m, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.dim()

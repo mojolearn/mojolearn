@@ -1,5 +1,5 @@
 function o = ProbabilityOfImprovement(varargin)
-%PROBABILITYOFIMPROVEMENT  The probability of an outcome better than best_f, BoTorch's ProbabilityOfImprovement(model, best_f, maximize=True).
+%PROBABILITYOFIMPROVEMENT  The probability of an outcome better than best_f, BoTorch's ProbabilityOfImprovement(model, best_f, maximize=True). Its settings are read on the host at each call; its arrays stay on the device.
 %   s = mojolearn.bayesopt.ProbabilityOfImprovement(model, best_f, posterior_transform, maximize, objective_index, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.forward(X)

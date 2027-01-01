@@ -1,5 +1,5 @@
 function varargout = als_recalculate_item(varargin)
-%ALS_RECALCULATE_ITEM  Items' factors from the users', the other half of a pass of als_fit, what implicit's recalculate_item computes: item_users has a row an item. Everything else is als_recalculate_user's with the sides exchanged. Example: for item_users = [[1, 0, 2], [0, 3, 0]], user_factors = [[1, 0], [0, 1], [1, 1]] and regularization=1, factors is [[16/21, 3/21], [-4/17, 12/17]].
+%ALS_RECALCULATE_ITEM  Items' factors from the users', the other half of a pass of als_fit, in the place of implicit's recalculate_item: item_users has a row an item. Everything else is als_recalculate_user's with the sides exchanged. Example: for item_users = [[1, 0, 2], [0, 3, 0]], user_factors = [[1, 0], [0, 1], [1, 1]] and regularization=1, factors is [[16/21, 3/21], [-4/17, 12/17]].
 %   [factors] = mojolearn.recsys.als_recalculate_item(item_users, user_factors, regularization, alpha, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     item_users: an array (F32). The interactions by items, (items, users): a sparse matrix, or a dense array whose numbers that are not 0 are the entries.

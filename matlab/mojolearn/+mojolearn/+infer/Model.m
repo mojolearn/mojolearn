@@ -1,5 +1,5 @@
 function o = Model(varargin)
-%MODEL  A Bayesian model of latent sites and data as a saved mojolearn.ops program of its log density, in the place of NumPyro's model function: the sites are the program's first inputs, each with a support, the data its others. Priors are terms of the program, a program of their own (log_prior), or declared here. Give the model to a guide, and both to SVI; log_joint(sites, args) evaluates it. Example: Model(f, prior='normal').
+%MODEL  A Bayesian model of latent sites and data as a saved mojolearn.ops program of its log density, in the place of NumPyro's model function: the sites are the program's first inputs, each with a support, the data its others. Priors are terms of the program, a program of their own (log_prior), or declared here. Give the model to a guide, and both to SVI; log_joint(sites, args) evaluates it. It is one array of whole numbers, made and read on the host; the sites and the data stay on the device. Example: Model(f, prior='normal').
 %   s = mojolearn.infer.Model(log_density, support, lower, upper, prior, prior_loc, prior_scale, log_prior, data_size, subsample_size, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.log_joint(sites, args)

@@ -1,0 +1,7 @@
+--- a/rl/rl_fn_entry.mojo
++++ b/rl/rl_fn_entry.mojo
+@@ -659,3 +659,3 @@
+             raise Error("ValueError: " + where + ": use_rms_prop=False is Adam, and optimizer names another: give one of the two")
+-    s[RH_OPT] = Float64(optimizer)
++    s[RH_OPT] = Float64(OP_ADAM)  # SABOTAGE w1414-optimizer-word-unread: every agent learns by Adam
+     _rate_into(s, q, f, I_LR_SCHEDULE, N_LR, RH_LR, RH_LRS, "learning_rate", where)

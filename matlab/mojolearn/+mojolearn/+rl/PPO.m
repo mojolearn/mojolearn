@@ -1,6 +1,6 @@
 function o = PPO(varargin)
-%PPO  PPO, for numbered actions and for numbers. Example: agent = PPO(make('CartPole-v1'), n_envs=16, n_steps=256); agent.learn(100000); agent.predict(observations).
-%   s = mojolearn.rl.PPO(env, learning_rate, n_steps, batch_size, n_epochs, gamma, gae_lambda, clip_range, normalize_advantage, ent_coef, vf_coef, max_grad_norm, n_envs, net_arch, activation, optimizer, seed, device, Name, Value, ...)
+%PPO  PPO, for numbered actions and for numbers. Its settings and its environment are read on the host at each call; its networks stay on the device. Example: agent = PPO(make('CartPole-v1'), n_envs=16, n_steps=256); agent.learn(100000); agent.predict(observations).
+%   s = mojolearn.rl.PPO(env, learning_rate, n_steps, batch_size, n_epochs, gamma, gae_lambda, clip_range, clip_range_vf, normalize_advantage, ent_coef, vf_coef, max_grad_norm, target_kl, n_envs, net_arch, activation, optimizer, seed, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.learn(total_timesteps) is another PPO
 %   s.observe(observations, actions, rewards, next_observations, terminated) is another PPO

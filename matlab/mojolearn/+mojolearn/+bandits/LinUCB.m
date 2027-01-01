@@ -1,5 +1,5 @@
 function o = LinUCB(varargin)
-%LINUCB  LinUCB, disjoint or, with n_arm_features, hybrid: suggest(contexts, arm_features) answers an arm a row, observe(arms, rewards, contexts, arm_features) takes what they earned. Example: policy = LinUCB(n_arms=5, n_features=8); arms, _ = policy.suggest(X); policy.observe(arms, rewards, X).
+%LINUCB  LinUCB, disjoint or, with n_arm_features, hybrid: suggest(contexts, arm_features) answers an arm a row, observe(arms, rewards, contexts, arm_features) takes what they earned. The record's settings are read on the host at each call; its arrays stay on the device. Example: policy = LinUCB(n_arms=5, n_features=8); arms, _ = policy.suggest(X); policy.observe(arms, rewards, X).
 %   s = mojolearn.bandits.LinUCB(n_arms, n_features, alpha, l2_lambda, n_arm_features, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.suggest(contexts, arm_features, pending)

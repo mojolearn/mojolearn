@@ -1,5 +1,5 @@
 function o = KSWIN(varargin)
-%KSWIN  The windowed test of Kolmogorov and Smirnov for a change of a stream's law, River's drift.KSWIN(alpha, window_size, stat_size, seed). update(x) takes one number or a batch and answers changes; drift_detected and n_detections are then the detector's. The same seed answers the same changes on every device.
+%KSWIN  The windowed test of Kolmogorov and Smirnov for a change of a stream's law, River's drift.KSWIN(alpha, window_size, stat_size, seed). Its first record is made on the host; the record and the values then stay on the device. update(x) takes one number or a batch and answers changes; drift_detected and n_detections are then the detector's. The same seed answers the same changes on every device.
 %   s = mojolearn.streaming.KSWIN(alpha, window_size, stat_size, seed, window, n_streams, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.update(x) is another KSWIN

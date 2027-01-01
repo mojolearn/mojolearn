@@ -1,5 +1,5 @@
 function o = Stiefel(varargin)
-%STIEFEL  The n x p matrices with orthonormal columns (Pymanopt's Stiefel); k of them with k above 1.
+%STIEFEL  The n x p matrices with orthonormal columns (Pymanopt's Stiefel); k of them with k above 1. The manifold is a few whole numbers on the host; points and vectors stay on the device.
 %   s = mojolearn.manifoldopt.Stiefel(n, p, k, retraction, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.dim()

@@ -1,5 +1,5 @@
 function o = ExpectedSARSA(varargin)
-%EXPECTEDSARSA  Expected SARSA over a table.
+%EXPECTEDSARSA  Expected SARSA over a table. Its settings are read on the host at each call; its table stays on the device.
 %   s = mojolearn.rl.ExpectedSARSA(n_states, n_actions, learning_rate, gamma, exploration_fraction, exploration_initial_eps, exploration_final_eps, n_steps, n_envs, seed, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.learn(transitions, rewards, total_timesteps, terminal_states, initial_states) is another ExpectedSARSA

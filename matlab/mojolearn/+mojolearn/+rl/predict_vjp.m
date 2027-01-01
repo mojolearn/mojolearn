@@ -1,5 +1,5 @@
 function varargout = predict_vjp(varargin)
-%PREDICT_VJP  The gradient of a number in the observations, given its gradient in the surest actions predict answered for them, of an agent whose actions are numbers. An action held at a bound does not move. Returns gradient, (n, n_observation).
+%PREDICT_VJP  The gradient of a number in the observations, given its gradient in the surest actions predict answered for them, of an agent whose actions are numbers. An action held at a bound does not move. The record's settings and its environment are read on the host. Returns gradient, (n, n_observation).
 %   [gradient] = mojolearn.rl.predict_vjp(state, observation, grad_actions, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     state: an array (F64). The agent: an object of this module, or the float64 array it holds.
