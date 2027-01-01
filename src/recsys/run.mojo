@@ -121,13 +121,18 @@ def rs_ids[E: CdeColumn](mut col: E, mut held: HeldInts, a: F5IntPtr, q: F5IntPt
     if len(shape) > 1:
         raise rs_refused(who, name + " must be a number or have one axis, got shape " + f5_shape_text(shape))
     var words = held.take(a[unsafe_offset=k], count, on_device(q[unsafe_offset=I_DTYPE + k]))
+    rs_within[E, 0](col, words, below, name, who)
+    return words
+
+
+def rs_within[E: CdeColumn, LEAST: Int](mut col: E, words: Words, below: Int, name: String, who: String) raises:
+    """Refuses whole numbers that are not all from LEAST to `below` - 1 (one launch looks; its one word comes home)."""
     var args = CdeArgs()
     args.p = words
     args.q = col.put_ints([0])
-    col.cells[Outside](count, 0, below, args, count)
+    col.cells[Outside[LEAST]](words.count, 0, below, args, words.count)
     if _I32H(unsafe_from_address=col.home_ints(args.q))[unsafe_offset=0] != 0:
-        raise rs_refused(who, name + " names a number outside 0 .. " + String(below - 1))
-    return words
+        raise rs_refused(who, name + " names a number outside " + String(LEAST) + " .. " + String(below - 1))
 
 
 def rs_counted[E: CdeColumn](mut col: E, count: Int) raises -> Words:
@@ -257,13 +262,10 @@ def rs_filled[E: CdeColumn](mut col: E, words: Words, value: Float32) raises:
     col.cells[Filled](words.count, 0, 0, args, words.count)
 
 
-def rs_settled():
+def rs_settled() raises:
     """Waits: every launch and copy so far has run."""
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
-        try:
-            sequence_ctx().synchronize()
-        except:
-            pass  # (the next wait raises it again)
+        sequence_ctx().synchronize()
 
 
 # ---------------------------------------------------------------- a sparse answer

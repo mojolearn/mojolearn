@@ -338,7 +338,7 @@ def fm_predict_back[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, result: 
     back.f = pulls
     var answers = Answers(there)
     var w0_shape = List[Int]()
-    if a[unsafe_offset=A_THIRD] != 0:
+    if rs_given(a, q, A_THIRD):
         w0_shape = rs_shape(q, A_THIRD)
     var w0_at = answers.place("grad_w0", w0_shape)
     var w0 = col.answer(w0_at, 1, there)

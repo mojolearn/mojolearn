@@ -58,13 +58,13 @@ struct Drawn[NORMAL: Bool](CdeCell):
         h[unsafe_offset=item] = pk_fma(e[unsafe_offset=1], draw, e[unsafe_offset=0])
 
 
-struct Outside(CdeCell):
-    """q[0] = 1 where the whole number p[item] is not in 0 .. k - 1. Every thread that writes writes the same word."""
+struct Outside[LEAST: Int](CdeCell):
+    """q[0] = 1 where the whole number p[item] is not in LEAST .. k - 1. Every thread that writes writes the same word."""
 
     @staticmethod
     def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
         var v = Int(p[unsafe_offset=item])
-        if v < 0 or v >= k:
+        if v < Self.LEAST or v >= k:
             q[unsafe_offset=0] = Int32(1)
 
 

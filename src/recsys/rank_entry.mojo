@@ -21,7 +21,7 @@ from recsys.rank_cells import (
 )
 from recsys.run import (
     HomeCsr, Products, Table, rs_counted, rs_csr_field, rs_csr_part, rs_filled, rs_fold_room, rs_ids, rs_land_ints, rs_number, rs_place_ints,
-    rs_plain_head, rs_ranges, rs_scratch, rs_seed, rs_table, rs_there, rs_whole,
+    rs_plain_head, rs_ranges, rs_scratch, rs_seed, rs_table, rs_there, rs_whole, rs_within,
 )
 from recsys.words import (
     A_COLUMNS, A_ITEMS, A_MATRIX, A_OTHERS, A_ROWS, A_SECOND, A_THIRD, A_USERS, F_B, F_K1, F_SHARE, I_DTYPE, Q_BY_USER, Q_FACTORS, Q_FORM,
@@ -252,9 +252,9 @@ def _not_negative[E: CdeColumn](mut col: E, m: Interactions, who: String, name: 
 
 def neighbours_fit[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     """The K nearest items of every item, or users of every user."""
-    var who = String("item_item_fit")
     var by_user = q[unsafe_offset=Q_BY_USER] != 0
     var kind = q[unsafe_offset=Q_WEIGHTING]
+    var who = String("bm25_item_item_fit") if kind == WEIGHT_BM25 else String("item_item_fit")
     var floats = _weight_floats(col, f, who)
     var most = rs_whole(q[unsafe_offset=Q_FACTORS], 1, String("K"), who)
     var m = Interactions(a, q, A_MATRIX, String("user_items"), who, True, RunHead(UInt64(0), 1))
@@ -320,6 +320,7 @@ def neighbours_recommend[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, res
                          + " of user_items, " + String(m.rows if by_user else m.cols) + ": by users it is the whole matrix of the fit")
     var held = HeldInts()
     var near = held.take(a[unsafe_offset=A_SECOND], sims.rows * sims.wide, on_device(q[unsafe_offset=I_DTYPE + A_SECOND]))
+    rs_within[E, -1](col, near, sims.rows, String("neighbors"), who)
     # (by items a row of user_items is enough: one for each user asked for, or one for every user)
     var given = a[unsafe_offset=A_ROWS] != 0
     var users = m.rows

@@ -15,7 +15,7 @@ rows to be; p the matrix' ints. Each thread writes its own row and its own scrat
 conjugate gradients: once more). float32 by the pinned operations, every sum in the entries' order; no state."""
 from cde.column import CdeCell
 from checks.numerics import _nd_nan
-from core.pinned_scalar import pk_a, pk_abs, pk_fma, pk_m, pk_q, pk_s
+from core.pinned_scalar import pk_a, pk_abs, pk_fma, pk_inf, pk_m, pk_q, pk_s
 from optimize.linalg_body import opt_cholesky, opt_cholesky_solve, opt_copy, opt_dot, opt_sum_sq
 from pkpd.bodies import FPtr, IPtr
 from recsys.words import RI_A, RI_COLS, RI_K, ri, ri_at, ri_from
@@ -204,7 +204,8 @@ struct AlsWhy(CdeCell):
             var j = ri_at[0](p, t)
             var v = d[unsafe_offset=t]
             var part = pk_m(_aim[False](v, _extra[False](v, alpha)), opt_dot(b.unsafe_offset(j * wide), w, wide))
-            h[unsafe_offset=j] = part
+            # (an entry may be stored twice; h holds -inf where there is none)
+            h[unsafe_offset=j] = pk_a(h[unsafe_offset=j], part) if h[unsafe_offset=j] > -pk_inf() else part
             sum = pk_a(sum, part)
         f[unsafe_offset=0] = sum
 

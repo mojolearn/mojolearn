@@ -15,7 +15,6 @@ comptime DRAW_LIKED = 3              # the stored entry an item is set against a
 comptime DRAW_UNSEEN = 4             # a logistic row's items not seen
 comptime DRAW_SPLIT = 5              # a stored entry's number in a split
 comptime DRAW_USER = 6               # a user's number in a split
-comptime DRAW_ORDER = 7              # a row's number in the order of a machine's batches
 
 #: the tries of a drawn item that the user must not have: two blocks of four numbers
 comptime DRAW_TRIES = 8

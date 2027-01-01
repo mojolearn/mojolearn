@@ -292,13 +292,13 @@ struct RatedImplicit(CdeCell):
 
 
 struct TablePart(CdeCell):
-    """Number `item` of a part of a table whose rows have k >> 32 numbers: the part's rows have k & 0xFFFF from place (k >> 16) & 0xFFFF on."""
+    """Number `item` of a part of a table whose rows have k >> 40 numbers: the part's rows have k & 0xFFFFF from place (k >> 20) & 0xFFFFF on."""
 
     @staticmethod
     def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
-        var some = k & 0xFFFF
+        var some = k & 0xFFFFF
         var line = item // some
-        h[unsafe_offset=item] = a[unsafe_offset=line * (k >> 32) + ((k >> 16) & 0xFFFF) + item - line * some]
+        h[unsafe_offset=item] = a[unsafe_offset=line * (k >> 40) + ((k >> 20) & 0xFFFFF) + item - line * some]
 
 
 struct TableJoin(CdeCell):

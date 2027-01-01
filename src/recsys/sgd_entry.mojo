@@ -5,6 +5,7 @@ the logistic factors, SVD and SVD++ of ratings; the ratings a model answers and 
 
 CARE: what the launches of a fit read is made once, before the first pass; a pass is its launches alone, and the host reads nothing until the end.
 Of whole numbers the caller names one word comes home, whether one is out of range. State: none."""
+from std.math import isfinite
 from cde.column import CdeArgs, CdeColumn, Words
 from cde.request import Answers
 from cde.run import copy_words, fold_rows
@@ -148,6 +149,8 @@ def rated_fit[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr,
     var passes = rs_whole(q[unsafe_offset=Q_ITERATIONS], 0, String("n_epochs"), who)
     var floats = col.put(_each(q, f, who, plus))
     var spread = rs_number(f[unsafe_offset=F_STD], String("init_std_dev"), who)
+    if not isfinite(f[unsafe_offset=F_MEAN]):
+        raise rs_refused(who, "init_mean must be a finite number, got " + String(f[unsafe_offset=F_MEAN]))
     var mean = Float32(f[unsafe_offset=F_MEAN])
     var seed = rs_seed(q, who)
     var wide = n + 1
@@ -251,7 +254,9 @@ def _part[E: CdeColumn](mut col: E, mut answers: Answers, name: String, table: W
     if some == wide:
         copy_words(col, table, args.h)
     else:
-        col.cells[TablePart](rows * some, 0, (wide << 32) | (first << 16) | some, args, rows * some)
+        if wide >= 1 << 20:
+            raise Error("ValueError: mojolearn.recsys: a row of factors has fewer than 2^20 numbers, got " + String(wide))
+        col.cells[TablePart](rows * some, 0, (wide << 40) | (first << 20) | some, args, rows * some)
     col.land(args.h, at, answers.there)
 
 
@@ -379,7 +384,7 @@ def rated_predict_back[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, resul
     _part(col, answers, String("grad_user_biases"), of_users.h, given.users, k + 1, k, 1, True)
     _part(col, answers, String("grad_item_biases"), of_items.h, given.items, k + 1, k, 1, True)
     var mu_shape = List[Int]()
-    if a[unsafe_offset=A_THIRD] != 0:
+    if rs_given(a, q, A_THIRD):
         mu_shape = rs_shape(q, A_THIRD)
     var mu_at = answers.place("grad_global_mean", mu_shape)
     var mu = col.answer(mu_at, 1, there)

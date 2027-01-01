@@ -63,7 +63,6 @@ comptime F_K1 = 3
 comptime F_B = 4
 comptime F_MEAN = 5
 comptime F_STD = 6
-comptime F_GLOBAL = 7
 comptime F_REG_W = 8
 comptime F_REG_V = 9
 comptime F_SHARE = 10
