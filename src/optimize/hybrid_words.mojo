@@ -16,6 +16,11 @@ comptime HI_RESTART = 1  # 1: the method begins anew before the next step
 comptime HI_LEN = 2
 
 
+#: an event whose value moves along the solution by no more than this part of the sum of its terms only touches 0, to float32's precision: the square root
+#: of its spacing, as optimize/rules_solvers.mojo DEGENERATE, which the adjoint's guard compares with
+comptime HYBRID_TOUCH = Float32(3.4526698e-4)
+
+
 @always_inline
 def hybrid_words(slots: Int) -> Int:
     """`slots`: IV_RESET_SLOTS."""
