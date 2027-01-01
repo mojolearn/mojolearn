@@ -929,6 +929,42 @@ def _dev_ptrs(handles: List[Int], J: Int, sizes: List[Int], n: Int) raises -> Tu
     return (ps^, gs^)
 
 
+#: ONE LAUNCH A RUN OF TENSORS (lane w1401, 2026-12-31; ~/mojolearn-evidence/w1387/tasks.txt item 1), the default on NVIDIA
+#: and AMD in `identical` and `fast`; off with -D MOJOLEARN_OPT_DEV_RUNS_OFF=1. `opt_resident_step_dev` launched `op_opt`
+#: once a parameter tensor: a model of many small tensors paid a launch a tensor a step. The state slots are flat already
+#: (tensor j's moments begin where tensor j - 1's end); where tensor j + 1's PARAMETERS and GRADIENTS also begin where
+#: tensor j's end (the caller keeps a model's tensors one behind another: slices of one device array), the tensors form a
+#: RUN, and one launch over the run's words does what the run's launches did.
+#: WHY IT IS THE DEFAULT WITHOUT A MEASUREMENT (AGENTS.md part 5, "Fable judges the optimizer's switches"): the same
+#: operation on the same words. `op_opt` is one thread an element and reads nothing but its own element of each pointer and
+#: the step's scalars, which are the step's, not a tensor's (`_opt_args`: advanced once a step); thread e of the run's
+#: launch therefore computes what thread e - (the run's words before its tensor) of that tensor's launch computed, and
+#: writes the same words. No order exists between elements to change. What it removes: launches (J - runs a step); what
+#: it adds: two compares of addresses a tensor a step, on the host. Tensors that lie apart keep a launch each, as before.
+#: NOT ON APPLE: a Metal launch reads through the buffer its pointer was made from, and two tensors that lie one behind
+#: another in the address space there may still be two buffers (sequence/seq_tensor.mojo: a buffer a handle); on CUDA and
+#: ROCm an address is an address. NOT THE RAdam / Adadelta FORM (OPT2): its launch goes through an executor, which finds
+#: the ONE buffer a pointer lies in.
+#: The check: tests/native/optimizer_one_launch_check.mojo (40 tensors; every updated word under a run and under a
+#: launch a tensor). What is still owed for tensors that lie apart: ~/mojolearn-evidence/w1401/tasks.txt (B2).
+comptime OPT_DEV_RUNS = not TARGET_HAS_APPLE_GPU and not is_defined["MOJOLEARN_OPT_DEV_RUNS_OFF"]()
+
+
+@always_inline
+def _run_from(ps: List[Int], gs: List[Int], sizes: List[Int], first: Int, mut count: Int) -> Int:
+    """The last tensor of the run that begins at tensor `first` (OPT_DEV_RUNS above), and into `count` the run's words:
+    the tensors that follow are joined while both their parameters and their gradients begin where the one before
+    ends. Without OPT_DEV_RUNS a run is its one tensor: the loop is not compiled."""
+    var last = first
+    count = sizes[first]
+    comptime if OPT_DEV_RUNS:
+        while (last + 1 < len(sizes) and ps[last + 1] == ps[last] + 4 * sizes[last]
+               and gs[last + 1] == gs[last] + 4 * sizes[last]):  # small-loop(a run's tensors: each joined once a step)
+            last += 1
+            count += sizes[last]
+    return last
+
+
 def _opt_launch[NEG: Bool = False](ctx: DeviceContext, a: Args, n: Int) raises:
     """The one `op_opt` launch of `DeviceExec.launch[OP_OPT]` (its generic
     `seq_kernel` route: one thread per element, TPB a block, the integers and
@@ -1013,16 +1049,20 @@ def opt_resident_step_dev[NEG: Bool = False, OPT2: Bool = False](handle: Int, ha
                        _slot_ptr(h, 0) if u[0] else P0, _slot_ptr(h, 1) if u[1] else P0,
                        _slot_ptr(h, 2) if u[2] else P0)
     var off = 0
-    for j in range(J):  # small-loop(J: parameter tensors of the model): one element-wise launch per tensor
+    var begins = 0  # the tensor the next run begins at
+    while begins < J:  # small-loop(J: parameter tensors of the model): one element-wise launch a RUN of tensors (OPT_DEV_RUNS)
+        var words = 0
+        var last = _run_from(pg[0], pg[1], sizes, begins, words)
         var a = a0
-        var pj = FP(unsafe_from_address=pg[0][j])
+        var pj = FP(unsafe_from_address=pg[0][begins])
         a.p0 = pj
-        a.p1 = FP(unsafe_from_address=pg[1][j])
+        a.p1 = FP(unsafe_from_address=pg[1][begins])
         a.p2 = (a0.p2.unsafe_offset(off)) if u[0] else pj
         a.p3 = (a0.p3.unsafe_offset(off)) if u[1] else pj
         a.p4 = (a0.p4.unsafe_offset(off)) if u[2] else pj
-        _opt_launch[NEG](ctx, a, sizes[j])
-        off += sizes[j]
+        _opt_launch[NEG](ctx, a, words)
+        off += words
+        begins = last + 1
     # lane fb15-sync-counts (2026-11-18): ONE wait per step. The step ran on a
     # `DeviceExec`, whose `sync()` drained the queue and whose destructor then
     # drained it again (2 cuStreamSynchronize per step, 20 per 10-step fit).
