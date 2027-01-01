@@ -121,11 +121,11 @@ def km_status_answer(finite_word: Int, range_word: Int) -> Int:
 
 
 def km_native_kernel_ridge_fit_ptr(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
-    if len(a) < 4 or len(a) > 6:
+    if len(a) < 4 or len(a) > 7:
         raise Error(
             "kernel_ridge_fit: addrs must contain 4 addresses (x, y,"
             " dual_out, scalars_out) and optionally sw (0: none), and after"
-            " it the penalties, one a target, got "
+            " it the penalties, one a target, and after them a count of members, got "
             + String(len(a))
         )
     if len(p) != 8:
@@ -149,8 +149,13 @@ def km_native_kernel_ridge_fit_ptr(a: List[Int], p: List[Int], f: List[Float64])
     # 6 addresses: the last is the host float64 penalties, one a target (the
     # host table's form too, kernel_methods/descriptor_host.mojo).
     var alphas = List[Float32]()
-    if len(a) == 6:
+    if len(a) >= 6:
         alphas = krr_penalties(_f64_ptr(a[5]), t)
+    # (lane w1431) 7 words: the last is a COUNT, not an address: the fits of that many members side by side
+    # (`kernel_ridge_fit_ptr_into`'s `members`; kernel_methods/kernel_ridge_member.mojo `_fit_members`)
+    var members = a[6] if len(a) == 7 else 1
+    if members < 1:
+        raise Error("kernel_ridge_fit: the count of members is at least 1")
     var kp = KernelParams(
         p[3],
         p[4],
@@ -172,7 +177,7 @@ def km_native_kernel_ridge_fit_ptr(a: List[Int], p: List[Int], f: List[Float64])
     # A host X is tested on the host before this call (lane a8a): the status
     # words are then all zero.
     var result = kernel_ridge_fit_ptr_into(
-        xaddr, yaddr, n, d, t, kp, alpha, sw, dp, trace, waddr, alphas
+        xaddr, yaddr, n, d, t, kp, alpha, sw, dp, trace, waddr, alphas, members
     )
     if xaddr < 0 and Int(result[1]) != 0:
         # A fold X word is tested on the device as it is copied (the host
