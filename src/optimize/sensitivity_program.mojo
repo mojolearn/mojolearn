@@ -242,22 +242,27 @@ struct ProductNodes(Movable):
         return _placed(self.d.answer, self.first, self.given, self.place)
 
 
-def sensitivity_record(record: UmRecord, n: Int, numbers: Int, of_y0: Bool, of_args: Bool, where: String, of_t0: Bool = False) raises -> UmRecord:
+def sensitivity_record(record: UmRecord, n: Int, numbers: Int, of_y0: Bool, of_args: Bool, where: String, of_t0: Bool = False,
+                       answers: Int = 0) raises -> UmRecord:
     """The program of z (module note) of the program `record` of t, n states and `numbers` numbers of args; refused in words where it is another.
     of_t0 (lane w1419): one more column behind the others, the derivative in the time the solution starts at. It obeys dS/dt = (df/dy) S as a
-    column of y0 does, with nothing of df/dq; what differs is its start, -f(t0, y0), which the caller lays (optimize/sensitivity_entry.mojo)."""
+    column of y0 does, with nothing of df/dq; what differs is its start, -f(t0, y0), which the caller lays (optimize/sensitivity_entry.mojo).
+    answers: 0, or how many numbers h a program answers that is no right-hand side but what is observed of a state: the record then answers
+    [h | dh by rows], dh = (dh/dy) S + [0 | dh/dq], by the same columns (optimize/shooting_cells.mojo WHAT IS OBSERVED)."""
+    var of = String("fun") if answers == 0 else String("observe")
+    var q = n if answers == 0 else answers
     if um_record_asked(record.ints, where).asks:
-        raise Error("ValueError: " + where + ": the program of fun calls functions of the library, and its sensitivity equation is no program "
-                    + "then; take the gradient of integrate.solve_ivp in a recording mojolearn.ops Session")
+        raise Error("ValueError: " + where + ": the program of " + of + " calls functions of the library, and its sensitivity equation is no "
+                    + "program then; take the gradient of integrate.solve_ivp in a recording mojolearn.ops Session")
     var f = ProgramRecord(record.ints)
     var inputs = len(f.inputs)
     var rest = 0
     for k in range(2, inputs):  # small-loop(the program's inputs)
         rest += _size(f.inputs[k])
     if inputs < 2 or _size(f.inputs[0]) != 1 or _size(f.inputs[1]) != n or rest != numbers:
-        raise Error("ValueError: " + where + ": the program of fun takes t (one value), y (the " + String(n) + " values of y0) and then the "
+        raise Error("ValueError: " + where + ": the program of " + of + " takes t (one value), y (the " + String(n) + " values of y0) and then the "
                     + String(numbers) + " numbers of args; it takes other counts")
-    if _size(f.answer_dims) != n:
+    if _size(f.answer_dims) != q:
         raise Error("ValueError: " + where + ": the program of fun answers " + String(_size(f.answer_dims)) + " values; dy/dt has the "
                     + String(n) + " of y0")
     var columns = (n if of_y0 else 0) + (numbers if of_args else 0) + (1 if of_t0 else 0)
@@ -266,6 +271,10 @@ def sensitivity_record(record: UmRecord, n: Int, numbers: Int, of_y0: Bool, of_a
         raise Error("ValueError: " + where + ": " + String(n) + " states and their derivatives in " + String(columns) + " numbers are " + String(wide)
                     + " values; the limit is " + String(SENSITIVITY_MOST) + ". For a loss of few values take the gradient of integrate.solve_ivp, "
                     + "which integrates one adjoint")
+    var tall = q * (1 + columns)  # the values it answers
+    if tall > SENSITIVITY_MOST:
+        raise Error("ValueError: " + where + ": " + String(q) + " numbers observed and their derivatives in " + String(columns) + " numbers are "
+                    + String(tall) + " values; the limit is " + String(SENSITIVITY_MOST))
     var product = ProductNodes(record)
     var made = _Joined(record)
     made.r.inputs[1] = [wide]
@@ -279,18 +288,18 @@ def sensitivity_record(record: UmRecord, n: Int, numbers: Int, of_y0: Bool, of_a
     given[1] = state
     var at = List[Int](length=len(f.nodes), fill=0)
     made.write(f, record.floats, 0, given, List[Bool](length=len(f.nodes), fill=True), at)
-    var rate = made.shaped(_placed(f.answer, 0, given, at), n, 1)
+    var rate = made.shaped(_placed(f.answer, 0, given, at), q, 1)
     # the product: what does not read the direction once, the rest a column
     product.lay(made, given)
     var ways = _directions(made, slopes, n, numbers, columns, of_y0, of_args)
     var parts = List[Int]()
     for k in range(columns):  # driver-loop: over the numbers the solution is differentiated in (program building)
         var moved = product.along(made, ways[k])
-        parts.append(made.shaped(moved, 1, n))
-    var behind = made.shaped(made.turned(made.stacked(parts)), n * columns, 1)
+        parts.append(made.shaped(moved, 1, q))
+    var behind = made.shaped(made.turned(made.stacked(parts)), q * columns, 1)
     var total: List[Int] = [rate, behind]
-    made.r.answer = made.node(_RESHAPE_N, [made.stacked(total)], [0, wide])
-    made.r.answer_dims = [wide]
+    made.r.answer = made.node(_RESHAPE_N, [made.stacked(total)], [0, tall])
+    made.r.answer_dims = [tall]
     return UmRecord(made.r.words(), made.floats.copy(), made.params.copy(), ProgramLiterals(), record.what.copy())
 
 

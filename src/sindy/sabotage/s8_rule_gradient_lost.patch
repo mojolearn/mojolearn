@@ -1,0 +1,10 @@
+diff --git a/sindy/rules_sindy.mojo b/sindy/rules_sindy.mojo
+--- a/sindy/rules_sindy.mojo
++++ b/sindy/rules_sindy.mojo
+@@ -105,5 +105,5 @@
+             bars.append(-1)
+         else:
+-            bars.append(called if k == 0 else p.output(called, k, call.in_shapes[places[k]].dims()))
++            bars.append(p.full(call.in_shapes[places[k]].dims(), Float32(0)))  # SABOTAGE (s8-rule-gradient-lost)
+     for k in range(len(names)):  # small-loop(as above)
+         if bars[k] >= 0:

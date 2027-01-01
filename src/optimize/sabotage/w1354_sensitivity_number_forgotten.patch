@@ -1,6 +1,6 @@
 --- a/optimize/sensitivity_program.mojo
 +++ b/optimize/sensitivity_program.mojo
-@@ -171,3 +171,3 @@
+@@ -169,3 +169,3 @@
              var own = of_number >= 0 and of_args and of_number < numbers  # (a column of args; those of y0 and of t0 have no part of df/dq)
 -            along.append(made.rows_of(line, 1 + numbers - of_number if own else 0, numbers))
 +            along.append(made.rows_of(line, 0, numbers))  # SABOTAGE w1354-sensitivity-number-forgotten

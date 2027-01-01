@@ -505,6 +505,9 @@ streaming.progressive_val_score	decision	scores of models fitted batch after bat
 # ---- lane S9: the method of lines
 pde.method_of_lines	text	it answers a program, which an integrator runs: a solution's gradients in its start and in args, the boundaries' among them, are the integrator's
 pde.method_of_lines_sparsity	decision	which places of a Jacobian are filled
+# ---- lane S8: universal differential equations (universal_fit, universal_predict and sindy.refine_model have rules: sindy/rules_sindy.mojo)
+integrate.universal_equation	text	an equation as the words of its programs; its first numbers are physics_args handed back and draws of a seed
+integrate.universal_program	text	a program's words; with its numbers as inputs every solver that takes it differentiates in them
 # ---- lane S7: networks fitted to equations (network_evaluate has a rule: neuralops/rules_networks.mojo)
 neuralops.network_init	draw	weights drawn by a seed for the layers' sizes; the coefficients are handed back
 neuralops.network_fit	owed	the last weights move with the first ones, with x, y and sample_weight, through every step of Adam: the transpose of the steps, as cde.neural_cde_fit_vjp takes it, each step asking the loss's second derivatives along a direction

@@ -1,0 +1,8 @@
+diff --git a/sindy/universal.mojo b/sindy/universal.mojo
+--- a/sindy/universal.mojo
++++ b/sindy/universal.mojo
+@@ -220,3 +220,3 @@
+         var values = List[Float32](capacity=count)
+-        values.extend(Span(all)[first : first + count])
++        values.extend(Span(all)[0 : count])  # SABOTAGE (s8-part-numbers-shifted)
+         record = freed_record(record, eq.lead(part), values, List[Bool](length=count, fill=False))

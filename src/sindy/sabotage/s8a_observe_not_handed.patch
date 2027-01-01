@@ -1,0 +1,7 @@
+diff --git a/sindy/universal.mojo b/sindy/universal.mojo
+--- a/sindy/universal.mojo
++++ b/sindy/universal.mojo
+@@ -743,2 +743,2 @@
+-    if len(shot.through) > 0:
++    if len(shot.through) < 0:  # SABOTAGE (s8a-observe-not-handed)
+         var states = shot.y0_dims[len(shot.y0_dims) - 1]
