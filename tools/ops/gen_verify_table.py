@@ -3864,8 +3864,9 @@ def _lane_state_used(v):
     """audit verify-cover2 (2026-12-10): whether a verify form RUNS something on the lane's own state, so that its
     class reaches the digest: its fit (fit_method), its one call, calls that build it before the fit, a grid, a fit
     output, a call on it (no "on": core VERIFY_ON_LANE), or a call value naming it ("ref" / "saved": "lane"). A form
-    whose calls all run on its makes (identity.sequence-onnx-import-*: a StandardScaler placeholder state, never fitted
-    or called) does not execute its own class."""
+    whose calls all run on its makes (identity.sequence-onnx-import-*: a Generator that only holds the test, never
+    called) does not execute its own class. Lane w1372: the test is still filed under that class's library
+    (`verify_units`), so a holder is a class of the library the calls run in, never of an unrelated family."""
     if v.get("fit_method", "fit") or v.get("call") or v.get("calls_first") or v.get("grid") or v.get("fit_output"):
         return True
     for call in v.get("calls") or []:
