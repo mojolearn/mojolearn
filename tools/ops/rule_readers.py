@@ -864,9 +864,10 @@ def head_of(block):
 
 
 def _code_reason(module, name):
-    """"" where the constant `name` of `module` is the code of an operation of RECORDED_KIT, else why not."""
+    """"" where the constant `name` of `module` (or a number written out: `s.p.node(75, ..)`) is the code of an operation of
+    RECORDED_KIT, else why not."""
     try:
-        code = constant(module, name)
+        code = int(name) if name.isdigit() else constant(module, name)
     except Unread:
         return "the operation's code %s is not read in %s" % (name, module)
     if not isinstance(code, int) or isinstance(code, bool):
@@ -962,11 +963,27 @@ MOST_TEXTS = 2048
 NUMBERS = frozenset(("Float64", "Float32", "Int", "len", "abs", "whole", "real", "dim", "rank", "count"))
 
 
+#: what a part begins with that no name of the part before it can go on into, and that calls none
+APART = ("+", "-", "*", "/", ";", ",", ")", "&")
+
+
+def items_written(name, body, module):
+    """The expressions of every item that the list `name` of `body` can hold: those it is made of, once, and those appended to it.
+    None where it is made elsewhere or twice, or where a statement or a call could write it otherwise."""
+    made = list(re.finditer(r"^ *(?:var )?%s(?:: List\[String\])? = (\[|List\[String\]\(\))" % re.escape(name), body, re.M))
+    if len(made) != 1 or re.search(r"\b%s(?:\.(?!copy\(|append\()\w+\(|\[[^\[\]]*\] [-+*/]?= )" % re.escape(name), body) or lent(
+            name, logical_lines(body), module):
+        return None
+    items = [one for one in arguments_from(body, made[0].end()) if one] if made[0].group(1) == "[" else []
+    return items + [arguments_from(body, at.end())[0] for at in re.finditer(r"\b%s\.append\(" % re.escape(name), body)]
+
+
 def possible_texts(argument, body, bound, module, path):
     """EVERY TEXT that a call's `argument` can be, where several statements or a choice make it: sums of literals, `String(..)` of a
-    number (its digits hold no name: written as 1), the two sides of a choice, and a name's every value in `body`, with what is added
-    to it behind (`text += ..`, once and twice, which shows every name that two parts side by side can form). None where a part of it
-    is not read: then nothing is claimed."""
+    number (its digits hold no name: written as 1), the two sides of a choice, every item of a list that it reads by a place
+    (`items_written`), and a name's every value in `body`, with what is added to it behind (`text += ..`, once and twice, which shows
+    every name that two parts side by side can form; once alone where that is too many and every part begins with a sign, APART). None
+    where a part of it is not read: then nothing is claimed."""
     sets, standing = {}, {}
     for _, line in logical_lines(body):
         made = SET.match(line)
@@ -1036,7 +1053,11 @@ def possible_texts(argument, body, bound, module, path):
                 if found is None:
                     return None
                 (more if how else first).update(found)
-            made = first | {a + b for a in first for b in more} | {a + b + c for a in first for b in more for c in more}
+            made = first | {a + b for a in first for b in more}
+            if len(first) * len(more) ** 2 <= MOST_TEXTS or not all(b.startswith(APART) for b in more):
+                if len(first) * len(more) ** 2 > MOST_TEXTS ** 2:
+                    return None
+                made |= {a + b + c for a in first for b in more for c in more}
             for value in again:  # (what the name held before stands in what it is set to)
                 standing[node.id] = frozenset(made)
                 found = texts(parsed(value), seen | {node.id})
@@ -1046,26 +1067,25 @@ def possible_texts(argument, body, bound, module, path):
                 made = made | found
             return made if first and len(made) <= MOST_TEXTS else None
         known = worked_out(ast.unparse(node), bound, module, path) if isinstance(node, ast.expr) else None
-        return {known} if isinstance(known, str) else None
+        if isinstance(known, str):
+            return {known}
+        if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Name) and not isinstance(node.slice, ast.Slice) and (
+                node.value.id not in seen):
+            items = items_written(node.value.id, body, module)
+            every = [texts(parsed(item), seen | {node.value.id}) for item in items or ()]
+            return set().union(*every) if every and None not in every else None
+        return None
     found = texts(parsed(argument), frozenset())
     return tuple(sorted(found)) if found else None
 
 
 def texts_given(argument, body, bound, module, path):
     """The texts that a call's first `argument` can be: the one it is (`worked_out`: a literal, a sum of them, a name that holds one),
-    or every item of a list of literals of `body` that it reads by a place (`texts[k]`); None where it is not read."""
+    or every one that the statements of `body` can make it (`possible_texts`); None where it is not read."""
     one = worked_out(argument, bound, module, path)
     if isinstance(one, (str, tuple)):  # (a tuple: a parameter that the callers give one of these texts)
         return (one,) if isinstance(one, str) else one if all(isinstance(text, str) for text in one) else None
-    many = possible_texts(argument, body, bound, module, path)
-    if many:
-        return many
-    of_list = re.fullmatch(r"(\w+)\[\w+\]", argument)
-    made = list(re.finditer(r"^ *(?:var )?%s(?:: List\[String\])? = \[" % re.escape(of_list.group(1)), body, re.M)) if of_list else []
-    if len(made) != 1 or re.search(r"\b%s(?:\.\w+\(|\[\w+\] = )" % re.escape(of_list.group(1)), body):
-        return None
-    items = [worked_out(item, {}, module, None) for item in arguments_from(body, made[0].end()) if item]
-    return tuple(items) if items and all(isinstance(item, str) for item in items) else None
+    return possible_texts(argument, body, bound, module, path)
 
 
 def statement_reason(method, texts):
@@ -1244,7 +1264,7 @@ def worked_out(text, bound, module, path):
             given = of(node.args[0])
             if isinstance(node.func, ast.Name) and node.func.id in ("String", "Int"):
                 return given
-            if isinstance(node.func, ast.Attribute) and node.func.attr in ("startswith", "endswith", "find"):
+            if isinstance(node.func, ast.Attribute) and node.func.attr in ("startswith", "endswith", "find", "rfind"):
                 whole = of(node.func.value)
                 if isinstance(whole, str) and isinstance(given, str):
                     return getattr(whole, node.func.attr)(given)

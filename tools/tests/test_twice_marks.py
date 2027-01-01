@@ -404,7 +404,57 @@ def test_a_branch_is_dropped_only_where_the_name_or_the_rule_decides_it(planted)
     assert left('f(a,\n  b)\ng()') == ["f(a, b)", "g()"]
 
 
-@pytest.mark.parametrize("line", ["m.f\ta\tmodule:function", "m.f\ta\tmodule\tread", "m.f\t\tmodule:function\tread",
+def test_a_tables_row_a_cut_text_and_a_structs_field_are_known(planted, tmp_path):
+    known = rule_readers.worked_out
+    assert known('rule_cut("a|b|c", ord("|"))[1]', {}, planted, None) == "b"
+    assert known("call.name.byte_length()", {}, planted, "m.f") == 3 and known('call.name.rfind(".")', {}, planted, "m.f") == 1
+    assert known("-2 < n", {"n": 1}, planted, None) is True
+    # one of two whole numbers, and it is not known which: a comparison is known where both answer alike
+    assert known("3 if z else 1", {}, planted, None) == (3, 1)
+    assert known("k > 0", {"k": (3, 1)}, planted, None) is True and known("k > 1", {"k": (3, 1)}, planted, None) is None
+    lines = rule_readers.logical_lines('var row = String("")\n_ = rule_row(T, call.name, row)\nif row.endswith("|two"):\n    a()\nelse:\n    b()')
+    left = rule_readers.decided(lines, {"T": "m.g|one\nm.f,m.h|two"}, planted, "m.f")[0]
+    assert [line for _, line in left][2:] == ["a()"]
+    module = planted.split(".")[0] + ".held"
+    (tmp_path / planted.split(".")[0] / "held.mojo").write_text(
+        "struct Held:\n    var code: Int\n    var seen: Int\n\n    def __init__(out self, code: Int):\n        self.code = code\n        self.seen = 0\n"
+        "        self.seen += 1\n\n    def moved(mut self):\n        self.code = 9\n")
+    assert rule_readers.fields_made("s", "Held(2)", {}, module, None) == {"s.code": 2}
+    assert rule_readers.fields_written([(0, "s.moved()")], module) == {"s.code"}
+
+
+def test_every_text_that_the_statements_can_make_is_read_or_none(planted):
+    def texts(argument, body):
+        found = rule_readers.possible_texts(argument, body, {}, planted, "m.f")
+        return found if found is None else set(found)
+    assert texts("t", 'var t = String("a")\nt += "+b"\nt += "+c"') == {"a", "a+b", "a+c", "a+b+b", "a+b+c", "a+c+b", "a+c+c"}
+    assert texts("t", 'var t = String("a") if z else String("b")') == {"a", "b"}
+    assert texts("t", 'var t = String("a")\nt = String("-") + t') == {"a", "-a"}
+    assert texts("t", 'var n = call.whole("n", 0)\nvar t = String("a*") + String(n)') == {"a*1"}
+    assert texts("t", "var t = other") is None and texts("t", 'var t = String("a")\nt += other') is None
+    # the items of a list that the text reads by a place: written out, or appended; None where it could be written otherwise
+    of_list = 'var l: List[String] = [\n    String("a"),\n    String("b"),\n]'
+    assert texts('String("x+") + l[k]', of_list) == {"x+a", "x+b"}
+    appended = 'var l = List[String]()\nl.append(String("a"))\nif z:\n    l.append(String("b"))'
+    assert texts("l[k]", appended) == {"a", "b"}
+    for more in ("\nl[0] = other", "\nnowhere(l)", "\nl.append(other)"):
+        assert texts("l[k]", appended + more) is None
+    # too many to put three side by side: once alone where every part begins with a sign, else none
+    many = "var l: List[String] = [%s]\nvar t = String(\"1\")\nfor k in range(9):\n    t += " % ", ".join('String("p%d")' % k for k in range(50))
+    assert texts("t", many + 'String("+") + l[k]') == {"1"} | {"1+p%d" % k for k in range(50)}
+    assert texts("t", many + "l[k]") is None
+
+
+def test_an_operations_code_can_be_a_number_written_out(planted, tmp_path):
+    module = planted.split(".")[0] + ".codes"
+    (tmp_path / planted.split(".")[0] / "codes.mojo").write_text("".join(
+        "def %s(call: RuleCall, mut s: RuleStatement) raises -> Int:\n    var x = s.arg(\"x\")\n"
+        "    return s.p.node(%d, [x], [0], List[Float32](), s.p.shapes[x])\n\n\n" % one for one in (("_runs", 75), ("_scatters", 117))))
+    assert rule_readers.kit_reading(module, "_runs")[0] == ()
+    assert "117" in " ".join(rule_readers.kit_reading(module, "_scatters")[0])
+
+
+@pytest.mark.parametrize("line", ["m.f\ta\tmodule:function","m.f\ta\tmodule\tread", "m.f\t\tmodule:function\tread",
                                   "m.f\ta\tm:f\tread\nm.f\ta\tm:f\tread"])
 def test_a_line_that_is_no_row_is_refused(planted, tmp_path, line):
     table = tmp_path / rule_readers.TWICE_ROWS
@@ -448,7 +498,11 @@ def test_the_kit_of_the_tree_and_its_first_rows():
                               function in rule_readers.defs_of(module)), path
     # every row of the tree makes its mark (what --check asks), and a rule that holds on a surface alone has none
     assert twice_marks.unmade([twice_marks.judged(path) for path in sorted(rows)]) == []
-    assert not {"spatial.geometric_slerp", "spatial.transform.rotation_from_matrix"} & set(rows)
+    assert not {"spatial.geometric_slerp", "spatial.transform.rotation_from_matrix", "signal.remez", "special.voigt_profile",
+                "logistic_inference"} & set(rows)
+    # the likelihoods are read off the laws' tables; a density is the other reading's
+    assert set(rule_readers.law_statement_twice("stats.norm.nnlf")[0]) == {"x", "theta"}
+    assert rule_readers.law_statement_twice("stats.norm.pdf") is None
     # a rule that keeps its answer and writes products alone; and one that keeps another output, which the reading does not follow
     assert rule_readers.kit_reading("decomposition.rules_linalg", "_inv")[0] == ()
     assert any("keep_output" in why for why in rule_readers.kit_reading("decomposition.rules_linalg", "_eigh")[0])
