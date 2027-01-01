@@ -504,5 +504,3 @@ streaming.EDDM	decision	whether a stream of 0 and 1 changed, and where
 streaming.PageHinkley	decision	whether the mean of a stream changed, and where
 streaming.KSWIN	decision	whether the law of a stream changed, and where
 streaming.progressive_val_score	decision	scores of models fitted batch after batch, as cross_val_score's of folds
-streaming.CluStream	owed	that of the centres, the radii and the squared distances in the rows, with the micro-cluster each row goes to and the two that are joined held
-streaming.DenStream	owed	that of the centres, the radii and the squared distances in the rows, with the micro-cluster each row goes to held; the weights are of rows and time

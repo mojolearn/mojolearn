@@ -9,6 +9,10 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`tensor.parafac2` carries gradients.** In a recording `mojolearn.ops` Session its weights, factors and projections have gradients
   in the slices, by the implicit function theorem at the fit: where the sweeps have come to rest at factors that the slices determine,
   for at most 64 numbers in the three factors together. A fit the slices do not determine is refused in words.
+- **The micro-clusters of a stream carry gradients.** In a recording Session what `streaming.micro_clusters` answers of a `CluStream` or a
+  `DenStream` (centers, weights, radii) has gradients in the model, and `streaming.cluster_many` carries them on to the rows it was given
+  and to the model before them, with the micro-cluster each row goes to held. The new `streaming.cluster_many_vjp` is that backward step
+  by itself. The radius 0 of rows at one point has no slope and is refused in words.
 
 ### Second derivatives through the library's functions
 

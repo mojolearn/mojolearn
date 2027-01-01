@@ -10,6 +10,7 @@ from optimize.word_column import IntegerP, SingleP, TableP, WordBody, WordDevice
 from streaming.alma_cells import alma_answered, alma_folded, alma_margin, alma_pulled
 from streaming.back_cells import born_told, heir_found, learned_back
 from streaming.drift_cells import adwin_mean, adwin_pulled, detect_rows, quantile_back, quantile_bar, quantile_value
+from streaming.micro_back_cells import micro_pulled, micro_replayed
 from streaming.micro_cells import micro_learned, micro_of_row, micro_told
 from streaming.split_cells import bound_of
 from streaming.tree_cells import (
@@ -20,7 +21,7 @@ from streaming.words import (
     AD_TOTAL, AD_VARIANCE, AD_WIDTH, DK_ADWIN, DK_QUANTILE, DT_DRIFT, DT_FOUND, DT_WARN, SC_ADD, SC_ANSWER, SC_BOUND, SC_CHECK, SC_CLEAR, SC_DECIDE, SC_DETECT,
     SC_JUDGE, SC_KEEP, SC_LABELS, SC_LATE, SC_LEFT, SC_LINE, SC_MERIT, SC_NODE, SC_OBSERVE, SC_PULL, SC_RESTORE, SC_REWEIGH, SC_ROUTE, SC_SAY, SC_TALLY,
     SC_TELL, SC_TIMES, SC_VOTE, SC_WINDOW_PULL, SC_ALMA_ANSWER, SC_ALMA_FOLD, SC_ALMA_MARGIN, SC_ALMA_PULL, SC_BORN, SC_HEIR, SC_LEARN_BACK,
-    SC_MICRO_LEARN, SC_MICRO_NEAREST, SC_MICRO_TELL, SC_QUANTILE_BACK, QT_LEN, put_place, whole,
+    SC_MICRO_BACK, SC_MICRO_LEARN, SC_MICRO_NEAREST, SC_MICRO_REPLAY, SC_MICRO_TELL, SC_QUANTILE_BACK, QT_LEN, put_place, whole,
 )
 
 
@@ -149,6 +150,13 @@ struct StreamBody(WordBody):
             # i0 the record; i1 the centres, i2 the weights, i3 the radii, i4 the kinds
             micro_told(words.unsafe_offset(a.i0), u, words.unsafe_offset(a.i1), words.unsafe_offset(a.i2), words.unsafe_offset(a.i3),
                        words.unsafe_offset(a.i4))
+        elif CELL == SC_MICRO_REPLAY:
+            # i0 the record, i1 the rows, i2 the first row, i3 how many, i4 the tapes, i5 room for the record as it stood
+            micro_replayed(words.unsafe_offset(a.i0), words.unsafe_offset(a.i1), a.i2, a.i3, words.unsafe_offset(a.i4), words.unsafe_offset(a.i5))
+        elif CELL == SC_MICRO_BACK:
+            # i0 the record, i1 the rows, i2 the first row, i3 how many, i4 the tapes, i5 the gradients in the record, i6 those in the rows
+            micro_pulled(words.unsafe_offset(a.i0), words.unsafe_offset(a.i1), a.i2, a.i3, words.unsafe_offset(a.i4), words.unsafe_offset(a.i5),
+                         words.unsafe_offset(a.i6))
 
 
 comptime StreamHost = WordHost[StreamBody]

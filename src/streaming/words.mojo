@@ -354,6 +354,8 @@ comptime SC_QUANTILE_BACK = 33
 comptime SC_MICRO_LEARN = 34
 comptime SC_MICRO_NEAREST = 35
 comptime SC_MICRO_TELL = 36
+comptime SC_MICRO_REPLAY = 37
+comptime SC_MICRO_BACK = 38
 
 
 # ---------------------------------------------------------------- whole numbers of a record
