@@ -24,6 +24,7 @@ points kept to choose the answer from are at most 200, the oldest leaving first.
 
 A start is one unit (optimize/search_cells.mojo) on one thread or host task: every point after the first ones, which
 are one launch of their own (optimize/free_body.mojo), depends on the one before. No allocation, no module state."""
+from std.sys import is_defined
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf
 from optimize.cobyqa_steps_body import (
     StepCurve, cauchy_step, line_step, normal_scratch, normal_step, span_out, tangent_scratch, tangent_space,
@@ -45,6 +46,11 @@ from pmx.words import pmx_rotate_rows
 comptime _EPS = Float32(1.1920928955078125e-07)
 comptime _TINY = Float32(1.1754943508222875e-38)
 comptime _BARRIER = Float32(9223372036854775808.0)  # 2^63, the reference's for this precision
+
+#: OWED A/B (lane w1441; w1356 11): -D MOJOLEARN_OPTIMIZE_FAST_COBYQA_OPEN_ONCE, default off. An iteration that begins at the point
+#: where the one before it ended, the base and the models as they were, takes the linearization that one left; the default
+#: makes it again. The same words; nothing was run
+comptime CQ_OPEN_ONCE = is_defined["MOJOLEARN_OPTIMIZE_FAST_COBYQA_OPEN_ONCE"]()
 
 # ---- its status words, which are scipy's (cobyqa/settings.py ExitStatus)
 comptime CQ_RADIUS = 0
@@ -942,6 +948,7 @@ def cobyqa_solve[ASKS: Bool = False](t: Int, x0: PF, first: PF, a: PF, q: PI, ds
     var short = 0
     var very_short = 0
     var weak = 0
+    var stands = -1  # CQ_OPEN_ONCE: the point whose linearization the scratch holds
     var saved = kept + most_kept * (n + 2)  # ASKS: the scratch before the values
     comptime if ASKS:
         if asks.resumes(words):
@@ -977,10 +984,13 @@ def cobyqa_solve[ASKS: Bool = False](t: Int, x0: PF, first: PF, a: PF, q: PI, ds
             break
         it += 1
         if opt_sqrt(opt_sum_sq(o.point(ws, best), n)) >= _nd_mul(Float32(10), radius):
+            stands = -1
             if not _move_base(o, ws, best):
                 status = CQ_LINALG
                 break
-        _open(o, ws, rows, lo, hi, best)
+        if not CQ_OPEN_ONCE or stands != best:
+            _open(o, ws, rows, lo, hi, best)
+        stands = -1  # (the iteration uses the words up)
         _lagrangian(o, ws)
         var before = radius
         _trust_step(o, ws, radius)
@@ -1113,6 +1123,8 @@ def cobyqa_solve[ASKS: Bool = False](t: Int, x0: PF, first: PF, a: PF, q: PI, ds
                 improve = bad or (ratio <= Float32(0.1)
                                   and dist > opt_max(radius, _nd_mul(Float32(2), resolution)))
                 enhance = before <= resolution and ratio <= Float32(0.1) and not improve
+                if not enhance and not improve:
+                    stands = best
         if enhance:
             if resolution <= end:
                 status = CQ_RADIUS

@@ -28,7 +28,7 @@ from sensitivity.admit import (
 from sensitivity.cells import SensCells
 from sensitivity.words import (
     SC_ARRANGE, SC_ASCEND, SC_BEST, SC_COMBINE, SC_CORNER, SC_CURVE, SC_DISTANCE, SC_ORDER, SC_ROWS, SC_SCALE, SC_SPREAD, SC_STEPPED, SC_WALK,
-    SD_KINDS, SD_LOGNORM, SD_NORM,
+    SD_KINDS, SD_LOGNORM, SD_NORM, SENS_SUMS_KEPT, SENS_SUMS_MOST,
 )
 
 #: the digits of a point of the sequences, as stats.sobol_indices takes them
@@ -197,10 +197,15 @@ def _farthest[DEVICE: Bool](mut call: CellCall[SensCells, DEVICE], unit: Int, n:
         choices = choose_exact(n, many)
         sets = (choices + _CHOICES_UNIT - 1) // _CHOICES_UNIT
         stride = 2 * many
-    var members = call.room(sets * stride)
+    var sums = 0  # SENS_SUMS_KEPT: n words a set, behind the members
+    comptime if SENS_SUMS_KEPT:
+        if local and n * n <= SENS_SUMS_MOST:
+            sums = n
+    var members = call.room(sets * (stride + sums))
     var totals = call.room(sets)
     if local:
-        call.run[SC_SPREAD](sets, 2 * n * many * many, call.says([UInt64(n), UInt64(many)]), apart, 0, 0, members, totals)
+        call.run[SC_SPREAD](sets, 2 * n * many * (1 if sums > 0 else many), call.says([UInt64(n), UInt64(many), UInt64(sums)]), apart,
+                            0, 0, members, totals)
     else:
         var p = call.says([UInt64(n), UInt64(many), UInt64(choices), UInt64(_CHOICES_UNIT)])
         call.run[SC_COMBINE](sets, _CHOICES_UNIT * many * many, p, apart, 0, 0, members, totals)

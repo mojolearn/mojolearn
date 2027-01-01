@@ -60,6 +60,8 @@ THE WORKSPACE. One problem's words: a UInt64 slice and an Int32 slice sized by `
 begins with each variable's kind, first column and bound row, each bound row's variable, and the shape's two counts
 (`ps_shape`); the dual simplex body's Int32 words follow. No allocation, no launch, no Python.
 """
+from std.sys import is_defined
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, dadd, dsub, dmul, ddiv, dlt, dgt, deq, dneg, dabs, dmax, dcanon,
 )
@@ -107,6 +109,12 @@ comptime PS_OUT_FIN = 10    # (1) the column it leaves for, or none
 #: PS_SCAN_PART's argument: this and the phase, the least reduced cost of the chunk (S1'), its value in the reduced
 #: costs' word of the chunk (the dual simplex body's, free here; a chunk is never more than there are columns)
 comptime PS_SCAN_LEAST = 4
+
+#: OWED A/B (lane w1441; w1356 16): -D MOJOLEARN_OPTIMIZE_FAST_PRIMAL_SCAN_ROWS, default off, a problem in one thread of the CPU
+#: library alone. By the largest coefficient every column is priced, so the scan reads the rows' block a row at a time, as
+#: the large problem's two stages do, where the default walks down each column of it: the same column and the same words.
+#: Nothing was run
+comptime PS_SCAN_ROWS = is_defined["MOJOLEARN_OPTIMIZE_FAST_PRIMAL_SCAN_ROWS"]() and MEMBER_ROUTE_COLUMN_HOST
 
 
 @always_inline
@@ -549,6 +557,11 @@ def _ps_scan[PAR: Bool](L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int):
     else:
         if _dst(D, wi, DS_RUN) == 0:
             return
+        comptime if PS_SCAN_ROWS:
+            if arg >= PS_SCAN_LEAST:
+                ds_go[DS_D_PART, False](L, D, ws, wi, DG_ALWAYS)
+                ps_go[PS_SCAN_PART, False](L, D, ws, wi, arg)
+                return
         var at = L.pi if arg != 0 else L.binv + _dst(D, wi, DS_P) * D.m
         var first = -1
         if arg >= PS_SCAN_LEAST:

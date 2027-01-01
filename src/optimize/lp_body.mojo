@@ -153,7 +153,9 @@ dense program's own.
 THE WORKSPACE. One problem's float32 words (`opt_pdlp_scratch`; `opt_pdlp_spread_scratch` with the partial sums),
 addressed from one block. No allocation, no launch, no Python.
 """
+from std.sys import is_defined
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, identical_exp, identical_log, ftz
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from optimize.linalg_body import opt_abs, opt_sqrt, opt_max, opt_min, opt_clamp
 from optimize.simplex_body import VF, VI, lp_chunks, lp_width
 from optimize.words import (
@@ -166,6 +168,11 @@ from optimize.words import LI_SOLVER, LP_SOLVER_PDLP  # lane w747: the info row 
 
 comptime LP_INF = Float32(1.0e30)
 comptime LP_TINY = Float32(1.0e-10)
+
+#: OWED A/B (lane w1441; w1356 15): -D MOJOLEARN_OPTIMIZE_FAST_PDLP_TURNED_ROWS, default off, the CPU library's one-thread form
+#: alone. K'y is formed a ROW of K at a time (`_pd_turned`) where the default walks down each column of a matrix kept by rows:
+#: every column's terms in the same order, so the same words. Nothing was run
+comptime PD_TURNED_ROWS = is_defined["MOJOLEARN_OPTIMIZE_FAST_PDLP_TURNED_ROWS"]() and MEMBER_ROUTE_COLUMN_HOST
 
 # ---- the state's words (L.st + these); the first PS_READ are what a driver reads home
 comptime PS_ITERS = 0        # the steps tried (the last cell of each, PD_Y's), accepted or not (R3)
@@ -527,6 +534,8 @@ def _pd_col[SPREAD: Bool, DIAG: Bool](L: LpLayout, ws: VF, j: Int, v: Int, part:
     """(K' times the row vector at ws[v ..])_j."""
     comptime if SPREAD:
         return _pd_fold(ws, part + j * L.cm, L.cm)
+    elif PD_TURNED_ROWS and not DIAG:
+        return ws[L.dx + j]  # (`_pd_turned` of the same v, just before this stage)
     else:
         var acc = Float32(0)
         var first = 0
@@ -540,6 +549,23 @@ def _pd_col[SPREAD: Bool, DIAG: Bool](L: LpLayout, ws: VF, j: Int, v: Int, part:
         for c in range(first, L.cm):  # native data loop (over the chunks, ascending)
             acc = _nd_add(acc, _pd_col_part[DIAG](L, ws, j, v, c))
         return acc
+
+
+@always_inline
+def _pd_turned(L: LpLayout, ws: VF, v: Int):
+    """K' times the row vector at ws[v ..] into the words at L.dx, one chunk's sums at a time at L.xb: the words of `_pd_col`,
+    K read a row at a time. Both are a tried step's words, which PD_X writes again before anything reads them."""
+    for j in range(L.n):  # native data loop (over the columns)
+        ws[L.dx + j] = Float32(0)
+    for c in range(L.cm):  # native data loop (over the chunks of the rows, ascending)
+        for j in range(L.n):  # native data loop (over the columns)
+            ws[L.xb + j] = Float32(0)
+        for i in range(c * L.wm, min(L.m, (c + 1) * L.wm)):  # native data loop (over one chunk of the rows, ascending)
+            var w = ws[v + i]
+            for j in range(L.n):  # native data loop (over the columns of one row)
+                ws[L.xb + j] = _nd_add(ws[L.xb + j], _nd_mul(ws[L.k + i * L.n + j], w))
+        for j in range(L.n):  # native data loop (over the columns)
+            ws[L.dx + j] = _nd_add(ws[L.dx + j], ws[L.xb + j])
 
 
 @always_inline
@@ -1300,6 +1326,19 @@ def pd_go[S: Int, SPREAD: Bool, DIAG: Bool](L: LpLayout, ws: VF, arg: Int = 0):
             pd_cell[S, False, DIAG](L, ws, arg, t)
 
 
+@always_inline
+def _pd_tested[SPREAD: Bool, DIAG: Bool](L: LpLayout, ws: VF, points: Int):
+    """PD_KKT_SUM of `points` points (1: the current one; 2: and the average); by PD_TURNED_ROWS each point's K'y first."""
+    comptime if PD_TURNED_ROWS and not SPREAD and not DIAG:
+        var one = L.cm + L.cn
+        for which in range(points):  # native data loop (over the two points)
+            _pd_turned(L, ws, L.y + Int(ws[L.st + PS_CUR]) * L.m if which == 0 else L.ya)
+            for u in range(one):  # native data loop (over the point's cells)
+                pd_cell[PD_KKT_SUM, False, DIAG](L, ws, points, which * one + u)
+    else:
+        pd_go[PD_KKT_SUM, SPREAD, DIAG](L, ws, points)
+
+
 # ---------------------------------------------------------------- the solve
 
 
@@ -1322,7 +1361,7 @@ def _pd_begin[SPREAD: Bool, DIAG: Bool](L: LpLayout, ws: VF):
     pd_go[PD_BEGIN, SPREAD, DIAG](L, ws)
     comptime if SPREAD:
         pd_go[PD_KKT_PART, True, DIAG](L, ws, 1)
-    pd_go[PD_KKT_SUM, SPREAD, DIAG](L, ws, 1)
+    _pd_tested[SPREAD, DIAG](L, ws, 1)
     pd_go[PD_FIRST, SPREAD, DIAG](L, ws)
 
 
@@ -1335,6 +1374,8 @@ def _pd_iterate[SPREAD: Bool, DIAG: Bool](L: LpLayout, ws: VF):
     anything reads the point again."""
     comptime if SPREAD:
         pd_go[PD_X_PART, True, DIAG](L, ws)
+    elif PD_TURNED_ROWS and not DIAG:
+        _pd_turned(L, ws, L.y + Int(ws[L.st + PS_CUR]) * L.m)
     pd_go[PD_X, SPREAD, DIAG](L, ws)
     comptime if SPREAD:
         pd_go[PD_Y_PART, True, DIAG](L, ws)
@@ -1352,7 +1393,7 @@ def _pd_check[SPREAD: Bool, DIAG: Bool](L: LpLayout, ws: VF):
     pd_go[PD_AVERAGE, SPREAD, DIAG](L, ws)
     comptime if SPREAD:
         pd_go[PD_KKT_PART, True, DIAG](L, ws, 2)
-    pd_go[PD_KKT_SUM, SPREAD, DIAG](L, ws, 2)
+    _pd_tested[SPREAD, DIAG](L, ws, 2)
     pd_go[PD_DECIDE, SPREAD, DIAG](L, ws)
     if ws[L.st + PS_RESTART] != Float32(0):
         pd_go[PD_DISTANCE, SPREAD, DIAG](L, ws)
