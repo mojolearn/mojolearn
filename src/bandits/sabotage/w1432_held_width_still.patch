@@ -1,0 +1,7 @@
+--- a/bandits/thompson_cells.mojo
++++ b/bandits/thompson_cells.mojo
+@@ -381,3 +381,3 @@
+         total[unsafe_offset=0] = dadd(total[unsafe_offset=0], in_centre)
+-        total[unsafe_offset=1] = dadd(total[unsafe_offset=1], in_width)
++        total[unsafe_offset=1] = D64_ZERO  # SABOTAGE w1432-held-width-still: a width moves no probability
+         for j in range(s):

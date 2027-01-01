@@ -1,11 +1,15 @@
 function varargout = arm_probabilities_vjp(varargin)
-%ARM_PROBABILITIES_VJP  The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4 or GradientBandit, or with wrt='advice' in EXP4's advice, given its gradient in the arms' probabilities: the vector-Jacobian product of arm_probabilities. In the record it is in the logarithms of the weights, or of SoftmaxExplorer in the sums of the arms' rewards; the counts and the settings are constants, and their places hold 0. The record's settings are read on the host. Returns gradient, of the record's shape or of advice's.
-%   [gradient] = mojolearn.bandits.arm_probabilities_vjp(state, grad_probabilities, advice, wrt, Name, Value, ...)
+%ARM_PROBABILITIES_VJP  The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4, GradientBandit or a Thompson sampler, with wrt='advice' in EXP4's advice, or with wrt='contexts' in the contexts of LinTS or LogisticTS, given its gradient in the arms' probabilities: the vector-Jacobian product of arm_probabilities. In the record it is in the logarithms of the weights, of SoftmaxExplorer, BernoulliTS and GaussianTS in the sums of the arms' rewards, and of LinTS and LogisticTS in the coefficients and the inverse factors the draws are made of; the counts and the settings are constants, and their places hold 0. In a context of zeros every draw is the same point, and the gradient is 0. With wrt='arm_features' it is in the arms' features of a LinTS that takes them, whose gradients are those of the mean over the held draws of the normals its arms share. A Thompson sampler's is served for at most 256 arms. The record's settings are read on the host. Returns gradient, of the record's shape or of advice's.
+%   [gradient] = mojolearn.bandits.arm_probabilities_vjp(state, grad_probabilities, contexts, arm_features, advice, wrt, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     state: an array (F64). The policy: an object of this module, or the float64 array it holds. Of one on the device the settings, the record's first numbers, are read on the host, one copy a call; the rest is read where it lies.
 %     grad_probabilities: an array (F32). The number's gradient in the probabilities, (n, n_arms).
+%     contexts: an array (F32), optional. What is known of each round, (n, n_features), for a policy with n_features.
+%     arm_features: an array (F32), optional. What is known of each arm in each round, (n, n_arms, n_arm_features), for a policy with n_arm_features.
 %     advice: an array (F32), optional. For EXP4: the probability each expert gives each arm in each round, (n, n_experts, n_arms).
-%     wrt: What the gradient is in: 'state', the record, or 'advice', of EXP4 (str, default "state").
+%     along: an array (F32), optional. A direction in the argument along_of names, of its shape. With it the answer is the derivative of what is answered without it along this direction, which is how the gradients of this module are differentiated again. It is the difference of two float64 answers a small step to either side, right to float32's digits where the answer bends smoothly there. None: the answer itself.
+%     wrt: What the gradient is in: 'state', the record, 'contexts', of LinTS and LogisticTS, 'arm_features', of a LinTS that takes them, or 'advice', of EXP4 (str, default "state").
+%     along_of: The argument that along is a direction in, by its name: one the call was given. Of a record the settings and the counts do not move. Not read without along (str, default "state").
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: gradient
 %     gradient: The gradient.

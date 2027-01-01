@@ -7,7 +7,7 @@ import Mojolearn.Runtime
 
 namespace Mojolearn
 
-/-- Quasi-Monte Carlo samples of a multivariate normal distribution, as scipy.stats.qmc.MultivariateNormalQMC: the points of a low-discrepancy engine, each mapped to a normal vector. The samples are float64, the same on the CPU and on every GPU for one rng. Example: MultivariateNormalQMC(mean=[0, 5], cov=[[1, 0], [0, 1]]).random(8).
+/-- Quasi-Monte Carlo samples of a multivariate normal distribution, as scipy.stats.qmc.MultivariateNormalQMC: the points of a low-discrepancy engine, each mapped to a normal vector. They are answered on the host. The samples are float64, the same on the CPU and on every GPU for one rng. Example: MultivariateNormalQMC(mean=[0, 5], cov=[[1, 0], [0, 1]]).random(8).
 
 Make it with `MultivariateNormalQMC.new`. Methods: `random`. -/
 mojolearn_model MultivariateNormalQMC
@@ -41,13 +41,13 @@ mojolearn_new MultivariateNormalQMC "MultivariateNormalQMC"
 
 /-- The next `n` samples, float64 of shape (n, d). Keywords: `n` (default 1): The number of samples; a power of 2 keeps a Sobol engine's balance. Outputs: `points`: The n samples. -/
 def random (m : MultivariateNormalQMC) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2835 "random" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
+  Runtime.call m.model 2839 "random" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
 
 mojolearn_common MultivariateNormalQMC "MultivariateNormalQMC"
 
 end MultivariateNormalQMC
 
-/-- Quasi-Monte Carlo samples of a multinomial distribution, as scipy.stats.qmc.MultinomialQMC: each sample counts how many of the next n_trials points of a one-dimensional engine fall in each category's share of [0, 1). The counts are float64, the same on the CPU and on every GPU for one rng. Example: MultinomialQMC(pvals=[0.2, 0.4, 0.4], n_trials=10).random(4).
+/-- Quasi-Monte Carlo samples of a multinomial distribution, as scipy.stats.qmc.MultinomialQMC: each sample counts how many of the next n_trials points of a one-dimensional engine fall in each category's share of [0, 1). They are answered on the host. The counts are float64, the same on the CPU and on every GPU for one rng. Example: MultinomialQMC(pvals=[0.2, 0.4, 0.4], n_trials=10).random(4).
 
 Make it with `MultinomialQMC.new`. Methods: `random`. -/
 mojolearn_model MultinomialQMC
@@ -77,13 +77,13 @@ mojolearn_new MultinomialQMC "MultinomialQMC"
 
 /-- The next `n` samples, float64 counts of shape (n, k) for k categories; each row sums to n_trials. Keywords: `n` (default 1): The number of samples. Outputs: `points`: The counts of the n samples. -/
 def random (m : MultinomialQMC) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2836 "random" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
+  Runtime.call m.model 2840 "random" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
 
 mojolearn_common MultinomialQMC "MultinomialQMC"
 
 end MultinomialQMC
 
-/-- Points of a box no two of which are nearer than a radius, as scipy.stats.qmc.PoissonDisk (Bridson's method): from one random point on, candidates are drawn around each point of the sample and kept where nothing is near. The points are float64, drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value. Example: PoissonDisk(d=2, radius=0.2, rng=0).random(20).
+/-- Points of a box no two of which are nearer than a radius, as scipy.stats.qmc.PoissonDisk (Bridson's method): from one random point on, candidates are drawn around each point of the sample and kept where nothing is near. They are answered on the host. The points are float64, drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value. Example: PoissonDisk(d=2, radius=0.2, rng=0).random(20).
 
 Make it with `PoissonDisk.new`. Methods: `random`, `fillSpace`, `reset`, `fastForward`. Fitted attributes: `numGenerated`. -/
 mojolearn_model PoissonDisk
@@ -121,19 +121,19 @@ mojolearn_new PoissonDisk "PoissonDisk"
 
 /-- Up to `n` more points of the sample, float64 of shape (m, d): fewer than n where the box is full, and none from then on. Difference from SciPy: SciPy documents that the process stops when no point is left to draw around and that the radius is the least distance of two points, yet a call after that adds a random point without looking whether others are nearer than the radius; here every point keeps the distance. Keywords: `n` (default 1): The number of points; `workers` (default -1): The number of workers, as SciPy's: -1 means every core. The points are always computed on every core of the CPU (or on the GPU), and the answer never depends on it; 0 or below -1 raise SciPy's ValueError. Outputs: `points`: The new points. -/
 def random (m : PoissonDisk) (n : Arg := .unset) (workers : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2837 "random" Option.none Option.none Option.none (Runtime.given #[("n", n), ("workers", workers)] kwargs)
+  Runtime.call m.model 2841 "random" Option.none Option.none Option.none (Runtime.given #[("n", n), ("workers", workers)] kwargs)
 
 /-- Points until no candidate finds room, float64 of shape (m, d). A small radius in many dimensions asks for more points than are served (16,777,216) and raises ValueError. Outputs: `points`: The new points. -/
 def fillSpace (m : PoissonDisk) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2838 "fill_space" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 2842 "fill_space" Option.none Option.none Option.none kwargs
 
 /-- Go back to the state before the first call. Returns the engine. Outputs: `num_generated`: 0: no points drawn (Python returns the object). -/
 def reset (m : PoissonDisk) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2839 "reset" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 2843 "reset" Option.none Option.none Option.none kwargs
 
 /-- Draw `n` points and leave them out: the next call draws what it would after random(n). Returns the engine. Keywords: `n` (required): Points to skip. Outputs: `num_generated`: The points drawn so far (Python returns the object). -/
 def fastForward (m : PoissonDisk) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2840 "fast_forward" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
+  Runtime.call m.model 2844 "fast_forward" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
 
 /-- The number of points drawn so far. (Python's `num_generated`, shape scalar.) -/
 def numGenerated (m : PoissonDisk) : IO Value := Runtime.attr m.model "num_generated"
@@ -720,7 +720,7 @@ mojolearn_common AdaptiveAvgPool1d "AdaptiveAvgPool1d"
 
 end AdaptiveAvgPool1d
 
-/-- A 3-D convolution, as PyTorch's nn.LazyConv3d(out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True), for Sequential: the input channels are taken from the previous layer (Conv3d takes them explicitly).
+/-- A 3-D convolution, as PyTorch's nn.LazyConv3d(out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True, padding_mode='zeros'), for Sequential: the input channels are taken from the previous layer (Conv3d takes them explicitly).
 
 Make it with `LazyConv3d.new`. -/
 mojolearn_model LazyConv3d
@@ -743,7 +743,7 @@ structure Params where
   groups : Arg := .unset
   /-- Add a learned bias per output channel. Default: `true`. -/
   bias : Arg := .unset
-  /-- Must be 'zeros'. Default: `"zeros"`. -/
+  /-- What the padding holds, as PyTorch's: 'zeros', 'reflect' (the mirror without the edge), 'replicate' (the edge) or 'circular' (the other end). Default: `"zeros"`. -/
   paddingMode : Arg := .unset
   /-- Must be None: the parameters are where the model is (Sequential's device). Default: `none`. -/
   device : Arg := .unset

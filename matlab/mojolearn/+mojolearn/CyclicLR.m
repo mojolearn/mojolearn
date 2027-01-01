@@ -1,5 +1,5 @@
 classdef CyclicLR < mojolearn.Model
-%CYCLICLR  Each parameter group's learning rate cycling between base_lr and max_lr every step_size_up + step_size_down optimizer steps, as torch.optim.lr_scheduler.CyclicLR (float32), with cycle_momentum (the default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycling inversely between max_momentum and base_momentum. base_lr None: the optimizer's lr.
+%CYCLICLR  Each parameter group's learning rate cycling between base_lr and max_lr every step_size_up + step_size_down optimizer steps, as torch.optim.lr_scheduler.CyclicLR (computed on the host in float32), with cycle_momentum (the default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycling inversely between max_momentum and base_momentum. base_lr None: the optimizer's lr.
 %
 %   m = mojolearn.CyclicLR(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

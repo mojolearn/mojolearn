@@ -3,6 +3,38 @@
 # A ROW IS A LINK, NOT A MARK. tools/ops/rule_readers.py `twice_read` makes the mark only where `kit_reading` proves the function: every operation its programs hold is one the recorded backward differentiates, every function they call has a rule, and it keeps its inputs and its answer alone. A row it does not prove stays off, and tools/ops/twice_marks.py says why.
 # The special functions (autograd/function_rules_special.mojo) and the laws (metricsfn/rules_laws_table.mojo) have no row here: their tables are read themselves.
 # tools/ops/twice_marks.py --propose FILE lists the functions of the rules' modules that the reading proves; a person links a path to one by reading the family's dispatch, never by a guess.
+# (lane w1432) bandits, causal, pce, streaming and tensor. NOT HERE, each read and left off: the tensor decompositions, instrumented and panel fits and weights (they keep another output); causal.linear_dml_* fits (a gradient in X, W or the weights calls causal.linear_dml_residuals_vjp, which has no rule); streaming.micro_clusters (a record too large for a table is read at places); pce's values, maps, fits and statistics (each calls a gradient of the columns' own, which has no rule).
+bandits.arm_probabilities	state,contexts,arm_features,advice	bandits.rules_bandits:_weighed	Keeps its inputs. Backward: calls of bandits.arm_probabilities_vjp, whose own rule (_pulled_again) calls the same two functions along a direction.
+bandits.arm_scores	state,contexts,arm_features	bandits.rules_bandits:_scored	Keeps its inputs. Backward: calls of bandits.arm_scores_vjp, whose own rule is _pulled_again.
+bandits.observe	rewards,state,contexts,arm_features,advice,propensities	bandits.rules_bandits:_told	Keeps its inputs and the answer. Backward: calls of bandits.observe_vjp, whose own rule is _pulled_again.
+bandits.suggest	state,advice	bandits.rules_bandits:_suggested	Keeps its inputs. Backward: calls of bandits.suggest_vjp, whose own rule is _pulled_again.
+bandits.choose_arms	expected_rewards	bandits.rules_bandits:_chosen	Keeps the table. Backward: a call of bandits.choose_arms_vjp, whose own rule (_choice_again) states the softmax.
+bandits.cumulative_regret	mean_rewards	bandits.rules_bandits:_regretted	Keeps the means and the arms. Backward: a call of bandits.cumulative_regret_vjp, whose own rule is _regret_again.
+bandits.estimate_policy_value	reward,action_dist,pscore,estimated_rewards_by_reg_model	bandits.rules_bandits:_valued	Keeps its inputs. Backward: a call of bandits.estimate_policy_value_vjp and its outputs, whose own rule (_value_again) states the four estimators.
+causal.att_gt	y	causalx.rules_causalx:_staggered	Keeps its inputs. Backward: a call of causal.att_gt_vjp, whose own rule (_staggered_back) serves grad_y in grad_att; in the covariates it has none.
+causal.demean	x	causalx.rules_causalx:_demean	A statement: causal.demean, linear and its own adjoint.
+causal.linear_dml_ate	params,X	causalx.rules_causalx:_effects	A statement: join, scale, mean, matmul, reshape.
+causal.linear_dml_ate_interval	params,cov,X	causalx.rules_causalx:_effects	A statement: as linear_dml_ate, with mul, sum and sqrt.
+causal.linear_dml_const_marginal_effect	params,X	causalx.rules_causalx:_effects	A statement: join, transpose, matmul, reshape.
+causal.linear_dml_effect	params,X	causalx.rules_causalx:_effects	A statement: join, scale, matmul, reshape.
+causal.linear_dml_effect_interval	params,cov,X	causalx.rules_causalx:_effects	A statement: as linear_dml_effect, with mul, sum and sqrt.
+pce.joint	dists,R	pce.rules_pce:_joint_stated	A statement: the laws' words joined, and a call of linalg.cholesky, which has a rule.
+pce.make_polynomial	coef,expansion	pce.rules_pce:_polynomial	Keeps nothing. Backward: the gradient itself.
+streaming.hoeffding_bound	n	streaming.rules_streaming:_pulled_bound	Keeps n and the answer. Backward: div, scale, mul.
+tensor.cp_to_tensor	weights,factors	tensordec.rules_tensordec:_rebuilt	A statement: mul, reshape, transpose, matmul, sum.
+tensor.fold	unfolded_tensor	tensordec.rules_tensordec:_products	A statement: reshape, permute.
+tensor.inner	tensor1,tensor2	tensordec.rules_tensordec:_products	A statement: mul and the sum, or reshape and matmul.
+tensor.khatri_rao	matrices,weights	tensordec.rules_tensordec:_products	A statement: reshape, mul.
+tensor.kronecker	matrices	tensordec.rules_tensordec:_products	A statement: reshape, mul.
+tensor.mode_dot	tensor,matrix_or_vector	tensordec.rules_tensordec:_products	A statement: permute, reshape, transpose, matmul.
+tensor.multi_mode_dot	tensor,matrix_or_vec_list	tensordec.rules_tensordec:_products	A statement: as mode_dot, one matrix after another.
+tensor.outer	tensors	tensordec.rules_tensordec:_products	A statement: reshape, matmul.
+tensor.tr_to_tensor	factors	tensordec.rules_tensordec:_rebuilt	A statement: reshape, matmul, and the trace over the ring's ends (mul by a pattern, sum).
+tensor.tt_matrix_to_tensor	factors	tensordec.rules_tensordec:_rebuilt	A statement: reshape, matmul, permute.
+tensor.tt_to_tensor	factors	tensordec.rules_tensordec:_rebuilt	A statement: reshape, matmul.
+tensor.tucker_to_tensor	core,factors	tensordec.rules_tensordec:_rebuilt	A statement: permute, reshape, transpose, matmul.
+tensor.unfold	tensor	tensordec.rules_tensordec:_products	A statement: permute, reshape.
+tensor.unfolding_dot_khatri_rao	tensor,weights,factors	tensordec.rules_tensordec:_rebuilt	A statement: permute, reshape, mul, matmul.
 linalg.cholesky	a	decomposition.rules_linalg:rule_cholesky	fn_linalg_rule: _CHOLESKY -> rule_cholesky. Keeps the answer. Backward: transpose, matmul, pattern, scale, add, mul, two calls of linalg.solve_triangular, rule_read_part.
 linalg.det	a	decomposition.rules_linalg:_det	fn_linalg_rule: FN_RULE_DET -> _det (and _det_cofactors). Keeps a and the answer. Backward: a call of linalg.inv, transpose, reshape, mul; the cofactors' form: flip, narrow, join, pick, mul, sub, linalg.svd and its outputs, linalg.det, sign, matmul.
 linalg.inv	a	decomposition.rules_linalg:_inv	fn_linalg_rule: _INV -> _inv. Keeps the answer. Backward: transpose, matmul, matmul, scale, rule_read_part (pattern, band, mul, add, sub).
@@ -654,9 +686,6 @@ brier_score	estimate	survival.rules_survival:_brier	A statement: a formula of th
 integrated_brier_score	estimate	survival.rules_survival:_brier	As brier_score, summed over the times.
 fingerprint_distances	X,Y	decomposition.rules_shared_counts:shared_counts_state	A statement: the sum of the least over the sum of the greatest.
 minmax_similarity	X,Y	decomposition.rules_shared_counts:shared_counts_state	As fingerprint_distances.
-image.rescale	image	image.rules_fields:_resized	A statement: a matrix an axis, and the choice of the clip.
-image.resample_to_spacing	data	image.rules_fields:_respaced	As rescale.
-image.resize	image	image.rules_fields:_resized	As rescale.
 inspection.decision_boundary_grid	X	plots.rules_plots:_grid	A statement: the greatest and the least of a column, weighted.
 kpss_test	y	tsa.rule_rows_tsa:_stationary	A statement: differences, a running sum, products at lags, div.
 layer_norm_backward	dy,input,weight	training.rules_backwards:_norm_backward	A statement: means, a power, products.

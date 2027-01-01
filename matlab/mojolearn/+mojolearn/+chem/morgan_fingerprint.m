@@ -1,5 +1,5 @@
 function varargout = morgan_fingerprint(varargin)
-%MORGAN_FINGERPRINT  Morgan (ECFP-style circular) fingerprints: packed bits, or the counts per bit with count=True.
+%MORGAN_FINGERPRINT  Morgan (ECFP-style circular) fingerprints: packed bits, or the counts per bit with count=True. The molecules are read on the host, where their graphs are laid out, and the fingerprints, made on the library's device, are answered there: one copy to the device and one back, however many molecules.
 %   [fingerprints, counts] = mojolearn.chem.morgan_fingerprint(molecules, radius, fp_size, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     molecules: an array (text), optional, or a struct of its parts (atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type, chirality). The SMILES strings, NUL-ended UTF-8 one after another (t bytes).

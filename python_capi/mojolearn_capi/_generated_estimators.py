@@ -265,13 +265,13 @@ _DOC_LINES = (
     "2dti4lz7            The samples' label sets: one collection of labels (numbers or texts) per sample.",
     "2dwlsqbj            The special tokens whose text raises ValueError: 'all' (the default, every one not in allowed_special)",
     "2dyh3yqn            The bicluster's number, from 0; a negative number counts from the last.",
-    "2e27alkj        conformalization row, or with conformity_score='residual_normalized' a quarter of them, whose residuals are",
     "2e2cap4v        when the resource is short). Every round's scores go to cv_results_ (with its iteration and resource); the",
     '2e6zx74k        the mean absolute error, the mean quantile loss or the mean Huber loss, averaged with sample_weight over the',
     "2e7cleqy        Learn the units' biases; False leaves them out (float32 models).",
     "2e7uni4e    anneal_strategy : str, default='cos'",
     '2eaajcby            broadcasts against x; nonzero writes value.',
     "2eez74ah        'sequence' (every step's state) or 'final'.",
+    '2efc2u43            Also readable by name (`result.total_score`).',
     "2eg5hx2v            Each row's float32 shard losses as hexadecimal bits (rows x logical shards).",
     "2ehtptvu            A tensor id of `session` (Python's TrainDeviceArray).",
     '2ejkzjyn        float32 array either way.',
@@ -323,6 +323,7 @@ _DOC_LINES = (
     '2gr6r2lj        learned complex weight on the first `modes` frequencies to `out_channels`, and the inverse transform.',
     "2grrbtth        'raise' propagates a fit or scoring error; a number is recorded as the fold's score instead.",
     '2gyy67c7        "chebyshev", "linf", "minkowski", "lp", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax",',
+    '2h26bllr    Session.load_distributed. The arrays it is trained on are read on the host.',
     '2h2rjjr6    recursive_init_kwds : None, default=None',
     '2h2zb77h        None when there was none.',
     "2h3c2jh6    by persistent contrastive divergence. `transform` gives each row's hidden unit probabilities, features for",
@@ -345,7 +346,6 @@ _DOC_LINES = (
     '2ho7ocdjVector autoregression estimated by OLS.',
     "2howjmha        read with voting='hard'.",
     "2hrthqjt        equals encode(texts[k]) with the same options, the texts shared among the processor's cores. A text that",
-    "2huoh5aa    a fixed order, so every device returns the same bits and the normalized values differ from scikit-learn's",
     '2hvn3xn2        intercept, sigma_u, resid, fittedvalues, k_ar, nobs, df_resid) and its forecast. Returns the fitted model.',
     '2hxt6z7m    inplanes : scalar',
     "2hz4hzfq            The table's gradient as a new tensor of the session, for a device dy.",
@@ -431,6 +431,7 @@ _DOC_LINES = (
     '2mjjpjqz    stats : scalar',
     '2mjnmgftEstimate the site effects on a table of subjects: X has one row per subject; the column at batch_col holds',
     '2mkuhf4y        The total each row is scaled to.',
+    '2mljihzy    are sent and received on the host.',
     '2mojzs3m        The best candidate refit on the whole data.',
     '2mpf7zqx        constraints: the constraints array, eq_constraint, ineq_constraint, a NonlinearConstraint), the parameters',
     '2mqkiljy            True evaluates a copy of kernel_. False moves kernel_ itself to theta, as in scikit-learn: predict,',
@@ -492,6 +493,7 @@ _DOC_LINES = (
     '2p2phb5n        rows and labels the unlabelled rows its predict_proba picks (criterion), until every row is labelled,',
     '2p32ce54        The target number of non-zero coefficients.',
     '2p4ecshj    warm-started regularization path; the best is refitted on all rows.',
+    "2p4tkllq    consumed. Made by CausalLM.allocate_state, or from the layers' arrays, which are read on the host.",
     '2pcmcrgb        The scale per channel.',
     "2pdj6wvh        order; the step sums the shards' gradients in shard order and returns one loss, the row-weighted mean of the",
     '2ph2ybtl        the names of checkpoint_names, each in its shape. All or nothing: a missing or unexpected name, a tensor',
@@ -506,6 +508,7 @@ _DOC_LINES = (
     "2pqb6y4s        bias, eps). normalized_shape names the last axis's length; normalizing over more than the last axis raises",
     '2pqfyrnz        Penalty strength, finite and >= 0.',
     '2ptjpwmh        count of rows, or None for the training rows themselves. Read only when the fit stops early and is given no',
+    '2q5plhlg        item_users : array',
     '2q6y4nxw        max_grad_norm : int or float or None, default=None',
     "2qcqs4oq        ``'binary'``, ``'multiclass'`` or ``'continuous'``: the target's type, as given or inferred from ``y``.",
     '2qdpvgnbFirst-order autoregressive working correlation (a specification).',
@@ -532,6 +535,7 @@ _DOC_LINES = (
     '2rxlrlkf        The cluster centers in the embedding; empty when the fit keeps no prediction data (prediction_data=False).',
     '2rzwj4z6Release every tensor and device buffer the session holds.',
     "2s5su5njOne parameter group's settings, as a torch.optim param_groups dict: which parameters ('params': arrays for an",
+    '2s6plhzb            The score, (1,).',
     '2sabswvq            version 2 the norm weight, in_proj, conv weight, conv bias, dt bias, A_log, D, the gated norm weight and',
     '2sc7fmvm        n_components * n_times) through C). Raises NotFittedError before fit and ValueError for another channel',
     '2sfqhtzxBayesian ridge regression.',
@@ -644,6 +648,7 @@ _DOC_LINES = (
     '2xwd3m6w        output_margin : bool, default=False',
     '2xwydyuq            The treatment of each row, one of two or more numbers; each arm needs at least two rows.',
     "2xxdby3q        Each node's number of training samples (int32).",
+    '2xxzkqez    commits each agreed step; drain_events returns the committed metadata (losses and state hashes). The gradients',
     "2xy77fpt        Weights per class: row i of class c has its loss multiplied by class_weight[c]; 'balanced' uses n_samples /",
     '2xyhf73h        Number of head outputs.',
     '2y3fwyg7        operation ends the others, which operations bring data back to the host or run there, which operations each',
@@ -798,6 +803,7 @@ _DOC_LINES = (
     "36hswgn5        type) a step, of shape (n_samples, n_timesteps); with lengths, the steps past a sequence's length are not",
     '36imkj6y        The features each tree splits on, in increasing order, one int array per tree. Regenerated from the seed',
     '36jursv2            The model itself, so calls can be chained.',
+    "36p7staa        the scored rows, each over its row's scale.",
     '36purmwo        without improvement (then cooldown epochs of no counting). Returns None.',
     '36sfombm        Dual coefficients (K + alpha * I)^-1 y, one column per target for a 2-D `y`.',
     "36vay7sv            Mixed-precision training (fast mode): None, 'float16' or 'bfloat16', as torch.autocast. Linear layers",
@@ -846,6 +852,7 @@ _DOC_LINES = (
     '3b5fo5fx        Hidden size.',
     '3b5nregvProduce up to max_tokens more tokens per row (default 1) and return them: for an id stream, an int32 array',
     '3bavqzio            float32 parameter of the program: it holds start + (end - start) * u / warmup while u < warmup and end',
+    '3bbdz7j4    tree is built on the host, one copy of a tensor X a fit: each row enters the tree that the rows before it made.',
     '3bc6idzr    n_bins : int, default=20',
     '3bcokc62            The whole config as JSON text.',
     "3bcosjg2        solver's iterations. float32 models; the solve is 64-bit inside. Returns the model. Example: with L = 0,",
@@ -874,7 +881,6 @@ _DOC_LINES = (
     '3c7q6dxk        for a value that is not finite.',
     '3c7wv5wy        Relative change of the OFV at which estimation stops.',
     '3cdssljp        n_samples_fit_) in CSR form: `indptr` (n_queries + 1 values), `indices` (fitted-row columns, nearest first)',
-    '3ce4z2x2    initializers.',
     '3cghco3yThe softmax probability of each class for each image of X: a float32 array of shape (n_samples, n_classes),',
     '3cjiwn7a    seasonal_periods : int, default=2',
     '3cl2v5ed    boosting_type_ : None',
@@ -1369,6 +1375,7 @@ _DOC_LINES = (
     '43ldq5co        the smaller control row. Without replace a control is used once and the treated rows are served in row',
     '43orajar        device, not scikit-learn\'s order for the same seed. One of: "cyclic", "random".',
     '43ptfbyv            The counter now held (Python returns None).',
+    '43q6dzd4    operations called one by one, train it in one call, save it. Arrays given to `run` are read on the host, one',
     '43qj27em        ate : F64',
     '43rcfflaCopy the parameters once and keep them resident on the GPU, so that `step_device` updates them there without',
     '43seq6g7Append a SiLU (swish) activation, x * sigmoid(x) elementwise. Returns the model.',
@@ -1467,11 +1474,9 @@ _DOC_LINES = (
     '4a5jeogc        for an empty input, a non-finite value, another number of features or a batch_size below 1.',
     '4a7wwhzx            The estimated effect.',
     '4abcsylk    multilabel_ : scalar',
-    '4af5bepj    matrices).',
     '4agw5qun        The classifier to calibrate, cloned at construction (the handle may be freed at once); None uses',
     "4ahkmy7r        The baseline hazard. 'breslow' maximizes the partial likelihood and estimates the baseline from the risk",
     "4ai5avo7        arrays). `kind='ipred'` uses each fitted subject's empirical Bayes estimates (a subject not seen in the fit",
-    '4aivkqcqA Hugging Face config.json as a read-only mapping: model_type, get, keys, to_dict, the path it came from.',
     "4aivuu2h            category_offsets, or each value followed by a NUL byte). For a data frame (kind 'dataframe'): its column",
     '4ajpe2ii        scikit-learn takes them. A callable is Python code the library cannot run and is refused. One of:',
     '4all5eb5    resid : array of shape [t,k]',
@@ -1505,7 +1510,6 @@ _DOC_LINES = (
     '4cdmnw7v        first the estimator has is used.',
     '4cdmqazc        SSM state.',
     '4ch2gmzk        Weight matrix of each layer, (n_in, n_out): float32, or float64 for a model built with',
-    "4ch2vbww    rate first), each value the float32 nearest the exact one; with cycle_momentum (the default) the optimizer's",
     '4chg3pjj        ids : bool, default=False',
     '4chhgce2            Keep the reduced axis with length 1 (with dim=None every axis, as torch); None and False drop it.',
     '4cpg7gvb        and advances the held state.',
@@ -1606,7 +1610,6 @@ _DOC_LINES = (
     "4hl445pr        ('r2', 'neg_mean_absolute_error', ...) compares the predicted labels with the true ones as numbers, as in",
     '4hos7qxs        The position limit, or None.',
     "4hosdeiu        volume), the mode ('linear' one, 'bilinear' two, 'trilinear' three) or `dims`; a call that states none (a",
-    '4hppsa26    which is its own nearest neighbor among the training samples.',
     '4hq6ifru        -2 llf + 2 n_params, per series; with use_exact_diffuse=True the diffuse states are counted among the',
     '4hrsudzv    bos_ids : array of shape [b]',
     '4htyzjpk        values, or a (num_chains, num_draws) array with group_by_chain=True. Raises RuntimeError before run.',
@@ -1655,14 +1658,12 @@ _DOC_LINES = (
     '4k5d3rb5        every class y may hold. With prefit=True nothing is fitted. The estimator must have partial_fit. Returns the',
     '4k5qfun6Multi-head attention as torch.nn.MultiheadAttention with batch_first=True: `query`, `key` and `value`',
     '4k6afptu        start : int or float or bool or str or None or tuple or list',
-    "4kd7puv6    get_cosine_schedule_with_warmup, the peak rate the optimizer's.",
     '4keowzhd        Steps of the cycle.',
     "4kn6avqg        The fitted trees, one fitted DecisionTreeRegressor with splitter='random' (scikit-learn's",
     '4kp7h3wq        Their biases.',
     "4kpkocq4        Site scale effects (estimates['delta.star']).",
     "4kssr5cc        shape (n_samples,) (umap-learn's _sigmas). Taken from the data's graph, before a supervised target is mixed",
     '4ktb4ri7            bag, or (n,), cut into bags at offsets.',
-    '4ky6vwrx    in distribution, not equal in value.',
     '4kyi7mfh    y_weights_ : array of shape [t,c]',
     "4l2ejzvq            times gamma every step_size epochs) or 'exponential' (times gamma every epoch); any other name raises.",
     '4lbccwmd        op : int',
@@ -1705,7 +1706,6 @@ _DOC_LINES = (
     '4nhkixr2        allow_infinite_bounds=True and the largest score otherwise. Raises ValueError before conformalize, or when',
     '4nl3h6yo        Latitudes, as in RealSHT. One of: "equiangular", "legendre-gauss", "lobatto".',
     '4nlfhv4z        torch.nn.functional.smooth_l1_loss. Returns a new tensor.',
-    "4nlkpu4f    consumed. Made by CausalLM.allocate_state, or from the layers' arrays.",
     '4noohrwt        of: "manhattan", "euclidean", "chebyshev", "cosine".',
     '4nos7xgw        (n_samples, n_components). Raises NotFittedError before fit, and an error when X has another number of',
     "4nouhi7e        adafactor: the group's clipping threshold d.",
@@ -1845,6 +1845,7 @@ _DOC_LINES = (
     "4tmg2gfx            Whether a categorical's categories are ordered.",
     '4tnsh556        `grad` may be device tensors of the ops `session` (`dy_tensor`, `grad_tensor`), and the result is then a',
     '4tsc4ewv        Width of the embedding: the total number of leaves.',
+    '4tt6lidi    float32.',
     '4tthino4        lengths : list or tuple or None, default=None',
     '4tvacsjd    maxlevel : int or None, default=None',
     '4tvqkxpr    init : str or None, default=None',
@@ -1855,6 +1856,7 @@ _DOC_LINES = (
     "4udp7hua        shape (len(ypoints), len(xpoints)); with style 'points' they are the pairs (xpoints[i], ypoints[i]), one",
     '4ueahndw            A tensor id of `session`, (..., *normalized_shape).',
     '4uobp5hv        row for each but the control.',
+    '4uqcrrtmRandom sample of parameter combinations, iterated as dicts on the host.',
     '4urjcbur        The fitted intercept.',
     '4urkbijg        them along the chain when chained is True, else sending them), apply the agreed folded gradient with the',
     "4urm3djz            Return each row's leaf index in every tree.",
@@ -1912,7 +1914,6 @@ _DOC_LINES = (
     '4xrt7kgw        Maximize the objective: the step uses the negated gradient, as torch.optim.Adamax(maximize=True).',
     "4xvyz5u7            The batch's loss, under the configured reduction.",
     '4xyg2bob        missing value besides NaN. Returns a float32 array of shape (n_samples, n_outputs), a vector for one output;',
-    '4y3csu5n    1) one also lies in each of the p x p equal squares of every two columns. The points are float32, multiples of',
     '4y47dlyt        "adam", "sgd", "lbfgs".',
     '4y4yuvq5            Takes None only: the settings above are the processors served.',
     '4y5hf7zl        n_communities_, modularity_ and n_levels_. A matrix that is not symmetric or a graph without edges raises an',
@@ -2021,6 +2022,7 @@ _DOC_LINES = (
     '55dk2jgt        deletions and substitutions of one character that turn one into the other) divided by a third of the longest',
     '55eikcua        gate : estimator',
     '55ey2yxt    learning_rate_ : scalar',
+    '55ftosej    are float32: each coordinate is the exact radical inverse rounded once to float32 (24 bits). The scrambling is a',
     '55gb4yzt        metric takes a keyword.',
     '55h66yoe        Chosen (p, d, q, P, D, Q, s, k) per series, k 1 with an intercept. Set by search.',
     "55lbvtiw        'R' whose step succeeded, with method 'fo', 'foce', 'focei' or 'laplace', on the estimator that was fitted.",
@@ -2146,6 +2148,7 @@ _DOC_LINES = (
     "5dbckh6y            Each row's SHA-256 of the committed state.",
     '5dd6xyhw            Stratum of each row (required when fitted with strata).',
     "5dgjtsfs        the fitted model. The filter's intermediate results, which statsmodels keeps on every fit, are kept only",
+    '5djawp7x    there.',
     '5dkilkul    plan : estimator',
     '5dmnxvwe            axis or one per axis (it picks among the output sizes a strided convolution maps to the same input',
     '5dn3blrv        fitted estimator is used and fit is not called. Returns the estimator. Raises ValueError before fit',
@@ -2447,6 +2450,7 @@ _DOC_LINES = (
     '5rtjyxv6        root of their explained variance first when whiten is True), float32 of shape (n_features_in_,',
     '5ruec7kq            Accepted for scikit-learn compatibility; the input is never modified.',
     "5ruoszda        Share of between-class variance explained by each component (absent after an 'lsqr' fit).",
+    "5rurz3or    total_iters epochs, as torch.optim.lr_scheduler.LinearLR's closed form, computed on the host in float32.",
     '5rvrbufd        resume : bool, default=False',
     '5rwxslzo        allowed together with weight=True, which uses logistic weights that favour the short lags). The fit',
     "5rxbcj4d        layer's in order, a name read twice listed once. A CausalLM's state_dict holds exactly these names.",
@@ -2576,6 +2580,7 @@ _DOC_LINES = (
     "5ym7yh3p        Seed of the subspace iteration's start. None (the default) is the fixed seed 0, so an unseeded fit gives the",
     '5ymvwu3f        The earlier layer the keys and values read (None: self-attention).',
     '5ynvpb6a    rho : float or None, default=None',
+    "5yoijahe    are the source's, and its position moves with each fit. The files are read on the host.",
     '5yozyarh            (with fit_if, also of otherwise) except state tensors.',
     '5yqrvpedEncode a list of documents (str or bytes), each on its own, in one call: returns one list of ids per',
     '5yqw5jbf            An integer or (left, right, top, bottom).',
@@ -2597,6 +2602,7 @@ _DOC_LINES = (
     '5zksxkzh        p : float or array',
     '5zon6jki    max_positions : int, default=8192',
     "5zrizedh        'lsqr' the LSQR iteration on X; 'sparse_cg' conjugate gradients on the normal equations; 'sag' and 'saga'",
+    "5zsl6ddj            The user's interactions: one row, or a matrix in which userid names the row.",
     '5zvag6yg        how fast its solver runs, not the optimum it stops at: either value gives the same solution within tol. This',
     '5zvxui73        The estimators as given, by name, unfitted: a new one of the same class and settings each; None for an entry',
     '5zwhpuga        below this value; otherwise, and when every output is dense, it is dense. 0 always gives a dense output.',
@@ -2604,6 +2610,7 @@ _DOC_LINES = (
     '6246cts6            The block, as the int64 words attention_step takes back: its weight, cache and option handles and',
     '6246j4y6    startprob_prior : float, default=1.0',
     '624dcivf    trace_ : array of shape [r,10]',
+    '625sgyr7        unused places id -1 and score -inf. Raises before fit, IndexError naming the id and the valid range for a',
     '625v5pdi        final bound and iteration count are `bound_` and `n_iter_`). None when `store_history` is False, when no',
     '6262f7l7Append a hard shrink: x where |x| > `lambd`, else 0. Returns the model.',
     "6277tezp            How optimizer state is held: 'same unique owner as its parameter shard'.",
@@ -2614,6 +2621,7 @@ _DOC_LINES = (
     '62fqobih    ref_batch : int or float or None, default=None',
     '62fz7brk    power : float, default=0.0',
     '62gohqtk        n_estimators * n_classes); False keeps one block per estimator, (n_estimators, n_samples, n_classes). Not',
+    '62hgeqxr        are divided by the scales that a model of the residuals of the others gives them. With prefit=True the given',
     '62kcye2n        With False (the default) nothing is kept and the fit does no extra work.',
     '62niennt    bound_port : scalar',
     '62pxq6l7        Learning rate.',
@@ -2657,7 +2665,6 @@ _DOC_LINES = (
     '64lyfgda        array of shape [n,k]',
     '64mx4tpx        Class means.',
     "64norbbh        the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it.",
-    "64rhvdnn    GPU, comparable to SciPy's in distribution, not equal in value. Example: PoissonDisk(d=2, radius=0.2,",
     '64sajl4i        Number of passes over the data the last `fit` started. Set by `fit` only.',
     '64stmkc7        exp(-baseline_cumulative_hazard_).',
     '64t2ivyk            Row indices into the fitted data, row after row.',
@@ -2781,6 +2788,7 @@ _DOC_LINES = (
     "6civqiip        ETSResults.fittedvalues; statsforecast's 'fitted').",
     "6clctlq6    order : str, default='C'",
     "6cqt3t5y        'auto' solves the normal equations by Cholesky, or with positive=True takes 'lbfgs'. 'cholesky' is the first",
+    '6cqwxikmOne .safetensors file: names(), info(name), read(name); its header is read and checked when it is opened, its',
     '6cvnrmn2        If False, transform in place when `X` is already a writable C-contiguous float32 buffer.',
     "6cwhg3ql    inverse_func name the function, for example FunctionTransformer(func='log1p', inverse_func='expm1'); None is the",
     "6cxtfaav        Index of each training row's code.",
@@ -2826,7 +2834,6 @@ _DOC_LINES = (
     '6execbcu        Fraction of the largest feature variance added to every variance.',
     '6ey7hjsr            Also readable by name (`result.x_reconstructed`).',
     '6eydvnne    return_indices : int or float or bool or str or None or tuple or list, default=False',
-    "6eze6vb3    are the source's, and its position moves with each fit.",
     '6f2bzfle        lr : F64',
     "6f4ektjy        Whether to choose the alpha of each target of a 2-D `y` separately, on that target's own leave-one-out error",
     '6f5tn5sb        `Session.load_partitioned`; also returns the saved bytes.',
@@ -3027,7 +3034,6 @@ _DOC_LINES = (
     "6ostflnx        (True, False, 'auto', the default here, or an array of shape (n_features, n_features); scikit-learn's",
     '6ovtctvg    costs_ : array of shape [i,2]',
     "6owdp2xk        are eliminated as RFE does down to min_features_to_select, each step's estimator scored on the fold's test",
-    '6oxwq756    optimizer steps, as torch.optim.lr_scheduler.CyclicLR (float32), with cycle_momentum (the default) the',
     '6oyt4swaNaive Bayes classifier for multinomial (count) features.',
     '6ozlxgjv            read (EOS excluded; an incomplete character waits for the next read).',
     '6ozrznk2        stopped by `maxiter`, `xatol` and `fatol`. Returns the fitted model, whose fe_params, cov_re, random_effects',
@@ -3080,6 +3086,7 @@ _DOC_LINES = (
     "6qz2kz6h        What the columns no entry names get: 'drop' (left out), 'passthrough' (kept as they are, last) or a",
     '6qzfcu4d    groups : scalar',
     '6r2dzv7n    ----------',
+    "6r5a4hqp    They are answered on the host. The points are float64, drawn from Mojolearn's own stream: one rng gives the same",
     '6r7g4ofi        own, one value per column of y; columns with equal values share one factorization.',
     "6ragwvwjReload the session's held state from the state object's arrays, after they were changed outside the session.",
     '6rapraom    for a CountVectorizer, TfidfVectorizer or HashingVectorizer.',
@@ -3133,6 +3140,7 @@ _DOC_LINES = (
     '6tikzdmr        None: each classifier is fitted on the true values of the outputs before it. An int (>= 2, stratified',
     "6tjnd3ubChain transformers and a final estimator: each step's transform feeds the next step, the final step predicts. X",
     '6tjzyk2e            Gradient, with qk_norm.',
+    '6tljya2c    ** last_epoch, computed on the host in float32.',
     "6tloxjja        How a supervised fit reads y. 'categorical': y holds one label per row, the label -1 marking an unlabeled",
     '6trjsgkn    min_dist : float, default=0.1',
     "6tszihhr            Accepted for entmax's callers, whose k is how many of the largest scores are sorted first: the answer",
@@ -3151,10 +3159,10 @@ _DOC_LINES = (
     '6ufl2qo4        fit, or stepname__keyword for a step of a Pipeline (stepname__sample_weight, one weight per row, weights',
     "6ugkoioj        inliers, with sample_weight when given) together; scikit-learn's trial loop then reads those results in",
     "6uhbyje5            The predicted probabilities, (n, classes), or (n, 1) holding the positive class's probability for two",
-    '6uihc5ng        divided by the scales that a model of the residuals of the others gives them. With prefit=True the given',
     '6ujc4ucbFill existing tensors of the session in place from the named tensors of a safetensors checkpoint at `path`,',
     '6ujnn3wz        Maximum number of trees dropped per iteration.',
     '6ujwe6gj        and the growth tracker. Returns None.',
+    '6uk6hp53        (factors,) for one item, (len(itemid), factors) for an array.',
     '6unxto5o        every step (n_features draws with replacement per epoch, seeded by `random_state`), in every fit along the',
     '6uqya5oy        The local connectivity distance of each training row: the local_connectivity-th smallest positive distance',
     "6ur74gi2            Scale to this library size, or 'latent'.",
@@ -3181,6 +3189,7 @@ _DOC_LINES = (
     "6vszb67j        Minkowski exponent of metric='minkowski' (or 'lp'); must be at least 1. The other metrics have none: with",
     '6vtzvd5a            An int n (the sample is drawn from range(n)) or an array, sampled along axis.',
     '6vw2ywcj            The number of selected rows, a (1,) ids tensor.',
+    '6vw73oa5    the rate into it at construction and at every `step()`.',
     "6vypwpeo            The program that was saved (the loop's body, or the if's selected branch), a new Program of this",
     "6vzemfux            unlikely to do better; 'never' only when they cannot. None: the model's own setting, else False.",
     "6w4dodxgSet the weight to ones and the bias to zeros, as PyTorch's; a layer without them is left as it is. Returns",
@@ -3296,12 +3305,14 @@ _DOC_LINES = (
     '74efymgt        Use the 1 x 1 convolution on the shortcut; None decides from the shapes.',
     '74erg7rs        ValueError for a value that is not finite, a treatment that is not binary or has one arm only, lengths that',
     "74hmkfbc        Training rows per list for the quantizer; None uses the library's default. Must be positive.",
+    '74izjq2p    Made by Program.partition or Session.load_partitioned. The arrays it is trained on are read on the host.',
     "74ohxb2aThe process's kernel launch counters since the library loaded or since `profile_reset`, as text. The",
     "74spobuv        'ModularityVertexPartition' is modularity with no resolution, as in leidenalg, and raises ValueError when",
     '74svqdnf        Coefficients of the final least-squares CATE model, one for each column it reads: a vector, or of more than',
     '74y6cz2t        "neg_mean_squared_log_error", "neg_root_mean_squared_log_error", "neg_mean_absolute_percentage_error",',
     "753ju5pp            The second layer's weight, (outputs, hidden).",
     '754oqlsw        t_; y is not read.',
+    '756jsjht        changed. The model is not changed. Returns (factors,) for one user, (len(userid), factors) for an array.',
     '757nikhw    k_ar : scalar',
     '75cdwbee    logLt_ : array of shape [s]',
     "75ex3lav        list of floats, as PyTorch's: a schedule whose rule multiplies the current rate (StepLR, MultiStepLR,",
@@ -3322,6 +3333,7 @@ _DOC_LINES = (
     '75xs3oul        leaf. The values are the stored float32 ones widened exactly; the length is the sum of',
     '75xtxt2nWith devices: start a gradient fold on the device for the chained protocol: the fold begins from prefix (the',
     '75xulwe2        mojolearn.ops Session on a GPU the points stay on the device. Raises ValueError for a parameter out of its',
+    '762dqsmj    scrambled points are comparable in distribution, not equal in value.',
     '763ig23yBatch normalization of `input` over its channels as torch.nn.functional.batch_norm: with `training=True` the',
     '7654tqhb        Number of observations per season; must be greater than 1 for a seasonal model.',
     '766a67u3        reductions, reshapes and the other operations with an axis of their own are batched in one launch; an',
@@ -3647,6 +3659,7 @@ _DOC_LINES = (
     "7mrp47e5One decoding step of the Mamba `block` on x, one token per sequence, advancing the block's state. Returns a",
     "7mrvtona        inference='bootstrap', and ValueError when alpha is not in (0, 1).",
     '7ms5aorx            With source: train at most this many batches in this call.',
+    '7mvf2akw    update. The rate is computed on the host.',
     '7myqv3e7        (n_merges, 4), built from children_ and distances_ when first read: the two merged clusters, their distance,',
     '7mz3szpv    termination_condition_ : scalar',
     '7mzxxfy5    ip_factors_ : array of shape [n]',
@@ -3674,7 +3687,6 @@ _DOC_LINES = (
     '7o6p25s5        Implicit zero padding on both sides.',
     '7oam22g6        The number of outputs of `y`: 1 for a 1-D y.',
     '7oc4yjua        rows in radians. The default is minkowski with p=2, the euclidean distance. One of: "euclidean", "l2",',
-    '7ocgkdqb    commits each agreed step; drain_events returns the committed metadata (losses and state hashes).',
     "7ofgkvfp    early_stopping : str or bool, default='auto'",
     '7oggipng    output_size : int or float or bool or str or None or tuple or list',
     '7oisc3b4        n_dim_state, n_dim_state).',
@@ -3699,7 +3711,6 @@ _DOC_LINES = (
     '7pehscuh        Total label-propagation passes, summed over batches.',
     '7peqhpa5        Keep the condensed tree and build prediction data during `fit`.',
     '7pihqz66    ofv_lin_ : scalar',
-    '7pkzrmpq    rng=0).random(20).',
     "7plvbeq7            A forest estimator's request to compute ``feature_importances_`` in the final fit.",
     '7pmcfvdn    dtype, and each operation computes in float32 and rounds to it.',
     '7pok7y6a    joins the other columns of a FeatureUnion or ColumnTransformer as they are). The indicator',
@@ -3864,6 +3875,7 @@ _DOC_LINES = (
     "7wtmfaci            the Python block's); made from the layer as the model holds it: a load_state_dict on it does not change",
     '7wudhjx5            Has no effect for the absolute score.',
     '7x26fdmo        be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when',
+    '7x5khu5jDecode session on one TransformerBlock and one TransformerState. Weights and cache stay on the device between',
     '7x74kfcp        Keep every step of the path in `coef_path_` and `alphas_`. With False nothing is kept along the way: there',
     '7x7l6os2The sum of x over `dim` (every element when None), as torch: the reduced dims are dropped unless',
     '7xak4uaqUniform integer draws in [low, high) (in [0, low) when high is None; high included with `endpoint=True`),',
@@ -3901,6 +3913,7 @@ _DOC_LINES = (
     '7yokizfkThe fitted parameters as a dict of float32 arrays named as PyTorch names them (the nn.LSTM, nn.GRU or nn.RNN',
     '7ypyffyp        num_beams : int or None, default=None',
     "7yqaryc6        The seed of the random coordinate order when selection='random'; unused with selection='cyclic'. None is the",
+    "7yqc3wve    Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in",
     "7yupxl4t        How the matrix is normalized before its singular vectors are taken: 'bistochastic' scales rows and columns",
     '7ywceflp        densmap=True. transform refines new rows for a third of the given epochs, and for 100 with None.',
     "7ywrxsh2        How communities are numbered: 'first' in order of each community's lowest node, 'size' from the largest",
@@ -3935,6 +3948,7 @@ _DOC_LINES = (
     'a2gjgrq4        True fixes the whole OMEGA; or one 0 / 1 per random effect of a diagonal OMEGA.',
     "a2goo66d        constructor's psill, range and nugget, so an unfitted model can be evaluated. Raises ValueError for a",
     'a2gt24b3        "tanimoto", "minmax".',
+    'a2hrdc2j    on the host.',
     'a2i6gevm        Number of longitudes.',
     'a2jhrojc        Degree of the trend Loess fit (0 constant, 1 linear).',
     "a2oap4g5        The steps that estimate a tree's leaf values. None takes the number CatBoost uses for the loss.",
@@ -4135,7 +4149,6 @@ _DOC_LINES = (
     'aejgxpti        The mean of the fitted kernel K (the mean of K_fit_rows_).',
     'aekybhlj        classes, every class y may hold; later calls code y against them.',
     'aelqfxdb1 / sqrt(x) elementwise. Returns a new tensor.',
-    'aenxnuylFP32 decoder language model trainer (AdamW, mean cross-entropy).',
     'aepbqac5Incremental principal component analysis, fitted batch by batch.',
     'aertkg7x        logical graph, microbatches the pipeline and gradient order; physical devices may change when restoring a',
     'aet4fna7            Also readable by name (`result.zvalues`).',
@@ -4260,6 +4273,7 @@ _DOC_LINES = (
     "akniv5xx        The optimizer's float settings.",
     "akpojshl            Accepted for Hugging Face's signature: the result always holds ids (Hugging Face's sequences) and, when",
     'akriigwy        The method stacked for each member.',
+    'akt2cbcc    torch.optim.lr_scheduler.MultiStepLR (initial lr times gamma ** the milestones passed, computed on the host in',
     'akt5374y        "neg_mean_absolute_percentage_error", "neg_median_absolute_error", "explained_variance", "neg_max_error",',
     'aktbdbi4            The predicted class after each iteration, rows x iterations.',
     'akuuosh3    intercept_ : array of shape [m]',
@@ -4343,7 +4357,6 @@ _DOC_LINES = (
     'aok4hhph            First time index; a negative start counts from the end of the series (-k is ``n - k``) and below ``-n``',
     'aonkcktn            Nothing (None); the file and its verify file are written.',
     'aoo6aqtoThe elements of input at the integer positions `index`, input read as one flat sequence, as',
-    'aooi67ac    regressor with mle_regression=False.',
     'aoql7nct        The L1 share of the regularization, between 0 and 1.',
     "aorajb5d        the block conjugate gradient method of the same name without a preconditioner, or 'amg', that method",
     "aovrmvnkinput padded as torch.nn.functional.pad(input, pad, mode='constant', value=None): `pad` lists (before,",
@@ -4371,7 +4384,6 @@ _DOC_LINES = (
     'aps7mtmu        The capacity the caches were allocated for.',
     'aptb5lfg    cycle_momentum : bool, default=True',
     'apwryi3f            Also return the final state (state); False returns only the output sequence.',
-    'apzcpl5qDimensions of the decoder language model: batch, sequence, layers, vocabulary.',
     'aq33no5z        x : array (I8/I32/I64/U8/U32)',
     'aq4dvptu        Slots per (batch, kv head): max_tokens, or window under a sliding window.',
     "aq4gzrbg            and the same counter repeats them. None takes the session's next draw: other masks at every call, the",
@@ -4694,6 +4706,7 @@ _DOC_LINES = (
     'b7ug72vj        measured by the Frobenius or spectral (largest singular value) norm, squared, divided by n_features when',
     'b7ujsmio        atom_features : int',
     'b7uvhlh5            Backward calls that recomputed the stages.',
+    "b7v3icib    (the default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycling inversely between",
     "b7x2f35k        how many of the parameters it holds ('params', a count) and the options it overrides (lr, weight_decay and",
     'ba4btmf2        turns both tests off.',
     'ba64nk4wSkip the next `n` points of the sequence. Returns the engine.',
@@ -4801,7 +4814,6 @@ _DOC_LINES = (
     "bewovupg            The equations, fewer than the input's last axis is long.",
     'bewxbgfg            same.',
     'bex7jex6        Handling of tied event times (lifelines uses Efron\'s; R\'s coxph offers both). One of: "efron", "breslow".',
-    "bexy7eho    scikit-learn's exactly (MurmurHash3 of each token's UTF-8 bytes, seed 0); the row norm is computed in float32 in",
     'bf3movkc        extra_fields : tuple or list or str, default=[]',
     'bf5b2jgx    n_neighbors : int, default=15',
     'bf5qubou        named_parameters : F32',
@@ -4913,7 +4925,6 @@ _DOC_LINES = (
     'bjiszewr            A sliding window length (0: none).',
     'bjj5d6xg            asked, scores, logits and attentions.',
     'bjjtwuei        Sorted unique labels (one list per output for a 2-D `y`).',
-    "bjlwcsj6Sobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol. The points are float32: each coordinate is",
     'bjlyoc23    calibrated_classifiers_ : array of shape [m]',
     "bjm4b47t        '<layer>.<attribute>' of every layer, each float32 in its layer's shape (a counter left out takes the fresh",
     'bjma3t2o        for rows scaled by the square root of the weights (rescaled to sum to the number of rows); one element is',
@@ -4928,6 +4939,7 @@ _DOC_LINES = (
     "bk4cp6ad            'none' for the exact GELU x * Phi(x), or 'tanh' for 0.5 * x * (1 + tanh(sqrt(2 / pi) * (x + 0.044715 *",
     'bk5opacd        1 for two classes and n_classes for more: stage k is decision_function of the first k trees. A fit that',
     'bk7ffqfi        skips the first) and three columns: the exponentially weighted average of the batch inertia (the value the',
+    'bk7mboo6    are answered on the host. The counts are float64, the same on the CPU and on every GPU for one rng. Example:',
     "bkan7v52        'logistic' for each label.",
     'bkb67pr6    _graph_float_offsets : array of shape [n]',
     'bkc4qusr    mean_ : array of shape [s]',
@@ -4939,6 +4951,7 @@ _DOC_LINES = (
     'bkkhe3t3            For a held-out lambdarank or rank_xendcg pool, the first this many documents per query (default 30).',
     "bkmgypw6            The width of one head: positive, even and a divisor of x's last axis, which holds the heads side by",
     'bkmvbcnt    final_estimator : estimator or None, default=None',
+    'bkn2sqxg    backward, one call each. An array given to `tensor` is read on the host, one copy to the device; `numpy` is one',
     'bkn3z7ui    K_fit_rows_ : array of shape [n]',
     "bkplxaz2            The covariance behind bse: 'robust' (sandwich), 'naive', or 'bias_reduced', the sandwich of Mancl and",
     'bkr5hywg        The loss of every minibatch of the last fit.',
@@ -4976,7 +4989,6 @@ _DOC_LINES = (
     'bmqmcnsdThe values start, start + step, ... below `stop`, as torch.arange. Returns a new 1-D tensor of shape (n,).',
     'bms7uik6The stochastic volatility model, as particles.state_space_models.StochVol.',
     'bmshtytc    b : float or None, default=None',
-    'bmszbt7z    gamma ** (last_epoch // step_size), computed in float32. The schedule holds its optimizer and writes the rate',
     'bmtewmve        that ends in one, a search over one) is copied and fitted on the training rows, and every row starts at its',
     'bmtldasc    store_precision : bool, default=True',
     "bmwvbcoa    multi_class : str, default='one_vs_rest'",
@@ -5019,6 +5031,7 @@ _DOC_LINES = (
     'bof2e5dn        other name raise NotImplementedError.',
     'bog2rfxn    step_ : scalar',
     'bogqbge4    add_bias_kv : int or float or bool or str or None or tuple or list, default=False',
+    'bogqgvw3        exchanged: item_users has a row an item and a column a user of the fit. The model is not changed. Returns',
     "bohv4sxd        patterns_ and the training band power's mean_ and std_ are kept. Returns the estimator. Raises ValueError",
     "bohzrjjw        Raises ValueError when horizon, or simulations with method 'simulation', is not a whole number of at least",
     'boig5thy            forecast).',
@@ -5098,6 +5111,7 @@ _DOC_LINES = (
     'bsaug4tv        in_axes : int or list or None, default=0',
     'bscq5oy2            The index of the next batch (= completed_steps).',
     'bsdr6srn    _lr : scalar',
+    'bsexulmu        factors : F32',
     'bsfg3aah        Mask the future positions of the self-attention.',
     'bshos6ya    _norm_mean : array of shape [p]',
     'bsjn74hv        Seed for the random targets and the trees; None means seed 0. Also takes a `RandomStream`: each fit draws',
@@ -5107,7 +5121,6 @@ _DOC_LINES = (
     'bso3x6dy    n_kv_heads : int or None, default=None',
     'bsqvteao        Bounds of gamma for the optimizer, or "fixed" to keep it; both bounds finite and positive with low <= high.',
     'bsr5sg5p        upscale_factor : int or float or bool or str or None or tuple or list',
-    "bsrqdfo4    optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycling inversely between max_momentum and",
     'bst2mim5            The filtered means; one row per (filter, step).',
     "bsurcegh        compared with X's own and a matrix that differs there raises `ValueError`. It is read in float32. Inside",
     "bsvespv7        never an exact answer. Under 'auto' no tree is built.",
@@ -5125,6 +5138,7 @@ _DOC_LINES = (
     'btgoyqzn    scale : bool, default=False',
     "bthgfsfd            The gradient of each program input that takes one, a float32 array of the input's shape, in input order;",
     'bti2vkhm        log_likelihood : F64',
+    'btiigwqa    points are float32, multiples of 2**-24 that stay in their interval. The orders and the places are drawn from',
     'btk4kiwn        with this probability (Bernoulli sampling), where scikit-learn draws exactly this fraction of the rows.',
     'btnlpcmr        Number of rounds run.',
     'btohthhk    vocab_size : int, default=None',
@@ -5144,6 +5158,7 @@ _DOC_LINES = (
     "bucvgi5v            For each of `outputs`, the class of one that is an estimator ('PCA'), '' for every other.",
     "buhpjuwh            Each row's SHA-256 of the applied gradient.",
     'buin5sde        pseudotime : F32',
+    'bukbyci3    makes the draws and they are answered on the host, one copy. The draws are float32 (the integer draws int64) and',
     "buklba4bOne device's part of every step: connects to a Coordinator, computes its shards' gradients on its trainer and",
     'bukmmi2k        Starting points of the shifts; None starts from every row (or the bins with `bin_seeding`).',
     'bul5mou7        random_state : int or None or estimator, default=None',
@@ -5174,6 +5189,7 @@ _DOC_LINES = (
     'bvov4pvg            Conditional average treatment effect of each row of X (the one ATE for a learner fitted without X).',
     "bvozju2h        factor's kind, its column and a value. Kinds: 0 the column, 1 the column to the power value, 2 one where the",
     'bvq2qeos        out : array or None, default=None',
+    "bvswukjz    points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value. Example:",
     'bvtsfvdm        b : float or array',
     'bvtvuaso        Maximum SMACOF iterations per start.',
     'bvx5mhpkThe natural log of predict_proba(X), shape (n_samples, n_classes), columns in the order of classes_; -inf',
@@ -5196,6 +5212,7 @@ _DOC_LINES = (
     'bwkdyjpf            prediction too, which then needs more than one value per channel.',
     "bwn5n7ua            The shortcut's layers; None adds the block's input.",
     'bwnrd5ps    allow_missing : bool, default=False',
+    'bwpqtz6sDimensions of the decoder language model: batch, sequence, layers, vocabulary. Numbers held on the host.',
     'bwqmbhjfA vocabulary trained by BpeVocabularyTrainer.train.',
     "bwtbhil4    transform centers a kernel K(X, training rows) as if the rows had been centered in the kernel's feature space.",
     'bwtjquk2        n : int or None, default=None',
@@ -5227,10 +5244,10 @@ _DOC_LINES = (
     "bydbbhyt        The numeric parameters of func, by name: {'alpha': a} for 'leaky_relu' (default 0.01) and 'elu' (default",
     'bydxeosj        not positive or max_tokens exceeds max_positions.',
     'byenvf6g        Seed of the random weights. None (the default) is the fixed seed 0, so an unseeded fit gives the same result',
-    'byh6f7tx    Stepping past total_steps is refused.',
     'byias5t5        The estimated covariance.',
     "byjxnebt        without one little-endian), 'utf-16-le' or 'utf-16-be', for the files of input='filename' and for documents",
     'bylbbo45        endog - fittedvalues.',
+    'bylfboad            Row of the item whose score is explained.',
     'byosh7jd        every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit',
     'bypoqecq    kernel : estimator or None, default=None',
     "byqlppjp            A new tensor of the session: the gradient of the loss with respect to the last forward's input, in that",
@@ -5243,6 +5260,7 @@ _DOC_LINES = (
     "bz423vhr    mlp : str, default='swiglu'",
     'bz4bkcg7        When True, set `validation_fraction` of the training rows aside, score the model on them after every epoch,',
     'bz6c24k6        parameter tensors.',
+    'bz7t6bah    gamma ** (last_epoch // step_size), computed on the host in float32. The schedule holds its optimizer and writes',
     'bza7qtbj        factor : float',
     'bzdpqkil        seed from the stream, so repeated calls differ in a reproducible sequence.',
     "bzdpspob        The site labels, ascending (neuroCombat's estimates['batches']).",
@@ -5300,6 +5318,7 @@ _DOC_LINES = (
     'c3n5xb3a    jitter_ : scalar',
     'c3oxofd6        Type of the target; ``\'auto\'`` infers it from ``y``. One of: "auto", "binary", "continuous", "multiclass".',
     "c3pilltlNeighborhood components analysis: learns a linear map of the features, from class labels, under which a sample's",
+    "c3qbj3zg    random linear digit scramble drawn from Mojolearn's own stream (SciPy draws random digit permutations): the",
     'c3r2tm4j        Maximum number of L-BFGS iterations.',
     'c3rxklrf    pairwise_indices_ : list of arrays',
     'c3u4ke25        The training targets, normalized when normalize_y=True; one column per target for a 2-D `y`.',
@@ -5310,6 +5329,7 @@ _DOC_LINES = (
     'c3zorype            The parameter tensors to save, one or a list of at least one, in the order load_state returns them.',
     "c42572jz        with the fit's own draw at the read, on a fitted model and on one loaded from a file.",
     "c42kqajf        uses the model's own rows, offset and exposure. Raises NotFittedError before fit, and ValueError for an exog",
+    'c44jjt5q    and base_momentum. Stepping past total_steps is refused.',
     'c4nhtpkaThe Kullback-Leibler divergence loss of the log-probabilities `input` against the probabilities `target`,',
     "c4olykup            Explain the first tree_limit trees only; None, a negative number or a number past the model's trees",
     'c4qecsbo        The window as the pair (1, length).',
@@ -5369,6 +5389,7 @@ _DOC_LINES = (
     'c6p4ximy        transpose, interpolated bilinearly at the data and the targets, which it must cover.',
     'c6padolk    k : int, default=30',
     'c6pr2ci7        gate_proj.weight : F32',
+    'c6qo5fkd    each restarted at its epoch 0 at its milestone. The rate is computed on the host.',
     'c6r5xqwd            n_genes; left out, every gene.',
     "c6s2n4t2        'RK45', 'RK23' and 'DOP853' with respect to y0, args and t_span: the derivative of the steps the solver took",
     'c6vey47b        lr_at(n).',
@@ -5591,6 +5612,7 @@ _DOC_LINES = (
     'chqpbjg2        largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf',
     'chqtrskw    gen_min_span_tree : bool, default=False',
     'chrburb6        none : none',
+    'chrqxovq    is made, and copied to the device for a fit.',
     "chvz5knl        Rows per tree: 'auto' means min(256, n_samples), a positive int is clipped to n_samples, a float in (0, 1]",
     'chwqc5va    sparse : scalar',
     "ci23jumq        The candidates drawn for the first iteration: an int, or 'exhaust' (as many as lets the last iteration use",
@@ -5751,7 +5773,6 @@ _DOC_LINES = (
     'cp4kgyur        Re-draw the row bag every this many iterations; 0 disables bagging.',
     'cp4qlydf        num_return_sequences : int or None, default=None',
     "cp5k6a5k            LAMB 'exp_avg' and 'exp_avg_sq'; Lion 'exp_avg'; Adadelta 'square_avg' and 'acc_delta'), each of its",
-    "cp5s5mrk    gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value.",
     'cp7ccpbc        userid : int or array',
     'cpals4jz    verbose : int or bool, default=0',
     'cpb6borb        *grads : array (F32/F64/F16/BF16/I32/I64/U8)',
@@ -5864,6 +5885,7 @@ _DOC_LINES = (
     'cto3vohw        When True, set `validation_fraction` of the training rows aside (drawn from `random_state`), score the',
     'ctoi6u42        return_smoothed_disturbance : bool, default=False',
     'cttas6db        Ordered only: the fold growth factor, greater than 1.',
+    'cttnc4zm    distribution, not equal in value.',
     "ctux53a4        the estimators' float64).",
     'ctwbq2qf    eigen_solver : str or None, default=None',
     "ctwijdul    params : str, default='ste'",
@@ -6179,6 +6201,8 @@ _DOC_LINES = (
     "ddaxqmji        with factor times the resource, until one round's candidates remain or max_resources is reached. Every",
     'ddepuldd    transition_functions : None, default=None',
     'ddfjdt3q    sort : bool, default=True',
+    "ddhyiixa        `kernel_size`, `stride`, `padding` (integers, triples, 'valid' or 'same'), `dilation`, `groups`, an optional",
+    'ddkaqdjs    are opened on first use, read on the host and closed by close().',
     'ddkfskgr            Non-seasonal AR order options, clipped to [0, 4] (or [0, s - 1] when seasonal).',
     'ddmwfdcv        The pre-clip total norm of the last step.',
     'ddqpmk6t        steps. It is looked at every 50 steps.',
@@ -6312,9 +6336,11 @@ _DOC_LINES = (
     "djxazv7b        (n,), 0 before the estimate's first time. With `interpolate=True` it interpolates linearly between the",
     'djxkxc7n        Record each operation so backward can differentiate the composition.',
     'djywugcc            The iteration, counted from 0, after which the working correlation is first updated; it is 0 until then.',
+    "djyyhwnt    (get_constant_schedule_with_warmup(optimizer, num_warmup_steps)), the rate the optimizer's. The rate is computed",
     'djz6vole            in turn. Required when the model has exog, refused otherwise.',
     "dk3662pu    aggr : str, default='mean'",
     'dk5ey4vs    in_channels : int or float or bool or str or None or tuple or list',
+    'dkat7t4f    neighbor graph. The fitted samples are held on the host, one copy of a tensor a fit, and the graph is written',
     'dkbck5xl    affine : bool, default=True',
     'dkbkcgzy        Eigenvectors of the basis kernel matrix.',
     'dkfjoopy        competing causes accounted for. Returns float64 of shape (n_times, n_rows), one column per subject; when',
@@ -6504,6 +6530,7 @@ _DOC_LINES = (
     'dsvg2azl    align_corners : int or float or bool or str or None or tuple or list, default=None',
     'dsvlq5zi    lstm__grad_bias_ih_l0_ : array of shape [4d]',
     "dsxz5afo        value (the mean, the median or the alpha-quantile of y; 0 for init='zero'). scikit-learn holds a",
+    'dsyiedl5    cov=[[1, 0], [0, 1]]).random(8).',
     'dsypyjmz        sigma_scale : float or tuple, default=0.125',
     'dt2mgmpf            parameters.',
     'dt2wryvz        "mutual_info", "alternate".',
@@ -6699,6 +6726,7 @@ _DOC_LINES = (
     'e44kzz5w    grad_bias_ : array of shape [f]',
     'e4aemoks    median_confidence_interval_ : array of shape [2]',
     'e4axizre        checkpoint.',
+    'e4dwoqzn            Number of users to return; must be non-negative.',
     "e4h5uap6            A sparse matrix's index pointers: rows + 1 values (CSR) or columns + 1 (CSC).",
     'e4hvqj3c        y_val : array or None, default=None',
     "e4j5hbyg    remainder : str or estimator, default='drop'",
@@ -6784,6 +6812,7 @@ _DOC_LINES = (
     "eacc6zcq        Wishart degrees of freedom of each component (one value for 'tied').",
     'eaenybjp        bias_hh : int',
     'eaf2iqofThe predictions predict(start, end, exog) returns with a central prediction interval of probability level',
+    'eak4fkvz    length + b * length) % (hi - lo - length - 1) of the training range [lo, hi). The ids are read on the host.',
     'ealy7zrs            True divides the gradient of each row by how often its id occurs in `input` (padding_idx positions are',
     'ean35nyn    batch_size : int or None, default=None',
     'eaq6fkzx            None, or a GradScaler (as torch.amp.GradScaler: its init_scale, growth_factor, backoff_factor,',
@@ -6851,6 +6880,7 @@ _DOC_LINES = (
     "eddljfgg        Lanczos basis of 'arpack'. None uses each method's default.",
     'edes7wgi    num_embeddings : scalar',
     "edgeqwte        The solver used: 'eig' (the closed-form eigen solve of solver='auto'), 'cholesky', 'svd', 'lsqr',",
+    'edi5ecxy        filter_users : array or list or tuple or None, default=None',
     "edjybrak            The probability of zeroing an element during fit, in [0, 1); PyTorch's default 0.5.",
     'edmnosoc        hidden : F32',
     'edmv2rii    n_resamples : int or float, default=9999',
@@ -6936,6 +6966,7 @@ _DOC_LINES = (
     'ehub4s3b        `distances` aligned to them when `return_distance=True`; with `count_only=True` only `counts`, the number of',
     'ehuke6rh    max_subpopulation : int or float, default=10000.0',
     'ehv5yiaw        grad_output : array-like',
+    'ehv6oxz5Convert a collection of text documents to a sparse matrix of hashed token occurrences. The texts are read and',
     'ehvuy34w    normalize_y : bool, default=False',
     "ehxmfvd3            The targets, a tensor of this session with the predictions' shape.",
     "ei3c2xfu        (1.0 for 'chi2').",
@@ -6960,7 +6991,6 @@ _DOC_LINES = (
     "eis3ntpg        The model residuals, the same values as forecasts_error, statsmodels' (nobs,) for one series, (n_series,",
     'eitfhlcr        Where the block runs: None on this library\'s device. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the',
     'eiuy5x7s        gives the same result on every run; scikit-learn draws a fresh seed for None. A RandomState instance is not',
-    "eiwodunr    how many of the next n_trials points of a one-dimensional engine fall in each category's share of [0, 1). The",
     "eixlodj7            'start'.",
     'ej2kwtum    initializers : scalar',
     'ej3foead        b_d : int or None, default=None',
@@ -6978,7 +7008,6 @@ _DOC_LINES = (
     'ejngc5ml            Row of the treated row of each matched pair.',
     'ejnm7wij        inference session the call is captured, saved and replayed like every operation, so a Program holds it. An',
     'ejpsnxmx            The predictive mean, from the same query.',
-    'ejqgkxzo    and on every GPU for one rng. Example: MultivariateNormalQMC(mean=[0, 5], cov=[[1, 0], [0, 1]]).random(8).',
     'ejrwiwjz        Where the model is fitted and forecasts. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs',
     'ejtipzdg        Where the decomposition runs. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the',
     "ejuh4rlp    sampler's model).",
@@ -7012,6 +7041,7 @@ _DOC_LINES = (
     "elbktohp        Five whole numbers that say which estimating equations the fit solved: the family's code (0 Gaussian, 1",
     'elbqz3de        checked before any is copied, so a refused load leaves the model unchanged (PyTorch copies the others',
     'elcnsnrf        copy : bool, default=True',
+    'elcpa3si            User ids never returned, whatever their similarity; None leaves nothing out.',
     "elg6wnh5        nadam: the group's momentum_decay.",
     'eljqucg3Append a layer whose output is the root of a learned system (a deep equilibrium model, Bai, Kolter and',
     'ellhkles    max_drop : int, default=50',
@@ -7229,6 +7259,7 @@ _DOC_LINES = (
     'evyrk4oz        operands : list',
     "ew2lvvuz        empirical covariance), 'cov' (the same over times - 1), 'corr' (the correlations), 'lwf' (Ledoit-Wolf",
     'ew3gnvvp        exist for: identical, fast; the loaded library runs one of them (mojolearn.column()).',
+    'ew44ynfe        (total_score, ids, contributions); a user with fewer than N items has the ids -1 and the contributions minus',
     'ew5pnxlu        n_features): float32 of shape (n_samples, n_timesteps, hidden_size), with the two directions side by side (2',
     'ew6b4bs5        checkpoint_path : str or None, default=None',
     "ew746hbkLinear mixed model for grouped data: random intercepts and slopes per group (statsmodels' MixedLM with design",
@@ -7246,10 +7277,10 @@ _DOC_LINES = (
     'ewo6qzfp        d_state : int or float or bool or str or None or tuple or list, default=16',
     "ewpzgtsm    transform_algorithm : str, default='omp'",
     "ewqdrpa7            The two norms have biases (two more weight arrays); needs norm='layernorm'.",
-    'ewskf4gx    torch.optim.lr_scheduler.MultiStepLR (initial lr times gamma ** the milestones passed, float32);',
     'ewswyga6            The predictive standard deviation; negative variances from rounding are clamped to zero (`clamped_`,',
     'ewteqd6k        Number of trees; at least 1.',
     'ewtynzre    max_iterations : int or None, default=None',
+    'ewui5qze    initializers, held on the host.',
     'ewvdrxl5    n_baseline_knots : int or None, default=None',
     'ex47lbrk    obsp, varp, layers, uns and raw, read from an .h5ad file by read_h5ad or built from your own arrays with set. An',
     'ex4yrvxp    _vote_form : array of shape [w]',
@@ -7261,6 +7292,7 @@ _DOC_LINES = (
     "exjpj3jp        The estimator of the class covariances, for 'eigen' with shrinkage=None: EmpiricalCovariance,",
     'exljelgk    max_lr : float',
     'exodouv4            The patches, as transform returns them.',
+    'exqecxh6        makes them, is a sum over the items the user has, and this answers the sum and its N largest terms. Returns',
     'exrau5qd        updating the running ones with `momentum`; the running statistics at prediction. Returns the model.',
     "exreoara        itself, as statsmodels' SARIMAX does by default: every value is predicted, a missing value (NaN) costs only",
     'exs6urwlByte-level BPE tokenizer over your vocabulary (a token-to-id map and a merge list, as in an encoder.json and',
@@ -7315,6 +7347,7 @@ _DOC_LINES = (
     "f2uf6r6f        The algorithm that minimizes the objective. 'newton-cholesky' (the default; scikit-learn's default is",
     "f2uiit6g            arrays given (indptr: 'csr_matrix'; categories: 'categorical'; mask: a nullable array; offsets or a list",
     'f2urkvdi            Seed of the draws, an int in [0, 2**64). Also takes a `RandomStream`: each call draws its next seed from',
+    'f2waabpg    split, a different starting state or a disagreement after any step. The gradients arrive on the host, and a GPU',
     'f2ykc3gy        zero or positive for an inlier. Raises NotFittedError before fit.',
     'f2zgr7ki            (True) words are left out, as torch.nn.MultiheadAttention; a float tensor is added to the scaled scores.',
     'f32crelw        The window: an int or (height, width).',
@@ -7323,6 +7356,7 @@ _DOC_LINES = (
     'f374jul6        `param_groups()` give it as NaN. A given eps0 and eps1 are >= 0.',
     'f3e2zmji        one. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a',
     'f3elgqty            Also return the predicted state means and covariances (predicted_state and predicted_state_cov) for',
+    "f3f3wfrwWhy item `itemid` has its score for user `userid`: the score, of the user's factors as recalculate_user",
     "f3gbvnzsForecast the next `steps` values (at least 1) past the end of the fitted sample from each series' last",
     'f3hu55rs    generator, so they are not the ones scikit-learn draws for the same seed; every device draws the same ones.',
     'f3igqsss        a float64 array of shape (n_samples, n_estimators * n_classes) or (n_samples, n_estimators), or with',
@@ -7367,6 +7401,7 @@ _DOC_LINES = (
     "f5ivzes4    mode : str, default='triangular'",
     'f5jr5nos        True: estimator is a list of three fitted estimators and fit is not called.',
     'f5nmyuof        fit(strata=...); giving both raises ValueError.',
+    'f5nzfmen    MultinomialQMC(pvals=[0.2, 0.4, 0.4], n_trials=10).random(4).',
     'f5pqsvvm        The current backoff factor.',
     'f5rkachd    pvalues : array of shape [k]',
     'f5rvjbcc    ignore_implicit_zeros : bool, default=False',
@@ -7408,7 +7443,6 @@ _DOC_LINES = (
     'f7rye6y5        includes_fixed : bool, default=False',
     'f7sdr4l5        for each input of `argnums`, the cotangent pulled back to that input (the gradient of sum(output *',
     'f7t7egpk            A zero Mamba2State.',
-    'f7tjgrth    the exact radical inverse rounded once to float32 (24 bits). The scrambling is a random linear digit scramble',
     'f7tjznn4        im) pairs with a last axis of 2 when pairs=True). Returns float32 fields of shape (..., 2, nlat, nlon), the',
     'f7tvwx6s    components_ : array of shape [q,d]',
     'f7udddfb        stopped early has fewer iterations (n_iter_). Raises NotFittedError before fit.',
@@ -7548,6 +7582,7 @@ _DOC_LINES = (
     'fgnxfeod        norm_first : int or float or bool or str or None or tuple or list, default=False',
     'fgoyejit        The epochs of the decay.',
     'fgpxervs        Height and width of the output.',
+    'fgscufk2Implement feature hashing, also known as the hashing trick. The names are read and hashed on the host.',
     'fgsmn2maTrain the network from its seeded initial weights: one block per entry of conv_channels (a convolution of',
     'fgte55pk        length; normalizing over more than the last axis raises. Returns a new tensor.',
     'fgtrl2pn    intercepts_ : list of arrays',
@@ -7556,6 +7591,7 @@ _DOC_LINES = (
     'fh2tmvmh    ignore_index : int or float or bool or str or None or tuple or list, default=-100',
     'fh3achm7        relu, erf, gelu, silu, leaky_relu, elu, the hard sigmoid and swish, clamp, floor, ceil, round, sign, the',
     'fh4prj6h        log_partial_hazard : F64',
+    'fh7j2lml    float32); Sequential.configure trains with it once per epoch.',
     "fhaccrhs        - p), from the fit's seed; at prediction it passes the input through. Returns the model.",
     "fhbfskxvThe Gumbel copula, C(u) = exp(-(sum (-log u_i)^theta)^(1/theta)), after statsmodels' GumbelCopula (theta >= 1).",
     "fhbvg6uhThe exact SHAP interaction values of the model's raw output for each row of X: entry (i, j) for i != j is",
@@ -7631,6 +7667,7 @@ _DOC_LINES = (
     'fkpbvso5|x| elementwise. Returns a new tensor.',
     "fkqpd5vi        `scoring`'s score; without one, cv=None: minus the mean squared leave-one-out error, otherwise the mean R^2",
     'fkquxqypDraw n_samples rows from the estimated density: each draw picks a training row (by its sample weight) and',
+    "fkrhbxsh    default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycles inversely between max_momentum",
     'fkry4jlr        A Mojolearn estimator whose fit exposes ``coef_`` or ``feature_importances_``.',
     'fkvxemkyKernel principal component analysis.',
     'fky35r5gThe smooth L1 loss of `input` against `target` with threshold `beta`, reduced by `reduction`, as',
@@ -7671,6 +7708,7 @@ _DOC_LINES = (
     'fmxqsfzd        Whether to compute the log marginal likelihood at each iteration and once more at the end (`scores_`).',
     "fmxtu7ty        ``'uniform'`` spaces the knots evenly over the training range, ``'quantile'`` places them at numpy's linear",
     "fmzd6ew3        Where the computation runs: None uses this library's device; another device is refused naming the library",
+    'fn2bbeto    are float64, the same on the CPU and on every GPU for one rng. Example: MultivariateNormalQMC(mean=[0, 5],',
     'fn37oktm        "l2_sqrt_expanded".',
     'fn4au4xw        "dirichlet_process", "dirichlet_distribution".',
     "fn4mc6oqDiffusion pseudotime of every fitted cell from the cell `root` (as Scanpy's dpt): the distance from the root",
@@ -7762,6 +7800,7 @@ _DOC_LINES = (
     'fql43ehs            g^-1(exog @ fe_params + offset + log(exposure)) (the fixed effects only).',
     'fqmu7hxs        event_observed : array or None, default=None',
     'fqmvuoddAn unsupervised embedding by totally random trees.',
+    'fqnrm3ns        the ids in `filter_users`. Returns (ids, scores): int32 user ids and their float32 similarities, at most N',
     'fqpq5pu2        of: "absolute", "residual_normalized".',
     'fqteil4m        The head is the embedding.',
     "fqtelew3        positive definite with method='cholesky'.",
@@ -7801,7 +7840,6 @@ _DOC_LINES = (
     'fss7qd5e        conv1d.bias : F32',
     'fssheens        Total number of parameters.',
     "fstzxzhl        Optimizer tolerance, greater than 0 (cuML's default).",
-    'fsujepgeConvert a collection of text documents to a sparse matrix of hashed token occurrences. Columns and signs are',
     'fsxuc3n3        Standard errors of the variance parameters: the lower triangle of cov_re row by row, then vcomp; as',
     'fszbfz4t        coordinates in `embedding_`, and so has a new row of transform; `_knn_indices` and `_knn_dists` hold -1 and',
     "fsztvb2m        Each member's arena starts and counts, features, trees and outputs (float64).",
@@ -7959,11 +7997,11 @@ _DOC_LINES = (
     'g2ngxddk        determination of the first s + 1 kept rounds, as score, float64 of length rounds kept. Raises NotFittedError',
     'g2ohxdlc        is a fraction of n_samples. One of: "auto".',
     'g2vehx5m        Weights of the decision function: one row per class, or one row for two classes.',
-    'g2wvkgag    groups=1, bias=True), for Sequential: the input channels are taken from the previous layer (Conv3d takes them',
     'g2xyczzq    _gamma : scalar',
     'g32rnifn        Seed of the k-means initialization and the random rotation. Also takes a `RandomStream`: each fit draws its',
     'g3655bfm        The soft shrinkage threshold.',
     'g36ewcq5            A JSON object: format, device, complete (whether every operation was counted), opaque_external_calls,',
+    "g3bdwxzw    are float32: each coordinate is the sequence's word truncated to 24 bits (float32's precision) times 2**-24,",
     'g3dmk3gu1 where every element of x along `axis` (every axis when None) is nonzero, else 0. Returns a new tensor.',
     "g3f3ryfa        is CatBoost's automatic rate, a formula of the number of rows and of iterations (its constants depend on the",
     'g3g243tb        param : F64',
@@ -8133,6 +8171,7 @@ _DOC_LINES = (
     'gcn5oim3            the largest score.',
     'gcomidmx            models).',
     "gcoqxy5u        sample_weight, one non-negative number per row, sets each row's chance of being drawn into a tree's",
+    'gcpc4ite    its own copy on the device.',
     'gcrgwe6h    maxiter : int, default=1000',
     "gcsvmsmm            The activation applied to the result: None (none), 'relu', 'sigmoid', 'tanh' or 'softmax' (over the last",
     'gctjfenlAppend a pixel unshuffle, the inverse of pixel_shuffle: (C, H * r, W * r) samples become (C * r^2, H, W), r',
@@ -8191,6 +8230,7 @@ _DOC_LINES = (
     'gfigtpio        Mix of fuzzy union (1) and intersection (0).',
     'gfioimzd            Lower end of the interval of the ATT.',
     'gfmywc2vThe outer product of the vectors input and vec2 (each read flat), a matrix of shape (len(input), len(vec2)),',
+    "gfnr3aq3    get_cosine_schedule_with_warmup, the peak rate the optimizer's. The rate is computed on the host.",
     "gfpc42zjEach row's partial hazard, exp((x - norm_mean_) . params_), its hazard relative to a subject at the training",
     'gftouede        dropout_p : float, default=0.0',
     'gftpffjl        kept component whose singular value is 0 is refused. Not read with `whiten=False`. One of: "eigh", "svd".',
@@ -8334,6 +8374,7 @@ _DOC_LINES = (
     "gmboe73k        The padding's value.",
     'gmdt5lf3        delta / sigma; None without enable_statistics.',
     'gmdw7ffk        "fmin_l_bfgs_b", "none", "nonE", "noNe", "noNE", "nOne", "nOnE", "nONe", "nONE", "None", "NonE", "NoNe",',
+    "gmfe624o    the distributions are NumPy's; the numbers are this library's own stream (Philox4x32-10), never NumPy's.",
     'gmgzqrtz        o_proj.weight : F32',
     "gmid67ev        Distance metric of the neighbor graph: 'euclidean' ('l2'), 'sqeuclidean', 'cosine', 'correlation',",
     "gmle33qv        Numeric mode for this estimator ('identical' or 'fast'); None uses the process default. Both give the same",
@@ -8426,6 +8467,7 @@ _DOC_LINES = (
     "gr77lkib            A nullable array's mask, bools (empty otherwise).",
     'grapwd4r    compute_inverse_components : bool, default=False',
     'grc6uzo2Lasso model fit with Lars using BIC or AIC for model selection.',
+    "grc6zeokA user's factors made from the fitted items' and the user's interactions, by the exact least squares of half",
     'grcndpdq            The rows returned for each prompt, one after another: the best beams, at most num_beams, or as many',
     'gredbil2        bounds. Also taken as `max_depth`.',
     'grg2au5lWhat each function of the library called in this session since its graph was last reset did (`reset` clears',
@@ -8577,6 +8619,7 @@ _DOC_LINES = (
     'gypowedw            holds its model).',
     'gyuqjibv        Features per tree: an int in [1, n_features] or a float in (0, 1].',
     'gyvekoex        times the squared norm of the (centred) y.',
+    "gyvt672l        a sweep with the fit's weights and regularization: for a user who came after the fit, or whose interactions",
     'gywnjdyg        to the same power. 2 is GARCH, 1 the absolute-value (TARCH / ZARCH) model. With another power than 2 the',
     'gyzzr45d            Group labels of the rows (read by the group splitters only).',
     "gz7sswya        Deprecated in PyTorch and read as there (None counts as True); reduce=False, PyTorch's reduction='none', is",
@@ -8593,7 +8636,6 @@ _DOC_LINES = (
     'gzphl7zu        step is the one size every step has and the last column is 1: the objective is evaluated once a pass, for',
     'gzr4lbwd    n_candidates_ : array of shape [n]',
     'gztfevs2            Also readable by name (`result.indptr`).',
-    'gztvmdwj    momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycles inversely between max_momentum and base_momentum.',
     'gzwwodee            ids.',
     'gzxelza4    lb : float or array or list or None, default=None',
     'gzxyadh4        ValueError. One of: "diag", "spherical".',
@@ -8760,6 +8802,7 @@ _DOC_LINES = (
     "hdglpord        scorer's values, over at most 10000 rows. Empty otherwise (a warm_start fit without early stopping keeps the",
     'hdi6r6tz            Visit the rows in a new order every epoch, drawn from seed and the epoch; False keeps their order.',
     "hdk3xicd        ``'median'`` uses numpy's linear percentile of the non-missing entries; ``'most_frequent'`` picks the",
+    'hdkxklzq        + 1) = 2.',
     "hdlgupvwRousseeuw's reweighting: the rows of `data`, the training data, whose `dist_` lies under the 97.5 percent",
     'hdnxn4or    detected_doublet_rate_ : scalar',
     'hdp36qihTurns samples into the sparse graph of the fitted samples within a radius of each, for an estimator that takes a',
@@ -8832,6 +8875,7 @@ _DOC_LINES = (
     'hhi3n4rp            norm weight, in_proj, conv weight, conv bias, x_proj, dt_proj weight, dt bias, A_log, D and out_proj;',
     "hhizbk7x        are taken in group order, and the options a group does not give are this optimizer's. A parameter in two",
     'hhkddyfk        reproducible sequence.',
+    "hhludk7m    torch.optim.lr_scheduler.PolynomialLR's closed form, computed on the host in float32.",
     'hhmxhsbw    _missing_features : array of shape [m]',
     'hhni674g        The most subsets: every subset is taken when there are at most this many, else this many random ones.',
     'hhqpim5s        coordinates that differ only below 2**-24 are equal float32 values, so past the first 2**24 points distinct',
@@ -9181,6 +9225,7 @@ _DOC_LINES = (
     'hyfjlrsb            * beta.',
     "hyh2djgb        pre-update gradient as one flat float32 vector ('full'). With devices, ids holds logical_shards * batch",
     'hyjbxsld        The last factor, in [0, 1].',
+    "hyjctghc        of each. With an array of user ids, one row per user: both of shape (len(userid), min(N, users)), a row's",
     'hyjrqs5s        Returns the new visible rows, a boolean array of shape (n_samples, n_features); give them to gibbs again to',
     'hykapsfy        updated at every point the solve evaluates. An object optimize.BFGS(...) or optimize.SR1(...) gives the',
     "hykzhhyu        SIGMA in NONMEM's order (from_nmtran only).",
@@ -9239,6 +9284,7 @@ _DOC_LINES = (
     "i374ikn7The final estimator's predict_proba on the kept columns of X. Needs an estimator that has predict_proba.",
     'i3ahto7i        Numeric mode; None uses the model\'s. One of: "fast", "identical". Kernels exist for: identical, fast; the',
     'i3aq4kpb    autoregressive : int or None, default=None',
+    "i3gldnqe    eps 1e-8 (PyTorch's defaults) on the epoch's loss. The metric is compared on the host.",
     'i3htmex7        classes : TEXT',
     'i3hy2vfd        CompoundKernel and for a kernel with no free hyperparameter. For example, (ConstantKernel(2.0) *',
     "i3iktl6f            The gate's layers.",
@@ -9285,6 +9331,7 @@ _DOC_LINES = (
     'i56cqssm    n_timesteps_ : scalar',
     'i5b3vilf        The scale of every element in the last training forward; None otherwise.',
     'i5brpumbx of shape (N, C, H * r, W * r) rearranged to (N, C * r^2, H, W), r = `downscale_factor`. Returns a new',
+    "i5drdk44    normalized values differ from scikit-learn's float64 ones in the last digits of a float32.",
     'i5dx7domHolt-Winters exponential smoothing for a batch of seasonal series.',
     'i5eegrxm        not changed.',
     "i5gkwcpn            The slope of the linear part, torch's 1/6 by default (ONNX's HardSigmoid: 0.2).",
@@ -9322,18 +9369,15 @@ _DOC_LINES = (
     "i7aet3im        (*args, **kwargs) are refused: the target is the sampler's model object. Raises ValueError when num_samples",
     'i7azov4m        Down-weighting of the early online iterations.',
     "i7ejduai        First moment (SGD's momentum buffer), flat over all parameters (read from the device when stale).",
-    'i7fdc5od    CausalLM.stream, stream_text and resume_generation.',
     "i7gyztlzTrain across processes: join a cross_vendor.Coordinator's group as a Worker owning these logical shards.",
     'i7jj4xc2Continue a text prompt: `text` is encoded with `tokenizer` as its encode does (with its template, a special',
     'i7k3gk5h    sigmaY : float, default=0.005',
     'i7lkqqnl    n_events_ : scalar',
     'i7m7nwm3    bos_ids : tuple, default=None',
-    'i7nlnnq7    time: pass a seed of your own for different draws. Successive draws from one RandomStream always differ. The',
     'i7ny3u6x        The cutoff on the normalized dispersion when ``n_top_genes`` is None.',
     'i7qaacct            The step; None is kernel_size.',
     'i7qvojrs        The degree of each training row in the affinity graph; empty when the fit keeps no prediction data',
     "i7twnlvp        The optimizer whose parameter groups' learning rates this schedule sets; it is kept alive while the schedule",
-    'i7usci6d    are opened on first use and closed by close().',
     'i7x66lzk    features_ : array of shape [m]',
     'i7xtki4i        norm : estimator or None, default=None',
     'ia3fneq3    q_sqrt_ : array of shape [m,m]',
@@ -9406,6 +9450,7 @@ _DOC_LINES = (
     'idjguv5n            Upper end.',
     'idkvppgi        their mutual reachability distance, sorted by distance with ties in row order. The distances are float32',
     'idme6czx            The number of positions to permute, at least 1.',
+    'idmumq7u        user outside the fitted users, and for a negative N.',
     'idnb23ah        survival : F64',
     'idp7xuj2Binarize labels in a one-vs-all fashion.',
     'idpphf6q        (n_queries, n_features) with the fitted width; filter is an optional bool array of one flag per indexed row,',
@@ -9460,6 +9505,7 @@ _DOC_LINES = (
     'ifjcyntg        n_splits : I64',
     "ifjejeug        An int a returns int64 indices; an array a returns its entries in a's own element type, as NumPy does",
     'ifk4lq2w    enable_statistics : bool, default=False',
+    'ifktzssd            Row of the item, or an array of item rows. It need not be an item of the fit where item_users has a row',
     'ifkuyk4c        device : bool, default=False',
     "ifkyrbsa            The outputs of the function's answer that are arrays of numbers, new tensors of this session: first",
     'ifmnvdi6        Seed of the N(0, 0.02**2) weight initialization. With None the layers of a program draw in turn from one',
@@ -9511,7 +9557,6 @@ _DOC_LINES = (
     'ihrwsig4    batch_size_ : scalar',
     'ihxooilb            Also readable by name (`result.smoothed_state_means`).',
     "ihyiuq3e        The coefficients along the refit's path, one column per entry of `alphas_`.",
-    'ihz5qqz4    into it at construction and at every `step()`.',
     "ihz63vzf        The wells of the 'point_log' drift term, one row (x, y, strength) each: the term is -strength log(distance",
     'ihzy3uzr    tol : float or None, default=0.001',
     "ii3tj5xc            the same counter repeats them. None takes the session's next draw: other masks at every call, the same",
@@ -9526,7 +9571,6 @@ _DOC_LINES = (
     "iiggsued        number and 'nearest') takes them from the model's input when the layer is added (an `input_shape` of four",
     'iikkq746        n_probes is not in [1, n_lists].',
     'iis3uulk            A state dict as state_dict returns it.',
-    'iitvjpb5        three quarters of its rows, drawn by random_state, which gives the scales, and scores the other quarter. One',
     'iiyfu3iy        Symmetric connectivity of every two groups joined by an edge, as a CSR graph (data, indices, indptr); the',
     'ij4qfaaz    G : array or None, default=None',
     "ij7yfdsg            The rows per minibatch, at least 1; with source, leave it at 32 or give the source's own batch size.",
@@ -9977,6 +10021,7 @@ _DOC_LINES = (
     'j4g3fqwb            The log-probabilities, a (T, N, C) float tensor: T steps, N sequences, C classes with blank among them.',
     'j4g5lakd    reg_alpha : float or None, default=None',
     "j4guiujy        the epoch's validation score instead, which the test compares. SGDClassifier, Perceptron and",
+    'j4h5a46y            The items that add the most, the largest first, (min(N, items),).',
     'j4juhyblGo back to the state before the first call. Returns the engine.',
     'j4kobwxr        "mutual_info_regression".',
     'j4krjuie        Weights per class; \'balanced\' weighs classes inversely to their frequency. One of: "balanced".',
@@ -10017,7 +10062,6 @@ _DOC_LINES = (
     'j5zwz34p    l1_ratio : float or list, default=0.5',
     'j64i3ohn        Number of folds per repeat, at least 2.',
     'j64qvjb7    is_causal : int or float or bool or str or None or tuple or list, default=False',
-    "j66siafc    own stream (Philox4x32-10), never NumPy's.",
     "j67kq4uf        Use Nesterov momentum with the 'sgd' solver.",
     'j6a5cktf    max_batch_size : int, default=4096',
     'j6djcin4    cofactor : float, default=5.0',
@@ -10057,6 +10101,7 @@ _DOC_LINES = (
     'jab3qnji    min_samples : int or float or None, default=None',
     'jabtk4xv        Passed to score_func. Kernels exist for: identical, fast; the loaded library runs one of them',
     'jabwyx4p        Sparsity penalty.',
+    "jad4ytds        conformalization row, or with conformity_score='residual_normalized' three quarters of them, whose residuals",
     "jad6d5vt        (n_queries + 1 values) and `indices`, where query i's rows are entries indptr[i] to indptr[i + 1], with",
     'jadk6ldk        The initial alpha (noise precision); None uses 1 / var(y).',
     'jaebco5x        shape; a text column is a list of str (copied once, whatever copy says), or its UTF-8 bytes with offsets',
@@ -10119,6 +10164,7 @@ _DOC_LINES = (
     'jd6eltlc        optional bool array of one flag per indexed row, and a row flagged False is never returned. Returns',
     'jdakwzzqThe smallest integer not below x, elementwise. Returns a new tensor.',
     'jdaoyjav        largest change falls below tol times the largest absolute observed value. y is ignored. Returns the',
+    "jdbeegviSobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol. They are answered on the host. The points",
     "jdggcvouFit the estimator as `fit` does and return the training rows' predictions from the same call.",
     'jdjhygs3    interaction_only : bool, default=False',
     'jdk5ia7q        The training loss after each iteration.',
@@ -10210,6 +10256,7 @@ _DOC_LINES = (
     "ji65vdi7        local moving (the value compared with the previous level's plus `threshold`, computed in float32) and the",
     'ji7o4m7p    n_rows_ : scalar',
     'ji7p6aje        the encoder.',
+    'jiamfsta        are wider where the model errs more; conformalize fits a LinearRegression to the logs of the residuals of a',
     "jiare6sg        default), for the l2 penalty: L-BFGS. 'newton-cg' and 'newton-cholesky', for the l2 penalty: Newton's",
     'jibuykae        (num_kernels, at most 11): the channels a kernel reads.',
     'jicbzz4l        time; pass a seed of your own for a different scrambling (an unscrambled sequence reads no seed). A numpy',
@@ -10255,6 +10302,7 @@ _DOC_LINES = (
     "jk7pj7ug        What the fit, `inertia_` and `score` add up for a row: with 'euclidean' and 'l2_expanded', which are the",
     'jkbbxeab        layer.',
     'jkbmmwnl            An optional bias tensor of this session, added to the result; None adds none.',
+    'jkfivzjeToken-by-token decoding on one Mamba2Block and one Mamba2State. Weights and state stay on the device between',
     'jkfjewdl        `reverse=True` runs backwards. Returns the output sequence and, with `return_state=True`, the final (h, c).',
     'jkh4ehdy    nbrs_ : scalar',
     'jkjmpgnhThe subset accuracy: the share of rows (weighted by sample_weight) whose every output is predicted right.',
@@ -10336,6 +10384,7 @@ _DOC_LINES = (
     'jp3cfiq4            Group labels for a splitter that reads them; ignored by any other cv. C: integer group ids, one per row.',
     'jpb4k42y        Leiden: cluster the weighted graph; False gives every edge weight 1.',
     'jpcrsv7b            Add a learned bias.',
+    'jpdkfasu        infinity behind them. Raises IndexError for an item outside the fitted ones.',
     'jpdza6ev        ceil_mode : bool, default=False',
     "jpefe5qn        matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1',",
     'jpf5sr6z        axis_size : int or None, default=None',
@@ -10416,7 +10465,6 @@ _DOC_LINES = (
     "jtljyyljThe model's layers in order, as a list with one tuple per layer: (name, arg0, arg1, float_arg) or (name,",
     'jtmlhfi6        Coefficients: shape (n_features,) for two classes, (n_classes, n_features) for more.',
     'jtobtkdd        Number of combinations to try.',
-    'jtovid5z    distribution, not in value.',
     'jtpl4z6sThe header record of the tensor `name` as a TensorInfo: its dtype, shape and byte range, without reading its',
     'jtt5hnog            float32[n_total]: the gradient to add.',
     'jtvahhqiThe natural logarithm of predict_proba(X), float64 of the same shape; -inf where a probability is exactly 0.',
@@ -10546,7 +10594,6 @@ _DOC_LINES = (
     'k2suyouj        The safetensors dtype spelling.',
     "k2tof2qx        output : int or float or bool or str or None or tuple or list, default='sequence'",
     'k2tz3d7i    encodings_ : list of arrays',
-    'k2x2mryiKV cache of a TransformerBlock, owned by the caller.',
     'k2xdsykq    split_sign : bool, default=False',
     "k2y3rgzs        Seed for the row and feature draws and the members' seeds. None means seed 0, so repeated fits are the same.",
     'k32uvc4r        array of shape [n,q]',
@@ -10564,8 +10611,8 @@ _DOC_LINES = (
     'k3m6agpc        Variance explained by each component.',
     "k3pdamrf        stream is Mojolearn's own, the same values on the CPU and every GPU for one seed; it does not reproduce",
     "k3t4qqpe            Put with a '.' in front of every name.",
+    "k3tls5mu    hashed on the host. Columns and signs are scikit-learn's exactly (MurmurHash3 of each token's UTF-8 bytes, seed",
     "k3ugsqskInverse vector spherical harmonic transform to real tangent fields, as torch-harmonics' InverseRealVectorSHT.",
-    'k3umdlih    backward, one call each.',
     "k3vw4inl        With 'average_power': True or None take the log of the band power, False standardizes it by `mean_` and",
     'k3yenlx2    max_iter : int, default=1000',
     'k42jpgtp            The mean of each state given every observation; one row per (filter, step).',
@@ -10643,6 +10690,7 @@ _DOC_LINES = (
     'k7sldfa5            The output size: an integer or (depth, height, width).',
     "k7tktgcu            'widen' (float32) or 'bits' (bfloat16's uint16 bits, dtype BF16); refused otherwise in the reader's",
     "k7tlndtg        profile is not the model's. Returns None.",
+    'k7vkixrl    own copy on the device.',
     "k7w2du26            key['p'] (the float32 probability widened).",
     'k7xhgcuh        weight_recopies : I64',
     'ka2pbrep        The spacing between window taps as the pair (1, spacing).',
@@ -10673,6 +10721,7 @@ _DOC_LINES = (
     'kbqfbkaj        body : estimator',
     'kbre6lop        with `vmap` for per-unit gradients, and differentiated again. Served for programs written from add, sub,',
     'kbrrz4cf        gen_min_span_tree=True; raises ValueError otherwise.',
+    'kbxzpspqToken-by-token decoding on one Mamba1Block and one Mamba1State. Weights and state stay on the device between',
     'kc2agf6l            their scores. Given with y_val; early_stopping=False with them raises ValueError.',
     'kc2reffo        Log partial likelihood with every coefficient zero.',
     'kc2y7k7u        unchanged one warns and fits no tree, as in scikit-learn; a refit on data with another number of features,',
@@ -10687,7 +10736,6 @@ _DOC_LINES = (
     'kcgcc7q5Non-negative matrix factorization ``X ~ W @ H``.',
     "kciioedi        True: the final fit takes the data as centred (`location_` is zero). The splits' covariances are always",
     'kcju7zzb        params and dep_params, then dep_params minus its estimate from the residuals at params. All zeros at an',
-    'kckonnufToken-by-token decoding on one Mamba2Block and one Mamba2State.',
     'kclhxvl4Ordinary least squares linear regression.',
     'kcobrpkm    X_transformed_fit_ : array of shape [n,c]',
     'kcpy24xn    Q1 : scalar',
@@ -10702,7 +10750,6 @@ _DOC_LINES = (
     'kd3r47k4        The final perplexity score on the training set.',
     'kd5dkcjr        sparse=True, else the dense array.',
     'kd6eu3ji    lin__grad_weight_ : array of shape [d,d]',
-    "kd7fs4fb    2**-24 that stay in their interval. The orders and the places are drawn from Mojolearn's own stream: one rng",
     'kd7i437a    min_cluster_size : int, default=5',
     "kda2pjpv        The kernel coefficient the fit used (gamma='scale' and 'auto' resolved).",
     'kdbx2s6n            Must be False: the model itself is returned. Load its `state_dict()` into another model for a copy.',
@@ -10712,11 +10759,11 @@ _DOC_LINES = (
     'kdgn6enh    lbfgs_memory : int, default=5',
     'kdgodyzsCopy this program into native workers with sharded optimizer state; keep logical_shards unchanged when',
     'kdjlooig        bias2 : int',
-    'kdolghje    neighbor graph.',
     'kdsywjxk        a fit that reaches it warns.',
     "kdz6e4hs            True: keep the next forward's graph for every later forward; False: use the edges each forward is given.",
     'ke2ubh5x        The prior of the document-topic distribution used.',
     "ke35z46j2-D average pooling layer, as PyTorch's nn.AvgPool2d.",
+    'ke3eavuv    tensors are read on the host.',
     "ke3rpqbo        random_strength=1 for CatBoost's default there. L2 and NewtonL2 add none, and refuse a value above 0.",
     'ke6qu5hc            Positions removed at both ends of the output.',
     "keawgz2u        A leaf with fewer than this many rows is not split, as CatBoost's parameter reference states it (LightGBM's",
@@ -10738,6 +10785,7 @@ _DOC_LINES = (
     'kes24h2w        Akaike information criterion.',
     'kesks3dl            The names of the inputs and parameters whose gradient is asked: the names the model declares for its',
     'kevzrateAppend an adaptive 1-D max pool to the fixed output length `output_size`. Returns the model.',
+    'kezkebwk    which is its own nearest neighbor among the training samples. The fitted samples are held on the host, one copy',
     'kf2xd5sjSave the complete program and its training state to `path`, for `Session.load_distributed` or',
     'kf2y7fx3        Random offsets.',
     'kf3fnkcl        Step size; \'auto\' uses max(n_samples / early_exaggeration / 4, 50). One of: "auto".',
@@ -11026,7 +11074,6 @@ _DOC_LINES = (
     'krvbe7xg        values: a model whose precision factors are tied, diagonal or spherical draws as the full model with the',
     'krvz7qdb        The robust location.',
     "krxcumd3        is float32, else float64; a sparse CSR matrix of that shape when a transformer's output is one",
-    "kryxnaui    lr, as torch.optim.lr_scheduler.CosineAnnealingLR's closed form (float32).",
     'krz4jpji        checkpoint : dict of arrays',
     'krzkfrdt        LinearRegression only).',
     'ks34wtgh        admissible model is fitted and the one with the smallest corrected Akaike criterion (AICc) kept, the earlier',
@@ -11063,6 +11110,7 @@ _DOC_LINES = (
     'kttbv3ou        and `groups` as torch.nn.functional.conv3d. Returns a new tensor.',
     "ktwdbus4        The noise's factor: 1 samples the target, 0 is gradient ascent on it.",
     "ktx3reaa        'kd_tree' and 'ball_tree' build that tree over the rows (with `leaf_size`) and take them from one",
+    'ktzl6z2l    optimizer steps, as torch.optim.lr_scheduler.CyclicLR (computed on the host in float32), with cycle_momentum',
     'ku2tfdmo        Intercepts (zeros when ``trend="n"``).',
     'ku34yk7g        target : int',
     'ku5nmpcu        which : int, default=2',
@@ -11186,6 +11234,7 @@ _DOC_LINES = (
     'kzotukdc        A scorer name from get_scorer_names, several names (a multi-metric search; C: one text, the names joined by',
     'kzpslnur        coefficients, until the norm of the estimating function is below `ctol`. Returns the fitted model, whose',
     'kzqtpzyx    initf : str or None, default=None',
+    'kzqwgdcr    Arrays given to `run` are read on the host, one copy each to the device, and its outputs come back.',
     'kzvocwuz            axis).',
     'kzwfxi4l        Eigenvectors of the centered kernel matrix.',
     'kzxx2aey        The rows of the support (a mask: True in, False out).',
@@ -11206,7 +11255,6 @@ _DOC_LINES = (
     'l2msaxv6        "precomputed".',
     'l2ntllu2Mini-batch k-means clustering.',
     "l2nv2x7w        schedule's. Returns None.",
-    "l2ocrq7s    the sequence's word truncated to 24 bits (float32's precision) times 2**-24, exact, so the first 2**24 points",
     'l2qg37ax        path and the final fit.',
     'l2r247ld        shape (n_samples,), the component each row came from. With no seed (`random_state` None) the draws are the',
     "l2rqfphh            A state from state_dict: a dict with the integers 'seed', 'stream' and 'counter', or the three int64",
@@ -11519,6 +11567,7 @@ _DOC_LINES = (
     'lihjq5ok        nothing.',
     'liipkl6u        Two integers about the last fit: how many blocks of rows one step handed the next in host memory although',
     'liivakdh        a ``fit``, and ``fit`` reads no ``y`` and fits nothing. NotFittedError when the estimator is not fitted.',
+    'lijsnyynKV cache of a TransformerBlock, owned by the caller. Its arrays are held on the host; a decode session keeps its',
     'likc2pgy        final_state : I64',
     'likmshxm        low_memory : bool, default=False',
     "lilhvijl        ``torch.optim.SGD``'s Nesterov momentum, for ``optimizer='sgd'``.",
@@ -11620,7 +11669,6 @@ _DOC_LINES = (
     'loff4jjx    item_factors : array of shape [d,f]',
     "lofxhkhv            The state in torch's layout: 'state' maps each parameter's index to its step and buffer handles (and",
     'loh4ntuj        set_params(n_clusters=...). Returns the estimator.',
-    'loiezlpe    Session.load_distributed.',
     "lojihdur        Correct clusters with the predecessors of the ordering ('xi' extraction).",
     "loln5swh            ypoints[i])), or 'masked': the grid without the cells `mask` leaves out.",
     "lomgzc4e        to at least 0.01 and rescales its diagonal to 1; 'nearest' finds the nearest correlation matrix with such",
@@ -11658,6 +11706,7 @@ _DOC_LINES = (
     'lq2ptth7        SAEM: step size exponent of the exploratory iterations.',
     'lq63da6v            Survival probability at each time (X holds the times, one column).',
     "lq734xypExtra-trees regressor with scikit-learn's defaults.",
+    'lqa6s7v4    text is read on the host.',
     "lqbn6ju4        lifelines' summary columns, one row per parameter.",
     'lqdslmtu    covariate_bounds : array or None, default=None',
     'lqdyvq4v    penalty_normalized : bool, default=True',
@@ -11695,6 +11744,7 @@ _DOC_LINES = (
     'lscenbwn        concentration : int',
     "lsdh37zc            consecutive operations keeps about every k-th activation, k the square root of the run's length rounded",
     "lsfodgph        chosen one fitted with trend on all of them. The model answers VARResults' attributes (params, coefs,",
+    'lsgvhnzq        user_items : array',
     'lshbka2g        intercept less; it must then be above 0. With any other solver it has no effect, as in scikit-learn.',
     "lsiiurbk            The draws, float32 in size's shape.",
     'lsjmmusd        Standard errors (from the covariance chosen by cov_type).',
@@ -11741,6 +11791,7 @@ _DOC_LINES = (
     "luuyno7e            Each name's byte count.",
     'lv5jrlz7    inputs : tuple, default=None',
     'lv6tzv74            (CD, 4), CD = d_inner + 256',
+    'lvbrwijq    library adds them on its device.',
     'lvbxfntv        approx_contribs : bool, default=False',
     'lvbzulks            other.',
     "lvezbuus    ('rel', 'abs'), cooldown, min_lr and eps. Sequential.configure trains with mode 'min', threshold_mode 'rel' and",
@@ -11850,6 +11901,7 @@ _DOC_LINES = (
     'm23tvozm        True.',
     "m24bn3tu    dispersion : str, default='gene'",
     'm27beawd        num_draws is num_samples // thinning. Raises RuntimeError before run.',
+    'm2faejap    matrices). The arrays given are held on the host, one copy of each tensor when the model is made, and copied to',
     "m2hvgy2k        file atomically; LanguageModelTrainer.from_checkpoint_binary reads it back. Returns the file's SHA-256 as a",
     'm2j7ojaa        fits one per pair of classes on the rows of those two classes and predicts the class with the most votes,',
     'm2kfowkf            ``simulations`` simulated paths from the end of the fitted series. ``"bootstrap"``: the same with',
@@ -12034,7 +12086,6 @@ _DOC_LINES = (
     "mefcl3hq        A RandomStream of the fit's seed (random_state, 0 when it is None), at its start. scikit-learn's is the",
     "meh6v2wt        arithmetic_profile ('' clears it); a value left as None is unchanged. A later forward refuses a layer whose",
     'mej7x3pr        The port run listened on (-1 before run).',
-    'mejhktl7    explicitly).',
     'melccokw            A Program of this session that computes the validation loss on the validation arrays; None uses this',
     'mem3fx5y    n_iter_assign_ : scalar',
     'meogovpl        classes : array-like of shape (n_classes,), default=None',
@@ -12149,7 +12200,6 @@ _DOC_LINES = (
     "mjjm2bab        has two columns: the change of that component's iteration and the component's index. None when",
     "mjkpsfr4The inverse of a Jacobian approximation (a specification), SciPy's InverseJacobian(jacobian): the preconditioner",
     'mjkwo6gg        its consistency factor), `precision_`, `support_` and `dist_` from them; `fit` has made this step already,',
-    "mjo3aq3s    drawn from Mojolearn's own stream (SciPy draws random digit permutations): the scrambled points are comparable",
     "mjubxt75            The running statistics' update weight in [0, 1]: running = (1 - bn_momentum) * running + bn_momentum *",
     "mjvumbtt        adagrad: the group's lr_decay.",
     'mjvzn2nm        The regressor. None uses LinearRegression(). With prefit=True it must already be fitted.',
@@ -12211,6 +12261,7 @@ _DOC_LINES = (
     "mmy3akdi        the value the stopping test compares) and the start's index. `stress_` is the best start's final stress,",
     'mn6bguor        Share of the penalty that is the L1 term; 0 is ridge.',
     'mn6zyfyn        tuple (effect, lower, upper)',
+    'mn7pfpcr    time: pass a seed of your own for different draws. Successive draws from one RandomStream always differ. A GPU',
     'mnc4xn3fClassifier that votes among the k nearest training points.',
     'mndglskr            Keep the smoothed state disturbances (smoothed_state_disturbance).',
     "mne5qigi        Each node's leaf values, nodes x outputs (float32).",
@@ -12227,6 +12278,7 @@ _DOC_LINES = (
     'mnvt6uyg        The epoch, step, seed, logical shard count and next batch row.',
     "mnwqwlz2        Value used by ``strategy='constant'``; None means 0.",
     'mnyaksk6        label y, and add up to it less the mean loss of the background rows at that label.',
+    'mo2lav2g    CausalLM.stream, stream_text and resume_generation. Each token read is a number on the host.',
     'mo3drp4h    epsilon : float, default=0.1',
     'mo4gef3oMulti-task lasso: a linear model of several targets fitted together with the penalty alpha * (the sum over',
     'mo6fc7md        for drain_events, appended to log_path when given, checked against expected_commits when given, and a',
@@ -12278,6 +12330,7 @@ _DOC_LINES = (
     'mqayogyo        (n_series, nobs) for several; 0 in the diffuse burn-in steps and at a missing observation, so the terms sum',
     'mqetwgc5    data_schedule : scalar',
     'mqeylae5        order; load_state_dict takes the same dict back.',
+    "mqf53msr    scrambled points are SciPy's in distribution, not in value.",
     "mqgt26uu        X and returns its one effect, intercept_ or a model_final's one prediction. T0 and T1 are two of the",
     'mqj76wwb        alpha : int or float or bool or str or None or tuple or list, default=1.0',
     'mqkxtqw7        Evidence lower bound at the end of the fit.',
@@ -12408,6 +12461,7 @@ _DOC_LINES = (
     "mxwkx7xo        one-dimensional, a cov that is not square or not of mean's length, and LinAlgError for a cov that is not",
     'mxxiivqb        input_grad : bool, default=False',
     'mxz2p53m        Seed for the random order, the feature draws and the posterior samples. None uses seed 0. Also takes a',
+    'mxzfzbzg    of a tensor a fit, and the graph is written there.',
     'mxzj3rpe    outputs_2d_ : scalar',
     'mxzzh2z3        The ci_labels passed to fit.',
     "my2u6gnk        'int4', 'mxfp8' and 'mxfp4', whose gradients are too coarse for it (ValueError); with 'bfloat16', 'float16',",
@@ -12447,6 +12501,7 @@ _DOC_LINES = (
     'mzrlaiki        is a specification for Sequential.configure, whose model supplies them.',
     'mzt2sjku            None chooses it.',
     'mzv5iefd        The new y must have the same distinct event times. False grows a new forest at every fit.',
+    'mzvmddsw        user_weights : None, default=None',
     'mzw5yvkp        with positive=True, as scikit-learn.',
     'mzzugfbh        "centroid", "medoid", "both".',
     'n23alcbg        clip_grad_norm : float or None, default=None',
@@ -12555,7 +12610,6 @@ _DOC_LINES = (
     'n6luilog    nearest neighbors tend to share its class. Use it before a nearest-neighbor classifier, or with few components',
     'n6macyo5            The decoded bytes.',
     "n6mxtotr        Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. After a fit with",
-    'n6nshq4v    Sequential.configure trains with it once per epoch.',
     'n6ogzpem        Vocabulary size.',
     'n6olf5ms    reconstruction_error_ : scalar',
     "n6p4n4lu        One of 'linear', 'poly', 'rbf', 'sigmoid', 'laplacian', 'cosine', 'chi2', 'additive_chi2' or 'precomputed'.",
@@ -12706,7 +12760,6 @@ _DOC_LINES = (
     "ng2ofox2    nonlinearity : str, default='tanh'",
     'ng2sjvztGive a trainer made with named parameters its tensors, once, before any other call: one float32 array per',
     'ng2vn2bj        the categories of its feature or the value tuples of its feature combination in the training rows, so a',
-    'ng3gurq3    counts are float64, the same on the CPU and on every GPU for one rng. Example: MultinomialQMC(pvals=[0.2, 0.4,',
     "ng3jdkosThe final estimator's decision_function on the kept columns of X. Needs an estimator that has",
     'ng6yoaw7        of its own neighbors. Raises before fit and for a radius that is not positive and finite.',
     'ng7fofvm        NotImplementedError), n_node_samples and weighted_n_node_samples, then node_count and max_depth.',
@@ -12922,6 +12975,7 @@ _DOC_LINES = (
     'npls2s72        L2 regularization of the factors.',
     "npmi2tme            One float32 gradient per parameter, in the parameters' order and shapes.",
     'npoghgu5The `n_neighbors` nearest training rows of each row of `X` as a sparse matrix of shape (n_queries,',
+    'nptnkyeq        quarter of its rows, drawn by random_state, which gives the scales, and scores the other three quarters. One',
     'npxmvkha        same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit',
     'npzakaai        index pairs.',
     'npzrkkuu        The inequalities, 1 or more.',
@@ -13108,6 +13162,7 @@ _DOC_LINES = (
     "nyyvkm3l            'raw.varm'.",
     "nyz2uq4k        owner (the device index, then the owner's record words) and fields names the columns (in Python, a list of",
     'nyzno4i3        them to the child with more training rows.',
+    'nz55ovd5            What each adds, in the shape of ids.',
     'nz7zkl4c        `batch_size` (shuffled each epoch unless `shuffle=False`), seeded by `seed`; or stream the batches from a',
     "nza56sew            With output_scores=True: (n, B, V), each generated token's prediction scores: the logits, or what",
     'nzaup5ra        Size of each test set; must be less than the number of rows.',
@@ -13231,7 +13286,6 @@ _DOC_LINES = (
     'o6jr3gz5            The size of one embedding vector.',
     'o6nkwoyf        The round each training row was labelled in: 0 for a row labelled in y, -1 for a row never labelled.',
     'o6pgxayq    coef_ : array of shape [m,d]',
-    "o6twknqy        `kernel_size`, `stride`, `padding` (integers, triples, 'valid' or 'same'), `dilation`, `groups` and an",
     "o6voaxe2            The node's new coefficients, in the node's shape.",
     'o6vurrt2        "classification_report", "cohen_kappa_score", "completeness_score", "confusion_matrix",',
     'o6xtvkss        differenced series, for an exog whose rows do not match y, and for one with a column of a single repeated',
@@ -13411,7 +13465,6 @@ _DOC_LINES = (
     'ohlvwnpvKalman filter and Rauch-Tung-Striebel smoother for a linear-Gaussian state-space model.',
     "ohosjj3g            Keep the reduced axis with length 1; None and False, the default as torch's, drop it.",
     'ohqg6gxj            `arrays`, named here by its place. None when no argument is given by position.',
-    'ohrn6vtf    longer), as torch.optim.lr_scheduler.CosineAnnealingWarmRestarts at whole epochs (float32).',
     'ohrsxdz4    anisotropy_scaling_z : float, default=1.0',
     'ohtk5slu        the place of the leaf in get_leaf_values, after the leaves of the trees before it. For a model of numeric',
     'ohtp5jxc        tuple (ids, counts)',
@@ -13488,7 +13541,6 @@ _DOC_LINES = (
     'ol6bskjn    min_categories : int or float or list or array or None, default=None',
     'ol6froh2        The chained setting the worker was made with.',
     'olb34oza        Minimum fraction of the total sample weight (of all rows when no sample_weight is given) required in each',
-    "olbhdctq    eps 1e-8 (PyTorch's defaults) on the epoch's loss.",
     'olblw2y7    key_padding_mask : int or float or bool or str or None or tuple or list, default=False',
     'olbobwcy    dual_gap_ : scalar',
     'olclnuyz        Numeric mode for this estimator. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded',
@@ -13544,6 +13596,7 @@ _DOC_LINES = (
     "onq2akpo            'csc_matrix', 'categorical', 'nullable-integer', 'nullable-boolean', 'nullable-string-array' or, in uns,",
     'onqtrwal        list of them. For the first two a lag is the value of y that many steps back; for the last two it is the',
     'onre6jwp            cached position.',
+    'onri2gok    are held on the host, one copy of each tensor when the model is made, and copied to the device for a fit.',
     'onuif5gm    converted once. A float16 or bfloat16 parameter is stepped as PyTorch steps it: its gradient and state have its',
     "onv2wkzs        The metric of the held-out queries of a ranking loss, written as CatBoost writes it: 'PFound', or",
     'onwfgkr3            The parameters the Hessian is taken over together, one or a list.',
@@ -13637,6 +13690,7 @@ _DOC_LINES = (
     'orenspxnThe fitted model as a dict: every parameter (a copy), n_genes, n_batch, n_labels, n_epochs, the loss curve,',
     'orfylrio    resolution_parameter : float or int or None, default=1',
     'orho3jpy        split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on',
+    'ori2c75tBIRCH clustering: rows gathered into subclusters by a clustering feature tree, the subclusters then grouped. The',
     'orjbrw3fPut the kept columns of X (n_samples, n_features_) back in their places among the n_features_in_ columns,',
     'orlxdwm2Project X, and y when it is given, onto the weights: float32 scores of shape (n_samples, n_components), one',
     'ornwujui        fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and',
@@ -13750,7 +13804,6 @@ _DOC_LINES = (
     'oxs5ufnj        count_include_pad : bool, default=True',
     'oxsjqbde        "rbconfiguration", "modularityvertexpartition", "cpmvertexpartition", "rbervertexpartition", "rber",',
     "oxszkjad            arrays; the first one's length is d_model.",
-    'oxuqjyod    each restarted at its epoch 0 at its milestone.',
     'oxvtz7jt        `cut_distance` share a cluster. An int32 array with one label per row the fit saw, -1 for the points of a',
     'oxy3dcre    weight : bool, default=False',
     'oy2hrupa        tuple (x, norm.weight, in_proj.weight, conv1d.weight, conv1d.bias, x_proj.weight, dt_proj.weight, dt_proj.bias, A_log, D, out_proj.weight)',
@@ -13902,6 +13955,7 @@ _DOC_LINES = (
     "p6t4ei2mTake one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update",
     'p6tulnwx            on, the shape, type and bytes of its value, what it reads back to the host, and which optimization pass',
     'p6wiqmzv        without looking whether others are nearer than the radius; here every point keeps the distance.',
+    "p6xq7rt7    bits. The scrambling (a linear matrix scramble and a digital shift) is drawn from Mojolearn's own stream: the",
     "p6xxzk2n        'focei', 'foce', 'fo', 'laplace' or 'saem'.",
     'p6ywzpj3        before fit and ValueError when X is missing for a learner fitted with X, given to one fitted without it, or',
     'p725xlqo        `param_groups[g][name] = value`).',
@@ -13975,7 +14029,6 @@ _DOC_LINES = (
     "pcnz2oyo    batch_size : int or str or None, default='auto'",
     'pcnzdnqw        AdamW epsilon (> 0).',
     "pcohn56a        Zeros added on each side: an integer, 'valid' (none) or 'same' (stride 1; the output keeps the input's size;",
-    'pcqn23g3One .safetensors file: names(), info(name), read(name); its header is read and checked when it is opened.',
     'pcqvk6xr        Number of outputs (classes for a multiclass model, else 1).',
     'pcrc4zraGo back to the first point of the sequence. Returns the engine.',
     'pcrgfhtm            results, the others tensors saved for backward.',
@@ -14250,6 +14303,7 @@ _DOC_LINES = (
     'ppttmw2o        (0 the pairwise distances, 2 a KD tree, 3 a ball tree); for a tree, 1 when every row was read and 0 when the',
     'pptuz6jx        trees.',
     'pptwum3z    design_re_ : array of shape [n,q]',
+    'ppup4a7f        tuple (total_score, ids, contributions)',
     'ppuygw3h        Number of columns seen in fit.',
     'ppz3dsa4    dense_output : bool, default=False',
     "pq2cj3wd            Added to the mean square; positive. None is float32's machine epsilon, 2**-23.",
@@ -14396,6 +14450,7 @@ _DOC_LINES = (
     'px6hozti            The state size.',
     'px6xngf5        Example: `per_unit = program.vmap(in_axes=[0, None], axis_size=1000)` maps the first input over 1000 units',
     "pxbqmdsf        level: the forecasts predict(h) returns and, about each, a normal quantile of the forecast error's standard",
+    "pxhmmcrlAn item's factors made from the fitted users' and the item's interactions, recalculate_user with the sides",
     'pxiqqznj        after another on the device whatever its value.',
     'pxizazz7            took) and sync_calls.',
     "pxqz2ve5        (the output's shape, then the input's), by reverse mode (as jax.jacrev): the pullback mapped over the basis",
@@ -14477,6 +14532,7 @@ _DOC_LINES = (
     'q3mwanya        grad_scaler : estimator or None, default=None',
     "q3nbrjio        The column scales of the training y (scikit-learn's private _y_std).",
     'q3ncqzzh            The pending value (pending_v) of the last token, float32, batch x heads x 64 values.',
+    'q3peauadThe `N` users most similar to user `userid` by cosine similarity of their factors, most similar first, never',
     'q3qnbjx5        ParticleHistory.B after compute_trajectory): B_[f * T + t, j] is the particle of step t that final particle',
     'q3rkurd6            The tensor: float32 for F32, F16 and BF16 (widened exactly), int32 / int64 as stored, or BF16 bits with',
     "q3ubxoke            The kriged estimates: (len(ypoints), len(xpoints)) for 'grid', one per point for 'points'.",
@@ -14537,6 +14593,7 @@ _DOC_LINES = (
     "q6guzhcv        the sampling options, the decode state of every layer, the bytes of a text stream's unfinished character,",
     "q6jxhq7e        The type of the values `transform` returns: 'float32', 'float64', 'int32' or 'int64'. None is float32",
     "q6k4lkei        (len(ypoints), len(xpoints)); with style 'points' they are the pairs (xpoints[i], ypoints[i]), one result",
+    'q6kyy3eyGeneralized linear mixed model for binary and count data, fitted by the Laplace approximation. The arrays given',
     'q6n5okzb        exact solution; its size says how far the fit stopped from one. Available when score_jacobian is.',
     "q6niqu6z    alpha_H : float or str, default='same'",
     'q6nskltn        Subjects in the fit.',
@@ -14605,16 +14662,19 @@ _DOC_LINES = (
     "qc5dofcw        ascending; the candidates in the order they were tried; the series of a group ascending). Each series'",
     'qc6i3trx        dtype, or sparse CSR, CSC or COO), with optional per-cell `batch` codes and `labels` codes 0, 1, ... (labels',
     'qc7avwil        its influence-function standard error, p-value and level 1 - alpha interval. Returns the estimator. Raises',
+    'qcbk3s2dA Hugging Face config.json as a read-only mapping: model_type, get, keys, to_dict, the path it came from. Its',
     "qcbmlovj        state's value). Raises an error when an array is missing or of another shape, or when the layers were",
     'qccmjoq5    kalman_gain : array of shape [r,o]',
     'qcd5cyi3    xdim : int, default=10',
     'qcdvruji        n_classes), columns in the order of `classes_`. Raises for a model fitted with a loss other than',
     "qce4hyql        nsamples : int or str, default='auto'",
+    'qcecml35    points of a low-discrepancy engine, each mapped to a normal vector. They are answered on the host. The samples',
     'qcf2fsar    cov_params_default : array of shape [k,k]',
     'qcfmblj6        stops there). \'auto\' is \'identity\' for a power of 0 or below and \'log\' above. One of: "auto", "identity",',
     'qcknrdji    n_clusters_ : scalar',
     'qcl77jmg        columns, in order, as an array of str.',
     'qcljq2gr            name asked: of, shape, status and, where the gradient ends at an operation, node, op, argument,',
+    'qco6lwmj        bias and a `padding_mode`. Returns the model.',
     "qcpidfg2        `kernel_size` (PyTorch's LazyConv2d: the input channels are taken from the previous layer), moved by",
     'qcpv7px4        from with its default seed (seed=0; a fit given another seed starts from its own draw, where PyTorch draws',
     'qcqixcmv        Observation noise variance.',
@@ -14641,6 +14701,7 @@ _DOC_LINES = (
     'qdjgnnhq        Returns a float32 array of shape (n_samples, n_features). random_state seeds the draws; with no seed the',
     'qdjjulaa        The residual variance.',
     'qdkupyzu            growth_interval and enabled are read here): scale the loss and skip steps with non-finite gradients',
+    "qdlgzd36    max_momentum and base_momentum. base_lr None: the optimizer's lr.",
     "qdluat2p        The variances (``'seurat_v3'``).",
     "qdm5kxns    with Breslow's baseline or a spline or piecewise constant one.",
     'qdmml5wq    the channels the previous layer gives.',
@@ -14757,6 +14818,7 @@ _DOC_LINES = (
     'qircuk44        n_kv_heads : int or float or bool or str or None or tuple or list, default=None',
     'qirlsghf        squared : bool, default=True',
     'qivembfoNu-support vector classification: SVC with nu, a bound on the fraction of margin errors, in the place of C.',
+    'qj2vg2bi    0); the row norm is computed in float32 in a fixed order, so every device returns the same bits and the',
     'qj4ncnaix with a new size-1 axis inserted at `axis`. Returns a new tensor.',
     'qj6anx6b        The innovation of each step of the filter at the fitted variances, the observation minus its one-step-ahead',
     "qj6oy64cRelease the program's workers and device memory.",
@@ -14965,7 +15027,6 @@ _DOC_LINES = (
     'qssnzp4eOrdered-boosting RMSE regressor with an explicit row permutation.',
     'qsvgi7z5        approx_contribs=True); with pred_interactions the SHAP interaction values (of a tree model; a linear booster',
     "qsxlhxt6            Each expert's hidden width.",
-    'qsz7376d    0.4], n_trials=10).random(4).',
     'qt3nk55p        The sparse components.',
     'qt6prkkc        0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also',
     'qt6zrrlv        ValueError when data does not have k_dim columns, or for an Archimedean copula whose k_dim is not 2.',
@@ -15288,7 +15349,6 @@ _DOC_LINES = (
     'rcnkvao7        affine : int or float or bool or str or None or tuple or list, default=True',
     'rcnn2gf2            None starts from the intercept at the weighted mean log duration. With covariates of the ancillary',
     'rcp7jxpo        values the weights). `directed` says whether `A` is a directed graph; by default it is when it is not',
-    'rcpfmvjp    update.',
     'rcpma7ms    estimator_errors_ : array of shape [k]',
     'rcq2w2f5        Floats in the registry.',
     'rcrlvcz6        get_feature_names_out in turn, as an array of str. Raises before fit and when a step cannot name its',
@@ -15316,7 +15376,6 @@ _DOC_LINES = (
     "rdqscmjr    cov_est : str, default='concat'",
     'rdrmgdae        y : iterable of iterables',
     'rdrojrt6        umap-learn uses 1 (and warns only when n_neighbors is above 2). A fit of one row returns a zero embedding',
-    'rds7xhsm    length + b * length) % (hi - lo - length - 1) of the training range [lo, hi).',
     'rdt52jyu    buffer_sig : array of shape [n]',
     'rdtqlhmy        n_eq : int or float or bool or str or None or tuple or list, default=0',
     'rduq26uv            missing step (any NaN) is not used by the filter: its innovation is NaN where the observation is.',
@@ -15363,6 +15422,7 @@ _DOC_LINES = (
     'rfkqwk5g    min_samples_leaf : int, default=20',
     "rfmsea6i            This worker's name; None: the host name.",
     'rfpaosqt            Also readable by name (`result.seed`).',
+    "rfqhz57k    steps; a call's input is read on the host and its output returned there, one copy each way however many tokens",
     "rfsj7zq6        Seed for algorithm='randomized' and for the start vector of 'arpack'. None (the default) is the fixed seed",
     'rfxy74cq        neighbors.',
     'rfy7rkk5        compares at every mini-batch step in `history_`. With False (the default) nothing is kept and the fit does',
@@ -15497,7 +15557,6 @@ _DOC_LINES = (
     'rmipvdbx        dt_bias : F32',
     'rmjsdonb        Whether the cycle has its own noise.',
     'rmls4dns    alpha_used_ : scalar',
-    'rmnqr5cvDecode session on one TransformerBlock and one TransformerState.',
     'rmou57ip            axis); any other word raises.',
     'rmqaep4k        patterns are the same for the two words, because the generalized eigenvectors do not depend on the scale of',
     'rmqntdv2        Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel.',
@@ -15512,7 +15571,6 @@ _DOC_LINES = (
     'rn7valzj        it is one value per row, positive for classes_[1]; with more classes it has one column per class in the',
     'rnay5soy            In (0, 1]. Sampling draws from the tokens whose surprise is nearest the entropy, the fewest whose',
     'rnb6vexa        Maximum number of levels (a positive integer); None means no limit.',
-    'rnbmgm3sToken-by-token decoding on one Mamba1Block and one Mamba1State.',
     'rnc7ctg6        Fraction or number of rows in the training set. None means the complement of test_size.',
     'rnc7xfn2        The coefficients of the refit, shape (n_features,).',
     'rnd6kp2f        v_proj.bias : F32',
@@ -15520,7 +15578,6 @@ _DOC_LINES = (
     'rnfaguoh            The axis to work along (negative counts from the end). Required (here or as axis).',
     "rnfspv3a            LinearRegressionModel's noise standard deviation.",
     'rnlrplgv    eps : float, default=0.1',
-    'rnmyrb4w    Made by Program.partition or Session.load_partitioned.',
     'rnnhotxv            The arrays by name (parameters).',
     'rnnp7mqq    keep_feasible : bool or array or list or None, default=None',
     'rnnwsj32        The fraction of the features drawn anew, without replacement, at each split selection, among the features',
@@ -15537,7 +15594,6 @@ _DOC_LINES = (
     'roave2aa            The cause to estimate; it must be one of the codes in event_observed.',
     'roc7su4j        partial_hazard : F64',
     "rohvpanj        Must be False: `neighbors='ivf'` asks for the approximate search.",
-    'rokuref5Recurrent state of a Mamba3Block, owned by the caller.',
     'rop5dhm3        Models of the imputed effects: any regressor for every arm, or a list of them, one for each treatment, the',
     "rovwfso5        'minkowski', 'chebyshev', 'sqeuclidean', 'correlation', 'canberra', 'braycurtis', 'hamming' and the metrics",
     'rowhhami    singular_values_ : array of shape [c]',
@@ -15547,6 +15603,7 @@ _DOC_LINES = (
     'rp6s4j4wdecode for each sequence of ids in a list, in one call, with one `errors` handler for all: returns one str',
     'rp6tr3jy            Where the search starts: the parameters of params_, in its order (mu, beta, ar, ma, sar, sma, sigma2)',
     'rpb3wptb        (step, batch) pairs in Python, each batch made as the iterator reaches it with at most `depth` batches alive',
+    'rpbh6n3fFP32 decoder language model trainer (AdamW, mean cross-entropy). The parameters and the token ids given are read',
     "rpee7go6Append a transformer encoder layer as PyTorch's TransformerEncoderLayer: self-attention with `nhead` heads",
     'rpglplqf            The line describing the tokenizer.',
     'rphbwitt        The columns with a missing-indicator output (add_indicator=True).',
@@ -15628,6 +15685,7 @@ _DOC_LINES = (
     'rt6bonh3        Whether `fit` had to copy `X` to another memory order.',
     'rtcxnpio        (B, 1), the state (required) is advanced by one position in place, and the result is float32 of shape (B,',
     "rtdjkkl2        Expected fraction of anomalies: 'auto' sets offset_ to -0.5; a float in (0, 0.5] sets it from the training",
+    'rteqdm7a            Row of the user.',
     "rtgavoqx        ``torch.optim.Adam``'s betas, for ``optimizer='adam'`` or ``'adamw'``.",
     'rthkmjek    n_trials_ : scalar',
     "rtl6ugx4        The draws are float32 (NumPy's default dtype is float64): each is a 24-bit integer times 2**-24.",
@@ -15637,6 +15695,7 @@ _DOC_LINES = (
     'rtmd6xlw            aggregation_norm).',
     "rtnmmalk            Tolerance of the positive-semidefinite test (raised to float32's rounding of cov when smaller).",
     'rtuo4m7k        Order of the lagged conditional variance (GARCH terms).',
+    "rtvatp3l            The items' interactions, a row for each itemid, or a matrix in which itemid names rows.",
     'rtx3nwop        device the model ran on). Raises AttributeError before the first shap_values.',
     'rtxp6dtf        workers), vendors, timing_keys and timing (rows x marks, seconds). Each committed row is also appended to',
     'rtz3sq7u        out_proj.weight are given as they are), attention per head with an optional `attn_mask`, causal mask',
@@ -15673,6 +15732,7 @@ _DOC_LINES = (
     'rvjcmt3m        weights into it does not change the model. Raises IndexError for an index outside the n_layers layers.',
     "rvjgzryd            The inverse dispersion, a positive tensor with x's shape (expand a per-feature theta first); the",
     'rvjrakzs        (support_, ranking_, estimator_). Returns the selector. Raises ValueError without y.',
+    'rvkhrroc            How many items to list, at least 1.',
     "rvncv4zc        violating pair (scikit-learn's libsvm criterion) is below tol.",
     'rvuxlgi7            The axis of an array x along which it is shuffled (negative counts from the last); not read for an',
     'rvv2yr5e    pq_dim_ : scalar',
@@ -15686,7 +15746,6 @@ _DOC_LINES = (
     'rwbw3cil        returned as it is.',
     'rwempwwi    variance_ : array of shape [m]',
     'rwexkqus        input, a non-finite value or another number of features.',
-    "rwilarke    total_iters epochs, as torch.optim.lr_scheduler.LinearLR's closed form (float32).",
     'rwitvtz6        Merge distances (with `distance_threshold` or `compute_distances`).',
     'rwjdfsmp            The covariates of the ancillary parameter (Weibull rho_, log-normal sigma_, log-logistic beta_): True',
     "rwjgi7np            This process's replicas' gradients: one list per replica, in ascending rank, each of one float32",
@@ -15961,6 +16020,7 @@ _DOC_LINES = (
     'scyn2wdc        optimizer, for `step`.',
     'scys4u22    last_state_shapes_ : list of arrays',
     "scz4h5mq            Each row's seconds spent hashing.",
+    'sczabfol    rate first), each value the float32 nearest the exact one, computed on the host; with cycle_momentum (the',
     'sczz75ut    in_features : int or float or bool or str or None or tuple or list',
     "sd4kgunh        treatment, the control's first, then its intercept (one row). None where overall_model is not linear.",
     "sd7qpgfp            channel (input's axis 1).",
@@ -15972,7 +16032,6 @@ _DOC_LINES = (
     "sdgcydh6        'MultiClassOneVsAll', 'MultiRMSE', 'lambdarank' and 'rank_xendcg') with boosting_type 'Plain' or 'Ordered'",
     'sdi7uiux        The upper rate of every group.',
     'sdjxdgl7        is one value per row, the log-odds of classes_[1]; with more classes it has one column per class in the',
-    'sdkxaxffHalton low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Halton. The points are float32: each coordinate is',
     "sdl6jfhd        draw is the session's next, so a new session repeats it.",
     "sdnlsv5v        Where fit, predict and simulate run: None uses this library's device; 'gpu' or 'cpu' must name the device",
     "sdob4kc4        The kept draws of site 'mu', chain-major, flat.",
@@ -16043,6 +16102,7 @@ _DOC_LINES = (
     'shaggmjh    num_samples : int',
     "sham5ja6        lifelines' summary column 'exp(coef) upper 95%' (at level 1 - alpha).",
     "shft6apd        The longest path: the most features a fold's pursuit adds. None is 10% of the features, at least 5 and at",
+    'shhnwrdv            None only.',
     "shhtijht        rank r below the channel count the decomposition runs in the top-r eigenspace of the classes' mean",
     'shhv7ovp            floating-point parameter.',
     "shihr35z        parallel, then take this optimizer's step with the average. Gradients that are CUDA or ROCm tensors on this",
@@ -16097,7 +16157,6 @@ _DOC_LINES = (
     'sjph5pbc        Number of inducing points when `inducing_points` is None.',
     'sjqx6wyh    n_kv : int, default=2',
     "sjrugdmw        attn_context). The model's numeric_profile attribute reports the canonical form.",
-    'sjsxgrgu        are wider where the model errs more; conformalize fits a LinearRegression to the logs of the residuals of',
     'sjuxo23ux clamped elementwise to [`min`, `max`] (either may be None), as torch.clamp. Returns a new tensor.',
     'sjvmhizm            The new node features, float32 (n_nodes, out_channels).',
     'sjvpdzgi            When a level needs more rows than were given, True returns infinite bounds; False the extreme value.',
@@ -16210,6 +16269,7 @@ _DOC_LINES = (
     "spsb4svg            The UTF-8 error policy (CPython's: strict, replace, ignore, backslashreplace).",
     "sptbvgls        takes y's distinct whole numbers for classes and answers them: each round fits a copy on rows drawn by the",
     'spuh43yo            Number of Fourier terms, at least 1.',
+    'spuiko7r        total_score : F32',
     'spw576vgRestore the whole state of `optimizer` from `state_dict`, as `optimizer_state_dict` returned it.',
     'spxskxxq        stochastic average gradient steps, one row after another in an order drawn from `random_state`. These need',
     "spzy5rti        method : str, default='auto'",
@@ -16426,6 +16486,7 @@ _DOC_LINES = (
     't35nwxpp        read once, here, and copied into the model: changing or freeing an object afterwards changes nothing about',
     't37iib44        per graph. Returns the model.',
     't3dh2yy2        same bits.',
+    't3e5q3bh            Row of the user, or an array of user rows. It need not be a user of the fit where user_items has a row',
     't3exjzzn    jitter : float or None, default=None',
     't3fisqqd        The value cache.',
     't3g5i4lo        diagonal : int, default=0',
@@ -16530,6 +16591,7 @@ _DOC_LINES = (
     't7ttsd7i        Seed for the random initialization and the coordinate shuffle. None (the default) is the fixed seed 0, so an',
     't7wrv6cs        "hard_sigmoid", "hard_swish", "clip", "abs", "absolute", "floor", "ceil", "round", "rint", "sin", "cos",',
     "t7y2okyf        features is read, and its variance when gamma is 'scale'. `y` is ignored. Returns the estimator.",
+    't7zcjif3            The factors, a row a user for an array of them.',
     'ta24quxs        rounding_mode : str or None, default=None',
     "ta2wk3cr        saves a model's state with torch.save(model.state_dict(), path) and an optimizer's beside it; here one file",
     'ta355fiv        X_test : array-like',
@@ -16680,7 +16742,6 @@ _DOC_LINES = (
     'tgyulamn    stride : int or tuple or None, default=None',
     'th2ecc2q    centroids_ : array of shape [c,d]',
     'th5fusuo        buffer_dim : int, default=-1',
-    "thckde4l    The points are float64, drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every",
     'thebihqiA record of these batches as a dict (JSON text through the C interface): the token file and its hashes, the',
     'thfx6jqx    normalizer : scalar',
     'thgwkja4            cross_conformal_interval).',
@@ -16699,7 +16760,6 @@ _DOC_LINES = (
     'tig6o5hm        The conformity scores: (n_conformalize,), or (n_confidence_levels, n_conformalize) for RAPS with k_reg',
     'tigabqos        The largest number of L-BFGS iterations.',
     'tigv6op7    params_ : array of shape [s,p]',
-    "tih5rege        the scored quarter, each over its row's scale.",
     "tihps74s        Each node's number of training samples (int32), bootstrap draws counted with their multiplicity:",
     'tijaoon4    mod_mean_ : array of shape [n,d]',
     "tilf7faf        covariance matrix), and the metrics SciPy computes ('braycurtis', 'canberra', 'correlation', 'hamming',",
@@ -16774,7 +16834,6 @@ _DOC_LINES = (
     "tlhipckc        generated_tokens (tokens produced so far), lengths (each row's current length) and usable (false after a",
     "tll2dqoh        inputs of one output channel (in_channels / groups times the kernel's size). The numbers are the next of the",
     'tlnucfyq            The prediction.',
-    'tlpybihhBIRCH clustering: rows gathered into subclusters by a clustering feature tree, the subclusters then grouped.',
     'tlqi4jly        baseline per stratum), case `weights`, `cluster` ids with `robust` standard errors, left-truncation `entry`',
     'tlr7sqdq        matching first derivatives are K_gradient of __call__(X, eval_gradient=True). Served for every kernel:',
     'tluaovdc        The number of sweeps of the refit.',
@@ -16829,7 +16888,6 @@ _DOC_LINES = (
     'tngslves    l1_ratios_ : array of shape [l]',
     'tnhr2jsi        Channels.',
     "tnhs6nlu        With `store_history=True`, one row per fixed-point iteration. For algorithm 'parallel', one column: the",
-    'tnig2jpt    ** last_epoch, computed in float32.',
     'tnio4tfk        for \'k_best\', or alpha for \'fpr\', \'fdr\' and \'fwe\'. One of: "all".',
     'tnmff2hm    rates : list',
     'tnmppmg5        Second moment.',
@@ -16888,7 +16946,6 @@ _DOC_LINES = (
     'tpzdfyeu        Queries processed per pass; it changes memory use only, never the answer (0 lets the library choose).',
     'tq2mcsbo        before its leaves are estimated (the weakest split is collapsed into a leaf while its effective alpha is at',
     'tq5oeccwGradient boosting with DART dropout, classification.',
-    "tq5vhapc    draws are float32 (the integer draws int64) and the distributions are NumPy's; the numbers are this library's",
     "tq7fazshEach class's votes from the pair classifiers plus their summed confidences scaled into (-1/3, 1/3)",
     'tq7jspz2        checkpoint : entry',
     'tqawvegt    store_covariance : bool, default=False',
@@ -16908,6 +16965,7 @@ _DOC_LINES = (
     'tqyhqiuvAn adaptive Fourier neural operator mixing of x (N, H, W, C): a 2-D Fourier transform, a block-diagonal',
     'tr4dgoss        float32. Returns a float. Raises ValueError when the step falls outside the table.',
     'tr54uate        of shape (B, n) of the new ids; for a text stream, the whole decoded continuation so far as a str,',
+    "tr5efryc        Example: of one item with the factor 1 and regularization=1 a rating 4 with feedback='explicit' gives 4 / (1",
     'tr5oijhj            The names of the inputs and parameters whose gradient is asked: input0, input1, ... (an imported',
     "tr5pycexDraw the weights and the bias again, as PyTorch's: both uniform on (-b, b), b = 1 / sqrt(fan_in), fan_in the",
     "tr7ezdla        queries' width differs from the index's, or when n_probes is not in [1, n_lists].",
@@ -17002,6 +17060,7 @@ _DOC_LINES = (
     'tveta243        int32 of shape (n_rows,).',
     'tveujhj4        protocol, workers, worker_states, vendors, timing_keys, timing); the kept list is emptied. Returns empty',
     'tvfk2cjt        Their log-weights, normalized so that their exponentials sum to one, one row per filter ((N,) for one',
+    'tvhgbghw    copy back.',
     "tvmeuey5        (n_samples, n_estimators), estimators set to 'drop' left out. Raises NotFittedError before fit.",
     'tvowcdkf        stride : int or list or None, default=None',
     "tvvjyvef        devices, with inference_engine='parallel_groves' (another engine's fold order is one device's and is refused",
@@ -17009,6 +17068,7 @@ _DOC_LINES = (
     "tvwpfffpThe softmax of each series' scores, (n, classes), in the order of classes_. Raises NotFittedError before",
     'tvxgwfvs    affine_b : array or None, default=None',
     'tvy7x7hu        With subsample < 1: the last value of oob_scores_. Absent otherwise.',
+    'tvzfx6yj        itemid : int',
     "tvzy2tzw            The parameter tensors to train, a list of handles of the program's float parameters; empty trains every",
     'tvzytsis    cv : int or None or estimator, default=None',
     'tw2vlqxe    normalize : bool, default=False',
@@ -17071,7 +17131,6 @@ _DOC_LINES = (
     'tyr2mzin            (2 * d_inner + 256 + 3H + 32, d_model)',
     "tyrc4uku        Each sample's squared leave-one-out error for each alpha, shape (n_samples, n_alphas) for a 1-D `y`,",
     "tyrlvpfp        order, then X's columns with passthrough=True. Returns a float64 array. Raises NotFittedError before fit.",
-    'tyuo2plgGrid of parameter combinations, iterated as dicts.',
     'tyup7uik            minimizes the conditional sum of squares and "css-ml" maximizes the exact likelihood from the',
     "tyvxhwv5        Each transition's NUTS tree depth, when run asked for it.",
     "tywk6yzc    splitter='random' and max_features='sqrt'.",
@@ -17118,11 +17177,9 @@ _DOC_LINES = (
     'u36akvpv    eigenvalues_ : array of shape [c]',
     'u36e7oiu        True: sigma2 is no parameter of the search but its best value at the others, found by the filter itself, so',
     "u3f5nqaf        * hidden_size) when bidirectional. Past a sequence's `lengths` entry the state repeats its last valid value.",
-    "u3hb4yyx    torch.optim.lr_scheduler.ConstantLR's closed form (float32).",
     'u3i627sg    validation_size : float or None, default=None',
     'u3k5bvax            The threshold, at least 0: a difference d below beta in size costs 0.5 * d^2 / beta, above it |d| - 0.5',
     'u3kktnum        Maximum updates of W at each mini-batch with `fresh_restarts`, and at each `partial_fit`.',
-    'u3nqoua3    float64 ones in the last digits of a float32.',
     'u3osb7mm        Tokens consumed.',
     "u3pl3s73        step's own Hessian: one hundredth of the larger of 1 and the size of the fit's internal parameter (the",
     'u3qjmkvsAdamax, as torch.optim.Adamax, over arrays updated in place. Parameters are float32, float16 or bfloat16 arrays.',
@@ -17158,7 +17215,6 @@ _DOC_LINES = (
     "u5csc2ih        float32 copy and never writes the caller's array, so True and False fit the same model (scikit-learn's False",
     'u5ctyhrs        Record the training loss of each sweep.',
     'u5d4am2o            stayed; for SGLD and SGHMC, 1 where the move was not finite and was not taken.',
-    'u5dafpdbOwn positive float32 learning rates indexed by absolute training step.',
     'u5djx22y        Per-feature scale; None when `with_std=False`.',
     'u5dzzgpu        tuple (mean, lo, hi, fitted, fitted_lo, fitted_hi)',
     "u5eaprdc    graph. With mode='distance' each row of the graph holds n_neighbors + 1 entries, one more for the sample itself,",
@@ -17253,7 +17309,6 @@ _DOC_LINES = (
     'ublet53c        add_special_tokens : bool, default=True',
     'ubm5l4sh            covariates.',
     "ubmvse2j    decode_error : str, default='strict'",
-    'ubr6hu2rRandom sample of parameter combinations, iterated as dicts.',
     'ubt6rkmx        every column.',
     "ubwovmol        several outputs is pruned by the mean of the outputs' impurities. The out-of-bag score is of the pruned",
     'ubxysv6j        ETA shrinkage by standard deviation (ETASHRINKSD).',
@@ -17398,6 +17453,7 @@ _DOC_LINES = (
     'uhxoiutw        in `history_`. With False (the default) nothing is kept and the fit does no extra work.',
     'ui24qqa2    _unmixing : array of shape [c,c]',
     "ui3zp5nyGradient-boosted tree regressor with scikit-learn's parameters.",
+    "ui4dovyf    lr, as torch.optim.lr_scheduler.CosineAnnealingLR's closed form, computed on the host in float32.",
     'ui4t3jly        when the fit had none of them; and ddof_scale as the fit used it.',
     'ui6eiuxk        Default radius of `radius_neighbors` and `radius_neighbors_graph`.',
     'ui6uesdb        As on `MultiTaskElasticNetCV`. One of: "cyclic", "random".',
@@ -17456,7 +17512,6 @@ _DOC_LINES = (
     'ul4t6ok4    min_samples_split : int, default=6',
     'ul6s5kez        Where the transformer runs: ``\'cpu\'``, a GPU, or None for the default device. One of: "gpu", "cpu". Kernels',
     'ulde2met        Whether to fit an (unpenalized) intercept.',
-    "uldow7ks    (get_constant_schedule_with_warmup(optimizer, num_warmup_steps)), the rate the optimizer's.",
     "ulfib3fa            n_times x n_rows: one row per time, one column per subject (lifelines' layout).",
     "uligyjzq        The residuals of the mean model, y minus the fitted mean, one row per series (arch's resid); NaN for the",
     'ulimhs7s            The mesh node features, (mesh nodes, width).',
@@ -17593,7 +17648,6 @@ _DOC_LINES = (
     'urpjcsi5        The right singular vectors of the cross-covariance matrix, which project y.',
     "urq5bziw        CatBoost's rsm draws at each split selection. Also taken as `colsample_bytree`, `sub_feature`.",
     'urrea7cb            Also readable by name (`result.labels`).',
-    'urrxwzrdTransform lists of feature-value mappings to vectors.',
     'urtpr27y        Squared norm of each center.',
     'urwdk2cj    max_tokens : scalar',
     'urwr3mly        classifier of more than two classes then grows one tree per class each stage, as scikit-learn does, and each',
@@ -17714,6 +17768,7 @@ _DOC_LINES = (
     'uxzivqckThe `n_neighbors` nearest fitted rows of each row of `X` as a sparse matrix of shape (n_queries,',
     'uy2urdeeSearch by successive halving over n_candidates candidates drawn from param_distributions (seeded by',
     "uy34ggkv        The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple",
+    'uy46k7i6    1) one also lies in each of the p x p equal squares of every two columns. They are answered on the host. The',
     'uy4zs7gg        Cluster centers.',
     'uy5qyorqA 1-D transposed convolution of x (N, C, L) as torch.nn.functional.conv_transpose1d, with `stride`,',
     'uy7r3qch    level : bool or str, default=False',
@@ -17845,7 +17900,6 @@ _DOC_LINES = (
     'v6j5y2bz        Added to the linear predictor.',
     'v6kavuey        Number of free hyperparameters of all the kernels (the length of theta).',
     "v6khvlor        'mxfp4' are the elements of 'fp8' and 'fp4' with a scale of their own for every 32 elements (the",
-    "v6lupjcu    matrix scramble and a digital shift) is drawn from Mojolearn's own stream: the scrambled points are SciPy's in",
     "v6mqgydr        another format on a fitted model raises ValueError. Every other value except 'float32' and 'float64' rounds",
     "v6nsqym2    eigen_solver : str, default='auto'",
     'v6rp2zty        with the feature, -1 only fall, 0 no constraint. None applies no constraint. A split whose children break a',
@@ -17903,6 +17957,7 @@ _DOC_LINES = (
     'vbcxthd5    total_steps : int or None, default=None',
     "vbdtocdn        method here (PyTorch's is an attribute): a group's option is set with `set_group_option` (PyTorch's",
     'vbea73dh    support_ : array of shape [n]',
+    'vbebedj2Transform lists of feature-value mappings to vectors. The mappings are read on the host.',
     "vbgfcpfk        tree's splits on the original columns (scikit-learn's ExtraTreeRegressor reads X[:,",
     'vbhf74rz    batch_size : int, default=3',
     'vbjksv4o            Accepted for scikit-learn compatibility: the core admits X and y once at every fit (dtype, shape, finite',
@@ -18051,7 +18106,6 @@ _DOC_LINES = (
     'vi7vsrqg        Where the computation runs: the installation\'s device (None), the GPU or the CPU. One of: "gpu", "cpu".',
     'vibyrf7r    n_classes_per_output_ : array of shape [o]',
     'vick24z7    path : scalar',
-    'vidjpygm    operations called one by one, train it in one call, save it.',
     "vihygdnb        The member to clone; any regressor, or a classifier, which takes y's distinct whole numbers for classes and",
     "vijltkyh        'float32' (the default) multiplies float32 numbers. 'float64' computes the whole fit in IEEE double",
     'vilqwxgc            Its gradient with respect to theta, one entry per entry of theta; only with eval_gradient=True.',
@@ -18326,6 +18380,7 @@ _DOC_LINES = (
     'vvvq5xqu        values and its doubly robust outcome under each treatment are then made one by mc_agg, and the',
     'vvwn3v22        `constant`. One of: "prior", "most_frequent", "stratified", "uniform", "constant".',
     'vvyzdf5u        and layers made at the same time on several threads take their draws in the order they happen to be made:',
+    'vvzgsgxp            The ids of the most similar users: at most N for one user; (len(userid), min(N, users)) for an array, a',
     'vvznbe4x    variogram_parameters : list or dict or str or None, default=None',
     'vvzttj6k        Keep the minimum spanning tree of the mutual reachability graph that the fit builds, as',
     'vw35kkha            model refuses it and a float16 model predicts in float16. A model converted by to(dtype=) answers in its',
@@ -18429,6 +18484,7 @@ _DOC_LINES = (
     'w2fcoexy        A : array-like',
     'w2fvw23lRegressor that averages the targets of the training points within a radius.',
     "w2gwku3a        The training rows (scikit-learn's private _fit_X).",
+    'w2iffknd    longer), as torch.optim.lr_scheduler.CosineAnnealingWarmRestarts at whole epochs, computed on the host in',
     'w2jpu5w7        the best held-out log-likelihood (5-fold). One of: "empirical", "ledoit_wolf", "oas", "shrunk", "shrinkage",',
     'w2liz52f        "max".',
     'w2nfmnwd        The optimizer: \'sgd\', \'adam\' or \'adamw\'. One of: "sgd", "adam", "adamw".',
@@ -18480,6 +18536,7 @@ _DOC_LINES = (
     'w4xuckrl        cv_results_ hold the numbers scikit-learn prints.',
     'w56eynge        support_reweighted : U8',
     'w56pjivn        The infrequent categories of each column, float32 (texts for a column of texts): one array per column, empty',
+    'w57hcxbgOwn positive float32 learning rates indexed by absolute training step, held on the host.',
     "w5aomd44The names of the embedding's columns, `tsne0`, `tsne1`, ... up to n_components - 1, as an array of str, as",
     'w5gvz6tt        while training. Returns a new tensor.',
     'w5hf7bag        call, so pass an int for a reproducible result. Also takes a `RandomStream`: each fit draws its next seed',
@@ -18704,6 +18761,7 @@ _DOC_LINES = (
     "wig5yfri    loss : str, default='soft_l1'",
     "wiiwvtoc    threshold : str or float, default='auto'",
     'wikwmqve        The mean, d numbers (21,201 at most with the default engine, 65,536 with a LatinHypercube).',
+    'wimeurwt    the device for a fit.',
     'wiol7tjw    optimizer : estimator or None, default=None',
     'wion2d57    _graph_floats : array of shape [n]',
     'wiouu6gy        parts, one per device, each device holding only its part (prepared at the first search after a fit and',
@@ -18711,8 +18769,10 @@ _DOC_LINES = (
     'wipgks2w        passes, root first, numbered as `apply` numbers them); entry (i, j) is 1 when row i passes node j. Raises',
     'wisczx3m    result.',
     'wivy5xvm        root_weight : int or None, default=None',
+    "wix3z7dx            The users' interactions, a row for each userid, or a matrix in which userid names rows.",
     'wixzi5tm        Evaluate the trend smoother every ``trend_jump`` points and interpolate between.',
     "wizduboe        False makes it from the sums of 'fuzzy_union'. No other start reads it.",
+    'wiziyhco            for each.',
     "wj5zjj26            The chances of the samples n_samples_overall draws from: 'uniform', which None means too. 'importance'",
     'wjgonzb3    scale_ : array of shape [s]',
     'wjhf56jc        nhead : int or float or bool or str or None or tuple or list',
@@ -18827,6 +18887,7 @@ _DOC_LINES = (
     'womvvsbo        AttributeError when sample or class weights chose the rows, since the fit does not keep the weights.',
     'won2hgqx        column of the library it loaded (mojolearn.column()).',
     'wortpuol        scikit-learn does not have, leaves the choice to the library, for every penalty: L-BFGS, or OWL-QN, its form',
+    'wosa6angToken-by-token decoding on one Mamba3Block and one Mamba3State. Weights and state stay on the device between',
     'woss6vgw        read by the next `fit`. Without `X` only the grouping is done again, for instance after',
     "wosy3tllThe schedule's state as a dict, as PyTorch's: _last_lr and `_schedulers`, each held schedule's own state",
     "wovtczbxThe hashed matrix of `raw_X`, a list of samples (input_type's form; also accepted as one JSON text of that",
@@ -18954,7 +19015,6 @@ _DOC_LINES = (
     'wvikebs3        Returns float32 of shape (n,).',
     'wvn7wmud        Inside the knot range \'error\' and \'continue\' give the same values. One of: "constant", "continue", "linear",',
     'wvpwqbmr            Shape (num_chains, num_draws) when True, else (num_chains * num_draws,).',
-    "wvr3qcr7    torch.optim.lr_scheduler.PolynomialLR's closed form (float32).",
     "wvs7u2i7            instead of taking the best. None: the model's own setting, else 1.",
     "wvt2fmkk        'bubble' updates every code within the radius alike; 'gaussian' weights each by its map distance. One of:",
     "wvtw3v4oThe estimator's predict of the rows of X (its labels, or its predictions), in its own dtype.",
@@ -19097,7 +19157,6 @@ _DOC_LINES = (
     'x4k2n3gm        position) makes the mean sum(position_weight * loss) / sum(position_weight * weight of the target). Returns',
     'x4laxwhv        Random effects per group.',
     'x4r3y2ft        n_outputs). The estimator must have predict_proba; each output must have two classes.',
-    'x4sdl5qbImplement feature hashing, also known as the hashing trick.',
     'x4tvylyrCreate an optimizer over several parameter groups, each with its own options overriding the ones given here,',
     'x4tyu4pc    n_layers : int, default=1',
     "x4wmmsfx        Learn the gates' biases; False leaves them out (float32 models).",
@@ -19142,6 +19201,8 @@ _DOC_LINES = (
     'x6j3fyha        Row of the control row of each matched pair.',
     'x6nvjewi    draws_theta_1_ : array of shape [q]',
     'x6oqifrh    N : int, default=100',
+    'x6pmpdju    it decodes.',
+    "x6sighww    torch.optim.lr_scheduler.ConstantLR's closed form, computed on the host in float32.",
     "x6upiroc        the constructor's estimand (the ATT when estimand is 'att') and its normal interval at level 1 - alpha,",
     'x6v4zfpi    kernel.',
     'x6w3qa6d        Independent channel groups.',
@@ -19161,6 +19222,7 @@ _DOC_LINES = (
     'x7fpofdw    references_ : array of shape [q]',
     'x7huszep        score : array-like',
     'x7ir4fef        0.25, 0.125].',
+    "x7jpedm3    how many of the next n_trials points of a one-dimensional engine fall in each category's share of [0, 1). They",
     'x7jvyalc        (their summed sample weight when sample_weight is given), for every loss. A float below 1 is a fraction of',
     "x7ld54yy        is a list of one array per output, output j's having `n_classes_per_output_[j]` columns; otherwise one",
     'x7lppe6c        "neg_median_absolute_error", "explained_variance", "neg_max_error", "neg_mean_poisson_deviance",',
@@ -19233,7 +19295,6 @@ _DOC_LINES = (
     'xckgzbx2        One of: "normal", "gaussian", "t", "studentst", "skewstudent", "skewt", "ged", "generalized error".',
     'xcliiful    breadth_first : bool, default=True',
     'xclthvks        Label assigned to each training row.',
-    'xcntyywy    keep their balance in every coordinate; SciPy answers float64 points of `bits` bits. The scrambling (a linear',
     'xcqf363m    alpha : tuple or list, default=[0.05, 0.01]',
     'xcqm7cds    validation_curve_ : array of shape [n_epochs]',
     'xcrfildy        X and y are accepted and not read. Returns the estimator.',
@@ -19283,7 +19344,6 @@ _DOC_LINES = (
     'xf364ivc        With `store_history=True`, one row per solver iteration and four columns: the objective after the iteration,',
     'xf4ivu3vAutomatic theta model selection.',
     'xf6bmwla    parameters_diff_ : array of shape [r,o]',
-    'xf6jjq2y        optional bias. Returns the model.',
     'xfbsozsf    gradient_ : array of shape [p]',
     'xfc3uneu        session : estimator or None, default=None',
     'xfdsf6j5            The length of the new last axis, the number of classes, at least 1.',
@@ -19504,7 +19564,6 @@ _DOC_LINES = (
     "xqdjckfz        points. None uses a fixed seed (0), so an unseeded fit gives the same result every run (scikit-learn's None",
     'xqdz6jfa    norm_name : scalar',
     'xqei4vqk            Cluster of each point, -1 where its nearest mutual-reachability neighbor is noise or it falls outside',
-    'xqer56mtToken-by-token decoding on one Mamba3Block and one Mamba3State.',
     'xqfnmhdg        stop_col : int',
     'xqgsqbqj        graph : array-like',
     'xqhwqnxk            the bytes.',
@@ -19583,6 +19642,7 @@ _DOC_LINES = (
     'xtzaq4mnDirichlet draws with concentrations `alpha` (length k) from the stream, float32 of shape size + (k,) ((k,)',
     'xu355g4n        update : bool, default=True',
     'xu3x5kbhSelect the features in the highest ``percentile`` percent of the scores.',
+    'xu5cr4ttRecurrent state of a Mamba3Block, owned by the caller. Its arrays are held on the host; a decode session keeps',
     'xu5p6inz        The lower bound on the log likelihood at each EM iteration of the best fit, n_iter_ values. Saved with the',
     "xu64pavr        feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are",
     "xu7inqwv            channel) plane of x, as torch's return_indices.",
@@ -19699,6 +19759,7 @@ _DOC_LINES = (
     "xzhixqs4        'mojolearn-execution-profile/1'): the device, whether the count is complete, allocations, frees, live and",
     'xzhr2msb        The sizes along their axes of X_fit_, y_fit_ and the classes, three numbers for each, 0 where there is no',
     'xzldxd7t            Number of sequences.',
+    'xznecmfg        contributions : F32',
     'xznhtkge        The duality gap at the end of the fit, divided by the number of rows.',
     'xzpzqhot        F, the features of each step.',
     "xzsul47o            replace the stored gradients (torch's create_graph=True adds them to .grad: call zero_grad first to have",
@@ -19828,7 +19889,6 @@ _DOC_LINES = (
     'y7ur3xc7        `num_leaves`, `max_leaf`, `max_leaf_nodes`.',
     'y7uxdyxr        result : F32',
     'y7v7hwwy        interpolate : bool, default=False',
-    'y7wqoblq    points of a low-discrepancy engine, each mapped to a normal vector. The samples are float64, the same on the CPU',
     'y7xlqwct        state : str',
     "y7xwanfa        or 'bootstrap' the mean over simulations simulated paths, seeded by seed. output 'mean' returns the series'",
     'y7yby7ju            Soft-cap the attention scores to cap * tanh(score / cap); None caps nothing.',
@@ -19989,7 +20049,6 @@ _DOC_LINES = (
     "yglgwqy7        token's text being that token), continued as generate does with the same options, and the new ids are",
     'ygme4vbc            The samples, one per row: flattened (n_samples, C * L) or (n_samples, C, L); converted to float32.',
     'ygmk4h2d        cov_kwds : None, default=None',
-    'ygmskqlbGeneralized linear mixed model for binary and count data, fitted by the Laplace approximation.',
     'ygpc57xo    _remainder : scalar',
     'ygpswpvg        Whether the objective converged before max_iter_harmony rounds.',
     "ygpwqai5        n_times) with the fit's channels; 'average_power' gives (n_epochs, n_components) log or standardized band",
@@ -20024,6 +20083,7 @@ _DOC_LINES = (
     'yifnxcl3            A zero TransformerState.',
     'yih7xqjz    column_labels_ : array of shape [d]',
     'yikxjflzLeave-one-group-out cross-validator.',
+    'yimfo4y5            The factors, a row an item for an array of them.',
     'yimmmfcm        Weight (out_channels, in_channels).',
     'yiolori5        (0, 1].',
     'yip4nxqx            ParallelTempering made.',
@@ -20046,6 +20106,7 @@ _DOC_LINES = (
     "yjbj4wvhA hard shrink, as PyTorch's nn.Hardshrink(lambd=0.5), for Sequential.",
     'yjbzfw6j            result: -1 appends it). Required (here or as axis).',
     'yjcavrrr            Sampling draws from the top_k most likely ids and from every id whose logit equals the last of them;',
+    'yjdlsy5iGrid of parameter combinations, iterated as dicts on the host.',
     'yjdpyixl    classes : array or None, default=None',
     "yjdvsi35Project the epochs on the first n_components filters, as CSP's transform: X has shape (n_epochs, n_channels,",
     "yjef7cmq            A tensor id of `session`, the forward input's shape.",
@@ -20115,7 +20176,6 @@ _DOC_LINES = (
     'ylx4h3z4            The leaky ReLU slope of the attention scores.',
     'ylyucfez        "precomputed", "sqeuclidean", "manhattan", "cityblock", "l1", "chebyshev", "infinity", "cosine",',
     "ym27btjz    'COBYLA' or 'COBYQA' (as ineq_constraint; in Python as constraints too), and to shgo and differential_evolution",
-    'ym4mwybc    split, a different starting state or a disagreement after any step.',
     'ymatkzlo        `program.jvp().run(x, t)` answers `[f(x), J t]`.',
     'ymc4ryys        max_output_boxes_per_class : int, default=0',
     'ymcduyor        data : array-like',
@@ -20143,6 +20203,7 @@ _DOC_LINES = (
     'ynjlj5pj        Split the code into its positive and negative parts.',
     "ynkljcd4        ('lac', 'aps' or 'raps') is within the conformalized quantile; include_last_label in conformity_score_params",
     'ynkqbqis            Not offered: pass X.',
+    'ynl5oclkHalton low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Halton. They are answered on the host. The points',
     'ynlm6iih        thetas after one another, each class at its own. Each evaluation searches for the mode for at most',
     "ynpsecjg            In [0, 1). Sampling leaves out the tokens of a probability below it. None: the model's own setting, else",
     'ynsrjmcn        Width of each head; must be even.',
@@ -20595,6 +20656,7 @@ _DOC_LINES = (
     "zcnx72f4        with nothing read back between steps, and each batch's loss is returned, in order, in the model's dtype.",
     'zcoe3zzn    validation_score_ : array of shape [t]',
     'zcoflfls    fill_value : float or None, default=None',
+    'zcpufgxj    PoissonDisk(d=2, radius=0.2, rng=0).random(20).',
     "zcqp5imx            The MLP's projections have biases (more weight arrays).",
     'zcrpe2q5        batches : I64',
     'zcsniovr        L2 regularization on leaf values; must be >= 0.',
@@ -20729,6 +20791,7 @@ _DOC_LINES = (
     'ziq2n7jm        Number of rows seen in fit.',
     'zirfvokn        Added to every transition, (n_dim_state,); None is zeros.',
     'zirrrdrr        j descends from (the last row of each filter is 0 .. N - 1).',
+    'zirwy7hc        userid : int',
     'zitj4url        number of passes, and a slower one.',
     "zitv7elhRandom forest classifier with cuML's defaults.",
     'zj3jf3i3        a group that share no nested label.',
@@ -20751,6 +20814,7 @@ _DOC_LINES = (
     'zjwstyuiFind the dilations and the biases of the series X, (n, times) or (n, 1, times), and of their first',
     'zjyyqmgo        Accepted for PyKrige compatibility; nothing is printed and it does not change the result.',
     'zjzomrqs    theta : float or list or None, default=2.0',
+    'zk2dpvmf    regressor with mle_regression=False. The observations are held on the host, one copy of a tensor when the model',
     'zk3ftcop        *tensors : array (F32/F64/F16/I8/I32/I64/U8/U32)',
     "zk44iwr6        The (name, transformer, columns) entries; a transformer may be 'drop' or 'passthrough'. Columns by index,",
     'zk4755cm        One minus the survival function.',
@@ -20818,6 +20882,7 @@ _DOC_LINES = (
     "znalsqbi            Whether start_params are the parameters themselves. False: they are statsmodels' unconstrained",
     "znalsw4j        The value strategy='constant' predicts; for several outputs, one value an output. Read by that strategy",
     'znc5u4skLogistic regression with the regularization chosen by cross-validation.',
+    'zndwyy3u    copy each to the device, and its outputs come back; what it computes between them stays on the device.',
     "znfmaky5            -sum(target * log_softmax(input)) over the classes (torch reads a floating target of the input's shape",
     'zngntyba        Seasonal component type. One of: "additive", "add", "multiplicative", "mul".',
     'zngpp5hr            The gradient of each parameter asked for (parameters, or every parameter), a float32 array of its shape,',
@@ -20855,6 +20920,7 @@ _DOC_LINES = (
     "zowzrm4v        The categorical features of X: 'from_dtype' (the columns a data frame gives as categoricals: a pandas or",
     'zoxj3bpq        The upper side, likewise; inf (or None) is no upper side.',
     "zoxyezzu            A list of one dict per parameter group: its options and 'params'.",
+    'zoy2qplh    exact, so the first 2**24 points keep their balance in every coordinate; SciPy answers float64 points of `bits`',
     "zoztc47o            The shard's gradient, n_total float32 values.",
     'zozyqjet    copy_X_train : bool, default=True',
     'zp3e2lkq        Its standard errors (from_nmtran only).',
@@ -20920,6 +20986,7 @@ _DOC_LINES = (
     "zrzeki5yAdvance the schedule one optimizer step (or to `epoch`) and write each parameter group's new learning rate",
     'zs373kgq        (number of rows of X, n_targets, n_samples), the targets drawn independently. random_state seeds the draws:',
     "zs3p2ziv        an array of None there). After a fit with refit=False the average over the folds of each fold's own best",
+    'zs3teku6    The rate is computed on the host.',
     'zs466fld    k_ : scalar',
     'zs4aunuc    weights_ : array of shape [k]',
     'zs4yhzro            The training targets (class labels for a classifier), one per row of X_train.',
@@ -20998,7 +21065,6 @@ _DOC_LINES = (
     'zvqlptrz    data_range_ : array of shape [d]',
     "zvskri5r        A weight per entry name multiplying that entry's output; an entry without one is not weighted.",
     'zvv4gefr        num_channels : int or float or bool or str or None or tuple or list',
-    "zvw5hy7p    base_momentum. base_lr None: the optimizer's lr.",
     'zvwmhaub        sizes_or_sections : int or list',
     'zvwyjn2q        `(distances, indices)`, each of shape (n_queries, n_neighbors) with the nearest first: float32 distances and',
     'zvxstjlqBatches streamed from a directory of batch shards, for Program.fit(source=): the batch size, order and padding',
@@ -21021,6 +21087,7 @@ _DOC_LINES = (
     'zwin62h3    label_distributions_ : array of shape [n,c]',
     'zwjhuyujElman RNN sequence regressor: recurrent layers under a linear head.',
     'zwmhgco7        repeats included (positions: counted from 1 where positions count from 1). Nothing is kept by fit: the draws',
+    'zwoocjew    (Conv3d takes them explicitly).',
     'zwracsgd        v : array (F32)',
     'zwrh3aha        The prediction buffer in MiB. In scikit-learn cache_size (default 200) is the training kernel cache; here it',
     'zwsajksz            Not offered.',
@@ -22384,7 +22451,7 @@ _S_M_SplitConformalRegressor_predict = ()
 
 
 class SplitConformalRegressor(_Estimator):
-    __doc__ = _doc('zpsqd5y3 4oymiquy 7xsph6zn 6r2dzv7n 4idg6kdk mjvzn2nm 2mvahqkw qu32u5dm t3uqgfyv umvb45si sjsxgrgu iitvjpb5 fqpq5pu2 phjpy2t2 qdi6oghd ml3h5anj xp3kcp6z ackatezf onogvchg ttxzx3w6 gj6tlsq5 xjwfqfli vyak3pzr nmkkygrg mbcb5obx qs4oojev 24oykepq lgfk4vta dcmadzsu pyklylk3 zzu2lstn 4oymiquy xouz4rcz 6r2dzv7n jswwavur s2vhvpcp tih5rege ryqbt4ba 47bmw4cy pm762nuo hqddqout m2y7erie', 4)
+    __doc__ = _doc('zpsqd5y3 4oymiquy 7xsph6zn 6r2dzv7n 4idg6kdk mjvzn2nm 2mvahqkw qu32u5dm t3uqgfyv umvb45si jiamfsta nptnkyeq fqpq5pu2 phjpy2t2 qdi6oghd ml3h5anj xp3kcp6z ackatezf onogvchg ttxzx3w6 gj6tlsq5 xjwfqfli vyak3pzr nmkkygrg mbcb5obx qs4oojev 24oykepq lgfk4vta dcmadzsu pyklylk3 zzu2lstn 4oymiquy xouz4rcz 6r2dzv7n jswwavur s2vhvpcp 36p7staa ryqbt4ba 47bmw4cy pm762nuo hqddqout m2y7erie', 4)
 
     _NAME = 'SplitConformalRegressor'
     _PARAMS = ('estimator', 'confidence_level', 'conformity_score', 'prefit', 'n_jobs', 'verbose', 'random_state', 'device')
@@ -22411,10 +22478,10 @@ class SplitConformalRegressor(_Estimator):
     def predict(self, X):
         return self._admit(_M_SplitConformalRegressor_predict, (), _D_M_SplitConformalRegressor_predict, _S_M_SplitConformalRegressor_predict, (X,))
 
-    conformity_scores_ = _Attribute('conformity_scores_', 1, -1, "The absolute residuals of the conformalization rows; with conformity_score='residual_normalized' those of the scored quarter, each over its row's scale.")
+    conformity_scores_ = _Attribute('conformity_scores_', 1, -1, "The absolute residuals of the conformalization rows; with conformity_score='residual_normalized' those of the scored rows, each over its row's scale.")
     residual_estimator_ = _ResultAttribute('residual_estimator_', "With conformity_score='residual_normalized', the fitted LinearRegression that predicts the log of a row's residual.")
     estimator_ = _ResultAttribute('estimator_', 'The fitted estimator.')
-_set_docs(SplitConformalRegressor, (('fit', 'yhfyh77x n2xvaeqq bhr2bzaw lehj2khv zmq6apzh 4rpgauvi 4oymiquy wlknsvbm zk5jxh5y m4axgbsg kkflgbqk 76nnki7k zs4yhzro unbi5xhu r5x2bcl3 4oymiquy tl2sewna llg5vgks bwde3sio 3tqgthtm', 8), ('conformalize', 'vptu5jbe oqkb5ynm illgnpvc opu3cvh3 2e27alkj 6uihc5ng 5dn3blrv aowgvg6t rswf64uv 4oymiquy wlknsvbm zk5jxh5y b23sfodn ty4eyjff xel4sl3q jshvbwkf 7tr7sva6 mfueuxca blo6lxhz y6f67q4f 4oymiquy tl2sewna llg5vgks bwde3sio 3tqgthtm', 8), ('predict_interval', 'a5cl3xom prmhqgu7 rctjoypq y7ihe2iy s3rgzyim 4nhkixr2 xehkioh5 4oymiquy wlknsvbm zk5jxh5y 335nvnyz pplzthei 452robrc hccj6vpu mqzp3i3e tpkoap4k gcn5oim3 4oymiquy tl2sewna llg5vgks tl62grw7 zw7yy3la mftxgrhc bizov4gw', 8), ('predict', 'acmuwnyw sh3pfhf7 dhftrcbi 4oymiquy wlknsvbm zk5jxh5y 335nvnyz pplzthei 4oymiquy tl2sewna llg5vgks tl62grw7 4e7rwwi7', 8),), _doc)
+_set_docs(SplitConformalRegressor, (('fit', 'yhfyh77x n2xvaeqq bhr2bzaw lehj2khv zmq6apzh 4rpgauvi 4oymiquy wlknsvbm zk5jxh5y m4axgbsg kkflgbqk 76nnki7k zs4yhzro unbi5xhu r5x2bcl3 4oymiquy tl2sewna llg5vgks bwde3sio 3tqgthtm', 8), ('conformalize', 'vptu5jbe oqkb5ynm illgnpvc opu3cvh3 jad4ytds 62hgeqxr 5dn3blrv aowgvg6t rswf64uv 4oymiquy wlknsvbm zk5jxh5y b23sfodn ty4eyjff xel4sl3q jshvbwkf 7tr7sva6 mfueuxca blo6lxhz y6f67q4f 4oymiquy tl2sewna llg5vgks bwde3sio 3tqgthtm', 8), ('predict_interval', 'a5cl3xom prmhqgu7 rctjoypq y7ihe2iy s3rgzyim 4nhkixr2 xehkioh5 4oymiquy wlknsvbm zk5jxh5y 335nvnyz pplzthei 452robrc hccj6vpu mqzp3i3e tpkoap4k gcn5oim3 4oymiquy tl2sewna llg5vgks tl62grw7 zw7yy3la mftxgrhc bizov4gw', 8), ('predict', 'acmuwnyw sh3pfhf7 dhftrcbi 4oymiquy wlknsvbm zk5jxh5y 335nvnyz pplzthei 4oymiquy tl2sewna llg5vgks tl62grw7 4e7rwwi7', 8),), _doc)
 
 
 # ---- SplitConformalClassifier
@@ -23068,7 +23135,7 @@ _K_M_LearningRateTable_call = ((b'step', ''),)
 
 
 class LearningRateTable(_Estimator):
-    __doc__ = _doc('u5dafpdb 4oymiquy 7xsph6zn 6r2dzv7n tnmff2hm 5q4cqidu vre2rk6d r52xcj3r', 4)
+    __doc__ = _doc('w57hcxbg 4oymiquy 7xsph6zn 6r2dzv7n tnmff2hm 5q4cqidu vre2rk6d r52xcj3r', 4)
 
     _NAME = 'LearningRateTable'
     _PARAMS = ('rates', 'start_step')
@@ -23095,7 +23162,7 @@ _M_Coordinator_drain_events = _Method('Coordinator', 'drain_events', 0, outputs=
 
 
 class Coordinator(_Estimator):
-    __doc__ = _doc('ivcuffo4 uvqvnxx6 ym4mwybc 4oymiquy 7xsph6zn 6r2dzv7n cqwgi52e epd4yntt 3hw5dqaj 5hzjbcyu itoboyll scw4cjg2 hl7mothz 7kdpsc5h 5xpeqbdo cstlxxly 5za5cp5c plqqilyv 3xekma6b urbwpxro 3wvrkcjr 6jvaz25e zctplgo2 stgchkop i4zvd53b 2iqwh4eh ixqwimzk zxi6tbbj 4xdszbul 4oymiquy xouz4rcz 6r2dzv7n 62niennt mej7x3pr', 4)
+    __doc__ = _doc('ivcuffo4 uvqvnxx6 f2waabpg lvbrwijq 4oymiquy 7xsph6zn 6r2dzv7n cqwgi52e epd4yntt 3hw5dqaj 5hzjbcyu itoboyll scw4cjg2 hl7mothz 7kdpsc5h 5xpeqbdo cstlxxly 5za5cp5c plqqilyv 3xekma6b urbwpxro 3wvrkcjr 6jvaz25e zctplgo2 stgchkop i4zvd53b 2iqwh4eh ixqwimzk zxi6tbbj 4xdszbul 4oymiquy xouz4rcz 6r2dzv7n 62niennt mej7x3pr', 4)
 
     _NAME = 'Coordinator'
     _PARAMS = ('port', 'workers', 'logical_shards', 'steps', 'host', 'on_step', 'timeout', 'accept_timeout', 'max_gradient_bytes', 'chained', 'log_path')
@@ -23133,7 +23200,7 @@ _S_M_Worker_drain_events = ()
 
 
 class Worker(_Estimator):
-    __doc__ = _doc('buklba4b 7ocgkdqb 4oymiquy 7xsph6zn 6r2dzv7n zifko6fe ae4rrokq mzcj2afs foe7jupg 7fnqzewm gwxn7g7l 357t4b7y 2gqmothb 2hixjget ysajw5b4 z4apyppw 2dqsqlzi njutorb4 bnvvdt6z egzqzgfk gihuue32 6ureyjto nnfiukox t2ul6cch urbwpxro r4546zwe 2iqwh4eh 4wa2rdzd njsmxg5b b47t7npg s7kavy5j 3xekma6b zxi6tbbj gb36uqpu xtenkphl 3dmafu4a qkavf3re kgfptclt j2ac2ksp e5q4wrzx oi3fmjmb nyeodwx3 boo7fuoc 7a2fxtxc vl2d2cxq gxl2y3bx 4oymiquy xouz4rcz 6r2dzv7n pvhappq4 sehnwifg qgsmbtuv qdujvyzt b3uoqbfy ol6froh2 vx2nr4wb gwhh5iem uuqrumfh uvayc6wf 2idgktr6 zllywguu kzj7tzng 3lypcpgm 4p232f66 bhliq335 bsdr6srn yjxel34z', 4)
+    __doc__ = _doc('buklba4b 2xxzkqez 2mljihzy 4oymiquy 7xsph6zn 6r2dzv7n zifko6fe ae4rrokq mzcj2afs foe7jupg 7fnqzewm gwxn7g7l 357t4b7y 2gqmothb 2hixjget ysajw5b4 z4apyppw 2dqsqlzi njutorb4 bnvvdt6z egzqzgfk gihuue32 6ureyjto nnfiukox t2ul6cch urbwpxro r4546zwe 2iqwh4eh 4wa2rdzd njsmxg5b b47t7npg s7kavy5j 3xekma6b zxi6tbbj gb36uqpu xtenkphl 3dmafu4a qkavf3re kgfptclt j2ac2ksp e5q4wrzx oi3fmjmb nyeodwx3 boo7fuoc 7a2fxtxc vl2d2cxq gxl2y3bx 4oymiquy xouz4rcz 6r2dzv7n pvhappq4 sehnwifg qgsmbtuv qdujvyzt b3uoqbfy ol6froh2 vx2nr4wb gwhh5iem uuqrumfh uvayc6wf 2idgktr6 zllywguu kzj7tzng 3lypcpgm 4p232f66 bhliq335 bsdr6srn yjxel34z', 4)
 
     _NAME = 'Worker'
     _PARAMS = ('state', 'shards', 'batches', 'address', 'name', 'device', 'trainer', 'connect_timeout', 'timeout', 'chained', 'lr_for_step', 'on_commit', 'log_path', 'checkpoint_dir', 'checkpoint_steps', 'expected_commits', 'retain_gradients', 'hash_scheme')
@@ -25515,7 +25582,7 @@ _M_HashingVectorizer_fit_transform = _Method('HashingVectorizer', 'fit_transform
 
 
 class HashingVectorizer(_Estimator):
-    __doc__ = _doc('fsujepge bexy7eho 2huoh5aa u3nqoua3 4oymiquy 7xsph6zn 6r2dzv7n 32wglqej bviykxar 7yktktev zdrzv6ye ubmvse2j ac7bqgxt gggtlhw2 32oxyt36 la76fncx zdrzv6ye rdaor5ev naehssmt b6vzmpeg naehssmt z566qmuy zdrzv6ye xzc2b4ol zdrzv6ye 6lndizjt zdrzv6ye ijzry73b bo42pye7 fbal25n6 h7sx2xtz rrvzqn36 v2aypab3 emyopqc4 sivdhr3p wclzmfyo mbpmevjm 7gm62zs5 zgg4lnpg ejjpzgqo gc4n3fnx lgfk4vta ax5wq3ax c6gczpie', 4)
+    __doc__ = _doc('ehv6oxz5 k3tls5mu qj2vg2bi i5drdk44 4oymiquy 7xsph6zn 6r2dzv7n 32wglqej bviykxar 7yktktev zdrzv6ye ubmvse2j ac7bqgxt gggtlhw2 32oxyt36 la76fncx zdrzv6ye rdaor5ev naehssmt b6vzmpeg naehssmt z566qmuy zdrzv6ye xzc2b4ol zdrzv6ye 6lndizjt zdrzv6ye ijzry73b bo42pye7 fbal25n6 h7sx2xtz rrvzqn36 v2aypab3 emyopqc4 sivdhr3p wclzmfyo mbpmevjm 7gm62zs5 zgg4lnpg ejjpzgqo gc4n3fnx lgfk4vta ax5wq3ax c6gczpie', 4)
 
     _NAME = 'HashingVectorizer'
     _PARAMS = ('input', 'encoding', 'decode_error', 'strip_accents', 'lowercase', 'preprocessor', 'tokenizer', 'stop_words', 'token_pattern', 'ngram_range', 'analyzer', 'n_features', 'binary', 'norm', 'alternate_sign', 'dtype', 'device')
@@ -25606,7 +25673,7 @@ _K_M_FeatureHasher_fit_transform = ((b'X', ''),)
 
 
 class FeatureHasher(_Estimator):
-    __doc__ = _doc('x4sdl5qb 4oymiquy 7xsph6zn 6r2dzv7n fbal25n6 h7sx2xtz 3f5ux4fs y5nzomcm l6j4fw64 bxlelu73 7gm62zs5 tbbxwbph ufyi7r7s wclzmfyo wc5fuedz lgfk4vta p52kmrje c6gczpie', 4)
+    __doc__ = _doc('fgscufk2 4oymiquy 7xsph6zn 6r2dzv7n fbal25n6 h7sx2xtz 3f5ux4fs y5nzomcm l6j4fw64 bxlelu73 7gm62zs5 tbbxwbph ufyi7r7s wclzmfyo wc5fuedz lgfk4vta p52kmrje c6gczpie', 4)
 
     _NAME = 'FeatureHasher'
     _PARAMS = ('n_features', 'input_type', 'dtype', 'alternate_sign', 'device')
@@ -25656,7 +25723,7 @@ _K_M_DictVectorizer_restrict = ((b'indices', ''),)
 
 
 class DictVectorizer(_Estimator):
-    __doc__ = _doc('urrxwzrd 4oymiquy 7xsph6zn 6r2dzv7n 7gm62zs5 tbbxwbph ufyi7r7s agaatmhs 6wvhy7l5 dzagxhsh 7ewe7f3n ddfjdt3q eq5linum lgfk4vta p52kmrje c6gczpie 4oymiquy xouz4rcz 6r2dzv7n x3nza6pg wptju2tc uap7nqpn vmojwlli', 4)
+    __doc__ = _doc('vbebedj2 4oymiquy 7xsph6zn 6r2dzv7n 7gm62zs5 tbbxwbph ufyi7r7s agaatmhs 6wvhy7l5 dzagxhsh 7ewe7f3n ddfjdt3q eq5linum lgfk4vta p52kmrje c6gczpie 4oymiquy xouz4rcz 6r2dzv7n x3nza6pg wptju2tc uap7nqpn vmojwlli', 4)
 
     _NAME = 'DictVectorizer'
     _PARAMS = ('dtype', 'separator', 'sparse', 'sort', 'device')
@@ -29248,7 +29315,7 @@ _M_LanguageModelConfig_parameter_registry = _Method('LanguageModelConfig', 'para
 
 
 class LanguageModelConfig(_Estimator):
-    __doc__ = _doc('apzcpl5q 4oymiquy 7xsph6zn 6r2dzv7n 2w7r4uxp xgvxzuul yynjryq2 wdodxrec p3pbxu3y nbbhdku7 5ourowpa tjoguprj sjqx6wyh kee7ft7k bgj5km6z ynsrjmcn gwmlvb66 vxirstnc kvfockn7 w7rvkddg dkys64yh cuodib4t 4jihzces z5zqkmay 4oymiquy xouz4rcz 6r2dzv7n tocoyyrp timph2xq k4xscnvr fssheens hce7j5xx k6yzevtc pktq3sfv g4ikz5ry nws4wze7 qe4wcenr b56e25cx t6idrpq3 qdtkz7e2 uy34ggkv pavc7r7w zheurbpu nt5iikea', 4)
+    __doc__ = _doc('bwpqtz6s 4oymiquy 7xsph6zn 6r2dzv7n 2w7r4uxp xgvxzuul yynjryq2 wdodxrec p3pbxu3y nbbhdku7 5ourowpa tjoguprj sjqx6wyh kee7ft7k bgj5km6z ynsrjmcn gwmlvb66 vxirstnc kvfockn7 w7rvkddg dkys64yh cuodib4t 4jihzces z5zqkmay 4oymiquy xouz4rcz 6r2dzv7n tocoyyrp timph2xq k4xscnvr fssheens hce7j5xx k6yzevtc pktq3sfv g4ikz5ry nws4wze7 qe4wcenr b56e25cx t6idrpq3 qdtkz7e2 uy34ggkv pavc7r7w zheurbpu nt5iikea', 4)
 
     _NAME = 'LanguageModelConfig'
     _PARAMS = ('batch', 'length', 'd_model', 'n_heads', 'n_kv', 'head_dim', 'intermediate', 'n_layers', 'vocab_size', 'chunked_lm_head_v2')
@@ -29382,7 +29449,7 @@ _C_LanguageModelTrainer_for_inference_from_checkpointS = ((b'path', '', 'path'),
 
 
 class LanguageModelTrainer(_Estimator):
-    __doc__ = _doc('aenxnuyl 4oymiquy 7xsph6zn 6r2dzv7n lba577o4 m5r437ba p6bmdclz i2eolhb5 lstxdf3g o3ggsprl xmet5azu jqjuamn5 gatvykcz id7pztmo ka4ixtre yqoteli5 pcnzdnqw hlaz4ifz vddggvf7 kmqmtir3 6rult4mm 2lubdus2 sj7oxn4u lz53gzgu 5rlfgmtf gjxghtjc rirufz52 lgfk4vta xrj6uure y2peakvm 2tv6angm ttxzx3w6 ayv25ixu vkbexalc kcqmoeco ccpeuwep ttd5g5uy auirfk4a nimeawmq efgs5k54 7yda537o q42dg5qf fjnxmism nsxhcn3b x2pogk6d dvkjihrf ok5lcuo4 cb2qd3bf 5y6ke6kx hllbdilk hyloiik3 fg2u6hjw sxvpw43l vdlecyvs kqzcwzvp 6u4au5r3 5ohjypcb 4oymiquy xouz4rcz 6r2dzv7n r5klevfc 3tziwulb cm4famgu pktq3sfv n5pkh2eg obngog3d dic4zdag ugdd5lgp yw5apqqp yflmj6ae bog2rfxn k56d7bqb nfz72zjv onylqy4h mqetwgc5 35xuxyhb', 4)
+    __doc__ = _doc('rpbh6n3f a2hrdc2j 4oymiquy 7xsph6zn 6r2dzv7n lba577o4 m5r437ba p6bmdclz i2eolhb5 lstxdf3g o3ggsprl xmet5azu jqjuamn5 gatvykcz id7pztmo ka4ixtre yqoteli5 pcnzdnqw hlaz4ifz vddggvf7 kmqmtir3 6rult4mm 2lubdus2 sj7oxn4u lz53gzgu 5rlfgmtf gjxghtjc rirufz52 lgfk4vta xrj6uure y2peakvm 2tv6angm ttxzx3w6 ayv25ixu vkbexalc kcqmoeco ccpeuwep ttd5g5uy auirfk4a nimeawmq efgs5k54 7yda537o q42dg5qf fjnxmism nsxhcn3b x2pogk6d dvkjihrf ok5lcuo4 cb2qd3bf 5y6ke6kx hllbdilk hyloiik3 fg2u6hjw sxvpw43l vdlecyvs kqzcwzvp 6u4au5r3 5ohjypcb 4oymiquy xouz4rcz 6r2dzv7n r5klevfc 3tziwulb cm4famgu pktq3sfv n5pkh2eg obngog3d dic4zdag ugdd5lgp yw5apqqp yflmj6ae bog2rfxn k56d7bqb nfz72zjv onylqy4h mqetwgc5 35xuxyhb', 4)
 
     _NAME = 'LanguageModelTrainer'
     _PARAMS = ('parameters', 'data_schedule', 'lr', 'betas', 'eps', 'weight_decay', 'shape', 'resident', 'step_result', 'device', 'random_state', 'devices', 'logical_shards', 'pool_optimizer', 'schedule')
@@ -29731,7 +29798,7 @@ _S_M_CausalLMState_to_text = ()
 
 
 class CausalLMState(_Estimator):
-    __doc__ = _doc('d5rjrkc3 4nlkpu4f 4oymiquy 7xsph6zn 6r2dzv7n cc2dvcxm 4juzuwod rl2mku26 j7yqpnoz u46vijsd jup6juad 6xr544qo jqhodnzl r4b3ynff f5elggdj 3jcsero5 ie43c3um thzlxke2 4oymiquy xouz4rcz 6r2dzv7n iwev6wfc 4juzuwod urwdk2cj aps7mtmu 3lgkdqvj teuchtmf vyyqg46h jcfkxanx', 4)
+    __doc__ = _doc('d5rjrkc3 2p4tkllq 4oymiquy 7xsph6zn 6r2dzv7n cc2dvcxm 4juzuwod rl2mku26 j7yqpnoz u46vijsd jup6juad 6xr544qo jqhodnzl r4b3ynff f5elggdj 3jcsero5 ie43c3um thzlxke2 4oymiquy xouz4rcz 6r2dzv7n iwev6wfc 4juzuwod urwdk2cj aps7mtmu 3lgkdqvj teuchtmf vyyqg46h jcfkxanx', 4)
 
     _NAME = 'CausalLMState'
     _PARAMS = ('batch_size', 'max_tokens', 'layers', 'owner')
@@ -29786,7 +29853,7 @@ _S_M_GenerationStream_state_dict = ()
 
 
 class GenerationStream(_Estimator):
-    __doc__ = _doc('ndddza4a i7fdc5od', 4)
+    __doc__ = _doc('ndddza4a mo2lav2g', 4)
 
     _NAME = 'GenerationStream'
     _PARAMS = ()
@@ -29839,7 +29906,7 @@ _C_Checkpoint_openS = ((b'path', '', 'path'),)
 
 
 class Checkpoint(_Estimator):
-    __doc__ = _doc('p3o5r3be i7usci6d 4oymiquy 7xsph6zn 6r2dzv7n p7f25ad3 ha6pd4bf devpsrac u4wpfjk2 qnyq6g25 5ewp2plh 4oymiquy xouz4rcz 6r2dzv7n cvk5xcji jbb3xzie zdexv2c5 m4attg5k yzodshki', 4)
+    __doc__ = _doc('p3o5r3be ddkaqdjs 4oymiquy 7xsph6zn 6r2dzv7n p7f25ad3 ha6pd4bf devpsrac u4wpfjk2 qnyq6g25 5ewp2plh 4oymiquy xouz4rcz 6r2dzv7n cvk5xcji jbb3xzie zdexv2c5 m4attg5k yzodshki', 4)
 
     _NAME = 'Checkpoint'
     _PARAMS = ('files', 'weight_map', 'root')
@@ -29909,7 +29976,7 @@ _S_M_SafetensorsFile_close = ()
 
 
 class SafetensorsFile(_Estimator):
-    __doc__ = _doc('pcqn23g3 4oymiquy 7xsph6zn 6r2dzv7n lhlwtdco 7ix3jlu3 4oymiquy xouz4rcz 6r2dzv7n vick24z7 uwxf5oou zdexv2c5 wkytpivf', 4)
+    __doc__ = _doc('6cqwxikm ke3eavuv 4oymiquy 7xsph6zn 6r2dzv7n lhlwtdco 7ix3jlu3 4oymiquy xouz4rcz 6r2dzv7n vick24z7 uwxf5oou zdexv2c5 wkytpivf', 4)
 
     _NAME = 'SafetensorsFile'
     _PARAMS = ('path',)
@@ -30077,7 +30144,7 @@ _C_HFConfig_from_jsonS = ((b'path', '', 'path'),)
 
 
 class HFConfig(_Estimator):
-    __doc__ = _doc('4aivkqcq 4oymiquy 7xsph6zn 6r2dzv7n deuvg4ww 5f62hymd ibjeiq2z 36bztwqm 4oymiquy xouz4rcz 6r2dzv7n gg66eipx yrz65uqh vick24z7 s2tby5xx', 4)
+    __doc__ = _doc('qcbk3s2d lqa6s7v4 4oymiquy 7xsph6zn 6r2dzv7n deuvg4ww 5f62hymd ibjeiq2z 36bztwqm 4oymiquy xouz4rcz 6r2dzv7n gg66eipx yrz65uqh vick24z7 s2tby5xx', 4)
 
     _NAME = 'HFConfig'
     _PARAMS = ('data', 'path')
@@ -30434,7 +30501,7 @@ _K_M_TokenBatches_data_schedule = ((b'extra', ''),)
 
 
 class TokenBatches(_Estimator):
-    __doc__ = _doc('ny7qaymi rds7xhsm 4oymiquy 7xsph6zn 6r2dzv7n u5f23aza 7kpuflro qkekidew kproduyr ix76vdd5 n7qpr7ue 4oymiquy xouz4rcz 6r2dzv7n rmcbt4uf wf57wdtk g7xnaaht kproduyr lurvrlvx hlr4yuqv wmxzzmj7 jybvsmzm zyarmk7s fpkbeds7 was4nlos xazuigxd rcirqloe x5yznwc7 pb7jxcvn eija4ips g5xf65u2 dhmdpyci 4qpeqezb 7htur72z qy2sg7di rzoomwh4', 4)
+    __doc__ = _doc('ny7qaymi eak4fkvz 4oymiquy 7xsph6zn 6r2dzv7n u5f23aza 7kpuflro qkekidew kproduyr ix76vdd5 n7qpr7ue 4oymiquy xouz4rcz 6r2dzv7n rmcbt4uf wf57wdtk g7xnaaht kproduyr lurvrlvx hlr4yuqv wmxzzmj7 jybvsmzm zyarmk7s fpkbeds7 was4nlos xazuigxd rcirqloe x5yznwc7 pb7jxcvn eija4ips g5xf65u2 dhmdpyci 4qpeqezb 7htur72z qy2sg7di rzoomwh4', 4)
 
     _NAME = 'TokenBatches'
     _PARAMS = ('tokens_dir', 'batch', 'length')
@@ -31059,7 +31126,7 @@ _K_M_GEE_predict = ((b'exog', 'array|list|None'), (b'offset', 'array|list|None')
 
 
 class GEE(_Estimator):
-    __doc__ = _doc('wgz36aqx 4af5bepj 4oymiquy 7xsph6zn 6r2dzv7n z7j7pnn7 oqdhzbgc e74loalm jy2pbt7d vzymx4k6 fiwbmqys l6j4zr4b 43cubasx vafts3au mxugej7e jntusj6w n4ldbes7 mdvl2vuh 3wf7nfm5 ibxmpdrf w2zar6ul 7xxe3hdw rejaoc55 rju6u7jc v6j5y2bz wrsa5uy2 43h7trk2 yhk3yoph wdczlurz mf7moses wcz4unmu mbx64gvl mnqmy4di lp3unpoa luodmvr4 hxeva7cy 5bvqm2go uzj7blwc bc2kqm7r s5hdcazp lgfk4vta ae3fnidp gcex6jj2 a5caic7a 4oymiquy xouz4rcz 6r2dzv7n 3kasvtt4 huca5fhm gzadodg6 lsjmmusd mg3x3h4o j3un7xxg oouyt376 mh43s5id 777pof7k egzdhmu5 ochyox2e l7vzj2lg uzka7eil pkfw2uk4 zom672sc 5cxin7s4 vfvcrxoc td3gj2iz fsjw6q7i xcxq5ita dzzlzivd sqerqatq lpt5rsuo zj3jf3i3 u2jdum25 k4qx2ums iqk7dq5d mhw4uwag tlcbbor6 bylbbo45 apb4y7ki dryj6msg c56wiggw jjkx6kjq vussq2ev 2nytxlzr 6uwddoyk x4hpobev xwb2nmnk z5jx73kc ml2sm5k6 vu5b5joo pzegpywp kl4meptb gjuaaes5 ept6uasz t42smsb4 wulwjhjo 4mcbgiqu nr6jyuyz zdb2xvvy 6qwsgpja relx6drb xz5rqiek 65ilsz7o kcju7zzb q6n5okzb behv75q4 tcvagyqn mbfq2yc4 m2q3il3q gw4het6n x7wu37iy inlktb5w x25scu2f bapugt26 hno24emg elbktohp 3y5stcny crc7r4t6 pjy6ejw4 ui4t3jly en3lvnt6 hde57ztm', 4)
+    __doc__ = _doc('wgz36aqx m2faejap wimeurwt 4oymiquy 7xsph6zn 6r2dzv7n z7j7pnn7 oqdhzbgc e74loalm jy2pbt7d vzymx4k6 fiwbmqys l6j4zr4b 43cubasx vafts3au mxugej7e jntusj6w n4ldbes7 mdvl2vuh 3wf7nfm5 ibxmpdrf w2zar6ul 7xxe3hdw rejaoc55 rju6u7jc v6j5y2bz wrsa5uy2 43h7trk2 yhk3yoph wdczlurz mf7moses wcz4unmu mbx64gvl mnqmy4di lp3unpoa luodmvr4 hxeva7cy 5bvqm2go uzj7blwc bc2kqm7r s5hdcazp lgfk4vta ae3fnidp gcex6jj2 a5caic7a 4oymiquy xouz4rcz 6r2dzv7n 3kasvtt4 huca5fhm gzadodg6 lsjmmusd mg3x3h4o j3un7xxg oouyt376 mh43s5id 777pof7k egzdhmu5 ochyox2e l7vzj2lg uzka7eil pkfw2uk4 zom672sc 5cxin7s4 vfvcrxoc td3gj2iz fsjw6q7i xcxq5ita dzzlzivd sqerqatq lpt5rsuo zj3jf3i3 u2jdum25 k4qx2ums iqk7dq5d mhw4uwag tlcbbor6 bylbbo45 apb4y7ki dryj6msg c56wiggw jjkx6kjq vussq2ev 2nytxlzr 6uwddoyk x4hpobev xwb2nmnk z5jx73kc ml2sm5k6 vu5b5joo pzegpywp kl4meptb gjuaaes5 ept6uasz t42smsb4 wulwjhjo 4mcbgiqu nr6jyuyz zdb2xvvy 6qwsgpja relx6drb xz5rqiek 65ilsz7o kcju7zzb q6n5okzb behv75q4 tcvagyqn mbfq2yc4 m2q3il3q gw4het6n x7wu37iy inlktb5w x25scu2f bapugt26 hno24emg elbktohp 3y5stcny crc7r4t6 pjy6ejw4 ui4t3jly en3lvnt6 hde57ztm', 4)
 
     _NAME = 'GEE'
     _PARAMS = ('endog', 'exog', 'groups', 'time', 'family', 'cov_struct', 'missing', 'offset', 'exposure', 'dep_data', 'constraint', 'update_dep', 'weights', 'device')
@@ -31137,7 +31204,7 @@ _K_M_MixedLM_predict = ((b'exog', 'array|list|None'), (b'offset', 'array|list|No
 
 
 class MixedLM(_Estimator):
-    __doc__ = _doc('ew746hbk 4af5bepj 4oymiquy 7xsph6zn 6r2dzv7n z7j7pnn7 oqdhzbgc e74loalm piavqpzz fiwbmqys qo3cbkpn pvfvnftn wvx2kv2e qjr2bguv vn5swc5n ohkkrve2 yivj5pel uhxi4xwr 2hg4el6v cjgq2ixf kcq3imxl zhbzcpyx 7xxe3hdw rejaoc55 lgfk4vta ae3fnidp gcex6jj2 a5caic7a 4oymiquy xouz4rcz 6r2dzv7n 37owkshp pl2l7ikm jtcxp3xp 5oichusm 6hvymw3b vovme3fx 2kpvn6ug ye2w5qcf fsxuc3n3 3dqvvn4e 3qyw5by6 lwxobf3n yooamato jwb4wiu2 f5rkachd vyvxclbt tmzecawy qcf2fsar dt7vet47 yowfgsf3 lw4xu3s5 q36ogd37 vrdt7zpj fsjw6q7i qdjjulaa df6vtdsb ofqgjbvw hmtw3jgx 56zhnuen ml2sm5k6 vu5b5joo iqk7dq5d skymwwnz tlcbbor6 bylbbo45 tdltk4xz sovzcoi7 bjum25vu rm6lk5yf uzndp5wl b5pfdqe3 i5jpf4pb yxa4e3lo uag5uxvy dks52zgb apb4y7ki oneg34nc c56wiggw djmyzoyd ixy2tuce iuq6osww zvghkiuj gokoydjf 6nucnz6q 7lljggl7 ykv2exib j4sh6he2 5qzhozcx x7wu37iy mzka5yvq pptwum3z nqohgme5 rlip6eut x25scu2f bapugt26 hno24emg x7edter3 lm23nezc qd3czxkr ewijsf2p q2kgsnux d4l7xsoo ybh6vfjt x4laxwhv 6uwddoyk x4hpobev xwb2nmnk z5jx73kc pzegpywp rowt5ezn en3lvnt6 hde57ztm', 4)
+    __doc__ = _doc('ew746hbk m2faejap wimeurwt 4oymiquy 7xsph6zn 6r2dzv7n z7j7pnn7 oqdhzbgc e74loalm piavqpzz fiwbmqys qo3cbkpn pvfvnftn wvx2kv2e qjr2bguv vn5swc5n ohkkrve2 yivj5pel uhxi4xwr 2hg4el6v cjgq2ixf kcq3imxl zhbzcpyx 7xxe3hdw rejaoc55 lgfk4vta ae3fnidp gcex6jj2 a5caic7a 4oymiquy xouz4rcz 6r2dzv7n 37owkshp pl2l7ikm jtcxp3xp 5oichusm 6hvymw3b vovme3fx 2kpvn6ug ye2w5qcf fsxuc3n3 3dqvvn4e 3qyw5by6 lwxobf3n yooamato jwb4wiu2 f5rkachd vyvxclbt tmzecawy qcf2fsar dt7vet47 yowfgsf3 lw4xu3s5 q36ogd37 vrdt7zpj fsjw6q7i qdjjulaa df6vtdsb ofqgjbvw hmtw3jgx 56zhnuen ml2sm5k6 vu5b5joo iqk7dq5d skymwwnz tlcbbor6 bylbbo45 tdltk4xz sovzcoi7 bjum25vu rm6lk5yf uzndp5wl b5pfdqe3 i5jpf4pb yxa4e3lo uag5uxvy dks52zgb apb4y7ki oneg34nc c56wiggw djmyzoyd ixy2tuce iuq6osww zvghkiuj gokoydjf 6nucnz6q 7lljggl7 ykv2exib j4sh6he2 5qzhozcx x7wu37iy mzka5yvq pptwum3z nqohgme5 rlip6eut x25scu2f bapugt26 hno24emg x7edter3 lm23nezc qd3czxkr ewijsf2p q2kgsnux d4l7xsoo ybh6vfjt x4laxwhv 6uwddoyk x4hpobev xwb2nmnk z5jx73kc pzegpywp rowt5ezn en3lvnt6 hde57ztm', 4)
 
     _NAME = 'MixedLM'
     _PARAMS = ('endog', 'exog', 'groups', 'exog_re', 'exog_vc', 'use_sqrt', 'missing', 'device')
@@ -31219,7 +31286,7 @@ _K_M_MixedGLM_predict = ((b'exog', 'array|list|None'), (b'offset', 'array|list|N
 
 
 class MixedGLM(_Estimator):
-    __doc__ = _doc('ygmskqlb 4oymiquy 7xsph6zn 6r2dzv7n z7j7pnn7 r453pnkm e74loalm 6nge34mf fiwbmqys qo3cbkpn pvfvnftn 7kib5f2s jntusj6w 4z2lgog6 hbw2eybq 7xxe3hdw 3kkkarbc lgfk4vta ae3fnidp gcex6jj2 a5caic7a 4oymiquy xouz4rcz 6r2dzv7n 37owkshp pl2l7ikm 3kasvtt4 b32cgdbr vovme3fx 2kpvn6ug gzadodg6 2kpvn6ug mg3x3h4o j3un7xxg oouyt376 mh43s5id 777pof7k lsb6lerv yowfgsf3 6fb2f7uv df6vtdsb xvxjor5z ml2sm5k6 vu5b5joo iqk7dq5d 5z2yf6jt tlcbbor6 bylbbo45 tdltk4xz v6cco76z bjum25vu v4r7d6aj uzndp5wl ionkzqau zlbmvrkp w7yjap7q zr2iv3cr 3nqu3rr6 apb4y7ki oneg34nc c56wiggw djmyzoyd ixy2tuce iuq6osww zvghkiuj iduzpwzm usc3uhek erwzu3zf x5o62u5r neb2ybvf pmbsnn4i lm4b7o42 i6bkorqj nxfl7c65 isdc4f3q x7wu37iy mzka5yvq pptwum3z nqohgme5 rlip6eut x25scu2f bapugt26 hno24emg 23vr25yw ale5rbtb q2kgsnux d4l7xsoo ybh6vfjt x4laxwhv 6uwddoyk x4hpobev xwb2nmnk z5jx73kc pzegpywp 5xwhk5ga en3lvnt6 hde57ztm', 4)
+    __doc__ = _doc('q6kyy3ey onri2gok 4oymiquy 7xsph6zn 6r2dzv7n z7j7pnn7 r453pnkm e74loalm 6nge34mf fiwbmqys qo3cbkpn pvfvnftn 7kib5f2s jntusj6w 4z2lgog6 hbw2eybq 7xxe3hdw 3kkkarbc lgfk4vta ae3fnidp gcex6jj2 a5caic7a 4oymiquy xouz4rcz 6r2dzv7n 37owkshp pl2l7ikm 3kasvtt4 b32cgdbr vovme3fx 2kpvn6ug gzadodg6 2kpvn6ug mg3x3h4o j3un7xxg oouyt376 mh43s5id 777pof7k lsb6lerv yowfgsf3 6fb2f7uv df6vtdsb xvxjor5z ml2sm5k6 vu5b5joo iqk7dq5d 5z2yf6jt tlcbbor6 bylbbo45 tdltk4xz v6cco76z bjum25vu v4r7d6aj uzndp5wl ionkzqau zlbmvrkp w7yjap7q zr2iv3cr 3nqu3rr6 apb4y7ki oneg34nc c56wiggw djmyzoyd ixy2tuce iuq6osww zvghkiuj iduzpwzm usc3uhek erwzu3zf x5o62u5r neb2ybvf pmbsnn4i lm4b7o42 i6bkorqj nxfl7c65 isdc4f3q x7wu37iy mzka5yvq pptwum3z nqohgme5 rlip6eut x25scu2f bapugt26 hno24emg 23vr25yw ale5rbtb q2kgsnux d4l7xsoo ybh6vfjt x4laxwhv 6uwddoyk x4hpobev xwb2nmnk z5jx73kc pzegpywp 5xwhk5ga en3lvnt6 hde57ztm', 4)
 
     _NAME = 'MixedGLM'
     _PARAMS = ('endog', 'exog', 'groups', 'exog_re', 'family', 'missing', 'device')
@@ -32950,7 +33017,7 @@ _M_Mamba1DecodeSession_close = _Method('Mamba1DecodeSession', 'close', 0)
 
 
 class Mamba1DecodeSession(_Estimator):
-    __doc__ = _doc('rnbmgm3s 4oymiquy 7xsph6zn 6r2dzv7n gy46ptqn octicj75 t6yzuqgl c3whqufz 4oymiquy xouz4rcz 6r2dzv7n ta3d2mcs fyay3qdr 2l6kllwb a5wjldn5', 4)
+    __doc__ = _doc('kbxzpspq rfqhz57k x6pmpdju 4oymiquy 7xsph6zn 6r2dzv7n gy46ptqn octicj75 t6yzuqgl c3whqufz 4oymiquy xouz4rcz 6r2dzv7n ta3d2mcs fyay3qdr 2l6kllwb a5wjldn5', 4)
 
     _NAME = 'Mamba1DecodeSession'
     _PARAMS = ('block', 'state')
@@ -32998,7 +33065,7 @@ _M_Mamba2DecodeSession_close = _Method('Mamba2DecodeSession', 'close', 0)
 
 
 class Mamba2DecodeSession(_Estimator):
-    __doc__ = _doc('kckonnuf 4oymiquy 7xsph6zn 6r2dzv7n gy46ptqn octicj75 t6yzuqgl c3whqufz 4oymiquy xouz4rcz 6r2dzv7n ta3d2mcs pikqicgj 2l6kllwb a5wjldn5', 4)
+    __doc__ = _doc('jkfivzje rfqhz57k x6pmpdju 4oymiquy 7xsph6zn 6r2dzv7n gy46ptqn octicj75 t6yzuqgl c3whqufz 4oymiquy xouz4rcz 6r2dzv7n ta3d2mcs pikqicgj 2l6kllwb a5wjldn5', 4)
 
     _NAME = 'Mamba2DecodeSession'
     _PARAMS = ('block', 'state')
@@ -33046,7 +33113,7 @@ _M_Mamba3DecodeSession_close = _Method('Mamba3DecodeSession', 'close', 0)
 
 
 class Mamba3DecodeSession(_Estimator):
-    __doc__ = _doc('xqer56mt 4oymiquy 7xsph6zn 6r2dzv7n gy46ptqn octicj75 t6yzuqgl c3whqufz 4oymiquy xouz4rcz 6r2dzv7n ta3d2mcs nusm6xw7 2l6kllwb a5wjldn5', 4)
+    __doc__ = _doc('wosa6ang rfqhz57k x6pmpdju 4oymiquy 7xsph6zn 6r2dzv7n gy46ptqn octicj75 t6yzuqgl c3whqufz 4oymiquy xouz4rcz 6r2dzv7n ta3d2mcs nusm6xw7 2l6kllwb a5wjldn5', 4)
 
     _NAME = 'Mamba3DecodeSession'
     _PARAMS = ('block', 'state')
@@ -33096,7 +33163,7 @@ _M_TransformerDecodeSession_discard = _Method('TransformerDecodeSession', 'disca
 
 
 class TransformerDecodeSession(_Estimator):
-    __doc__ = _doc('rmnqr5cv 4oymiquy 7xsph6zn 6r2dzv7n gy46ptqn octicj75 t6yzuqgl 6wzvhzaz 4oymiquy xouz4rcz 6r2dzv7n ta3d2mcs xmxb2hvo 2l6kllwb vc63jeaz', 4)
+    __doc__ = _doc('7x5khu5j rfqhz57k x6pmpdju 4oymiquy 7xsph6zn 6r2dzv7n gy46ptqn octicj75 t6yzuqgl 6wzvhzaz 4oymiquy xouz4rcz 6r2dzv7n ta3d2mcs xmxb2hvo 2l6kllwb vc63jeaz', 4)
 
     _NAME = 'TransformerDecodeSession'
     _PARAMS = ('block', 'state')
@@ -33204,7 +33271,7 @@ _M_Mamba3State_set_input_states = _Method('Mamba3State', 'set_input_states', 0, 
 
 
 class Mamba3State(_Estimator):
-    __doc__ = _doc('rokuref5 4oymiquy 7xsph6zn 6r2dzv7n tohxxgb7 g3npujtz yzmg36ec 5kkrfm6s aql3ti5a wrsntmiu 4nu52kq3 wrsntmiu p7qzaxcv d76jjt5t yaivr5e5 xgrlkaie idw3qb3o xgrlkaie gyooh4kl xgrlkaie 7pasd7bx v7dag7hy shjxih7x ro5immv2 5e5w7hhl urz2ecgy udtn62ce tdy6mw4t 4oymiquy xouz4rcz 6r2dzv7n ucrck37w 2iwzcsqo dd7vs3sj 5kkrfm6s vo7nzjio wrsntmiu vcl4thtc wrsntmiu aown5ogn d76jjt5t vwr2ax3s xgrlkaie rdt52jyu xgrlkaie jrrsu3cr xgrlkaie qooi5jra v7dag7hy de565joo ro5immv2 wribsitf r5nxtric fwmm5sch ofq5jpjo', 4)
+    __doc__ = _doc('xu5cr4tt gcpc4ite 4oymiquy 7xsph6zn 6r2dzv7n tohxxgb7 g3npujtz yzmg36ec 5kkrfm6s aql3ti5a wrsntmiu 4nu52kq3 wrsntmiu p7qzaxcv d76jjt5t yaivr5e5 xgrlkaie idw3qb3o xgrlkaie gyooh4kl xgrlkaie 7pasd7bx v7dag7hy shjxih7x ro5immv2 5e5w7hhl urz2ecgy udtn62ce tdy6mw4t 4oymiquy xouz4rcz 6r2dzv7n ucrck37w 2iwzcsqo dd7vs3sj 5kkrfm6s vo7nzjio wrsntmiu vcl4thtc wrsntmiu aown5ogn d76jjt5t vwr2ax3s xgrlkaie rdt52jyu xgrlkaie jrrsu3cr xgrlkaie qooi5jra v7dag7hy de565joo ro5immv2 wribsitf r5nxtric fwmm5sch ofq5jpjo', 4)
 
     _NAME = 'Mamba3State'
     _PARAMS = ('theta', 'h', 'buffer_qrot', 'buffer_krot', 'buffer_v', 'buffer_dt', 'buffer_sig', 'buffer_adt', 'pending_k', 'pending_v', 'buffered_tokens', 'pending')
@@ -33245,7 +33312,7 @@ _M_TransformerState_values = _Method('TransformerState', 'values', 0, outputs=('
 
 
 class TransformerState(_Estimator):
-    __doc__ = _doc('k2x2mryi 4oymiquy 7xsph6zn 6r2dzv7n cc2dvcxm ukytn422 f62cirha kee7ft7k wfzaisij kp3hweyd rl2mku26 slbm6jsz 5y7xesjh 5cbngkyl ofoqsyoc e3cf4lan czr35dkz zhar6hv4 t4mvjwux wtlnwa74 4oymiquy xouz4rcz 6r2dzv7n zbfdknio 2gkkyv3m vlxowjks t3fisqqd iwev6wfc ukytn422 cqv5fdew wqznq3sz urwdk2cj sse3sefx bb5rdb6g kee7ft7k hpfg7c3u kp3hweyd m7ozumz5 ol3cultm aaddh565 aq4dvptu', 4)
+    __doc__ = _doc('lijsnyyn k7vkixrl 4oymiquy 7xsph6zn 6r2dzv7n cc2dvcxm ukytn422 f62cirha kee7ft7k wfzaisij kp3hweyd rl2mku26 slbm6jsz 5y7xesjh 5cbngkyl ofoqsyoc e3cf4lan czr35dkz zhar6hv4 t4mvjwux wtlnwa74 4oymiquy xouz4rcz 6r2dzv7n zbfdknio 2gkkyv3m vlxowjks t3fisqqd iwev6wfc ukytn422 cqv5fdew wqznq3sz urwdk2cj sse3sefx bb5rdb6g kee7ft7k hpfg7c3u kp3hweyd m7ozumz5 ol3cultm aaddh565 aq4dvptu', 4)
 
     _NAME = 'TransformerState'
     _PARAMS = ('batch_size', 'n_kv_heads', 'head_dim', 'max_tokens', 'k_cache', 'v_cache', 'cached_tokens', 'window')
@@ -37314,7 +37381,7 @@ _K_M_StepLR_lrs = ((b'n', ''),)
 
 
 class StepLR(_Estimator):
-    __doc__ = _doc('zfjk6dv7 lyklqkzb bmszbt7z ihz5qqz4 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx l4u6erz2 3ri5xl4s d2yqnbjz oeehf2nn u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
+    __doc__ = _doc('zfjk6dv7 lyklqkzb bz7t6bah 6vw73oa5 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx l4u6erz2 3ri5xl4s d2yqnbjz oeehf2nn u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
 
     _NAME = 'StepLR'
     _PARAMS = ('optimizer', 'step_size', 'gamma', 'last_epoch')
@@ -37397,7 +37464,7 @@ _K_M_ExponentialLR_lrs = ((b'n', ''),)
 
 
 class ExponentialLR(_Estimator):
-    __doc__ = _doc('cshckuwj lrpufmnv tnig2jpt 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx 6pdwsbur 6xwduz7e u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
+    __doc__ = _doc('cshckuwj lrpufmnv 6tljya2c 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx 6pdwsbur 6xwduz7e u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
 
     _NAME = 'ExponentialLR'
     _PARAMS = ('optimizer', 'gamma', 'last_epoch')
@@ -37480,7 +37547,7 @@ _K_M_OneCycleLR_lrs = ((b'n', ''),)
 
 
 class OneCycleLR(_Estimator):
-    __doc__ = _doc('oumekrlk 3fpn34lz 4ch2vbww gztvmdwj byh6f7tx 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw pnlghgf5 hrpt5oh6 exljelgk 3uj3hzbz vbcxthd5 rxzg3hpu t3ryrg3b zygapo6g crv7yta5 m45ztsvn bh77c3im wrs2x4no 2e7uni4e d3tk5mg5 aptb5lfg dwn2insu dz75fknb g4qu6yiu ipn2hm2d cz6mrg7m lrhqv7il jgv5p2y4 2jj73ap5 maqcqlat 2h4yjm5b jzetywgl xxkm4rac pi3jrsjz u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz ct6npc46 goxqrz4r dhlbejnl efweuyqr szqmbb3d qhdpu44k 4keowzhd avp525iy wvzo3bey oj2ptjx4 o2gjnrvw', 4)
+    __doc__ = _doc('oumekrlk 3fpn34lz sczabfol fkrhbxsh c44jjt5q 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw pnlghgf5 hrpt5oh6 exljelgk 3uj3hzbz vbcxthd5 rxzg3hpu t3ryrg3b zygapo6g crv7yta5 m45ztsvn bh77c3im wrs2x4no 2e7uni4e d3tk5mg5 aptb5lfg dwn2insu dz75fknb g4qu6yiu ipn2hm2d cz6mrg7m lrhqv7il jgv5p2y4 2jj73ap5 maqcqlat 2h4yjm5b jzetywgl xxkm4rac pi3jrsjz u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz ct6npc46 goxqrz4r dhlbejnl efweuyqr szqmbb3d qhdpu44k 4keowzhd avp525iy wvzo3bey oj2ptjx4 o2gjnrvw', 4)
 
     _NAME = 'OneCycleLR'
     _PARAMS = ('optimizer', 'max_lr', 'total_steps', 'epochs', 'steps_per_epoch', 'pct_start', 'anneal_strategy', 'cycle_momentum', 'base_momentum', 'max_momentum', 'div_factor', 'final_div_factor', 'three_phase', 'last_epoch')
@@ -37566,7 +37633,7 @@ _K_M_ConstantWithWarmupLR_lrs = ((b'n', ''),)
 
 
 class ConstantWithWarmupLR(_Estimator):
-    __doc__ = _doc('x7ewi6gc i24co3dv uldow7ks 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx qxmjy5ud hvejlcrj u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz ct6npc46 goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
+    __doc__ = _doc('x7ewi6gc i24co3dv djyyhwnt a2hrdc2j 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx qxmjy5ud hvejlcrj u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz ct6npc46 goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
 
     _NAME = 'ConstantWithWarmupLR'
     _PARAMS = ('optimizer', 'warmup_steps', 'last_epoch')
@@ -37649,7 +37716,7 @@ _K_M_WarmupLinearLR_lrs = ((b'n', ''),)
 
 
 class WarmupLinearLR(_Estimator):
-    __doc__ = _doc('juyjnab3 ievtmq6o cec73i36 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx qxmjy5ud hvejlcrj vbcxthd5 5othkezn ivdlt3od 4waj4gqw u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz ct6npc46 goxqrz4r fb7p2dfr efweuyqr szqmbb3d', 4)
+    __doc__ = _doc('juyjnab3 ievtmq6o cec73i36 zs3teku6 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx qxmjy5ud hvejlcrj vbcxthd5 5othkezn ivdlt3od 4waj4gqw u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz ct6npc46 goxqrz4r fb7p2dfr efweuyqr szqmbb3d', 4)
 
     _NAME = 'WarmupLinearLR'
     _PARAMS = ('optimizer', 'warmup_steps', 'total_steps', 'min_lr', 'last_epoch')
@@ -37732,7 +37799,7 @@ _K_M_WarmupCosineLR_lrs = ((b'n', ''),)
 
 
 class WarmupCosineLR(_Estimator):
-    __doc__ = _doc('cc5rspo2 ievtmq6o 4kd7puv6 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx qxmjy5ud hvejlcrj vbcxthd5 5othkezn ivdlt3od 4waj4gqw u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz ct6npc46 goxqrz4r fb7p2dfr efweuyqr szqmbb3d', 4)
+    __doc__ = _doc('cc5rspo2 ievtmq6o gfnr3aq3 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx qxmjy5ud hvejlcrj vbcxthd5 5othkezn ivdlt3od 4waj4gqw u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz ct6npc46 goxqrz4r fb7p2dfr efweuyqr szqmbb3d', 4)
 
     _NAME = 'WarmupCosineLR'
     _PARAMS = ('optimizer', 'warmup_steps', 'total_steps', 'min_lr', 'last_epoch')
@@ -37947,8 +38014,8 @@ _M_Sequential_adaptive_avg_pool1d = _Method('Sequential', 'adaptive_avg_pool1d',
 _D_M_Sequential_adaptive_avg_pool1d = (1,)
 _K_M_Sequential_adaptive_avg_pool1d = ((b'output_size', ''),)
 _M_Sequential_conv3d = _Method('Sequential', 'conv3d', 0)
-_D_M_Sequential_conv3d = (_REQUIRED, _REQUIRED, 1, 0, 1, 1, True)
-_K_M_Sequential_conv3d = ((b'out_channels', ''), (b'kernel_size', ''), (b'stride', ''), (b'padding', ''), (b'dilation', ''), (b'groups', ''), (b'bias', ''))
+_D_M_Sequential_conv3d = (_REQUIRED, _REQUIRED, 1, 0, 1, 1, True, 'zeros')
+_K_M_Sequential_conv3d = ((b'out_channels', ''), (b'kernel_size', ''), (b'stride', ''), (b'padding', ''), (b'dilation', ''), (b'groups', ''), (b'bias', ''), (b'padding_mode', ''))
 _M_Sequential_max_pool3d = _Method('Sequential', 'max_pool3d', 0)
 _D_M_Sequential_max_pool3d = (_REQUIRED, None, 0, 1, False, False)
 _K_M_Sequential_max_pool3d = ((b'kernel_size', ''), (b'stride', ''), (b'padding', ''), (b'dilation', ''), (b'return_indices', ''), (b'ceil_mode', ''))
@@ -38400,8 +38467,8 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_adaptive_avg_pool1d, None, None, None, _given(_D_M_Sequential_adaptive_avg_pool1d, (output_size,), _K_M_Sequential_adaptive_avg_pool1d))
         return self
 
-    def conv3d(self, out_channels, kernel_size, stride=_D_M_Sequential_conv3d[2], padding=_D_M_Sequential_conv3d[3], dilation=_D_M_Sequential_conv3d[4], groups=_D_M_Sequential_conv3d[5], bias=_D_M_Sequential_conv3d[6]):
-        self._named(_M_Sequential_conv3d, None, None, None, _given(_D_M_Sequential_conv3d, (out_channels, kernel_size, stride, padding, dilation, groups, bias), _K_M_Sequential_conv3d))
+    def conv3d(self, out_channels, kernel_size, stride=_D_M_Sequential_conv3d[2], padding=_D_M_Sequential_conv3d[3], dilation=_D_M_Sequential_conv3d[4], groups=_D_M_Sequential_conv3d[5], bias=_D_M_Sequential_conv3d[6], padding_mode=_D_M_Sequential_conv3d[7]):
+        self._named(_M_Sequential_conv3d, None, None, None, _given(_D_M_Sequential_conv3d, (out_channels, kernel_size, stride, padding, dilation, groups, bias, padding_mode), _K_M_Sequential_conv3d))
         return self
 
     def max_pool3d(self, kernel_size, stride=_D_M_Sequential_max_pool3d[1], padding=_D_M_Sequential_max_pool3d[2], dilation=_D_M_Sequential_max_pool3d[3], return_indices=_D_M_Sequential_max_pool3d[4], ceil_mode=_D_M_Sequential_max_pool3d[5]):
@@ -38862,7 +38929,7 @@ class Sequential(_Estimator):
     grad_scaler_state_ = _Attribute('grad_scaler_state_', 1, -1, "With grad_scaler: GradScaler.state_dict()'s values after the last fit or step: scale, growth_factor, backoff_factor, growth_interval and the growth tracker.")
     layers_ = _Attribute('layers_', 2, -1, 'The layers in order, ten float64 words each: the kind code, two integer arguments, the float argument and six argument words.')
     fit_form_ = _Attribute('fit_form_', 1, -1, 'The fitted form: the loss code the model was fitted with, 1 when X is ranked (else 0), the per-sample rank, then the per-sample dimensions.')
-_set_docs(Sequential, (('linear', 'q56bsust osxdscnr ebln7qd2 4oymiquy wlknsvbm zk5jxh5y bteqvpvd mvwi77tv diix5fw3 jpcrsv7b 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('relu', 'bl2sufag 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('sigmoid', 'j736wf44 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('tanh', 'e6z4ik2g 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('softmax', 'wdwjunpc ydv3wgkc 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('log_softmax', 'hhzikfby brewps4s 4oymiquy wlknsvbm zk5jxh5y emg76sm5 5ci625hz 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('layer_norm', 'xjkgjb42 6mg5uyng 4oymiquy wlknsvbm zk5jxh5y qspdxlze ripc2tyg 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('dropout', 'njn4svfo fhaccrhs 4oymiquy wlknsvbm zk5jxh5y c7vf6owy edjybrak 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('residual', '7q2bypdq t7ry3kux 4oymiquy wlknsvbm zk5jxh5y kg25cpko oayvugxn 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('reshape', 'soks5mmu 6add5mmb 4oymiquy wlknsvbm zk5jxh5y qnrn7pgl szguuqgj 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('permute', 'erw6qpsf evfl45cf 4oymiquy wlknsvbm zk5jxh5y ucxq4lp2 zemtoqiw 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('flatten', 'xszqktqq evfl45cf 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('conv2d', 'jb7zenhc qcpidfg2 g46226ab yxvcd57e 4oymiquy wlknsvbm zk5jxh5y pnb4lkmr yo6zmmqu hlwinbbl ci3nmlnk tanhp2zp j2mfpxvw lyihqvaf ypdef4v6 xqwhkj4b j5cxgtkp filsfh44 zpu6et3x 2xbytnbx diix5fw3 waziylkq xmsl3bqe c4rmakuq hckvejgk 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('max_pool2d', 'jyyz6zek s4jrg2a3 4oymiquy wlknsvbm zk5jxh5y hlwinbbl ci3nmlnk clch5knh f75nj5ka 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('avg_pool2d', 'lvyrnmy7 s4jrg2a3 4oymiquy wlknsvbm zk5jxh5y hlwinbbl ci3nmlnk clch5knh f75nj5ka 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('conv1d', 'ksq4w2hc xsee5jsx rqi74hze fylcrj63 4oymiquy wlknsvbm zk5jxh5y pnb4lkmr yo6zmmqu hlwinbbl mgsgdsgj tanhp2zp j2mfpxvw lyihqvaf af5bjyxy fhl7txo2 j5cxgtkp filsfh44 zpu6et3x 2xbytnbx diix5fw3 waziylkq xmsl3bqe c4rmakuq hckvejgk 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('max_pool1d', 'qga4wrdo wfhp3phb 4oymiquy wlknsvbm zk5jxh5y hlwinbbl mgsgdsgj clch5knh f75nj5ka lyihqvaf ztmy57fv 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('avg_pool1d', 'k35jn5cx h27m5vro 4oymiquy wlknsvbm zk5jxh5y hlwinbbl mgsgdsgj clch5knh f75nj5ka lyihqvaf knvqociu 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('adaptive_avg_pool1d', '7xbnaxov vst4lc7q 4oymiquy wlknsvbm zk5jxh5y vgab653l gooljt45 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('conv3d', 'gscfpf5r o6twknqy xf6jjq2y 4oymiquy wlknsvbm zk5jxh5y pnb4lkmr yo6zmmqu hlwinbbl zpi4t2zb tanhp2zp enmhxisu lyihqvaf sei2gsig j5cxgtkp filsfh44 zpu6et3x 2xbytnbx diix5fw3 waziylkq 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('max_pool3d', '6d6bmjms l63ntfkr 4oymiquy wlknsvbm zk5jxh5y hlwinbbl 6bsnmrji clch5knh i7qaacct lyihqvaf 5uyvopxx j5cxgtkp wlyne2aw xgq46knv 54srnnba huayvxuw k73k525r 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('avg_pool3d', '4hwimglc e7rv7dln 4oymiquy wlknsvbm zk5jxh5y hlwinbbl 6bsnmrji clch5knh i7qaacct lyihqvaf 2ohtdodi huayvxuw k73k525r 4rolpnr3 c3hbshe4 qtub5yku a5u2iaco 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('adaptive_avg_pool3d', 'dt6ehzit 4oymiquy wlknsvbm zk5jxh5y sfbwhr2v k7sldfa5 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('conv_transpose3d', '56zpfmgn odruljn7 aegvepk4 4oymiquy wlknsvbm zk5jxh5y pnb4lkmr yo6zmmqu hlwinbbl 6bsnmrji tanhp2zp zbofsl4m lyihqvaf p2w6tufk 4rebekcx saab3eru zpu6et3x 2xbytnbx diix5fw3 waziylkq j5cxgtkp oz55kksy 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('batch_norm3d', 'krbxcz4t nfcgvws5 ulk2r6y5 4oymiquy wlknsvbm zk5jxh5y oe7tynnw iy34leh6 qspdxlze ripc2tyg qeyh2qy6 7lko7cb4 rcnkvao7 yytnasbn pmp2dimh xgoszu6k bwkdyjpf 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('instance_norm3d', 'gd57ku7a clcxj57w 4oymiquy wlknsvbm zk5jxh5y oe7tynnw iy34leh6 qspdxlze ripc2tyg qeyh2qy6 7lko7cb4 zm7ibdfp itggfs2b n7t4rq3x b6zpyf3s 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('branch', 'otlofsq5 q43a2tmf 4oymiquy wlknsvbm zk5jxh5y kg25cpko eqxzozdl 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('concat', '5dnyhfrf wxrqh36l 4oymiquy wlknsvbm zk5jxh5y 43xmgcrf ifduqxbp bg3vvpm2 ig3pcdlk 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('residual_block', '7kqg7yz5 nrxrr4tx xbdrepqz 4oymiquy wlknsvbm zk5jxh5y kbqfbkaj rd3wgns2 sennp7jo bwn5n7ua 4oymiquy tl2sewna llg5vgks bwde3sio 36jursv2', 8), ('parallel', 'peokgztp 63rkndjx 4oymiquy wlknsvbm zk5jxh5y e4svtmc5 vfjbzatz 4oymiquy tl2sewna llg5vgks bwde3sio 36jursv2', 8), ('silu', '43seq6g7 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('gelu', 'a5xydhvw f224ltpl 4oymiquy wlknsvbm zk5jxh5y bx5u7c2f xs2thh5l 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('softplus', 'uf4zhits 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('identity', 'lsu2fh7w 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('leaky_relu', 'tzlyyhzr 4oymiquy wlknsvbm zk5jxh5y 5d4houv7 espn267a 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('elu', 'a7mbcjbf 4oymiquy wlknsvbm zk5jxh5y mqj76wwb 7tqv6veq 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('prelu', 's2lyz3kx 6x77254d 4oymiquy wlknsvbm zk5jxh5y xg3zobfh u7wzygju oex3nzal 5w6mksra 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('mish', '2dg45gi3 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('hardswish', 'b4qao6h6 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('hardsigmoid', 'crns2emm 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('relu6', '6dc3e6qw 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('hardtanh', 'fbjvk37j 4oymiquy wlknsvbm zk5jxh5y dmss45dt cfsqmku6 njryupyy l3alwttq 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('selu', 'nlldjhcl kzonbm6p 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('celu', 'vawdgm3q 4oymiquy wlknsvbm zk5jxh5y mqj76wwb ivglqnt7 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('softsign', 'gckmztup 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('tanhshrink', 'mlecw2bn 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('logsigmoid', 'dhs5bgom 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('hardshrink', '6262f7l7 4oymiquy wlknsvbm zk5jxh5y mkeaut5r 5aodz3g2 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('softshrink', 's5xkrmlk 4oymiquy wlknsvbm zk5jxh5y mkeaut5r co4imort 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('threshold', 'cxvqnpqz 4oymiquy wlknsvbm zk5jxh5y ghbzosdi j5l2kq5v vffmyywt t3q6rag6 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('softmin', '3mfgy7mm 4oymiquy wlknsvbm zk5jxh5y emg76sm5 uez7g2xr 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('sparsemax', 'rpiciz3y pkh2qcrg 2trdsz7m 4oymiquy wlknsvbm zk5jxh5y emg76sm5 btvao5bq g6jpbalj 6tszihhr oh2a5bkk 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('glu', 'boqhtgdp q7m6tu35 4oymiquy wlknsvbm zk5jxh5y emg76sm5 bwfnvjgp 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('rms_norm', 'hpi4k7c2 evfl45cf 4oymiquy wlknsvbm zk5jxh5y 6ps25dds pq2cj3wd 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('rotary', 'kubgynha gj2o2yud 4oymiquy wlknsvbm zk5jxh5y wficb3yv 5qkfwxho skuvgtd4 rgrqajwr 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('multiply', 'i4ojkv2z m6pjsi7x 4oymiquy wlknsvbm zk5jxh5y kg25cpko cey3gtao 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('narrow', 'w6ox4s6o evfl45cf 4oymiquy wlknsvbm zk5jxh5y j6sgbt2f cbt3dr7f 4k6afptu pr5o43cp omdbvqfc uzfwmfps 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('embedding', 'ogqqa4mn j4mz7ary 4oymiquy wlknsvbm zk5jxh5y rhqdq7di pocmjzwd lxretdme o6jr3gz5 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('attention', 'wgkox5ir 33so5yw5 ebln7qd2 4oymiquy wlknsvbm zk5jxh5y zrsi3mx5 gv3hlw6k dvny7nbq zleiau3v fzqk7bt6 xhhy3myg skuvgtd4 t6sacxu7 ypkwqc53 bjiszewr j4nwbw36 2uu22oc3 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('lstm', 'ztimmjkd sgj6vwht zvy7geii evfl45cf 4oymiquy wlknsvbm zk5jxh5y 6dd42x4k sipvnutx 4qhrofpy akxgqq2a diix5fw3 jz7bjg57 bivqhflq mwiidtxg vntirsmv fc6zbjwu depsbvzt bnqm7bmp 7fsusppb zwclgd4k hpfi4ix2 mx7oshfl k2tof2qx 7b235mcx 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('gru', 'dyffl2be 6vdpcuvs 6g7mqsue 4oymiquy wlknsvbm zk5jxh5y 6dd42x4k sipvnutx 4qhrofpy akxgqq2a diix5fw3 jz7bjg57 bivqhflq mwiidtxg vntirsmv fc6zbjwu depsbvzt bnqm7bmp 7fsusppb zwclgd4k k2tof2qx 7b235mcx 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('rnn', 'gfve4t5u v24dujif qdzohqho pzzhoiwo 4oymiquy wlknsvbm zk5jxh5y 6dd42x4k sipvnutx 4qhrofpy akxgqq2a plqpnyxr 6fs7xvra diix5fw3 yewevbla bivqhflq mwiidtxg vntirsmv fc6zbjwu depsbvzt bnqm7bmp 7fsusppb zwclgd4k k2tof2qx 7b235mcx 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('batch_norm1d', 'oir6snws exrau5qd 4oymiquy wlknsvbm zk5jxh5y oe7tynnw 2knkpitw qspdxlze ripc2tyg qeyh2qy6 7lko7cb4 rcnkvao7 yytnasbn pmp2dimh xgoszu6k bwkdyjpf 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('batch_norm2d', '7czdkroo oajhkx6b 4oymiquy wlknsvbm zk5jxh5y oe7tynnw iy34leh6 qspdxlze ripc2tyg qeyh2qy6 7lko7cb4 rcnkvao7 yytnasbn pmp2dimh xgoszu6k bwkdyjpf 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('group_norm', 'gt24flbf q2veglyc ebln7qd2 4oymiquy wlknsvbm zk5jxh5y gdimjq3m hr5wbdu5 zvv4gefr t5hh5awd qspdxlze ripc2tyg rcnkvao7 y2craj2y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('instance_norm1d', 'kiflruje clcxj57w 4oymiquy wlknsvbm zk5jxh5y oe7tynnw iy34leh6 qspdxlze ripc2tyg qeyh2qy6 7lko7cb4 zm7ibdfp itggfs2b n7t4rq3x b6zpyf3s 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('instance_norm2d', 'mmhox2xa clcxj57w 4oymiquy wlknsvbm zk5jxh5y oe7tynnw iy34leh6 qspdxlze ripc2tyg qeyh2qy6 7lko7cb4 zm7ibdfp itggfs2b n7t4rq3x b6zpyf3s 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('flip', 'yg3gxuqi 4oymiquy wlknsvbm zk5jxh5y db7gzzmc vfarmeyl 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('afno2d', 'wvfv4ifv 5ysr5sqw okihf7rd 4oymiquy wlknsvbm zk5jxh5y 6dd42x4k mft6nlnr u4xc73t3 ri2bl5xr b6bi4z4c 7baah67r deayt5wh pqgl4xnf wupzfoq2 tkllbqbv 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('selective_scan', 'rumalcxm au74kypi 4oymiquy wlknsvbm zk5jxh5y ewo6qzfp qpwnddrh 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('ssd_scan', 'bg5dahb4 ydv3wgkc 4oymiquy wlknsvbm zk5jxh5y zrsi3mx5 7hq5seb3 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('trapezoid_scan', '4wp5hrwp r43m7okb 4oymiquy wlknsvbm zk5jxh5y zrsi3mx5 kfuwtkca azqfpxon px6hozti 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('lm_head', 'vd4ynihh gyelqwcu 4oymiquy wlknsvbm zk5jxh5y izhnu4rm f6ofkipz 5iiguajc tjogeccf 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('mamba1_block', 'khgj3d3h iufb3pb3 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('mamba2_block', 'koqv5wuc m52g7r6p 4oymiquy wlknsvbm zk5jxh5y hgrfxsek zcd3q2ek 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('mamba3_block', 'fp43maqs 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('transformer_block', 'gbw6ktjy wl5zd4no jgtgnlkk 4oymiquy wlknsvbm zk5jxh5y qw5j7dbv gv3hlw6k y7e6tqiz mub6noxu qircuk44 5knkt4yt ypkwqc53 byyleuw3 povq67w3 cr6xyqcj zf2x3dui drsopjji ywwuxxhr 3ah2jszo ducqqqca eeoo5rg7 zwsxy5ok 7omkb2y5 yuj6jxod tsnzdac6 jozsjhl6 2kso6pnv 4w64gc4l 4m3ee75f 24zt36h2 dcbsae3c gu32fnj3 mzbpdi4y ssmyazn7 3mswygww lh6cbovv 3ah2jszo 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('moe', 'l5t34hjx hxbhokc7 4oymiquy wlknsvbm zk5jxh5y y7e6tqiz qsxlhxt6 4vxtoq6q 6qls2ehu okymx3du otuctbcn gtp565bs dzwvd4hc h2ctjote fle4r7ie 7w4dkhtu u5a2rtwb 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('gcn_conv', 'ukhaei4n vw7rvqdm ydv3wgkc 4oymiquy wlknsvbm zk5jxh5y pnb4lkmr yo6zmmqu 3attmxit krjpznrh 6hyupt67 li2ixopp o7qucrz3 yaivrfkw ucnvtjvk diix5fw3 jpcrsv7b 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('sage_conv', '5o4k3d7t ososob6j 4oymiquy wlknsvbm zk5jxh5y pnb4lkmr yo6zmmqu diix5fw3 jpcrsv7b 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('gat_conv', 'kvttduf7 sdbw2r6a ydv3wgkc 4oymiquy wlknsvbm zk5jxh5y pnb4lkmr kih2vlmt ipqlunao j5ebfqyq pjyx2lln bibcn6rj pbrsmy7l ylx4h3z4 igjj4gd2 2mbszkr6 diix5fw3 jpcrsv7b 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('gin_conv', '3fpx33oq 4rt7lbll 4oymiquy wlknsvbm zk5jxh5y r5rgqh2c mub6noxu pnb4lkmr yo6zmmqu y4i65p6w fxanks23 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('spectral_conv1d', 'kqjexsby 2gr6r2lj ydv3wgkc 4oymiquy wlknsvbm zk5jxh5y pnb4lkmr yo6zmmqu ikx4b45u migmklmn 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('gated', '3s7f2v2w pkiszyy4 4oymiquy wlknsvbm zk5jxh5y 55eikcua i3iktl6f u2xpdwqe 357ejg4r 4oymiquy tl2sewna llg5vgks bwde3sio 36jursv2', 8), ('multihead_attention', 'nw2bfw2c qoqyrxkh xm3fhcjq 4oymiquy wlknsvbm zk5jxh5y y5ws73vs wf5clee5 ht5q6cei xla7eehe depsbvzt w7fhvs43 diix5fw3 7vjzv462 4hh33jc4 co44ar5k gcomidmx c6dlsdbd hn6idyer ufptd3hy ogvtngvv 2bpwoo2x zacfwgcu bivqhflq mwiidtxg zbzcv3sl qudqof5y pnajpbnh prhw5yyw xcjczifl 2uu22oc3 s4mvgnun c3z3dm5t yckbtk4e hel6ic7w 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('positional_encoding', 'ebw3lgoh ufa6f6hl 4oymiquy wlknsvbm zk5jxh5y clmjq5gk p55av3ki empeqk6y ro7dfgeo 4g5fwjt5 y25o746z 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('transformer_encoder_layer', 'rpee7go6 qk7j3yuu m4zljqle 4oymiquy wlknsvbm zk5jxh5y clmjq5gk wf5clee5 wjhf56jc rxztaj6i l6duavzy qmk7mg7t empeqk6y n3l7h2xh gte3bufw w6of64pv ebgio5ck 6swpvdbl bivqhflq mwiidtxg zbzcv3sl qudqof5y fgnxfeod brfpfxss diix5fw3 mlhwmzgb cggumnja xcjczifl 2uu22oc3 yckbtk4e z7zdyxbx 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('transformer_decoder_layer', 'aqaldze5 gumug3vy 2hmvtcz2 4oymiquy wlknsvbm zk5jxh5y clmjq5gk wf5clee5 wjhf56jc rxztaj6i l6duavzy qmk7mg7t empeqk6y n3l7h2xh gte3bufw w6of64pv ebgio5ck 6swpvdbl bivqhflq mwiidtxg zbzcv3sl qudqof5y fgnxfeod brfpfxss diix5fw3 mlhwmzgb cggumnja azoszpet txpv3pv7 cwha27tq sar4yyl5 wzaermwi omle55cs rcsgfjva czeilomx 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('transformer_encoder', 'sy2zyqji vlemikgz 4oymiquy wlknsvbm zk5jxh5y l5j5g47q mgh3wspd 4z2a4ln3 nijypdfs i7xtki4i trihld4d 4oymiquy tl2sewna llg5vgks bwde3sio 36jursv2', 8), ('transformer_decoder', 'eav7knma rfgzhfkj evfl45cf 4oymiquy wlknsvbm zk5jxh5y o7w5luwh ien364rj 4z2a4ln3 nijypdfs itnrec4f kaugddy3 i7xtki4i unyfnzos 4oymiquy tl2sewna llg5vgks bwde3sio 36jursv2', 8), ('conv_transpose1d', 'v25kuvym nww7pqrp ydv3wgkc 4oymiquy wlknsvbm zk5jxh5y pnb4lkmr yo6zmmqu hlwinbbl mgsgdsgj tanhp2zp zbofsl4m lyihqvaf ke6qu5hc 4rebekcx hlykow76 zpu6et3x saz6sufz diix5fw3 waziylkq j5cxgtkp filsfh44 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('conv_transpose2d', 'rd7zeois d3beafxh ydv3wgkc 4oymiquy wlknsvbm zk5jxh5y pnb4lkmr yo6zmmqu hlwinbbl ci3nmlnk tanhp2zp zbofsl4m lyihqvaf p2w6tufk 4rebekcx glubylq5 zpu6et3x saz6sufz diix5fw3 waziylkq j5cxgtkp filsfh44 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('adaptive_avg_pool2d', 'dcgpvfp6 4oymiquy wlknsvbm zk5jxh5y sfbwhr2v 6xoubp2g 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('adaptive_max_pool2d', 'v45yewja 4oymiquy wlknsvbm zk5jxh5y sfbwhr2v 6xoubp2g 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('adaptive_max_pool1d', 'kevzrate 4oymiquy wlknsvbm zk5jxh5y sfbwhr2v gooljt45 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('global_max_pool', 'shyqoxe3 t37iib44 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('zero_pad1d', '7wgefymm ydv3wgkc 4oymiquy wlknsvbm zk5jxh5y 5kcifpjr zawqtooj 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('zero_pad2d', 'fpfxzki7 iu7lzlyt 4oymiquy wlknsvbm zk5jxh5y 5kcifpjr vec3tbsv 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('constant_pad1d', 'srx4d5jx ebln7qd2 4oymiquy wlknsvbm zk5jxh5y 5kcifpjr zawqtooj vffmyywt bzugqxye 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('constant_pad2d', 'lujhnemv ydv3wgkc 4oymiquy wlknsvbm zk5jxh5y 5kcifpjr vec3tbsv vffmyywt bzugqxye 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('reflection_pad1d', 'sarlxjug plliowo7 4oymiquy wlknsvbm zk5jxh5y 5kcifpjr kmu3a6bg 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('reflection_pad2d', 'r5o34n3c vxbow7ln 4oymiquy wlknsvbm zk5jxh5y 5kcifpjr 5yqw5jbf 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('replication_pad1d', 'tbdu5eme 4oymiquy wlknsvbm zk5jxh5y 5kcifpjr kmu3a6bg 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('replication_pad2d', 'zsmwjour evfl45cf 4oymiquy wlknsvbm zk5jxh5y 5kcifpjr 5yqw5jbf 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('upsample', 'xy4nktcn pe6bnstl iwsovqfc 54injuc3 4hosdeiu iiggsued nek7ssgd 4oymiquy wlknsvbm zk5jxh5y aw2fumd2 ypkmkk3d brzvmf5p v7dtdt5d kghdzy6y qlngmnna cg32zfyi zicibrmq l5tm3ms2 v4wskofj czunf4es ypet2hnf 4cpluqui 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('pixel_shuffle', 'ga2acfot evfl45cf 4oymiquy wlknsvbm zk5jxh5y bsr5sg5p 76zrj7uc 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('pixel_unshuffle', 'gctjfenl yok4tmay 4oymiquy wlknsvbm zk5jxh5y egmpxzue 76zrj7uc 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('quadratic_program', 'rrpwzq2d zkm6eyfk 7c3ej5q3 wtru6bzu 2tzlne27 nqanw5bc 3bcosjg2 lmzaiabm 4oymiquy wlknsvbm zk5jxh5y 3hzro35s xqjg4qnh rdtqlhmy bewovupg hawfbwxa qmfu24t4 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('equilibrium', 'eljqucg3 fdptguqm 63tdmrtq szprrozq 7uszlnrb gffllr5z 3ncgghz4 tnzs7qo2 4oymiquy wlknsvbm zk5jxh5y n2bawqtf o3ltk5qs ncjtqiqq 4egllz7a 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('_layers_get', 'jtljyylj ajnjpaa3 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks ybztv2jm k6hlob4i 3eywey34 ei3cgcek', 8), ('configure', 'z3za2iei heb3orpn g6leoxw3 3yuwqxbe pqkh5yyr t35nwxpp jbzlx4ha 4oymiquy wlknsvbm zk5jxh5y lm2urbbi 4qsqtl2u 2mblkqxq kjns4s22 4zmvt2vd sqv3dqr7 fp4qaypf 6igwmut3 7fstjefg fk5uzk72 kq7kp7dw vumm7xx6 fqjaew2y ltzgzhvu dcrsgxyr 6h7knmdq d7b44eqs 2q6y4nxw pntiwbnq pyk4jqmw 53iwgeal t3gpkhyg 4pdujndw zfghci4o lcos7kwc i3mww5a5 pq5wkzsb dw4rbyz2 fcgoukep gj2nptud xwoy4d3p 4offywt2 hqhtj6qm p5xkfpo5 6kyjqkjc qpmokraj 36vay7sv x5w6ii6n etximnfl q3mwanya eaq6fkzx qdkupyzu uqueqomd 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('fit', '77llhc2n nz7zkl4c 3wgsa43o vg77fzii jich6swa mt6pxlj6 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik xi7bqpwn 5wibeojf y4inrjrq s7frkeml epk2jisf xhv5ci6x 46vqq6mq guldroro a5hpcdeq pintmpaz 5o5wwazn 5rvrbufd ybalpuvm pekweyr6 ee5ykqst txee7so3 w6dfoaxu mvvtmefh 7ms5aorx yyoozdrl 64vu2smx ac2yhy6m kwev32yn kqvz6sdq 3j44tmkr dq2rfpw7 of4dajak wmormqty qevnxztc ubf5wkk3 pnhle7fk ew6b4bs5 luaytw3e 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('predict', 'qdroacdl yov5jvg4 q764n3v6 nrmkvw3d 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik t6aauycc yzqkvkus xqgsqbqj univqm4w gwr4n4mf vw35kkha dqodu3qb 4oymiquy tl2sewna llg5vgks gngzupe3', 8), ('predict_proba', 'aaznbjfk qcdvruji of2njq7m 7chtunhi 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik t6aauycc yzqkvkus xqgsqbqj univqm4w t3ntru3k 3kjckgnz 4oymiquy tl2sewna llg5vgks 5vtbt6bc', 8), ('append', 'e63w4dtm pnh3nklu hyw2dpz3 j46tqeds 4oymiquy wlknsvbm zk5jxh5y 4rfd5bip uzlwvwjq 4j6xqkjw 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('train_step', 'vlcuq4l4 psx6o6ei w3qqkp36 udqhju3j 4oymiquy wlknsvbm zk5jxh5y ic73fznc p3ilwnwg wpfhtiwx 264bd46n ygkbfdxb eov325ty ai73a276 cnwryqya 3yttbnlx a5hpcdeq 3ykvwpuc ghugmz7m zv6hmob2 ac2yhy6m dmkqj6ng xtmq555k 7h3tlpba dq2rfpw7 of4dajak wmormqty 4oymiquy tl2sewna llg5vgks fcu64chp 4xvyz5u7', 8), ('train_steps', 'yyfrkj7d zcnx72f4 4oymiquy wlknsvbm zk5jxh5y ic73fznc pj7fmsyo wpfhtiwx emjwzlya eov325ty lpjxy4sl cnwryqya 7ku56brw a5hpcdeq 22bjpgkt 54bdhemb ac2yhy6m of2qrk7q ozwnp5ov dq2rfpw7 oltv764c 4oymiquy tl2sewna llg5vgks 4usihwi7 lpr4y2se', 8), ('loss_and_grads', '7nt4fr2f dlhz7ix3 qpa2k7fl 4oymiquy wlknsvbm zk5jxh5y ic73fznc p3ilwnwg wpfhtiwx 264bd46n ygkbfdxb eov325ty ai73a276 cnwryqya 3yttbnlx a5hpcdeq 22bjpgkt 54bdhemb mxxiivqb ayp6hybr 4oymiquy tl2sewna llg5vgks fcu64chp yadqyjjn berrprtq nmgttv34 byvso73m xrmj7skc', 8), ('apply_gradients', '5tsvkn3d gsqmisl3 4oymiquy wlknsvbm zk5jxh5y m7m3vudw dcucbx5s qgmhlfen 4oymiquy tl2sewna llg5vgks bwde3sio 36jursv2', 8), ('forward', 'fcvfa6l6 fuxzf2tl muxzyxf4 auqxzgh7 4oymiquy wlknsvbm zk5jxh5y ic73fznc p3ilwnwg eov325ty ai73a276 4oymiquy tl2sewna llg5vgks n6pf5qn3 6iczhsqf', 8), ('backward', 'nlgxvynp ujbxanzk 44y4agrv 4oymiquy wlknsvbm zk5jxh5y ic73fznc p3ilwnwg gffkjwuc 3yrtezij dzvgxkia zk4cxbe7 sxlbsawh 4oymiquy tl2sewna llg5vgks d4tbztkx 3k45xqcn', 8), ('evaluate', 'm2yp7eua 4oymiquy wlknsvbm zk5jxh5y ic73fznc p3ilwnwg wpfhtiwx 264bd46n ygkbfdxb eov325ty ai73a276 cnwryqya 3yttbnlx 4oymiquy tl2sewna llg5vgks fcu64chp 3mjj2wvz', 8), ('next_tokens', 'hjq2w4zx tveta243 4oymiquy wlknsvbm zk5jxh5y ic73fznc n5zrzyy4 eov325ty vvm5o7ob 4oymiquy tl2sewna llg5vgks nf6mwl45 kg3mlvqp', 8), ('predict_labels', 'v22n2ehg ex53yepd 4nswovzn 4oymiquy wlknsvbm zk5jxh5y ic73fznc 3il7jsnp univqm4w hzbzydss dm773c46 3lqj27ct 4oymiquy tl2sewna llg5vgks s5scuaf6 2jjk64ud', 8), ('state_dict', 'np7bg7x3 lpizzeya w3wfoj2c uvxan74e 52qnjbz7 r2mjs7bx ja4c476o r4tdhw6p 24d7od5l dfi36omp 5pm4r7zk dgl7iunc qcpv7px4 wtiyglp2 lotjju5w 6bff5uhr kgyyqdgf 4oymiquy tl2sewna llg5vgks fo7vc3gy v2hi4mfj fzm4ofh6', 8), ('load_state_dict', '2zq2meub njcj2p6v ggsajonz irweq773 grjyv63o elbqz3de yo7qa426 zm3d5ni3 k7mz3dny jv5jlejm x6dsrnpm k74ro6th 4oymiquy wlknsvbm zk5jxh5y bcs77xa7 g7xv3dkn uanaf5af b2viwsox vma6fbog xrv7f6xb hos6marf 34ahpsyi dqqw67fc m2waukgc r3clecai vqecicyb zq6lo6ry xlxd6t4e nddqevne fg63lykz 4oymiquy tl2sewna llg5vgks sxo6xy27 dlfjbx4u km5yp5do jwifh5ou oe6qnt5p km5yp5do', 8), ('load_registry', 'rmicgyg6 pg3jwy4h 4oymiquy wlknsvbm zk5jxh5y bcs77xa7 rnnhotxv 4oymiquy tl2sewna llg5vgks bwde3sio 36jursv2', 8), ('parameters', '7rvlfna2 7g7qtyc6 dgcwtojq 76tf2ooj 726ts276 ctcjid4v 4oymiquy wlknsvbm zk5jxh5y ch5olidv omwdjxoj 4oymiquy tl2sewna llg5vgks fo7vc3gy 6atrs2qu', 8), ('named_parameters', 'hqw2pubn e54pnifa 7jd6pyui 57z3gn6p ipxt6qcc 4oymiquy wlknsvbm zk5jxh5y nddqevne k3t4qqpe ch5olidv omwdjxoj odu22wmr gvou5xd5 tznnevle 4oymiquy tl2sewna llg5vgks fo7vc3gy gs2afmuv', 8), ('train', '5lavhjyh 5sxtr4ke fasi75fp 4oymiquy wlknsvbm zk5jxh5y yd7xrs6l bzo4udjv 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('eval', 'kcv4dvio jogym4hk 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('to', 'zqtpu5hw l2xtjbfg rximyu72 rms6qtbw 4oymiquy wlknsvbm zk5jxh5y dm773c46 ytz6ca7v e6a3syhz 4mfhgwwa zvjlbhil bp2gwoqp 67podjta b32il2dt xfvhesoh kdbx2s6n 4oymiquy tl2sewna llg5vgks bwde3sio 36jursv2', 8), ('save', 'j4eq2ntf scfmhuwk utcvtoht 2x6yi6rl a3lnxrat ta2wk3cr ld5slk7p 4oymiquy wlknsvbm zk5jxh5y eqm7keww jl4qcfd2 tfrjffrb l5hlqsxe 7jl2ilkb otdi7tte 4oymiquy tl2sewna llg5vgks z7fu3og3 aonkcktn', 8), ('sliding_window_inference', 'vqe6lrlf orxbxagp jfbte3sa jyhaaxhp 4oymiquy wlknsvbm zk5jxh5y ic73fznc yjpzuwgt up33hcm5 gsvcjbtd ohwx6ftk nirqrcds 7is22vl7 udqgkv2d jsdzbwce pdxdahri 7b2f52m7 zscxzhlz dsypyjmz feod6osn sl2hhhen 4yjy7uzm 5pm74hfc k5sxgafp 7lee65u2 uzfsmmpa univqm4w jf7doru3 fx2q2n7s ylag4byv bewxbgfg vlh4x64o bbjruucr 3t5x7hrt ccxs7wv5 4jwg6srf 7bpcsbqd vwvshdfw ccxs7wv5 lj4irnp7 ccxs7wv5 th5fusuo m6tt7n2h 4oymiquy tl2sewna llg5vgks bng426wb srbrov7c', 8),), _doc)
+_set_docs(Sequential, (('linear', 'q56bsust osxdscnr ebln7qd2 4oymiquy wlknsvbm zk5jxh5y bteqvpvd mvwi77tv diix5fw3 jpcrsv7b 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('relu', 'bl2sufag 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('sigmoid', 'j736wf44 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('tanh', 'e6z4ik2g 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('softmax', 'wdwjunpc ydv3wgkc 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('log_softmax', 'hhzikfby brewps4s 4oymiquy wlknsvbm zk5jxh5y emg76sm5 5ci625hz 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('layer_norm', 'xjkgjb42 6mg5uyng 4oymiquy wlknsvbm zk5jxh5y qspdxlze ripc2tyg 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('dropout', 'njn4svfo fhaccrhs 4oymiquy wlknsvbm zk5jxh5y c7vf6owy edjybrak 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('residual', '7q2bypdq t7ry3kux 4oymiquy wlknsvbm zk5jxh5y kg25cpko oayvugxn 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('reshape', 'soks5mmu 6add5mmb 4oymiquy wlknsvbm zk5jxh5y qnrn7pgl szguuqgj 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('permute', 'erw6qpsf evfl45cf 4oymiquy wlknsvbm zk5jxh5y ucxq4lp2 zemtoqiw 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('flatten', 'xszqktqq evfl45cf 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('conv2d', 'jb7zenhc qcpidfg2 g46226ab yxvcd57e 4oymiquy wlknsvbm zk5jxh5y pnb4lkmr yo6zmmqu hlwinbbl ci3nmlnk tanhp2zp j2mfpxvw lyihqvaf ypdef4v6 xqwhkj4b j5cxgtkp filsfh44 zpu6et3x 2xbytnbx diix5fw3 waziylkq xmsl3bqe c4rmakuq hckvejgk 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('max_pool2d', 'jyyz6zek s4jrg2a3 4oymiquy wlknsvbm zk5jxh5y hlwinbbl ci3nmlnk clch5knh f75nj5ka 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('avg_pool2d', 'lvyrnmy7 s4jrg2a3 4oymiquy wlknsvbm zk5jxh5y hlwinbbl ci3nmlnk clch5knh f75nj5ka 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('conv1d', 'ksq4w2hc xsee5jsx rqi74hze fylcrj63 4oymiquy wlknsvbm zk5jxh5y pnb4lkmr yo6zmmqu hlwinbbl mgsgdsgj tanhp2zp j2mfpxvw lyihqvaf af5bjyxy fhl7txo2 j5cxgtkp filsfh44 zpu6et3x 2xbytnbx diix5fw3 waziylkq xmsl3bqe c4rmakuq hckvejgk 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('max_pool1d', 'qga4wrdo wfhp3phb 4oymiquy wlknsvbm zk5jxh5y hlwinbbl mgsgdsgj clch5knh f75nj5ka lyihqvaf ztmy57fv 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('avg_pool1d', 'k35jn5cx h27m5vro 4oymiquy wlknsvbm zk5jxh5y hlwinbbl mgsgdsgj clch5knh f75nj5ka lyihqvaf knvqociu 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('adaptive_avg_pool1d', '7xbnaxov vst4lc7q 4oymiquy wlknsvbm zk5jxh5y vgab653l gooljt45 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('conv3d', 'gscfpf5r ddhyiixa qco6lwmj 4oymiquy wlknsvbm zk5jxh5y pnb4lkmr yo6zmmqu hlwinbbl zpi4t2zb tanhp2zp enmhxisu lyihqvaf sei2gsig j5cxgtkp filsfh44 zpu6et3x 2xbytnbx diix5fw3 waziylkq xmsl3bqe c4rmakuq hckvejgk 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('max_pool3d', '6d6bmjms l63ntfkr 4oymiquy wlknsvbm zk5jxh5y hlwinbbl 6bsnmrji clch5knh i7qaacct lyihqvaf 5uyvopxx j5cxgtkp wlyne2aw xgq46knv 54srnnba huayvxuw k73k525r 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('avg_pool3d', '4hwimglc e7rv7dln 4oymiquy wlknsvbm zk5jxh5y hlwinbbl 6bsnmrji clch5knh i7qaacct lyihqvaf 2ohtdodi huayvxuw k73k525r 4rolpnr3 c3hbshe4 qtub5yku a5u2iaco 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('adaptive_avg_pool3d', 'dt6ehzit 4oymiquy wlknsvbm zk5jxh5y sfbwhr2v k7sldfa5 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('conv_transpose3d', '56zpfmgn odruljn7 aegvepk4 4oymiquy wlknsvbm zk5jxh5y pnb4lkmr yo6zmmqu hlwinbbl 6bsnmrji tanhp2zp zbofsl4m lyihqvaf p2w6tufk 4rebekcx saab3eru zpu6et3x 2xbytnbx diix5fw3 waziylkq j5cxgtkp oz55kksy 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('batch_norm3d', 'krbxcz4t nfcgvws5 ulk2r6y5 4oymiquy wlknsvbm zk5jxh5y oe7tynnw iy34leh6 qspdxlze ripc2tyg qeyh2qy6 7lko7cb4 rcnkvao7 yytnasbn pmp2dimh xgoszu6k bwkdyjpf 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('instance_norm3d', 'gd57ku7a clcxj57w 4oymiquy wlknsvbm zk5jxh5y oe7tynnw iy34leh6 qspdxlze ripc2tyg qeyh2qy6 7lko7cb4 zm7ibdfp itggfs2b n7t4rq3x b6zpyf3s 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('branch', 'otlofsq5 q43a2tmf 4oymiquy wlknsvbm zk5jxh5y kg25cpko eqxzozdl 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('concat', '5dnyhfrf wxrqh36l 4oymiquy wlknsvbm zk5jxh5y 43xmgcrf ifduqxbp bg3vvpm2 ig3pcdlk 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('residual_block', '7kqg7yz5 nrxrr4tx xbdrepqz 4oymiquy wlknsvbm zk5jxh5y kbqfbkaj rd3wgns2 sennp7jo bwn5n7ua 4oymiquy tl2sewna llg5vgks bwde3sio 36jursv2', 8), ('parallel', 'peokgztp 63rkndjx 4oymiquy wlknsvbm zk5jxh5y e4svtmc5 vfjbzatz 4oymiquy tl2sewna llg5vgks bwde3sio 36jursv2', 8), ('silu', '43seq6g7 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('gelu', 'a5xydhvw f224ltpl 4oymiquy wlknsvbm zk5jxh5y bx5u7c2f xs2thh5l 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('softplus', 'uf4zhits 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('identity', 'lsu2fh7w 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('leaky_relu', 'tzlyyhzr 4oymiquy wlknsvbm zk5jxh5y 5d4houv7 espn267a 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('elu', 'a7mbcjbf 4oymiquy wlknsvbm zk5jxh5y mqj76wwb 7tqv6veq 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('prelu', 's2lyz3kx 6x77254d 4oymiquy wlknsvbm zk5jxh5y xg3zobfh u7wzygju oex3nzal 5w6mksra 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('mish', '2dg45gi3 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('hardswish', 'b4qao6h6 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('hardsigmoid', 'crns2emm 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('relu6', '6dc3e6qw 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('hardtanh', 'fbjvk37j 4oymiquy wlknsvbm zk5jxh5y dmss45dt cfsqmku6 njryupyy l3alwttq 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('selu', 'nlldjhcl kzonbm6p 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('celu', 'vawdgm3q 4oymiquy wlknsvbm zk5jxh5y mqj76wwb ivglqnt7 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('softsign', 'gckmztup 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('tanhshrink', 'mlecw2bn 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('logsigmoid', 'dhs5bgom 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('hardshrink', '6262f7l7 4oymiquy wlknsvbm zk5jxh5y mkeaut5r 5aodz3g2 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('softshrink', 's5xkrmlk 4oymiquy wlknsvbm zk5jxh5y mkeaut5r co4imort 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('threshold', 'cxvqnpqz 4oymiquy wlknsvbm zk5jxh5y ghbzosdi j5l2kq5v vffmyywt t3q6rag6 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('softmin', '3mfgy7mm 4oymiquy wlknsvbm zk5jxh5y emg76sm5 uez7g2xr 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('sparsemax', 'rpiciz3y pkh2qcrg 2trdsz7m 4oymiquy wlknsvbm zk5jxh5y emg76sm5 btvao5bq g6jpbalj 6tszihhr oh2a5bkk 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('glu', 'boqhtgdp q7m6tu35 4oymiquy wlknsvbm zk5jxh5y emg76sm5 bwfnvjgp 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('rms_norm', 'hpi4k7c2 evfl45cf 4oymiquy wlknsvbm zk5jxh5y 6ps25dds pq2cj3wd 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('rotary', 'kubgynha gj2o2yud 4oymiquy wlknsvbm zk5jxh5y wficb3yv 5qkfwxho skuvgtd4 rgrqajwr 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('multiply', 'i4ojkv2z m6pjsi7x 4oymiquy wlknsvbm zk5jxh5y kg25cpko cey3gtao 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('narrow', 'w6ox4s6o evfl45cf 4oymiquy wlknsvbm zk5jxh5y j6sgbt2f cbt3dr7f 4k6afptu pr5o43cp omdbvqfc uzfwmfps 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('embedding', 'ogqqa4mn j4mz7ary 4oymiquy wlknsvbm zk5jxh5y rhqdq7di pocmjzwd lxretdme o6jr3gz5 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('attention', 'wgkox5ir 33so5yw5 ebln7qd2 4oymiquy wlknsvbm zk5jxh5y zrsi3mx5 gv3hlw6k dvny7nbq zleiau3v fzqk7bt6 xhhy3myg skuvgtd4 t6sacxu7 ypkwqc53 bjiszewr j4nwbw36 2uu22oc3 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('lstm', 'ztimmjkd sgj6vwht zvy7geii evfl45cf 4oymiquy wlknsvbm zk5jxh5y 6dd42x4k sipvnutx 4qhrofpy akxgqq2a diix5fw3 jz7bjg57 bivqhflq mwiidtxg vntirsmv fc6zbjwu depsbvzt bnqm7bmp 7fsusppb zwclgd4k hpfi4ix2 mx7oshfl k2tof2qx 7b235mcx 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('gru', 'dyffl2be 6vdpcuvs 6g7mqsue 4oymiquy wlknsvbm zk5jxh5y 6dd42x4k sipvnutx 4qhrofpy akxgqq2a diix5fw3 jz7bjg57 bivqhflq mwiidtxg vntirsmv fc6zbjwu depsbvzt bnqm7bmp 7fsusppb zwclgd4k k2tof2qx 7b235mcx 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('rnn', 'gfve4t5u v24dujif qdzohqho pzzhoiwo 4oymiquy wlknsvbm zk5jxh5y 6dd42x4k sipvnutx 4qhrofpy akxgqq2a plqpnyxr 6fs7xvra diix5fw3 yewevbla bivqhflq mwiidtxg vntirsmv fc6zbjwu depsbvzt bnqm7bmp 7fsusppb zwclgd4k k2tof2qx 7b235mcx 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('batch_norm1d', 'oir6snws exrau5qd 4oymiquy wlknsvbm zk5jxh5y oe7tynnw 2knkpitw qspdxlze ripc2tyg qeyh2qy6 7lko7cb4 rcnkvao7 yytnasbn pmp2dimh xgoszu6k bwkdyjpf 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('batch_norm2d', '7czdkroo oajhkx6b 4oymiquy wlknsvbm zk5jxh5y oe7tynnw iy34leh6 qspdxlze ripc2tyg qeyh2qy6 7lko7cb4 rcnkvao7 yytnasbn pmp2dimh xgoszu6k bwkdyjpf 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('group_norm', 'gt24flbf q2veglyc ebln7qd2 4oymiquy wlknsvbm zk5jxh5y gdimjq3m hr5wbdu5 zvv4gefr t5hh5awd qspdxlze ripc2tyg rcnkvao7 y2craj2y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('instance_norm1d', 'kiflruje clcxj57w 4oymiquy wlknsvbm zk5jxh5y oe7tynnw iy34leh6 qspdxlze ripc2tyg qeyh2qy6 7lko7cb4 zm7ibdfp itggfs2b n7t4rq3x b6zpyf3s 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('instance_norm2d', 'mmhox2xa clcxj57w 4oymiquy wlknsvbm zk5jxh5y oe7tynnw iy34leh6 qspdxlze ripc2tyg qeyh2qy6 7lko7cb4 zm7ibdfp itggfs2b n7t4rq3x b6zpyf3s 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('flip', 'yg3gxuqi 4oymiquy wlknsvbm zk5jxh5y db7gzzmc vfarmeyl 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('afno2d', 'wvfv4ifv 5ysr5sqw okihf7rd 4oymiquy wlknsvbm zk5jxh5y 6dd42x4k mft6nlnr u4xc73t3 ri2bl5xr b6bi4z4c 7baah67r deayt5wh pqgl4xnf wupzfoq2 tkllbqbv 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('selective_scan', 'rumalcxm au74kypi 4oymiquy wlknsvbm zk5jxh5y ewo6qzfp qpwnddrh 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('ssd_scan', 'bg5dahb4 ydv3wgkc 4oymiquy wlknsvbm zk5jxh5y zrsi3mx5 7hq5seb3 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('trapezoid_scan', '4wp5hrwp r43m7okb 4oymiquy wlknsvbm zk5jxh5y zrsi3mx5 kfuwtkca azqfpxon px6hozti 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('lm_head', 'vd4ynihh gyelqwcu 4oymiquy wlknsvbm zk5jxh5y izhnu4rm f6ofkipz 5iiguajc tjogeccf 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('mamba1_block', 'khgj3d3h iufb3pb3 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('mamba2_block', 'koqv5wuc m52g7r6p 4oymiquy wlknsvbm zk5jxh5y hgrfxsek zcd3q2ek 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('mamba3_block', 'fp43maqs 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('transformer_block', 'gbw6ktjy wl5zd4no jgtgnlkk 4oymiquy wlknsvbm zk5jxh5y qw5j7dbv gv3hlw6k y7e6tqiz mub6noxu qircuk44 5knkt4yt ypkwqc53 byyleuw3 povq67w3 cr6xyqcj zf2x3dui drsopjji ywwuxxhr 3ah2jszo ducqqqca eeoo5rg7 zwsxy5ok 7omkb2y5 yuj6jxod tsnzdac6 jozsjhl6 2kso6pnv 4w64gc4l 4m3ee75f 24zt36h2 dcbsae3c gu32fnj3 mzbpdi4y ssmyazn7 3mswygww lh6cbovv 3ah2jszo 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('moe', 'l5t34hjx hxbhokc7 4oymiquy wlknsvbm zk5jxh5y y7e6tqiz qsxlhxt6 4vxtoq6q 6qls2ehu okymx3du otuctbcn gtp565bs dzwvd4hc h2ctjote fle4r7ie 7w4dkhtu u5a2rtwb 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('gcn_conv', 'ukhaei4n vw7rvqdm ydv3wgkc 4oymiquy wlknsvbm zk5jxh5y pnb4lkmr yo6zmmqu 3attmxit krjpznrh 6hyupt67 li2ixopp o7qucrz3 yaivrfkw ucnvtjvk diix5fw3 jpcrsv7b 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('sage_conv', '5o4k3d7t ososob6j 4oymiquy wlknsvbm zk5jxh5y pnb4lkmr yo6zmmqu diix5fw3 jpcrsv7b 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('gat_conv', 'kvttduf7 sdbw2r6a ydv3wgkc 4oymiquy wlknsvbm zk5jxh5y pnb4lkmr kih2vlmt ipqlunao j5ebfqyq pjyx2lln bibcn6rj pbrsmy7l ylx4h3z4 igjj4gd2 2mbszkr6 diix5fw3 jpcrsv7b 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('gin_conv', '3fpx33oq 4rt7lbll 4oymiquy wlknsvbm zk5jxh5y r5rgqh2c mub6noxu pnb4lkmr yo6zmmqu y4i65p6w fxanks23 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('spectral_conv1d', 'kqjexsby 2gr6r2lj ydv3wgkc 4oymiquy wlknsvbm zk5jxh5y pnb4lkmr yo6zmmqu ikx4b45u migmklmn 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('gated', '3s7f2v2w pkiszyy4 4oymiquy wlknsvbm zk5jxh5y 55eikcua i3iktl6f u2xpdwqe 357ejg4r 4oymiquy tl2sewna llg5vgks bwde3sio 36jursv2', 8), ('multihead_attention', 'nw2bfw2c qoqyrxkh xm3fhcjq 4oymiquy wlknsvbm zk5jxh5y y5ws73vs wf5clee5 ht5q6cei xla7eehe depsbvzt w7fhvs43 diix5fw3 7vjzv462 4hh33jc4 co44ar5k gcomidmx c6dlsdbd hn6idyer ufptd3hy ogvtngvv 2bpwoo2x zacfwgcu bivqhflq mwiidtxg zbzcv3sl qudqof5y pnajpbnh prhw5yyw xcjczifl 2uu22oc3 s4mvgnun c3z3dm5t yckbtk4e hel6ic7w 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('positional_encoding', 'ebw3lgoh ufa6f6hl 4oymiquy wlknsvbm zk5jxh5y clmjq5gk p55av3ki empeqk6y ro7dfgeo 4g5fwjt5 y25o746z 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('transformer_encoder_layer', 'rpee7go6 qk7j3yuu m4zljqle 4oymiquy wlknsvbm zk5jxh5y clmjq5gk wf5clee5 wjhf56jc rxztaj6i l6duavzy qmk7mg7t empeqk6y n3l7h2xh gte3bufw w6of64pv ebgio5ck 6swpvdbl bivqhflq mwiidtxg zbzcv3sl qudqof5y fgnxfeod brfpfxss diix5fw3 mlhwmzgb cggumnja xcjczifl 2uu22oc3 yckbtk4e z7zdyxbx 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('transformer_decoder_layer', 'aqaldze5 gumug3vy 2hmvtcz2 4oymiquy wlknsvbm zk5jxh5y clmjq5gk wf5clee5 wjhf56jc rxztaj6i l6duavzy qmk7mg7t empeqk6y n3l7h2xh gte3bufw w6of64pv ebgio5ck 6swpvdbl bivqhflq mwiidtxg zbzcv3sl qudqof5y fgnxfeod brfpfxss diix5fw3 mlhwmzgb cggumnja azoszpet txpv3pv7 cwha27tq sar4yyl5 wzaermwi omle55cs rcsgfjva czeilomx 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('transformer_encoder', 'sy2zyqji vlemikgz 4oymiquy wlknsvbm zk5jxh5y l5j5g47q mgh3wspd 4z2a4ln3 nijypdfs i7xtki4i trihld4d 4oymiquy tl2sewna llg5vgks bwde3sio 36jursv2', 8), ('transformer_decoder', 'eav7knma rfgzhfkj evfl45cf 4oymiquy wlknsvbm zk5jxh5y o7w5luwh ien364rj 4z2a4ln3 nijypdfs itnrec4f kaugddy3 i7xtki4i unyfnzos 4oymiquy tl2sewna llg5vgks bwde3sio 36jursv2', 8), ('conv_transpose1d', 'v25kuvym nww7pqrp ydv3wgkc 4oymiquy wlknsvbm zk5jxh5y pnb4lkmr yo6zmmqu hlwinbbl mgsgdsgj tanhp2zp zbofsl4m lyihqvaf ke6qu5hc 4rebekcx hlykow76 zpu6et3x saz6sufz diix5fw3 waziylkq j5cxgtkp filsfh44 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('conv_transpose2d', 'rd7zeois d3beafxh ydv3wgkc 4oymiquy wlknsvbm zk5jxh5y pnb4lkmr yo6zmmqu hlwinbbl ci3nmlnk tanhp2zp zbofsl4m lyihqvaf p2w6tufk 4rebekcx glubylq5 zpu6et3x saz6sufz diix5fw3 waziylkq j5cxgtkp filsfh44 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('adaptive_avg_pool2d', 'dcgpvfp6 4oymiquy wlknsvbm zk5jxh5y sfbwhr2v 6xoubp2g 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('adaptive_max_pool2d', 'v45yewja 4oymiquy wlknsvbm zk5jxh5y sfbwhr2v 6xoubp2g 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('adaptive_max_pool1d', 'kevzrate 4oymiquy wlknsvbm zk5jxh5y sfbwhr2v gooljt45 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('global_max_pool', 'shyqoxe3 t37iib44 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('zero_pad1d', '7wgefymm ydv3wgkc 4oymiquy wlknsvbm zk5jxh5y 5kcifpjr zawqtooj 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('zero_pad2d', 'fpfxzki7 iu7lzlyt 4oymiquy wlknsvbm zk5jxh5y 5kcifpjr vec3tbsv 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('constant_pad1d', 'srx4d5jx ebln7qd2 4oymiquy wlknsvbm zk5jxh5y 5kcifpjr zawqtooj vffmyywt bzugqxye 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('constant_pad2d', 'lujhnemv ydv3wgkc 4oymiquy wlknsvbm zk5jxh5y 5kcifpjr vec3tbsv vffmyywt bzugqxye 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('reflection_pad1d', 'sarlxjug plliowo7 4oymiquy wlknsvbm zk5jxh5y 5kcifpjr kmu3a6bg 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('reflection_pad2d', 'r5o34n3c vxbow7ln 4oymiquy wlknsvbm zk5jxh5y 5kcifpjr 5yqw5jbf 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('replication_pad1d', 'tbdu5eme 4oymiquy wlknsvbm zk5jxh5y 5kcifpjr kmu3a6bg 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('replication_pad2d', 'zsmwjour evfl45cf 4oymiquy wlknsvbm zk5jxh5y 5kcifpjr 5yqw5jbf 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('upsample', 'xy4nktcn pe6bnstl iwsovqfc 54injuc3 4hosdeiu iiggsued nek7ssgd 4oymiquy wlknsvbm zk5jxh5y aw2fumd2 ypkmkk3d brzvmf5p v7dtdt5d kghdzy6y qlngmnna cg32zfyi zicibrmq l5tm3ms2 v4wskofj czunf4es ypet2hnf 4cpluqui 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('pixel_shuffle', 'ga2acfot evfl45cf 4oymiquy wlknsvbm zk5jxh5y bsr5sg5p 76zrj7uc 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('pixel_unshuffle', 'gctjfenl yok4tmay 4oymiquy wlknsvbm zk5jxh5y egmpxzue 76zrj7uc 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('quadratic_program', 'rrpwzq2d zkm6eyfk 7c3ej5q3 wtru6bzu 2tzlne27 nqanw5bc 3bcosjg2 lmzaiabm 4oymiquy wlknsvbm zk5jxh5y 3hzro35s xqjg4qnh rdtqlhmy bewovupg hawfbwxa qmfu24t4 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('equilibrium', 'eljqucg3 fdptguqm 63tdmrtq szprrozq 7uszlnrb gffllr5z 3ncgghz4 tnzs7qo2 4oymiquy wlknsvbm zk5jxh5y n2bawqtf o3ltk5qs ncjtqiqq 4egllz7a 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('_layers_get', 'jtljyylj ajnjpaa3 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks ybztv2jm k6hlob4i 3eywey34 ei3cgcek', 8), ('configure', 'z3za2iei heb3orpn g6leoxw3 3yuwqxbe pqkh5yyr t35nwxpp jbzlx4ha 4oymiquy wlknsvbm zk5jxh5y lm2urbbi 4qsqtl2u 2mblkqxq kjns4s22 4zmvt2vd sqv3dqr7 fp4qaypf 6igwmut3 7fstjefg fk5uzk72 kq7kp7dw vumm7xx6 fqjaew2y ltzgzhvu dcrsgxyr 6h7knmdq d7b44eqs 2q6y4nxw pntiwbnq pyk4jqmw 53iwgeal t3gpkhyg 4pdujndw zfghci4o lcos7kwc i3mww5a5 pq5wkzsb dw4rbyz2 fcgoukep gj2nptud xwoy4d3p 4offywt2 hqhtj6qm p5xkfpo5 6kyjqkjc qpmokraj 36vay7sv x5w6ii6n etximnfl q3mwanya eaq6fkzx qdkupyzu uqueqomd 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('fit', '77llhc2n nz7zkl4c 3wgsa43o vg77fzii jich6swa mt6pxlj6 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik xi7bqpwn 5wibeojf y4inrjrq s7frkeml epk2jisf xhv5ci6x 46vqq6mq guldroro a5hpcdeq pintmpaz 5o5wwazn 5rvrbufd ybalpuvm pekweyr6 ee5ykqst txee7so3 w6dfoaxu mvvtmefh 7ms5aorx yyoozdrl 64vu2smx ac2yhy6m kwev32yn kqvz6sdq 3j44tmkr dq2rfpw7 of4dajak wmormqty qevnxztc ubf5wkk3 pnhle7fk ew6b4bs5 luaytw3e 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('predict', 'qdroacdl yov5jvg4 q764n3v6 nrmkvw3d 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik t6aauycc yzqkvkus xqgsqbqj univqm4w gwr4n4mf vw35kkha dqodu3qb 4oymiquy tl2sewna llg5vgks gngzupe3', 8), ('predict_proba', 'aaznbjfk qcdvruji of2njq7m 7chtunhi 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik t6aauycc yzqkvkus xqgsqbqj univqm4w t3ntru3k 3kjckgnz 4oymiquy tl2sewna llg5vgks 5vtbt6bc', 8), ('append', 'e63w4dtm pnh3nklu hyw2dpz3 j46tqeds 4oymiquy wlknsvbm zk5jxh5y 4rfd5bip uzlwvwjq 4j6xqkjw 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('train_step', 'vlcuq4l4 psx6o6ei w3qqkp36 udqhju3j 4oymiquy wlknsvbm zk5jxh5y ic73fznc p3ilwnwg wpfhtiwx 264bd46n ygkbfdxb eov325ty ai73a276 cnwryqya 3yttbnlx a5hpcdeq 3ykvwpuc ghugmz7m zv6hmob2 ac2yhy6m dmkqj6ng xtmq555k 7h3tlpba dq2rfpw7 of4dajak wmormqty 4oymiquy tl2sewna llg5vgks fcu64chp 4xvyz5u7', 8), ('train_steps', 'yyfrkj7d zcnx72f4 4oymiquy wlknsvbm zk5jxh5y ic73fznc pj7fmsyo wpfhtiwx emjwzlya eov325ty lpjxy4sl cnwryqya 7ku56brw a5hpcdeq 22bjpgkt 54bdhemb ac2yhy6m of2qrk7q ozwnp5ov dq2rfpw7 oltv764c 4oymiquy tl2sewna llg5vgks 4usihwi7 lpr4y2se', 8), ('loss_and_grads', '7nt4fr2f dlhz7ix3 qpa2k7fl 4oymiquy wlknsvbm zk5jxh5y ic73fznc p3ilwnwg wpfhtiwx 264bd46n ygkbfdxb eov325ty ai73a276 cnwryqya 3yttbnlx a5hpcdeq 22bjpgkt 54bdhemb mxxiivqb ayp6hybr 4oymiquy tl2sewna llg5vgks fcu64chp yadqyjjn berrprtq nmgttv34 byvso73m xrmj7skc', 8), ('apply_gradients', '5tsvkn3d gsqmisl3 4oymiquy wlknsvbm zk5jxh5y m7m3vudw dcucbx5s qgmhlfen 4oymiquy tl2sewna llg5vgks bwde3sio 36jursv2', 8), ('forward', 'fcvfa6l6 fuxzf2tl muxzyxf4 auqxzgh7 4oymiquy wlknsvbm zk5jxh5y ic73fznc p3ilwnwg eov325ty ai73a276 4oymiquy tl2sewna llg5vgks n6pf5qn3 6iczhsqf', 8), ('backward', 'nlgxvynp ujbxanzk 44y4agrv 4oymiquy wlknsvbm zk5jxh5y ic73fznc p3ilwnwg gffkjwuc 3yrtezij dzvgxkia zk4cxbe7 sxlbsawh 4oymiquy tl2sewna llg5vgks d4tbztkx 3k45xqcn', 8), ('evaluate', 'm2yp7eua 4oymiquy wlknsvbm zk5jxh5y ic73fznc p3ilwnwg wpfhtiwx 264bd46n ygkbfdxb eov325ty ai73a276 cnwryqya 3yttbnlx 4oymiquy tl2sewna llg5vgks fcu64chp 3mjj2wvz', 8), ('next_tokens', 'hjq2w4zx tveta243 4oymiquy wlknsvbm zk5jxh5y ic73fznc n5zrzyy4 eov325ty vvm5o7ob 4oymiquy tl2sewna llg5vgks nf6mwl45 kg3mlvqp', 8), ('predict_labels', 'v22n2ehg ex53yepd 4nswovzn 4oymiquy wlknsvbm zk5jxh5y ic73fznc 3il7jsnp univqm4w hzbzydss dm773c46 3lqj27ct 4oymiquy tl2sewna llg5vgks s5scuaf6 2jjk64ud', 8), ('state_dict', 'np7bg7x3 lpizzeya w3wfoj2c uvxan74e 52qnjbz7 r2mjs7bx ja4c476o r4tdhw6p 24d7od5l dfi36omp 5pm4r7zk dgl7iunc qcpv7px4 wtiyglp2 lotjju5w 6bff5uhr kgyyqdgf 4oymiquy tl2sewna llg5vgks fo7vc3gy v2hi4mfj fzm4ofh6', 8), ('load_state_dict', '2zq2meub njcj2p6v ggsajonz irweq773 grjyv63o elbqz3de yo7qa426 zm3d5ni3 k7mz3dny jv5jlejm x6dsrnpm k74ro6th 4oymiquy wlknsvbm zk5jxh5y bcs77xa7 g7xv3dkn uanaf5af b2viwsox vma6fbog xrv7f6xb hos6marf 34ahpsyi dqqw67fc m2waukgc r3clecai vqecicyb zq6lo6ry xlxd6t4e nddqevne fg63lykz 4oymiquy tl2sewna llg5vgks sxo6xy27 dlfjbx4u km5yp5do jwifh5ou oe6qnt5p km5yp5do', 8), ('load_registry', 'rmicgyg6 pg3jwy4h 4oymiquy wlknsvbm zk5jxh5y bcs77xa7 rnnhotxv 4oymiquy tl2sewna llg5vgks bwde3sio 36jursv2', 8), ('parameters', '7rvlfna2 7g7qtyc6 dgcwtojq 76tf2ooj 726ts276 ctcjid4v 4oymiquy wlknsvbm zk5jxh5y ch5olidv omwdjxoj 4oymiquy tl2sewna llg5vgks fo7vc3gy 6atrs2qu', 8), ('named_parameters', 'hqw2pubn e54pnifa 7jd6pyui 57z3gn6p ipxt6qcc 4oymiquy wlknsvbm zk5jxh5y nddqevne k3t4qqpe ch5olidv omwdjxoj odu22wmr gvou5xd5 tznnevle 4oymiquy tl2sewna llg5vgks fo7vc3gy gs2afmuv', 8), ('train', '5lavhjyh 5sxtr4ke fasi75fp 4oymiquy wlknsvbm zk5jxh5y yd7xrs6l bzo4udjv 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('eval', 'kcv4dvio jogym4hk 4oymiquy wlknsvbm zk5jxh5y 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('to', 'zqtpu5hw l2xtjbfg rximyu72 rms6qtbw 4oymiquy wlknsvbm zk5jxh5y dm773c46 ytz6ca7v e6a3syhz 4mfhgwwa zvjlbhil bp2gwoqp 67podjta b32il2dt xfvhesoh kdbx2s6n 4oymiquy tl2sewna llg5vgks bwde3sio 36jursv2', 8), ('save', 'j4eq2ntf scfmhuwk utcvtoht 2x6yi6rl a3lnxrat ta2wk3cr ld5slk7p 4oymiquy wlknsvbm zk5jxh5y eqm7keww jl4qcfd2 tfrjffrb l5hlqsxe 7jl2ilkb otdi7tte 4oymiquy tl2sewna llg5vgks z7fu3og3 aonkcktn', 8), ('sliding_window_inference', 'vqe6lrlf orxbxagp jfbte3sa jyhaaxhp 4oymiquy wlknsvbm zk5jxh5y ic73fznc yjpzuwgt up33hcm5 gsvcjbtd ohwx6ftk nirqrcds 7is22vl7 udqgkv2d jsdzbwce pdxdahri 7b2f52m7 zscxzhlz dsypyjmz feod6osn sl2hhhen 4yjy7uzm 5pm74hfc k5sxgafp 7lee65u2 uzfsmmpa univqm4w jf7doru3 fx2q2n7s ylag4byv bewxbgfg vlh4x64o bbjruucr 3t5x7hrt ccxs7wv5 4jwg6srf 7bpcsbqd vwvshdfw ccxs7wv5 lj4irnp7 ccxs7wv5 th5fusuo m6tt7n2h 4oymiquy tl2sewna llg5vgks bng426wb srbrov7c', 8),), _doc)
 
 
 
@@ -39900,7 +39967,7 @@ _S_M_Session_mesh_block = ((b'grid_nodes', '', 'tensor'), (b'mesh_nodes', '', 't
 
 
 class Session(_Estimator):
-    __doc__ = _doc('sc6z3lja n6r32agn mlugfka4 6tdmltkp k3umdlih 4oymiquy 7xsph6zn 6r2dzv7n xoez3e6y djxkxc7n jxhom2ux ujxwgxyt r3agfw2p lgfk4vta j77lmtrd c6gczpie', 4)
+    __doc__ = _doc('sc6z3lja n6r32agn mlugfka4 6tdmltkp bkn2sqxg tvhgbghw 4oymiquy 7xsph6zn 6r2dzv7n xoez3e6y djxkxc7n jxhom2ux ujxwgxyt r3agfw2p lgfk4vta j77lmtrd c6gczpie', 4)
 
     _NAME = 'Session'
     _PARAMS = ('record', 'numeric_mode', 'device')
@@ -42443,7 +42510,7 @@ _S_M_Program_io_layout = ()
 
 
 class Program(_Estimator):
-    __doc__ = _doc('4wlttiqy vidjpygm 4oymiquy xouz4rcz 6r2dzv7n kp27ssi3 se7eb2jc plof557v uue4m2xj bttptxlv jeod3ujh b43te3m2 po4tssqd ys44w2bj s7azc2rb ynw2kmyv mx5hlsxs sfwbalsf cjmvyg7p bkb67pr6 jkmnpsfn wion2d57 5ugbmvxf efgj2jph y3qmgl32 wbbnvibk m77wncuv 3ig6qvkt ejh67is3', 4)
+    __doc__ = _doc('4wlttiqy 43q6dzd4 zndwyy3u 4oymiquy xouz4rcz 6r2dzv7n kp27ssi3 se7eb2jc plof557v uue4m2xj bttptxlv jeod3ujh b43te3m2 po4tssqd ys44w2bj s7azc2rb ynw2kmyv mx5hlsxs sfwbalsf cjmvyg7p bkb67pr6 jkmnpsfn wion2d57 5ugbmvxf efgj2jph y3qmgl32 wbbnvibk m77wncuv 3ig6qvkt ejh67is3', 4)
 
     _NAME = 'Program'
     _PARAMS = ()
@@ -42656,7 +42723,7 @@ _S_M_ImportedProgram_io_layout = ()
 
 
 class ImportedProgram(_Estimator):
-    __doc__ = _doc('srbmkrj4 4oymiquy xouz4rcz 6r2dzv7n kp27ssi3 se7eb2jc plof557v uue4m2xj bttptxlv jeod3ujh b43te3m2 po4tssqd ys44w2bj s7azc2rb ynw2kmyv mx5hlsxs sfwbalsf cjmvyg7p bkb67pr6 jkmnpsfn wion2d57 5ugbmvxf efgj2jph y3qmgl32 wbbnvibk m77wncuv 3ig6qvkt ejh67is3', 4)
+    __doc__ = _doc('srbmkrj4 kzqwgdcr 4oymiquy xouz4rcz 6r2dzv7n kp27ssi3 se7eb2jc plof557v uue4m2xj bttptxlv jeod3ujh b43te3m2 po4tssqd ys44w2bj s7azc2rb ynw2kmyv mx5hlsxs sfwbalsf cjmvyg7p bkb67pr6 jkmnpsfn wion2d57 5ugbmvxf efgj2jph y3qmgl32 wbbnvibk m77wncuv 3ig6qvkt ejh67is3', 4)
 
     _NAME = 'ImportedProgram'
     _PARAMS = ()
@@ -42772,7 +42839,7 @@ _S_M_GraphIR_data_bytes = ((b'buffer', '', None), (b'start', '', None), (b'stop'
 
 
 class GraphIR(_Estimator):
-    __doc__ = _doc('h2e7tzqv 3ce4z2x2 4oymiquy xouz4rcz 6r2dzv7n lvq7izsf pq2y52j5 qtkysq6b no4b6idp fk3uzrzj xgl665ij zebba7vi zokhzsir ej2kwtum zyoqjpz3 rxhxfj4t gxzisvkp', 4)
+    __doc__ = _doc('h2e7tzqv ewui5qze 4oymiquy xouz4rcz 6r2dzv7n lvq7izsf pq2y52j5 qtkysq6b no4b6idp fk3uzrzj xgl665ij zebba7vi zokhzsir ej2kwtum zyoqjpz3 rxhxfj4t gxzisvkp', 4)
 
     _NAME = 'GraphIR'
     _PARAMS = ()
@@ -42836,7 +42903,7 @@ _S_M_DistributedProgram_close = ()
 
 
 class DistributedProgram(_Estimator):
-    __doc__ = _doc('kql6cvp3 2nufukmv loiezlpe 4oymiquy xouz4rcz 6r2dzv7n bttptxlv jeod3ujh b43te3m2 po4tssqd ys44w2bj s7azc2rb ynw2kmyv mx5hlsxs sfwbalsf cjmvyg7p bkb67pr6 jkmnpsfn wion2d57 5ugbmvxf efgj2jph y3qmgl32 wbbnvibk m77wncuv iyg2j65a tn2wivpc g5d3zf5r akniv5xx hnzsyn6i mnvt6uyg 3ig6qvkt ejh67is3 sfz2dxb2 az2sqnxm wmwhrdiw are52xja', 4)
+    __doc__ = _doc('kql6cvp3 2nufukmv 2h26bllr 4oymiquy xouz4rcz 6r2dzv7n bttptxlv jeod3ujh b43te3m2 po4tssqd ys44w2bj s7azc2rb ynw2kmyv mx5hlsxs sfwbalsf cjmvyg7p bkb67pr6 jkmnpsfn wion2d57 5ugbmvxf efgj2jph y3qmgl32 wbbnvibk m77wncuv iyg2j65a tn2wivpc g5d3zf5r akniv5xx hnzsyn6i mnvt6uyg 3ig6qvkt ejh67is3 sfz2dxb2 az2sqnxm wmwhrdiw are52xja', 4)
 
     _NAME = 'DistributedProgram'
     _PARAMS = ()
@@ -42927,7 +42994,7 @@ _S_M_PartitionedProgram_profile = ()
 
 
 class PartitionedProgram(_Estimator):
-    __doc__ = _doc('5ryr6zjy rnmyrb4w 4oymiquy xouz4rcz 6r2dzv7n bttptxlv seea3ggz b43te3m2 po4tssqd ys44w2bj s7azc2rb ynw2kmyv mx5hlsxs sfwbalsf cjmvyg7p bkb67pr6 jkmnpsfn wion2d57 5ugbmvxf efgj2jph y3qmgl32 wbbnvibk m77wncuv iyg2j65a tn2wivpc g5d3zf5r akniv5xx hnzsyn6i wephyp7q 3ig6qvkt jxlszhnn sfz2dxb2 az2sqnxm wmwhrdiw are52xja', 4)
+    __doc__ = _doc('5ryr6zjy 74izjq2p 4oymiquy xouz4rcz 6r2dzv7n bttptxlv seea3ggz b43te3m2 po4tssqd ys44w2bj s7azc2rb ynw2kmyv mx5hlsxs sfwbalsf cjmvyg7p bkb67pr6 jkmnpsfn wion2d57 5ugbmvxf efgj2jph y3qmgl32 wbbnvibk m77wncuv iyg2j65a tn2wivpc g5d3zf5r akniv5xx hnzsyn6i wephyp7q 3ig6qvkt jxlszhnn sfz2dxb2 az2sqnxm wmwhrdiw are52xja', 4)
 
     _NAME = 'PartitionedProgram'
     _PARAMS = ()
@@ -42999,7 +43066,7 @@ _S_M_BatchSource_next_records = ()
 
 
 class BatchSource(_Estimator):
-    __doc__ = _doc('zvxstjlq 6eze6vb3 4oymiquy 7xsph6zn 6r2dzv7n lhlwtdco c5725za5 cc2dvcxm bh2y47cr lv5jrlz7 oug4f4vv fo6tog4g qpau36y3 cyppaz7m jcbqvmkz 7coccjql ybe66mz5 dfs5acoe 4zatowxl xl4oamev 4oymiquy xouz4rcz 6r2dzv7n miugb43k xsjyg7c4 f45cwwaa j2ikuqgd axadmuue xzpzqhot zh3qwgkx lssaszev weukkmra gfzzi3u4 6rlle5kh bjpg7yre', 4)
+    __doc__ = _doc('zvxstjlq 5yoijahe 4oymiquy 7xsph6zn 6r2dzv7n lhlwtdco c5725za5 cc2dvcxm bh2y47cr lv5jrlz7 oug4f4vv fo6tog4g qpau36y3 cyppaz7m jcbqvmkz 7coccjql ybe66mz5 dfs5acoe 4zatowxl xl4oamev 4oymiquy xouz4rcz 6r2dzv7n miugb43k xsjyg7c4 f45cwwaa j2ikuqgd axadmuue xzpzqhot zh3qwgkx lssaszev weukkmra gfzzi3u4 6rlle5kh bjpg7yre', 4)
 
     _NAME = 'BatchSource'
     _PARAMS = ('path', 'batch_size', 'inputs', 'target', 'shuffle', 'seed', 'bucket_batches')
@@ -44698,7 +44765,7 @@ _K_M_RandomStream_lognormal = ((b'mean', 'float|array'), (b'sigma', 'float|array
 
 
 class RandomStream(_Estimator):
-    __doc__ = _doc('nhidhux6 oifvrods dlocukig i7nlnnq7 tq5vhapc j66siafc 4oymiquy 7xsph6zn 6r2dzv7n svkv6uig tvcosriz l4oikg4l ryhj7og3 abgpdoqq 6alpyog4 vp547uaj e7ft2xnb lgfk4vta aqf5pi7u gcex6jj2 a5caic7a 4oymiquy xouz4rcz 6r2dzv7n ip4wsvpi 7shvchhk zub5z2jv ocgetyxd uhrasrqd lg7u3a6a', 4)
+    __doc__ = _doc('nhidhux6 oifvrods dlocukig mn7pfpcr bukbyci3 gmfe624o 4oymiquy 7xsph6zn 6r2dzv7n svkv6uig tvcosriz l4oikg4l ryhj7og3 abgpdoqq 6alpyog4 vp547uaj e7ft2xnb lgfk4vta aqf5pi7u gcex6jj2 a5caic7a 4oymiquy xouz4rcz 6r2dzv7n ip4wsvpi 7shvchhk zub5z2jv ocgetyxd uhrasrqd lg7u3a6a', 4)
 
     _NAME = 'RandomStream'
     _PARAMS = ('seed', 'stream', 'device')
@@ -44798,7 +44865,7 @@ _K_M_Sobol_fast_forward = ((b'n', ''),)
 
 
 class Sobol(_Estimator):
-    __doc__ = _doc('bjlwcsj6 l2ocrq7s xcntyywy v6lupjcu jtovid5z 4oymiquy 7xsph6zn 6r2dzv7n ufj5sfrt y7dug7pl ok4qa5mj hsfh2leo efv7zw2q mhq4j67v 7tqegywm 47rsc4dw hhqpim5s 4lcbkowu haf3venq ygvycqns g7hj73dg yvls2zdy jicbzz4l v4kbshjs ttd5g5uy vqzw4rvi s4lubp3i tqdnbabt 4davlf26 km4jwb6q svkv6uig 5bho6d7b 2gijvwb7 dfs5acoe lgfk4vta aswqca7g won2hgqx 4oymiquy xouz4rcz 6r2dzv7n pn65v5hv u2g43dyd', 4)
+    __doc__ = _doc('jdbeegvi g3bdwxzw zoy2qplh p6xq7rt7 mqf53msr 4oymiquy 7xsph6zn 6r2dzv7n ufj5sfrt y7dug7pl ok4qa5mj hsfh2leo efv7zw2q mhq4j67v 7tqegywm 47rsc4dw hhqpim5s 4lcbkowu haf3venq ygvycqns g7hj73dg yvls2zdy jicbzz4l v4kbshjs ttd5g5uy vqzw4rvi s4lubp3i tqdnbabt 4davlf26 km4jwb6q svkv6uig 5bho6d7b 2gijvwb7 dfs5acoe lgfk4vta aswqca7g won2hgqx 4oymiquy xouz4rcz 6r2dzv7n pn65v5hv u2g43dyd', 4)
 
     _NAME = 'Sobol'
     _PARAMS = ('d', 'scramble', 'bits', 'rng', 'optimization', 'seed', 'device')
@@ -44843,7 +44910,7 @@ _K_M_Halton_fast_forward = ((b'n', ''),)
 
 
 class Halton(_Estimator):
-    __doc__ = _doc('sdkxaxff f7tjgrth mjo3aq3s 4ky6vwrx 4oymiquy 7xsph6zn 6r2dzv7n ufj5sfrt 27p6k3h5 ok4qa5mj 6pibphj4 vqzw4rvi s4lubp3i tqdnbabt 4davlf26 km4jwb6q ygvycqns g7hj73dg yvls2zdy jicbzz4l v4kbshjs ttd5g5uy svkv6uig 5bho6d7b 2gijvwb7 dfs5acoe lgfk4vta aswqca7g won2hgqx 4oymiquy xouz4rcz 6r2dzv7n pn65v5hv u2g43dyd', 4)
+    __doc__ = _doc('ynl5oclk 55ftosej c3qbj3zg 762dqsmj 4oymiquy 7xsph6zn 6r2dzv7n ufj5sfrt 27p6k3h5 ok4qa5mj 6pibphj4 vqzw4rvi s4lubp3i tqdnbabt 4davlf26 km4jwb6q ygvycqns g7hj73dg yvls2zdy jicbzz4l v4kbshjs ttd5g5uy svkv6uig 5bho6d7b 2gijvwb7 dfs5acoe lgfk4vta aswqca7g won2hgqx 4oymiquy xouz4rcz 6r2dzv7n pn65v5hv u2g43dyd', 4)
 
     _NAME = 'Halton'
     _PARAMS = ('d', 'scramble', 'optimization', 'rng', 'seed', 'device')
@@ -47409,7 +47476,7 @@ _K_M_ParameterGrid___getitem__ = ((b'ind', ''),)
 
 
 class ParameterGrid(_Estimator):
-    __doc__ = _doc('tyuo2plg 4oymiquy 7xsph6zn 6r2dzv7n r35gmwq3 bw4md7zw hrup4nri', 4)
+    __doc__ = _doc('yjdlsy5i 4oymiquy 7xsph6zn 6r2dzv7n r35gmwq3 bw4md7zw hrup4nri', 4)
 
     _NAME = 'ParameterGrid'
     _PARAMS = ('param_grid',)
@@ -47445,7 +47512,7 @@ _M_ParameterSampler___iter__ = _Method('ParameterSampler', '__iter__', 0, output
 
 
 class ParameterSampler(_Estimator):
-    __doc__ = _doc('ubr6hu2r 4oymiquy 7xsph6zn 6r2dzv7n yrkdnaww joooptxs nzwt2oth d2abtm4i ttxzx3w6 l6ifvys2 xe5d4nv4 hhkddyfk', 4)
+    __doc__ = _doc('4uqcrrtm 4oymiquy 7xsph6zn 6r2dzv7n yrkdnaww joooptxs nzwt2oth d2abtm4i ttxzx3w6 l6ifvys2 xe5d4nv4 hhkddyfk', 4)
 
     _NAME = 'ParameterSampler'
     _PARAMS = ('param_distributions', 'n_iter', 'random_state')
@@ -47641,7 +47708,7 @@ _K_M_UnobservedComponents_forecast = ((b'steps', ''), (b'signal_only', ''), (b'e
 
 
 class UnobservedComponents(_Estimator):
-    __doc__ = _doc('jmurjrvy fmpumzwm 6kbjzk6g aooi67ac 4oymiquy 7xsph6zn 6r2dzv7n iqyumgni brrgrf25 uy7r3qch 6l3kynpr 7zovvy2d vim2rre2 wuyd7mse kiiug4iz 5gb3jn37 bp75o2f5 alzjlknt tk6zxgch inoxq2vu z2t3eawa f2dh4p62 3piv77mp 6ux6uj32 vmywmwpo wo3akwom iafhn2xf 32acsdf6 22sncez7 wltjhbn2 i3aq4kpb rsh7xaam dfkp7uhf bty6tfas qs6bm7y5 wnlsrfp6 qpjhair4 7v4znlnj 66i2zpae vz5d5mpg 2765hyud ipxfehlv ytja4lrp 3egwjpoj b4ieswey flay33fu y6uk2vrw g7m23pnf rmjsdonb 3wpjtfiw vlqxqu23 dm5767wg j4xqvymg 3fmjchdc xivtclnf ec76ksak pqpwblta b4l5hoza mdqgf365 bhfpwp5o aewx4yvf jnojgatb 63gdz6cj f4yfhzt4 znjsmwcq lgfk4vta zmrssmhp nlf5q2ym 4pz4e3hl 4oymiquy xouz4rcz 6r2dzv7n mvfesxwe dsgmf3v5 h2uzqxp4 g6ruywgl ngytoyds g4t2ohbe 3uy3tdey dwvi26ye h5kdj5d4 2ssyswgo xv2dcd26 v4aetsjs war6iyau 4mvwn3nb sqixsjtc cunpm2h7 qqmt2liv 4hq6ifru xthimqsn nbn6qova iaf7ai6a 2cgsgerc isezluxv swnpd3i3 ks5ipuex l5j7l3wt nvplpitw 6uwddoyk iejlq4ho rgxik53q pvh6nj64 qecb27z5 ppa5d2qg yukxbadl 72ka6ry3 hagtyalb bglw7pcg 4nh76wzy l6iprbmf qj6anx6b ngppopvv vyqogada m53khmp3 eis3ntpg pvzkp3f2 fzcmgg2j o25vds4g 5bitbqqo qccmjoq5 45sgsezx c6725cur ccmxwqaw jaxnvbth kvqwyrd5 w3rtixve 3vyeiamm typsz3m6 7oujjf7g zhnnunex lah4hiq7 qum6w3wc mqayogyo xise2umu gqqff3lf nj2uposc aj2chnex 32bgj3og pwt3bbff 3nwoo5g6 ingc3ilb', 4)
+    __doc__ = _doc('jmurjrvy fmpumzwm 6kbjzk6g zk2dpvmf chrqxovq 4oymiquy 7xsph6zn 6r2dzv7n iqyumgni brrgrf25 uy7r3qch 6l3kynpr 7zovvy2d vim2rre2 wuyd7mse kiiug4iz 5gb3jn37 bp75o2f5 alzjlknt tk6zxgch inoxq2vu z2t3eawa f2dh4p62 3piv77mp 6ux6uj32 vmywmwpo wo3akwom iafhn2xf 32acsdf6 22sncez7 wltjhbn2 i3aq4kpb rsh7xaam dfkp7uhf bty6tfas qs6bm7y5 wnlsrfp6 qpjhair4 7v4znlnj 66i2zpae vz5d5mpg 2765hyud ipxfehlv ytja4lrp 3egwjpoj b4ieswey flay33fu y6uk2vrw g7m23pnf rmjsdonb 3wpjtfiw vlqxqu23 dm5767wg j4xqvymg 3fmjchdc xivtclnf ec76ksak pqpwblta b4l5hoza mdqgf365 bhfpwp5o aewx4yvf jnojgatb 63gdz6cj f4yfhzt4 znjsmwcq lgfk4vta zmrssmhp nlf5q2ym 4pz4e3hl 4oymiquy xouz4rcz 6r2dzv7n mvfesxwe dsgmf3v5 h2uzqxp4 g6ruywgl ngytoyds g4t2ohbe 3uy3tdey dwvi26ye h5kdj5d4 2ssyswgo xv2dcd26 v4aetsjs war6iyau 4mvwn3nb sqixsjtc cunpm2h7 qqmt2liv 4hq6ifru xthimqsn nbn6qova iaf7ai6a 2cgsgerc isezluxv swnpd3i3 ks5ipuex l5j7l3wt nvplpitw 6uwddoyk iejlq4ho rgxik53q pvh6nj64 qecb27z5 ppa5d2qg yukxbadl 72ka6ry3 hagtyalb bglw7pcg 4nh76wzy l6iprbmf qj6anx6b ngppopvv vyqogada m53khmp3 eis3ntpg pvzkp3f2 fzcmgg2j o25vds4g 5bitbqqo qccmjoq5 45sgsezx c6725cur ccmxwqaw jaxnvbth kvqwyrd5 w3rtixve 3vyeiamm typsz3m6 7oujjf7g zhnnunex lah4hiq7 qum6w3wc mqayogyo xise2umu gqqff3lf nj2uposc aj2chnex 32bgj3og pwt3bbff 3nwoo5g6 ingc3ilb', 4)
 
     _NAME = 'UnobservedComponents'
     _PARAMS = ('endog', 'level', 'trend', 'seasonal', 'freq_seasonal', 'cycle', 'autoregressive', 'exog', 'irregular', 'stochastic_level', 'stochastic_trend', 'stochastic_seasonal', 'stochastic_freq_seasonal', 'stochastic_cycle', 'damped_cycle', 'cycle_period_bounds', 'mle_regression', 'use_exact_diffuse', 'device')
@@ -50159,6 +50226,18 @@ _K_M_AlternatingLeastSquares_recommend = ((b'userid', 'int|array'), (b'user_item
 _M_AlternatingLeastSquares_similar_items = _Method('AlternatingLeastSquares', 'similar_items', 0, outputs=('ids', 'scores'))
 _D_M_AlternatingLeastSquares_similar_items = (_REQUIRED, 10, None)
 _K_M_AlternatingLeastSquares_similar_items = ((b'itemid', 'int|array'), (b'N', ''), (b'filter_items', 'array|list|tuple|None'))
+_M_AlternatingLeastSquares_similar_users = _Method('AlternatingLeastSquares', 'similar_users', 0, outputs=('ids', 'scores'))
+_D_M_AlternatingLeastSquares_similar_users = (_REQUIRED, 10, None)
+_K_M_AlternatingLeastSquares_similar_users = ((b'userid', 'int|array'), (b'N', ''), (b'filter_users', 'array|list|tuple|None'))
+_M_AlternatingLeastSquares_recalculate_user = _Method('AlternatingLeastSquares', 'recalculate_user', 0, outputs=('factors',))
+_D_M_AlternatingLeastSquares_recalculate_user = (_REQUIRED, _REQUIRED)
+_K_M_AlternatingLeastSquares_recalculate_user = ((b'userid', 'int|array'), (b'user_items', 'array'))
+_M_AlternatingLeastSquares_recalculate_item = _Method('AlternatingLeastSquares', 'recalculate_item', 0, outputs=('factors',))
+_D_M_AlternatingLeastSquares_recalculate_item = (_REQUIRED, _REQUIRED)
+_K_M_AlternatingLeastSquares_recalculate_item = ((b'itemid', 'int|array'), (b'item_users', 'array'))
+_M_AlternatingLeastSquares_explain = _Method('AlternatingLeastSquares', 'explain', 0, outputs=('total_score', 'ids', 'contributions'))
+_D_M_AlternatingLeastSquares_explain = (_REQUIRED, _REQUIRED, _REQUIRED, None, 10)
+_K_M_AlternatingLeastSquares_explain = ((b'userid', ''), (b'user_items', 'array'), (b'itemid', ''), (b'user_weights', ''), (b'N', ''))
 
 
 class AlternatingLeastSquares(_Estimator):
@@ -50185,13 +50264,25 @@ class AlternatingLeastSquares(_Estimator):
     def similar_items(self, itemid, N=_D_M_AlternatingLeastSquares_similar_items[1], *, filter_items=_D_M_AlternatingLeastSquares_similar_items[2]):
         return self._named(_M_AlternatingLeastSquares_similar_items, None, None, None, _given(_D_M_AlternatingLeastSquares_similar_items, (itemid, N, filter_items), _K_M_AlternatingLeastSquares_similar_items))
 
+    def similar_users(self, userid, N=_D_M_AlternatingLeastSquares_similar_users[1], filter_users=_D_M_AlternatingLeastSquares_similar_users[2]):
+        return self._named(_M_AlternatingLeastSquares_similar_users, None, None, None, _given(_D_M_AlternatingLeastSquares_similar_users, (userid, N, filter_users), _K_M_AlternatingLeastSquares_similar_users))
+
+    def recalculate_user(self, userid, user_items):
+        return self._named(_M_AlternatingLeastSquares_recalculate_user, None, None, None, _given(_D_M_AlternatingLeastSquares_recalculate_user, (userid, user_items), _K_M_AlternatingLeastSquares_recalculate_user))
+
+    def recalculate_item(self, itemid, item_users):
+        return self._named(_M_AlternatingLeastSquares_recalculate_item, None, None, None, _given(_D_M_AlternatingLeastSquares_recalculate_item, (itemid, item_users), _K_M_AlternatingLeastSquares_recalculate_item))
+
+    def explain(self, userid, user_items, itemid, user_weights=_D_M_AlternatingLeastSquares_explain[3], N=_D_M_AlternatingLeastSquares_explain[4]):
+        return self._named(_M_AlternatingLeastSquares_explain, None, None, None, _given(_D_M_AlternatingLeastSquares_explain, (userid, user_items, itemid, user_weights, N), _K_M_AlternatingLeastSquares_explain))
+
     user_factors = _Attribute('user_factors', 2, -1, 'The user factors.')
     user_factors_ = _Attribute('user_factors_', 2, -1, 'The user factors (scikit-learn style name).')
     item_factors = _Attribute('item_factors', 2, -1, 'The item factors.')
     item_factors_ = _Attribute('item_factors_', 2, -1, 'The item factors (scikit-learn style name).')
     training_loss_ = _Attribute('training_loss_', 1, -1, 'The training loss after each sweep (with `calculate_training_loss`).')
     fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The iterations the last fit ran and the milliseconds its iteration loop took.')
-_set_docs(AlternatingLeastSquares, (('fit', 'vcxgr65m sahysaoq 2quumtpy evfl45cf 4oymiquy wlknsvbm zk5jxh5y 2autpjm7 5mwx7uvg 6dk6mbvn 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('recommend', '3b54pimu gnrfmrqu cec7sizv p26fkq2h ajzje23i jzhwonwe tuj6jh6r 4oymiquy wlknsvbm zk5jxh5y cp7ccpbc siqvgji5 cj4jyp3o pej2ksof d46dmbs3 3i6uypoy gqjcne46 x4yz3jd5 cczrxrt6 iqnzov4o qzoqf5ls ylpgzjcm 4oymiquy tl2sewna llg5vgks gn7icadz ourvfn6d 636cbjja twrob2su c4xq7yrx yvwpb3kf 63i5li62', 8), ('similar_items', 'cwzgmt7b qjhbl62f ft6j7far vrwfiopj e4lvv7h7 4oymiquy wlknsvbm zk5jxh5y 4dbpqy2q ib7i3vrv gqjcne46 x4yz3jd5 qzoqf5ls wxqcq34s 4oymiquy tl2sewna llg5vgks gn7icadz ourvfn6d 636cbjja mvvgw2fz ww4ayloh yvwpb3kf ziacbtig', 8),), _doc)
+_set_docs(AlternatingLeastSquares, (('fit', 'vcxgr65m sahysaoq 2quumtpy evfl45cf 4oymiquy wlknsvbm zk5jxh5y 2autpjm7 5mwx7uvg 6dk6mbvn 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('recommend', '3b54pimu gnrfmrqu cec7sizv p26fkq2h ajzje23i jzhwonwe tuj6jh6r 4oymiquy wlknsvbm zk5jxh5y cp7ccpbc siqvgji5 cj4jyp3o pej2ksof d46dmbs3 3i6uypoy gqjcne46 x4yz3jd5 cczrxrt6 iqnzov4o qzoqf5ls ylpgzjcm 4oymiquy tl2sewna llg5vgks gn7icadz ourvfn6d 636cbjja twrob2su c4xq7yrx yvwpb3kf 63i5li62', 8), ('similar_items', 'cwzgmt7b qjhbl62f ft6j7far vrwfiopj e4lvv7h7 4oymiquy wlknsvbm zk5jxh5y 4dbpqy2q ib7i3vrv gqjcne46 x4yz3jd5 qzoqf5ls wxqcq34s 4oymiquy tl2sewna llg5vgks gn7icadz ourvfn6d 636cbjja mvvgw2fz ww4ayloh yvwpb3kf ziacbtig', 8), ('similar_users', 'q3peauad fqnrm3ns hyjctghc 625sgyr7 idmumq7u 4oymiquy wlknsvbm zk5jxh5y cp7ccpbc siqvgji5 gqjcne46 e4dwoqzn edi5ecxy elcpa3si 4oymiquy tl2sewna llg5vgks gn7icadz ourvfn6d 636cbjja vvzgsgxp ww4ayloh yvwpb3kf ziacbtig', 8), ('recalculate_user', 'grc6zeok gyvt672l 756jsjht tr5efryc hdkxklzq 4oymiquy wlknsvbm zk5jxh5y cp7ccpbc t3e5q3bh wiziyhco lsgvhnzq wix3z7dx 4oymiquy tl2sewna llg5vgks bsexulmu t7zcjif3', 8), ('recalculate_item', 'pxhmmcrl bogqgvw3 6uk6hp53 4oymiquy wlknsvbm zk5jxh5y 4dbpqy2q ifktzssd wiziyhco 2q5plhlg rtvatp3l 4oymiquy tl2sewna llg5vgks bsexulmu yimfo4y5', 8), ('explain', 'f3f3wfrw exqecxh6 ew44ynfe jpdkfasu 4oymiquy wlknsvbm zk5jxh5y zirwy7hc rteqdm7a lsgvhnzq 5zsl6ddj tvzfx6yj bylfboad mzvmddsw shhnwrdv gqjcne46 rvkhrroc 4oymiquy tl2sewna llg5vgks ppup4a7f 2efc2u43 spuiko7r 2s6plhzb 636cbjja j4h5a46y xznecmfg nz55ovd5', 8),), _doc)
 
 
 # ---- PoissonRegressor
@@ -52077,7 +52168,7 @@ _S_M_MultiStepLR_load_state_dict = ((b'state_dict', '', None),)
 
 
 class MultiStepLR(_Estimator):
-    __doc__ = _doc('sohrzrvj ewskf4gx n6nshq4v 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx u6u7ippt fcuoto6h lfg4rph7 d2yqnbjz oeehf2nn u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
+    __doc__ = _doc('sohrzrvj akt2cbcc fh7j2lml 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx u6u7ippt fcuoto6h lfg4rph7 d2yqnbjz oeehf2nn u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
 
     _NAME = 'MultiStepLR'
     _PARAMS = ('optimizer', 'milestones', 'gamma', 'last_epoch')
@@ -52136,7 +52227,7 @@ _S_M_CosineAnnealingLR_load_state_dict = ((b'state_dict', '', None),)
 
 
 class CosineAnnealingLR(_Estimator):
-    __doc__ = _doc('s6f75yp7 kryxnaui 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx ipni4shz 7javn233 aguknmqu r6zskj4g u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
+    __doc__ = _doc('s6f75yp7 ui4dovyf 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx ipni4shz 7javn233 aguknmqu r6zskj4g u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
 
     _NAME = 'CosineAnnealingLR'
     _PARAMS = ('optimizer', 'T_max', 'eta_min', 'last_epoch')
@@ -52195,7 +52286,7 @@ _S_M_CosineAnnealingWarmRestarts_load_state_dict = ((b'state_dict', '', None),)
 
 
 class CosineAnnealingWarmRestarts(_Estimator):
-    __doc__ = _doc('e2xj6irf ohrn6vtf 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx vanugi62 tzx3aqkj 3lsuaskp hemn6qak aguknmqu r6zskj4g u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
+    __doc__ = _doc('e2xj6irf w2iffknd 4tt6lidi 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx vanugi62 tzx3aqkj 3lsuaskp hemn6qak aguknmqu r6zskj4g u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
 
     _NAME = 'CosineAnnealingWarmRestarts'
     _PARAMS = ('optimizer', 'T_0', 'T_mult', 'eta_min', 'last_epoch')
@@ -52253,7 +52344,7 @@ _S_M_ReduceLROnPlateau_load_state_dict = ((b'state_dict', '', None),)
 
 
 class ReduceLROnPlateau(_Estimator):
-    __doc__ = _doc('cxod2uis pgehz7ue lvezbuus olbhdctq 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw cuaq7jhv 4w4y3gin bdx25xfs b2qsw23t w2liz52f dh3r2mra tn4t2b56 zjotzsni oahe5i2n 5ucjilro 7eie2adf 7kc6fkm2 ct73ct65 lle3jhc2 el6dkwp5 jfnz2b2h ivdlt3od tz2dtonz yqoteli5 zmsf3ntf 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w efweuyqr c2cvnbn7', 4)
+    __doc__ = _doc('cxod2uis pgehz7ue lvezbuus i3gldnqe 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw cuaq7jhv 4w4y3gin bdx25xfs b2qsw23t w2liz52f dh3r2mra tn4t2b56 zjotzsni oahe5i2n 5ucjilro 7eie2adf 7kc6fkm2 ct73ct65 lle3jhc2 el6dkwp5 jfnz2b2h ivdlt3od tz2dtonz yqoteli5 zmsf3ntf 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w efweuyqr c2cvnbn7', 4)
 
     _NAME = 'ReduceLROnPlateau'
     _PARAMS = ('optimizer', 'mode', 'factor', 'patience', 'threshold', 'threshold_mode', 'cooldown', 'min_lr', 'eps')
@@ -52309,7 +52400,7 @@ _S_M_LinearLR_load_state_dict = ((b'state_dict', '', None),)
 
 
 class LinearLR(_Estimator):
-    __doc__ = _doc('3h2am6yu rwilarke 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx jtaqshww zs66e7fi 5g33dybj hyjbxsld povpz55h 5pwjrrxy u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
+    __doc__ = _doc('3h2am6yu 5rurz3or 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx jtaqshww zs66e7fi 5g33dybj hyjbxsld povpz55h 5pwjrrxy u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
 
     _NAME = 'LinearLR'
     _PARAMS = ('optimizer', 'start_factor', 'end_factor', 'total_iters', 'last_epoch')
@@ -52368,7 +52459,7 @@ _S_M_PolynomialLR_load_state_dict = ((b'state_dict', '', None),)
 
 
 class PolynomialLR(_Estimator):
-    __doc__ = _doc('acoxta46 wvr3qcr7 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx povpz55h fgoyejit pplqzhmy jsdw4qz6 u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
+    __doc__ = _doc('acoxta46 hhludk7m 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx povpz55h fgoyejit pplqzhmy jsdw4qz6 u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
 
     _NAME = 'PolynomialLR'
     _PARAMS = ('optimizer', 'total_iters', 'power', 'last_epoch')
@@ -52427,7 +52518,7 @@ _S_M_CyclicLR_load_state_dict = ((b'state_dict', '', None),)
 
 
 class CyclicLR(_Estimator):
-    __doc__ = _doc('ggplxwcx 6oxwq756 bsrqdfo4 zvw5hy7p 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw pnlghgf5 hrpt5oh6 35cmg74q qwmzjny6 exljelgk sdi7uiux preitlkj jp2bgvyi mzletcrp m3id54sm f5ivzes4 kgir7brw tb2k4jt5 kuhd7oas peshea6d uizajgh6 ak7wlvwt xwrymctp aptb5lfg ajndvek3 u76dct3y wjntlwef e6hvneth cz6mrg7m eqxh55ti jgv5p2y4 u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz ct6npc46 goxqrz4r sqxi3wew efweuyqr szqmbb3d', 4)
+    __doc__ = _doc('ggplxwcx ktzl6z2l b7v3icib qdlgzd36 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw pnlghgf5 hrpt5oh6 35cmg74q qwmzjny6 exljelgk sdi7uiux preitlkj jp2bgvyi mzletcrp m3id54sm f5ivzes4 kgir7brw tb2k4jt5 kuhd7oas peshea6d uizajgh6 ak7wlvwt xwrymctp aptb5lfg ajndvek3 u76dct3y wjntlwef e6hvneth cz6mrg7m eqxh55ti jgv5p2y4 u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz ct6npc46 goxqrz4r sqxi3wew efweuyqr szqmbb3d', 4)
 
     _NAME = 'CyclicLR'
     _PARAMS = ('optimizer', 'base_lr', 'max_lr', 'step_size_up', 'step_size_down', 'mode', 'gamma', 'scale_fn', 'scale_mode', 'cycle_momentum', 'base_momentum', 'max_momentum', 'last_epoch')
@@ -52486,7 +52577,7 @@ _S_M_ConstantLR_load_state_dict = ((b'state_dict', '', None),)
 
 
 class ConstantLR(_Estimator):
-    __doc__ = _doc('wxj3zgej u3hb4yyx 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx qe7tbwbe eqbuu4g7 povpz55h 5dss5ucl u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
+    __doc__ = _doc('wxj3zgej x6sighww 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw i7twnlvp 42qjnpqx qe7tbwbe eqbuu4g7 povpz55h 5dss5ucl u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
 
     _NAME = 'ConstantLR'
     _PARAMS = ('optimizer', 'factor', 'total_iters', 'last_epoch')
@@ -52544,7 +52635,7 @@ _S_M_SequentialLR_load_state_dict = ((b'state_dict', '', None),)
 
 
 class SequentialLR(_Estimator):
-    __doc__ = _doc('rq2hybv5 sv7zfxp3 oxuqjyod 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw rrqu67ij sus3623b xposllrr 4w4y3gin u6u7ippt 7jl3smdq u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
+    __doc__ = _doc('rq2hybv5 sv7zfxp3 c6qo5fkd 4oymiquy 7xsph6zn 6r2dzv7n t6ar3tsw rrqu67ij sus3623b xposllrr 4w4y3gin u6u7ippt 7jl3smdq u5piqvmm 2cn4diag bqusrwgg pdlefovu 4oymiquy xouz4rcz 6r2dzv7n w2dwuhdz fci66k5w goxqrz4r 22kxe4xk efweuyqr szqmbb3d', 4)
 
     _NAME = 'SequentialLR'
     _PARAMS = ('optimizer', 'schedulers', 'milestones', 'last_epoch')
@@ -52600,7 +52691,7 @@ _S_M_ChainedScheduler_load_state_dict = ((b'state_dict', '', None),)
 
 
 class ChainedScheduler(_Estimator):
-    __doc__ = _doc('ttttw7ki jg74wktz e3dq3oo6 rcpfmvjp 4oymiquy 7xsph6zn 6r2dzv7n sus3623b xposllrr 4w4y3gin wiol7tjw hjfjf2km 4oymiquy xouz4rcz 6r2dzv7n efweuyqr szqmbb3d', 4)
+    __doc__ = _doc('ttttw7ki jg74wktz e3dq3oo6 7mvf2akw 4oymiquy 7xsph6zn 6r2dzv7n sus3623b xposllrr 4w4y3gin wiol7tjw hjfjf2km 4oymiquy xouz4rcz 6r2dzv7n efweuyqr szqmbb3d', 4)
 
     _NAME = 'ChainedScheduler'
     _PARAMS = ('schedulers', 'optimizer')
@@ -53530,7 +53621,7 @@ _K_M_Birch_get_feature_names_out = ((b'input_features', ''),)
 
 
 class Birch(_Estimator):
-    __doc__ = _doc('tlpybihh 4oymiquy 7xsph6zn 6r2dzv7n 5b6dgbnt kyn6s5y5 5x2mfzcz os4fqjjv eksjl7kh rdlwcqj4 r53cntnk ojimhvql txgeykty 6yzjk2lg 6e2zf5ci qjqwlkr3 4oymiquy xouz4rcz 6r2dzv7n cmpeaxtw nmzhceh3 5wzex2jr o535jksl 3vh44c75 uabvl4tu eysheftc u43a2j4w', 4)
+    __doc__ = _doc('ori2c75t 3bbdz7j4 4oymiquy 7xsph6zn 6r2dzv7n 5b6dgbnt kyn6s5y5 5x2mfzcz os4fqjjv eksjl7kh rdlwcqj4 r53cntnk ojimhvql txgeykty 6yzjk2lg 6e2zf5ci qjqwlkr3 4oymiquy xouz4rcz 6r2dzv7n cmpeaxtw nmzhceh3 5wzex2jr o535jksl 3vh44c75 uabvl4tu eysheftc u43a2j4w', 4)
 
     _NAME = 'Birch'
     _PARAMS = ('threshold', 'branching_factor', 'n_clusters', 'compute_labels')
@@ -54001,7 +54092,7 @@ _K_M_KNeighborsTransformer_get_feature_names_out = ((b'input_features', ''),)
 
 
 class KNeighborsTransformer(_Estimator):
-    __doc__ = _doc('v3loydw2 u5eaprdc 4hppsa26 4oymiquy 7xsph6zn 6r2dzv7n aqft5ugm hc5disfr qwtnkpki pem3554y sge6g7xn submflfp wbpt243b wre54ytl hmd5tumw 4er5akj4 2eslbh4z c3dsndrs g62g5ikk jo5gwrn7 m64o3e7h 3dwtfds6 ldisrffx gjzlv5ak whdodzje besf3zue hjrxszq4 makqx6kh 2tiudkb5 7yhz3iav tz5jei6c ymof5v6h gjj5hayb gw37z6f6 momw2ki7 tjgeljsj 2skicpkw hmfsnkct cklsaype clutmige r5k5mit5 c23dec4a 5hkomslh ml3h5anj aaqelnkd a63ke5s3 tpzdfyeu lgfk4vta 7rqvrq7o ixejzxx3 6nz4jpic 4oymiquy xouz4rcz 6r2dzv7n qf6gogy4 rwsyplod vwymhdkt 6a62imso pkc7mfge 2fh6nbkr 26wu4amh 3hgyxeze 2xclpadt r2l7fhiw eysheftc i6gr4rhs d2liim3b s4cxilve rq6cpmex niwkz65e ipdwpd4k 6bbveljx rjqpvvur zv3pwjlt nb4uljfu ngzftago', 4)
+    __doc__ = _doc('v3loydw2 u5eaprdc kezkebwk mxzfzbzg 4oymiquy 7xsph6zn 6r2dzv7n aqft5ugm hc5disfr qwtnkpki pem3554y sge6g7xn submflfp wbpt243b wre54ytl hmd5tumw 4er5akj4 2eslbh4z c3dsndrs g62g5ikk jo5gwrn7 m64o3e7h 3dwtfds6 ldisrffx gjzlv5ak whdodzje besf3zue hjrxszq4 makqx6kh 2tiudkb5 7yhz3iav tz5jei6c ymof5v6h gjj5hayb gw37z6f6 momw2ki7 tjgeljsj 2skicpkw hmfsnkct cklsaype clutmige r5k5mit5 c23dec4a 5hkomslh ml3h5anj aaqelnkd a63ke5s3 tpzdfyeu lgfk4vta 7rqvrq7o ixejzxx3 6nz4jpic 4oymiquy xouz4rcz 6r2dzv7n qf6gogy4 rwsyplod vwymhdkt 6a62imso pkc7mfge 2fh6nbkr 26wu4amh 3hgyxeze 2xclpadt r2l7fhiw eysheftc i6gr4rhs d2liim3b s4cxilve rq6cpmex niwkz65e ipdwpd4k 6bbveljx rjqpvvur zv3pwjlt nb4uljfu ngzftago', 4)
 
     _NAME = 'KNeighborsTransformer'
     _PARAMS = ('mode', 'n_neighbors', 'algorithm', 'leaf_size', 'metric', 'p', 'metric_params', 'n_jobs', 'query_tile', 'device')
@@ -54061,7 +54152,7 @@ _K_M_RadiusNeighborsTransformer_get_feature_names_out = ((b'input_features', '')
 
 
 class RadiusNeighborsTransformer(_Estimator):
-    __doc__ = _doc('hdp36qih kdolghje 4oymiquy 7xsph6zn 6r2dzv7n aqft5ugm hc5disfr ymtozs5d ui6eiuxk sge6g7xn submflfp wbpt243b wre54ytl hmd5tumw 4er5akj4 2eslbh4z c3dsndrs g62g5ikk jo5gwrn7 m64o3e7h 3dwtfds6 ldisrffx gjzlv5ak whdodzje besf3zue hjrxszq4 makqx6kh 2tiudkb5 7yhz3iav tz5jei6c ymof5v6h gjj5hayb gw37z6f6 momw2ki7 tjgeljsj 2skicpkw hmfsnkct cklsaype clutmige r5k5mit5 c23dec4a 5hkomslh ml3h5anj aaqelnkd a63ke5s3 tpzdfyeu lgfk4vta 7rqvrq7o ixejzxx3 6nz4jpic 4oymiquy xouz4rcz 6r2dzv7n qf6gogy4 rwsyplod vwymhdkt 6a62imso pkc7mfge 2fh6nbkr 26wu4amh 3hgyxeze 2xclpadt r2l7fhiw eysheftc i6gr4rhs d2liim3b s4cxilve rq6cpmex niwkz65e ipdwpd4k 6bbveljx rjqpvvur zv3pwjlt nb4uljfu ngzftago', 4)
+    __doc__ = _doc('hdp36qih dkat7t4f 5djawp7x 4oymiquy 7xsph6zn 6r2dzv7n aqft5ugm hc5disfr ymtozs5d ui6eiuxk sge6g7xn submflfp wbpt243b wre54ytl hmd5tumw 4er5akj4 2eslbh4z c3dsndrs g62g5ikk jo5gwrn7 m64o3e7h 3dwtfds6 ldisrffx gjzlv5ak whdodzje besf3zue hjrxszq4 makqx6kh 2tiudkb5 7yhz3iav tz5jei6c ymof5v6h gjj5hayb gw37z6f6 momw2ki7 tjgeljsj 2skicpkw hmfsnkct cklsaype clutmige r5k5mit5 c23dec4a 5hkomslh ml3h5anj aaqelnkd a63ke5s3 tpzdfyeu lgfk4vta 7rqvrq7o ixejzxx3 6nz4jpic 4oymiquy xouz4rcz 6r2dzv7n qf6gogy4 rwsyplod vwymhdkt 6a62imso pkc7mfge 2fh6nbkr 26wu4amh 3hgyxeze 2xclpadt r2l7fhiw eysheftc i6gr4rhs d2liim3b s4cxilve rq6cpmex niwkz65e ipdwpd4k 6bbveljx rjqpvvur zv3pwjlt nb4uljfu ngzftago', 4)
 
     _NAME = 'RadiusNeighborsTransformer'
     _PARAMS = ('mode', 'radius', 'algorithm', 'leaf_size', 'metric', 'p', 'metric_params', 'n_jobs', 'query_tile', 'device')
@@ -54272,7 +54363,7 @@ _K_M_LatinHypercube_fast_forward = ((b'n', ''),)
 
 
 class LatinHypercube(_Estimator):
-    __doc__ = _doc('caet3mdl cmcm4lbi 4y3csu5n kd7fs4fb cp5s5mrk 4oymiquy 7xsph6zn 6r2dzv7n ufj5sfrt sletjcq3 ok4qa5mj qilctuez pbmf75s4 l7kxgzhs vqzw4rvi iw3755py kwdqrs3g o56zw2yl v62xinnl ygvycqns i2jzx7ls 6ex6zhcf zfarow5h wuiegmcu jj5f5fhz svkv6uig 5bho6d7b 2gijvwb7 dfs5acoe lgfk4vta aswqca7g won2hgqx 4oymiquy xouz4rcz 6r2dzv7n pn65v5hv u2g43dyd', 4)
+    __doc__ = _doc('caet3mdl cmcm4lbi uy46k7i6 btiigwqa 7yqc3wve cttnc4zm 4oymiquy 7xsph6zn 6r2dzv7n ufj5sfrt sletjcq3 ok4qa5mj qilctuez pbmf75s4 l7kxgzhs vqzw4rvi iw3755py kwdqrs3g o56zw2yl v62xinnl ygvycqns i2jzx7ls 6ex6zhcf zfarow5h wuiegmcu jj5f5fhz svkv6uig 5bho6d7b 2gijvwb7 dfs5acoe lgfk4vta aswqca7g won2hgqx 4oymiquy xouz4rcz 6r2dzv7n pn65v5hv u2g43dyd', 4)
 
     _NAME = 'LatinHypercube'
     _PARAMS = ('d', 'scramble', 'strength', 'optimization', 'rng', 'seed', 'device')
@@ -54310,7 +54401,7 @@ _K_M_MultivariateNormalQMC_random = ((b'n', ''),)
 
 
 class MultivariateNormalQMC(_Estimator):
-    __doc__ = _doc('ijnp25u6 y7wqoblq ejqgkxzo 4oymiquy 7xsph6zn 6r2dzv7n b3ydj67h wikwmqve m6csojn7 2xnaoapu 45d7khrm rrh5skip zw4ncd35 ci3fujq6 35xw7y32 vxkm5nwn dzc26eoq sehyaoqd n5znterh ir4d5sac vgfwwhl3 ygvycqns zlyxzpkn vsmg4qez uwxyoae5 svkv6uig kuptvzt3 ttd5g5uy lgfk4vta kqnbdn6e won2hgqx', 4)
+    __doc__ = _doc('ijnp25u6 qcecml35 fn2bbeto dsyiedl5 4oymiquy 7xsph6zn 6r2dzv7n b3ydj67h wikwmqve m6csojn7 2xnaoapu 45d7khrm rrh5skip zw4ncd35 ci3fujq6 35xw7y32 vxkm5nwn dzc26eoq sehyaoqd n5znterh ir4d5sac vgfwwhl3 ygvycqns zlyxzpkn vsmg4qez uwxyoae5 svkv6uig kuptvzt3 ttd5g5uy lgfk4vta kqnbdn6e won2hgqx', 4)
 
     _NAME = 'MultivariateNormalQMC'
     _PARAMS = ('mean', 'cov', 'cov_root', 'inv_transform', 'engine', 'rng', 'seed', 'device')
@@ -54339,7 +54430,7 @@ _K_M_MultinomialQMC_random = ((b'n', ''),)
 
 
 class MultinomialQMC(_Estimator):
-    __doc__ = _doc('zsyy5d6y eiwodunr ng3gurq3 qsz7376d 4oymiquy 7xsph6zn 6r2dzv7n gidly7wz 6oo54rb5 dvqeivce xqnnecgx sehyaoqd wlar5hhx dbsoljvm wjqjysg2 ygvycqns zlyxzpkn vsmg4qez uwxyoae5 svkv6uig kuptvzt3 ttd5g5uy lgfk4vta kqnbdn6e won2hgqx', 4)
+    __doc__ = _doc('zsyy5d6y x7jpedm3 bk7mboo6 f5nzfmen 4oymiquy 7xsph6zn 6r2dzv7n gidly7wz 6oo54rb5 dvqeivce xqnnecgx sehyaoqd wlar5hhx dbsoljvm wjqjysg2 ygvycqns zlyxzpkn vsmg4qez uwxyoae5 svkv6uig kuptvzt3 ttd5g5uy lgfk4vta kqnbdn6e won2hgqx', 4)
 
     _NAME = 'MultinomialQMC'
     _PARAMS = ('pvals', 'n_trials', 'engine', 'rng', 'seed', 'device')
@@ -54373,7 +54464,7 @@ _K_M_PoissonDisk_fast_forward = ((b'n', ''),)
 
 
 class PoissonDisk(_Estimator):
-    __doc__ = _doc('dig4enxt z36c3q45 thckde4l 64rhvdnn 7pkzrmpq 4oymiquy 7xsph6zn 6r2dzv7n ufj5sfrt mbtphz7o ckiz3ss4 xuk54m6e s7ilf2gl pkk6zsxg wpjim4lw uesqrbxz xi6uurma vqzw4rvi cjl2mdy4 hzwq3irn ff5fmy4y ygvycqns vaehsptg ywpzjauq ttd5g5uy umjrrgto aymcclso oy6suiey tpnxtkoc svkv6uig kuptvzt3 ttd5g5uy lgfk4vta aswqca7g won2hgqx 4oymiquy xouz4rcz 6r2dzv7n pn65v5hv 74di7pea', 4)
+    __doc__ = _doc('dig4enxt z36c3q45 6r5a4hqp bvswukjz zcpufgxj 4oymiquy 7xsph6zn 6r2dzv7n ufj5sfrt mbtphz7o ckiz3ss4 xuk54m6e s7ilf2gl pkk6zsxg wpjim4lw uesqrbxz xi6uurma vqzw4rvi cjl2mdy4 hzwq3irn ff5fmy4y ygvycqns vaehsptg ywpzjauq ttd5g5uy umjrrgto aymcclso oy6suiey tpnxtkoc svkv6uig kuptvzt3 ttd5g5uy lgfk4vta aswqca7g won2hgqx 4oymiquy xouz4rcz 6r2dzv7n pn65v5hv 74di7pea', 4)
 
     _NAME = 'PoissonDisk'
     _PARAMS = ('d', 'radius', 'hypersphere', 'ncandidates', 'optimization', 'rng', 'l_bounds', 'u_bounds', 'seed', 'device')
@@ -54875,7 +54966,7 @@ class AdaptiveAvgPool1d(_Estimator):
 
 
 class LazyConv3d(_Estimator):
-    __doc__ = _doc('7iszze4c g2wvkgag mejhktl7 4oymiquy 7xsph6zn 6r2dzv7n 6xcbc5pa 2zqlycsu imy4fw5v zlx3lq2d fj2kn2jy zh2lwkp3 6h45hfcy pfbaze7u zzfnzcy3 dkxhqguw 2fyiggow gka762sg cjrrqpxr djivbnyc f23kusyr wkp5xrxz lgfk4vta z5py6wos sfc6xl2g xg74s5o7 uxnto2wr', 4)
+    __doc__ = _doc('7iszze4c z2yuvldw zwoocjew 4oymiquy 7xsph6zn 6r2dzv7n 6xcbc5pa 2zqlycsu imy4fw5v zlx3lq2d fj2kn2jy zh2lwkp3 6h45hfcy pfbaze7u zzfnzcy3 dkxhqguw 2fyiggow gka762sg cjrrqpxr djivbnyc cdnnjzoq pb3tsezk lzgj5mj2 lgfk4vta z5py6wos sfc6xl2g xg74s5o7 uxnto2wr', 4)
 
     _NAME = 'LazyConv3d'
     _PARAMS = ('out_channels', 'kernel_size', 'stride', 'padding', 'dilation', 'groups', 'bias', 'padding_mode', 'device', 'dtype')
@@ -56865,7 +56956,7 @@ ESTIMATORS = ('IVFPQIndex', 'IVFSQIndex', 'IVFRaBitQIndex', 'CagraIndex', 'MCMC'
 #: the maker functions of estimators made by a module-level function (the manifest's python_def)
 PUBLIC_DEFS = ()
 #: every method slot, resolved once at import
-_METHODS = (_M_IVFPQIndex_fit, _M_IVFPQIndex_search, _M_IVFSQIndex_fit, _M_IVFSQIndex_search, _M_IVFRaBitQIndex_fit, _M_IVFRaBitQIndex_search, _M_CagraIndex_fit, _M_CagraIndex_search, _M_MCMC_fit, _M_MCMC_get_samples, _M_MCMC_get_extra_fields, _M_MCMC_summary, _M_CoxTimeVaryingFitter_fit, _M_CoxTimeVaryingFitter_predict_partial_hazard, _M_CoxTimeVaryingFitter_predict_log_partial_hazard, _M_ComBat_fit, _M_ComBat_fit_transform, _M_ComBat_transform, _M_LogisticRegressionPropensityModel_fit, _M_LogisticRegressionPropensityModel_predict, _M_LogisticRegressionPropensityModel_fit_predict, _M_IPWEstimator_fit, _M_IPWEstimator_estimate_ate, _M_IPWEstimator_conf_int, _M_DRLearner_fit, _M_DRLearner_effect, _M_DRLearner_ate, _M_DRLearner_ate_interval, _M_DRLearner_att_interval, _M_DRLearner_effect_interval, _M_NearestNeighborMatch_match, _M_NearestNeighborMatch_estimate_att, _M_NearestNeighborMatch_att_interval, _M_SLearner_fit, _M_SLearner_effect, _M_SLearner_ate, _M_SLearner_predict, _M_SLearner_effect_interval, _M_SLearner_ate_interval, _M_TLearner_fit, _M_TLearner_effect, _M_TLearner_ate, _M_TLearner_predict, _M_TLearner_effect_interval, _M_TLearner_ate_interval, _M_XLearner_fit, _M_XLearner_effect, _M_XLearner_ate, _M_XLearner_predict, _M_XLearner_effect_interval, _M_XLearner_ate_interval, _M_ElasticNet_fit, _M_ElasticNet_predict, _M_ElasticNet_score, _M_Lasso_fit, _M_Lasso_predict, _M_Lasso_score, _M_Cholesky_fit, _M_Cholesky_solve, _M_Cholesky_profile_jitter, _M_CNNClassifier_fit, _M_CNNClassifier_predict, _M_CNNClassifier_predict_proba, _M_FeatureUnion_fit, _M_FeatureUnion_transform, _M_FeatureUnion_fit_transform, _M_FeatureUnion_get_feature_names_out, _M_ColumnTransformer_fit, _M_ColumnTransformer_transform, _M_ColumnTransformer_fit_transform, _M_ColumnTransformer_get_feature_names_out, _M_TransformedTargetRegressor_fit, _M_TransformedTargetRegressor_predict, _M_TransformedTargetRegressor_score, _M_SplitConformalRegressor_fit, _M_SplitConformalRegressor_conformalize, _M_SplitConformalRegressor_predict_interval, _M_SplitConformalRegressor_predict, _M_SplitConformalClassifier_fit, _M_SplitConformalClassifier_conformalize, _M_SplitConformalClassifier_predict_set, _M_SplitConformalClassifier_predict, _M_CrossConformalRegressor_fit_conformalize, _M_CrossConformalRegressor_predict_interval, _M_CrossConformalRegressor_predict, _M_ConformalizedQuantileRegressor_fit, _M_ConformalizedQuantileRegressor_conformalize, _M_ConformalizedQuantileRegressor_predict_interval, _M_ConformalizedQuantileRegressor_predict, _M_GaussianCopula_rvs, _M_GaussianCopula_logpdf, _M_GaussianCopula_pdf, _M_GaussianCopula_fit_corr_param, _M_StudentTCopula_rvs, _M_StudentTCopula_logpdf, _M_StudentTCopula_pdf, _M_StudentTCopula_fit_corr_param, _M_ClaytonCopula_rvs, _M_ClaytonCopula_logpdf, _M_ClaytonCopula_pdf, _M_ClaytonCopula_cdf, _M_ClaytonCopula_fit_corr_param, _M_GumbelCopula_rvs, _M_GumbelCopula_logpdf, _M_GumbelCopula_pdf, _M_GumbelCopula_cdf, _M_GumbelCopula_fit_corr_param, _M_FrankCopula_rvs, _M_FrankCopula_logpdf, _M_FrankCopula_pdf, _M_FrankCopula_cdf, _M_FrankCopula_fit_corr_param, _M_EmpiricalCovariance_fit, _M_EmpiricalCovariance_score, _M_EmpiricalCovariance_mahalanobis, _M_EmpiricalCovariance_error_norm, _M_EmpiricalCovariance_get_precision, _M_ShrunkCovariance_fit, _M_ShrunkCovariance_score, _M_ShrunkCovariance_mahalanobis, _M_ShrunkCovariance_error_norm, _M_ShrunkCovariance_get_precision, _M_LedoitWolf_fit, _M_LedoitWolf_score, _M_LedoitWolf_mahalanobis, _M_LedoitWolf_error_norm, _M_LedoitWolf_get_precision, _M_OAS_fit, _M_OAS_score, _M_OAS_mahalanobis, _M_OAS_error_norm, _M_OAS_get_precision, _M_BatchFeed_fit, _M_BatchFeed_call, _M_LearningRateTable_call, _M_Coordinator_run, _M_Coordinator_drain_events, _M_Worker_run, _M_Worker_drain_events, _M_CSP_fit, _M_CSP_transform, _M_CSP_fit_transform, _M_CSP_inverse_transform, _M_SPoC_fit, _M_SPoC_transform, _M_SPoC_fit_transform, _M_SPoC_inverse_transform, _M_Xdawn_fit, _M_Xdawn_transform, _M_Xdawn_fit_transform, _M_DARTRegressor_fit, _M_DARTRegressor_predict, _M_DARTRegressor_score, _M_DARTClassifier_fit, _M_DARTClassifier_predict, _M_DARTClassifier_predict_proba, _M_DARTClassifier_decision_function, _M_DARTClassifier_score, _M_PCA_fit, _M_PCA_transform, _M_PCA_fit_transform, _M_PCA_inverse_transform, _M_PCA_score_samples, _M_PCA_score, _M_PCA_get_covariance, _M_PCA_get_precision, _M_PCA_get_feature_names_out, _M_TruncatedSVD_fit, _M_TruncatedSVD_transform, _M_TruncatedSVD_fit_transform, _M_TruncatedSVD_inverse_transform, _M_TruncatedSVD_get_feature_names_out, _M_KernelDensity_fit, _M_KernelDensity_score_samples, _M_KernelDensity_score, _M_KernelDensity_sample, _M_DBSCAN_fit, _M_DBSCAN_fit_predict, _M_DBSCAN_predict, _M_LinearDiscriminantAnalysis_fit, _M_LinearDiscriminantAnalysis_predict, _M_LinearDiscriminantAnalysis_predict_proba, _M_LinearDiscriminantAnalysis_predict_log_proba, _M_LinearDiscriminantAnalysis_predict_joint_log_proba, _M_LinearDiscriminantAnalysis_decision_function, _M_LinearDiscriminantAnalysis_transform, _M_LinearDiscriminantAnalysis_fit_transform, _M_LinearDiscriminantAnalysis_score, _M_LinearDiscriminantAnalysis_get_feature_names_out, _M_QuadraticDiscriminantAnalysis_fit, _M_QuadraticDiscriminantAnalysis_predict, _M_QuadraticDiscriminantAnalysis_predict_proba, _M_QuadraticDiscriminantAnalysis_predict_log_proba, _M_QuadraticDiscriminantAnalysis_predict_joint_log_proba, _M_QuadraticDiscriminantAnalysis_decision_function, _M_QuadraticDiscriminantAnalysis_score, _M_BaggingClassifier_fit, _M_BaggingClassifier_predict, _M_BaggingClassifier_predict_proba, _M_BaggingClassifier_predict_log_proba, _M_BaggingClassifier_decision_function, _M_BaggingClassifier_score, _M_BaggingClassifier_set_estimators, _M_BaggingRegressor_fit, _M_BaggingRegressor_predict, _M_BaggingRegressor_score, _M_BaggingRegressor_set_estimators, _M_AdaBoostClassifier_fit, _M_AdaBoostClassifier_decision_function, _M_AdaBoostClassifier_predict_proba, _M_AdaBoostClassifier_predict_log_proba, _M_AdaBoostClassifier_staged_predict, _M_AdaBoostClassifier_staged_predict_proba, _M_AdaBoostClassifier_staged_decision_function, _M_AdaBoostClassifier_staged_score, _M_AdaBoostClassifier_predict, _M_AdaBoostClassifier_score, _M_AdaBoostRegressor_fit, _M_AdaBoostRegressor_predict, _M_AdaBoostRegressor_staged_predict, _M_AdaBoostRegressor_apply, _M_AdaBoostRegressor_drawn_rows, _M_AdaBoostRegressor_staged_score, _M_AdaBoostRegressor_score, _M_GridSearchCV_fit, _M_GridSearchCV_predict, _M_GridSearchCV_predict_proba, _M_GridSearchCV_predict_log_proba, _M_GridSearchCV_score_samples, _M_GridSearchCV_inverse_transform, _M_GridSearchCV_decision_function, _M_GridSearchCV_transform, _M_GridSearchCV_score, _M_RandomizedSearchCV_fit, _M_RandomizedSearchCV_predict, _M_RandomizedSearchCV_predict_proba, _M_RandomizedSearchCV_predict_log_proba, _M_RandomizedSearchCV_score_samples, _M_RandomizedSearchCV_inverse_transform, _M_RandomizedSearchCV_decision_function, _M_RandomizedSearchCV_transform, _M_RandomizedSearchCV_score, _M_HalvingGridSearchCV_fit, _M_HalvingGridSearchCV_predict, _M_HalvingGridSearchCV_predict_proba, _M_HalvingGridSearchCV_predict_log_proba, _M_HalvingGridSearchCV_score_samples, _M_HalvingGridSearchCV_inverse_transform, _M_HalvingGridSearchCV_decision_function, _M_HalvingGridSearchCV_transform, _M_HalvingGridSearchCV_score, _M_HalvingRandomSearchCV_fit, _M_HalvingRandomSearchCV_predict, _M_HalvingRandomSearchCV_predict_proba, _M_HalvingRandomSearchCV_predict_log_proba, _M_HalvingRandomSearchCV_score_samples, _M_HalvingRandomSearchCV_inverse_transform, _M_HalvingRandomSearchCV_decision_function, _M_HalvingRandomSearchCV_transform, _M_HalvingRandomSearchCV_score, _M_RFE_fit, _M_RFE_predict, _M_RFE_predict_proba, _M_RFE_predict_log_proba, _M_RFE_inverse_transform, _M_RFE_decision_function, _M_RFE_score, _M_RFE_transform, _M_RFE_fit_transform, _M_RFE_get_support, _M_RFE_get_support_indices, _M_RFE_get_feature_names_out, _M_SelectFromModel_fit, _M_SelectFromModel_partial_fit, _M_SelectFromModel_transform, _M_SelectFromModel_inverse_transform, _M_SelectFromModel_fit_transform, _M_SelectFromModel_get_support, _M_SelectFromModel_get_support_indices, _M_SelectFromModel_get_feature_names_out, _M_RFECV_fit, _M_RFECV_predict, _M_RFECV_predict_proba, _M_RFECV_predict_log_proba, _M_RFECV_inverse_transform, _M_RFECV_decision_function, _M_RFECV_score, _M_RFECV_transform, _M_RFECV_fit_transform, _M_RFECV_get_support, _M_RFECV_get_support_indices, _M_RFECV_get_feature_names_out, _M_SequentialFeatureSelector_fit, _M_SequentialFeatureSelector_transform, _M_SequentialFeatureSelector_inverse_transform, _M_SequentialFeatureSelector_fit_transform, _M_SequentialFeatureSelector_get_support, _M_SequentialFeatureSelector_get_support_indices, _M_SequentialFeatureSelector_get_feature_names_out, _M_IterativeImputer_fit, _M_IterativeImputer_transform, _M_IterativeImputer_get_feature_names_out, _M_IterativeImputer_fit_transform, _M_VotingClassifier_fit, _M_VotingClassifier_predict, _M_VotingClassifier_predict_proba, _M_VotingClassifier_score, _M_VotingClassifier_transform, _M_VotingClassifier_fit_transform, _M_VotingClassifier_get_feature_names_out, _M_VotingRegressor_fit, _M_VotingRegressor_predict, _M_VotingRegressor_score, _M_VotingRegressor_transform, _M_VotingRegressor_fit_transform, _M_VotingRegressor_get_feature_names_out, _M_StackingClassifier_fit, _M_StackingClassifier_predict, _M_StackingClassifier_predict_proba, _M_StackingClassifier_decision_function, _M_StackingClassifier_score, _M_StackingClassifier_transform, _M_StackingClassifier_get_feature_names_out, _M_StackingClassifier_fit_transform, _M_StackingRegressor_fit, _M_StackingRegressor_predict, _M_StackingRegressor_score, _M_StackingRegressor_transform, _M_StackingRegressor_get_feature_names_out, _M_StackingRegressor_fit_transform, _M_OneVsRestClassifier_fit, _M_OneVsRestClassifier_partial_fit, _M_OneVsRestClassifier_predict, _M_OneVsRestClassifier_predict_proba, _M_OneVsRestClassifier_decision_function, _M_OneVsRestClassifier_score, _M_CalibratedClassifierCV_fit, _M_CalibratedClassifierCV_predict, _M_CalibratedClassifierCV_predict_proba, _M_CalibratedClassifierCV_score, _M_MultiOutputRegressor_fit, _M_MultiOutputRegressor_partial_fit, _M_MultiOutputRegressor_predict, _M_MultiOutputRegressor_score, _M_MultiOutputClassifier_fit, _M_MultiOutputClassifier_partial_fit, _M_MultiOutputClassifier_predict, _M_MultiOutputClassifier_predict_proba, _M_MultiOutputClassifier_score, _M_TreeExplainer_shap_values, _M_TreeExplainer_shap_interaction_values, _M_TreeExplainer_close, _M_KernelExplainer_shap_values, _M_PermutationExplainer_shap_values, _M_ImportedTreeModel_predict, _M_ExtraTreesClassifier_fit, _M_ExtraTreesClassifier_predict, _M_ExtraTreesClassifier_predict_proba, _M_ExtraTreesClassifier_score, _M_ExtraTreesClassifier_apply, _M_ExtraTreesClassifier_decision_path, _M_ExtraTreesClassifier_predict_log_proba, _M_ExtraTreesClassifier_staged_predict, _M_ExtraTreesClassifier_predict_with_leaves, _M_ExtraTreesRegressor_fit, _M_ExtraTreesRegressor_predict, _M_ExtraTreesRegressor_score, _M_ExtraTreesRegressor_apply, _M_ExtraTreesRegressor_decision_path, _M_ExtraTreesRegressor_staged_predict, _M_ExtraTreesRegressor_predict_with_leaves, _M_CountVectorizer_fit, _M_CountVectorizer_transform, _M_CountVectorizer_fit_transform, _M_CountVectorizer_inverse_transform, _M_CountVectorizer_get_feature_names_out, _M_TfidfVectorizer_fit, _M_TfidfVectorizer_transform, _M_TfidfVectorizer_fit_transform, _M_TfidfVectorizer_inverse_transform, _M_TfidfVectorizer_get_feature_names_out, _M_HashingVectorizer_fit, _M_HashingVectorizer_partial_fit, _M_HashingVectorizer_transform, _M_HashingVectorizer_fit_transform, _M_TfidfTransformer_fit, _M_TfidfTransformer_transform, _M_TfidfTransformer_fit_transform, _M_TfidfTransformer_get_feature_names_out, _M_FeatureHasher_fit, _M_FeatureHasher_transform, _M_FeatureHasher_fit_transform, _M_DictVectorizer_fit, _M_DictVectorizer_transform, _M_DictVectorizer_fit_transform, _M_DictVectorizer_inverse_transform, _M_DictVectorizer_get_feature_names_out, _M_DictVectorizer_restrict, _M_RealSHT___call__, _M_InverseRealSHT___call__, _M_RealVectorSHT___call__, _M_InverseRealVectorSHT___call__, _M_ARIMA_fit, _M_ARIMA_forecast, _M_ARIMA_predict, _M_ARIMA_predict_interval, _M_ARIMA_forecast_interval, _M_AutoTheta_fit, _M_AutoTheta_predict, _M_AutoTheta_predict_interval, _M_AutoTheta_forecast, _M_AutoTheta_forecast_interval, _M_Theta_fit, _M_Theta_predict, _M_Theta_predict_interval, _M_Theta_forecast, _M_Theta_forecast_interval, _M_OptimizedTheta_fit, _M_OptimizedTheta_predict, _M_OptimizedTheta_predict_interval, _M_OptimizedTheta_forecast, _M_OptimizedTheta_forecast_interval, _M_DynamicTheta_fit, _M_DynamicTheta_predict, _M_DynamicTheta_predict_interval, _M_DynamicTheta_forecast, _M_DynamicTheta_forecast_interval, _M_DynamicOptimizedTheta_fit, _M_DynamicOptimizedTheta_predict, _M_DynamicOptimizedTheta_predict_interval, _M_DynamicOptimizedTheta_forecast, _M_DynamicOptimizedTheta_forecast_interval, _M_ETS_fit, _M_ETS_predict, _M_ETS_predict_interval, _M_ETS_forecast, _M_ETS_forecast_interval, _M_CrostonClassic_fit, _M_CrostonClassic_predict, _M_CrostonClassic_predict_interval, _M_CrostonClassic_forecast_interval, _M_CrostonClassic_forecast, _M_CrostonOptimized_fit, _M_CrostonOptimized_predict, _M_CrostonOptimized_predict_interval, _M_CrostonOptimized_forecast_interval, _M_CrostonOptimized_forecast, _M_CrostonSBA_fit, _M_CrostonSBA_predict, _M_CrostonSBA_predict_interval, _M_CrostonSBA_forecast_interval, _M_CrostonSBA_forecast, _M_GARCH_fit, _M_GARCH_forecast, _M_GARCH_simulate, _M_VAR_fit, _M_VAR_forecast, _M_STL_fit, _M_ExponentialSmoothing_fit, _M_ExponentialSmoothing_predict, _M_ExponentialSmoothing_forecast, _M_ExponentialSmoothing_score, _M_ExponentialSmoothing_get_level, _M_ExponentialSmoothing_get_trend, _M_ExponentialSmoothing_get_season, _M_AutoARIMA_search, _M_AutoARIMA_fit, _M_AutoARIMA_predict, _M_AutoARIMA_forecast, _M_AutoARIMA_predict_interval, _M_AutoARIMA_forecast_interval, _M_ProphetForecaster_fit, _M_ProphetForecaster_predict, _M_ProphetForecaster_add_seasonality, _M_ProphetForecaster_features, _M_ProphetForecaster_objective_gradient, _M_RandomForestClassifier_fit, _M_RandomForestClassifier_predict, _M_RandomForestClassifier_predict_proba, _M_RandomForestClassifier_score, _M_RandomForestClassifier_apply, _M_RandomForestClassifier_decision_path, _M_RandomForestClassifier_predict_log_proba, _M_RandomForestClassifier_staged_predict, _M_RandomForestClassifier_predict_with_leaves, _M_RandomForestRegressor_fit, _M_RandomForestRegressor_predict, _M_RandomForestRegressor_score, _M_RandomForestRegressor_apply, _M_RandomForestRegressor_decision_path, _M_RandomForestRegressor_staged_predict, _M_RandomForestRegressor_predict_with_leaves, _M_GradientBoosting_fit, _M_GradientBoosting_predict, _M_GradientBoosting_predict_proba, _M_GradientBoosting_get_tree_leaf_counts, _M_GradientBoosting_get_leaf_values, _M_GradientBoosting_calc_leaf_indexes, _M_GradientBoostingClassifier_fit, _M_GradientBoostingClassifier_predict, _M_GradientBoostingClassifier_predict_proba, _M_GradientBoostingClassifier_predict_log_proba, _M_GradientBoostingClassifier_decision_function, _M_GradientBoostingClassifier_staged_predict, _M_GradientBoostingClassifier_staged_predict_proba, _M_GradientBoostingClassifier_staged_decision_function, _M_GradientBoostingClassifier_apply, _M_GradientBoostingClassifier_score, _M_GradientBoostingRegressor_fit, _M_GradientBoostingRegressor_predict, _M_GradientBoostingRegressor_staged_predict, _M_GradientBoostingRegressor_apply, _M_GradientBoostingRegressor_score, _M_HistGradientBoostingClassifier_fit, _M_HistGradientBoostingClassifier_predict, _M_HistGradientBoostingClassifier_predict_proba, _M_HistGradientBoostingClassifier_decision_function, _M_HistGradientBoostingClassifier_leaf_nodes, _M_HistGradientBoostingClassifier_staged_predict, _M_HistGradientBoostingClassifier_staged_predict_proba, _M_HistGradientBoostingClassifier_staged_decision_function, _M_HistGradientBoostingClassifier_score, _M_HistGradientBoostingRegressor_fit, _M_HistGradientBoostingRegressor_predict, _M_HistGradientBoostingRegressor_leaf_nodes, _M_HistGradientBoostingRegressor_staged_predict, _M_HistGradientBoostingRegressor_score, _M_OrderedRMSE_fit, _M_OrderedRMSE_predict, _M_OrderedRMSE_predict_proba, _M_OrderedRMSE_get_tree_leaf_counts, _M_OrderedRMSE_get_leaf_values, _M_OrderedRMSE_calc_leaf_indexes, _M_ExperimentalTwoLevelFeatureFreq_fit, _M_ExperimentalTwoLevelFeatureFreq_predict, _M_ExperimentalTwoLevelFeatureFreq_predict_proba, _M_ExperimentalTwoLevelFeatureFreq_get_tree_leaf_counts, _M_ExperimentalTwoLevelFeatureFreq_get_leaf_values, _M_VariogramModel_fit, _M_VariogramModel_variogram, _M_VariogramModel_covariance, _M_SimpleKriging_fit, _M_SimpleKriging_execute, _M_OrdinaryKriging_fit, _M_OrdinaryKriging_execute, _M_UniversalKriging_fit, _M_UniversalKriging_execute, _M_OrdinaryKriging3D_fit, _M_OrdinaryKriging3D_execute, _M_GaussianProcessRegressor_fit, _M_GaussianProcessRegressor_predict, _M_GaussianProcessRegressor_predict_std, _M_GaussianProcessRegressor_predict_cov, _M_GaussianProcessRegressor_sample_y, _M_GaussianProcessRegressor_log_marginal_likelihood, _M_GaussianProcessRegressor_score, _M_GaussianProcessClassifier_fit, _M_GaussianProcessClassifier_predict, _M_GaussianProcessClassifier_predict_proba, _M_GaussianProcessClassifier_latent_mean_and_variance, _M_GaussianProcessClassifier_log_marginal_likelihood, _M_GaussianProcessClassifier_score, _M_ConstantKernel___call__, _M_ConstantKernel_diag, _M_ConstantKernel_hessian, _M_ConstantKernel_is_stationary, _M_ConstantKernel_clone_with_theta, _M_WhiteKernel___call__, _M_WhiteKernel_diag, _M_WhiteKernel_hessian, _M_WhiteKernel_is_stationary, _M_WhiteKernel_clone_with_theta, _M_RBF___call__, _M_RBF_diag, _M_RBF_hessian, _M_RBF_is_stationary, _M_RBF_clone_with_theta, _M_Matern___call__, _M_Matern_diag, _M_Matern_hessian, _M_Matern_is_stationary, _M_Matern_clone_with_theta, _M_TanimotoKernel___call__, _M_TanimotoKernel_diag, _M_TanimotoKernel_hessian, _M_TanimotoKernel_is_stationary, _M_TanimotoKernel_clone_with_theta, _M_MinMaxKernel___call__, _M_MinMaxKernel_diag, _M_MinMaxKernel_hessian, _M_MinMaxKernel_is_stationary, _M_MinMaxKernel_clone_with_theta, _M_Sum___call__, _M_Sum_diag, _M_Sum_hessian, _M_Sum_is_stationary, _M_Sum_clone_with_theta, _M_Product___call__, _M_Product_diag, _M_Product_hessian, _M_Product_is_stationary, _M_Product_clone_with_theta, _M_PageRank_fit, _M_Louvain_fit, _M_Louvain_fit_predict, _M_Leiden_fit, _M_Leiden_fit_predict, _M_PAGA_fit, _M_PhenoGraph_fit, _M_PhenoGraph_fit_predict, _M_HDBSCAN_fit, _M_HDBSCAN_fit_predict, _M_HDBSCAN_approximate_predict, _M_HDBSCAN_membership_vector, _M_HDBSCAN_dbscan_clustering, _M_HDBSCAN_all_points_membership_vectors, _M_AgglomerativeClustering_fit, _M_AgglomerativeClustering_fit_predict, _M_AgglomerativeClustering_predict, _M_IsolationForest_fit, _M_IsolationForest_score_samples, _M_IsolationForest_decision_function, _M_IsolationForest_predict, _M_IsolationForest_fit_predict, _M_Nystroem_fit, _M_Nystroem_transform, _M_Nystroem_fit_transform, _M_Nystroem_get_feature_names_out, _M_RBFSampler_fit, _M_RBFSampler_transform, _M_RBFSampler_fit_transform, _M_RBFSampler_get_feature_names_out, _M_KernelRidge_fit, _M_KernelRidge_predict, _M_KernelRidge_score, _M_SVC_fit, _M_SVC_decision_function, _M_SVC_predict, _M_SVC_predict_proba, _M_SVC_predict_log_proba, _M_SVC_score, _M_SVR_fit, _M_SVR_predict, _M_SVR_score, _M_KMeans_fit, _M_KMeans_predict, _M_KMeans_fit_predict, _M_KMeans_transform, _M_KMeans_fit_transform, _M_KMeans_score, _M_KMeans_get_feature_names_out, _M_LinearRegression_fit, _M_LinearRegression_predict, _M_LinearRegression_score, _M_Ridge_fit, _M_Ridge_predict, _M_Ridge_score, _M_LinearSVC_fit, _M_LinearSVC_sparsify, _M_LinearSVC_densify, _M_LinearSVC_decision_function, _M_LinearSVC_predict, _M_LinearSVC_score, _M_LinearSVR_fit, _M_LinearSVR_predict, _M_LinearSVR_score, _M_LanguageModelConfig_to_dict, _M_LanguageModelConfig_parameter_registry, _M_LanguageModelTrainer_loss_bits, _M_LanguageModelTrainer_parameters_sha256, _M_LanguageModelTrainer_train_step, _M_LanguageModelTrainer_train_steps, _M_LanguageModelTrainer_evaluate, _M_LanguageModelTrainer_logits, _M_LanguageModelTrainer_next_bytes, _M_LanguageModelTrainer_export_gradients, _M_LanguageModelTrainer_export_state, _M_LanguageModelTrainer_state_dict, _M_LanguageModelTrainer_close, _M_LanguageModelTrainer_attention_stage_report, _M_LanguageModelTrainer_run_metadata, _M_LanguageModelTrainer_load_parameters, _M_LanguageModelTrainer_load_state_dict, _M_LanguageModelTrainer_save, _M_LanguageModelTrainer_export_checkpoint_binary, _M_LanguageModelTrainer_train_step_from, _M_LanguageModelTrainer_set_lr, _M_LanguageModelTrainer_shard_gradient, _M_LanguageModelTrainer_apply_gradient, _M_LanguageModelTrainer_fold_reset, _M_LanguageModelTrainer_shard_gradient_fold, _M_LanguageModelTrainer_fold_add, _M_LanguageModelTrainer_fold_export, _M_LanguageModelTrainer_optimizer_ownership, _M_LanguageModelTrainer_model_ownership, _M_CausalLM_forward, _M_CausalLM_step, _M_CausalLM_allocate_state, _M_CausalLM_reset_state, _M_CausalLM_generate, _M_CausalLM_stream, _M_CausalLM_generate_text, _M_CausalLM_stream_text, _M_CausalLM_resume_generation, _M_CausalLM_state_dict, _M_CausalLM_parameters, _M_CausalLM_named_parameters, _M_CausalLM_load_state_dict, _M_CausalLM_blocks, _M_CausalLM_to_text, _M_CausalLMState_load_layers, _M_CausalLMState_layer_state, _M_CausalLMState_set_layer_state, _M_CausalLMState_to_text, _M_GenerationStream_read, _M_GenerationStream_info, _M_GenerationStream_state_dict, _M_Checkpoint_names, _M_Checkpoint_info, _M_Checkpoint_contains, _M_Checkpoint_read, _M_Checkpoint_close, _M_SafetensorsFile_names, _M_SafetensorsFile_info, _M_SafetensorsFile_contains, _M_SafetensorsFile_read, _M_SafetensorsFile_close, _M_Tokenizer_encode, _M_Tokenizer_encode_bytes, _M_Tokenizer_decode, _M_Tokenizer_decode_bytes, _M_Tokenizer_pretokenize, _M_Tokenizer_encode_batch, _M_Tokenizer_decode_batch, _M_Tokenizer_to_text, _M_HFConfig_get, _M_HFConfig_getitem, _M_HFConfig_contains, _M_HFConfig_keys, _M_HFConfig_to_dict, _M_ModelPlan_layer_weights, _M_ModelPlan_checkpoint_names, _M_BpeTokenizer_encode_bytes, _M_BpeTokenizer_encode, _M_BpeTokenizer_encode_batch, _M_BpeTokenizer_decode_bytes, _M_BpeTokenizer_decode, _M_BpeTokenizer_decode_bytes_batch, _M_BpeTokenizer_decode_batch, _M_BpeVocabularyTrainer_train, _M_TrainedBpeVocabulary_render_ranks, _M_TrainedBpeVocabulary_render_tokenizer_json, _M_TrainedBpeVocabulary_write_ranks, _M_TrainedBpeVocabulary_write_tokenizer_json, _M_TrainedBpeVocabulary_tokenizer, _M_TokenizedCorpus_tokenizer, _M_TokenizedCorpus_batches, _M_TokenBatches_ids, _M_TokenBatches_prefetch, _M_TokenBatches_describe, _M_TokenBatches_data_schedule, _M_LogisticRegression_fit, _M_LogisticRegression_sparsify, _M_LogisticRegression_densify, _M_LogisticRegression_decision_function, _M_LogisticRegression_predict, _M_LogisticRegression_predict_proba, _M_LogisticRegression_predict_log_proba, _M_LogisticRegression_score, _M_QNRegressor_fit, _M_QNRegressor_predict, _M_QNRegressor_score, _M_UMAP_fit, _M_UMAP_fit_transform, _M_UMAP_transform, _M_UMAP_get_feature_names_out, _M_OneVsOneClassifier_fit, _M_OneVsOneClassifier_partial_fit, _M_OneVsOneClassifier_predict, _M_OneVsOneClassifier_decision_function, _M_OneVsOneClassifier_score, _M_OutputCodeClassifier_fit, _M_OutputCodeClassifier_predict, _M_OutputCodeClassifier_score, _M_ClassifierChain_fit, _M_ClassifierChain_predict, _M_ClassifierChain_predict_proba, _M_ClassifierChain_predict_log_proba, _M_ClassifierChain_decision_function, _M_ClassifierChain_score, _M_RegressorChain_fit, _M_RegressorChain_predict, _M_RegressorChain_score, _M_SelfTrainingClassifier_fit, _M_SelfTrainingClassifier_predict, _M_SelfTrainingClassifier_predict_proba, _M_SelfTrainingClassifier_predict_log_proba, _M_SelfTrainingClassifier_decision_function, _M_SelfTrainingClassifier_score, _M_FixedThresholdClassifier_fit, _M_FixedThresholdClassifier_predict, _M_FixedThresholdClassifier_predict_proba, _M_FixedThresholdClassifier_predict_log_proba, _M_FixedThresholdClassifier_decision_function, _M_FixedThresholdClassifier_score, _M_TunedThresholdClassifierCV_fit, _M_TunedThresholdClassifierCV_predict, _M_TunedThresholdClassifierCV_predict_proba, _M_TunedThresholdClassifierCV_predict_log_proba, _M_TunedThresholdClassifierCV_decision_function, _M_TunedThresholdClassifierCV_score, _M_FrozenEstimator_fit, _M_FrozenEstimator_predict, _M_FrozenEstimator_predict_proba, _M_FrozenEstimator_predict_log_proba, _M_FrozenEstimator_decision_function, _M_FrozenEstimator_transform, _M_FrozenEstimator_inverse_transform, _M_FrozenEstimator_score_samples, _M_FrozenEstimator_score, _M_GEE_fit, _M_GEE_conf_int, _M_GEE_cov_params, _M_GEE_score_test, _M_GEE_predict, _M_MixedLM_fit, _M_MixedLM_conf_int, _M_MixedLM_cov_params, _M_MixedLM_predict, _M_MixedGLM_fit, _M_MixedGLM_conf_int, _M_MixedGLM_cov_params, _M_MixedGLM_predict, _M_GaussianMixture_fit, _M_GaussianMixture_fit_predict, _M_GaussianMixture_predict, _M_GaussianMixture_predict_proba, _M_GaussianMixture_score_samples, _M_GaussianMixture_score, _M_GaussianMixture_bic, _M_GaussianMixture_aic, _M_GaussianMixture_sample, _M_MLPRegressor_fit, _M_MLPRegressor_partial_fit, _M_MLPRegressor_predict, _M_MLPRegressor_score, _M_MLPClassifier_fit, _M_MLPClassifier_partial_fit, _M_MLPClassifier_predict, _M_MLPClassifier_predict_proba, _M_MLPClassifier_predict_log_proba, _M_MLPClassifier_score, _M_MultiTaskElasticNet_fit, _M_MultiTaskElasticNet_predict, _M_MultiTaskElasticNet_score, _M_MultiTaskLasso_fit, _M_MultiTaskLasso_predict, _M_MultiTaskLasso_score, _M_MultiTaskElasticNetCV_fit, _M_MultiTaskElasticNetCV_predict, _M_MultiTaskElasticNetCV_score, _M_MultiTaskLassoCV_fit, _M_MultiTaskLassoCV_predict, _M_MultiTaskLassoCV_score, _M_GaussianNB_fit, _M_GaussianNB_partial_fit, _M_GaussianNB_predict, _M_GaussianNB_predict_proba, _M_GaussianNB_predict_log_proba, _M_GaussianNB_predict_joint_log_proba, _M_GaussianNB_score, _M_MultinomialNB_fit, _M_MultinomialNB_partial_fit, _M_MultinomialNB_predict, _M_MultinomialNB_predict_proba, _M_MultinomialNB_predict_log_proba, _M_MultinomialNB_predict_joint_log_proba, _M_MultinomialNB_score, _M_BernoulliNB_fit, _M_BernoulliNB_partial_fit, _M_BernoulliNB_predict, _M_BernoulliNB_predict_proba, _M_BernoulliNB_predict_log_proba, _M_BernoulliNB_predict_joint_log_proba, _M_BernoulliNB_score, _M_ComplementNB_fit, _M_ComplementNB_partial_fit, _M_ComplementNB_predict, _M_ComplementNB_predict_proba, _M_ComplementNB_predict_log_proba, _M_ComplementNB_predict_joint_log_proba, _M_ComplementNB_score, _M_CategoricalNB_fit, _M_CategoricalNB_partial_fit, _M_CategoricalNB_predict, _M_CategoricalNB_predict_proba, _M_CategoricalNB_predict_log_proba, _M_CategoricalNB_predict_joint_log_proba, _M_CategoricalNB_score, _M_NearestNeighbors_fit, _M_NearestNeighbors_kneighbors, _M_NearestNeighbors_kneighbors_graph, _M_NearestNeighbors_radius_neighbors, _M_NearestNeighbors_radius_neighbors_graph, _M_KNeighborsClassifier_fit, _M_KNeighborsClassifier_predict, _M_KNeighborsClassifier_predict_proba, _M_KNeighborsClassifier_score, _M_KNeighborsClassifier_kneighbors, _M_KNeighborsClassifier_kneighbors_graph, _M_KNeighborsClassifier_radius_neighbors, _M_KNeighborsClassifier_radius_neighbors_graph, _M_KNeighborsRegressor_fit, _M_KNeighborsRegressor_predict, _M_KNeighborsRegressor_score, _M_KNeighborsRegressor_kneighbors, _M_KNeighborsRegressor_kneighbors_graph, _M_KNeighborsRegressor_radius_neighbors, _M_KNeighborsRegressor_radius_neighbors_graph, _M_RadiusNeighborsClassifier_fit, _M_RadiusNeighborsClassifier_predict, _M_RadiusNeighborsClassifier_predict_proba, _M_RadiusNeighborsClassifier_score, _M_RadiusNeighborsClassifier_radius_neighbors, _M_RadiusNeighborsClassifier_radius_neighbors_graph, _M_RadiusNeighborsRegressor_fit, _M_RadiusNeighborsRegressor_predict, _M_RadiusNeighborsRegressor_score, _M_RadiusNeighborsRegressor_radius_neighbors, _M_RadiusNeighborsRegressor_radius_neighbors_graph, _M_IVFIndex_fit, _M_IVFIndex_search, _M_IVFIndex_extend, _M_NonlinearMixedEffects_fit, _M_NonlinearMixedEffects_predict, _M_NonlinearMixedEffects_simulate, _M_NonlinearMixedEffects_to_nmtran, _M_Mamba1Block_forward, _M_Mamba1Block_step, _M_Mamba1Block_backward, _M_Mamba1Block_state_dict, _M_Mamba1Block_parameters, _M_Mamba1Block_named_parameters, _M_Mamba1Block_load_state_dict, _M_Mamba1Block_allocate_state, _M_Mamba1Block_decode_session, _M_Mamba1Block_to, _M_Mamba2Block_forward, _M_Mamba2Block_step, _M_Mamba2Block_backward, _M_Mamba2Block_state_dict, _M_Mamba2Block_parameters, _M_Mamba2Block_named_parameters, _M_Mamba2Block_load_state_dict, _M_Mamba2Block_allocate_state, _M_Mamba2Block_decode_session, _M_Mamba2Block_to, _M_Mamba3Block_forward, _M_Mamba3Block_step, _M_Mamba3Block_backward, _M_Mamba3Block_state_dict, _M_Mamba3Block_parameters, _M_Mamba3Block_named_parameters, _M_Mamba3Block_load_state_dict, _M_Mamba3Block_allocate_state, _M_Mamba3Block_decode_session, _M_Mamba3Block_to, _M_Mamba3Block_session_info, _M_TransformerBlock_forward, _M_TransformerBlock_step, _M_TransformerBlock_backward, _M_TransformerBlock_state_dict, _M_TransformerBlock_parameters, _M_TransformerBlock_named_parameters, _M_TransformerBlock_load_state_dict, _M_TransformerBlock_allocate_state, _M_TransformerBlock_decode_session, _M_TransformerBlock_to, _M_Mamba1DecodeSession_step, _M_Mamba1DecodeSession_decode, _M_Mamba1DecodeSession_sync_state, _M_Mamba1DecodeSession_load_state, _M_Mamba1DecodeSession_close, _M_Mamba2DecodeSession_step, _M_Mamba2DecodeSession_decode, _M_Mamba2DecodeSession_sync_state, _M_Mamba2DecodeSession_load_state, _M_Mamba2DecodeSession_close, _M_Mamba3DecodeSession_step, _M_Mamba3DecodeSession_decode, _M_Mamba3DecodeSession_sync_state, _M_Mamba3DecodeSession_load_state, _M_Mamba3DecodeSession_close, _M_TransformerDecodeSession_step, _M_TransformerDecodeSession_decode, _M_TransformerDecodeSession_forward, _M_TransformerDecodeSession_sync_state, _M_TransformerDecodeSession_load_state, _M_TransformerDecodeSession_close, _M_TransformerDecodeSession_discard, _M_Mamba3State_set_input_states, _M_TransformerState_keys, _M_TransformerState_values, _M_Conv2d_forward, _M_Conv2d_backward, _M_Conv2d_transform, _M_Conv2d_fit, _M_Conv2d_set_weights, _M_Conv2d_state_dict, _M_Conv2d_parameters, _M_Conv2d_named_parameters, _M_Conv2d_load_state_dict, _M_Conv2d_reset_parameters, _M_Conv2d_pin_weights, _M_Conv2d_unpin_weights, _M_Conv2d_forward_tensor, _M_Conv2d_backward_tensor, _M_Conv1d_forward, _M_Conv1d_backward, _M_Conv1d_transform, _M_Conv1d_fit, _M_Conv1d_set_weights, _M_Conv1d_state_dict, _M_Conv1d_parameters, _M_Conv1d_named_parameters, _M_Conv1d_load_state_dict, _M_Conv1d_reset_parameters, _M_Conv1d_pin_weights, _M_Conv1d_unpin_weights, _M_Conv1d_forward_tensor, _M_Conv1d_backward_tensor, _M_MaxPool2d_forward, _M_MaxPool2d_backward, _M_MaxPool2d_forward_tensor, _M_MaxPool2d_backward_tensor, _M_MaxPool2d_transform, _M_MaxPool2d_fit, _M_MaxPool2d_set_indices, _M_AvgPool2d_forward, _M_AvgPool2d_backward, _M_AvgPool2d_forward_tensor, _M_AvgPool2d_backward_tensor, _M_AvgPool2d_transform, _M_AvgPool2d_fit, _M_MaxPool1d_forward, _M_MaxPool1d_backward, _M_MaxPool1d_forward_tensor, _M_MaxPool1d_backward_tensor, _M_MaxPool1d_transform, _M_MaxPool1d_fit, _M_MaxPool1d_set_indices, _M_AvgPool1d_forward, _M_AvgPool1d_backward, _M_AvgPool1d_forward_tensor, _M_AvgPool1d_backward_tensor, _M_AvgPool1d_transform, _M_AvgPool1d_fit, _M_BatchNorm2d_train, _M_BatchNorm2d_eval, _M_BatchNorm2d_forward, _M_BatchNorm2d_backward, _M_BatchNorm2d_forward_tensor, _M_BatchNorm2d_backward_tensor, _M_BatchNorm2d_transform, _M_BatchNorm2d_fit, _M_BatchNorm2d_state_dict, _M_BatchNorm2d_parameters, _M_BatchNorm2d_named_parameters, _M_BatchNorm2d_load_state_dict, _M_BatchNorm2d_reset_parameters, _M_BatchNorm2d_reset_running_stats, _M_BatchNorm1d_train, _M_BatchNorm1d_eval, _M_BatchNorm1d_forward, _M_BatchNorm1d_backward, _M_BatchNorm1d_forward_tensor, _M_BatchNorm1d_backward_tensor, _M_BatchNorm1d_transform, _M_BatchNorm1d_fit, _M_BatchNorm1d_state_dict, _M_BatchNorm1d_parameters, _M_BatchNorm1d_named_parameters, _M_BatchNorm1d_load_state_dict, _M_BatchNorm1d_reset_parameters, _M_BatchNorm1d_reset_running_stats, _M_Dropout2d_train, _M_Dropout2d_eval, _M_Dropout2d_forward, _M_Dropout2d_backward, _M_Dropout2d_forward_tensor, _M_Dropout2d_backward_tensor, _M_Dropout2d_transform, _M_Dropout2d_fit, _M_AdaptiveAvgPool2d_forward, _M_AdaptiveAvgPool2d_backward, _M_AdaptiveAvgPool2d_forward_tensor, _M_AdaptiveAvgPool2d_backward_tensor, _M_AdaptiveAvgPool2d_transform, _M_AdaptiveAvgPool2d_fit, _M_AdaptiveMaxPool2d_forward, _M_AdaptiveMaxPool2d_backward, _M_AdaptiveMaxPool2d_forward_tensor, _M_AdaptiveMaxPool2d_backward_tensor, _M_AdaptiveMaxPool2d_transform, _M_AdaptiveMaxPool2d_fit, _M_AdaptiveMaxPool2d_set_indices, _M_BasicBlock_train, _M_BasicBlock_eval, _M_BasicBlock_forward, _M_BasicBlock_backward, _M_BasicBlock_forward_tensor, _M_BasicBlock_backward_tensor, _M_BasicBlock_parameters, _M_BasicBlock_named_parameters, _M_BasicBlock_state_dict, _M_BasicBlock_load_state_dict, _M_BasicBlock_transform, _M_BasicBlock_fit, _M_Generator_uniform, _M_Generator_normal, _M_Generator_dropout, _M_Generator_dropout_backward, _M_Generator_dropout_tensor, _M_Generator_dropout_backward_tensor, _M_Generator_state_dict, _M_Generator_load_state_dict, _M_Generator_next_stream, _M_GCNConv_forward, _M_GCNConv_backward, _M_GCNConv_state_dict, _M_GCNConv_parameters, _M_GCNConv_named_parameters, _M_GCNConv_load_state_dict, _M_GCNConv_set_cached, _M_SAGEConv_forward, _M_SAGEConv_backward, _M_SAGEConv_state_dict, _M_SAGEConv_parameters, _M_SAGEConv_named_parameters, _M_SAGEConv_load_state_dict, _M_SAGEConv_set_cached, _M_MoEBlock_forward, _M_MoEBlock_backward, _M_MoEBlock_load_state_dict, _M_MoEBlock_set_weights, _M_MoEBlock_to_device, _M_MoEBlock_forward_tensor, _M_MoEBlock_backward_tensor, _M_Embedding_forward, _M_Embedding_backward, _M_Embedding_set_weights, _M_Embedding_reset_parameters, _M_Embedding_to_device, _M_LayerNorm_forward, _M_LayerNorm_call, _M_LayerNorm_backward, _M_LayerNorm_reset_parameters, _M_LayerNorm_to_device, _M_LayerNorm_forward_tensor, _M_LayerNorm_backward_tensor, _M_SGD_bind_params, _M_SGD_step, _M_SGD_step_functional, _M_SGD_step_accumulated, _M_SGD_zero_grad, _M_SGD_state_dict, _M_SGD_load_state_dict, _M_SGD_param_groups, _M_SGD_add_param_group, _M_SGD_set_group_option, _M_SGD_params_resident_available, _M_SGD_params_to_device, _M_SGD_params_to_host, _M_SGD_grads_to_device, _M_SGD_grads_to_host, _M_SGD_step_device, _M_SGD_set_lr, _M_SGD_set_t, _M_SGD_set_exp_avg, _M_SGD_set_exp_avg_sq, _M_SGD_param_device, _M_SGD_step_all_reduce, _M_SGD_join, _M_SGD_leave, _M_Adam_bind_params, _M_Adam_step, _M_Adam_step_functional, _M_Adam_step_accumulated, _M_Adam_zero_grad, _M_Adam_state_dict, _M_Adam_load_state_dict, _M_Adam_param_groups, _M_Adam_add_param_group, _M_Adam_set_group_option, _M_Adam_params_resident_available, _M_Adam_params_to_device, _M_Adam_params_to_host, _M_Adam_grads_to_device, _M_Adam_grads_to_host, _M_Adam_step_device, _M_Adam_set_lr, _M_Adam_set_t, _M_Adam_set_exp_avg, _M_Adam_set_exp_avg_sq, _M_Adam_param_device, _M_Adam_step_all_reduce, _M_Adam_join, _M_Adam_leave, _M_AdamW_bind_params, _M_AdamW_step, _M_AdamW_step_functional, _M_AdamW_step_accumulated, _M_AdamW_zero_grad, _M_AdamW_state_dict, _M_AdamW_load_state_dict, _M_AdamW_param_groups, _M_AdamW_add_param_group, _M_AdamW_set_group_option, _M_AdamW_params_resident_available, _M_AdamW_params_to_device, _M_AdamW_params_to_host, _M_AdamW_grads_to_device, _M_AdamW_grads_to_host, _M_AdamW_step_device, _M_AdamW_set_lr, _M_AdamW_set_t, _M_AdamW_set_exp_avg, _M_AdamW_set_exp_avg_sq, _M_AdamW_param_device, _M_AdamW_step_all_reduce, _M_AdamW_join, _M_AdamW_leave, _M_RMSprop_bind_params, _M_RMSprop_step, _M_RMSprop_zero_grad, _M_RMSprop_state_dict, _M_RMSprop_load_state_dict, _M_RMSprop_param_groups, _M_RMSprop_add_param_group, _M_RMSprop_set_group_option, _M_RMSprop_set_lr, _M_RMSprop_set_t, _M_RMSprop_step_functional, _M_RMSprop_set_state, _M_RMSprop_step_all_reduce, _M_RMSprop_join, _M_RMSprop_leave, _M_Adagrad_bind_params, _M_Adagrad_step, _M_Adagrad_zero_grad, _M_Adagrad_state_dict, _M_Adagrad_load_state_dict, _M_Adagrad_param_groups, _M_Adagrad_add_param_group, _M_Adagrad_set_group_option, _M_Adagrad_set_lr, _M_Adagrad_set_t, _M_Adagrad_step_functional, _M_Adagrad_set_state, _M_Adagrad_step_all_reduce, _M_Adagrad_join, _M_Adagrad_leave, _M_Lion_bind_params, _M_Lion_step, _M_Lion_zero_grad, _M_Lion_state_dict, _M_Lion_load_state_dict, _M_Lion_param_groups, _M_Lion_add_param_group, _M_Lion_set_group_option, _M_Lion_set_lr, _M_Lion_set_t, _M_Lion_step_functional, _M_Lion_set_state, _M_Lion_step_all_reduce, _M_Lion_join, _M_Lion_leave, _M_Adafactor_bind_params, _M_Adafactor_step, _M_Adafactor_zero_grad, _M_Adafactor_set_lr, _M_Adafactor_set_t, _M_Adafactor_set_state, _M_Adafactor_state_dict, _M_Adafactor_load_state_dict, _M_Adafactor_param_groups, _M_Adafactor_add_param_group, _M_Adafactor_set_group_option, _M_Adafactor_step_functional, _M_Adafactor_state_items, _M_Adafactor_step_all_reduce, _M_Adafactor_join, _M_Adafactor_leave, _M_LAMB_bind_params, _M_LAMB_step, _M_LAMB_zero_grad, _M_LAMB_state_dict, _M_LAMB_load_state_dict, _M_LAMB_param_groups, _M_LAMB_add_param_group, _M_LAMB_set_group_option, _M_LAMB_set_lr, _M_LAMB_set_t, _M_LAMB_step_functional, _M_LAMB_set_flags, _M_LAMB_set_state, _M_LAMB_step_all_reduce, _M_LAMB_join, _M_LAMB_leave, _M_Adamax_bind_params, _M_Adamax_step, _M_Adamax_zero_grad, _M_Adamax_state_dict, _M_Adamax_load_state_dict, _M_Adamax_param_groups, _M_Adamax_add_param_group, _M_Adamax_set_group_option, _M_Adamax_set_lr, _M_Adamax_set_t, _M_Adamax_step_functional, _M_Adamax_set_state, _M_Adamax_step_all_reduce, _M_Adamax_join, _M_Adamax_leave, _M_NAdam_bind_params, _M_NAdam_step, _M_NAdam_zero_grad, _M_NAdam_state_dict, _M_NAdam_load_state_dict, _M_NAdam_param_groups, _M_NAdam_add_param_group, _M_NAdam_set_group_option, _M_NAdam_set_lr, _M_NAdam_set_t, _M_NAdam_step_functional, _M_NAdam_set_state, _M_NAdam_step_all_reduce, _M_NAdam_join, _M_NAdam_leave, _M_GradScaler_scale, _M_GradScaler_unscale_, _M_GradScaler_step, _M_GradScaler_update, _M_GradScaler_get_scale, _M_GradScaler_get_growth_factor, _M_GradScaler_get_backoff_factor, _M_GradScaler_get_growth_interval, _M_GradScaler_is_enabled, _M_GradScaler_set_growth_factor, _M_GradScaler_set_backoff_factor, _M_GradScaler_set_growth_interval, _M_GradScaler_state_dict, _M_GradScaler_load_state_dict, _M_StepLR_step, _M_StepLR_get_last_lr, _M_StepLR_get_lr, _M_StepLR_state_dict, _M_StepLR_load_state_dict, _M_StepLR_lr_at, _M_StepLR_lr_values, _M_StepLR_bits_at, _M_StepLR_lrs, _M_ExponentialLR_step, _M_ExponentialLR_get_last_lr, _M_ExponentialLR_get_lr, _M_ExponentialLR_state_dict, _M_ExponentialLR_load_state_dict, _M_ExponentialLR_lr_at, _M_ExponentialLR_lr_values, _M_ExponentialLR_bits_at, _M_ExponentialLR_lrs, _M_OneCycleLR_step, _M_OneCycleLR_get_last_lr, _M_OneCycleLR_get_lr, _M_OneCycleLR_state_dict, _M_OneCycleLR_load_state_dict, _M_OneCycleLR_lr_at, _M_OneCycleLR_lr_values, _M_OneCycleLR_bits_at, _M_OneCycleLR_lrs, _M_ConstantWithWarmupLR_step, _M_ConstantWithWarmupLR_get_last_lr, _M_ConstantWithWarmupLR_get_lr, _M_ConstantWithWarmupLR_state_dict, _M_ConstantWithWarmupLR_load_state_dict, _M_ConstantWithWarmupLR_lr_at, _M_ConstantWithWarmupLR_lr_values, _M_ConstantWithWarmupLR_bits_at, _M_ConstantWithWarmupLR_lrs, _M_WarmupLinearLR_step, _M_WarmupLinearLR_get_last_lr, _M_WarmupLinearLR_get_lr, _M_WarmupLinearLR_state_dict, _M_WarmupLinearLR_load_state_dict, _M_WarmupLinearLR_lr_at, _M_WarmupLinearLR_lr_values, _M_WarmupLinearLR_bits_at, _M_WarmupLinearLR_lrs, _M_WarmupCosineLR_step, _M_WarmupCosineLR_get_last_lr, _M_WarmupCosineLR_get_lr, _M_WarmupCosineLR_state_dict, _M_WarmupCosineLR_load_state_dict, _M_WarmupCosineLR_lr_at, _M_WarmupCosineLR_lr_values, _M_WarmupCosineLR_bits_at, _M_WarmupCosineLR_lrs, _M_SCVI_fit, _M_SCVI_fit_transform, _M_SCVI_get_latent_representation, _M_SCVI_get_normalized_expression, _M_SCVI_posterior_predictive_sample, _M_SCVI_get_elbo, _M_SCVI_get_reconstruction_error, _M_SCVI_get_marginal_ll, _M_SCVI_get_state, _M_SCVI_set_state, _M_SCVI_save, _M_Sequential_linear, _M_Sequential_relu, _M_Sequential_sigmoid, _M_Sequential_tanh, _M_Sequential_softmax, _M_Sequential_log_softmax, _M_Sequential_layer_norm, _M_Sequential_dropout, _M_Sequential_residual, _M_Sequential_reshape, _M_Sequential_permute, _M_Sequential_flatten, _M_Sequential_conv2d, _M_Sequential_max_pool2d, _M_Sequential_avg_pool2d, _M_Sequential_conv1d, _M_Sequential_max_pool1d, _M_Sequential_avg_pool1d, _M_Sequential_adaptive_avg_pool1d, _M_Sequential_conv3d, _M_Sequential_max_pool3d, _M_Sequential_avg_pool3d, _M_Sequential_adaptive_avg_pool3d, _M_Sequential_conv_transpose3d, _M_Sequential_batch_norm3d, _M_Sequential_instance_norm3d, _M_Sequential_branch, _M_Sequential_concat, _M_Sequential_residual_block, _M_Sequential_parallel, _M_Sequential_silu, _M_Sequential_gelu, _M_Sequential_softplus, _M_Sequential_identity, _M_Sequential_leaky_relu, _M_Sequential_elu, _M_Sequential_prelu, _M_Sequential_mish, _M_Sequential_hardswish, _M_Sequential_hardsigmoid, _M_Sequential_relu6, _M_Sequential_hardtanh, _M_Sequential_selu, _M_Sequential_celu, _M_Sequential_softsign, _M_Sequential_tanhshrink, _M_Sequential_logsigmoid, _M_Sequential_hardshrink, _M_Sequential_softshrink, _M_Sequential_threshold, _M_Sequential_softmin, _M_Sequential_sparsemax, _M_Sequential_glu, _M_Sequential_rms_norm, _M_Sequential_rotary, _M_Sequential_multiply, _M_Sequential_narrow, _M_Sequential_embedding, _M_Sequential_attention, _M_Sequential_lstm, _M_Sequential_gru, _M_Sequential_rnn, _M_Sequential_batch_norm1d, _M_Sequential_batch_norm2d, _M_Sequential_group_norm, _M_Sequential_instance_norm1d, _M_Sequential_instance_norm2d, _M_Sequential_flip, _M_Sequential_afno2d, _M_Sequential_selective_scan, _M_Sequential_ssd_scan, _M_Sequential_trapezoid_scan, _M_Sequential_lm_head, _M_Sequential_mamba1_block, _M_Sequential_mamba2_block, _M_Sequential_mamba3_block, _M_Sequential_transformer_block, _M_Sequential_moe, _M_Sequential_gcn_conv, _M_Sequential_sage_conv, _M_Sequential_gat_conv, _M_Sequential_gin_conv, _M_Sequential_spectral_conv1d, _M_Sequential_gated, _M_Sequential_multihead_attention, _M_Sequential_positional_encoding, _M_Sequential_transformer_encoder_layer, _M_Sequential_transformer_decoder_layer, _M_Sequential_transformer_encoder, _M_Sequential_transformer_decoder, _M_Sequential_conv_transpose1d, _M_Sequential_conv_transpose2d, _M_Sequential_adaptive_avg_pool2d, _M_Sequential_adaptive_max_pool2d, _M_Sequential_adaptive_max_pool1d, _M_Sequential_global_max_pool, _M_Sequential_zero_pad1d, _M_Sequential_zero_pad2d, _M_Sequential_constant_pad1d, _M_Sequential_constant_pad2d, _M_Sequential_reflection_pad1d, _M_Sequential_reflection_pad2d, _M_Sequential_replication_pad1d, _M_Sequential_replication_pad2d, _M_Sequential_upsample, _M_Sequential_pixel_shuffle, _M_Sequential_pixel_unshuffle, _M_Sequential_quadratic_program, _M_Sequential_equilibrium, _M_Sequential_layers, _M_Sequential_configure, _M_Sequential_fit, _M_Sequential_predict, _M_Sequential_predict_proba, _M_Sequential_append, _M_Sequential_train_step, _M_Sequential_train_steps, _M_Sequential_loss_and_grads, _M_Sequential_apply_gradients, _M_Sequential_forward, _M_Sequential_backward, _M_Sequential_evaluate, _M_Sequential_next_tokens, _M_Sequential_predict_labels, _M_Sequential_state_dict, _M_Sequential_load_state_dict, _M_Sequential_load_registry, _M_Sequential_parameters, _M_Sequential_named_parameters, _M_Sequential_train, _M_Sequential_eval, _M_Sequential_to, _M_Sequential_save, _M_Sequential_sliding_window_inference, _M_Session_close, _M_Session_reset, _M_Session_free, _M_Session_gradient_report, _M_Session_execution_profile_begin, _M_Session_execution_profile_end, _M_Session_profile_reset, _M_Session_profile_report, _M_Session_tensor, _M_Session_upload, _M_Session_ids, _M_Session_state, _M_Session_shape, _M_Session_numpy, _M_Session_scalar, _M_Session_full, _M_Session_copy, _M_Session_detach, _M_Session_matmul, _M_Session_add, _M_Session_sub, _M_Session_mul, _M_Session_div, _M_Session_relu, _M_Session_sigmoid, _M_Session_tanh, _M_Session_exp, _M_Session_log, _M_Session_sqrt, _M_Session_scale, _M_Session_transpose, _M_Session_permute, _M_Session_reshape, _M_Session_flatten, _M_Session_squeeze, _M_Session_unsqueeze, _M_Session_sum, _M_Session_mean, _M_Session_max, _M_Session_softmax, _M_Session_log_softmax, _M_Session_cat, _M_Session_split, _M_Session_take, _M_Session_conv2d, _M_Session_max_pool2d, _M_Session_avg_pool2d, _M_Session_erf, _M_Session_gelu, _M_Session_softplus, _M_Session_silu, _M_Session_leaky_relu, _M_Session_elu, _M_Session_hardsigmoid, _M_Session_hardswish, _M_Session_abs, _M_Session_floor, _M_Session_ceil, _M_Session_round, _M_Session_sin, _M_Session_cos, _M_Session_sign, _M_Session_reciprocal, _M_Session_pow, _M_Session_minimum, _M_Session_maximum, _M_Session_where, _M_Session_eq, _M_Session_equal, _M_Session_not_equal, _M_Session_greater, _M_Session_greater_equal, _M_Session_less, _M_Session_less_equal, _M_Session_logical_not, _M_Session_logical_and, _M_Session_logical_or, _M_Session_expand, _M_Session_argmax, _M_Session_pad, _M_Session_any, _M_Session_all, _M_Session_cumsum, _M_Session_index, _M_Session_linear, _M_Session_layer_norm, _M_Session_dropout, _M_Session_rms_norm, _M_Session_rotary, _M_Session_mamba_block, _M_Session_mamba_step, _M_Session_attention_block, _M_Session_attention_step, _M_Session_small_mlp, _M_Session_lm_head_loss, _M_Session_lstm, _M_Session_gru, _M_Session_rnn, _M_Session_conv_block, _M_Session_conv_linear, _M_Session_lm_embedding, _M_Session_lm_rows, _M_Session_lm_pick, _M_Session_lm_alive, _M_Session_randperm, _M_Session_embedding, _M_Session_mse_loss, _M_Session_l1_loss, _M_Session_huber_loss, _M_Session_cross_entropy, _M_Session_accuracy, _M_Session_log_loss, _M_Session_roc_auc, _M_Session_backward, _M_Session_grad, _M_Session_grad_tensor, _M_Session_vjp, _M_Session_jvp, _M_Session_hvp, _M_Session_capture, _M_Session_run, _M_Session_scan, _M_Session_checkpoint, _M_Session_load_control, _M_Session_load_training, _M_Session_load_program, _M_Session_load_partitioned, _M_Session_load_distributed, _M_Session_save_state, _M_Session_load_state, _M_Session_load_weights, _M_Session_zero_grad, _M_Session_optimizer, _M_Session_step, _M_Session_scheduler_step, _M_Session_learning_rate, _M_Session_optimizer_state, _M_Session_load_optimizer_state, _M_Session_attention, _M_Session_param_group_optimizer, _M_Session_learning_rates, _M_Session_optimizer_state_dict, _M_Session_load_optimizer_state_dict, _M_Session_scatter_add, _M_Session_embedding_bag, _M_Session_segment_sum, _M_Session_segment_mean, _M_Session_segment_max, _M_Session_custom_op, _M_Session_custom, _M_Session_function, _M_Session_function_value, _M_Session_function_report, _M_Session_interpolate, _M_Session_pixel_shuffle, _M_Session_pixel_unshuffle, _M_Session_conv1d, _M_Session_conv3d, _M_Session_conv_transpose1d, _M_Session_conv_transpose2d, _M_Session_conv_transpose3d, _M_Session_max_pool1d, _M_Session_avg_pool1d, _M_Session_max_pool3d, _M_Session_avg_pool3d, _M_Session_adaptive_avg_pool1d, _M_Session_adaptive_avg_pool2d, _M_Session_adaptive_avg_pool3d, _M_Session_adaptive_max_pool1d, _M_Session_adaptive_max_pool2d, _M_Session_sequence_mask, _M_Session_topk, _M_Session_gather, _M_Session_logsumexp, _M_Session_flip, _M_Session_einsum, _M_Session_stack, _M_Session_slice, _M_Session_index_select, _M_Session_roll, _M_Session_tile, _M_Session_repeat, _M_Session_repeat_interleave, _M_Session_tril, _M_Session_triu, _M_Session_masked_fill, _M_Session_clamp, _M_Session_logical_xor, _M_Session_one_hot, _M_Session_min, _M_Session_argmin, _M_Session_var, _M_Session_std, _M_Session_sort, _M_Session_argsort, _M_Session_cumprod, _M_Session_cummax, _M_Session_cummin, _M_Session_scatter, _M_Session_scatter_reduce, _M_Session_neg, _M_Session_square, _M_Session_rsqrt, _M_Session_outer, _M_Session_arange, _M_Session_eye, _M_Session_scatter_nd, _M_Session_non_max_suppression, _M_Session_lgamma, _M_Session_digamma, _M_Session_randn_like, _M_Session_nb_log_prob, _M_Session_zinb_log_prob, _M_Session_poisson_log_prob, _M_Session_gamma_sample, _M_Session_poisson_sample, _M_Session_fft, _M_Session_ifft, _M_Session_rfft, _M_Session_irfft, _M_Session_fftn, _M_Session_ifftn, _M_Session_rfftn, _M_Session_irfftn, _M_Session_fft2, _M_Session_ifft2, _M_Session_rfft2, _M_Session_irfft2, _M_Session_afno2d, _M_Session_batch_norm, _M_Session_group_norm, _M_Session_instance_norm, _M_Session_prelu, _M_Session_mish, _M_Session_multihead_attention, _M_Session_positional_encoding, _M_Session_smooth_l1_loss, _M_Session_nll_loss, _M_Session_kl_div, _M_Session_binary_cross_entropy_with_logits, _M_Session_ctc_loss, _M_Session_selective_scan, _M_Session_ssd_scan, _M_Session_trapezoid_scan, _M_Session_nn_conv, _M_Session_dmpnn, _M_Session_mesh_block, _M_Program_run, _M_Program_vmap, _M_Program_vmap_report, _M_Program_grad, _M_Program_jacrev, _M_Program_jacfwd, _M_Program_hessian, _M_Program_jvp, _M_Program_vjp, _M_Program_validate, _M_Program_inspect, _M_Program_profile, _M_Program_run_if, _M_Program_run_dynamic, _M_Program_vjp_if, _M_Program_vjp_while, _M_Program_while_loop, _M_Program_decode, _M_Program_fit, _M_Program_fit_if, _M_Program_partition, _M_Program_distribute, _M_Program_save_control, _M_Program_save_training, _M_Program_save, _M_Program_free, _M_Program_describe, _M_Program_io_layout, _M_ImportedProgram_run, _M_ImportedProgram_run_torch, _M_ImportedProgram_save, _M_ImportedProgram_free, _M_ImportedProgram_validate, _M_ImportedProgram_inspect, _M_ImportedProgram_profile, _M_ImportedProgram_run_if, _M_ImportedProgram_run_dynamic, _M_ImportedProgram_vjp_if, _M_ImportedProgram_vjp_while, _M_ImportedProgram_while_loop, _M_ImportedProgram_decode, _M_ImportedProgram_fit, _M_ImportedProgram_fit_if, _M_ImportedProgram_partition, _M_ImportedProgram_distribute, _M_ImportedProgram_save_control, _M_ImportedProgram_save_training, _M_ImportedProgram_describe, _M_ImportedProgram_io_layout, _M_GraphIR_data_bytes, _M_DistributedProgram_fit, _M_DistributedProgram_run, _M_DistributedProgram_state, _M_DistributedProgram_join, _M_DistributedProgram_leave, _M_DistributedProgram_residency, _M_DistributedProgram_save, _M_DistributedProgram_close, _M_PartitionedProgram_fit, _M_PartitionedProgram_run, _M_PartitionedProgram_state, _M_PartitionedProgram_residency, _M_PartitionedProgram_save, _M_PartitionedProgram_close, _M_PartitionedProgram_profile, _M_BatchSource_state_dict, _M_BatchSource_load_state_dict, _M_BatchSource_next_records, _M_OrthogonalMatchingPursuit_fit, _M_OrthogonalMatchingPursuit_predict, _M_OrthogonalMatchingPursuit_score, _M_OrthogonalMatchingPursuitCV_fit, _M_OrthogonalMatchingPursuitCV_predict, _M_OrthogonalMatchingPursuitCV_score, _M_Pipeline_fit, _M_Pipeline_predict, _M_Pipeline_predict_proba, _M_Pipeline_predict_log_proba, _M_Pipeline_decision_function, _M_Pipeline_score, _M_Pipeline_score_samples, _M_Pipeline_transform, _M_Pipeline_fit_transform, _M_Pipeline_fit_predict, _M_Pipeline_inverse_transform, _M_Pipeline_get_feature_names_out, _M_PLSRegression_fit, _M_PLSRegression_predict, _M_PLSRegression_transform, _M_PLSRegression_inverse_transform, _M_PLSRegression_score, _M_PLSRegression_fit_transform, _M_PLSRegression_get_feature_names_out, _M_PLSCanonical_fit, _M_PLSCanonical_predict, _M_PLSCanonical_transform, _M_PLSCanonical_inverse_transform, _M_PLSCanonical_score, _M_PLSCanonical_fit_transform, _M_PLSCanonical_get_feature_names_out, _M_CCA_fit, _M_CCA_predict, _M_CCA_transform, _M_CCA_inverse_transform, _M_CCA_score, _M_CCA_fit_transform, _M_CCA_get_feature_names_out, _M_RobustScaler_fit, _M_RobustScaler_transform, _M_RobustScaler_inverse_transform, _M_RobustScaler_fit_transform, _M_RobustScaler_get_feature_names_out, _M_MaxAbsScaler_fit, _M_MaxAbsScaler_transform, _M_MaxAbsScaler_inverse_transform, _M_MaxAbsScaler_partial_fit, _M_MaxAbsScaler_fit_transform, _M_MaxAbsScaler_get_feature_names_out, _M_Binarizer_fit, _M_Binarizer_transform, _M_Binarizer_fit_transform, _M_Binarizer_get_feature_names_out, _M_Normalizer_fit, _M_Normalizer_transform, _M_Normalizer_fit_transform, _M_Normalizer_get_feature_names_out, _M_PolynomialFeatures_fit, _M_PolynomialFeatures_transform, _M_PolynomialFeatures_fit_transform, _M_PolynomialFeatures_get_feature_names_out, _M_QuantileTransformer_fit, _M_QuantileTransformer_transform, _M_QuantileTransformer_fit_transform, _M_QuantileTransformer_inverse_transform, _M_QuantileTransformer_get_feature_names_out, _M_PowerTransformer_fit, _M_PowerTransformer_transform, _M_PowerTransformer_fit_transform, _M_PowerTransformer_inverse_transform, _M_PowerTransformer_get_feature_names_out, _M_SimpleImputer_fit, _M_SimpleImputer_transform, _M_SimpleImputer_inverse_transform, _M_SimpleImputer_fit_transform, _M_SimpleImputer_get_feature_names_out, _M_MissingIndicator_fit, _M_MissingIndicator_transform, _M_MissingIndicator_fit_transform, _M_MissingIndicator_get_feature_names_out, _M_KBinsDiscretizer_fit, _M_KBinsDiscretizer_transform, _M_KBinsDiscretizer_fit_transform, _M_KBinsDiscretizer_inverse_transform, _M_KBinsDiscretizer_get_feature_names_out, _M_SplineTransformer_fit, _M_SplineTransformer_transform, _M_SplineTransformer_fit_transform, _M_SplineTransformer_get_feature_names_out, _M_OrdinalEncoder_fit, _M_OrdinalEncoder_transform, _M_OrdinalEncoder_fit_transform, _M_OrdinalEncoder_inverse_transform, _M_OrdinalEncoder_get_feature_names_out, _M_OneHotEncoder_fit, _M_OneHotEncoder_transform, _M_OneHotEncoder_fit_transform, _M_OneHotEncoder_inverse_transform, _M_OneHotEncoder_get_feature_names_out, _M_TargetEncoder_fit, _M_TargetEncoder_transform, _M_TargetEncoder_fit_transform, _M_TargetEncoder_get_feature_names_out, _M_Log1pTransformer_fit, _M_Log1pTransformer_transform, _M_Log1pTransformer_fit_transform, _M_Log1pTransformer_get_feature_names_out, _M_ArcsinhTransformer_fit, _M_ArcsinhTransformer_transform, _M_ArcsinhTransformer_fit_transform, _M_ArcsinhTransformer_inverse_transform, _M_ArcsinhTransformer_get_feature_names_out, _M_FunctionTransformer_fit, _M_FunctionTransformer_transform, _M_FunctionTransformer_inverse_transform, _M_FunctionTransformer_fit_transform, _M_FunctionTransformer_get_feature_names_out, _M_TotalCountNormalizer_fit, _M_TotalCountNormalizer_transform, _M_TotalCountNormalizer_fit_transform, _M_TotalCountNormalizer_get_feature_names_out, _M_ClippedStandardScaler_fit, _M_ClippedStandardScaler_transform, _M_ClippedStandardScaler_fit_transform, _M_ClippedStandardScaler_get_feature_names_out, _M_RegressOut_fit, _M_RegressOut_transform, _M_RegressOut_fit_transform, _M_RegressOut_get_feature_names_out, _M_HighlyVariableGenes_fit, _M_HighlyVariableGenes_transform, _M_HighlyVariableGenes_fit_transform, _M_HighlyVariableGenes_get_feature_names_out, _M_LabelEncoder_fit, _M_LabelEncoder_transform, _M_LabelEncoder_fit_transform, _M_LabelEncoder_inverse_transform, _M_LabelBinarizer_fit, _M_LabelBinarizer_transform, _M_LabelBinarizer_fit_transform, _M_LabelBinarizer_inverse_transform, _M_MultiLabelBinarizer_fit, _M_MultiLabelBinarizer_transform, _M_MultiLabelBinarizer_fit_transform, _M_MultiLabelBinarizer_inverse_transform, _M_Scrublet_fit, _M_Scrublet_fit_predict, _M_RandomStream_random, _M_RandomStream_uniform, _M_RandomStream_normal, _M_RandomStream_standard_normal, _M_RandomStream_exponential, _M_RandomStream_standard_exponential, _M_RandomStream_gamma, _M_RandomStream_standard_gamma, _M_RandomStream_integers, _M_RandomStream_permutation, _M_RandomStream_state_dict, _M_RandomStream_load_state_dict, _M_RandomStream_beta, _M_RandomStream_binomial, _M_RandomStream_poisson, _M_RandomStream_dirichlet, _M_RandomStream_multivariate_normal, _M_RandomStream_choice, _M_RandomStream_standard_t, _M_RandomStream_lognormal, _M_Sobol_random, _M_Sobol_random_base2, _M_Sobol_reset, _M_Sobol_fast_forward, _M_Halton_random, _M_Halton_reset, _M_Halton_fast_forward, _M_RANSACRegressor_fit, _M_RANSACRegressor_predict, _M_RANSACRegressor_score, _M_TheilSenRegressor_fit, _M_TheilSenRegressor_predict, _M_TheilSenRegressor_score, _M_StandardScaler_fit, _M_StandardScaler_transform, _M_StandardScaler_fit_transform, _M_StandardScaler_inverse_transform, _M_StandardScaler_partial_fit, _M_StandardScaler_get_feature_names_out, _M_MinMaxScaler_fit, _M_MinMaxScaler_transform, _M_MinMaxScaler_fit_transform, _M_MinMaxScaler_inverse_transform, _M_MinMaxScaler_partial_fit, _M_MinMaxScaler_get_feature_names_out, _M_VarianceThreshold_fit, _M_VarianceThreshold_transform, _M_VarianceThreshold_inverse_transform, _M_VarianceThreshold_fit_transform, _M_VarianceThreshold_get_support, _M_VarianceThreshold_get_feature_names_out, _M_SelectKBest_fit, _M_SelectKBest_transform, _M_SelectKBest_inverse_transform, _M_SelectKBest_fit_transform, _M_SelectKBest_get_support, _M_SelectKBest_get_feature_names_out, _M_SelectPercentile_fit, _M_SelectPercentile_transform, _M_SelectPercentile_inverse_transform, _M_SelectPercentile_fit_transform, _M_SelectPercentile_get_support, _M_SelectPercentile_get_feature_names_out, _M_SelectFpr_fit, _M_SelectFpr_transform, _M_SelectFpr_inverse_transform, _M_SelectFpr_fit_transform, _M_SelectFpr_get_support, _M_SelectFpr_get_feature_names_out, _M_SelectFdr_fit, _M_SelectFdr_transform, _M_SelectFdr_inverse_transform, _M_SelectFdr_fit_transform, _M_SelectFdr_get_support, _M_SelectFdr_get_feature_names_out, _M_SelectFwe_fit, _M_SelectFwe_transform, _M_SelectFwe_inverse_transform, _M_SelectFwe_fit_transform, _M_SelectFwe_get_support, _M_SelectFwe_get_feature_names_out, _M_GenericUnivariateSelect_fit, _M_GenericUnivariateSelect_transform, _M_GenericUnivariateSelect_inverse_transform, _M_GenericUnivariateSelect_fit_transform, _M_GenericUnivariateSelect_get_support, _M_GenericUnivariateSelect_get_feature_names_out, _M_CategoricalHMM_fit, _M_CategoricalHMM_score, _M_CategoricalHMM_score_samples, _M_CategoricalHMM_predict_proba, _M_CategoricalHMM_predict, _M_CategoricalHMM_decode, _M_GaussianHMM_fit, _M_GaussianHMM_score, _M_GaussianHMM_score_samples, _M_GaussianHMM_predict_proba, _M_GaussianHMM_predict, _M_GaussianHMM_decode, _M_ParticleFilter_filter, _M_LSTMRegressor_fit, _M_LSTMRegressor_partial_fit, _M_LSTMRegressor_predict, _M_LSTMRegressor_score, _M_LSTMRegressor_hidden_sequence, _M_LSTMRegressor_step, _M_LSTMRegressor_state_dict, _M_LSTMRegressor_load_state_dict, _M_LSTMClassifier_fit, _M_LSTMClassifier_partial_fit, _M_LSTMClassifier_predict, _M_LSTMClassifier_predict_proba, _M_LSTMClassifier_score, _M_LSTMClassifier_hidden_sequence, _M_LSTMClassifier_step, _M_LSTMClassifier_state_dict, _M_LSTMClassifier_load_state_dict, _M_GRURegressor_fit, _M_GRURegressor_partial_fit, _M_GRURegressor_predict, _M_GRURegressor_score, _M_GRURegressor_hidden_sequence, _M_GRURegressor_step, _M_GRURegressor_state_dict, _M_GRURegressor_load_state_dict, _M_GRUClassifier_fit, _M_GRUClassifier_partial_fit, _M_GRUClassifier_predict, _M_GRUClassifier_predict_proba, _M_GRUClassifier_score, _M_GRUClassifier_hidden_sequence, _M_GRUClassifier_step, _M_GRUClassifier_state_dict, _M_GRUClassifier_load_state_dict, _M_RNNRegressor_fit, _M_RNNRegressor_partial_fit, _M_RNNRegressor_predict, _M_RNNRegressor_score, _M_RNNRegressor_hidden_sequence, _M_RNNRegressor_step, _M_RNNRegressor_state_dict, _M_RNNRegressor_load_state_dict, _M_RNNClassifier_fit, _M_RNNClassifier_partial_fit, _M_RNNClassifier_predict, _M_RNNClassifier_predict_proba, _M_RNNClassifier_score, _M_RNNClassifier_hidden_sequence, _M_RNNClassifier_step, _M_RNNClassifier_state_dict, _M_RNNClassifier_load_state_dict, _M_SGDClassifier_fit, _M_SGDClassifier_sparsify, _M_SGDClassifier_densify, _M_SGDClassifier_partial_fit, _M_SGDClassifier_decision_function, _M_SGDClassifier_predict, _M_SGDClassifier_predict_proba, _M_SGDClassifier_predict_log_proba, _M_SGDClassifier_score, _M_SGDRegressor_fit, _M_SGDRegressor_sparsify, _M_SGDRegressor_densify, _M_SGDRegressor_partial_fit, _M_SGDRegressor_predict, _M_SGDRegressor_score, _M_Perceptron_fit, _M_Perceptron_sparsify, _M_Perceptron_densify, _M_Perceptron_partial_fit, _M_Perceptron_decision_function, _M_Perceptron_predict, _M_Perceptron_score, _M_PassiveAggressiveClassifier_fit, _M_PassiveAggressiveClassifier_sparsify, _M_PassiveAggressiveClassifier_densify, _M_PassiveAggressiveClassifier_partial_fit, _M_PassiveAggressiveClassifier_decision_function, _M_PassiveAggressiveClassifier_predict, _M_PassiveAggressiveClassifier_score, _M_PassiveAggressiveRegressor_fit, _M_PassiveAggressiveRegressor_sparsify, _M_PassiveAggressiveRegressor_densify, _M_PassiveAggressiveRegressor_partial_fit, _M_PassiveAggressiveRegressor_predict, _M_PassiveAggressiveRegressor_score, _M_SGDOneClassSVM_fit, _M_SGDOneClassSVM_sparsify, _M_SGDOneClassSVM_densify, _M_SGDOneClassSVM_partial_fit, _M_SGDOneClassSVM_fit_predict, _M_SGDOneClassSVM_decision_function, _M_SGDOneClassSVM_score_samples, _M_SGDOneClassSVM_predict, _M_Pelt_fit, _M_Pelt_predict, _M_Pelt_fit_predict, _M_WaveletPacket_fit, _M_WaveletPacket_get_level, _M_WaveletPacket___getitem__, _M_WaveletPacket_reconstruct, _M_WaveletPacket___setitem__, _M_SpectralClustering_fit, _M_SpectralClustering_fit_predict, _M_SpectralClustering_predict, _M_SpectralEmbedding_fit, _M_SpectralEmbedding_fit_transform, _M_DiffusionMap_fit, _M_DiffusionMap_fit_transform, _M_DiffusionMap_pseudotime, _M_KFold_split, _M_KFold_get_n_splits, _M_StratifiedKFold_split, _M_StratifiedKFold_get_n_splits, _M_GroupKFold_split, _M_GroupKFold_get_n_splits, _M_StratifiedGroupKFold_split, _M_StratifiedGroupKFold_get_n_splits, _M_TimeSeriesSplit_split, _M_TimeSeriesSplit_get_n_splits, _M_LeaveOneOut_split, _M_LeaveOneOut_get_n_splits, _M_LeavePOut_split, _M_LeavePOut_split_window, _M_LeavePOut_get_n_splits, _M_LeaveOneGroupOut_split, _M_LeaveOneGroupOut_get_n_splits, _M_LeavePGroupsOut_split, _M_LeavePGroupsOut_get_n_splits, _M_PredefinedSplit_split, _M_PredefinedSplit_get_n_splits, _M_ShuffleSplit_split, _M_ShuffleSplit_get_n_splits, _M_GroupShuffleSplit_split, _M_GroupShuffleSplit_get_n_splits, _M_StratifiedShuffleSplit_split, _M_StratifiedShuffleSplit_get_n_splits, _M_RepeatedKFold_split, _M_RepeatedKFold_get_n_splits, _M_RepeatedStratifiedKFold_split, _M_RepeatedStratifiedKFold_get_n_splits, _M_ParameterGrid___len__, _M_ParameterGrid___iter__, _M_ParameterGrid___getitem__, _M_ParameterSampler___len__, _M_ParameterSampler___iter__, _M_KalmanFilter_filter, _M_KalmanFilter_smooth, _M_KalmanFilter_loglikelihood, _M_KalmanFilter_filter_information, _M_KalmanFilter_filter_update, _M_ExtendedKalmanFilter_filter, _M_ExtendedKalmanFilter_loglikelihood, _M_UnscentedKalmanFilter_filter, _M_UnscentedKalmanFilter_loglikelihood, _M_UnobservedComponents_fit, _M_UnobservedComponents_predict, _M_UnobservedComponents_forecast, _M_KaplanMeierFitter_fit, _M_KaplanMeierFitter_fit_right_censoring, _M_KaplanMeierFitter_predict, _M_KaplanMeierFitter_survival_function_at_times, _M_KaplanMeierFitter_cumulative_density_at_times, _M_KaplanMeierFitter_percentile, _M_KaplanMeierFitter_at_risk_counts, _M_CoxPHFitter_fit, _M_CoxPHFitter_predict_partial_hazard, _M_CoxPHFitter_predict_log_partial_hazard, _M_CoxPHFitter_predict_cumulative_hazard, _M_CoxPHFitter_predict_survival_function, _M_CoxPHFitter_predict_median, _M_CoxPHFitter_predict_percentile, _M_CoxPHFitter_predict_expectation, _M_CoxPHFitter_log_likelihood_ratio_test, _M_CoxPHFitter_compute_residuals, _M_AalenJohansenFitter_fit, _M_AalenJohansenFitter_predict, _M_AalenJohansenFitter_cumulative_density_at_times, _M_FineGrayFitter_fit, _M_FineGrayFitter_predict_cumulative_incidence, _M_CauseSpecificCoxFitter_fit, _M_CauseSpecificCoxFitter_predict_cumulative_incidence, _M_WeibullAFTFitter_fit, _M_WeibullAFTFitter_predict_survival_function, _M_WeibullAFTFitter_predict_cumulative_hazard, _M_WeibullAFTFitter_predict_percentile, _M_WeibullAFTFitter_predict_median, _M_WeibullAFTFitter_predict_expectation, _M_ExponentialAFTFitter_fit, _M_ExponentialAFTFitter_predict_survival_function, _M_ExponentialAFTFitter_predict_cumulative_hazard, _M_ExponentialAFTFitter_predict_percentile, _M_ExponentialAFTFitter_predict_median, _M_ExponentialAFTFitter_predict_expectation, _M_LogNormalAFTFitter_fit, _M_LogNormalAFTFitter_predict_survival_function, _M_LogNormalAFTFitter_predict_cumulative_hazard, _M_LogNormalAFTFitter_predict_percentile, _M_LogNormalAFTFitter_predict_median, _M_LogNormalAFTFitter_predict_expectation, _M_LogLogisticAFTFitter_fit, _M_LogLogisticAFTFitter_predict_survival_function, _M_LogLogisticAFTFitter_predict_cumulative_hazard, _M_LogLogisticAFTFitter_predict_percentile, _M_LogLogisticAFTFitter_predict_median, _M_LogLogisticAFTFitter_predict_expectation, _M_RandomSurvivalForest_fit, _M_RandomSurvivalForest_predict, _M_RandomSurvivalForest_predict_cumulative_hazard_function, _M_RandomSurvivalForest_predict_survival_function, _M_DecisionTreeClassifier_fit, _M_DecisionTreeClassifier_cost_complexity_pruning_path, _M_DecisionTreeClassifier_predict, _M_DecisionTreeClassifier_predict_proba, _M_DecisionTreeClassifier_score, _M_DecisionTreeClassifier_apply, _M_DecisionTreeClassifier_decision_path, _M_DecisionTreeClassifier_predict_log_proba, _M_DecisionTreeClassifier_staged_predict, _M_DecisionTreeClassifier_predict_with_leaves, _M_DecisionTreeClassifier_get_depth, _M_DecisionTreeClassifier_get_n_leaves, _M_DecisionTreeRegressor_fit, _M_DecisionTreeRegressor_cost_complexity_pruning_path, _M_DecisionTreeRegressor_predict, _M_DecisionTreeRegressor_score, _M_DecisionTreeRegressor_apply, _M_DecisionTreeRegressor_decision_path, _M_DecisionTreeRegressor_staged_predict, _M_DecisionTreeRegressor_predict_with_leaves, _M_DecisionTreeRegressor_get_depth, _M_DecisionTreeRegressor_get_n_leaves, _M_RandomTreesEmbedding_fit, _M_RandomTreesEmbedding_transform, _M_RandomTreesEmbedding_fit_transform, _M_RandomTreesEmbedding_apply, _M_RandomTreesEmbedding_decision_path, _M_RandomTreesEmbedding_get_feature_names_out, _M_TSNE_fit, _M_TSNE_fit_transform, _M_TSNE_get_feature_names_out, _M_MiniBatchKMeans_fit, _M_MiniBatchKMeans_partial_fit, _M_MiniBatchKMeans_get_feature_names_out, _M_MiniBatchKMeans_fit_predict, _M_MiniBatchKMeans_fit_transform, _M_MiniBatchKMeans_predict, _M_MiniBatchKMeans_transform, _M_MiniBatchKMeans_score, _M_BisectingKMeans_fit, _M_BisectingKMeans_fit_predict, _M_BisectingKMeans_fit_transform, _M_BisectingKMeans_predict, _M_BisectingKMeans_transform, _M_BisectingKMeans_score, _M_BisectingKMeans_get_feature_names_out, _M_MeanShift_fit, _M_MeanShift_fit_predict, _M_MeanShift_predict, _M_OPTICS_fit, _M_OPTICS_fit_predict, _M_AffinityPropagation_fit, _M_AffinityPropagation_fit_predict, _M_AffinityPropagation_predict, _M_BayesianGaussianMixture_fit, _M_BayesianGaussianMixture_fit_predict, _M_BayesianGaussianMixture_predict, _M_BayesianGaussianMixture_predict_proba, _M_BayesianGaussianMixture_score_samples, _M_BayesianGaussianMixture_score, _M_BayesianGaussianMixture_sample, _M_Harmony_fit, _M_Harmony_fit_transform, _M_SelfOrganizingMap_fit, _M_SelfOrganizingMap_fit_predict, _M_SelfOrganizingMap_predict, _M_FlowSOM_fit, _M_FlowSOM_fit_predict, _M_FlowSOM_predict, _M_IncrementalPCA_fit, _M_IncrementalPCA_partial_fit, _M_IncrementalPCA_transform, _M_IncrementalPCA_fit_transform, _M_IncrementalPCA_inverse_transform, _M_IncrementalPCA_get_covariance, _M_IncrementalPCA_get_precision, _M_IncrementalPCA_get_feature_names_out, _M_NMF_fit, _M_NMF_fit_transform, _M_NMF_transform, _M_NMF_inverse_transform, _M_NMF_get_feature_names_out, _M_GaussianRandomProjection_fit, _M_GaussianRandomProjection_transform, _M_GaussianRandomProjection_fit_transform, _M_GaussianRandomProjection_inverse_transform, _M_GaussianRandomProjection_get_feature_names_out, _M_SparseRandomProjection_fit, _M_SparseRandomProjection_transform, _M_SparseRandomProjection_fit_transform, _M_SparseRandomProjection_inverse_transform, _M_SparseRandomProjection_get_feature_names_out, _M_FastICA_fit, _M_FastICA_fit_transform, _M_FastICA_transform, _M_FastICA_inverse_transform, _M_FastICA_get_feature_names_out, _M_FactorAnalysis_fit, _M_FactorAnalysis_fit_transform, _M_FactorAnalysis_transform, _M_FactorAnalysis_score_samples, _M_FactorAnalysis_score, _M_FactorAnalysis_get_covariance, _M_FactorAnalysis_get_precision, _M_FactorAnalysis_get_feature_names_out, _M_DictionaryLearning_fit, _M_DictionaryLearning_fit_transform, _M_DictionaryLearning_transform, _M_DictionaryLearning_inverse_transform, _M_DictionaryLearning_get_feature_names_out, _M_MiniBatchDictionaryLearning_fit, _M_MiniBatchDictionaryLearning_partial_fit, _M_MiniBatchDictionaryLearning_fit_transform, _M_MiniBatchDictionaryLearning_transform, _M_MiniBatchDictionaryLearning_inverse_transform, _M_MiniBatchDictionaryLearning_get_feature_names_out, _M_SparseCoder_fit, _M_SparseCoder_fit_transform, _M_SparseCoder_transform, _M_SparseCoder_inverse_transform, _M_SparseCoder_get_feature_names_out, _M_SparsePCA_fit, _M_SparsePCA_fit_transform, _M_SparsePCA_transform, _M_SparsePCA_inverse_transform, _M_SparsePCA_get_feature_names_out, _M_MiniBatchSparsePCA_fit, _M_MiniBatchSparsePCA_fit_transform, _M_MiniBatchSparsePCA_transform, _M_MiniBatchSparsePCA_inverse_transform, _M_MiniBatchSparsePCA_get_feature_names_out, _M_MinCovDet_fit, _M_MinCovDet_score, _M_MinCovDet_mahalanobis, _M_MinCovDet_get_precision, _M_MinCovDet_correct_covariance, _M_MinCovDet_reweight_covariance, _M_MinCovDet_error_norm, _M_EllipticEnvelope_fit, _M_EllipticEnvelope_predict, _M_EllipticEnvelope_fit_predict, _M_EllipticEnvelope_decision_function, _M_EllipticEnvelope_score_samples, _M_EllipticEnvelope_score, _M_EllipticEnvelope_mahalanobis, _M_EllipticEnvelope_get_precision, _M_EllipticEnvelope_correct_covariance, _M_EllipticEnvelope_reweight_covariance, _M_EllipticEnvelope_error_norm, _M_LatentDirichletAllocation_fit, _M_LatentDirichletAllocation_partial_fit, _M_LatentDirichletAllocation_transform, _M_LatentDirichletAllocation_fit_transform, _M_LatentDirichletAllocation_score, _M_LatentDirichletAllocation_perplexity, _M_LatentDirichletAllocation_get_feature_names_out, _M_Isomap_fit, _M_Isomap_fit_transform, _M_Isomap_transform, _M_Isomap_reconstruction_error, _M_Isomap_get_feature_names_out, _M_LocallyLinearEmbedding_fit, _M_LocallyLinearEmbedding_fit_transform, _M_LocallyLinearEmbedding_transform, _M_LocallyLinearEmbedding_get_feature_names_out, _M_MDS_fit, _M_MDS_fit_transform, _M_ClassicalMDS_fit, _M_ClassicalMDS_fit_transform, _M_AlternatingLeastSquares_fit, _M_AlternatingLeastSquares_recommend, _M_AlternatingLeastSquares_similar_items, _M_PoissonRegressor_fit, _M_PoissonRegressor_predict, _M_PoissonRegressor_score, _M_GammaRegressor_fit, _M_GammaRegressor_predict, _M_GammaRegressor_score, _M_TweedieRegressor_fit, _M_TweedieRegressor_predict, _M_TweedieRegressor_score, _M_HuberRegressor_fit, _M_HuberRegressor_predict, _M_HuberRegressor_score, _M_BayesianRidge_fit, _M_BayesianRidge_predict, _M_BayesianRidge_predict_std, _M_BayesianRidge_score, _M_ARDRegression_fit, _M_ARDRegression_predict, _M_ARDRegression_predict_std, _M_ARDRegression_score, _M_Lars_fit, _M_Lars_predict, _M_Lars_score, _M_LassoLars_fit, _M_LassoLars_predict, _M_LassoLars_score, _M_QuantileRegressor_fit, _M_QuantileRegressor_predict, _M_QuantileRegressor_score, _M_RidgeClassifier_fit, _M_RidgeClassifier_decision_function, _M_RidgeClassifier_predict, _M_RidgeClassifier_score, _M_RidgeCV_fit, _M_RidgeCV_predict, _M_RidgeCV_score, _M_LassoCV_fit, _M_LassoCV_predict, _M_LassoCV_score, _M_ElasticNetCV_fit, _M_ElasticNetCV_predict, _M_ElasticNetCV_score, _M_LogisticRegressionCV_fit, _M_LogisticRegressionCV_decision_function, _M_LogisticRegressionCV_predict, _M_LogisticRegressionCV_predict_proba, _M_LogisticRegressionCV_sparsify, _M_LogisticRegressionCV_densify, _M_LogisticRegressionCV_predict_log_proba, _M_LogisticRegressionCV_score, _M_IsotonicRegression_fit, _M_IsotonicRegression_predict, _M_IsotonicRegression_transform, _M_IsotonicRegression_get_feature_names_out, _M_IsotonicRegression_fit_transform, _M_IsotonicRegression_score, _M_LarsCV_fit, _M_LarsCV_predict, _M_LarsCV_score, _M_LassoLarsCV_fit, _M_LassoLarsCV_predict, _M_LassoLarsCV_score, _M_LassoLarsIC_fit, _M_LassoLarsIC_predict, _M_LassoLarsIC_score, _M_RidgeClassifierCV_fit, _M_RidgeClassifierCV_decision_function, _M_RidgeClassifierCV_predict, _M_RidgeClassifierCV_score, _M_NearestCentroid_fit, _M_NearestCentroid_predict, _M_NearestCentroid_decision_function, _M_NearestCentroid_predict_proba, _M_NearestCentroid_predict_log_proba, _M_NearestCentroid_score, _M_LocalOutlierFactor_fit, _M_LocalOutlierFactor_fit_predict, _M_LocalOutlierFactor_predict, _M_LocalOutlierFactor_decision_function, _M_LocalOutlierFactor_kneighbors, _M_LocalOutlierFactor_kneighbors_graph, _M_LocalOutlierFactor_score_samples, _M_OneClassSVM_fit, _M_OneClassSVM_fit_predict, _M_OneClassSVM_predict, _M_OneClassSVM_decision_function, _M_OneClassSVM_score_samples, _M_KernelPCA_fit, _M_KernelPCA_fit_transform, _M_KernelPCA_transform, _M_KernelPCA_inverse_transform, _M_KernelPCA_get_feature_names_out, _M_KernelCenterer_fit, _M_KernelCenterer_transform, _M_KernelCenterer_fit_transform, _M_KernelCenterer_get_feature_names_out, _M_PolynomialCountSketch_fit, _M_PolynomialCountSketch_fit_transform, _M_PolynomialCountSketch_transform, _M_PolynomialCountSketch_get_feature_names_out, _M_AdditiveChi2Sampler_fit, _M_AdditiveChi2Sampler_fit_transform, _M_AdditiveChi2Sampler_transform, _M_AdditiveChi2Sampler_get_feature_names_out, _M_SkewedChi2Sampler_fit, _M_SkewedChi2Sampler_fit_transform, _M_SkewedChi2Sampler_transform, _M_SkewedChi2Sampler_get_feature_names_out, _M_LabelPropagation_fit, _M_LabelPropagation_predict, _M_LabelPropagation_predict_proba, _M_LabelPropagation_score, _M_LabelSpreading_fit, _M_LabelSpreading_predict, _M_LabelSpreading_predict_proba, _M_LabelSpreading_score, _M_KNNImputer_fit, _M_KNNImputer_fit_transform, _M_KNNImputer_transform, _M_KNNImputer_get_feature_names_out, _M_SVGP_fit, _M_SVGP_predict, _M_SVGP_predict_f, _M_SVGP_predict_y, _M_SVGP_score, _M_SingleCellData_set, _M_SingleCellData_get, _M_SingleCellData_keys, _M_SingleCellData_describe, _M_RAdam_bind_params, _M_RAdam_step, _M_RAdam_zero_grad, _M_RAdam_state_dict, _M_RAdam_load_state_dict, _M_RAdam_param_groups, _M_RAdam_add_param_group, _M_RAdam_set_group_option, _M_RAdam_set_lr, _M_RAdam_set_t, _M_RAdam_step_functional, _M_RAdam_set_state, _M_RAdam_step_all_reduce, _M_RAdam_join, _M_RAdam_leave, _M_Adadelta_bind_params, _M_Adadelta_step, _M_Adadelta_zero_grad, _M_Adadelta_state_dict, _M_Adadelta_load_state_dict, _M_Adadelta_param_groups, _M_Adadelta_add_param_group, _M_Adadelta_set_group_option, _M_Adadelta_set_lr, _M_Adadelta_set_t, _M_Adadelta_step_functional, _M_Adadelta_set_state, _M_Adadelta_step_all_reduce, _M_Adadelta_join, _M_Adadelta_leave, _M_MultiStepLR_step, _M_MultiStepLR_get_last_lr, _M_MultiStepLR_get_lr, _M_MultiStepLR_state_dict, _M_MultiStepLR_load_state_dict, _M_CosineAnnealingLR_step, _M_CosineAnnealingLR_get_last_lr, _M_CosineAnnealingLR_get_lr, _M_CosineAnnealingLR_state_dict, _M_CosineAnnealingLR_load_state_dict, _M_CosineAnnealingWarmRestarts_step, _M_CosineAnnealingWarmRestarts_get_last_lr, _M_CosineAnnealingWarmRestarts_get_lr, _M_CosineAnnealingWarmRestarts_state_dict, _M_CosineAnnealingWarmRestarts_load_state_dict, _M_ReduceLROnPlateau_step, _M_ReduceLROnPlateau_get_last_lr, _M_ReduceLROnPlateau_state_dict, _M_ReduceLROnPlateau_load_state_dict, _M_LinearLR_step, _M_LinearLR_get_last_lr, _M_LinearLR_get_lr, _M_LinearLR_state_dict, _M_LinearLR_load_state_dict, _M_PolynomialLR_step, _M_PolynomialLR_get_last_lr, _M_PolynomialLR_get_lr, _M_PolynomialLR_state_dict, _M_PolynomialLR_load_state_dict, _M_CyclicLR_step, _M_CyclicLR_get_last_lr, _M_CyclicLR_get_lr, _M_CyclicLR_state_dict, _M_CyclicLR_load_state_dict, _M_ConstantLR_step, _M_ConstantLR_get_last_lr, _M_ConstantLR_get_lr, _M_ConstantLR_state_dict, _M_ConstantLR_load_state_dict, _M_SequentialLR_step, _M_SequentialLR_get_last_lr, _M_SequentialLR_state_dict, _M_SequentialLR_load_state_dict, _M_ChainedScheduler_step, _M_ChainedScheduler_get_last_lr, _M_ChainedScheduler_state_dict, _M_ChainedScheduler_load_state_dict, _M_CompoundKernel___call__, _M_CompoundKernel_diag, _M_CompoundKernel_hessian, _M_CompoundKernel_is_stationary, _M_CompoundKernel_clone_with_theta, _M_ExtraTreeClassifier_fit, _M_ExtraTreeClassifier_cost_complexity_pruning_path, _M_ExtraTreeClassifier_predict, _M_ExtraTreeClassifier_predict_proba, _M_ExtraTreeClassifier_score, _M_ExtraTreeClassifier_apply, _M_ExtraTreeClassifier_decision_path, _M_ExtraTreeClassifier_predict_log_proba, _M_ExtraTreeClassifier_staged_predict, _M_ExtraTreeClassifier_predict_with_leaves, _M_ExtraTreeClassifier_get_depth, _M_ExtraTreeClassifier_get_n_leaves, _M_ExtraTreeRegressor_fit, _M_ExtraTreeRegressor_cost_complexity_pruning_path, _M_ExtraTreeRegressor_predict, _M_ExtraTreeRegressor_score, _M_ExtraTreeRegressor_apply, _M_ExtraTreeRegressor_decision_path, _M_ExtraTreeRegressor_staged_predict, _M_ExtraTreeRegressor_predict_with_leaves, _M_ExtraTreeRegressor_get_depth, _M_ExtraTreeRegressor_get_n_leaves, _M_NuSVC_fit, _M_NuSVC_decision_function, _M_NuSVC_predict, _M_NuSVC_predict_proba, _M_NuSVC_predict_log_proba, _M_NuSVC_score, _M_NuSVR_fit, _M_NuSVR_predict, _M_NuSVR_score, _M_RationalQuadratic___call__, _M_RationalQuadratic_diag, _M_RationalQuadratic_hessian, _M_RationalQuadratic_is_stationary, _M_RationalQuadratic_clone_with_theta, _M_ExpSineSquared___call__, _M_ExpSineSquared_diag, _M_ExpSineSquared_hessian, _M_ExpSineSquared_is_stationary, _M_ExpSineSquared_clone_with_theta, _M_DotProduct___call__, _M_DotProduct_diag, _M_DotProduct_hessian, _M_DotProduct_is_stationary, _M_DotProduct_clone_with_theta, _M_PairwiseKernel___call__, _M_PairwiseKernel_diag, _M_PairwiseKernel_hessian, _M_PairwiseKernel_is_stationary, _M_PairwiseKernel_clone_with_theta, _M_Exponentiation___call__, _M_Exponentiation_diag, _M_Exponentiation_hessian, _M_Exponentiation_is_stationary, _M_Exponentiation_clone_with_theta, _M_GraphicalLasso_fit, _M_GraphicalLasso_score, _M_GraphicalLasso_mahalanobis, _M_GraphicalLasso_error_norm, _M_GraphicalLasso_get_precision, _M_GraphicalLassoCV_fit, _M_GraphicalLassoCV_score, _M_GraphicalLassoCV_mahalanobis, _M_GraphicalLassoCV_error_norm, _M_GraphicalLassoCV_get_precision, _M_FeatureAgglomeration_fit, _M_FeatureAgglomeration_fit_transform, _M_FeatureAgglomeration_transform, _M_FeatureAgglomeration_inverse_transform, _M_FeatureAgglomeration_get_feature_names_out, _M_Birch_fit, _M_Birch_partial_fit, _M_Birch_fit_predict, _M_Birch_fit_transform, _M_Birch_predict, _M_Birch_transform, _M_Birch_get_feature_names_out, _M_MiniBatchNMF_fit, _M_MiniBatchNMF_partial_fit, _M_MiniBatchNMF_fit_transform, _M_MiniBatchNMF_transform, _M_MiniBatchNMF_inverse_transform, _M_MiniBatchNMF_get_feature_names_out, _M_PLSSVD_fit, _M_PLSSVD_transform, _M_PLSSVD_fit_transform, _M_PLSSVD_get_feature_names_out, _M_NeighborhoodComponentsAnalysis_fit, _M_NeighborhoodComponentsAnalysis_transform, _M_NeighborhoodComponentsAnalysis_fit_transform, _M_NeighborhoodComponentsAnalysis_get_feature_names_out, _M_KDTree_fit, _M_KDTree_query, _M_KDTree_query_radius, _M_KDTree_two_point_correlation, _M_KDTree_kernel_density, _M_BallTree_fit, _M_BallTree_query, _M_BallTree_query_radius, _M_BallTree_two_point_correlation, _M_BallTree_kernel_density, _M_SpectralCoclustering_fit, _M_SpectralCoclustering_get_indices, _M_SpectralCoclustering_get_shape, _M_SpectralCoclustering_get_submatrix, _M_SpectralBiclustering_fit, _M_SpectralBiclustering_get_indices, _M_SpectralBiclustering_get_shape, _M_SpectralBiclustering_get_submatrix, _M_PatchExtractor_fit, _M_PatchExtractor_transform, _M_PatchExtractor_fit_transform, _M_KNeighborsTransformer_fit, _M_KNeighborsTransformer_transform, _M_KNeighborsTransformer_fit_transform, _M_KNeighborsTransformer_kneighbors, _M_KNeighborsTransformer_kneighbors_graph, _M_KNeighborsTransformer_get_feature_names_out, _M_RadiusNeighborsTransformer_fit, _M_RadiusNeighborsTransformer_transform, _M_RadiusNeighborsTransformer_fit_transform, _M_RadiusNeighborsTransformer_radius_neighbors, _M_RadiusNeighborsTransformer_radius_neighbors_graph, _M_RadiusNeighborsTransformer_get_feature_names_out, _M_DummyClassifier_fit, _M_DummyClassifier_predict, _M_DummyClassifier_predict_proba, _M_DummyClassifier_predict_log_proba, _M_DummyClassifier_score, _M_DummyRegressor_fit, _M_DummyRegressor_predict, _M_DummyRegressor_predict_std, _M_DummyRegressor_score, _M_BernoulliRBM_fit, _M_BernoulliRBM_partial_fit, _M_BernoulliRBM_fit_transform, _M_BernoulliRBM_transform, _M_BernoulliRBM_gibbs, _M_BernoulliRBM_score_samples, _M_BernoulliRBM_get_feature_names_out, _M_LatinHypercube_random, _M_LatinHypercube_reset, _M_LatinHypercube_fast_forward, _M_MultivariateNormalQMC_random, _M_MultinomialQMC_random, _M_PoissonDisk_random, _M_PoissonDisk_fill_space, _M_PoissonDisk_reset, _M_PoissonDisk_fast_forward, _M_TimeSeriesKMeans_fit, _M_TimeSeriesKMeans_predict, _M_TimeSeriesKMeans_transform, _M_TimeSeriesKMeans_fit_predict, _M_TimeSeriesKMeans_fit_transform, _M_KNeighborsTimeSeriesClassifier_fit, _M_KNeighborsTimeSeriesClassifier_predict, _M_KNeighborsTimeSeriesClassifier_predict_proba, _M_KNeighborsTimeSeriesClassifier_kneighbors, _M_KNeighborsTimeSeriesClassifier_score, _M_Rocket_fit, _M_Rocket_transform, _M_Rocket_fit_transform, _M_MiniRocket_fit, _M_MiniRocket_transform, _M_MiniRocket_fit_transform, _M_MultiRocket_fit, _M_MultiRocket_transform, _M_MultiRocket_fit_transform, _M_LearningShapelets_fit, _M_LearningShapelets_predict, _M_LearningShapelets_predict_proba, _M_LearningShapelets_score)
+_METHODS = (_M_IVFPQIndex_fit, _M_IVFPQIndex_search, _M_IVFSQIndex_fit, _M_IVFSQIndex_search, _M_IVFRaBitQIndex_fit, _M_IVFRaBitQIndex_search, _M_CagraIndex_fit, _M_CagraIndex_search, _M_MCMC_fit, _M_MCMC_get_samples, _M_MCMC_get_extra_fields, _M_MCMC_summary, _M_CoxTimeVaryingFitter_fit, _M_CoxTimeVaryingFitter_predict_partial_hazard, _M_CoxTimeVaryingFitter_predict_log_partial_hazard, _M_ComBat_fit, _M_ComBat_fit_transform, _M_ComBat_transform, _M_LogisticRegressionPropensityModel_fit, _M_LogisticRegressionPropensityModel_predict, _M_LogisticRegressionPropensityModel_fit_predict, _M_IPWEstimator_fit, _M_IPWEstimator_estimate_ate, _M_IPWEstimator_conf_int, _M_DRLearner_fit, _M_DRLearner_effect, _M_DRLearner_ate, _M_DRLearner_ate_interval, _M_DRLearner_att_interval, _M_DRLearner_effect_interval, _M_NearestNeighborMatch_match, _M_NearestNeighborMatch_estimate_att, _M_NearestNeighborMatch_att_interval, _M_SLearner_fit, _M_SLearner_effect, _M_SLearner_ate, _M_SLearner_predict, _M_SLearner_effect_interval, _M_SLearner_ate_interval, _M_TLearner_fit, _M_TLearner_effect, _M_TLearner_ate, _M_TLearner_predict, _M_TLearner_effect_interval, _M_TLearner_ate_interval, _M_XLearner_fit, _M_XLearner_effect, _M_XLearner_ate, _M_XLearner_predict, _M_XLearner_effect_interval, _M_XLearner_ate_interval, _M_ElasticNet_fit, _M_ElasticNet_predict, _M_ElasticNet_score, _M_Lasso_fit, _M_Lasso_predict, _M_Lasso_score, _M_Cholesky_fit, _M_Cholesky_solve, _M_Cholesky_profile_jitter, _M_CNNClassifier_fit, _M_CNNClassifier_predict, _M_CNNClassifier_predict_proba, _M_FeatureUnion_fit, _M_FeatureUnion_transform, _M_FeatureUnion_fit_transform, _M_FeatureUnion_get_feature_names_out, _M_ColumnTransformer_fit, _M_ColumnTransformer_transform, _M_ColumnTransformer_fit_transform, _M_ColumnTransformer_get_feature_names_out, _M_TransformedTargetRegressor_fit, _M_TransformedTargetRegressor_predict, _M_TransformedTargetRegressor_score, _M_SplitConformalRegressor_fit, _M_SplitConformalRegressor_conformalize, _M_SplitConformalRegressor_predict_interval, _M_SplitConformalRegressor_predict, _M_SplitConformalClassifier_fit, _M_SplitConformalClassifier_conformalize, _M_SplitConformalClassifier_predict_set, _M_SplitConformalClassifier_predict, _M_CrossConformalRegressor_fit_conformalize, _M_CrossConformalRegressor_predict_interval, _M_CrossConformalRegressor_predict, _M_ConformalizedQuantileRegressor_fit, _M_ConformalizedQuantileRegressor_conformalize, _M_ConformalizedQuantileRegressor_predict_interval, _M_ConformalizedQuantileRegressor_predict, _M_GaussianCopula_rvs, _M_GaussianCopula_logpdf, _M_GaussianCopula_pdf, _M_GaussianCopula_fit_corr_param, _M_StudentTCopula_rvs, _M_StudentTCopula_logpdf, _M_StudentTCopula_pdf, _M_StudentTCopula_fit_corr_param, _M_ClaytonCopula_rvs, _M_ClaytonCopula_logpdf, _M_ClaytonCopula_pdf, _M_ClaytonCopula_cdf, _M_ClaytonCopula_fit_corr_param, _M_GumbelCopula_rvs, _M_GumbelCopula_logpdf, _M_GumbelCopula_pdf, _M_GumbelCopula_cdf, _M_GumbelCopula_fit_corr_param, _M_FrankCopula_rvs, _M_FrankCopula_logpdf, _M_FrankCopula_pdf, _M_FrankCopula_cdf, _M_FrankCopula_fit_corr_param, _M_EmpiricalCovariance_fit, _M_EmpiricalCovariance_score, _M_EmpiricalCovariance_mahalanobis, _M_EmpiricalCovariance_error_norm, _M_EmpiricalCovariance_get_precision, _M_ShrunkCovariance_fit, _M_ShrunkCovariance_score, _M_ShrunkCovariance_mahalanobis, _M_ShrunkCovariance_error_norm, _M_ShrunkCovariance_get_precision, _M_LedoitWolf_fit, _M_LedoitWolf_score, _M_LedoitWolf_mahalanobis, _M_LedoitWolf_error_norm, _M_LedoitWolf_get_precision, _M_OAS_fit, _M_OAS_score, _M_OAS_mahalanobis, _M_OAS_error_norm, _M_OAS_get_precision, _M_BatchFeed_fit, _M_BatchFeed_call, _M_LearningRateTable_call, _M_Coordinator_run, _M_Coordinator_drain_events, _M_Worker_run, _M_Worker_drain_events, _M_CSP_fit, _M_CSP_transform, _M_CSP_fit_transform, _M_CSP_inverse_transform, _M_SPoC_fit, _M_SPoC_transform, _M_SPoC_fit_transform, _M_SPoC_inverse_transform, _M_Xdawn_fit, _M_Xdawn_transform, _M_Xdawn_fit_transform, _M_DARTRegressor_fit, _M_DARTRegressor_predict, _M_DARTRegressor_score, _M_DARTClassifier_fit, _M_DARTClassifier_predict, _M_DARTClassifier_predict_proba, _M_DARTClassifier_decision_function, _M_DARTClassifier_score, _M_PCA_fit, _M_PCA_transform, _M_PCA_fit_transform, _M_PCA_inverse_transform, _M_PCA_score_samples, _M_PCA_score, _M_PCA_get_covariance, _M_PCA_get_precision, _M_PCA_get_feature_names_out, _M_TruncatedSVD_fit, _M_TruncatedSVD_transform, _M_TruncatedSVD_fit_transform, _M_TruncatedSVD_inverse_transform, _M_TruncatedSVD_get_feature_names_out, _M_KernelDensity_fit, _M_KernelDensity_score_samples, _M_KernelDensity_score, _M_KernelDensity_sample, _M_DBSCAN_fit, _M_DBSCAN_fit_predict, _M_DBSCAN_predict, _M_LinearDiscriminantAnalysis_fit, _M_LinearDiscriminantAnalysis_predict, _M_LinearDiscriminantAnalysis_predict_proba, _M_LinearDiscriminantAnalysis_predict_log_proba, _M_LinearDiscriminantAnalysis_predict_joint_log_proba, _M_LinearDiscriminantAnalysis_decision_function, _M_LinearDiscriminantAnalysis_transform, _M_LinearDiscriminantAnalysis_fit_transform, _M_LinearDiscriminantAnalysis_score, _M_LinearDiscriminantAnalysis_get_feature_names_out, _M_QuadraticDiscriminantAnalysis_fit, _M_QuadraticDiscriminantAnalysis_predict, _M_QuadraticDiscriminantAnalysis_predict_proba, _M_QuadraticDiscriminantAnalysis_predict_log_proba, _M_QuadraticDiscriminantAnalysis_predict_joint_log_proba, _M_QuadraticDiscriminantAnalysis_decision_function, _M_QuadraticDiscriminantAnalysis_score, _M_BaggingClassifier_fit, _M_BaggingClassifier_predict, _M_BaggingClassifier_predict_proba, _M_BaggingClassifier_predict_log_proba, _M_BaggingClassifier_decision_function, _M_BaggingClassifier_score, _M_BaggingClassifier_set_estimators, _M_BaggingRegressor_fit, _M_BaggingRegressor_predict, _M_BaggingRegressor_score, _M_BaggingRegressor_set_estimators, _M_AdaBoostClassifier_fit, _M_AdaBoostClassifier_decision_function, _M_AdaBoostClassifier_predict_proba, _M_AdaBoostClassifier_predict_log_proba, _M_AdaBoostClassifier_staged_predict, _M_AdaBoostClassifier_staged_predict_proba, _M_AdaBoostClassifier_staged_decision_function, _M_AdaBoostClassifier_staged_score, _M_AdaBoostClassifier_predict, _M_AdaBoostClassifier_score, _M_AdaBoostRegressor_fit, _M_AdaBoostRegressor_predict, _M_AdaBoostRegressor_staged_predict, _M_AdaBoostRegressor_apply, _M_AdaBoostRegressor_drawn_rows, _M_AdaBoostRegressor_staged_score, _M_AdaBoostRegressor_score, _M_GridSearchCV_fit, _M_GridSearchCV_predict, _M_GridSearchCV_predict_proba, _M_GridSearchCV_predict_log_proba, _M_GridSearchCV_score_samples, _M_GridSearchCV_inverse_transform, _M_GridSearchCV_decision_function, _M_GridSearchCV_transform, _M_GridSearchCV_score, _M_RandomizedSearchCV_fit, _M_RandomizedSearchCV_predict, _M_RandomizedSearchCV_predict_proba, _M_RandomizedSearchCV_predict_log_proba, _M_RandomizedSearchCV_score_samples, _M_RandomizedSearchCV_inverse_transform, _M_RandomizedSearchCV_decision_function, _M_RandomizedSearchCV_transform, _M_RandomizedSearchCV_score, _M_HalvingGridSearchCV_fit, _M_HalvingGridSearchCV_predict, _M_HalvingGridSearchCV_predict_proba, _M_HalvingGridSearchCV_predict_log_proba, _M_HalvingGridSearchCV_score_samples, _M_HalvingGridSearchCV_inverse_transform, _M_HalvingGridSearchCV_decision_function, _M_HalvingGridSearchCV_transform, _M_HalvingGridSearchCV_score, _M_HalvingRandomSearchCV_fit, _M_HalvingRandomSearchCV_predict, _M_HalvingRandomSearchCV_predict_proba, _M_HalvingRandomSearchCV_predict_log_proba, _M_HalvingRandomSearchCV_score_samples, _M_HalvingRandomSearchCV_inverse_transform, _M_HalvingRandomSearchCV_decision_function, _M_HalvingRandomSearchCV_transform, _M_HalvingRandomSearchCV_score, _M_RFE_fit, _M_RFE_predict, _M_RFE_predict_proba, _M_RFE_predict_log_proba, _M_RFE_inverse_transform, _M_RFE_decision_function, _M_RFE_score, _M_RFE_transform, _M_RFE_fit_transform, _M_RFE_get_support, _M_RFE_get_support_indices, _M_RFE_get_feature_names_out, _M_SelectFromModel_fit, _M_SelectFromModel_partial_fit, _M_SelectFromModel_transform, _M_SelectFromModel_inverse_transform, _M_SelectFromModel_fit_transform, _M_SelectFromModel_get_support, _M_SelectFromModel_get_support_indices, _M_SelectFromModel_get_feature_names_out, _M_RFECV_fit, _M_RFECV_predict, _M_RFECV_predict_proba, _M_RFECV_predict_log_proba, _M_RFECV_inverse_transform, _M_RFECV_decision_function, _M_RFECV_score, _M_RFECV_transform, _M_RFECV_fit_transform, _M_RFECV_get_support, _M_RFECV_get_support_indices, _M_RFECV_get_feature_names_out, _M_SequentialFeatureSelector_fit, _M_SequentialFeatureSelector_transform, _M_SequentialFeatureSelector_inverse_transform, _M_SequentialFeatureSelector_fit_transform, _M_SequentialFeatureSelector_get_support, _M_SequentialFeatureSelector_get_support_indices, _M_SequentialFeatureSelector_get_feature_names_out, _M_IterativeImputer_fit, _M_IterativeImputer_transform, _M_IterativeImputer_get_feature_names_out, _M_IterativeImputer_fit_transform, _M_VotingClassifier_fit, _M_VotingClassifier_predict, _M_VotingClassifier_predict_proba, _M_VotingClassifier_score, _M_VotingClassifier_transform, _M_VotingClassifier_fit_transform, _M_VotingClassifier_get_feature_names_out, _M_VotingRegressor_fit, _M_VotingRegressor_predict, _M_VotingRegressor_score, _M_VotingRegressor_transform, _M_VotingRegressor_fit_transform, _M_VotingRegressor_get_feature_names_out, _M_StackingClassifier_fit, _M_StackingClassifier_predict, _M_StackingClassifier_predict_proba, _M_StackingClassifier_decision_function, _M_StackingClassifier_score, _M_StackingClassifier_transform, _M_StackingClassifier_get_feature_names_out, _M_StackingClassifier_fit_transform, _M_StackingRegressor_fit, _M_StackingRegressor_predict, _M_StackingRegressor_score, _M_StackingRegressor_transform, _M_StackingRegressor_get_feature_names_out, _M_StackingRegressor_fit_transform, _M_OneVsRestClassifier_fit, _M_OneVsRestClassifier_partial_fit, _M_OneVsRestClassifier_predict, _M_OneVsRestClassifier_predict_proba, _M_OneVsRestClassifier_decision_function, _M_OneVsRestClassifier_score, _M_CalibratedClassifierCV_fit, _M_CalibratedClassifierCV_predict, _M_CalibratedClassifierCV_predict_proba, _M_CalibratedClassifierCV_score, _M_MultiOutputRegressor_fit, _M_MultiOutputRegressor_partial_fit, _M_MultiOutputRegressor_predict, _M_MultiOutputRegressor_score, _M_MultiOutputClassifier_fit, _M_MultiOutputClassifier_partial_fit, _M_MultiOutputClassifier_predict, _M_MultiOutputClassifier_predict_proba, _M_MultiOutputClassifier_score, _M_TreeExplainer_shap_values, _M_TreeExplainer_shap_interaction_values, _M_TreeExplainer_close, _M_KernelExplainer_shap_values, _M_PermutationExplainer_shap_values, _M_ImportedTreeModel_predict, _M_ExtraTreesClassifier_fit, _M_ExtraTreesClassifier_predict, _M_ExtraTreesClassifier_predict_proba, _M_ExtraTreesClassifier_score, _M_ExtraTreesClassifier_apply, _M_ExtraTreesClassifier_decision_path, _M_ExtraTreesClassifier_predict_log_proba, _M_ExtraTreesClassifier_staged_predict, _M_ExtraTreesClassifier_predict_with_leaves, _M_ExtraTreesRegressor_fit, _M_ExtraTreesRegressor_predict, _M_ExtraTreesRegressor_score, _M_ExtraTreesRegressor_apply, _M_ExtraTreesRegressor_decision_path, _M_ExtraTreesRegressor_staged_predict, _M_ExtraTreesRegressor_predict_with_leaves, _M_CountVectorizer_fit, _M_CountVectorizer_transform, _M_CountVectorizer_fit_transform, _M_CountVectorizer_inverse_transform, _M_CountVectorizer_get_feature_names_out, _M_TfidfVectorizer_fit, _M_TfidfVectorizer_transform, _M_TfidfVectorizer_fit_transform, _M_TfidfVectorizer_inverse_transform, _M_TfidfVectorizer_get_feature_names_out, _M_HashingVectorizer_fit, _M_HashingVectorizer_partial_fit, _M_HashingVectorizer_transform, _M_HashingVectorizer_fit_transform, _M_TfidfTransformer_fit, _M_TfidfTransformer_transform, _M_TfidfTransformer_fit_transform, _M_TfidfTransformer_get_feature_names_out, _M_FeatureHasher_fit, _M_FeatureHasher_transform, _M_FeatureHasher_fit_transform, _M_DictVectorizer_fit, _M_DictVectorizer_transform, _M_DictVectorizer_fit_transform, _M_DictVectorizer_inverse_transform, _M_DictVectorizer_get_feature_names_out, _M_DictVectorizer_restrict, _M_RealSHT___call__, _M_InverseRealSHT___call__, _M_RealVectorSHT___call__, _M_InverseRealVectorSHT___call__, _M_ARIMA_fit, _M_ARIMA_forecast, _M_ARIMA_predict, _M_ARIMA_predict_interval, _M_ARIMA_forecast_interval, _M_AutoTheta_fit, _M_AutoTheta_predict, _M_AutoTheta_predict_interval, _M_AutoTheta_forecast, _M_AutoTheta_forecast_interval, _M_Theta_fit, _M_Theta_predict, _M_Theta_predict_interval, _M_Theta_forecast, _M_Theta_forecast_interval, _M_OptimizedTheta_fit, _M_OptimizedTheta_predict, _M_OptimizedTheta_predict_interval, _M_OptimizedTheta_forecast, _M_OptimizedTheta_forecast_interval, _M_DynamicTheta_fit, _M_DynamicTheta_predict, _M_DynamicTheta_predict_interval, _M_DynamicTheta_forecast, _M_DynamicTheta_forecast_interval, _M_DynamicOptimizedTheta_fit, _M_DynamicOptimizedTheta_predict, _M_DynamicOptimizedTheta_predict_interval, _M_DynamicOptimizedTheta_forecast, _M_DynamicOptimizedTheta_forecast_interval, _M_ETS_fit, _M_ETS_predict, _M_ETS_predict_interval, _M_ETS_forecast, _M_ETS_forecast_interval, _M_CrostonClassic_fit, _M_CrostonClassic_predict, _M_CrostonClassic_predict_interval, _M_CrostonClassic_forecast_interval, _M_CrostonClassic_forecast, _M_CrostonOptimized_fit, _M_CrostonOptimized_predict, _M_CrostonOptimized_predict_interval, _M_CrostonOptimized_forecast_interval, _M_CrostonOptimized_forecast, _M_CrostonSBA_fit, _M_CrostonSBA_predict, _M_CrostonSBA_predict_interval, _M_CrostonSBA_forecast_interval, _M_CrostonSBA_forecast, _M_GARCH_fit, _M_GARCH_forecast, _M_GARCH_simulate, _M_VAR_fit, _M_VAR_forecast, _M_STL_fit, _M_ExponentialSmoothing_fit, _M_ExponentialSmoothing_predict, _M_ExponentialSmoothing_forecast, _M_ExponentialSmoothing_score, _M_ExponentialSmoothing_get_level, _M_ExponentialSmoothing_get_trend, _M_ExponentialSmoothing_get_season, _M_AutoARIMA_search, _M_AutoARIMA_fit, _M_AutoARIMA_predict, _M_AutoARIMA_forecast, _M_AutoARIMA_predict_interval, _M_AutoARIMA_forecast_interval, _M_ProphetForecaster_fit, _M_ProphetForecaster_predict, _M_ProphetForecaster_add_seasonality, _M_ProphetForecaster_features, _M_ProphetForecaster_objective_gradient, _M_RandomForestClassifier_fit, _M_RandomForestClassifier_predict, _M_RandomForestClassifier_predict_proba, _M_RandomForestClassifier_score, _M_RandomForestClassifier_apply, _M_RandomForestClassifier_decision_path, _M_RandomForestClassifier_predict_log_proba, _M_RandomForestClassifier_staged_predict, _M_RandomForestClassifier_predict_with_leaves, _M_RandomForestRegressor_fit, _M_RandomForestRegressor_predict, _M_RandomForestRegressor_score, _M_RandomForestRegressor_apply, _M_RandomForestRegressor_decision_path, _M_RandomForestRegressor_staged_predict, _M_RandomForestRegressor_predict_with_leaves, _M_GradientBoosting_fit, _M_GradientBoosting_predict, _M_GradientBoosting_predict_proba, _M_GradientBoosting_get_tree_leaf_counts, _M_GradientBoosting_get_leaf_values, _M_GradientBoosting_calc_leaf_indexes, _M_GradientBoostingClassifier_fit, _M_GradientBoostingClassifier_predict, _M_GradientBoostingClassifier_predict_proba, _M_GradientBoostingClassifier_predict_log_proba, _M_GradientBoostingClassifier_decision_function, _M_GradientBoostingClassifier_staged_predict, _M_GradientBoostingClassifier_staged_predict_proba, _M_GradientBoostingClassifier_staged_decision_function, _M_GradientBoostingClassifier_apply, _M_GradientBoostingClassifier_score, _M_GradientBoostingRegressor_fit, _M_GradientBoostingRegressor_predict, _M_GradientBoostingRegressor_staged_predict, _M_GradientBoostingRegressor_apply, _M_GradientBoostingRegressor_score, _M_HistGradientBoostingClassifier_fit, _M_HistGradientBoostingClassifier_predict, _M_HistGradientBoostingClassifier_predict_proba, _M_HistGradientBoostingClassifier_decision_function, _M_HistGradientBoostingClassifier_leaf_nodes, _M_HistGradientBoostingClassifier_staged_predict, _M_HistGradientBoostingClassifier_staged_predict_proba, _M_HistGradientBoostingClassifier_staged_decision_function, _M_HistGradientBoostingClassifier_score, _M_HistGradientBoostingRegressor_fit, _M_HistGradientBoostingRegressor_predict, _M_HistGradientBoostingRegressor_leaf_nodes, _M_HistGradientBoostingRegressor_staged_predict, _M_HistGradientBoostingRegressor_score, _M_OrderedRMSE_fit, _M_OrderedRMSE_predict, _M_OrderedRMSE_predict_proba, _M_OrderedRMSE_get_tree_leaf_counts, _M_OrderedRMSE_get_leaf_values, _M_OrderedRMSE_calc_leaf_indexes, _M_ExperimentalTwoLevelFeatureFreq_fit, _M_ExperimentalTwoLevelFeatureFreq_predict, _M_ExperimentalTwoLevelFeatureFreq_predict_proba, _M_ExperimentalTwoLevelFeatureFreq_get_tree_leaf_counts, _M_ExperimentalTwoLevelFeatureFreq_get_leaf_values, _M_VariogramModel_fit, _M_VariogramModel_variogram, _M_VariogramModel_covariance, _M_SimpleKriging_fit, _M_SimpleKriging_execute, _M_OrdinaryKriging_fit, _M_OrdinaryKriging_execute, _M_UniversalKriging_fit, _M_UniversalKriging_execute, _M_OrdinaryKriging3D_fit, _M_OrdinaryKriging3D_execute, _M_GaussianProcessRegressor_fit, _M_GaussianProcessRegressor_predict, _M_GaussianProcessRegressor_predict_std, _M_GaussianProcessRegressor_predict_cov, _M_GaussianProcessRegressor_sample_y, _M_GaussianProcessRegressor_log_marginal_likelihood, _M_GaussianProcessRegressor_score, _M_GaussianProcessClassifier_fit, _M_GaussianProcessClassifier_predict, _M_GaussianProcessClassifier_predict_proba, _M_GaussianProcessClassifier_latent_mean_and_variance, _M_GaussianProcessClassifier_log_marginal_likelihood, _M_GaussianProcessClassifier_score, _M_ConstantKernel___call__, _M_ConstantKernel_diag, _M_ConstantKernel_hessian, _M_ConstantKernel_is_stationary, _M_ConstantKernel_clone_with_theta, _M_WhiteKernel___call__, _M_WhiteKernel_diag, _M_WhiteKernel_hessian, _M_WhiteKernel_is_stationary, _M_WhiteKernel_clone_with_theta, _M_RBF___call__, _M_RBF_diag, _M_RBF_hessian, _M_RBF_is_stationary, _M_RBF_clone_with_theta, _M_Matern___call__, _M_Matern_diag, _M_Matern_hessian, _M_Matern_is_stationary, _M_Matern_clone_with_theta, _M_TanimotoKernel___call__, _M_TanimotoKernel_diag, _M_TanimotoKernel_hessian, _M_TanimotoKernel_is_stationary, _M_TanimotoKernel_clone_with_theta, _M_MinMaxKernel___call__, _M_MinMaxKernel_diag, _M_MinMaxKernel_hessian, _M_MinMaxKernel_is_stationary, _M_MinMaxKernel_clone_with_theta, _M_Sum___call__, _M_Sum_diag, _M_Sum_hessian, _M_Sum_is_stationary, _M_Sum_clone_with_theta, _M_Product___call__, _M_Product_diag, _M_Product_hessian, _M_Product_is_stationary, _M_Product_clone_with_theta, _M_PageRank_fit, _M_Louvain_fit, _M_Louvain_fit_predict, _M_Leiden_fit, _M_Leiden_fit_predict, _M_PAGA_fit, _M_PhenoGraph_fit, _M_PhenoGraph_fit_predict, _M_HDBSCAN_fit, _M_HDBSCAN_fit_predict, _M_HDBSCAN_approximate_predict, _M_HDBSCAN_membership_vector, _M_HDBSCAN_dbscan_clustering, _M_HDBSCAN_all_points_membership_vectors, _M_AgglomerativeClustering_fit, _M_AgglomerativeClustering_fit_predict, _M_AgglomerativeClustering_predict, _M_IsolationForest_fit, _M_IsolationForest_score_samples, _M_IsolationForest_decision_function, _M_IsolationForest_predict, _M_IsolationForest_fit_predict, _M_Nystroem_fit, _M_Nystroem_transform, _M_Nystroem_fit_transform, _M_Nystroem_get_feature_names_out, _M_RBFSampler_fit, _M_RBFSampler_transform, _M_RBFSampler_fit_transform, _M_RBFSampler_get_feature_names_out, _M_KernelRidge_fit, _M_KernelRidge_predict, _M_KernelRidge_score, _M_SVC_fit, _M_SVC_decision_function, _M_SVC_predict, _M_SVC_predict_proba, _M_SVC_predict_log_proba, _M_SVC_score, _M_SVR_fit, _M_SVR_predict, _M_SVR_score, _M_KMeans_fit, _M_KMeans_predict, _M_KMeans_fit_predict, _M_KMeans_transform, _M_KMeans_fit_transform, _M_KMeans_score, _M_KMeans_get_feature_names_out, _M_LinearRegression_fit, _M_LinearRegression_predict, _M_LinearRegression_score, _M_Ridge_fit, _M_Ridge_predict, _M_Ridge_score, _M_LinearSVC_fit, _M_LinearSVC_sparsify, _M_LinearSVC_densify, _M_LinearSVC_decision_function, _M_LinearSVC_predict, _M_LinearSVC_score, _M_LinearSVR_fit, _M_LinearSVR_predict, _M_LinearSVR_score, _M_LanguageModelConfig_to_dict, _M_LanguageModelConfig_parameter_registry, _M_LanguageModelTrainer_loss_bits, _M_LanguageModelTrainer_parameters_sha256, _M_LanguageModelTrainer_train_step, _M_LanguageModelTrainer_train_steps, _M_LanguageModelTrainer_evaluate, _M_LanguageModelTrainer_logits, _M_LanguageModelTrainer_next_bytes, _M_LanguageModelTrainer_export_gradients, _M_LanguageModelTrainer_export_state, _M_LanguageModelTrainer_state_dict, _M_LanguageModelTrainer_close, _M_LanguageModelTrainer_attention_stage_report, _M_LanguageModelTrainer_run_metadata, _M_LanguageModelTrainer_load_parameters, _M_LanguageModelTrainer_load_state_dict, _M_LanguageModelTrainer_save, _M_LanguageModelTrainer_export_checkpoint_binary, _M_LanguageModelTrainer_train_step_from, _M_LanguageModelTrainer_set_lr, _M_LanguageModelTrainer_shard_gradient, _M_LanguageModelTrainer_apply_gradient, _M_LanguageModelTrainer_fold_reset, _M_LanguageModelTrainer_shard_gradient_fold, _M_LanguageModelTrainer_fold_add, _M_LanguageModelTrainer_fold_export, _M_LanguageModelTrainer_optimizer_ownership, _M_LanguageModelTrainer_model_ownership, _M_CausalLM_forward, _M_CausalLM_step, _M_CausalLM_allocate_state, _M_CausalLM_reset_state, _M_CausalLM_generate, _M_CausalLM_stream, _M_CausalLM_generate_text, _M_CausalLM_stream_text, _M_CausalLM_resume_generation, _M_CausalLM_state_dict, _M_CausalLM_parameters, _M_CausalLM_named_parameters, _M_CausalLM_load_state_dict, _M_CausalLM_blocks, _M_CausalLM_to_text, _M_CausalLMState_load_layers, _M_CausalLMState_layer_state, _M_CausalLMState_set_layer_state, _M_CausalLMState_to_text, _M_GenerationStream_read, _M_GenerationStream_info, _M_GenerationStream_state_dict, _M_Checkpoint_names, _M_Checkpoint_info, _M_Checkpoint_contains, _M_Checkpoint_read, _M_Checkpoint_close, _M_SafetensorsFile_names, _M_SafetensorsFile_info, _M_SafetensorsFile_contains, _M_SafetensorsFile_read, _M_SafetensorsFile_close, _M_Tokenizer_encode, _M_Tokenizer_encode_bytes, _M_Tokenizer_decode, _M_Tokenizer_decode_bytes, _M_Tokenizer_pretokenize, _M_Tokenizer_encode_batch, _M_Tokenizer_decode_batch, _M_Tokenizer_to_text, _M_HFConfig_get, _M_HFConfig_getitem, _M_HFConfig_contains, _M_HFConfig_keys, _M_HFConfig_to_dict, _M_ModelPlan_layer_weights, _M_ModelPlan_checkpoint_names, _M_BpeTokenizer_encode_bytes, _M_BpeTokenizer_encode, _M_BpeTokenizer_encode_batch, _M_BpeTokenizer_decode_bytes, _M_BpeTokenizer_decode, _M_BpeTokenizer_decode_bytes_batch, _M_BpeTokenizer_decode_batch, _M_BpeVocabularyTrainer_train, _M_TrainedBpeVocabulary_render_ranks, _M_TrainedBpeVocabulary_render_tokenizer_json, _M_TrainedBpeVocabulary_write_ranks, _M_TrainedBpeVocabulary_write_tokenizer_json, _M_TrainedBpeVocabulary_tokenizer, _M_TokenizedCorpus_tokenizer, _M_TokenizedCorpus_batches, _M_TokenBatches_ids, _M_TokenBatches_prefetch, _M_TokenBatches_describe, _M_TokenBatches_data_schedule, _M_LogisticRegression_fit, _M_LogisticRegression_sparsify, _M_LogisticRegression_densify, _M_LogisticRegression_decision_function, _M_LogisticRegression_predict, _M_LogisticRegression_predict_proba, _M_LogisticRegression_predict_log_proba, _M_LogisticRegression_score, _M_QNRegressor_fit, _M_QNRegressor_predict, _M_QNRegressor_score, _M_UMAP_fit, _M_UMAP_fit_transform, _M_UMAP_transform, _M_UMAP_get_feature_names_out, _M_OneVsOneClassifier_fit, _M_OneVsOneClassifier_partial_fit, _M_OneVsOneClassifier_predict, _M_OneVsOneClassifier_decision_function, _M_OneVsOneClassifier_score, _M_OutputCodeClassifier_fit, _M_OutputCodeClassifier_predict, _M_OutputCodeClassifier_score, _M_ClassifierChain_fit, _M_ClassifierChain_predict, _M_ClassifierChain_predict_proba, _M_ClassifierChain_predict_log_proba, _M_ClassifierChain_decision_function, _M_ClassifierChain_score, _M_RegressorChain_fit, _M_RegressorChain_predict, _M_RegressorChain_score, _M_SelfTrainingClassifier_fit, _M_SelfTrainingClassifier_predict, _M_SelfTrainingClassifier_predict_proba, _M_SelfTrainingClassifier_predict_log_proba, _M_SelfTrainingClassifier_decision_function, _M_SelfTrainingClassifier_score, _M_FixedThresholdClassifier_fit, _M_FixedThresholdClassifier_predict, _M_FixedThresholdClassifier_predict_proba, _M_FixedThresholdClassifier_predict_log_proba, _M_FixedThresholdClassifier_decision_function, _M_FixedThresholdClassifier_score, _M_TunedThresholdClassifierCV_fit, _M_TunedThresholdClassifierCV_predict, _M_TunedThresholdClassifierCV_predict_proba, _M_TunedThresholdClassifierCV_predict_log_proba, _M_TunedThresholdClassifierCV_decision_function, _M_TunedThresholdClassifierCV_score, _M_FrozenEstimator_fit, _M_FrozenEstimator_predict, _M_FrozenEstimator_predict_proba, _M_FrozenEstimator_predict_log_proba, _M_FrozenEstimator_decision_function, _M_FrozenEstimator_transform, _M_FrozenEstimator_inverse_transform, _M_FrozenEstimator_score_samples, _M_FrozenEstimator_score, _M_GEE_fit, _M_GEE_conf_int, _M_GEE_cov_params, _M_GEE_score_test, _M_GEE_predict, _M_MixedLM_fit, _M_MixedLM_conf_int, _M_MixedLM_cov_params, _M_MixedLM_predict, _M_MixedGLM_fit, _M_MixedGLM_conf_int, _M_MixedGLM_cov_params, _M_MixedGLM_predict, _M_GaussianMixture_fit, _M_GaussianMixture_fit_predict, _M_GaussianMixture_predict, _M_GaussianMixture_predict_proba, _M_GaussianMixture_score_samples, _M_GaussianMixture_score, _M_GaussianMixture_bic, _M_GaussianMixture_aic, _M_GaussianMixture_sample, _M_MLPRegressor_fit, _M_MLPRegressor_partial_fit, _M_MLPRegressor_predict, _M_MLPRegressor_score, _M_MLPClassifier_fit, _M_MLPClassifier_partial_fit, _M_MLPClassifier_predict, _M_MLPClassifier_predict_proba, _M_MLPClassifier_predict_log_proba, _M_MLPClassifier_score, _M_MultiTaskElasticNet_fit, _M_MultiTaskElasticNet_predict, _M_MultiTaskElasticNet_score, _M_MultiTaskLasso_fit, _M_MultiTaskLasso_predict, _M_MultiTaskLasso_score, _M_MultiTaskElasticNetCV_fit, _M_MultiTaskElasticNetCV_predict, _M_MultiTaskElasticNetCV_score, _M_MultiTaskLassoCV_fit, _M_MultiTaskLassoCV_predict, _M_MultiTaskLassoCV_score, _M_GaussianNB_fit, _M_GaussianNB_partial_fit, _M_GaussianNB_predict, _M_GaussianNB_predict_proba, _M_GaussianNB_predict_log_proba, _M_GaussianNB_predict_joint_log_proba, _M_GaussianNB_score, _M_MultinomialNB_fit, _M_MultinomialNB_partial_fit, _M_MultinomialNB_predict, _M_MultinomialNB_predict_proba, _M_MultinomialNB_predict_log_proba, _M_MultinomialNB_predict_joint_log_proba, _M_MultinomialNB_score, _M_BernoulliNB_fit, _M_BernoulliNB_partial_fit, _M_BernoulliNB_predict, _M_BernoulliNB_predict_proba, _M_BernoulliNB_predict_log_proba, _M_BernoulliNB_predict_joint_log_proba, _M_BernoulliNB_score, _M_ComplementNB_fit, _M_ComplementNB_partial_fit, _M_ComplementNB_predict, _M_ComplementNB_predict_proba, _M_ComplementNB_predict_log_proba, _M_ComplementNB_predict_joint_log_proba, _M_ComplementNB_score, _M_CategoricalNB_fit, _M_CategoricalNB_partial_fit, _M_CategoricalNB_predict, _M_CategoricalNB_predict_proba, _M_CategoricalNB_predict_log_proba, _M_CategoricalNB_predict_joint_log_proba, _M_CategoricalNB_score, _M_NearestNeighbors_fit, _M_NearestNeighbors_kneighbors, _M_NearestNeighbors_kneighbors_graph, _M_NearestNeighbors_radius_neighbors, _M_NearestNeighbors_radius_neighbors_graph, _M_KNeighborsClassifier_fit, _M_KNeighborsClassifier_predict, _M_KNeighborsClassifier_predict_proba, _M_KNeighborsClassifier_score, _M_KNeighborsClassifier_kneighbors, _M_KNeighborsClassifier_kneighbors_graph, _M_KNeighborsClassifier_radius_neighbors, _M_KNeighborsClassifier_radius_neighbors_graph, _M_KNeighborsRegressor_fit, _M_KNeighborsRegressor_predict, _M_KNeighborsRegressor_score, _M_KNeighborsRegressor_kneighbors, _M_KNeighborsRegressor_kneighbors_graph, _M_KNeighborsRegressor_radius_neighbors, _M_KNeighborsRegressor_radius_neighbors_graph, _M_RadiusNeighborsClassifier_fit, _M_RadiusNeighborsClassifier_predict, _M_RadiusNeighborsClassifier_predict_proba, _M_RadiusNeighborsClassifier_score, _M_RadiusNeighborsClassifier_radius_neighbors, _M_RadiusNeighborsClassifier_radius_neighbors_graph, _M_RadiusNeighborsRegressor_fit, _M_RadiusNeighborsRegressor_predict, _M_RadiusNeighborsRegressor_score, _M_RadiusNeighborsRegressor_radius_neighbors, _M_RadiusNeighborsRegressor_radius_neighbors_graph, _M_IVFIndex_fit, _M_IVFIndex_search, _M_IVFIndex_extend, _M_NonlinearMixedEffects_fit, _M_NonlinearMixedEffects_predict, _M_NonlinearMixedEffects_simulate, _M_NonlinearMixedEffects_to_nmtran, _M_Mamba1Block_forward, _M_Mamba1Block_step, _M_Mamba1Block_backward, _M_Mamba1Block_state_dict, _M_Mamba1Block_parameters, _M_Mamba1Block_named_parameters, _M_Mamba1Block_load_state_dict, _M_Mamba1Block_allocate_state, _M_Mamba1Block_decode_session, _M_Mamba1Block_to, _M_Mamba2Block_forward, _M_Mamba2Block_step, _M_Mamba2Block_backward, _M_Mamba2Block_state_dict, _M_Mamba2Block_parameters, _M_Mamba2Block_named_parameters, _M_Mamba2Block_load_state_dict, _M_Mamba2Block_allocate_state, _M_Mamba2Block_decode_session, _M_Mamba2Block_to, _M_Mamba3Block_forward, _M_Mamba3Block_step, _M_Mamba3Block_backward, _M_Mamba3Block_state_dict, _M_Mamba3Block_parameters, _M_Mamba3Block_named_parameters, _M_Mamba3Block_load_state_dict, _M_Mamba3Block_allocate_state, _M_Mamba3Block_decode_session, _M_Mamba3Block_to, _M_Mamba3Block_session_info, _M_TransformerBlock_forward, _M_TransformerBlock_step, _M_TransformerBlock_backward, _M_TransformerBlock_state_dict, _M_TransformerBlock_parameters, _M_TransformerBlock_named_parameters, _M_TransformerBlock_load_state_dict, _M_TransformerBlock_allocate_state, _M_TransformerBlock_decode_session, _M_TransformerBlock_to, _M_Mamba1DecodeSession_step, _M_Mamba1DecodeSession_decode, _M_Mamba1DecodeSession_sync_state, _M_Mamba1DecodeSession_load_state, _M_Mamba1DecodeSession_close, _M_Mamba2DecodeSession_step, _M_Mamba2DecodeSession_decode, _M_Mamba2DecodeSession_sync_state, _M_Mamba2DecodeSession_load_state, _M_Mamba2DecodeSession_close, _M_Mamba3DecodeSession_step, _M_Mamba3DecodeSession_decode, _M_Mamba3DecodeSession_sync_state, _M_Mamba3DecodeSession_load_state, _M_Mamba3DecodeSession_close, _M_TransformerDecodeSession_step, _M_TransformerDecodeSession_decode, _M_TransformerDecodeSession_forward, _M_TransformerDecodeSession_sync_state, _M_TransformerDecodeSession_load_state, _M_TransformerDecodeSession_close, _M_TransformerDecodeSession_discard, _M_Mamba3State_set_input_states, _M_TransformerState_keys, _M_TransformerState_values, _M_Conv2d_forward, _M_Conv2d_backward, _M_Conv2d_transform, _M_Conv2d_fit, _M_Conv2d_set_weights, _M_Conv2d_state_dict, _M_Conv2d_parameters, _M_Conv2d_named_parameters, _M_Conv2d_load_state_dict, _M_Conv2d_reset_parameters, _M_Conv2d_pin_weights, _M_Conv2d_unpin_weights, _M_Conv2d_forward_tensor, _M_Conv2d_backward_tensor, _M_Conv1d_forward, _M_Conv1d_backward, _M_Conv1d_transform, _M_Conv1d_fit, _M_Conv1d_set_weights, _M_Conv1d_state_dict, _M_Conv1d_parameters, _M_Conv1d_named_parameters, _M_Conv1d_load_state_dict, _M_Conv1d_reset_parameters, _M_Conv1d_pin_weights, _M_Conv1d_unpin_weights, _M_Conv1d_forward_tensor, _M_Conv1d_backward_tensor, _M_MaxPool2d_forward, _M_MaxPool2d_backward, _M_MaxPool2d_forward_tensor, _M_MaxPool2d_backward_tensor, _M_MaxPool2d_transform, _M_MaxPool2d_fit, _M_MaxPool2d_set_indices, _M_AvgPool2d_forward, _M_AvgPool2d_backward, _M_AvgPool2d_forward_tensor, _M_AvgPool2d_backward_tensor, _M_AvgPool2d_transform, _M_AvgPool2d_fit, _M_MaxPool1d_forward, _M_MaxPool1d_backward, _M_MaxPool1d_forward_tensor, _M_MaxPool1d_backward_tensor, _M_MaxPool1d_transform, _M_MaxPool1d_fit, _M_MaxPool1d_set_indices, _M_AvgPool1d_forward, _M_AvgPool1d_backward, _M_AvgPool1d_forward_tensor, _M_AvgPool1d_backward_tensor, _M_AvgPool1d_transform, _M_AvgPool1d_fit, _M_BatchNorm2d_train, _M_BatchNorm2d_eval, _M_BatchNorm2d_forward, _M_BatchNorm2d_backward, _M_BatchNorm2d_forward_tensor, _M_BatchNorm2d_backward_tensor, _M_BatchNorm2d_transform, _M_BatchNorm2d_fit, _M_BatchNorm2d_state_dict, _M_BatchNorm2d_parameters, _M_BatchNorm2d_named_parameters, _M_BatchNorm2d_load_state_dict, _M_BatchNorm2d_reset_parameters, _M_BatchNorm2d_reset_running_stats, _M_BatchNorm1d_train, _M_BatchNorm1d_eval, _M_BatchNorm1d_forward, _M_BatchNorm1d_backward, _M_BatchNorm1d_forward_tensor, _M_BatchNorm1d_backward_tensor, _M_BatchNorm1d_transform, _M_BatchNorm1d_fit, _M_BatchNorm1d_state_dict, _M_BatchNorm1d_parameters, _M_BatchNorm1d_named_parameters, _M_BatchNorm1d_load_state_dict, _M_BatchNorm1d_reset_parameters, _M_BatchNorm1d_reset_running_stats, _M_Dropout2d_train, _M_Dropout2d_eval, _M_Dropout2d_forward, _M_Dropout2d_backward, _M_Dropout2d_forward_tensor, _M_Dropout2d_backward_tensor, _M_Dropout2d_transform, _M_Dropout2d_fit, _M_AdaptiveAvgPool2d_forward, _M_AdaptiveAvgPool2d_backward, _M_AdaptiveAvgPool2d_forward_tensor, _M_AdaptiveAvgPool2d_backward_tensor, _M_AdaptiveAvgPool2d_transform, _M_AdaptiveAvgPool2d_fit, _M_AdaptiveMaxPool2d_forward, _M_AdaptiveMaxPool2d_backward, _M_AdaptiveMaxPool2d_forward_tensor, _M_AdaptiveMaxPool2d_backward_tensor, _M_AdaptiveMaxPool2d_transform, _M_AdaptiveMaxPool2d_fit, _M_AdaptiveMaxPool2d_set_indices, _M_BasicBlock_train, _M_BasicBlock_eval, _M_BasicBlock_forward, _M_BasicBlock_backward, _M_BasicBlock_forward_tensor, _M_BasicBlock_backward_tensor, _M_BasicBlock_parameters, _M_BasicBlock_named_parameters, _M_BasicBlock_state_dict, _M_BasicBlock_load_state_dict, _M_BasicBlock_transform, _M_BasicBlock_fit, _M_Generator_uniform, _M_Generator_normal, _M_Generator_dropout, _M_Generator_dropout_backward, _M_Generator_dropout_tensor, _M_Generator_dropout_backward_tensor, _M_Generator_state_dict, _M_Generator_load_state_dict, _M_Generator_next_stream, _M_GCNConv_forward, _M_GCNConv_backward, _M_GCNConv_state_dict, _M_GCNConv_parameters, _M_GCNConv_named_parameters, _M_GCNConv_load_state_dict, _M_GCNConv_set_cached, _M_SAGEConv_forward, _M_SAGEConv_backward, _M_SAGEConv_state_dict, _M_SAGEConv_parameters, _M_SAGEConv_named_parameters, _M_SAGEConv_load_state_dict, _M_SAGEConv_set_cached, _M_MoEBlock_forward, _M_MoEBlock_backward, _M_MoEBlock_load_state_dict, _M_MoEBlock_set_weights, _M_MoEBlock_to_device, _M_MoEBlock_forward_tensor, _M_MoEBlock_backward_tensor, _M_Embedding_forward, _M_Embedding_backward, _M_Embedding_set_weights, _M_Embedding_reset_parameters, _M_Embedding_to_device, _M_LayerNorm_forward, _M_LayerNorm_call, _M_LayerNorm_backward, _M_LayerNorm_reset_parameters, _M_LayerNorm_to_device, _M_LayerNorm_forward_tensor, _M_LayerNorm_backward_tensor, _M_SGD_bind_params, _M_SGD_step, _M_SGD_step_functional, _M_SGD_step_accumulated, _M_SGD_zero_grad, _M_SGD_state_dict, _M_SGD_load_state_dict, _M_SGD_param_groups, _M_SGD_add_param_group, _M_SGD_set_group_option, _M_SGD_params_resident_available, _M_SGD_params_to_device, _M_SGD_params_to_host, _M_SGD_grads_to_device, _M_SGD_grads_to_host, _M_SGD_step_device, _M_SGD_set_lr, _M_SGD_set_t, _M_SGD_set_exp_avg, _M_SGD_set_exp_avg_sq, _M_SGD_param_device, _M_SGD_step_all_reduce, _M_SGD_join, _M_SGD_leave, _M_Adam_bind_params, _M_Adam_step, _M_Adam_step_functional, _M_Adam_step_accumulated, _M_Adam_zero_grad, _M_Adam_state_dict, _M_Adam_load_state_dict, _M_Adam_param_groups, _M_Adam_add_param_group, _M_Adam_set_group_option, _M_Adam_params_resident_available, _M_Adam_params_to_device, _M_Adam_params_to_host, _M_Adam_grads_to_device, _M_Adam_grads_to_host, _M_Adam_step_device, _M_Adam_set_lr, _M_Adam_set_t, _M_Adam_set_exp_avg, _M_Adam_set_exp_avg_sq, _M_Adam_param_device, _M_Adam_step_all_reduce, _M_Adam_join, _M_Adam_leave, _M_AdamW_bind_params, _M_AdamW_step, _M_AdamW_step_functional, _M_AdamW_step_accumulated, _M_AdamW_zero_grad, _M_AdamW_state_dict, _M_AdamW_load_state_dict, _M_AdamW_param_groups, _M_AdamW_add_param_group, _M_AdamW_set_group_option, _M_AdamW_params_resident_available, _M_AdamW_params_to_device, _M_AdamW_params_to_host, _M_AdamW_grads_to_device, _M_AdamW_grads_to_host, _M_AdamW_step_device, _M_AdamW_set_lr, _M_AdamW_set_t, _M_AdamW_set_exp_avg, _M_AdamW_set_exp_avg_sq, _M_AdamW_param_device, _M_AdamW_step_all_reduce, _M_AdamW_join, _M_AdamW_leave, _M_RMSprop_bind_params, _M_RMSprop_step, _M_RMSprop_zero_grad, _M_RMSprop_state_dict, _M_RMSprop_load_state_dict, _M_RMSprop_param_groups, _M_RMSprop_add_param_group, _M_RMSprop_set_group_option, _M_RMSprop_set_lr, _M_RMSprop_set_t, _M_RMSprop_step_functional, _M_RMSprop_set_state, _M_RMSprop_step_all_reduce, _M_RMSprop_join, _M_RMSprop_leave, _M_Adagrad_bind_params, _M_Adagrad_step, _M_Adagrad_zero_grad, _M_Adagrad_state_dict, _M_Adagrad_load_state_dict, _M_Adagrad_param_groups, _M_Adagrad_add_param_group, _M_Adagrad_set_group_option, _M_Adagrad_set_lr, _M_Adagrad_set_t, _M_Adagrad_step_functional, _M_Adagrad_set_state, _M_Adagrad_step_all_reduce, _M_Adagrad_join, _M_Adagrad_leave, _M_Lion_bind_params, _M_Lion_step, _M_Lion_zero_grad, _M_Lion_state_dict, _M_Lion_load_state_dict, _M_Lion_param_groups, _M_Lion_add_param_group, _M_Lion_set_group_option, _M_Lion_set_lr, _M_Lion_set_t, _M_Lion_step_functional, _M_Lion_set_state, _M_Lion_step_all_reduce, _M_Lion_join, _M_Lion_leave, _M_Adafactor_bind_params, _M_Adafactor_step, _M_Adafactor_zero_grad, _M_Adafactor_set_lr, _M_Adafactor_set_t, _M_Adafactor_set_state, _M_Adafactor_state_dict, _M_Adafactor_load_state_dict, _M_Adafactor_param_groups, _M_Adafactor_add_param_group, _M_Adafactor_set_group_option, _M_Adafactor_step_functional, _M_Adafactor_state_items, _M_Adafactor_step_all_reduce, _M_Adafactor_join, _M_Adafactor_leave, _M_LAMB_bind_params, _M_LAMB_step, _M_LAMB_zero_grad, _M_LAMB_state_dict, _M_LAMB_load_state_dict, _M_LAMB_param_groups, _M_LAMB_add_param_group, _M_LAMB_set_group_option, _M_LAMB_set_lr, _M_LAMB_set_t, _M_LAMB_step_functional, _M_LAMB_set_flags, _M_LAMB_set_state, _M_LAMB_step_all_reduce, _M_LAMB_join, _M_LAMB_leave, _M_Adamax_bind_params, _M_Adamax_step, _M_Adamax_zero_grad, _M_Adamax_state_dict, _M_Adamax_load_state_dict, _M_Adamax_param_groups, _M_Adamax_add_param_group, _M_Adamax_set_group_option, _M_Adamax_set_lr, _M_Adamax_set_t, _M_Adamax_step_functional, _M_Adamax_set_state, _M_Adamax_step_all_reduce, _M_Adamax_join, _M_Adamax_leave, _M_NAdam_bind_params, _M_NAdam_step, _M_NAdam_zero_grad, _M_NAdam_state_dict, _M_NAdam_load_state_dict, _M_NAdam_param_groups, _M_NAdam_add_param_group, _M_NAdam_set_group_option, _M_NAdam_set_lr, _M_NAdam_set_t, _M_NAdam_step_functional, _M_NAdam_set_state, _M_NAdam_step_all_reduce, _M_NAdam_join, _M_NAdam_leave, _M_GradScaler_scale, _M_GradScaler_unscale_, _M_GradScaler_step, _M_GradScaler_update, _M_GradScaler_get_scale, _M_GradScaler_get_growth_factor, _M_GradScaler_get_backoff_factor, _M_GradScaler_get_growth_interval, _M_GradScaler_is_enabled, _M_GradScaler_set_growth_factor, _M_GradScaler_set_backoff_factor, _M_GradScaler_set_growth_interval, _M_GradScaler_state_dict, _M_GradScaler_load_state_dict, _M_StepLR_step, _M_StepLR_get_last_lr, _M_StepLR_get_lr, _M_StepLR_state_dict, _M_StepLR_load_state_dict, _M_StepLR_lr_at, _M_StepLR_lr_values, _M_StepLR_bits_at, _M_StepLR_lrs, _M_ExponentialLR_step, _M_ExponentialLR_get_last_lr, _M_ExponentialLR_get_lr, _M_ExponentialLR_state_dict, _M_ExponentialLR_load_state_dict, _M_ExponentialLR_lr_at, _M_ExponentialLR_lr_values, _M_ExponentialLR_bits_at, _M_ExponentialLR_lrs, _M_OneCycleLR_step, _M_OneCycleLR_get_last_lr, _M_OneCycleLR_get_lr, _M_OneCycleLR_state_dict, _M_OneCycleLR_load_state_dict, _M_OneCycleLR_lr_at, _M_OneCycleLR_lr_values, _M_OneCycleLR_bits_at, _M_OneCycleLR_lrs, _M_ConstantWithWarmupLR_step, _M_ConstantWithWarmupLR_get_last_lr, _M_ConstantWithWarmupLR_get_lr, _M_ConstantWithWarmupLR_state_dict, _M_ConstantWithWarmupLR_load_state_dict, _M_ConstantWithWarmupLR_lr_at, _M_ConstantWithWarmupLR_lr_values, _M_ConstantWithWarmupLR_bits_at, _M_ConstantWithWarmupLR_lrs, _M_WarmupLinearLR_step, _M_WarmupLinearLR_get_last_lr, _M_WarmupLinearLR_get_lr, _M_WarmupLinearLR_state_dict, _M_WarmupLinearLR_load_state_dict, _M_WarmupLinearLR_lr_at, _M_WarmupLinearLR_lr_values, _M_WarmupLinearLR_bits_at, _M_WarmupLinearLR_lrs, _M_WarmupCosineLR_step, _M_WarmupCosineLR_get_last_lr, _M_WarmupCosineLR_get_lr, _M_WarmupCosineLR_state_dict, _M_WarmupCosineLR_load_state_dict, _M_WarmupCosineLR_lr_at, _M_WarmupCosineLR_lr_values, _M_WarmupCosineLR_bits_at, _M_WarmupCosineLR_lrs, _M_SCVI_fit, _M_SCVI_fit_transform, _M_SCVI_get_latent_representation, _M_SCVI_get_normalized_expression, _M_SCVI_posterior_predictive_sample, _M_SCVI_get_elbo, _M_SCVI_get_reconstruction_error, _M_SCVI_get_marginal_ll, _M_SCVI_get_state, _M_SCVI_set_state, _M_SCVI_save, _M_Sequential_linear, _M_Sequential_relu, _M_Sequential_sigmoid, _M_Sequential_tanh, _M_Sequential_softmax, _M_Sequential_log_softmax, _M_Sequential_layer_norm, _M_Sequential_dropout, _M_Sequential_residual, _M_Sequential_reshape, _M_Sequential_permute, _M_Sequential_flatten, _M_Sequential_conv2d, _M_Sequential_max_pool2d, _M_Sequential_avg_pool2d, _M_Sequential_conv1d, _M_Sequential_max_pool1d, _M_Sequential_avg_pool1d, _M_Sequential_adaptive_avg_pool1d, _M_Sequential_conv3d, _M_Sequential_max_pool3d, _M_Sequential_avg_pool3d, _M_Sequential_adaptive_avg_pool3d, _M_Sequential_conv_transpose3d, _M_Sequential_batch_norm3d, _M_Sequential_instance_norm3d, _M_Sequential_branch, _M_Sequential_concat, _M_Sequential_residual_block, _M_Sequential_parallel, _M_Sequential_silu, _M_Sequential_gelu, _M_Sequential_softplus, _M_Sequential_identity, _M_Sequential_leaky_relu, _M_Sequential_elu, _M_Sequential_prelu, _M_Sequential_mish, _M_Sequential_hardswish, _M_Sequential_hardsigmoid, _M_Sequential_relu6, _M_Sequential_hardtanh, _M_Sequential_selu, _M_Sequential_celu, _M_Sequential_softsign, _M_Sequential_tanhshrink, _M_Sequential_logsigmoid, _M_Sequential_hardshrink, _M_Sequential_softshrink, _M_Sequential_threshold, _M_Sequential_softmin, _M_Sequential_sparsemax, _M_Sequential_glu, _M_Sequential_rms_norm, _M_Sequential_rotary, _M_Sequential_multiply, _M_Sequential_narrow, _M_Sequential_embedding, _M_Sequential_attention, _M_Sequential_lstm, _M_Sequential_gru, _M_Sequential_rnn, _M_Sequential_batch_norm1d, _M_Sequential_batch_norm2d, _M_Sequential_group_norm, _M_Sequential_instance_norm1d, _M_Sequential_instance_norm2d, _M_Sequential_flip, _M_Sequential_afno2d, _M_Sequential_selective_scan, _M_Sequential_ssd_scan, _M_Sequential_trapezoid_scan, _M_Sequential_lm_head, _M_Sequential_mamba1_block, _M_Sequential_mamba2_block, _M_Sequential_mamba3_block, _M_Sequential_transformer_block, _M_Sequential_moe, _M_Sequential_gcn_conv, _M_Sequential_sage_conv, _M_Sequential_gat_conv, _M_Sequential_gin_conv, _M_Sequential_spectral_conv1d, _M_Sequential_gated, _M_Sequential_multihead_attention, _M_Sequential_positional_encoding, _M_Sequential_transformer_encoder_layer, _M_Sequential_transformer_decoder_layer, _M_Sequential_transformer_encoder, _M_Sequential_transformer_decoder, _M_Sequential_conv_transpose1d, _M_Sequential_conv_transpose2d, _M_Sequential_adaptive_avg_pool2d, _M_Sequential_adaptive_max_pool2d, _M_Sequential_adaptive_max_pool1d, _M_Sequential_global_max_pool, _M_Sequential_zero_pad1d, _M_Sequential_zero_pad2d, _M_Sequential_constant_pad1d, _M_Sequential_constant_pad2d, _M_Sequential_reflection_pad1d, _M_Sequential_reflection_pad2d, _M_Sequential_replication_pad1d, _M_Sequential_replication_pad2d, _M_Sequential_upsample, _M_Sequential_pixel_shuffle, _M_Sequential_pixel_unshuffle, _M_Sequential_quadratic_program, _M_Sequential_equilibrium, _M_Sequential_layers, _M_Sequential_configure, _M_Sequential_fit, _M_Sequential_predict, _M_Sequential_predict_proba, _M_Sequential_append, _M_Sequential_train_step, _M_Sequential_train_steps, _M_Sequential_loss_and_grads, _M_Sequential_apply_gradients, _M_Sequential_forward, _M_Sequential_backward, _M_Sequential_evaluate, _M_Sequential_next_tokens, _M_Sequential_predict_labels, _M_Sequential_state_dict, _M_Sequential_load_state_dict, _M_Sequential_load_registry, _M_Sequential_parameters, _M_Sequential_named_parameters, _M_Sequential_train, _M_Sequential_eval, _M_Sequential_to, _M_Sequential_save, _M_Sequential_sliding_window_inference, _M_Session_close, _M_Session_reset, _M_Session_free, _M_Session_gradient_report, _M_Session_execution_profile_begin, _M_Session_execution_profile_end, _M_Session_profile_reset, _M_Session_profile_report, _M_Session_tensor, _M_Session_upload, _M_Session_ids, _M_Session_state, _M_Session_shape, _M_Session_numpy, _M_Session_scalar, _M_Session_full, _M_Session_copy, _M_Session_detach, _M_Session_matmul, _M_Session_add, _M_Session_sub, _M_Session_mul, _M_Session_div, _M_Session_relu, _M_Session_sigmoid, _M_Session_tanh, _M_Session_exp, _M_Session_log, _M_Session_sqrt, _M_Session_scale, _M_Session_transpose, _M_Session_permute, _M_Session_reshape, _M_Session_flatten, _M_Session_squeeze, _M_Session_unsqueeze, _M_Session_sum, _M_Session_mean, _M_Session_max, _M_Session_softmax, _M_Session_log_softmax, _M_Session_cat, _M_Session_split, _M_Session_take, _M_Session_conv2d, _M_Session_max_pool2d, _M_Session_avg_pool2d, _M_Session_erf, _M_Session_gelu, _M_Session_softplus, _M_Session_silu, _M_Session_leaky_relu, _M_Session_elu, _M_Session_hardsigmoid, _M_Session_hardswish, _M_Session_abs, _M_Session_floor, _M_Session_ceil, _M_Session_round, _M_Session_sin, _M_Session_cos, _M_Session_sign, _M_Session_reciprocal, _M_Session_pow, _M_Session_minimum, _M_Session_maximum, _M_Session_where, _M_Session_eq, _M_Session_equal, _M_Session_not_equal, _M_Session_greater, _M_Session_greater_equal, _M_Session_less, _M_Session_less_equal, _M_Session_logical_not, _M_Session_logical_and, _M_Session_logical_or, _M_Session_expand, _M_Session_argmax, _M_Session_pad, _M_Session_any, _M_Session_all, _M_Session_cumsum, _M_Session_index, _M_Session_linear, _M_Session_layer_norm, _M_Session_dropout, _M_Session_rms_norm, _M_Session_rotary, _M_Session_mamba_block, _M_Session_mamba_step, _M_Session_attention_block, _M_Session_attention_step, _M_Session_small_mlp, _M_Session_lm_head_loss, _M_Session_lstm, _M_Session_gru, _M_Session_rnn, _M_Session_conv_block, _M_Session_conv_linear, _M_Session_lm_embedding, _M_Session_lm_rows, _M_Session_lm_pick, _M_Session_lm_alive, _M_Session_randperm, _M_Session_embedding, _M_Session_mse_loss, _M_Session_l1_loss, _M_Session_huber_loss, _M_Session_cross_entropy, _M_Session_accuracy, _M_Session_log_loss, _M_Session_roc_auc, _M_Session_backward, _M_Session_grad, _M_Session_grad_tensor, _M_Session_vjp, _M_Session_jvp, _M_Session_hvp, _M_Session_capture, _M_Session_run, _M_Session_scan, _M_Session_checkpoint, _M_Session_load_control, _M_Session_load_training, _M_Session_load_program, _M_Session_load_partitioned, _M_Session_load_distributed, _M_Session_save_state, _M_Session_load_state, _M_Session_load_weights, _M_Session_zero_grad, _M_Session_optimizer, _M_Session_step, _M_Session_scheduler_step, _M_Session_learning_rate, _M_Session_optimizer_state, _M_Session_load_optimizer_state, _M_Session_attention, _M_Session_param_group_optimizer, _M_Session_learning_rates, _M_Session_optimizer_state_dict, _M_Session_load_optimizer_state_dict, _M_Session_scatter_add, _M_Session_embedding_bag, _M_Session_segment_sum, _M_Session_segment_mean, _M_Session_segment_max, _M_Session_custom_op, _M_Session_custom, _M_Session_function, _M_Session_function_value, _M_Session_function_report, _M_Session_interpolate, _M_Session_pixel_shuffle, _M_Session_pixel_unshuffle, _M_Session_conv1d, _M_Session_conv3d, _M_Session_conv_transpose1d, _M_Session_conv_transpose2d, _M_Session_conv_transpose3d, _M_Session_max_pool1d, _M_Session_avg_pool1d, _M_Session_max_pool3d, _M_Session_avg_pool3d, _M_Session_adaptive_avg_pool1d, _M_Session_adaptive_avg_pool2d, _M_Session_adaptive_avg_pool3d, _M_Session_adaptive_max_pool1d, _M_Session_adaptive_max_pool2d, _M_Session_sequence_mask, _M_Session_topk, _M_Session_gather, _M_Session_logsumexp, _M_Session_flip, _M_Session_einsum, _M_Session_stack, _M_Session_slice, _M_Session_index_select, _M_Session_roll, _M_Session_tile, _M_Session_repeat, _M_Session_repeat_interleave, _M_Session_tril, _M_Session_triu, _M_Session_masked_fill, _M_Session_clamp, _M_Session_logical_xor, _M_Session_one_hot, _M_Session_min, _M_Session_argmin, _M_Session_var, _M_Session_std, _M_Session_sort, _M_Session_argsort, _M_Session_cumprod, _M_Session_cummax, _M_Session_cummin, _M_Session_scatter, _M_Session_scatter_reduce, _M_Session_neg, _M_Session_square, _M_Session_rsqrt, _M_Session_outer, _M_Session_arange, _M_Session_eye, _M_Session_scatter_nd, _M_Session_non_max_suppression, _M_Session_lgamma, _M_Session_digamma, _M_Session_randn_like, _M_Session_nb_log_prob, _M_Session_zinb_log_prob, _M_Session_poisson_log_prob, _M_Session_gamma_sample, _M_Session_poisson_sample, _M_Session_fft, _M_Session_ifft, _M_Session_rfft, _M_Session_irfft, _M_Session_fftn, _M_Session_ifftn, _M_Session_rfftn, _M_Session_irfftn, _M_Session_fft2, _M_Session_ifft2, _M_Session_rfft2, _M_Session_irfft2, _M_Session_afno2d, _M_Session_batch_norm, _M_Session_group_norm, _M_Session_instance_norm, _M_Session_prelu, _M_Session_mish, _M_Session_multihead_attention, _M_Session_positional_encoding, _M_Session_smooth_l1_loss, _M_Session_nll_loss, _M_Session_kl_div, _M_Session_binary_cross_entropy_with_logits, _M_Session_ctc_loss, _M_Session_selective_scan, _M_Session_ssd_scan, _M_Session_trapezoid_scan, _M_Session_nn_conv, _M_Session_dmpnn, _M_Session_mesh_block, _M_Program_run, _M_Program_vmap, _M_Program_vmap_report, _M_Program_grad, _M_Program_jacrev, _M_Program_jacfwd, _M_Program_hessian, _M_Program_jvp, _M_Program_vjp, _M_Program_validate, _M_Program_inspect, _M_Program_profile, _M_Program_run_if, _M_Program_run_dynamic, _M_Program_vjp_if, _M_Program_vjp_while, _M_Program_while_loop, _M_Program_decode, _M_Program_fit, _M_Program_fit_if, _M_Program_partition, _M_Program_distribute, _M_Program_save_control, _M_Program_save_training, _M_Program_save, _M_Program_free, _M_Program_describe, _M_Program_io_layout, _M_ImportedProgram_run, _M_ImportedProgram_run_torch, _M_ImportedProgram_save, _M_ImportedProgram_free, _M_ImportedProgram_validate, _M_ImportedProgram_inspect, _M_ImportedProgram_profile, _M_ImportedProgram_run_if, _M_ImportedProgram_run_dynamic, _M_ImportedProgram_vjp_if, _M_ImportedProgram_vjp_while, _M_ImportedProgram_while_loop, _M_ImportedProgram_decode, _M_ImportedProgram_fit, _M_ImportedProgram_fit_if, _M_ImportedProgram_partition, _M_ImportedProgram_distribute, _M_ImportedProgram_save_control, _M_ImportedProgram_save_training, _M_ImportedProgram_describe, _M_ImportedProgram_io_layout, _M_GraphIR_data_bytes, _M_DistributedProgram_fit, _M_DistributedProgram_run, _M_DistributedProgram_state, _M_DistributedProgram_join, _M_DistributedProgram_leave, _M_DistributedProgram_residency, _M_DistributedProgram_save, _M_DistributedProgram_close, _M_PartitionedProgram_fit, _M_PartitionedProgram_run, _M_PartitionedProgram_state, _M_PartitionedProgram_residency, _M_PartitionedProgram_save, _M_PartitionedProgram_close, _M_PartitionedProgram_profile, _M_BatchSource_state_dict, _M_BatchSource_load_state_dict, _M_BatchSource_next_records, _M_OrthogonalMatchingPursuit_fit, _M_OrthogonalMatchingPursuit_predict, _M_OrthogonalMatchingPursuit_score, _M_OrthogonalMatchingPursuitCV_fit, _M_OrthogonalMatchingPursuitCV_predict, _M_OrthogonalMatchingPursuitCV_score, _M_Pipeline_fit, _M_Pipeline_predict, _M_Pipeline_predict_proba, _M_Pipeline_predict_log_proba, _M_Pipeline_decision_function, _M_Pipeline_score, _M_Pipeline_score_samples, _M_Pipeline_transform, _M_Pipeline_fit_transform, _M_Pipeline_fit_predict, _M_Pipeline_inverse_transform, _M_Pipeline_get_feature_names_out, _M_PLSRegression_fit, _M_PLSRegression_predict, _M_PLSRegression_transform, _M_PLSRegression_inverse_transform, _M_PLSRegression_score, _M_PLSRegression_fit_transform, _M_PLSRegression_get_feature_names_out, _M_PLSCanonical_fit, _M_PLSCanonical_predict, _M_PLSCanonical_transform, _M_PLSCanonical_inverse_transform, _M_PLSCanonical_score, _M_PLSCanonical_fit_transform, _M_PLSCanonical_get_feature_names_out, _M_CCA_fit, _M_CCA_predict, _M_CCA_transform, _M_CCA_inverse_transform, _M_CCA_score, _M_CCA_fit_transform, _M_CCA_get_feature_names_out, _M_RobustScaler_fit, _M_RobustScaler_transform, _M_RobustScaler_inverse_transform, _M_RobustScaler_fit_transform, _M_RobustScaler_get_feature_names_out, _M_MaxAbsScaler_fit, _M_MaxAbsScaler_transform, _M_MaxAbsScaler_inverse_transform, _M_MaxAbsScaler_partial_fit, _M_MaxAbsScaler_fit_transform, _M_MaxAbsScaler_get_feature_names_out, _M_Binarizer_fit, _M_Binarizer_transform, _M_Binarizer_fit_transform, _M_Binarizer_get_feature_names_out, _M_Normalizer_fit, _M_Normalizer_transform, _M_Normalizer_fit_transform, _M_Normalizer_get_feature_names_out, _M_PolynomialFeatures_fit, _M_PolynomialFeatures_transform, _M_PolynomialFeatures_fit_transform, _M_PolynomialFeatures_get_feature_names_out, _M_QuantileTransformer_fit, _M_QuantileTransformer_transform, _M_QuantileTransformer_fit_transform, _M_QuantileTransformer_inverse_transform, _M_QuantileTransformer_get_feature_names_out, _M_PowerTransformer_fit, _M_PowerTransformer_transform, _M_PowerTransformer_fit_transform, _M_PowerTransformer_inverse_transform, _M_PowerTransformer_get_feature_names_out, _M_SimpleImputer_fit, _M_SimpleImputer_transform, _M_SimpleImputer_inverse_transform, _M_SimpleImputer_fit_transform, _M_SimpleImputer_get_feature_names_out, _M_MissingIndicator_fit, _M_MissingIndicator_transform, _M_MissingIndicator_fit_transform, _M_MissingIndicator_get_feature_names_out, _M_KBinsDiscretizer_fit, _M_KBinsDiscretizer_transform, _M_KBinsDiscretizer_fit_transform, _M_KBinsDiscretizer_inverse_transform, _M_KBinsDiscretizer_get_feature_names_out, _M_SplineTransformer_fit, _M_SplineTransformer_transform, _M_SplineTransformer_fit_transform, _M_SplineTransformer_get_feature_names_out, _M_OrdinalEncoder_fit, _M_OrdinalEncoder_transform, _M_OrdinalEncoder_fit_transform, _M_OrdinalEncoder_inverse_transform, _M_OrdinalEncoder_get_feature_names_out, _M_OneHotEncoder_fit, _M_OneHotEncoder_transform, _M_OneHotEncoder_fit_transform, _M_OneHotEncoder_inverse_transform, _M_OneHotEncoder_get_feature_names_out, _M_TargetEncoder_fit, _M_TargetEncoder_transform, _M_TargetEncoder_fit_transform, _M_TargetEncoder_get_feature_names_out, _M_Log1pTransformer_fit, _M_Log1pTransformer_transform, _M_Log1pTransformer_fit_transform, _M_Log1pTransformer_get_feature_names_out, _M_ArcsinhTransformer_fit, _M_ArcsinhTransformer_transform, _M_ArcsinhTransformer_fit_transform, _M_ArcsinhTransformer_inverse_transform, _M_ArcsinhTransformer_get_feature_names_out, _M_FunctionTransformer_fit, _M_FunctionTransformer_transform, _M_FunctionTransformer_inverse_transform, _M_FunctionTransformer_fit_transform, _M_FunctionTransformer_get_feature_names_out, _M_TotalCountNormalizer_fit, _M_TotalCountNormalizer_transform, _M_TotalCountNormalizer_fit_transform, _M_TotalCountNormalizer_get_feature_names_out, _M_ClippedStandardScaler_fit, _M_ClippedStandardScaler_transform, _M_ClippedStandardScaler_fit_transform, _M_ClippedStandardScaler_get_feature_names_out, _M_RegressOut_fit, _M_RegressOut_transform, _M_RegressOut_fit_transform, _M_RegressOut_get_feature_names_out, _M_HighlyVariableGenes_fit, _M_HighlyVariableGenes_transform, _M_HighlyVariableGenes_fit_transform, _M_HighlyVariableGenes_get_feature_names_out, _M_LabelEncoder_fit, _M_LabelEncoder_transform, _M_LabelEncoder_fit_transform, _M_LabelEncoder_inverse_transform, _M_LabelBinarizer_fit, _M_LabelBinarizer_transform, _M_LabelBinarizer_fit_transform, _M_LabelBinarizer_inverse_transform, _M_MultiLabelBinarizer_fit, _M_MultiLabelBinarizer_transform, _M_MultiLabelBinarizer_fit_transform, _M_MultiLabelBinarizer_inverse_transform, _M_Scrublet_fit, _M_Scrublet_fit_predict, _M_RandomStream_random, _M_RandomStream_uniform, _M_RandomStream_normal, _M_RandomStream_standard_normal, _M_RandomStream_exponential, _M_RandomStream_standard_exponential, _M_RandomStream_gamma, _M_RandomStream_standard_gamma, _M_RandomStream_integers, _M_RandomStream_permutation, _M_RandomStream_state_dict, _M_RandomStream_load_state_dict, _M_RandomStream_beta, _M_RandomStream_binomial, _M_RandomStream_poisson, _M_RandomStream_dirichlet, _M_RandomStream_multivariate_normal, _M_RandomStream_choice, _M_RandomStream_standard_t, _M_RandomStream_lognormal, _M_Sobol_random, _M_Sobol_random_base2, _M_Sobol_reset, _M_Sobol_fast_forward, _M_Halton_random, _M_Halton_reset, _M_Halton_fast_forward, _M_RANSACRegressor_fit, _M_RANSACRegressor_predict, _M_RANSACRegressor_score, _M_TheilSenRegressor_fit, _M_TheilSenRegressor_predict, _M_TheilSenRegressor_score, _M_StandardScaler_fit, _M_StandardScaler_transform, _M_StandardScaler_fit_transform, _M_StandardScaler_inverse_transform, _M_StandardScaler_partial_fit, _M_StandardScaler_get_feature_names_out, _M_MinMaxScaler_fit, _M_MinMaxScaler_transform, _M_MinMaxScaler_fit_transform, _M_MinMaxScaler_inverse_transform, _M_MinMaxScaler_partial_fit, _M_MinMaxScaler_get_feature_names_out, _M_VarianceThreshold_fit, _M_VarianceThreshold_transform, _M_VarianceThreshold_inverse_transform, _M_VarianceThreshold_fit_transform, _M_VarianceThreshold_get_support, _M_VarianceThreshold_get_feature_names_out, _M_SelectKBest_fit, _M_SelectKBest_transform, _M_SelectKBest_inverse_transform, _M_SelectKBest_fit_transform, _M_SelectKBest_get_support, _M_SelectKBest_get_feature_names_out, _M_SelectPercentile_fit, _M_SelectPercentile_transform, _M_SelectPercentile_inverse_transform, _M_SelectPercentile_fit_transform, _M_SelectPercentile_get_support, _M_SelectPercentile_get_feature_names_out, _M_SelectFpr_fit, _M_SelectFpr_transform, _M_SelectFpr_inverse_transform, _M_SelectFpr_fit_transform, _M_SelectFpr_get_support, _M_SelectFpr_get_feature_names_out, _M_SelectFdr_fit, _M_SelectFdr_transform, _M_SelectFdr_inverse_transform, _M_SelectFdr_fit_transform, _M_SelectFdr_get_support, _M_SelectFdr_get_feature_names_out, _M_SelectFwe_fit, _M_SelectFwe_transform, _M_SelectFwe_inverse_transform, _M_SelectFwe_fit_transform, _M_SelectFwe_get_support, _M_SelectFwe_get_feature_names_out, _M_GenericUnivariateSelect_fit, _M_GenericUnivariateSelect_transform, _M_GenericUnivariateSelect_inverse_transform, _M_GenericUnivariateSelect_fit_transform, _M_GenericUnivariateSelect_get_support, _M_GenericUnivariateSelect_get_feature_names_out, _M_CategoricalHMM_fit, _M_CategoricalHMM_score, _M_CategoricalHMM_score_samples, _M_CategoricalHMM_predict_proba, _M_CategoricalHMM_predict, _M_CategoricalHMM_decode, _M_GaussianHMM_fit, _M_GaussianHMM_score, _M_GaussianHMM_score_samples, _M_GaussianHMM_predict_proba, _M_GaussianHMM_predict, _M_GaussianHMM_decode, _M_ParticleFilter_filter, _M_LSTMRegressor_fit, _M_LSTMRegressor_partial_fit, _M_LSTMRegressor_predict, _M_LSTMRegressor_score, _M_LSTMRegressor_hidden_sequence, _M_LSTMRegressor_step, _M_LSTMRegressor_state_dict, _M_LSTMRegressor_load_state_dict, _M_LSTMClassifier_fit, _M_LSTMClassifier_partial_fit, _M_LSTMClassifier_predict, _M_LSTMClassifier_predict_proba, _M_LSTMClassifier_score, _M_LSTMClassifier_hidden_sequence, _M_LSTMClassifier_step, _M_LSTMClassifier_state_dict, _M_LSTMClassifier_load_state_dict, _M_GRURegressor_fit, _M_GRURegressor_partial_fit, _M_GRURegressor_predict, _M_GRURegressor_score, _M_GRURegressor_hidden_sequence, _M_GRURegressor_step, _M_GRURegressor_state_dict, _M_GRURegressor_load_state_dict, _M_GRUClassifier_fit, _M_GRUClassifier_partial_fit, _M_GRUClassifier_predict, _M_GRUClassifier_predict_proba, _M_GRUClassifier_score, _M_GRUClassifier_hidden_sequence, _M_GRUClassifier_step, _M_GRUClassifier_state_dict, _M_GRUClassifier_load_state_dict, _M_RNNRegressor_fit, _M_RNNRegressor_partial_fit, _M_RNNRegressor_predict, _M_RNNRegressor_score, _M_RNNRegressor_hidden_sequence, _M_RNNRegressor_step, _M_RNNRegressor_state_dict, _M_RNNRegressor_load_state_dict, _M_RNNClassifier_fit, _M_RNNClassifier_partial_fit, _M_RNNClassifier_predict, _M_RNNClassifier_predict_proba, _M_RNNClassifier_score, _M_RNNClassifier_hidden_sequence, _M_RNNClassifier_step, _M_RNNClassifier_state_dict, _M_RNNClassifier_load_state_dict, _M_SGDClassifier_fit, _M_SGDClassifier_sparsify, _M_SGDClassifier_densify, _M_SGDClassifier_partial_fit, _M_SGDClassifier_decision_function, _M_SGDClassifier_predict, _M_SGDClassifier_predict_proba, _M_SGDClassifier_predict_log_proba, _M_SGDClassifier_score, _M_SGDRegressor_fit, _M_SGDRegressor_sparsify, _M_SGDRegressor_densify, _M_SGDRegressor_partial_fit, _M_SGDRegressor_predict, _M_SGDRegressor_score, _M_Perceptron_fit, _M_Perceptron_sparsify, _M_Perceptron_densify, _M_Perceptron_partial_fit, _M_Perceptron_decision_function, _M_Perceptron_predict, _M_Perceptron_score, _M_PassiveAggressiveClassifier_fit, _M_PassiveAggressiveClassifier_sparsify, _M_PassiveAggressiveClassifier_densify, _M_PassiveAggressiveClassifier_partial_fit, _M_PassiveAggressiveClassifier_decision_function, _M_PassiveAggressiveClassifier_predict, _M_PassiveAggressiveClassifier_score, _M_PassiveAggressiveRegressor_fit, _M_PassiveAggressiveRegressor_sparsify, _M_PassiveAggressiveRegressor_densify, _M_PassiveAggressiveRegressor_partial_fit, _M_PassiveAggressiveRegressor_predict, _M_PassiveAggressiveRegressor_score, _M_SGDOneClassSVM_fit, _M_SGDOneClassSVM_sparsify, _M_SGDOneClassSVM_densify, _M_SGDOneClassSVM_partial_fit, _M_SGDOneClassSVM_fit_predict, _M_SGDOneClassSVM_decision_function, _M_SGDOneClassSVM_score_samples, _M_SGDOneClassSVM_predict, _M_Pelt_fit, _M_Pelt_predict, _M_Pelt_fit_predict, _M_WaveletPacket_fit, _M_WaveletPacket_get_level, _M_WaveletPacket___getitem__, _M_WaveletPacket_reconstruct, _M_WaveletPacket___setitem__, _M_SpectralClustering_fit, _M_SpectralClustering_fit_predict, _M_SpectralClustering_predict, _M_SpectralEmbedding_fit, _M_SpectralEmbedding_fit_transform, _M_DiffusionMap_fit, _M_DiffusionMap_fit_transform, _M_DiffusionMap_pseudotime, _M_KFold_split, _M_KFold_get_n_splits, _M_StratifiedKFold_split, _M_StratifiedKFold_get_n_splits, _M_GroupKFold_split, _M_GroupKFold_get_n_splits, _M_StratifiedGroupKFold_split, _M_StratifiedGroupKFold_get_n_splits, _M_TimeSeriesSplit_split, _M_TimeSeriesSplit_get_n_splits, _M_LeaveOneOut_split, _M_LeaveOneOut_get_n_splits, _M_LeavePOut_split, _M_LeavePOut_split_window, _M_LeavePOut_get_n_splits, _M_LeaveOneGroupOut_split, _M_LeaveOneGroupOut_get_n_splits, _M_LeavePGroupsOut_split, _M_LeavePGroupsOut_get_n_splits, _M_PredefinedSplit_split, _M_PredefinedSplit_get_n_splits, _M_ShuffleSplit_split, _M_ShuffleSplit_get_n_splits, _M_GroupShuffleSplit_split, _M_GroupShuffleSplit_get_n_splits, _M_StratifiedShuffleSplit_split, _M_StratifiedShuffleSplit_get_n_splits, _M_RepeatedKFold_split, _M_RepeatedKFold_get_n_splits, _M_RepeatedStratifiedKFold_split, _M_RepeatedStratifiedKFold_get_n_splits, _M_ParameterGrid___len__, _M_ParameterGrid___iter__, _M_ParameterGrid___getitem__, _M_ParameterSampler___len__, _M_ParameterSampler___iter__, _M_KalmanFilter_filter, _M_KalmanFilter_smooth, _M_KalmanFilter_loglikelihood, _M_KalmanFilter_filter_information, _M_KalmanFilter_filter_update, _M_ExtendedKalmanFilter_filter, _M_ExtendedKalmanFilter_loglikelihood, _M_UnscentedKalmanFilter_filter, _M_UnscentedKalmanFilter_loglikelihood, _M_UnobservedComponents_fit, _M_UnobservedComponents_predict, _M_UnobservedComponents_forecast, _M_KaplanMeierFitter_fit, _M_KaplanMeierFitter_fit_right_censoring, _M_KaplanMeierFitter_predict, _M_KaplanMeierFitter_survival_function_at_times, _M_KaplanMeierFitter_cumulative_density_at_times, _M_KaplanMeierFitter_percentile, _M_KaplanMeierFitter_at_risk_counts, _M_CoxPHFitter_fit, _M_CoxPHFitter_predict_partial_hazard, _M_CoxPHFitter_predict_log_partial_hazard, _M_CoxPHFitter_predict_cumulative_hazard, _M_CoxPHFitter_predict_survival_function, _M_CoxPHFitter_predict_median, _M_CoxPHFitter_predict_percentile, _M_CoxPHFitter_predict_expectation, _M_CoxPHFitter_log_likelihood_ratio_test, _M_CoxPHFitter_compute_residuals, _M_AalenJohansenFitter_fit, _M_AalenJohansenFitter_predict, _M_AalenJohansenFitter_cumulative_density_at_times, _M_FineGrayFitter_fit, _M_FineGrayFitter_predict_cumulative_incidence, _M_CauseSpecificCoxFitter_fit, _M_CauseSpecificCoxFitter_predict_cumulative_incidence, _M_WeibullAFTFitter_fit, _M_WeibullAFTFitter_predict_survival_function, _M_WeibullAFTFitter_predict_cumulative_hazard, _M_WeibullAFTFitter_predict_percentile, _M_WeibullAFTFitter_predict_median, _M_WeibullAFTFitter_predict_expectation, _M_ExponentialAFTFitter_fit, _M_ExponentialAFTFitter_predict_survival_function, _M_ExponentialAFTFitter_predict_cumulative_hazard, _M_ExponentialAFTFitter_predict_percentile, _M_ExponentialAFTFitter_predict_median, _M_ExponentialAFTFitter_predict_expectation, _M_LogNormalAFTFitter_fit, _M_LogNormalAFTFitter_predict_survival_function, _M_LogNormalAFTFitter_predict_cumulative_hazard, _M_LogNormalAFTFitter_predict_percentile, _M_LogNormalAFTFitter_predict_median, _M_LogNormalAFTFitter_predict_expectation, _M_LogLogisticAFTFitter_fit, _M_LogLogisticAFTFitter_predict_survival_function, _M_LogLogisticAFTFitter_predict_cumulative_hazard, _M_LogLogisticAFTFitter_predict_percentile, _M_LogLogisticAFTFitter_predict_median, _M_LogLogisticAFTFitter_predict_expectation, _M_RandomSurvivalForest_fit, _M_RandomSurvivalForest_predict, _M_RandomSurvivalForest_predict_cumulative_hazard_function, _M_RandomSurvivalForest_predict_survival_function, _M_DecisionTreeClassifier_fit, _M_DecisionTreeClassifier_cost_complexity_pruning_path, _M_DecisionTreeClassifier_predict, _M_DecisionTreeClassifier_predict_proba, _M_DecisionTreeClassifier_score, _M_DecisionTreeClassifier_apply, _M_DecisionTreeClassifier_decision_path, _M_DecisionTreeClassifier_predict_log_proba, _M_DecisionTreeClassifier_staged_predict, _M_DecisionTreeClassifier_predict_with_leaves, _M_DecisionTreeClassifier_get_depth, _M_DecisionTreeClassifier_get_n_leaves, _M_DecisionTreeRegressor_fit, _M_DecisionTreeRegressor_cost_complexity_pruning_path, _M_DecisionTreeRegressor_predict, _M_DecisionTreeRegressor_score, _M_DecisionTreeRegressor_apply, _M_DecisionTreeRegressor_decision_path, _M_DecisionTreeRegressor_staged_predict, _M_DecisionTreeRegressor_predict_with_leaves, _M_DecisionTreeRegressor_get_depth, _M_DecisionTreeRegressor_get_n_leaves, _M_RandomTreesEmbedding_fit, _M_RandomTreesEmbedding_transform, _M_RandomTreesEmbedding_fit_transform, _M_RandomTreesEmbedding_apply, _M_RandomTreesEmbedding_decision_path, _M_RandomTreesEmbedding_get_feature_names_out, _M_TSNE_fit, _M_TSNE_fit_transform, _M_TSNE_get_feature_names_out, _M_MiniBatchKMeans_fit, _M_MiniBatchKMeans_partial_fit, _M_MiniBatchKMeans_get_feature_names_out, _M_MiniBatchKMeans_fit_predict, _M_MiniBatchKMeans_fit_transform, _M_MiniBatchKMeans_predict, _M_MiniBatchKMeans_transform, _M_MiniBatchKMeans_score, _M_BisectingKMeans_fit, _M_BisectingKMeans_fit_predict, _M_BisectingKMeans_fit_transform, _M_BisectingKMeans_predict, _M_BisectingKMeans_transform, _M_BisectingKMeans_score, _M_BisectingKMeans_get_feature_names_out, _M_MeanShift_fit, _M_MeanShift_fit_predict, _M_MeanShift_predict, _M_OPTICS_fit, _M_OPTICS_fit_predict, _M_AffinityPropagation_fit, _M_AffinityPropagation_fit_predict, _M_AffinityPropagation_predict, _M_BayesianGaussianMixture_fit, _M_BayesianGaussianMixture_fit_predict, _M_BayesianGaussianMixture_predict, _M_BayesianGaussianMixture_predict_proba, _M_BayesianGaussianMixture_score_samples, _M_BayesianGaussianMixture_score, _M_BayesianGaussianMixture_sample, _M_Harmony_fit, _M_Harmony_fit_transform, _M_SelfOrganizingMap_fit, _M_SelfOrganizingMap_fit_predict, _M_SelfOrganizingMap_predict, _M_FlowSOM_fit, _M_FlowSOM_fit_predict, _M_FlowSOM_predict, _M_IncrementalPCA_fit, _M_IncrementalPCA_partial_fit, _M_IncrementalPCA_transform, _M_IncrementalPCA_fit_transform, _M_IncrementalPCA_inverse_transform, _M_IncrementalPCA_get_covariance, _M_IncrementalPCA_get_precision, _M_IncrementalPCA_get_feature_names_out, _M_NMF_fit, _M_NMF_fit_transform, _M_NMF_transform, _M_NMF_inverse_transform, _M_NMF_get_feature_names_out, _M_GaussianRandomProjection_fit, _M_GaussianRandomProjection_transform, _M_GaussianRandomProjection_fit_transform, _M_GaussianRandomProjection_inverse_transform, _M_GaussianRandomProjection_get_feature_names_out, _M_SparseRandomProjection_fit, _M_SparseRandomProjection_transform, _M_SparseRandomProjection_fit_transform, _M_SparseRandomProjection_inverse_transform, _M_SparseRandomProjection_get_feature_names_out, _M_FastICA_fit, _M_FastICA_fit_transform, _M_FastICA_transform, _M_FastICA_inverse_transform, _M_FastICA_get_feature_names_out, _M_FactorAnalysis_fit, _M_FactorAnalysis_fit_transform, _M_FactorAnalysis_transform, _M_FactorAnalysis_score_samples, _M_FactorAnalysis_score, _M_FactorAnalysis_get_covariance, _M_FactorAnalysis_get_precision, _M_FactorAnalysis_get_feature_names_out, _M_DictionaryLearning_fit, _M_DictionaryLearning_fit_transform, _M_DictionaryLearning_transform, _M_DictionaryLearning_inverse_transform, _M_DictionaryLearning_get_feature_names_out, _M_MiniBatchDictionaryLearning_fit, _M_MiniBatchDictionaryLearning_partial_fit, _M_MiniBatchDictionaryLearning_fit_transform, _M_MiniBatchDictionaryLearning_transform, _M_MiniBatchDictionaryLearning_inverse_transform, _M_MiniBatchDictionaryLearning_get_feature_names_out, _M_SparseCoder_fit, _M_SparseCoder_fit_transform, _M_SparseCoder_transform, _M_SparseCoder_inverse_transform, _M_SparseCoder_get_feature_names_out, _M_SparsePCA_fit, _M_SparsePCA_fit_transform, _M_SparsePCA_transform, _M_SparsePCA_inverse_transform, _M_SparsePCA_get_feature_names_out, _M_MiniBatchSparsePCA_fit, _M_MiniBatchSparsePCA_fit_transform, _M_MiniBatchSparsePCA_transform, _M_MiniBatchSparsePCA_inverse_transform, _M_MiniBatchSparsePCA_get_feature_names_out, _M_MinCovDet_fit, _M_MinCovDet_score, _M_MinCovDet_mahalanobis, _M_MinCovDet_get_precision, _M_MinCovDet_correct_covariance, _M_MinCovDet_reweight_covariance, _M_MinCovDet_error_norm, _M_EllipticEnvelope_fit, _M_EllipticEnvelope_predict, _M_EllipticEnvelope_fit_predict, _M_EllipticEnvelope_decision_function, _M_EllipticEnvelope_score_samples, _M_EllipticEnvelope_score, _M_EllipticEnvelope_mahalanobis, _M_EllipticEnvelope_get_precision, _M_EllipticEnvelope_correct_covariance, _M_EllipticEnvelope_reweight_covariance, _M_EllipticEnvelope_error_norm, _M_LatentDirichletAllocation_fit, _M_LatentDirichletAllocation_partial_fit, _M_LatentDirichletAllocation_transform, _M_LatentDirichletAllocation_fit_transform, _M_LatentDirichletAllocation_score, _M_LatentDirichletAllocation_perplexity, _M_LatentDirichletAllocation_get_feature_names_out, _M_Isomap_fit, _M_Isomap_fit_transform, _M_Isomap_transform, _M_Isomap_reconstruction_error, _M_Isomap_get_feature_names_out, _M_LocallyLinearEmbedding_fit, _M_LocallyLinearEmbedding_fit_transform, _M_LocallyLinearEmbedding_transform, _M_LocallyLinearEmbedding_get_feature_names_out, _M_MDS_fit, _M_MDS_fit_transform, _M_ClassicalMDS_fit, _M_ClassicalMDS_fit_transform, _M_AlternatingLeastSquares_fit, _M_AlternatingLeastSquares_recommend, _M_AlternatingLeastSquares_similar_items, _M_AlternatingLeastSquares_similar_users, _M_AlternatingLeastSquares_recalculate_user, _M_AlternatingLeastSquares_recalculate_item, _M_AlternatingLeastSquares_explain, _M_PoissonRegressor_fit, _M_PoissonRegressor_predict, _M_PoissonRegressor_score, _M_GammaRegressor_fit, _M_GammaRegressor_predict, _M_GammaRegressor_score, _M_TweedieRegressor_fit, _M_TweedieRegressor_predict, _M_TweedieRegressor_score, _M_HuberRegressor_fit, _M_HuberRegressor_predict, _M_HuberRegressor_score, _M_BayesianRidge_fit, _M_BayesianRidge_predict, _M_BayesianRidge_predict_std, _M_BayesianRidge_score, _M_ARDRegression_fit, _M_ARDRegression_predict, _M_ARDRegression_predict_std, _M_ARDRegression_score, _M_Lars_fit, _M_Lars_predict, _M_Lars_score, _M_LassoLars_fit, _M_LassoLars_predict, _M_LassoLars_score, _M_QuantileRegressor_fit, _M_QuantileRegressor_predict, _M_QuantileRegressor_score, _M_RidgeClassifier_fit, _M_RidgeClassifier_decision_function, _M_RidgeClassifier_predict, _M_RidgeClassifier_score, _M_RidgeCV_fit, _M_RidgeCV_predict, _M_RidgeCV_score, _M_LassoCV_fit, _M_LassoCV_predict, _M_LassoCV_score, _M_ElasticNetCV_fit, _M_ElasticNetCV_predict, _M_ElasticNetCV_score, _M_LogisticRegressionCV_fit, _M_LogisticRegressionCV_decision_function, _M_LogisticRegressionCV_predict, _M_LogisticRegressionCV_predict_proba, _M_LogisticRegressionCV_sparsify, _M_LogisticRegressionCV_densify, _M_LogisticRegressionCV_predict_log_proba, _M_LogisticRegressionCV_score, _M_IsotonicRegression_fit, _M_IsotonicRegression_predict, _M_IsotonicRegression_transform, _M_IsotonicRegression_get_feature_names_out, _M_IsotonicRegression_fit_transform, _M_IsotonicRegression_score, _M_LarsCV_fit, _M_LarsCV_predict, _M_LarsCV_score, _M_LassoLarsCV_fit, _M_LassoLarsCV_predict, _M_LassoLarsCV_score, _M_LassoLarsIC_fit, _M_LassoLarsIC_predict, _M_LassoLarsIC_score, _M_RidgeClassifierCV_fit, _M_RidgeClassifierCV_decision_function, _M_RidgeClassifierCV_predict, _M_RidgeClassifierCV_score, _M_NearestCentroid_fit, _M_NearestCentroid_predict, _M_NearestCentroid_decision_function, _M_NearestCentroid_predict_proba, _M_NearestCentroid_predict_log_proba, _M_NearestCentroid_score, _M_LocalOutlierFactor_fit, _M_LocalOutlierFactor_fit_predict, _M_LocalOutlierFactor_predict, _M_LocalOutlierFactor_decision_function, _M_LocalOutlierFactor_kneighbors, _M_LocalOutlierFactor_kneighbors_graph, _M_LocalOutlierFactor_score_samples, _M_OneClassSVM_fit, _M_OneClassSVM_fit_predict, _M_OneClassSVM_predict, _M_OneClassSVM_decision_function, _M_OneClassSVM_score_samples, _M_KernelPCA_fit, _M_KernelPCA_fit_transform, _M_KernelPCA_transform, _M_KernelPCA_inverse_transform, _M_KernelPCA_get_feature_names_out, _M_KernelCenterer_fit, _M_KernelCenterer_transform, _M_KernelCenterer_fit_transform, _M_KernelCenterer_get_feature_names_out, _M_PolynomialCountSketch_fit, _M_PolynomialCountSketch_fit_transform, _M_PolynomialCountSketch_transform, _M_PolynomialCountSketch_get_feature_names_out, _M_AdditiveChi2Sampler_fit, _M_AdditiveChi2Sampler_fit_transform, _M_AdditiveChi2Sampler_transform, _M_AdditiveChi2Sampler_get_feature_names_out, _M_SkewedChi2Sampler_fit, _M_SkewedChi2Sampler_fit_transform, _M_SkewedChi2Sampler_transform, _M_SkewedChi2Sampler_get_feature_names_out, _M_LabelPropagation_fit, _M_LabelPropagation_predict, _M_LabelPropagation_predict_proba, _M_LabelPropagation_score, _M_LabelSpreading_fit, _M_LabelSpreading_predict, _M_LabelSpreading_predict_proba, _M_LabelSpreading_score, _M_KNNImputer_fit, _M_KNNImputer_fit_transform, _M_KNNImputer_transform, _M_KNNImputer_get_feature_names_out, _M_SVGP_fit, _M_SVGP_predict, _M_SVGP_predict_f, _M_SVGP_predict_y, _M_SVGP_score, _M_SingleCellData_set, _M_SingleCellData_get, _M_SingleCellData_keys, _M_SingleCellData_describe, _M_RAdam_bind_params, _M_RAdam_step, _M_RAdam_zero_grad, _M_RAdam_state_dict, _M_RAdam_load_state_dict, _M_RAdam_param_groups, _M_RAdam_add_param_group, _M_RAdam_set_group_option, _M_RAdam_set_lr, _M_RAdam_set_t, _M_RAdam_step_functional, _M_RAdam_set_state, _M_RAdam_step_all_reduce, _M_RAdam_join, _M_RAdam_leave, _M_Adadelta_bind_params, _M_Adadelta_step, _M_Adadelta_zero_grad, _M_Adadelta_state_dict, _M_Adadelta_load_state_dict, _M_Adadelta_param_groups, _M_Adadelta_add_param_group, _M_Adadelta_set_group_option, _M_Adadelta_set_lr, _M_Adadelta_set_t, _M_Adadelta_step_functional, _M_Adadelta_set_state, _M_Adadelta_step_all_reduce, _M_Adadelta_join, _M_Adadelta_leave, _M_MultiStepLR_step, _M_MultiStepLR_get_last_lr, _M_MultiStepLR_get_lr, _M_MultiStepLR_state_dict, _M_MultiStepLR_load_state_dict, _M_CosineAnnealingLR_step, _M_CosineAnnealingLR_get_last_lr, _M_CosineAnnealingLR_get_lr, _M_CosineAnnealingLR_state_dict, _M_CosineAnnealingLR_load_state_dict, _M_CosineAnnealingWarmRestarts_step, _M_CosineAnnealingWarmRestarts_get_last_lr, _M_CosineAnnealingWarmRestarts_get_lr, _M_CosineAnnealingWarmRestarts_state_dict, _M_CosineAnnealingWarmRestarts_load_state_dict, _M_ReduceLROnPlateau_step, _M_ReduceLROnPlateau_get_last_lr, _M_ReduceLROnPlateau_state_dict, _M_ReduceLROnPlateau_load_state_dict, _M_LinearLR_step, _M_LinearLR_get_last_lr, _M_LinearLR_get_lr, _M_LinearLR_state_dict, _M_LinearLR_load_state_dict, _M_PolynomialLR_step, _M_PolynomialLR_get_last_lr, _M_PolynomialLR_get_lr, _M_PolynomialLR_state_dict, _M_PolynomialLR_load_state_dict, _M_CyclicLR_step, _M_CyclicLR_get_last_lr, _M_CyclicLR_get_lr, _M_CyclicLR_state_dict, _M_CyclicLR_load_state_dict, _M_ConstantLR_step, _M_ConstantLR_get_last_lr, _M_ConstantLR_get_lr, _M_ConstantLR_state_dict, _M_ConstantLR_load_state_dict, _M_SequentialLR_step, _M_SequentialLR_get_last_lr, _M_SequentialLR_state_dict, _M_SequentialLR_load_state_dict, _M_ChainedScheduler_step, _M_ChainedScheduler_get_last_lr, _M_ChainedScheduler_state_dict, _M_ChainedScheduler_load_state_dict, _M_CompoundKernel___call__, _M_CompoundKernel_diag, _M_CompoundKernel_hessian, _M_CompoundKernel_is_stationary, _M_CompoundKernel_clone_with_theta, _M_ExtraTreeClassifier_fit, _M_ExtraTreeClassifier_cost_complexity_pruning_path, _M_ExtraTreeClassifier_predict, _M_ExtraTreeClassifier_predict_proba, _M_ExtraTreeClassifier_score, _M_ExtraTreeClassifier_apply, _M_ExtraTreeClassifier_decision_path, _M_ExtraTreeClassifier_predict_log_proba, _M_ExtraTreeClassifier_staged_predict, _M_ExtraTreeClassifier_predict_with_leaves, _M_ExtraTreeClassifier_get_depth, _M_ExtraTreeClassifier_get_n_leaves, _M_ExtraTreeRegressor_fit, _M_ExtraTreeRegressor_cost_complexity_pruning_path, _M_ExtraTreeRegressor_predict, _M_ExtraTreeRegressor_score, _M_ExtraTreeRegressor_apply, _M_ExtraTreeRegressor_decision_path, _M_ExtraTreeRegressor_staged_predict, _M_ExtraTreeRegressor_predict_with_leaves, _M_ExtraTreeRegressor_get_depth, _M_ExtraTreeRegressor_get_n_leaves, _M_NuSVC_fit, _M_NuSVC_decision_function, _M_NuSVC_predict, _M_NuSVC_predict_proba, _M_NuSVC_predict_log_proba, _M_NuSVC_score, _M_NuSVR_fit, _M_NuSVR_predict, _M_NuSVR_score, _M_RationalQuadratic___call__, _M_RationalQuadratic_diag, _M_RationalQuadratic_hessian, _M_RationalQuadratic_is_stationary, _M_RationalQuadratic_clone_with_theta, _M_ExpSineSquared___call__, _M_ExpSineSquared_diag, _M_ExpSineSquared_hessian, _M_ExpSineSquared_is_stationary, _M_ExpSineSquared_clone_with_theta, _M_DotProduct___call__, _M_DotProduct_diag, _M_DotProduct_hessian, _M_DotProduct_is_stationary, _M_DotProduct_clone_with_theta, _M_PairwiseKernel___call__, _M_PairwiseKernel_diag, _M_PairwiseKernel_hessian, _M_PairwiseKernel_is_stationary, _M_PairwiseKernel_clone_with_theta, _M_Exponentiation___call__, _M_Exponentiation_diag, _M_Exponentiation_hessian, _M_Exponentiation_is_stationary, _M_Exponentiation_clone_with_theta, _M_GraphicalLasso_fit, _M_GraphicalLasso_score, _M_GraphicalLasso_mahalanobis, _M_GraphicalLasso_error_norm, _M_GraphicalLasso_get_precision, _M_GraphicalLassoCV_fit, _M_GraphicalLassoCV_score, _M_GraphicalLassoCV_mahalanobis, _M_GraphicalLassoCV_error_norm, _M_GraphicalLassoCV_get_precision, _M_FeatureAgglomeration_fit, _M_FeatureAgglomeration_fit_transform, _M_FeatureAgglomeration_transform, _M_FeatureAgglomeration_inverse_transform, _M_FeatureAgglomeration_get_feature_names_out, _M_Birch_fit, _M_Birch_partial_fit, _M_Birch_fit_predict, _M_Birch_fit_transform, _M_Birch_predict, _M_Birch_transform, _M_Birch_get_feature_names_out, _M_MiniBatchNMF_fit, _M_MiniBatchNMF_partial_fit, _M_MiniBatchNMF_fit_transform, _M_MiniBatchNMF_transform, _M_MiniBatchNMF_inverse_transform, _M_MiniBatchNMF_get_feature_names_out, _M_PLSSVD_fit, _M_PLSSVD_transform, _M_PLSSVD_fit_transform, _M_PLSSVD_get_feature_names_out, _M_NeighborhoodComponentsAnalysis_fit, _M_NeighborhoodComponentsAnalysis_transform, _M_NeighborhoodComponentsAnalysis_fit_transform, _M_NeighborhoodComponentsAnalysis_get_feature_names_out, _M_KDTree_fit, _M_KDTree_query, _M_KDTree_query_radius, _M_KDTree_two_point_correlation, _M_KDTree_kernel_density, _M_BallTree_fit, _M_BallTree_query, _M_BallTree_query_radius, _M_BallTree_two_point_correlation, _M_BallTree_kernel_density, _M_SpectralCoclustering_fit, _M_SpectralCoclustering_get_indices, _M_SpectralCoclustering_get_shape, _M_SpectralCoclustering_get_submatrix, _M_SpectralBiclustering_fit, _M_SpectralBiclustering_get_indices, _M_SpectralBiclustering_get_shape, _M_SpectralBiclustering_get_submatrix, _M_PatchExtractor_fit, _M_PatchExtractor_transform, _M_PatchExtractor_fit_transform, _M_KNeighborsTransformer_fit, _M_KNeighborsTransformer_transform, _M_KNeighborsTransformer_fit_transform, _M_KNeighborsTransformer_kneighbors, _M_KNeighborsTransformer_kneighbors_graph, _M_KNeighborsTransformer_get_feature_names_out, _M_RadiusNeighborsTransformer_fit, _M_RadiusNeighborsTransformer_transform, _M_RadiusNeighborsTransformer_fit_transform, _M_RadiusNeighborsTransformer_radius_neighbors, _M_RadiusNeighborsTransformer_radius_neighbors_graph, _M_RadiusNeighborsTransformer_get_feature_names_out, _M_DummyClassifier_fit, _M_DummyClassifier_predict, _M_DummyClassifier_predict_proba, _M_DummyClassifier_predict_log_proba, _M_DummyClassifier_score, _M_DummyRegressor_fit, _M_DummyRegressor_predict, _M_DummyRegressor_predict_std, _M_DummyRegressor_score, _M_BernoulliRBM_fit, _M_BernoulliRBM_partial_fit, _M_BernoulliRBM_fit_transform, _M_BernoulliRBM_transform, _M_BernoulliRBM_gibbs, _M_BernoulliRBM_score_samples, _M_BernoulliRBM_get_feature_names_out, _M_LatinHypercube_random, _M_LatinHypercube_reset, _M_LatinHypercube_fast_forward, _M_MultivariateNormalQMC_random, _M_MultinomialQMC_random, _M_PoissonDisk_random, _M_PoissonDisk_fill_space, _M_PoissonDisk_reset, _M_PoissonDisk_fast_forward, _M_TimeSeriesKMeans_fit, _M_TimeSeriesKMeans_predict, _M_TimeSeriesKMeans_transform, _M_TimeSeriesKMeans_fit_predict, _M_TimeSeriesKMeans_fit_transform, _M_KNeighborsTimeSeriesClassifier_fit, _M_KNeighborsTimeSeriesClassifier_predict, _M_KNeighborsTimeSeriesClassifier_predict_proba, _M_KNeighborsTimeSeriesClassifier_kneighbors, _M_KNeighborsTimeSeriesClassifier_score, _M_Rocket_fit, _M_Rocket_transform, _M_Rocket_fit_transform, _M_MiniRocket_fit, _M_MiniRocket_transform, _M_MiniRocket_fit_transform, _M_MultiRocket_fit, _M_MultiRocket_transform, _M_MultiRocket_fit_transform, _M_LearningShapelets_fit, _M_LearningShapelets_predict, _M_LearningShapelets_predict_proba, _M_LearningShapelets_score)
 #: {public submodule: the estimators it holds} (the import paths of origin/main's package:
 #: mojolearn.linear_model.Ridge)
 MODULES = {

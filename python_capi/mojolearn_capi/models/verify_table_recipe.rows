@@ -1,8 +1,8 @@
-MOJOLEARN-VERIFY-DATA 2 table recipe 531462851205813394 cd7e104a0e5b10ac9029cee912416de3f7e35c3f6f1592ac0ca6a904962e5fda
+MOJOLEARN-VERIFY-DATA 2 table recipe 1036404245125054809 425bf556acc72b3756fc21790b9a77bd77ce64beb7d223216133ac7978aed054
 unit 6
 recipe
-layout 10
-1571747343
+layout 9
+305599832
 lanes 2
 12
 reach 309
@@ -42,39 +42,39 @@ verification.recipe
 y
 pool 2715
 s75:{"generator": "regression", "args": {"rows": 16, "features": 2, "seed": 0}}s19:mojolearn.recipe.v1s10:regressions24:verification.check_models29:{verify_dir}/w985-abc.mlmodels64:0000000000000000000000000000000000000000000000000000000000000000s16:w985-abc.mlmodels81:"file_sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"s46:"integrity": "TAMPERED", "verdict": "TAMPERED"s10:"exit": 1}s9:estimators117:"ran": false, "estimator": "Ridge", "method": "rank", "form": "fitted-model", "reason": "Ridge has no method 'rank'"}s91:"ran": false, "estimator": "Ridge", "method": "predict", "form": "fitted-model", "reason": s78:"ran": true, "estimator": "Ridge", "method": "predict", "form": "fitted-model"s89:"verdict": {"verdict": "MATCH", "match": true, "outputs": 1, "elements": 1, "first": nulls8:fit_boths8:max_rowsh12:000080bf0000803f0000a040h12:000080c0000080400000c842s123:"ran": false, "estimator": "Ridge", "method": "predict", "form": "fit-both", "fit_rows": 2, "fit_rows_given": 3, "reason": s131:"ran": true, "estimator": "Ridge", "method": "predict", "form": "fit-both", "fit_rows": 2, "fit_rows_given": 3, "fitted_here": trues12:result_classs14:OptimizeResults178:"ran": false, "estimator": "OptimizeResult", "method": null, "form": "fitted-model", "reason": "OptimizeResult has none of predict, transform, forward; name the method to check"}s19:w1379-no-library.sos7:librarys32:{verify_dir}/w1379-no-library.sos10:fit_paramss13:{"epochs": 3}s9:transforms10:parameterss9:["coef_"]s30:{verify_dir}/w1379-recipe.jsons31:"file": "w1379-recipe.data.npz"s11:"epochs": 3s21:"method": "transform"s12:"on": "test"s13:"score": trues15:"digest": falses7:"coef_"s27:{verify_dir}/w1379-rows.npys17:inverse_transforms14:StandardScalers14:w1379-rows.npys280:934e554d5059010076007b276465736372273a20273c6634272c2027666f727472616e5f6f72646572273a2046616c73652c20277368617065273a2028332c2031292c207d202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020200a0000803f0000004000004040s25:"class": "StandardScaler"s60:"estimator": "StandardScaler", "method": "inverse_transform"s13:"elements": 3s10:"exit": 0}s10:"exit": 4}s35:holds a StandardScaler, not a Ridges25:w1379-no-model-library.sos38:{verify_dir}/w1379-no-model-library.sos19:verification.recipes247:{"format": "mojolearn.recipe.v1", "model": {"estimator": "Ridge", "params": {"alpha": 1.0}}, "seed": null, "fit": {}, "data": {"generator": "regression", "args": {"rows": 24, "features": 3, "test_rows": 6, "seed": 0}}, "outputs": {"digest": true}}s32:{verify_dir}/w1415-no-library.sos19:w1415-no-library.sos10:"exit": 4,s42:this installation has one device (the CPU)s10:"exit": 0,
-row 471
+row 429
 0
-i1571747343;s31:identity.w985.recipe-of-a-ridgei1;s0:i0;i0;i0;i59;s6:recipei14;s5:Ridgei1;s5:alphai2;i1;x4004000000000000.i15;s5:modeli0;i1;i0;i0;i7;s4:datai8;i3;t0;i32;s5:valuei45;s5:valuei46;i8;i47;i0;i48;d0;i49;t79;i50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;s5:Ridgei50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;s3:2.5i50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t102;i50;i-1;i51;i-1;i45;s5:valuei46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 397
+i305599832;s31:identity.w985.recipe-of-a-ridgei1;s0:i0;i0;i0;i59;s6:recipei14;s5:Ridgei1;s5:alphai2;i1;x4004000000000000.i15;s5:modeli0;i1;i0;i0;i7;s4:datai8;i3;t0;i32;s5:valuei45;s5:valuei46;i8;i47;i0;i48;d0;i49;t79;i50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;s5:Ridgei50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;s3:2.5i50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t102;i50;i-1;i51;i-1;i85;s5:valuei0;.
+row 355
 0
-i1571747343;s34:identity.w985.check-model-tamperedi1;s0:i0;i0;i0;i59;t116;i7;s4:pathi8;i3;t144;i7;s6:sha256i8;i3;t177;i32;s5:valuei38;t245;i39;s3:abci67;i0;i68;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t265;i50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t350;i50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t400;i50;i-1;i51;i-1;i45;s5:valuei46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 397
+i305599832;s34:identity.w985.check-model-tamperedi1;s0:i0;i0;i0;i59;t116;i7;s4:pathi8;i3;t144;i7;s6:sha256i8;i3;t177;i32;s5:valuei38;t245;i39;s3:abci67;i0;i68;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t265;i50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t350;i50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t400;i50;i-1;i51;i-1;i85;s5:valuei0;.
+row 355
 0
-i1571747343;s30:identity.w985a.check-no-methodi1;s0:i0;i0;i0;i59;s5:checki14;s5:Ridgei1;s5:alphai2;i1;d2;i4;i1;i5;s1:Xi0;i2;i2;i1;i1;i0;h8:000080bf0000803fi5;s1:yi0;i1;i2;i1;i0;h8:000080c000008040.i15;t414;i0;i1;i0;i0;i7;s6:methodi8;i3;s4:ranki11;s1:Xi0;i2;i1;i1;i1;i0;h4:00004040i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t426;i50;i-1;i51;i-1;i45;s5:valuei46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 512
+i305599832;s30:identity.w985a.check-no-methodi1;s0:i0;i0;i0;i59;s5:checki14;s5:Ridgei1;s5:alphai2;i1;d2;i4;i1;i5;s1:Xi0;i2;i2;i1;i1;i0;h8:000080bf0000803fi5;s1:yi0;i1;i2;i1;i0;h8:000080c000008040.i15;t414;i0;i1;i0;i0;i7;s6:methodi8;i3;s4:ranki11;s1:Xi0;i2;i1;i1;i1;i0;h4:00004040i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t426;i50;i-1;i51;i-1;i85;s5:valuei0;.
+row 470
 0
-i1571747343;s33:identity.w985a.check-both-columnsi1;s0:i0;i0;i0;i59;s5:checki14;s5:Ridgei1;s5:alphai2;i1;d2;i4;i1;i5;s1:Xi0;i2;i2;i1;i1;i0;h8:000080bf0000803fi5;s1:yi0;i1;i2;i1;i0;h8:000080c000008040.i15;t414;i0;i1;i0;i0;i32;s5:valuei11;s1:Xi0;i2;i1;i1;i1;i0;h4:00004040i45;s5:valuei46;i4104;i47;i0;i48;d0;i49;t548;i50;i-1;i51;i-1;i45;s5:valuei46;i8200;i47;i0;i48;d0;i49;t643;i50;i-1;i51;i-1;i45;s5:valuei46;i8200;i47;i0;i48;d0;i49;t725;i50;i-1;i51;i-1;i45;s5:valuei46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 515
+i305599832;s33:identity.w985a.check-both-columnsi1;s0:i0;i0;i0;i59;s5:checki14;s5:Ridgei1;s5:alphai2;i1;d2;i4;i1;i5;s1:Xi0;i2;i2;i1;i1;i0;h8:000080bf0000803fi5;s1:yi0;i1;i2;i1;i0;h8:000080c000008040.i15;t414;i0;i1;i0;i0;i32;s5:valuei11;s1:Xi0;i2;i1;i1;i1;i0;h4:00004040i45;s5:valuei46;i4104;i47;i0;i48;d0;i49;t548;i50;i-1;i51;i-1;i45;s5:valuei46;i8200;i47;i0;i48;d0;i49;t643;i50;i-1;i51;i-1;i45;s5:valuei46;i8200;i47;i0;i48;d0;i49;t725;i50;i-1;i51;i-1;i85;s5:valuei0;.
+row 473
 0
-i1571747343;s29:identity.w1379.check-fit-bothi1;s0:i0;i0;i0;i59;s5:checki14;s5:Ridgei1;s5:alphai2;i1;d2;.i15;t414;i0;i1;i0;i0;i7;t818;i8;i2;i1;i7;t829;i8;i0;i2;i32;s5:valuei11;s1:Xi0;i2;i1;i1;i1;i0;h4:00004040i11;s3:fiti0;i2;i3;i1;i1;i1;t840;i11;s3:fiti0;i1;i3;i1;i1;t868;i45;s5:valuei46;i4104;i47;i0;i48;d0;i49;t896;i50;i-1;i51;i-1;i45;s5:valuei46;i8200;i47;i0;i48;d0;i49;t1024;i50;i-1;i51;i-1;i45;s5:valuei46;i8200;i47;i0;i48;d0;i49;t725;i50;i-1;i51;i-1;i45;s5:valuei46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 267
+i305599832;s29:identity.w1379.check-fit-bothi1;s0:i0;i0;i0;i59;s5:checki14;s5:Ridgei1;s5:alphai2;i1;d2;.i15;t414;i0;i1;i0;i0;i7;t818;i8;i2;i1;i7;t829;i8;i0;i2;i32;s5:valuei11;s1:Xi0;i2;i1;i1;i1;i0;h4:00004040i11;s3:fiti0;i2;i3;i1;i1;i1;t840;i11;s3:fiti0;i1;i3;i1;i1;t868;i45;s5:valuei46;i4104;i47;i0;i48;d0;i49;t896;i50;i-1;i51;i-1;i45;s5:valuei46;i8200;i47;i0;i48;d0;i49;t1024;i50;i-1;i51;i-1;i45;s5:valuei46;i8200;i47;i0;i48;d0;i49;t725;i50;i-1;i51;i-1;i85;s5:valuei0;.
+row 225
 0
-i1571747343;s34:identity.w1379.check-result-objecti1;s0:i0;i0;i0;i59;s5:checki7;t414;i8;i4;i7;t1160;i8;i3;t1176;i11;s1:Xi0;i2;i1;i1;i1;i0;h4:00004040i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t1194;i50;i-1;i51;i-1;i45;s5:valuei46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 325
+i305599832;s34:identity.w1379.check-result-objecti1;s0:i0;i0;i0;i59;s5:checki7;t414;i8;i4;i7;t1160;i8;i3;t1176;i11;s1:Xi0;i2;i1;i1;i1;i0;h4:00004040i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t1194;i50;i-1;i51;i-1;i85;s5:valuei0;.
+row 324
 0
-i1571747343;s31:identity.w1379.check-no-libraryi1;s0:i0;i0;i0;i59;s5:checki62;t1377;i14;s5:Ridgei1;s5:alphai2;i1;d2;i4;i1;i5;s1:Xi0;i2;i2;i1;i1;i0;h8:000080bf0000803fi5;s1:yi0;i1;i2;i1;i0;h8:000080c000008040.i15;t414;i0;i1;i0;i0;i7;t1400;i8;i3;t1410;i11;s1:Xi0;i2;i1;i1;i1;i0;h4:00004040i38;t1377;i39;s3:abci67;i0;i68;i-1;.
-row 887
+i305599832;s31:identity.w1379.check-no-libraryi1;s0:i0;i0;i0;i59;s5:checki62;t1377;i14;s5:Ridgei1;s5:alphai2;i1;d2;i4;i1;i5;s1:Xi0;i2;i2;i1;i1;i0;h8:000080bf0000803fi5;s1:yi0;i1;i2;i1;i0;h8:000080c000008040.i15;t414;i0;i1;i0;i0;i7;t1400;i8;i3;t1410;i11;s1:Xi0;i2;i1;i1;i1;i0;h4:00004040i38;t1377;i39;s3:abci67;i0;i68;i-1;.
+row 845
 0
-i1571747343;s30:identity.w1379.recipe-settingsi1;s0:i0;i0;i0;i59;s6:recipei14;s5:Ridgei1;s5:alphai2;i1;x4004000000000000.i15;s5:modeli0;i1;i0;i0;i7;t1446;i8;i3;t1460;i7;s6:methodi8;i3;t1477;i7;s5:scorei8;i2;i1;i7;s6:digesti8;i2;i0;i7;t1489;i8;i3;t1503;i7;s4:pathi8;i3;t1515;i32;s5:valuei11;s1:Xi0;i2;i2;i1;i1;i0;h8:000080bf0000803fi11;s1:yi0;i1;i2;i1;i0;h8:000080c000008040i11;s6:X_testi0;i2;i1;i1;i1;i0;h4:00004040i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t1549;i50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t1584;i50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t1599;i50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t1624;i50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t1640;i50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t1657;i50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t1676;i50;i-1;i51;i-1;i45;s5:valuei46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 642
+i305599832;s30:identity.w1379.recipe-settingsi1;s0:i0;i0;i0;i59;s6:recipei14;s5:Ridgei1;s5:alphai2;i1;x4004000000000000.i15;s5:modeli0;i1;i0;i0;i7;t1446;i8;i3;t1460;i7;s6:methodi8;i3;t1477;i7;s5:scorei8;i2;i1;i7;s6:digesti8;i2;i0;i7;t1489;i8;i3;t1503;i7;s4:pathi8;i3;t1515;i32;s5:valuei11;s1:Xi0;i2;i2;i1;i1;i0;h8:000080bf0000803fi11;s1:yi0;i1;i2;i1;i0;h8:000080c000008040i11;s6:X_testi0;i2;i1;i1;i1;i0;h4:00004040i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t1549;i50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t1584;i50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t1599;i50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t1624;i50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t1640;i50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t1657;i50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t1676;i50;i-1;i51;i-1;i85;s5:valuei0;.
+row 600
 0
-i1571747343;s33:identity.w1379.check-model-methodi1;s0:i0;i0;i0;i59;t116;i14;s14:StandardScaleri4;i1;i5;s1:Xi0;i2;i2;i1;i1;i0;h8:000080bf0000803f.i33;s4:pathi34;i0;i7;s6:inputsi8;i3;t1686;i7;s6:methodi8;i3;t1717;i7;t414;i8;i3;t1738;i32;s5:valuei38;t1756;i39;t1774;i67;i1;i68;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t2059;i50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t2088;i50;i-1;i51;i-1;i45;s5:valuei46;i8200;i47;i0;i48;d0;i49;t2152;i50;i-1;i51;i-1;i45;s5:valuei46;i8200;i47;i0;i48;d0;i49;t2169;i50;i-1;i51;i-1;i45;s5:valuei46;i4104;i47;i0;i48;d0;i49;t2183;i50;i-1;i51;i-1;i45;s5:valuei46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 263
+i305599832;s33:identity.w1379.check-model-methodi1;s0:i0;i0;i0;i59;t116;i14;s14:StandardScaleri4;i1;i5;s1:Xi0;i2;i2;i1;i1;i0;h8:000080bf0000803f.i33;s4:pathi34;i0;i7;s6:inputsi8;i3;t1686;i7;s6:methodi8;i3;t1717;i7;t414;i8;i3;t1738;i32;s5:valuei38;t1756;i39;t1774;i67;i1;i68;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t2059;i50;i-1;i51;i-1;i45;s5:valuei46;i8;i47;i0;i48;d0;i49;t2088;i50;i-1;i51;i-1;i45;s5:valuei46;i8200;i47;i0;i48;d0;i49;t2152;i50;i-1;i51;i-1;i45;s5:valuei46;i8200;i47;i0;i48;d0;i49;t2169;i50;i-1;i51;i-1;i45;s5:valuei46;i4104;i47;i0;i48;d0;i49;t2183;i50;i-1;i51;i-1;i85;s5:valuei0;.
+row 262
 0
-i1571747343;s38:identity.w1379.check-model-other-classi1;s0:i0;i0;i0;i59;t116;i62;t2197;i14;s14:StandardScaleri4;i1;i5;s1:Xi0;i2;i2;i1;i1;i0;h8:000080bf0000803f.i33;s4:pathi34;i0;i7;s6:inputsi8;i3;t1686;i7;t414;i8;i3;s5:Ridgei38;t1756;i39;t1774;i67;i1;i68;i-1;.
-row 296
+i305599832;s38:identity.w1379.check-model-other-classi1;s0:i0;i0;i0;i59;t116;i62;t2197;i14;s14:StandardScaleri4;i1;i5;s1:Xi0;i2;i2;i1;i1;i0;h8:000080bf0000803f.i33;s4:pathi34;i0;i7;s6:inputsi8;i3;t1686;i7;t414;i8;i3;s5:Ridgei38;t1756;i39;t1774;i67;i1;i68;i-1;.
+row 295
 0
-i1571747343;s37:identity.w1379.check-model-no-libraryi1;s0:i0;i0;i0;i59;t116;i62;t2236;i14;s14:StandardScaleri4;i1;i5;s1:Xi0;i2;i2;i1;i1;i0;h8:000080bf0000803f.i33;s4:pathi34;i0;i7;s6:inputsi8;i3;t1686;i7;t1400;i8;i3;t2265;i38;t1756;i39;t1774;i67;i1;i68;i-1;i38;t2236;i39;s3:abci67;i0;i68;i-1;.
-row 413
+i305599832;s37:identity.w1379.check-model-no-libraryi1;s0:i0;i0;i0;i59;t116;i62;t2236;i14;s14:StandardScaleri4;i1;i5;s1:Xi0;i2;i2;i1;i1;i0;h8:000080bf0000803f.i33;s4:pathi34;i0;i7;s6:inputsi8;i3;t1686;i7;t1400;i8;i3;t2265;i38;t1756;i39;t1774;i67;i1;i68;i-1;i38;t2236;i39;s3:abci67;i0;i68;i-1;.
+row 371
 0
-i1571747343;s35:identity.w1415.recipe-of-no-libraryi1;s0:i0;i0;i0;i59;t2307;i7;s6:recipei8;i3;t2330;i7;t1400;i8;i3;t2582;i32;s5:valuei38;t2618;i39;s3:abci67;i0;i68;i-1;i45;s5:valuei46;i8200;i47;i0;i48;d0;i49;t2641;i50;i-1;i51;i-1;i45;s5:valuei46;i4104;i47;i0;i48;d0;i49;t2655;i50;i-1;i51;i-1;i45;s5:valuei46;i4104;i47;i0;i48;d0;i49;t2701;i50;i-1;i51;i-1;i45;s5:valuei46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+i305599832;s35:identity.w1415.recipe-of-no-libraryi1;s0:i0;i0;i0;i59;t2307;i7;s6:recipei8;i3;t2330;i7;t1400;i8;i3;t2582;i32;s5:valuei38;t2618;i39;s3:abci67;i0;i68;i-1;i45;s5:valuei46;i8200;i47;i0;i48;d0;i49;t2641;i50;i-1;i51;i-1;i45;s5:valuei46;i4104;i47;i0;i48;d0;i49;t2655;i50;i-1;i51;i-1;i45;s5:valuei46;i4104;i47;i0;i48;d0;i49;t2701;i50;i-1;i51;i-1;i85;s5:valuei0;.

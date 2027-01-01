@@ -1,5 +1,5 @@
 classdef Mamba3State < mojolearn.Model
-%MAMBA3STATE  Recurrent state of a Mamba3Block, owned by the caller.
+%MAMBA3STATE  Recurrent state of a Mamba3Block, owned by the caller. Its arrays are held on the host; a decode session keeps its own copy on the device.
 %
 %   m = mojolearn.Mamba3State(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

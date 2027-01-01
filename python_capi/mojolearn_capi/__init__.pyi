@@ -1536,11 +1536,20 @@ class _ARIMA_predict_interval(tuple[NDArray, NDArray, NDArray]):
     lower: NDArray
     upper: NDArray
 
+class _AlternatingLeastSquares_explain(tuple[NDArray, NDArray, NDArray]):
+    total_score: NDArray
+    ids: NDArray
+    contributions: NDArray
+
 class _AlternatingLeastSquares_recommend(tuple[NDArray, NDArray]):
     ids: NDArray
     scores: NDArray
 
 class _AlternatingLeastSquares_similar_items(tuple[NDArray, NDArray]):
+    ids: NDArray
+    scores: NDArray
+
+class _AlternatingLeastSquares_similar_users(tuple[NDArray, NDArray]):
     ids: NDArray
     scores: NDArray
 
@@ -1894,6 +1903,14 @@ class AlternatingLeastSquares(_SavedEstimator):
         """The best `N` items for user `userid`, ranked by the dot product of the user's and the items' factors, highest first, skipping items the user already has in `user_items` when `filter_already_liked_items` is true, and never the ids in `filter_items`."""
     def similar_items(self, itemid: Int | ArrayLike, N: Int = ..., *, filter_items: ArrayLike | Sequence[Any] | tuple[Any, ...] | None = ...) -> _AlternatingLeastSquares_similar_items:
         """The `N` items most similar to item `itemid` by cosine similarity of their factors, most similar first, never the ids in `filter_items`."""
+    def similar_users(self, userid: Int | ArrayLike, N: Int = ..., filter_users: ArrayLike | Sequence[Any] | tuple[Any, ...] | None = ...) -> _AlternatingLeastSquares_similar_users:
+        """The `N` users most similar to user `userid` by cosine similarity of their factors, most similar first, never the ids in `filter_users`."""
+    def recalculate_user(self, userid: Int | ArrayLike, user_items: ArrayLike) -> NDArray:
+        """A user's factors made from the fitted items' and the user's interactions, by the exact least squares of half a sweep with the fit's weights and regularization: for a user who came after the fit, or whose interactions changed."""
+    def recalculate_item(self, itemid: Int | ArrayLike, item_users: ArrayLike) -> NDArray:
+        """An item's factors made from the fitted users' and the item's interactions, recalculate_user with the sides exchanged: item_users has a row an item and a column a user of the fit."""
+    def explain(self, userid: Int, user_items: ArrayLike, itemid: Int, user_weights: None = ..., N: Int = ...) -> _AlternatingLeastSquares_explain:
+        """Why item `itemid` has its score for user `userid`: the score, of the user's factors as recalculate_user makes them, is a sum over the items the user has, and this answers the sum and its N largest terms."""
     feature_names_in_: NDArray
     """Names of the features seen during fit (a DataFrame's string column names)."""
     def model_sha256(self) -> str:
@@ -3161,7 +3178,7 @@ class GRURegressor(_SavedEstimator):
     """Number of input features."""
 
 class GraphIR(_Estimator):
-    """The graph of a model file read by mojolearn.importers.onnx.read: its opset, inputs, outputs, nodes and initializers."""
+    """The graph of a model file read by mojolearn.importers.onnx.read: its opset, inputs, outputs, nodes and initializers, held on the host."""
 
     def __init__(self) -> None: ...
     def data_bytes(self, buffer: Int, start: Int, stop: Int) -> NDArray:

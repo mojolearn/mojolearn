@@ -1,5 +1,5 @@
 classdef Program < mojolearn.Model
-%PROGRAM  A captured graph of a Session's operations: run it on new inputs in one call with the same output bits as the operations called one by one, train it in one call, save it.
+%PROGRAM  A captured graph of a Session's operations: run it on new inputs in one call with the same output bits as the operations called one by one, train it in one call, save it. Arrays given to `run` are read on the host, one copy each to the device, and its outputs come back; what it computes between them stays on the device.
 %
 %   m = mojolearn.Program(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

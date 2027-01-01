@@ -5,18 +5,24 @@ and its derivative in y0 and in args, integrated together. ONE call of solve_ivp
 optimize/stepper_answer.mojo) over the program of both (optimize/sensitivity_program.mojo): every step's error is the error of all N values, so the
 derivative is controlled as the solution is.
 
-THE REQUEST is solve_ivp's, without its jac and its adjoint: int 71 is which numbers the derivative is in (0 y0 and args, 1 y0, 2 args).
+THE REQUEST is solve_ivp's, without its jac and its adjoint: int 71 is which numbers the derivative is in (0 y0 and args, 1 y0, 2 args, 3 t0).
 THE ANSWER: solve_ivp's fields, the (N, m) states cut into `y` (n, m), its first rows, and `dy` (n, K, m), the rest: both lie in order, two copies.
 With events the integration finds them in z's first n values, and optimize/sensitivity_events.mojo makes their fields.
 
-A CALL THAT WAS LENT AN ARRAY reads it where it lies and leaves y and dy there: y0 is copied before [I | 0], which goes up with the program.
+MANY INITIAL STATES, (B, n) with t_eval: solve_ivp's own batch, each state with steps of its own, over rows [y0_b | S(t0)] of N values. The answer has the
+states' axis in front.
+
+A CALL THAT WAS LENT AN ARRAY reads it where it lies and leaves y and dy there: the rows' starts are laid by one launch from y0 and S(t0), which goes up
+with the program (`sensitivity_start_kernel`).
 
 CARE: once a call. State: none. Unsafe memory operations: none but the family's typed views of lent addresses."""
+from std.math import ceildiv
 from autograd.program_literals import ProgramLiterals
 from core.device_lent import LentAnswers, device_view, lent_home
 from core.fn_f5_shared import (
     F5FloatPtr, F5IntPtr, f5_addr, f5_count, f5_field, f5_floats, f5_ints, f5_mint, f5_shape_text, f5_singles,
 )
+from core.launch_words import launch_tid
 from core.member_dtypes import MEMBER_F32
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
@@ -29,12 +35,11 @@ from optimize.fn_shared import opt_objective_record, opt_shape
 from optimize.ivp_fn_entry import IVP_LENT_ARGS, IVP_LENT_Y0, ivp_lent_bits, ivp_plan_of
 from optimize.ivp_lent import IvpHeld
 from optimize.lent_parts import I_DTYPE
+from optimize.linalg_body import PF
 from optimize.lsoda_table import LsodaOptions
-from optimize.sensitivity_events import event_answers
+from optimize.sensitivity_events import event_answers, plan_at_rows
 from optimize.sensitivity_program import event_record, event_slopes_record, event_values, sensitivity_record
 from optimize.stepper_answer import stepper_answer
-from usermodel.arith import ufp
-from usermodel.eval import um_outputs, um_scratch_words
 from usermodel.lower import UmRecord, um_plan_header
 from usermodel.words import UH_D, UH_OUTN
 
@@ -48,6 +53,33 @@ comptime _I_FUN = 72
 comptime _I_EVENTS = 73
 comptime _ADDRESSES = 18
 comptime _INTS = 86
+comptime _TPB = 64
+
+
+def sensitivity_start_kernel(y0: PF, tail: PF, dst: PF, n: Int64, rest: Int64, own_tail: Int64, words: Int64):
+    """The states' rows [y0_b | tail_b], n and `rest` numbers each, a thread a number; `own_tail` 0: one tail for every state."""
+    var e = launch_tid()
+    if e >= Int(words):
+        return
+    var b = e // (Int(n) + Int(rest))
+    var i = e - b * (Int(n) + Int(rest))
+    if i < Int(n):
+        dst[unsafe_offset=e] = y0[unsafe_offset=b * Int(n) + i]
+    else:
+        dst[unsafe_offset=e] = tail[unsafe_offset=(b * Int(rest) if own_tail != 0 else 0) + i - Int(n)]
+
+
+def sensitivity_cut_kernel(src: PF, y: PF, dy: PF, first: Int64, behind: Int64, words: Int64):
+    """The states' blocks [y_b | dy_b], `first` and `behind` numbers each, parted, a thread a number."""
+    var e = launch_tid()
+    if e >= Int(words):
+        return
+    var b = e // (Int(first) + Int(behind))
+    var i = e - b * (Int(first) + Int(behind))
+    if i < Int(first):
+        y[unsafe_offset=b * Int(first) + i] = src[unsafe_offset=e]
+    else:
+        dy[unsafe_offset=b * Int(behind) + i - Int(first)] = src[unsafe_offset=e]
 
 
 def sensitivity_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
@@ -56,12 +88,16 @@ def sensitivity_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescri
     if a[unsafe_offset=0] == 0 or a[unsafe_offset=1] == 0:
         raise Error("TypeError: " + where + ": t_span and y0 are required")
     var y_shape = opt_shape(q, 0)
-    if len(y_shape) != 1 or y_shape[0] < 1:
-        raise Error("ValueError: " + where + ": y0 is one initial state, (n,); got shape " + f5_shape_text(y_shape))
+    var is_batch = len(y_shape) == 2
+    if (len(y_shape) != 1 and not is_batch) or f5_count(y_shape) < 1:
+        raise Error("ValueError: " + where + ": y0 is one initial state, (n,), or a batch of them, (B, n); got shape " + f5_shape_text(y_shape))
+    if is_batch and a[unsafe_offset=2] == 0:
+        raise Error("ValueError: " + where + ": a batch of initial states is answered at times they share: give t_eval")
     if q[unsafe_offset=_I_FUN] == 0:
         raise Error("TypeError: " + where + ": no function: give fun, a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of t "
                     + "and y that answers dy/dt")
-    var n = y_shape[0]
+    var states = y_shape[0] if is_batch else 1
+    var n = y_shape[len(y_shape) - 1]
     var numbers = f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0
     var wrt = q[unsafe_offset=_I_WRT]
     if wrt == 2 and numbers == 0:
@@ -86,38 +122,45 @@ def sensitivity_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescri
         ne = event_values(events, n, numbers, where)
         event_slopes = event_slopes_record(record, events, n, numbers, of_y0, of_args, where, of_t0).lowered(List[Int](), rounded)
         own_events = GivenProgram(q[unsafe_offset=_I_EVENTS], event_record(events, n, columns).lowered(List[Int](), rounded))
-    # the start, [y0 | I | 0]
+    # S(t0) by rows, [I | 0], the same for every state; the derivative in t0 starts at each state's own
     var lent = ivp_lent_bits(q, I_DTYPE, I_DTYPE + 3)
     var y0_there = lent & IVP_LENT_Y0 != 0
-    var start = List[Float32](length=wide, fill=Float32(0))
+    var rest = wide - n
+    var tail = List[Float32](length=(states if of_t0 else 1) * rest, fill=Float32(0))
     if of_y0:
         for i in range(n):  # admission: the identity
-            start[n + i * columns + i] = Float32(1)
-    if not y0_there:
-        for i in range(n):  # admission: y0
-            start[i] = f5_singles(a[unsafe_offset=0])[unsafe_offset=i]
+            tail[i * columns + i] = Float32(1)
     if of_t0:
-        # the derivative in t0 starts at -f(t0, y0): a solution that starts a moment later lacks that moment's step
-        var rate = _rate_at_start(record, a, n, numbers, lent, where)
-        for i in range(n):  # admission: the start of the last column
-            start[n + i * columns + columns - 1] = Float32(0) - rate[i]
+        # the derivative in t0 starts at -f(t0, y0): a solution that starts a moment later lacks that moment's step (one column: a number a value)
+        var rate = _rates_at_start(record, a, states, n, numbers, lent, where)
+        for e in range(states * n):  # admission: the starts of the one column
+            tail[e] = Float32(0) - rate[e]
+    var start = List[Float32]()
+    if not y0_there:
+        start.reserve(states * wide)
+        var given = f5_singles(a[unsafe_offset=0])
+        for b in range(states):  # admission: the states' rows
+            for i in range(n):  # admission: y0
+                start.append(given[unsafe_offset=b * n + i])
+            for e in range(rest):  # admission: S(t0)
+                start.append(tail[(b * rest if of_t0 else 0) + e])
     var held = IvpHeld(lent != 0)
     var start_at = Int(start.unsafe_ptr())
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         if y0_there:
             var ctx = _opt_ctx()
-            var sent = _up(ctx, start_at, wide)
-            start_at = held.made.room(wide)
-            var whole = device_view[DType.float32](ctx, start_at, wide)
-            ctx.enqueue_copy(dst_buf=whole, src_buf=sent)
-            var head = device_view[DType.float32](ctx, start_at, n)
-            var given = device_view[DType.float32](ctx, a[unsafe_offset=0], n)
-            ctx.enqueue_copy(dst_buf=head, src_buf=given)
+            var sent = _up(ctx, Int(tail.unsafe_ptr()), len(tail))
+            start_at = held.made.room(states * wide)
+            var whole = device_view[DType.float32](ctx, start_at, states * wide)
+            var given = device_view[DType.float32](ctx, a[unsafe_offset=0], states * n)
+            ctx.enqueue_function[sensitivity_start_kernel](
+                given.unsafe_ptr(), sent.unsafe_ptr(), whole.unsafe_ptr(), Int64(n), Int64(rest), Int64(1 if of_t0 else 0), Int64(states * wide),
+                grid_dim=(ceildiv(states * wide, _TPB), 1, 1), block_dim=(_TPB, 1, 1))
             ctx.synchronize()
             _ = sent^  # read to the wait
             _ = whole^
-            _ = head^
             _ = given^
+    _ = len(tail)
     # solve_ivp's request, of the longer state
     var addresses = List[Int](capacity=_ADDRESSES)
     for k in range(_ADDRESSES):  # small-loop(the request's addresses)
@@ -126,7 +169,7 @@ def sensitivity_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescri
     var ints = List[Int](capacity=_INTS)
     for k in range(_INTS):  # small-loop(the request's integers)
         ints.append(q[unsafe_offset=k])
-    ints[8] = wide
+    ints[8 + len(y_shape) - 1] = wide  # (the last extent of y0)
     ints[74] = 0
     ints[75] = 0
     var notices = List[String]()
@@ -137,55 +180,48 @@ def sensitivity_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescri
     _ = len(start)  # (read through their addresses by the integration)
     _ = len(addresses)
     _ = len(ints)
-    _cut(fields, n, columns)
+    if is_batch:
+        _cut_batch(fields, states, n, columns, f5_count(opt_shape(q, 2)))
+    else:
+        _cut(fields, n, columns)
     if ne > 0:
-        event_answers(fields, event_slopes, ne, n, columns, a[unsafe_offset=3], numbers, lent & IVP_LENT_ARGS != 0)
+        event_answers(fields, event_slopes, ne, states, is_batch, n, columns, a[unsafe_offset=3], numbers, lent & IVP_LENT_ARGS != 0)
     if len(notices) > 0:
         result_notices_append(fields, notices, List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_USER))
     f5_mint(fields^, result)
 
 
-def _rate_at_start(record: UmRecord, a: F5IntPtr, n: Int, numbers: Int, lent: Int, where: String) raises -> List[Float32]:
-    """f(t0, y0, args), n values, by one evaluation of fun's program on the host (lane w1419): what the derivative in t0 starts at, less its sign. Of
-    a y0 or args that was lent on a device the numbers come home for it, once, counted (core/device_lent.mojo `lent_home`). Once a call that asks
+def _rates_at_start(record: UmRecord, a: F5IntPtr, states: Int, n: Int, numbers: Int, lent: Int, where: String) raises -> List[Float32]:
+    """f(t0, y0_b, args), n values a state, evaluated where the column runs (optimize/sensitivity_events.mojo `plan_at_rows`): what the derivative in t0
+    starts at, less its sign. A y0 that was lent on a device comes home for it, once, counted (core/device_lent.mojo `lent_home`). Once a call that asks
     wrt='t0'; no other call reaches it."""
     var rounded = ProgramLiterals()
     var plan = record.lowered(List[Int](), rounded)
-    var x = List[Float32](capacity=1 + n + numbers)
-    x.append(Float32(f5_floats(a[unsafe_offset=1])[unsafe_offset=0]))
-    if lent & IVP_LENT_Y0 != 0:
-        var home = lent_home[DType.float32](a[unsafe_offset=0], n)
-        for i in range(n):  # admission: y0
-            x.append(home[i])
-    else:
-        for i in range(n):  # admission: y0
-            x.append(f5_singles(a[unsafe_offset=0])[unsafe_offset=i])
-    if numbers > 0 and lent & IVP_LENT_ARGS != 0:
-        var given = lent_home[DType.float32](a[unsafe_offset=3], numbers)
-        for i in range(numbers):  # admission: args
-            x.append(given[i])
-    else:
-        for i in range(numbers):  # admission: args
-            x.append(f5_singles(a[unsafe_offset=3])[unsafe_offset=i])
-    if um_plan_header(plan, UH_D) != len(x) or um_plan_header(plan, UH_OUTN) != n:
+    if um_plan_header(plan, UH_D) != 1 + n + numbers or um_plan_header(plan, UH_OUTN) != n:
         raise Error("ValueError: " + where + ": the program of fun takes t, y and args and answers the " + String(n) + " values of dy/dt; it takes or "
                     + "answers other counts")
-    var p = ufp(Int(plan.unsafe_ptr()))
-    var scratch = List[Float32](length=um_scratch_words(p), fill=Float32(0))
-    var rate = List[Float32](length=n, fill=Float32(0))
-    um_outputs(p, ufp(Int(scratch.unsafe_ptr())), ufp(Int(x.unsafe_ptr())), ufp(Int(rate.unsafe_ptr())))
-    _ = len(plan)  # read through their addresses above
-    _ = len(scratch)
-    _ = len(x)
-    return rate^
+    var t0 = Float32(f5_floats(a[unsafe_offset=1])[unsafe_offset=0])
+    var home = lent_home[DType.float32](a[unsafe_offset=0], states * n) if lent & IVP_LENT_Y0 != 0 else List[Float32]()
+    var rows = List[Float32](capacity=states * (1 + n))
+    for b in range(states):  # admission: a row a state
+        rows.append(t0)
+        for i in range(n):  # admission: y0
+            rows.append(home[b * n + i] if len(home) > 0 else f5_singles(a[unsafe_offset=0])[unsafe_offset=b * n + i])
+    return plan_at_rows(plan, rows, 1 + n, a[unsafe_offset=3], numbers, lent & IVP_LENT_ARGS != 0)
+
+
+def _taken(mut fields: List[ResultArray], mut at: Int) raises -> ResultArray:
+    """The states' field, taken out of `fields`, where it stood in `at`."""
+    at = 0
+    while fields[at].name != "y":  # small-loop(the answer's fields)
+        at += 1
+    return fields.pop(at)
 
 
 def _cut(mut fields: List[ResultArray], n: Int, columns: Int) raises:
     """The states' field (N, m) as `y` and `dy` in its place (module note)."""
     var at = 0
-    while fields[at].name != "y":  # small-loop(the answer's fields)
-        at += 1
-    var states = fields.pop(at)
+    var states = _taken(fields, at)
     var m = max(states.cols, 0)  # (no time was reached: no column)
     var y_shape: List[Int] = [n, m]
     var dy_shape: List[Int] = [n, columns, m]
@@ -209,15 +245,52 @@ def _cut(mut fields: List[ResultArray], n: Int, columns: Int) raises:
             made.give_into(fields)
             result_field_free(states)
             return
+    _parted_home(fields, at, states, y_shape, dy_shape, 1, n * m, n * columns * m)
+
+
+def _cut_batch(mut fields: List[ResultArray], count: Int, n: Int, columns: Int, m: Int) raises:
+    """The states' field (B, N, m) as `y`, (B, n, m), and `dy`, (B, n, K, m), in its place."""
+    var at = 0
+    var states = _taken(fields, at)
+    var y_shape: List[Int] = [count, n, m]
+    var dy_shape: List[Int] = [count, n, columns, m]
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if states.on_device():
+            var words = count * n * (1 + columns) * m
+            var ctx = _opt_ctx()
+            var made = LentAnswers(True)
+            var y_at = made.make(String("y"), MEMBER_F32, y_shape, 4 * count * n * m, at)
+            var dy_at = made.make(String("dy"), MEMBER_F32, dy_shape, 4 * count * n * columns * m, at)
+            var whole = device_view[DType.float32](ctx, states.device_word(0), words)
+            var y = device_view[DType.float32](ctx, y_at, count * n * m)
+            var dy = device_view[DType.float32](ctx, dy_at, count * n * columns * m)
+            ctx.enqueue_function[sensitivity_cut_kernel](
+                whole.unsafe_ptr(), y.unsafe_ptr(), dy.unsafe_ptr(), Int64(n * m), Int64(n * columns * m), Int64(words),
+                grid_dim=(ceildiv(words, _TPB), 1, 1), block_dim=(_TPB, 1, 1))
+            ctx.synchronize()
+            _ = whole^  # views, to the wait
+            _ = y^
+            _ = dy^
+            made.give_into(fields)
+            result_field_free(states)
+            return
+    _parted_home(fields, at, states, y_shape, dy_shape, count, n * m, n * columns * m)
+
+
+def _parted_home(mut fields: List[ResultArray], at: Int, states: ResultArray, y_shape: List[Int], dy_shape: List[Int], count: Int, first: Int,
+                 behind: Int) raises:
+    """Of `count` blocks of `first` and `behind` numbers the fields `y` and `dy`, where the states' field is the host's."""
     var y = f5_field(String("y"), MEMBER_F32, y_shape, False)
     var dy = f5_field(String("dy"), MEMBER_F32, dy_shape, False)
     var source = f5_singles(f5_addr(states))
     var y_to = f5_singles(f5_addr(y))
     var dy_to = f5_singles(f5_addr(dy))
-    for k in range(n * m):  # PACK: the states
-        y_to[unsafe_offset=k] = source[unsafe_offset=k]
-    for k in range(n * columns * m):  # PACK: their derivatives
-        dy_to[unsafe_offset=k] = source[unsafe_offset=n * m + k]
+    for b in range(count):  # PACK: a state
+        var block = b * (first + behind)
+        for k in range(first):  # PACK: its values
+            y_to[unsafe_offset=b * first + k] = source[unsafe_offset=block + k]
+        for k in range(behind):  # PACK: their derivatives
+            dy_to[unsafe_offset=b * behind + k] = source[unsafe_offset=block + first + k]
     _ = len(states.data)  # read through its address above
     fields.insert(at, dy^)
     fields.insert(at, y^)

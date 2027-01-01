@@ -100,30 +100,37 @@ def _mean(mut p: RuleProgram, a: Int, m: Int) raises -> Int:
 
 
 def projection_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) raises -> Bool:
-    """PCA.transform through its fit (module note); False: none for these settings. The node's inputs: the state, X, then the
-    fit's X."""
+    """PCA.transform, or (x < 0) PCA.components_, through the fit (module note); False: none for these settings. The node's inputs:
+    the state, X, then the fit's X."""
     var first = len(call.in_shapes) - 1
-    if x < 0 or first != 2 or call.in_ids[first] or call.in_shapes[first].ndim != 2:
+    if first != (2 if x >= 0 else 1) or call.in_ids[first] or call.in_shapes[first].ndim != 2:
         return False
-    if call.truth("whiten", False) or call.out_shape.ndim != 2:
+    if x >= 0 and call.truth("whiten", False) or call.out_shape.ndim != 2:
         return False
     var solver = call.text("svd_solver", String("auto"))
     if solver == "randomized" or solver == "arpack":
         return False
-    var d = call.in_shapes[x].d[1]
+    var d = call.in_shapes[first].d[1]
     var m = call.in_shapes[first].d[0]
-    var c = call.out_shape.d[1]
-    var v = member_keep(r, call, state, String("components_"), [c, d])
+    var c = call.out_shape.d[1] if x >= 0 else call.out_shape.d[0]
+    if x < 0 and call.out_shape.d[1] != d:
+        return False
+    var v = member_keep(r, call, state, String("components_"), [c, d]) if x >= 0 else r.keep_answer()
     var data = r.keep_input(first)
-    var asked = r.keep_input(x)
+    var asked = -1
+    if x >= 0:
+        asked = r.keep_input(x)
     var g = r.gradient()
+    var own = -1
     ref p = r.backward
     var middle = _mean(p, data, m)
     var points = p.sub(data, middle)
-    var query = p.sub(asked, middle)
-    var own = p.matmul(g, v)
-    var g_turned = p.transpose(g)
-    var dv = p.matmul(g_turned, query)
+    var dv = g  # the gradient of V, (c, d)
+    if x >= 0:
+        var query = p.sub(asked, middle)
+        own = p.matmul(g, v)
+        var g_turned = p.transpose(g)
+        dv = p.matmul(g_turned, query)
     var points_turned = p.transpose(points)
     var s = p.matmul(points_turned, points)
     var values = p.call(String("linalg.eigh"), [s], rule_mark(String("a"), 0), [d])
@@ -149,13 +156,15 @@ def projection_fit_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) ra
     var ds_turned = p.transpose(ds)
     var both = p.add(ds, ds_turned)
     var d_points = p.matmul(points, both)
-    var mean = _mean(p, d_points, m)
-    var total = p.sum(g, [0])
-    var moved = p.matmul(total, v)
-    var share = p.scale(moved, Float32(1) / Float32(m))
-    var shift = p.add(mean, share)
+    var shift = _mean(p, d_points, m)
+    if x >= 0:
+        var total = p.sum(g, [0])
+        var moved = p.matmul(total, v)
+        var share = p.scale(moved, Float32(1) / Float32(m))
+        shift = p.add(shift, share)
     var back = p.sub(d_points, shift)
-    r.give(x, own)
+    if x >= 0:
+        r.give(x, own)
     r.give(first, back)
     ref q = r.guard
     var q_middle = _mean(q, first, m)

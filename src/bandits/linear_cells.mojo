@@ -455,7 +455,8 @@ def bd_shared_row(w: BW, rest: BW, j: Int) -> D64:
 def bd_linear_back[FORM: Int](i: Int, a: QuadArgs, w: BW, own: BW):
     """BC_LINEAR_BACK. Of the gradients at i0 in round i's K numbers of BC_LINEAR those in its context, to i1 + i d, and in its arms' features, to
     i2 + i K s. FORM 3: of an arm without features of its own the gradients at i0 are in its mean and those at i3 in alpha |w|, the two numbers of a
-    Thompson sampler's law (bandits/thompson_cells.mojo). With e = alpha q / s of a bound and alpha e0 of a draw, m = V0' e, and c = alpha / s of a bound and alpha e_a / |w| of a draw: a number's
+    Thompson sampler's law (bandits/thompson_cells.mojo). FORM 4: of arms that share draws those at i0 in its mean and, at i3, BC_CHANCE_HELD_BACK's s + 2 numbers
+    an arm. With e = alpha q / s of a bound and alpha e0 of a draw, m = V0' e, and c = alpha / s of a bound and alpha e_a / |w| of a draw: a number's
     slope in z is beta + m, and in x theta + V_a' (c w - C_a m). Where s or |w| is 0 its part is 0. `own`: 2 d + 2 s words."""
     var k = fw(w, F_K)
     var d = fw(w, F_D)
@@ -474,16 +475,21 @@ def bd_linear_back[FORM: Int](i: Int, a: QuadArgs, w: BW, own: BW):
         var to_z = w.unsafe_offset(a.i2 + (i * k + arm) * s)
         var theta = w.unsafe_offset(fw(w, F_AT) + arm * d)
         comptime if FORM == 3:
-            bd_width_slopes[1, False](w, i, arm, white, rest, back, into, back)
+            bd_width_slopes[1, False](w, i, arm, white, rest, back, into, back, back)
+        elif FORM == 4:
+            bd_width_slopes[4, False](w, i, arm, white, rest, back, into, back, w.unsafe_offset(a.i3 + (i * k + arm) * (s + 2) + 1))
         elif FORM != 0:
-            bd_width_slopes[FORM, False](w, i, arm, white, rest, back, into, back)
+            bd_width_slopes[FORM, False](w, i, arm, white, rest, back, into, back, back)
         else:
             for j in range(s):  # the arm's own features
                 back[unsafe_offset=j] = D64_ZERO
         var inverse = inverses.unsafe_offset(arm * d * d)
         for p in range(d):
             var slope = theta[unsafe_offset=p]
-            comptime if FORM == 3:
+            comptime if FORM == 4:
+                for q in range(p, d):  # V_a's column: the gradients are in `into` already
+                    to_x[unsafe_offset=p] = dfma(inverse[unsafe_offset=q * d + p], into[unsafe_offset=q], to_x[unsafe_offset=p])
+            elif FORM == 3:
                 var turned = D64_ZERO
                 for q in range(p, d):  # V_a's column
                     turned = dfma(inverse[unsafe_offset=q * d + p], into[unsafe_offset=q], turned)
@@ -493,13 +499,17 @@ def bd_linear_back[FORM: Int](i: Int, a: QuadArgs, w: BW, own: BW):
                     slope = dfma(inverse[unsafe_offset=q * d + p], into[unsafe_offset=q], slope)
             to_x[unsafe_offset=p] = dfma(g, slope, to_x[unsafe_offset=p])
         for j in range(s):
-            to_z[unsafe_offset=j] = dmul(g, dadd(beta[unsafe_offset=j], back[unsafe_offset=j]))
+            comptime if FORM == 4:
+                to_z[unsafe_offset=j] = dfma(g, beta[unsafe_offset=j], back[unsafe_offset=j])
+            else:
+                to_z[unsafe_offset=j] = dmul(g, dadd(beta[unsafe_offset=j], back[unsafe_offset=j]))
 
 
 @always_inline
-def bd_width_slopes[FORM: Int, KEEPS: Bool](w: BW, i: Int, arm: Int, white: BW, rest: BW, back: BW, into: BW, bent: BW):
+def bd_width_slopes[FORM: Int, KEEPS: Bool](w: BW, i: Int, arm: Int, white: BW, rest: BW, back: BW, into: BW, bent: BW, told: BW):
     """Of a bound's or a draw's width (BC_LINEAR's FORM 1 or 2) of the arm in round i, with the letters of BC_LINEAR_BACK: w to `white`, v to `rest`,
-    m = V0' e to `back`, c w - C_a m to `into`, and (KEEPS) e to `bent`."""
+    m = V0' e to `back`, c w - C_a m to `into`, and (KEEPS) e to `bent`. FORM 4: of the sum of |w| and of q, each times alpha and a number of `told`, 1 + s of
+    them (what BC_CHANCE_HELD_BACK answers); no other form reads it."""
     var k = fw(w, F_K)
     var d = fw(w, F_D)
     var s = fw(w, F_S)
@@ -513,6 +523,8 @@ def bd_width_slopes[FORM: Int, KEEPS: Bool](w: BW, i: Int, arm: Int, white: BW, 
             var q = bd_shared_row(w, rest, j)
             square = dfma(q, q, square)
         c = ddiv(alpha, dsqrt(square)) if dgt(square, D64_ZERO) else D64_ZERO
+    elif FORM == 4:
+        c = ddiv(dmul(alpha, told[unsafe_offset=0]), dsqrt(square)) if dgt(square, D64_ZERO) else D64_ZERO
     else:
         var place = UInt64((fw(w, F_ROUND) + i) * (s + k) + s + arm)
         c = ddiv(dmul(alpha, bd_normal(w, place)), dsqrt(square)) if dgt(square, D64_ZERO) else D64_ZERO
@@ -520,6 +532,8 @@ def bd_width_slopes[FORM: Int, KEEPS: Bool](w: BW, i: Int, arm: Int, white: BW, 
         var e: D64
         comptime if FORM == 1:
             e = dmul(c, bd_shared_row(w, rest, j))
+        elif FORM == 4:
+            e = dmul(alpha, told[unsafe_offset=1 + j])
         else:
             e = dmul(alpha, bd_normal(w, UInt64((fw(w, F_ROUND) + i) * (s + k) + j)))
         comptime if KEEPS:

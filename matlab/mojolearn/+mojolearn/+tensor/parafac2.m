@@ -7,10 +7,10 @@ function varargout = parafac2(varargin)
 %     rank: The number of components R (int, required).
 %     n_iter_max: The most sweeps, at least 1 (int, default 2000).
 %     init: How the first factors are made: 'random', numbers of random_state's stream; 'svd', ones for A, the identity for B and for C the leading right singular vectors of the slices one above the other (str, default "random").
-%     svd: 'truncated_svd' only: the leading singular vectors are linalg.svd's (str, default "truncated_svd").
+%     svd: How init='svd' finds the vectors of C: 'truncated_svd', 'symeig_svd' or 'randomized_svd', as in parafac. The projections are linalg.svd's whatever it says (str, default "truncated_svd").
 %     normalize_factors: True: every column of a factor has length 1 and the sizes are in the weights. False: the weights are ones and every factor has an equal share of each component's size (bool, default false).
 %     tol: The iteration ends when the relative error of two sweeps differs by less. It is looked at every 8 sweeps by the CP fits and every 4 by the Tucker ones (float, default 1e-08).
-%     nn_modes: None only (None, default null).
+%     nn_modes: The modes whose factor is nowhere negative: 0, which is A, and 2, which is C, each found by nonnegative least squares. B, mode 1, cannot be: the projections decide its signs. None: no mode (list|tuple|None, default null).
 %     random_state: The seed of the random numbers, the same numbers on the CPU and on every GPU; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
 %     verbose: Accepted for TensorLy's callers: nothing is printed, whatever it says (int|bool, default 0).
 %     return_errors: Also answer the relative error |tensor - model| / |tensor| after every sweep (bool, default false).

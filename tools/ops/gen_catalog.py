@@ -32,7 +32,10 @@ WHAT IS WRITTEN (UTF-8; a tab between columns; no header line but where it is sa
   shards/<domain>.jsonl an operation a line, in the index's order: the whole answer of `describe` (`entry_of`). In a row of its lists
                         (a parameter, a return, an attribute) a member that nothing states is left out. WHAT A CALL MUST SATISFY is
                         data too: a value's range (`number_range`), an array's rank and types, the axes that must have one length
-                        (`dimensions_of`), an answer's extents, and by argument what its derivative is (`gradient_rows`)
+                        (`dimensions_of`), an answer's extents, and by argument what its derivative is (`gradient_rows`). "transfers": what
+                        crosses between host and device in one call, a word (zero_copy, counted, host, no_array, uncounted:
+                        capability_facts.py TRANSFERS), of a counted one also to_device, from_device, test and some_calls_make_none;
+                        arguments: the copies that giving an optional argument as a tensor makes
   facets.tsv            bit, name, meaning (FACETS): a reader finds a facet by its name here, so a new one needs no change of it
   recipes.tsv           with a header line; a line per recipe and language: name, title, keywords, path (of the file, under the
                         catalog), language, operations (the paths it uses, a space between)
@@ -123,6 +126,16 @@ SHAPE_WORDS = (
     ("reduce", "rule", "Without the axes dim, every one where dim is None; an axis of 1 in their place under keepdim."),
     ("reduce_all", "rule", "The arrays, with axes of 1 in front until they have one count, without the axes dim (axis), every one where that is None; "
      "what is left broadcasts, and an axis of 1 stands in their place under keepdims."),
+    ("paired", "rule", "As reduce_all, of samples paired value by value: they broadcast on the axes that go too, and where axis is None they hold "
+     "one count of numbers."),
+    ("paired_or_one", "rule", "As paired, and where axis is None one of them may also hold a single number."),
+    ("matched", "rule", "As reduce_all, of samples paired value by value: along the axes that go they have one length, and a length of 1 does not "
+     "stretch there; with every axis gone they hold one count of numbers."),
+    ("one_shape", "rule", "As reduce_all, of samples that have one shape (with every axis gone, one count of numbers)."),
+    ("but_along", "rule", "As reduce_all, of samples that have one shape but for their lengths along the axes that go."),
+    ("lead", "rule", "The axes that '...' stands for in the arrays' shapes, broadcast: of [...,k] those before the last, of [...] every one."),
+    ("derivatives", "rule", "An axis of diff_n + 1, the value and its derivatives, and behind it the arrays' shapes broadcast."),
+    ("drawn", "rule", "size, which the arrays' shapes broadcast to; without size their broadcast, its leading axes of 1 dropped."),
     ("reduce_one", "rule", "Without the axis dim, an axis of 1 in its place under keepdim; of an array of one axis, one axis of 1."),
     ("alike", "rule", "The first array's shape, which every other must have."),
     ("items", "rule", "Each array holds one number or as many as the largest: the shape of the first that holds as many, (1,) where all are numbers."),
@@ -173,13 +186,52 @@ SHAPE_WORDS = (
     ("resize", "operator", "resize:l:a:n is size, or l * scale_factor rounded down."),
     ("multiple", "operator", "multiple:x:g is x, which g must divide."),
     ("*", "form", "[*c] is an array of c numbers in any shape; [*m,d] has d on its last axis and m in all on those before it."),
+    # an EXPRESSION, a rule that is no word, or an argument's `must`: src/catalog/shape_expression.mojo reads it, `read_expression` holds it
+    ("x[1:]", "expression", "A shape worked out as Python works it out, from the arguments' names: an array's stands for its shape, a tuple (None where "
+     "it is left out), cut and joined as tuples are; call.axis is what the call gives axis, or its default; any other name is that axis's length "
+     "in the shapes, and unknown what the values or a program decide. An argument's must is a truth: where it does not hold, the operation refuses the argument."),
+    ("len()", "function", "How many axes, arrays of a list, items or letters; 1 of one number."),
+    ("count()", "function", "How many numbers an array of that shape holds."),
+    ("min()", "function", "The least of the numbers, or of a tuple's."),
+    ("max()", "function", "The largest of the numbers, or of a tuple's."),
+    ("broadcast()", "function", "The shape that the shapes broadcast to, as NumPy; one that is None is left out, and a list of arrays is every one of them."),
+    ("broadcasts()", "function", "Whether the shapes broadcast."),
+    ("stretches()", "function", "Whether the first shape broadcasts to the second as it is."),
+    ("without()", "function", "without(x, axis, keep): x without that axis, or the axes of a list, every one where axis is None; where keep is true an "
+     "axis of 1 in their place; of a list of arrays each one's, padded in front with axes of 1 to the most axes."),
+    ("along()", "function", "along(x, axis, n): x with that axis n long, or the axes of a list, each as long as n or as its own number of n; "
+     "(n,) where axis is None."),
+    ("placed()", "function", "placed(x, axis, y): x with the axes y in the place of that axis."),
+    ("root()", "function", "The whole part of a whole number's square root."),
+    ("single()", "function", "Whether an argument is one number, and no list of them."),
+    ("listed()", "function", "A number or a list of them as a tuple, as a size is given; empty of None."),
+    ("squeezed()", "function", "x without its axes of 1."),
+    ("joined()", "function", "joined(x, axis): the arrays of a list one behind another along axis; they agree on every other."),
+    ("sum()", "function", "The sum of a tuple's numbers."),
+    ("items()", "function", "Each shape holds one number or as many as the largest: the shape of the first that holds as many; one that is None is left out."),
+    ("each()", "function", "each(x, a, b): every axis of x times a, and b added; a and b are numbers, or tuples with one for each axis."),
+    ("axes()", "function", "axes(x, k): axis k of each array of a list, as a tuple."),
+    ("chained()", "function", "The shapes of a list's arrays, one behind the other."),
+    ("inserted()", "function", "inserted(x, k, y): x with the axes y put in before its axis k, -1 behind the last."),
+    ("entries()", "function", "How many arrays a list has; of one array its rows, and 1 of one without rows."),
+    ("points()", "function", "points(x, d): the shape of the points of d coordinates in x: what the d arrays of a list broadcast to, an array without its "
+     "last axis of d, or, with d 1, an array as it is unless that axis is 1 long."),
 )
 RULES = tuple(word for word, kind, _ in SHAPE_WORDS if kind == "rule")
+#: the functions of an expression, each with the counts of values it takes
+FUNCTIONS = {"len": (1,), "count": (1,), "min": range(1, 9), "max": range(1, 9), "broadcast": range(1, 17), "broadcasts": range(1, 17),
+             "stretches": (2,), "without": (2, 3), "along": (3,), "placed": (3,), "squeezed": (1,), "joined": (2,), "sum": (1,),
+             "items": range(1, 17), "each": (3,), "axes": (2,), "chained": (1,), "inserted": (3,), "entries": (1,), "single": (1,), "listed": (1,), "root": (1,),
+             "points": (2,)}
 #: the table of what an entry's own code decides (`read_call_facts`), and what a line of it may state: of an array's form one of the first;
 #: "undecided": why no form can be stated, in words (an answer as long as the data makes it)
 CALL_TABLE = "src/core/schema/call_facts.tsv"
 FORM_FACTS = ("shape", "shape_of", "rule", "undecided")
+#: of an argument alone, beside its form: a truth of the call that the operation refuses it without, an expression
+TRUTH = "must"
 RANGE_FACTS = ("minimum", "exclusive_minimum", "maximum", "exclusive_maximum")
+#: the name of a line that speaks of every answer of the function that no line names
+EVERY_ANSWER = "->*"
 #: THE BUDGET, in bytes: the index is read whole at the first question of a process; the whole catalog, compressed, is what a package
 #: gains. Past either, nothing is written: what an entry holds is cut, or the budget is raised here with its reason. Measured 2026-12-31 over
 #: 4,949 operations: the index 1,249,106 and the catalog 1,958,589 compressed (14,914,276 as it lies), 396 an operation
@@ -303,12 +355,51 @@ def number_of(text):
     return int(text) if re.fullmatch(r"-?\d+", text) else float(text)
 
 
+#: the parts of Python that an expression is made of (src/catalog/shape_expression.mojo reads no other)
+EXPRESSION_NODES = (ast.Expression, ast.IfExp, ast.BoolOp, ast.And, ast.Or, ast.UnaryOp, ast.Not, ast.USub, ast.BinOp, ast.Add, ast.Sub, ast.Mult,
+                    ast.FloorDiv, ast.Mod, ast.Pow, ast.Compare, ast.Eq, ast.NotEq, ast.Lt, ast.LtE, ast.Gt, ast.GtE, ast.Is, ast.IsNot, ast.Call,
+                    ast.Subscript, ast.Slice, ast.Attribute, ast.Name, ast.Constant, ast.List, ast.Load)
+
+
+def read_expression(text):
+    """({the names it reads: arrays and symbols}, {the arguments it reads as call.x}) of an expression; None for what is none: another part of
+    Python, a function that there is not, or one of another count of values."""
+    try:
+        tree = ast.parse(text, mode="eval")
+    except SyntaxError:
+        return None
+    names, called, functions = set(), set(), set()
+    for node in ast.walk(tree):
+        if not isinstance(node, EXPRESSION_NODES):
+            return None
+        if isinstance(node, ast.Call):
+            if not isinstance(node.func, ast.Name) or node.keywords or len(node.args) not in FUNCTIONS.get(node.func.id, ()):
+                return None
+            functions.add(node.func)
+        elif isinstance(node, ast.Attribute):
+            if not isinstance(node.value, ast.Name) or node.value.id != "call":
+                return None
+            called.add(node.attr)
+        elif isinstance(node, ast.Compare):
+            # (one comparison, "a < b"; "is" asks for None alone)
+            none = isinstance(node.comparators[0], ast.Constant) and node.comparators[0].value is None
+            if len(node.ops) != 1 or isinstance(node.ops[0], (ast.Is, ast.IsNot)) != none:
+                return None
+        elif isinstance(node, ast.Slice) and node.step is not None or isinstance(node, ast.Constant) and isinstance(node.value, float):
+            return None
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and node not in functions and node.id != "call":
+            names.add(node.id)
+    return names, called
+
+
 def read_call_facts(path):
     """[(a path or a pattern, a name, a fact, its value, the file, its words)] of CALL_TABLE, in its order."""
     out = []
     for number, (where, name, fact, value, file, words) in table_lines(path, 6):
-        if fact not in FORM_FACTS + RANGE_FACTS or (fact in ("shape_of", "rule") and not name.startswith("->")) or (
-                fact in RANGE_FACTS and name.startswith("->")) or (fact == "rule" and value not in RULES):
+        if fact not in FORM_FACTS + RANGE_FACTS + (TRUTH,) or (fact == "rule") > name.startswith("->") or (
+                fact in RANGE_FACTS + (TRUTH,) and name.startswith("->")) or (fact == "rule" and value not in RULES and not (
+                    re.search(r"[\[( .]", value) and read_expression(value))) or (fact == TRUTH and not read_expression(value)):
             raise CatalogError("%s:%d: %s of %s is no fact this table states" % (path.name, number, fact, name))
         if fact == "shape" and not shape_forms(value):
             raise CatalogError("%s:%d: a shape is its axes in brackets, \"[m,n]\"" % (path.name, number))
@@ -520,19 +611,47 @@ def lane_backwards(lane):
     return sorted({path for path, _ in lane_gradients(lane)} & {path for path, _, _ in rows} - crossed)
 
 
+def lanes_in(path):
+    return [lane for lane in json.loads(path.read_text()).get("lanes") or [] if isinstance(lane, dict)]
+
+
+def said_by(lanes):
+    """What `lanes_read` answers, of the tests themselves."""
+    gradients, moved, backs, keys = [], [], [], {}
+    for lane in lanes:
+        name, rows = lane.get("lane", ""), lane_transfers(lane)
+        gradients += lane_gradients(lane)
+        moved += [(*row, name) for row in rows if row[0] != WHOLE]
+        backs += [(p, name) for p in lane_backwards(lane)]
+        if rows:
+            keys[name] = capability_facts.test_key(lane)
+    return gradients, moved, backs, keys
+
+
 def lanes_read(path):
     """([(path, argument)], [(path, uploads, downloads, the test)], [(a path whose backward is counted, the test)], {a test that states
     copies: the key of its text}) of one file of verify tests."""
-    gradients, moved, backs, keys = [], [], [], {}
-    for lane in json.loads(path.read_text()).get("lanes") or []:
-        if isinstance(lane, dict):
-            name, rows = lane.get("lane", ""), lane_transfers(lane)
-            gradients += lane_gradients(lane)
-            moved += [(*row, name) for row in rows if row[0] != WHOLE]
-            backs += [(p, name) for p in lane_backwards(lane)]
-            if rows:
-                keys[name] = capability_facts.test_key(lane)
-    return gradients, moved, backs, keys
+    return said_by(lanes_in(path))
+
+
+def layers_said(lanes):
+    """[(a layer's class, the test)] of the verify tests whose report states no copy of a model that holds the layer. (Apart from `lanes_read`,
+    which gen_residency_tests.py reads for what a person's test counts: it would write no test of such a layer.)"""
+    out = []
+    for lane in lanes:
+        rows = lane_transfers(lane)
+        if any(path.startswith("Sequential") for path, _, _ in rows) and not any(up or down for _, up, down in rows):
+            calls = [{v.get("key"): v.get("text") for v in c.get("values") or []} for c in lane.get("calls") or []
+                     if isinstance(c, dict) and c.get("method") == "function" and "on" not in c]
+            out += [(name, lane.get("lane", "")) for name in
+                    capability_facts.layers_within([(c.get("function"), c.get("arguments") or "") for c in calls])]
+    return out
+
+
+def lanes_and_layers(path):
+    """(`lanes_read`, `layers_said`) of one file, read once."""
+    lanes = lanes_in(path)
+    return said_by(lanes), layers_said(lanes)
 
 
 # ---- the facts and the facets
@@ -547,9 +666,16 @@ class Facts:
     resident_on = ()
     #: what its arguments hold and what it answers, in the words of `takes_words` and `answers_words`
     takes = gives = frozenset()
+    #: the copies that the verify tests state of its calls, and those of an optional argument that the host reads (`Source.transfers`)
+    counts = ((), ())
 
     def __init__(self, **given):
         self.__dict__.update(given)
+
+    @property
+    def transfers(self):
+        """What crosses between host and device in one call (capability_facts.py TRANSFERS)."""
+        return capability_facts.transfers_of(self.residency[0], *self.counts)
 
 
 FIT_METHODS = ("fit", "fit_transform", "fit_predict", "partial_fit")
@@ -631,6 +757,11 @@ FACETS = (
     (31, "answers_array", "It answers an array of numbers.", lambda x: "array" in x.gives),
     (32, "answers_integers", "An array it answers holds whole numbers: labels, ids, positions, counts.", lambda x: "integers" in x.gives),
     (33, "answers_object", "It answers an object with methods of its own, which later calls take.", lambda x: "object" in x.gives),
+    # WHAT CROSSES (`Facts.transfers`): an operation that copies is never `fits_on_device` or `residency_written`
+    (34, "counted_copies", "A call of it copies between host and device, and a verify test states how often: transfers says it.",
+     lambda x: x.transfers["word"] == capability_facts.COUNTED),
+    (35, "host_operation", "It runs on the host, or the host reads its arrays; no verify test counts a copy. residency_why says it.",
+     lambda x: x.transfers["word"] == capability_facts.HOST),
 )
 
 
@@ -676,6 +807,7 @@ class Source:
         self.read_lanes()
         self.read_schema_words()
         self.call_facts = read_call_facts(self.repo / CALL_TABLE)
+        self.class_facts = [line for line in self.call_facts if "()" in line[0]]
         self.session = read_session_operations(self.repo / SESSION_TABLE)
         self.read_recipes()
         self.held = self.classes_held()
@@ -726,7 +858,10 @@ class Source:
             self.passed = capability_facts.read_passed(self.repo / capability_facts.PASSED)
         except capability_facts.TableError as why:
             raise CatalogError(str(why)) from why
-        for gradients, moved, backs, keys in fork_map.fork_map(lanes_read, files):
+        # (a layer runs inside the model that holds it: what a test states of the model's calls is stated of the layer's forward)
+        forward = {e["name"] for e in self.estimators if any(m["name"] == "forward" for m in e["methods"])}
+        for (gradients, moved, backs, keys), layers in fork_map.fork_map(lanes_and_layers, files):
+            moved = moved + [(name + ".forward", 0, 0, test) for name, test in layers if name in forward]
             self.keys.update(keys)
             for path, test in backs:
                 self.backs.setdefault(path, set()).add(test)
@@ -814,7 +949,14 @@ class Source:
             # (one end is one fact, whichever of the two states it: an inclusive bound beside an exclusive one would be two)
             ends = {k.replace("exclusive_", "") for k in held}
             ranges[name] = {**{k: v for k, v in ranges.get(name, {}).items() if k.replace("exclusive_", "") not in ends}, **held}
-        return ranges, {name: {k: v for k, v in held.items() if k in FORM_FACTS} for name, held in told.items()}
+        return ranges, {name: {k: v for k, v in held.items() if k in FORM_FACTS + (TRUTH,)} for name, held in told.items()}
+
+    def forms_of_class(self, path):
+        """`facts_of_call`'s forms of a class's constructor ("nn.Conv2d()", or a named one, "embedding.Embedding.from_pretrained()") or method
+        ("nn.Conv2d().forward"): the lines of CALL_TABLE whose
+        path has the parentheses, so that no pattern of a module's functions fits a class."""
+        told = call_facts_of(self.class_facts, path)
+        return {name: {k: v for k, v in held.items() if k in FORM_FACTS + (TRUTH,)} for name, held in told.items()}
 
     def gradient_words(self, path):
         """(what the core's refusal of a gradient through function `path` says: which arguments its rule serves, or why none; {a family
@@ -873,9 +1015,10 @@ class Source:
         return [UNNAMED] if ruled and not within else []
 
     def transfers(self, paths, fits):
-        """(whether a test states no copy, the copies counted, the vendors on which every test that decides passed) of an operation's paths;
-        `fits`: those whose count decides. A copy of an optional argument that the docs give to the host (SETTING_TESTS) is counted and shown,
-        and decides nothing: a call that leaves the argument out makes none."""
+        """(whether a test states no copy, the copies counted, the vendors on which every test that decides passed, what
+        capability_facts.py `transfers_of` reads: [(uploads, downloads, the test)] and [(an argument, uploads, downloads, the test)]) of an
+        operation's paths; `fits`: those whose count decides. A copy of an optional argument that the docs give to the host (SETTING_TESTS) is
+        counted and shown, and decides nothing: a call that leaves the argument out makes none."""
         every = [(path, *row) for path in paths for row in self.moved.get(path, [])]
         rows = [row for row in every if not row[3].startswith(SETTING_TESTS)]
         optional = ["%s: %d to the device and %d from it in one call given an argument that the host reads (counted by the verify test %s)" % row
@@ -887,7 +1030,11 @@ class Source:
                     path, up, down, test))
         deciding = {test for path, _, _, test in rows if path in fits}
         stays = not crossed and bool(deciding)
-        return stays, list(crossed.values()) + optional, capability_facts.passed_on(self.passed, self.keys, deciding) if stays else []
+        # (a setting's test also holds rows of the functions its chain calls before: they are neither given nor counted)
+        given = [(test[len(SETTING_TESTS + path) + 1:], up, down, test) for path, up, down, test in every
+                 if test.startswith(SETTING_TESTS + path + ".")]
+        return (stays, list(crossed.values()) + optional, capability_facts.passed_on(self.passed, self.keys, deciding) if stays else [],
+                ([row[1:] for row in rows], given))
 
     def backward(self, tests):
         """Whether a test states no copy in an operation's backward (`tests`: those that do), and whether a GPU passed them all."""
@@ -956,13 +1103,13 @@ class Source:
             def_line(lines, "_?catalog_def(?:_make)?"), slots_of(lines)))
         words, unread = self.gradient_words(path)
         within, gradient = self.function_gradient(f, words)
-        stays, crossings, on = self.transfers([path], [path])
+        stays, crossings, on, counts = self.transfers([path], [path])
         example, recipes = self.example_of(path, doc=f["doc"])
         # (what reads or writes the process, the installed package or a file is no step of a computation, though a Session calls it)
         process_state = bool(self.words.get(path, {}).get("process_state"))
         node = plan.in_session(f) and not process_state
         facts = Facts(kind="function", devices=f["devices"], modes=f["modes"], differentiable_in=within,
-                      composable="node" if node else "no", stays_there=bool(on), resident_on=on, crossings=crossings, example=example,
+                      composable="node" if node else "no", stays_there=bool(on), resident_on=on, crossings=crossings, counts=counts, example=example,
                       recipes=recipes, verify=self.verify_of(("function", path)), sparse=any(map(takes_sparse, f["arrays"])),
                       batched=f.get("batched") is True,  # lane w1301: the function's own row says so (its manifest entry)
                       seeded=has_seed(f["params"]), capturable=node,
@@ -980,7 +1127,7 @@ class Source:
         if "elementwise" in facts.declares:
             # (each element of an answer is of the same element of the arrays: what its row declares says its shape)
             for r in returns:
-                if r["kind"] == "array" and not shape_stated(r):
+                if has_axes(r) and not shape_stated(r):
                     r["rule"] = "broadcast"
         return facts, entry_of(path, facts, f["doc"], signature, rows, returns,
                                gradients=gradient_rows(rows, within, facts.gradient_reason,
@@ -1016,7 +1163,8 @@ class Source:
         parameters, (ranges, forms) = [], self.facts_of_call(o["fit"]["path"]) if o["fit"] else ({}, {})
         for s in o["signature"]:
             is_array, spec = plan.object_spec(o, s["name"])
-            parameters.append(array_row(spec, told=forms.get(s["name"])) if is_array else value_row(spec, ranges=ranges))
+            told = forms.get(s["name"])
+            parameters.append(array_row(spec, told=told) if is_array else told_value(value_row(spec, ranges=ranges), told))
         maker, paths = o["fit"] or functions[0], [f["path"] for f in functions]
         words, unread = self.gradient_words(maker["path"]) if o["fit"] else ("", {})
         within, gradient = self.function_gradient(maker, words) if o["fit"] else ([], [])
@@ -1032,7 +1180,16 @@ class Source:
             ruled = ruled or self.has_rule(m["function"]["path"], said)
         sorts = [capability_facts.answer_sort(x) for m in o["kind"]["methods"] for x in answers(m["function"])]
         nodes = [m["function"]["path"] for m in o["kind"]["methods"] if plan.in_session(m["function"])]
-        stays, crossings, on = self.transfers(paths, paths[:1])
+        stays, crossings, on, counts = self.transfers(paths, paths[:1])
+
+        def said_of(f, outputs, stays=False, on=()):
+            word = self.words.get(f["path"], {})
+            return capability_facts.function_residency(f, outputs, stays, bool(word.get("process_state")), on, word.get("array_host", ""))
+        # (what the object's own doc and its maker's tests say, else the first of its functions that states its work on the host)
+        residency = capability_facts.object_residency(
+            capability_facts.function_residency(
+                dict(maker, doc=o["doc"]), [x for m in o["kind"]["methods"] for x in answers(m["function"])], stays, on=on),
+            [("", said_of(maker, answers(maker)))] + [(m["name"], said_of(m["function"], answers(m["function"]))) for m in o["kind"]["methods"]])
         example, recipes = self.example_of(path, doc=o["doc"])
         # (a Session calls the function that makes it, by that function's path, and answers what the object would hold)
         session = {"operation": maker["path"], "returns": function_returns(maker, forms)} if o["fit"] and plan.in_session(maker) else None
@@ -1042,9 +1199,7 @@ class Source:
                       sparse=any(takes_sparse(a) for a in maker["arrays"]), batched=False, seeded=has_seed(maker["params"]),
                       capturable=bool(nodes), declared=bool(nodes) and all(map(capability_facts.node_declares, nodes)),
                       gradient_reason=self.gradient_reason(bool(within) or ruled, capability_facts.reason_of_answers(sorts), path),
-                      residency=capability_facts.function_residency(
-                          dict(maker, doc=o["doc"]), [x for m in o["kind"]["methods"] for x in answers(m["function"])], stays, on=on),
-                      takes=takes_words(maker["arrays"], maker["params"]), gives=frozenset(["object"]),
+                      residency=residency, counts=counts, takes=takes_words(maker["arrays"], maker["params"]), gives=frozenset(["object"]),
                       **self.backward(self.backs.get(maker["path"], ())), restrictions=gradient)
         calls = {m["name"]: (m["function"], m["own"], m["held"]) for m in o["kind"]["methods"]}
         calls.update({s["name"]: (s["function"], None, ()) for s in o["kind"]["statics"] if s["function"]})
@@ -1071,7 +1226,9 @@ class Source:
         for m in e["offered_methods"]:
             public = PT.def_name(m)
             if public in made and "%s.%s" % (name, public) not in self.excluded and all(x["name"] != public for x in methods):
-                rows, returns = method_parameters(m, self.ranges.get("%s.%s" % (name, m["name"]))), method_returns(m)
+                forms = self.forms_of_class("%s().%s" % (path, m["name"]))
+                rows = [told_row(r, forms.get(r["name"])) for r in method_parameters(m, self.ranges.get("%s.%s" % (name, m["name"])))]
+                returns = [told_row(r, forms.get("->" + r["name"]) or forms.get(EVERY_ANSWER)) for r in method_returns(m)]
                 more = self.session_call(m["name"], rows, returns) if name == SESSION else {}
                 methods.append({"name": public, "signature": made[public], "doc": sentence(m["doc"] or PT.METHOD_DOCS.get(public, "")),
                                 "parameters": rows, "dimensions": dimensions_of(rows), "returns": returns, **more})
@@ -1081,7 +1238,7 @@ class Source:
             gradient = ["Gradient: It runs forward only: %s" % self.class_reasons[name]]
         capturable = capability_facts.class_capturable(e)
         head = name + "."
-        stays, crossings, on = self.class_transfers(e)
+        stays, crossings, on, counts = self.class_transfers(e)
         example, recipes = self.example_of(path, name, *(head + m["name"] for m in methods), doc=e["doc"])
         settings = e["params"] + [q for m in e["offered_methods"] for q in m["params"]]
         facts = Facts(kind="estimator", devices=e["devices"], modes=e["modes"], differentiable_in=within,
@@ -1091,7 +1248,7 @@ class Source:
                           m.get("sparse") or any(map(takes_sparse, m["arrays"])) for m in e["methods"]),
                       batched=any(m.get("rows_independent") for m in e["methods"]), seeded=has_seed(settings),
                       capturable=capturable, declared=capturable and capability_facts.node_declares(name, True), gradient_reason=reason,
-                      residency=capability_facts.class_residency(e, stays, on),
+                      residency=capability_facts.class_residency(e, stays, on), counts=counts,
                       **self.backward({test for p, held in self.backs.items() if p.startswith(head) for test in held}),
                       takes=frozenset().union(*(takes_words(m["arrays"] + [dict(i, dtypes=[i["dtype"]] if i.get("dtype") else [])
                                                                           for i in m["inputs"]], m["params"]) for m in e["methods"]),
@@ -1108,8 +1265,9 @@ class Source:
             gradients += [{"argument": argument, **said} for argument, said in self.session_gradients.items()]
         # (its methods that take an X read what a fit found: but where the schema has scikit-learn's requires_fit False, a hasher, a Normalizer)
         fits = any(m["name"] in FIT_METHODS for m in e["methods"]) and (e.get("sklearn_tags") or {}).get("requires_fit") is not False
-        return facts, entry_of(path, facts, e["doc"], signature, [value_row(p, ranges=self.ranges.get(name)) for p in e["params"]],
-                               [{"name": name, "kind": "estimator"}], methods=methods, gradients=gradients,
+        forms = self.forms_of_class(path + "()")
+        given = [told_row(value_row(p, ranges=self.ranges.get(name)), forms.get(p["name"])) for p in e["params"]]
+        return facts, entry_of(path, facts, e["doc"], signature, given, [{"name": name, "kind": "estimator"}], methods=methods, gradients=gradients,
                                attributes=attributes, since=self.words.get(name, {}).get("since"), needs_fit=fits), None
 
     def session_call(self, method, rows, returns):
@@ -1137,16 +1295,18 @@ class Source:
         reason = self.gradient_reason(bool(within or gradient), capability_facts.reason_of_class(e), path,
                                       self.class_path(e, e.get("py_def") or e["name"]))
         capturable = capability_facts.class_capturable(e)
-        stays, _, on = self.class_transfers(e)
+        stays, _, on, counts = self.class_transfers(e)
         facts = Facts(kind="estimator", devices=c["devices"] or e["devices"], modes=c["modes"] or e["modes"],
                       differentiable_in=within, composable="member" if {c["name"], e["name"]} & self.held else "no", stays_there=False,
                       crossings=[], example=example, recipes=recipes, verify=self.verify_of(("estimator", c["name"])), sparse=False,
                       batched=False, seeded=has_seed(c["params"]), capturable=capturable,
                       declared=capturable and capability_facts.node_declares(e["name"], True), gradient_reason=reason,
                       # (what it makes is an object of the class: the class's own answer; the constructor itself was not counted)
-                      residency=capability_facts.class_residency(e, stays, on), resident_on=on, restrictions=gradient)
+                      residency=capability_facts.class_residency(e, stays, on), resident_on=on, counts=counts, restrictions=gradient)
         signature = "%s(%s)" % (c["name"], written(def_line(lines, re.escape(c["ctor_name"])), slots_of(lines)))
-        return facts, entry_of(path, facts, c["doc"], signature, [value_row(p, ranges=self.ranges.get(c["name"])) for p in c["params"]],
+        forms = self.forms_of_class(path + "()")
+        given = [told_row(value_row(p, ranges=self.ranges.get(c["name"])), forms.get(p["name"])) for p in c["params"]]
+        return facts, entry_of(path, facts, c["doc"], signature, given,
                                [{"name": e["name"], "kind": "estimator"}], gradients=gradient_rows([], within, facts.gradient_reason),
                                since=self.words.get(c["name"], {}).get("since")), None
 
@@ -1199,7 +1359,8 @@ def number_range(p):
 def value_row(p, forced=(), item_of=None, ranges=None):
     """A named value: `kind` its kinds ("float|array|None"); `default` as JSON, "inf" or "nan" as that word, null for None; a
     required one has none; the range its number must lie in (`number_range`; `ranges`: by the parameter's name); `length` the count
-    of numbers of a list that has a fixed one. `item_of`: the one tuple argument of Python's that it is an item of."""
+    of numbers of a list that has a fixed one. A list of numbers that may be an array says its count, in any shape: the fixed one, or its own name
+    with "_0". `item_of`: the one tuple argument of Python's that it is an item of."""
     required = bool(p.get("required")) or p["name"] in forced
     kind = p.get("value") or "value"
     if p.get("reading") == "tensor":  # (the schema's words for a session's tensor are those of the handle it travels as)
@@ -1208,8 +1369,15 @@ def value_row(p, forced=(), item_of=None, ranges=None):
     if not required:
         out["default"] = str(p["default_number"]) if p.get("has_default_number") else p.get("default")
     length = p.get("length")
+    length = length if isinstance(length, int) and length > 0 else None
     out.update(row(doc=p.get("doc"), choices=list(p.get("choices") or []) or None, **(ranges or {}).get(p["name"], {}),
-                   length=length if isinstance(length, int) and length > 0 else None, item_of=item_of))
+                   length=length, item_of=item_of))
+    # (the core reads such an array by its count, a row or a column alike: core/member_schema.mojo `_matrix_refused`; of one whose axes it reads
+    # too, "flat_matrix" or a word for its columns or its rank, the table has the shape)
+    if (p.get("type") in ("numbers", "number_list", "int_list") and "array" in kind.split("|")
+            and not ({"flat_matrix", "cols_word", "rank_word"} & (p.keys() | (p.get("pack") or {}).keys()))):
+        out["shape"] = "[*%s]" % (length or p["name"] + "_0")
+        out["rank"] = rank_of(out["shape"])
     return out
 
 
@@ -1235,7 +1403,34 @@ def rank_of(shape):
         return None
     if any("..." in form or form[:1] and form[0].startswith("*") for form in forms):
         return "any"
-    return len(forms[0]) if len(forms) == 1 else [len(form) for form in forms]
+    counts = list(dict.fromkeys(map(len, forms)))  # ("[1,d] or [d,1]" is a matrix either way)
+    return counts[0] if len(counts) == 1 else counts
+
+
+#: what a class's schema says of an array without a shape where no one shape can be said
+SEVERAL = "one array or a list of them, each of its own shape"
+MAPPED = "a mapping of names to arrays, each of its own shape"
+
+
+def shape_of_rank(name, rank):
+    """The shape of an array of which the schema states the count of axes alone (a count, or the least and the most): each axis a symbol of its
+    own, "[value_0,value_1]", which binds no other array; None for any count."""
+    least, most = (rank if isinstance(rank, (list, tuple)) else (rank, rank)) if rank not in (None, "any", "call") else (0, 8)
+    if most - least > 3:
+        return None
+    word = re.sub(r"\W", "_", name)
+    return " or ".join("[%s]" % ",".join("%s_%d" % (word, k) for k in range(count)) for count in range(least, most + 1))
+
+
+def by_schema(r, spec):
+    """The row of an array, or of an answer that can have axes, with what its schema row says in place of a shape: several arrays ("variadic"),
+    a mapping ("named"), or a count of axes ("rank")."""
+    if r.get("shape") or shape_stated(r):
+        return r
+    if spec.get("variadic") or spec.get("named"):
+        return dict(r, undecided=MAPPED if spec.get("named") else SEVERAL)
+    shape = shape_of_rank(r["name"], spec.get("rank"))
+    return r if shape is None else dict(r, shape=shape, **({"rank": rank_of(shape)} if "required" in r else {}))
 
 
 #: an axis that is a symbol alone: not a number ("2"), a formula ("n + 3") or a number of the call ("=horizon")
@@ -1336,9 +1531,24 @@ def array_row(a, forced=(), item_of=None, told=None):
     number = a.get("or_number")  # (an array that also takes one number, an orbit's mu: a number's kind and default beside it)
     return row(name=a["name"], kind="float|array" if number else kind,
                required=not a.get("optional") or bool(a.get("none_positional")) or a["name"] in forced,
-               default=a.get("number") if number else None, shape=shape, rank=rank_of(shape), undecided=(told or {}).get("undecided"),
+               default=a.get("number") if number else None, shape=shape, rank=rank_of(shape), shape_of=(told or {}).get("shape_of"),
+               undecided=(told or {}).get("undecided"), must=(told or {}).get(TRUTH),
                dtype="|".join(a.get("dtypes") or []), cast_from="|".join(a.get("cast_from") or []), sparse=True if takes_sparse(a) else None,
                doc=a.get("doc"), item_of=item_of)
+
+
+def told_row(r, told):
+    """A row of a class's argument or answer with what CALL_TABLE states of its form, which goes before what its schema says."""
+    if not told:
+        return r
+    formed = any(k in told for k in FORM_FACTS)  # (a truth alone leaves the schema's form)
+    kept = {k: v for k, v in r.items() if not (formed and k in FORM_FACTS) and (k != "rank" or "shape" not in told)}
+    return dict(kept, **told, **({"rank": rank_of(told["shape"])} if "shape" in told and "required" in r else {}))
+
+
+def told_value(r, told):
+    """`told_row` of a function's value that may be an array; a plain number has no form, whatever a line with stars says."""
+    return told_row(r, told) if "array" in r["kind"].split("|") else r
 
 
 def method_parameters(m, ranges=None):
@@ -1348,7 +1558,7 @@ def method_parameters(m, ranges=None):
         return [1, 2] if count == 2 and i["name"] != "X" else count
     inputs = [row(name=i["name"], kind="array", required=not i["optional"], shape=i.get("shape"), rank=rank(i), dtype=i.get("dtype"),
                   sparse=True if i["name"] == "X" and takes_sparse(m) else None) for i in m["inputs"] if i["name"]]
-    return inputs + [array_row(a) for a in m["arrays"] if not a["held"]] + [value_row(p, ranges=ranges) for p in m["params"]]
+    return inputs + [by_schema(array_row(a), a) for a in m["arrays"] if not a["held"]] + [value_row(p, ranges=ranges) for p in m["params"]]
 
 
 def gradient_inputs(m):
@@ -1378,7 +1588,7 @@ def function_parameters(f, ranges=None, forms=None):
         if s["array"] and name in arrays:
             out.append(array_row(arrays[name], forced, of.get(name), (forms or {}).get(name)))
         elif name in params:
-            out.append(value_row(params[name], forced, of.get(name), ranges))
+            out.append(told_value(value_row(params[name], forced, of.get(name), ranges), (forms or {}).get(name)))
     return out
 
 
@@ -1396,7 +1606,10 @@ def output_row(o, told=None):
 
 
 def function_returns(f, forms=None):
-    return [output_row(o, (forms or {}).get("->" + o["name"])) for o in answers(f)]
+    """Its answers; `forms` by "->" and the answer's name, and by "->*" for every answer that no line names (a law's estimates, whose names
+    are the law's own parameters)."""
+    forms = forms or {}
+    return [output_row(o, forms.get("->" + o["name"]) or forms.get(EVERY_ANSWER)) for o in answers(f)]
 
 
 def answers(f):
@@ -1408,8 +1621,12 @@ def answers(f):
 
 def method_returns(m):
     if m["outputs"]:
-        return [output_row(o) for o in m["outputs"]]
+        rows = [(output_row(o), o) for o in m["outputs"]]
+        # (a tensor of a session travels as its handle, whose own rank says nothing of it)
+        return [by_schema(r, o) if has_axes(r) and r["kind"] not in ("tensor", "tensors") else r for r, o in rows]
     kind = {"self": "estimator", "scalar": "scalar"}.get(m["output_form"], "array")
+    if not (m["output_form"] or m["output_shape"] or m["output_dtype"]):
+        kind = "none"  # (close, reset, an optimizer's step: the schema states no answer of it)
     follows = kind == "array" and m.get("sparse_output") in ("csr", "same")  # (sparse where its X is)
     return [row(name="self" if kind == "estimator" else m["public"], kind=kind, shape=m["output_shape"], dtype=m["output_dtype"],
                 sparse_of="X" if follows else None)]
@@ -1442,7 +1659,7 @@ def entry_of(path, facts, doc, signature, parameters, returns, methods=None, att
                  differentiable_in=facts.differentiable_in, gradients=list(gradients), gradient_reason=facts.gradient_reason,
                  composable=facts.composable, vmap=mapped(facts),
                  restrictions=facts.restrictions, residency=facts.residency[0], residency_why=facts.residency[1] or None,
-                 resident_on=[capability_facts.VENDORS[v] for v in facts.resident_on], host_crossings=facts.crossings,
+                 transfers=facts.transfers, resident_on=[capability_facts.VENDORS[v] for v in facts.resident_on], host_crossings=facts.crossings,
                  example=facts.example, recipes=facts.recipes, verify=facts.verify, since=since)
     return entry
 
@@ -1561,17 +1778,30 @@ def catalog_files(source):
 
 def shape_stated(r):
     """Whether a row of an array says its shape, or why none can be said: "[...]", any shape at all, says neither."""
-    return bool(r.get("rule") or r.get("shape_of") or r.get("undecided") or r.get("rows")) or any(
+    return bool(r.get("rule") or r.get("shape_of") or r.get("undecided") or r.get("rows") or r.get(TRUTH)) or any(
         form != ["..."] for form in shape_forms(r.get("shape")))
+
+
+#: the class words of an answer that has no axes: one number, or an object. Every other word is counted ("array", "data": an array the entry
+#: sizes, "tensor", "tensors", and one that a later schema adds), for a list of the words with axes overlooked "data", most answers there are
+NO_AXES = ("scalar", "int", "bool", "none", "self", "state", "estimator", "object")
+
+
+def has_axes(r):
+    """Whether a row of an answer can carry extents. (An object that is called by its class's name, "BpeTokenizer", has none.)"""
+    return r["kind"] not in NO_AXES and not r["kind"][:1].isupper()
 
 
 def facts_state(entry):
     """(what an operation states of its arrays' shapes: "complete", "partial", "unknown", or "none" of one that has no array; [the call and the
-    array whose shape nothing states]). An argument of any shape is stated where a rule, or an answer of its shape, says how it is taken."""
+    array whose shape nothing states]). An argument of any shape is stated where a rule, or an answer of its shape, says how it is taken. (A
+    fitted attribute is not counted: the schema states the shape of each, or "scalar".)"""
     arrays, silent = 0, []
-    for call in [entry] + list(entry.get("methods") or ()):
-        who = (call["name"] + ".") if call is not entry else ""
-        answers_of = [r for r in call.get("returns") or () if r["kind"] in ("array", "tensor")]
+    calls = [(entry, "")] + [(m, m["name"] + ".") for m in entry.get("methods") or ()]
+    if entry.get("session"):  # (what a Session has of the function that makes an object: the object's own answer is the object)
+        calls[0] = (dict(entry, returns=list(entry.get("returns") or ()) + list(entry["session"]["returns"])), "")
+    for call, who in calls:
+        answers_of = [r for r in call.get("returns") or () if has_axes(r)]
         ruled, followed = any(r.get("rule") for r in answers_of), {r.get("shape_of") for r in answers_of}
         rows = [(r["name"], shape_stated(r) or ruled or r["name"] in followed) for r in call.get("parameters") or ()
                 if set(r["kind"].split("|")) & {"array", "arrays", "named arrays", "tensor", "tensors"}]

@@ -1,5 +1,5 @@
 function varargout = check_cv(varargin)
-%CHECK_CV  Turn a cv argument into a splitter: an int (None: 5) makes KFold, or StratifiedKFold for a classifier with discrete y; a splitter is returned as is.
+%CHECK_CV  Turn a cv argument into a splitter: an int (None: 5) makes KFold, or StratifiedKFold for a classifier with discrete y; a splitter is returned as is. y is read on the host.
 %   [cv] = mojolearn.model_selection.check_cv(cv, y, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     y: an array (F32/F64/I32/I64/labels), optional. Targets, read only to decide whether to stratify (texts, integer labels, or whole-number floats, in one column; a y of several columns is not stratified).

@@ -1,5 +1,5 @@
 classdef ImportedProgram < mojolearn.Model
-%IMPORTEDPROGRAM  A Program read from another framework's model (mojolearn.import_model): run it on named or positional inputs.
+%IMPORTEDPROGRAM  A Program read from another framework's model (mojolearn.import_model): run it on named or positional inputs. Arrays given to `run` are read on the host, one copy each to the device, and its outputs come back.
 %
 %   m = mojolearn.ImportedProgram(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

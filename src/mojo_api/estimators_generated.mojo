@@ -323,7 +323,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 531462851205813394
+comptime MOJO_API_SCHEMA_HASH = 193162416228396011
 
 
 trait MojolearnModel:
@@ -3539,7 +3539,7 @@ struct SplitConformalRegressor(MojolearnModelFile, Movable):
         return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
 
     def conformity_scores_(self) raises -> List[Float64]:
-        """The absolute residuals of the conformalization rows; with conformity_score='residual_normalized' those of the scored quarter, each over its row's scale (shape [n], F64)."""
+        """The absolute residuals of the conformalization rows; with conformity_score='residual_normalized' those of the scored rows, each over its row's scale (shape [n], F64)."""
         return self.member.attribute_f64(String("conformity_scores_"))
 
     def residual_estimator_(self) raises -> AttributeAnswer:
@@ -4907,12 +4907,12 @@ struct BatchFeed(MojolearnModel, Movable):
 
 
 struct LearningRateTable(MojolearnModel, Movable):
-    """Own positive float32 learning rates indexed by absolute training step"""
+    """Own positive float32 learning rates indexed by absolute training step, held on the host"""
 
     var member: Member
 
     def __init__(out self, rates: List[Float64], *, start_step: Int = 0) raises:
-        """Own positive float32 learning rates indexed by absolute training step (the Python class's parameters, names, order and defaults)."""
+        """Own positive float32 learning rates indexed by absolute training step, held on the host (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "rates", named_numbers(rates))
@@ -4949,12 +4949,12 @@ struct LearningRateTable(MojolearnModel, Movable):
 
 
 struct Coordinator(MojolearnModel, Movable):
-    """Accepts `workers` connections, then drives `steps` lockstep steps; run() returns one row per step: the step number, every shard's loss, the agreed state hash and each worker's hash. Refuses, naming what differs, on a bad split, a different starting state or a disagreement after any step"""
+    """Accepts `workers` connections, then drives `steps` lockstep steps; run() returns one row per step: the step number, every shard's loss, the agreed state hash and each worker's hash. Refuses, naming what differs, on a bad split, a different starting state or a disagreement after any step. The gradients arrive on the host, and a GPU library adds them on its device"""
 
     var member: Member
 
     def __init__(out self, *, port: Optional[Value] = None, workers: Optional[Value] = None, logical_shards: Optional[Value] = None, steps: Optional[Value] = None, host: String = "0.0.0.0", timeout: Optional[Value] = None, accept_timeout: Optional[Value] = None, max_gradient_bytes: Int = 2147483648, chained: Bool = False, log_path: Optional[String] = None) raises:
-        """Accepts `workers` connections, then drives `steps` lockstep steps; run() returns one row per step: the step number, every shard's loss, the agreed state hash and each worker's hash. Refuses, naming what differs, on a bad split, a different starting state or a disagreement after any step (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: port=None, workers=None, logical_shards=None, steps=None, timeout=3600.0, accept_timeout=3600.0; `Value.none()` is Python's None)."""
+        """Accepts `workers` connections, then drives `steps` lockstep steps; run() returns one row per step: the step number, every shard's loss, the agreed state hash and each worker's hash. Refuses, naming what differs, on a bad split, a different starting state or a disagreement after any step. The gradients arrive on the host, and a GPU library adds them on its device (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: port=None, workers=None, logical_shards=None, steps=None, timeout=3600.0, accept_timeout=3600.0; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if port:
@@ -5012,12 +5012,12 @@ struct Coordinator(MojolearnModel, Movable):
 
 
 struct Worker(MojolearnModel, Movable):
-    """One device's part of every step: connects to a Coordinator, computes its shards' gradients on its trainer and commits each agreed step; drain_events returns the committed metadata (losses and state hashes)"""
+    """One device's part of every step: connects to a Coordinator, computes its shards' gradients on its trainer and commits each agreed step; drain_events returns the committed metadata (losses and state hashes). The gradients are sent and received on the host"""
 
     var member: Member
 
     def __init__(out self, state: Optional[Value] = None, *, shards: List[Float64], batches: Optional[Value] = None, address: Optional[Value] = None, name: Optional[String] = None, device: Int = 0, trainer: Optional[Value] = None, connect_timeout: Optional[Value] = None, timeout: Optional[Value] = None, chained: Bool = False, lr_for_step: Optional[Value] = None, log_path: Optional[String] = None, checkpoint_dir: Optional[String] = None, checkpoint_steps: Optional[List[Float64]] = None, expected_commits: Optional[Value] = None, retain_gradients: Bool = False, hash_scheme: String = "sha256.v1") raises:
-        """One device's part of every step: connects to a Coordinator, computes its shards' gradients on its trainer and commits each agreed step; drain_events returns the committed metadata (losses and state hashes) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: state=None, batches=None, address=None, trainer=None, connect_timeout=600.0, timeout=3600.0, lr_for_step=None, checkpoint_steps=(), expected_commits=None; `Value.none()` is Python's None)."""
+        """One device's part of every step: connects to a Coordinator, computes its shards' gradients on its trainer and commits each agreed step; drain_events returns the committed metadata (losses and state hashes). The gradients are sent and received on the host (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: state=None, batches=None, address=None, trainer=None, connect_timeout=600.0, timeout=3600.0, lr_for_step=None, checkpoint_steps=(), expected_commits=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if state:
@@ -11389,12 +11389,12 @@ struct TfidfVectorizer(MojolearnModelFile, Movable):
 
 
 struct HashingVectorizer(MojolearnModelFile, Movable):
-    """Convert a collection of text documents to a sparse matrix of hashed token occurrences. Columns and signs are scikit-learn's exactly (MurmurHash3 of each token's UTF-8 bytes, seed 0); the row norm is computed in float32 in a fixed order, so every device returns the same bits and the normalized values differ from scikit-learn's float64 ones in the last digits of a float32"""
+    """Convert a collection of text documents to a sparse matrix of hashed token occurrences. The texts are read and hashed on the host. Columns and signs are scikit-learn's exactly (MurmurHash3 of each token's UTF-8 bytes, seed 0); the row norm is computed in float32 in a fixed order, so every device returns the same bits and the normalized values differ from scikit-learn's float64 ones in the last digits of a float32"""
 
     var member: Member
 
     def __init__(out self, *, input: String = "content", encoding: String = "utf-8", decode_error: String = "strict", strip_accents: Optional[String] = None, lowercase: Bool = True, stop_words: Optional[String] = None, token_pattern: Optional[String] = "(?u)\\b\\w\\w+\\b", ngram_range: Optional[List[Float64]] = None, analyzer: String = "word", n_features: Int = 1048576, binary: Bool = False, norm: Optional[String] = "l2", alternate_sign: Bool = True, dtype: String = "float64", device: Optional[String] = None) raises:
-        """Convert a collection of text documents to a sparse matrix of hashed token occurrences. Columns and signs are scikit-learn's exactly (MurmurHash3 of each token's UTF-8 bytes, seed 0); the row norm is computed in float32 in a fixed order, so every device returns the same bits and the normalized values differ from scikit-learn's float64 ones in the last digits of a float32 (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: ngram_range=(1, 1))."""
+        """Convert a collection of text documents to a sparse matrix of hashed token occurrences. The texts are read and hashed on the host. Columns and signs are scikit-learn's exactly (MurmurHash3 of each token's UTF-8 bytes, seed 0); the row norm is computed in float32 in a fixed order, so every device returns the same bits and the normalized values differ from scikit-learn's float64 ones in the last digits of a float32 (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: ngram_range=(1, 1))."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "input", named_text(input))
@@ -11552,12 +11552,12 @@ struct TfidfTransformer(MojolearnModelFile, Movable):
 
 
 struct FeatureHasher(MojolearnModelFile, Movable):
-    """Implement feature hashing, also known as the hashing trick"""
+    """Implement feature hashing, also known as the hashing trick. The names are read and hashed on the host"""
 
     var member: Member
 
     def __init__(out self, n_features: Int = 1048576, *, input_type: String = "dict", dtype: String = "float64", alternate_sign: Bool = True, device: Optional[String] = None) raises:
-        """Implement feature hashing, also known as the hashing trick (the Python class's parameters, names, order and defaults)."""
+        """Implement feature hashing, also known as the hashing trick. The names are read and hashed on the host (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "n_features", named_int(n_features))
@@ -11622,12 +11622,12 @@ struct FeatureHasher(MojolearnModelFile, Movable):
 
 
 struct DictVectorizer(MojolearnModelFile, Movable):
-    """Transform lists of feature-value mappings to vectors"""
+    """Transform lists of feature-value mappings to vectors. The mappings are read on the host"""
 
     var member: Member
 
     def __init__(out self, *, dtype: String = "float64", separator: String = "=", sparse: Bool = True, sort: Bool = True, device: Optional[String] = None) raises:
-        """Transform lists of feature-value mappings to vectors (the Python class's parameters, names, order and defaults)."""
+        """Transform lists of feature-value mappings to vectors. The mappings are read on the host (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "dtype", named_text(dtype))
@@ -20270,12 +20270,12 @@ struct LinearSVR(MojolearnModelFile, Movable):
 
 
 struct LanguageModelConfig(MojolearnModel, Movable):
-    """Dimensions of the decoder language model: batch, sequence, layers, vocabulary"""
+    """Dimensions of the decoder language model: batch, sequence, layers, vocabulary. Numbers held on the host"""
 
     var member: Member
 
     def __init__(out self, batch: Int = 2, length: Int = 32, d_model: Int = 32, n_heads: Int = 4, n_kv: Int = 2, head_dim: Int = 8, intermediate: Int = 64, n_layers: Int = 2, vocab_size: Int = 256, chunked_lm_head_v2: Bool = False) raises:
-        """Dimensions of the decoder language model: batch, sequence, layers, vocabulary (the Python class's parameters, names, order and defaults)."""
+        """Dimensions of the decoder language model: batch, sequence, layers, vocabulary. Numbers held on the host (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "batch", named_int(batch))
@@ -20365,12 +20365,12 @@ struct LanguageModelConfig(MojolearnModel, Movable):
 
 
 struct LanguageModelTrainer(MojolearnModel, Movable):
-    """FP32 decoder language model trainer (AdamW, mean cross-entropy)"""
+    """FP32 decoder language model trainer (AdamW, mean cross-entropy). The parameters and the token ids given are read on the host"""
 
     var member: Member
 
     def __init__(out self, parameters: Optional[List[Float64]] = None, parameters_cols: Int = 0, parameters_keys: Optional[List[String]] = None, parameters_arrays: Optional[List[MemberMatrix]] = None, *, data_schedule: Optional[Value] = None, lr: Float64 = 0.001, betas: Optional[Tuple[Float64, Float64]] = None, eps: Float64 = 1e-08, weight_decay: Float64 = 0.01, shape: Optional[Value] = None, resident: Optional[Value] = None, step_result: Optional[String] = None, device: Optional[String] = None, random_state: Seed = None, devices: Optional[List[Float64]] = None, logical_shards: Int = 1, pool_optimizer: Optional[Value] = None, schedule: String = "replica") raises:
-        """FP32 decoder language model trainer (AdamW, mean cross-entropy) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: data_schedule=None, betas=(0.9, 0.999), shape=None, resident=None, random_state=None, devices=None, pool_optimizer=None; `Value.none()` is Python's None)."""
+        """FP32 decoder language model trainer (AdamW, mean cross-entropy). The parameters and the token ids given are read on the host (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: data_schedule=None, betas=(0.9, 0.999), shape=None, resident=None, random_state=None, devices=None, pool_optimizer=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         keys.append(String("parameters"))
@@ -21347,12 +21347,12 @@ struct CausalLM(MojolearnModel, Movable):
 
 
 struct CausalLMState(MojolearnModel, Movable):
-    """The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state, or from the layers' arrays"""
+    """The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state, or from the layers' arrays, which are read on the host"""
 
     var member: Member
 
     def __init__(out self, batch_size: Optional[Value] = None, max_tokens: Optional[Value] = None, *, owner: Optional[Value] = None) raises:
-        """The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state, or from the layers' arrays (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: batch_size=None, max_tokens=None, owner=None; `Value.none()` is Python's None)."""
+        """The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state, or from the layers' arrays, which are read on the host (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: batch_size=None, max_tokens=None, owner=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if batch_size:
@@ -21459,12 +21459,12 @@ struct CausalLMState(MojolearnModel, Movable):
 
 
 struct GenerationStream(MojolearnModel, Movable):
-    """A bounded, resumable continuation of a CausalLM: read(max_tokens), info(), state_dict(). Made by CausalLM.stream, stream_text and resume_generation"""
+    """A bounded, resumable continuation of a CausalLM: read(max_tokens), info(), state_dict(). Made by CausalLM.stream, stream_text and resume_generation. Each token read is a number on the host"""
 
     var member: Member
 
     def __init__(out self) raises:
-        """A bounded, resumable continuation of a CausalLM: read(max_tokens), info(), state_dict(). Made by CausalLM.stream, stream_text and resume_generation (the Python class's parameters, names, order and defaults)."""
+        """A bounded, resumable continuation of a CausalLM: read(max_tokens), info(), state_dict(). Made by CausalLM.stream, stream_text and resume_generation. Each token read is a number on the host (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         self.member = Member(String("GenerationStream"), keys^, values^)
@@ -21523,12 +21523,12 @@ struct GenerationStream(MojolearnModel, Movable):
 
 
 struct Checkpoint(MojolearnModel, Movable):
-    """A safetensors checkpoint: a single file, or a directory with model.safetensors.index.json and its shards. Shards are opened on first use and closed by close()"""
+    """A safetensors checkpoint: a single file, or a directory with model.safetensors.index.json and its shards. Shards are opened on first use, read on the host and closed by close()"""
 
     var member: Member
 
     def __init__(out self, files: Optional[Value] = None, weight_map: Optional[Value] = None, root: Optional[Value] = None) raises:
-        """A safetensors checkpoint: a single file, or a directory with model.safetensors.index.json and its shards. Shards are opened on first use and closed by close() (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: files=None, weight_map=None, root=None; `Value.none()` is Python's None)."""
+        """A safetensors checkpoint: a single file, or a directory with model.safetensors.index.json and its shards. Shards are opened on first use, read on the host and closed by close() (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: files=None, weight_map=None, root=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if files:
@@ -21631,12 +21631,12 @@ struct Checkpoint(MojolearnModel, Movable):
 
 
 struct SafetensorsFile(MojolearnModel, Movable):
-    """One .safetensors file: names(), info(name), read(name); its header is read and checked when it is opened"""
+    """One .safetensors file: names(), info(name), read(name); its header is read and checked when it is opened, its tensors are read on the host"""
 
     var member: Member
 
     def __init__(out self, path: Optional[Value] = None) raises:
-        """One .safetensors file: names(), info(name), read(name); its header is read and checked when it is opened (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: path=None; `Value.none()` is Python's None)."""
+        """One .safetensors file: names(), info(name), read(name); its header is read and checked when it is opened, its tensors are read on the host (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: path=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if path:
@@ -21960,12 +21960,12 @@ struct Tokenizer(MojolearnModel, Movable):
 
 
 struct HFConfig(MojolearnModel, Movable):
-    """A Hugging Face config.json as a read-only mapping: model_type, get, keys, to_dict, the path it came from"""
+    """A Hugging Face config.json as a read-only mapping: model_type, get, keys, to_dict, the path it came from. Its text is read on the host"""
 
     var member: Member
 
     def __init__(out self, data: Optional[Value] = None, path: Optional[String] = None) raises:
-        """A Hugging Face config.json as a read-only mapping: model_type, get, keys, to_dict, the path it came from (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: data=None; `Value.none()` is Python's None)."""
+        """A Hugging Face config.json as a read-only mapping: model_type, get, keys, to_dict, the path it came from. Its text is read on the host (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: data=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if data:
@@ -22680,12 +22680,12 @@ struct TokenizedCorpus(MojolearnModel, Movable):
 
 
 struct TokenBatches(MojolearnModel, Movable):
-    """Training batches from a tokenized corpus: step k, row b reads the length + 1 ids starting at lo + (k * batch * length + b * length) % (hi - lo - length - 1) of the training range [lo, hi)"""
+    """Training batches from a tokenized corpus: step k, row b reads the length + 1 ids starting at lo + (k * batch * length + b * length) % (hi - lo - length - 1) of the training range [lo, hi). The ids are read on the host"""
 
     var member: Member
 
     def __init__(out self, tokens_dir: Optional[Value] = None, batch: Optional[Value] = None, length: Optional[Value] = None) raises:
-        """Training batches from a tokenized corpus: step k, row b reads the length + 1 ids starting at lo + (k * batch * length + b * length) % (hi - lo - length - 1) of the training range [lo, hi) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: tokens_dir=None, batch=None, length=None; `Value.none()` is Python's None)."""
+        """Training batches from a tokenized corpus: step k, row b reads the length + 1 ids starting at lo + (k * batch * length + b * length) % (hi - lo - length - 1) of the training range [lo, hi). The ids are read on the host (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: tokens_dir=None, batch=None, length=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if tokens_dir:
@@ -24189,12 +24189,12 @@ struct FrozenEstimator(MojolearnModelFile, Movable):
 
 
 struct GEE(MojolearnModelFile, Movable):
-    """Generalized estimating equations for clustered and repeated-measures data (statsmodels' GEE with design matrices)"""
+    """Generalized estimating equations for clustered and repeated-measures data (statsmodels' GEE with design matrices). The arrays given are held on the host, one copy of each tensor when the model is made, and copied to the device for a fit"""
 
     var member: Member
 
     def __init__(out self, endog: Optional[Value] = None, exog: Optional[Value] = None, groups: Optional[Value] = None, time: Optional[Value] = None, family: Optional[Value] = None, cov_struct: Optional[Value] = None, missing: String = "none", offset: Optional[Value] = None, exposure: Optional[Value] = None, dep_data: Optional[Value] = None, constraint: Optional[Value] = None, update_dep: Bool = True, weights: Optional[Value] = None, *, device: Optional[String] = None) raises:
-        """Generalized estimating equations for clustered and repeated-measures data (statsmodels' GEE with design matrices) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: endog=None, exog=None, groups=None, time=None, family=None, cov_struct=None, offset=None, exposure=None, dep_data=None, constraint=None, weights=None; `Value.none()` is Python's None)."""
+        """Generalized estimating equations for clustered and repeated-measures data (statsmodels' GEE with design matrices). The arrays given are held on the host, one copy of each tensor when the model is made, and copied to the device for a fit (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: endog=None, exog=None, groups=None, time=None, family=None, cov_struct=None, offset=None, exposure=None, dep_data=None, constraint=None, weights=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if endog:
@@ -24433,12 +24433,12 @@ struct GEE(MojolearnModelFile, Movable):
 
 
 struct MixedLM(MojolearnModelFile, Movable):
-    """Linear mixed model for grouped data: random intercepts and slopes per group (statsmodels' MixedLM with design matrices)"""
+    """Linear mixed model for grouped data: random intercepts and slopes per group (statsmodels' MixedLM with design matrices). The arrays given are held on the host, one copy of each tensor when the model is made, and copied to the device for a fit"""
 
     var member: Member
 
     def __init__(out self, endog: Optional[Value] = None, exog: Optional[Value] = None, groups: Optional[Value] = None, exog_re: Optional[Value] = None, exog_vc_keys: Optional[List[String]] = None, exog_vc_values: Optional[List[Float64]] = None, use_sqrt: Bool = True, missing: String = "none", *, device: Optional[String] = None) raises:
-        """Linear mixed model for grouped data: random intercepts and slopes per group (statsmodels' MixedLM with design matrices) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: endog=None, exog=None, groups=None, exog_re=None, exog_vc=None; `Value.none()` is Python's None)."""
+        """Linear mixed model for grouped data: random intercepts and slopes per group (statsmodels' MixedLM with design matrices). The arrays given are held on the host, one copy of each tensor when the model is made, and copied to the device for a fit (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: endog=None, exog=None, groups=None, exog_re=None, exog_vc=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if endog:
@@ -24693,12 +24693,12 @@ struct MixedLM(MojolearnModelFile, Movable):
 
 
 struct MixedGLM(MojolearnModelFile, Movable):
-    """Generalized linear mixed model for binary and count data, fitted by the Laplace approximation"""
+    """Generalized linear mixed model for binary and count data, fitted by the Laplace approximation. The arrays given are held on the host, one copy of each tensor when the model is made, and copied to the device for a fit"""
 
     var member: Member
 
     def __init__(out self, endog: Optional[Value] = None, exog: Optional[Value] = None, groups: Optional[Value] = None, exog_re: Optional[Value] = None, family: Optional[Value] = None, missing: String = "none", *, device: Optional[String] = None) raises:
-        """Generalized linear mixed model for binary and count data, fitted by the Laplace approximation (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: endog=None, exog=None, groups=None, exog_re=None, family=None; `Value.none()` is Python's None)."""
+        """Generalized linear mixed model for binary and count data, fitted by the Laplace approximation. The arrays given are held on the host, one copy of each tensor when the model is made, and copied to the device for a fit (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: endog=None, exog=None, groups=None, exog_re=None, family=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if endog:
@@ -29261,12 +29261,12 @@ struct TransformerBlock(MojolearnModel, Movable):
 
 
 struct Mamba1DecodeSession(MojolearnModel, Movable):
-    """Token-by-token decoding on one Mamba1Block and one Mamba1State"""
+    """Token-by-token decoding on one Mamba1Block and one Mamba1State. Weights and state stay on the device between steps; a call's input is read on the host and its output returned there, one copy each way however many tokens it decodes"""
 
     var member: Member
 
     def __init__(out self, block: Optional[Value] = None, state: Optional[Value] = None) raises:
-        """Token-by-token decoding on one Mamba1Block and one Mamba1State (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: block=None, state=None; `Value.none()` is Python's None)."""
+        """Token-by-token decoding on one Mamba1Block and one Mamba1State. Weights and state stay on the device between steps; a call's input is read on the host and its output returned there, one copy each way however many tokens it decodes (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: block=None, state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var pins = List[ArcPointer[List[Float32]]]()
@@ -29336,12 +29336,12 @@ struct Mamba1DecodeSession(MojolearnModel, Movable):
 
 
 struct Mamba2DecodeSession(MojolearnModel, Movable):
-    """Token-by-token decoding on one Mamba2Block and one Mamba2State"""
+    """Token-by-token decoding on one Mamba2Block and one Mamba2State. Weights and state stay on the device between steps; a call's input is read on the host and its output returned there, one copy each way however many tokens it decodes"""
 
     var member: Member
 
     def __init__(out self, block: Optional[Value] = None, state: Optional[Value] = None) raises:
-        """Token-by-token decoding on one Mamba2Block and one Mamba2State (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: block=None, state=None; `Value.none()` is Python's None)."""
+        """Token-by-token decoding on one Mamba2Block and one Mamba2State. Weights and state stay on the device between steps; a call's input is read on the host and its output returned there, one copy each way however many tokens it decodes (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: block=None, state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var pins = List[ArcPointer[List[Float32]]]()
@@ -29411,12 +29411,12 @@ struct Mamba2DecodeSession(MojolearnModel, Movable):
 
 
 struct Mamba3DecodeSession(MojolearnModel, Movable):
-    """Token-by-token decoding on one Mamba3Block and one Mamba3State"""
+    """Token-by-token decoding on one Mamba3Block and one Mamba3State. Weights and state stay on the device between steps; a call's input is read on the host and its output returned there, one copy each way however many tokens it decodes"""
 
     var member: Member
 
     def __init__(out self, block: Optional[Value] = None, state: Optional[Value] = None) raises:
-        """Token-by-token decoding on one Mamba3Block and one Mamba3State (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: block=None, state=None; `Value.none()` is Python's None)."""
+        """Token-by-token decoding on one Mamba3Block and one Mamba3State. Weights and state stay on the device between steps; a call's input is read on the host and its output returned there, one copy each way however many tokens it decodes (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: block=None, state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var pins = List[ArcPointer[List[Float32]]]()
@@ -29486,12 +29486,12 @@ struct Mamba3DecodeSession(MojolearnModel, Movable):
 
 
 struct TransformerDecodeSession(MojolearnModel, Movable):
-    """Decode session on one TransformerBlock and one TransformerState"""
+    """Decode session on one TransformerBlock and one TransformerState. Weights and cache stay on the device between steps; a call's input is read on the host and its output returned there, one copy each way however many tokens it decodes"""
 
     var member: Member
 
     def __init__(out self, block: Optional[Value] = None, state: Optional[Value] = None) raises:
-        """Decode session on one TransformerBlock and one TransformerState (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: block=None, state=None; `Value.none()` is Python's None)."""
+        """Decode session on one TransformerBlock and one TransformerState. Weights and cache stay on the device between steps; a call's input is read on the host and its output returned there, one copy each way however many tokens it decodes (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: block=None, state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var pins = List[ArcPointer[List[Float32]]]()
@@ -29696,12 +29696,12 @@ struct Mamba2State(MojolearnModel, Movable):
 
 
 struct Mamba3State(MojolearnModel, Movable):
-    """Recurrent state of a Mamba3Block, owned by the caller"""
+    """Recurrent state of a Mamba3Block, owned by the caller. Its arrays are held on the host; a decode session keeps its own copy on the device"""
 
     var member: Member
 
     def __init__(out self, var theta: List[Float32], theta_cols: Int, *, var h: List[Float32], h_cols: Int, var buffer_qrot: List[Float32], buffer_qrot_cols: Int, var buffer_krot: List[Float32], buffer_krot_cols: Int, var buffer_v: List[Float32], buffer_v_cols: Int, var buffer_dt: List[Float32], buffer_dt_cols: Int, var buffer_sig: List[Float32], buffer_sig_cols: Int, var buffer_adt: List[Float32], buffer_adt_cols: Int, var pending_k: List[Float32], pending_k_cols: Int, var pending_v: List[Float32], pending_v_cols: Int, buffered_tokens: Int = 0, pending: Bool = False) raises:
-        """Recurrent state of a Mamba3Block, owned by the caller (the Python class's parameters, names, order and defaults)."""
+        """Recurrent state of a Mamba3Block, owned by the caller. Its arrays are held on the host; a decode session keeps its own copy on the device (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var pins = List[ArcPointer[List[Float32]]]()
@@ -29806,12 +29806,12 @@ struct Mamba3State(MojolearnModel, Movable):
 
 
 struct TransformerState(MojolearnModel, Movable):
-    """KV cache of a TransformerBlock, owned by the caller"""
+    """KV cache of a TransformerBlock, owned by the caller. Its arrays are held on the host; a decode session keeps its own copy on the device"""
 
     var member: Member
 
     def __init__(out self, batch_size: Optional[Value] = None, n_kv_heads: Optional[Value] = None, head_dim: Optional[Value] = None, max_tokens: Optional[Value] = None, *, var k_cache: List[Float32], k_cache_cols: Int, var v_cache: List[Float32], v_cache_cols: Int, cached_tokens: Int = 0, window: Int = 0) raises:
-        """KV cache of a TransformerBlock, owned by the caller (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: batch_size=None, n_kv_heads=None, head_dim=None, max_tokens=None; `Value.none()` is Python's None)."""
+        """KV cache of a TransformerBlock, owned by the caller. Its arrays are held on the host; a decode session keeps its own copy on the device (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: batch_size=None, n_kv_heads=None, head_dim=None, max_tokens=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var pins = List[ArcPointer[List[Float32]]]()
@@ -37418,12 +37418,12 @@ struct ParamGroup(MojolearnModel, Movable):
 
 
 struct StepLR(MojolearnModel, Movable):
-    """Decays the learning rate of each parameter group by gamma every step_size epochs, as torch.optim.lr_scheduler.StepLR: after `last_epoch` calls of `step()` each group's lr is its initial lr times gamma ** (last_epoch // step_size), computed in float32. The schedule holds its optimizer and writes the rate into it at construction and at every `step()`"""
+    """Decays the learning rate of each parameter group by gamma every step_size epochs, as torch.optim.lr_scheduler.StepLR: after `last_epoch` calls of `step()` each group's lr is its initial lr times gamma ** (last_epoch // step_size), computed on the host in float32. The schedule holds its optimizer and writes the rate into it at construction and at every `step()`"""
 
     var member: Member
 
     def __init__(out self, optimizer: Optional[Value] = None, step_size: Optional[Value] = None, gamma: Float64 = 0.1, last_epoch: Int = -1) raises:
-        """Decays the learning rate of each parameter group by gamma every step_size epochs, as torch.optim.lr_scheduler.StepLR: after `last_epoch` calls of `step()` each group's lr is its initial lr times gamma ** (last_epoch // step_size), computed in float32. The schedule holds its optimizer and writes the rate into it at construction and at every `step()` (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: optimizer=None, step_size=None; `Value.none()` is Python's None)."""
+        """Decays the learning rate of each parameter group by gamma every step_size epochs, as torch.optim.lr_scheduler.StepLR: after `last_epoch` calls of `step()` each group's lr is its initial lr times gamma ** (last_epoch // step_size), computed on the host in float32. The schedule holds its optimizer and writes the rate into it at construction and at every `step()` (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: optimizer=None, step_size=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if optimizer:
@@ -37560,12 +37560,12 @@ struct StepLR(MojolearnModel, Movable):
 
 
 struct ExponentialLR(MojolearnModel, Movable):
-    """Decays the learning rate of each parameter group by gamma every epoch, as torch.optim.lr_scheduler.ExponentialLR: after `last_epoch` steps each group's lr is its initial lr times gamma ** last_epoch, computed in float32"""
+    """Decays the learning rate of each parameter group by gamma every epoch, as torch.optim.lr_scheduler.ExponentialLR: after `last_epoch` steps each group's lr is its initial lr times gamma ** last_epoch, computed on the host in float32"""
 
     var member: Member
 
     def __init__(out self, optimizer: Optional[Value] = None, gamma: Optional[Value] = None, last_epoch: Int = -1) raises:
-        """Decays the learning rate of each parameter group by gamma every epoch, as torch.optim.lr_scheduler.ExponentialLR: after `last_epoch` steps each group's lr is its initial lr times gamma ** last_epoch, computed in float32 (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: optimizer=None, gamma=None; `Value.none()` is Python's None)."""
+        """Decays the learning rate of each parameter group by gamma every epoch, as torch.optim.lr_scheduler.ExponentialLR: after `last_epoch` steps each group's lr is its initial lr times gamma ** last_epoch, computed on the host in float32 (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: optimizer=None, gamma=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if optimizer:
@@ -37697,12 +37697,12 @@ struct ExponentialLR(MojolearnModel, Movable):
 
 
 struct OneCycleLR(MojolearnModel, Movable):
-    """The one-cycle learning rate, as torch.optim.lr_scheduler.OneCycleLR: from max_lr / div_factor up to max_lr over pct_start of total_steps, then down to the initial rate / final_div_factor (three_phase: back to the initial rate first), each value the float32 nearest the exact one; with cycle_momentum (the default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycles inversely between max_momentum and base_momentum. Stepping past total_steps is refused"""
+    """The one-cycle learning rate, as torch.optim.lr_scheduler.OneCycleLR: from max_lr / div_factor up to max_lr over pct_start of total_steps, then down to the initial rate / final_div_factor (three_phase: back to the initial rate first), each value the float32 nearest the exact one, computed on the host; with cycle_momentum (the default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycles inversely between max_momentum and base_momentum. Stepping past total_steps is refused"""
 
     var member: Member
 
     def __init__(out self, optimizer: Optional[Value] = None, max_lr: Optional[Value] = None, total_steps: Optional[Int] = None, epochs: Optional[Int] = None, steps_per_epoch: Optional[Int] = None, pct_start: Float64 = 0.3, anneal_strategy: String = "cos", cycle_momentum: Bool = True, base_momentum: Float64 = 0.85, max_momentum: Float64 = 0.95, div_factor: Float64 = 25.0, final_div_factor: Float64 = 10000.0, three_phase: Bool = False, last_epoch: Int = -1) raises:
-        """The one-cycle learning rate, as torch.optim.lr_scheduler.OneCycleLR: from max_lr / div_factor up to max_lr over pct_start of total_steps, then down to the initial rate / final_div_factor (three_phase: back to the initial rate first), each value the float32 nearest the exact one; with cycle_momentum (the default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycles inversely between max_momentum and base_momentum. Stepping past total_steps is refused (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: optimizer=None, max_lr=None; `Value.none()` is Python's None)."""
+        """The one-cycle learning rate, as torch.optim.lr_scheduler.OneCycleLR: from max_lr / div_factor up to max_lr over pct_start of total_steps, then down to the initial rate / final_div_factor (three_phase: back to the initial rate first), each value the float32 nearest the exact one, computed on the host; with cycle_momentum (the default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycles inversely between max_momentum and base_momentum. Stepping past total_steps is refused (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: optimizer=None, max_lr=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if optimizer:
@@ -37881,12 +37881,12 @@ struct OneCycleLR(MojolearnModel, Movable):
 
 
 struct ConstantWithWarmupLR(MojolearnModel, Movable):
-    """Each parameter group's learning rate after a linear warmup from 0 over warmup_steps one-based steps, as the float32 nearest the exact value: Hugging Face's constant_with_warmup schedule (get_constant_schedule_with_warmup(optimizer, num_warmup_steps)), the rate the optimizer's"""
+    """Each parameter group's learning rate after a linear warmup from 0 over warmup_steps one-based steps, as the float32 nearest the exact value: Hugging Face's constant_with_warmup schedule (get_constant_schedule_with_warmup(optimizer, num_warmup_steps)), the rate the optimizer's. The rate is computed on the host"""
 
     var member: Member
 
     def __init__(out self, optimizer: Optional[Value] = None, warmup_steps: Int = 0, last_epoch: Int = -1) raises:
-        """Each parameter group's learning rate after a linear warmup from 0 over warmup_steps one-based steps, as the float32 nearest the exact value: Hugging Face's constant_with_warmup schedule (get_constant_schedule_with_warmup(optimizer, num_warmup_steps)), the rate the optimizer's (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: optimizer=None; `Value.none()` is Python's None)."""
+        """Each parameter group's learning rate after a linear warmup from 0 over warmup_steps one-based steps, as the float32 nearest the exact value: Hugging Face's constant_with_warmup schedule (get_constant_schedule_with_warmup(optimizer, num_warmup_steps)), the rate the optimizer's. The rate is computed on the host (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: optimizer=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if optimizer:
@@ -38017,12 +38017,12 @@ struct ConstantWithWarmupLR(MojolearnModel, Movable):
 
 
 struct WarmupLinearLR(MojolearnModel, Movable):
-    """A linear warmup of each parameter group's learning rate over warmup_steps, then a linear decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t: Hugging Face's get_linear_schedule_with_warmup(optimizer, num_warmup_steps, num_training_steps), the peak rate the optimizer's"""
+    """A linear warmup of each parameter group's learning rate over warmup_steps, then a linear decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t: Hugging Face's get_linear_schedule_with_warmup(optimizer, num_warmup_steps, num_training_steps), the peak rate the optimizer's. The rate is computed on the host"""
 
     var member: Member
 
     def __init__(out self, optimizer: Optional[Value] = None, warmup_steps: Int = 0, total_steps: Optional[Int] = None, min_lr: Float64 = 0.0, last_epoch: Int = -1) raises:
-        """A linear warmup of each parameter group's learning rate over warmup_steps, then a linear decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t: Hugging Face's get_linear_schedule_with_warmup(optimizer, num_warmup_steps, num_training_steps), the peak rate the optimizer's (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: optimizer=None; `Value.none()` is Python's None)."""
+        """A linear warmup of each parameter group's learning rate over warmup_steps, then a linear decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t: Hugging Face's get_linear_schedule_with_warmup(optimizer, num_warmup_steps, num_training_steps), the peak rate the optimizer's. The rate is computed on the host (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: optimizer=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if optimizer:
@@ -38163,12 +38163,12 @@ struct WarmupLinearLR(MojolearnModel, Movable):
 
 
 struct WarmupCosineLR(MojolearnModel, Movable):
-    """A linear warmup of each parameter group's learning rate over warmup_steps, then a cosine decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t: Hugging Face's get_cosine_schedule_with_warmup, the peak rate the optimizer's"""
+    """A linear warmup of each parameter group's learning rate over warmup_steps, then a cosine decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t: Hugging Face's get_cosine_schedule_with_warmup, the peak rate the optimizer's. The rate is computed on the host"""
 
     var member: Member
 
     def __init__(out self, optimizer: Optional[Value] = None, warmup_steps: Int = 0, total_steps: Optional[Int] = None, min_lr: Float64 = 0.0, last_epoch: Int = -1) raises:
-        """A linear warmup of each parameter group's learning rate over warmup_steps, then a cosine decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t: Hugging Face's get_cosine_schedule_with_warmup, the peak rate the optimizer's (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: optimizer=None; `Value.none()` is Python's None)."""
+        """A linear warmup of each parameter group's learning rate over warmup_steps, then a cosine decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t: Hugging Face's get_cosine_schedule_with_warmup, the peak rate the optimizer's. The rate is computed on the host (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: optimizer=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if optimizer:
@@ -39064,7 +39064,7 @@ struct Sequential(MojolearnModelFile, Movable):
             values.append(output_size.value().named())
         _ = self.member.call_result(MEMBER_OP_TRANSFORM, 18, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
 
-    def conv3d(mut self, *, out_channels: Optional[Value] = None, kernel_size: Optional[Value] = None, stride: Optional[Value] = None, padding: Optional[Value] = None, dilation: Optional[Value] = None, groups: Optional[Value] = None, bias: Optional[Value] = None) raises:
+    def conv3d(mut self, *, out_channels: Optional[Value] = None, kernel_size: Optional[Value] = None, stride: Optional[Value] = None, padding: Optional[Value] = None, dilation: Optional[Value] = None, groups: Optional[Value] = None, bias: Optional[Value] = None, padding_mode: Optional[Value] = None) raises:
         """`conv3d` (the Python method conv3d, which returns the model): runs it on this model."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -39089,6 +39089,9 @@ struct Sequential(MojolearnModelFile, Movable):
         if bias:
             keys.append(String("bias"))
             values.append(bias.value().named())
+        if padding_mode:
+            keys.append(String("padding_mode"))
+            values.append(padding_mode.value().named())
         _ = self.member.call_result(MEMBER_OP_TRANSFORM, 19, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
 
     def max_pool3d(mut self, *, kernel_size: Optional[Value] = None, stride: Optional[Value] = None, padding: Optional[Value] = None, dilation: Optional[Value] = None, return_indices: Optional[Value] = None, ceil_mode: Optional[Value] = None) raises:
@@ -40893,12 +40896,12 @@ struct Sequential(MojolearnModelFile, Movable):
 
 
 struct Session(MojolearnModel, Movable):
-    """Device tensors and the native operations that combine them: every operation takes tensors and returns a new tensor; nothing is copied back to the host until numpy, scalar or grad. An operation's tensor is its first argument, `input`, as in PyTorch's functions; a method's formula calls it x. In Python a tensor is an ops.Tensor, PyTorch-like: `(x @ w + b).relu().mean().backward()` is the session's matmul, add, relu, mean and backward, one call each"""
+    """Device tensors and the native operations that combine them: every operation takes tensors and returns a new tensor; nothing is copied back to the host until numpy, scalar or grad. An operation's tensor is its first argument, `input`, as in PyTorch's functions; a method's formula calls it x. In Python a tensor is an ops.Tensor, PyTorch-like: `(x @ w + b).relu().mean().backward()` is the session's matmul, add, relu, mean and backward, one call each. An array given to `tensor` is read on the host, one copy to the device; `numpy` is one copy back"""
 
     var member: Member
 
     def __init__(out self, record: Bool = False, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """Device tensors and the native operations that combine them: every operation takes tensors and returns a new tensor; nothing is copied back to the host until numpy, scalar or grad. An operation's tensor is its first argument, `input`, as in PyTorch's functions; a method's formula calls it x. In Python a tensor is an ops.Tensor, PyTorch-like: `(x @ w + b).relu().mean().backward()` is the session's matmul, add, relu, mean and backward, one call each (the Python class's parameters, names, order and defaults)."""
+        """Device tensors and the native operations that combine them: every operation takes tensors and returns a new tensor; nothing is copied back to the host until numpy, scalar or grad. An operation's tensor is its first argument, `input`, as in PyTorch's functions; a method's formula calls it x. In Python a tensor is an ops.Tensor, PyTorch-like: `(x @ w + b).relu().mean().backward()` is the session's matmul, add, relu, mean and backward, one call each. An array given to `tensor` is read on the host, one copy to the device; `numpy` is one copy back (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "record", named_bool(record))
@@ -45949,12 +45952,12 @@ struct Session(MojolearnModel, Movable):
 
 
 struct Program(MojolearnModel, Movable):
-    """A captured graph of a Session's operations: run it on new inputs in one call with the same output bits as the operations called one by one, train it in one call, save it"""
+    """A captured graph of a Session's operations: run it on new inputs in one call with the same output bits as the operations called one by one, train it in one call, save it. Arrays given to `run` are read on the host, one copy each to the device, and its outputs come back; what it computes between them stays on the device"""
 
     var member: Member
 
     def __init__(out self) raises:
-        """A captured graph of a Session's operations: run it on new inputs in one call with the same output bits as the operations called one by one, train it in one call, save it (the Python class's parameters, names, order and defaults)."""
+        """A captured graph of a Session's operations: run it on new inputs in one call with the same output bits as the operations called one by one, train it in one call, save it. Arrays given to `run` are read on the host, one copy each to the device, and its outputs come back; what it computes between them stays on the device (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         self.member = Member(String("Program"), keys^, values^)
@@ -46617,12 +46620,12 @@ struct Program(MojolearnModel, Movable):
 
 
 struct ImportedProgram(MojolearnModel, Movable):
-    """A Program read from another framework's model (mojolearn.import_model): run it on named or positional inputs"""
+    """A Program read from another framework's model (mojolearn.import_model): run it on named or positional inputs. Arrays given to `run` are read on the host, one copy each to the device, and its outputs come back"""
 
     var member: Member
 
     def __init__(out self) raises:
-        """A Program read from another framework's model (mojolearn.import_model): run it on named or positional inputs (the Python class's parameters, names, order and defaults)."""
+        """A Program read from another framework's model (mojolearn.import_model): run it on named or positional inputs. Arrays given to `run` are read on the host, one copy each to the device, and its outputs come back (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         self.member = Member(String("ImportedProgram"), keys^, values^)
@@ -47199,12 +47202,12 @@ struct ImportedProgram(MojolearnModel, Movable):
 
 
 struct GraphIR(MojolearnModel, Movable):
-    """The graph of a model file read by mojolearn.importers.onnx.read: its opset, inputs, outputs, nodes and initializers"""
+    """The graph of a model file read by mojolearn.importers.onnx.read: its opset, inputs, outputs, nodes and initializers, held on the host"""
 
     var member: Member
 
     def __init__(out self) raises:
-        """The graph of a model file read by mojolearn.importers.onnx.read: its opset, inputs, outputs, nodes and initializers (the Python class's parameters, names, order and defaults)."""
+        """The graph of a model file read by mojolearn.importers.onnx.read: its opset, inputs, outputs, nodes and initializers, held on the host (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         self.member = Member(String("GraphIR"), keys^, values^)
@@ -47273,12 +47276,12 @@ struct GraphIR(MojolearnModel, Movable):
 
 
 struct DistributedProgram(MojolearnModel, Movable):
-    """Train a captured graph with fixed logical microbatches: parameters are copied into independent native workers and optimizer buffers are partitioned among the physical devices. Made by Program.distribute or Session.load_distributed"""
+    """Train a captured graph with fixed logical microbatches: parameters are copied into independent native workers and optimizer buffers are partitioned among the physical devices. Made by Program.distribute or Session.load_distributed. The arrays it is trained on are read on the host"""
 
     var member: Member
 
     def __init__(out self) raises:
-        """Train a captured graph with fixed logical microbatches: parameters are copied into independent native workers and optimizer buffers are partitioned among the physical devices. Made by Program.distribute or Session.load_distributed (the Python class's parameters, names, order and defaults)."""
+        """Train a captured graph with fixed logical microbatches: parameters are copied into independent native workers and optimizer buffers are partitioned among the physical devices. Made by Program.distribute or Session.load_distributed. The arrays it is trained on are read on the host (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         self.member = Member(String("DistributedProgram"), keys^, values^)
@@ -47508,12 +47511,12 @@ struct DistributedProgram(MojolearnModel, Movable):
 
 
 struct PartitionedProgram(MojolearnModel, Movable):
-    """A captured graph partitioned across native workers by stages and tensor shards, trained with fixed microbatches. Made by Program.partition or Session.load_partitioned"""
+    """A captured graph partitioned across native workers by stages and tensor shards, trained with fixed microbatches. Made by Program.partition or Session.load_partitioned. The arrays it is trained on are read on the host"""
 
     var member: Member
 
     def __init__(out self) raises:
-        """A captured graph partitioned across native workers by stages and tensor shards, trained with fixed microbatches. Made by Program.partition or Session.load_partitioned (the Python class's parameters, names, order and defaults)."""
+        """A captured graph partitioned across native workers by stages and tensor shards, trained with fixed microbatches. Made by Program.partition or Session.load_partitioned. The arrays it is trained on are read on the host (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         self.member = Member(String("PartitionedProgram"), keys^, values^)
@@ -47718,12 +47721,12 @@ struct PartitionedProgram(MojolearnModel, Movable):
 
 
 struct BatchSource(MojolearnModel, Movable):
-    """Batches streamed from a directory of batch shards, for Program.fit(source=): the batch size, order and padding are the source's, and its position moves with each fit"""
+    """Batches streamed from a directory of batch shards, for Program.fit(source=): the batch size, order and padding are the source's, and its position moves with each fit. The files are read on the host"""
 
     var member: Member
 
     def __init__(out self, path: Optional[Value] = None, batch_size: Optional[Value] = None, *, inputs: Optional[List[Float64]] = None, target: Optional[String] = None, shuffle: Bool = True, seed: Seed = None, bucket_batches: Int = 1) raises:
-        """Batches streamed from a directory of batch shards, for Program.fit(source=): the batch size, order and padding are the source's, and its position moves with each fit (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: path=None, batch_size=None, inputs=None, seed=0; `Value.none()` is Python's None)."""
+        """Batches streamed from a directory of batch shards, for Program.fit(source=): the batch size, order and padding are the source's, and its position moves with each fit. The files are read on the host (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: path=None, batch_size=None, inputs=None, seed=0; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if path:
@@ -51120,12 +51123,12 @@ struct Scrublet(MojolearnModelFile, Movable):
 
 
 struct RandomStream(MojolearnModel, Movable):
-    """A counter-based random stream with the methods of numpy.random.Generator. RandomStream(seed) draws the same values on the CPU and every GPU for one seed, stream and sequence of calls; RandomStream() with no seed is the stream of seed 0, so its draws are the same on every run, where numpy.random.default_rng() takes a new seed each time: pass a seed of your own for different draws. Successive draws from one RandomStream always differ. The draws are float32 (the integer draws int64) and the distributions are NumPy's; the numbers are this library's own stream (Philox4x32-10), never NumPy's"""
+    """A counter-based random stream with the methods of numpy.random.Generator. RandomStream(seed) draws the same values on the CPU and every GPU for one seed, stream and sequence of calls; RandomStream() with no seed is the stream of seed 0, so its draws are the same on every run, where numpy.random.default_rng() takes a new seed each time: pass a seed of your own for different draws. Successive draws from one RandomStream always differ. A GPU makes the draws and they are answered on the host, one copy. The draws are float32 (the integer draws int64) and the distributions are NumPy's; the numbers are this library's own stream (Philox4x32-10), never NumPy's"""
 
     var member: Member
 
     def __init__(out self, seed: Optional[Value] = None, stream: Int = 0, *, device: Optional[String] = None) raises:
-        """A counter-based random stream with the methods of numpy.random.Generator. RandomStream(seed) draws the same values on the CPU and every GPU for one seed, stream and sequence of calls; RandomStream() with no seed is the stream of seed 0, so its draws are the same on every run, where numpy.random.default_rng() takes a new seed each time: pass a seed of your own for different draws. Successive draws from one RandomStream always differ. The draws are float32 (the integer draws int64) and the distributions are NumPy's; the numbers are this library's own stream (Philox4x32-10), never NumPy's (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: seed=None; `Value.none()` is Python's None)."""
+        """A counter-based random stream with the methods of numpy.random.Generator. RandomStream(seed) draws the same values on the CPU and every GPU for one seed, stream and sequence of calls; RandomStream() with no seed is the stream of seed 0, so its draws are the same on every run, where numpy.random.default_rng() takes a new seed each time: pass a seed of your own for different draws. Successive draws from one RandomStream always differ. A GPU makes the draws and they are answered on the host, one copy. The draws are float32 (the integer draws int64) and the distributions are NumPy's; the numbers are this library's own stream (Philox4x32-10), never NumPy's (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: seed=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if seed:
@@ -51467,12 +51470,12 @@ struct RandomStream(MojolearnModel, Movable):
 
 
 struct Sobol(MojolearnModel, Movable):
-    """Sobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol. The points are float32: each coordinate is the sequence's word truncated to 24 bits (float32's precision) times 2**-24, exact, so the first 2**24 points keep their balance in every coordinate; SciPy answers float64 points of `bits` bits. The scrambling (a linear matrix scramble and a digital shift) is drawn from Mojolearn's own stream: the scrambled points are SciPy's in distribution, not in value"""
+    """Sobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol. They are answered on the host. The points are float32: each coordinate is the sequence's word truncated to 24 bits (float32's precision) times 2**-24, exact, so the first 2**24 points keep their balance in every coordinate; SciPy answers float64 points of `bits` bits. The scrambling (a linear matrix scramble and a digital shift) is drawn from Mojolearn's own stream: the scrambled points are SciPy's in distribution, not in value"""
 
     var member: Member
 
     def __init__(out self, d: Optional[Value] = None, *, scramble: Bool = True, bits: Optional[Int] = None, rng: Optional[Value] = None, optimization: Optional[String] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Sobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol. The points are float32: each coordinate is the sequence's word truncated to 24 bits (float32's precision) times 2**-24, exact, so the first 2**24 points keep their balance in every coordinate; SciPy answers float64 points of `bits` bits. The scrambling (a linear matrix scramble and a digital shift) is drawn from Mojolearn's own stream: the scrambled points are SciPy's in distribution, not in value (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: d=None, rng=None, seed=None; `Value.none()` is Python's None)."""
+        """Sobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol. They are answered on the host. The points are float32: each coordinate is the sequence's word truncated to 24 bits (float32's precision) times 2**-24, exact, so the first 2**24 points keep their balance in every coordinate; SciPy answers float64 points of `bits` bits. The scrambling (a linear matrix scramble and a digital shift) is drawn from Mojolearn's own stream: the scrambled points are SciPy's in distribution, not in value (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: d=None, rng=None, seed=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if d:
@@ -51548,12 +51551,12 @@ struct Sobol(MojolearnModel, Movable):
 
 
 struct Halton(MojolearnModel, Movable):
-    """Halton low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Halton. The points are float32: each coordinate is the exact radical inverse rounded once to float32 (24 bits). The scrambling is a random linear digit scramble drawn from Mojolearn's own stream (SciPy draws random digit permutations): the scrambled points are comparable in distribution, not equal in value"""
+    """Halton low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Halton. They are answered on the host. The points are float32: each coordinate is the exact radical inverse rounded once to float32 (24 bits). The scrambling is a random linear digit scramble drawn from Mojolearn's own stream (SciPy draws random digit permutations): the scrambled points are comparable in distribution, not equal in value"""
 
     var member: Member
 
     def __init__(out self, d: Optional[Value] = None, *, scramble: Bool = True, optimization: Optional[String] = None, rng: Optional[Value] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Halton low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Halton. The points are float32: each coordinate is the exact radical inverse rounded once to float32 (24 bits). The scrambling is a random linear digit scramble drawn from Mojolearn's own stream (SciPy draws random digit permutations): the scrambled points are comparable in distribution, not equal in value (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: d=None, rng=None, seed=None; `Value.none()` is Python's None)."""
+        """Halton low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Halton. They are answered on the host. The points are float32: each coordinate is the exact radical inverse rounded once to float32 (24 bits). The scrambling is a random linear digit scramble drawn from Mojolearn's own stream (SciPy draws random digit permutations): the scrambled points are comparable in distribution, not equal in value (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: d=None, rng=None, seed=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if d:
@@ -57849,12 +57852,12 @@ struct RepeatedStratifiedKFold(MojolearnModel, Movable):
 
 
 struct ParameterGrid(MojolearnModel, Movable):
-    """Grid of parameter combinations, iterated as dicts"""
+    """Grid of parameter combinations, iterated as dicts on the host"""
 
     var member: Member
 
     def __init__(out self, param_grid: Optional[Value] = None) raises:
-        """Grid of parameter combinations, iterated as dicts (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: param_grid=None; `Value.none()` is Python's None)."""
+        """Grid of parameter combinations, iterated as dicts on the host (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: param_grid=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if param_grid:
@@ -57905,12 +57908,12 @@ struct ParameterGrid(MojolearnModel, Movable):
 
 
 struct ParameterSampler(MojolearnModel, Movable):
-    """Random sample of parameter combinations, iterated as dicts"""
+    """Random sample of parameter combinations, iterated as dicts on the host"""
 
     var member: Member
 
     def __init__(out self, param_distributions: Optional[Value] = None, n_iter: Optional[Value] = None, *, random_state: Seed = None) raises:
-        """Random sample of parameter combinations, iterated as dicts (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: param_distributions=None, n_iter=None, random_state=None; `Value.none()` is Python's None)."""
+        """Random sample of parameter combinations, iterated as dicts on the host (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: param_distributions=None, n_iter=None, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if param_distributions:
@@ -58301,12 +58304,12 @@ struct UnscentedKalmanFilter(MojolearnModel, Movable):
 
 
 struct UnobservedComponents(MojolearnModelFile, Movable):
-    """Structural time-series model: level, trend, seasonal, cycle, autoregressive and regression components, fitted by maximum likelihood. The model has at most 16 states: one each for the level and the trend, the seasonal period less one, two for each harmonic of a frequency seasonal, two for the cycle, the autoregressive order, and one a regressor with mle_regression=False"""
+    """Structural time-series model: level, trend, seasonal, cycle, autoregressive and regression components, fitted by maximum likelihood. The model has at most 16 states: one each for the level and the trend, the seasonal period less one, two for each harmonic of a frequency seasonal, two for the cycle, the autoregressive order, and one a regressor with mle_regression=False. The observations are held on the host, one copy of a tensor when the model is made, and copied to the device for a fit"""
 
     var member: Member
 
     def __init__(out self, endog: List[Float64], endog_cols: Int, level: Optional[Value] = None, trend: Bool = False, seasonal: Optional[Int] = None, freq_seasonal: Optional[Value] = None, cycle: Bool = False, autoregressive: Optional[Int] = None, exog: Optional[List[Float64]] = None, exog_cols: Int = 0, irregular: Bool = False, stochastic_level: Bool = False, stochastic_trend: Bool = False, stochastic_seasonal: Bool = True, stochastic_freq_seasonal: Optional[Value] = None, stochastic_cycle: Bool = False, damped_cycle: Bool = False, cycle_period_bounds: Optional[Value] = None, mle_regression: Bool = True, use_exact_diffuse: Bool = False, *, device: Optional[String] = None) raises:
-        """Structural time-series model: level, trend, seasonal, cycle, autoregressive and regression components, fitted by maximum likelihood. The model has at most 16 states: one each for the level and the trend, the seasonal period less one, two for each harmonic of a frequency seasonal, two for the cycle, the autoregressive order, and one a regressor with mle_regression=False (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: level=False, freq_seasonal=None, exog=None, stochastic_freq_seasonal=None, cycle_period_bounds=None; `Value.none()` is Python's None)."""
+        """Structural time-series model: level, trend, seasonal, cycle, autoregressive and regression components, fitted by maximum likelihood. The model has at most 16 states: one each for the level and the trend, the seasonal period less one, two for each harmonic of a frequency seasonal, two for the cycle, the autoregressive order, and one a regressor with mle_regression=False. The observations are held on the host, one copy of a tensor when the model is made, and copied to the device for a fit (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: level=False, freq_seasonal=None, exog=None, stochastic_freq_seasonal=None, cycle_period_bounds=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "endog", named_array(endog, endog_cols))
@@ -64384,6 +64387,63 @@ struct AlternatingLeastSquares(MojolearnModelFile, Movable):
             values.append(filter_items.value().named())
         return self.member.call_named(MEMBER_OP_PREDICT, 2, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
+    def similar_users(mut self, *, userid: Optional[Int] = None, N: Optional[Int] = None, filter_users: Optional[Value] = None) raises -> NamedOutputs:
+        """`similar_users` (the Python method similar_users) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if userid:
+            keys.append(String("userid"))
+            values.append(named_int(userid.value()))
+        if N:
+            keys.append(String("N"))
+            values.append(named_int(N.value()))
+        if filter_users:
+            keys.append(String("filter_users"))
+            values.append(filter_users.value().named())
+        return self.member.call_named(MEMBER_OP_PREDICT, 3, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def recalculate_user(mut self, *, userid: Optional[Int] = None, user_items: Optional[Value] = None) raises -> NamedOutputs:
+        """`recalculate_user` (the Python method recalculate_user) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if userid:
+            keys.append(String("userid"))
+            values.append(named_int(userid.value()))
+        if user_items:
+            keys.append(String("user_items"))
+            values.append(user_items.value().named())
+        return self.member.call_named(MEMBER_OP_PREDICT, 4, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def recalculate_item(mut self, *, itemid: Optional[Int] = None, item_users: Optional[Value] = None) raises -> NamedOutputs:
+        """`recalculate_item` (the Python method recalculate_item) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if itemid:
+            keys.append(String("itemid"))
+            values.append(named_int(itemid.value()))
+        if item_users:
+            keys.append(String("item_users"))
+            values.append(item_users.value().named())
+        return self.member.call_named(MEMBER_OP_PREDICT, 5, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def explain(mut self, *, userid: Optional[Int] = None, user_items: Optional[Value] = None, itemid: Optional[Int] = None, N: Optional[Int] = None) raises -> NamedOutputs:
+        """`explain` (the Python method explain) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if userid:
+            keys.append(String("userid"))
+            values.append(named_int(userid.value()))
+        if user_items:
+            keys.append(String("user_items"))
+            values.append(user_items.value().named())
+        if itemid:
+            keys.append(String("itemid"))
+            values.append(named_int(itemid.value()))
+        if N:
+            keys.append(String("N"))
+            values.append(named_int(N.value()))
+        return self.member.call_named(MEMBER_OP_PREDICT, 6, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
     def user_factors(self) raises -> List[Float32]:
         """The user factors (shape [n,f], F32)."""
         return self.member.attribute_f32(String("user_factors"))
@@ -68493,12 +68553,12 @@ struct Adadelta(MojolearnModel, Movable):
 
 
 struct MultiStepLR(MojolearnModel, Movable):
-    """The learning rate of each parameter group multiplied by gamma at each milestone epoch, as torch.optim.lr_scheduler.MultiStepLR (initial lr times gamma ** the milestones passed, float32); Sequential.configure trains with it once per epoch"""
+    """The learning rate of each parameter group multiplied by gamma at each milestone epoch, as torch.optim.lr_scheduler.MultiStepLR (initial lr times gamma ** the milestones passed, computed on the host in float32); Sequential.configure trains with it once per epoch"""
 
     var member: Member
 
     def __init__(out self, optimizer: Optional[Value] = None, milestones: Optional[Value] = None, gamma: Float64 = 0.1, last_epoch: Int = -1) raises:
-        """The learning rate of each parameter group multiplied by gamma at each milestone epoch, as torch.optim.lr_scheduler.MultiStepLR (initial lr times gamma ** the milestones passed, float32); Sequential.configure trains with it once per epoch (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: optimizer=None, milestones=None; `Value.none()` is Python's None)."""
+        """The learning rate of each parameter group multiplied by gamma at each milestone epoch, as torch.optim.lr_scheduler.MultiStepLR (initial lr times gamma ** the milestones passed, computed on the host in float32); Sequential.configure trains with it once per epoch (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: optimizer=None, milestones=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if optimizer:
@@ -68595,12 +68655,12 @@ struct MultiStepLR(MojolearnModel, Movable):
 
 
 struct CosineAnnealingLR(MojolearnModel, Movable):
-    """The cosine annealing eta_min + (lr - eta_min) (1 + cos(pi epoch / T_max)) / 2 of each parameter group's initial lr, as torch.optim.lr_scheduler.CosineAnnealingLR's closed form (float32)"""
+    """The cosine annealing eta_min + (lr - eta_min) (1 + cos(pi epoch / T_max)) / 2 of each parameter group's initial lr, as torch.optim.lr_scheduler.CosineAnnealingLR's closed form, computed on the host in float32"""
 
     var member: Member
 
     def __init__(out self, optimizer: Optional[Value] = None, T_max: Optional[Value] = None, eta_min: Float64 = 0.0, last_epoch: Int = -1) raises:
-        """The cosine annealing eta_min + (lr - eta_min) (1 + cos(pi epoch / T_max)) / 2 of each parameter group's initial lr, as torch.optim.lr_scheduler.CosineAnnealingLR's closed form (float32) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: optimizer=None, T_max=None; `Value.none()` is Python's None)."""
+        """The cosine annealing eta_min + (lr - eta_min) (1 + cos(pi epoch / T_max)) / 2 of each parameter group's initial lr, as torch.optim.lr_scheduler.CosineAnnealingLR's closed form, computed on the host in float32 (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: optimizer=None, T_max=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if optimizer:
@@ -68701,12 +68761,12 @@ struct CosineAnnealingLR(MojolearnModel, Movable):
 
 
 struct CosineAnnealingWarmRestarts(MojolearnModel, Movable):
-    """Cosine annealing of each parameter group's initial lr restarted every T_0 epochs (each cycle T_mult times longer), as torch.optim.lr_scheduler.CosineAnnealingWarmRestarts at whole epochs (float32)"""
+    """Cosine annealing of each parameter group's initial lr restarted every T_0 epochs (each cycle T_mult times longer), as torch.optim.lr_scheduler.CosineAnnealingWarmRestarts at whole epochs, computed on the host in float32"""
 
     var member: Member
 
     def __init__(out self, optimizer: Optional[Value] = None, T_0: Optional[Value] = None, T_mult: Int = 1, eta_min: Float64 = 0.0, last_epoch: Int = -1) raises:
-        """Cosine annealing of each parameter group's initial lr restarted every T_0 epochs (each cycle T_mult times longer), as torch.optim.lr_scheduler.CosineAnnealingWarmRestarts at whole epochs (float32) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: optimizer=None, T_0=None; `Value.none()` is Python's None)."""
+        """Cosine annealing of each parameter group's initial lr restarted every T_0 epochs (each cycle T_mult times longer), as torch.optim.lr_scheduler.CosineAnnealingWarmRestarts at whole epochs, computed on the host in float32 (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: optimizer=None, T_0=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if optimizer:
@@ -68812,12 +68872,12 @@ struct CosineAnnealingWarmRestarts(MojolearnModel, Movable):
 
 
 struct ReduceLROnPlateau(MojolearnModel, Movable):
-    """Reduces each parameter group's learning rate by factor when the metric given to `step(metrics)` has not improved for patience epochs, as torch.optim.lr_scheduler.ReduceLROnPlateau, with its mode ('min', 'max'), threshold_mode ('rel', 'abs'), cooldown, min_lr and eps. Sequential.configure trains with mode 'min', threshold_mode 'rel' and eps 1e-8 (PyTorch's defaults) on the epoch's loss"""
+    """Reduces each parameter group's learning rate by factor when the metric given to `step(metrics)` has not improved for patience epochs, as torch.optim.lr_scheduler.ReduceLROnPlateau, with its mode ('min', 'max'), threshold_mode ('rel', 'abs'), cooldown, min_lr and eps. Sequential.configure trains with mode 'min', threshold_mode 'rel' and eps 1e-8 (PyTorch's defaults) on the epoch's loss. The metric is compared on the host"""
 
     var member: Member
 
     def __init__(out self, optimizer: Optional[Value] = None, mode: String = "min", factor: Float64 = 0.1, patience: Int = 10, threshold: Float64 = 0.0001, threshold_mode: String = "rel", cooldown: Int = 0, min_lr: Float64 = 0.0, eps: Float64 = 1e-08) raises:
-        """Reduces each parameter group's learning rate by factor when the metric given to `step(metrics)` has not improved for patience epochs, as torch.optim.lr_scheduler.ReduceLROnPlateau, with its mode ('min', 'max'), threshold_mode ('rel', 'abs'), cooldown, min_lr and eps. Sequential.configure trains with mode 'min', threshold_mode 'rel' and eps 1e-8 (PyTorch's defaults) on the epoch's loss (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: optimizer=None; `Value.none()` is Python's None)."""
+        """Reduces each parameter group's learning rate by factor when the metric given to `step(metrics)` has not improved for patience epochs, as torch.optim.lr_scheduler.ReduceLROnPlateau, with its mode ('min', 'max'), threshold_mode ('rel', 'abs'), cooldown, min_lr and eps. Sequential.configure trains with mode 'min', threshold_mode 'rel' and eps 1e-8 (PyTorch's defaults) on the epoch's loss. The metric is compared on the host (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: optimizer=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if optimizer:
@@ -68935,12 +68995,12 @@ struct ReduceLROnPlateau(MojolearnModel, Movable):
 
 
 struct LinearLR(MojolearnModel, Movable):
-    """Each parameter group's initial lr multiplied by a factor going linearly from start_factor to end_factor over total_iters epochs, as torch.optim.lr_scheduler.LinearLR's closed form (float32)"""
+    """Each parameter group's initial lr multiplied by a factor going linearly from start_factor to end_factor over total_iters epochs, as torch.optim.lr_scheduler.LinearLR's closed form, computed on the host in float32"""
 
     var member: Member
 
     def __init__(out self, optimizer: Optional[Value] = None, start_factor: Float64 = 0.3333333333333333, end_factor: Float64 = 1.0, total_iters: Int = 5, last_epoch: Int = -1) raises:
-        """Each parameter group's initial lr multiplied by a factor going linearly from start_factor to end_factor over total_iters epochs, as torch.optim.lr_scheduler.LinearLR's closed form (float32) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: optimizer=None; `Value.none()` is Python's None)."""
+        """Each parameter group's initial lr multiplied by a factor going linearly from start_factor to end_factor over total_iters epochs, as torch.optim.lr_scheduler.LinearLR's closed form, computed on the host in float32 (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: optimizer=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if optimizer:
@@ -69045,12 +69105,12 @@ struct LinearLR(MojolearnModel, Movable):
 
 
 struct PolynomialLR(MojolearnModel, Movable):
-    """Each parameter group's initial lr decayed by (1 - min(epoch, total_iters) / total_iters) ** power, as torch.optim.lr_scheduler.PolynomialLR's closed form (float32)"""
+    """Each parameter group's initial lr decayed by (1 - min(epoch, total_iters) / total_iters) ** power, as torch.optim.lr_scheduler.PolynomialLR's closed form, computed on the host in float32"""
 
     var member: Member
 
     def __init__(out self, optimizer: Optional[Value] = None, total_iters: Int = 5, power: Float64 = 1.0, last_epoch: Int = -1) raises:
-        """Each parameter group's initial lr decayed by (1 - min(epoch, total_iters) / total_iters) ** power, as torch.optim.lr_scheduler.PolynomialLR's closed form (float32) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: optimizer=None; `Value.none()` is Python's None)."""
+        """Each parameter group's initial lr decayed by (1 - min(epoch, total_iters) / total_iters) ** power, as torch.optim.lr_scheduler.PolynomialLR's closed form, computed on the host in float32 (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: optimizer=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if optimizer:
@@ -69150,12 +69210,12 @@ struct PolynomialLR(MojolearnModel, Movable):
 
 
 struct CyclicLR(MojolearnModel, Movable):
-    """Each parameter group's learning rate cycling between base_lr and max_lr every step_size_up + step_size_down optimizer steps, as torch.optim.lr_scheduler.CyclicLR (float32), with cycle_momentum (the default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycling inversely between max_momentum and base_momentum. base_lr None: the optimizer's lr"""
+    """Each parameter group's learning rate cycling between base_lr and max_lr every step_size_up + step_size_down optimizer steps, as torch.optim.lr_scheduler.CyclicLR (computed on the host in float32), with cycle_momentum (the default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycling inversely between max_momentum and base_momentum. base_lr None: the optimizer's lr"""
 
     var member: Member
 
     def __init__(out self, optimizer: Optional[Value] = None, base_lr: Optional[Float64] = None, max_lr: Optional[Value] = None, step_size_up: Int = 2000, step_size_down: Optional[Int] = None, mode: String = "triangular", gamma: Float64 = 1.0, scale_fn: Optional[Value] = None, scale_mode: String = "cycle", cycle_momentum: Bool = True, base_momentum: Float64 = 0.8, max_momentum: Float64 = 0.9, last_epoch: Int = -1) raises:
-        """Each parameter group's learning rate cycling between base_lr and max_lr every step_size_up + step_size_down optimizer steps, as torch.optim.lr_scheduler.CyclicLR (float32), with cycle_momentum (the default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycling inversely between max_momentum and base_momentum. base_lr None: the optimizer's lr (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: optimizer=None, max_lr=None, scale_fn=None; `Value.none()` is Python's None)."""
+        """Each parameter group's learning rate cycling between base_lr and max_lr every step_size_up + step_size_down optimizer steps, as torch.optim.lr_scheduler.CyclicLR (computed on the host in float32), with cycle_momentum (the default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycling inversely between max_momentum and base_momentum. base_lr None: the optimizer's lr (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: optimizer=None, max_lr=None, scale_fn=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if optimizer:
@@ -69274,12 +69334,12 @@ struct CyclicLR(MojolearnModel, Movable):
 
 
 struct ConstantLR(MojolearnModel, Movable):
-    """Each parameter group's initial lr multiplied by factor for the first total_iters epochs, then the initial lr, as torch.optim.lr_scheduler.ConstantLR's closed form (float32)"""
+    """Each parameter group's initial lr multiplied by factor for the first total_iters epochs, then the initial lr, as torch.optim.lr_scheduler.ConstantLR's closed form, computed on the host in float32"""
 
     var member: Member
 
     def __init__(out self, optimizer: Optional[Value] = None, factor: Float64 = 0.3333333333333333, total_iters: Int = 5, last_epoch: Int = -1) raises:
-        """Each parameter group's initial lr multiplied by factor for the first total_iters epochs, then the initial lr, as torch.optim.lr_scheduler.ConstantLR's closed form (float32) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: optimizer=None; `Value.none()` is Python's None)."""
+        """Each parameter group's initial lr multiplied by factor for the first total_iters epochs, then the initial lr, as torch.optim.lr_scheduler.ConstantLR's closed form, computed on the host in float32 (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: optimizer=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if optimizer:
@@ -69379,12 +69439,12 @@ struct ConstantLR(MojolearnModel, Movable):
 
 
 struct SequentialLR(MojolearnModel, Movable):
-    """Runs its schedules one after another, switching at the milestone epochs, as torch.optim.lr_scheduler.SequentialLR: before milestones[0] the first schedule, from milestones[i - 1] the i-th, each restarted at its epoch 0 at its milestone"""
+    """Runs its schedules one after another, switching at the milestone epochs, as torch.optim.lr_scheduler.SequentialLR: before milestones[0] the first schedule, from milestones[i - 1] the i-th, each restarted at its epoch 0 at its milestone. The rate is computed on the host"""
 
     var member: Member
 
     def __init__(out self, optimizer: Optional[Value] = None, schedulers: Optional[Value] = None, milestones: Optional[Value] = None, last_epoch: Int = -1) raises:
-        """Runs its schedules one after another, switching at the milestone epochs, as torch.optim.lr_scheduler.SequentialLR: before milestones[0] the first schedule, from milestones[i - 1] the i-th, each restarted at its epoch 0 at its milestone (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: optimizer=None, schedulers=None, milestones=None; `Value.none()` is Python's None)."""
+        """Runs its schedules one after another, switching at the milestone epochs, as torch.optim.lr_scheduler.SequentialLR: before milestones[0] the first schedule, from milestones[i - 1] the i-th, each restarted at its epoch 0 at its milestone. The rate is computed on the host (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: optimizer=None, schedulers=None, milestones=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if optimizer:
@@ -69469,12 +69529,12 @@ struct SequentialLR(MojolearnModel, Movable):
 
 
 struct ChainedScheduler(MojolearnModel, Movable):
-    """Steps all its schedules at once, as torch.optim.lr_scheduler.ChainedScheduler: each parameter group's rate is its initial rate times every schedule's factor at that schedule's epoch. For a schedule that is not multiplicative (a cosine one) the product of factors is used, where PyTorch chains each schedule's recursive update"""
+    """Steps all its schedules at once, as torch.optim.lr_scheduler.ChainedScheduler: each parameter group's rate is its initial rate times every schedule's factor at that schedule's epoch. For a schedule that is not multiplicative (a cosine one) the product of factors is used, where PyTorch chains each schedule's recursive update. The rate is computed on the host"""
 
     var member: Member
 
     def __init__(out self, schedulers: Optional[Value] = None, optimizer: Optional[Value] = None) raises:
-        """Steps all its schedules at once, as torch.optim.lr_scheduler.ChainedScheduler: each parameter group's rate is its initial rate times every schedule's factor at that schedule's epoch. For a schedule that is not multiplicative (a cosine one) the product of factors is used, where PyTorch chains each schedule's recursive update (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: schedulers=None, optimizer=None; `Value.none()` is Python's None)."""
+        """Steps all its schedules at once, as torch.optim.lr_scheduler.ChainedScheduler: each parameter group's rate is its initial rate times every schedule's factor at that schedule's epoch. For a schedule that is not multiplicative (a cosine one) the product of factors is used, where PyTorch chains each schedule's recursive update. The rate is computed on the host (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: schedulers=None, optimizer=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if schedulers:
@@ -71395,12 +71455,12 @@ struct FeatureAgglomeration(MojolearnModelFile, Movable):
 
 
 struct Birch(MojolearnModelFile, Movable):
-    """BIRCH clustering: rows gathered into subclusters by a clustering feature tree, the subclusters then grouped"""
+    """BIRCH clustering: rows gathered into subclusters by a clustering feature tree, the subclusters then grouped. The tree is built on the host, one copy of a tensor X a fit: each row enters the tree that the rows before it made"""
 
     var member: Member
 
     def __init__(out self, *, threshold: Float64 = 0.5, branching_factor: Int = 50, n_clusters: Seed = None, compute_labels: Bool = True) raises:
-        """BIRCH clustering: rows gathered into subclusters by a clustering feature tree, the subclusters then grouped (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: n_clusters=3; `Value.none()` is Python's None)."""
+        """BIRCH clustering: rows gathered into subclusters by a clustering feature tree, the subclusters then grouped. The tree is built on the host, one copy of a tensor X a fit: each row enters the tree that the rows before it made (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: n_clusters=3; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "threshold", named_float(threshold))
@@ -72375,12 +72435,12 @@ struct PatchExtractor(MojolearnModel, Movable):
 
 
 struct KNeighborsTransformer(MojolearnModelFile, Movable):
-    """Turns samples into the sparse graph of their nearest fitted samples, for an estimator that takes a neighbor graph. With mode='distance' each row of the graph holds n_neighbors + 1 entries, one more for the sample itself, which is its own nearest neighbor among the training samples"""
+    """Turns samples into the sparse graph of their nearest fitted samples, for an estimator that takes a neighbor graph. With mode='distance' each row of the graph holds n_neighbors + 1 entries, one more for the sample itself, which is its own nearest neighbor among the training samples. The fitted samples are held on the host, one copy of a tensor a fit, and the graph is written there"""
 
     var member: Member
 
     def __init__(out self, *, mode: String = "distance", n_neighbors: Int = 5, algorithm: String = "auto", leaf_size: Int = 30, metric: String = "minkowski", p: Float64 = 2.0, metric_params_keys: Optional[List[String]] = None, metric_params_values: Optional[List[Float64]] = None, n_jobs: Optional[Int] = None, query_tile: Int = 0, device: Optional[String] = None) raises:
-        """Turns samples into the sparse graph of their nearest fitted samples, for an estimator that takes a neighbor graph. With mode='distance' each row of the graph holds n_neighbors + 1 entries, one more for the sample itself, which is its own nearest neighbor among the training samples (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: metric_params=None)."""
+        """Turns samples into the sparse graph of their nearest fitted samples, for an estimator that takes a neighbor graph. With mode='distance' each row of the graph holds n_neighbors + 1 entries, one more for the sample itself, which is its own nearest neighbor among the training samples. The fitted samples are held on the host, one copy of a tensor a fit, and the graph is written there (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: metric_params=None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "mode", named_text(mode))
@@ -72505,12 +72565,12 @@ struct KNeighborsTransformer(MojolearnModelFile, Movable):
 
 
 struct RadiusNeighborsTransformer(MojolearnModelFile, Movable):
-    """Turns samples into the sparse graph of the fitted samples within a radius of each, for an estimator that takes a neighbor graph"""
+    """Turns samples into the sparse graph of the fitted samples within a radius of each, for an estimator that takes a neighbor graph. The fitted samples are held on the host, one copy of a tensor a fit, and the graph is written there"""
 
     var member: Member
 
     def __init__(out self, *, mode: String = "distance", radius: Float64 = 1.0, algorithm: String = "auto", leaf_size: Int = 30, metric: String = "minkowski", p: Float64 = 2.0, metric_params_keys: Optional[List[String]] = None, metric_params_values: Optional[List[Float64]] = None, n_jobs: Optional[Int] = None, query_tile: Int = 0, device: Optional[String] = None) raises:
-        """Turns samples into the sparse graph of the fitted samples within a radius of each, for an estimator that takes a neighbor graph (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: metric_params=None)."""
+        """Turns samples into the sparse graph of the fitted samples within a radius of each, for an estimator that takes a neighbor graph. The fitted samples are held on the host, one copy of a tensor a fit, and the graph is written there (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: metric_params=None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "mode", named_text(mode))
@@ -72968,12 +73028,12 @@ struct BernoulliRBM(MojolearnModelFile, Movable):
 
 
 struct LatinHypercube(MojolearnModel, Movable):
-    """Latin hypercube samples in [0, 1)^d, as scipy.stats.qmc.LatinHypercube: of the n points of one call exactly one lies in each of the n equal intervals of every column. With strength 2 (n the square of a prime p, d at most p + 1) one also lies in each of the p x p equal squares of every two columns. The points are float32, multiples of 2**-24 that stay in their interval. The orders and the places are drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value"""
+    """Latin hypercube samples in [0, 1)^d, as scipy.stats.qmc.LatinHypercube: of the n points of one call exactly one lies in each of the n equal intervals of every column. With strength 2 (n the square of a prime p, d at most p + 1) one also lies in each of the p x p equal squares of every two columns. They are answered on the host. The points are float32, multiples of 2**-24 that stay in their interval. The orders and the places are drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value"""
 
     var member: Member
 
     def __init__(out self, d: Optional[Value] = None, *, scramble: Bool = True, strength: Int = 1, optimization: Optional[String] = None, rng: Optional[Value] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Latin hypercube samples in [0, 1)^d, as scipy.stats.qmc.LatinHypercube: of the n points of one call exactly one lies in each of the n equal intervals of every column. With strength 2 (n the square of a prime p, d at most p + 1) one also lies in each of the p x p equal squares of every two columns. The points are float32, multiples of 2**-24 that stay in their interval. The orders and the places are drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: d=None, rng=None, seed=None; `Value.none()` is Python's None)."""
+        """Latin hypercube samples in [0, 1)^d, as scipy.stats.qmc.LatinHypercube: of the n points of one call exactly one lies in each of the n equal intervals of every column. With strength 2 (n the square of a prime p, d at most p + 1) one also lies in each of the p x p equal squares of every two columns. They are answered on the host. The points are float32, multiples of 2**-24 that stay in their interval. The orders and the places are drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: d=None, rng=None, seed=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if d:
@@ -73040,12 +73100,12 @@ struct LatinHypercube(MojolearnModel, Movable):
 
 
 struct MultivariateNormalQMC(MojolearnModel, Movable):
-    """Quasi-Monte Carlo samples of a multivariate normal distribution, as scipy.stats.qmc.MultivariateNormalQMC: the points of a low-discrepancy engine, each mapped to a normal vector. The samples are float64, the same on the CPU and on every GPU for one rng. Example: MultivariateNormalQMC(mean=[0, 5], cov=[[1, 0], [0, 1]]).random(8)"""
+    """Quasi-Monte Carlo samples of a multivariate normal distribution, as scipy.stats.qmc.MultivariateNormalQMC: the points of a low-discrepancy engine, each mapped to a normal vector. They are answered on the host. The samples are float64, the same on the CPU and on every GPU for one rng. Example: MultivariateNormalQMC(mean=[0, 5], cov=[[1, 0], [0, 1]]).random(8)"""
 
     var member: Member
 
     def __init__(out self, mean: Optional[Value] = None, cov: Optional[Value] = None, *, cov_root: Optional[Value] = None, inv_transform: Bool = True, engine: Optional[Value] = None, rng: Optional[Value] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Quasi-Monte Carlo samples of a multivariate normal distribution, as scipy.stats.qmc.MultivariateNormalQMC: the points of a low-discrepancy engine, each mapped to a normal vector. The samples are float64, the same on the CPU and on every GPU for one rng. Example: MultivariateNormalQMC(mean=[0, 5], cov=[[1, 0], [0, 1]]).random(8) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: mean=None, cov=None, cov_root=None, engine=None, rng=None, seed=None; `Value.none()` is Python's None)."""
+        """Quasi-Monte Carlo samples of a multivariate normal distribution, as scipy.stats.qmc.MultivariateNormalQMC: the points of a low-discrepancy engine, each mapped to a normal vector. They are answered on the host. The samples are float64, the same on the CPU and on every GPU for one rng. Example: MultivariateNormalQMC(mean=[0, 5], cov=[[1, 0], [0, 1]]).random(8) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: mean=None, cov=None, cov_root=None, engine=None, rng=None, seed=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if mean:
@@ -73094,12 +73154,12 @@ struct MultivariateNormalQMC(MojolearnModel, Movable):
 
 
 struct MultinomialQMC(MojolearnModel, Movable):
-    """Quasi-Monte Carlo samples of a multinomial distribution, as scipy.stats.qmc.MultinomialQMC: each sample counts how many of the next n_trials points of a one-dimensional engine fall in each category's share of [0, 1). The counts are float64, the same on the CPU and on every GPU for one rng. Example: MultinomialQMC(pvals=[0.2, 0.4, 0.4], n_trials=10).random(4)"""
+    """Quasi-Monte Carlo samples of a multinomial distribution, as scipy.stats.qmc.MultinomialQMC: each sample counts how many of the next n_trials points of a one-dimensional engine fall in each category's share of [0, 1). They are answered on the host. The counts are float64, the same on the CPU and on every GPU for one rng. Example: MultinomialQMC(pvals=[0.2, 0.4, 0.4], n_trials=10).random(4)"""
 
     var member: Member
 
     def __init__(out self, pvals: Optional[Value] = None, n_trials: Optional[Value] = None, *, engine: Optional[Value] = None, rng: Optional[Value] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Quasi-Monte Carlo samples of a multinomial distribution, as scipy.stats.qmc.MultinomialQMC: each sample counts how many of the next n_trials points of a one-dimensional engine fall in each category's share of [0, 1). The counts are float64, the same on the CPU and on every GPU for one rng. Example: MultinomialQMC(pvals=[0.2, 0.4, 0.4], n_trials=10).random(4) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: pvals=None, n_trials=None, engine=None, rng=None, seed=None; `Value.none()` is Python's None)."""
+        """Quasi-Monte Carlo samples of a multinomial distribution, as scipy.stats.qmc.MultinomialQMC: each sample counts how many of the next n_trials points of a one-dimensional engine fall in each category's share of [0, 1). They are answered on the host. The counts are float64, the same on the CPU and on every GPU for one rng. Example: MultinomialQMC(pvals=[0.2, 0.4, 0.4], n_trials=10).random(4) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: pvals=None, n_trials=None, engine=None, rng=None, seed=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if pvals:
@@ -73145,12 +73205,12 @@ struct MultinomialQMC(MojolearnModel, Movable):
 
 
 struct PoissonDisk(MojolearnModel, Movable):
-    """Points of a box no two of which are nearer than a radius, as scipy.stats.qmc.PoissonDisk (Bridson's method): from one random point on, candidates are drawn around each point of the sample and kept where nothing is near. The points are float64, drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value. Example: PoissonDisk(d=2, radius=0.2, rng=0).random(20)"""
+    """Points of a box no two of which are nearer than a radius, as scipy.stats.qmc.PoissonDisk (Bridson's method): from one random point on, candidates are drawn around each point of the sample and kept where nothing is near. They are answered on the host. The points are float64, drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value. Example: PoissonDisk(d=2, radius=0.2, rng=0).random(20)"""
 
     var member: Member
 
     def __init__(out self, d: Optional[Value] = None, *, radius: Float64 = 0.05, hypersphere: String = "volume", ncandidates: Int = 30, optimization: Optional[String] = None, rng: Optional[Value] = None, l_bounds: Optional[Value] = None, u_bounds: Optional[Value] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Points of a box no two of which are nearer than a radius, as scipy.stats.qmc.PoissonDisk (Bridson's method): from one random point on, candidates are drawn around each point of the sample and kept where nothing is near. The points are float64, drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value. Example: PoissonDisk(d=2, radius=0.2, rng=0).random(20) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: d=None, rng=None, l_bounds=None, u_bounds=None, seed=None; `Value.none()` is Python's None)."""
+        """Points of a box no two of which are nearer than a radius, as scipy.stats.qmc.PoissonDisk (Bridson's method): from one random point on, candidates are drawn around each point of the sample and kept where nothing is near. They are answered on the host. The points are float64, drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value. Example: PoissonDisk(d=2, radius=0.2, rng=0).random(20) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: d=None, rng=None, l_bounds=None, u_bounds=None, seed=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if d:
@@ -74010,12 +74070,12 @@ struct AdaptiveAvgPool1d(MojolearnModel, Movable):
 
 
 struct LazyConv3d(MojolearnModel, Movable):
-    """A 3-D convolution, as PyTorch's nn.LazyConv3d(out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True), for Sequential: the input channels are taken from the previous layer (Conv3d takes them explicitly)"""
+    """A 3-D convolution, as PyTorch's nn.LazyConv3d(out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True, padding_mode='zeros'), for Sequential: the input channels are taken from the previous layer (Conv3d takes them explicitly)"""
 
     var member: Member
 
-    def __init__(out self, out_channels: Optional[Value] = None, kernel_size: Optional[Value] = None, stride: Optional[Value] = None, padding: Optional[Value] = None, dilation: Optional[Value] = None, groups: Optional[Value] = None, bias: Optional[Value] = None, padding_mode: String = "zeros", *, device: Optional[String] = None, dtype: Optional[String] = None) raises:
-        """A 3-D convolution, as PyTorch's nn.LazyConv3d(out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True), for Sequential: the input channels are taken from the previous layer (Conv3d takes them explicitly) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: out_channels=None, kernel_size=None, stride=1, padding=0, dilation=1, groups=1, bias=True; `Value.none()` is Python's None)."""
+    def __init__(out self, out_channels: Optional[Value] = None, kernel_size: Optional[Value] = None, stride: Optional[Value] = None, padding: Optional[Value] = None, dilation: Optional[Value] = None, groups: Optional[Value] = None, bias: Optional[Value] = None, padding_mode: Optional[Value] = None, *, device: Optional[String] = None, dtype: Optional[String] = None) raises:
+        """A 3-D convolution, as PyTorch's nn.LazyConv3d(out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True, padding_mode='zeros'), for Sequential: the input channels are taken from the previous layer (Conv3d takes them explicitly) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: out_channels=None, kernel_size=None, stride=1, padding=0, dilation=1, groups=1, bias=True, padding_mode='zeros'; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if out_channels:
@@ -74032,7 +74092,8 @@ struct LazyConv3d(MojolearnModel, Movable):
             put(keys, values, "groups", groups.value().named())
         if bias:
             put(keys, values, "bias", bias.value().named())
-        put(keys, values, "padding_mode", named_text(padding_mode))
+        if padding_mode:
+            put(keys, values, "padding_mode", padding_mode.value().named())
         put(keys, values, "device", named_opt_text(device))
         put(keys, values, "dtype", named_opt_text(dtype))
         self.member = Member(String("LazyConv3d"), keys^, values^)

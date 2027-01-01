@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 618
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 531462851205813394LL
+#define MOJOLEARN_SCHEMA_HASH 193162416228396011LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -9416,7 +9416,7 @@
  *   max_pool1d         MOJOLEARN_OP_TRANSFORM query 16 (, *, kernel_size=null, *, stride=null, *, padding=0) -> self
  *   avg_pool1d         MOJOLEARN_OP_TRANSFORM query 17 (, *, kernel_size=null, *, stride=null, *, padding=0) -> self
  *   adaptive_avg_pool1d MOJOLEARN_OP_TRANSFORM query 18 (, *, output_size=1) -> self
- *   conv3d             MOJOLEARN_OP_TRANSFORM query 19 (, *, out_channels=null, *, kernel_size=null, *, stride=1, *, padding=0, *, dilation=1, *, groups=1, *, bias=true) -> self
+ *   conv3d             MOJOLEARN_OP_TRANSFORM query 19 (, *, out_channels=null, *, kernel_size=null, *, stride=1, *, padding=0, *, dilation=1, *, groups=1, *, bias=true, *, padding_mode="zeros") -> self
  *   max_pool3d         MOJOLEARN_OP_TRANSFORM query 20 (, *, kernel_size=null, *, stride=null, *, padding=0, *, dilation=1, *, return_indices=false, *, ceil_mode=false) -> self
  *   avg_pool3d         MOJOLEARN_OP_TRANSFORM query 21 (, *, kernel_size=null, *, stride=null, *, padding=0, *, ceil_mode=false, *, count_include_pad=true, *, divisor_override=null) -> self
  *   adaptive_avg_pool3d MOJOLEARN_OP_TRANSFORM query 22 (, *, output_size=null) -> self
@@ -14370,6 +14370,10 @@
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], *, show_progress=false) -> self
  *   recommend          MOJOLEARN_OP_PREDICT query 1 (, *, userid=null, *, user_items=null, *, N=10, *, filter_already_liked_items=true, *, filter_items=null) -> (ids I32, scores F32)
  *   similar_items      MOJOLEARN_OP_PREDICT query 2 (, *, itemid=null, *, N=10, *, filter_items=null) -> (ids I32, scores F32)
+ *   similar_users      MOJOLEARN_OP_PREDICT query 3 (, *, userid=null, *, N=10, *, filter_users=null) -> (ids I32, scores F32)
+ *   recalculate_user   MOJOLEARN_OP_PREDICT query 4 (, *, userid=null, *, user_items=null) -> (factors F32)
+ *   recalculate_item   MOJOLEARN_OP_PREDICT query 5 (, *, itemid=null, *, item_users=null) -> (factors F32)
+ *   explain            MOJOLEARN_OP_PREDICT query 6 (, *, userid=null, *, user_items=null, *, itemid=null, *, user_weights=null, *, N=10) -> (total_score F32, ids I32, contributions F32)
  * AlternatingLeastSquares attributes:
  *   user_factors           MOJOLEARN_BLOCK_FAMILY [n,f] F32
  *   user_factors_          MOJOLEARN_BLOCK_FAMILY [n,f] F32
@@ -17026,7 +17030,7 @@
  *   dilation                   ignored                construct default 1
  *   groups                     ignored                construct default 1
  *   bias                       ignored                construct default true
- *   padding_mode               refuse_unless_default  construct default "zeros"
+ *   padding_mode               ignored                construct default "zeros"
  *   device                     refuse_unless_default  construct default null
  *   dtype                      refuse_unless_default  construct default null
  * LazyConv3d methods:

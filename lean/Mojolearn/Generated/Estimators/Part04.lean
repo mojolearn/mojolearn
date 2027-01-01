@@ -7,7 +7,7 @@ import Mojolearn.Runtime
 
 namespace Mojolearn
 
-/-- A Hugging Face config.json as a read-only mapping: model_type, get, keys, to_dict, the path it came from.
+/-- A Hugging Face config.json as a read-only mapping: model_type, get, keys, to_dict, the path it came from. Its text is read on the host.
 
 Make it with `HFConfig.new`. Methods: `get`, `get_`, `contains`, `keys`, `toDict`. Fitted attributes: `modelType`, `path`. -/
 mojolearn_model HFConfig
@@ -463,7 +463,7 @@ mojolearn_common TokenizedCorpus "TokenizedCorpus"
 
 end TokenizedCorpus
 
-/-- Training batches from a tokenized corpus: step k, row b reads the length + 1 ids starting at lo + (k * batch * length + b * length) % (hi - lo - length - 1) of the training range [lo, hi).
+/-- Training batches from a tokenized corpus: step k, row b reads the length + 1 ids starting at lo + (k * batch * length + b * length) % (hi - lo - length - 1) of the training range [lo, hi). The ids are read on the host.
 
 Make it with `TokenBatches.new`. Methods: `ids`, `prefetch`, `describe`, `dataSchedule`. Fitted attributes: `vocabulary`, `batch`, `length`, `lo`, `hi`, `modulus`, `dir`, `manifestSha256`, `sha256`, `manifest`, `idsAll`. -/
 mojolearn_model TokenBatches
@@ -1501,7 +1501,7 @@ mojolearn_model_file FrozenEstimator "FrozenEstimator"
 
 end FrozenEstimator
 
-/-- Generalized estimating equations for clustered and repeated-measures data (statsmodels' GEE with design matrices).
+/-- Generalized estimating equations for clustered and repeated-measures data (statsmodels' GEE with design matrices). The arrays given are held on the host, one copy of each tensor when the model is made, and copied to the device for a fit.
 
 Make it with `GEE.new`. Methods: `fit`, `confInt`, `covParams`, `scoreTest`, `predict`. Fitted attributes: `params`, `bse`, `tvalues`, `pvalues`, `covParamsDefault`, `covRobust`, `covNaive`, `covRobustBc`, `covType`, `scale`, `depParams`, `vcompCoeff`, `fittedvalues`, `resid`, `converged`, `nIter`, `scoreNorm`, `nobs`, `nGroups`, `groups_`, `familyCode_`, `scoreJacobian`, `scoreResidual`, `depParamsHeld`, `design_`, `groupCodes_`, `specCodes_`, `model_`. -/
 mojolearn_model GEE
@@ -1655,7 +1655,7 @@ mojolearn_model_file GEE "GEE"
 
 end GEE
 
-/-- Linear mixed model for grouped data: random intercepts and slopes per group (statsmodels' MixedLM with design matrices).
+/-- Linear mixed model for grouped data: random intercepts and slopes per group (statsmodels' MixedLM with design matrices). The arrays given are held on the host, one copy of each tensor when the model is made, and copied to the device for a fit.
 
 Make it with `MixedLM.new`. Methods: `fit`, `confInt`, `covParams`, `predict`. Fitted attributes: `feParams`, `params`, `bseFe`, `bseRe`, `bse`, `tvalues`, `pvalues`, `covParamsDefault`, `covRe`, `vcomp`, `scale`, `randomEffects`, `groups_`, `fittedvalues`, `resid`, `llf`, `aic`, `bic`, `method`, `reml`, `converged`, `nIter`, `nEval`, `theta_`, `objectiveGradient`, `design_`, `designRe_`, `groupCodes_`, `specCodes_`, `kFe`, `kRe`, `nobs`, `nGroups`, `familyCode_`, `model_`. -/
 mojolearn_model MixedLM
@@ -1814,7 +1814,7 @@ mojolearn_model_file MixedLM "MixedLM"
 
 end MixedLM
 
-/-- Generalized linear mixed model for binary and count data, fitted by the Laplace approximation.
+/-- Generalized linear mixed model for binary and count data, fitted by the Laplace approximation. The arrays given are held on the host, one copy of each tensor when the model is made, and copied to the device for a fit.
 
 Make it with `MixedGLM.new`. Methods: `fit`, `confInt`, `covParams`, `predict`. Fitted attributes: `feParams`, `params`, `bseFe`, `bse`, `tvalues`, `pvalues`, `covParamsDefault`, `covRe`, `randomEffects`, `groups_`, `fittedvalues`, `resid`, `llf`, `aic`, `bic`, `deviance`, `approximation`, `converged`, `nIter`, `nEval`, `theta_`, `objectiveGradient`, `objectiveHessian`, `design_`, `designRe_`, `groupCodes_`, `specCodes_`, `kFe`, `kRe`, `nobs`, `nGroups`, `familyCode_`, `model_`. -/
 mojolearn_model MixedGLM
