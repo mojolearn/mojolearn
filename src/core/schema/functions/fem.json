@@ -42,7 +42,7 @@
       "device_answers": {"int": 164},
       "result_class": {"name": "Mesh", "doc": "A mesh by its arrays: points, cells, the facets of its boundary with their tags, and the name of its cell.", "fields": ["points", "cells", "facets", "facet_tags", "cell_type"]},
       "arrays": [
-        {"name": "points", "role": "data", "optional": true, "default_python": "(0.0, 1.0)", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 11}, "rank_pack": {"int": 111}, "extents_pack": {"int": 112}, "doc": "The two ends, (2,). None: 0 and 1."}
+        {"name": "points", "role": "data", "optional": true, "default_python": "(0.0, 1.0)", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 11}, "rank_pack": {"int": 111}, "extents_pack": {"int": 112}, "doc": "The two ends, (2,), read on the host. None: 0 and 1."}
       ],
       "params": [
         {"name": "nx", "type": "number", "default": null, "required": true, "integral_only": true, "pack": {"int": 159}, "kind_texts": ["", "TypeError: mojolearn.fem: nx must be an int, got float", "TypeError: mojolearn.fem: nx must be an int, got bool", "TypeError: mojolearn.fem: nx must be an int, got str", "TypeError: mojolearn.fem: nx must be an int, got NoneType"], "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.fem: nx must be at least 1"}, "stage": "construct", "value": "int", "doc": "The number of cells."},

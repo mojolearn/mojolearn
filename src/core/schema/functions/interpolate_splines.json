@@ -212,9 +212,9 @@
       "arrays": [
         "x", {"like": "y", "dtypes": ["F64", "C128"], "device_read": ["F64", "C128", "F32"], "doc": "The data, real or complex."},
         {"name": "t", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 82}, "doc": "The knots; None chooses them."},
-        {"name": "deriv_l_ords", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The orders of the derivatives given at the first site."},
+        {"name": "deriv_l_ords", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The orders of the derivatives given at the first site, read on the host."},
         {"name": "deriv_l_vals", "role": "data", "optional": true, "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 36}, "extents_pack": {"int": 37}, "device_read": ["F64", "C128", "F32"], "dtype_pack": {"int": 84}, "doc": "Their values, a row an order: y's shape without the axis, real or complex; where y or a derivative is complex the spline is."},
-        {"name": "deriv_r_ords", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 5}, "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "doc": "The orders of the derivatives given at the last site."},
+        {"name": "deriv_r_ords", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 5}, "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "doc": "The orders of the derivatives given at the last site, read on the host."},
         {"name": "deriv_r_vals", "role": "data", "optional": true, "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 6}, "rank_pack": {"int": 54}, "extents_pack": {"int": 55}, "device_read": ["F64", "C128", "F32"], "dtype_pack": {"int": 86}, "doc": "Their values, real or complex."}
       ],
       "params": [
@@ -310,7 +310,7 @@
       "entry": {"operation": 28}, "host_read": ["x", "w"],
       "arrays": [
         "x", "y", "w",
-        {"name": "t", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "With task=1 or -1: the knots of the spline there is, ends included."},
+        {"name": "t", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "With task=1 or -1: the knots of the spline there is, ends included, read on the host."},
         {"name": "c", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 36}, "extents_pack": {"int": 37}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 84}, "doc": "With task=-1: its coefficients."}
       ],
       "params": [

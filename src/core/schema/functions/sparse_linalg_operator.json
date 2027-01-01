@@ -27,7 +27,7 @@
       "aux_counts": [{"address": 4, "count": {"int": 17}}],
       "dims": {"na": {"int": 16}},
       "arrays": [
-        {"name": "args", "role": "data", "optional": true, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[na]", "pack": {"address": 3}, "doc": "The numbers of the programs' further inputs, one after another; None where they take the vector alone."}
+        {"name": "args", "role": "data", "optional": true, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[na]", "pack": {"address": 3}, "doc": "The numbers of the programs' further inputs, one after another, read on the host; None where they take the vector alone."}
       ],
       "params": [
         {"name": "shape", "type": "number_list", "default": null, "required": true, "pack": {"address": 4}, "scalar_as_list": "all", "kind_texts": ["", "", "TypeError: mojolearn.sparse.linalg.LinearOperator: shape must be (M, N), two whole numbers, not bool", "TypeError: mojolearn.sparse.linalg.LinearOperator: shape must be (M, N), two whole numbers, got {repr}", "TypeError: mojolearn.sparse.linalg.LinearOperator: shape must be (M, N), two whole numbers, got {repr}", "", ""], "stage": "construct", "value": "tuple|list", "doc": "(M, N)."},
@@ -52,7 +52,7 @@
       "dims": {"m": {"int": 1}, "n": {"int": 2}, "sn": {"int": 17}, "sd": {"int": 16}, "si": {"int": 5}, "sp": {"int": 27}},
       "python_required": ["A"],
       "arrays": [
-        {"name": "data", "role": "data", "part_of": "A", "optional": true, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "dtype_pack": {"int": 6}, "rank_pack": {"int": 7}, "extents_pack": {"int": 8}, "doc": "A dia matrix' table, a row a diagonal, or a bsr one's blocks (count, rows, columns): with either the operator's product is the format's own."},
+        {"name": "data", "role": "data", "part_of": "A", "optional": true, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "dtype_pack": {"int": 6}, "rank_pack": {"int": 7}, "extents_pack": {"int": 8}, "doc": "A dia matrix' table, a row a diagonal, or a bsr one's blocks (count, rows, columns), read on the host: with either the operator's product is the format's own."},
         {"name": "shape", "role": "data", "part_of": "A", "optional": true, "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[sn]", "pack": {"address": 4}, "doc": "The dia or bsr matrix' rows and columns."},
         {"name": "offsets", "role": "data", "part_of": "A", "optional": true, "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[sd]", "pack": {"address": 3}, "doc": "A dia matrix' diagonals."},
         {"name": "indices", "role": "data", "part_of": "A", "optional": true, "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[si]", "pack": {"address": 1}, "doc": "The column of each block of a bsr matrix."},
@@ -202,8 +202,8 @@
       "entry": {"operation": 14}, "takes_estimator": true,
       "dims": {"na": {"int": 16}, "jn": {"int": 21}},
       "arrays": [
-        {"name": "x", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[jn]", "pack": {"address": 2}, "doc": "The point, (n,)."},
-        {"name": "args", "role": "data", "optional": true, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[na]", "pack": {"address": 3}, "doc": "The numbers of the program's inputs after x, one after another."}
+        {"name": "x", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[jn]", "pack": {"address": 2}, "doc": "The point, (n,), read on the host."},
+        {"name": "args", "role": "data", "optional": true, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[na]", "pack": {"address": 3}, "doc": "The numbers of the program's inputs after x, one after another, read on the host."}
       ],
       "params": [
         {"name": "f", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"18": 0}}, {"accept": "estimator", "words": {"18": "handle"}}], "kind_texts": ["TypeError: mojolearn.sparse.linalg.operator_jacobian: f must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got int", "TypeError: mojolearn.sparse.linalg.operator_jacobian: f must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got float", "TypeError: mojolearn.sparse.linalg.operator_jacobian: f must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got bool", "TypeError: mojolearn.sparse.linalg.operator_jacobian: f must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got str", ""], "stage": "construct", "value": "estimator|None", "doc": "The function: a UserObjective over a saved mojolearn.ops program that takes x, then args' numbers."},
