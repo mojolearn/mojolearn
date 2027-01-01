@@ -69,7 +69,8 @@ from core.seam_split import seam_split_resample_of_handle
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 from core.special_tails_entry import cont_shape_count
 from x_prep.stats_nulls_run import Law, simulated_fit_tail
-from core.special_tails_eval import ST_DIST_COUNT, dist_discrete
+from core.law_codes import ST_DIST_COUNT
+from core.law_kinds import dist_discrete
 from core.tails_d64 import _q as _quotient, D_TAIL_LESS, D_TAIL_GREATER
 from x_prep.axis_plan import _Plan, _aligned, _broadcast, _count, _src_strides
 from x_prep.fn_prog_run import fn_prog_run, fn_select_plan

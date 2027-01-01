@@ -40,9 +40,9 @@ from core.contin_laws import (  # lane w808
 from core.contin_laws import breit_entropy, breit_mean, breit_var  # lane w866
 from core.contin_laws_integral import LT_GAUSS_LOWER, _line_end  # lane w866
 from core.contin_laws_integral import (
-    LinePeak, QUANTILE_HIGH, QUANTILE_LOW, _mix_root, pareto_lognorm_log_density, quantile_node, range_raw_moment, stable_logpdf,
-    stable_zeta,
+    LinePeak, _mix_root, pareto_lognorm_log_density, range_raw_moment, stable_logpdf, stable_zeta,
 )
+from core.quantile_nodes import QUANTILE_HIGH, QUANTILE_LOW, quantile_node
 from core.special_dist_d64 import gl16_at
 from core.contin_moments import (
     CONT_MEAN, CONT_SKEW, CONT_VAR, _excess, _ipow, _over_three_halves, cont_entropy, cont_raw_moment, cont_stat,

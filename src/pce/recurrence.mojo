@@ -19,12 +19,13 @@ from core.contin_d64 import CONT_EXPON, CONT_UNIFORM
 from core.d64_words import (
     D64, D64_HALF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, deq, dfrom_int, dgt, dle, dlt, dmul, dsub, dv, dw,
 )
-from core.dist_law_cells import DLC_EXP
+from core.dist_law_cell_words import DLC_EXP
 from core.dist_law_run import GIVEN_LOWER, GIVEN_UPPER, LawMeans, LawRun, Spread, law_density, law_quantile
 from core.dist_law_words import CW_S1, CW_WEIGHT, DL_POINTS, Law
 from core.law_codes import (
-    LAW_ERLANG, ST_BERNOULLI, ST_BETA, ST_BINOM, ST_CHI2, ST_GAMMA, ST_GEOM, ST_MORE, ST_NBINOM, ST_NORM, ST_POISSON, law_code,
+    LAW_ERLANG, ST_BERNOULLI, ST_BETA, ST_BINOM, ST_CHI2, ST_GAMMA, ST_GEOM, ST_MORE, ST_NBINOM, ST_NORM, ST_POISSON,
 )
+from core.law_kinds import law_code
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.special_orth_d64 import NODES_HERMITE, NODES_JACOBI, NODES_LAGUERRE, _diagonal, _square
 from pce.words import Joint, pce_refused

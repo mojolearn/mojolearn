@@ -23,8 +23,9 @@ from core.d64_words import (
     D64, D64_HALF, D64_INF, D64_NAN, D64_NEG_INF, D64_ONE, D64_ZERO, dadd, ddiv, deq, dfrom_f32, dfrom_int, dgt, disnan, dlog, dlt, dmul,
     dneg, dsub, dto_f32,
 )
-from core.law_codes import (
-    LAW_NCF, LAW_NCT, ST_MORE, ST_NORM, dist_fourth, law_far_is_tail, law_has_asks, law_has_site, law_has_word, law_is_stable,
+from core.law_codes import LAW_NCF, LAW_NCT, ST_MORE, ST_NORM
+from core.law_kinds import (
+    dist_fourth, law_far_is_tail, law_has_asks, law_has_site, law_has_word, law_is_stable,
     law_log_is_of_tail, law_row, law_tail_is_log,
 )
 from core.law_table import (

@@ -543,7 +543,9 @@ the draw's methods, which only the summaries name): an object's law comes with t
 search of a quantile and the quantiles and densities 22 times in the search of a mode, and a call through a library boundary
 is not put on a repeated path. The scalar bodies (`core/special_tails_eval.mojo`, `core/contin_*.mojo`, `core/discrete_*.mojo`,
 `core/tails_d64.mojo`), the shape helpers of `core/special_tails_entry.mojo` and the program glue of `x_prep/` are compiled into
-every unit that uses them, so a law's formula still rebuilds them all; a table's own admission or results rebuild few.
+every unit that uses them. A law's formula rebuilds the tail unit of its range and not the two others, which read their laws through
+the tables their roots name (`core/law_table.mojo`; lane w1434), the three summaries' units, `laws`, `statfit` and `statfn`; a table's
+own admission or results rebuild few.
 
 SIZE (lane w828). By source lines reached (`tools/ops/core_reach_budget.tsv`) `metricsfn` is the largest of the ten (232,692)
 and `laws` holds 43,362; `trees` holds 363,114. Lines do not count instantiations: by compiled loops `laws` is the largest of the
@@ -659,8 +661,9 @@ since lane w962: `x_prep/host/stages_base.mojo` (`stagebase`, `stagemap`), `stag
 | `core/law_six.mojo` | `stagetests`, `stagelast` | `launchrows`, `launchcensored` |
 | `core/law_further.mojo` | `stagetests`, `stagelast` | those and `launchrowsmore` |
 | `core/law_last.mojo` | `stagetests`, `stagelast` | `launchlawslast`, `launchcensoredlast` |
-| `core/law_codes.mojo`, `core/law_words.mojo`, `core/law_table.mojo` | `stagetests`, `stagelast` | the five rows' and the three censored |
-| `core/contin_laws.mojo`, `core/special_tails_eval.mojo` | none | none |
+| `core/law_kinds.mojo`, `core/law_words.mojo`, `core/law_table.mojo` | `stagetests`, `stagelast` | the five rows' and the three censored |
+| `core/law_codes.mojo` (words alone) | those that read a word the edit moves (`tools/ops/mojo_words.py`) | the same |
+| `core/contin_laws.mojo`, `core/law_reads.mojo`, `core/special_tails_eval.mojo` | none | none |
 | `core/contin_d64.mojo`, `core/discrete_d64.mojo` | `stagetests`, `stagelast`, `stagefits` and `stagesums` | those that import it, `launchbase` never |
 | `core/tails_d64.mojo` | all | all |
 | `core/special_elem_eval.mojo` | `stagefunctions` | `launchfunctions` |
@@ -669,8 +672,9 @@ since lane w962: `x_prep/host/stages_base.mojo` (`stagebase`, `stagemap`), `stag
 | `x_prep/stats_censored.mojo` | `stagelast` | the three censored |
 | another statistic's file | the unit of its group, and `stagesums` where that calls it | the same |
 
-The host's two units hold every group (`core/law_all.mojo`): their compile is small. The units of the public tables (`dists`,
-`tails`, `laws` and their siblings, `statfn`, `statfit`) hold every law too, by `core/special_tails_eval.mojo`. `prep` itself imports
+The host's two units hold every group (`core/law_all.mojo`): their compile is small. The units `dists`, `distsmore`,
+`distslast`, `laws`, `statfit` and `statfn` hold every law too, by `core/law_reads.mojo` and the moments
+(`core/contin_laws_moments.mojo`); `tails`, `tailsmore` and `tailslast` hold their range's alone. `prep` itself imports
 no family's units (audit w956a) and, since lane w969, no tail: the p-values of its scorecard's logistic fit and of its `fast`
 selectors are stages (`x_prep/score_tail.mojo`, in `stagebase` and `launchbase`), as is the exact Kolmogorov-Smirnov law behind
 `ks_2samp`'s asymptotic p-value (`x_prep/ks_tail.mojo`, in `stagetests` and `launchlawslast` beside the rows of that law).

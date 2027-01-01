@@ -26,7 +26,8 @@ from max.gpu.host import DeviceContext
 from core.device_launch_ranges import DEVICE_LAUNCH_BLOCK
 from core.prep_stage_words import SH_FIRST
 from core.law_all import AllLaws
-from core.law_codes import dist_discrete, ST_DISC_LAST
+from core.law_codes import ST_DISC_LAST
+from core.law_kinds import dist_discrete
 from x_prep.common import FP, IP
 from x_prep.fam2 import is_f2_op
 from x_prep.func_special import se_served

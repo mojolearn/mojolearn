@@ -61,20 +61,21 @@ from std.memory import bitcast
 from core.d64_words import dw
 from core.fn_f5_shared import F5IntPtr, f5_rank_shape, f5_count, f5_field, f5_addr, f5_floats, f5_mint, f5_singles
 from core.cast_in import f64_to_f32_bits, f32_to_f64_bits
-from core.special_tails_eval import (
+from core.tails_ops import (  # (lane w1434: the operations' numbers alone: core/special_tails_eval.mojo holds every law's body)
     tails_op_known, ST_SPECIAL_COUNT, ST_DIST_BASE, ST_CODE_LIMIT, ST_BETAINC, ST_BETAINCC, ST_BETAINCINV,
     ST_BETAINCCINV, ST_GAMMAINC, ST_GAMMAINCC, ST_GAMMAINCINV, ST_GAMMAINCCINV, ST_STDTR, ST_STDTRIT, ST_CHDTR,
-    ST_CHDTRC, ST_CHDTRI, ST_FDTR, ST_FDTRC, ST_FDTRI, ST_GDTR, ST_GDTRC, ST_NORM, ST_T, ST_CHI2, ST_F,
-    ST_BETA, ST_PDF, ST_BINOM, ST_BERNOULLI, ST_POISSON, ST_GEOM, ST_NBINOM, ST_HYPERGEOM, ST_RANDINT, ST_MORE,
-    ST_DISC_LAST, ST_DISC_MORE, ST_LAWS_LAST, ST_LEVY_STABLE, ST_POISSON_BINOM, disc_row,
-    dist_discrete, dist_fourth, dist_third, law_row,
+    ST_CHDTRC, ST_CHDTRI, ST_FDTR, ST_FDTRC, ST_FDTRI, ST_GDTR, ST_GDTRC,
 )
 from core.tails_plan import (
     TAILS_PLAN_WORDS, TAILS_RANK_MAX, TP_N, TP_RANK, TP_EXT, TP_OUT_F32, TP_OPS, TP_OP_WORDS, TP_MODE, TP_DTYPE, TP_DEFAULT,
     TP_COUNT, TP_BEYOND, TP_FOURTH, TM_ABSENT, TD_F64,
 )
 from core.tails_operands import _broadcast, _np_shape, _put_operand, _put_operand_at  # (lane w1119: the special functions' entry reads them there)
-from core.law_codes import law_shape_count  # (lane w976: its own module: contin_laws only passes it on; tails* no longer rebuild on an edit of a law's body)
+from core.law_codes import (
+    ST_BERNOULLI, ST_BETA, ST_BINOM, ST_CHI2, ST_DISC_LAST, ST_DISC_MORE, ST_F, ST_GEOM, ST_HYPERGEOM, ST_LAWS_LAST,
+    ST_LEVY_STABLE, ST_MORE, ST_NBINOM, ST_NORM, ST_PDF, ST_POISSON, ST_POISSON_BINOM, ST_RANDINT, ST_T,
+)
+from core.law_kinds import disc_row, dist_discrete, dist_fourth, dist_third, law_row, law_shape_count
 from core.discrete_d64 import disc_shape_count
 from core.contin_d64 import (
     CONT_COUNT, CONT_EXPON, CONT_UNIFORM, CONT_CAUCHY, CONT_LOGISTIC, CONT_LAPLACE, CONT_GUMBEL_R, CONT_GUMBEL_L, CONT_RAYLEIGH,

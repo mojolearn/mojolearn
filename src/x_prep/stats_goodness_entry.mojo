@@ -58,10 +58,10 @@ from x_prep.stats_goodness import (
 from core.contin_d64 import (
     CONT_EXPON, CONT_HALFCAUCHY, CONT_HALFNORM, CONT_LAPLACE, CONT_PARETO, CONT_POWERLAW, CONT_UNIFORM, CONT_VONMISES,
 )
-from core.contin_laws import LAW_HALFLOGISTIC
+from core.law_codes import LAW_HALFLOGISTIC, ST_DIST_COUNT, ST_LEVY_STABLE, ST_MORE, ST_NORM
+from core.law_kinds import dist_discrete, dist_fourth
 from core.prep_stage_words import SX_LOGS
 from core.special_tails_entry import cont_shape_count
-from core.special_tails_eval import ST_DIST_COUNT, ST_LEVY_STABLE, ST_MORE, ST_NORM, dist_discrete, dist_fourth
 from x_prep.seam_law_fit import seam_law_fit
 from x_prep.stats_search_step import sf_search_places, sf_search_points, sf_search_rows_at, sf_search_state
 from x_prep.stats_transforms import SY_CORRELATION

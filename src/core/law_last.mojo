@@ -26,8 +26,8 @@ from core.discrete_d64 import DISC_COUNT, DISC_FIRST, disc_eval, disc_eval_inlin
 from core.law_codes import (
     COUNT_FIRST, COUNT_ROWS, LAW_DPARETO_LOGNORM, LAW_GAUSSHYPER, LAW_GENHYPERBOLIC, LAW_GENINVGAUSS, LAW_INTEGRAL_FIRST, LAW_IRWINHALL, LAW_KSONE, LAW_KSTWO,
     LAW_LANDAU, LAW_LEVY_STABLE, LAW_NORMINVGAUSS, LAW_STUDENTIZED_RANGE, ST_DISC_MORE, ST_DIST_COUNT, ST_LAWS_LAST, ST_MORE,
-    _PLACE_EXP, _PLACE_SINH, _by_log, _place_of, _tail_is_a_logarithm, disc_row, law_is_stable, law_row,
 )
+from core.law_kinds import _PLACE_EXP, _PLACE_SINH, _by_log, _place_of, _tail_is_a_logarithm, disc_row, law_is_stable, law_row
 from core.law_table import LawTable, law_log_beside, law_log_is_high, law_tail_is_lost
 from core.law_words import _E_300, _E_8, _E_9, _GAUSS_NEAR, _LN2, _STEPS
 from core.special_d64 import sd_expit, sd_log1mexp, sd_log1p

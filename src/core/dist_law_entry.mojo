@@ -39,7 +39,7 @@ more run (`_Call._head_home`, counted), whatever the number of its parameters. T
 rv_discrete(values=)) are made on the host, which checks their numbers."""
 from core.contin_d64 import CONT_LOGISTIC, CONT_UNIFORM, CONT_VONMISES
 from core.d64_words import D64_HALF, D64_INF, D64_NEG_INF, D64_ONE, D64_ZERO, dlog, dv, dw
-from core.dist_law_cells import (
+from core.dist_law_cell_words import (
     DLC_ATOM, DLC_BETWEEN, DLC_EXP, DLC_FORTH, DLC_HIST_BUILD, DLC_HIST_EXPECT, DLC_INSIDE, DLC_LOG, DLC_LOG_BETWEEN,
     DLC_LOG_PAIR, DLC_NO_MASS, DLC_PAIR, DLC_PLUS, DLC_POINTS_EXPECT, DLC_POINTS_PLACE, DLC_POINTS_SUM, DLC_POWERS, DLC_ROOT,
     DLC_SIGNED, DLC_STANDARD, DLC_ROW, DLC_CHOOSE, DLC_WORDS, BREAKS_FAR, BREAKS_INFINITE, BREAKS_NAN, BREAKS_NEGATIVE,
@@ -67,10 +67,11 @@ from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 from core.same_ints import same_ints
 from core.special_tails_entry import _dist_name, _shape_count, _shape_in_scale, _third_shape
 from core.tails_operands import _broadcast, _np_shape
-from core.special_tails_eval import (
-    dist_fourth, ST_BINOM, ST_DIST_BASE, ST_DIST_COUNT, ST_HYPERGEOM, ST_LEVY_STABLE, ST_MORE, ST_NCH_FISHER, ST_NCH_WALLENIUS,
-    ST_NORM, ST_POISSON_BINOM,
+from core.law_codes import (
+    ST_BINOM, ST_DIST_COUNT, ST_HYPERGEOM, ST_LEVY_STABLE, ST_MORE, ST_NCH_FISHER, ST_NCH_WALLENIUS, ST_NORM, ST_POISSON_BINOM,
 )
+from core.law_kinds import dist_fourth
+from core.tails_ops import ST_DIST_BASE
 from core.tails_plan import TAILS_RANK_MAX
 
 comptime LAW_FN_ABI = "mojolearn.stats.objects.v2"

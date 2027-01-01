@@ -60,11 +60,17 @@ from core.d64_words import (
 )
 from core.special_d64 import sd_digamma, sd_expm1, sd_gammaln, sd_log1mexp, sd_log1p
 from core.tails_d64 import _q, d_betainc, d_log_gamma_ratio, d_norm_logpdf, d_t_logpdf
-from core.special_tails_eval import (
-    TailsP, _dist_ok, _dist_lower, _dist_upper, _std_cdf, _std_sf, _std_ppf, _std_isf, disc_row,
-    dist_discrete, dist_fourth, dist_loc, dist_third, is_further_law, law_row, plan_fourth, plan_list, ST_NORM, ST_T, ST_CHI2, ST_BETA, ST_GAMMA,
-    ST_MORE, ST_DISC_LAST, ST_NCH_WALLENIUS, ST_POISSON_BINOM,
+from core.law_codes import (
+    LAW_GAUSSHYPER, ST_BETA, ST_CHI2, ST_DISC_LAST, ST_GAMMA, ST_MORE, ST_NCH_WALLENIUS, ST_NORM, ST_POISSON_BINOM, ST_T,
 )
+from core.law_kinds import disc_row, dist_discrete, dist_fourth, dist_third, is_further_law, law_row
+from core.law_reads import _dist_ok, _dist_lower, _dist_upper, _std_cdf, _std_sf, _std_ppf, _std_isf
+from core.law_table import dist_loc
+from core.special_tails_eval import plan_fourth, plan_list
+from core.stats_dist_words import (
+    DK_ENTROPY, DK_EXPECT, DK_EXPECT_LOG, DK_EXPECT_SQUARE, DK_KURT, DK_MEAN, DK_MOMENT, DK_QUANTILE, DK_RVS, DK_SKEW, DK_STD, DK_VAR,
+)
+from core.words_up import TailsP
 from core.tails_plan import _operand, put_word, TAILS_PLAN_WORDS, TP_FLAG
 from core.discrete_further_d64 import nch_ok, nch_stat, pbinom_stat  # lane w808
 from core.discrete_d64 import disc_ok, disc_mean, disc_var, disc_skew, disc_kurt  # lane w731
@@ -74,25 +80,7 @@ from core.contin_laws_moments import (  # lane w803: every further law's by its 
     P_LEAST, REST_APART, REST_ENDLESS, REST_LEAST, law_corner, law_end_diverges, law_entropy, law_has_corner, law_raw_moment, law_stat,
     power_rest, quantile_place, rest_slope,
 )
-from core.contin_laws_integral import QUANTILE_HIGH, QUANTILE_LOW, quantile_node
-from core.contin_laws import LAW_GAUSSHYPER  # lane w944: `_hyper_expect`
-
-#: the compute codes are DK_STRIDE d + k
-comptime DK_STRIDE = 16
-comptime DK_MEAN = 0
-comptime DK_VAR = 1
-comptime DK_STD = 2
-comptime DK_SKEW = 3
-comptime DK_KURT = 4
-comptime DK_MOMENT = 5
-comptime DK_ENTROPY = 6
-comptime DK_EXPECT = 7
-comptime DK_QUANTILE = 8
-comptime DK_RVS = 9
-#: expect of x^2 and of log x (DK_EXPECT is x's), in the order of the schema's words 'square' and 'log'
-comptime DK_EXPECT_SQUARE = 10
-comptime DK_EXPECT_LOG = 11
-comptime DK_COUNT = 12
+from core.quantile_nodes import QUANTILE_HIGH, QUANTILE_LOW, quantile_node
 
 #: this table's kernel families (the module note)
 comptime DF_SUMMARY = 0

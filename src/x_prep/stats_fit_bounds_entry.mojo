@@ -25,9 +25,11 @@ from core.discrete_d64 import (
     disc_shape_count,
 )
 from core.contin_d64 import CONT_TRIANG
-from core.contin_laws import (
-    LAW_ERLANG, LAW_IRWINHALL, LAW_KSONE, LAW_KSTWO, LAW_LEVY_STABLE, LAW_SKEWCAUCHY, LAW_TRAPEZOID, LAW_WRAPCAUCHY,
+from core.law_codes import (
+    LAW_ERLANG, LAW_IRWINHALL, LAW_KSONE, LAW_KSTWO, LAW_LEVY_STABLE, LAW_SKEWCAUCHY, LAW_TRAPEZOID, LAW_WRAPCAUCHY, ST_DISC_LAST,
+    ST_MORE,
 )
+from core.law_kinds import disc_row, dist_discrete, dist_fourth, law_row
 from core.env_switches import xprep_r3
 from core.fn_entry_kit import FnIntPtr, FnResult, FN_F64, FN_U8, fn_array, fn_numbers
 from core.fn_f5_shared import f5_text_field
@@ -35,7 +37,6 @@ from core.result_store import ResultArray
 from core.resample_index_map import key_hi, key_lo
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 from core.special_tails_entry import _dist_name, cont_shape_count
-from core.special_tails_eval import disc_row, dist_discrete, dist_fourth, law_row, ST_DISC_LAST, ST_MORE
 from optimize.evolve_body import (
     DE_CHUNKS, DF_LEN, DQ_E, DQ_LATIN, DQ_LEN, DQ_LIMITS, DQ_MEMBERS, DQ_N, DQ_SEED_HI, DQ_SEED_LO, DQ_X, DS_DONE, DS_LEN,
 )

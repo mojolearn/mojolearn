@@ -62,10 +62,12 @@ from core.special_tails_entry import (
     _dist_name, _shape_count, _shape_in_scale, _third_shape, put_batch, put_fourth, put_probabilities,
 )
 from core.tails_operands import _broadcast, _np_shape, _put_operand
-from core.special_tails_eval import (
-    TailsP, _dist_ok, dist_discrete, dist_third, ST_DIST_BASE, ST_DISC_MORE,
-    ST_DISC_LAST, ST_DIST_COUNT, ST_LEVY_STABLE, ST_MORE, ST_POISSON_BINOM, ST_T, dist_fourth, plan_fourth,
-)
+from core.law_codes import ST_DISC_LAST, ST_DISC_MORE, ST_DIST_COUNT, ST_LEVY_STABLE, ST_MORE, ST_POISSON_BINOM, ST_T
+from core.law_kinds import dist_discrete, dist_fourth, dist_third
+from core.law_reads import _dist_ok
+from core.special_tails_eval import plan_fourth
+from core.tails_ops import ST_DIST_BASE
+from core.words_up import TailsP
 from core.tails_plan import (
     _operand, TAILS_OPERANDS, TAILS_PLAN_WORDS, TAILS_RANK_MAX, TP_N, TP_RANK, TP_EXT, TP_OPS, TP_OP_WORDS, TP_MODE,
     TP_DEFAULT, TP_C0, TP_C1, TP_FLAG, TP_SEED, TP_BEYOND, TM_ABSENT,
@@ -74,7 +76,7 @@ from core.contin_d64 import (  # lane w745: the rows whose shape parameters have
     CONT_COUNT, CONT_GENEXTREME, CONT_GENPARETO, CONT_JOHNSONSB, CONT_JOHNSONSU, CONT_NCF, CONT_NCT, CONT_NCX2, CONT_SKEWNORM,
     CONT_TRIANG, CONT_TRUNCNORM, CONT_VONMISES,
 )
-from core.stats_dist_eval import (
+from core.stats_dist_words import (
     DK_STRIDE, DK_MEAN, DK_VAR, DK_STD, DK_SKEW, DK_KURT, DK_MOMENT, DK_ENTROPY, DK_EXPECT, DK_EXPECT_LOG,
     DK_EXPECT_SQUARE, DK_QUANTILE, DK_RVS,
 )

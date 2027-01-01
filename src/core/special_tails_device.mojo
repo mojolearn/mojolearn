@@ -16,8 +16,10 @@ THE KERNELS (audit w745a). A special function has its own, `k_special_tails[OP]`
 an entry holds those of one range of the laws (core/law_ranges.mojo), which the function's table names. The
 distribution is a compile-time parameter, chosen here once per call (AGENTS.md part 6: a kernel does not choose among many
 formulas by a run-time code); the family's method, one of at most four that share their bodies, is a kernel argument compared once per thread, outside the element loop.
-studentized_range has a second one, `k_range_team[FAMILY]` (lane w810): up to _TEAM_ELEMENTS elements, a block's threads form
-one element's integral together.
+studentized_range has a second one (core/special_tails_range.mojo `k_range_team[FAMILY]`, lane w810): up to a few thousand elements,
+a block's threads form one element's integral together. THE LAWS are read through the range's tables A and B (core/law_table.mojo)
+and that launch through its `Team` (core/dist_method_loop.mojo `RangeTeam`), compile-time words the caller names: this file
+compiles no law (lane w1434).
 
 These functions' process context (core/session_queue.mojo SPECIAL_TABLES_CTX_SLOT), which is the session's queue
 (a lent operand is read where it lies with no choice of a context here), under the device-work lock
@@ -26,9 +28,6 @@ this file holds nothing.
 """
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
-from max.gpu.memory import AddressSpace
-from max.gpu.sync import barrier
-from std.memory import stack_allocation
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.session_queue import SPECIAL_TABLES_CTX_SLOT
@@ -36,19 +35,17 @@ from core.lent_operand import operand_up
 from core.neural_context import process_ctx
 from core.device_work_lock import DeviceWorkHold, device_work_entry
 from core.seam_ids_tails import TAILS_METHOD_STRIDE
-from core.dist_method_loop import launch_dist_family
-from core.law_ranges import law_range_begin, LAW_RANGE_FIRST
-from core.special_tails_eval import (
-    TailsP, tails_element, family_method, method_family, tails_op_known,
-    ST_SPECIAL_COUNT, ST_DIST_BASE, ST_STUDENTIZED_RANGE, TF_COUNT, TF_METHODS, range_element,
-)
-from core.tails_plan import TAILS_PLAN_WORDS, TP_N, TP_OUT_F32, put_word
+from core.dist_method_loop import RangeTeam, launch_dist_family
+from core.law_codes import ST_STUDENTIZED_RANGE
+from core.law_ranges import LAW_RANGE_FIRST
+from core.law_table import LawTable
+from core.special_tails_eval import tails_element
+from core.tails_ops import method_family, tails_op_known, ST_SPECIAL_COUNT, ST_DIST_BASE, TF_COUNT
+from core.tails_plan import TAILS_PLAN_WORDS, TP_N, TP_OUT_F32
 from core.tails_plan_up import plan_up
-from core.contin_laws_integral import LineTeam
-from core.d64_words import D64
-from core.special_tails_host import SPECIAL_TAILS_RUN_ADDRESSES, SPECIAL_TAILS_RUN_INTS
+from core.special_tails_host import SPECIAL_TAILS_RUN_ADDRESSES, SPECIAL_TAILS_RUN_INTS, check_range_tables
 from core.tails_request import _operand_bytes, request_words, TAILS_WHERE_OPERATION
-from core.words_up import _bytes_up
+from core.words_up import TailsP, _bytes_up
 from core.ufunc_where import where_run
 from core.device_write import land_words
 
@@ -64,61 +61,6 @@ def k_special_tails[OP: Int](plan: TailsP, o0: TailsP, o1: TailsP, o2: TailsP, d
     while i < Int(n):
         tails_element[OP](plan, i, o0, o1, o2, dst)
         i += stride
-
-
-#: the threads of a block that share one element's integral, about the nodes on one side of its peak
-comptime _TEAM = 32
-#: studentized_range's elements up to which each has a block of its own. A tail's integral is some ten nodes that wait on each
-#: other (the search of its peak) and some sixty that do not, thirty a side, each node an integral itself: a thread alone takes
-#: about seventy node times an element, a team about thirteen, at 32 threads for 1. So a team answers sooner while the device
-#: has threads to spare, and a thread an element does more work a second when it is full. Up to here a team's threads, 32
-#: times 2048, are what the devices hold at once.
-comptime _TEAM_ELEMENTS = 2048
-
-
-struct BlockTeam(LineTeam):
-    """The _TEAM threads of a block, the nodes' values in their shared memory. Every thread takes the same branches (they compare the
-    same words), so all of them reach every `meet`."""
-    comptime WIDTH = _TEAM
-    var own: Int
-    var values: Pointer[UInt64, MutUntrackedOrigin, address_space=AddressSpace.SHARED]
-
-    def __init__(out self, own: Int, values: Pointer[UInt64, MutUntrackedOrigin, address_space=AddressSpace.SHARED]):
-        self.own = own
-        self.values = values
-
-    @always_inline
-    def holds(self, j: Int) -> Bool:
-        return j == self.own
-
-    @always_inline
-    def put(mut self, j: Int, value: D64):
-        self.values[unsafe_offset=j] = value
-
-    @always_inline
-    def value_at(self, j: Int) -> D64:
-        return self.values[unsafe_offset=j]
-
-    @always_inline
-    def meet(self):
-        barrier()
-
-
-def k_range_team[FAMILY: Int](plan: TailsP, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP, o4: TailsP, dst: TailsP, n: Int64,
-                              method: Int64):
-    """One element of studentized_range per block, grid-stride: `range_element` by the block's threads together, its first thread
-    writing the word."""
-    var team = BlockTeam(Int(thread_idx.x), stack_allocation[_TEAM, UInt64, address_space=AddressSpace.SHARED]())
-    var i = Int(block_idx.x)
-    comptime for k in range(TF_METHODS):
-        comptime M = family_method(ST_STUDENTIZED_RANGE, FAMILY, k)
-        comptime if M >= 0:
-            if Int(method) == M:
-                while i < Int(n):
-                    var r = range_element[M](plan, i, o0, o1, o2, o3, o4, team)
-                    if team.own == 0:
-                        put_word(plan, i, r, dst)
-                    i += Int(grid_dim.x)
 
 
 def _device_special[OP: Int](ctx: DeviceContext, aa: Int, out_word: Int, lent: Int) raises:
@@ -154,8 +96,9 @@ def _device_special[OP: Int](ctx: DeviceContext, aa: Int, out_word: Int, lent: I
     _ = b2^
 
 
-def device_dist_family[DIST: Int, FAMILY: Int](ctx: DeviceContext, aa: Int, method: Int, out_word: Int, lent: Int) raises:
-    """Method `method` of family FAMILY of distribution DIST over the plan's n elements (the summaries' quantiles and draws
+def device_dist_family[T: LawTable, Team: RangeTeam, DIST: Int, FAMILY: Int](
+    ctx: DeviceContext, aa: Int, method: Int, out_word: Int, lent: Int) raises:
+    """Method `method` of family FAMILY of distribution DIST (of the table T) over the plan's n elements (the summaries' quantiles and draws
     come here too, through `dist_method_device_v1`). No distribution takes `out`: `out_word` is 0 for a host answer, or the
     word of a lent call's, which lies on the device."""
     var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
@@ -179,15 +122,21 @@ def device_dist_family[DIST: Int, FAMILY: Int](ctx: DeviceContext, aa: Int, meth
     # (lane w815, the merge of lanes w805 and w810) studentized_range's few elements go a block's threads together (lane
     # w810); every other launch is the one both this table and the distribution objects make (lane w805)
     comptime TEAMS = DIST == ST_STUDENTIZED_RANGE
+    comptime assert not TEAMS or Team.ELEMENTS > 0, "core/special_tails_device.mojo: studentized_range's range names its team"
     comptime if TEAMS:
-        if n <= _TEAM_ELEMENTS:
-            ctx.enqueue_function[k_range_team[FAMILY]](
-                plan.unsafe_ptr().unsafe_bitcast[UInt64](), b0.unsafe_ptr().unsafe_bitcast[UInt64](), b1.unsafe_ptr().unsafe_bitcast[UInt64](),
-                b2.unsafe_ptr().unsafe_bitcast[UInt64](), b3.unsafe_ptr().unsafe_bitcast[UInt64](), b4.unsafe_ptr().unsafe_bitcast[UInt64](),
-                dst.unsafe_ptr().unsafe_bitcast[UInt64](), Int64(n), Int64(method), grid_dim=n, block_dim=_TEAM,
+        if n <= Team.ELEMENTS:
+            Team.launch[FAMILY](
+                ctx,
+                plan.unsafe_ptr().unsafe_bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+                b0.unsafe_ptr().unsafe_bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+                b1.unsafe_ptr().unsafe_bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+                b2.unsafe_ptr().unsafe_bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+                b3.unsafe_ptr().unsafe_bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+                b4.unsafe_ptr().unsafe_bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+                dst.unsafe_ptr().unsafe_bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](), n, method,
             )
-    if not TEAMS or n > _TEAM_ELEMENTS:
-        launch_dist_family[DIST, FAMILY](
+    if not TEAMS or n > Team.ELEMENTS:
+        launch_dist_family[T, DIST, FAMILY](
             ctx,
             plan.unsafe_ptr().unsafe_bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
             b0.unsafe_ptr().unsafe_bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
@@ -214,20 +163,33 @@ def device_dist_family[DIST: Int, FAMILY: Int](ctx: DeviceContext, aa: Int, meth
     _ = b5^
 
 
-def _device_method[RANGE: Int](dist: Int, method: Int, aa: Int, out_word: Int, lent: Int) raises -> Bool:
-    """Method `method` of distribution `dist` (one compare per distribution of the range and family, once per call); False: no
+def _device_method_of[T: LawTable, Team: RangeTeam](dist: Int, method: Int, aa: Int, out_word: Int, lent: Int) raises -> Bool:
+    """Method `method` of distribution `dist` (one compare per distribution of the table and family, once per call); False: no
     such one here."""
     var family = method_family(method)
-    comptime for d in range(law_range_begin(RANGE), law_range_begin(RANGE + 1)):
+    comptime for d in range(T.FIRST, T.END):
         if dist == d:
             comptime for w in range(TF_COUNT):
                 if family == w:
-                    device_dist_family[d, w](process_ctx[SPECIAL_TABLES_CTX_SLOT](), aa, method, out_word, lent)
+                    device_dist_family[T, Team, d, w](process_ctx[SPECIAL_TABLES_CTX_SLOT](), aa, method, out_word, lent)
                     return True
     return False
 
 
-def _device_dispatch[RANGE: Int](operation: Int, aa: Int, out_word: Int, lent: Int) raises:
+def _device_method[RANGE: Int, A: LawTable, B: LawTable, Team: RangeTeam](
+    dist: Int, method: Int, aa: Int, out_word: Int, lent: Int) raises -> Bool:
+    """`_device_method_of` over the range's tables: A, then B where it is another one (core/special_tails_host.mojo
+    `check_range_tables`)."""
+    check_range_tables[RANGE, A, B]()
+    if _device_method_of[A, Team](dist, method, aa, out_word, lent):
+        return True
+    comptime if B.FIRST >= A.END:
+        return _device_method_of[B, Team](dist, method, aa, out_word, lent)
+    else:
+        return False
+
+
+def _device_dispatch[RANGE: Int, A: LawTable, B: LawTable, Team: RangeTeam](operation: Int, aa: Int, out_word: Int, lent: Int) raises:
     """The instantiated kernel of `operation` (one compare per special function or family, once per call)."""
     comptime if RANGE == LAW_RANGE_FIRST:
         if operation == TAILS_WHERE_OPERATION:
@@ -239,19 +201,20 @@ def _device_dispatch[RANGE: Int](operation: Int, aa: Int, out_word: Int, lent: I
                 _device_special[k](process_ctx[SPECIAL_TABLES_CTX_SLOT](), aa, out_word, lent)
                 return
     if tails_op_known(operation):
-        if _device_method[RANGE]((operation - ST_DIST_BASE) // 8, (operation - ST_DIST_BASE) % 8, aa, out_word, lent):
+        if _device_method[RANGE, A, B, Team]((operation - ST_DIST_BASE) // 8, (operation - ST_DIST_BASE) % 8, aa, out_word, lent):
             return
     raise Error("RuntimeError: mojolearn.special tails (device): unknown operation " + String(operation))
 
 
-def dist_method_device_v1[RANGE: Int](operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+def dist_method_device_v1[RANGE: Int, A: LawTable, B: LawTable, Team: RangeTeam](operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The method kernels as the summaries call them for a quantile and a draw (core/seam_tails.mojo): operation
     TAILS_METHOD_STRIDE d + m, d a law of the range; addresses this table's first eight, ints its three; every other word is
     unread. The caller holds the device-work lock."""
     try:
         var q = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
-        if not _device_method[RANGE](operation // TAILS_METHOD_STRIDE, operation % TAILS_METHOD_STRIDE, aa, q[unsafe_offset=1], q[unsafe_offset=2]):
+        if not _device_method[RANGE, A, B, Team](
+                operation // TAILS_METHOD_STRIDE, operation % TAILS_METHOD_STRIDE, aa, q[unsafe_offset=1], q[unsafe_offset=2]):
             raise Error("RuntimeError: mojolearn.special tails (device): unknown method " + String(operation))
         return 0
     except problem:
@@ -259,22 +222,22 @@ def dist_method_device_v1[RANGE: Int](operation: Int, aa: Int, na: Int, pp: Int,
         return 1
 
 
-def special_tails_device_v1[RANGE: Int](operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+def special_tails_device_v1[RANGE: Int, A: LawTable, B: LawTable, Team: RangeTeam](operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """THE DEVICE-WORK LOCK (core/device_work_lock.mojo): held around the body."""
     var hold = DeviceWorkHold(device_work_entry())
-    var status = _special_tails_device_body[RANGE](operation, aa, na, pp, np, result, context, sink)
+    var status = _special_tails_device_body[RANGE, A, B, Team](operation, aa, na, pp, np, result, context, sink)
     hold.give()
     return status
 
 
-def _special_tails_device_body[RANGE: Int](operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int, context: Int,
-                                           sink: NativeDescriptorError) -> Int:
+def _special_tails_device_body[RANGE: Int, A: LawTable, B: LawTable, Team: RangeTeam](
+    operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int, context: Int, sink: NativeDescriptorError) -> Int:
     try:
         if na != SPECIAL_TAILS_RUN_ADDRESSES or np != SPECIAL_TAILS_RUN_INTS or not aa or not pp or not result:
             raise Error("RuntimeError: mojolearn.special tails (device): the request layout differs")
         var q = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
-        _device_dispatch[RANGE](operation, aa, q[unsafe_offset=1], q[unsafe_offset=2])
+        _device_dispatch[RANGE, A, B, Team](operation, aa, q[unsafe_offset=1], q[unsafe_offset=2])
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = Int(request_words(aa, 0)[unsafe_offset=TP_N])
         return 0
     except problem:

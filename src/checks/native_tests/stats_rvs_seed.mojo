@@ -15,7 +15,7 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from core.philox import philox4x32_10
 from core.result_store import result_at, result_release
-from core.special_tails_eval import ST_BETA
+from core.law_codes import ST_BETA
 from core.stats_dist_entry import (
     DM_RVS, DM_STRIDE, STATS_DIST_ADDRESSES, STATS_DIST_INTS, stats_dist_fn_entry_v1,
 )

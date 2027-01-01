@@ -29,13 +29,14 @@ from core.device_write import land_words
 from core.law_ranges import law_range_begin
 from core.seam_ids_tails import TAILS_METHOD_STRIDE
 from core.seam_tails import seam_dist_method_device
-from core.special_tails_eval import TailsP, dist_discrete, ST_AFFINE, ST_RVS
+from core.law_kinds import dist_discrete
+from core.tails_ops import ST_AFFINE, ST_RVS
+from core.words_up import TailsP
 from core.tails_plan import TP_N
 from core.tails_plan_up import plan_up
 from core.tails_request import _operand_bytes, request_words
-from core.stats_dist_eval import (
-    dist_element, family_kind, kind_family, DF_COUNT, DF_EXPECT, DF_SUMMARY, DK_COUNT, DK_QUANTILE, DK_RVS, DK_STRIDE,
-)
+from core.stats_dist_eval import dist_element, family_kind, kind_family, DF_COUNT, DF_EXPECT, DF_SUMMARY
+from core.stats_dist_words import DK_COUNT, DK_QUANTILE, DK_RVS, DK_STRIDE
 from core.stats_dist_host import dist_kind_known, STATS_DIST_RUN_ADDRESSES, STATS_DIST_RUN_INTS
 
 comptime _TPB = 128

@@ -62,15 +62,18 @@ from core.contin_d64 import (
     CONT_NCF, CONT_NCT, CONT_NCX2, CONT_PARETO, CONT_POWERLAW, CONT_RAYLEIGH, CONT_SKEWNORM, CONT_TRIANG, CONT_TRUNCNORM,
     CONT_UNIFORM, CONT_VONMISES, CONT_WEIBULL_MAX, CONT_WEIBULL_MIN,
 )
-from core.contin_laws import (
+from core.law_codes import (
     LAW_ALPHA, LAW_ARGUS, LAW_BETAPRIME, LAW_BURR, LAW_BURR12, LAW_CRYSTALBALL, LAW_INTEGRAL_FIRST, LAW_DGAMMA, LAW_ERLANG,
     LAW_EXPONNORM, LAW_FOLDCAUCHY, LAW_FOLDNORM, LAW_GENEXPON, LAW_GENGAMMA, LAW_GENNORM, LAW_HALFGENNORM, LAW_HALFLOGISTIC,
     LAW_INVWEIBULL, LAW_JF_SKEW_T, LAW_KAPPA3, LAW_KAPPA4, LAW_LAPLACE_ASYMMETRIC, LAW_LOGUNIFORM, LAW_MIELKE, LAW_NAKAGAMI,
     LAW_PEARSON3, LAW_POWERLOGNORM, LAW_RECIPINVGAUSS, LAW_REL_BREITWIGNER, LAW_RICE, LAW_SKEWCAUCHY, LAW_TRAPEZOID,
     LAW_TRUNCEXPON, LAW_TRUNCPARETO, LAW_TRUNCWEIBULL_MIN, LAW_TUKEYLAMBDA, LAW_VONMISES_LINE, LAW_WRAPCAUCHY,
     LAW_DPARETO_LOGNORM, LAW_GAUSSHYPER, LAW_GENHYPERBOLIC, LAW_GENINVGAUSS, LAW_IRWINHALL, LAW_KSONE, LAW_KSTWO,
-    LAW_LEVY_STABLE, LAW_NORMINVGAUSS, LAW_STUDENTIZED_RANGE,
+    LAW_LEVY_STABLE, LAW_NORMINVGAUSS, LAW_STUDENTIZED_RANGE, ST_BETA, ST_CHI2, ST_CONTINUOUS, ST_DISC_LAST, ST_F, ST_GAMMA,
+    ST_LAWS_LAST, ST_LEVY_STABLE, ST_MORE, ST_NORM, ST_T,
 )
+from core.law_kinds import dist_discrete, dist_fourth, law_row
+from core.law_reads import _dist_lower, _dist_ok, _dist_upper
 from core.contin_laws_integral import stable_zeta
 from core.contin_laws_moments import law_raw_moment, law_stat
 from core.contin_moments import cont_stat, CONT_MEAN, CONT_SKEW, CONT_VAR
@@ -91,10 +94,6 @@ from core.session_context import sequence_ctx
 from core.special_bessel_d64 import sx_iv
 from core.special_d64 import sd_digamma, sd_log1p, sd_polygamma
 from core.special_tails_entry import _dist_name, cont_shape_count
-from core.special_tails_eval import (
-    _dist_lower, _dist_ok, _dist_upper, dist_discrete, dist_fourth, law_row, ST_BETA, ST_CHI2, ST_CONTINUOUS, ST_DISC_LAST,
-    ST_F, ST_GAMMA, ST_LAWS_LAST, ST_LEVY_STABLE, ST_MORE, ST_NORM, ST_T,
-)
 from core.tails_d64 import _q as _quotient, d_stdtr
 from optimize.nelder_mead_cells import NM_EXPAND, NM_OUTSIDE, NM_REFLECT, nm_asks, nm_point, nm_shrunk, nm_takes
 from x_prep.fn_prog_run import fn_prog_run, fn_prog_run_kept, fn_select_plan

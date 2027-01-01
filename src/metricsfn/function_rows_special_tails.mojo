@@ -12,7 +12,10 @@ range of the laws (core/law_ranges.mojo; metricsfn/tails_row.mojo):
 
 No state (a plan holds the row it returns); once per function per process, at its plan."""
 from core.function_route_type import FunctionRoute
+from core.dist_method_loop import NoTeam
+from core.law_further import FurtherLaws
 from core.law_ranges import LAW_RANGE_FIRST
+from core.law_six import SixLaws
 from core.special_tails_entry import SPECIAL_TAILS_ABI
 from metricsfn.tails_row import tails_row
 
@@ -28,5 +31,5 @@ def fn_special_tails_route_serves(table: String) -> Bool:
 def fn_special_tails_route(table: String) raises -> FunctionRoute:
     """The row of `table` on this library's column (once per function per process, at its plan)."""
     if table == SPECIAL_TAILS_ABI:
-        return tails_row[LAW_RANGE_FIRST]()
+        return tails_row[LAW_RANGE_FIRST, SixLaws, FurtherLaws, NoTeam]()
     raise Error("RuntimeError: mojolearn core: no special tails row for table '" + table + "'")

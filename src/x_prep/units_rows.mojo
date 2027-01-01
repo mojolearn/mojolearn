@@ -7,7 +7,8 @@ words equal to the laws' own numbers, are here once for the host's stages (x_pre
 (x_prep/launch_laws.mojo). The k-sample tests before them are x_prep/stats_ktests.mojo `run_sk_unit`'s.
 
 No state, no launch. Imports no law: the caller names the table (core/law_table.mojo)."""
-from core.law_codes import ST_DISC_LAST, ST_DISC_MORE, ST_DIST_COUNT, ST_MAPS, ST_MAPS_MORE, ST_MORE, dist_discrete
+from core.law_codes import ST_DISC_LAST, ST_DISC_MORE, ST_DIST_COUNT, ST_MAPS, ST_MAPS_MORE, ST_MORE
+from core.law_kinds import dist_discrete
 from core.law_table import LawTable
 from core.prep_stage_words import (
     LAW_CODE_LAST, LAW_CODE_MAPS, LAW_CODE_MAPS_MORE, LAW_CODE_MORE, LAW_CODES, SK_ROWS,

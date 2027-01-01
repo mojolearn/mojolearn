@@ -8,7 +8,8 @@ words from SX_PLACE of core/prep_stage_words.mojo, the start's sample, then a bl
 its group (lane w969; core/law_table.mojo), which the caller names; the start's sample reads none.
 
 No state, no launch."""
-from core.law_codes import dist_discrete, ST_DIST_COUNT
+from core.law_codes import ST_DIST_COUNT
+from core.law_kinds import dist_discrete
 from core.law_table import LawTable
 from core.prep_stage_words import LAW_CODES, SX_CENSORED, SX_LOGS, SX_PLACE
 from x_prep.common import FP, IP

@@ -43,8 +43,9 @@ from core.tails_d64 import (
 )
 from core.law_all import AllLaws
 from core.law_codes import (
-    LAW_EXPONNORM, LAW_INTEGRAL_FIRST, LAW_RICE, LAW_VONMISES_LINE, ST_DIST_COUNT, ST_GAMMA, ST_T, dist_discrete, law_code, law_row,
+    LAW_EXPONNORM, LAW_INTEGRAL_FIRST, LAW_RICE, LAW_VONMISES_LINE, ST_DIST_COUNT, ST_GAMMA, ST_T,
 )
+from core.law_kinds import dist_discrete, law_code, law_row
 
 #: the continuous laws, and the round trips of one: five levels on two sides
 comptime _LAWS = 109

@@ -467,7 +467,7 @@ def test_an_edit_of_a_law_reaches_the_launch_files_that_read_one_and_neither_run
 
     def reach(rel, skip=()):
         return {p.relative_to(src).as_posix() for p in cs.closure(src, rel, skip=skip)[0]}
-    whole = {"core/contin_laws.mojo", "core/special_tails_eval.mojo"}
+    whole = {"core/contin_laws.mojo", "core/special_tails_eval.mojo", "core/law_reads.mojo"}
     table = LAW_GROUPS | {"core/law_maps.mojo", "core/law_gamma.mojo"}
     laws = whole | table | {"core/law_all.mojo", "x_prep/stats_ktests.mojo", "x_prep/stats_rows.mojo",
                             "x_prep/stats_censored.mojo", "x_prep/func_special.mojo"}
@@ -542,8 +542,31 @@ def test_an_edit_of_a_group_of_laws_rebuilds_the_units_whose_kernels_hold_it():
                        ("gamma", {"launchlaws", "launchlawsmore", "launchcensoredmaps"}),
                        ("last", {"launchlawslast", "launchcensoredlast"})):
         assert {unit for unit, files in held.items() if "core/law_%s.mojo" % rel in files} == units | host, rel
-    for rel in ("core/contin_laws.mojo", "core/special_tails_eval.mojo"):
+    for rel in ("core/contin_laws.mojo", "core/special_tails_eval.mojo", "core/law_reads.mojo"):
         assert not [unit for unit, files in held.items() if rel in files], rel
+
+
+def test_a_tail_unit_holds_its_ranges_laws_and_a_list_of_steps_holds_none():
+    """Lane w1434 (2027-01-01): the tail table's three units read their laws through the tables their roots name, so an edit of a
+    law's file rebuilds the one that holds its range; pce and sampling write lists of steps that the laws' unit runs, and hold no
+    law's body; the laws' codes are words alone, which a key reads by name (tools/ops/mojo_words.py)."""
+    from pathlib import Path
+    import mojo_words
+    src = Path(cs.SRC)
+    m = cs.load_map()
+    roots = {u["unit"]: u["root"] for u in m["units"]}
+    seams = tuple(m["front"]["overlay"])  # (a unit is built over the split forms: no unit follows a single form)
+
+    def groups(unit):
+        held = {p.relative_to(src).as_posix() for p in cs.closure(src, roots[unit], skip=seams)[0]}
+        assert not {"core/law_all.mojo", "core/law_reads.mojo", "core/contin_laws.mojo", "core/contin_laws_moments.mojo",
+                    "core/dist_law_cells.mojo", "core/stats_dist_eval.mojo"} & held, unit
+        return LAW_GROUPS & held
+    assert groups("tails") == {"core/law_six.mojo", "core/law_further.mojo"}
+    assert groups("tailsmore") == {"core/law_maps_first.mojo", "core/law_maps_more.mojo"}
+    assert groups("tailslast") == {"core/law_last.mojo"}
+    assert groups("pce") == groups("sampling") == set()
+    assert mojo_words.words_table((src / "core/law_codes.mojo").read_text()) is not None
 
 
 def test_every_op_word_of_a_prep_program_has_one_unit_on_each_side():

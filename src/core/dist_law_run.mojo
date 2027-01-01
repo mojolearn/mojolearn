@@ -23,10 +23,11 @@ from core.contin_d64 import (
     CONT_CAUCHY, CONT_EXPON, CONT_GUMBEL_L, CONT_GUMBEL_R, CONT_HALFCAUCHY, CONT_HALFNORM, CONT_LAPLACE, CONT_LOGISTIC,
     CONT_UNIFORM,
 )
-from core.contin_laws import LAW_ANGLIT, LAW_COSINE, LAW_HALFLOGISTIC, LAW_HYPSECANT, LAW_SEMICIRCULAR
-from core.contin_laws_moments import quantile_node, QUANTILE_LOW
+from core.quantile_nodes import quantile_node, QUANTILE_LOW
 from core.d64_words import D64, D64_INF, D64_NEG_INF, D64_ONE, D64_ZERO, dadd, dw
-from core.dist_law_cells import (
+# (lane w1434) THE NUMBERS ALONE: this file writes a list of steps, which the laws' own unit runs (pce/ and sampling/ compile it too),
+# so it imports no law's body, no cell's and no summary's
+from core.dist_law_cell_words import (
     corner_count, corner_row, DLC_ABOUT, DLC_ACROSS, DLC_AT_ENDS, DLC_AT_SCALE, DLC_BACK, DLC_BINOM_MODE, DLC_BLOCKS,
     DLC_BREAKS, DLC_CHOOSE, DLC_CORNER,
     DLC_COUNT_UP, DLC_DENSITY, DLC_ENDS, DLC_EXP, DLC_FOLD, DLC_FORTH, DLC_GRID, DLC_HALVE, DLC_HIST_DENSITY,
@@ -48,10 +49,11 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from core.same_ints import same_ints
 from core.tails_operands import _put_operand, _put_operand_at
-from core.special_tails_eval import (
-    ST_BINOM, ST_CDF, ST_ISF, ST_LOGCDF, ST_LOGPDF, ST_LOGSF, ST_MORE, ST_NORM, ST_PDF, ST_PPF, ST_SF, ST_T,
+from core.law_codes import (
+    LAW_ANGLIT, LAW_COSINE, LAW_HALFLOGISTIC, LAW_HYPSECANT, LAW_SEMICIRCULAR, ST_BINOM, ST_CDF, ST_ISF, ST_LOGCDF, ST_LOGPDF,
+    ST_LOGSF, ST_MORE, ST_NORM, ST_PDF, ST_PPF, ST_SF, ST_T,
 )
-from core.stats_dist_eval import DK_ENTROPY, DK_KURT, DK_MEAN, DK_MOMENT, DK_SKEW, DK_VAR
+from core.stats_dist_words import DK_ENTROPY, DK_KURT, DK_MEAN, DK_MOMENT, DK_SKEW, DK_VAR
 from core.tails_plan import (
     TAILS_PLAN_WORDS, TAILS_OPERANDS, TM_ABSENT, TP_BEYOND, TP_DEFAULT, TP_EXT, TP_FOURTH, TP_MODE, TP_N, TP_OPS,
     TP_OP_WORDS, TP_RANK,
