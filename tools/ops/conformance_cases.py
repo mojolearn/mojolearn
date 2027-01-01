@@ -3470,7 +3470,9 @@ def _synthesized_function(world, f):
     params, required, specs = _function_specs(f)
     examples = _example_values(world, f["path"])
     calls, values = [], []
-    for name in sorted(required):
+    # (a listed example of a value that the schema calls optional is given too: fem.tabulate's cell_type, whose None names
+    # no cell where there are points alone; as a method's is, `_method_call`)
+    for name in sorted(required | (set(examples) & set(params))):
         p = params[name]
         if name in examples:
             values.append(examples[name])

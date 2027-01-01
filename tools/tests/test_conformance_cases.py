@@ -1243,6 +1243,18 @@ def test_arrays_whose_tests_all_change_a_setting_are_not_made_up():
     assert use["values"] == [] and use["arrays"][0]["data"] == [0.5, 0.5]
 
 
+def test_a_listed_example_states_a_function_s_call_and_an_optional_value_of_it():
+    # (fem.tabulate's cell_type: its schema calls it optional, and points alone name no cell)
+    listed = {"functions": {"m.reads": "reads a file"}, "methods": {}, "examples": {"m.f": {"values": {
+        "k": {"kind": "int", "integer": 1}, "flag": {"kind": "bool", "integer": 1},
+        "x": {"dtype": "F32", "shape": [1, 2], "data": [0.25, 0.25]}}}}}
+    records, report = _defaults(listed)
+    assert report["problems"] == [], report["problems"]
+    (call,) = records["fn__m__f"]["calls"]
+    assert [(v["key"], v["integer"]) for v in call["values"]] == [("flag", 1), ("k", 1)]
+    assert call["arrays"][0]["data"] == [0.25, 0.25]
+
+
 def test_default_method_cases_from_the_estimator_record():
     records, report = _defaults()
     fit = records["m__reg__fit"]
