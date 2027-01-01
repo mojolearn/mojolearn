@@ -258,7 +258,7 @@
     {
       "name": "MultilevelSolver", "signature": ["hierarchy", "*", "device"],
       "stands_for": {"array": "hierarchy", "all_languages": true},
-      "doc": "An algebraic multigrid hierarchy, what ruge_stuben_solver and smoothed_aggregation_solver answer: solve(b) solves the system by its cycles, aspreconditioner() is one cycle as a LinearOperator for the other solvers, levels() the size of each level, level(k) its matrices A, P and R, operator_complexity() and grid_complexity() what the coarse levels add. Given itself as a solver's M it is its V cycle. Example: ml = smoothed_aggregation_solver(A); x, info, residuals = ml.solve(b); cg(A, b, M=ml.aspreconditioner()).",
+      "doc": "An algebraic multigrid hierarchy, what ruge_stuben_solver and smoothed_aggregation_solver answer: solve(b) solves the system by its cycles, aspreconditioner() is one cycle as a LinearOperator for the other solvers, levels() the size of each level, level(k) its matrices A, P and R, operator_complexity() and grid_complexity() what the coarse levels add. Given itself as a solver's M it is its V cycle. The sizes of the levels and the two complexities are read on the host. A session on a GPU keeps the matrices on the device, where solve and the cycle read them; level(k) answers them in host memory, one copy a matrix: three, and one of the coarsest level. Example: ml = smoothed_aggregation_solver(A); x, info, residuals = ml.solve(b); cg(A, b, M=ml.aspreconditioner()).",
       "methods": [
         {"name": "solve", "function": "multigrid_solve", "signature": ["b", "x0", "tol", "maxiter", "cycle", "accel"]},
         {"name": "aspreconditioner", "function": "multigrid_preconditioner", "signature": ["cycle"], "answers": "LinearOperator"},
