@@ -1,0 +1,10 @@
+diff --git a/x_neighbors/spatial_autocorr.mojo b/x_neighbors/spatial_autocorr.mojo
+--- a/x_neighbors/spatial_autocorr.mojo
++++ b/x_neighbors/spatial_autocorr.mojo
+@@ -500,5 +500,5 @@
+         if v >= bounds[1]:
+             ge_b += 1
+-        var k = g.n4 + rl + 1
++        var k = rl + 1  # SABOTAGE w1377-fold-starts-again
+         var d = sub(v, mean)
+         mean = add(mean, div(d, _f32(k)))

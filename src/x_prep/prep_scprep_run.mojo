@@ -14,6 +14,7 @@ Gene blocks. The column statistics read a gene-major, batch-ordered copy of X, n
 most genes whose copy stays within SP_SCRATCH_WORDS (`sp_chunk_width`). It is a memory bound, never a shape rule:
 every n and d take the same formula, and the blocks change no bit (each gene's units read only its column).
 """
+from core.device_room import session_room
 from x_prep.preprocessing_program import prep_program_stage
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.py2mojo import P2M_BASE
@@ -53,12 +54,12 @@ comptime SP_SCRATCH_WORDS = 134217728
 comptime SP_DEFAULT_BINS = 20
 
 
-def sp_chunk_width(n: Int, d: Int) -> Int:
+def sp_chunk_width(n: Int, d: Int) raises -> Int:
     """Genes per block program: all of them when n x d fits SP_SCRATCH_WORDS, else the most that fit (at least
-    one)."""
+    one); fewer where the device has less free (core/device_room.mojo). Once a program, by its builder."""
     if n <= 0 or d <= 0:
         return max(d, 1)
-    return max(1, min(d, SP_SCRATCH_WORDS // n))
+    return max(1, min(d, session_room(min(n * d, SP_SCRATCH_WORDS), 4) // n))
 
 
 def _blocks(n: Int) -> Int:
@@ -391,7 +392,7 @@ def _row_order_emit(mut prog: EncProgram, n: Int, codes: Int, groups: Int, start
     prep_program_stage(prog.program, SP_ORDER, nblk, codes, n, groups, start, perm, cnt)
 
 
-def gene_blocks_begin(mut prog: EncProgram, x: SpInput, codes_owner: Int, groups: Int) -> GeneBlocks:
+def gene_blocks_begin(mut prog: EncProgram, x: SpInput, codes_owner: Int, groups: Int) raises -> GeneBlocks:
     """X, the group codes (`codes_owner` < 0: one group, the rows in order) and the row order, each recorded
     once for every gene block of this program; G is one work block the gene blocks reuse in turn. One builder for
     the column statistics here and for rank_genes_groups (x_prep/prep_markers_run.mojo), which gives its own
