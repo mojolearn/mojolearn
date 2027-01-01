@@ -941,15 +941,15 @@ def _tridiagonal(src: Int, dst: _F32P, n: Int):
 
 def _solve_item(
     a: _IntP, q: _IntP, src: Int, n: Int, rhs: Int, nrhs: Int, assume: Int, transposed: Bool, dst: _F32P, tell: Bool,
-    mut rcond: Float64,
+    mut rcond: Float64, inverts: Bool = False,
 ) raises -> Int:
     """ONE matrix of linalg.solve (lane w641, T3): the n x n matrix at src (assume_a's part already read into it by
     the caller) and the n x nrhs right-hand side at rhs into dst. 'pos': the Cholesky factor that is kept for its solves
     (x_decomp/chol_told.mojo `chol_told_solve`: linalg.cho_factor's and cho_solve's body; a factor that fails is the matrix's
     singularity, as SciPy's posv reports it); else the LU that is (x_decomp/lu_told.mojo `lu_told_solve`: the launches of
     lu_factor and lu_solve, with the build's refinement of a system that is not transposed), and, where `tell` asks, the matrix's
-    reciprocal condition number in `rcond`. Returns the first exactly zero diagonal's number (0: regular). Its own kit, closed on
-    every path."""
+    reciprocal condition number in `rcond` (`inverts`: the right-hand side is the identity, so that number is read from the answer).
+    Returns the first exactly zero diagonal's number (0: regular). Its own kit, closed on every path."""
     var kit = _kit(a, q)
     try:
         var am = kit.borrow(src, n, n)
@@ -957,9 +957,9 @@ def _solve_item(
         var info = 0
         var x: Int
         if assume == _ASSUME_POS:
-            x = chol_told_solve(kit, _lin_table(a), am, bm, tell, info, rcond)
+            x = chol_told_solve(kit, _lin_table(a), am, bm, tell, info, rcond, inverts)
         else:
-            x = lu_told_solve(kit, am, bm, transposed, tell, info, rcond)
+            x = lu_told_solve(kit, am, bm, transposed, tell, info, rcond, inverts)
         if info == 0:
             kit.copy_out(x, Int(dst))
         return info
@@ -1645,7 +1645,7 @@ def _inv(a: _IntP, q: _IntP) raises -> Int:
                 _structured(src, _F32P(unsafe_from_address=Int(copy.unsafe_ptr())), n, assume, lower)
                 src = Int(copy.unsafe_ptr())
             # (the matrix that is inverted is the part that was read, not a: its factor tells its condition)
-            var info = _solve_item(a, q, src, n, Int(identity.unsafe_ptr()), n, assume, False, out_at.unsafe_offset(item * cells), True, rcond)
+            var info = _solve_item(a, q, src, n, Int(identity.unsafe_ptr()), n, assume, False, out_at.unsafe_offset(item * cells), True, rcond, True)
             if info != 0 and assume == _ASSUME_POS:
                 # cho_factor's words (scipy.linalg.cholesky): the factor needs a positive-definite matrix
                 raise Error("LinAlgError: " + String(info)
@@ -2087,13 +2087,14 @@ def _lent_part(mut kit: DKit, am: Int, assume: Int, lower: Bool) raises -> Int:
 
 
 def _lent_solve(
-    mut kit: DKit, a: _IntP, whole: Int, bm: Int, assume: Int, transposed: Bool, tell: Bool, mut info: Int, mut rcond: Float64
+    mut kit: DKit, a: _IntP, whole: Int, bm: Int, assume: Int, transposed: Bool, tell: Bool, mut info: Int, mut rcond: Float64,
+    inverts: Bool = False,
 ) raises -> Int:
     """`_solve_item` of device matrices, `whole` as `_lent_part` made it: x, and in `info` the singular diagonal's number (the Cholesky
-    factor's status for 'pos'), 0 for a regular matrix. x means nothing when `info` is not 0. `tell` and `rcond` as there."""
+    factor's status for 'pos'), 0 for a regular matrix. x means nothing when `info` is not 0. `tell`, `rcond` and `inverts` as there."""
     if assume == _ASSUME_POS:
-        return chol_told_solve(kit, _lin_table(a), whole, bm, tell, info, rcond)
-    return lu_told_solve(kit, whole, bm, transposed, tell, info, rcond)
+        return chol_told_solve(kit, _lin_table(a), whole, bm, tell, info, rcond, inverts)
+    return lu_told_solve(kit, whole, bm, transposed, tell, info, rcond, inverts)
 
 
 def _lu_solve_there(
@@ -2298,7 +2299,7 @@ def _inv_lent(
                     var info = 0
                     var rcond = 1.0  # (of the matrix that assume_a reads of a, by its factor)
                     var whole = _lent_part(kit, am, assume, lower)
-                    var x = _lent_solve(kit, a, whole, identity, assume, False, True, info, rcond)
+                    var x = _lent_solve(kit, a, whole, identity, assume, False, True, info, rcond, True)
                     if info != 0 and assume == _ASSUME_POS:
                         raise Error("LinAlgError: " + String(info)
                                     + "-th leading minor of the array is not positive definite")

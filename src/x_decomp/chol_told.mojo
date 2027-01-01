@@ -15,7 +15,7 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from x_decomp.decomp_kit_run import DKit
 from x_decomp.descriptor_schema import XD_DEV_CHOL, XD_DEV_CHO_SOLVE
 from x_decomp.linalg_ops_lowbit_run import LIN_OP_CHOL_FACTOR, LIN_OP_CHOL_SOLVE
-from x_decomp.lu_told import ToldFactor, inverse_size, matrix_size, reciprocal_condition
+from x_decomp.lu_told import ToldFactor, inverse_size, made_inverse_size, matrix_size, reciprocal_condition
 
 
 struct CholKept(Movable, ToldFactor):
@@ -68,9 +68,10 @@ struct CholKept(Movable, ToldFactor):
             return x
 
 
-def chol_told_solve(mut kit: DKit, lin: EntryRef, am: Int, bm: Int, tell: Bool, mut info: Int, mut rcond: Float64) raises -> Int:
+def chol_told_solve(mut kit: DKit, lin: EntryRef, am: Int, bm: Int, tell: Bool, mut info: Int, mut rcond: Float64,
+                    inverts: Bool = False) raises -> Int:
     """x (n x nrhs) of A x = b for the kit's symmetric matrix am; `info` the factor's, x then meaning nothing; `rcond` (`tell`) the
-    reciprocal condition number of A."""
+    reciprocal condition number of A, by x itself where b is the identity (`inverts`)."""
     var size = matrix_size(kit, am, False) if tell else 0.0
     var factor = CholKept(kit, lin, am)
     info = factor.info
@@ -78,5 +79,5 @@ def chol_told_solve(mut kit: DKit, lin: EntryRef, am: Int, bm: Int, tell: Bool, 
         return bm
     var x = factor.solve(kit, bm, False, False)
     if tell:
-        rcond = reciprocal_condition(size, inverse_size(kit, factor, False))
+        rcond = reciprocal_condition(size, made_inverse_size(kit, x) if inverts else inverse_size(kit, factor, False))
     return x

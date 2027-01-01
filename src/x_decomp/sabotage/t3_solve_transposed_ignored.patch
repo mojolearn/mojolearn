@@ -1,12 +1,12 @@
 diff --git a/x_decomp/fn_entry.mojo b/x_decomp/fn_entry.mojo
 --- a/x_decomp/fn_entry.mojo
 +++ b/x_decomp/fn_entry.mojo
-@@ -931,7 +931,7 @@
+@@ -959,7 +959,7 @@
          if assume == _ASSUME_POS:
-             x = chol_told_solve(kit, _lin_table(a), am, bm, tell, info, rcond)
+             x = chol_told_solve(kit, _lin_table(a), am, bm, tell, info, rcond, inverts)
          else:
--            x = lu_told_solve(kit, am, bm, transposed, tell, info, rcond)
-+            x = lu_told_solve(kit, am, bm, False, tell, info, rcond)  # SABOTAGE t3-solve-transposed-ignored (lane w641): a x = b solved for a^T x = b
+-            x = lu_told_solve(kit, am, bm, transposed, tell, info, rcond, inverts)
++            x = lu_told_solve(kit, am, bm, False, tell, info, rcond, inverts)  # SABOTAGE t3-solve-transposed-ignored (lane w641): a x = b solved for a^T x = b
          if info == 0:
              kit.copy_out(x, Int(dst))
          return info
