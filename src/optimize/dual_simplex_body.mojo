@@ -169,7 +169,7 @@ comptime DG_REFAC = 2      # the basis was factored again just now
 comptime DG_TEST = 3       # D5's residual test is due
 
 # ---- THE STAGES (`ds_cell[S]`); (count) and what `arg` is
-comptime DS_INIT = 0          # (cols) the logical basis, the costs
+comptime DS_INIT = 0          # (cols) the logical basis, the costs; arg DS_KEPT: the costs alone, the basis stays the last solve's
 comptime DS_CLEAR = 1         # (1) the marks; arg: SW_MAX_ITER's word when it starts a solve (-1: keep the solve's)
 comptime DS_BOUNDS = 2        # (cols) the working bounds; arg 1: the box subproblem's
 comptime DS_PLACE = 3         # (cols) a nonbasic column to the bound its reduced cost wants
@@ -183,7 +183,7 @@ comptime DS_D_PART = 10       # (cr n) pi'a_j's chunks, chunk c of column j at c
 comptime DS_D_FIN = 11        # (cols) the reduced costs; arg: gate
 comptime DS_FEAS = 12         # (cols) marks a reduced cost that does not suit the solve's bounds
 comptime DS_ZERO_COST = 13    # (cols)
-comptime DS_RUN_BEGIN = 14    # (1) arg 1: the right-hand side is 0
+comptime DS_RUN_BEGIN = 14    # (1) arg 1: the right-hand side is 0; DS_KEPT added: D5's count goes on from the last run's
 comptime DS_LEAVE_PART = 15   # (cr) D1, a chunk of rows
 comptime DS_LEAVE_FIN = 16    # (1)
 comptime DS_ROW_PART = 17     # (cr n) the pivot row's chunks, placed as DS_D_PART's
@@ -219,6 +219,8 @@ comptime DS_DSE = 46          # (m) D1's weights from B^-1; arg: gate
 comptime DS_REFAC_END = 47    # (1)
 comptime DS_SUIT = 48         # (cols) marks a reduced cost that does not suit the bounds at ws[arg] (n lower, n upper)
 comptime DS_STAGES = 49
+#: a solve that begins with the basis the last one of the same rows ended with (optimize/milp_body.mojo B2's arm)
+comptime DS_KEPT = 2
 
 #: the columns a host worker takes of a stage that `ds_block` runs: whole cache lines of float64 words. It decides which
 #: worker forms a column, never what it computes
@@ -427,8 +429,9 @@ def ds_cell[S: Int](L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int, t: Int):
     comptime if S == DS_INIT:
         if t < n:
             ws[L.cost + t] = ws[D.cc0 + t]
-            wi[D.ipos + t] = Int32(-1)
-        else:
+            if arg == 0:
+                wi[D.ipos + t] = Int32(-1)
+        elif arg == 0:
             var i = t - n
             for k in range(m):  # native data loop (over row i of B^-1)
                 ws[L.binv + i * m + k] = D64_ZERO
@@ -625,11 +628,12 @@ def ds_cell[S: Int](L: SxLayout, D: DsLayout, ws: VW, wi: VI, arg: Int, t: Int):
         _dput(D, wi, DS_STATUS, 0)
         _dput(D, wi, DS_STALL, 0)
         _dput(D, wi, DS_BLAND, 0)
-        _dput(D, wi, DS_SINCE, 0)
+        if arg < DS_KEPT:
+            _dput(D, wi, DS_SINCE, 0)
         _dput(D, wi, DS_REFAC, 0)
-        _dput(D, wi, DS_ZERO, arg)
+        _dput(D, wi, DS_ZERO, arg & 1)
         var bmax = D64_ONE
-        if arg == 0:
+        if (arg & 1) == 0:
             for k in range(m):  # native data loop (over the rows, once per run: a greatest element is exact)
                 bmax = dmax(bmax, dabs(ws[L.rhs + k]))
         ws[D.sc + DC_RLIMIT] = dmul(ws[D.sc + DC_TOLP], bmax)
@@ -1336,12 +1340,12 @@ def _ds_refactor[PAR: Bool](L: SxLayout, D: DsLayout, ws: VW, wi: VI):
 
 
 @always_inline
-def _ds_run[PAR: Bool](L: SxLayout, D: DsLayout, ws: VW, wi: VI, zero_rhs: Bool) -> Int:
+def _ds_run[PAR: Bool](L: SxLayout, D: DsLayout, ws: VW, wi: VI, zero_rhs: Bool, kept: Int) -> Int:
     """Dual simplex pivots on the working bounds until every basic value is within them (0), a leaving row has no
     entering column (LP_INFEASIBLE: the dual is unbounded) or the iteration limit (LP_ITERATION_LIMIT). `zero_rhs`:
-    the rows' right-hand side is 0 (the box subproblem). optimize/lp_drive.mojo `drive_ds_run` queues these stages in
-    this order."""
-    ds_go[DS_RUN_BEGIN, PAR](L, D, ws, wi, 1 if zero_rhs else 0)
+    the rows' right-hand side is 0 (the box subproblem). `kept`: `ds_solve`'s. optimize/lp_drive.mojo `drive_ds_run` queues these
+    stages in this order."""
+    ds_go[DS_RUN_BEGIN, PAR](L, D, ws, wi, kept + (1 if zero_rhs else 0))
     while True:  # native data loop (over the pivots, at most maxiter in all)
         # D1
         ds_go[DS_LEAVE_PART, PAR](L, D, ws, wi, 0)
@@ -1451,14 +1455,15 @@ def ds_tolerances(D: DsLayout, ws: VW, tol: D64, tolp: D64):
 
 
 @always_inline
-def ds_solve[PAR: Bool](L: SxLayout, D: DsLayout, ws: VW, wi: VI, maxiter: Int, mut nit: Int) -> Int:
+def ds_solve[PAR: Bool](L: SxLayout, D: DsLayout, ws: VW, wi: VI, maxiter: Int, mut nit: Int, kept: Int = 0) -> Int:
     """One solve of the loaded rows with the cost and the bounds in the solve's words (`ds_load_column`; a branch and
     bound node writes its own bounds there: optimize/milp_body.mojo), from the logical basis (B^-1 = I): the module
     note's phases. Returns 0 (optimal: the basis, x_B and the nonbasic values hold the answer), LP_INFEASIBLE,
-    LP_UNBOUNDED, LP_ITERATION_LIMIT or LP_NUMERICAL; the solve's pivots are added to `nit`. optimize/lp_drive.mojo `drive_ds_solve`
-    queues these stages in this order."""
+    LP_UNBOUNDED, LP_ITERATION_LIMIT or LP_NUMERICAL; the solve's pivots are added to `nit`. `kept`, DS_KEPT: it begins with the basis, B^-1 and
+    the weights the last solve of these rows left, not with the logical basis. optimize/lp_drive.mojo `drive_ds_solve` queues
+    these stages in this order."""
     ds_go[DS_CLEAR, PAR](L, D, ws, wi, maxiter)
-    ds_go[DS_INIT, PAR](L, D, ws, wi, 0)
+    ds_go[DS_INIT, PAR](L, D, ws, wi, kept)
     _ds_reduced[PAR](L, D, ws, wi, DG_ALWAYS)
     var status = 0
     var certain = True
@@ -1469,7 +1474,7 @@ def ds_solve[PAR: Bool](L: SxLayout, D: DsLayout, ws: VW, wi: VI, maxiter: Int, 
         _ds_start[PAR](L, D, ws, wi, phase == 1)
         if phase == 2 and status != 0:
             break  # the limit fell in phase 1: the last point is the basis on the caller's rows and bounds
-        var ended = _ds_run[PAR](L, D, ws, wi, phase == 1)
+        var ended = _ds_run[PAR](L, D, ws, wi, phase == 1, kept)
         if phase == 1:
             # (the box subproblem holds x = 0, so "infeasible" there is rounding, not an answer about the problem)
             status = LP_NUMERICAL if ended == LP_INFEASIBLE else ended

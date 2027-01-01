@@ -54,13 +54,14 @@ THE WORKSPACE. The dual simplex body's two slices (whose solve's bounds are the 
 bounds, the integrality words and the incumbent (n words each), the path's stack (four words and two ints a
 branching) and the search's state words. No allocation, no launch, no Python.
 """
+from std.sys import is_defined
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_NAN, D64_INF, dadd, dsub, dmul, ddiv, dlt, dle, dgt, deq, dneg,
     dabs, dmin, dfloor, dcanon, dfrom_int,
 )
 from optimize.simplex_body import VI, VW, SxLayout, _layout_at, _finite, lp64_publish, lp_slice
 from optimize.dual_simplex_body import (
-    DS_NIT, DsLayout, _dst, opt_dual_simplex_scratch, opt_dual_simplex_iscratch, ds_layout, ds_load, ds_load_column,
+    DS_KEPT, DS_NIT, DsLayout, _dst, opt_dual_simplex_scratch, opt_dual_simplex_iscratch, ds_layout, ds_load, ds_load_column,
     ds_solve, ds_point_cell, ds_tolerances,
 )
 from optimize.words import LI_LEN, LI_RESTARTS, LP_ITERATION_LIMIT, LP_INFEASIBLE, LP_NUMERICAL, LP_UNBOUNDED, LP_SOLVER_MILP
@@ -90,6 +91,11 @@ comptime MF_ROOT = 2
 comptime MF_REL_GAP = 3
 comptime MF_INT_TOL = 4
 comptime MF_LEN = 5
+#: OWED A/B (lane w1441; w1356 9): -D MOJOLEARN_OPTIMIZE_FAST_MILP_BASIS_KEPT, default off. B2 otherwise: a node begins with the basis
+#: the node before it ended with, whose reduced costs the changed bound leaves as they are, so a child takes the few pivots that
+#: bound asks for. BITS CHANGE, on every column alike: among equally good vertices another may be found, and the nodes' order with
+#: it; a node then carries the rounding of the ones before it, which D5's count, going on from node to node, bounds. Nothing was run
+comptime MILP_BASIS_KEPT = is_defined["MOJOLEARN_OPTIMIZE_FAST_MILP_BASIS_KEPT"]()
 
 
 @always_inline
@@ -200,6 +206,15 @@ def mi_root_cell(D: DsLayout, M: MiLayout, ws: VW, wi: VI, j: Int):
         wi[M.ist + MI_ROOT_BAD] = Int32(1)  # (only 1 is ever stored)
     ws[D.clo + j] = lo
     ws[D.chi + j] = hi
+
+
+@always_inline
+def mi_kept(nodes: Int) -> Int:
+    """`ds_solve`'s `kept` for the node after `nodes` solved ones."""
+    comptime if MILP_BASIS_KEPT:
+        return DS_KEPT if nodes > 0 else 0
+    else:
+        return 0
 
 
 @always_inline
@@ -420,7 +435,7 @@ def opt_milp_one[PAR: Bool](bidx: Int, c_in: VW, aub: VW, bub: VW, aeq: VW, beq:
     mi_begin_cell(M, wi)
     while wi[M.ist + MI_STATUS] < Int32(0):  # native data loop (over the nodes of the search, at most nodes_max)
         var pivots = 0  # B7: the pivot limit is a node's own
-        var st = ds_solve[PAR](L, D, ws, wi, maxiter, pivots)
+        var st = ds_solve[PAR](L, D, ws, wi, maxiter, pivots, mi_kept(Int(wi[M.ist + MI_NODES])))
         mi_node_cell(L, D, M, ws, wi, st)
     for j in range(n):  # native data loop (over the variables)
         xob[j] = mi_x_cell(L, D, M, ws, wi, j)
