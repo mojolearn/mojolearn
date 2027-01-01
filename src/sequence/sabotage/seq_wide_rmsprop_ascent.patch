@@ -1,7 +1,7 @@
 diff --git a/sequence/seq_wide.mojo b/sequence/seq_wide.mojo
 --- a/sequence/seq_wide.mojo
 +++ b/sequence/seq_wide.mojo
-@@ -2125,7 +2125,7 @@
+@@ -2124,7 +2124,7 @@
              _sts[S, A](mb, t, buf)
              _stp[S, A, HOME](a.p0, t, _add[A](p, _mul[A](_neg_w[A](lr), buf)))
          else:

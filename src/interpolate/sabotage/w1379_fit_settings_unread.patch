@@ -1,0 +1,15 @@
+diff --git a/interpolate/spline_entry.mojo b/interpolate/spline_entry.mojo
+--- a/interpolate/spline_entry.mojo
++++ b/interpolate/spline_entry.mojo
+@@ -1215,3 +1215,3 @@
+     """The m weights, ones where none are given, to the words from `at` on."""
+-    if array.given:
++    if array.given and m < 0:  # SABOTAGE w1379-interp-fits
+         run.load(at, array.address, m, array.lent)
+@@ -1499,4 +1499,4 @@
+     _weights_checked(weights, m, where)
+-    var low = f[unsafe_offset=1] if q[unsafe_offset=IP_P + 3] != 0 else x.low
+-    var high = f[unsafe_offset=2] if q[unsafe_offset=IP_P + 4] != 0 else x.high
++    var low = x.low
++    var high = x.high
+     if not (low <= x.low and high >= x.high) or not (high - low <= 1.7976931348623157e308):

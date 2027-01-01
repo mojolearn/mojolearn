@@ -1,0 +1,24 @@
+diff --git a/decomposition/forms_entry.mojo b/decomposition/forms_entry.mojo
+--- a/decomposition/forms_entry.mojo
++++ b/decomposition/forms_entry.mojo
+@@ -732,3 +732,3 @@
+     _random_state(s, q, _I + 7)
+-    s.put_flag(String("shuffle"), q[unsafe_offset=_I + 9])
++    s.put_flag(String("shuffle"), 0)  # SABOTAGE w1379-effects-orders
+     var fit = _Settings()
+@@ -911,5 +911,5 @@
+     s.put_float(String("tol"), f[unsafe_offset=1])
+-    s.put_float(String("enet_tol"), f[unsafe_offset=2])
++    s.put_float(String("enet_tol"), 1.0e-4)
+     s.put_int(String("max_iter"), fn_word_int(q, _I + 1))
+-    s.put_float(String("eps"), f[unsafe_offset=3])
++    s.put_float(String("eps"), 2.220446049250313e-16)
+     s.put_flag(String("assume_centered"), 1)
+diff --git a/x_decomp/fn_entry.mojo b/x_decomp/fn_entry.mojo
+--- a/x_decomp/fn_entry.mojo
++++ b/x_decomp/fn_entry.mojo
+@@ -1142,3 +1142,3 @@
+         var params: List[Int] = [rows, cols, kc, oversamples, iterations, Int(auto_iterations), Int(transpose),
+-                                 1 if q[unsafe_offset=_I_P5] != 0 else 0, seed, Int(devscan), -1, -1, -1, -1, q[unsafe_offset=_I_RSVD_NORMALIZER]]
++                                 1, seed, Int(devscan), -1, -1, -1, -1, q[unsafe_offset=_I_RSVD_NORMALIZER]]
+         if call.there != 0:

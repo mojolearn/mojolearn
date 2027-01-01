@@ -28,11 +28,12 @@ pointer jumping:
   steps  `gpu_cut_caseless_next_kernel`: nxt[p] = `pretoken_end_caseless` at every unit start p, in O(1)
          from those tables (nxt[n] = n);
   chain  the boundaries are 0, nxt[0], nxt[nxt[0]], ... up to n. With J_k = nxt^(2^k) and the
-         marks started at {0}, the levels k = K .. 0 each mark J_k[i] for every marked i: after
-         level k every chain position whose index is a multiple of 2^k is marked, so after level 0
-         every one is (2^(K+1) > n >= the chain length). J of a chain position is a chain
-         position, so a mark set while a level runs is a true one too: the race is benign. J_k is
-         rebuilt from nxt by k squarings (O(n) memory, K(K+1)/2 gather passes, every one parallel);
+         marks started at {0}, the levels k = 0 .. K each mark J_k[i] for every marked i: after
+         level k every chain position whose index is below 2^(k+1) is marked, so after level K
+         every one is (2^(K+1) > n >= the largest index). J of a chain position is a chain
+         position, so a mark set while a level runs is a true one too: the race is benign. J_(k+1)
+         is the square of J_k, one gather pass a level (lane w1359: the levels ran from K down, each
+         J_k squared again from nxt, K(K+1)/2 passes for the same marks);
   pack   the marked positions, in order, by an integer scan.
 
 TRANSFERS: the data is uploaded once and the class tables once per call (`BpeGpuClasses`); the
@@ -47,7 +48,7 @@ from tokenizer.impl.pretokenize import PATTERN_SPACE_LED, PATTERN_CASELESS_DIGIT
 from tokenizer.fast.bpe_device import BPE_TPB, S_LEN, S_TOTAL
 from tokenizer.gpu.bpe_gpu import (
     CL_L, CL_N, CL_O, CL_S, CL_X, I32P, I64P, U8P, BpeGpuClasses, bpe_gpu_ctx, gpu_unit_kernel,
-    gpu_start_kernel, gpu_cut_runpos_kernel, _gtid, _blocks, _doc_of, _decode_cp, _width, _prev_unit, _up8, _up64, _p8, _p32, _p64, _scan,
+    gpu_start_kernel, gpu_cut_runpos_kernel, _gtid, _blocks, _doc_of, _decode_cp, _width, _prev_unit, _up8, _up64, _p8, _p32, _p64, scan_queued,
 )
 
 
@@ -225,12 +226,6 @@ def gpu_cut_caseless_next_kernel(
     nxt.unsafe_store(p, Int32(end))
 
 
-def gpu_cut_copy_kernel(src: I32P, dst: I32P, count: Int64):
-    var i = _gtid()
-    if i < Int(count):
-        dst.unsafe_store(i, src[unsafe_offset=i])
-
-
 def gpu_cut_square_kernel(src: I32P, dst: I32P, count: Int64):
     """dst = src o src (one pointer-jumping step)."""
     var i = _gtid()
@@ -284,21 +279,15 @@ def cut_chain_marks(ctx: DeviceContext, nxt: I32P, on: DeviceBuffer[DType.int32]
     var start_mark: List[Int32] = [Int32(1)]
     ctx.enqueue_copy(dst_buf=on.create_sub_buffer[DType.int32](0, 1),
                      src_ptr=I32P(unsafe_from_address=Int(start_mark.unsafe_ptr())))
-    # driver-loop: over the pointer-jumping levels (log2 count of them) and the squarings that
-    # rebuild each level; every pass is one parallel kernel over the `count` positions.
+    # Every pass is one parallel kernel over the `count` positions.
     var top = max(_bit_length(count - 1) - 1, 0)
-    var level = top
-    while level >= 0:
-        var src = _p32(jump_a)
-        var dst = _p32(jump_b)
-        ctx.enqueue_function[gpu_cut_copy_kernel](nxt, src, Int64(count), grid_dim=nblk1, block_dim=BPE_TPB)
-        for _ in range(level):  # driver-loop: over the squarings of one level
-            ctx.enqueue_function[gpu_cut_square_kernel](src, dst, Int64(count), grid_dim=nblk1, block_dim=BPE_TPB)
-            var held = src
-            src = dst
-            dst = held
-        ctx.enqueue_function[gpu_cut_mark_kernel](_p32(on), src, Int64(count), grid_dim=nblk1, block_dim=BPE_TPB)
-        level -= 1
+    var jump = nxt  # J_level: nxt itself, then each square in the buffer the last one is not in
+    for level in range(top + 1):  # driver-loop: over the pointer-jumping levels (log2 count of them)
+        ctx.enqueue_function[gpu_cut_mark_kernel](_p32(on), jump, Int64(count), grid_dim=nblk1, block_dim=BPE_TPB)
+        if level < top:
+            var squared = _p32(jump_a) if level % 2 == 0 else _p32(jump_b)
+            ctx.enqueue_function[gpu_cut_square_kernel](jump, squared, Int64(count), grid_dim=nblk1, block_dim=BPE_TPB)
+            jump = squared
     ctx.synchronize()
     _ = len(start_mark)
     _ = jump_a^
@@ -330,7 +319,7 @@ def cut_caseless_marks(
     lastcr.enqueue_fill(Int32(-1))
     ctx.enqueue_function[gpu_cut_runflag_kernel](ustart, ucls, offs, Int64(ndocs), Int64(n), _p32(flag),
                                                  grid_dim=nblk, block_dim=BPE_TPB)
-    _scan(ctx, _p32(flag), _p32(pfx), st, n)
+    var run_sums = scan_queued(ctx, _p32(flag), _p32(pfx), st, n)
     ctx.enqueue_function[gpu_cut_runpos_kernel](_p32(flag), _p32(pfx), Int64(n), _p32(runpos),
                                                 grid_dim=nblk, block_dim=BPE_TPB)
     ctx.enqueue_function[gpu_cut_runinfo_kernel](
@@ -338,7 +327,7 @@ def cut_caseless_marks(
         _p32(lastu), _p32(lastcr), grid_dim=nblk, block_dim=BPE_TPB,
     )
     ctx.enqueue_function[gpu_cut_notcrlf_kernel](text, Int64(n), _p32(flag2), grid_dim=nblk, block_dim=BPE_TPB)
-    _scan(ctx, _p32(flag2), _p32(pfx2), st, n)
+    var line_sums = scan_queued(ctx, _p32(flag2), _p32(pfx2), st, n)
     ctx.enqueue_function[gpu_cut_runpos_kernel](_p32(flag2), _p32(pfx2), Int64(n), _p32(ncpos),
                                                 grid_dim=nblk, block_dim=BPE_TPB)
     ctx.enqueue_function[gpu_cut_caseless_next_kernel](
@@ -346,7 +335,9 @@ def cut_caseless_marks(
         _p32(lastu), _p32(lastcr), _p32(pfx2), _p32(ncpos), spk, splen, Int64(1) if has_sp else Int64(0),
         _p32(nxt), grid_dim=nblk1, block_dim=BPE_TPB,
     )
-    cut_chain_marks(ctx, _p32(nxt), on, n + 1)
+    cut_chain_marks(ctx, _p32(nxt), on, n + 1)  # (it waits)
+    _ = run_sums^
+    _ = line_sums^
     _ = flag^
     _ = pfx^
     _ = runpos^
@@ -398,10 +389,11 @@ def pretokenize_gpu_device(
         # One segment, no added token: the special arguments are never read (has_sp 0).
         cut_caseless_marks(ctx, text, _p64(d_offs), 1, n, 3 if pattern == PATTERN_CASELESS_DIGITS3 else 1, _p8(ustart),
                         _p8(ulen), _p8(ucls), _p32(on), _p64(d_offs), False, on, st)
-    _scan(ctx, _p32(on), _p32(pfx_on), st, n + 1)
+    var sums = scan_queued(ctx, _p32(on), _p32(pfx_on), st, n + 1)
     ctx.enqueue_function[gpu_cut_pack_kernel](_p32(on), _p32(pfx_on), Int64(n + 1), bounds,
                                               grid_dim=nblk1, block_dim=BPE_TPB)
     ctx.synchronize()
+    _ = sums^
     _ = len(offs_host)
     _ = d_offs^
     _ = mflag^

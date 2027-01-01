@@ -24,7 +24,7 @@
          _ = period.written  # read through its address by the loop's periods
 --- a/autograd/session_member.mojo
 +++ b/autograd/session_member.mojo
-@@ -1290,7 +1290,7 @@
+@@ -1290,6 +1290,6 @@
      if query == _SOP_VJP:
          # (output, inputs, v, create_graph)
          sink.put_ids("gradients", s[].vjp(a.integer(0, "output", 1), a.ints(1, "input", 1), a.integer(2, "v", 1),

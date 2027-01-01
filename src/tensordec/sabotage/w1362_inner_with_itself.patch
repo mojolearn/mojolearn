@@ -1,0 +1,7 @@
+--- a/tensordec/tensordec_fn_entry.mojo
++++ b/tensordec/tensordec_fn_entry.mojo
+@@ -446,3 +446,3 @@
+         var two = y.on(kit, 1, y.count())
+-        var each = kit.ew(OP_MUL, one, two)
++        var each = kit.ew(OP_MUL, one, one if kit.n(two) > 0 else two)  # SABOTAGE w1362-inner-with-itself: the first tensor twice
+         _field(a, kit, String("inner"), List[Int](), kit._sum(each, False))

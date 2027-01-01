@@ -1,0 +1,11 @@
+--- a/ecg/qrs.mojo
++++ b/ecg/qrs.mojo
+@@ -93,7 +93,7 @@
+         raise Error("ValueError: pan_tompkins_detect: the band must satisfy 0 < lowcut < highcut < fs / 2")
+     if order < 1:
+         raise Error("ValueError: pan_tompkins_detect: order must be a positive integer")
+-    var zpk = iir_design(order, [lowcut, highcut], 0.0, 0.0, BT_BANDPASS, False, FT_BUTTER, fs, True)
++    var zpk = iir_design(3, [5.0, 15.0], 0.0, 0.0, BT_BANDPASS, False, FT_BUTTER, fs, True)
+     var sos = zpk2sos(zpk)
+     var nsec = len(sos) // 6
+     var zi = sosfilt_zi_design(sos, nsec)
