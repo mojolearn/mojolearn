@@ -1,0 +1,203 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE GRADIENTS OF mojolearn.recsys INSIDE A RECORDED PROGRAM: each is ONE call of the function's own transpose with the node's own arguments
+and the gradient that reached its answer.
+
+  fm_predict, fm_predict_proba            in w0_, w_, V_ and a dense X (fm_predict_vjp); a probability p hands on g p (1 - p)
+  als_recalculate_user, _item             in the other side's factors and a dense matrix' stored numbers (als_recalculate_vjp): the row x solves
+                                          A x = b, so with A l = g the gradient is that of l.b - l.A x with x and l held
+  bpr_loss                                in both tables (bpr_loss_vjp)
+  svd_predict                             in the factors, the biases, global_mean and user_implicit (svd_predict_vjp)
+
+NO RULE, and why (core/schema/gradient_reasons.tsv): the fits by sampled steps draw; lists of recommended items are an order; als_fit ends after a
+number of passes at no equation.
+
+THE ARGUMENTS ARE HANDED ON AS THEY WERE WRITTEN, whole numbers and the arrays of a sparse matrix among them. CARE: once per node and set of
+shapes. State: none. Unsafe memory operations: none."""
+from core.json_schema_value import json_schema_value
+from core.native_json_value import JSON_OBJECT, JsonDoc, json_count, json_item, json_kind, json_member, json_write
+from autograd.function_rule_kit import RuleBuild, RuleCall, rule_mark
+from optimize.rule_arguments import rule_named_only, rule_opened
+
+comptime RECSYS_RULE_SCORES = 23240
+comptime RECSYS_RULE_HALF = 23241
+comptime RECSYS_RULE_TRIPLES = 23242
+comptime RECSYS_RULE_RATINGS = 23243
+comptime _LAST = RECSYS_RULE_RATINGS
+
+
+def recsys_rule_find(name: String) -> Int:
+    if not name.startswith("recsys."):
+        return -1
+    if name == "recsys.fm_predict" or name == "recsys.fm_predict_proba":
+        return RECSYS_RULE_SCORES
+    if name == "recsys.als_recalculate_user" or name == "recsys.als_recalculate_item":
+        return RECSYS_RULE_HALF
+    if name == "recsys.bpr_loss":
+        return RECSYS_RULE_TRIPLES
+    if name == "recsys.svd_predict":
+        return RECSYS_RULE_RATINGS
+    return -1
+
+
+def recsys_rule_holds(rule: Int) -> Bool:
+    return rule >= RECSYS_RULE_SCORES and rule <= _LAST
+
+
+def recsys_rule_words(name: String) -> String:
+    """What a refusal adds. Error path only."""
+    if not name.startswith("recsys."):
+        return String("")
+    if name.endswith("_vjp"):
+        return String(". It is itself a gradient, and a second derivative is not offered")
+    if name == "recsys.fm_predict" or name == "recsys.fm_predict_proba":
+        return String(". Its rule serves w0_, w_, V_ and a dense X; the numbers of a sparse X have none")
+    if name.startswith("recsys.als_recalculate"):
+        return String(". Its rule serves the factors and a dense matrix; the numbers of a sparse one have none")
+    return String(". A fit that draws and a list of items have no gradient")
+
+
+def _object_handed(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, at: Int, name: String, mut kept: List[Int], mut members: String) raises -> Bool:
+    """A sparse matrix' object, each tensor among its arrays kept."""
+    members += String("\"") + name + "\": {"
+    for k in range(json_count(doc, at)):  # small-loop(a sparse matrix' members)
+        if k > 0:
+            members += ", "
+        var key = doc.names[at][k].copy()
+        var item = json_item(doc, at, k)
+        if json_kind(doc, item) == JSON_OBJECT and json_member(doc, item, "@input") >= 0:
+            var which = Int(json_schema_value(doc, json_member(doc, item, "@input"), String("Session.function"), key).number)
+            if which < 0 or which >= len(call.in_shapes) or r.wants(which):
+                return False  # (the stored numbers themselves ask for a gradient)
+            members += rule_mark(key, len(kept))
+            kept.append(r.keep_input(which))
+            continue
+        var bytes = List[UInt8]()
+        json_write(doc, item, bytes)
+        members += String("\"") + key + "\": " + String(from_utf8=Span(bytes))
+    members += "}"
+    return True
+
+
+def _handed(call: RuleCall, mut r: RuleBuild, arguments: String, renamed: List[String], mut kept: List[Int], mut members: String) raises -> Bool:
+    """The node's arguments as the members of a call of its transpose, `kept` the tensors among them; `renamed`: pairs of a name and the
+    transpose's own. False: a setting is a tensor."""
+    var doc = JsonDoc()
+    var root = rule_opened(arguments, doc)
+    if root < 0:
+        return False
+    for k in range(json_count(doc, root)):  # small-loop(the node's arguments)
+        var name = doc.names[root][k].copy()
+        if name == "device":
+            continue  # (the program's own word: autograd/function_rule_kit.mojo `RuleProgram.tail`)
+        var own = name.copy()
+        for t in range(0, len(renamed), 2):  # small-loop(two pairs at most)
+            if renamed[t] == name:
+                own = renamed[t + 1].copy()
+        var at = json_item(doc, root, k)
+        if json_kind(doc, at) == JSON_OBJECT:
+            if json_member(doc, at, "@value") >= 0:
+                return False
+            if json_member(doc, at, "@input") >= 0:
+                var which = call.array(name)
+                if which < 0:
+                    return False
+                members += rule_mark(own, len(kept)) + ", "
+                kept.append(r.keep_input(which))
+                continue
+            if json_member(doc, at, "@sparse") >= 0:
+                if not _object_handed(call, r, doc, at, own, kept, members):
+                    return False
+                members += ", "
+                continue
+        var bytes = List[UInt8]()
+        json_write(doc, at, bytes)
+        members += String("\"") + own + "\": " + String(from_utf8=Span(bytes)) + ", "
+    return True
+
+
+def recsys_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool:
+    """The rule's programs (module note). False: none for these arguments."""
+    if call.output != 0:
+        return False
+    var smooth: List[String]  # in the order of the transpose's answers
+    var others: List[String]
+    var renamed = List[String]()
+    var function: String
+    var given: String
+    var costly = String("")   # the setting that leaves the last answer out
+    if rule == RECSYS_RULE_SCORES:
+        smooth = [String("w0_"), String("w_"), String("V_"), String("X")]
+        others = [String("fields")]
+        function = String("recsys.fm_predict_vjp")
+        given = String("grad_scores")
+        costly = String("with_grad_X")
+    elif rule == RECSYS_RULE_HALF:
+        var items = call.name.endswith("_item")
+        var factors = String("user_factors") if items else String("item_factors")
+        var matrix = String("item_users") if items else String("user_items")
+        smooth = [factors.copy(), matrix.copy()]
+        others = List[String]()
+        renamed = [factors^, String("other_factors"), matrix^, String("interactions")]
+        function = String("recsys.als_recalculate_vjp")
+        given = String("grad_factors")
+        costly = String("with_grad_interactions")
+    elif rule == RECSYS_RULE_TRIPLES:
+        smooth = [String("user_factors"), String("item_factors")]
+        others = [String("users"), String("positives"), String("negatives")]
+        function = String("recsys.bpr_loss_vjp")
+        given = String("grad_loss")
+    else:
+        smooth = [String("user_factors"), String("item_factors"), String("user_biases"), String("item_biases"), String("global_mean"),
+                  String("user_implicit")]
+        others = [String("user_ids"), String("item_ids")]
+        function = String("recsys.svd_predict_vjp")
+        given = String("grad_ratings")
+    var allowed = smooth.copy()
+    allowed.extend(others.copy())
+    if not rule_named_only(call, allowed):
+        return False
+    var places = List[Int]()
+    var wanted = False
+    for k in range(len(smooth)):  # small-loop(the arguments with a gradient)
+        places.append(call.array(smooth[k]))
+        wanted = wanted or r.wants(places[k])
+    if not wanted:
+        return True  # (another argument alone asks for one: refused by its name)
+    var kept = List[Int]()
+    var members = String("")
+    if not _handed(call, r, arguments, renamed, kept, members):
+        return False
+    var last = len(smooth) - 1
+    if costly.byte_length() > 0 and not r.wants(places[last]):
+        members += String("\"") + costly + "\": false, "
+    var made = -1
+    if call.name == "recsys.fm_predict_proba":
+        made = r.keep_answer()
+    var g = r.gradient()
+    ref p = r.backward
+    if made >= 0:
+        var square = p.mul(made, made)
+        var slope = p.sub(made, square)
+        g = p.mul(g, slope)
+    members += rule_mark(given, len(kept))
+    kept.append(g)
+    # (the first answer has the shape of the first argument, or is one number where w0_ was not given)
+    var first = List[Int]()
+    if places[0] >= 0:
+        first = call.in_shapes[places[0]].dims()
+    elif rule == RECSYS_RULE_HALF or rule == RECSYS_RULE_TRIPLES or rule == RECSYS_RULE_RATINGS:
+        return False  # (numbers written in the call itself: give the first factors as a tensor)
+    var called = p.call(function, kept, members, first)
+    var bars = List[Int]()
+    for k in range(len(smooth)):  # small-loop(as above)
+        if not r.wants(places[k]):
+            bars.append(-1)
+        elif k == 0:
+            bars.append(called)
+        else:
+            bars.append(p.output(called, k, call.in_shapes[places[k]].dims()))
+    for k in range(len(smooth)):  # small-loop(as above)
+        if bars[k] >= 0:
+            r.give(places[k], bars[k])
+    return True

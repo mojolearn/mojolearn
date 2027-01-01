@@ -14,7 +14,7 @@ CARE: once a call, before the first launch of a fit. No state. Unsafe memory ope
 from std.memory import unsafe_memcpy
 from cde.column import Words
 from cde.request import all_finite
-from core.device_lent import lent_words
+from core.device_lent import device_view, lent_words
 from core.device_write import on_device
 from core.fn_f5_shared import F5IntPtr, f5_rank_shape, f5_shape_text
 from core.lent_sparse import HomeSparse
@@ -106,6 +106,59 @@ struct Interactions(Movable):
         if not all_finite(self.values.at, self.entries, not MEMBER_ROUTE_COLUMN_HOST):
             raise rs_refused(who, name + " must not contain infs or NaNs")
 
+    def __init__(out self, offsets: Words, places: List[Words], rows: Int, cols: Int, head: RunHead) raises:
+        """A matrix with one entry a row, in the column that the whole numbers `places` name, one run behind another, where the column has them;
+        `offsets`: 0, 1, .. rows. Held both ways; its values are zeros, which nothing reads."""
+        self.rows = rows
+        self.cols = cols
+        self.entries = rows
+        self.both = True
+        self.ints = Words()
+        self.values = Words()
+        self.host_ints = List[Int32]()
+        self.host_values = List[Float32]()
+        self.on_ints = List[DeviceBuffer[DType.int32]]()
+        self.on_values = List[DeviceBuffer[DType.float32]]()
+        var who = String("the gradient")
+        var name = String("the pairs")
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            var columns = List[Int32](length=rows, fill=Int32(0))
+            var numbers = List[Float32](length=rows, fill=Float32(0))
+            var at = 0
+            for k in range(len(places)):  # small-loop(one or two runs)
+                unsafe_memcpy(dest=columns.unsafe_ptr().unsafe_offset(at), src=_I32H(unsafe_from_address=places[k].at), count=places[k].count)
+                at += places[k].count
+            var made = self._head(head)
+            made.resize(self._room(name, who), Int32(0))
+            var values = List[Float32](length=2 * rows, fill=Float32(0))
+            self._both_sides(Int(made.unsafe_ptr()), Int(values.unsafe_ptr()), offsets.at, Int(columns.unsafe_ptr()), Int(numbers.unsafe_ptr()),
+                             True, String("mojolearn.recsys"))
+            _ = len(columns)  # read through their addresses above
+            _ = len(numbers)
+            self.ints = Words(Int(made.unsafe_ptr()), len(made))
+            self.values = Words(Int(values.unsafe_ptr()), len(values))
+            self.host_ints = made^
+            self.host_values = values^
+        else:
+            var ctx = sequence_ctx()
+            var starts = device_view[DType.int32](ctx, offsets.at, rows + 1)
+            var columns = ctx.enqueue_create_buffer[DType.int32](rows)
+            var numbers = ctx.enqueue_create_buffer[DType.float32](rows)
+            numbers.enqueue_fill(Float32(0))
+            var at = 0
+            for k in range(len(places)):  # small-loop(one or two runs)
+                var part = columns.create_sub_buffer[DType.int32](at, places[k].count)
+                var run = device_view[DType.int32](ctx, places[k].at, places[k].count)
+                ctx.enqueue_copy(dst_buf=part, src_buf=run)
+                ctx.synchronize()
+                _ = part^  # views, read by the copy the wait ended
+                _ = run^
+                at += places[k].count
+            self._gathered(ctx, starts, columns, numbers, False, True, name, who, head)
+            _ = starts^  # a view of the caller's words
+            _ = columns^
+            _ = numbers^
+
     def _head(self, head: RunHead) -> List[Int32]:
         var made = List[Int32](length=RI_HEAD, fill=Int32(0))
         made[RI_ROWS] = Int32(self.rows)
@@ -113,8 +166,8 @@ struct Interactions(Movable):
         made[RI_ENTRIES] = Int32(self.entries)
         made[RI_PTR] = Int32(RI_HEAD)
         made[RI_PTR + 1] = Int32(RI_HEAD + self.rows + 1)
-        made[RI_IDX] = Int32(self._columns_at())
-        made[RI_IDX + 1] = Int32(self._columns_at() + self.entries)
+        made[RI_IDX] = Int32(self.columns_at())
+        made[RI_IDX + 1] = Int32(self.columns_at() + self.entries)
         var parts = rs_seed_parts(head.seed)
         for k in range(4):  # small-loop(a seed's parts)
             made[RI_SEED + k] = Int32(parts[k])
@@ -125,16 +178,20 @@ struct Interactions(Movable):
         made[RI_B] = Int32(head.b)
         return made^
 
-    def _columns_at(self) -> Int:
+    def columns_at(self) -> Int:
         """Where side 0's columns begin among the ints."""
         return RI_HEAD + self.rows + 1 + (self.cols + 1 if self.both else 0)
 
     def _room(self, name: String, who: String) raises -> Int:
         """The ints in all."""
-        var count = self._columns_at() + (2 if self.both else 1) * self.entries
+        var count = self.columns_at() + (2 if self.both else 1) * self.entries
         if count > _MOST:
             raise rs_refused(who, name + " has more entries than one call's 32-bit places hold")
         return count
+
+    def keep(self):
+        """Named after the last wait for a launch that reads the matrix through its addresses."""
+        pass
 
     def value(self, side: Int) -> Words:
         """The values of side `side`, in the order of its entries."""
@@ -189,7 +246,7 @@ struct Interactions(Movable):
         transpose."""
         var n = self.entries
         var first = at + 4 * RI_HEAD
-        var across = at + 4 * self._columns_at()
+        var across = at + 4 * self.columns_at()
         var t_ptr = first + 4 * (self.rows + 1)
         var t_idx = across + 4 * n
         var t_val = to + 4 * n
@@ -311,7 +368,7 @@ struct Interactions(Movable):
             return
         var count = (self.cols if side == 1 else self.rows) + 1
         var first = made.create_sub_buffer[DType.int32](RI_HEAD + side * (self.rows + 1), count)
-        var across = made.create_sub_buffer[DType.int32](self._columns_at() + side * self.entries, self.entries)
+        var across = made.create_sub_buffer[DType.int32](self.columns_at() + side * self.entries, self.entries)
         var own = values.create_sub_buffer[DType.float32](side * self.entries, self.entries)
         ctx.enqueue_copy(dst_buf=first, src_buf=offsets)
         ctx.enqueue_copy(dst_buf=across, src_buf=columns)
@@ -329,6 +386,10 @@ struct HeldInts(Movable):
 
     def __init__(out self):
         self.on = List[DeviceBuffer[DType.int32]]()
+
+    def keep(self):
+        """Named after the last wait for a launch that reads one of the arrays."""
+        pass
 
     def take(mut self, address: Int, count: Int, there: Bool) raises -> Words:
         """`count` whole numbers at `address`: themselves, or uploaded once. Waits for an upload."""

@@ -346,22 +346,6 @@ struct PairBack[SHIFT: Bool](CdeCell):
             way[unsafe_offset=k] = pk_a(way[unsafe_offset=k], given)
 
 
-struct ImplicitBack(CdeCell):
-    """The gradient in z of item `item`: the sum over the users who rated it of |N|^(-1/2) times the gradient in their rows (b, k factors and a
-    bias)."""
-
-    @staticmethod
-    def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
-        var way = h.unsafe_offset(item * k)
-        for v in range(k):
-            way[unsafe_offset=v] = Float32(0)
-        for t in range(ri_from[1](p, item), ri_from[1](p, item + 1)):
-            var u = ri_at[1](p, t)
-            var by = _rooted(ri_from[0](p, u + 1) - ri_from[0](p, u))
-            for v in range(k):
-                way[unsafe_offset=v] = pk_fma(by, b[unsafe_offset=u * (k + 1) + v], way[unsafe_offset=v])
-
-
 struct TripleLoss(CdeCell):
     """Triple `item`: user p[item], the liked item q[item], the other one c[item] (whole numbers). a the user rows, b the items', k numbers a row, e
     the penalty and the loss' gradient; h its loss ln(1 + e^-z) + reg/2 (|x|^2 + |y_i|^2 + |y_j|^2), f its s(-z) times that gradient."""

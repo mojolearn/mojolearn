@@ -12,7 +12,6 @@ ways) of the columns; the columns of the entries by rows, then the rows of the e
 from pkpd.bodies import IPtr
 
 # ---------------------------------------------------------------- the request
-comptime RS_ARRAYS = 12
 comptime RS_FN_ADDRESSES = 13
 comptime RS_FN_INTS = 152
 comptime RS_FN_FLOATS = 21
@@ -27,8 +26,8 @@ comptime A_USER_BIAS = 4
 comptime A_ITEM_BIAS = 5
 comptime A_IMPLICIT = 6  # SVD++'s factors of the rated items; a machine's fields (int32)
 comptime A_ROWS = 7      # users asked for, whole numbers
-comptime A_COLUMNS = 8   # items asked for, whole numbers
-comptime A_OTHERS = 9    # the items drawn against, or left out, or looked among
+comptime A_COLUMNS = 8   # items asked for, or the only ones looked among, whole numbers
+comptime A_OTHERS = 9    # the items drawn against, or left out
 comptime A_SECOND = 10   # targets; the neighbours' ids
 comptime A_THIRD = 11    # the neighbours' similarities; a global mean
 comptime A_TABLE = 12    # x_decomp's table
@@ -55,8 +54,7 @@ comptime Q_FORM = 138        # fixed: which member of a family of functions
 comptime Q_ITEM = 139
 comptime Q_WITH_X = 140
 comptime Q_ANSWER = 141
-comptime Q_OTHERS = 142      # fixed: what A_OTHERS is, OTHERS_*
-comptime Q_GIVEN = 143       # eight flags: which of the floats F_EACH .. are given
+comptime Q_GIVEN = 142       # from here on ten flags: which of the floats F_EACH .. are given
 
 comptime F_REG = 0
 comptime F_ALPHA = 1
@@ -69,12 +67,8 @@ comptime F_GLOBAL = 7
 comptime F_REG_W = 8
 comptime F_REG_V = 9
 comptime F_SHARE = 10
-comptime F_EACH = 11         # the steps of the biases of users and items, of the factors of users and items, then the four penalties
-comptime F_RATE_Y = 19
-comptime F_REG_Y = 20
-
-comptime OTHERS_LEFT_OUT = 0
-comptime OTHERS_ALONE = 1
+comptime F_EACH = 11         # the steps of the biases of users and items, of the factors of users and items, the four penalties, and the
+                             # step and the penalty of the implicit factors: ten numbers
 
 # ---------------------------------------------------------------- a matrix' ints
 comptime RI_ROWS = 0
