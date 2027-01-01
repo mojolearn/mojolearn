@@ -19,7 +19,7 @@ A model and a caller's guide are saved mojolearn.ops programs, never functions o
 
 THE REQUEST (VI_FN_ADDRESSES, _INTS, _FLOATS): vi/admit.mojo names every word. The two packed objects and the settings are read
 on the host; the parameters, the state, the data, the samples and a given gradient where they lie, and of a call that was lent
-one of them on a device the answers stay there.
+one of them on a device the answers stay there, as svi_run's do for a caller that says it keeps them (I_KEEPS).
 
 Python-free; no state; each function of this file once per call."""
 from core.device_lent import LentAnswers
@@ -34,7 +34,7 @@ from core.result_store import ResultArray
 from core.step_run import StepInts
 from optimize.program_work import program_work
 from vi.admit import (
-    A_ARGS, A_GIVEN, A_GUIDE, A_INIT, A_MODEL, A_PARAMS, A_QUANTILES, A_SAMPLES, A_STATE, I_NOISE, I_OF, I_PROGRAM, I_SAMPLES, I_STEPS,
+    A_ARGS, A_GIVEN, A_GUIDE, A_INIT, A_MODEL, A_PARAMS, A_QUANTILES, A_SAMPLES, A_STATE, I_KEEPS, I_NOISE, I_OF, I_PROGRAM, I_SAMPLES, I_STEPS,
     admit_guide, admit_loss, admit_model, admit_optimizer, start_of, vi_count, vi_counted, vi_seed, vi_shape, vi_there,
 )
 from vi.packed import ViGuide, ViModel, ViProgram, ViSite, guide_of, model_of, programs_of, same_sites, sites_copy, sites_free, sites_numbers
@@ -198,6 +198,7 @@ def _train(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, steps: Int, whole: Bool, res
     var there = vi_there(a, q, A_STATE) or vi_there(a, q, A_ARGS)
     var lay = _loss_layout(model, guide, settings, settings.particles, guide.kind)
     _data_counted(a, q, lay.p[VS_NF], where)
+    there = there or (whole and q[unsafe_offset=I_KEEPS] != 0)
     if given:
         lay.room(VO_STATE, state_words)
     else:

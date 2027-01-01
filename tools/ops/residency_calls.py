@@ -2,6 +2,8 @@
 """ONE CALL OF A GENERATED RESIDENCY TEST: its tensors and its arguments, from the arrays and values of a conformance case or of a verify
 test (tools/ops/gen_residency_tests.py writes the tests; tools/ops/residency_recipes.py finds the calls that need objects before them)."""
 import math
+import re
+import struct
 
 import capability_facts
 import gen_catalog
@@ -24,7 +26,9 @@ class Untested(Exception):
 # ---- the values
 
 def number(v):
-    if isinstance(v, str) or not math.isfinite(v):
+    """A number of a call's arguments; an infinity is one (an eps of no bound), which the library reads as Python's json writes it
+    (src/core/native_json_value.mojo)."""
+    if isinstance(v, str) or v != v:
         raise Untested("form", "a number that JSON has not (%s)" % v)
     return v
 
@@ -125,19 +129,28 @@ def element(x):
 
 
 def filled(a):
-    """Array `a` of a case with its fill rule's elements written out: the ramp alone, which is what a default case is filled by."""
+    """Array `a` of a case with its fill rule's elements written out: the ramp, and the random numbers in [lo, hi) ("lcg"). In their place
+    stand as many numbers of that range that all differ: a test of the copies needs no number of the case's."""
     fill, count = a.get("fill"), math.prod(a["shape"])
-    if not fill or fill["rule"] != "linspace" or count > 4096:
+    if not fill or fill["rule"] not in ("linspace", "lcg") or count > 4096:
         return a
-    step = (fill["stop"] - fill["start"]) / max(count - 1, 1)
-    return dict({k: v for k, v in a.items() if k != "fill"}, data=[round(fill["start"] + step * k, 6) for k in range(count)])
+    if fill["rule"] == "lcg":
+        data = [round(fill["lo"] + (fill["hi"] - fill["lo"]) * (((k + fill["seed"]) * 0.6180339887) % 1.0), 6) for k in range(count)]
+    else:
+        step = (fill["stop"] - fill["start"]) / max(count - 1, 1)
+        data = [round(fill["start"] + step * k, 6) for k in range(count)]
+    return dict({k: v for k, v in a.items() if k != "fill"}, data=data)
+
+
+#: the keys of an array that is numbers and extents alone
+PLAIN = {"key", "to", "dtype", "shape", "data", "ref"}
 
 
 def tensor_of(a, reads):
     """The tensor that holds array `a` of a case, in a dtype of `reads` (what is read in device memory)."""
     a = filled(a)
     key, dtype = a["key"], a["dtype"]
-    if not a.get("data") or set(a) - {"key", "to", "dtype", "shape", "data", "ref"} or a["ref"] or 0 in a["shape"]:
+    if not a.get("data") or set(a) - PLAIN or a["ref"] or 0 in a["shape"]:
         raise Untested("form", "%s is no plain array of numbers with an element" % key)
     if dtype == "C64" and "C64" in reads:
         return Tensor("F32", a["shape"] + [2], map(element, a["data"]), True)
@@ -154,6 +167,39 @@ def tensor_of(a, reads):
     raise Untested("crosses", "%s, given as %s, is read in host memory (device_read: %s)" % (key, dtype, ", ".join(reads) or "none"))
 
 
+def written(a):
+    """Array `a` of a case as numbers of the call, in its own dtype and extents, as a caller's own array is written in a node's arguments
+    (src/autograd/function_args.mojo); a vector of texts as texts. An array of no element is one too: no kernel reads it."""
+    a = filled(a)
+    key, dtype, data = a["key"], a["dtype"], a.get("data")
+    if data is None or set(a) - PLAIN or a["ref"] or (not data and 0 not in a["shape"]):
+        raise Untested("form", "%s is no plain array of numbers" % key)
+    if dtype == "TEXT":
+        if len(a["shape"]) != 1 or not all(isinstance(x, str) for x in data):
+            raise Untested("form", "%s is no line of texts" % key)
+        return {"@text": list(data)}
+    if dtype not in WHOLE | {"F32", "F64"}:
+        raise Untested("form", "%s holds %s" % (key, dtype))
+    return {"@array": [int(x) if dtype in WHOLE else float(number(x)) for x in data], "@dtype": gen_verify_table.DTYPE_CODES[dtype],
+            "@shape": a["shape"]}
+
+
+#: how a doc states that an array is read in host memory
+READ_ON_HOST = re.compile(r"\bon the host\b|\b(?:in|to) host memory\b")
+#: of an array whose name is an article (A, a), what follows the name where it is one
+NOT_ARTICLE = r"(?:'s\b| is\b| and [A-Z]\b|,)"
+
+
+def read_on_host(name, doc, whole):
+    """Whether the docs state that array `name` is read in host memory: its own row's doc, or a sentence of the function's (`whole`) that names
+    it, or that speaks of them all ("The arrays are read on the host")."""
+    if READ_ON_HOST.search(doc or ""):
+        return True
+    named = re.compile(r"(?<![\w.'])%s%s" % (re.escape(name), NOT_ARTICLE if name in ("A", "a") else r"(?!\w)"))
+    return any(READ_ON_HOST.search(s) and (named.search(s) or s.startswith("The arrays are read on the host"))
+               for s in re.split(r"(?<=[.;]) ", whole or ""))
+
+
 # ---- the call
 
 #: the mark, inside a chain alone, of the state that an earlier node of it answered: {"@node": which}
@@ -163,10 +209,13 @@ NODE = "@node"
 class Call:
     """One call of a test: the node's path, its tensors, and its arguments with {"@input": k} for tensor k of them. `leaves`: the tensors
     whose gradient its rule gives; `reader`: the operation of the session that reads its first answer, None for one that no such
-    operation reads (a number the host makes, a text)."""
+    operation reads (a number the host makes, a text). `stated`: the arrays given as numbers of the call because the docs say that the host
+    reads them. Of a call whose copies are stated and not none (`counted_call`): `down`, its tensors that come home, `up`, whether its
+    answer goes up when it is read; None for every other."""
 
     def __init__(self, path):
         self.path, self.tensors, self.arguments, self.leaves, self.reader = path, [], {}, [], None
+        self.stated, self.down, self.up = [], None, False
 
     def lend(self, key, tensors, several):
         first = len(self.tensors)
@@ -188,6 +237,25 @@ class Call:
         at = iter(range(len(self.tensors), len(self.tensors) + len(tensors)))
         self.tensors += tensors
         self.arguments[key] = [[{"@input": next(at)} for _ in range(n)] for n in counts]
+
+    def lend_sparse(self, key, s, reads):
+        """A sparse matrix (`s`: a case's parts): its values a tensor, and so its two index arrays where the function reads whole numbers on the
+        device; where it does not, those are the host's, numbers of the call (src/autograd/ops_api.mojo `_function_lend_form`)."""
+        if s["layout"] not in (1, 2) or not s["data"]["data"] or s["data"]["dtype"] not in ("F32", "F64"):
+            raise Untested("form", "%s is a sparse matrix in a form not read here" % key)
+        if "F32" not in reads:
+            raise Untested("crosses", "%s, a sparse matrix, is read in host memory (device_read: %s)" % (key, ", ".join(reads) or "none"))
+        mark = {"@sparse": ("csr", "csc")[s["layout"] - 1]}
+        for name in ("data", "indices", "indptr"):
+            part = dict(s[name], key=key + "." + name, shape=[len(s[name]["data"])], ref="")
+            if name == "data" or "I32" in reads:
+                mark[name] = {"@input": len(self.tensors)}
+                self.tensors.append(tensor_of(part, reads))
+            else:
+                mark[name] = written(part)
+        if "I32" not in reads:
+            self.stated.append("the index arrays of %s" % key)
+        self.arguments[key] = dict(mark, shape=[s["rows"], s["cols"]])
 
     def numbered(self):
         """(its arguments with every NODE mark an input after its tensors, the nodes those inputs are, in order)."""
@@ -231,8 +299,16 @@ def reader_of(o):
     return "cat" if sort == "integer" and str(o.get("shape") or "[]")[:2] not in ("[]", "[.") else None
 
 
-def lend_arrays(call, f, row, arrays):
-    """The arrays of a call of function `f` (its plan; `row`: its schema) into `call`, whose values are in its arguments already."""
+def float32_holds(a):
+    """Whether float32 holds every number of array `a` as it is: the library then reads the caller's numbers in the tensor that stands for
+    them."""
+    return all(isinstance(x, (int, float)) and abs(x) < 3.4e38 and struct.unpack("<f", struct.pack("<f", x))[0] == x for x in a["data"])
+
+
+def lend_arrays(call, f, row, arrays, home=False):
+    """The arrays of a call of function `f` (its plan; `row`: its schema) into `call`, whose values are in its arguments already. An array that
+    the docs say is read on the host is a number of the call, as a caller writes it; with `home` a tensor all the same, which comes home
+    at each call (`call.down`)."""
     specs = {a["name"]: a for a in row.get("arrays") or [] if isinstance(a, dict)}
     lists = {a["name"] for a in f["arrays"] if a.get("list")}
     #: {an array list that a caller writes as shards: the value that counts each shard's arrays, which no caller writes}
@@ -244,11 +320,33 @@ def lend_arrays(call, f, row, arrays):
         name = key if key in specs else key.split(".")[0]
         spec = specs.get(name) or {}
         reads = spec.get("device_read") or []
-        if not reads and set(spec.get("dtypes") or ["F32"]) <= WHOLE and key not in lists and given[0].get("data"):
+        if "sparse" in given[0]:
+            call.lend_sparse(key, given[0]["sparse"], reads)
+            continue
+        if spec.get("inplace") and spec.get("device_write"):
+            # (an array that the function writes where it lies: torch.nn.init's tensor)
+            call.lend(key, [tensor_of(given[0], ["F32"])], False)
+            call.arguments[key]["@inplace"] = True
+            continue
+        single = key not in lists and len(given) == 1
+        if single and (given[0]["dtype"] == "TEXT" or (0 in given[0]["shape"] and not given[0]["ref"])):
+            call.arguments[key] = written(given[0])
+            continue
+        if single and not reads and set(spec.get("dtypes") or ["F32"]) <= WHOLE and given[0].get("data"):
             # (whole numbers that no kernel reads, a grid's counts: numbers of the call, as a caller writes them)
-            a = given[0]
-            call.arguments[key] = {"@array": [int(x) for x in a["data"]], "@dtype": gen_verify_table.DTYPE_CODES[a["dtype"]],
-                                   "@shape": a["shape"]}
+            call.arguments[key] = written(given[0])
+            continue
+        if not reads and key not in shards and read_on_host(name, spec.get("doc"), f.get("doc")):
+            several = key in lists
+            if home:
+                numbers = [filled(a) for a in given]
+                if not all(a.get("data") and float32_holds(a) for a in numbers):
+                    raise Untested("form", "%s holds a number that float32 has not" % key)
+                call.lend(key, [tensor_of(a, ["F32"]) for a in numbers], several)
+                call.down += len(numbers)
+            else:
+                call.arguments[key] = [written(a) for a in given] if several else written(given[0])
+                call.stated.append(key)
             continue
         if key in shards:
             call.lend_shards(key, [tensor_of(a, reads) for a in given], call.arguments.pop(shards[key], None))
@@ -281,6 +379,15 @@ def lend_defaults(call, row):
         call.lend(a["name"], [Tensor("F32", [1], [element(stands)])], False)
 
 
+def first_answered(f, expect):
+    """The first output of function `f` that holds numbers and that a case answers, by what the case expects (`expect`: an output that a
+    setting leaves out is "absent" there); None for none."""
+    said = {x["of"]: not x.get("absent") for x in expect}
+    out = next((o for o in gen_catalog.answers(f) if capability_facts.answer_sort(o) in ("real", "integer")
+                and said.get(o["name"], not (o.get("when") or o.get("conditional")))), None)
+    return out and {k: v for k, v in out.items() if k not in ("when", "conditional")}
+
+
 def function_answer(lib, call, f):
     """What reads the answer of the call of function `f`, and the tensors its rule gives a gradient in, into `call`."""
     out = next((o for o in gen_catalog.answers(f) if capability_facts.answer_sort(o) in ("real", "integer")), None)
@@ -288,6 +395,22 @@ def function_answer(lib, call, f):
     call.reader = None if "formed on the host" in (f.get("doc") or "") else reader_of(out)
     if call.reader == "scale":  # (a sum of whole numbers has no gradient, nor has one the host made)
         call.leaves = leaves_in(call, lib.served(call.path, [s["name"] for s in f["signature"]]))
+
+
+def counted_call(f, row, values, case):
+    """The Call of function `f` at a case (its call; `values`: its values as JSON) whose copies are stated and are not none: it is lent
+    nothing where that lies. Its docs say that the host reads what it is given, which comes home once a tensor and a call; or that it
+    computes on the host, and, lent nothing and declaring no answer of its own on the device ("device_answers"), it answers in host memory,
+    which goes up once when an operation reads it."""
+    call = Call(f["path"])
+    call.down = 0
+    call.arguments.update(values)
+    lend_arrays(call, f, row, case["arrays"], home=True)
+    call.reader = None if "device_answers" in row else reader_of(first_answered(f, case.get("expect") or []))
+    call.up = call.reader is not None
+    if len(call.tensors) != call.down or not (call.down or (call.up and capability_facts.stated_host(f.get("doc")))):
+        raise Untested("value", "it is lent no array, and its docs state no work on the host")
+    return call
 
 
 def method_answer(lib, call, m):
