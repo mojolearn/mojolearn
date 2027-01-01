@@ -307,6 +307,12 @@ FUNCTION_KEYS = {"name", "doc", "signature",
                  # list given as that param is its items as those arrays, the param then None (lu_solve((lu, piv), b):
                  # scipy's plain pair, no refinement)
                  "python_unpack",
+                 # lane w1437 (manifest only): true: the result_class object owns the call's RESULT (its arrays read the RESULT's own
+                 # bytes, no second copy), so that a function may be given the object back (splu's SuperLU)
+                 "python_holds",
+                 # lane w1437 (manifest only): {"param": <a value param>}: an object that owns its RESULT ("python_holds") given as
+                 # that param is sent as the RESULT handle (splu_solve's factor)
+                 "python_held",
                  # lane w818 (manifest only): {"transposed": <the function's path that does the same to the transpose>,
                  # "reorders"?: true}: Python writes the one output back into the first array and returns nothing
                  # (scikit-learn's inplace_row_scale; a CSC matrix is the CSR of its transpose). Every other language
@@ -1730,6 +1736,13 @@ def check_function(gen, f):
                 or not isinstance(pu["arrays"], list) or len(pu["arrays"]) < 2
                 or not all(x in arrays for x in pu["arrays"])):
             gen.problem(where, "python_unpack is {\"param\": <a param>, \"arrays\": [two or more arrays]}")
+    if "python_holds" in f and (f["python_holds"] is not True or "result_class" not in f or f.get("entry_result") is not True):
+        gen.problem(where, "python_holds is true, on an entry_result function with a result_class")
+    if "python_held" in f:
+        held = f["python_held"]
+        params = [p.get("name") for p in f["params"] if isinstance(p, dict)]
+        if not isinstance(held, dict) or set(held) != {"param"} or held["param"] not in params:
+            gen.problem(where, "python_held is {\"param\": <a param>}")
     if "python_given" in f:
         # lane w813: SciPy's value objects as the C params (FUNCTION_KEYS' note)
         names = {x.get("name") for x in list(f["arrays"]) + list(f["params"]) if isinstance(x, dict)}
@@ -3677,6 +3690,7 @@ def manifest_function(gen, f):
     for key in ("python_kwargs_to", "returns_param", "python_result", "python_zip", "python_gather", "undefined_returns",
                 "python_dict_data", "python_bunch", "python_class", "python_record_class",
                 "python_kept", "python_unpack",  # (lane owed-py: these two)
+                "python_holds", "python_held",  # (lane w1437)
                 "python_in_place", "python_frame",  # (lane w818)
                 "python_second", "python_carry", "python_grows",  # (lane w844)
                 "python_masked",  # (lane w1241)

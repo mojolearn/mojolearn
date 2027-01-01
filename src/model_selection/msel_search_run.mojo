@@ -144,6 +144,7 @@ from core.io.io_columns import member_handoff_columns
 from core.member_slot_folds import slot_codes_by_output  # lane w1177: several outputs' codes (`_fold_outputs_there`)
 from core.abi.abi_residency import MEMBER_CODES_OF_DECISION, MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_PREDICT
 from core.abi.abi_core import MEMBER_OP_CAPABILITIES
+from core.abi.abi_members import MEMBER_READS_MEMBERS  # (`_serves_members`)
 # audit w1090g: a candidate's two hand-off bits of a fit (`msel_candidate_mask`), and whose store the glue reads
 # (`msel_glue_holds`)
 from core.abi.abi_residency import MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT
@@ -155,7 +156,7 @@ from core.metric_route import MAP_LARGEST, MAP_LOG, MetricKeptInputs
 from core.admitted_refusals import meta_nonfinite_member
 # lane nested-meta: a nested estimator's call-stage option words
 from core.abi.abi_core import (
-    MemberPlan, MemberCall, MemberMatrix, MemberRef, member_call, member_call_of, member_outputs_of, member_free,
+    MemberPlan, MemberCall, MemberMatrix, MemberRef, member_call, member_call_of, member_outputs_of, member_free, member_new,
     member_own, MEMBER_OP_SCORE, MEMBER_OP_PREDICT, member_output_dtype, MEMBER_CAN_TEST_ROWS, MEMBER_BORROWS_FIT,
     MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_OP_DECISION,
     MEMBER_OP_TRANSFORM, MEMBER_OP_PREDICT_PROBA, member_outputs, MEMBER_CAN_PREDICT, MEMBER_CAN_SAMPLE_WEIGHT,
@@ -818,6 +819,28 @@ def _set_word(mask: Int) -> UInt8:
     if (mask & MEMBER_GIL_DOOR) != 0:
         return MEMBER_SET_TURN_RELEASED
     return MEMBER_SET_TURN_HELD
+
+
+#: what the units of one wave may hold at once where a family fits them together: 256 MiB
+comptime _WAVE_BYTES = 1 << 28
+
+
+def _serves_members(plan: MemberPlan) -> Bool:
+    """Whether the candidates' kind answers the operation of several members on its route, a GPU's (core/abi/abi_members.mojo). One
+    state is made, asked and freed: once a search, and only for one of more units than a wave would take. Never raises."""
+    if plan.route.device == DEVICE_CPU:
+        return False
+    try:
+        var ask = member_new(plan)
+        var serves = False
+        try:
+            _ = member_call(plan.member, MEMBER_OP_CAPABILITIES, ask)
+            serves = (ask.reads & MEMBER_READS_MEMBERS) != 0
+        finally:
+            member_free(plan, ask)
+        return serves
+    except:
+        return False  # (its fits say what the kind refuses)
 
 
 def _release_wave(mut run: MemberSetRun, prefit: Int):
@@ -2844,6 +2867,14 @@ def msel_search_run_told(plan: MselSearchPlan, mut warned: MselSearchResult) rai
     var wave = max(native_unit_cores(), 1)
     if plan.cap > 0:
         wave = min(wave, plan.cap)
+    if units > wave and plan.prefit == 0 and _serves_members(plan.plans[0]):
+        # MEMBERS FITTED TOGETHER (lane w1437; core/abi/abi_members.mojo): what the candidates of a fold share is made once a
+        # request, and a wave is one request, so the wave is the whole search but for what its units hold at once: the
+        # responses of their sides and their coefficients. Whole folds' rounds, so that every candidate's folds stand together.
+        # n_jobs bounds host workers, and one worker fits a GPU's members. The units are independent: no bit depends on the wave
+        var each = 8 * (n * sides * max(nops, 1) * max(k, y_cols, 1) + 2 * d * max(k, y_cols, 1))
+        var held = min(units, _WAVE_BYTES // max(each, 1))
+        wave = max(wave, held - held % used if held >= used else held)
     # THE CLASS'S OWN R^2 (lane w978; round r51, native parity_a search row 3: "RandomForestRegressor: scoring=None
     # split 0 candidate 0 is 0.8101170659065247, its own score 0.810117067243547"): scoring=None over regressors
     # whose member publishes no score is their class's `score`, which since lane w974 is the library's one float64

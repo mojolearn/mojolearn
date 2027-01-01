@@ -1,0 +1,12 @@
+diff --git a/decomposition/sparse_factor_handle.mojo b/decomposition/sparse_factor_handle.mojo
+--- a/decomposition/sparse_factor_handle.mojo
++++ b/decomposition/sparse_factor_handle.mojo
+@@ -59,7 +59,7 @@
+         """`held` and the holder's plan for this direction change places, under the lock."""
+         var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](self.lock.unsafe_ptr())
+         shared_slot_lock(word)
+-        if turned:
++        if turned and self.n < 0:  # SABOTAGE (w1437-factor-direction-ignored): A^T is solved by the plan of A
+             swap(self.turned, held)
+         else:
+             swap(self.plain, held)

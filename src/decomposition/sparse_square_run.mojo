@@ -21,8 +21,8 @@ bits on every vendor do not depend on the way:
                used and never a stored entry of L or U, so no answered word shows it
   a solution   a row of L takes its columns ascending and a row of U descending, by fronts on the fronts (a row a
                thread in a large front: decomposition/sparse_lu_cells.mojo ONE ORDER A ROW) and by columns through
-               the two triangles (`factor_solve`'s steps, `FactorPlan`): the same steps in the same order, so the same words; splu followed
-               by splu_solve takes them too
+               the two triangles (`FactorPlan`): the same steps in the same order, so the same words; splu
+               followed by splu_solve takes them too
   the record   its levels are the column elimination tree's (`LuPlan.tree_levels`), not the fronts'
 checks/native_tests/sparse_lu_check.mojo compares the two ways' factors, solutions and records word for word.
 
@@ -39,41 +39,17 @@ from decomposition.sparse_matrix64 import (
 )
 from decomposition.sparse_sides import sides_in, sides_out
 from decomposition.sparse_work_cells import PT_PUT, PT_TAKE, WkArgs
-from decomposition.sparse_work_run import TriPlan, WkWords, permuted, tri_solve, tri_solve_there
+from decomposition.sparse_work_run import TriPlan, WkWords, permuted, tri_solve_there
 from decomposition.structured_cells import StPtr
 from decomposition.structured_run import StWords, st_wait
-
-
-def factor_solve[DEVICE: Bool](low: SpCsr, up: SpCsr, perm_r: SpI32, perm_c: SpI32, turned: Bool,
-                               mut y: StWords[DType.uint64, DEVICE], width: Int) raises -> Int:
-    """The `width` right sides y (n rows) become the solutions of A x = y, Pr A Pc = L U (L's diagonal ones), or with
-    `turned` of A^T x = y for L^T and U^T given as `low` and `up`. Where it ran. Waits."""
-    var blank = SpCsr(1, 1, 0)
-    var run = WkWords[DEVICE](blank)
-    var ran: Int
-    var last: Int
-    if turned:
-        # A^T = Pc U^T L^T Pr: the permutations change places, and the triangles their order
-        var z = permuted[True, DEVICE](run, perm_c, y, width)
-        ran = tri_solve[DEVICE](up, True, False, z, width)
-        last = tri_solve[DEVICE](low, False, True, z, width)
-        var x = permuted[False, DEVICE](run, perm_r, z, width)
-        swap(y, x)
-    else:
-        var z = permuted[True, DEVICE](run, perm_r, y, width)
-        ran = tri_solve[DEVICE](low, True, True, z, width)
-        last = tri_solve[DEVICE](up, False, False, z, width)
-        var x = permuted[False, DEVICE](run, perm_c, z, width)
-        swap(y, x)
-    blank.val.keep()  # read by the upload the waits ended
-    return ran if ran == last else 0
 
 
 def factor_solve_there[DEVICE: Bool](
     mut low: WkWords[DEVICE], low_entries: Int, mut up: WkWords[DEVICE], up_entries: Int, perm_r: SpI32, perm_c: SpI32,
     turned: Bool, mut y: StWords[DType.uint64, DEVICE], width: Int,
 ) raises -> Int:
-    """`factor_solve` with factors whose words are on the device already."""
+    """`FactorPlan`'s steps with factors whose words are on the device already (`turned`: L^T and U^T as `low` and `up`): the
+    `width` right sides y (n rows) become the solutions. Where it ran. Waits."""
     var n = perm_r.count
     var ran: Int
     var last: Int
@@ -113,8 +89,13 @@ struct _SideWords[DEVICE: Bool](Movable):
 
 
 struct FactorPlan[DEVICE: Bool](Movable):
-    """The two factors of a factorization by columns kept for block after block of right sides: `factor_solve`'s steps for A, with
-    the factors' words, the levels of their rows and the two permutations on the run's column once."""
+    """The two factors of Pr A Pc = L U kept for block after block of right sides: the factors' words, the levels of their rows and
+    the two permutations on the run's column once. THE STEPS: a right side goes to the factors' order, through the triangle that is
+    solved downwards, through the other, and back. Of A these are Pr, L (its diagonal ones), U, Pc; of A^T = Pc U^T L^T Pr
+    (`turned`) the permutations change places, and the triangles their order: Pc, U^T, L^T (its diagonal ones), Pr.
+
+    WHAT IT IS GOOD FOR: these numbers in these places, under these permutations, on this column's context. It holds the values, so
+    another matrix of the same structure needs another plan (`SquareSolver.remake` drops it)."""
     var n: Int
     var low: TriPlan[Self.DEVICE]
     var up: TriPlan[Self.DEVICE]
@@ -122,22 +103,28 @@ struct FactorPlan[DEVICE: Bool](Movable):
     var columns: StWords[DType.int32, Self.DEVICE]
     var z: StWords[DType.uint64, Self.DEVICE]  # a block of right sides in the factors' order
 
-    def __init__(out self, factors: ColumnFactors) raises:
-        """Waits."""
-        var n = factors.perm_r.count
+    def __init__(out self, low: SpCsr, up: SpCsr, perm_r: SpI32, perm_c: SpI32, turned: Bool) raises:
+        """Of L and U. Waits."""
+        var n = perm_r.count
         self.n = n
-        self.low = TriPlan[Self.DEVICE](factors.low, True, True)
-        self.up = TriPlan[Self.DEVICE](factors.up, False, False)
-        self.rows = sp_sent[DType.int32, Self.DEVICE](factors.perm_r.host, n)
-        self.columns = sp_sent[DType.int32, Self.DEVICE](factors.perm_c.host, n)
+        if turned:
+            self.low = TriPlan[Self.DEVICE](sp_turned(up), True, False)
+            self.up = TriPlan[Self.DEVICE](sp_turned(low), False, True)
+            self.rows = sp_sent[DType.int32, Self.DEVICE](perm_c.host, n)
+            self.columns = sp_sent[DType.int32, Self.DEVICE](perm_r.host, n)
+        else:
+            self.low = TriPlan[Self.DEVICE](low, True, True)
+            self.up = TriPlan[Self.DEVICE](up, False, False)
+            self.rows = sp_sent[DType.int32, Self.DEVICE](perm_r.host, n)
+            self.columns = sp_sent[DType.int32, Self.DEVICE](perm_c.host, n)
         self.z = StWords[DType.uint64, Self.DEVICE](1)
         st_wait[Self.DEVICE]()
-        factors.perm_r.keep()  # read by the uploads the wait ended
-        factors.perm_c.keep()
+        perm_r.keep()  # read by the uploads the wait ended
+        perm_c.keep()
 
     def solve(mut self, mut y: StWords[DType.uint64, Self.DEVICE], width: Int) raises -> Int:
-        """The `width` right sides y (n rows) become the solutions of A x = y. Where it ran. Enqueued, but for the wait that gives a
-        wider block its room."""
+        """The `width` right sides y (n rows) become the solutions. Where it ran. Enqueued, but for the wait that gives a wider block
+        its room: the caller names the plan after the next wait."""
         var count = self.n * width
         if self.z.count < count:
             var z = StWords[DType.uint64, Self.DEVICE](count, 0, False)
@@ -157,6 +144,7 @@ struct SquareSolver[DEVICE: Bool](Movable):
     """A square A factored, unless it is `singular`. Its plan (the ordering, the elimination tree, the fronts) is of A's structure
     alone: `remake` keeps it for other values."""
     var n: Int
+    var entries: Int  # of the matrix the plan was made for
     var singular: Bool
     var by_columns: Bool
     #: where the numbers were made, and the levels of independent work they took (the entry's record)
@@ -170,6 +158,7 @@ struct SquareSolver[DEVICE: Bool](Movable):
     def __init__(out self, a: SpCsr, turned: SpCsr, rules: LuRules) raises:
         """The square A (turned = A^T, no empty matrix) factored under `rules`."""
         self.n = a.rows
+        self.entries = a.nnz()
         self.fronts = SparseLu[Self.DEVICE](a, turned, rules)
         self.by_columns = self.fronts.plan.wide
         self.columns = ColumnFactors(1)
@@ -191,7 +180,16 @@ struct SquareSolver[DEVICE: Bool](Movable):
 
     def remake(mut self, a: SpCsr, turned: SpCsr) raises:
         """A matrix of the same structure, entry for entry, with other values factored in the first one's place (turned = its
-        transpose). The plan stays, and the room of the right sides. Waits."""
+        transpose). The plan stays, and the room of the right sides. Waits.
+
+        WHAT THE KEPT PLAN STANDS ON: A's rows, their columns in their order, stored zeros among them, and the rules (the ordering,
+        relax, panel, threshold), which are this solver's own; no value. So the factorization under it takes the same ordering and the
+        same search of a pivot as one made anew, and answers its words (checks/native_tests/sparse_lu_check.mojo `_a_plan_is_kept`).
+        Another structure or other rules need another solver; the device is DEVICE's one context. A matrix with another number of rows
+        or entries is refused; that the entries stand in the same places is the caller's word (the shifts of norm(ord=-2) write
+        their values into the first one's arrays)."""
+        if a.rows != self.n or a.nnz() != self.entries:
+            raise Error("mojolearn: internal error (please report it): a sparse factorization's plan was kept for another structure")
         if self.by_columns:
             st_wait[Self.DEVICE]()  # (no launch reads the factors let go)
             self.kept.clear()
@@ -223,7 +221,8 @@ struct SquareSolver[DEVICE: Bool](Movable):
         """The `width` right sides, n rows of them, become the solutions, by the columns of A. Enqueued."""
         if self.by_columns:
             if len(self.kept) == 0:
-                self.kept.append(FactorPlan[Self.DEVICE](self.columns))
+                self.kept.append(FactorPlan[Self.DEVICE](self.columns.low, self.columns.up, self.columns.perm_r, self.columns.perm_c,
+                                                         False))
             self.ran = self.kept[0].solve(self.y, width)
         else:
             self.fronts.solve(width)
