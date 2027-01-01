@@ -11,6 +11,7 @@ into batches changes no bit of what is learned.
 | `drift_cells.mojo` | ADWIN, DDM, EDDM, Page-Hinkley, KSWIN and the P-square quantile, one value at a time |
 | `split_cells.mojo` | what a leaf knows of a feature, the splits it offers and their merit, Hoeffding's bound |
 | `tree_cells.mojo` | the trees, one function a launch |
+| `alma_cells.mojo`, `alma.mojo` | the approximate large margin algorithm: its cells and its driver |
 | `cells.mojo` | one unit of a launch: what a host task's turn and a device thread run |
 | `drift.mojo`, `learn.mojo` | the drivers, over `optimize/word_column.mojo` |
 | `request.mojo`, `streaming_fn_entry.mojo` | the request and the C table |
@@ -35,6 +36,9 @@ which is given what the one before it left.
 An adaptive tree or a forest reads detectors, which read the round's own answers. Where one finds a change before the round's last row,
 the member is put back as it stood and the round is done again up to that row.
 
+ALMA's rows are cut into blocks: the margins of a block by the weights that stood before it are found side by side, and one unit goes through the
+rows in order, which finds a margin itself only behind a row that moved the weights. Both are one sum, so the blocks change no bit.
+
 ## Draws
 
 Member `m` takes row `i` of the stream as often as number `i` of `RandomStream(seed, stream=m).poisson(mean)` says; a batch goes on at the
@@ -57,6 +61,7 @@ the stream of its member and the count of the leaves the member has made.
 - Detectors and splitters are settings (`drift_delta`, `n_splits`, `radius`) and not objects.
 - Labels are 0 to `n_classes - 1`, categories 0 to `max_categories - 1`.
 - `HoeffdingAdaptiveTreeClassifier` answers by its main tree alone.
+- `ALMAClassifier` has `p=2` only and takes the labels 0 and 1.
 
 ## Hazards
 

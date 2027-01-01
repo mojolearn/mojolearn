@@ -174,6 +174,15 @@ comptime TP_ADAPTIVE = 2   # 'nba', or 'adaptive'
 comptime QO_SLOTS = 64
 comptime QO_WORDS = 5      # key, count, mean of x, mean of y, sum of squares of y
 
+# ---- ALMA's record (streaming/alma_cells.mojo): a head as long as a tree's, so one read tells which of the two a record is, then the weights
+comptime ALMA_MAGIC = 23282
+comptime AL_D = 2          # (TH_D's place)
+comptime AL_SLACK = 3      # 1 - alpha
+comptime AL_B = 4
+comptime AL_STEP = 5       # C
+comptime AL_TURN = 6       # 1 + the rows that moved the weights
+comptime AL_HEAD = TH_HEAD
+
 # ---- a member's head
 comptime MB_MADE = 0       # the leaves ever made: the place of a leaf's draw of features
 comptime MB_RIGHT = 1      # a forest's: the rows it answered right, of MB_SEEN; boosting's: the weight of them
@@ -309,6 +318,10 @@ comptime SC_TELL = 22
 comptime SC_CLEAR = 23
 comptime SC_PULL = 24
 comptime SC_WINDOW_PULL = 25
+comptime SC_ALMA_MARGIN = 26
+comptime SC_ALMA_FOLD = 27
+comptime SC_ALMA_ANSWER = 28
+comptime SC_ALMA_PULL = 29
 
 
 # ---------------------------------------------------------------- whole numbers of a record

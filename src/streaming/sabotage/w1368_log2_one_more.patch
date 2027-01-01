@@ -1,7 +1,7 @@
 diff --git a/streaming/streaming_fn_entry.mojo b/streaming/streaming_fn_entry.mojo
 --- a/streaming/streaming_fn_entry.mojo
 +++ b/streaming/streaming_fn_entry.mojo
-@@ -199,3 +199,3 @@
+@@ -202,3 +202,3 @@
      if way == 2:
 -        return max(Int(identical_log64(Float64(d)) / 0.6931471805599453 + 0.5), 1)
 +        return max(Int(identical_log64(Float64(d)) / 0.6931471805599453 + 1.5), 1)  # SABOTAGE (w1368-log2-one-more)

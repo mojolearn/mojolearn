@@ -497,6 +497,7 @@ streaming.hoeffding_adaptive_tree_classifier	undefined	it takes settings
 streaming.arf_classifier	undefined	it takes settings
 streaming.oza_bagging_classifier	undefined	it takes settings
 streaming.oza_boosting_classifier	undefined	it takes settings
+streaming.alma_classifier	undefined	it takes settings
 streaming.ddm_update	decision	whether a stream of 0 and 1 changed, and where
 streaming.eddm_update	decision	whether a stream of 0 and 1 changed, and where
 streaming.page_hinkley_update	decision	whether the mean of a stream changed, and where

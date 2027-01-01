@@ -9,6 +9,7 @@
   6 nodes           what the trees look like
   7 bound           Hoeffding's bound
   8 answer_vjp      the gradient of 5 in the rows     9 adwin_update_vjp   that of a window's mean, total and variance in its values
+ 10 make_alma       an ALMA that has learned nothing: 4, 5 and 8 take its record too
 
 THE REQUEST: streaming/request.mojo names every word. The work is float64 on every column. A record is a float64 array that the caller holds, so the
 library keeps nothing of a stream between two calls. Of a call that was lent an array on the device every answer stays there; what comes home is a
@@ -23,6 +24,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.d64_words import dsqrt64, dw
 from optimize.quad_words import QuadArgs
 from optimize.word_column import WordColumn
+from streaming.alma import alma_answered_on, alma_learned_on, alma_made_on, alma_pulled_on
 from streaming.cells import StreamDevice, StreamHost
 from streaming.drift import DetectorAnswers, DetectorAsked, detector_fed_on, detector_made_on, detector_words, ks_critical, window_pulled_on
 from streaming.learn import TreeShape, tree_answered_on, tree_learned_on, tree_made_on, tree_pulled_on, tree_told_on
@@ -34,7 +36,7 @@ from streaming.request import (
     st_given, st_numbers, st_required, st_rows, st_seed, st_shape,
 )
 from streaming.words import (
-    AD_BUCKETS, AD_CLOCK, AD_DELTA, AD_GRACE, AD_INNER, AD_LEAST, AD_LEVELS, AD_MOST, DD_DRIFT_AT, DD_WARM, DD_WARN_AT, DK_ADWIN, DK_DDM, DK_EDDM,
+    ALMA_MAGIC, AL_B, AL_D, AL_HEAD, AL_SLACK, AL_STEP, AL_TURN, AD_BUCKETS, AD_CLOCK, AD_DELTA, AD_GRACE, AD_INNER, AD_LEAST, AD_LEVELS, AD_MOST, DD_DRIFT_AT, DD_WARM, DD_WARN_AT, DK_ADWIN, DK_DDM, DK_EDDM,
     DK_KSWIN, DK_PAGE_HINKLEY, DK_QUANTILE, DT_KIND, ED_ALPHA, ED_BETA, ED_WARM, KW_ALPHA, KW_CRITICAL, KW_RING, KW_SEED_HIGH, KW_SEED_LOW, KW_STAT,
     KW_WINDOW, LF_HEAD, ND_WORDS, PH_ALPHA, PH_DELTA, PH_LEAST, PH_MODE, PH_THRESHOLD, QO_SLOTS, QO_WORDS, SC_BOUND, TH_BINARY, TH_BRANCH, TH_C,
     TH_CATEGORIES, TH_CRITERION, TH_D, TH_DECAY, TH_DELTA, TH_DEPTH, TH_DRIFT_DELTA, TH_GRACE, TH_HEAD, TH_KIND, TH_LAMBDA, TH_LEAST_SPLIT, TH_LEAVES,
@@ -53,8 +55,9 @@ comptime ST_FN_NODES = 6
 comptime ST_FN_BOUND = 7
 comptime ST_FN_ANSWER_VJP = 8
 comptime ST_FN_WINDOW_VJP = 9
-comptime ST_FN_OPERATION_COUNT = 10  # one past the highest code
-comptime ST_FN_OPERATIONS = "1 make_detector -;2 feed_detector -;3 make_model -;4 learn -;5 answer -;6 tree_nodes -;7 hoeffding_bound -;8 answer_vjp -;9 adwin_update_vjp -"
+comptime ST_FN_MAKE_ALMA = 10
+comptime ST_FN_OPERATION_COUNT = 11  # one past the highest code
+comptime ST_FN_OPERATIONS = "1 make_detector -;2 feed_detector -;3 make_model -;4 learn -;5 answer -;6 tree_nodes -;7 hoeffding_bound -;8 answer_vjp -;9 adwin_update_vjp -;10 make_alma -"
 
 comptime _where_root = "mojolearn.streaming."
 comptime _MOST_DEPTH = 1000000000
@@ -301,14 +304,49 @@ def _make_model[C: WordColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: 
     answers.mint(result)
 
 
-def _shape_of(a: F5IntPtr, q: F5IntPtr, where: String) raises -> TreeShape:
-    """The model a record holds: its head comes home from a record on the device."""
+def _make_alma[C: WordColumn](q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
+    var where = String(_where_root) + "ALMAClassifier"
+    var d = st_count(q, I_FEATURES, "n_features", 1, where)
+    var head = List[Float64](length=TH_HEAD, fill=0.0)
+    head[TH_MAGIC] = Float64(ALMA_MAGIC)
+    head[AL_D] = Float64(d)
+    head[AL_SLACK] = 1.0 - st_between(f, F_ALPHA, "alpha", 0.0, 1.0, False, where)
+    head[AL_B] = st_between(f, F_SECOND, "B", 0.0, 1.0e300, False, where)
+    head[AL_STEP] = st_between(f, F_DELTA, "C", 0.0, 1.0e300, True, where)
+    head[AL_TURN] = 1.0
+    var answers = StreamAnswers(False)
+    var to = answers.add("model", List[Int](length=1, fill=AL_HEAD + d), MEMBER_F64)
+    _ = answers.add("y_pred", List[Int](length=1, fill=0), MEMBER_I64)  # (no row was seen)
+    alma_made_on[C](head, d, to)
+    answers.mint(result)
+
+
+def _refused_model(where: String) -> String:
+    return String("TypeError: ") + where + ": model must be a tree or an ensemble of mojolearn.streaming, or the float64 array one holds"
+
+
+def _head_of(a: F5IntPtr, q: F5IntPtr, where: String) raises -> List[Float64]:
+    """The settings a model's record begins with: they come home from a record on the device."""
     st_required(a, A_STATE, "model", where)
-    var refusal = String("TypeError: ") + where + ": model must be a tree or an ensemble of mojolearn.streaming, or the float64 array one holds"
+    if f5_count(st_shape(q, A_STATE)) < TH_HEAD:
+        raise Error(_refused_model(where))
+    return st_numbers(st_given(a, q, A_STATE), TH_HEAD)
+
+
+def _alma_features(head: List[Float64], q: F5IntPtr, where: String) raises -> Int:
+    """The features of an ALMA's record, 0 where the record is another model's."""
+    if head[TH_MAGIC] != Float64(ALMA_MAGIC):
+        return 0
+    var count = f5_count(st_shape(q, A_STATE)) - AL_HEAD
+    if count < 1 or head[AL_D] != Float64(count):
+        raise Error(_refused_model(where))
+    return count
+
+
+def _shape_of(head: List[Float64], q: F5IntPtr, where: String) raises -> TreeShape:
+    """The trees a record holds."""
+    var refusal = _refused_model(where)
     var count = f5_count(st_shape(q, A_STATE))
-    if count < TH_HEAD:
-        raise Error(refusal)
-    var head = st_numbers(st_given(a, q, A_STATE), TH_HEAD)
     if head[TH_MAGIC] != Float64(TREE_MAGIC):
         raise Error(refusal)
     var sizes: List[Int] = [TH_D, TH_T, TH_NODES, TH_LEAVES, TH_OBS, TH_ROUTES]
@@ -328,11 +366,36 @@ def _kind_matches(g: TreeShape, values: Bool, where: String) raises:
         raise Error("TypeError: " + where + ": model must be a classifier; a regressor's answers are predict_values'")
 
 
+def _alma_learn[C: WordColumn](a: F5IntPtr, q: F5IntPtr, d: Int, tells: Bool, where: String, result: Int) raises:
+    """`_learn` of an ALMA's record."""
+    var rows = st_rows(a, q, d, where)
+    st_required(a, A_Y, "y", where)
+    var y = st_beside(a, q, A_Y, "y", rows, where)
+    if a[unsafe_offset=A_W] != 0:
+        raise Error("TypeError: " + where + ": w must be None for an ALMAClassifier, which takes each row once")
+    var state = st_given(a, q, A_STATE)
+    var x = st_given(a, q, A_X)
+    var answers = StreamAnswers(state.there or x.there or y.there)
+    var to = answers.add("model", List[Int](length=1, fill=AL_HEAD + d), MEMBER_F64)
+    var says = Given()
+    if tells:
+        says = answers.add("y_pred", rows.lead(), MEMBER_I64)
+    alma_learned_on[C](d, state, x, y, rows.n, to, says, where)
+    answers.mint(result)
+
+
 def _learn[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var tells = q[unsafe_offset=I_TELLS] != 0
     var values = q[unsafe_offset=I_VALUES] != 0
     var where = String(_where_root) + (("test_then_learn_values" if values else "test_then_learn") if tells else "learn_many")
-    var g = _shape_of(a, q, where)
+    var head = _head_of(a, q, where)
+    var d = _alma_features(head, q, where)
+    if d > 0:
+        if values:
+            raise Error("TypeError: " + where + ": model must be a HoeffdingTreeRegressor; a classifier's answers are predict_many's")
+        _alma_learn[C](a, q, d, tells, where, result)
+        return
+    var g = _shape_of(head, q, where)
     if tells:
         _kind_matches(g, values, where)
     var rows = st_rows(a, q, g.d, where)
@@ -350,11 +413,35 @@ def _learn[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     answers.mint(result)
 
 
+def _alma_answer[C: WordColumn](a: F5IntPtr, q: F5IntPtr, d: Int, shares: Bool, where: String, result: Int) raises:
+    """`_answer` of an ALMA's record."""
+    var rows = st_rows(a, q, d, where)
+    var state = st_given(a, q, A_STATE)
+    var x = st_given(a, q, A_X)
+    var answers = StreamAnswers(state.there or x.there)
+    var lead = rows.lead()
+    if shares:
+        lead.append(2)
+        var to = answers.add("y_proba", lead, MEMBER_F32)
+        alma_answered_on[C](d, state, x, rows.n, Given(), to)
+    else:
+        var to = answers.add("y_pred", lead, MEMBER_I64)
+        alma_answered_on[C](d, state, x, rows.n, to, Given())
+    answers.mint(result)
+
+
 def _answer[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var shares = q[unsafe_offset=I_TELLS] != 0
     var values = q[unsafe_offset=I_VALUES] != 0
     var where = String(_where_root) + ("predict_values" if values else ("predict_proba_many" if shares else "predict_many"))
-    var g = _shape_of(a, q, where)
+    var head = _head_of(a, q, where)
+    var d = _alma_features(head, q, where)
+    if d > 0 and not values:
+        _alma_answer[C](a, q, d, shares, where, result)
+        return
+    if d > 0:
+        raise Error("TypeError: " + where + ": model must be a HoeffdingTreeRegressor; a classifier's answers are predict_many's")
+    var g = _shape_of(head, q, where)
     _kind_matches(g, values, where)
     var rows = st_rows(a, q, g.d, where)
     var state = st_given(a, q, A_STATE)
@@ -378,13 +465,19 @@ def _answer_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     """The gradient in the rows, of the probabilities or of a regressor's numbers."""
     var values = q[unsafe_offset=I_VALUES] != 0
     var where = String(_where_root) + ("predict_values_vjp" if values else "predict_proba_many_vjp")
-    var g = _shape_of(a, q, where)
-    _kind_matches(g, values, where)
-    var rows = st_rows(a, q, g.d, where)
+    var head = _head_of(a, q, where)
+    var is_alma = _alma_features(head, q, where) > 0
+    if is_alma and values:
+        raise Error("TypeError: " + where + ": model must be a HoeffdingTreeRegressor; a classifier's answers are predict_many's")
+    if not is_alma:
+        _kind_matches(_shape_of(head, q, where), values, where)
+    var d = Int(head[TH_D])  # (of either record)
+    var classes = 2 if is_alma else Int(head[TH_C])
+    var rows = st_rows(a, q, d, where)
     st_required(a, A_GRAD, "grad_y_pred" if values else "grad_y_proba", where)
     var shape = rows.lead()
     if not values:
-        shape.append(g.c)
+        shape.append(classes)
     if f5_shape_text(st_shape(q, A_GRAD)) != f5_shape_text(shape):
         raise Error("ValueError: " + where + ": the gradient must have the answer's shape, " + f5_shape_text(shape) + ", got "
                     + f5_shape_text(st_shape(q, A_GRAD)))
@@ -393,7 +486,10 @@ def _answer_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var bar = st_given(a, q, A_GRAD)
     var answers = StreamAnswers(state.there or x.there or bar.there)
     var to = answers.add("grad_X", st_shape(q, A_X), MEMBER_F32)
-    tree_pulled_on[C](g, state, x, rows.n, bar, to, where)
+    if is_alma:
+        alma_pulled_on[C](d, state, x, rows.n, bar, to)
+    else:
+        tree_pulled_on[C](TreeShape(head), state, x, rows.n, bar, to, where)
     answers.mint(result)
 
 
@@ -434,7 +530,7 @@ def _window_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
 
 def _nodes[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var where = String(_where_root) + "tree_nodes"
-    var g = _shape_of(a, q, where)
+    var g = _shape_of(_head_of(a, q, where), q, where)
     var state = st_given(a, q, A_STATE)
     var answers = StreamAnswers(state.there)
     var names: List[String] = ["node", "parent", "feature", "threshold", "first_child", "depth", "weight"]
@@ -495,6 +591,8 @@ def _run[C: WordColumn](operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr,
         _answer_vjp[C](a, q, result)
     elif operation == ST_FN_WINDOW_VJP:
         _window_vjp[C](a, q, result)
+    elif operation == ST_FN_MAKE_ALMA:
+        _make_alma[C](q, f, result)
     else:
         raise Error("RuntimeError: mojolearn streaming entry: unknown operation " + String(operation))
 

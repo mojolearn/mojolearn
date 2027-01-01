@@ -26,6 +26,7 @@ Every row counts as if it came alone: a batch of a thousand rows leaves the same
 | `HoeffdingAdaptiveTreeClassifier` | grows a new branch beside one whose errors increase, and keeps the better |
 | `ARFClassifier` | an adaptive random forest: a tree whose errors increase is replaced |
 | `OzaBaggingClassifier`, `OzaBoostingClassifier` | online bagging and boosting of Hoeffding trees |
+| `ALMAClassifier` | a linear classifier of two classes with a large margin; scale the rows to a length of at most 1 |
 
 A model's memory is laid out when it is made, so the number of features and classes is given then, and `max_leaves` is the
 room each tree has. `nominal_attributes=[3, 4]` says that features 3 and 4 hold categories, `0` to `max_categories - 1`.

@@ -7,6 +7,7 @@ core/d64_words.mojo's on every column. No allocation, no state."""
 from core.d64_words import D64_ONE, D64_ZERO
 from optimize.quad_words import QuadArgs
 from optimize.word_column import IntegerP, SingleP, TableP, WordBody, WordDevice, WordHost, WordP
+from streaming.alma_cells import alma_answered, alma_folded, alma_margin, alma_pulled
 from streaming.drift_cells import adwin_mean, adwin_pulled, detect_rows, quantile_value
 from streaming.split_cells import bound_of
 from streaming.tree_cells import (
@@ -16,7 +17,7 @@ from streaming.tree_cells import (
 from streaming.words import (
     AD_TOTAL, AD_VARIANCE, AD_WIDTH, DK_ADWIN, DK_QUANTILE, DT_DRIFT, DT_FOUND, DT_WARN, SC_ADD, SC_ANSWER, SC_BOUND, SC_CHECK, SC_CLEAR, SC_DECIDE, SC_DETECT,
     SC_JUDGE, SC_KEEP, SC_LABELS, SC_LATE, SC_LEFT, SC_LINE, SC_MERIT, SC_NODE, SC_OBSERVE, SC_PULL, SC_RESTORE, SC_REWEIGH, SC_ROUTE, SC_SAY, SC_TALLY,
-    SC_TELL, SC_TIMES, SC_VOTE, SC_WINDOW_PULL, put_place, whole,
+    SC_TELL, SC_TIMES, SC_VOTE, SC_WINDOW_PULL, SC_ALMA_ANSWER, SC_ALMA_FOLD, SC_ALMA_MARGIN, SC_ALMA_PULL, put_place, whole,
 )
 
 
@@ -106,6 +107,20 @@ struct StreamBody(WordBody):
         elif CELL == SC_BOUND:
             # i0 the counts, i1 the bounds, i2 the range, i3 delta
             words[unsafe_offset=a.i1 + u] = bound_of(words[unsafe_offset=a.i2], words[unsafe_offset=a.i3], words[unsafe_offset=a.i0 + u])
+        elif CELL == SC_ALMA_MARGIN:
+            # ALMA's: i0 the record, i1 the features, i2 the rows; i3 the margins
+            words[unsafe_offset=a.i3 + u] = alma_margin(words.unsafe_offset(a.i0), words.unsafe_offset(a.i2 + u * a.i1), a.i1)
+        elif CELL == SC_ALMA_FOLD:
+            # i3 the labels, i4 the margins, i5 the rows' number, i6 the classes told, i7 the mark of a label that is none
+            alma_folded(words.unsafe_offset(a.i0), a.i1, words.unsafe_offset(a.i2), words.unsafe_offset(a.i3), words.unsafe_offset(a.i4), a.i5, a.i6,
+                        a.i7, words)
+        elif CELL == SC_ALMA_ANSWER:
+            # i3 the probabilities, i4 the classes
+            alma_answered(words.unsafe_offset(a.i0), words.unsafe_offset(a.i2 + u * a.i1), a.i1, words.unsafe_offset(a.i3), words.unsafe_offset(a.i4), u)
+        elif CELL == SC_ALMA_PULL:
+            # i3 the gradients in the probabilities, i4 those in the rows
+            alma_pulled(words.unsafe_offset(a.i0), words.unsafe_offset(a.i2 + u * a.i1), a.i1, words.unsafe_offset(a.i3 + 2 * u),
+                        words.unsafe_offset(a.i4 + u * a.i1))
 
 
 comptime StreamHost = WordHost[StreamBody]
