@@ -1,0 +1,7 @@
+--- a/tsml/rules_tsml_fits.mojo
++++ b/tsml/rules_tsml_fits.mojo
+@@ -108,3 +108,3 @@
+     if metric != "softdtw":
+-        near = s.p.mul(near, near)
++        near = s.p.mul(near, s.hold(near))  # SABOTAGE w1393-rule-inertia-unsquared
+     return s.mean(near, [0, 1])

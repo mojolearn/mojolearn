@@ -1,0 +1,7 @@
+--- a/tsml/dp_cells.mojo
++++ b/tsml/dp_cells.mojo
+@@ -188,3 +188,3 @@
+                 else:
+-                    here = dadd(cost, dmin(dmin(above, left), above_left))
++                    here = dadd(cost, dmin(above, left))  # SABOTAGE w1361-diagonal-forgotten
+             above_left = above

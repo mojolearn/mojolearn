@@ -1,0 +1,7 @@
+--- a/tsml/rocket_cells.mojo
++++ b/tsml/rocket_cells.mojo
+@@ -145,3 +145,3 @@
+     last."""
+-    var turn = dmul(dfrom_int(f + 1), _GOLDEN)
++    var turn = dfrom_int(f + 1)  # SABOTAGE w1361-quantile-is-least
+     return dmul(dsub(turn, dfloor(turn)), dfrom_int(times - 1))

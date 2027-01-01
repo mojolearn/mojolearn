@@ -1,0 +1,7 @@
+--- a/tsml/metric_calls.mojo
++++ b/tsml/metric_calls.mojo
+@@ -333,3 +333,3 @@
+         var run = PairRun(r, center, x, warp_of(q, kind), labels, True, center.times * (x.d + 1))
+-        var ties = q.whole(TP_WORD) != 0
++        var ties = q.whole(TP_WORD) > 1  # SABOTAGE w1393-ties-unread
+         var sums = center_sums(r, run, weights, costs, ties)

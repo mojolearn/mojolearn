@@ -132,6 +132,24 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - In a recorded `Session` the costs and the plans carry gradients in the points, the cost matrix and the weights: a point cloud can be
   learned through its Sinkhorn divergence. **`ot.plan_vjp`** answers the gradient of a plan for a gradient of your own.
 
+### Machine learning on time series
+
+- **`tsml`** aligns series under tslearn's names: `dtw`, `dtw_path`, `soft_dtw`, `soft_dtw_alignment`, `gak` and the matrices `cdist_dtw`,
+  `cdist_soft_dtw`, `cdist_soft_dtw_normalized` and `cdist_gak`, with Sakoe-Chiba and Itakura bands, several coordinates and series of
+  unequal length; `lb_envelope` and `lb_keogh`; the barycenters `euclidean_barycenter`, `dtw_barycenter_averaging` and
+  `softdtw_barycenter`; `TimeSeriesKMeans`, `KNeighborsTimeSeriesClassifier`, `LearningShapelets` and `shapelet_transform`; scalings and
+  resampling of series.
+- **`Rocket`**, **`MiniRocket`** and **`MultiRocket`** (sktime's names) turn series into features for a linear classifier; the drawn kernels
+  are the same on every run and device.
+- All six estimators are steps of a `Pipeline` and of a search, and are saved as every other.
+- **`stump`**, `mass`, `motifs` (stumpy's names) and `discords` find the patterns a series repeats and the ones it does not, with windows
+  scaled or, by `normalize=False` and `p`, as they are. **`allc`** and `atsc` follow a pattern that drifts; **`snippets`** finds the pieces
+  that stand best for a series.
+- In a recorded `Session` the distances, the barycenters, the settled fits of `time_series_kmeans_fit` and `learning_shapelets_fit`, the
+  kernel transforms, `shapelet_transform`, the matrix profile and the scalings carry gradients in the series. `cdist_vjp`, `rocket_vjp`,
+  `mini_rocket_fit_vjp`, `multi_rocket_vjp`, `shapelet_vjp`, `lb_keogh_vjp`, `dtw_barycenter_vjp` and `softdtw_barycenter_vjp` answer them
+  for a gradient of your own.
+
 ### Equations of motion from data
 
 - **`sindy`** finds sparse equations of motion in measured states, with PySINDy's names: `SINDy(optimizer, feature_library,

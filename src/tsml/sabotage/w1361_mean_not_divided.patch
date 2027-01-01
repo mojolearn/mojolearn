@@ -1,0 +1,7 @@
+--- a/tsml/metric_calls.mojo
++++ b/tsml/metric_calls.mojo
+@@ -258,3 +258,3 @@
+     var sums = r.product(weights, turned, 1, x.each(), x.count)
+-    var mass = r.folded(weights, x.count)
++    var mass = r.number(1.0)  # SABOTAGE w1361-mean-not-divided
+     r.step[OK_WITH, OW_DIV + OW_ONE](x.each(), x.each(), sums, mass, to)
