@@ -109,9 +109,9 @@ def xp_dev_validate_call(op: Int, na: Int, ni: Int, nf: Int, result: Int) raises
     var want = xp_schema(op)
     if na != want[0] or ni != want[1] or nf != 0:
         if want[0] >= 0:
-            raise Error(xp_takes(op, want))
-        want = xp_dev_schema(op)
-        if ((na != want[0] or ni != want[1] or nf != 0) and not (op == XP_DEV_PLACED and na == 0 and ni > 5 and nf == 0)
+            raise Error(xp_takes(op, want[0], want[1]))
+        var more = xp_dev_schema(op)
+        if ((na != more[0] or ni != more[1] or nf != 0) and not (op == XP_DEV_PLACED and na == 0 and ni > 5 and nf == 0)
                 and not (op == XP_DEV_BLOCK and na == 0 and ni >= 5 and (ni - 2) % 3 == 0 and nf == 0)
                 and not (op == XP_DEV_VOTED and na == 2 and ni > SLOT_VOTE_HEAD and (ni - SLOT_VOTE_HEAD) % SLOT_VOTE_MEMBER == 0
                          and nf == 0)
@@ -119,6 +119,6 @@ def xp_dev_validate_call(op: Int, na: Int, ni: Int, nf: Int, result: Int) raises
                 and not (op == XP_DEV_INTS_F32 and na == 0 and ni == 3 and nf == 0)
                 and not (op == XP_DEV_CLASS_COUNTS and na == 2 and ni == 5 and nf == 0)
                 and not (op == XP_DEV_DOOR and ni >= 1 and nf == 0)):
-            raise Error(xp_takes(op, want))
+            raise Error(xp_takes(op, more[0], more[1]))
     if result == 0:
         raise Error("x_prep transport ABI: null result address")

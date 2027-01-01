@@ -109,10 +109,10 @@ def xp_schema(op: Int) -> Tuple[Int, Int]:
     return (-1, -1)
 
 
-def xp_takes(op: Int, want: Tuple[Int, Int]) -> String:
+def xp_takes(op: Int, addresses: Int, integers: Int) -> String:
     """The refusal of a call whose counts are not its operation's (the one text, here and in a store's own schema)."""
-    return ("x_prep transport ABI: operation " + String(op) + " takes " + String(want[0])
-            + " addresses, " + String(want[1]) + " integers and no floats")
+    return ("x_prep transport ABI: operation " + String(op) + " takes " + String(addresses)
+            + " addresses, " + String(integers) + " integers and no floats")
 
 
 def xp_validate_call(op: Int, na: Int, ni: Int, nf: Int, result: Int) raises:
@@ -122,7 +122,7 @@ def xp_validate_call(op: Int, na: Int, ni: Int, nf: Int, result: Int) raises:
     `xp_dev_validate_call`). A call that is right reads what it read before: its row and three compares."""
     var want = xp_schema(op)
     if (na != want[0] or ni != want[1] or nf != 0) and want[0] >= 0:
-        raise Error(xp_takes(op, want))
+        raise Error(xp_takes(op, want[0], want[1]))
     if result == 0:
         raise Error("x_prep transport ABI: null result address")
 
