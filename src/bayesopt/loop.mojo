@@ -184,7 +184,7 @@ def bo_prune_on[C: WordColumn](mut head: BoHead, model: BoGiven, baseline: BoGiv
     alone.numbers[AH_F] = Float64(front)
     var room = BoRoom(alone.words())
     var at = room.given()
-    bo_make_on[C](alone, model, BoGiven(), 0, baseline, BoGiven(), at.address, at.there, where)
+    bo_make_on[C](alone, model, BoGiven(), 0, baseline, BoGiven(), BoGiven(), at.address, at.there, where)
     var frame = BoFrame()
     bo_frame_images(frame, alone)
     frame.set(W_M, m)
@@ -242,11 +242,11 @@ def bo_greedy_on[C: WordColumn](head_in: BoHead, acqf: BoGiven, g: BoSeek, to: B
             break
         var places = head.places()
         var before = head.whole(AH_F)
-        var wider = head.copy()
-        wider.numbers[AH_F] = Float64(before + 1)
+        var wider = head.widened()
         var room = BoRoom(wider.words())
         var at = room.given()
-        bo_make_on[C](wider, held.past(places[1]), held.past(places[2]), before, BoGiven(), to.past(k * d), at.address, at.there, where)
+        bo_make_on[C](wider, held.past(places[1]), held.past(places[2]), before, BoGiven(), to.past(k * d), held.past(places[9]), at.address, at.there,
+                      where)
         rooms.append(room^)
         held = at
         head = wider^
@@ -318,11 +318,10 @@ def bo_discrete_on[C: WordColumn](head_in: BoHead, acqf: BoGiven, choices: BoGiv
             break
         var places = head.places()
         var before = head.whole(AH_F)
-        var wider = head.copy()
-        wider.numbers[AH_F] = Float64(before + 1)
+        var wider = head.widened()
         var room = BoRoom(wider.words())
         var at = room.given()
-        bo_make_on[C](wider, held.past(places[1]), held.past(places[2]), before, BoGiven(), row, at.address, at.there, where)
+        bo_make_on[C](wider, held.past(places[1]), held.past(places[2]), before, BoGiven(), row, held.past(places[9]), at.address, at.there, where)
         rooms.append(room^)
         held = at
         head = wider^
@@ -431,7 +430,7 @@ def bo_suggest_bar_on[C: WordColumn](record: BoRecord, x: List[Float64], bar: Li
     var here = room_bar.given()
     var there = model_bar.given()
     bo_fit_on[C](fit, at.address, at.there, where)
-    bo_make_on[C](head, at, BoGiven(), 0, BoGiven(), BoGiven(), to.address, to.there, where)
+    bo_make_on[C](head, at, BoGiven(), 0, BoGiven(), BoGiven(), BoGiven(), to.address, to.there, where)
     bo_optimum_bar_on[C](head, to, x, bar, record.bounds(), here, where)
     bo_front_bar_on[C](head, to, here, there, BoGiven())
     var in_points = List[Float64](length=n * d, fill=0.0)
@@ -480,7 +479,7 @@ def bo_suggest_on[C: WordColumn](record: BoRecord, q: Int, pending: List[Float32
     var room = BoRoom(head.words())
     var to = room.given()
     bo_make_on[C](head, at, BoGiven(), 0, record.given(record.points_at()) if base > 0 else BoGiven(),
-                  BoGiven(Int(pending.unsafe_ptr())) if waiting > 0 else BoGiven(), to.address, to.there, where)
+                  BoGiven(Int(pending.unsafe_ptr())) if waiting > 0 else BoGiven(), BoGiven(), to.address, to.there, where)
     var seek = BoSeek(q, record.whole(RS_RESTARTS), record.whole(RS_RAW), record.bounds())
     seek.seed = record.seed() + UInt64(1 + n)
     seek.starts = record.given(record.points_at() + Int(best[1]) * d)
