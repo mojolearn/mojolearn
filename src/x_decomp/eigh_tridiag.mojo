@@ -46,6 +46,7 @@ from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.classical_fast_nvamd import CF_EIGH_TRIDIAG
 from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import stack_allocation
+from std.sys.compile import is_defined
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -166,7 +167,10 @@ comptime TD_EIG_TPB = 32
 comptime TD_KSPLIT = 16
 #: Panels between waits (bounds a command buffer's length). On every vendor: a caller may queue many solves before its
 #: own wait (x_decomp/kit_device.mojo `_ls_eigh`, one a candidate), so without these the queue has no bound in their number.
+#: OWED A/B (lane w1437; docs/apple-fast/EXPERIMENTS.md): -D MOJOLEARN_IDN_TD_PACE_APPLE_ONLY=1 keeps the waits for Metal, whose
+#: command buffers have a length, and leaves the other queues unbounded. The same words: a wait reads nothing.
 comptime TD_SYNC_PANELS = 4
+comptime TD_PACED = TARGET_HAS_APPLE_GPU or not is_defined["MOJOLEARN_IDN_TD_PACE_APPLE_ONLY"]()
 
 
 
@@ -862,8 +866,9 @@ def eigh_td_enqueue(
                 )
         k = kend
         panel += 1
-        if panel % TD_SYNC_PANELS == 0:
-            ctx.synchronize()
+        comptime if TD_PACED:
+            if panel % TD_SYNC_PANELS == 0:
+                ctx.synchronize()
     # 2. eigenvalues
     enqueue_fill(ctx, dinfo, Float32(0.0))
     var dwh = scratch.part(at, n)
@@ -938,7 +943,8 @@ def eigh_td_enqueue(
                 grid_dim=(gx, _td_grid(mrows, 16), 1), block_dim=(TD_TPB, 1, 1),
             )
         done += 1
-        if done % TD_SYNC_PANELS == 0:
-            ctx.synchronize()
+        comptime if TD_PACED:
+            if done % TD_SYNC_PANELS == 0:
+                ctx.synchronize()
         p -= 1
     # no closing drain: the views above free nothing, `scratch` is the caller's
