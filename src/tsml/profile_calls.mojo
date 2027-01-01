@@ -10,7 +10,8 @@ time with no wait between them; the host reads their places once a batch, to kno
 CARE: once per call; three launches a pick. No state."""
 from ot.words import OK_FILL_INTS, OK_WITH, OW_ONE, OW_SUB
 from tsml.request import (
-    Answers, Request, TA_X, TA_Y, TF_FIRST, TF_SECOND, TP_COUNT, TP_GIVEN, TP_GIVEN2, TP_LEAST, TP_LIMIT, TP_SIZE,
+    Answers, Request, TA_X, TA_Y, TF_FIRST, TF_SECOND, TP_COUNT, TP_GIVEN, TP_GIVEN2, TP_LEAST, TP_LIMIT, TP_NORMALIZED,
+    TP_SIZE,
 )
 from tsml.run import TsRun
 from tsml.profile_cells import NO_NEIGHBOUR, NO_PLACE
@@ -81,6 +82,10 @@ def stump(q: Request) raises -> Int:
     var r = TsRun(1 << 12, 1 << 14)
     var first = _given(r, q, TA_X, String("T_A"))
     var itself = not q.array(TA_Y).given()
+    if q.whole(TP_GIVEN) != 0 and (q.whole(TP_NORMALIZED) != 0) != itself:  # (ignore_trivial, where it was given)
+        if itself:
+            raise q.refused("ignore_trivial=False compares every window with itself: give T_B, or leave it out")
+        raise q.refused("ignore_trivial=True leaves out the windows near each other of one series: with T_B it is False")
     var second = first
     if not itself:
         second = _given(r, q, TA_Y, String("T_B"))
