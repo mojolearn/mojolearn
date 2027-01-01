@@ -235,6 +235,7 @@ def rf_host_export_into(
     from ensemble.forest_export_binding_impl import forest_export_node_moments  # (lane w520-s4a) tree_
     # (audit w1101c) at the function's scope: an import nested under an `if` does not parse (AGENTS.md part 6)
     from ensemble.forest_export_binding_impl import forest_export_missing_sides
+    from ensemble.forest_export_binding_impl import forest_export_weight_share  # (lane w1385)
     # (lane w610) the node loop below reads `metrics` (the gains) and `counts` (gains and moments) by node. Every
     # RfHostForest is made by `rf_host_fit`, which keeps both a node (lane w610a: the only constructor outside the
     # checks), so these are the export's dimension checks, as the counts' below: once per export, never a crash
@@ -272,6 +273,10 @@ def rf_host_export_into(
                 Int(model.leaf_units[i]) if units_held else -1, model.weight_scale, held,
                 model.leaf_moments[2 * i] if held else Int64(0), model.leaf_moments[2 * i + 1] if held else Int64(0),
                 model.label_scale)
+    if node_moments_addr != 0 and len(model.weight_shares) > 0:  # (lane w1385) one test an export
+        for t in range(len(model.weight_shares)):  # driver-loop: over the fitted trees
+            var base = Int(model.offsets[t])
+            forest_export_weight_share(node_moments_addr, base, Int(model.offsets[t + 1]) - base, model.weight_shares[t])
     if targets > 0 and moments_addr != 0:
         _rf_host_export_target_moments(model, moments_addr)
     copy_forest_export_leaves(model.leaves, leaves_addr, 0)
