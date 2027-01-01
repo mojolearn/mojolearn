@@ -1,0 +1,9 @@
+diff --git a/autograd/asked_gradients.mojo b/autograd/asked_gradients.mojo
+--- a/autograd/asked_gradients.mojo
++++ b/autograd/asked_gradients.mojo
+@@ -75,4 +75,4 @@
+         if active[tape._parents[n.start + e]]:
+             return True
+-    return False
++    return True  # SABOTAGE (w1439-asked-node-walked): an asked tensor that is itself computed is walked as before
+

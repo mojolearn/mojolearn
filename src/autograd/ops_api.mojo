@@ -75,7 +75,7 @@ from autograd.ops import RELU, SIGMOID, TANH, SOFTMAX, ADD, SUBTRACT, MULTIPLY, 
 from autograd.layers import NeuralRules, layer_norm
 from autograd.transformer_primitives import graph_rms_norm, graph_rotary, graph_transformer_linear, graph_transformer_softmax
 from autograd.higher import backward_recorded, backward_recorded_to, backward_scalar_recorded
-from autograd.asked_gradients import ASKED_GRADIENTS_ONLY, AskedOnly, StoredGradients, asked_flags  # lane w1194
+from autograd.asked_gradients import ASKED_GRADIENTS_ONLY, AskedOnly, StoredGradients, asked_flags, goes_on  # lane w1194
 from autograd.losses import mse, mae, huber, binary_cross_entropy_with_logits, cross_entropy, REDUCTION_NONE
 from autograd.session_loss_options import slo_admit_ids
 from autograd.ce_classes_body import slo_leading_shape, slo_codes_ids, SLO_NO_IGNORE, slo_cross_entropy_classes
@@ -7217,6 +7217,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 # lane w1301: an import-family elementwise node with a recorded form goes to `lower_vjp` as a tape kind does
                 # (lane w1301c: and so does a node of the rank-N family, autograd/higher_rankn.mojo)
                 if not import_recorded(kind, self.tape._nodes[i].saved) and not rankn_recorded(kind):
+                    # lane w1439: an asked tensor that is itself this node's answer ends the walk here (`goes_on`):
+                    # its rule is not needed. Asked on the way to the refusal alone
+                    if len(asked) > 0 and not goes_on(self.tape, active, i):
+                        continue
                     raise Error(higher_refusal(kind))
         if constants:
             for i in range(root + 1):  # driver-loop: over graph nodes (one store a walked node)
@@ -7239,6 +7243,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             edges.clear()
             made.clear()
             if n.op == CUSTOM + NN_CBW_TAG:
+                # lane w1439: a custom node none of whose inputs is active (an asked tensor that is this node's own
+                # answer) has its rule run for nothing, every contribution dropped below: passed over, as a leaf is.
+                # One walk of the node's inputs a custom node; a tape kind's node pays nothing
+                if not goes_on(self.tape, active, i):
+                    continue
                 self._rule_recorded[BOUND](i, n.saved.i0, upstream, temps, edges, made)
             else:
                 for edge in range(n.count):  # driver-loop: over node inputs
