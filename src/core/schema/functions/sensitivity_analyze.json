@@ -171,7 +171,7 @@
         {"name": "S_conf", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The half widths of their intervals."},
         {"name": "ST", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The total index of each variable, (D,)."},
         {"name": "ST_conf", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The half widths of their intervals."},
-        {"name": "select", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The draws in which the F test takes each term, (T,)."},
+        {"name": "select", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The draws in which the F test takes each term, (T,)."},
         {"name": "Sa_sum", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The sum of Sa over the terms, (1,)."},
         {"name": "Sa_sum_conf", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The half width of its interval."},
         {"name": "Sb_sum", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The sum of Sb over the terms, (1,)."},

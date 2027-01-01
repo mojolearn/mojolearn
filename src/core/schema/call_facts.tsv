@@ -5727,7 +5727,7 @@ sensitivity.analyze.hdmr	->S	shape	[terms]	sensitivity/analyses_hdmr.mojo	made.t
 sensitivity.analyze.hdmr	->S_conf	shape	[terms]	sensitivity/analyses_hdmr.mojo	made.take(call, 2 * which + 1, whole, widths, which * whole)
 sensitivity.analyze.hdmr	->ST	shape	[d]	sensitivity/analyses_hdmr.mojo	made.take(call, 6, d, means, 3 * whole)
 sensitivity.analyze.hdmr	->ST_conf	shape	[d]	sensitivity/analyses_hdmr.mojo	made.take(call, 7, d, widths, 3 * whole)
-sensitivity.analyze.hdmr	->select	shape	[terms]	sensitivity/analyses_hdmr.mojo	var select = made.ask(call, 8, [whole])
+sensitivity.analyze.hdmr	->select	shape	[terms]	sensitivity/analyses_hdmr.mojo	var select = made.ask(call, 8, [whole], True)
 sensitivity.analyze.hdmr	->Sa_sum	shape	[1]	sensitivity/analyses_hdmr.mojo	made.take(call, 9 + 2 * which, 1, means, 3 * whole + d + which)
 sensitivity.analyze.hdmr	->Sb_sum	shape	[1]	sensitivity/analyses_hdmr.mojo	made.take(call, 9 + 2 * which, 1, means, 3 * whole + d + which)
 sensitivity.analyze.hdmr	->S_sum	shape	[1]	sensitivity/analyses_hdmr.mojo	made.take(call, 9 + 2 * which, 1, means, 3 * whole + d + which)
