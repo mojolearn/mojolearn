@@ -29,6 +29,7 @@ __all__ = [
     'adwin_update_vjp',
     'cluster_many_vjp',
     'hoeffding_bound',
+    'micro_clusters_vjp',
     'predict_proba_many_vjp',
     'predict_values_vjp',
     'progressive_val_score',
@@ -364,6 +365,9 @@ def cluster_many_vjp(model: ArrayLike, X: ArrayLike, grad_model: ArrayLike, *, d
 
 def hoeffding_bound(n: ArrayLike, range_val: Float = ..., delta: Float = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """Hoeffding's bound, range_val sqrt(ln(1 / delta) / (2 n)): with probability 1 - delta the mean of n independent numbers, each within a range of range_val, is at most this far from its own expectation."""
+
+def micro_clusters_vjp(model: ArrayLike, grad_centers: ArrayLike | None = ..., grad_weights: ArrayLike | None = ..., grad_radii: ArrayLike | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    """The gradient of a number in the model that micro_clusters was given, given its gradient in centers, weights or radii: the vector-Jacobian product, for a model with time_gap or n_samples_init as for any other."""
 
 def predict_proba_many_vjp(model: ArrayLike, X: ArrayLike, grad_y_proba: ArrayLike, *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The gradient of a number in the rows X, given its gradient in predict_proba_many's answer: the vector-Jacobian product."""

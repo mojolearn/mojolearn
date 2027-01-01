@@ -221,15 +221,17 @@ def cx_said[DEVICE: Bool](mut kit: LinKit, model: CxModel, mut x: CxLaid, target
 
 struct _Lines(Movable):
     """Z = U R of all rows, each scaled by the root of its weight (`root`, -1: none), and what Z leaves of the targets there, (n, w).
-    u -1: Z has not the rank, or the rows, for it."""
+    `back`: R^-1. u -1: Z has not the rank, or the rows, for it."""
     var u: Int
     var rest: Int
     var root: Int
+    var back: Int
 
     def __init__(out self):
         self.u = -1
         self.rest = -1
         self.root = -1
+        self.back = -1
 
 
 def _lines[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, rows: DmlRows, targets: Int, mut held: List[Planar]) raises -> _Lines:
@@ -249,6 +251,7 @@ def _lines[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, rows: DmlRows, targets: I
     var basis = cx_factor[DEVICE](a, kit, z, rank, held)
     if rank == kit.c(z):
         made.u = basis.u
+        made.back = basis.back
         made.rest = cx_outside(kit, sides, basis.u)
     return made^
 
@@ -490,12 +493,99 @@ def cx_lines_back[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, rows: DmlRows, g: 
                 break
             sum = _averaged(kit, sum, one)
     if sum < 0:
-        raise cx_refused(ask.who, "the adjoint needs the linear models of every fold: X and W have columns that depend on one another, or a "
-            + "fold holds a direction of them almost alone")
+        raise _no_lines(ask.who)
     var made = cx_outside(kit, sum, lines.u)
     if lines.root >= 0:
         made = kit.ew(OP_MUL, made, lines.root)
     return made if ask.iterations == 1 else kit.ew(OP_SCALE, made, scalar=1.0 / Float64(ask.iterations))
+
+
+def _no_lines(who: String) -> Error:
+    return cx_refused(who, "the adjoint needs the linear models of every fold: X and W have columns that depend on one another, or a "
+        + "fold holds a direction of them almost alone")
+
+
+struct CxMoved(Movable):
+    """Of a gradient in the residuals of the default linear models those in the targets (n, k), in the models' columns [1, X, W] (n, w), and in the
+    weights (n, 1), -1 without weights."""
+    var targets: Int
+    var columns: Int
+    var weights: Int
+
+    def __init__(out self, targets: Int, columns: Int, weights: Int):
+        self.targets = targets
+        self.columns = columns
+        self.weights = weights
+
+
+def cx_lines_moved[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, rows: DmlRows, targets: Int, g: Int, ask: DmlAsk, mut held: List[Planar]) raises -> CxMoved:
+    """The gradients of a number in everything the residuals are made of, given its gradient g (n, k) in those of `targets` (n, k); the folds are held.
+
+    Of fold f, b the least squares of the other rows: A b = Z' O y over them, A = Z' O Z, O the weights, and the fold's residuals are y_f - Z_f b. With
+    u = -A^-1 Z_f' g_f and e = y - Z b the others' own residuals, d b = A^-1 (dZ' O e - Z' O dZ b + Z' O dy + Z' dO e) gives
+
+        in Z_f    -g_f b'                     in y_f    g_f
+        in Z      O (e u' - (Z u) b')         in y      O Z u          in a weight    the sum over the targets of (Z u) e       (the other rows)
+
+    All of it is made in Z's orthonormal columns: with every row times the root of its weight Z = U R, R b = U'y - s and R u = -t, where
+    (1 - U_f'U_f) (s, t) = U_f' (the rows' parts outside U, g_f): one system a fold, the one the residuals solve. Each fold's launches run over all
+    rows; 1 or 0 a row says whose they are."""
+    var n = kit.r(targets)
+    var k = kit.c(targets)
+    var cuts = _cuts(kit, rows, ask, List[Float64](length=n, fill=0.0))
+    var lines = _lines[DEVICE](a, kit, rows, targets, held)
+    if lines.u < 0:
+        raise _no_lines(ask.who)
+    var w = kit.c(lines.u)
+    var sides = targets if lines.root < 0 else kit.ew(OP_MUL, targets, lines.root)
+    var given = g if lines.root < 0 else kit.ew(OP_DIV, g, lines.root)
+    var whole = kit.mm(lines.u, sides, ta=True)
+    var one = kit.eye(w, w)
+    var ones = cx_ones(kit, n, 1)
+    var in_targets = -1
+    var in_columns = -1
+    var in_weights = -1
+    for m in range(ask.iterations):  # driver-loop: over the iterations
+        for f in range(len(cuts.tests[m])):  # driver-loop: over the folds (each step's launches run over all rows)
+            var place = cx_index(kit, cuts.tests[m][f])
+            var u = kit.take_rows(lines.u, place)
+            var left = kit.ew(OP_SUB, one, kit.mm(u, u, ta=True))
+            if cx_least_value[DEVICE](a, kit, left, held) < _LEAST:
+                raise _no_lines(ask.who)
+            var both = kit.hstack2(kit.mm(u, kit.take_rows(lines.rest, place), ta=True), kit.mm(u, kit.take_rows(given, place), ta=True))
+            var singular = False
+            var solved = kit.gesv(left, both, singular)
+            if singular:
+                raise _no_lines(ask.who)
+            var s = mx_cols(kit, KitPair(solved, -1), 0, k).re
+            var t = mx_cols(kit, KitPair(solved, -1), k, 2 * k).re
+            var b = kit.ew(OP_SUB, whole, s)
+            var inside = _marked(kit, n, cuts.tests[m][f])
+            var outside = kit.ew(OP_SUB, ones, inside)
+            var e = kit.ew(OP_MUL, kit.ew(OP_ADD, lines.rest, kit.mm(lines.u, s)), outside)
+            var turned = kit.ew(OP_MUL, kit.mm(lines.u, t), outside)  # (-Z u)
+            var lean = kit.ew(OP_SUB, kit.ew(OP_MUL, given, inside), turned)
+            in_targets = _averaged(kit, in_targets, lean)
+            var part = kit.ew(OP_ADD, kit.mm(e, t, tb=True), kit.mm(lean, b, tb=True))
+            in_columns = _averaged(kit, in_columns, part)
+            if lines.root >= 0:
+                in_weights = _averaged(kit, in_weights, kit._sum(kit.ew(OP_MUL, turned, e), False))
+    var share = 1.0 / Float64(ask.iterations)
+    in_columns = kit.ew(OP_SCALE, kit.mm(in_columns, lines.back, tb=True), scalar=-share)
+    if lines.root >= 0:
+        in_columns = kit.ew(OP_MUL, in_columns, lines.root)
+        in_targets = kit.ew(OP_MUL, in_targets, lines.root)
+        in_weights = kit.ew(OP_SCALE, kit.ew(OP_DIV, in_weights, rows.weights), scalar=-share)
+    return CxMoved(in_targets if ask.iterations == 1 else kit.ew(OP_SCALE, in_targets, scalar=share), in_columns, in_weights)
+
+
+def _marked(mut kit: LinKit, n: Int, rows: List[Int]) raises -> Int:
+    """(n, 1): 1 at `rows`, else 0."""
+    var mark = kit.zeros(1, n)
+    var p = kit.ptr(mark)
+    for i in range(len(rows)):  # small-loop(one mark a row of a fold)
+        p[unsafe_offset=rows[i]] = Float32(1.0)
+    return kit.reshape(mark, n, 1)
 
 
 def _averaged(mut kit: LinKit, sum: Int, one: Int) raises -> Int:

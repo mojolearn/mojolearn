@@ -1,6 +1,6 @@
 --- a/optimize/robust_entry.mojo
 +++ b/optimize/robust_entry.mojo
-@@ -139,10 +139,10 @@
+@@ -277,10 +277,10 @@
              _ = given^
 -    var stays = RowAnswers(there)
 +    var stays = RowAnswers(False)  # SABOTAGE w1354-robust-comes-home-gpu

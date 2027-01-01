@@ -113,6 +113,10 @@ def optimize_min_method_device(a: List[Int], p: List[Int], f: List[Float64]) rai
         _run[MIN_DIFFERENCED + MIN_TRUST_NCG](a, p, f)
     elif method == MIN_DIFFERENCED + MIN_TRUST_KRYLOV:
         _run[MIN_DIFFERENCED + MIN_TRUST_KRYLOV](a, p, f)
+    elif method == MIN_DIFFERENCED + MIN_DOGLEG:  # (lane w1432: the Hessian by the caller's program)
+        _run[MIN_DIFFERENCED + MIN_DOGLEG](a, p, f)
+    elif method == MIN_DIFFERENCED + MIN_TRUST_EXACT:
+        _run[MIN_DIFFERENCED + MIN_TRUST_EXACT](a, p, f)
     elif method == MIN_KEPT + MIN_NEWTON_CG:
         _run[MIN_KEPT + MIN_NEWTON_CG](a, p, f)
     elif method == MIN_KEPT + MIN_TRUST_NCG:

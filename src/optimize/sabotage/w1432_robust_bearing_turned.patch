@@ -1,0 +1,7 @@
+--- a/optimize/rules_robust.mojo
++++ b/optimize/rules_robust.mojo
+@@ -188,3 +188,3 @@
+     var value = s.p.scale(program_at_rows(s.p, at.program, at.held, 1), sign)
+-    var order = s.places(s.p.reshape(value, [1, count]), True)
++    var order = s.places(s.p.reshape(value, [1, count]), False)  # SABOTAGE w1432-robust-bearing-turned
+     return order

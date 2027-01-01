@@ -15,11 +15,11 @@ The programs of a problem are its objective, its equalities, its inequalities, i
 CARE: nothing here is compiled into a kernel that runs a program by the point evaluator. No launch, no allocation, no
 module state."""
 from optimize.asked_rules import ASKED_OBJECTIVE, ASKED_PROGRAMS, AskedPrograms
-from optimize.linalg_body import PF, PI
+from optimize.linalg_body import PF, PI, opt_dot
 from optimize.method_problem import opt_min_method_problem, opt_method_matrix_words
 from optimize.min_body import opt_min_problem  # lane w1264: `asked_simplex_unit`
 from optimize.words import MI_LEN, MW_LEN, XI_LEN
-from usermodel.asked import AS_POINT, ask_state_words
+from usermodel.asked import AS_POINT, ask_ended, ask_ends, ask_state_words
 
 #: the first words of `q` (the count of a problem's programs, ASKED_PROGRAMS, is optimize/asked_rules.mojo's, with their codes)
 comptime AK_N = 0           # the variables: a point's words
@@ -60,6 +60,12 @@ def asked_programs(q: PI, t: Int) -> AskedPrograms:
 
 
 @always_inline
+def asked_ended(s: PF, p: AskedPrograms) -> Bool:
+    """Whether the problem ended in an earlier round of its batch: its answers and its heads stand as that run wrote them."""
+    return ask_ended(p.state_of(s, ASKED_OBJECTIVE))
+
+
+@always_inline
 def asked_run_ends(q: PI, s: PF, t: Int, p: AskedPrograms):
     """What problem t's run left in its states, into the heads."""
     var heads = s.unsafe_offset(Int(q[unsafe_offset=AK_HEADS]) + t * ASKED_PROGRAMS * AS_POINT)
@@ -70,11 +76,22 @@ def asked_run_ends(q: PI, s: PF, t: Int, p: AskedPrograms):
 
 
 @always_inline
+def asked_solve_ends(q: PI, s: PF, t: Int, p: AskedPrograms):
+    """`asked_run_ends` of a whole solve: a run that left nothing pending was the problem's last (`asked_ended`)."""
+    if not p.ended(s):
+        ask_ends(p.state_of(s, ASKED_OBJECTIVE))
+    asked_run_ends(q, s, t, p)
+
+
+@always_inline
 def asked_method_unit[METHOD: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
     """Problem t by METHOD (operation 5's codes, but for trust-constr), its objective a program that calls the library:
     optimize/method_problem.mojo's one entry, which every other caller of the method runs."""
     var own = q.unsafe_offset(AK_LEN)
     var n = Int(q[unsafe_offset=AK_N])
+    var p = asked_programs(q, t)
+    if asked_ended(s, p):
+        return
     var count = Int(own[unsafe_offset=AM_COUNT])
     var square = opt_method_matrix_words(METHOD, n)
     var gradients = s.unsafe_offset(count * n)
@@ -84,12 +101,18 @@ def asked_method_unit[METHOD: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
         var start = a.unsafe_offset(Int(own[unsafe_offset=AM_START]))
         for e in range(square):  # small-loop(over the matrix)
             matrix[unsafe_offset=e] = start[unsafe_offset=e]
-    var p = asked_programs(q, t)
     opt_min_method_problem[METHOD, True](
         0, a.unsafe_offset(Int(own[unsafe_offset=AM_X0]) + t * Int(own[unsafe_offset=AM_X0_STRIDE])),
         p.tape_of(s, ASKED_OBJECTIVE), p.state_of(s, ASKED_OBJECTIVE), s.unsafe_offset(t * n), gradients.unsafe_offset(t * n),
         rows.unsafe_offset(t * XI_LEN), matrix, own, a, ws, a.unsafe_offset(Int(own[unsafe_offset=AM_BLOCK])))
-    asked_run_ends(q, s, t, p)
+    asked_solve_ends(q, s, t, p)
+
+
+@always_inline
+def matrix_times_unit(t: Int, q: PI, s: PF):
+    """Number t of H p (lane w1432): `s` holds H, n x n by rows, then p, then the product; `q`: n."""
+    var n = Int(q[unsafe_offset=0])
+    s[unsafe_offset=n * n + n + t] = opt_dot(s.unsafe_offset(t * n), s.unsafe_offset(n * n), n)
 
 
 @always_inline
@@ -101,7 +124,7 @@ def asked_simplex_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     var n = Int(q[unsafe_offset=AK_N])
     var x = s.unsafe_offset(t * (2 * n + MI_LEN))
     var p = asked_programs(q, t)
-    opt_min_problem[True](
+    opt_min_problem[True](  # (which leaves a problem that ended as it stands)
         0, a.unsafe_offset(Int(own[unsafe_offset=AM_X0]) + t * Int(own[unsafe_offset=AM_X0_STRIDE])), p.tape_of(s, ASKED_OBJECTIVE),
         p.state_of(s, ASKED_OBJECTIVE), x, x.unsafe_offset(n), x.unsafe_offset(2 * n), own, a, ws,
         a.unsafe_offset(Int(own[unsafe_offset=AM_BLOCK])))

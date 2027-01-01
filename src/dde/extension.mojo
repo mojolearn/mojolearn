@@ -146,13 +146,15 @@ def dd_along[M: Int](prm: FPtr, tab: Int, spec: IPtr, ws: FPtr, row: Int, s: Flo
 
 
 @always_inline
-def dd_spread[M: Int](prm: FPtr, tab: Int, spec: IPtr, ws: FPtr, row: Int, s: Float32, weights: FPtr, v: FPtr):
-    """`dd_eval` transposed: the gradient v in the state at s added to the row's gradients in its state and its slopes."""
+def dd_spread[M: Int, MADE: Bool = False](prm: FPtr, tab: Int, spec: IPtr, ws: FPtr, row: Int, s: Float32, weights: FPtr, v: FPtr):
+    """`dd_eval` transposed: the gradient v in the state at s added to the row's gradients in its state and its slopes. MADE: that
+    `dd_eval` left its weights there."""
     comptime ROWS = ode_rk_rows(M)
     var n = dp(spec, DP_N)
     var bars = row + dd_row_state(spec) + (1 + ROWS) * n
     var h = ws[unsafe_offset=row + R_H]
-    dd_weights[M, False](prm, tab, dd_place(ws, row, s), weights)
+    comptime if not MADE:
+        dd_weights[M, False](prm, tab, dd_place(ws, row, s), weights)
     for i in range(n):
         ws[unsafe_offset=bars + i] = pk_a(ws[unsafe_offset=bars + i], v[unsafe_offset=i])
     for r in range(ROWS):

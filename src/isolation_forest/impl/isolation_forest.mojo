@@ -78,7 +78,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.identity_trace import IdentityTrace
 from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
-from core.fold_x_device import fold_x_emit, fold_x_fill
+from core.fold_x_device import fold_x_emit, fold_x_fill, fold_x_fill_at
 from core.multi_gpu import transfer_bytes
 from core.driver_device_ctx import DriverKey, driver_kept_ctx
 from core.host_finite_scan import host_all_finite_f32
@@ -146,12 +146,16 @@ struct IF_params(Copyable, Movable):
     var bootstrap: Bool
     var seed: UInt64
     #: (lane w1373) the rows each tree is grown on when they were drawn before the fit (sample_weight's): the address of
-    #: n_estimators x max_samples int32 row numbers, tree by tree; 0: the trees draw their own
+    #: n_estimators x max_samples int32 row numbers, tree by tree; 0: the trees draw their own. Below 0: the word of an int32
+    #: slot that holds them (lane w1433)
     var drawn: Int
+    #: (lane w1441) the first of `drawn`'s words that is this fit's: an owner's first tree times max_samples where several
+    #: devices grow the forest (isolation_forest/multi_gpu.mojo), else 0
+    var drawn_first: Int
 
     @staticmethod
     def default() -> Self:
-        return Self(100, 256, -1, -1, False, 0, 0)
+        return Self(100, 256, -1, -1, False, 0, 0, 0)
 
 
 @fieldwise_init
@@ -792,12 +796,12 @@ def if_drawn_rows_kernel(rows: MutPointer[Int32, MutAnyOrigin], dst: MutPointer[
 
 
 def _drawn_rows_up(
-    ctx: DeviceContext, mut dst: DeviceBuffer[DType.int64], drawn: Int, n: Int
+    ctx: DeviceContext, mut dst: DeviceBuffer[DType.int64], drawn: Int, first: Int, n: Int
 ) raises:
-    """`IF_params.drawn`'s `n` row numbers into the build's row buffer (a weighted fit alone, once): copied up from where
-    they lie and widened there."""
+    """`IF_params.drawn`'s `n` row numbers from its word `first` on into the build's row buffer (a weighted fit alone, once):
+    copied from where they lie, host words or the int32 slot a negative word names (lane w1433), and widened there."""
     var rows = ctx.enqueue_create_buffer[DType.int32](n)
-    ctx.enqueue_copy(dst_buf=rows, src_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=drawn))
+    fold_x_fill_at(ctx, rows, drawn, first, n)
     ctx.enqueue_function[if_drawn_rows_kernel](
         rows.unsafe_ptr(), dst.unsafe_ptr(), Int32(n), grid_dim=((n + 255) // 256, 1, 1), block_dim=(256, 1, 1),
     )
@@ -1210,7 +1214,7 @@ struct IsolationForest(Movable):
         # the kernel's `bootstrap_in`: the rows a tree draws with replacement, 0 the draw without, -1 none (they are there)
         var draws = Int32(n_sampled_rows) if self.params.bootstrap else Int32(0)
         if self.params.drawn != 0:
-            _drawn_rows_up(ctx, sample_indices, self.params.drawn, n_trees * n_sampled_rows)
+            _drawn_rows_up(ctx, sample_indices, self.params.drawn, self.params.drawn_first, n_trees * n_sampled_rows)
             draws = Int32(-1)
         # two halves per tree: the partition order and its scratch (the
         # block-parallel stable partition, `isolation_tree_builder.mojo`)

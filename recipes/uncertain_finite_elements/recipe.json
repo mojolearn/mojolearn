@@ -1,7 +1,7 @@
 {
   "title": "Carry an uncertain conductivity through a finite element solve with polynomial chaos",
   "keywords": ["uncertainty quantification", "polynomial chaos", "finite elements", "surrogate", "quadrature", "chaospy", "sensitivity"],
-  "operations": ["fem.create_interval", "fem.assemble_matrix", "fem.assemble_vector", "fem.dirichlet_bc", "pce.generate_quadrature", "pce.generate_expansion", "pce.fit_quadrature", "pce.E", "pce.Std", "stats.Uniform", "ops.Session"],
+  "operations": ["fem.create_interval", "fem.assemble_matrix", "fem.assemble_vector", "fem.dirichlet_bc", "pce.generate_quadrature", "pce.generate_expansion", "pce.fit_quadrature", "pce.Polynomial", "sparse.linalg.multigrid_solve", "stats.Uniform", "ops.Session"],
   "device": "any",
   "expects": "the mean and the deviation of the solution at every vertex within 1e-4 of those worked out by hand",
   "languages": ["python"]

@@ -222,21 +222,33 @@ struct RpMade(Movable):
         self.errors = errors^
 
 
-def _thresholded(mut kit: LinKit, x: Int, by: Float64) raises -> Int:
-    """U soft(S, by) V' of x."""
+struct RpPath(Movable):
+    """What the gradient of a fit goes back along (lane w1432; tensordec/unrolled.mojo), kept where `keeps`: the parts and the multipliers each
+    look began with, its iterations and the weight of its first one."""
+    var keeps: Bool
+    var states: List[List[Planar]]
+    var turns: List[Int]
+    var weights: List[Float64]
+
+    def __init__(out self, keeps: Bool):
+        self.keeps = keeps
+        self.states = List[List[Planar]]()
+        self.turns = List[Int]()
+        self.weights = List[Float64]()
+
+
+def _thresholded(mut kit: LinKit, x: Int, by: Float64, mut u: Int, mut s: Int, mut vt: Int) raises -> Int:
+    """U soft(S, by) V' of x, and its singular value decomposition."""
     var rows = kit.r(x)
     var cols = kit.c(x)
-    var u = 0
-    var s = 0
-    var vt = 0
     _svd_own(kit, x, rows, cols, u, s, vt)
     var less = kit.ew(OP_SOFT, s, scalar=by)
     var scaled = kit.ew(OP_MUL, u, less)
     return kit.mm(scaled, vt)
 
 
-def rpca_fit(a: MxIntPtr, x: TnArray, mask: List[TnArray], ask: RpAsk, who: String) raises -> RpMade:
-    """The two parts of x (module note). `mask`, 1 where a value is known: E is not held down where none is."""
+def rpca_fit(a: MxIntPtr, x: TnArray, mask: List[TnArray], ask: RpAsk, who: String, mut path: RpPath) raises -> RpMade:
+    """The two parts of x (module note). `mask`, 1 where a value is known: E is not held down where none is. `path`: what is kept of the way."""
     var dims = x.dims.copy()
     var n = len(dims)
     var all = tn_count(dims)
@@ -267,9 +279,13 @@ def rpca_fit(a: MxIntPtr, x: TnArray, mask: List[TnArray], ask: RpAsk, who: Stri
                 for k in range(3 + n):  # driver-loop: over the parts and their multipliers
                     state.append(cp_lent(kit, kept[k]))
                 var gaps = List[Int]()
+                var trace = List[Int]()  # (not written by this fit's iterations)
                 var turns = min(RP_LOOK, ask.most - step)
+                if path.keeps:
+                    path.turns.append(turns)
+                    path.weights.append(mu)
                 for _ in range(turns):  # driver-loop: over the iterations
-                    gaps.append(_iterated(kit, xk, seen, unseen, dims, ask, mu, state))
+                    gaps.append(rpca_iterated[False](kit, xk, seen, unseen, dims, ask, mu, state, trace))
                     mu = min(mu * ask.rate, ask.mu_most)
                 var words = kit.words_of(gaps)
                 for t in range(turns):  # small-loop(a number an iteration)
@@ -283,7 +299,10 @@ def rpca_fit(a: MxIntPtr, x: TnArray, mask: List[TnArray], ask: RpAsk, who: Stri
                 for k in range(3 + n):  # driver-loop: over the parts and their multipliers
                     next.append(cp_kept(kit, state[k]))
                 swap(kept, next)  # (the words lent above live to the kit's end)
-                _ = len(next)
+                if path.keeps:
+                    path.states.append(next^)
+                else:
+                    _ = len(next)
             finally:
                 kit.close()
     finally:
@@ -293,9 +312,12 @@ def rpca_fit(a: MxIntPtr, x: TnArray, mask: List[TnArray], ask: RpAsk, who: Stri
     return RpMade(low^, few^, errors^)
 
 
-def _iterated(mut kit: LinKit, x: Int, known: Int, unknown: Int, dims: List[Int], ask: RpAsk, mu: Float64, mut state: List[Int]) raises -> Int:
+def rpca_iterated[TRACED: Bool](
+    mut kit: LinKit, x: Int, known: Int, unknown: Int, dims: List[Int], ask: RpAsk, mu: Float64, mut state: List[Int],
+    mut trace: List[Int]) raises -> Int:
     """One iteration with the weight mu on `state` (D, E, the multiplier of X = D + E, one a mode of D = J_n); the largest distance of the
-    parts from what they must add up to, 1 x 1."""
+    parts from what they must add up to, 1 x 1. TRACED: into `trace` what its adjoint reads, the decomposition U, S, V' of every mode's
+    unfolding, then what E is cut out of."""
     var n = len(dims)
     var over = 1.0 / mu
     var gone = kit.ew(OP_SUB, x, state[1])
@@ -304,7 +326,14 @@ def _iterated(mut kit: LinKit, x: Int, known: Int, unknown: Int, dims: List[Int]
     for k in range(n):  # driver-loop: over the modes
         var aim = kit.ew(OP_AXPY, state[0], state[3 + k], scalar=-over)
         var wide = tn_unfolded(kit, aim, dims, k)
-        var cut = _thresholded(kit, wide, ask.reg_j * over)
+        var u = 0
+        var s = 0
+        var vt = 0
+        var cut = _thresholded(kit, wide, ask.reg_j * over, u, s, vt)
+        comptime if TRACED:
+            trace.append(u)
+            trace.append(s)
+            trace.append(vt)
         var j = tn_folded(kit, cut, dims, k)
         var with_hold = kit.ew(OP_AXPY, j, state[3 + k], scalar=over)
         sum = kit.ew(OP_ADD, sum, with_hold)
@@ -317,6 +346,8 @@ def _iterated(mut kit: LinKit, x: Int, known: Int, unknown: Int, dims: List[Int]
         # (a value nobody knows: E takes whatever is there)
         var theirs = kit.ew(OP_MUL, raw, unknown)
         e = kit.ew(OP_FMA, e, known, theirs)
+    comptime if TRACED:
+        trace.append(raw)
     var apart = kit.ew(OP_SUB, left, e)
     state[2] = kit.ew(OP_AXPY, state[2], apart, scalar=mu)
     var worst = tn_length(kit, apart)

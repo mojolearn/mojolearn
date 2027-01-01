@@ -277,7 +277,12 @@ from core.io.io_core import (
     member_handoff_finite, member_handoff_route, member_handoff_write_view, member_is_handoff, member_word_view,
 )
 from core.member_handed_dst import MemberHandedDst, MemberMadeSlot
-from core.member_predict_dst import member_call_at
+from core.member_predict_dst import MemberLeft, member_call_at
+from core.fold_x_word import fold_x_slot  # lane w1433: `_mcd_labels`, with the four names below
+from core.abi.abi_residency import MEMBER_DEVICE_DST_CODES
+from core.io.io_core import member_handoff_new, member_x_word
+from core.prep_entry_table import xp_transport_call
+from core.xp_dev_codes import XP_DEV_LABELS
 from core.abi.abi_archive import MEMBER_IMPORT_SET  # lane w14-core item 2: `_assigned`
 from core.abi.abi_core import MEMBER_GIL_FREE
 from core.abi.abi_given import MEMBER_ROWS_TOGETHER
@@ -3152,10 +3157,21 @@ comptime _MCD_QUERY_MAHALANOBIS = 2
 
 
 def _mcd_labels(call: _Call, mut kit: DKit, chosen: Int, rows: Int, estimator: String) raises:
-    # The door's `_labels_pack`: the +1 / -1 float32 words as int32 labels.
+    # The door's `_labels_pack`: the +1 / -1 float32 words as int32 labels. In a hand-off slot of int32 words (lane w1433;
+    # `MemberHandedDst.open_codes`) they are made where the matrix lies: its words in a slot of this call's own, then 1
+    # where a word is above 0, else -1, by the store's one reader of scores (XP_DEV_LABELS). One copy, one launch.
     if not call[].dst.dense_host(MEMBER_I32) or call[].dst.rows != rows or call[].dst.cols != 1:
         raise Error("TypeError: a " + estimator + " member writes predict into a dense host int32 view, one per row")
-    if chosen >= 0:
+    if chosen >= 0 and call[].dst.data < 0:
+        var signs = MemberLeft(member_handoff_new(call[].route, rows, 1))
+        _kit_slot_out(call, kit, chosen, member_x_word(signs.slot.view()))
+        var marks: List[Int32] = [-1, 1]
+        var at: List[Int] = [Int(marks.unsafe_ptr())]
+        _ = xp_transport_call(signs.slot.store, XP_DEV_LABELS, at,
+                              [signs.slot.slot, rows, 1, 1, 2, 1, fold_x_slot(call[].dst.data)])
+        _ = len(marks)  # read through its address above
+        _ = signs.slot.given()  # read by the launch above, which has been waited for
+    elif chosen >= 0:
         decomp_f32_to_i32(kit.ptr(chosen), MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=call[].dst.data),
                           rows)
 
@@ -6275,7 +6291,8 @@ def _rows_bits(call: _Call) raises -> Int:
                     or kind == XDECOMP_KIND_RBM):
                 bits |= MEMBER_DEVICE_X_PREDICT
             if kind == XDECOMP_KIND_ENVELOPE and held[].words[4] > 0.0:
-                bits |= MEMBER_DEVICE_DST_PREDICT  # EllipticEnvelope's decisions, as a transform's below (`_kit_out`)
+                # EllipticEnvelope's decisions, as a transform's below (`_kit_out`), and its labels (`_mcd_labels`)
+                bits |= MEMBER_DEVICE_DST_PREDICT | MEMBER_DEVICE_DST_CODES
             if kind != XDECOMP_KIND_ENVELOPE and kind != XDECOMP_KIND_MDS and kind != XDECOMP_KIND_CMDS:
                 # lane w1042: and each leaves its transform in a hand-off dst, where it downloaded it: the pool's one
                 # download writes a slot (x_decomp/resident.mojo `dev_download_run`; NMF's W is solved on the device for
@@ -6616,8 +6633,10 @@ def xdecomp_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
         var done = False
         try:
             if dst.predicts:
-                dst.refuse(_name(_STORE.state(call[].state)), operation == MEMBER_OP_PREDICT)
-                dst.open_slot(call)
+                # (lane w1433: EllipticEnvelope's -1 and 1 in an int32 slot, `_mcd_labels`; no other kind here predicts)
+                if not (operation == MEMBER_OP_PREDICT and dst.open_codes(call)):
+                    dst.refuse(_name(_STORE.state(call[].state)), operation == MEMBER_OP_PREDICT)
+                    dst.open_slot(call)
             if handed:
                 _handed_enter(call, operation)
             word = _xdecomp_member(operation, address)

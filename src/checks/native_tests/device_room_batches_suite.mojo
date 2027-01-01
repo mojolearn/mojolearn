@@ -39,8 +39,11 @@ What an answer should BE is not judged here: each operation has its own checks a
        the members' L-BFGS fits in rounds, a fold group a queue under the bound
   both columns again
    23  streaming.test_then_learn_values_vjp of an ARFRegressor of three trees whose errors weigh them (lane w1436): the
-       tapes of every tree, or of one at a time (streaming/learn.mojo `_members_at_once`). The last case (`_STREAMED`):
-       it was 17 before the merge of lane w1431's cases, and is number 8 of the shared run as it was
+       tapes of every tree, or of one at a time (streaming/learn.mojo `_members_at_once`). `_STREAMED`: number 8 of the
+       shared run
+  a GPU's own again
+   24  optimize.minimize_robust's launches over 2500 scenarios (lane w1432; optimize/robust_sets.mojo, asked directly: its program would have to be saved):
+       a tail's mean and its slope, the tail in two parts, and the scenarios a set lacks, in one block of scenarios or in three
 
 The rooms of a driver over several devices: checks/native_tests/parallel_rooms_device.mojo. The bound is one word of the
 process, so the cases run in order. Light: no input has more than 24 values but the frequencies and 128 rows.
@@ -59,10 +62,15 @@ from checks.native_tests.testsuite_cases import check_cases_serial, require
 from core.device_room_bound import room_bound_cut, room_bound_set
 from core.result_store import ResultArray
 from std.memory import bitcast
+from autograd.program_literals import ProgramLiterals  # case 24 (lane w1432)
+from optimize.robust_sets import RobustSets
+from optimize.search_run import SearchRun
+from usermodel.lower import UmRecord
 
 comptime _BOTH = 8
-comptime _CASES = 24
-comptime _STREAMED = 23      # the last case, which the library of either column runs
+comptime _CASES = 25
+comptime _STREAMED = 23      # the case past the first eight that the library of either column runs
+comptime _ROBUST = 24
 
 
 def _bytes_of(fields: List[ResultArray], mut kept: List[UInt8]) raises:
@@ -589,7 +597,47 @@ def _streamed() raises -> List[UInt8]:
     return kept^
 
 
+def _robust() raises -> List[UInt8]:
+    """Case 24 (`_ROBUST`): f(x, u) = (x - u)^2, the program's record written out: two inputs of one number, a difference and its square."""
+    var ints: List[Int64] = [1, 2, 1, 1, 1, 1, 0, 2, 3, 2, 0, 1, 0, 0, 4, 2, 2, 2, 0, 0, 1, 3, 1, 1]
+    var floats = List[Float32]()
+    var params: List[Float32] = [0.0]
+    var record = UmRecord(ints^, floats^, params^, ProgramLiterals(), String("the check's program"))
+    var rounded = ProgramLiterals()
+    var plan = record.lowered(List[Int](), rounded)
+    var scenarios = List[Float32](capacity=2500)
+    for i in range(2500):  # small-loop(the check's scenarios)
+        scenarios.append(Float32((i * 7) % 2500) * Float32(0.01))
+    var kept = List[Float64]()
+    var sums = RobustSets[True](1, 1, plan, List[Float32](), scenarios, False, False)
+    sums.mass[0] = 600.0
+    sums.lined(List[Float32](), List[Float32]())
+    var solve = SearchRun[True](List[Float32](length=1, fill=Float32(0)), List[Int32](length=1, fill=Int32(0)), 8, 1, 1, 1)
+    solve.write(0, [0.0, 3.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+    sums.answer(0, solve, 0, 1)  # (a row: its kind, the point, a direction, then the value and the slope)
+    var told = solve.words(3, 2)
+    var level = Float32(0)
+    var apart = 0
+    require(sums.parted(0, [3.0], 600.0, level, apart), "the tail has no two parts")
+    for k in range(len(sums.f)):  # small-loop(a set)
+        kept.append(Float64(sums.f[k]))
+    kept.append(Float64(level))
+    kept.append(Float64(apart))
+    kept.append(Float64(sums.crossed(0, [4.0], level)))
+    var sets = RobustSets[True](1, 1, plan, List[Float32](), scenarios, True, False)
+    sets.begin([3.0], 0, 0)
+    for k in range(len(sets.f)):  # small-loop(a set)
+        kept.append(Float64(sets.f[k]))
+    kept.append(Float64(told[0]))
+    kept.append(Float64(told[1]))
+    var bytes = List[UInt8]()
+    _numbers_of(kept, bytes)
+    return bytes^
+
+
 def _answer(which: Int, part: Int) raises -> List[UInt8]:
+    if which == _ROBUST:
+        return _robust()
     if which == _STREAMED:
         return _streamed()
     if which == 22:
@@ -643,15 +691,15 @@ def _device_body(which: Int) raises:
 
 
 def _shared_body(which: Int) raises:
-    """Cases 0 to 7, and the last one as number 8 of them."""
+    """Cases 0 to 7, and `_STREAMED` as number 8 of them."""
     body(which if which < _BOTH else _STREAMED)
 
 
 def run_shared_cases() raises:
-    """Cases 0 to 7 and the last (`_STREAMED`)."""
+    """Cases 0 to 7 and `_STREAMED`."""
     check_cases_serial("device_room_batches", _BOTH + 1, _shared_body)
 
 
 def run_device_cases() raises:
-    """Cases 8 to 23."""
+    """Cases 8 to 24."""
     check_cases_serial("device_room_batches_device", _CASES - _BOTH, _device_body)
