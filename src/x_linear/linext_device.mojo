@@ -256,6 +256,7 @@ struct LxDevice(LxColumn):
     var dx: DeviceBuffer[DType.float32]
     var dy: DeviceBuffer[DType.float32]
     var dw: DeviceBuffer[DType.float32]
+    var parts: DeviceBuffer[DType.int32]  # `count_le`'s counts a chunk and their sum: one buffer for a key's 32 halvings
     var x: Int
     var y: Int
     var sw: Int
@@ -272,6 +273,7 @@ struct LxDevice(LxColumn):
         self.dx = ctx.enqueue_create_buffer[DType.float32](1)
         self.dy = ctx.enqueue_create_buffer[DType.float32](1)
         self.dw = ctx.enqueue_create_buffer[DType.float32](1)
+        self.parts = ctx.enqueue_create_buffer[DType.int32](1)
         self.ctx = ctx^  # its last use (the form x_linear/device.mojo uses)
         self.x = x
         self.y = y
@@ -434,16 +436,16 @@ struct LxDevice(LxColumn):
 
     def count_le(mut self, src: Int, count: Int, center: Float32, absdev: Bool, key: UInt32) raises -> Int:
         var chunks = max((count + LX_DCOUNT_CHUNK - 1) // LX_DCOUNT_CHUNK, 1)
-        var parts = self.ctx.enqueue_create_buffer[DType.int32](chunks + 1)
-        var pp: IP = parts.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        if len(self.parts) <= chunks:  # (every count before waited: nothing reads the shorter one)
+            self.parts = self.ctx.enqueue_create_buffer[DType.int32](chunks + 1)
+        var pp: IP = self.parts.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         self.ctx.enqueue_function[lx_count_kernel](
             self._f(), self._yp(), Int32(src), pp, Int32(count), center, Int32(Int(absdev)), key, Int32(chunks), grid_dim=_grid(chunks),
             block_dim=LX_TPB)
         self.ctx.enqueue_function[lx_count_fold_kernel](pp, Int32(chunks), grid_dim=1, block_dim=1)
         var h = List[Int32](length=1, fill=Int32(0))
-        self.ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=parts.create_sub_buffer[DType.int32](chunks, 1))
+        self.ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=self.parts.create_sub_buffer[DType.int32](chunks, 1))
         self.ctx.synchronize()
-        _ = parts^
         return Int(h[0])
 
     def ts_mean(mut self, nsub: Int, p: Int, sol: Int, med: Int) raises:
