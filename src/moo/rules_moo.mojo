@@ -6,7 +6,7 @@ vector-Jacobian product, given the node's own arguments (a constant as it was wr
   hypervolume                          moo.hypervolume_vjp, in F and in ref_point (the faces of moo/volume_cells.mojo)
   gd, gd_plus, igd, igd_plus, spread   moo.indicator_vjp, in F and, but for the spread, in pf
   scalarize                            moo.scalarize_vjp, in F, in weights and in the ideal point or the bounds epsilon
-  crowding_distance                    moo.crowding_distance_vjp, in F; the two ends of a front are infinite, and have no derivative
+  crowding_distance                    moo.crowding_distance_vjp, in F; the ends of a front are infinite, move with nothing and give nothing
 
 CARE: once per node, output and set of shapes. A call that asks no gradient pays nothing. State: none. Unsafe memory operations: none."""
 from core.native_json_value import JSON_OBJECT, JsonDoc, json_count, json_item, json_kind, json_member, json_write
@@ -61,7 +61,8 @@ def _pulled(call: RuleCall, mut r: RuleBuild, arguments: String, pull: String, s
         var at = call.array(given[k])
         if r.wants(at):
             r.give(at, r.backward.output(called, k, call.in_shapes[at].dims()))
-    r.refuse_answer(False, String("an answer is not finite, and has no derivative there"))
+    if pull != "moo.crowding_distance_vjp":  # (the ends of every front are infinite: the pull gives them nothing, and the others have theirs)
+        r.refuse_answer(False, String("an answer is not finite, and has no derivative there"))
     return True
 
 
