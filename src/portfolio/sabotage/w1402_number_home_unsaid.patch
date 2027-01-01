@@ -1,0 +1,12 @@
+diff --git a/portfolio/portfolio_fn_entry.mojo b/portfolio/portfolio_fn_entry.mojo
+--- a/portfolio/portfolio_fn_entry.mojo
++++ b/portfolio/portfolio_fn_entry.mojo
+@@ -35,7 +35,7 @@
+ CARE: once per call: the door's checks, one fill of n words for a number or an absent side (the door's `pf_fill`),
+ one table call, then the door's PACK of B info rows straight into the RESULT's fields (the door's driver loop). The
+ outputs are allocated once at their real size (the door allocates them too). State: none."""
+-from core.device_lent import LentAnswers, lent_home
++from core.device_lent import LentAnswers, words_home as lent_home  # SABOTAGE w1402-portfolio-number-home: the copy is not counted
+ from core.device_write import on_device
+ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+ from core.native_descriptor_call import native_descriptor_call, native_descriptor_report

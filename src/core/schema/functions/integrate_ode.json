@@ -36,7 +36,7 @@
       "entry": {"table": "mojolearn.optimize.search.v1", "host": "optimize/search_fn_entry.mojo optimize_search_fn_v1", "device": "optimize/search_fn_entry.mojo optimize_search_fn_v1", "addresses": 15, "ints": 104, "floats": 16, "operation": 49},
       "arrays": [
         {"name": "at", "role": "data", "device_read": ["F32", "F64"], "dtype_pack": {"int": 64}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The time, or the times, (m,)."},
-        {"name": "ts", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The times of the solver's steps, rising or falling."},
+        {"name": "ts", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The times of the solver's steps, rising or falling, read on the host."},
         {"name": "interpolants", "role": "data", "device_read": ["F32"], "dtype_pack": {"int": 66}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "solve_ivp's interpolants, a row a step."}],
       "params": ["device"],
       "outputs": [{"name": "y", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The states, (n,) for one time, (n, m) for m."}]
@@ -46,7 +46,7 @@
       "doc": "The two ends of a solution's times, t_min and t_max of SciPy's OdeSolution. ts, the times of the solver's steps, is read on the host: its two ends are numbers that the object keeps. Example: ode_solution_ends([1, 0.5, 0]) is (0, 1).",
       "signature": ["ts", "*", "device"],
       "entry": {"operation": 24}, "dims": {"s": {"int": 84}},
-      "arrays": [{"name": "ts", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[s]", "pack": {"address": 12}, "shape_text": "ValueError: Numbers of time stamps and interpolants don't match.", "doc": "The times of the solver's steps, rising or falling."}],
+      "arrays": [{"name": "ts", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[s]", "pack": {"address": 12}, "shape_text": "ValueError: Numbers of time stamps and interpolants don't match.", "doc": "The times of the solver's steps, rising or falling, read on the host."}],
       "params": ["device"],
       "outputs": [{"name": "t_min", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The smallest time."}, {"name": "t_max", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The largest."}]
     },
@@ -99,7 +99,7 @@
       "name": "ode_initial_value",
       "doc": "A state and its time as an ode holds them, what set_initial_value(y, t) sets. y is read on the host: the object keeps the state there, in float64 as SciPy's does, until integrate reads it. Example: ode_initial_value(2.0) is ([2], 0, 1).",
       "signature": ["y", "t0", "*", "device"], "entry": {"operation": 26},
-      "arrays": ["y", {"name": "t0", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "Its time, one number; None is 0."}],
+      "arrays": ["y", {"name": "t0", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "Its time, one number, read on the host; None is 0."}],
       "params": ["device"],
       "outputs": [
         {"name": "y", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The state, (n,); complex128 for a complex one."},
@@ -129,7 +129,7 @@
       "takes_estimator": true, "entry": {"operation": 28},
       "aux_counts": [{"address": 10, "count": {"int": 82}}],
       "arrays": [
-        {"name": "t1", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "The time to integrate to, one number."},
+        {"name": "t1", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "The time to integrate to, one number, read on the host."},
         "y", "t", "settings", "f_params", "jac_params", "words", "counts", "origin"],
       "params": [
         {"name": "step", "type": "truthy", "default": false, "pack": {"int": 73}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Take one step alone ('vode', 'zvode' and 'lsoda'; the others go to t1)."},

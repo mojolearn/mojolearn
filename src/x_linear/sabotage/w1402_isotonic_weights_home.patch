@@ -1,0 +1,12 @@
+diff --git a/x_linear/linear_fn_entry.mojo b/x_linear/linear_fn_entry.mojo
+--- a/x_linear/linear_fn_entry.mojo
++++ b/x_linear/linear_fn_entry.mojo
+@@ -797,7 +797,7 @@
+                     there = self.rooms.room(2 * n)
+                     var ctx = sequence_ctx()
+                     _iso_laid(ctx, there, a[unsafe_offset=0], n, y_there)
+-                    _iso_laid(ctx, there + 4 * n, a[unsafe_offset=2], n, w_there)
++                    _iso_laid(ctx, there + 4 * n, a[unsafe_offset=0], n, y_there)  # SABOTAGE w1402-isotonic-weights-home: y weighs itself
+                 self.at = self.slots.word(there, self.words, True)
+                 return
+         self.joined = List[Float32](length=self.words, fill=Float32(0))

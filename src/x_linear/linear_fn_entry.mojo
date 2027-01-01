@@ -45,10 +45,10 @@ AN ARRAY LENT ON THE DEVICE (lanes w923, w925, w928; the schema's "device_read")
 lent words (core/device_lent.mojo `LentSlots.word`), which the companion's own upload copies device to device
 (core/fold_x_device.mojo `fold_x_fill`), or the record Ridge's fit reads (core/estimator_form.mojo `FormX`). The family's context is the
 session's (x_linear/device.mojo `linear_ctx`), so nothing waits before the fit and Metal reads it there too. Read this way:
-X, the y of the paths and of check_increasing, lars_path_gram's two arrays, the isotonic functions' y; l1_min_c's labels are
-coded there (x_prep/lent_labels.mojo). lasso_path's and enet_path's answers for one target then stay there too (x_linear/
-path_lent.mojo). Every other answer is a host field: LARS' steps, a model's coefficients or one number, which the fits hand
-home as model structure. The other arrays (the weights, a starting vector, a given Gram matrix and X'y)
+X, the y of the paths and of check_increasing, lars_path_gram's two arrays, the isotonic functions' y and weights (ints 16 the
+weights' dtype word, as ridge_regression's); l1_min_c's labels are coded there (x_prep/lent_labels.mojo). lasso_path's and
+enet_path's answers for one target and the isotonic functions' then stay there too (x_linear/path_lent.mojo). Every other answer is a host field: LARS' steps, a model's coefficients or one number, which the fits hand
+home as model structure. The other arrays (a starting vector, a given Gram matrix and X'y)
 are host words: they are joined into one request there.
 
 CARE: once per public call: one construction or one fit request per fit (the class's own program, or the x_linear
@@ -63,12 +63,15 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_report
 from core.abi.abi_core import MEMBER_OP_FIT, MemberMatrix
 from core.lent_sparse import HomeSparse, sparse_values_lent
-from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_U8
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
 from core.sparse_admit import SPARSE_LAYOUT_BIT, sparse_densify, sparse_desc_read
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
 from core.fn_words import fn_given, fn_word_int
-from core.device_lent import LentAnswers, LentSlots, device_view, lent_home, words_home
-from x_linear.path_lent import path_answers_there
+from max.gpu.host import DeviceContext
+from core.device_lent import (
+    LENT_NEGATIVE, LENT_ZERO, LentAnswers, LentSlots, device_answer_end, device_view, device_words_copy, lent_home, lent_marks, words_home,
+)
+from x_linear.path_lent import path_answers_there, pools_there
 from core.device_write import on_device
 from core.member_labels import MEMBER_LABELS_ANY_NUMBER
 from x_prep.lent_labels import lent_code_counts, lent_label_codes
@@ -748,14 +751,29 @@ def _op_cd_path(lasso: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resu
 # ---------------------------------------------------------------- 5 isotonic_regression
 
 
+def _iso_laid(ctx: DeviceContext, dst: Int, src: Int, n: Int, lent: Bool) raises:
+    """`n` float32 words at `src`, on the device (`lent`) or the host's, to device `dst`, enqueued."""
+    if lent:
+        device_words_copy(ctx, dst, src, n, MEMBER_I32, False)  # (as whole words: an input, which nothing publishes)
+        return
+    var to = device_view[DType.float32](ctx, dst, n)
+    ctx.enqueue_copy(dst_buf=to, src_ptr=_F32P(unsafe_from_address=src))
+    _ = to^  # a view: the room's owner keeps the words, and the caller its array, past the fit's wait
+
+
 struct _IsoTargets(Movable):
     """The targets of one ordered isotonic fit of n >= 1 rows, as the two isotonic functions hand them over: y (address 0)
     and, where the call has them, the weights (address 2) after it. A y lent on the device (lanes w923, w928) is the
-    targets itself; with weights one device copy of y and one upload of the weights lay the two end to end there, on the
-    session's queue, which the fit follows. Host arrays: one copy each, as before. The holder names it after the run."""
+    targets itself; with weights, where one of the two lies on the device, one copy each (device to device, or an upload of
+    the one that is the host's) lays them end to end there, on the session's queue, which the fit follows. Host arrays: one
+    copy each, as before. The holder names it after the run.
+    WHERE THE FIT ANSWERS (lane w1402): of a call lent an array there, `record_word` is a slot of device words of this value's
+    or of an answer's, which the fit leaves its result in."""
     #: the fit's address word: host words, or a hand-off slot's
     var at: Int
     var words: Int
+    #: an array of the call lies on the device: so do the targets, and the answers stay there
+    var there: Bool
     var joined: List[Float32]
     var slots: LentSlots
     var rooms: LentAnswers
@@ -767,7 +785,10 @@ struct _IsoTargets(Movable):
         self.slots = LentSlots()
         self.rooms = LentAnswers(True)
         self.at = 0
-        if on_device(q[unsafe_offset=_X_DTYPE]):
+        var y_there = on_device(q[unsafe_offset=_X_DTYPE])
+        var w_there = weighted and on_device(q[unsafe_offset=_RIDGE_W_DTYPE])
+        self.there = y_there or w_there
+        if self.there:
             comptime if MEMBER_ROUTE_COLUMN_HOST:
                 raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
             else:
@@ -775,16 +796,8 @@ struct _IsoTargets(Movable):
                 if weighted:
                     there = self.rooms.room(2 * n)
                     var ctx = sequence_ctx()
-                    var whole = device_view[DType.float32](ctx, there, 2 * n)
-                    var head = whole.create_sub_buffer[DType.float32](0, n)
-                    var tail = whole.create_sub_buffer[DType.float32](n, n)
-                    var y = device_view[DType.float32](ctx, a[unsafe_offset=0], n)
-                    ctx.enqueue_copy(dst_buf=head, src_buf=y)
-                    ctx.enqueue_copy(dst_buf=tail, src_ptr=_F32P(unsafe_from_address=a[unsafe_offset=2]))
-                    _ = head^  # views of the room, which this value keeps, and of the caller's words
-                    _ = tail^
-                    _ = y^
-                    _ = whole^
+                    _iso_laid(ctx, there, a[unsafe_offset=0], n, y_there)
+                    _iso_laid(ctx, there + 4 * n, a[unsafe_offset=2], n, w_there)
                 self.at = self.slots.word(there, self.words, True)
                 return
         self.joined = List[Float32](length=self.words, fill=Float32(0))
@@ -792,6 +805,10 @@ struct _IsoTargets(Movable):
         if weighted:
             unsafe_memcpy(dest=self.joined.unsafe_ptr().unsafe_offset(n), src=_F32P(unsafe_from_address=a[unsafe_offset=2]), count=n)
         self.at = Int(self.joined.unsafe_ptr())
+
+    def record_word(mut self, address: Int, words: Int) raises -> Int:
+        """The address word of `words` device words at `address`, which the fit leaves its result in."""
+        return self.slots.word(address, words, True)
 
 
 def _op_isotonic_regression(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
@@ -811,11 +828,24 @@ def _op_isotonic_regression(a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resul
                          1 if weighted else 0, 1]
     var fp: List[Float64] = [f[unsafe_offset=0], f[unsafe_offset=1]]
     var n_out = 3 + 2 * n
-    var fitted = List[Float32](length=n_out, fill=Float32(0))
+    var kept = LentAnswers(held.there)
+    var fitted = List[Float32](length=1 if held.there else n_out, fill=Float32(0))
+    var fitted_at = Int(fitted.unsafe_ptr())
+    var answer = 0
+    if held.there:  # the fit's n values are the answer's own words (x_linear/device.mojo `_iso_fit_grid`)
+        answer = kept.make(String("y_"), MEMBER_F32, [n], 4 * n, 0)
+        fitted_at = held.record_word(answer, n)
     # x is the targets' own words (read by the finite check only: the ordered fit takes no x), one column
     var request = XlFitRequest(_companion(a), ALGO_ISOTONIC, held.at, n, n, 1, held.at, held.words, ip^, fp^, n_out,
-                               6 * n, 3 * n, Int(fitted.unsafe_ptr()))
+                               6 * n, 3 * n, fitted_at)
     xl_fit_run(request)
+    if held.there:
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            device_answer_end(sequence_ctx(), answer, n, MEMBER_F32)
+        kept.give_into(fields)
+        _ = held^
+        _ = len(fitted)
+        return
     _ = held^  # its words were the fit's targets
     fields.append(_f32_field(String("y_"), _F32P(unsafe_from_address=Int(fitted.unsafe_ptr())), 1, n, 0))
     _ = len(fitted)
@@ -838,12 +868,18 @@ def _op_scipy_isotonic(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArra
     var weighted = a[unsafe_offset=2] != 0
     if weighted:
         # (the weights' length is the row's dims check, in SciPy's words: core/schema/functions/optimize.json)
-        var w = _F32P(unsafe_from_address=a[unsafe_offset=2])
         var bad = False
-        for j in range(n):  # admission: the weights' sign check, SciPy's np.any(w <= 0), once per call
-            if w[unsafe_offset=j] <= Float32(0):
-                bad = True
-                break
+        if on_device(q[unsafe_offset=_RIDGE_W_DTYPE]):
+            comptime if not MEMBER_ROUTE_COLUMN_HOST:  # (the same check where they lie, by two launches and their marks)
+                var ctx = sequence_ctx()
+                bad = (lent_marks(ctx, a[unsafe_offset=2], n) & LENT_NEGATIVE) != 0
+                bad = bad or (lent_marks[DType.uint32, True](ctx, a[unsafe_offset=2], n) & LENT_ZERO) != 0
+        else:
+            var w = _F32P(unsafe_from_address=a[unsafe_offset=2])
+            for j in range(n):  # admission: the weights' sign check, SciPy's np.any(w <= 0), once per call
+                if w[unsafe_offset=j] <= Float32(0):
+                    bad = True
+                    break
         if bad:
             raise Error("ValueError: Weights w must be strictly positive.")
     if n == 0:
@@ -864,10 +900,20 @@ def _op_scipy_isotonic(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArra
     var ip: List[Int] = [increasing, 0, 0, weighted_word, ISO_ORDERED_POOLS]
     var fp: List[Float64] = [0.0, 0.0]
     var n_out = 4 + 3 * n
-    var fitted = List[Float32](length=n_out, fill=Float32(0))
+    var fitted = List[Float32](length=1 if held.there else n_out, fill=Float32(0))
+    var record = 0
+    var fitted_at = Int(fitted.unsafe_ptr())
+    if held.there:  # the record stays there, and the answers are made of it
+        record = held.rooms.room(n_out)
+        fitted_at = held.record_word(record, n_out)
     var request = XlFitRequest(_companion(a), ALGO_ISOTONIC, held.at, n, n, 1, held.at, held.words, ip^, fp^, n_out,
-                               6 * n, 3 * n, Int(fitted.unsafe_ptr()))
+                               6 * n, 3 * n, fitted_at)
     xl_fit_run(request)
+    if held.there:
+        pools_there(record, n, fields)
+        _ = held^  # (the record's owner)
+        _ = len(fitted)
+        return
     var xs = Int(fitted.unsafe_ptr())
     _ = held^  # its words were the fit's targets
     # the pools as the fit listed them: B of them at 3 n, their weights at n, their first rows at 2 n

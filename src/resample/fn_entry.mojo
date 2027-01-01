@@ -109,7 +109,8 @@ from parallel.parallel_classical_plan import pc_devices_admit
 # counts and the statistic names / sample counts
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 from core.host_finite_scan import host_all_finite_f32
-from resample.draw_cells import DRAWN_STRATIFIED, DRAWN_WEIGHTED
+from core.lent_wide import LentWide
+from resample.draw_cells import DRAWN_LENT, DRAWN_STRATIFIED, DRAWN_WEIGHTED
 from resample.lent_words import LR_COPY, LR_FILL, LR_LAY, LR_PAIR, LR_REPEAT, LR_TURN, LR_UP, RS_OP_LENT_ROWS
 from resample.stratify_codes import stratify_codes
 from resample.resample_statistics import (
@@ -201,6 +202,7 @@ comptime _I_STRATIFY = 12
 comptime _I_STRATIFY_COLS = 4
 comptime _I_STRATIFY_DTYPE = 5
 comptime _I_WEIGHTS = 13
+comptime _I_WEIGHTS_DTYPE = 7  # lane w1402: sample_weight's dtype word (on the device: read there, a float32 one widened there)
 
 comptime WP = MutPointer[Int, MutUntrackedOrigin]
 comptime FP = MutPointer[Float64, MutUntrackedOrigin]
@@ -1389,6 +1391,7 @@ def _resample(a: WP, q: WP) raises -> Int:
     var rule = 0
     var mode = replace
     var classes = 0
+    var wide = LentWide(Int(a), RS_FN_ADDRESSES, Int(q), RS_FN_INTS)
     if a[unsafe_offset=_A_SAMPLE_WEIGHT] != 0:
         if replace == 0:
             raise Error("NotImplementedError: Resampling with sample_weight is only implemented for replace=True.")
@@ -1397,8 +1400,11 @@ def _resample(a: WP, q: WP) raises -> Int:
         if q[unsafe_offset=_I_WEIGHTS] != n:
             raise Error("ValueError: sample_weight.shape == (" + String(q[unsafe_offset=_I_WEIGHTS]) + ",), expected ("
                         + String(n) + ",)!")
-        rule = a[unsafe_offset=_A_SAMPLE_WEIGHT]
         mode = DRAWN_WEIGHTED
+        if on_device(q[unsafe_offset=_I_WEIGHTS_DTYPE]):
+            wide.array(_A_SAMPLE_WEIGHT, _I_WEIGHTS_DTYPE, n)
+            mode |= DRAWN_LENT
+        rule = WP(unsafe_from_address=wide.aa)[unsafe_offset=_A_SAMPLE_WEIGHT]
     elif a[unsafe_offset=_A_STRATIFY] != 0:
         if q[unsafe_offset=_I_STRATIFY] != n:
             raise Error("ValueError: Found input variables with inconsistent numbers of samples: [" + String(n) + ", "
@@ -1465,6 +1471,7 @@ def _resample(a: WP, q: WP) raises -> Int:
         addresses[0] = Int(idx.unsafe_ptr())
     _ = _table(a, _OP_RESAMPLE_ROWS if rule == 0 else _OP_DRAWN_ROWS, addresses, ints, List[Float64]())
     _ = len(codes)  # read through `rule` above
+    wide.keep()
     lent.keep()
     _ = len(blocks)
     if fallback:

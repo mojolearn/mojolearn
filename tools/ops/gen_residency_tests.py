@@ -20,7 +20,8 @@ WHAT IS WRITTEN
 A TEST states what the session counts (Session.function_report: uploads and downloads, where the bytes move):
   identity.residency.<path>            (a) the call on the case's own arrays as tensors, (b) the same call again, (d) the second time on
                                        tensors that an operation of the session made, its answer read by an operation of the session: every
-                                       row 0 and 0, the whole report stated. A call that changes its object is made on a new one
+                                       row 0 and 0, the whole report stated (but one upload where the docs say that the answer is "formed on
+                                       the host"). A call that changes its object is made on a new one
   identity.residency.backward.<path>   (c) where its rule names an argument that the case gives: the call recorded, the backward of the
                                        answer's sum, then two reports. The first states the call's row. The second is the WHOLE session's
                                        count (the field "total"): every function run since it was made, those that the rule's own programs
@@ -40,7 +41,8 @@ LIBRARY ONLY: on the CPU's every count is 0 by construction, and what the run de
 WHERE THE CALLS COME FROM: the lane "defaults" of src/capi/tests/conformance.d (tools/ops/conformance_cases.py `default_records`), a case
 an operation at its default settings, on a handful of numbers. An operation whose case needs an object before it, a program or a setting that
 no default gives, takes its call from a RECIPE (tools/ops/residency_recipes.py): that same lane's cases of its class, else the shortest
-hand-written verify test that makes the call. A float64 array becomes a tensor's float32, a whole number's int32 where the function reads
+hand-written verify test that makes the call; an array there that an earlier function answered is that function's node, whose answer is read in
+the width it has (bits, codes, float64 records: no tensor of a test holds them). A float64 array becomes a tensor's float32, a whole number's int32 where the function reads
 that. The arrays a function reads where they lie are its schema's "device_read"; the numbers, its params' "device_value". A call that is then
 lent nothing gives as tensors the arrays whose default is a number (a law's loc and scale); one lent nothing still is tested where its schema
 says that what it makes of numbers stays on the device ("device_answers").
@@ -149,10 +151,13 @@ class Library:
         self.hand = sorted(p for p in (self.repo / LANES).glob("*.json") if not p.name.startswith(GENERATED))
         #: {a path: the arguments a verify test reads a gradient of}; the paths whose copies one counts, without one
         self.gradients, self.counted = {}, set()
+        #: the paths of which a verify test counts a copy, and those LISTED for one (`found`): their answers begin no chain of zero copies
+        self.brings = set()
         for gradients, moved, *_ in fork_map.fork_map(gen_catalog.lanes_read, self.hand):
             for path, argument in gradients:
                 self.gradients.setdefault(path, set()).add(argument)
             self.counted.update(path for path, up, down, _ in moved if not up and not down)
+            self.brings.update(path for path, up, down, _ in moved if up or down)
         #: {a function, or (a class, its method, how many calls): its plain case}, {a class: every case whose last call is a method of it}
         self.records, self.members = {}, {}
         for r in default_cases(CC.read_cases_text(self.repo / CC.INDEX_REL)):
@@ -201,6 +206,9 @@ class Library:
 def case_values(lib, path):
     """(the arrays, the values as JSON) of function `path`'s default-settings case."""
     record = lib.records.get(path)
+    # (the record that another function answers, a model or a law, is no array of numbers that a case can make up: the library refuses it)
+    if " made first" in str(((lib.schema.get(path) or {}).get("conformance") or {}).get("verify_none") or ""):
+        raise Untested("no case", "its schema says that what it takes is made first")
     if record is None or not plain(record):
         raise Untested("no case", "the case file has no plain case of it")
     case, values = record["calls"][0], {}
@@ -232,7 +240,7 @@ def function_call(lib, path):
     if not call.tensors:
         lend_defaults(call, row)
     function_answer(lib, call, f)
-    if not call.tensors and (call.reader is None or "device_answers" not in row):
+    if not call.tensors and (call.reader is None or call.up or "device_answers" not in row):
         raise Untested("value", "it is lent no array%s" % ("" if call.reader is None else ", and its schema does not say that what it makes of "
                                                            "numbers stays on the device (device_answers)"))
     return call
@@ -361,6 +369,7 @@ class Text:
         """`chain`: one whose programs are made first, answering through a function of the library with `library`; `slug`: the word that sets
         this test's scratch files apart."""
         self.calls, self.rows, self.count, self.slug = recipes.setup_calls(chain, slug) if chain else [], [], 0, slug
+        self.picked = {}  # {(a node of the chain, the number of an answer after its first): its name}
         if library:
             self.calls = recipes.through_the_library(self.calls)
 
@@ -400,10 +409,18 @@ class Text:
         self.rows.append({"function": path, "uploads": up, "downloads": down})
         return name
 
-    def link(self, call, tensors, answers, answered=False):
-        """A node of a chain on the tensors `tensors`; `answers`: what the chain's nodes answered so far."""
+    def link(self, call, tensors, answers, answered=False, up=0):
+        """A node of a chain on the tensors `tensors`; `answers`: what the chain's nodes answered so far, first answers alone (the others:
+        `picked`)."""
         arguments, nodes = call.numbered()
-        return self.node(call.path, arguments, tensors + [answers[j] for j in nodes], answered)
+        return self.node(call.path, arguments, tensors + [self.picked[j] if isinstance(j, tuple) else answers[j] for j in nodes], answered, up=up)
+
+    def pick(self, which, asked):
+        """Names for the answers of the chain's node `which`, the last call, that later nodes ask for beside its first (`asked`)."""
+        for j in asked:
+            if j[0] == which:
+                self.picked[j] = self.name("a")
+                self.calls[-1]["also"][self.picked[j]] = "field:outputs#%d" % j[1]
 
     def read(self, reader, name):
         if reader == "scale":
@@ -453,6 +470,10 @@ SOURCE = ("By definition: an array that a function reads where it lies is lent, 
           "(src/core/device_lent.mojo). Fault arm %s on a GPU library: the first array of each call comes home, downloads 1 for 0.")
 #: what is said of the arrays of a zero-copy test that its function's docs give to the host
 STATED_NOTE = " Numbers of the call and no tensors, for the docs say that the host reads them: %s."
+#: of a zero-copy test one of whose functions forms its answer in host memory, in the place of "No array crosses."
+HOST_ANSWER_NOTE = ("No array crosses but the answer of %s, which is formed in host memory, as its doc says: one upload, when an operation reads the "
+                    "second one. The report is in no digest, since a CPU library copies nothing.")
+HOST_ANSWER_SOURCE = "An answer in host memory goes up once, when an operation reads it (src/autograd/ops_api.mojo `function_records`). "
 COUNTED_NOTE = ("%s at its default-settings case, called twice, and what crosses between host and device on a GPU library. %s The report is in no "
                 "digest, since a CPU library copies nothing. A tensor of the test is read back, which the tamper moves.")
 COUNTED_SOURCE = ("By definition: a tensor that a function reads on the host comes home once a call (src/autograd/ops_api.mojo `_function_lend`), and "
@@ -486,6 +507,25 @@ def stated_note(calls):
     return STATED_NOTE % "; ".join(said) if said else ""
 
 
+def by_column(out, rows):
+    """Test `out`, whose report `rows` has a copy, told apart by the column: a CPU library copies nothing. The report is then in no digest."""
+    none = json.dumps([dict(row, uploads=0, downloads=0) for row in rows], indent=2)
+    out["expect"] = [{"name": "report", "column": "cpu", "text": none}, dict(out["expect"][0], column="gpu")]
+    out["skip_fields"] = ["report"]
+    return out
+
+
+def host_answers(out, calls, rows):
+    """Zero-copy test `out` as it is where a call of `calls` answers in host memory (`Call.up`): its one upload in the note, the source and
+    the expectation; `out` itself where none does."""
+    up = ", ".join(c.path for c in calls if c.up)
+    if not up:
+        return out
+    out["note"] = out["note"].replace("No array crosses.", HOST_ANSWER_NOTE % up)
+    out["expect_source"] = HOST_ANSWER_SOURCE + out["expect_source"]
+    return by_column(out, rows)
+
+
 def forward_lane(name, calls, arm):
     """The test of the functions of `calls`, each called twice."""
     t = Text()
@@ -493,11 +533,13 @@ def forward_lane(name, calls, arm):
         given = [t.tensor(x) for x in call.tensors]
         t.node(call.path, call.arguments, given)
         made = [t.again(n) if x.dtype == "F32" else n for x, n in zip(call.tensors, given)]
-        answer = t.node(call.path, call.arguments, made, answered=call.reader is not None)
+        answer = t.node(call.path, call.arguments, made, answered=call.reader is not None, up=int(call.up))
         t.read(call.reader, answer)
     t.calls.append(FIELDS)
     t.tampered([])
-    return lane("identity.residency." + name, NOTE % ", ".join(c.path for c in calls) + stated_note(calls), t, False, SOURCE % arm, False)
+    note = NOTE if any(c.reader for c in calls) else NOTE.replace(" and with its answer read by one", "")
+    return host_answers(lane("identity.residency." + name, note % ", ".join(c.path for c in calls) + stated_note(calls), t, False, SOURCE % arm,
+                             False), calls, t.rows)
 
 
 def moved_said(call):
@@ -516,12 +558,7 @@ def counted_lane(name, call):
     t.read(call.reader, t.node(call.path, call.arguments, made, answered=call.up, up=int(call.up), down=call.down))
     t.calls.append(FIELDS)
     t.tampered([])
-    out = lane(COUNTED + name, COUNTED_NOTE % (call.path, moved_said(call)), t, False, COUNTED_SOURCE, False)
-    # (a CPU library copies nothing: the report is told apart by the column, and is in no digest)
-    none = json.dumps([dict(row, uploads=0, downloads=0) for row in t.rows], indent=2)
-    out["expect"] = [{"name": "report", "column": "cpu", "text": none}, dict(out["expect"][0], column="gpu")]
-    out["skip_fields"] = ["report"]
-    return out
+    return by_column(lane(COUNTED + name, COUNTED_NOTE % (call.path, moved_said(call)), t, False, COUNTED_SOURCE, False), t.rows)
 
 
 def backward_of(t, answers):
@@ -579,9 +616,10 @@ def fitted_lane(name, x, arm, back=False):
 
 def linked(t, chain, given, reader=None):
     """The nodes of `chain` on the tensors `given` (a list a node); what they answered, the last one where `reader` reads it."""
-    answers = []
+    answers, asked = [], sorted({j for call in chain.nodes for j in call.numbered()[1] if isinstance(j, tuple)})
     for k, call in enumerate(chain.nodes):
         answers.append(t.link(call, given[k], answers, k + 1 < len(chain.nodes) or reader is not None))
+        t.pick(k, asked)
     return answers
 
 
@@ -603,7 +641,7 @@ def chain_lane(name, chain, arm, back=False, library=False):
     def again(k):
         return [t.again(n) if x.dtype == "F32" else n for x, n in zip(chain.nodes[k].tensors, given[k])]
     if same:
-        answer = t.link(last, again(-1), answers, last.reader is not None)
+        answer = t.link(last, again(-1), answers, last.reader is not None, int(last.up))
     else:
         answer = linked(t, chain, [again(k) for k in range(len(chain.nodes))], last.reader)[-1]
     t.read(last.reader, answer)
@@ -612,7 +650,7 @@ def chain_lane(name, chain, arm, back=False, library=False):
     note = CHAIN_NOTE % (said, chain.source, "" if same else "on a new object and ") + stated_note(chain.nodes)
     if library:
         note += LIBRARY_NOTE % recipes.THROUGH[0]
-    return lane((LIBRARY if library else "identity.residency.") + name, note, t, False, SOURCE % arm, False)
+    return host_answers(lane((LIBRARY if library else "identity.residency.") + name, note, t, False, SOURCE % arm, False), [last], t.rows)
 
 
 def training_lane(name, chain, optimizer, arm):
@@ -686,6 +724,7 @@ def found(lib, operations, listed):
             return make(lib, given)
         except Untested as why:
             return why
+    lib.brings |= {path for path, form in listed if form == "all"}
     out = fork_map.fork_map(first, operations)
 
     def name(operation):

@@ -976,10 +976,15 @@ def _merged_zeros[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int
     var dtypes: List[Int] = [FN_F64, FN_I64, FN_I64, FN_I64]
     var r = FnResult(names^, dtypes^)
     var shape = List[Int](length=1, fill=nt)
-    var first = r.alloc(0, shape)
+    var keeps = False  # the four results stay on the device, of a caller that keeps them there
+    comptime if DEVICE:
+        keeps = q[unsafe_offset=_I_KEEPS] != 0 and nt > 0
+    var first = 0
     var rest = List[Int]()
-    for k in range(1, 4):  # driver-loop: over the function's results
-        rest.append(r.alloc(k, shape))
+    if not keeps:
+        first = r.alloc(0, shape)
+        for k in range(1, 4):  # driver-loop: over the function's results
+            rest.append(r.alloc(k, shape))
     if nt == 0:
         return r.mint()
     # the zeros put below X number about X^2 / 4
@@ -1035,6 +1040,20 @@ def _merged_zeros[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int
     words.append(count_m^)
     words.append(count_t^)
     var merge = _over_lists(op, SX_ZEROS_MERGE, words, nt)
+    comptime if DEVICE:
+        if keeps:
+            var made = LentAnswers(True)
+            first = made.alloc(8 * nt)
+            for _ in range(1, 4):  # driver-loop: over the function's results
+                rest.append(made.alloc(8 * nt))
+            # (the whole numbers' words pass the publishing pass as they are: none has a NaN's bits)
+            _run[True](merge, first, rest, FN_F64 | DEVICE_ARRAY_BIT)
+            _ = len(operands)  # read through their addresses by the two runs
+            _ = len(words)
+            var fields = List[ResultArray]()
+            for k in range(4):  # driver-loop: over the function's results
+                fields.append(made.field(k, r.names[k].copy(), r.dtypes[k], shape))
+            return result_mint(-1, fields^)
     _run[DEVICE](merge, first, rest, 0)
     _ = len(operands)  # read through their addresses by the two runs
     _ = len(words)
@@ -1084,10 +1103,11 @@ def special_elem_complex_call[DEVICE: Bool](kernel: Int, a: List[Int], q: List[I
     return handle
 
 
-def _answer_there(call: _Call, names: List[String]) raises -> Int:
+def _answer_there(call: _Call, names: List[String], mu: Bool) raises -> Int:
     """The RESULT of a call one of whose operands lies on the device (core/device_lent.mojo LentAnswers): each result made
     there, in the place the kernel gives it (`SpecialCall.widths`: of the harmonics the gradient (.., 2) and the Hessian
-    (.., 2, 2) too), the fields of a host call in their order. A GPU column's code."""
+    (.., 2, 2) too), the fields of a host call in their order. `mu`: a Gauss rule's, which the admission formed, is the last one, a
+    host number. A GPU column's code."""
     var made = LentAnswers(True)
     var places = List[Int](length=SPECIAL_PLACES, fill=0)
     for p in range(SPECIAL_PLACES):  # driver-loop: over the results' places, four
@@ -1104,6 +1124,11 @@ def _answer_there(call: _Call, names: List[String]) raises -> Int:
                 shape.append(2)
             var k = len(fields)
             fields.append(made.field(k, names[k].copy(), call.dtype, shape))
+    if mu:
+        var total = FnResult(List[String](), List[Int]())
+        var which = total.named(names[2].copy(), FN_F64)
+        TailsP(unsafe_from_address=total.alloc(which, List[Int]()))[unsafe_offset=0] = dcanon(call.mass)
+        fields.append(total.fields.pop())
     return result_mint(-1, fields^)
 
 
@@ -1132,10 +1157,8 @@ def _call_entry[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
         return 0
     var names = _fields(op, call.kernel)
     comptime if DEVICE:
-        # (a rule with mu answers the host: mu is a number of the admission)
-        if call.count > 0 and (call.lent != 0 or (q[unsafe_offset=_I_KEEPS] != 0 and sx_is_indexed(call.kernel)
-                                                  and not (sx_is_rule(call.kernel) and q[unsafe_offset=_I_FLAG] != 0))):
-            return _answer_there(call, names)
+        if call.count > 0 and (call.lent != 0 or (q[unsafe_offset=_I_KEEPS] != 0 and sx_is_indexed(call.kernel))):
+            return _answer_there(call, names, sx_is_rule(call.kernel) and q[unsafe_offset=_I_FLAG] != 0)
     var dtypes = List[Int](length=len(names), fill=call.dtype)
     var r = FnResult(names^, dtypes^)
     var first = r.alloc(0, call.shape)

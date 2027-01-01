@@ -26,7 +26,7 @@
       "entry": {"operation": 0},
       "dims": {"nn": {"int": 56}, "nb": {"int": 57}, "dn": {"int": 58}, "db": {"int": 59}, "gn": {"int": 60}, "gb": {"int": 61}},
       "arrays": [
-        {"name": "bounds", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "A row for each variable, (D, 2), (D, 3) or (D, 4): the numbers of its distribution."},
+        {"name": "bounds", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "A row for each variable, (D, 2), (D, 3) or (D, 4): the numbers of its distribution, read on the host."},
         {"name": "names", "role": "labels", "dtypes": ["text"], "shape": "[nn,nb]", "optional": true, "pack": {"address": 4}, "doc": "A name for each variable; None: 'x1', 'x2', .."},
         {"name": "dists", "role": "labels", "dtypes": ["text"], "shape": "[dn,db]", "optional": true, "pack": {"address": 5}, "doc": "A distribution for each variable: 'unif', 'logunif', 'triang', 'norm', 'truncnorm' or 'lognorm'; None: all uniform."},
         {"name": "groups", "role": "labels", "dtypes": ["text"], "shape": "[gn,gb]", "optional": true, "pack": {"address": 6}, "doc": "The name of each variable's group; None: each variable by itself."}

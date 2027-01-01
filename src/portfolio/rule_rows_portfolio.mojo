@@ -4,7 +4,7 @@
 `rule_rows_portfolio(operation, ask, made)`, the answers of the derivative rules of portfolio (portfolio/rules_portfolio.mojo,
 21750; portfolio/rules_cvar.mojo, 21790), as autograd/rule_family.mojo asks a family for them.
 
-WHICH UNIT COMPILES IT: `optimize`, the one that holds the tables mojolearn.portfolio.functions.v1
+WHICH UNIT COMPILES IT: `optimize`, the one that holds the tables mojolearn.portfolio.functions.v2
 (optimize/function_rows_optimize.mojo) and mojolearn.portfolio.cvar.v1 (portfolio/function_rows_new_finance.mojo); the single library calls it from autograd/rule_rows.mojo.
 
 CARE: as the door's note says of each operation. State: none. Unsafe memory operations: none."""

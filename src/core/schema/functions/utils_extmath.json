@@ -149,7 +149,7 @@
     },
     {
       "name": "fast_logdet",
-      "doc": "The natural logarithm of the determinant of a square matrix, -inf where the determinant is not positive, as sklearn.utils.extmath.fast_logdet: linalg.slogdet's logarithm where its sign is 1. float32. Example: fast_logdet([[5, 1], [2, 8]]) is log(38) = 3.6375862.",
+      "doc": "The natural logarithm of the determinant of a square matrix, -inf where the determinant is not positive, as sklearn.utils.extmath.fast_logdet: linalg.slogdet's logarithm where its sign is 1. float32. The factorization runs where the matrix lies; the logarithm is formed on the host from the numbers of the diagonal. Example: fast_logdet([[5, 1], [2, 8]]) is log(38) = 3.6375862.",
       "signature": ["A", "*", "device"],
       "entry": {"table": "mojolearn.decomposition.functions.v1", "operation": 12, "host": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "device": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 51, "floats": 2},
       "dims": {"n": null},
