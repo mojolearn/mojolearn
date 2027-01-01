@@ -200,8 +200,9 @@ def function_find(name: String) raises -> Int:
     var found = function_schema_find(name)
     if found >= 0:
         return found
-    raise Error("ValueError: mojolearn core: no function named '" + name + "' (mojolearn_function_name lists "
-        + String(FUNCTION_SCHEMA_COUNT) + ")")
+    # (lane w1435: the text names no count. A refusal that said how many functions the table holds changed with every
+    # function added anywhere, so no test that is refused here could keep its verdict across one: tools/ops/front_names.py)
+    raise Error("ValueError: mojolearn core: no function named '" + name + "' (mojolearn_function_name lists the names)")
 
 
 def _plan_build(id: Int) raises -> FunctionPlan:
