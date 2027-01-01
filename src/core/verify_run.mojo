@@ -260,7 +260,7 @@ from core.member_schema_types import SCHEMA_ARRAY_INOUT, SCHEMA_VALUE_FLOAT
 from core.verify_scratch import verify_scratch_dir
 from core.native_json_value import (  # wave3: `_keep_picks` json:, the digest's blanked tensor ids
     JsonDoc, json_parse, json_member, json_number_int, json_kind, json_put, json_add_null, json_write, JSON_NUMBER,
-    JSON_OBJECT,
+    JSON_OBJECT, JSON_ARRAY, json_count, json_item,
 )
 from std.os import mkdir
 from std.os.path import isdir
@@ -2941,10 +2941,14 @@ def _keep_picks(lane: VerifyLane, c: Int, done: _CallDone, mut outs: List[Int]) 
             # nothing); verify must be able to fail
             var field = String("")
             var member = String("")
-            _json_pick_parts(lane, c, picks[p], field, member)
+            # lane w1415: "json:<field>:<key>#<i>" the i-th number of the list <key> (Program.describe's "params")
+            var item = _json_pick_parts(lane, c, picks[p], field, member)
             var doc = JsonDoc()
             var root = _json_pick_root(lane, c, done.kept, field, doc)
             var node = json_member(doc, root, member)
+            if item >= 0:
+                node = json_item(doc, node, item) if (node >= 0 and json_kind(doc, node) == JSON_ARRAY
+                                                     and item < json_count(doc, node)) else -1
             if node < 0 or json_kind(doc, node) != JSON_NUMBER:
                 raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " keeps '" + picks[p]
                     + "': its JSON object in field " + field + " has no number member " + member)
@@ -2954,9 +2958,10 @@ def _keep_picks(lane: VerifyLane, c: Int, done: _CallDone, mut outs: List[Int]) 
                 + "': a pick is made:<k>, field:<name> or json:<field>:<key>")
 
 
-def _json_pick_parts(lane: VerifyLane, c: Int, pick: String, mut field: String, mut member: String) raises:
+def _json_pick_parts(lane: VerifyLane, c: Int, pick: String, mut field: String, mut member: String) raises -> Int:
     """wave3 audit: "json:<field>:<key>" split at its first colon after the prefix; an empty field or key is refused
-    in words (tools/ops/gen_verify_table.py refuses it first). Once per pick."""
+    in words (tools/ops/gen_verify_table.py refuses it first). Answers the place <i> of "json:<field>:<key>#<i>" (lane
+    w1415), -1 without one. Once per pick."""
     var spec = String(pick[byte=5:])
     var colon = spec.find(":")
     if colon <= 0 or colon + 1 >= spec.byte_length():
@@ -2964,6 +2969,13 @@ def _json_pick_parts(lane: VerifyLane, c: Int, pick: String, mut field: String, 
             + "': a json pick is json:<field>:<key>")
     field = String(spec[byte=0:colon])
     member = String(spec[byte = colon + 1 :])
+    var hash_at = member.rfind("#")
+    if hash_at <= 0:
+        return -1
+    var item = Int(atol(String(member[byte = hash_at + 1 :])))
+    var bare = String(member[byte=0:hash_at])
+    member = bare^
+    return item
 
 
 def _json_pick_root(lane: VerifyLane, c: Int, kept: List[ResultArray], field: String, mut doc: JsonDoc) raises -> Int:
@@ -2999,7 +3011,7 @@ def _json_ids_blanked(lane: VerifyLane, c: Int, kept: List[ResultArray]) raises 
             continue
         var field = String("")
         var member = String("")
-        _json_pick_parts(lane, c, picks[p], field, member)
+        _ = _json_pick_parts(lane, c, picks[p], field, member)
         for f in range(len(out)):  # small-loop(the call's RESULT fields: a handful)
             if out[f].name != field or out[f].dtype != RESULT_DTYPE_TEXT:
                 continue

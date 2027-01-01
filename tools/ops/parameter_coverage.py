@@ -293,6 +293,8 @@ def given_of(call):
         name = item.get("key", item.get("name")) if isinstance(item, dict) else None
         if isinstance(name, str) and not item.get("absent"):
             out[name] = GIVEN
+        if isinstance(item, dict) and item.get("device") == "stream":
+            out["stream"] = GIVEN  # (lane w1415: the handle of the stream that writes the array, which the runner hands to the run)
     out.update(construct_of(call.get("keywords")))
     return out
 

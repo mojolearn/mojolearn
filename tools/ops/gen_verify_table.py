@@ -2657,11 +2657,11 @@ def check_program_device(call, where):
     if not lends_program_device([call]):
         return
     outputs = words[words.index("output"):] if "output" in words else []
-    if (call.get("method") != "run" or any(w not in PROGRAM_DEVICE for w in words) or words[0] == "output"
+    if (call.get("method") not in ("run", "run_torch") or any(w not in PROGRAM_DEVICE for w in words) or words[0] == "output"
             or set(outputs) - {"output"} or words.count("stream") > 1 or call.get("inout") or call.get("named_arrays")
             or ("stream" in words and "stream" in {v.get("key") for v in call.get("values", [])} | set(
                 call.get("keywords") or {}))):
-        raise TableError("%s: a Program's run on device arrays is a \"run\" whose arrays all say \"device\": its inputs "
+        raise TableError("%s: a Program's run on device arrays is a \"run\" (or \"run_torch\") whose arrays all say \"device\": its inputs "
                          "(\"input\", \"kernel\", or one \"stream\", whose handle the runner gives), then its outputs "
                          "(\"output\"); no \"inout\", no \"named_arrays\"" % where)
 
@@ -4692,13 +4692,14 @@ def index_data(conformance, lanes, est, rows, units, cover, fixture_codes, layou
 
 
 #: lane trees-multi2: the TREE node kinds of core/member_param_tree.mojo a "tree" case value uses
-_TREE_INT, _TREE_FLOAT, _TREE_BOOL, _TREE_TEXT, _TREE_NONE, _TREE_LIST, _TREE_DICT = 0, 1, 2, 3, 4, 20, 22
+_TREE_INT, _TREE_FLOAT, _TREE_BOOL, _TREE_TEXT, _TREE_NONE, _TREE_LIST, _TREE_DICT, _TREE_ARRAY = 0, 1, 2, 3, 4, 20, 22, 23
 
 
 def tree_value_nodes(v, where):
     """A JSON list of dicts (or a nested scalar) as TREE nodes pre-order: (exact words, numbers, texts). Lane
     trees-multi2: a multi-output classifier's class_weight [{label: weight, ...}, ...] (labels int or str). Lane w509b:
-    ColumnTransformer's transformers [[name, 'passthrough', [column, ...]], ...], each list a TREE_LIST node."""
+    ColumnTransformer's transformers [[name, 'passthrough', [column, ...]], ...], each list a TREE_LIST node. Lane w1415:
+    {"@place": k} is array k of the call's own block (TREE_ARRAY: Session.function's `arrays`)."""
     exact, numbers, texts = [], [], []
 
     def node(kind, children=0, word=0, number=0.0, text=""):
@@ -4721,6 +4722,8 @@ def tree_value_nodes(v, where):
             node(_TREE_LIST, children=len(x))
             for item in x:
                 walk(item)
+        elif isinstance(x, dict) and set(x) == {"@place"}:
+            node(_TREE_ARRAY, word=x["@place"])
         elif isinstance(x, dict):
             node(_TREE_DICT, children=len(x))
             for key, value in x.items():

@@ -2768,15 +2768,19 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         # weight (one per CLASS), size_average, ignore_index=-100, reduce, reduction, label_smoothing), then
         # Mojolearn's keyword-only probabilities (8) and position_weight (9, one value per position)
         var is_ce = op == _SOP_CROSS_ENTROPY
-        if is_ce and not a.nil(3):
-            raise Error("TypeError: cross_entropy: size_average= is not supported: PyTorch deprecated it in "
-                        + "favor of `reduction`; give reduction")
-        if is_ce and not a.nil(5):
-            raise Error("TypeError: cross_entropy: reduce= is not supported: PyTorch deprecated it in favor of "
-                        + "`reduction`; give reduction")
         # lane w642 (N4): huber_loss takes torch's order (input, target, reduction, delta, weight): reduction at 2 as
         # the other losses, delta 3, weight 4
         var reduction = a.word(6 if is_ce else 2)
+        if is_ce and not (a.nil(3) and a.nil(5)):
+            # lane w1415: torch's deprecated size_average (3) and reduce (5), read as torch reads them (None is True) and
+            # as the loss classes do (autograd/sequential_loss_spec.mojo): once per call, two kinds read where they are left out
+            if reduction != "mean":
+                raise Error("ValueError: cross_entropy: give reduction or PyTorch's deprecated size_average / reduce, "
+                            + "not both")
+            if not (a.nil(5) or a.truthy(5)):
+                reduction = String("none")
+            elif not (a.nil(3) or a.truthy(3)):
+                reduction = String("sum")
         if reduction != "mean" and reduction != "sum" and reduction != "none":
             raise Error("ValueError: reduction must be 'mean', 'sum' or 'none'")
         # 'none' (losses.REDUCTION_NONE, 3): the per-element (cross_entropy: per-position) losses themselves
