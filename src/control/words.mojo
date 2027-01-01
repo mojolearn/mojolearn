@@ -65,7 +65,11 @@ comptime CW_PRICE = 50       # B: the gradient given in the plan's cost
 comptime CW_PUSH = 51        # B x T x m: the adjoint's rest in a held control's row, the gradient in the bound that holds it
 comptime CW_LOBAR = 52       # the gradients in the numbers of u_lower and of u_upper
 comptime CW_HIBAR = 53
-comptime CI_WORDS = 54
+# ---- of a call by multiple shooting alone (-1 where the call has none of it)
+comptime CW_GAP = 54         # B x T x n: what the plant makes of a stage less the state the plan has behind it
+comptime CW_TOLL = 55        # B x 2: the sum of the gaps' sizes, and what one counts beside the cost
+comptime CI_GIVEN = 56       # 1: the states to start from were given (x_init); 0: the first state stands at every stage
+comptime CI_WORDS = 57
 
 #: at CI_FAILED between CT_PICK and the next sweep: the plan did not move, and its derivatives stand
 comptime CF_STANDS = 2
@@ -125,6 +129,11 @@ comptime CT_CURVE_ASK = 28   # (problem, stage, column): a column of a second de
 comptime CT_CURVE_TAKE = 29
 comptime CT_SHARE_ASK = 30   # (problem, stage): the share of the gradient in args; a3 the product (0 to 2; 3: the cost's own slope in args)
 comptime CT_SHARE_TAKE = 31
+# (of a call by multiple shooting: the steps above over a plan whose stages need not join)
+comptime CT_ROLL_GAPS = 32
+comptime CT_PICK_GAPS = 33
+comptime CT_SWEEP_GAPS = 34
+comptime CT_TAKE_GAPS = 35   # CT_POINT_TAKE of the dynamics
 
 # ---- what CT_SECOND differentiates
 comptime CK_COST = 0

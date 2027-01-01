@@ -14,10 +14,10 @@ A replay is given float32 numbers and answers them, so a second derivative holds
 whose stationarity is judged by the exact slopes; a gradient through such a solution holds about four digits too (docs/families/control.md).
 No launch, no allocation, no state. UNSAFE MEMORY OPERATIONS: offsets inside the call's two arrays, the family's form."""
 from control.stage_solve import HP, WP
-from control.traj_cells import aim, args_at, asked_of, ci, program_of, roll_places, second_place, start_run
+from control.traj_cells import aim, args_at, asked_of, ci, joined, program_of, roll_places, second_place, start_run
 from control.words import (
     CI_K, CI_M, CI_N, CI_T, CK_DYNAMICS, CK_END, CT_AIM, CT_CURVE_ASK, CT_CURVE_TAKE, CT_POINT_ASK, CT_POINT_TAKE,
-    CT_SHARE_ASK, CT_SHARE_TAKE, CT_SLOPE_ASK, CT_SLOPE_TAKE, CW_CARRY, CW_DL, CW_DZ, CW_FZ, CW_G, CW_H, CW_JA, CW_LAM, CW_PART, CW_PRICE, CW_SCRATCH,
+    CT_SHARE_ASK, CT_SHARE_TAKE, CT_SLOPE_ASK, CT_SLOPE_TAKE, CT_TAKE_GAPS, CW_CARRY, CW_DL, CW_DZ, CW_FZ, CW_G, CW_H, CW_JA, CW_LAM, CW_PART, CW_PRICE, CW_SCRATCH,
     CW_U, CW_UA, CW_W, CW_X, CW_XA,
 )
 from core.d64_words import D64, D64_ZERO, dabs, dadd, ddiv, dfma, dgt, dmax, dmul, dneg, dsub, dw
@@ -95,7 +95,7 @@ def _load(scr: WP, w: WP, at: _Place, column: Int, along: Int, moved: D64):
 
 
 @always_inline
-def _point[EV: Int](t: Int, q: StepInts, h: HP, w: WP, scr: WP):
+def _point[EV: Int, GAPS: Bool = False](t: Int, q: StepInts, h: HP, w: WP, scr: WP):
     """Program a5 at stage a2 of trajectory t: the next state, or the cost's share."""
     var plan = w.unsafe_offset(program_of(h, q.a5))
     comptime if EV == EV_ASK:
@@ -117,7 +117,10 @@ def _point[EV: Int](t: Int, q: StepInts, h: HP, w: WP, scr: WP):
         var d = um_header[_W](plan, UH_D)
         if q.a5 == CK_DYNAMICS:
             for c in range(n):
-                w[unsafe_offset=states + n + c] = scr[unsafe_offset=d + c]
+                comptime if GAPS:
+                    w[unsafe_offset=states + n + c] = joined(h, w, problem, q.a2, c, q.a1, q.a4 != 0, scale, scr[unsafe_offset=d + c])
+                else:
+                    w[unsafe_offset=states + n + c] = scr[unsafe_offset=d + c]
         else:
             w[unsafe_offset=ci(h, CW_JA) + run] = dadd(w[unsafe_offset=ci(h, CW_JA) + run], scr[unsafe_offset=d])
 
@@ -261,6 +264,8 @@ def asked_item[STEP: Int](t: Int, q: StepInts, h: HP, w: WP):
         var scr = w.unsafe_offset(ci(h, CW_SCRATCH) + t * q.a7)
         comptime if STEP == CT_POINT_ASK or STEP == CT_POINT_TAKE:
             _point[EV_ASK if STEP == CT_POINT_ASK else EV_TAKE](q.a0 + t, q, h, w, scr)
+        elif STEP == CT_TAKE_GAPS:
+            _point[EV_TAKE, True](q.a0 + t, q, h, w, scr)
         elif STEP == CT_SLOPE_ASK or STEP == CT_SLOPE_TAKE:
             _slope[EV_ASK if STEP == CT_SLOPE_ASK else EV_TAKE](q.a0 + t, q, h, w, scr)
         elif STEP == CT_CURVE_ASK or STEP == CT_CURVE_TAKE:

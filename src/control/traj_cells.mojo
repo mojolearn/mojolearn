@@ -10,6 +10,12 @@ AN ITERATION. Every stage's derivatives at once, a thread a stage (CT_JACOBIAN, 
 enough is taken (CT_PICK). iLQR leaves out the dynamics' second derivatives; DDP adds them weighed by the value function's gradient
 behind the stage (CT_VALUES, then CT_SECOND with CK_DYNAMICS, a stage at a time).
 
+MULTIPLE SHOOTING (Bock and Plitt 1984; the sweep and the roll of Giftthaler and others 2018 and Mastalli and others 2020). The states are
+unknowns beside the controls: a plan may start with stages that do not join, d_t = f(x_t, u_t) - x_(t+1) their gaps, from states that are given
+or from the first one held, so no first trajectory is rolled out and none can run away. Every stage's gap is made at once with its cost. The sweep
+takes the gaps as part of the linear plant, a step of length s leaves the share 1 - s of them, and the lengths are judged by the cost and the
+gaps together (`joined`, `_sweep`, `_pick`: GAPS). A solution has no gap, and is the same as iLQR's.
+
 THE GRADIENT, by the implicit function theorem at the solution (Amos and others 2018, with the dynamics' second derivatives): the stationary
 point's own linear system, whose matrix is the Lagrangian's second derivative (CT_COSTATE, CT_SECOND with CK_DYNAMICS), solved for the gradient
 given by one more sweep with the controls at their bounds held (CT_ADJOINT, CT_FORWARD), and its product with the mixed second derivatives
@@ -24,7 +30,7 @@ its step reads. No launch, no allocation, no state. UNSAFE MEMORY OPERATIONS: of
 from std.memory import bitcast
 from control.stage_solve import HP, WP, dot_from, stage_slots, stage_solve, stage_value
 from control.words import (
-    CF_STANDS, CH_LOWER, CH_UPPER, CT_BOUNDS, CT_PRICED, CW_PRICE, CW_PUSH,
+    CF_STANDS, CH_LOWER, CH_UPPER, CI_GIVEN, CT_BOUNDS, CT_PICK_GAPS, CT_PRICED, CT_ROLL_GAPS, CT_SWEEP_GAPS, CW_GAP, CW_PRICE, CW_PUSH, CW_TOLL,
     CI_B, CI_BOUNDED, CI_FAILED, CI_HELD, CI_K, CI_M, CI_N, CI_ROWS, CI_STATE, CI_STEPS, CI_T, CI_TRIES, CI_TURNS, CK_COST, CK_DYNAMICS, CK_END,
     CM_EPS, CM_LARGEST, CM_MU, CM_SLOPE, CM_WORDS, CS_CROSSED, CS_DONE, CS_RUNNING, CS_STUCK, CS_WILD, CT_ADJOINT, CT_CARRY, CT_COPY, CT_COSTATE, CT_FILL,
     CT_FORWARD, CT_JACOBIAN, CT_KEEP, CT_NARROW, CT_PARTS, CT_PICK, CT_REACH, CT_RECALL, CT_ROLL, CT_SECOND, CT_SUBTOTAL, CT_SWEEP, CT_TOTAL,
@@ -47,6 +53,8 @@ comptime _MU_MOST = dw(1.0e10)
 comptime _TEN = dw(10.0)
 comptime _TENTH = dw(0.1)
 comptime _ENOUGH = dw(1.0e-4)     # Armijo's share of the predicted change
+comptime _HALF = dw(0.5)
+comptime _TWICE = dw(2.0)
 
 
 @always_inline
@@ -142,7 +150,24 @@ def roll_places(t: Int, q: StepInts, h: HP, mut problem: Int, mut run: Int, mut 
 
 
 @always_inline
-def _roll(t: Int, q: StepInts, h: HP, w: WP, scr: WP):
+def joined(h: HP, w: WP, problem: Int, stage: Int, c: Int, step: Int, first: Bool, scale: D64, made: D64) -> D64:
+    """Number c of the state behind a stage in a plan by multiple shooting, `made` what the plant makes of the stage. `first`: the state the plan
+    starts with there, and the gap between the two is kept. Else the gap less the share that the step length closes: f(x, u) - (1 - scale) d, so
+    that a whole step leaves none, and what is left is that share of the old gap."""
+    var n = ci(h, CI_N)
+    var gap = ci(h, CW_GAP) + (problem * ci(h, CI_T) + stage) * n + c
+    if first:
+        var start = ci(h, CW_X) + (problem * (ci(h, CI_T) + 1) + stage + 1) * n + c
+        if ci(h, CI_GIVEN) == 0 and step == 0:  # (no states were given: the first one stands at every stage)
+            start = ci(h, CW_X0) + problem * n + c
+        var state = w[unsafe_offset=start]
+        w[unsafe_offset=gap] = dsub(made, state)
+        return state
+    return dfma(dsub(scale, D64_ONE), w[unsafe_offset=gap], made)
+
+
+@always_inline
+def _roll[GAPS: Bool = False](t: Int, q: StepInts, h: HP, w: WP, scr: WP):
     """Stages a2 .. a3 of one trajectory: the control, the cost's share and the next state; behind the last stage the terminal cost."""
     var problem = 0
     var run = 0
@@ -174,14 +199,32 @@ def _roll(t: Int, q: StepInts, h: HP, w: WP, scr: WP):
             var answer = um_ref[_W](plan, scr, um_header[_W](plan, UH_OUT))
             if kind == CK_DYNAMICS:
                 for c in range(n):  # the states
-                    w[unsafe_offset=states + (stage + 1) * n + c] = answer[unsafe_offset=c]
+                    comptime if GAPS:
+                        w[unsafe_offset=states + (stage + 1) * n + c] = joined(h, w, problem, stage, c, q.a1, q.a4 != 0, scale,
+                                                                               answer[unsafe_offset=c])
+                    else:
+                        w[unsafe_offset=states + (stage + 1) * n + c] = answer[unsafe_offset=c]
             else:
                 w[unsafe_offset=cost] = dadd(w[unsafe_offset=cost], answer[unsafe_offset=0])
 
 
 @always_inline
-def _pick(b: Int, q: StepInts, h: HP, w: WP):
-    """The longest step that lowers problem b's cost by a share of what the sweep predicted, or a heavier mu."""
+def _gaps_left(b: Int, h: HP, w: WP, share: D64) -> D64:
+    """Problem b's gaps times `share`, and the sum of their sizes."""
+    var n = ci(h, CI_N)
+    var at = ci(h, CW_GAP) + b * ci(h, CI_T) * n
+    var total = D64_ZERO
+    for k in range(ci(h, CI_T) * n):  # the gaps
+        var left = dmul(share, w[unsafe_offset=at + k])
+        w[unsafe_offset=at + k] = left
+        total = dadd(total, dabs(left))
+    return total
+
+
+@always_inline
+def _pick[GAPS: Bool = False](b: Int, q: StepInts, h: HP, w: WP):
+    """The longest step that lowers problem b's cost by a share of what the sweep predicted, or a heavier mu. GAPS: what is lowered is the cost and
+    the gaps' sizes, each counted as the sweep says (`_sweep`): the exact l1 penalty of sequential quadratic programming."""
     var n = ci(h, CI_N)
     var m = ci(h, CI_M)
     var T = ci(h, CI_T)
@@ -200,6 +243,12 @@ def _pick(b: Int, q: StepInts, h: HP, w: WP):
         h[unsafe_offset=state] = Int32(CS_RUNNING)
         if not dlt(dabs(w[unsafe_offset=ci(h, CW_JA) + b * tries]), D64_INF):
             h[unsafe_offset=state] = Int32(CS_WILD)
+        comptime if GAPS:
+            var open = _gaps_left(b, h, w, D64_ONE)
+            w[unsafe_offset=ci(h, CW_TOLL) + 2 * b] = open
+            w[unsafe_offset=ci(h, CW_TOLL) + 2 * b + 1] = D64_ONE
+            if not dlt(open, D64_INF):
+                h[unsafe_offset=state] = Int32(CS_WILD)
         if ci(h, CI_BOUNDED) != 0:
             for a in range(T * m):  # the bounds
                 if not dle(w[unsafe_offset=ci(h, CW_LO) + a], w[unsafe_offset=ci(h, CW_HI) + a]):
@@ -214,7 +263,13 @@ def _pick(b: Int, q: StepInts, h: HP, w: WP):
             var hidden = dmul(w[unsafe_offset=ci(h, CW_MOOD) + ci(h, CI_B) * CM_WORDS], dadd(D64_ONE, dabs(now)))
             for a in range(tries):  # small-loop(the step lengths, the longest first)
                 var made = w[unsafe_offset=ci(h, CW_JA) + b * tries + a]
-                var enough = dfma(dmul(_ENOUGH, w[unsafe_offset=ci(h, CW_ALPHA) + a]), w[unsafe_offset=mood + CM_SLOPE], hidden)
+                var change = w[unsafe_offset=mood + CM_SLOPE]
+                comptime if GAPS:
+                    # (both sides hold the gaps' count: a step of length s leaves 1 - s of them. Half of it pays for what closing them costs)
+                    var count = dmul(w[unsafe_offset=ci(h, CW_TOLL) + 2 * b], w[unsafe_offset=ci(h, CW_TOLL) + 2 * b + 1])
+                    made = dsub(made, dmul(w[unsafe_offset=ci(h, CW_ALPHA) + a], count))
+                    change = dsub(change, dmul(_HALF, count))
+                var enough = dfma(dmul(_ENOUGH, w[unsafe_offset=ci(h, CW_ALPHA) + a]), change, hidden)
                 if dlt(dabs(made), D64_INF) and dle(dsub(made, now), enough):
                     taken = a
                     break
@@ -222,12 +277,20 @@ def _pick(b: Int, q: StepInts, h: HP, w: WP):
         if taken < 0:
             mu = _MU_FIRST if mu == D64_ZERO else dmul(mu, _TEN)
             w[unsafe_offset=mood + CM_MU] = mu
+            comptime if GAPS:
+                var toll = ci(h, CW_TOLL) + 2 * b + 1
+                w[unsafe_offset=toll] = dmul(w[unsafe_offset=toll], _TEN)
             if dgt(mu, _MU_MOST):
                 h[unsafe_offset=state] = Int32(CS_STUCK)
             if q.a1 != 0:  # (the plan did not move, and the sweep leaves its derivatives as they are)
                 h[unsafe_offset=ci(h, CI_FAILED) + b] = Int32(CF_STANDS)
             return
-        if mu == D64_ZERO and dle(w[unsafe_offset=mood + CM_LARGEST], w[unsafe_offset=mood + CM_EPS]):
+        var joins = True
+        comptime if GAPS:
+            var left = _gaps_left(b, h, w, dsub(D64_ONE, w[unsafe_offset=ci(h, CW_ALPHA) + taken]))
+            w[unsafe_offset=ci(h, CW_TOLL) + 2 * b] = left
+            joins = left == D64_ZERO
+        if joins and mu == D64_ZERO and dle(w[unsafe_offset=mood + CM_LARGEST], w[unsafe_offset=mood + CM_EPS]):
             h[unsafe_offset=state] = Int32(CS_DONE)
         mu = dmul(mu, _TENTH)
         w[unsafe_offset=mood + CM_MU] = D64_ZERO if dlt(mu, _MU_FIRST) else mu
@@ -344,10 +407,11 @@ def sweep_slots(n: Int, m: Int) -> Int:
 
 
 @always_inline
-def _sweep[ADJOINT: Bool](b: Int, q: StepInts, h: HP, w: WP, own: Int):
+def _sweep[ADJOINT: Bool, GAPS: Bool = False](b: Int, q: StepInts, h: HP, w: WP, own: Int):
     """The Riccati sweep of problem b over stages a2 down to a3: Q = H + F' V F, its gradient, the stage's k and K, and the value handed on. The
     value lies among the call's words, so a sweep goes on in another launch. ADJOINT: the gradient is the one given and the controls held are the
-    solution's."""
+    solution's. GAPS: a whole step moves the state behind a stage by its gap d too, so the value's gradient there is v + V d; the largest of
+    them, a multiplier of the plant's equation, says what a gap counts: twice that, and never less than before."""
     if not ADJOINT and ci(h, ci(h, CI_STATE) + b) != CS_RUNNING:
         return
     var n = ci(h, CI_N)
@@ -381,6 +445,15 @@ def _sweep[ADJOINT: Bool](b: Int, q: StepInts, h: HP, w: WP, own: Int):
         var place = b * (T + 1) + stage
         var fz = ci(h, CW_FZ) + (b * T + stage) * n * z
         var matrix = ci(h, CW_H) + place * z * z
+        comptime if GAPS:
+            var gap = ci(h, CW_GAP) + (b * T + stage) * n
+            var toll = ci(h, CW_TOLL) + 2 * b + 1
+            for r in range(n):
+                var moved = dot_from(w, value + r * n, 1, gap, 1, n, w[unsafe_offset=value + n * n + r])
+                w[unsafe_offset=value + n * n + r] = moved
+                var least = dmul(_TWICE, dabs(moved))
+                if dgt(least, w[unsafe_offset=toll]):
+                    w[unsafe_offset=toll] = least
         for r in range(n):
             for j in range(z):
                 w[unsafe_offset=vf + r * z + j] = dot_from(w, value + r * n, 1, fz + j, z, n, D64_ZERO)
@@ -557,6 +630,8 @@ def _keep(b: Int, q: StepInts, h: HP, w: WP):
         _copied(w, x, ci(h, CW_PX) + (q.a1 * problems + b) * (T + 1) * n, (T + 1) * n)
         _copied(w, u, ci(h, CW_PU) + (q.a1 * problems + b) * T * m, T * m)
     _copied(w, u + m, u, (T - 1) * m)  # the plan one stage on (ascending, over itself); its last control stays
+    if ci(h, CW_GAP) >= 0:  # (by multiple shooting its states too: the next step starts from them; its last state stays)
+        _copied(w, x + n, x, T * n)
 
 
 @always_inline
@@ -699,6 +774,12 @@ def trajectory_item[STEP: Int](t: Int, q: StepInts, h: HP, w: WP):
         w[unsafe_offset=q.a1 + t] = D64_ZERO
     elif STEP == CT_PICK:
         _pick(t, q, h, w)
+    elif STEP == CT_PICK_GAPS:
+        _pick[True](t, q, h, w)
+    elif STEP == CT_ROLL_GAPS:
+        _roll[True](q.a0 + t, q, h, w, w.unsafe_offset(ci(h, CW_SCRATCH) + t * q.a7))
+    elif STEP == CT_SWEEP_GAPS:
+        _sweep[False, True](q.a0 + t, q, h, w, ci(h, CW_SCRATCH) + t * q.a7)
     elif STEP == CT_COSTATE:
         _costate(t, h, w)
     elif STEP == CT_FORWARD:
