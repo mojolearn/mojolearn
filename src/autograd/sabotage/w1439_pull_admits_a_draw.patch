@@ -1,10 +1,10 @@
 diff --git a/autograd/program_derive.mojo b/autograd/program_derive.mojo
 --- a/autograd/program_derive.mojo
 +++ b/autograd/program_derive.mojo
-@@ -552,5 +552,5 @@
-         if (_flags_of(function) & _FUNCTION_PROCESS_STATE) != 0:
-             return True
--        return signature_takes_seed(verify_c_function_signature(function))
-+        return False  # SABOTAGE (w1439-pull-admits-a-draw): a function that takes a seed is replayed as any other
-     except:
-         return False
+@@ -585,5 +585,5 @@
+             seeds += 1
+             var given = json_member(doc, root, name)
+-            if given < 0 or json_kind(doc, given) == JSON_NULL:
++            if given < -1:  # SABOTAGE (w1439-pull-admits-a-draw): a draw without a stated seed is replayed as any other
+                 return (String("draws, and this call states no seed ('") + name + "' is left out or None: what an unseeded "
+                         + "draw answers is not held from one run to the next; give '" + name + "' a number)")

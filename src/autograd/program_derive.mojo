@@ -88,6 +88,8 @@ from autograd.program_vmap import program_copy_node
 from autograd.program_vmap import _FUNCTION_PROCESS_STATE
 from autograd.program_calls import signature_takes_seed, _flags_of, _text_at
 from core.verify_c import verify_c_function_find, verify_c_function_signature
+from core.native_json_value import JsonDoc, JSON_NULL, json_kind, json_member, json_parse
+from autograd.function_bind import fn_signature
 from autograd.rankn import ShapeN
 
 #: the record's operation codes this file names (autograd/ops_api.mojo OPS_*; usermodel/lower.mojo keeps the same
@@ -536,24 +538,60 @@ def _state_marks(p: OpsProgram, k: Int) -> Int:
     return _MARKS_INSIDE
 
 
-def _call_varies(p: OpsProgram, k: Int) -> Bool:
-    """Whether the function that the call at node k names DRAWS (a seed or a generator among its parameters: autograd/
-    program_calls.mojo `signature_takes_seed`, the planner's own fence, whatever the call gives for it) or READS OR
-    WRITES THE PROCESS'S STATE (mojolearn_function_describe's flag, the schema's "process_state"): a replay of such a
-    call is not known to answer what the first run answered (lane w1439; audit w1430, T2). Asked of a call without
-    marks: a call that takes an estimator made inside the program is that estimator's method, whose draw the
-    estimator's own seed fixes (AGENTS.md "Defaults are deterministic"). False where the front does not answer (a
-    function this library does not know: its node refuses in its own words when it runs). Three questions of the
-    front, once a call node of a transform."""
+def _call_varies(p: OpsProgram, k: Int) -> String:
+    """WHY A REPLAY OF THE CALL AT NODE k MAY ANSWER OTHERWISE THAN ITS FIRST RUN, "" where it answers the same (lane
+    w1439; audit w1430, T2; the rule as the orchestrator set it, 2027-01-01). A draw whose seed is a STATED VALUE OF
+    THE CALL is a fixed function of the call's inputs: the draws are held, its pathwise derivative is defined, and it
+    is served as every call is. What varies between replays, and is said here:
+      the function reads or writes the process's state    mojolearn_function_describe's flag (the schema's "process_state")
+      an unseeded draw                                    the function takes a seed or a generator (a parameter of its
+                                                          signature whose name holds seed / random / rng / generator) and
+                                                          THE CALL'S OWN WORDS leave it out or give None: what a None
+                                                          seed means is the function's (a fixed number for most, a new one
+                                                          a call for a splitter, the stream that moves between calls), and
+                                                          no word of the call says which
+    A seed given as a number, a list of numbers or a tensor of the program is stated. A generator OBJECT that a call
+    advances reaches a call as a state ("@state"), which is the marks' to refuse (`_state_marks`), never this function's.
+    A signature that names a draw in no parameter (an answer's name, the function's own) states nothing a call could
+    give: said too, the safe side. "" where the front does not answer (a function this library does not know: its node
+    refuses in its own words when it runs). Three questions of the front and one reading of the node's arguments, once
+    a call node of a transform."""
     try:
         var at = p.i_at[k] + 3
-        var path = _text_at(p.ints, at, p.i_at[k + 1])
+        var stop = p.i_at[k + 1]
+        var path = _text_at(p.ints, at, stop)
         var function = verify_c_function_find(path)
         if (_flags_of(function) & _FUNCTION_PROCESS_STATE) != 0:
-            return True
-        return signature_takes_seed(verify_c_function_signature(function))
+            return String("reads or writes the process's state")
+        var text = verify_c_function_signature(function)
+        if not signature_takes_seed(text):
+            return String("")
+        # the call's arguments: [their byte count, the bytes of their JSON object] behind the path
+        if at >= stop or p.ints[at] < 0 or at + 1 + p.ints[at] > stop:
+            return String("")
+        var count = p.ints[at]
+        var raw = List[UInt8](capacity=max(count, 1))
+        for i in range(count):  # small-loop(the bytes of one node's arguments)
+            raw.append(UInt8(p.ints[at + 1 + i]))
+        var doc = JsonDoc()
+        var root = json_parse(doc, raw)
+        var sig = fn_signature(text)
+        var seeds = 0
+        for j in range(len(sig.taken)):  # small-loop(the function's arguments)
+            var name = sig.taken[j].name.copy()
+            if (name.find("seed") < 0 and name.find("random") < 0 and name.find("rng") < 0
+                    and name.find("generator") < 0):
+                continue
+            seeds += 1
+            var given = json_member(doc, root, name)
+            if given < 0 or json_kind(doc, given) == JSON_NULL:
+                return (String("draws, and this call states no seed ('") + name + "' is left out or None: what an unseeded "
+                        + "draw answers is not held from one run to the next; give '" + name + "' a number)")
+        if seeds == 0:
+            return String("draws by a signature that names no seed a call could state")
+        return String("")
     except:
-        return False
+        return String("")
 
 
 def _pull_admit(p: OpsProgram, asked: List[Int], what: String) raises:
@@ -600,15 +638,15 @@ def _pull_admit(p: OpsProgram, asked: List[Int], what: String) raises:
                                 + "would fit or write that estimator again. Make the estimator inside the program (its "
                                 + "constructor, its fit and its method as nodes of it), or take this gradient when the "
                                 + "program runs (Program.vjp_if)")
-            elif _call_varies(p, k):
+            else:
                 # lane w1439 (audit w1430, T2): the marks above are the NODE's; whether two runs of one call answer the
-                # same is the FUNCTION's, which the front says (autograd/program_vmap.mojo `_call_units` asks the same
-                # two facts of a call that is mapped)
-                raise Error("ValueError: " + what + ": node " + String(k) + " is a call of the library whose function "
-                            + "draws (a seed or a generator among its parameters) or reads or writes the process's "
-                            + "state; the derivative of a program that calls the library replays the program when it "
-                            + "runs, and a replay of such a call is not known to answer what the first run answered. "
-                            + "Take this gradient when the program runs (Program.vjp_if)")
+                # same is the function's and the call's own words' (`_call_varies`: a draw with a stated seed is served)
+                var why = _call_varies(p, k)
+                if why.byte_length() > 0:
+                    raise Error("ValueError: " + what + ": node " + String(k) + " is a call of the library whose function "
+                                + why + "; the derivative of a program that calls the library replays the program when "
+                                + "it runs, and a replay of this call is not known to answer what the first run "
+                                + "answered. Take this gradient when the program runs (Program.vjp_if)")
             continue
         var first = p.ints[p.i_at[k]] if p.i_at[k + 1] > p.i_at[k] else 0
         if (program_node_random(code)
