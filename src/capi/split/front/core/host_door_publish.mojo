@@ -8,8 +8,8 @@ reads it once (core/host_door_ref.mojo).
 IMPORTED BY THE C ROOT ALONE (capi/mojolearn_core_capi.mojo): this is the one module that brings the entry, and the
 door behind it, into a library, and that library is the front. The root calls it where it publishes its own entries
 (`verify_publish_c_entries`: the handshake, a function's lookup, a verify run; once per process), before each load (a
-loaded class may call a door body while it is loaded), before each construction from raw words, before a function call
-while the C entries are not published (a function may fit an estimator it makes), and after each construction by name,
+loaded class may call a door body while it is loaded), before each construction from raw words, before the first call of
+each function (it may fit an estimator it makes; its plan keeps that it was done), and after each construction by name,
 clone, load and set_params at the front (`_devices_publish_for`), so that a caller that made no handshake has it from its
 first state on.
 

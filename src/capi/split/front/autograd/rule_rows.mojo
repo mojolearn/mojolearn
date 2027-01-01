@@ -206,14 +206,13 @@ def _holds_rules(unit: Int) -> Bool:
             or unit == SPLIT_UNIT_BANDITS
             or unit == SPLIT_UNIT_NEIGHBORS
             or unit == SPLIT_UNIT_DMD
-            or unit == SPLIT_UNIT_NEIGHBORS or unit == SPLIT_UNIT_CDE
+            or unit == SPLIT_UNIT_CDE
             or unit == SPLIT_UNIT_SINDY
             or unit == SPLIT_UNIT_PCE
             or unit == SPLIT_UNIT_MOO
             or unit == SPLIT_UNIT_TSML
-            or unit == SPLIT_UNIT_NEIGHBORS
-            or unit == SPLIT_UNIT_NEIGHBORS or unit == SPLIT_UNIT_VI
-            or unit == SPLIT_UNIT_NEIGHBORS or unit == SPLIT_UNIT_MANIFOLDOPT
+            or unit == SPLIT_UNIT_VI
+            or unit == SPLIT_UNIT_MANIFOLDOPT
             or unit == SPLIT_UNIT_OT
             or unit == SPLIT_UNIT_TENSORDEC
             or unit == SPLIT_UNIT_CAUSALX)
