@@ -410,9 +410,9 @@
       "result_object": true,
       "texts": [{"param": "distribution", "address": 8, "length": {"int": 65}}],
       "arrays": [
-        {"name": "weights", "role": "data", "doc": "The portfolio's exposure to each risk factor.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0},"rank_pack": {"int": 0}, "extents_pack": {"int": 7}},
-        {"name": "mean", "role": "data", "doc": "The mean return of each risk factor.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1},"rank_pack": {"int": 1}, "extents_pack": {"int": 15}},
-        {"name": "cov", "role": "data", "doc": "The covariance matrix of the risk factors.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2},"rank_pack": {"int": 2}, "extents_pack": {"int": 23}}
+        {"name": "weights", "role": "data", "doc": "The portfolio's exposure to each risk factor, read on the host.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0},"rank_pack": {"int": 0}, "extents_pack": {"int": 7}},
+        {"name": "mean", "role": "data", "doc": "The mean return of each risk factor, read on the host.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1},"rank_pack": {"int": 1}, "extents_pack": {"int": 15}},
+        {"name": "cov", "role": "data", "doc": "The covariance matrix of the risk factors, read on the host, where it is factored.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2},"rank_pack": {"int": 2}, "extents_pack": {"int": 23}}
       ],
       "params": [
         {"name": "confidence", "type": "number", "default": 0.99, "pack": {"float": 8}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The confidence level, in (0, 1)."},

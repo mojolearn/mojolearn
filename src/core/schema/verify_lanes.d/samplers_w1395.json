@@ -1,0 +1,28 @@
+{"source": "lane w1395 (2026-12-31): the draws of an MCMC run stay on the device. Worked by hand on a chain whose every move is rejected (identity.judged.rwm's argument: a random walk of the scale 1e30 on a unit normal), so every draw is the start. The other tests of the lane stand beside their samplers in samplers_w1367.json. Fault arms: tools/identity_lanes/coverage_sabotage.tsv, block `# ---- lane w1395`.",
+ "lanes": [
+  {"lane": "identity.w1395.draws-stay", "old_case": "MCMC in a Session: get_samples and summary read the draws where they lie", "profile": "identity",
+   "note": "MCMC(RandomWalkMetropolis(the standard normal in two dimensions, scale=1e30), num_warmup=0, num_samples=4) run from (3, 4) as nodes of a session: the four draws are multiplied by (1, -1), whose tensor the tamper moves, and summarized; no array crosses.",
+   "expect_source": "By hand: every move is rejected, so each draw is (3, 4) and its product with (1, -1) is -1. By definition the run leaves the draws on the device, get_samples answers them there and summary computes there: 0 uploads and 0 downloads in the session's whole count. Fault arms on a GPU library: w1395-mcmc-draws-at-home and w1395-summary-reads-home, each a download: REFUSED.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [1.0, -1.0]}], "as": "$less"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "MultivariateNormalModel"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"loc\": [0.0, 0.0], \"covariance_matrix\": [[1.0, 0.0], [0.0, 1.0]]}}"}], "also": {"$m": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "RandomWalkMetropolis"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"model\": {\"@state\": {\"@input\": 0}}, \"scale\": 1e30}}"}, {"key": "inputs", "ref": "$m"}], "also": {"$s": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "MCMC"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"sampler\": {\"@state\": {\"@input\": 0}}, \"num_warmup\": 0, \"num_samples\": 4}}"}, {"key": "inputs", "ref": "$s"}], "also": {"$c": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "MCMC.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"rng_key\": 0, \"init_params\": [3.0, 4.0]}"}, {"key": "inputs", "ref": "$c"}], "also": {"$r": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "MCMC.get_samples"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$r"}], "also": {"$x": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "MCMC.summary"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$r"}]},
+             {"method": "matmul", "values": [{"key": "input", "ref": "$x"}, {"key": "other", "ref": "$less"}], "as": "$d"},
+             {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["total"]}], "expect": [{"name": "report", "text": "[\n  {\n    \"function\": \"*\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  }\n]"}], "digest": true},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$d"}], "expect": [{"name": "array", "values": [-1.0, -1.0, -1.0, -1.0], "atol": 0}], "digest": true}]},
+
+  {"lane": "identity.w1395.summary-of-draws-there", "old_case": "MCMC.summary of draws that lie on the device, then get_samples on the host", "profile": "identity",
+   "note": "The same run of two chains outside a session, both from (3, 4): summary, which reads the draws in the state's slot, then get_samples, which brings them home.",
+   "expect_source": "By hand: each chain stays at its start, so the eight draws are (3, 4), and so is their mean. Fault arm w1395-slot-draws-unread on a GPU library: the diagnostics read zeros for the slot's draws, the means are 0: WRONG.",
+   "estimator": "MCMC", "fit": false,
+   "make": [{"estimator": "MultivariateNormalModel", "construct": {"loc": [0.0, 0.0], "covariance_matrix": [[1.0, 0.0], [0.0, 1.0]]}},
+            {"estimator": "RandomWalkMetropolis", "construct": {"scale": 1e30}, "refs": {"model": 0}}],
+   "construct": {"num_warmup": 0, "num_samples": 4, "num_chains": 2}, "refs": {"sampler": 1},
+   "calls": [{"method": "fit", "values": [{"key": "rng_key", "kind": "int", "integer": 0}, {"key": "init_params", "kind": "numbers", "tuple": [3.0, 4.0]}]},
+             {"method": "summary", "digest": true, "expect": [{"name": "x.mean", "values": [3.0, 4.0], "atol": 0}]},
+             {"method": "get_samples", "digest": true, "expect": [{"name": "x", "values": [3.0, 4.0, 3.0, 4.0, 3.0, 4.0, 3.0, 4.0, 3.0, 4.0, 3.0, 4.0, 3.0, 4.0, 3.0, 4.0], "atol": 0}]}]}
+ ]}

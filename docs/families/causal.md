@@ -24,6 +24,34 @@ predictions the classical host predict bodies. A public method is one native cal
 that is any other classifier with `predict_proba`, or an outcome or effect model that is any other regressor (a tree, a
 pipeline, a search), is fitted and asked as itself (`src/causal/given_models.mojo`, `src/causal/device_given.mojo`).
 
+## Instruments, panels, synthetic controls, double machine learning, causal forests (`src/causalx`, unit `causalx`, lane w1363, 2026-12-31)
+
+Written, not generated, not compiled, not run.
+
+| Public name | Reference it follows | Source |
+|---|---|---|
+| `IV2SLS`, `IVLIML`, `IVGMM` (`iv2sls_fit`, `ivliml_fit`, `ivgmm_fit`) | linearmodels `iv` | `iv.mojo` |
+| `did_2x2` | the textbook two by two, as least squares | `iv.mojo`, the entry's `_did` |
+| `PanelOLS` (`panel_ols_fit`), `demean`, `event_study` | linearmodels `panel`; Cameron, Gelbach and Miller (2011) | `panel.mojo` |
+| `att_gt` | Callaway and Sant'Anna (2021), R's `did`; with covariates Sant'Anna and Zhao (2020) | `staggered.mojo`, `covariates.mojo` |
+| `synthetic_control` | Abadie, Diamond and Hainmueller (2010); ridge: Ben-Michael, Feller and Rothstein (2021) | `synth.mojo`, `weights.mojo`, `importance.mojo` (V = 'search') |
+| `synthetic_did` | Arkhangelsky et al. (2021), R's `synthdid` | `synth.mojo` |
+| `LinearDML`, `SparseLinearDML` and the `linear_dml_*` functions | econml `dml`; Chernozhukov et al. (2018) | `crossfit.mojo`, `dml.mojo` |
+| `CausalForestDML` and the `causal_forest_*` functions | econml `dml`; Athey, Tibshirani and Wager (2019) | `forest.mojo` |
+
+What is shared and not written again: least squares is the linalg kit's singular value decomposition; the simplex weights, the treated
+unit's and every placebo's, are one batch of the convex layers' solver, and so is each round of the search for V; the causal forest's
+trees grow in one fit of the forest builder (`ensemble/forest_calls.mojo`), each on the rows drawn for it
+(`ensemble/forest_fit_request.mojo` XF_W_ROWS), the causal split being the regression of the residuals' ratio with the squared treatment
+residual as weight, or with several treatments of the rows' pulls on the effects; the models of Y and T are any estimators, fitted through
+`core/nested_start.mojo`, and the default linear ones of all folds are one factorization; the folds are `DRLearner`'s.
+
+Draws: folds as above; a causal forest's bags and trees are permutations of `core/shuffle_iterator.mojo` by the kinds 0xCF05 and 0xCF06
+under `random_state`, a bag's and a tree's number, said by each thread for its own rows.
+Gradients: `src/causalx/rules_causalx.mojo` (23040 to 23062); what has none: `src/core/schema/gradient_reasons.tsv`.
+Tests: `verify_lanes.d/causalx_w1363.json` and `causalx_w1397.json`, `src/capi/tests/function_conformance_w1363.json` and
+`function_conformance_w1397.json`; fault arms `src/causalx/sabotage/`.
+
 ## Where it runs
 
 Every public name runs on the CPU and the GPU column (`"devices": ["cpu", "gpu"]` in `src/core/schema/causal.json` and

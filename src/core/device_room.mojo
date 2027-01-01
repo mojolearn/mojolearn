@@ -20,12 +20,11 @@ THE RULE (`room_within`), in bytes:
   A device that does not say (0) is asked for the whole batch, as before.
 
 COST: one memory query a call, and none for a batch of ROOM_LEAST bytes or less; one read of the check's bound a call. A caller
-passes what its items would hold in all, not its constant alone, so that a call that fits asks nothing. State: none here."""
+passes what its items would hold in all, not its constant alone, so that a call that fits asks nothing. State: none here.
+(A builder that holds no context asks core/session_room.mojo.)"""
 from max.gpu.host import DeviceContext
 
 from core.device_room_bound import ROOM_BOUND
-from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from core.session_context import sequence_ctx
 
 #: 64 MiB: the smallest batch the rule asks for, whatever the device says is free
 comptime ROOM_LEAST = 1 << 26
@@ -38,7 +37,7 @@ def room_within(free: Int, most: Int) -> Int:
     return min(most, max(free // 2, ROOM_LEAST))
 
 
-def _bounded(most: Int, item_bytes: Int, mut found: Bool) raises -> Int:
+def room_bounded(most: Int, item_bytes: Int, mut found: Bool) raises -> Int:
     """What a check's bound leaves of `most` items; `found` False: no bound is set."""
     var bound = ROOM_BOUND.get_or_create_ptr()
     var bytes = bound[].bytes
@@ -53,19 +52,10 @@ def device_room(ctx: DeviceContext, most: Int, item_bytes: Int) raises -> Int:
     """How many items of `item_bytes` bytes, at most `most`, one batch holds on `ctx`'s device now. Once a call. It may answer
     0, where one item is more than the room: the caller takes one at least."""
     var bounded = False
-    var left = _bounded(most, item_bytes, bounded)
+    var left = room_bounded(most, item_bytes, bounded)
     if bounded:
         return left
     var bytes = most * item_bytes
     if bytes <= ROOM_LEAST:
         return most
     return room_within(Int(ctx.get_memory_info()[0]), bytes) // item_bytes
-
-
-def session_room(most: Int, item_bytes: Int) raises -> Int:
-    """`device_room` for a builder that holds no context: the session's device, or `most` in the CPU library."""
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        var bounded = False
-        return _bounded(most, item_bytes, bounded)
-    else:
-        return device_room(sequence_ctx(), most, item_bytes)

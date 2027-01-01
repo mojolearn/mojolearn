@@ -248,6 +248,8 @@ from manifoldopt.function_rows_manifoldopt import (
 )
 # lane w1291: optimal transport (ot/ot_entry.mojo; the unit ot serves it and holds nothing else)
 from ot.function_rows_ot import fn_ot_route_serves, fn_ot_route, FN_OT_ROUTE_TABLES
+# lane w1361: machine learning on time series (tsml/tsml_entry.mojo; the unit tsml serves it and holds nothing else)
+from tsml.function_rows_tsml import fn_tsml_route_serves, fn_tsml_route, FN_TSML_ROUTE_TABLES
 # lanes w950, w970: matrix products with reduced operands (gemm/operand_fn_entry.mojo; the operands unit serves it and
 # holds nothing else)
 from decomposition.function_rows_operands import fn_fp8_route_serves, fn_fp8_route, FN_FP8_ROUTE_TABLES
@@ -271,6 +273,14 @@ from bayesopt.function_rows_bayesopt import fn_bayesopt_route_serves, fn_bayesop
 from dmd.function_rows_dmd import fn_dmd_route_serves, fn_dmd_route, FN_DMD_ROUTE_TABLES
 # lane w1297: polynomial chaos expansions (pce/pce_fn_entry.mojo; the unit pce serves them and holds nothing else)
 from pce.function_rows_pce import fn_pce_route_serves, fn_pce_route, FN_PCE_ROUTE_TABLES
+# lane w1364: bandits and off-policy evaluation (bandits/bandits_fn_entry.mojo; the unit bandits serves them and holds nothing else)
+from bandits.function_rows_bandits import fn_bandits_route_serves, fn_bandits_route, FN_BANDITS_ROUTE_TABLES
+# lane w1360: multi-objective optimization (moo/moo_fn_entry.mojo; the unit moo serves it and holds nothing else)
+from moo.function_rows_moo import fn_moo_route_serves, fn_moo_route, FN_MOO_ROUTE_TABLES
+# lane w1362: tensor decompositions (tensordec/tensordec_fn_entry.mojo; the unit tensordec serves them and holds nothing else)
+from tensordec.function_rows_tensordec import fn_tensor_route_serves, fn_tensor_route, FN_TENSOR_ROUTE_TABLES
+# lane w1363: causal's instruments, panels, synthetic controls and forests (causalx/causalx_fn_entry.mojo; the unit causalx serves them)
+from causalx.function_rows_causalx import fn_causalx_route_serves, fn_causalx_route, FN_CAUSALX_ROUTE_TABLES
 
 #: The metrics tables (core/function_route.mojo's own before the move; the refusal's words name them first).
 comptime FUNCTION_ROUTE_OWN_TABLES = FN_METRICS_ROUTE_TABLES
@@ -498,20 +508,31 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_bayesopt_route(table)
     if fn_dmd_route_serves(table):  # lane w1293
         return fn_dmd_route(table)
+    if fn_tensor_route_serves(table):  # lane w1362
+        return fn_tensor_route(table)
+    if fn_causalx_route_serves(table):  # lane w1363
+        return fn_causalx_route(table)
     if fn_cde_route_serves(table):  # lane w1299
         return fn_cde_route(table)
     if fn_pce_route_serves(table):  # lane w1297
         return fn_pce_route(table)
+    if fn_bandits_route_serves(table):  # lane w1364
+        return fn_bandits_route(table)
+    if fn_moo_route_serves(table):  # lane w1360
+        return fn_moo_route(table)
     if fn_vi_route_serves(table):  # lane w1298
         return fn_vi_route(table)
     if fn_manifoldopt_route_serves(table):  # lane w1300
         return fn_manifoldopt_route(table)
     if fn_ot_route_serves(table):  # lane w1291
         return fn_ot_route(table)
+    if fn_tsml_route_serves(table):  # lane w1361
+        return fn_tsml_route(table)
     return FunctionRoute.refused("NotImplementedError: mojolearn core: the function entry table '" + table
         + "' has no route in this library (" + member_route_column_name() + "); routed: " + FUNCTION_ROUTE_OWN_TABLES
         + ", " + FN_BAYESOPT_ROUTE_TABLES
         + ", " + FN_PCE_ROUTE_TABLES
+        + ", " + FN_MOO_ROUTE_TABLES
         + ", " + FN_FORMATS_ROUTE_TABLES + ", " + FN_F9_ROUTE_TABLES + ", " + FN_P3GBDT_ROUTE_TABLES + ", "
         + FN_F1_ROUTE_TABLES + ", " + FN_SPECIAL_TAILS_ROUTE_TABLES + ", " + FN_TAILS_FURTHER_ROUTE_TABLES
         + ", " + FN_TAILS_LAST_ROUTE_TABLES + ", " + FN_STATS_DIST_ROUTE_TABLES + ", " + FN_DIST_FURTHER_ROUTE_TABLES
@@ -555,4 +576,5 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + ", " + FN_SINDY_ROUTE_TABLES + ", " + FN_CVXLAYERS_ROUTE_TABLES
         + ", " + FN_FEM_ROUTE_TABLES + ", " + FN_VI_ROUTE_TABLES
         + ", " + FN_FEM_ROUTE_TABLES + ", " + FN_MANIFOLDOPT_ROUTE_TABLES
-        + ", " + FN_OT_ROUTE_TABLES)
+        + ", " + FN_OT_ROUTE_TABLES + ", " + FN_TENSOR_ROUTE_TABLES
+        + ", " + FN_TSML_ROUTE_TABLES + ", " + FN_CAUSALX_ROUTE_TABLES)

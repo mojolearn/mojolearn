@@ -8,7 +8,7 @@ pearsonr and chi2_contingency (x_prep/stats_measures_entry.mojo), ansari (x_prep
 
 A LEAF: it appends stages to the caller's program and reads no data. Once per call; every loop is over batches of replicates (the
 arrangements of a batch are held in memory at once) or merge levels. No state."""
-from core.device_room import session_room
+from core.session_room import session_room
 from core.msel_split_words import StResample
 from core.resample_index_map import (
     RESAMPLE_KIND_MONTE_CARLO, RESAMPLE_KIND_PERM_PAIRINGS, RESAMPLE_KIND_PERMUTATION, key_hi, key_lo, resample_key,

@@ -148,6 +148,10 @@ comptime OWN_PUSHES = 128
 #: the gradients are that number's", and "the gradients are written negated"
 comptime OWN_CONTRACT = 256
 comptime OWN_NEGATED = 512
+#: lane w1401, the same word of a VJP's seed record: "this call asks products with the SECOND derivative of the program's
+#: one number": the slot is the first direction in the variables, as OWN_PUSHES', and each asked gradient's destination
+#: takes H v in that input (autograd/program_slots_second.mojo); usermodel/replay.mojo writes it, restated there
+comptime OWN_SECOND = 1024
 
 
 comptime _F64P = Pointer[Float64, MutUntrackedOrigin]
@@ -777,11 +781,12 @@ struct SessionArrays(ImplicitlyCopyable, Movable):
                         + "1 or more")
         return (Int(d[unsafe_offset=20]), Int(d[unsafe_offset=21]), Int(d[unsafe_offset=19]))
 
-    def own_push(self, i: Int) -> Bool:
+    def own_product(self, i: Int) -> Int:
         """Lane w1261: whether the lent slot i, a VJP's seed, says that the call asks products with J and not with J^T
-        (bit OWN_PUSHES of its record's word 5). One bit test a VJP on lent slots."""
+        (bit OWN_PUSHES of its record's word 5), or (lane w1401) products with the second derivative (OWN_SECOND): the
+        two bits, 0 for a VJP. One masked test a VJP on lent slots, as the one bit's was."""
         var d = _I64P(unsafe_from_address=_IP(unsafe_from_address=self.arrays)[unsafe_offset=i])
-        return (Int(d[unsafe_offset=5]) & OWN_PUSHES) != 0
+        return Int(d[unsafe_offset=5]) & (OWN_PUSHES | OWN_SECOND)
 
     def own_form(self, i: Int) -> Int:
         """Lane w1261: the bits OWN_CONTRACT and OWN_NEGATED of the lent slot i, a VJP's seed (0 for a plain VJP). One

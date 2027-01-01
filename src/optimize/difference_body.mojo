@@ -26,10 +26,14 @@ its first order term is what the exact product computes by its tangent sweep (us
 The callers hold these behind a compile-time parameter, so a solve with the exact derivatives compiles none of it.
 Module state: none."""
 from checks.numerics import _nd_add, _nd_div, _nd_inf, _nd_mul, _nd_sub
+from optimize.given_product import given_product
 from optimize.kept_body import kept_times
 from optimize.linalg_body import PF, opt_abs, opt_dot, opt_max, opt_min, opt_norm_inf, opt_sqrt
 from optimize.asked_rules import ask_rule_values, rules_objective  # lane w1254: the asking instances
 from optimize.objective_body import opt_hessian_product
+from optimize.usermodel_objective import OBJ_ASKED  # lane w1401: `asked_product`
+from usermodel.asked import ask_exact
+from usermodel.asked_vector import ask_second
 from usermodel.eval import um_adjoints_zeroed, um_backward, um_forward, um_header, um_load_inputs, um_read_inputs, um_ref
 from usermodel.words import UH_OUT, UH_SLOTS
 
@@ -38,6 +42,8 @@ comptime DIFF_FORWARD = 1
 comptime DIFF_CENTRAL = 2
 comptime DIFF_COMPLEX = 3  # the objective's hess='cs': the exact product, a gradient in scipy's count
 comptime DIFF_KEPT = 4     # the word of a Hessian kept by BFGS or SR1 (kept_body.mojo), no scheme of this file's
+comptime DIFF_GIVEN = 5    # minimize's hessp: the caller's own program of the product (given_product.mojo)
+comptime DIFF_ASKED = 6    # lane w1401, an asking instance alone: the exact product of an objective whose program calls the library (`hessian_along`)
 
 # ---- where a solve's Hessian comes from (`hessian_along`), a compile-time word
 comptime HOW_EXACT = 0
@@ -71,18 +77,22 @@ def difference_scheme(word: Int) -> Int:
 
 @always_inline
 def asked_scheme(scheme: Int) -> Int:
-    """The scheme of a Hessian of a program that calls the library (lane w1254): the caller's difference, or, where the
-    exact one was asked for, the central difference of two gradients, the closer of the two: no replay of such a program
-    differentiates its gradient, and this one is the same float32 operations on every column."""
+    """The scheme of a Hessian of a program that calls the library (lane w1254): the caller's difference ('2-point',
+    '3-point'), or, where the exact one was asked for, DIFF_ASKED (lane w1401): the replay's own second derivative where
+    its rounds answer one, else the central difference of two gradients (`hessian_along`). The same float32 operations on
+    every column either way."""
+    if scheme == DIFF_EXACT or scheme == DIFF_COMPLEX:
+        return DIFF_ASKED
     return scheme if scheme == DIFF_FORWARD else DIFF_CENTRAL
 
 
 @always_inline
 def difference_gradients(scheme: Int) -> Int:
-    """The gradients one Hessian product of `scheme` evaluates in scipy, which counts them in njev."""
+    """The gradients one Hessian product of `scheme` evaluates in scipy, which counts them in njev. (DIFF_ASKED: none, as
+    an exact product; where its rounds fell back on differences the two gradients a product are not in this count.)"""
     if scheme == DIFF_CENTRAL:
         return 2
-    return 0 if scheme == DIFF_EXACT else 1
+    return 0 if scheme == DIFF_EXACT or scheme == DIFF_GIVEN or scheme == DIFF_ASKED else 1
 
 
 @always_inline
@@ -149,12 +159,28 @@ def difference_product[ASKS: Bool = False](scheme: Int, kind: Int, x: PF, n: Int
 def hessian_along[HOW: Int, ASKS: Bool = False](scheme: Int, kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32,
                                                 state: PF, g: PF, v: PF, hv: PF, work: PF, spare: PF):
     """hv = the objective's Hessian at x times v: exact (`state`: the gradient's words at x); HOW_DIFFERENCE: by `scheme` (g
-    and `spare`: `difference_product`; DIFF_COMPLEX and DIFF_EXACT: exact); HOW_KEPT: the matrix a quasi-Newton formula
+    and `spare`: `difference_product`; DIFF_GIVEN: the caller's program; DIFF_COMPLEX and DIFF_EXACT: exact); HOW_KEPT: the matrix a quasi-Newton formula
     keeps, which `work` then is. ASKS: an objective whose program calls the library has no exact product: its callers name
     a difference (`asked_scheme`)."""
     comptime if HOW == HOW_DIFFERENCE:
-        if scheme == DIFF_FORWARD or scheme == DIFF_CENTRAL:
-            difference_product[ASKS](scheme, kind, x, n, A, b, m, alpha, g, v, hv, work, spare, Float32(0))
+        var how = scheme
+        comptime if ASKS:
+            # lane w1401, DIFF_ASKED (one compare a product of an asking instance, none of any other): an objective whose
+            # program calls the library (OBJ_ASKED: A its tape, b its state) asks the product itself, ONE ask
+            # (usermodel/asked_vector.mojo `ask_second`: the replay's second derivative, through every function the
+            # program calls), where its rounds answer one (usermodel/asked.mojo `ask_exact`: the tape's word, which the
+            # rounds clear when the replay refuses a second derivative). Else, and for every other objective of such an
+            # instance, the central difference of two gradients, as before, by the one `difference_product` below
+            if scheme == DIFF_ASKED:
+                if kind == OBJ_ASKED:
+                    if ask_exact(A):
+                        ask_second(A, b, x, v, hv)
+                        return
+                how = DIFF_CENTRAL
+        if how == DIFF_FORWARD or how == DIFF_CENTRAL:
+            difference_product[ASKS](how, kind, x, n, A, b, m, alpha, g, v, hv, work, spare, Float32(0))
+        elif how == DIFF_GIVEN:
+            given_product(A, x, v, n, hv, work)
         else:
             opt_hessian_product(kind, x, n, A, b, m, alpha, state, v, hv, work)
     elif HOW == HOW_KEPT:

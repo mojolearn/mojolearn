@@ -1,0 +1,7 @@
+--- a/tsml/chain_cells.mojo
++++ b/tsml/chain_cells.mojo
+@@ -42,3 +42,3 @@
+     elif KIND == TK_CH_JUMP:  # of the links at int a0, to int a1
+-        i.store(q.a1 + t, i.load(q.a0 + Int(i.load(q.a0 + t))))
++        i.store(q.a1 + t, i.load(q.a0 + t))  # SABOTAGE w1393-chain-of-one-link
+     elif KIND == TK_CH_ENDS:  # place t of a list cut in parts (the chains, a snippet's stretches): how many parts begin before it at int

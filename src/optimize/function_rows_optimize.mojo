@@ -19,7 +19,7 @@ from optimize.host.native import optimize_native_v1 as optimize_table_host_v1
 from optimize.native import optimize_native_v1 as optimize_table_device_v1
 
 #: the tables this file routes, for the refusal's words (one line)
-comptime FN_OPTIMIZE_ROUTE_TABLES = "mojolearn.portfolio.functions.v1, mojolearn.optimize.functions.v1"
+comptime FN_OPTIMIZE_ROUTE_TABLES = "mojolearn.portfolio.functions.v2, mojolearn.optimize.functions.v1"
 
 #: the companion slot of each typed entry (its request's address of the column's family table)
 comptime _PORTFOLIO_TABLE_SLOT = 5  # audit-p3-f5: outputs entry-minted

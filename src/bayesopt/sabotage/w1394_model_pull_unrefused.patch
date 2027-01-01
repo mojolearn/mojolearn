@@ -1,0 +1,8 @@
+diff --git a/bayesopt/bayesopt_fn_entry.mojo b/bayesopt/bayesopt_fn_entry.mojo
+--- a/bayesopt/bayesopt_fn_entry.mojo
++++ b/bayesopt/bayesopt_fn_entry.mojo
+@@ -491,3 +491,3 @@
+     var head = bo_head_of(a, q, where)
+-    if head.whole(AH_KIND) >= AK_Q_NPAREGO:
++    if head.whole(AH_KIND) > 99:  # SABOTAGE (w1394-model-pull-unrefused)
+         raise Error("NotImplementedError: " + where + ": " + _acqf_name(head.whole(AH_KIND)) + " has no gradient in its array, so none in the model "

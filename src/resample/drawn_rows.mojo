@@ -6,12 +6,13 @@ thread a node, a position or a slot), then the gather every resample ends with (
 `_resample_rows_gather`). The draw is the library's counter-based stream (core/resample_index_map.mojo), one word a position, so
 its order is fixed whatever runs it. No row, weight or code comes home inside the operation: only one word, the weights' scale,
 or the places where the classes start, from which the host shares the slots over the classes (a decision over the classes,
-`stratified_firsts`). The caller's labels are host values, coded where they are admitted (resample/stratify_codes.mojo).
+`stratified_firsts`). Weights that lie on the device are read there. The caller's labels are host values, coded where they are admitted (resample/stratify_codes.mojo).
 
 CARE: once per call. No state."""
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from std.math import ceildiv
+from core.device_lent import lent_words
 from core.hostptr import i32_ptr
 from core.neural_context import process_ctx
 from core.resample_index_map import (
@@ -20,14 +21,13 @@ from core.resample_index_map import (
 )
 from core.transfer import transfer_download_list
 from resample.draw_cells import (
-    DRAWN_STRATIFIED, I32P, I64P, U64P, class_key, class_start, stratified_firsts, stratified_row, tree_counts, tree_node,
+    DRAWN_LENT, DRAWN_STRATIFIED, I32P, I64P, U64P, class_key, class_start, stratified_firsts, stratified_row, tree_counts, tree_node,
     tree_plan, tree_words, weight_places, weighted_row, weights_refused,
 )
 from resample.estimator import _permutation_order_device, _resample_rows_gather
 from resample.resample_store import RESAMPLE_CTX_SLOT
 
 comptime _TPB = 256
-comptime _HostU64 = MutPointer[UInt64, MutUntrackedOrigin]
 
 
 from core.launch_words import launch_tid as _id
@@ -112,13 +112,14 @@ def _tree[FIXED: Bool](ctx: DeviceContext, mut tree: DeviceBuffer[DType.uint64],
         _level[FIXED](ctx, tree, weights, k == 1, Int(plan[2 * k]), Int(plan[2 + 2 * k]), counts[k - 1], counts[k], top, places)
 
 
-def _weighted(ctx: DeviceContext, mut rows: DeviceBuffer[DType.int32], n: Int, count: Int, seed: UInt64, rule: Int) raises:
-    """The rows of a weighted draw into `rows`; `rule` the address of the caller's n binary64 weights."""
+def _weighted(ctx: DeviceContext, mut rows: DeviceBuffer[DType.int32], n: Int, count: Int, seed: UInt64, rule: Int,
+              lent: Bool) raises:
+    """The rows of a weighted draw into `rows`; `rule` the address of the caller's n binary64 weights (`lent`: on the device, read
+    where they lie)."""
     var counts = tree_counts(n)
     var plan = tree_plan(counts)
     var words = tree_words(counts)
-    var weights = ctx.enqueue_create_buffer[DType.uint64](n)
-    ctx.enqueue_copy(dst_buf=weights, src_ptr=_HostU64(unsafe_from_address=rule))
+    var weights = lent_words[DType.uint64](ctx, rule, n, lent)
     var tree = ctx.enqueue_create_buffer[DType.uint64](words)
     _tree[False](ctx, tree, weights, counts, plan, 0, 0)
     var root = tree.create_sub_buffer[DType.uint64](words - 1, 1)
@@ -221,7 +222,7 @@ def _stratified(ctx: DeviceContext, mut rows: DeviceBuffer[DType.int32], n: Int,
 
 def drawn_rows_device(n: Int, count: Int, mode: Int, seed: UInt64, classes: Int, rule: Int, idx_dst: Int, srcs: List[Int],
                       dsts: List[Int], words: List[Int], slots: List[Int]) raises:
-    """`resample_rows_device` for a draw by weights (`mode` DRAWN_WEIGHTED) or by classes (DRAWN_STRATIFIED, with 1 for
+    """`resample_rows_device` for a draw by weights (`mode` DRAWN_WEIGHTED, with DRAWN_LENT of weights on the device) or by classes (DRAWN_STRATIFIED, with 1 for
     replacement): the row numbers drawn here, then its gather."""
     var replace = mode != DRAWN_STRATIFIED
     utils_validate(n, count, replace)
@@ -230,7 +231,7 @@ def drawn_rows_device(n: Int, count: Int, mode: Int, seed: UInt64, classes: Int,
     if (mode & DRAWN_STRATIFIED) != 0:
         _stratified(ctx, rows, n, count, replace, seed, rule, classes)
     else:
-        _weighted(ctx, rows, n, count, seed, rule)
+        _weighted(ctx, rows, n, count, seed, rule, (mode & DRAWN_LENT) != 0)
     _resample_rows_gather(ctx, rows, n, count, idx_dst, srcs, dsts, words, slots)
     _ = rows^
     # DEVIATION 1946: the context dies LAST.

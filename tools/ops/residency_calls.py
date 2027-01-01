@@ -84,8 +84,8 @@ def value_json(key, kind, v):
         return v["text"]
     if kind == "numbers":
         return [number(x) for x in v["tuple"]]
-    if kind in ("integers", "texts") and not v.get("shape"):
-        return list(v[kind])
+    if kind in ("integers", "texts"):
+        return laid_out(v[kind], v.get("shape") or [len(v[kind])])
     if kind == "array":
         flat, cols = [number(x) for x in v["tuple"]], v.get("cols") or 0
         return laid_out(flat, v.get("shape") or ([len(flat) // cols, cols] if cols else [len(flat)]))
@@ -169,7 +169,9 @@ def tensor_of(a, reads):
 
 def written(a):
     """Array `a` of a case as numbers of the call, in its own dtype and extents, as a caller's own array is written in a node's arguments
-    (src/autograd/function_args.mojo); a vector of texts as texts. An array of no element is one too: no kernel reads it."""
+    (src/autograd/function_args.mojo); a vector of texts as texts. An array of no element is one too: no kernel reads it. A complex element
+    is its two numbers there as it is in a case; a float16 one, a number in a case, is its 16 bits there, and a bfloat16 one is them in
+    both."""
     a = filled(a)
     key, dtype, data = a["key"], a["dtype"], a.get("data")
     if data is None or set(a) - PLAIN or a["ref"] or (not data and 0 not in a["shape"]):
@@ -178,9 +180,11 @@ def written(a):
         if len(a["shape"]) != 1 or not all(isinstance(x, str) for x in data):
             raise Untested("form", "%s is no line of texts" % key)
         return {"@text": list(data)}
-    if dtype not in WHOLE | {"F32", "F64"}:
+    if dtype not in WHOLE | {"F32", "F64", "C64", "C128", "BF16", "F16"}:
         raise Untested("form", "%s holds %s" % (key, dtype))
-    return {"@array": [int(x) if dtype in WHOLE else float(number(x)) for x in data], "@dtype": gen_verify_table.DTYPE_CODES[dtype],
+    if dtype == "F16":
+        data = [struct.unpack("<H", struct.pack("<e", float(x)))[0] for x in data]
+    return {"@array": [int(x) if dtype in WHOLE | {"BF16", "F16"} else float(number(x)) for x in data], "@dtype": gen_verify_table.DTYPE_CODES[dtype],
             "@shape": a["shape"]}
 
 
@@ -202,7 +206,8 @@ def read_on_host(name, doc, whole):
 
 # ---- the call
 
-#: the mark, inside a chain alone, of the state that an earlier node of it answered: {"@node": which}
+#: the mark, inside a chain alone, of what an earlier node of it answered: {"@node": which}, its first answer (a state, or an array), or
+#: {"@node": (which, k)}, its answer number k
 NODE = "@node"
 
 
@@ -210,22 +215,23 @@ class Call:
     """One call of a test: the node's path, its tensors, and its arguments with {"@input": k} for tensor k of them. `leaves`: the tensors
     whose gradient its rule gives; `reader`: the operation of the session that reads its first answer, None for one that no such
     operation reads (a number the host makes, a text). `stated`: the arrays given as numbers of the call because the docs say that the host
-    reads them. Of a call whose copies are stated and not none (`counted_call`): `down`, its tensors that come home, `up`, whether its
-    answer goes up when it is read; None for every other."""
+    reads them. `up`: whether its answer lies in host memory and goes up when it is read. `down`, of a call whose docs give its tensors to
+    the host too (`counted_call`): those that come home; None for every other. `taken`: the arrays that an earlier function of its chain
+    answered (residency_recipes.py `Builder.answered`)."""
 
     def __init__(self, path):
         self.path, self.tensors, self.arguments, self.leaves, self.reader = path, [], {}, [], None
-        self.stated, self.down, self.up = [], None, False
+        self.stated, self.down, self.up, self.taken = [], None, False, []
 
     def lend(self, key, tensors, several):
         first = len(self.tensors)
         self.tensors += tensors
         at = list(range(first, first + len(tensors)))
         mark = {"@input": at if several else at[0]}
-        if tensors[0].pairs:
-            if several:
-                raise Untested("form", "%s is a list of complex arrays" % key)
-            mark["@complex"] = True
+        if any(t.pairs for t in tensors):
+            # (of a list, each array under a mark of its own: the list's one mark says nothing of its items)
+            mark = [dict({"@input": k}, **({"@complex": True} if t.pairs else {})) for k, t in zip(at, tensors)]
+            mark = mark if several else mark[0]
         self.arguments[key] = mark
 
     def lend_shards(self, key, tensors, counts):
@@ -391,9 +397,10 @@ def first_answered(f, expect):
 def function_answer(lib, call, f):
     """What reads the answer of the call of function `f`, and the tensors its rule gives a gradient in, into `call`."""
     out = next((o for o in gen_catalog.answers(f) if capability_facts.answer_sort(o) in ("real", "integer")), None)
-    # (an answer that the doc says is formed on the host goes up at its first reading: the test reads none)
-    call.reader = None if "formed on the host" in (f.get("doc") or "") else reader_of(out)
-    if call.reader == "scale":  # (a sum of whole numbers has no gradient, nor has one the host made)
+    call.reader = reader_of(out)
+    # (an answer that the doc says is formed on the host, whatever the function was lent, goes up once when it is read: the test states it)
+    call.up = call.reader is not None and "formed on the host" in (f.get("doc") or "")
+    if call.reader == "scale" and not call.up:  # (a sum of whole numbers has no gradient, nor has one the host made)
         call.leaves = leaves_in(call, lib.served(call.path, [s["name"] for s in f["signature"]]))
 
 

@@ -154,7 +154,7 @@
         {"name": "data", "role": "data", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 12}, "cast_from": ["F64"], "shape": "[e,c,t]", "pack": {"address": 0}, "min_rows": 1,
          "finite_text": "ValueError: {fn}(): {name} must be finite", "doc": "The epochs: (epochs, channels, times)."},
         {"name": "freqs", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32"], "shape": "[f]", "pack": {"address": 1}, "min_rows": 1,
-         "finite_text": "ValueError: {fn}(): {name} must be finite", "doc": "The frequencies of interest in Hz (all positive)."}
+         "finite_text": "ValueError: {fn}(): {name} must be finite", "doc": "The frequencies of interest in Hz (all positive), read on the host."}
       ],
       "params": [
         {"name": "sfreq", "type": "number", "default": null, "required": true, "pack": {"float": 0},

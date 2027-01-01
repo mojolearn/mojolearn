@@ -1,0 +1,7 @@
+--- a/tensordec/tucker.mojo
++++ b/tensordec/tucker.mojo
+@@ -131,3 +131,3 @@
+             first.append(_start(home, whole.x, dims, k, ask))
+-        var g0 = tk_times(home, whole.x, core_dims, first, ask.modes, -1, True)
++        var g0 = tk_times(home, whole.x, core_dims, first, ask.modes, 0, True)  # SABOTAGE w1362-core-misses-a-mode: the first factor is left out
+         if ask.nonnegative:

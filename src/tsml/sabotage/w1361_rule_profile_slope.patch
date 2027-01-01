@@ -1,0 +1,7 @@
+--- a/tsml/rules_tsml.mojo
++++ b/tsml/rules_tsml.mojo
+@@ -244,3 +244,3 @@
+     var safe = s.p.pick(some, d, s.p.number(d, Float32(1)))
+-    var slope = s.hold(s.p.div(s.p.scale(some, Float32(0.5)), safe))
++    var slope = s.hold(s.p.div(some, safe))  # SABOTAGE w1361-rule-profile-slope
+     return s.p.add(d, s.p.mul(s.p.sub(v, still), slope))

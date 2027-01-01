@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE STEPS OVER LISTS AND MATRICES of an optimal transport call: item t of each, in binary64 words (core/d64_words.mojo), the same
-operations in the same order on the host and on every GPU. An item writes its own words alone; a sum runs over its terms ascending.
-ot/words.mojo states each step's numbers. No launch, no allocation, no state."""
+"""THE STEPS OVER LISTS AND MATRICES of a call over formats/list_arena.mojo: item t of each, in binary64 words (core/d64_words.mojo), the
+same operations in the same order on the host and on every GPU. An item writes its own words alone; a sum runs over its terms ascending.
+formats/list_words.mojo states each step's numbers. No launch, no allocation, no state."""
 from core.d64_words import (
     D64, D64_INF, D64_NEG_INF, D64_ONE, D64_ZERO, dabs, dadd, ddiv, deq, dexp, dfrom_f32, dlog, dlt, dmax, dmul, dpow, dsqrt, dsub,
 )
 from core.step_run import StepInts
 from core.step_words import StepInt32s, StepUInt64s
-from ot.words import (
+from formats.list_words import (
     OF_NEGATIVE, OF_NUMBER, OK_BLOCK, OK_CHECK, OK_FILL, OK_FILL_INTS, OK_FOLD, OK_LABELS, OK_LEAST, OK_MAP, OK_MOVE, OK_NORMAL,
     OK_OUTER, OK_PRODUCT, OK_SQUARES, OK_TURN, OK_UNIT, OK_WITH, OM_ABS, OM_EXP, OM_LOG, OM_LOG1P, OM_SQUARE, OM_XLOGX, OT_FOLD,
     OW_ADD, OW_AXPY, OW_DIV, OW_GREATEST, OW_KL, OW_MUL, OW_OFF, OW_ONE, OW_POWER, OW_SUB,
@@ -66,7 +66,7 @@ def joined[OP: Int](x: D64, y: D64, by: D64) -> D64:
 
 @always_inline
 def matrix_step[KIND: Int, BITS: Int](t: Int, q: StepInts, i: StepInt32s, u: StepUInt64s):
-    """Item t of a step (ot/words.mojo)."""
+    """Item t of a step (formats/list_words.mojo)."""
     comptime if KIND == OK_FILL:
         u.store(q.a0 + t, UInt64(q.a1))
     elif KIND == OK_FILL_INTS:

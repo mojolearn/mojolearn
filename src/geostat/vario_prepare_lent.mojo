@@ -17,7 +17,7 @@ from core.transfer import transfer_download_list
 from geostat.items import FP, IP
 from geostat.vario_lent import _TPB, _grid, _thread
 from geostat.vario_prepare import (
-    NORMAL_AS_IS, NORMAL_EXPM1, NORMAL_LESS_ONE, NORMAL_LOG, chord_of, is_present, mask_keeps, mesh_place, normal_form, normal_positive,
+    NORMAL_AS_IS, NORMAL_EXPM1, NORMAL_LESS_ONE, NORMAL_LOG, chord_of, edge_scaled, is_present, mask_keeps, mesh_place, normal_form, normal_positive,
     normal_takes, normal_word, sphere_words, vario_near, vario_sample_stream,
 )
 from randstreams.stream import rs_permutation_half, rs_permutation_walk, rs_stream_words
@@ -48,11 +48,18 @@ def k_sphere(pos: FP, dst: FP, n: Int64):
     dst.unsafe_store(2 * points + i, words[2])
 
 
-def k_chords(angles: FP, dst: FP, count: Int32):
-    """Thread k: edge k as a chord."""
+def k_chords(angles: FP, dst: FP, count: Int32, by: Float32):
+    """Thread k: edge k, which `by` turns into radians, as a chord."""
     var k = _thread()
     if k < Int(count):
-        dst.unsafe_store(k, chord_of(angles.unsafe_load(k)))
+        dst.unsafe_store(k, chord_of(edge_scaled(angles.unsafe_load(k), by)))
+
+
+def k_scaled(edges: FP, count: Int32, by: Float32):
+    """Thread k: edge k in another unit, in place."""
+    var k = _thread()
+    if k < Int(count):
+        edges.unsafe_store(k, edge_scaled(edges.unsafe_load(k), by))
 
 
 def k_mark_mask(mask: FP, keep: IP, n: Int64):
@@ -130,12 +137,20 @@ def sphere_there(pos: Int, n: Int, dst: Int) raises:
     _ = into^
 
 
-def chords_there(angles: Int, count: Int, dst: Int) raises:
+def scaled_there(edges: Int, count: Int, by: Float32) raises:
+    """The `count` edges at `edges` times `by`, in place. Enqueued."""
+    var ctx = sequence_ctx()
+    var words = device_view[DType.float32](ctx, edges, count)
+    ctx.enqueue_function[k_scaled](words.unsafe_ptr(), Int32(count), by, grid_dim=_grid(count), block_dim=_TPB)
+    _ = words^  # a view, read and written by the launch above
+
+
+def chords_there(angles: Int, count: Int, by: Float32, dst: Int) raises:
     """`vario_chords`, into the `count` words at `dst`. Enqueued."""
     var ctx = sequence_ctx()
     var given = device_view[DType.float32](ctx, angles, count)
     var into = device_view[DType.float32](ctx, dst, count)
-    ctx.enqueue_function[k_chords](given.unsafe_ptr(), into.unsafe_ptr(), Int32(count), grid_dim=_grid(count), block_dim=_TPB)
+    ctx.enqueue_function[k_chords](given.unsafe_ptr(), into.unsafe_ptr(), Int32(count), by, grid_dim=_grid(count), block_dim=_TPB)
     _ = given^  # views, read and written by the launch above
     _ = into^
 

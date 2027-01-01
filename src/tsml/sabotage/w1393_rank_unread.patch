@@ -1,0 +1,7 @@
+--- a/tsml/chain_cells.mojo
++++ b/tsml/chain_cells.mojo
+@@ -151,3 +151,3 @@
+         var last_at = -1
+-        for _ in range(Int(i.load(q.a0 + NQ_RANK)) + 1):  # the places up to the one asked for
++        for _ in range(1):  # SABOTAGE w1393-rank-unread
+             var best = D64_INF

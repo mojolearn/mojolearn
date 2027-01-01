@@ -37,9 +37,10 @@ from core.member_schema_rows_image import schema_rows_image
 from core.member_schema_rows_survival import schema_rows_survival
 from core.member_schema_rows_pharma import schema_rows_pharma
 from core.member_schema_rows_random import schema_rows_random
+from core.member_schema_rows_tsml import schema_rows_tsml
 
 #: per estimator, the rows module that holds its row: the byte "0" + the module's place in the imports above
-comptime _OWNERS: StaticString = "9999EEEEEEEEEJJEEEEEEE11<=FFFFFFFFLLLLLEEEEFFFFHHH55<<::44FFFFFFFFFFFFFFFFFFFFF77775555AAAAAAHHHH=======DDDDDDDDD555566666666EEEEE444444444499999::53333381111BBBBBBBCCCCCCCCCCCCCAAAAAAA11<FFFFFFFFEEEEEEEEE8==111144444999999KK>>>>>>>>>>>>????????????>???????????>>>>>>>>>>>>>>>>>>@@????>>>>>>>11EFFF<<<2222222222222222222222222LLL1111F2222222DDDDDDDD======111111HH;;;FFFFFFFFFFFFFFFFFFFFDDDDJJJJJJJJJJ555<888888888<<<<<<<<<<<<<<<<<<<1111111111111111111999999999999G>>>>>>>>>>>>>>4553344444EE::<<88888I9922<LLLLEEEEEEEEEF???????????????????????????????????????????????????????????????????????????????????E<?"
+comptime _OWNERS: StaticString = "9999EEEEEEEEEJJEEEEEEE11<=FFFFFFFFLLLLLEEEEFFFFHHH55<<::44FFFFFFFFFFFFFFFFFFFFF77775555AAAAAAHHHH=======DDDDDDDDD555566666666EEEEE444444444499999::53333381111BBBBBBBCCCCCCCCCCCCCAAAAAAA11<FFFFFFFFEEEEEEEEE8==111144444999999KK>>>>>>>>>>>>????????????>???????????>>>>>>>>>>>>>>>>>>@@????>>>>>>>11EFFF<<<2222222222222222222222222LLL1111F2222222DDDDDDDD======111111HH;;;FFFFFFFFFFFFFFFFFFFFDDDDJJJJJJJJJJ555<888888888<<<<<<<<<<<<<<<<<<<1111111111111111111999999999999G>>>>>>>>>>>>>>4553344444EE::<<88888I9922<LLLLEEEEEEEEEF???????????????????????????????????????????????????????????????????????????????????E<?EEEEEEE??MMMMMM"
 
 
 def _owner_at(owners: StaticString, index: Int) -> Int:
@@ -51,7 +52,7 @@ def schema_packed_row(index: Int, family: Int) raises -> PackedText:
     """Estimator `index`'s packed row and its pool. `family` (its member family) is the split form's
     argument: it names the unit there; this form reads the owners' directory. Once per estimator per binary
     (core/member_schema_cache.mojo keeps what the decoder builds)."""
-    if index < 0 or index >= 605:
+    if index < 0 or index >= 620:
         raise Error("mojolearn core: no estimator " + String(index) + " in the schema table")
     var owner = _owner_at(_OWNERS, index)
     if owner == 0:
@@ -112,4 +113,6 @@ def schema_packed_row(index: Int, family: Int) raises -> PackedText:
         return schema_rows_pharma(index)
     if owner == 28:
         return schema_rows_random(index)
+    if owner == 29:
+        return schema_rows_tsml(index)
     raise Error("mojolearn core: estimator " + String(index) + " has no rows module")

@@ -8,8 +8,8 @@ classdef BatchNorm3d < mojolearn.Model
 %     num_features: Channels of the input (int|float|bool|str|None|tuple|list, required).
 %     eps: Added to the variance; positive (int|float|bool|str|None|tuple|list, default 1e-05).
 %     momentum: The running statistics' update weight, in [0, 1] (int|float|bool|str|None|tuple|list, default 0.1).
-%     affine: Must be True: a learned scale and shift (int|float|bool|str|None|tuple|list, default true).
-%     track_running_stats: Must be True: predict normalizes with the running statistics (int|float|bool|str|None|tuple|list, default true).
+%     affine: Learn a scale and shift per channel; False leaves both out (float32 models) (int|float|bool|str|None|tuple|list, default true).
+%     track_running_stats: Keep running statistics for predict; False (float32 models) normalizes by the rows of the batch at prediction too, which then needs more than one value per channel (int|float|bool|str|None|tuple|list, default true).
 %     device: Must be None: the parameters are where the model is (Sequential's device) (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %     dtype: Must be None: the parameters have the model's dtype (Sequential.to converts it) (str|None, default null).
 %     bias: Must be True: affine decides on the scale and the shift together (bool, default true).

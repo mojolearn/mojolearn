@@ -27,8 +27,8 @@
       "entry": {"operation": 39}, "aux_counts": [{"address": 5, "count": {"int": 41}}, {"address": 6, "count": {"int": 42}}, {"address": 7, "count": {"int": 43}}],
       "arrays": [
         "input", "output",
-        {"name": "structure1", "role": "structure", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "optional": true, "pack": {"address": 1}, "doc": "The elements that must lie on the image (None: generate_binary_structure(n, 1))."},
-        {"name": "structure2", "role": "structure", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "rank_pack": {"int": 20}, "extents_pack": {"int": 21}, "optional": true, "pack": {"address": 2}, "doc": "The elements that must lie on the background (None: those structure1 leaves out)."}
+        {"name": "structure1", "role": "structure", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "optional": true, "pack": {"address": 1}, "doc": "The elements that must lie on the image (None: generate_binary_structure(n, 1)). Read on the host."},
+        {"name": "structure2", "role": "structure", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "rank_pack": {"int": 20}, "extents_pack": {"int": 21}, "optional": true, "pack": {"address": 2}, "doc": "The elements that must lie on the background (None: those structure1 leaves out). Read on the host."}
       ],
       "params": [
         {"name": "origin1", "type": "union", "default": 0, "pack": {"address": 5}, "forms": [{"accept": "int", "words": {"46": 1, "51": "value"}}, {"accept": "array", "words": {"46": 2}}], "kind_texts": ["", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer"], "stage": "fit_x", "value": "int|tuple|list", "doc": "structure1's placement, one value or one for each filtered axis."},
@@ -45,7 +45,7 @@
       "entry": {"operation": 40}, "aux_counts": [{"address": 5, "count": {"int": 41}}, {"address": 6, "count": {"int": 42}}],
       "arrays": [
         "input", "output",
-        {"name": "structure", "role": "structure", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "optional": true, "pack": {"address": 1}, "doc": "The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1))."},
+        {"name": "structure", "role": "structure", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "optional": true, "pack": {"address": 1}, "doc": "The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1)). Read on the host."},
         {"name": "mask", "role": "mask", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "BOOL"], "dtype_pack": {"int": 39},"shape": "[...]", "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "optional": true, "pack": {"address": 3}, "doc": "The elements the image may grow into (not 0), of the input's shape."}
       ],
       "params": [
@@ -74,7 +74,7 @@
       "doc": "The structure that acts as iterations dilations by the given one (scipy.ndimage.iterate_structure). With origin given the answer is the pair (structure, the origin that goes with it). A structure is a filter's setting, which the filters read on the host, so it is read and answered there.",
       "signature": ["structure", "iterations", "origin", "*", "device"],
       "entry": {"operation": 42}, "aux_counts": [{"address": 5, "count": {"int": 41}}],
-      "arrays": [{"name": "structure", "role": "structure", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The structuring element."}],
+      "arrays": [{"name": "structure", "role": "structure", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The structuring element, read on the host."}],
       "params": [
         {"name": "iterations", "type": "number", "default": null, "required": true, "pack": {"int": 57}, "kind_texts": ["", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer"], "stage": "fit_x", "value": "int", "doc": "The number of dilations; below 2 the answer is the structure itself."},
         {"name": "origin", "type": "union", "default": null, "pack": {"address": 5}, "forms": [{"accept": "none", "words": {"46": 0}}, {"accept": "int", "words": {"46": 1, "51": "value"}}, {"accept": "array", "words": {"46": 2}}], "kind_texts": ["", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", ""], "stage": "fit_x", "value": "int|tuple|list|None", "doc": "The structure's origin, one value or one for each axis; None answers the structure alone."},

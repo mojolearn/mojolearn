@@ -284,6 +284,8 @@ from sequence.ets_forms import OP_ETSF_FIRST, OP_ETSF_LAST, apply_ets_forms
 from sequence.ets_paths import OP_ETSP_FIRST, OP_ETSP_LAST, apply_ets_paths
 from sequence.ets_wide import OP_ETS_WIDE, op_ets_wide
 from autograd.nn_sparsemax_ops import OP_SMX_FIRST, OP_SMX_LAST, apply_nn_sparsemax  # 7850..7859
+from autograd.nn_quadratic_ops import OP_QPL_FIRST, OP_QPL_LAST, apply_nn_quadratic  # 7860..7869
+from autograd.nn_equilibrium_ops import OP_EQL_FIRST, OP_EQL_LAST, apply_nn_equilibrium  # 7870..7879
 from sequence.prophet import (
     OP_PGR_FIRST, OP_PGR_LAST, OP_PROPHET_GROWTH_FIT, OP_PROPHET_GROWTH_PREDICT, op_prophet_growth_fit,
     op_prophet_growth_predict,
@@ -1043,3 +1045,11 @@ def apply[OP: Int](t: Int, a: Args):
     elif OP >= OP_SMX_FIRST and OP <= OP_SMX_LAST:
         comptime assert OP_SMX_FIRST > OP_ETS_WIDE, "sparsemax opcode range overlaps another family"
         apply_nn_sparsemax[OP](t, a)
+    # Sequential's layer quadratic_program (autograd/nn_quadratic_ops.mojo), 7860..7869, after every other range
+    elif OP >= OP_QPL_FIRST and OP <= OP_QPL_LAST:
+        comptime assert OP_QPL_FIRST > OP_SMX_LAST, "quadratic_program opcode range overlaps another family"
+        apply_nn_quadratic[OP](t, a)
+    # Sequential's layer equilibrium (autograd/nn_equilibrium_ops.mojo), 7870..7879, after every other range
+    elif OP >= OP_EQL_FIRST and OP <= OP_EQL_LAST:
+        comptime assert OP_EQL_FIRST > OP_QPL_LAST, "equilibrium opcode range overlaps another family"
+        apply_nn_equilibrium[OP](t, a)

@@ -1,0 +1,10 @@
+diff --git a/autograd/pull_recorded.mojo b/autograd/pull_recorded.mojo
+--- a/autograd/pull_recorded.mojo
++++ b/autograd/pull_recorded.mojo
+@@ -82,4 +82,4 @@
+     saved tensor of a custom node of a call that asks a second derivative."""
+-    if rec.saved_words[j]:
+-        return s._leaf(FP(unsafe_from_address=rec.saved[j]), rec.saved_shapes[j], True)
++    if rec.saved_words[j] or j >= 0:  # SABOTAGE (w1401-saved-left-constant)
++        return s._leaf(FP(unsafe_from_address=rec.saved[j]), rec.saved_shapes[j], rec.saved_words[j])
+     var which = op.saved[j]

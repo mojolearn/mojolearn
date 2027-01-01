@@ -32,6 +32,8 @@ THE TABLE: what None means, per caller group
                         generator=None (training/nn_init_run.mojo `take`) and the layers made
                         on their own with no seed (lane w714: Conv1d, Conv2d, BasicBlock,
                         Dropout2d, GCNConv, SAGEConv, MoEBlock, an Embedding with no table)
+                        causal's double machine learning and causal forests with random_state=None
+                        (causalx/causalx_fn_entry.mojo `_seed`: the folds and the trees' rows);
   SEED_NONE_SOLVER   3  the Lanczos start vector (`fast`; `identical` refuses None by name)   fixed seed 0
   SEED_NONE_SAMPLER  4  draws that are not splits (Andrew, 2026-12-22; entropy before):       fixed seed 0
                         KernelDensity.sample (dbscan/density_member.mojo `_kde_sample`),
@@ -44,6 +46,7 @@ THE TABLE: what None means, per caller group
                         linalg.interpolative's sketches and starts with rng=None
                         (interpolative/interpolative_fn_entry.mojo `_seed`),
                         dmd's compression and range sketch with seed=None (dmd/dmd_fn_entry.mojo `_seed`),
+                        tensor's random factors, starts and drawn rows with random_state=None (tensordec/tensordec_fn_entry.mojo `_seed`),
                         RandomStream(seed=None) and
                         stats.qmc.Sobol / Halton(rng=None) with scramble on
                         (randstreams/stream_member.mojo `_new` / `_qmc_seed`, once per

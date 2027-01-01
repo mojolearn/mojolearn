@@ -1,0 +1,9 @@
+--- a/tsml/profile_cells.mojo
++++ b/tsml/profile_cells.mojo
+@@ -134,4 +134,4 @@
+         i.store(q.a2 + t, left_at if before else right_at)
+-        i.store(q.a3 + t, left_at)
+-        i.store(q.a4 + t, right_at)
++        i.store(q.a3 + t, right_at)  # SABOTAGE w1361-sides-exchanged
++        i.store(q.a4 + t, left_at)
+     elif KIND == TK_MP_DISTANCE:  # the window at a0, a1 times, and window t of the series at a2, whose means are at a3 and v at a4; the

@@ -1,0 +1,7 @@
+--- a/tsml/dp_cells.mojo
++++ b/tsml/dp_cells.mojo
+@@ -286,3 +286,3 @@
+                     cost = squared_gap(u, p.x + r2 * p.d, p.y + k2 * p.d, p.d)
+-                acc = dadd(acc, dmul(share, _weight(here, u.load(cells + next), cost, over)))
++                acc = dadd(acc, share)  # SABOTAGE w1361-shares-all-alike
+             u.store(shares + at, acc)

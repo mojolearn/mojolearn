@@ -12,7 +12,7 @@ of them; the pairs are then the column's one run, as for any other call.
   a normalizer        of GSTools at its parameters' defaults: LogNormal log v; BoxCox and BoxCoxShift v - 1; YeoJohnson and Modulus v; Manly
                       exp(v) - 1
 
-THE WORDS OF ONE POINT OR ONE EDGE (`mesh_place`, `sphere_words`, `chord_of`, `is_present`, `normal_word`) are float32 and have one body each:
+THE WORDS OF ONE POINT OR ONE EDGE (`mesh_place`, `sphere_words`, `edge_scaled`, `chord_of`, `is_present`, `normal_word`) are float32 and have one body each:
 the loops here run them over the CPU library's lists, geostat/vario_prepare_lent.mojo over a GPU library's device words, a thread a word.
 No state."""
 from std.memory import bitcast
@@ -56,6 +56,12 @@ def sphere_words(latitude: Float32, longitude: Float32) -> SIMD[DType.float32, 4
     var lon = pk_m(longitude, _RADIAN)
     var flat = identical_cos(lat)
     return SIMD[DType.float32, 4](pk_m(flat, identical_cos(lon)), pk_m(flat, identical_sin(lon)), identical_sin(lat), Float32(0))
+
+
+@always_inline
+def edge_scaled(t: Float32, by: Float32) -> Float32:
+    """A bin's edge in another unit."""
+    return pk_m(t, by)
 
 
 @always_inline
@@ -198,11 +204,11 @@ def vario_sphere(pos: List[Float32], n: Int) -> List[Float32]:
     return xyz^
 
 
-def vario_chords(angles: List[Float32]) -> List[Float32]:
-    """Bin edges given as great circle angles, as chords (module note)."""
+def vario_chords(angles: List[Float32], by: Float32) -> List[Float32]:
+    """Bin edges given as great circle angles, which `by` turns into radians, as chords (module note)."""
     var chords = List[Float32](capacity=len(angles))
     for k in range(len(angles)):  # small-loop(the bins' edges)
-        chords.append(chord_of(angles[k]))
+        chords.append(chord_of(edge_scaled(angles[k], by)))
     return chords^
 
 

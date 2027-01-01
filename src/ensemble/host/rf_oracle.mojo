@@ -119,7 +119,7 @@ lanes are at 838ad63a2e) on the rf-clf and rf-reg lanes is the measurement.
 # TOMBSTONE: MOJOLEARN_TREES_T14_EXACT (unmeasured arm) deleted 2026-11-15 by expdel2-39-trees; code recoverable at the deletion commit^.
 # Restore: git apply experiments/removed/MOJOLEARN_TREES_T14_EXACT.patch (same patch as T14)
 from std.math import ceildiv, floor
-from std.memory import bitcast
+from std.memory import bitcast, unsafe_memcpy
 from std.builtin.sort import sort
 from core.host_parallel import host_parallelize
 from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
@@ -1915,7 +1915,7 @@ struct _HostFrontierRecord(BestFirstRecord):
         return self.item.idx
 
 
-def rf_host_fit[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False](
+def rf_host_fit[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False, GIVEN_SERVED: Bool = False](
     var x: List[Float32],
     labels_i: List[Int32],
     labels_f: List[Float32],
@@ -1936,6 +1936,9 @@ def rf_host_fit[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False](
     mo_scales: List[Float32] = List[Float32](),
     mono: List[Int32] = List[Int32](),
     tree_balanced: Bool = False,
+    given_rows: Int = 0,
+    given_each: Int = 0,
+    given_stride: Int = 0,
 ) raises -> RfHostForest:
     """`_rf_host_fit_body` of the instantiation this fit's X asks, chosen once (lane w1101; ensemble/missing_side.mojo
     states the rule). The one scan the fit always made (`has_nan_f32_threaded`: a NaN in the unaware builder bins left
@@ -1943,8 +1946,20 @@ def rf_host_fit[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False](
     missing-aware body (the device's `Builder[..., MISSING=True]` restated: the table with the missing bin, the
     two-sided search, the missing-aware partition, one stored bit a node), an X without one runs every statement it
     ran. Every criterion is served, the survival forest's log-rank statistic too (it reads the cumulative cells it is
-    given). The parameters are the body's."""
-    if has_nan_f32_threaded(x.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), len(x)):
+    given). The parameters are the body's. `GIVEN_SERVED` (lane w1397): only the regressor fits can be handed the
+    trees' own rows; they ask once a fit, here, and a fit given them runs the body of its own."""
+    var has_nan = has_nan_f32_threaded(x.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), len(x))
+    comptime if GIVEN_SERVED:
+        if given_rows != 0:
+            if has_nan or params.bootstrap or tree_start != 0:
+                raise Error("mojolearn: internal error (please report it): the trees' own rows are a whole fit's without "
+                    + "a bootstrap, missing values or constraints")
+            return _rf_host_fit_body[MULTI, MREG, False, False, True](
+                x^, labels_i, labels_f, n_rows, n_cols, n_unique_labels, classification, params, label_scale,
+                tree_start, weights, min_weight_leaf, notices_to_stderr, mo_outputs, mo_stride, mo_codes, mo_rows,
+                mo_scales, mono, tree_balanced, given_rows, given_each, given_stride,
+            )
+    if has_nan:
         return _rf_host_fit_body[MULTI, MREG, MONO, True](
             x^, labels_i, labels_f, n_rows, n_cols, n_unique_labels, classification, params, label_scale,
             tree_start, weights, min_weight_leaf, notices_to_stderr, mo_outputs, mo_stride, mo_codes, mo_rows,
@@ -1957,7 +1972,7 @@ def rf_host_fit[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False](
     )
 
 
-def _rf_host_fit_body[MULTI: Bool, MREG: Bool, MONO: Bool, MISSING: Bool](
+def _rf_host_fit_body[MULTI: Bool, MREG: Bool, MONO: Bool, MISSING: Bool, GIVEN: Bool = False](
     var x: List[Float32],
     labels_i: List[Int32],
     labels_f: List[Float32],
@@ -1978,8 +1993,15 @@ def _rf_host_fit_body[MULTI: Bool, MREG: Bool, MONO: Bool, MISSING: Bool](
     mo_scales: List[Float32] = List[Float32](),
     mono: List[Int32] = List[Int32](),
     tree_balanced: Bool = False,
+    given_rows: Int = 0,
+    given_each: Int = 0,
+    given_stride: Int = 0,
 ) raises -> RfHostForest:
     """`fit_forest`, `ensemble/randomforest.mojo:2299-2849`, on the host.
+
+    GIVEN (lane w1397), selected ONCE per fit (`rf_host_fit`): the trees' own rows of a regressor without a bootstrap
+    (ensemble/forest_fit_request.mojo XF_W_ROWS), `given_rows` the address of `given_stride` int32 row numbers a tree,
+    each tree grown on the first `given_each`. GIVEN False: every statement it ran.
 
     MONO (lane w652, scikit-learn's `monotonic_cst`), selected ONCE per fit by the caller
     (ensemble/mojolearn_rf_host_run.mojo `_rf_fit_colmajor`): `mono` holds the fit's n_cols constraint words (a
@@ -2105,6 +2127,8 @@ def _rf_host_fit_body[MULTI: Bool, MREG: Bool, MONO: Bool, MISSING: Bool](
         rf_notice(notices, RF_NOTICE_MAX_SAMPLES_IGNORED, notices_to_stderr)
         p.max_samples = Float32(1.0)
     var n_sampled = n_sampled_rows_host(p.bootstrap, p.max_samples, n_rows)
+    comptime if GIVEN:  # (lane w1397) the trees' own rows
+        n_sampled = given_each
     if n_sampled <= 0:
         raise Error(
             "max_samples " + String(p.max_samples) + " x n_rows " + String(n_rows)
@@ -2158,6 +2182,12 @@ def _rf_host_fit_body[MULTI: Bool, MREG: Bool, MONO: Bool, MISSING: Bool](
             if weights[i] != Float32(0.0) and len(weighted_rows) < n_sampled:
                 weighted_rows.append(Int32(i))
         weight_cdf = List[Float64]()
+    comptime if GIVEN:
+        # (lane w1397) every tree's own rows, tree after tree, in the list a weighted fit's rows stand in
+        var given_words = p.n_trees * given_stride
+        weighted_rows = List[Int32](length=given_words, fill=Int32(0))
+        unsafe_memcpy(dest=weighted_rows.unsafe_ptr(),
+                      src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=given_rows), count=given_words)
 
     # `Builder.__init__` (`builder.mojo:1230-1242`): `n_sampled_cols_for`.
     var original_cols = Int(Float32(n_cols) * p.max_features)
@@ -2207,7 +2237,7 @@ def _rf_host_fit_body[MULTI: Bool, MREG: Bool, MONO: Bool, MISSING: Bool](
                 original_cols, max_rounds, weight_qcdf, min_weight_leaf, serial_state, mo_outputs, mo_stride, mo_codes,
             )
         for t in range(0 if tree_balanced else p.n_trees):
-            trees[t] = _rf_host_tree[MULTI, MREG, MONO, MISSING](
+            trees[t] = _rf_host_tree[MULTI, MREG, MONO, MISSING, GIVEN](
                 t, x, q, labels_i, labels_f, weights, weight_cdf,
                 weighted_rows, weighted_obj, wscale, n_rows, n_cols,
                 n_unique_labels, n_classes, classification, p, criterion,
@@ -2237,7 +2267,7 @@ def _rf_host_fit_body[MULTI: Bool, MREG: Bool, MONO: Bool, MISSING: Bool](
                         )
                     return
                 for t in range(lo, hi):
-                    trees[t] = _rf_host_tree[MULTI, MREG, MONO, MISSING](
+                    trees[t] = _rf_host_tree[MULTI, MREG, MONO, MISSING, GIVEN](
                         t, x, q, labels_i, labels_f, weights, weight_cdf,
                         weighted_rows, weighted_obj, wscale, n_rows, n_cols,
                         n_unique_labels, n_classes, classification, p,
@@ -2531,7 +2561,7 @@ def _rf_host_tree_balanced[MULTI: Bool, MONO: Bool, MISSING: Bool](
     return tree^
 
 
-def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False, MISSING: Bool = False](
+def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False, MISSING: Bool = False, GIVEN: Bool = False](
     t: Int,
     x: List[Float32],
     q: RfHostQuantiles,
@@ -2584,14 +2614,20 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False, M
     var tree_id = tree_start + t
     var row_ids: List[Int32]
     var n_root = n_sampled
-    if weighted_obj:
-        row_ids = weighted_rows.copy()
-        n_root = len(weighted_rows)
+    comptime if GIVEN:  # (lane w1397) this tree's own rows, the device's copy: the fit's table, as long a part a tree
+        row_ids = List[Int32](length=n_sampled, fill=Int32(0))
+        var given_first = t * (len(weighted_rows) // p.n_trees)
+        for i in range(n_sampled):  # native data loop (one tree's rows; the trees run in parallel)
+            row_ids[i] = weighted_rows[given_first + i]
     else:
-        row_ids = host_sampled_rows(
-            p.seed, tree_id, p.bootstrap, n_rows, n_sampled, weight_cdf,
-            weight_qcdf,
-        )
+        if weighted_obj:
+            row_ids = weighted_rows.copy()
+            n_root = len(weighted_rows)
+        else:
+            row_ids = host_sampled_rows(
+                p.seed, tree_id, p.bootstrap, n_rows, n_sampled, weight_cdf,
+                weight_qcdf,
+            )
 
     # `NodeQueue.__init__` (`builder.mojo:197-232`).
     var t_colid = List[Int32]()

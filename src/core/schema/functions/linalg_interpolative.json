@@ -98,7 +98,7 @@
     },
     {
       "name": "estimate_spectral_norm",
-      "doc": "Estimate the spectral norm of a matrix, its largest singular value, by power iteration (scipy.linalg.interpolative.estimate_spectral_norm): from a random vector, its iterations multiply by A and by its conjugate transpose. The estimate is at most the norm, but for rounding, and is close when the largest singular value stands clear of the second. A may be a LinearOperator, which costs one product with it and one with its transpose an iteration. In a recording mojolearn.ops Session the estimate carries gradients to A, real or complex, where the iterations have reached the norm. Differences from SciPy: the computation is float32, or complex64 for a complex A; rng None is the fixed seed 0. Raises ValueError for its below 1 or an infinity or NaN. Example: estimate_spectral_norm([[0, 5], [0, 0]]) is 5.",
+      "doc": "Estimate the spectral norm of a matrix, its largest singular value, by power iteration (scipy.linalg.interpolative.estimate_spectral_norm): from a random vector, its iterations multiply by A and by its conjugate transpose. The estimate is at most the norm, but for rounding, and is close when the largest singular value stands clear of the second. A may be a LinearOperator, which costs one product with it and one with its transpose an iteration. In a recording mojolearn.ops Session the estimate carries gradients to A, real or complex, where the iterations have reached the norm. Differences from SciPy: the computation is float32, or complex64 for a complex A; rng None is the fixed seed 0. Raises ValueError for its below 1 or an infinity or NaN. The products run where A lies; the estimate, one number, is formed on the host. Example: estimate_spectral_norm([[0, 5], [0, 0]]) is 5.",
       "signature": ["A", "its", "rng", "*", "device"],
       "entry": {"operation": 6},
       "arrays": ["A"],
@@ -108,7 +108,7 @@
     },
     {
       "name": "estimate_spectral_norm_diff",
-      "doc": "Estimate the spectral norm of the difference A - B of two matrices by power iteration, without forming it (scipy.linalg.interpolative.estimate_spectral_norm_diff): how far an approximation is from its matrix. Each may be an array or a LinearOperator. Otherwise as estimate_spectral_norm. Raises ValueError when the shapes differ. Example: estimate_spectral_norm_diff([[4, 0], [0, 1]], [[1, 0], [0, 1]]) is 3.",
+      "doc": "Estimate the spectral norm of the difference A - B of two matrices by power iteration, without forming it (scipy.linalg.interpolative.estimate_spectral_norm_diff): how far an approximation is from its matrix. Each may be an array or a LinearOperator. Otherwise as estimate_spectral_norm. Raises ValueError when the shapes differ. The products run where A and B lie; the estimate, one number, is formed on the host. Example: estimate_spectral_norm_diff([[4, 0], [0, 1]], [[1, 0], [0, 1]]) is 3.",
       "signature": ["A", "B", "its", "rng", "*", "device"],
       "entry": {"operation": 7},
       "arrays": [

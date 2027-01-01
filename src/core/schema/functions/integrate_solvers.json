@@ -30,7 +30,8 @@
       "t_bound": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "The time the solver does not pass, one number; it may be below t0."},
       "args": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 58}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "Numbers for fun's inputs after t and y, in their order."},
       "words": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 59}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 4}, "extents_pack": {"int": 40}, "doc": "The solver's words as the last call answered them."},
-      "counts": {"role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "pack": {"address": 5}, "rank_pack": {"int": 5}, "extents_pack": {"int": 48}, "doc": "Its integer words, likewise."}
+      "counts": {"role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[cr,ck]", "pack": {"address": 5}, "rank_pack": {"int": 5}, "doc": "Its integer words, likewise, (2, K)."},
+      "jac_sparsity": {"role": "structure", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "BOOL"], "shape": "[sr,sc]", "optional": true, "pack": {"address": 12}, "doc": "For Radau and BDF without jac: the structure of the Jacobian of fun in y, (n, n), not 0 wherever it may differ from 0, as solve_ivp takes it: one sweep of fun's program a group of columns that share no row, and not one a column, and the same numbers. An entry it misses is wrong in the Jacobian, which costs steps and not accuracy. Read on the host."}
     },
     "params": {
       "fun": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"72": 0}}, {"accept": "estimator", "words": {"72": "handle"}}], "kind_texts": ["TypeError: mojolearn.integrate: fun must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got int: a Python function is never called during the integration", "TypeError: mojolearn.integrate: fun must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got float: a Python function is never called during the integration", "TypeError: mojolearn.integrate: fun must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got bool: a Python function is never called during the integration", "TypeError: mojolearn.integrate: fun must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got str: a Python function is never called during the integration", ""], "stage": "construct", "value": "estimator|None", "doc": "The right-hand side: a UserObjective whose program takes t, y and args' numbers and answers dy/dt."},
@@ -40,7 +41,6 @@
       "vectorized": {"type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "In SciPy, that fun takes many states at once: the value does not change the result."},
       "first_step": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"76": 0}}, {"accept": "number", "words": {"86": "value", "76": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.integrate: first_step must be a real number or None, got bool", "TypeError: mojolearn.integrate: first_step must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The first step's size; None lets the solver choose."},
       "jac": {"type": "union", "default": null, "pack": {"address": 10}, "forms": [{"accept": "none", "words": {"75": 0}}, {"accept": "estimator", "words": {"74": "handle", "75": 1}}, {"accept": "array", "words": {"75": 2, "83": "cols"}}], "kind_texts": ["TypeError: mojolearn.integrate: jac must be None, an (n, n) array or a mojolearn.optimize.UserObjective, got int", "TypeError: mojolearn.integrate: jac must be None, an (n, n) array or a mojolearn.optimize.UserObjective, got float", "TypeError: mojolearn.integrate: jac must be None, an (n, n) array or a mojolearn.optimize.UserObjective, got bool", "TypeError: mojolearn.integrate: jac must be None, an (n, n) array or a mojolearn.optimize.UserObjective, got str", "", "", "", "TypeError: mojolearn.integrate: jac must be None, an (n, n) array or a mojolearn.optimize.UserObjective, got dict"], "stage": "construct", "value": "estimator|array|None", "doc": "The Jacobian of fun in y, as solve_ivp takes it: None for the exact one of fun's program, a UserObjective that answers its n * n values, or a constant (n, n) array."},
-      "jac_sparsity": {"type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.integrate: jac_sparsity must be None: the exact Jacobian is dense", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "SciPy's sparsity structure of a finite-difference Jacobian: only None is taken."},
       "lband": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"90": -1}}, {"accept": "number", "words": {"90": "value"}}], "kind_texts": ["", "", "TypeError: mojolearn.integrate: lband must be an int or None, got bool", "TypeError: mojolearn.integrate: lband must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The Jacobian's diagonals below the main one, as solve_ivp takes them."},
       "uband": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"91": -1}}, {"accept": "number", "words": {"91": "value"}}], "kind_texts": ["", "", "TypeError: mojolearn.integrate: uband must be an int or None, got bool", "TypeError: mojolearn.integrate: uband must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "Those above it."},
       "min_step": {"type": "number", "default": 0.0, "pack": {"float": 6}, "kind_texts": ["", "", "TypeError: mojolearn.integrate: min_step must be a real number, got bool", "TypeError: mojolearn.integrate: min_step must be a real number, got str", "TypeError: mojolearn.integrate: min_step must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The shortest step taken; 0 is no limit."},
@@ -84,7 +84,8 @@
       "signature": ["fun", "t0", "y0", "t_bound", "max_step", "rtol", "atol", "jac", "jac_sparsity", "vectorized", "first_step", "*", "args", "numeric_mode", "device"],
       "entry": {"operation": 19}, "fixed": [{"int": 79, "value": 7}],
       "aux_counts": [{"address": 8, "count": {"int": 80}}, {"address": 9, "count": {"int": 81}}, {"address": 10, "count": {"int": 82}}],
-      "arrays": ["t0", "y0", "t_bound", "args"], "params": ["fun", "max_step", "rtol", "atol", "jac", "jac_sparsity", "vectorized", "first_step", "numeric_mode", "device"]
+      "dims": {"sr": {"int": 50}, "sc": {"int": 51}},
+      "arrays": ["t0", "y0", "t_bound", "args", "jac_sparsity"], "params": ["fun", "max_step", "rtol", "atol", "jac", "vectorized", "first_step", "numeric_mode", "device"]
     },
     {
       "name": "bdf_start",
@@ -92,7 +93,8 @@
       "signature": ["fun", "t0", "y0", "t_bound", "max_step", "rtol", "atol", "jac", "jac_sparsity", "vectorized", "first_step", "*", "args", "numeric_mode", "device"],
       "entry": {"operation": 19}, "fixed": [{"int": 79, "value": 3}],
       "aux_counts": [{"address": 8, "count": {"int": 80}}, {"address": 9, "count": {"int": 81}}, {"address": 10, "count": {"int": 82}}],
-      "arrays": ["t0", "y0", "t_bound", "args"], "params": ["fun", "max_step", "rtol", "atol", "jac", "jac_sparsity", "vectorized", "first_step", "numeric_mode", "device"]
+      "dims": {"sr": {"int": 50}, "sc": {"int": 51}},
+      "arrays": ["t0", "y0", "t_bound", "args", "jac_sparsity"], "params": ["fun", "max_step", "rtol", "atol", "jac", "vectorized", "first_step", "numeric_mode", "device"]
     },
     {
       "name": "lsoda_start",
@@ -105,10 +107,11 @@
     {
       "name": "ode_step",
       "doc": "Take one step of an integration, what SciPy's step() of a solver does: the arguments the start was given, then the state it (or the last step) answered. A step that cannot be taken answers status -1 with the state unchanged. Raises RuntimeError when status is not 0. The steps are those of solve_ivp, number for number.",
-      "signature": ["fun", "t0", "y", "t_bound", "words", "counts", "method", "status", "nfev", "njev", "nlu", "*", "max_step", "rtol", "atol", "first_step", "jac", "lband", "uband", "min_step", "args", "numeric_mode", "device"],
+      "signature": ["fun", "t0", "y", "t_bound", "words", "counts", "method", "status", "nfev", "njev", "nlu", "*", "max_step", "rtol", "atol", "first_step", "jac", "lband", "uband", "min_step", "args", "jac_sparsity", "numeric_mode", "device"],
       "entry": {"operation": 20},
       "aux_counts": [{"address": 8, "count": {"int": 80}}, {"address": 9, "count": {"int": 81}}, {"address": 10, "count": {"int": 82}}],
-      "arrays": ["t0", "y", "t_bound", "words", "counts", "args"], "params": ["fun", "method", "status", "nfev", "njev", "nlu", "max_step", "rtol", "atol", "first_step", "jac", "lband", "uband", "min_step", "numeric_mode", "device"]
+      "dims": {"cr": {"int": 48}, "ck": {"int": 49}, "sr": {"int": 50}, "sc": {"int": 51}},
+      "arrays": ["t0", "y", "t_bound", "words", "counts", "args", "jac_sparsity"], "params": ["fun", "method", "status", "nfev", "njev", "nlu", "max_step", "rtol", "atol", "first_step", "jac", "lband", "uband", "min_step", "numeric_mode", "device"]
     },
     {
       "name": "ode_dense_output",
@@ -116,8 +119,8 @@
       "signature": ["t_old", "t", "*", "device"], "python_required": [], "takes_estimator": false,
       "entry": {"operation": 21},
       "arrays": [
-        {"name": "t_old", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The solver's t_old."},
-        {"name": "t", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "The solver's t."}],
+        {"name": "t_old", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The solver's t_old, one number, read on the host."},
+        {"name": "t", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "The solver's t, one number, read on the host."}],
       "params": ["device"],
       "outputs": [{"name": "t_old", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The step's first time."}, {"name": "t", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The time it reached."}],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
@@ -125,13 +128,14 @@
     {
       "name": "ode_dense_evaluate",
       "doc": "The solution inside a solver's last step, what SciPy's DenseOutput(t) computes: the method's own interpolant, the numbers solve_ivp gives at t_eval. at is one time or a 1-D array of them, in any order, from t_old to the time reached; SciPy goes on beyond them, which is refused here.",
-      "signature": ["at", "fun", "t0", "y", "t_bound", "words", "counts", "method", "t_old", "*", "max_step", "rtol", "atol", "first_step", "jac", "lband", "uband", "min_step", "args", "numeric_mode", "device"],
+      "signature": ["at", "fun", "t0", "y", "t_bound", "words", "counts", "method", "t_old", "*", "max_step", "rtol", "atol", "first_step", "jac", "lband", "uband", "min_step", "args", "jac_sparsity", "numeric_mode", "device"],
       "entry": {"operation": 22},
       "aux_counts": [{"address": 8, "count": {"int": 80}}, {"address": 9, "count": {"int": 81}}, {"address": 10, "count": {"int": 82}}],
+      "dims": {"cr": {"int": 48}, "ck": {"int": 49}, "sr": {"int": 50}, "sc": {"int": 51}},
       "arrays": [
-        {"name": "at", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 6}, "rank_pack": {"int": 6}, "extents_pack": {"int": 56}, "doc": "The time, or the times, (m,)."},
+        {"name": "at", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 6}, "rank_pack": {"int": 6}, "extents_pack": {"int": 56}, "doc": "The time, or the times, (m,), read on the host."},
         "t0", {"like": "y", "dtype_pack": {"int": 73}}, "t_bound", {"like": "words", "dtype_pack": {"int": 84}}, "counts",
-        {"name": "t_old", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 7}, "rank_pack": {"int": 7}, "extents_pack": {"int": 64}, "doc": "Where the step began."}, {"like": "args", "dtype_pack": {"int": 85}}],
+        {"name": "t_old", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 7}, "rank_pack": {"int": 7}, "extents_pack": {"int": 64}, "doc": "Where the step began, one number, read on the host."}, {"like": "args", "dtype_pack": {"int": 85}}, "jac_sparsity"],
       "params": ["fun", "method", "max_step", "rtol", "atol", "first_step", "jac", "lband", "uband", "min_step", "numeric_mode", "device"],
       "outputs": [{"name": "y", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The states, (n,) for one time, (n, m) for m."}]
     }
@@ -182,7 +186,7 @@
       "methods": [{"name": "__call__", "function": "ode_dense_evaluate", "signature": ["t"], "names": {"t": "at"}}]
     },
     {
-      "name": "StiffDenseOutput", "signature": ["fun", "t0", "y", "t_bound", "words", "counts", "method", "t_old", "*", "max_step", "rtol", "atol", "first_step", "jac", "args", "numeric_mode", "device"],
+      "name": "StiffDenseOutput", "signature": ["fun", "t0", "y", "t_bound", "words", "counts", "method", "t_old", "*", "max_step", "rtol", "atol", "first_step", "jac", "args", "jac_sparsity", "numeric_mode", "device"],
       "doc": "DenseOutput of a step of Radau or BDF.",
       "methods": [{"name": "__call__", "function": "ode_dense_evaluate", "signature": ["t"], "names": {"t": "at"}}]
     },

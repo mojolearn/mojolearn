@@ -1,0 +1,7 @@
+--- a/tsml/metric_calls.mojo
++++ b/tsml/metric_calls.mojo
+@@ -69,3 +69,3 @@
+     """exp(-S)."""
+-    var minus = r.number(-1.0)
++    var minus = r.number(1.0)  # SABOTAGE w1361-kernel-grows
+     var turned = r.joined[OW_MUL + OW_ONE](costs, minus, cells)

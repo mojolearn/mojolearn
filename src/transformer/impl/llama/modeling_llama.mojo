@@ -320,6 +320,7 @@ from core.step_glue import (
 )
 
 from core.identity_trace import IdentityTrace
+from core.trace_stage import trace_stage
 from checks.kernel_matrix import COLUMN_APPLE, COLUMN_NVIDIA, TARGET_COLUMN
 from core.device_arena import ArenaPtr, arena_buffer
 from core.device_arena import arena_upload_f32 as _upload, arena_zeros_f32 as _zeros  # lane dedup-core: the one body
@@ -4248,9 +4249,9 @@ def eager_attention_forward(
             )
         elif status == FUSED_RAN and not need_eager:
             stages.attn_materialized = False
-    trace.record_device[DType.float32](
-        ctx,
-        prefix + ".attn.ctx",
+    trace_stage(
+        trace, ctx, prefix,
+        ".attn.ctx",
         stages.ctxv,
         b * l * dims.n_heads * dims.head_dim,
     )
@@ -4474,8 +4475,8 @@ def attention_eager_core(
         plant_idx,
         plant_bits,
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".attn.scores", stages.scores, cells
+    trace_stage(
+        trace, ctx, prefix, ".attn.scores", stages.scores, cells
     )
 
     # ---- S13 (:206). An ADD, of -FLT_MAX or of +0.0. Not a select.
@@ -4507,8 +4508,8 @@ def attention_eager_core(
         plant_idx,
         plant_bits,
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".attn.masked", stages.masked, cells
+    trace_stage(
+        trace, ctx, prefix, ".attn.masked", stages.masked, cells
     )
 
     # ---- S14 (:208's row max). `identical_fmax`, fold shape free.
@@ -4528,8 +4529,8 @@ def attention_eager_core(
     # at once when tracing is off; when it is on it enqueues its OWN copy
     # behind this kernel on the same in-order context and drains AFTER
     # it. This wait ordered nothing in either branch.
-    trace.record_device[DType.float32](
-        ctx, prefix + ".attn.max", stages.amax, b * nh * l
+    trace_stage(
+        trace, ctx, prefix, ".attn.max", stages.amax, b * nh * l
     )
 
     # ---- S15 and S16 (:208). `exp(s - m)`.
@@ -4548,8 +4549,8 @@ def attention_eager_core(
     # at once when tracing is off; when it is on it enqueues its OWN copy
     # behind this kernel on the same in-order context and drains AFTER
     # it. This wait ordered nothing in either branch.
-    trace.record_device[DType.float32](
-        ctx, prefix + ".attn.exp", stages.aexp, cells
+    trace_stage(
+        trace, ctx, prefix, ".attn.exp", stages.aexp, cells
     )
 
     # ---- S17 (:208's denominator). SERIAL ASCENDING, ABSOLUTE index.
@@ -4569,8 +4570,8 @@ def attention_eager_core(
     # at once when tracing is off; when it is on it enqueues its OWN copy
     # behind this kernel on the same in-order context and drains AFTER
     # it. This wait ordered nothing in either branch.
-    trace.record_device[DType.float32](
-        ctx, prefix + ".attn.denom", stages.denom, b * nh * l
+    trace_stage(
+        trace, ctx, prefix, ".attn.denom", stages.denom, b * nh * l
     )
 
     # ---- S18 (:208's normalize). ONE DIVISION per weight.
@@ -4589,8 +4590,8 @@ def attention_eager_core(
     # at once when tracing is off; when it is on it enqueues its OWN copy
     # behind this kernel on the same in-order context and drains AFTER
     # it. This wait ordered nothing in either branch.
-    trace.record_device[DType.float32](
-        ctx, prefix + ".attn.weights", stages.weights, cells
+    trace_stage(
+        trace, ctx, prefix, ".attn.weights", stages.weights, cells
     )
 
     # ---- S19 (:210). SERIAL ASCENDING over the ABSOLUTE key index, fma.
@@ -4806,8 +4807,8 @@ def llama_attention_forward(
             w.norm1_b, m * dims.n_heads, hd, opts.norm_eps, opts.qk_norm_kind(),
             False,
         )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".q_proj.out", stages.q_proj, m * qw
+    trace_stage(
+        trace, ctx, prefix, ".q_proj.out", stages.q_proj, m * qw
     )
     pc.tick(ctx, "fwd.q_proj", "proj_fwd")
     if not grouped_projections:
@@ -4832,8 +4833,8 @@ def llama_attention_forward(
             ctx, raw.k_sumsq, stages.k_proj, raw.k, w.kn_w,
             w.norm2_b, m * nkv, hd, opts.norm_eps, opts.qk_norm_kind(), False,
         )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".k_proj.out", stages.k_proj, m * kw
+    trace_stage(
+        trace, ctx, prefix, ".k_proj.out", stages.k_proj, m * kw
     )
     pc.tick(ctx, "fwd.k_proj", "proj_fwd")
     if not grouped_projections:
@@ -4851,8 +4852,8 @@ def llama_attention_forward(
             grid_dim=(_grid(m * kw), 1, 1),
             block_dim=(LLAMA_TPB, 1, 1),
         )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".v_proj.out", stages.v_proj, m * kw
+    trace_stage(
+        trace, ctx, prefix, ".v_proj.out", stages.v_proj, m * kw
     )
     pc.tick(ctx, "fwd.v_proj", "proj_fwd")
     timing_tick(ctx, ton, tk, "attn.qkv_proj")
@@ -4863,14 +4864,14 @@ def llama_attention_forward(
     #      the differ aligns on; this file resolves toward the differ.
     #      `rope.half` is `rope_dim / 2` (DEVIATION 2948), `head_dim / 2`
     #      at the default.
-    trace.record_device[DType.float32](
-        ctx, prefix + ".rope.inv_freq", rope.inv_freq, rope.half
+    trace_stage(
+        trace, ctx, prefix, ".rope.inv_freq", rope.inv_freq, rope.half
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".rope.cos", rope.cos, rope.p_max * rope.half
+    trace_stage(
+        trace, ctx, prefix, ".rope.cos", rope.cos, rope.p_max * rope.half
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".rope.sin", rope.sin, rope.p_max * rope.half
+    trace_stage(
+        trace, ctx, prefix, ".rope.sin", rope.sin, rope.p_max * rope.half
     )
 
     # ---- apply_rotary_pos_emb (:257). S9 and S10, q then k. V IS NOT
@@ -4897,11 +4898,11 @@ def llama_attention_forward(
     # at once when tracing is off; when it is on it enqueues its OWN copy
     # behind this kernel on the same in-order context and drains AFTER
     # it. This wait ordered nothing in either branch.
-    trace.record_device[DType.float32](
-        ctx, prefix + ".q_rope.out", stages.q_rope, m * qw
+    trace_stage(
+        trace, ctx, prefix, ".q_rope.out", stages.q_rope, m * qw
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".k_rope.out", stages.k_rope, m * kw
+    trace_stage(
+        trace, ctx, prefix, ".k_rope.out", stages.k_rope, m * kw
     )
 
     # ---- past_key_values.update (:261-262). Copies. DEVIATION 1022: the
@@ -4966,11 +4967,11 @@ def llama_attention_forward(
     # at once when tracing is off; when it is on it enqueues its OWN copy
     # behind this kernel on the same in-order context and drains AFTER
     # it. This wait ordered nothing in either branch.
-    trace.record_device[DType.float32](
-        ctx, prefix + ".kv.k_cache", stages.k_cache, b * nkv * s * hd
+    trace_stage(
+        trace, ctx, prefix, ".kv.k_cache", stages.k_cache, b * nkv * s * hd
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".kv.v_cache", stages.v_cache, b * nkv * s * hd
+    trace_stage(
+        trace, ctx, prefix, ".kv.v_cache", stages.v_cache, b * nkv * s * hd
     )
     # The cache carries the NEW packed contents into the next call. A copy,
     # taken AFTER the stages are recorded so the stage is the cache as
@@ -5062,8 +5063,8 @@ def llama_attention_forward(
             grid_dim=(_grid(m * dm), 1, 1),
             block_dim=(LLAMA_TPB, 1, 1),
         )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".o_proj.out", stages.o_proj, m * dm
+    trace_stage(
+        trace, ctx, prefix, ".o_proj.out", stages.o_proj, m * dm
     )
     pc.tick(ctx, "fwd.o_proj", "proj_fwd")
     timing_tick(ctx, ton, tk, "attn.o_proj")
@@ -5142,10 +5143,10 @@ def llama_mlp_forward(
                 grid_dim=(_grid(m * it), 1, 1),
                 block_dim=(LLAMA_TPB, 1, 1),
             )
-        trace.record_device[DType.float32](
-            ctx, prefix + ".gate_proj.out", stages.gate_proj, m * it
+        trace_stage(
+            trace, ctx, prefix, ".gate_proj.out", stages.gate_proj, m * it
         )
-    else:
+    elif trace.enabled:
         # EMPTY stage, recorded as the oracle records it (a zero-count
         # host record; a zero-length device sub-buffer is not a thing to
         # ask a backend for).
@@ -5174,8 +5175,8 @@ def llama_mlp_forward(
             grid_dim=(_grid(m * it), 1, 1),
             block_dim=(LLAMA_TPB, 1, 1),
         )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".up_proj.out", stages.up_proj, m * it
+    trace_stage(
+        trace, ctx, prefix, ".up_proj.out", stages.up_proj, m * it
     )
     pc.tick(ctx, "fwd.up_proj", "gateup_fwd")
 
@@ -5220,8 +5221,8 @@ def llama_mlp_forward(
     # at once when tracing is off; when it is on it enqueues its OWN copy
     # behind this kernel on the same in-order context and drains AFTER
     # it. This wait ordered nothing in either branch.
-    trace.record_device[DType.float32](
-        ctx, prefix + ".silu.out", stages.silu_out, m * it
+    trace_stage(
+        trace, ctx, prefix, ".silu.out", stages.silu_out, m * it
     )
     pc.tick(ctx, "fwd.silu")
 
@@ -5241,10 +5242,10 @@ def llama_mlp_forward(
         # at once when tracing is off; when it is on it enqueues its OWN copy
         # behind this kernel on the same in-order context and drains AFTER
         # it. This wait ordered nothing in either branch.
-        trace.record_device[DType.float32](
-            ctx, prefix + ".mlp.gated", stages.gated, m * it
+        trace_stage(
+            trace, ctx, prefix, ".mlp.gated", stages.gated, m * it
         )
-    else:
+    elif trace.enabled:
         var no_gated = List[Float32]()
         trace.record_list_f32(prefix + ".mlp.gated", no_gated)
     pc.tick(ctx, "fwd.gate_mul")
@@ -5277,8 +5278,8 @@ def llama_mlp_forward(
             grid_dim=(_grid(m * dm), 1, 1),
             block_dim=(LLAMA_TPB, 1, 1),
         )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".down_proj.out", stages.down_proj, m * dm
+    trace_stage(
+        trace, ctx, prefix, ".down_proj.out", stages.down_proj, m * dm
     )
     pc.tick(ctx, "fwd.down_proj", "down_fwd")
 
@@ -5485,7 +5486,7 @@ def llama_decoder_layer_forward_planted(
     # clear S11 and the attention path choice are fp32_v1's.
     stages.int15_on = Bool(w.int15) and w.int15.value().scores_on()
 
-    trace.record_device[DType.float32](ctx, prefix + ".input.x", x, m * dm)
+    trace_stage(trace, ctx, prefix, ".input.x", x, m * dm)
 
     # ---- residual = hidden_states (:305): a NAME, not a copy. `x` is read
     #      again at S22 and nothing writes it.
@@ -5513,11 +5514,11 @@ def llama_decoder_layer_forward_planted(
     # at once when tracing is off; when it is on it enqueues its OWN copy
     # behind this kernel on the same in-order context and drains AFTER
     # it. This wait ordered nothing in either branch.
-    trace.record_device[DType.float32](
-        ctx, prefix + ".norm1.sumsq", stages.norm1_sumsq, m
+    trace_stage(
+        trace, ctx, prefix, ".norm1.sumsq", stages.norm1_sumsq, m
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".norm1.out", stages.norm1_out, m * dm
+    trace_stage(
+        trace, ctx, prefix, ".norm1.out", stages.norm1_out, m * dm
     )
 
     # ---- self.self_attn(...) (:308-316).
@@ -5574,8 +5575,8 @@ def llama_decoder_layer_forward_planted(
     # at once when tracing is off; when it is on it enqueues its OWN copy
     # behind this kernel on the same in-order context and drains AFTER
     # it. This wait ordered nothing in either branch.
-    trace.record_device[DType.float32](
-        ctx, prefix + ".residual1.out", stages.residual1, m * dm
+    trace_stage(
+        trace, ctx, prefix, ".residual1.out", stages.residual1, m * dm
     )
     pc.tick(ctx, "fwd.residual1_add")
 
@@ -5601,11 +5602,11 @@ def llama_decoder_layer_forward_planted(
     # at once when tracing is off; when it is on it enqueues its OWN copy
     # behind this kernel on the same in-order context and drains AFTER
     # it. This wait ordered nothing in either branch.
-    trace.record_device[DType.float32](
-        ctx, prefix + ".norm2.sumsq", stages.norm2_sumsq, m
+    trace_stage(
+        trace, ctx, prefix, ".norm2.sumsq", stages.norm2_sumsq, m
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".norm2.out", stages.norm2_out, m * dm
+    trace_stage(
+        trace, ctx, prefix, ".norm2.out", stages.norm2_out, m * dm
     )
     pc.tick(ctx, "fwd.norm2")
 
@@ -5642,8 +5643,8 @@ def llama_decoder_layer_forward_planted(
     # at once when tracing is off; when it is on it enqueues its OWN copy
     # behind this kernel on the same in-order context and drains AFTER
     # it. This wait ordered nothing in either branch.
-    trace.record_device[DType.float32](
-        ctx, prefix + ".residual2.out", stages.residual2, m * dm
+    trace_stage(
+        trace, ctx, prefix, ".residual2.out", stages.residual2, m * dm
     )
     pc.tick(ctx, "fwd.residual2_add")
     timing_tick(ctx, ton, tk, "block.mlp_and_residuals")

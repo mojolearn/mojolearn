@@ -35,7 +35,7 @@ from core.admitted_finite_status import enqueue_finite_word
 from core.train_dev_pool import train_dev_view
 from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.device import xd_ctx, LU_SCAL_LEN, TPB, _blocks, _down, _p, launch_lu, launch_lu_solve
-from x_decomp.resident import pool_buffer
+from x_decomp.resident import pool_alloc, pool_buffer, pool_free
 from x_decomp.tsqr_core import TS_MAX_N
 from x_decomp.tsqr_device import (
     ts_apply_device, ts_apply_device_owned, ts_dev_owner, ts_dev_owner_new, ts_dev_release, ts_pack_device,
@@ -223,7 +223,11 @@ def dev_lu_gesv_run(ia: Int, ib: Int, ix: Int, pinf: F32Ptr, n: Int, nrhs: Int) 
     left as they are, X (n x nrhs) is written into pool id ix, info (one word) into host memory at pinf. The same
     launches (`launch_lu`, then `launch_lu_solve` on the same device factor and pivots) on device copies of the same
     words: the host route uploads A and B into fresh buffers, which the factor and the solve then write; here the
-    copies are made on the device. `lu_gesv_run`'s exact-integer check first. Returns n."""
+    copies are made on the device. `lu_gesv_run`'s exact-integer check first. Returns n.
+
+    Audit w1391: pinf 0: NO STATUS IS TOLD AND NOTHING WAITS (but Apple's wait between factor and solve), for a caller
+    that solves in a loop and asks once how its systems were (tensordec/cp.mojo); X of a singular A is then no number.
+    The run's own words are pool buffers, which outlive the launches queued on them."""
     if n >= 1 << 24:
         raise Error("x_decomp: lu_gesv row numbers exceed float32's exact integers")
     if n <= 0 or nrhs <= 0:
@@ -234,30 +238,42 @@ def dev_lu_gesv_run(ia: Int, ib: Int, ix: Int, pinf: F32Ptr, n: Int, nrhs: Int) 
     var sa = pool_buffer(ia, n * n)
     var sb = pool_buffer(ib, n * nrhs)
     var sx = pool_buffer(ix, n * nrhs)
-    var da = ctx.enqueue_create_buffer[DType.float32](n * n)
-    ctx.enqueue_copy(dst_buf=da, src_buf=sa.create_sub_buffer[DType.float32](0, n * n))
-    var dp = ctx.enqueue_create_buffer[DType.int32](n)
-    var di = ctx.enqueue_create_buffer[DType.float32](1)
-    var ds = ctx.enqueue_create_buffer[DType.float32](LU_SCAL_LEN)
-    var dact = ctx.enqueue_create_buffer[DType.float32](n)
-    var pp = I32Ptr(unsafe_from_address=Int(dp.unsafe_ptr()))
-    launch_lu(ctx, _p(da), pp, _p(di), _p(ds), _p(dact), n)
-    comptime if TARGET_COLUMN == COLUMN_APPLE:
-        ctx.synchronize()
-    var ub = ctx.enqueue_create_buffer[DType.float32](n * nrhs)
-    ctx.enqueue_copy(dst_buf=ub, src_buf=sb.create_sub_buffer[DType.float32](0, n * nrhs))
-    var ui = ctx.enqueue_create_buffer[DType.float32](n)
-    var px = F32Ptr(unsafe_from_address=Int(sx.unsafe_ptr()))
-    launch_lu_solve(ctx, _p(da), pp, _p(ub), _p(ui), px, n, nrhs, 0)
-    _down(ctx, di, pinf, 1)
-    ctx.synchronize()
-    _ = da^
-    _ = dp^
-    _ = di^
-    _ = ds^
-    _ = dact^
-    _ = ub^
-    _ = ui^
+    # the factor, the pivots (int32 words), the status, the factor's two scratches, B's copy and the row order
+    var sizes: List[Int] = [n * n, n, 1, LU_SCAL_LEN, n, n * nrhs, n]
+    var ids = List[Int](capacity=len(sizes))
+    try:
+        for k in range(len(sizes)):  # small-loop(the run's seven buffers)
+            ids.append(pool_alloc(sizes[k]))
+        var da = pool_buffer(ids[0], n * n)
+        ctx.enqueue_copy(dst_buf=da.create_sub_buffer[DType.float32](0, n * n),
+                         src_buf=sa.create_sub_buffer[DType.float32](0, n * n))
+        var dp = pool_buffer(ids[1], n)
+        var di = pool_buffer(ids[2], 1)
+        var ds = pool_buffer(ids[3], LU_SCAL_LEN)
+        var dact = pool_buffer(ids[4], n)
+        var pp = I32Ptr(unsafe_from_address=Int(dp.unsafe_ptr()))
+        launch_lu(ctx, _p(da), pp, _p(di), _p(ds), _p(dact), n)
+        comptime if TARGET_COLUMN == COLUMN_APPLE:
+            ctx.synchronize()
+        var ub = pool_buffer(ids[5], n * nrhs)
+        ctx.enqueue_copy(dst_buf=ub.create_sub_buffer[DType.float32](0, n * nrhs),
+                         src_buf=sb.create_sub_buffer[DType.float32](0, n * nrhs))
+        var ui = pool_buffer(ids[6], n)
+        var px = F32Ptr(unsafe_from_address=Int(sx.unsafe_ptr()))
+        launch_lu_solve(ctx, _p(da), pp, _p(ub), _p(ui), px, n, nrhs, 0)
+        if Int(pinf) != 0:
+            _down(ctx, di, pinf, 1)
+            ctx.synchronize()
+        _ = da^  # the pool holds them all: read by the queued launches above
+        _ = dp^
+        _ = di^
+        _ = ds^
+        _ = dact^
+        _ = ub^
+        _ = ui^
+    finally:
+        for k in range(len(ids)):  # small-loop(the run's seven buffers)
+            pool_free(ids[k])
     _ = sa^
     _ = sb^
     _ = sx^

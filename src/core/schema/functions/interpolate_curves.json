@@ -34,7 +34,7 @@
       "signature": ["x", "y", "*", "w", "xb", "xe", "k", "s", "nest", "bc_type", "device"],
       "entry": {"operation": 63},
       "arrays": [
-        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The places of the data, (m,), increasing."},
+        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The places of the data, (m,), increasing, read on the host."},
         {"name": "y", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 81}, "doc": "The data, (m,) or (m, D)."},
         {"like": "w", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}}],
       "params": [{"like": "low", "name": "xb"}, {"like": "high", "name": "xe"}, "k", "s", "nest", "bc_type", "device"],

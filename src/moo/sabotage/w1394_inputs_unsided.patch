@@ -1,0 +1,8 @@
+diff --git a/moo/evolve_cells.mojo b/moo/evolve_cells.mojo
+--- a/moo/evolve_cells.mojo
++++ b/moo/evolve_cells.mojo
+@@ -83,3 +83,3 @@
+     var size = Int(w[unsafe_offset=a.i4 + 2 * j + 1])
+-    w[unsafe_offset=a.i5 + first * a.i3 + b * size + j - first] = w[unsafe_offset=a.i0 + min(b, a.i1 - 1) * a.i2 + j]
++    w[unsafe_offset=a.i5 + u + 0 * (first + size)] = w[unsafe_offset=a.i0 + min(b, a.i1 - 1) * a.i2 + j]  # SABOTAGE (w1394-inputs-unsided)
+

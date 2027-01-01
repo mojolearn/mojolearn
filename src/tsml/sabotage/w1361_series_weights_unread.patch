@@ -1,0 +1,7 @@
+--- a/tsml/dp_cells.mojo
++++ b/tsml/dp_cells.mojo
+@@ -401,3 +401,3 @@
+             return
+-        var w = u.load(q.a1 + p.second)
++        var w = D64_ONE  # SABOTAGE w1361-series-weights-unread
+         var shares = Int(i.load(s + TQ_E)) + (slot * p.sa + r) * p.sb

@@ -31,6 +31,8 @@ comptime WEIGHT_NEGATIVE = UInt64(8192)
 #: how the rows are drawn: the table operation's third int
 comptime DRAWN_WEIGHTED = 2
 comptime DRAWN_STRATIFIED = 4
+#: beside DRAWN_WEIGHTED, of a GPU column alone: the weights lie on the device (lane w1402)
+comptime DRAWN_LENT = 8
 
 comptime _SIGN = UInt64(0x8000000000000000)
 comptime _INF = UInt64(0x7FF0000000000000)

@@ -10,6 +10,8 @@ A CHAIN (`Builder.chain`) is one of its calls as nodes of a session, with what i
   an object that no call changed   {"@make": <class>, <settings>} in the arguments that take it
   one that a call changed          its own nodes: made, then each call that changes it (a fit, a layer added, the parameters bound); the
                                    later node names the state the last one answered
+  an array a function answered     that function's node, where the later one reads its answer's width on the device: the bits, codes and
+                                   float64 records that no tensor of a test holds (`Builder.answered`)
   a program of the caller's        the session calls that make it, save it and the calls they need: on a session of their own, so that no
                                    row of the test's report is theirs
 Weights that a test loads (LOADED) are left out: a test of the copies needs no number, and the model's own first weights do."""
@@ -17,10 +19,12 @@ import json
 import math
 import re
 
+import capability_facts
 import conformance_cases as CC
+import gen_catalog
 import gen_member_schema
 import gen_verify_table
-from residency_calls import NODE, Call, Untested, construct_json, function_answer, lend_arrays, method_answer, tensor_of, value_json
+from residency_calls import NODE, PLAIN, Call, Untested, construct_json, function_answer, lend_arrays, method_answer, tensor_of, value_json
 
 SELF = CC.CASE_STATE
 SESSION = "Session"
@@ -241,12 +245,12 @@ class Builder:
 
     def __init__(self, lib, recipe, at):
         self.lib, self.recipe, self.at = lib, recipe, at
-        self.nodes, self.states, self.files = [], {}, []
+        self.nodes, self.states, self.files, self.makers = [], {}, [], {}
 
     def chain(self):
         step = self.recipe.steps[self.at]
         call = self.function(step) if step.kind == "function" else self.method(step, self.method_of(step))
-        if not call.tensors:
+        if not call.tensors and not call.taken:
             raise Untested("value", "its call is lent no array")
         self.nodes.append(call)
         return Chain(self.nodes, self.programs(), self.recipe.source)
@@ -349,11 +353,47 @@ class Builder:
         if f is None or (product and [o.get("kind") for o in f["outputs"]] != ["state"]):
             raise Untested("form", "it takes what another call answered" if f else "%s is no function the package offers" % step.name)
         self.lib.callable(f, product)
-        call = Call(step.name)
+        call, row = Call(step.name), self.lib.schema.get(step.name) or {}
         self.values(step, call)
-        lend_arrays(call, f, self.lib.schema.get(step.name) or {}, step.arrays)
+        for a in step.arrays:
+            if a.get("ref"):
+                if sum(b["key"] == a["key"] for b in step.arrays) > 1:
+                    raise Untested("form", "%s is a list of what another call answered" % a["key"])
+                mark = self.answered(step, a, next((s for s in row.get("arrays") or [] if isinstance(s, dict) and s["name"] == a["key"]), {}))
+                call.arguments[a["key"]] = [mark] if any(s["name"] == a["key"] and s.get("list") for s in f["arrays"]) else mark
+                call.taken.append(a["key"])
+        lend_arrays(call, f, row, [a for a in step.arrays if not a.get("ref")])
         function_answer(self.lib, call, f)
         return call
+
+    def answered(self, taker, a, spec):
+        """The mark of array `a` of the step `taker` (`spec`: its row of the schema), which an earlier function of the recipe answered: that
+        function is a node of the chain, made once, and its answer is read where it lies, in the width it has (a float64, a whole number, a
+        half)."""
+        key, steps = a["key"], self.recipe.steps
+        at = next((k for k in reversed(range(steps.index(taker))) if (steps[k].answer or "").lstrip("$") == a["ref"].lstrip("$")), None)
+        if at is None or steps[at].kind != "function" or set(a) - PLAIN != {"field"}:
+            raise Untested("form", "%s is what another call answered, no function" % key)
+        step = steps[at]
+        f = self.lib.functions.get(step.name)
+        outputs = f["outputs"] if f else []
+        k = next((k for k, o in enumerate(outputs) if o["name"] == a["field"]), None)
+        # (a node's answers are numbered as the function's outputs are where each of those before it is an array of numbers, always there)
+        if k is None or any(capability_facts.answer_sort(o) not in ("real", "integer") or o.get("when") or o.get("conditional") or o.get(
+                "optional") or o.get("list") for o in outputs[:k + 1]) or outputs[:k + 1] != gen_catalog.answers(f)[:k + 1]:
+            raise Untested("form", "%s is the output %s of %s, in a form not read here" % (key, a["field"], step.name))
+        dtype, reads = outputs[k].get("dtype"), spec.get("device_read") or []
+        if dtype not in reads:
+            raise Untested("crosses", "%s, which %s answers as %s, is read in host memory (device_read: %s)" % (
+                key, step.name, dtype, ", ".join(reads) or "none"))
+        if step.name in self.lib.brings:
+            raise Untested("form", "%s is what %s answered, whose own call brings numbers home" % (key, step.name))
+        if at not in self.makers:
+            maker = self.function(step)
+            if maker.up or not (maker.tensors or maker.taken or "device_answers" in (self.lib.schema.get(step.name) or {})):
+                raise Untested("crosses", "%s, which %s answers, is formed in host memory" % (key, step.name))
+            self.makers[at] = self.add(maker)
+        return {NODE: (self.makers[at], k) if k else self.makers[at]}
 
     def method(self, step, m):
         state = self.state(step.on)

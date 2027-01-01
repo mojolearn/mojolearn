@@ -1,0 +1,7 @@
+--- a/tensordec/slices.mojo
++++ b/tensordec/slices.mojo
+@@ -145,3 +145,3 @@
+                         var own = kit.mm(turns[i], here[i], ta=True)
+-                        tn_laid(kit, small, own, i * rank * wide)
++                        tn_laid(kit, small, own, (count - 1 - i) * rank * wide)  # SABOTAGE w1391-slices-in-one-place: the slices lie in the other order
+                     for _ in range(n_inner):  # driver-loop: over the sweeps inside one

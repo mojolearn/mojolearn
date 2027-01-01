@@ -26,16 +26,16 @@ THE REQUEST (descriptor; all words borrowed for the call):
   addresses (PORTFOLIO_FN_ADDRESSES): 0 cov, 1 mu (0: None), 2 weight_bounds_lower, 3 weight_bounds_upper (0: the
     default side), 4 target_return / risk_budget (0: None), 5 the column's portfolio table (the route row's
     companion)
-  ints (PORTFOLIO_FN_INTS): 0..4 each array's rank, 5 + 8 k .. 12 + 8 k array k's extents, 45 max_iter, 46 47 cov's
-    and mu's dtype words (float32, core/device_write.mojo DEVICE_ARRAY_BIT where the array is lent on the device: the
-    weights and the risk contributions then stay there, lane w913; the bounds, the budgets and the target may each be
-    one number, which the entry reads, so none is lent)
+  ints (PORTFOLIO_FN_INTS): 0..4 each array's rank, 5 + 8 k .. 12 + 8 k array k's extents, 45 max_iter, 46 + k array k's
+    dtype word (float32, core/device_write.mojo DEVICE_ARRAY_BIT where the array is lent on the device: it is read there, and
+    the weights and the risk contributions then stay there, lane w913; a side of the bounds, a budget or a target that is
+    one number is read by the entry, and comes home when it is lent, counted)
   floats (PORTFOLIO_FN_FLOATS): 0 budget, 1 risk_free_rate, 2 eps_abs, 3 eps_rel, 4 risk_aversion, 5 tol
 
 CARE: once per call: the door's checks, one fill of n words for a number or an absent side (the door's `pf_fill`),
 one table call, then the door's PACK of B info rows straight into the RESULT's fields (the door's driver loop). The
 outputs are allocated once at their real size (the door allocates them too). State: none."""
-from core.device_lent import LentAnswers
+from core.device_lent import LentAnswers, lent_home
 from core.device_write import on_device
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_report
@@ -54,10 +54,10 @@ from portfolio.door_run import (
     pf_info_row, pf_status_text,
 )
 
-comptime PORTFOLIO_FN_ABI = "mojolearn.portfolio.functions.v1"
+comptime PORTFOLIO_FN_ABI = "mojolearn.portfolio.functions.v2"
 comptime PORTFOLIO_FN_OPERATION_COUNT = 5
 comptime PORTFOLIO_FN_ADDRESSES = 6
-comptime PORTFOLIO_FN_INTS = 48
+comptime PORTFOLIO_FN_INTS = 51
 comptime PORTFOLIO_FN_FLOATS = 6
 comptime PORTFOLIO_FN_OPERATIONS = "1 min_variance -;2 mean_variance -;3 max_sharpe -;4 risk_parity -"
 
@@ -69,7 +69,7 @@ comptime _A_VEC = 4
 comptime _A_TABLE = 5
 comptime _I_EXTENTS = 5
 comptime _I_ITER = 45
-comptime _I_DTYPE = 46  # + k: cov's (0) and mu's (1) dtype word
+comptime _I_DTYPE = 46  # + k: array k's dtype word
 comptime _F_BUDGET = 0
 comptime _F_RF = 1
 comptime _F_EPS_ABS = 2
@@ -88,16 +88,22 @@ def _shape(q: F5IntPtr, k: Int) raises -> List[Int]:
 
 
 struct _PfVec(Movable):
-    """An n-word input (a bound side, a risk budget) and its stride: the caller's words, or one block filled here
-    (a number or an absent argument, shared by the batch: the door's `_filled`)."""
+    """An n-word input (a bound side, a risk budget) and its stride: the caller's words (`lent`: on the device, where the run
+    reads them), or one block filled here (a number or an absent argument, shared by the batch: the door's `_filled`)."""
     var held: List[Float32]
     var address: Int
     var stride: Int
+    var lent: Bool
 
-    def __init__(out self, var held: List[Float32], address: Int, stride: Int):
+    def __init__(out self, var held: List[Float32], address: Int, stride: Int, lent: Bool = False):
         self.held = held^
         self.address = address
         self.stride = stride
+        self.lent = lent
+
+    def bit(self, slot: Int) -> Int:
+        """Bit `slot` of an operation's lent word (portfolio/words.mojo) when the words lie on the device, else 0."""
+        return 1 << slot if self.lent else 0
 
 
 def _filled(n: Int, value: Float32) -> _PfVec:
@@ -105,6 +111,13 @@ def _filled(n: Int, value: Float32) -> _PfVec:
     pf_fill(Int(held.unsafe_ptr()), n, value)  # RUN: one shared word for each asset
     var address = Int(held.unsafe_ptr())
     return _PfVec(held^, address, 0)
+
+
+def _number(a: F5IntPtr, q: F5IntPtr, k: Int) raises -> Float32:
+    """Array k of rank 0, one number: the host's word, or one lent on the device, which comes home, counted."""
+    if on_device(q[unsafe_offset=_I_DTYPE + k]):
+        return lent_home(a[unsafe_offset=k], 1)[0]
+    return MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=k])[unsafe_offset=0]
 
 
 def _vec(a: F5IntPtr, q: F5IntPtr, k: Int, n: Int, absent: Float32, mut batch: OptCallBatch, what: String,
@@ -116,11 +129,11 @@ def _vec(a: F5IntPtr, q: F5IntPtr, k: Int, n: Int, absent: Float32, mut batch: O
         return _filled(n, absent)
     var shape = _shape(q, k)
     if len(shape) == 0:
-        return _filled(n, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=k])[unsafe_offset=0])
+        return _filled(n, _number(a, q, k))
     opt_admit_shape(shape, what, where)
     var bt = opt_batched(shape, 1, batch, what, where)
     opt_check_dim(opt_tail(shape, 0, bt), n, what, where)
-    return _PfVec(List[Float32](), a[unsafe_offset=k], pf_vec_stride(n, bt))
+    return _PfVec(List[Float32](), a[unsafe_offset=k], pf_vec_stride(n, bt), on_device(q[unsafe_offset=_I_DTYPE + k]))
 
 
 @fieldwise_init
@@ -253,16 +266,16 @@ def _qp(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) ra
     if has_t:
         var ts = _shape(q, _A_VEC)
         if len(ts) == 0:
-            tgt = _filled(1, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=_A_VEC])[unsafe_offset=0])
+            tgt = _filled(1, _number(a, q, _A_VEC))
         else:
             opt_admit_shape(ts, "target_return", where)
             batch.size = pf_target_batch(ts, batch.size, where)
-            tgt = _PfVec(List[Float32](), a[unsafe_offset=_A_VEC], 1)
+            tgt = _PfVec(List[Float32](), a[unsafe_offset=_A_VEC], 1, on_device(q[unsafe_offset=_I_DTYPE + _A_VEC]))
             stgt = 1
     var is_batch = batch.size >= 0
     var B = pf_batch_count(batch.size, where)
     pf_check_words(B, n, core.scov, where)
-    var lent = _lent_bit(q, _A_MU, 0) | _lent_bit(q, _A_COV, 1)
+    var lent = _lent_bit(q, _A_MU, 0) | _lent_bit(q, _A_COV, 1) | lo.bit(2) | hi.bit(3) | tgt.bit(4)
     var answer = _PfAnswer(opt_out_shape(is_batch, B, n), B * n, lent != 0)
     if lent != 0:
         lent |= 1 << 5 | 1 << 6
@@ -296,7 +309,7 @@ def _risk_parity(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var is_batch = batch.size >= 0
     var B = pf_batch_count(batch.size, where)
     pf_check_words(B, n, core.scov, where)
-    var lent = _lent_bit(q, _A_COV, 0) | _lent_bit(q, _A_MU, 1)
+    var lent = _lent_bit(q, _A_COV, 0) | _lent_bit(q, _A_MU, 1) | bud.bit(2)
     var answer = _PfAnswer(opt_out_shape(is_batch, B, n), B * n, lent != 0)
     if lent != 0:
         lent |= 1 << 3 | 1 << 4

@@ -1,0 +1,8 @@
+diff --git a/bandits/linear_cells.mojo b/bandits/linear_cells.mojo
+--- a/bandits/linear_cells.mojo
++++ b/bandits/linear_cells.mojo
+@@ -404,3 +404,3 @@
+             var first = (fw(w, F_ROUND) + i) * (s + k)
+-            var moved = dmul(dsqrt(square), bd_normal(w, UInt64(first + s + arm)))
++            var moved = dmul(dsqrt(square), bd_normal(w, UInt64(first + s + arm + 1)))  # SABOTAGE (w1364-linear-draw-next)
+             for j in range(s):

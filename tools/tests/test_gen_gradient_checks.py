@@ -136,6 +136,27 @@ def test_the_leaves_are_found_where_the_residency_generator_reads_no_answer(monk
     assert why.value.what == "no rule"
 
 
+def test_a_second_order_check_moves_the_arguments_the_rule_is_differentiated_twice_in_and_asks_the_forward_mode():
+    # gammainc(a, x): the first-order check moves both arrays; the rule can be differentiated a second time in x alone
+    call = planted("special.gammainc", {"a": Tensor("F32", [2], [1.0, 2.0]), "x": Tensor("F32", [2], [0.5, 1.5])}, [0, 1])
+    first = made_of(call)
+    again = G.second_of(first, {"x"})
+    assert again[1] == [1] and again[2] == [0]
+    assert G.second_of(first, set()) is None and G.second_of(first, {"out"}) is None
+    lane = G.gradient_lane("special.gammainc", [again], G.MODE)
+    assert lane["lane"] == "identity.gradient.second.special.gammainc"
+    check = lane["calls"][-1]
+    assert {"key": "mode", "kind": "str", "text": "forward"} in check["values"] and check["tamper"] is True
+    arrays = {a["key"]: a for a in check["arrays"]}
+    assert arrays["x"]["data"] == [0.5, 1.5] and arrays["args"]["data"] == [1.0, 2.0]
+    assert lane["expect"] == [{"name": "agrees", "values": [1, 1], "atol": 0}] and "mode='forward'" in lane["note"]
+    # the first-order test of the same call is what it was: no mode, another program's file
+    plain = G.gradient_lane("special.gammainc", [first])
+    assert all(v.get("key") != "mode" for v in plain["calls"][-1]["values"]) and plain["lane"] == "identity.gradient.special.gammainc"
+    saved = [next(c for c in x["calls"] if c.get("method") == "save")["values"][0]["text"] for x in (lane, plain)]
+    assert saved[0] != saved[1]
+
+
 def test_the_arm_names_the_test_of_its_function_and_six_columns():
     call = planted(G.ARM[2], {"z": Tensor("F32", [1], [0.5])}, [0])
     tests = {"special": [G.gradient_lane(G.ARM[2], [made_of(call)])]}

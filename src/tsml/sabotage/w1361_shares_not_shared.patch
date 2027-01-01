@@ -1,0 +1,7 @@
+--- a/tsml/shapelet_cells.mojo
++++ b/tsml/shapelet_cells.mojo
+@@ -122,3 +122,3 @@
+             comptime if BITS == 1:
+-                u.store(at, share)
++                u.store(at, dmul(share, total))  # SABOTAGE w1361-shares-not-shared
+             else:

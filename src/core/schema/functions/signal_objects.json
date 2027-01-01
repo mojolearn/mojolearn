@@ -29,8 +29,8 @@
       "signature": ["x", "n", "m", "w", "a", "*", "axis", "device"],
       "entry": {"operation": 18},
       "arrays": ["x",
-        {"name": "w", "role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 55}, "dtype_text": "TypeError: mojolearn.signal.{fn}: w of dtype code {dtype} is not a number", "doc": "The ratio between two points, one number; None is exp(-2j pi / m)."},
-        {"name": "a", "role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 56}, "dtype_text": "TypeError: mojolearn.signal.{fn}: a of dtype code {dtype} is not a number", "doc": "The first point, one number; None is 1."}],
+        {"name": "w", "role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 55}, "dtype_text": "TypeError: mojolearn.signal.{fn}: w of dtype code {dtype} is not a number", "doc": "The ratio between two points, one number, read on the host; None is exp(-2j pi / m)."},
+        {"name": "a", "role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 56}, "dtype_text": "TypeError: mojolearn.signal.{fn}: a of dtype code {dtype} is not a number", "doc": "The first point, one number, read on the host; None is 1."}],
       "params": ["n", "m", "axis", "device"]
     },
     {
@@ -54,8 +54,8 @@
       "entry": {"table": "mojolearn.signal.extra.v1", "operation": 43, "host": "signal/extra_fn_entry.mojo signal_extra_fn_v1", "device": "signal/extra_fn_entry.mojo signal_extra_fn_v1"},
       "device_answers": {"int": 69},
       "arrays": [
-        {"name": "w", "role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 55}, "dtype_text": "TypeError: mojolearn.signal.{fn}: w of dtype code {dtype} is not a number", "doc": "The ratio between two points, one number; None is exp(-2j pi / m)."},
-        {"name": "a", "role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 56}, "dtype_text": "TypeError: mojolearn.signal.{fn}: a of dtype code {dtype} is not a number", "doc": "The first point, one number; None is 1."}],
+        {"name": "w", "role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 55}, "dtype_text": "TypeError: mojolearn.signal.{fn}: w of dtype code {dtype} is not a number", "doc": "The ratio between two points, one number, read on the host; None is exp(-2j pi / m)."},
+        {"name": "a", "role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 56}, "dtype_text": "TypeError: mojolearn.signal.{fn}: a of dtype code {dtype} is not a number", "doc": "The first point, one number, read on the host; None is 1."}],
       "params": ["n", "m", "device"],
       "outputs": [{"name": "points", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "The m points."}]
     },

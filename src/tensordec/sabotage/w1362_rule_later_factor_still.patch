@@ -1,0 +1,7 @@
+--- a/tensordec/rules_tensordec.mojo
++++ b/tensordec/rules_tensordec.mojo
+@@ -121,3 +121,3 @@
+         var slow = s.p.reshape(t, [p, 1, rank])
+-        var fast = s.p.reshape(parts[k], [1, wide, rank])
++        var fast = s.p.reshape(s.hold(parts[k]), [1, wide, rank])  # SABOTAGE w1362-rule-later-factor-still: no gradient but to the first matrix
+         var each = s.p.mul(slow, fast)

@@ -55,6 +55,7 @@ comptime I_PRESERVE = 59
 comptime I_OF = 60
 comptime I_TOL = 61
 comptime I_TOL_KEYS = 62
+comptime I_MODE = 63  # check_gradient's mode: 0 'reverse', 1 'forward' (lane w1401)
 comptime F_FACTOR = 0
 comptime F_ATOL = 1
 comptime F_RTOL = 2
@@ -78,7 +79,7 @@ def dq_shape(q: F5IntPtr, k: Int) raises -> List[Int]:
     return f5_rank_shape(q, k, 8 + 8 * k)
 
 
-def _array(a: F5IntPtr, q: F5IntPtr, k: Int) raises -> DqArray:
+def dq_array(a: F5IntPtr, q: F5IntPtr, k: Int) raises -> DqArray:
     """Array k where it lies; no numbers where it was not given."""
     if a[unsafe_offset=k] == 0:
         return DqArray(0, 0, 0)
@@ -205,10 +206,10 @@ def dq_admit(asked: Int, job: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, sett
             raise Error("ValueError: " + where + ": the program of f calls functions of the library, whose answers are float32 numbers: "
                         + "tolerances' rtol must be 0 or at least 2**-20 (9.5e-07), got " + String(rtol))
     var x_shape = dq_shape(q, A_X)
-    var x = _array(a, q, A_X)
-    var args = _array(a, q, A_ARGS)
-    var step = _array(a, q, A_STEP)
-    var side = _array(a, q, A_SIDE)
+    var x = dq_array(a, q, A_X)
+    var args = dq_array(a, q, A_ARGS)
+    var step = dq_array(a, q, A_STEP)
+    var side = dq_array(a, q, A_SIDE)
     if x.words < 1:
         raise Error("ValueError: " + where + ": x is empty")
     var step_shape = dq_shape(q, A_STEP) if step.words > 0 else List[Int]()
@@ -341,7 +342,8 @@ def dq_admit(asked: Int, job: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, sett
     var call = DqCall(job, p^, numbers^, plan^, x, args, step, side, work, expected)
     call.asked = asked_places^
     call.where = where.copy()
-    call.given = _array(a, q, A_GIVEN)
+    call.forward = job == JOB_CHECK and q[unsafe_offset=I_MODE] != 0
+    call.given = dq_array(a, q, A_GIVEN)
     call.there = x.lent != 0 or args.lent != 0 or step.lent != 0 or side.lent != 0 or call.given.lent != 0
     return call^
 

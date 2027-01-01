@@ -143,8 +143,9 @@ FAMILIES = [
      "NumPyro's names: SVI, the automatic guides, the losses, minibatches and predictions.",
      ("infer",), (), set()),
     ("causal", "Causal inference and uplift",
-     "Propensity scores, inverse probability weighting, matching, doubly robust estimation, meta-learners, and "
-     "uplift and Qini curves.",
+     "Propensity scores, inverse probability weighting, matching, doubly robust estimation, meta-learners, uplift and Qini "
+     "curves, instrumental variables, difference in differences, event studies, synthetic control, double machine learning and "
+     "causal forests.",
      ("causal",), ("CAUSAL",),
      {"compute_propensity_score", "trim_propensity", "overlap_diagnostics", "OverlapResult", "uplift_curve",
       "qini_curve", "perfect_uplift_curve", "perfect_qini_curve", "uplift_auc_score", "qini_auc_score"}),
@@ -195,6 +196,14 @@ FAMILIES = [
      "Gaussian process surrogates, acquisition functions of one point and of a batch, their optimization, and an ask / tell loop for "
      "functions that are costly to evaluate.",
      ("bayesopt",), (), set()),
+    ("bandits", "Bandits",
+     "Policies that choose among arms and learn from what they earn, with and without contexts, the value of a policy from rounds "
+     "another one chose in, and regret.",
+     ("bandits",), (), set()),
+    ("moo", "Multi-objective optimization",
+     "Evolutionary searches for the best trade-offs of several objectives (NSGA-II, NSGA-III, SPEA2, R-NSGA-II, MOEA/D), non-dominated fronts, "
+     "hypervolume and distance indicators, and scalarizations, with gradients.",
+     ("moo",), (), set()),
     ("differentiate", "Numerical differentiation",
      "Derivatives, Jacobians and Hessians of a function of your own by finite differences with an error estimate, and a check of the "
      "gradient that automatic differentiation gives.",
@@ -212,6 +221,10 @@ FAMILIES = [
      "Modes, frequencies and growth rates of a series of snapshots and forecasts from them: exact and projected, forward-backward, "
      "delayed, multi-resolution, compressed, randomized, sparse, optimal, with control and at uneven times.",
      ("dmd",), (), set()),
+    ("tensor", "Tensor decompositions",
+     "CP, Tucker, tensor train and tensor ring decompositions, nonnegative and randomized ones, a low rank part and a sparse one, and "
+     "the products of tensors with matrices that they are made of.",
+     ("tensor",), (), set()),
     ("manifoldopt", "Optimization over manifolds",
      "Spheres, orthonormal frames, subspaces, rotations, positive definite and low-rank matrices and their products, and the "
      "minimization of a cost of your own over their points, with gradients through the minimum.",
@@ -220,6 +233,11 @@ FAMILIES = [
      "Exact and entropic transport plans and their costs, Sinkhorn divergences between point clouds, unbalanced and partial "
      "transport, barycenters, Gromov-Wasserstein, sliced distances and transport on a line, with gradients through each.",
      ("ot",), (), set()),
+    ("tsml", "Machine learning on time series",
+     "Dynamic time warping, soft-DTW and the global alignment kernel with their gradients, barycenters, clustering and neighbours under "
+     "them, the convolution kernels of ROCKET, MiniROCKET and MultiROCKET, learned shapelets, and matrix profiles with motifs, "
+     "discords, chains and snippets.",
+     ("tsml",), (), set()),
     ("optimize", "Optimization and integration",
      "Quadratic programming, linear programming, smooth minimization, root finding, least squares, linear sum "
      "assignment, initial value and boundary value problems, the integration of functions and of sampled data, and "

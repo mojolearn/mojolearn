@@ -1,0 +1,7 @@
+--- a/causalx/synth.mojo
++++ b/causalx/synth.mojo
+@@ -186,3 +186,3 @@
+         # the times before the treatment alone, and the caller's V cut to the outcomes there are
+-        var past1 = mx_rows(kit, y1, 0, first)
++        var past1 = mx_rows(kit, y1, t - first, t)  # SABOTAGE w1397-placebo-sees-treatment: the last times for the first ones
+         var past0 = mx_rows(kit, y0, 0, first)

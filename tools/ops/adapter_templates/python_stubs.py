@@ -215,6 +215,7 @@ FORMS = {
     "flag": "bool",
     "tuple of values": "Sequence[Any] | FittedObject",
     "pair of bounds": "tuple[ArrayLike | None, ArrayLike | None]",
+    "array and a list": "tuple[ArrayLike | None, Sequence[ArrayLike]]",
     "tuple of keyword arrays": "ArrayLike | tuple[ArrayLike | None, ...]",
     "named arrays": "Mapping[str, ArrayLike]",
     "named or listed arrays": "Mapping[str, ArrayLike] | Sequence[ArrayLike] | ArrayLike",
@@ -790,8 +791,9 @@ class Stubs:
                 types[a["part_of"]] = union(types[a["part_of"]], FORMS["record"])
         if pt.star_list(f):
             types[pt.star_list(f)] = FORMS["input"]
-        for name in f.get("python_pair") or {}:
-            types[name] = optional(FORMS["pair of bounds"])
+        listed = {a["name"] for a in f["arrays"] if a.get("list")}
+        for name, two in (f.get("python_pair") or {}).items():  # (audit w1391: tensor's (weights, factors))
+            types[name] = FORMS["array and a list"] if two[1] in listed else optional(FORMS["pair of bounds"])
         for a in list(f["arrays"]) + list(f["params"]):
             held = a.get("python_tuple")
             if isinstance(held, dict):
@@ -973,13 +975,14 @@ class Stubs:
             rows.append((dict(off, **{name: on}), {name}, answer))
         return rows, union(base, *(answer for _, _, answer in found))
 
-    def tuple_class(self, file, name, items, more=(), methods=()):
+    def tuple_class(self, file, name, items, more=(), methods=(), listed=False):
         """The class of an answer of several outputs that are items of a tuple and attributes too: written once into
-        `file`; its reference."""
+        `file`; its reference. `listed`: the one output is a list, and the class that list with methods (lane w1362)."""
         name = "_" + name.strip("_")
         if name not in file.helpers:
             members = frozenset(n for n, _ in [*items, *more]) | frozenset(methods)
-            lines = ["class %s(%s):" % (name, self.write(file, "tuple[%s]" % ", ".join(t for _, t in items)))]
+            base = items[0][1] if listed else "tuple[%s]" % ", ".join(t for _, t in items)
+            lines = ["class %s(%s):" % (name, self.write(file, base))]
             for n, t in [*items, *more]:
                 if keyword.iskeyword(n) or not n.isidentifier():
                     continue
@@ -1219,7 +1222,7 @@ class Stubs:
                     continue
                 items = [(n, by.get(n, "Varies")) for n in form["tuple"]]
                 more = [(n, t) for n, t in typed if n not in form["tuple"]]
-                found = self.tuple_class(file, helper, items, more, sorted(form.get("methods") or ()))
+                found = self.tuple_class(file, helper, items, more, sorted(form.get("methods") or ()), form.get("list", False))
                 some = [o for o in here if o["name"] in form["tuple"] and self.conditional(o)]
                 return union(found, "Varies") if some else found
         if f.get("python_zip"):

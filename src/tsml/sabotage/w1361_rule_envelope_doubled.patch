@@ -1,0 +1,7 @@
+--- a/tsml/rules_tsml.mojo
++++ b/tsml/rules_tsml.mojo
+@@ -153,3 +153,3 @@
+         flat = s.p.join([before, flat, after], 0)
+-    var made = most_in_runs(s, flat, 2 * radius + 1, 0)
++    var made = s.p.scale(most_in_runs(s, flat, 2 * radius + 1, 0), Float32(2))  # SABOTAGE w1361-rule-envelope-doubled
+     if call.output == 0:

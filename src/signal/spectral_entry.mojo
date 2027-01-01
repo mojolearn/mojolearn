@@ -32,8 +32,7 @@ floats (binary64), per operation:
   LS_FAP        a0 x, a1 y (0: None; read by the bootstrap), a2 power, a3 dy (0: None), a4 out (F64, P);  i0 N, i1 P,
                 i2 the bootstrap's replicates, i3 its seed, i5 frequency_unit, i6 capacity, i7 method (LS_FAP_*),
                 i8 the power's normalization (LS_NORM_FAP_*);  f0 fmax
-  every one but DPSS: i12 .. i15 the dtype words of the arrays at a0, a1 (LS_FAP: none), a2 and a3 (LS_FAP: none), whose
-                device bit says where each lies
+  every one but DPSS: i12 .. i15 the dtype words of the arrays at a0, a1, a2 and a3, whose device bit says where each lies
 AN ARRAY ON THE DEVICE (lane w910; the schema's "device_read"): it is read where it lies, and an output for which the call
 packed address 0 is a field of the RESULT the device entry mints (signal/estimate_lent.mojo). lombscargle's x, y and freqs
 are tested finite here (they are float64, which the call core tests on the host alone).
@@ -43,7 +42,7 @@ THE RESULT WORD: that RESULT's handle, dpss's on every column; 0 for a call whos
 Cost: the decode is a handful of word reads once per call; nothing here is in a loop over data."""
 from std.memory import bitcast
 from core.d64_words import dw, dv
-from core.device_lent import LENT_INFINITE, LENT_NAN, LENT_NEGATIVE, LENT_POSITIVE, LentAnswers, lent_marks
+from core.device_lent import LENT_INFINITE, LENT_NAN, LENT_NEGATIVE, LENT_POSITIVE, LENT_ZERO, LentAnswers, lent_marks
 from core.device_write import on_device
 from core.fn_entry_kit import FN_F64, FnResult
 from core.host_finite_scan import host_all_finite_f64
@@ -236,6 +235,20 @@ def _weights_admit(address: Int, count: Int, lies: Bool) raises:
         raise Error("ValueError: Parameter weights must have only non-negative entries which sum to a positive value!")
 
 
+def _dy_admit(address: Int, count: Int, lies: Bool) raises:
+    """`ls_admit_dy`'s rule, tested where the uncertainties lie: finite and above zero. The zeros are asked of finite words,
+    so after the other marks; both once per call that was lent them."""
+    if not lies:
+        ls_admit_dy(_F64P(unsafe_from_address=address), count)
+        return
+    var refused = (_lent_f64_marks(address, count) & (LENT_NAN | LENT_INFINITE | LENT_NEGATIVE)) != 0
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if not refused:
+            refused = (lent_marks[DType.uint64, True](sequence_ctx(), address, count) & LENT_ZERO) != 0
+    if refused:
+        raise Error("ValueError: lombscargle_false_alarm_probability: dy must be finite and positive")
+
+
 def spectral_mt_decode(operation: Int, w: SpectralWords) raises -> MtRequest:
     """`spectral_mt_decode` of a call whose frequencies have a buffer."""
     var freqs = List[Float64]()
@@ -387,7 +400,7 @@ def spectral_ls_decode(operation: Int, w: SpectralWords) raises -> LsRequest:
         r.fap_norm = w.q[unsafe_offset=8]
         ls_admit_fap(r.n, r.method, r.fap_norm, w.a[unsafe_offset=1] != 0, w.q[unsafe_offset=2])
         if has_w:
-            ls_admit_dy(_F64P(unsafe_from_address=w.a[unsafe_offset=3]), r.n)
+            _dy_admit(w.a[unsafe_offset=3], r.n, r.there & 8 != 0)
         if r.method == LS_FAP_BOOTSTRAP:
             r.y = w.a[unsafe_offset=1]
             r.boots = w.q[unsafe_offset=2]

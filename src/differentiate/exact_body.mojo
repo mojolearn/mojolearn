@@ -222,3 +222,46 @@ def dq_ended(target: Int, count: Int, parts: PW, dst: PF):
     for r in range(runs):  # the runs, in order
         total = dadd(total, parts[unsafe_offset=target * runs + r])
     dst[unsafe_offset=target] = dto_f32(total)
+
+
+# ---------------------------------------------------------------- check_gradient(mode='forward'): the Jacobian by columns
+# (lane w1401; at the file's end so that no line above moves under the fault arms cut against it)
+
+
+@always_inline
+def dq_column(u: Int, plan: PF, prm: PW, spec: PI, x: PW, args: PW, df: PW, exact: PW, apart: PW, agrees: PB, held: PW, ws: PF):
+    """Unit u = j B + b: column j of the program's Jacobian at point b by ONE FORWARD SWEEP (usermodel/eval.mojo `um_tangent`:
+    the derivative of every value along variable j), each number beside the numerical one as `dq_row`'s. `held`: DQ_D words,
+    `ws`: 2 S (the values, then their tangents). The rule of each instruction read forward, where `dq_row` reads it backward:
+    the two agree where both are right, so a check in both modes tells a wrong forward rule from a wrong backward one."""
+    var points = dq(spec, DQ_POINTS)
+    var m = dq(spec, DQ_M)
+    var j = u // points
+    var b = u - j * points
+    var slots = dq(spec, DQ_SLOTS)
+    _values(plan, spec, x, args, b, held, ws, slots)
+    var o = um_header(plan, UH_OUT)
+    var tangents = ws.unsafe_offset(slots)
+    if o >= 0:
+        tangents[unsafe_offset=j] = Float32(1)
+        um_tangent(plan, ws, tangents)
+    for row in range(dq(spec, DQ_OUT)):  # the program's values
+        var slope = Float32(0)
+        if o >= 0:
+            slope = tangents[unsafe_offset=o + row]
+        dq_compared((row * m + j) * points + b, dfrom_f32(slope), prm, df, exact, apart, agrees)
+
+
+@always_inline
+def dq_column_take(b: Int, prm: PW, spec: PI, df: PW, exact: PW, apart: PW, agrees: PB, ws: PW):
+    """`dq_row_take` of a launch answered BY COLUMNS (optimize/points_asked_run.mojo `PointsAsked._pushed`: the replay's
+    products J e_j, each the pull of the pull, so every function the program calls has its rule differentiated a second
+    time). The asking pass is `dq_row_ask`: one evaluation at point b. Column j, a number a value of the program, lies j
+    DQ_OUT words on; of a program of one value that is the rows' own layout."""
+    var slopes = pa_gradient[DType.uint64](prm.unsafe_offset(dq(spec, DQ_PLAN)), ws, 0)
+    var m = dq(spec, DQ_M)
+    var values = dq(spec, DQ_OUT)
+    var points = dq(spec, DQ_POINTS)
+    for row in range(values):  # the program's values
+        for j in range(m):  # the variables
+            dq_compared((row * m + j) * points + b, slopes[unsafe_offset=j * values + row], prm, df, exact, apart, agrees)

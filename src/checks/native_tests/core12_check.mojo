@@ -9,6 +9,8 @@ state or a device, expected values from the definitions:
                 words (signal.waverec) and, for a list with none, in the core's default words (resample); an EMPTY
                 array (data 0, rank 1, no rows) is given and never refused.
   no list       a function without an ARRAY LIST answers no list of items; a named list's keys ("<list>.<item>").
+  the lock      which part of a function's call holds the process lock: its entry alone, or the whole call of a function
+                that may be given a state (lane w1382).
   R1            the ONNX problems refusal carries the class word UnsupportedModel.
   closed        a class with no closed_text: "RuntimeError: this <Class> has been closed".
   dict TREE     one TREE dict node read as the DICT value (text keys); mixed keys / a non-number value refused.
@@ -28,10 +30,12 @@ from core.admission_array import (
 )
 from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_BOOL32, MEMBER_U32
 from core.function_call import FunctionView, function_admit_lists, function_list_none_items, function_list_owner
+from core.function_call import FunctionPlan, function_admit_keys  # lane w1382: the keys' admission, in any order
 # lane w40-heavy-import (2026-12-12): the lists' readers need the function's schema only: its plan without a route
 # (checks/native_tests/function_plan_kit.mojo); was core/function_route.mojo `function_plan_at`, whose plan build imports
 # every function family (this check's program: 4,336 s, 25.3 GB, job 0101)
 from checks.native_tests.function_plan_kit import schema_plan
+from core.process_lock import process_lock_at, process_lock_owned  # lane w1382: which part of a call holds the lock
 from autograd.import_refusal import import_problems_text
 from core.member_schema import schema_find, _tree_dict
 from core.member_schema_cache import schema_estimator_ref
@@ -133,6 +137,76 @@ def test_a_function_without_a_list_has_none() raises:
     require(function_list_owner(plan, String("array")) < 0, "a part of the list's name: no item")
     require(function_list_owner(plan, String("arroys.age")) < 0, "another word with a '.' at that place: no item")
     _ = len(c)
+
+
+def test_which_part_of_a_call_holds_the_process_lock() raises:
+    # lane w1382 (core/function_call.mojo `function_plan_make` THE TWO HOLDS). Exactly one of a plan's two words is the
+    # process lock's address. A function that can be given no state (fft.rfft: a union of None and a spelling, an
+    # ignored flag, a number, a refused plan, the device) holds it across its ENTRY alone; one that takes an estimator
+    # (cross_val_score), and one with a param that can name a state though it is no estimator (check_cv's cv: a
+    # splitter's handle), hold it across the WHOLE call, as every function did. The wrong form, every function
+    # holding it for its entry alone, would read a given state's record with no lock: refused here
+    var at = process_lock_at()
+    var plain = schema_plan(String("fft.rfft"))
+    require(plain.entry_lock == at and plain.process_lock == 0,
+            "fft.rfft can be given no state: its entry alone holds the process lock")
+    var given = schema_plan(String("model_selection.cross_val_score"))
+    require(given.process_lock == at and given.entry_lock == 0,
+            "cross_val_score takes an estimator: its whole call holds the process lock")
+    var split = schema_plan(String("model_selection.check_cv"))
+    require(split.process_lock == at and split.entry_lock == 0,
+            "check_cv's cv may be a splitter's handle: its whole call holds the process lock")
+    # audit w1389: a state read by a UNION's form (SCHEMA_ACCEPT_ESTIMATOR: the function of optimize.minimize_scalar,
+    # a saved program's state) is a state all the same; the plan reads its own forms, beside the schema's takes_estimator
+    var by_form = schema_plan(String("optimize.minimize_scalar"))
+    require(by_form.process_lock == at and by_form.entry_lock == 0,
+            "minimize_scalar's function may be a state, read by a union's form: its whole call holds the process lock")
+    require(not process_lock_owned(at), "a plan's making takes no lock")
+
+
+def _refusal_of_keys(plan: FunctionPlan, keys: List[String], arrays: List[String]) -> String:
+    """The refusal `function_admit_keys` raises for these keys ("" when it admits them)."""
+    var given_at = List[Int]()
+    try:
+        _ = function_admit_keys(plan, keys, arrays, given_at)
+    except error:
+        return String(error)
+    return String("")
+
+
+def test_keys_found_in_any_order() raises:
+    # lane w1382 (core/function_call.mojo `function_admit_keys`, which had no check of its own): keys in the schema's
+    # order and against it name the same params; a key given twice and a key of no param are refused in Python's words
+    # whatever their place
+    var plan = schema_plan(String("fft.rfft"))
+    var norm_at = -1
+    var workers_at = -1
+    for j in range(len(plan.params.params)):  # small-loop(rfft's params)
+        if plan.params.params[j].name == "norm":
+            norm_at = j
+        if plan.params.params[j].name == "workers":
+            workers_at = j
+    require(norm_at >= 0 and workers_at > norm_at, "rfft's schema has norm before workers")
+    var arrays: List[String] = ["x"]
+    var in_order: List[String] = ["norm", "workers"]
+    var against: List[String] = ["workers", "norm"]
+    var a = List[Int]()
+    var b = List[Int]()
+    _ = function_admit_keys(plan, in_order, arrays, a)
+    _ = function_admit_keys(plan, against, arrays, b)
+    require(len(a) == len(plan.params.params) and a[norm_at] == 0 and a[workers_at] == 1,
+            "keys in the schema's order: each param's value is found")
+    require(len(b) == len(plan.params.params) and b[norm_at] == 1 and b[workers_at] == 0,
+            "keys against the schema's order: each param's value is found")
+    for j in range(len(a)):  # small-loop(rfft's params: the ones not given)
+        if j != norm_at and j != workers_at:
+            require(a[j] == -1 and b[j] == -1, "a param that is not given has no value")
+    var twice: List[String] = ["workers", "norm", "workers"]
+    require(_refusal_of_keys(plan, twice, arrays).find("got multiple values for argument 'workers'") >= 0,
+            "a key given twice is refused, the second time behind another key")
+    var unknown: List[String] = ["workers", "nope", "norm"]
+    require(_refusal_of_keys(plan, unknown, arrays).find("got an unexpected keyword argument 'nope'") >= 0,
+            "a key of no param is refused")
 
 
 def test_import_problems_carry_the_class_word() raises:

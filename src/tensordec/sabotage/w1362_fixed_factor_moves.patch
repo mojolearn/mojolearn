@@ -1,0 +1,7 @@
+--- a/tensordec/tucker.mojo
++++ b/tensordec/tucker.mojo
+@@ -157,3 +157,3 @@
+                     for k in range(n):  # driver-loop: over the modes
+-                        if ask.fixed[k]:
++                        if ask.fixed[k] and step < 0:  # SABOTAGE w1362-fixed-factor-moves: fixed_factors is not read by the sweeps
+                             continue

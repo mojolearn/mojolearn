@@ -1,0 +1,7 @@
+--- a/tsml/rules_tsml.mojo
++++ b/tsml/rules_tsml.mojo
+@@ -260,3 +260,3 @@
+     var safe = s.p.pick(some, d, s.p.number(d, Float32(1)))
+-    var slope = s.hold(s.p.scale(s.p.mul(some, s.p.power(safe, Float32(1.0 - p))), Float32(1.0 / p)))
++    var slope = s.hold(s.p.mul(some, s.p.power(safe, Float32(1.0 - p))))  # SABOTAGE w1393-rule-raw-slope
+     return s.p.add(d, s.p.mul(s.p.sub(sum, still), slope))

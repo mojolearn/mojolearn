@@ -1,0 +1,7 @@
+--- a/tsml/series_cells.mojo
++++ b/tsml/series_cells.mojo
+@@ -52,3 +52,3 @@
+         u.store(q.a4 + 2 * t, from_)
+-        u.store(q.a4 + 2 * t + 1, D64_ONE if deq(spread, D64_ZERO) else spread)
++        u.store(q.a4 + 2 * t + 1, spread)  # SABOTAGE w1361-constant-series-divided
+     elif KIND == TK_SC_APPLY:  # number t of the set at a0, (.., a1, a2), lengths at int a3, its two numbers at a4: (x - first) / second,

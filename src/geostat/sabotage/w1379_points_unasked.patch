@@ -1,7 +1,7 @@
 diff --git a/geostat/host_entry.mojo b/geostat/host_entry.mojo
 --- a/geostat/host_entry.mojo
 +++ b/geostat/host_entry.mojo
-@@ -203,3 +203,3 @@
+@@ -209,3 +209,3 @@
      """Whether a variogram call asks something of its points (module note THE POINTS): a few compares of request words, once."""
 -    return (a[unsafe_offset=_MASK] != 0 or q[unsafe_offset=_SAMPLE_SIZE] != GEOSTAT_FN_NONE or q[unsafe_offset=_LATLON] != 0
 +    return q[unsafe_offset=1] < 0 and (a[unsafe_offset=_MASK] != 0 or q[unsafe_offset=_SAMPLE_SIZE] != GEOSTAT_FN_NONE  # SABOTAGE w1379-geostat-points

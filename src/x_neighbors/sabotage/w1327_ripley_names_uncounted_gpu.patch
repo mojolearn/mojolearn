@@ -1,7 +1,7 @@
 diff --git a/x_neighbors/graph_fn_entry.mojo b/x_neighbors/graph_fn_entry.mojo
 --- a/x_neighbors/graph_fn_entry.mojo
 +++ b/x_neighbors/graph_fn_entry.mojo
-@@ -1276,4 +1276,4 @@
+@@ -1277,4 +1277,4 @@
      # (spatial_ripley.mojo `rp_drive` decides by both); a session's record says so
 -    if on_device(q[unsafe_offset=0]):
 +    if on_device(q[unsafe_offset=0]) and n < 0:  # SABOTAGE w1327-ripley-names-uncounted: the clusters' names come home unsaid

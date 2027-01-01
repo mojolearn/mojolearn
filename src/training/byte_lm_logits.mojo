@@ -261,11 +261,11 @@ def _logits_blocks_enqueue(
     # One cache for every block, reset to a fresh prefill before each, as the
     # trainer's `prefill_cache` is; stages sized for this call's shape.
     var trace = IdentityTrace.disabled()
-    for layer in range(config.n_layers):
-        var st = sc.stages.pop(layer)
-        # After the pop, the NEXT block's stages are at index `layer`, not `layer + 1`.
+    var prefix = String("byte.logits.block.forward")  # (names a stage of a trace that is on; this one never is)
+    # the running layer's input, held by its handle (training/byte_lm.mojo `_byte_forward_loss`)
+    var x_in = sc.x.copy()
+    for layer in range(config.n_layers):  # driver-loop: over decoder layers
         sc.cache.s = 0
-        var prefix = String("byte.logits.block") + String(layer) + ".forward"
         var norm1_ready = layer > 0 and residual_next_norm_fusion_enabled(
             m, dm, weights[layer].opts.norm_kind, weights[layer].opts.norm_bias
         )
@@ -273,29 +273,17 @@ def _logits_blocks_enqueue(
             m, dm, weights[layer + 1].opts.norm_kind,
             weights[layer + 1].opts.norm_bias,
         )
-        if layer == 0:
-            if fuse_next:
-                llama_decoder_layer_forward(ctx, st, sc.cache, rope, weights[layer], sc.x,
-                    batch, length, 0, trace, prefix, norm1_ready=norm1_ready,
-                    next_norm_sumsq=Optional(sc.stages[layer].norm1_sumsq.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()),
-                    next_norm_out=Optional(sc.stages[layer].norm1_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()),
-                    next_norm_weight=Optional(weights[layer + 1].norm1_w.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()),
-                    next_norm_eps=Optional(weights[layer + 1].eps), forward_only=True)
-            else:
-                llama_decoder_layer_forward(ctx, st, sc.cache, rope, weights[layer], sc.x,
-                    batch, length, 0, trace, prefix, norm1_ready=norm1_ready, forward_only=True)
+        if fuse_next:
+            llama_decoder_layer_forward(ctx, sc.stages[layer], sc.cache, rope, weights[layer], x_in,
+                batch, length, 0, trace, prefix, norm1_ready=norm1_ready,
+                next_norm_sumsq=Optional(sc.stages[layer + 1].norm1_sumsq.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()),
+                next_norm_out=Optional(sc.stages[layer + 1].norm1_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()),
+                next_norm_weight=Optional(weights[layer + 1].norm1_w.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()),
+                next_norm_eps=Optional(weights[layer + 1].eps), forward_only=True)
         else:
-            if fuse_next:
-                llama_decoder_layer_forward(ctx, st, sc.cache, rope, weights[layer], sc.stages[layer - 1].residual2,
-                    batch, length, 0, trace, prefix, norm1_ready=norm1_ready,
-                    next_norm_sumsq=Optional(sc.stages[layer].norm1_sumsq.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()),
-                    next_norm_out=Optional(sc.stages[layer].norm1_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()),
-                    next_norm_weight=Optional(weights[layer + 1].norm1_w.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()),
-                    next_norm_eps=Optional(weights[layer + 1].eps), forward_only=True)
-            else:
-                llama_decoder_layer_forward(ctx, st, sc.cache, rope, weights[layer], sc.stages[layer - 1].residual2,
-                    batch, length, 0, trace, prefix, norm1_ready=norm1_ready, forward_only=True)
-        sc.stages.insert(layer, st^)
+            llama_decoder_layer_forward(ctx, sc.stages[layer], sc.cache, rope, weights[layer], x_in,
+                batch, length, 0, trace, prefix, norm1_ready=norm1_ready, forward_only=True)
+        x_in = sc.stages[layer].residual2.copy()
     timing_tick(ctx, ton, tk, "logits.layers")
     _ = trace
 

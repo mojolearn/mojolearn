@@ -1,0 +1,7 @@
+--- a/tsml/rocket_cells.mojo
++++ b/tsml/rocket_cells.mojo
+@@ -177,3 +177,3 @@
+                 if used and j < length:
+-                    _put(i, at + j, ftz(rs_normal_at(normals, UInt64(c * RK_LONGEST + j), Float32(0), Float32(1)) - mean))
++                    _put(i, at + j, rs_normal_at(normals, UInt64(c * RK_LONGEST + j), Float32(0), Float32(1)))  # SABOTAGE w1361-weights-mean-kept
+                 else:

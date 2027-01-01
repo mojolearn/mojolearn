@@ -72,7 +72,7 @@
       "dims": {"n": {"int": 1}, "m": {"int": 2}},
       "entry_result": true,
       "arrays": [
-        {"name": "graph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The graph, a sparse matrix, usually a distance matrix of shape (n_samples, n_samples) whose stored entries are the neighbors (CSR; a CSC or COO matrix with copy=True), read as float32."}
+        {"name": "graph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The graph, a sparse matrix, usually a distance matrix of shape (n_samples, n_samples) whose stored entries are the neighbors (CSR; a CSC or COO matrix with copy=True), read on the host as float32."}
       ],
       "params": [
         {"name": "copy", "type": "truthy", "default": false, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether a CSC or COO graph may be converted to CSR (False refuses one, as scikit-learn does). The answer is always a new matrix and the input is never changed, whatever copy is (scikit-learn sorts a CSR graph in place when copy is False)."},

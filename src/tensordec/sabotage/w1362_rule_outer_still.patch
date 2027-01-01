@@ -1,0 +1,7 @@
+--- a/tensordec/rules_tensordec.mojo
++++ b/tensordec/rules_tensordec.mojo
+@@ -192,3 +192,3 @@
+             var row = s.p.reshape(parts[k], [1, _count(s.p.dims(parts[k]))])
+-            var made = s.p.matmul(t, row)
++            var made = s.p.matmul(t, s.hold(row))  # SABOTAGE w1362-rule-outer-still: no gradient but to the first tensor
+             t = s.p.reshape(made, [_count(s.p.dims(made)), 1])

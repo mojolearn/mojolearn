@@ -31,6 +31,13 @@ THE CONTRACT (the one interface every solver family calls; lane w1252)
                                    step and writes its `outputs` words at answer.at + p * stride. A pull of the pull
                                    (autograd/program_slots_push.mojo), served where the program's nodes and the rules of
                                    the functions it calls can be differentiated a second time, refused in words elsewhere
+    second_slots(point, args, value, direction, answer, step, stride, products)     lane w1401: `products` products with
+                                   the SECOND derivative H of a program of ONE number in ONE call: product p reads its
+                                   direction (the variables' n words) at direction.at + p * step and writes H of it, n
+                                   words, at answer.at + p * stride. The gradient of the recorded pull, whose rules are
+                                   bound to the graph (autograd/program_slots_second.mojo): exact but for rounding,
+                                   where two gradient asks apart keep about four digits. Refused in words, naming the
+                                   function, where a rule cannot be differentiated in its inputs
     crossed()                      once a solve, after its last evaluation: what the function nodes of EVERY replay of
                                    the solve moved between the host and the device (0 where every one read its arrays
                                    where they lay)
@@ -38,8 +45,8 @@ THE CONTRACT (the one interface every solver family calls; lane w1252)
   WHAT IT GETS: the output's words at `value`, and with `want_grad` the gradient's words at `gradient` (zeros for an
     input the output does not depend on), WRITTEN WHEN THE CALL RETURNS (the session waits once inside it). Nothing
     else: no RESULT, no host array. No gradient of an arg is computed, so a function that has no rule in an arg is no
-    refusal. H v is not a door of its own: a family forms it from two gradient asks (optimize/difference_body.mojo), as
-    a session that loads a program does not record a second order.
+    refusal. H v of a program of one number is `second_slots` (lane w1401); where that is refused (a rule that
+    cannot be differentiated in its inputs) a family forms it from two gradient asks (optimize/difference_body.mojo).
   MANY POINTS (lane w1261): one call a point, or `ProgramReplay(path, where, points)` with points above 0: ONE replay
     of all points. That replay is right only for a program every node of which is elementwise in its arrays, which the
     session says of the program (its `io_layout`'s word `elementwise`: autograd/program_calls.mojo
@@ -131,6 +138,7 @@ from std.memory import bitcast
 from core.native_json_value import JsonDoc, json_count, json_item, json_member, json_number_int, json_parse
 from core.result_store import result_at
 from core.verify_c import verify_c_call, verify_c_free, verify_c_new, verify_c_result_free
+from core.verify_c import VerifyCPacked, verify_c_packed, verify_c_call_packed  # lane w1382: an evaluation's calls
 
 #: the methods' queries (core/schema/nn_session.json; autograd/session_parts.mojo SESSION_Q_*, restated: no module of
 #: the session is imported here)
@@ -155,6 +163,9 @@ comptime _OWN_PUSHES = 128
 #: negated"
 comptime _OWN_CONTRACT = 256
 comptime _OWN_NEGATED = 512
+#: autograd/session_op_admit.mojo OWN_SECOND, restated (lane w1401): in the seed's record, "products with the second
+#: derivative of the program's one number": the slot is the first direction, each gradient's destination takes H v
+comptime _OWN_SECOND = 1024
 comptime _OWN_FLAGS = 5
 
 #: THE DERIVED FORMS of a saved program (usermodel/lower.mojo `um_derived_record`'s words), as bits
@@ -212,6 +223,16 @@ def _call(family: Int, state: Int, query: Int, keys: List[String], values: List[
     """One method of a state by its query, its arrays by position; the RESULT's handle (the caller frees it)."""
     return verify_c_call(family, state, MEMBER_OP_PREDICT, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, keys, values, List[String](),
                          datas, ranks, shapes, dtypes, 0, 0, 0, 0, query + 1)
+
+
+def _call_packed(family: Int, state: Int, query: Int, mut packed: VerifyCPacked, datas: List[Int], ranks: List[Int64],
+                 shapes: List[Int], dtypes: List[Int64]) raises -> Int:
+    """`_call` for the calls an EVALUATION makes (lane w1382; lane w1351's T2): the named values were packed once
+    (`ProgramReplay.vjp_packed`, made where `vjp_values` are; `run_packed`, no value) and the entry's address is read
+    from its slot at the first call. Before, every evaluation of a program inside a solver's loop packed "condition"
+    and "otherwise" again (two buffers) and looked the slot up by its name. The same entry and the same words."""
+    return verify_c_call_packed(family, state, MEMBER_OP_PREDICT, packed, List[String](), datas, ranks, shapes, dtypes,
+                                query + 1)
 
 
 def _field(handle: Int, name: String) raises -> Int:
@@ -276,6 +297,10 @@ struct ProgramReplay(Movable):
     var vjp_dtypes: List[Int64]
     var vjp_keys: List[String]
     var vjp_values: List[SchemaValue]
+    #: lane w1382: `vjp_keys` and `vjp_values` in the C form, packed where they are made (`variables_are`: they are
+    #: written nowhere else), and the run's, which has no value; each also keeps its entry's address (`_call_packed`)
+    var vjp_packed: VerifyCPacked
+    var run_packed: VerifyCPacked
     #: lane w1261, MANY POINTS: the points of one replay (0: the program as it was captured), and whether the session
     #: says that every node of the program is elementwise in its arrays
     var points: Int
@@ -358,6 +383,8 @@ struct ProgramReplay(Movable):
         self.vjp_dtypes = List[Int64]()
         self.vjp_keys = List[String]()
         self.vjp_values = List[SchemaValue]()
+        self.vjp_packed = VerifyCPacked()  # (no allocation)
+        self.run_packed = VerifyCPacked()
         self.points = points
         self.elementwise = False
         var none = List[Int]()
@@ -733,6 +760,8 @@ struct ProgramReplay(Movable):
             for _ in range(2):  # small-loop(the two programs of the choice: this one, twice)
                 var program = List[Int64](length=1, fill=Int64(self.program))
                 self.vjp_values.append(SchemaValue(SCHEMA_VALUE_ESTIMATOR, program^, List[String]()))
+            # lane w1382: packed here, once (`_call_packed`); the two values are never written again
+            self.vjp_packed = verify_c_packed(self.vjp_keys, self.vjp_values)
 
     def _place(mut self, record: Int, words: Lent, first: Int):
         """Record `record` is the array that begins `first` words into `words`: its address and the words of its
@@ -755,8 +784,8 @@ struct ProgramReplay(Movable):
             self._pull(value, seed, gradient, 1, 0, 0)
             return
         self._place(len(self.sizes) + 1, value, 0)
-        var handle = _call(self.program_family, self.program, _Q_RUN, List[String](), List[SchemaValue](),
-                           self.run_datas, self.run_ranks, self.run_shapes, self.run_dtypes)
+        var handle = _call_packed(self.program_family, self.program, _Q_RUN, self.run_packed, self.run_datas,
+                                  self.run_ranks, self.run_shapes, self.run_dtypes)
         verify_c_result_free(handle)
         self.runs += 1
         if self.run_moves < 0:
@@ -807,11 +836,11 @@ struct ProgramReplay(Movable):
                 self._place(2 * count + 2, value, 0)  # (the one record of no element: a place the session never writes)
         var handle = 0
         if with_gradients:
-            handle = _call(self.program_family, self.program, _Q_VJP_IF, self.vjp_keys, self.vjp_values, self.vjp_datas,
-                           self.vjp_ranks, self.vjp_shapes, self.vjp_dtypes)
+            handle = _call_packed(self.program_family, self.program, _Q_VJP_IF, self.vjp_packed, self.vjp_datas,
+                                  self.vjp_ranks, self.vjp_shapes, self.vjp_dtypes)
         else:
-            handle = _call(self.program_family, self.program, _Q_VJP_IF, self.vjp_keys, self.vjp_values, self.val_datas,
-                           self.val_ranks, self.val_shapes, self.val_dtypes)
+            handle = _call_packed(self.program_family, self.program, _Q_VJP_IF, self.vjp_packed, self.val_datas,
+                                  self.val_ranks, self.val_shapes, self.val_dtypes)
         verify_c_result_free(handle)
         self.pulled += 1
         if self.pull_moves < 0:
@@ -882,8 +911,8 @@ struct ProgramReplay(Movable):
         self.records[seed_at + _OWN_PULLS] = Int64(pulls if pulls != 1 else 0)
         self.records[seed_at + _OWN_STEP] = Int64(step if pulls != 1 else 0)
         self._gradients_at(gradient, value)
-        var handle = _call(self.program_family, self.program, _Q_VJP_IF, self.vjp_keys, self.vjp_values, self.vjp_datas,
-                           self.vjp_ranks, self.vjp_shapes, self.vjp_dtypes)
+        var handle = _call_packed(self.program_family, self.program, _Q_VJP_IF, self.vjp_packed, self.vjp_datas,
+                                  self.vjp_ranks, self.vjp_shapes, self.vjp_dtypes)
         verify_c_result_free(handle)
         self.pulled += 1
         if self.pull_moves < 0:
@@ -931,8 +960,8 @@ struct ProgramReplay(Movable):
             # records are places it never writes)
             self._place(count + 2 + k, answer if k == self.data else value, 0)
         # (a later pull writes the seed record's four words again: `_pull`)
-        var handle = _call(self.program_family, self.program, _Q_VJP_IF, self.vjp_keys, self.vjp_values, self.vjp_datas,
-                           self.vjp_ranks, self.vjp_shapes, self.vjp_dtypes)
+        var handle = _call_packed(self.program_family, self.program, _Q_VJP_IF, self.vjp_packed, self.vjp_datas,
+                                  self.vjp_ranks, self.vjp_shapes, self.vjp_dtypes)
         verify_c_result_free(handle)
         self.pulled += 1
         if self.pull_moves < 0:
@@ -964,6 +993,54 @@ struct ProgramReplay(Movable):
         for p in range(pushes):  # driver-loop: over the pushes of an output of rank 6 to 8 (one call of the library each)
             self._push(value, Lent(direction.base, direction.at + p * step), Lent(answer.base, answer.at + p * stride),
                        1, 0, 0)
+
+    def _second(mut self, value: Lent, direction: Lent, answer: Lent, products: Int, step: Int, stride: Int) raises:
+        """`products` products H v, the inputs placed already: ONE call of the library (one recorded replay, the pull
+        recorded once and bound to the graph, a backward a direction: autograd/program_slots_second.mojo). The seed's
+        record carries the first direction and says the form; the variables' gradient records carry the first answer,
+        one input behind another, as a gradient's."""
+        var count = len(self.sizes)
+        self._place(count + 1, value, 0)
+        self._place(count, direction, 0)
+        var seed_at = DEVICE_ARRAY_WORDS * count
+        self.records[seed_at + _OWN_FLAGS] = Int64(_OWN_SECOND | (_OWN_REPEATS if products != 1 else 0))
+        self.records[seed_at + _OWN_STRIDE] = Int64(stride if products != 1 else 0)
+        self.records[seed_at + _OWN_PULLS] = Int64(products if products != 1 else 0)
+        self.records[seed_at + _OWN_STEP] = Int64(step if products != 1 else 0)
+        self._gradients_at(answer, value)
+        # (a later pull or push writes the seed record's four words again: `_pull`, `_push`)
+        var handle = _call_packed(self.program_family, self.program, _Q_VJP_IF, self.vjp_packed, self.vjp_datas,
+                                  self.vjp_ranks, self.vjp_shapes, self.vjp_dtypes)
+        verify_c_result_free(handle)
+        self.pulled += 1
+        if self.pull_moves < 0:
+            self.pull_moves = self._moved()
+
+    def second_slots(mut self, point: Lent, args: Lent, value: Lent, direction: Lent, answer: Lent, step: Int,
+                     stride: Int, products: Int) raises:
+        """`products` (>= 1) products with the SECOND derivative of the program's one number at the variables lent at
+        `point` (lane w1401; module note THE CONTRACT): the output's one word written at `value`; product p reads its
+        direction, the n words of the variables one input behind another, from word direction.at + p * step on and
+        writes H of it, n words in the variables' order, from word answer.at + p * stride on. The directions are only
+        read and may overlap; the value and the answers overlap nothing. One call of the library. REFUSED in the
+        session's words, which name the function: a program whose output is more than one word, and a node whose rule
+        cannot be differentiated in its inputs (autograd/program_slots_second.mojo WHAT IS REFUSED); the caller then
+        takes the product by two gradient asks (optimize/difference_body.mojo) or says so."""
+        if self.variables < 0:
+            raise Error("RuntimeError: " + self.where + ": a program is replayed after `variables_are`")
+        if products < 1:
+            raise Error("ValueError: " + self.where + ": a product with a program's second derivative is asked at least "
+                        + "once, got " + String(products))
+        if self.held <= self.data:
+            raise Error("ValueError: " + self.where + ": a product with a program's second derivative needs a variable")
+        if self.form != 0:
+            raise Error("ValueError: " + self.where + ": a product H v is asked of a program as it was saved, not of a "
+                        + "derived form of it")
+        if self.output_rank > 5 and products != 1:
+            raise Error("ValueError: " + self.where + ": several products H v in one call are asked of a program whose "
+                        + "one number has at most 5 axes")
+        self._inputs(point, args)
+        self._second(value, direction, answer, products, step, stride)
 
     def crossed(self) -> Int:
         """What the function nodes of EVERY replay of the solve moved between the host and the device (module note, THE

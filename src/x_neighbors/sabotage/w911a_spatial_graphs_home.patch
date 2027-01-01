@@ -1,7 +1,7 @@
 diff --git a/x_neighbors/graph_fn_entry.mojo b/x_neighbors/graph_fn_entry.mojo
 --- a/x_neighbors/graph_fn_entry.mojo
 +++ b/x_neighbors/graph_fn_entry.mojo
-@@ -1006,6 +1006,6 @@ def _spatial_neighbors_made(a: _IP, request: SpatialGraphRequest) raises:
+@@ -1025,6 +1025,6 @@ def _spatial_neighbors_made(a: _IP, request: SpatialGraphRequest) raises:
      """The run and its answers: on the device for coordinates lent there, else host fields."""
      var n = request.n
 -    if request.coords < 0:

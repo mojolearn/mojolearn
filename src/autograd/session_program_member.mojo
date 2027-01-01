@@ -42,11 +42,13 @@ from autograd.program_device_execution import program_device_execute  # lane for
 from autograd.program_entries import program_execute_prepare, program_execute_run
 from autograd.program_io import ProgramInput, HostArray
 from autograd.program_kept import program_place_fixed
+from autograd.program_kept import program_run_refused  # lane w1390
 from autograd.program_save import program_save_verified
 from autograd.program_slots import (  # lane w1252: the library's own slots
     LentSlot, program_slots_run, program_slots_vjp, slots_points,
 )
 from autograd.program_slots_push import program_slots_push  # lane w1261: J v on the same slots
+from autograd.program_slots_second import program_slots_second  # lane w1401: H v on the same slots
 from autograd.program_training_checkpoint import program_training_save_at  # lane driver-gaps
 # lane w1301: the transforms of a Program (vmap and the derivative programs)
 from autograd.program_transforms import program_transform, SESSION_Q_TRANSFORM_FIRST, SESSION_Q_TRANSFORM_LAST
@@ -55,7 +57,7 @@ from autograd.program_validate import program_validate_json, SESSION_Q_PROGRAM_V
 from autograd.program_explain import program_explain_json  # lane w1353: inspect(explain=True)
 from autograd.program_walk import program_inspect_json, walk_op_name, json_shapes as _json_shapes
 from autograd.rankn import ShapeN
-from autograd.session_op_admit import OWN_CONTRACT, OWN_NEGATED, SessionArgs, SessionArrays, SessionSink
+from autograd.session_op_admit import OWN_CONTRACT, OWN_NEGATED, OWN_SECOND, SessionArgs, SessionArrays, SessionSink
 from autograd.session_parts import (
     SESSION_Q_PROGRAM_RUN, SESSION_Q_PROGRAM_INSPECT, SESSION_Q_PROGRAM_PROFILE, SESSION_Q_PROGRAM_RUN_IF,
     SESSION_Q_PROGRAM_RUN_DYNAMIC, SESSION_Q_PROGRAM_VJP_IF, SESSION_Q_PROGRAM_VJP_WHILE, SESSION_Q_PROGRAM_WHILE_LOOP,
@@ -316,12 +318,19 @@ def _program_slots_vjp[E: Exec & Movable & Deinitable, KIND: Int](
     if n_out > 0:
         repeat = arrays.own_repeat(n_in, "seed 0")
         form = arrays.own_form(n_in)  # (lane w1261: the contraction, the sign; 0 for a plain VJP)
-        if arrays.own_push(n_in):
+        var product = arrays.own_product(n_in)
+        if product != 0:
             # lane w1261: products J v by the double pull (autograd/program_slots_push.mojo): the seed's slot is the first
             # direction, the first asked gradient's destination the first answer. One bit test more a VJP on lent slots
+            # (lane w1401: the same test, of two bits; the second says products H v: autograd/program_slots_second.mojo)
             if n_out != 1 or condition != pid or other != pid:
-                raise Error("ValueError: products with a program's Jacobian (J v) on the library's own slots are asked "
-                            + "of one program of one output, the condition and the otherwise being the program itself")
+                raise Error("ValueError: products with a program's Jacobian (J v) or with its second derivative (H v) "
+                            + "on the library's own slots are asked of one program of one output, the condition and "
+                            + "the otherwise being the program itself")
+            if (product & OWN_SECOND) != 0:
+                program_slots_second[E, KIND](sid, pid, inputs, seeds[0], values[0], gradients, repeat[0], repeat[1],
+                                              repeat[2])
+                return
             program_slots_push[E, KIND](sid, pid, inputs, seeds[0], values[0], gradients, repeat[0], repeat[1],
                                         repeat[2])
             return
@@ -394,6 +403,11 @@ def _program_execute[E: Exec & Movable & Deinitable, KIND: Int](
                 dsts.append(FP(unsafe_from_address=Int(held[k].unsafe_ptr())))
                 direct.append(False)
         program_place_fixed(s[], pi)  # lane w1130: where its values lie, made at the first run (one test after it)
+        comptime if E.IS_DEVICE:
+            # lane w1390: a program the device cannot hold is refused HERE, in words made once with the plan, before
+            # its inputs are uploaded (the driver's error came at some launch). One length test a run; none in the
+            # CPU library
+            program_run_refused(s[], pi)
         s[].run_program(pid, srcs, dsts)
         _ = inputs^
         for k in range(n_out):  # driver-loop: over program outputs (the ones the caller gave no dst)

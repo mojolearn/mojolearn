@@ -11,7 +11,7 @@ poisson_nll_loss(log_input = TRUE, full = FALSE, size_average = NULL, eps = 1e-0
 \item{log_input}{The input is a log rate (else the rate itself) (default TRUE).}
 \item{full}{Add the Stirling approximation term (default FALSE).}
 \item{size_average}{Deprecated in PyTorch and read as there: with reduce, False gives reduction='sum' (None counts as True); give reduction instead, not both (default NULL).}
-\item{eps}{Added to the rate inside the log when log_input is False; 1e-8 only (default 1e-08).}
+\item{eps}{Added to the rate inside the log when log_input is False (another value than 1e-8 in float32 models) (default 1e-08).}
 \item{reduce}{Deprecated in PyTorch and read as there (None counts as True); reduce=False, PyTorch's reduction='none', is refused: a fit trains on one number (default NULL).}
 \item{reduction}{'mean' or 'sum' (default "mean").}
 }

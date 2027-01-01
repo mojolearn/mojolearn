@@ -47,7 +47,7 @@
       "dims": {"n": {"int": 0}, "d": {"int": 1}, "m": {"int": 2}, "k": {"int": 3}, "v": {"int": 4}, "e": {"int": 5}, "r": {"int": 6}, "s": {"int": 7}},
       "arrays": [
         "points",
-        {"name": "vertices", "role": "x", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[v,e]", "pack": {"address": 2}, "doc": "The Voronoi vertices, (nvertices, 2)."},
+        {"name": "vertices", "role": "x", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[v,e]", "pack": {"address": 2}, "doc": "The Voronoi vertices, (nvertices, 2), read on the host."},
         {"name": "ridge_points", "role": "indices", "positions": true, "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[m,k]", "pack": {"address": 1}, "doc": "The two points each ridge lies between, (nridges, 2)."},
         {"name": "ridge_vertices", "role": "indices", "positions": true, "positions_none": true, "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[r]", "pack": {"address": 3}, "doc": "The vertices of the ridges, one list after another; -1 stands for one at infinity."},
         {"name": "ridge_indptr", "role": "indices", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[s]", "pack": {"address": 4}, "doc": "Where each ridge's list begins, (nridges + 1,)."}

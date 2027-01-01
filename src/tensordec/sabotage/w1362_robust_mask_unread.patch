@@ -1,0 +1,7 @@
+--- a/tensordec/train.mojo
++++ b/tensordec/train.mojo
+@@ -299,3 +299,3 @@
+     var e = kit.ew(OP_SOFT, raw, scalar=ask.reg_e * over)
+-    if known >= 0:
++    if known >= 0 and n < 1:  # SABOTAGE w1362-robust-mask-unread: the sparse part is held down everywhere
+         # (a value nobody knows: E takes whatever is there)

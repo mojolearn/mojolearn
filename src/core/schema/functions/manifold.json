@@ -6,7 +6,7 @@
   "functions": [
     {
       "name": "spectral_embedding",
-      "doc": "Spectral embedding of a graph given by its adjacency (affinity) matrix, scikit-learn's spectral_embedding(adjacency, n_components=8, ...): the first eigenvectors of the graph's Laplacian, what SpectralEmbedding(affinity='precomputed').fit_transform(adjacency) computes, with the two switches the class fixes. With another `affinity` the first argument is the data, from which the graph is built.",
+      "doc": "Spectral embedding of a graph given by its adjacency (affinity) matrix, scikit-learn's spectral_embedding(adjacency, n_components=8, ...): the first eigenvectors of the graph's Laplacian, what SpectralEmbedding(affinity='precomputed').fit_transform(adjacency) computes, with the two switches the class fixes. With another `affinity` the first argument is the data, from which the graph is built. Either on a GPU is read there; the embedding is the model's fitted numbers, formed on the host.",
       "signature": ["adjacency", "*", "n_components", "eigen_solver", "random_state", "eigen_tol", "norm_laplacian", "drop_first", "affinity", "n_neighbors", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.manifold.functions.v1", "operation": 0, "host": "spectral/fn_entry.mojo manifold_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 16, "floats": 1},

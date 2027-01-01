@@ -205,6 +205,8 @@ struct MLPStepF64(MLPStep, Movable, Defaultable):
     are the executor's."""
     comptime WIDE: Bool = True
     comptime WORDS: Int = _WORDS
+    #: (binary64 flushes nothing: a float32 subnormal widened is a normal number, gathered or read in place)
+    comptime RAW_ROWS: Bool = False
 
     #: the fit's hyperparameters and rates, binary64 words (`wide_reals`; a predict reads none)
     var rate_init: D64

@@ -1,0 +1,7 @@
+--- a/tensordec/train.mojo
++++ b/tensordec/train.mojo
+@@ -63,3 +63,3 @@
+         var given = x.on(kit, 1, all)
+-        var left = tn_permuted(kit, given, x.dims, order, 1, all)
++        var left = kit.reshape(given, 1, all)  # SABOTAGE w1362-pairs-not-made: the axes stay as they are given
+         var cores = List[Planar]()

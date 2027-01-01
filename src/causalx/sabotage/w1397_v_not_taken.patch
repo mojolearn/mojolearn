@@ -1,0 +1,7 @@
+--- a/causalx/synth.mojo
++++ b/causalx/synth.mojo
+@@ -158,3 +158,3 @@
+                                                 mx_rows(kit, y0, 0, first), True, who)
+-                made.root = kit.ew(OP_MUL, made.root, dm_matrix(kit, found, p, 1))
++                made.root = kit.ew(OP_MUL, made.root, kit.constant(Float32(1.0) if len(found) > 0 else Float32(0.0), p, 1))  # SABOTAGE w1397-v-not-taken: the search's start for its end
+         made.x1 = kit.ew(OP_MUL, made.x1, made.root)

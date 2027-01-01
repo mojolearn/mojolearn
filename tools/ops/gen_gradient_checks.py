@@ -49,9 +49,13 @@ WHERE NO TEST IS WRITTEN, `Untested` says why, and --why lists it (the residency
   size      the case has more than MOST variables: a check costs a ladder a variable
   listed    tools/ops/gradient_checks_listed.tsv: path, why (a tab between)
 
-SECOND ORDER is not written here: check_gradient compares first derivatives, and Program.grad, which would hand it a gradient's program,
-serves no library call (its doc: "any other operation is refused by name"). What it needs is an item of docs/plans/OPEN_WORK_0.9.2.md
-("The generated gradient checks, second order").
+SECOND ORDER (lane w1401), identity.gradient.second.<path>: for every function whose rule can itself be differentiated in an argument
+(tools/ops/rule_readers.py `twice_arguments`: what the capability report's `twice_differentiable` says), the same program checked with
+check_gradient(mode='forward'): autodiff is then the Jacobian by COLUMNS, each the replay's product J e_j, which is the pull of the
+pull: the function's derivative rule run as recorded operations and differentiated a second time (src/autograd/pull_recorded.mojo). It
+stands beside the same central differences. The variables are the function's arrays in the arguments `twice_arguments` names; every
+other array is `args`. So a function the report counts as twice differentiable has a test that differentiates its rule, and a rule
+the double pull refuses shows as a refusal in words at the first run (a row of LISTED with the path "second:<path>" takes it out).
 
 THESE FILES ARE NO OTHER GENERATOR'S INPUT: tools/ops/gen_residency_tests.py leaves them out of the tests it reads for recipes (GENERATED
 there), or a check's program would become the shortest recipe of UserObjective and its files would follow this tool's.
@@ -71,6 +75,7 @@ import capability_facts  # noqa: E402  (what an answer holds)
 import fork_map  # noqa: E402
 import gen_catalog  # noqa: E402  (a class's path, which forms are rules through a fit, the arrays a method's rule gives a gradient in)
 import gen_residency_tests as R  # noqa: E402  (the library read once, a function's call at its default case, a test's calls)
+import rule_readers  # noqa: E402  (the arguments a rule can be differentiated a second time in)
 from adapter_templates import views  # noqa: E402
 from residency_calls import Untested, leaves_in  # noqa: E402
 
@@ -90,6 +95,22 @@ MOST = 16
 #: the ladder's first step (module note, THE STEP)
 STEP = 0.015625
 CHECK = "differentiate.check_gradient"
+#: the second-order tests (module note, SECOND ORDER): what stands in their name, the mode their check is asked with, and what stands
+#: before a path in LISTED to take its second-order test out
+SECOND = "second."
+MODE = "forward"
+LISTED_SECOND = "second:"
+
+
+def second_of(made, twice):
+    """(the call, its variables, its other tensors) of a second-order check from a first-order one `made`: the variables are the call's
+    tensors in the arguments `twice` names (those its rule can be differentiated a second time in), among those the first-order check
+    moves; None where there is none."""
+    call, variables, _ = made
+    own = sorted({p for name, value in call.arguments.items() if name in twice for p in R.places(value) if p in variables})
+    if not own:
+        return None
+    return call, own, [k for k in range(len(call.tensors)) if k not in own]
 
 
 def rule_leaves(lib, call):
@@ -207,17 +228,18 @@ def member_calls(t, m, slug):
     return checked_value(t, y, given, tensors, variables, others, slug)
 
 
-def check_calls(t, made, slug):
+def check_calls(t, made, slug, mode=None):
     """The calls of one function's check into the test `t`; the check's own call is returned, not appended."""
     call, variables, others = made
     given = [t.tensor(x) for x in call.tensors]
     y = t.node(call.path, call.arguments, given, answered=True)
-    return checked_value(t, y, given, call.tensors, variables, others, slug)
+    return checked_value(t, y, given, call.tensors, variables, others, slug, mode)
 
 
-def checked_value(t, y, given, tensors, variables, others, slug):
+def checked_value(t, y, given, tensors, variables, others, slug, mode=None):
     """From the answer `y` of the node under check: the one number, the saved program over the tensors `given` (the variables first),
-    the UserObjective, and the check's own call with how many variables it has (the call is returned, not appended)."""
+    the UserObjective, and the check's own call with how many variables it has (the call is returned, not appended). `mode`: the
+    check's mode where it is not the default ('forward': module note, SECOND ORDER)."""
     plain = t.operation("sum", {"key": "input", "ref": y})
     squares = t.operation("mul", {"key": "input", "ref": y}, {"key": "other", "ref": y})
     weighed = t.operation("sum", {"key": "input", "ref": squares})
@@ -234,7 +256,10 @@ def checked_value(t, y, given, tensors, variables, others, slug):
     if args:
         arrays.append({"key": "args", "dtype": "F64", "shape": [len(args)], "data": args})
     arrays.append({"key": "initial_step", "dtype": "F64", "shape": [1], "data": [STEP]})
-    return {"function": CHECK, "digest": True, "values": [{"key": "f", "ref": objective}], "arrays": arrays}, len(x)
+    values = [{"key": "f", "ref": objective}]
+    if mode:
+        values.append({"key": "mode", "kind": "str", "text": mode})
+    return {"function": CHECK, "digest": True, "values": values, "arrays": arrays}, len(x)
 
 
 def agrees(count):
@@ -249,6 +274,16 @@ SOURCE = ("By definition of differentiate.check_gradient: agrees is 1 where |aut
           "where the two agree; the count of 1s is the count of the case's variables.")
 
 
+NOTE_SECOND = ("The derivative rule of %s differentiated a second time, at the default-settings case: the answer y of each as one number, "
+               "sum(y) + sum(y y), in a saved program; differentiate.check_gradient(mode='forward') in %s: the Jacobian by columns, each "
+               "the pull of the pull through the rule, beside the numerical one. The tamper moves the first check's x.")
+SOURCE_SECOND = ("By definition of differentiate.check_gradient: agrees is 1 where |autodiff - df| <= 1e-5 + 1e-3 |df|. With mode='forward' "
+                 "autodiff is J e_j for each variable j, the gradient in the seed w of sum((J' w) e_j): the rule's backward program run as "
+                 "recorded operations and differentiated again (src/autograd/pull_recorded.mojo); df is the same central differences as the "
+                 "first-order test's (tools/ops/gen_gradient_checks.py THE STEP). A rule can be differentiated a second time where the two "
+                 "agree; the count of 1s is the count of the variables in the arguments tools/ops/rule_readers.py twice_arguments names.")
+
+
 def said(made):
     if isinstance(made, Member):
         return made.said()
@@ -257,22 +292,25 @@ def said(made):
     return "%s of %s" % (" and ".join(names), call.path)
 
 
-def gradient_lane(name, held):
-    """The test of the functions `held` [(a Call, its variables, its others)]: a check each, the first one the test's own expectation."""
-    t, checks = R.Text(slug=R.slug_of(name)), []
+def gradient_lane(name, held, mode=None):
+    """The test of the functions `held` [(a Call, its variables, its others)]: a check each, the first one the test's own expectation.
+    `mode` (functions alone): the second-order test, each check asked with that mode (module note, SECOND ORDER)."""
+    own = (SECOND if mode else "") + name
+    t, checks = R.Text(slug=R.slug_of(own)), []
     for k, made in enumerate(held):
-        write = member_calls if isinstance(made, Member) else check_calls
-        check, count = write(t, made, "%s-%d" % (R.slug_of(name), k))
+        slug = "%s-%d" % (R.slug_of(own), k)
+        check, count = member_calls(t, made, slug) if isinstance(made, Member) else check_calls(t, made, slug, mode)
         if k == 0:
             first, check = count, dict(check, tamper=True)
         else:
             check = dict(check, expect=agrees(count))
         t.calls.append(check)
         checks.append(check)
-    return {"lane": NAME + name, "profile": "identity",
-            "note": NOTE % (", ".join(m.path if isinstance(m, Member) else m[0].path for m in held), "; ".join(said(m) for m in held)),
-            "expect": agrees(first), "expect_source": SOURCE, "estimator": "Session", "construct": {"record": False}, "fit": False,
-            "calls": t.calls}
+    return {"lane": NAME + own, "profile": "identity",
+            "note": (NOTE_SECOND if mode else NOTE) % (", ".join(m.path if isinstance(m, Member) else m[0].path for m in held),
+                                                       "; ".join(said(m) for m in held)),
+            "expect": agrees(first), "expect_source": SOURCE_SECOND if mode else SOURCE, "estimator": "Session",
+            "construct": {"record": False}, "fit": False, "calls": t.calls}
 
 
 def read_listed(path):
@@ -300,12 +338,18 @@ def made(lib, listed):
         except Untested as why:
             return why
     left, by_domain, found = [], {}, {}
+    second, second_by_domain = {}, {}
     for path, x in zip(paths, fork_map.fork_map(one, paths)):
         if isinstance(x, Untested):
             left.append((path, x.what, x.why))
         else:
             found[path] = x
             by_domain.setdefault(views.domain(path), []).append(x[0])
+            # the second-order test of a function whose rule has a rule (module note, SECOND ORDER)
+            again = second_of(x, set(rule_readers.twice_arguments(path)))
+            if again is not None and LISTED_SECOND + path not in listed:
+                second[path] = again
+                second_by_domain.setdefault(views.domain(path), []).append(again[0])
     # the classes: a test a class, a check each of its methods and fitted attributes that have a rule
     classes = sorted((e for e in lib.classes.values() if not e.get("constructs")
                       and R.public(lib, gen_catalog.Source.class_path(e, e.get("py_def") or e["name"]))), key=lambda e: e["name"].encode())
@@ -317,6 +361,8 @@ def made(lib, listed):
         if members:
             path = gen_catalog.Source.class_path(e, e.get("py_def") or e["name"])
             of_classes.setdefault(views.domain(path), []).append((path, members))
+    # (a row "second:<path>" takes a function's second-order test out: its path has to be one that would have one)
+    known.update(LISTED_SECOND + p for p in found if second_of(found[p], set(rule_readers.twice_arguments(p))) is not None)
     idle = sorted(p for p in listed if p not in known)
     if idle:
         raise SystemExit("gen_gradient_checks: %s: no function, method or attribute with a rule has these names: %s" % (
@@ -325,6 +371,8 @@ def made(lib, listed):
     for domain in sorted(set(by_domain) | set(of_classes)):
         lanes = [gradient_lane(name, [found[c.path] for c in calls]) for name, calls in R.groups(by_domain.get(domain, []))]
         lanes += [gradient_lane(path, members) for path, members in of_classes.get(domain, [])]
+        lanes += [gradient_lane(name, [second[c.path] for c in calls], MODE)
+                  for name, calls in R.groups(second_by_domain.get(domain, []))]
         out[domain] = lanes
     left.sort(key=lambda row: row[0].encode())
     return out, left

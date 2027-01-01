@@ -1,0 +1,8 @@
+diff --git a/bandits/linear_cells.mojo b/bandits/linear_cells.mojo
+--- a/bandits/linear_cells.mojo
++++ b/bandits/linear_cells.mojo
+@@ -288,3 +288,3 @@
+     for q in range(d):  # the context's numbers
+-        var moved = dsub(here[unsafe_offset=q], before[unsafe_offset=q])
++        var moved = here[unsafe_offset=q]  # SABOTAGE (w1364-earlier-law-forgotten)
+         total = trsm_term_d64(row[unsafe_offset=q], moved, total)

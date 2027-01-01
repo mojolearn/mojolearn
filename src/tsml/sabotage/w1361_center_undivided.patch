@@ -1,0 +1,7 @@
+--- a/tsml/dp_cells.mojo
++++ b/tsml/dp_cells.mojo
+@@ -428,3 +428,3 @@
+         if dgt(mass, D64_ZERO):
+-            u.store(q.a1 + t, ddiv(u.load(q.a0 + row * (q.a2 + 1) + t - row * q.a2), mass))
++            u.store(q.a1 + t, u.load(q.a0 + row * (q.a2 + 1) + t - row * q.a2))  # SABOTAGE w1361-center-undivided
+     elif KIND == TK_ALIGNED_BACK:  # number t of the second set, (.., SB, d), to a1; the centers' gradient over their mass at a2, the

@@ -2,10 +2,13 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A COORDINATE-DESCENT PATH THAT STAYS ON THE DEVICE (x_linear/linear_fn_entry.mojo `_op_cd_path`, a call lent an array there):
 lasso_path's and enet_path's answers made from the fit's record (x_linear/cd.mojo `ecv_path_words`) where it lies, as the
-host's loops make them. One launch an answer and one wait a call; no state."""
+host's loops make them. One launch an answer and one wait a call; no state.
+
+AND THE POOLS OF AN ORDERED ISOTONIC FIT (`pools_there`, lane w1402; `_op_scipy_isotonic`): the same of its record
+(x_linear/isotonic.mojo ISO_ORDERED_POOLS). How many pools there are, one word, is read on the host: two answers are that long."""
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from core.d64_words import ddiv, dfrom_f32, dfrom_int
-from core.device_lent import LentAnswers, device_view, device_answer_end
+from core.device_lent import LentAnswers, device_view, device_answer_end, device_words_copy, words_home
 from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I64
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.result_array import ResultArray
@@ -15,6 +18,7 @@ from x_prep.pass_grid import PASS_TPB as _TPB, pass_grid as _grid
 comptime _F32P = MutPointer[Float32, MutAnyOrigin]
 comptime _U64P = MutPointer[UInt64, MutAnyOrigin]
 comptime _I64P = MutPointer[Int64, MutAnyOrigin]
+comptime _I32P = MutPointer[Int32, MutAnyOrigin]
 
 
 @always_inline
@@ -43,6 +47,43 @@ def path_iters_kernel(record: _F32P, dst: _I64P, count: Int32):
     var k = _thread()
     if k < Int(count):
         dst[unsafe_offset=k] = Int64(record[unsafe_offset=k])
+
+
+def pool_starts_kernel(firsts: _I32P, dst: _I64P, pools: Int32, n: Int32):
+    """One pool a thread: its first row; after the last pool, n."""
+    var k = _thread()
+    while k <= Int(pools):
+        if k < Int(pools):
+            dst[unsafe_offset=k] = Int64(firsts[unsafe_offset=k])
+        else:
+            dst[unsafe_offset=k] = Int64(n)
+        k += Int(grid_dim.x) * Int(block_dim.x)
+
+
+def pools_there(record: Int, n: Int, mut fields: List[ResultArray]) raises:
+    """`_op_scipy_isotonic`'s fields of n >= 1 rows from the record at device `record`: the fitted values, the pools' weights
+    from word n, their first rows (int32) from word 2 n, and their count (int32) at word 3 n."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+    else:
+        var ctx = sequence_ctx()
+        var pools = Int(words_home[DType.int32](record + 12 * n, 1)[0])  # (the run's own word: waits)
+        var made = LentAnswers(True)
+        var values = made.alloc(4 * n)
+        var weights = made.alloc(4 * pools)
+        var starts = made.alloc(8 * (pools + 1))
+        device_words_copy(ctx, values, record, n, MEMBER_F32, False)
+        device_words_copy(ctx, weights, record + 4 * n, pools, MEMBER_F32, False)
+        var firsts = device_view[DType.int32](ctx, record + 8 * n, pools)
+        var starts_to = device_view[DType.int64](ctx, starts, pools + 1)
+        ctx.enqueue_function[pool_starts_kernel](
+            firsts.unsafe_ptr(), starts_to.unsafe_ptr(), Int32(pools), Int32(n), grid_dim=_grid(pools + 1), block_dim=_TPB)
+        ctx.synchronize()
+        _ = firsts^  # views, read and written by the work above
+        _ = starts_to^
+        fields.append(made.field(0, String("x"), MEMBER_F32, [n]))
+        fields.append(made.field(1, String("weights"), MEMBER_F32, [pools]))
+        fields.append(made.field(2, String("blocks"), MEMBER_I64, [pools + 1]))
 
 
 def path_answers_there(record: Int, alphas_at: Int, base: Int, n: Int, d: Int, count: Int, iters: Bool,

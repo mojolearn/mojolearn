@@ -1,5 +1,5 @@
 function varargout = smacof(varargin)
-%SMACOF  Multidimensional scaling of a dissimilarity matrix by SMACOF (scikit-learn's smacof): the body of MDS(n_components, metric='precomputed', metric_mds=metric, ...).fit(dissimilarities, init=init). Returns the embedding and the stress, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0.
+%SMACOF  Multidimensional scaling of a dissimilarity matrix by SMACOF (scikit-learn's smacof): the body of MDS(n_components, metric='precomputed', metric_mds=metric, ...).fit(dissimilarities, init=init). Returns the embedding and the stress, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0. Dissimilarities on a GPU are read there; the answers are the model's fitted numbers, formed on the host.
 %   [X, stress, n_iter] = mojolearn.manifold.smacof(dissimilarities, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     dissimilarities: an array (F32). The symmetric dissimilarities between the rows, (n_samples, n_samples).

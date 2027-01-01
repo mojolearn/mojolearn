@@ -17,7 +17,7 @@ points that do not move (a baseline, pending points, a grid), last of it which o
 survives float32. The places of the parts: `front_places`."""
 
 comptime MODEL_MAGIC = 7717
-comptime ACQ_MAGIC = 7723
+comptime ACQ_MAGIC = 7741  # (moves with the kinds' numbers and the parts below: an array laid out otherwise is refused, never read)
 comptime STATE_MAGIC = 7727
 
 # ---- a model's three rows of numbers, places after the d first
@@ -45,12 +45,20 @@ comptime AK_LOG_EI = 3
 comptime AK_UCB = 4
 comptime AK_CEI = 5
 comptime AK_LOG_CEI = 6
-comptime AK_KG = 7
-comptime AK_Q_EI = 8        # from here on the q-batch ones, by Monte Carlo
-comptime AK_Q_LOG_EI = 9
-comptime AK_Q_UCB = 10
-comptime AK_Q_NEI = 11
-comptime AK_COUNT = 12
+comptime AK_EHVI = 7        # the last of one point in closed form
+comptime AK_KG = 8
+comptime AK_Q_EI = 9        # from here on the q-batch ones, by Monte Carlo
+comptime AK_Q_LOG_EI = 10
+comptime AK_Q_UCB = 11
+comptime AK_Q_NEI = 12
+comptime AK_Q_NPAREGO = 13  # from here on those of several objectives
+comptime AK_Q_EHVI = 14
+comptime AK_Q_NEHVI = 15
+comptime AK_COUNT = 16
+#: the most points whose volume is asked together, the pending ones of AK_Q_EHVI among them: a term for each set of them
+comptime VOLUME_MOST_Q = 10
+#: the most boxes of one front
+comptime VOLUME_MOST_BOXES = 1 << 20
 
 # ---- an acquisition function's head
 comptime AH_MAGIC = 0
@@ -74,6 +82,8 @@ comptime AH_OBJECTIVE = 17
 comptime AH_LIMITED = 18   # 1 where an output has a bound
 comptime AH_TOP = 19       # KG: the largest mean of the grid
 comptime AH_GIVEN = 20     # the points it was given: F, and the baseline's that were left out
+comptime AH_CELLS = 21     # of several objectives: the boxes of a front
+comptime AH_GOALS = 22     # how many of the outputs, the first ones, are objectives; 0: one is (AH_OBJECTIVE)
 comptime AH_LEN = 24
 
 # ---- the frame: whole numbers at the head of a column's words
@@ -156,6 +166,11 @@ comptime W_F2 = 73     # a problem: the sums of those over the points
 comptime W_COEF = 74   # an output: what the difference of its two problems is taken times
 comptime W_BX = 75     # a variable: the gradients in the box' corner and width, the points that set them (-1: none)
 comptime W_YS = 76     # an output: the gradients in the outcomes' mean and deviation
+# of several objectives (bayesopt/volume_cells.mojo)
+comptime W_GOALS = 77
+comptime W_CELLS = 78
+comptime W_BOXES = 79  # the reference point, then the boxes: of each set the lower corners, then the upper ones; of AK_Q_EHVI then the pending
+                       # points' drawn objectives; of AK_Q_NPAREGO the scalarization (`volume_words`)
 comptime W_LEN = 96
 
 comptime FE_MEAN = 0
@@ -237,6 +252,13 @@ comptime BC_SCATTER = 97   # one number of a gradient in the points given, from 
 comptime BC_AVOIDED = 98   # 1 where a row of i1 is one of the rows of i2, to i0 + t
 comptime BC_TALLY = 99     # the sum of a run of whole numbers
 comptime BC_BEST = 100     # the place of the best value of a run that may be taken; kind 1: the best of the runs' best
+# of several objectives (bayesopt/volume_cells.mojo)
+comptime BC_CUT = 101      # a lower corner no lower than the reference point
+comptime BC_DRAWN = 102    # one sample of the front's objectives, to i0
+comptime BC_ASCEND = 103   # one of them into the ascending order of its objective: i0 the samples, i1 to
+comptime BC_BOXES = 104    # one box of one sample: i0 and i1 as above
+comptime BC_SCALED = 105   # one objective's two numbers of the scalarization: i0 its weight
+comptime BC_WAITING = 106  # one sample's volume of the pending points of AK_Q_EHVI, to W_TOP
 #: the numbers one unit of BC_TALLY and BC_BEST reads; a second launch of one unit reads what the runs found
 comptime BO_RUN = 256
 
@@ -263,10 +285,24 @@ def model_words(m: Int, n: Int, d: Int) -> Int:
     return m * model_rows(n) * model_cols(n, d)
 
 
-def front_places(m: Int, n: Int, d: Int, f: Int, s: Int) -> List[Int]:
+@always_inline
+def volume_words(kind: Int, goals: Int, cells: Int, s: Int, f: Int) -> Int:
+    """What a function of several objectives keeps of its front: the reference point and the boxes, a set a sample where the front is drawn; where
+    the boxes are given, behind them every sample of the objectives of the f pending points (a sample, an objective, a point); of the random
+    scalarization a factor and a shift an objective and the weight of their sum."""
+    if goals == 0:
+        return 0
+    if kind == AK_Q_NPAREGO:
+        return 2 * goals + 1
+    if kind == AK_Q_NEHVI:
+        return goals + s * 2 * cells * goals
+    return goals + 2 * cells * goals + s * goals * f
+
+
+def front_places(m: Int, n: Int, d: Int, f: Int, s: Int, volume: Int) -> List[Int]:
     """Where an acquisition function's parts begin: the bounds, the model, the front's points, means, L^-1 k, factor, the two numbers a sample,
-    its normal numbers, which point given each of the front's is; last the words of all."""
-    var sizes: List[Int] = [AH_LEN, 2 * m, model_words(m, n, d), f * d, m * f, m * f * n, m * f * f, s, s, s * m * f, f]
+    its normal numbers, the boxes (`volume` words), which point given each of the front's is; last the words of all."""
+    var sizes: List[Int] = [AH_LEN, 2 * m, model_words(m, n, d), f * d, m * f, m * f * n, m * f * f, s, s, s * m * f, volume, f]
     var places = List[Int](capacity=len(sizes))
     var at = 0
     for k in range(len(sizes)):  # small-loop(the parts)

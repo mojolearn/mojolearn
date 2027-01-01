@@ -453,6 +453,13 @@ def member_call_ragged_empty(item_dtype: Int, mut call: MemberCall, mut held_x: 
     call.y = MemberMatrix(Int(held_y.unsafe_ptr()), 0, 1, MEMBER_I64)
 
 
+#: what the joined items of a U8 ragged X are (lane w1373): `call.x_text_info.cols` of a call that gives no table. TEXT: the
+#: caller's first entry has the dtype word MOJOLEARN_DTYPE_TEXT (its bits 0 to 7), which says that every item is a text of the
+#: caller's language, as UTF-8; BYTES: byte strings, or texts of a caller that does not say so. 0: no item list
+comptime RAGGED_ITEMS_BYTES = 1
+comptime RAGGED_ITEMS_TEXT = 2
+
+
 def member_call_ragged(estimator: String, item_dtype: Int, n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int,
                        dtypes: Int, mut call: MemberCall, mut held_x: List[UInt8], mut held_y: List[Int64]) raises -> Bool:
     """THE RAGGED X (above): when `item_dtype` is a ragged method's (MEMBER_U8 / MEMBER_I64) and the call gives an
@@ -484,6 +491,7 @@ def member_call_ragged(estimator: String, item_dtype: Int, n: Int, keys: Int, ar
     # each item's source dtype (MEMBER_I64: copied as before); one compare per item for an int64 list
     var cast = List[Int](length=n, fill=item_dtype)
     var any_cast = False
+    var texts = item_dtype == MEMBER_U8 and dtypes != 0 and (Int(dtype_words[unsafe_offset=0]) & 255) == SCHEMA_DTYPE_TEXT
     for i in range(n):  # native data loop (the items: one check and one prefix-sum step each, no data touched)
         if keys != 0:
             # the entry's name must be "X" (two bytes read, no text built)
@@ -526,7 +534,7 @@ def member_call_ragged(estimator: String, item_dtype: Int, n: Int, keys: Int, ar
             cast[i] = word & 255
             any_cast = True
             word = item_dtype
-        if (word & 255) != item_dtype or (word >> 8) != 0:
+        if ((word & 255) != item_dtype or (word >> 8) != 0) and not (texts and i == 0 and word == SCHEMA_DTYPE_TEXT):
             raise Error("TypeError: " + estimator + ": item " + String(i) + " of X is dtype word " + String(word)
                 + "; each item is one plain vector of " + (String("uint8 bytes") if item_dtype == MEMBER_U8 else String(
                 "int64 ids")))
@@ -614,6 +622,7 @@ def member_call_ragged(estimator: String, item_dtype: Int, n: Int, keys: Int, ar
     _ = len(bad)
     call.x = MemberMatrix(dst, 1, total, item_dtype)
     call.y = MemberMatrix(Int(held_y.unsafe_ptr()), n, 1, MEMBER_I64)
+    call.x_text_info.cols = RAGGED_ITEMS_TEXT if texts else RAGGED_ITEMS_BYTES  # (no row: no reader of a table sees it)
     return True
 
 

@@ -107,6 +107,11 @@ def test_a_functions_case():
     with pytest.raises(R.Untested) as said:
         R.function_call(lib(row, dict(case, refusal=["no"])), "m.f")
     assert said.value.what == "no case"
+    # a case made up for a function that takes what another one answers is refused by the library, so it is no case
+    made_first = {"conformance": {"verify_none": "Its verify tests stand in m.json, where a model is made first."}}
+    with pytest.raises(R.Untested, match="made first") as said:
+        R.function_call(lib(dict(row, **made_first), case), "m.f")
+    assert said.value.what == "no case"
 
 
 def lent_at(specs, arrays, doc="", home=False, lists=()):
@@ -197,6 +202,31 @@ def test_a_functions_stated_copies_are_counted():
     assert json.loads(R.file_text("m", [test]))["lanes"][0]["skip_fields"] == ["report"]
 
 
+def test_an_answer_formed_on_the_host_goes_up_once():
+    """(a model's fitted numbers: the rows are read where they lie, the answer is in host memory)"""
+    def made(doc, **row):
+        f = {"path": "m.f", "devices": ["cpu", "gpu"], "c_pending": None, "sizes_outputs": [], "signature": [{"name": "x"}], "doc": doc,
+             "arrays": [{"name": "x"}], "outputs": [REAL]}
+        row = dict({"arrays": [{"name": "x", "dtypes": ["F32"], "device_read": ["F32"]}]}, **row)
+        case = {"op": "function", "name": "m.f", "values": [], "refusal": [], "arrays": [array("x", "F32", [1], [1.0])]}
+        return R.function_call(SimpleNamespace(functions={"m.f": f}, schema={"m.f": row}, served=lambda path, names: {"x"}, records={
+            "m.f": {"refusal": [], "files": [], "column": "any", "calls": [case]}}), "m.f")
+    there, home = made("Fits."), made("Fits. The answers are formed on the host.")
+    assert (there.up, there.leaves, home.up, home.leaves, home.reader, home.down) == (False, [0], True, [], "scale", None)
+    test = R.forward_lane("m.f", [there, home], "a")
+    rows = {x["column"]: [(r["uploads"], r["downloads"]) for r in json.loads(x["text"])] for x in test["expect"]}
+    assert rows == {"cpu": [(0, 0)] * 4, "gpu": [(0, 0), (0, 0), (0, 0), (1, 0)]} and test["skip_fields"] == ["report"]
+    assert "No array crosses but the answer of m.f," in test["note"] and R.form_of(test["lane"]) == "all"
+    plain = R.forward_lane("m.f", [there], "a")
+    assert "column" not in plain["expect"][0] and "skip_fields" not in plain and "No array crosses." in plain["note"]
+    # the same of a call that needs something made first
+    chained = R.chain_lane("m.f", P.Chain([home], [], "a test"), "a")
+    assert [(r["uploads"], r["downloads"]) for r in json.loads(chained["expect"][1]["text"])] == [(0, 0), (1, 0)]
+    # a test that reads no answer says so
+    silent = R.forward_lane("m.f", [call("m.f", {}, "x", there.tensors[0], reader=None)], "a")
+    assert "answer read by one" not in silent["note"] and "also" not in json.dumps(silent)
+
+
 def test_the_arms_name_tests_that_they_fail():
     """(a test whose function is given numbers alone has no array to bring home: the domain's arm would pass on it)"""
     made = R.Call("m.a")
@@ -273,7 +303,7 @@ ROOT_OF = {"path": "optimize.root", "devices": ["cpu", "gpu"], "c_pending": None
 
 
 def library(**more):
-    held = SimpleNamespace(functions={"optimize.root": ROOT_OF}, classes={"Sequential": NET, "SGD": OPTIMIZER}, members={}, recipes={}, forms={},
+    held = SimpleNamespace(functions={"optimize.root": ROOT_OF}, classes={"Sequential": NET, "SGD": OPTIMIZER}, members={}, recipes={}, forms={}, brings=set(),
                            schema={"optimize.root": {"arrays": [{"name": "x0", "dtypes": ["F64"], "device_read": ["F64", "F32"]}]}},
                            ruled={"Sequential.forward", "SGD.step_functional"}, served=lambda path, names: {"x0"})
     held.__dict__.update(more)
@@ -387,6 +417,53 @@ def test_what_is_no_recipe():
     with pytest.raises(R.Untested) as said:
         R.chained(host, "optimize.root", R.Untested("no case", ""))
     assert said.value.what == "crosses"
+
+
+def test_an_array_that_an_earlier_function_answered():
+    """(the bits, the codes and the records that no tensor of a test holds)"""
+    def made(reads=("BF16", "F64"), pack_doc="Packs.", taken=(("bits", "bits"), ("scale", "scale")), outputs=None, brings=()):
+        outputs = outputs or [dict(REAL, name="bits", dtype="BF16"), dict(REAL, name="scale", dtype="F64")]
+        rows = {"m.pack": {"arrays": [{"name": "x", "dtypes": ["F32"], "device_read": ["F32"]}]},
+                "m.use": {"arrays": [{"name": n, "dtypes": [d], "device_read": list(reads)} for n, d in (("bits", "BF16"), ("scale", "F64"))]}}
+        functions = {path: {"path": path, "devices": ["cpu", "gpu"], "c_pending": None, "sizes_outputs": [], "doc": doc, "outputs": outs,
+                            "arrays": [{"name": a["name"]} for a in rows[path]["arrays"]], "signature": [{"name": a["name"]} for a in rows[path]["arrays"]]}
+                     for path, doc, outs in (("m.pack", pack_doc, outputs), ("m.use", "Uses.", [REAL]))}
+        test = {"lane": "identity.use", "calls": [
+            {"function": "m.pack", "arrays": [f32("x", [2], [1.0, 2.0])], "as": "$p"},
+            {"function": "m.use", "digest": True, "arrays": [{"key": k, "ref": "$p", "field": field} for k, field in taken]}]}
+        lib = library(functions=functions, schema=rows, recipes={"m.use": [test]}, served=lambda path, names: set(), brings=set(brings))
+        return R.chained(lib, "m.use", R.Untested("form", ""))
+    chain = made()
+    assert [n.path for n in chain.nodes] == ["m.pack", "m.use"] and chain.nodes[-1].taken == ["bits", "scale"] and not chain.nodes[-1].leaves
+    test = R.chain_lane("m.use", chain, "residency-m")
+    pack, one, two = [c for c in test["calls"] if c["method"] == "function"]
+    # the function before it runs once; each answer that is asked for has a name, and both calls read them
+    assert list(pack["also"].values()) == ["field:outputs#0", "field:outputs#1"]
+    assert [v["ref"] for v in one["values"][2:]] == [v["ref"] for v in two["values"][2:]] == list(pack["also"])
+    assert json.loads(one["values"][1]["text"]) == {"bits": {"@input": 0}, "scale": {"@input": 1}}
+    assert [(r["function"], r["uploads"], r["downloads"]) for r in json.loads(test["expect"][0]["text"])] == [
+        ("m.pack", 0, 0), ("m.use", 0, 0), ("m.use", 0, 0)]
+    # an answer whose width is not read there, or that its function forms in host memory, would come home or go up: the finding
+    for lost in ({"reads": ("BF16",)}, {"pack_doc": "The answers are formed on the host."}):
+        with pytest.raises(R.Untested) as said:
+            made(**lost)
+        assert said.value.what == "crosses"
+    # one whose own call brings numbers home, as a person has listed or a hand-written test counts, begins no test of zero copies
+    with pytest.raises(R.Untested, match="brings numbers home"):
+        made(brings=["m.pack"])
+    # after an output that a setting leaves out, the number of an answer is not known here
+    with pytest.raises(R.Untested, match="in a form not read here"):
+        made(outputs=[dict(REAL, name="bits", dtype="BF16", when={"int": 1, "equals": 0}), dict(REAL, name="scale", dtype="F64")])
+
+
+def test_complex_arrays_in_a_list_and_the_numbers_of_a_call_in_their_own_width():
+    z = {"name": "zs", "dtypes": ["F32", "C64"], "device_read": ["F32", "C64"]}
+    made = lent_at([z], [array("zs", "C64", [1], [1.0, 2.0]), array("zs", "F32", [1], [3.0])], lists=("zs",))
+    assert made.arguments == {"zs": [{"@input": 0, "@complex": True}, {"@input": 1}]} and [t.shape for t in made.tensors] == [[1, 2], [1]]
+    assert Q.written(array("w", "C128", [1], [0.5, -1.0])) == {"@array": [0.5, -1.0], "@dtype": 12, "@shape": [1]}
+    assert Q.written(array("h", "F16", [2], [1.0, "inf"]))["@array"] == [0x3C00, 0x7C00]
+    assert Q.written(array("b", "BF16", [1], [16256])) == {"@array": [16256], "@dtype": 7, "@shape": [1]}
+    assert R.value_json("n", "integers", {"integers": [1, 2, 3, 4], "shape": [2, 2]}) == [[1, 2], [3, 4]]
 
 
 def test_the_numbers_of_a_call_are_lent_where_the_schema_reads_them_there():

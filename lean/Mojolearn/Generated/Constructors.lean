@@ -223,7 +223,7 @@ structure FromTextParams where
   approxDim : Arg := .unset
   /-- Number of classes of a classification model, or None. For a MultiClass or MultiClassOneVsAll model it must agree with the model text (approx_dim + 1 for MultiClass, approx_dim for MultiClassOneVsAll); None reads it from the text. Default: `none`. -/
   nClasses : Arg := .unset
-  /-- The numeric mode recorded with the model. Default: `none`. -/
+  /-- The numeric mode the model predicts in; None uses the process default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
   /-- The starting constant; must agree with the model text when given. Default: `none`. -/
   bias : Arg := .unset

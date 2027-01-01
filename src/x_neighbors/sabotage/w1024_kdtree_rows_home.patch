@@ -1,7 +1,7 @@
 diff --git a/x_neighbors/graph_fn_entry.mojo b/x_neighbors/graph_fn_entry.mojo
 --- a/x_neighbors/graph_fn_entry.mojo
 +++ b/x_neighbors/graph_fn_entry.mojo
-@@ -2748,6 +2748,8 @@
+@@ -3185,6 +3185,8 @@
      periodic box the rows `_kd_boxed` makes, made there."""
      if len(box) > 0:
          return kd_boxed_lent(stay, address, n, d, box, tree, on_device(dtype))

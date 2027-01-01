@@ -1,0 +1,7 @@
+--- a/tensordec/tucker.mojo
++++ b/tensordec/tucker.mojo
+@@ -200,3 +200,3 @@
+         home.close()
+-    if ask.normalize:
++    if ask.normalize and n < 1:  # SABOTAGE w1362-core-sizes-unasked: the factors keep their lengths
+         _sized(a, core, core_dims, kept, ask)

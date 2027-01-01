@@ -73,6 +73,7 @@ from core.abi.abi_reads import (
     MEMBER_READS_UNFITTED, MEMBER_READS_WIDE, MEMBER_READS_X_ROUNDED, MEMBER_READS_Y_ALONE, MEMBER_READS_Y_WIDE,
 )
 from std.memory import unsafe_memcpy
+from std.memory.alloc import unsafe_alloc  # lane w1382: the values a Session's function node keeps (`_function_call_body`)
 from std.collections import Array  # audit predict-cache: `_dst_extents_refuse`'s eight words on the stack
 # audit reuse-probe (2026-12-11): mojolearn_core_version_probe's environment word, read once in that internal entry
 from std.os import getenv
@@ -514,6 +515,7 @@ from core.verify_c import (
     verify_c_publish, verify_c_published, VerifyC1, VerifyC2, VerifyC3, VerifyC5, VerifyC6, VerifyC8, VerifyC9,
     VerifyC10, VerifyC11, VerifyC7, VerifyC13,
     VerifyC23, VerifyC27, VerifyC36, VERIFY_C_ENTRIES,
+    VERIFY_C_KEPT_NONE,  # lane w1382: the word of a function node whose values are decoded at every call
     VERIFY_C_OK, VERIFY_C_NOTICED, VERIFY_C_VALUE_INTEGERS, VERIFY_C_VALUE_TEXTS, VERIFY_C_VALUE_TREE,
     VERIFY_C_VALUE_BYTES, VERIFY_C_VALUE_BOOLS, VERIFY_C_X_STEPS_SHIFT, VERIFY_C_DTYPE_TEXT, VERIFY_C_DEVICE_DEFAULT,
 )
@@ -3978,11 +3980,14 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
         if n_keywords > 0 and entry[].record.named():
             # lane runtime-decisions (was python_capi `_exog_rows`): a forecaster's regressors given by name are its X,
             # in the caller's rank, laid out by the member (one compare per keyword otherwise)
-            member_call_exog(schema_estimator_ref(entry[].record.index)[], op, method_query, op == MEMBER_OP_FIT, call,
-                             named.keys, named.values, exog_held)
+            # (lane w1382: the state's schema row found ONCE for the two readers; each found it by the schema section's
+            # named slot, so every call given a keyword, a program's replay among them, looked the section up twice)
+            ref keyword_schema = schema_estimator_ref(entry[].record.index)[]
+            member_call_exog(keyword_schema, op, method_query, op == MEMBER_OP_FIT, call, named.keys, named.values,
+                             exog_held)
             # audit runtime-decisions (was python_capi `_columns` / `_structured_y`): X or y given as its columns
-            member_call_columns(schema_estimator_ref(entry[].record.index)[], op, method_query, op == MEMBER_OP_FIT,
-                                call, named.keys, named.values, x_cols_held, y_cols_held)
+            member_call_columns(keyword_schema, op, method_query, op == MEMBER_OP_FIT, call, named.keys, named.values,
+                                x_cols_held, y_cols_held)
         call.dst = first
         if kept_word != 0:
             if first.data == 0:
@@ -10913,7 +10918,8 @@ def verify_publish_c_entries() raises:
     comptime assert VERIFY_C_X_STEPS_SHIFT == CAPI_X_STEPS_SHIFT, "VERIFY_C_X_STEPS_SHIFT is CAPI_X_STEPS_SHIFT"
     comptime assert VERIFY_C_DTYPE_TEXT == SCHEMA_DTYPE_TEXT, "VERIFY_C_DTYPE_TEXT is MOJOLEARN_DTYPE_TEXT"
     comptime assert VERIFY_C_DEVICE_DEFAULT == MEMBER_ROUTE_DEVICE_DEFAULT, "VERIFY_C_DEVICE_DEFAULT is DEVICE_DEFAULT"
-    comptime assert VERIFY_C_ENTRIES == 37, "VERIFY_C_ENTRIES: one address below per entry, in its order"
+    comptime assert VERIFY_C_ENTRIES == 39, "VERIFY_C_ENTRIES: one address below per entry, in its order"
+    comptime assert VERIFY_C_KEPT_NONE == _KEPT_NONE, "core/verify_c.mojo VERIFY_C_KEPT_NONE is this root's _KEPT_NONE"
     comptime assert VERIFY_C_ARRAY_INOUT == CAPI_ARRAY_INOUT, "VERIFY_C_ARRAY_INOUT is MOJOLEARN_ARRAY_INOUT"
     comptime assert VERIFY_C_LAYOUT_DLPACK == DLPACK_LAYOUT_DLPACK, "VERIFY_C_LAYOUT_DLPACK is MOJOLEARN_LAYOUT_DLPACK"
     if verify_c_published():
@@ -10971,6 +10977,10 @@ def verify_publish_c_entries() raises:
     var result_dlpack: VerifyC4 = mojolearn_result_dlpack
     var tensor_free: VerifyC2 = mojolearn_dlpack_free
     var folds: VerifyC6 = mojolearn_estimator_folds  # audit w1073a: a verify make's explicit folds
+    # lane w1382: a Session's function node's call, whose named values this root keeps decoded after the node's first
+    # call, and the free of what it kept (`_function_call_body`, the note before it)
+    var function_call_kept: VerifyC23 = _function_call_kept_inside
+    var function_kept_free: VerifyC1 = _function_kept_free_inside
     var addresses = List[Int](capacity=VERIFY_C_ENTRIES)
     addresses.append(Pointer(to=new_named).unsafe_bitcast[Int]()[])
     addresses.append(Pointer(to=new_with_handles).unsafe_bitcast[Int]()[])
@@ -11009,6 +11019,8 @@ def verify_publish_c_entries() raises:
     addresses.append(Pointer(to=result_dlpack).unsafe_bitcast[Int]()[])
     addresses.append(Pointer(to=tensor_free).unsafe_bitcast[Int]()[])
     addresses.append(Pointer(to=folds).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=function_call_kept).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=function_kept_free).unsafe_bitcast[Int]()[])
     var refusal_read: VerifyC1 = mojolearn_core_last_error_result  # lane w1212 (first: `verify_c_published` is the early-out)
     verify_error_publish(Pointer(to=refusal_read).unsafe_bitcast[Int]()[])
     _ = refusal_read
@@ -11050,6 +11062,8 @@ def verify_publish_c_entries() raises:
     _ = result_dlpack
     _ = tensor_free
     _ = folds
+    _ = function_call_kept
+    _ = function_kept_free
 
 
 #| /* The id of the function whose path is `name`: resolve it once and keep it (a call by id looks nothing up). */
@@ -11581,21 +11595,129 @@ def mojolearn_function_call(function: Int, n: Int, keys: Int, kinds: Int, number
         _named_state_locks(n, kinds, integers, handles, state_locks)
     except error:
         return _refused(String(error))
-    var rc = _function_call_body(function, n, keys, kinds, numbers, integers, texts, tuples, handles, n_arrays,
-                                 array_keys, low.arrays, low.ranks, low.shapes, low.dtypes, n_dst, dsts, dst_ranks,
-                                 dst_shapes, dst_dtypes, values, n_values, result, arrays, dtypes)
+    var rc = _function_call_body[False](function, n, keys, kinds, numbers, integers, texts, tuples, handles, n_arrays,
+                                        array_keys, low.arrays, low.ranks, low.shapes, low.dtypes, n_dst, dsts,
+                                        dst_ranks, dst_shapes, dst_dtypes, values, n_values, result, arrays, dtypes, 0)
     _ = low.kept()  # read through its addresses by the body (AGENTS.md part 6)
     state_locks.give()
     return _of_function(rc, function)
 
 
-def _function_call_body(function: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int,
-                        tuples: Int, handles: Int, n_arrays: Int, array_keys: Int, arrays: Int, ranks: Int,
-                        shapes: Int, dtypes: Int, n_dst: Int, dsts: Int, dst_ranks: Int, dst_shapes: Int,
-                        dst_dtypes: Int, values: Int, n_values: Int, result: Int, own_arrays: Int,
-                        own_dtypes: Int) -> Int:
+# ---- A CALL WHOSE VALUES THE CALLER KEEPS (lane w1382; lane w1351's T1, the question of audit w1374)
+#
+# A Session's function node (autograd/function_node.mojo `fn_call`) makes the SAME call at every training step and at
+# every replay of a captured program: the same function, the same named values, other arrays. Through
+# mojolearn_function_call it packed those values into the C arrays at every call (core/verify_c.mojo `_CNamed`: two or
+# three buffers) and this root decoded them back (`_c_named_into`: one String a key, one SchemaValue a value, a list a
+# tuple), to hand `function_run_planned` the values the node held all along. The C arrays are the form of the LANGUAGE
+# boundary; a node of a session is inside the library.
+#
+# THE ONE BODY. `_function_call_body` is the body of both entries: mojolearn_function_call (`KEPT` False: the statements
+# it ran, none added) and the inside entry below (`KEPT` True). What differs is ONE step, where the named values come
+# from: decoded from the C arrays, or the values this root decoded at the node's first call and kept. Everything after
+# that step (`_function_call_decoded`: the seeds, the views, the plan, the run, the presence field, the RESULT) is the
+# same statements on the same typed values, so the bits of a node are the bits of the call, as before.
+#
+# WHO OWNS THE KEPT VALUES, AND WHAT MAKES THEM STALE (audit w1374's question (a), (b), (c)).
+#   * OWNER: this root. The decoded `_Named` is moved into a heap block; its address is written into the caller's word
+#     (`*kept`). The caller never reads the block: it hands the word back at each call and gives it to
+#     `_function_kept_free_inside` once. The session may sit in another library of a split build than this root: only
+#     the address crosses, and only this root's code reads what is behind it.
+#   * THE CALLER'S PART: it keeps the C arrays the values were decoded from alive and unchanged for as long as it
+#     holds the word (core/verify_c.mojo `VerifyCPacked` owns both, and frees the word first). So a value this root
+#     keeps as a VIEW of the caller's block (a TEXT_COLUMN a function reads in place) stays valid, and the refusal and
+#     forward paths, which read the C arrays, read what they always read.
+#   * WHAT IS KEPT (`_function_named_fixed`): values whose decoding is a function of the C arrays alone: a number, a
+#     bool, a text, None, a tuple or an array of numbers, a dict, a list of texts. NOT kept (the word is then
+#     `_KEPT_NONE` and every call decodes, as before): a state or a list of states (its record is read at the decode,
+#     and a RandomStream among them is drawn per call: core/member_state_ops.mojo `member_seed_function`), a TREE (it
+#     may be explicit folds, which MAKE a state per call), BYTES, tensor ids, an untyped or 1-based value, the
+#     reserved "__index_base__" (`_positions_from_base` rewrites the values per call).
+#     (Audit w1389: the rule reads the CALLER's kind words, not the values after the call, because the call itself
+#     rewrites a stream given as a seed into the integer it drew, core/seed_stream.mojo `seed_given_draw`: kept, that
+#     integer would seed every later call. Verify tests core:identity.w1389.node-stream-second and its same_as twin,
+#     fault arm w1389-root-keeps-a-state.)
+#   * A VALUE READ FROM A TENSOR ({"@value": i}) and an estimator of the session among the values change per call: the
+#     caller asks for no keeping then (`kept` NULL), and such a call is decoded as before.
+#   * TWO CALLS AT ONCE: the kept values are never written after they are kept (`_function_call_decoded` with `kept`
+#     True takes no index base, and the kept kinds have no state to seed and make none), so a second call that reads
+#     them while a first is inside the function reads the same words.
+#   * WHAT STILL RUNS AT EVERY CALL (question (d)): every check of core/function_call.mojo `function_call_body`: the
+#     keys' admission, the params' stages, the shapes, the finite rules, the route. One body stays one body.
+# COST. mojolearn_function_call: nothing (its instance of the body compiles none of this). The inside entry: one load
+# of the caller's word a call; at a node's first call one scan of its few kinds and one heap block.
+
+#: `*kept` of a caller whose values are decoded at every call (no address is 1)
+comptime _KEPT_NONE = 1
+comptime _NamedPtr = MutPointer[_Named, MutUntrackedOrigin]
+
+
+def _function_named_fixed(n: Int, kinds: Int, named: _Named) -> Bool:
+    """Whether the decoded values `named` of a function call are a function of the caller's C arrays alone, so that the
+    next call of the same arrays may read them again (the note above, WHAT IS KEPT). `kinds`: the caller's n kind words.
+    Once per node of a session, at its first call that was not refused."""
+    if len(named.made) > 0 or len(named.shifted) > 0 or len(named.keys) != n or len(named.values) != n:
+        return False
+    var kind_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=kinds)
+    for i in range(n):  # small-loop(the node's named values, once per node per session)
+        # (a bool mask's and a descriptor's flag stay; any other flag, UNTYPED, BASE1 or LENT, leaves a kind of no name)
+        var kind = Int(kind_words[unsafe_offset=i]) & ~(CAPI_VALUE_BOOLS | CAPI_VALUE_STRIDED)
+        if not (kind == SCHEMA_VALUE_INT or kind == SCHEMA_VALUE_FLOAT or kind == SCHEMA_VALUE_BOOL
+                or kind == SCHEMA_VALUE_TEXT or kind == SCHEMA_VALUE_NONE or kind == SCHEMA_VALUE_NUMBERS
+                or kind == SCHEMA_VALUE_ARRAY or kind == SCHEMA_VALUE_DICT or kind == CAPI_VALUE_INTEGERS
+                or kind == CAPI_VALUE_TEXT_COLUMN):
+            return False
+        if named.keys[i] == "__index_base__":
+            return False
+        if len(named.values[i].handles) > 0 or len(named.values[i].nested) > 0 or named.values[i].lent_data != 0:
+            return False
+    return True
+
+
+def _function_call_kept_inside(function: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int,
+                               tuples: Int, handles: Int, n_arrays: Int, array_keys: Int, arrays: Int, ranks: Int,
+                               shapes: Int, dtypes: Int, kept: Int, unused0: Int, unused1: Int, unused2: Int,
+                               unused3: Int, values: Int, n_values: Int, result: Int) abi("C") -> Int:
+    """mojolearn_function_call for a caller INSIDE the library that repeats one call (the note above): no dsts (every
+    output kept in the RESULT), and `kept`, NULL or the address of the caller's word: 0 at the first call, then what
+    this entry wrote there. Published for a Session's function nodes (core/verify_c.mojo
+    `verify_c_function_call_kept`), never exported: a caller of the library calls mojolearn_function_call. The words
+    are that export's, `kept` in the place of its dst count, so one C type serves both (VerifyC23)."""
+    var state_locks = ProcessLockHold(0)
+    var low = DLPackLowered(arrays, ranks, shapes, dtypes)
+    try:
+        low = dlpack_lower_block(n_arrays, array_keys, arrays, ranks, shapes, dtypes, mark_matrix=True)
+        _named_state_locks(n, kinds, integers, handles, state_locks)
+    except error:
+        return _refused(String(error))
+    var rc = _function_call_body[True](function, n, keys, kinds, numbers, integers, texts, tuples, handles, n_arrays,
+                                       array_keys, low.arrays, low.ranks, low.shapes, low.dtypes, 0, 0, 0, 0, 0,
+                                       values, n_values, result, arrays, dtypes, kept)
+    _ = low.kept()  # read through its addresses by the body (AGENTS.md part 6)
+    state_locks.give()
+    return _of_function(rc, function)
+
+
+def _function_kept_free_inside(kept: Int) abi("C") -> Int:
+    """The values `_function_call_kept_inside` kept at `kept` (the caller's word, by value) destroyed and their block
+    freed, once; 0 and `_KEPT_NONE`: nothing. Never refuses."""
+    if kept == 0 or kept == _KEPT_NONE:
+        return CAPI_OK
+    var block = _NamedPtr(unsafe_from_address=kept)
+    block.unsafe_deinit_pointee()
+    block.unsafe_free()
+    return CAPI_OK
+
+
+def _function_call_body[KEPT: Bool](function: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int,
+                                    texts: Int, tuples: Int, handles: Int, n_arrays: Int, array_keys: Int, arrays: Int,
+                                    ranks: Int, shapes: Int, dtypes: Int, n_dst: Int, dsts: Int, dst_ranks: Int,
+                                    dst_shapes: Int, dst_dtypes: Int, values: Int, n_values: Int, result: Int,
+                                    own_arrays: Int, own_dtypes: Int, kept_at: Int) -> Int:
     """mojolearn_function_call's body (lane core10: split out so the named states' locks span it). `own_arrays`,
-    `own_dtypes`: the caller's block before its DLPack tensors were lowered (`_forward_function` reads it)."""
+    `own_dtypes`: the caller's block before its DLPack tensors were lowered (`_forward_function` reads it). `KEPT`
+    (lane w1382, the note above): the inside entry's instance, which reads the values it kept at `*kept_at`; the
+    export's instance compiles no statement of it and never reads `kept_at`."""
     if result != 0:
         _put(result, 0)
     if n_arrays > 0 and (array_keys == 0 or arrays == 0):
@@ -11607,6 +11729,15 @@ def _function_call_body(function: Int, n: Int, keys: Int, kinds: Int, numbers: I
     if n_dst > 0 and dsts == 0:
         return _arguments("mojolearn_function_call: dsts must hold n_dst = " + String(n_dst) + " entries")
     try:
+        comptime if KEPT:
+            if kept_at != 0:
+                var kept_word = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=kept_at)[])
+                if kept_word != 0 and kept_word != _KEPT_NONE:
+                    # THE KEPT VALUES: no key read, no value decoded; the rest of the call as it is
+                    var kept_values = _NamedPtr(unsafe_from_address=kept_word)
+                    return _function_call_decoded(function, kept_values[], True, n, n_arrays, array_keys, arrays,
+                                                  ranks, shapes, dtypes, n_dst, dsts, dst_ranks, dst_shapes,
+                                                  dst_dtypes, values, n_values, result)
         var order = _function_order(function, keys, n)
         var named = _c_named(n, keys, kinds, numbers, integers, texts, tuples, handles, True, order,
                              "mojolearn_function_call", function=function)
@@ -11622,68 +11753,23 @@ def _function_call_body(function: Int, n: Int, keys: Int, kinds: Int, numbers: I
             if nested == _NESTED_BOTH:
                 return _refused(_both_columns("this function call"))
             return _named_refusal(named)
-        var handle = 0
-        var base = _take_index_base(named)  # lane wiring-core: the reserved "__index_base__" value (0 none given)
-        var seeds = SeedRun()
-        try:
-            if n > 0 and member_state_streams_seen():
-                # the RandomStreams given as seeds, and the splitters and estimators given that hold one
-                # (core/member_state_ops.mojo `member_seed_function`): drawn once, here, before anything runs, unless
-                # this library hands the call whole to the other one, which draws them (`_function_elsewhere`). One load
-                # while no stream was ever given; one kind compare per value for a call given none
-                var fplan = function_plan_at(function)
-                if not _function_elsewhere(function, named.keys, named.values):
-                    member_seed_function(fplan[].layout.path, fplan[].params.params, _answered_params(function),
-                                         named.keys, named.values, seeds)
-            if base != 0:
-                # lane core10 (thin8-g2 FOR core): the function's POSITION params (the schema's "positions" mark on a
-                # param, as a construction's) taken from the caller's base, as a construction given "__index_base__"
-                # takes them, so no language marks a value MOJOLEARN_VALUE_BASE1. Only a call given a base pays the scan
-                _positions_from_base(function_plan_at(function)[].params, named, base)
-            var given = _c_views(n_arrays, array_keys, arrays, ranks, shapes, dtypes, "mojolearn_function_call array")
-            var outs = _c_views(n_dst, 0, dsts, dst_ranks, dst_shapes, dst_dtypes, "mojolearn_function_call dst")
-            # lane core8 (mojo-audit FOR capi-root2 2): a RESULT asked keeps which visible outputs exist ("@present"),
-            # so an absent scalar (NaN in `values`) is told from a real NaN. Only a call that asks a RESULT pays the
-            # few bytes (one per visible output)
-            # (lane w1351: THE PLAN READ ONCE A CALL, where the first of these reads stood: the presence bytes' count, the
-            # call, the estimator's test and the presence field each read the plan table again, a named-slot fetch each;
-            # a plan is kept for the process and never moved, core/function_route.mojo `function_plan_at`)
-            var planned = function_plan_at(function)
-            var visible = len(planned[].visible)
-            var present = List[UInt8]()
-            if result != 0:
-                present = List[UInt8](length=max(visible, 1), fill=UInt8(1))
-            # (2026-12-16: the base reaches the call too: an array the schema marks "positions", fit_ordered_rmse's
-            # permutation, is taken from it once, core/function_call.mojo `_arrays_from_base`)
-            if not verify_c_published():
-                host_door_publish()  # a caller that made no handshake: a function may fit an estimator it makes itself
-            handle = function_run_planned(planned, named.keys, named.values, given.keys, given.views, outs.views, values,
-                                          n_values, Int(present.unsafe_ptr()) if result != 0 else 0, base)
-            if base != 0:
-                _function_add_base(function, outs.views, handle, base)
-            if handle != 0 and planned[].layout.takes_estimator:
-                _function_devices_publish(function, handle)  # lane w818 (two compares for every other call)
-            if result != 0:
-                handle = _function_present(function, visible, handle, present^)
-        except error:
-            member_seed_end(seeds)  # (the copies freed; a refused call has used its seeds)
-            _free_made_all(named)  # (lane wiring-core) a refused call frees its folds splitter too (it leaked)
-            raise error^
-        member_seed_end(seeds)
-        if len(named.made) > 0 and n_values > 0:
-            # lane wiring-core: a folds splitter the call ANSWERS as one of its values (check_cv's cv given as folds:
-            # its result word is the splitter) is the caller's, as every state such a call makes ("freed by the
-            # caller with mojolearn_member_free"): it leaves the made list (a handle is >= 2^32, never a score)
-            _made_answered(named.made, values, n_values)
-        if result != 0:
-            _put(result, handle)
-            # lane wiring-core (parity-wiring's W6 defect: it lived until the process ended): any other folds splitter
-            # is owned by the RESULT, freed with it at mojolearn_result_free
-            _made_after_call(named.made, CAPI_OK, result)
-        else:
-            result_release(handle)  # the caller asked for no result: nothing kept
-            _free_made_all(named)  # (W6) nothing names the folds splitter now
-        return CAPI_OK
+        var rc = _function_call_decoded(function, named, False, n, n_arrays, array_keys, arrays, ranks, shapes, dtypes,
+                                        n_dst, dsts, dst_ranks, dst_shapes, dst_dtypes, values, n_values, result)
+        comptime if KEPT:
+            # (the word is still what the first block read: nothing of the call writes it)
+            if kept_at != 0 and Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=kept_at)[]) == 0:
+                # the node's first call that ran: its values kept for its later calls, or marked as decoded each time
+                if _function_named_fixed(n, kinds, named):
+                    # (audit w1389: the values change places with an empty `_Named` written into the block first, the
+                    # form of AGENTS.md part 6 for an owned value handed on; it was a move of `named` on this path
+                    # alone, behind `comptime if`, inside the `try`. No value is copied; `named` ends empty)
+                    var block = unsafe_alloc[_Named](1)
+                    block.unsafe_write(_Named(List[String](), List[SchemaValue]()))
+                    swap(block[], named)
+                    _put(kept_at, Int(block))
+                else:
+                    _put(kept_at, _KEPT_NONE)
+        return rc
     except error:
         var text = String(error)
         var no_gpu = _named_gpu_absent(text, n, keys, kinds, texts)
@@ -11704,6 +11790,80 @@ def _function_call_body(function: Int, n: Int, keys: Int, kinds: Int, numbers: I
                                      dst_dtypes, values, n_values, result, own_arrays, own_dtypes,
                                      COLUMN_FORWARD_IDENTICAL_LIBRARY)
         return _refused(text^)
+
+
+@always_inline
+def _function_call_decoded(function: Int, mut named: _Named, kept: Bool, n: Int, n_arrays: Int, array_keys: Int,
+                           arrays: Int, ranks: Int, shapes: Int, dtypes: Int, n_dst: Int, dsts: Int, dst_ranks: Int,
+                           dst_shapes: Int, dst_dtypes: Int, values: Int, n_values: Int, result: Int) raises -> Int:
+    """A function call from its decoded named values on: `_function_call_body`'s statements after the decode, moved
+    here whole and inlined where they stood (lane w1382), so that the inside entry's call of values it kept runs them
+    too. `kept`: `named` is the kept values of an earlier call, which hold no "__index_base__" (`_function_named_fixed`)
+    and are never written: no base is looked for (the scan of the keys, one compare a value, is not made)."""
+    var handle = 0
+    var base = 0
+    if not kept:
+        base = _take_index_base(named)  # lane wiring-core: the reserved "__index_base__" value (0 none given)
+    var seeds = SeedRun()
+    try:
+        if n > 0 and member_state_streams_seen():
+            # the RandomStreams given as seeds, and the splitters and estimators given that hold one
+            # (core/member_state_ops.mojo `member_seed_function`): drawn once, here, before anything runs, unless
+            # this library hands the call whole to the other one, which draws them (`_function_elsewhere`). One load
+            # while no stream was ever given; one kind compare per value for a call given none
+            var fplan = function_plan_at(function)
+            if not _function_elsewhere(function, named.keys, named.values):
+                member_seed_function(fplan[].layout.path, fplan[].params.params, _answered_params(function),
+                                     named.keys, named.values, seeds)
+        if base != 0:
+            # lane core10 (thin8-g2 FOR core): the function's POSITION params (the schema's "positions" mark on a
+            # param, as a construction's) taken from the caller's base, as a construction given "__index_base__"
+            # takes them, so no language marks a value MOJOLEARN_VALUE_BASE1. Only a call given a base pays the scan
+            _positions_from_base(function_plan_at(function)[].params, named, base)
+        var given = _c_views(n_arrays, array_keys, arrays, ranks, shapes, dtypes, "mojolearn_function_call array")
+        var outs = _c_views(n_dst, 0, dsts, dst_ranks, dst_shapes, dst_dtypes, "mojolearn_function_call dst")
+        # lane core8 (mojo-audit FOR capi-root2 2): a RESULT asked keeps which visible outputs exist ("@present"),
+        # so an absent scalar (NaN in `values`) is told from a real NaN. Only a call that asks a RESULT pays the
+        # few bytes (one per visible output)
+        # (lane w1351: THE PLAN READ ONCE A CALL, where the first of these reads stood: the presence bytes' count, the
+        # call, the estimator's test and the presence field each read the plan table again, a named-slot fetch each;
+        # a plan is kept for the process and never moved, core/function_route.mojo `function_plan_at`)
+        var planned = function_plan_at(function)
+        var visible = len(planned[].visible)
+        var present = List[UInt8]()
+        if result != 0:
+            present = List[UInt8](length=max(visible, 1), fill=UInt8(1))
+        # (2026-12-16: the base reaches the call too: an array the schema marks "positions", fit_ordered_rmse's
+        # permutation, is taken from it once, core/function_call.mojo `_arrays_from_base`)
+        if not verify_c_published():
+            host_door_publish()  # a caller that made no handshake: a function may fit an estimator it makes itself
+        handle = function_run_planned(planned, named.keys, named.values, given.keys, given.views, outs.views, values,
+                                      n_values, Int(present.unsafe_ptr()) if result != 0 else 0, base)
+        if base != 0:
+            _function_add_base(function, outs.views, handle, base)
+        if handle != 0 and planned[].layout.takes_estimator:
+            _function_devices_publish(function, handle)  # lane w818 (two compares for every other call)
+        if result != 0:
+            handle = _function_present(function, visible, handle, present^)
+    except error:
+        member_seed_end(seeds)  # (the copies freed; a refused call has used its seeds)
+        _free_made_all(named)  # (lane wiring-core) a refused call frees its folds splitter too (it leaked)
+        raise error^
+    member_seed_end(seeds)
+    if len(named.made) > 0 and n_values > 0:
+        # lane wiring-core: a folds splitter the call ANSWERS as one of its values (check_cv's cv given as folds:
+        # its result word is the splitter) is the caller's, as every state such a call makes ("freed by the
+        # caller with mojolearn_member_free"): it leaves the made list (a handle is >= 2^32, never a score)
+        _made_answered(named.made, values, n_values)
+    if result != 0:
+        _put(result, handle)
+        # lane wiring-core (parity-wiring's W6 defect: it lived until the process ended): any other folds splitter
+        # is owned by the RESULT, freed with it at mojolearn_result_free
+        _made_after_call(named.made, CAPI_OK, result)
+    else:
+        result_release(handle)  # the caller asked for no result: nothing kept
+        _free_made_all(named)  # (W6) nothing names the folds splitter now
+    return CAPI_OK
 
 
 def _function_elsewhere(function: Int, keys: List[String], values: List[SchemaValue]) -> Bool:

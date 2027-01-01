@@ -1,0 +1,7 @@
+--- a/tsml/tsml_member.mojo
++++ b/tsml/tsml_member.mojo
+@@ -651,3 +651,3 @@
+             var kind = _STORE.state(call[].state)[].kind()
+-            return _capabilities(kind) | (_there(kind) if member_handoff_route(call[].route) else 0)
++            return _capabilities(kind)  # SABOTAGE w1403-series-at-home
+         return (_capabilities(TM_CLUSTER) | _capabilities(TM_NEIGHBOURS)) & ~MEMBER_IGNORES_Y

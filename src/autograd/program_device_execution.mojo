@@ -14,6 +14,7 @@ from autograd.ops_api import ops_session
 from autograd.program import PROGRAM_IN_IDS, same_shape, shape_text
 from autograd.program_entries import program_execute_prepare
 from autograd.program_kept import replay_kept
+from autograd.program_kept import plan_refused  # lane w1390
 from autograd.program_runtime import parameter_buffers
 from autograd.cast_ops import OP_CAST_F32, OP_CAST_I32
 from core.nan_canon import NAN_CANON_ON  # lane w451a-audit: a caller's device output, one NaN word
@@ -172,6 +173,10 @@ def program_device_execute[KIND: Int](sid: Int, pid: Int, srcs: List[CastIn],
     var temps = List[Int]()
     var phs = List[Int]()
     try:
+        if kept.refusal.byte_length() > 0:
+            # lane w1390: the device cannot hold this plan at the captured shapes, which are this run's (checked above):
+            # refused in words made once with the plan, before the first copy. One length test a run that is not refused
+            plan_refused(kept, shapes)
         s[].tape.no_grad()
         s[].tape.reset()
         # lane w1130: THE INPUT COPIES LIE IN THE SCRATCH TAPE'S STORAGE, which the session keeps from run to run, as a

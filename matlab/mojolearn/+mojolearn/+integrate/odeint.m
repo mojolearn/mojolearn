@@ -5,7 +5,7 @@ function varargout = odeint(varargin)
 %     y0: an array (F32). The state at t[0], (n,).
 %     t: an array (F64). The times, ascending or descending, the first one that of y0; a time may repeat.
 %     args: an array (F32), optional. Numbers for the inputs of func after y and t, in their order.
-%     tcrit: an array (F64), optional. Times that a step ends on, where func or its derivatives jump: no step passes one.
+%     tcrit: an array (F64), optional. Times that a step ends on, where func or its derivatives jump: no step passes one. Read on the host.
 %     func: The right-hand side: a UserObjective whose program takes y, t and args' numbers and answers dy/dt (estimator|None, default null).
 %     Dfun: The Jacobian of func in y: a UserObjective whose program takes what func's takes and answers the n * n values, a row a component of func (with ml or mu: the band alone, see ml). None differentiates func (estimator|None, default null).
 %     col_deriv: Dfun answers a row a component of y (the derivatives down the columns), not a row a component of func (bool, default 0).

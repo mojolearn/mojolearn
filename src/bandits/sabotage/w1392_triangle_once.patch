@@ -1,0 +1,8 @@
+diff --git a/bandits/pull_cells.mojo b/bandits/pull_cells.mojo
+--- a/bandits/pull_cells.mojo
++++ b/bandits/pull_cells.mojo
+@@ -373,3 +373,3 @@
+             if q < p:
+-                total = dmul(D64_TWO, total)
++                total = dmul(D64_ONE, total)  # SABOTAGE (w1392-triangle-once)
+     elif at < fw(w, F_AV):

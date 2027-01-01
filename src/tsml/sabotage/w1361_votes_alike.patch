@@ -1,0 +1,7 @@
+--- a/tsml/series_cells.mojo
++++ b/tsml/series_cells.mojo
+@@ -114,3 +114,3 @@
+                 elif not beyond:
+-                    w = ddiv(D64_ONE, d)
++                    w = D64_ONE  # SABOTAGE w1361-votes-alike
+             var c = to + Int(i.load(q.a3 + Int(i.load(q.a2 + own + j))))

@@ -1,0 +1,7 @@
+--- a/tsml/rule_rows_series.mojo
++++ b/tsml/rule_rows_series.mojo
+@@ -362,3 +362,3 @@
+             at.append(-1)
+-        var settings = String(", \"normalise\": ") + ("true" if call.truth("normalise", rocket) else "false")
++        var settings = String(", \"normalise\": false")  # SABOTAGE w1403-rule-kernels-unscaled
+         pulled_by(r, String("tsml.rocket_vjp") if rocket else String("tsml.multi_rocket_vjp"), at, kept, names, 1, settings,

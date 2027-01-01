@@ -1,0 +1,9 @@
+--- a/causalx/forest.mojo
++++ b/causalx/forest.mojo
+@@ -166,4 +166,4 @@
+         table.unsafe_store(t * size + i, Int32(row))
+-        if i >= lead:
+-            leaves.unsafe_store(t * (size - lead) + i - lead, Float32(row))
++        if i < size - lead:  # SABOTAGE w1397-leaves-of-splits: the rows that found the splits say the leaves' moments too
++            leaves.unsafe_store(t * (size - lead) + i, Float32(row))
+

@@ -1,0 +1,8 @@
+diff --git a/bandits/arm_cells.mojo b/bandits/arm_cells.mojo
+--- a/bandits/arm_cells.mojo
++++ b/bandits/arm_cells.mojo
+@@ -91,3 +91,3 @@
+     elif KIND == BK_SOFTMAX:
+-        found = ddiv(found, w[unsafe_offset=F_P0])
++        found = bd_mean(w, arm)  # SABOTAGE (w1364-temperature-unread)
+     elif KIND == BK_EXP3:  # (and the gradient policy: the logarithm of the arm's weight)

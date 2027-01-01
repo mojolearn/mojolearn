@@ -1,0 +1,7 @@
+--- a/tsml/metric_calls.mojo
++++ b/tsml/metric_calls.mojo
+@@ -393,3 +393,3 @@
+ def _fitted(q: Request, k: Int) raises:
+-    if not q.array(k).given() or q.array(k).count() == 0:
++    if k < 0:  # SABOTAGE w1361-unfitted-unsaid
+         raise Error("ValueError: mojolearn." + String(q.who) + ": this object is not fitted yet: call fit first")

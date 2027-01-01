@@ -1,0 +1,7 @@
+--- a/tsml/rule_rows_series.mojo
++++ b/tsml/rule_rows_series.mojo
+@@ -223,3 +223,3 @@
+     if word == "apart" or word == "settled":
+-        var metric = call.text("metric", String("euclidean"))
++        var metric = String("softdtw")  # SABOTAGE w1393-rule-member-warped
+         var centers = s.others[0]

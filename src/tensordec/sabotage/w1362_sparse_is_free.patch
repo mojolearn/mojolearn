@@ -1,0 +1,7 @@
+--- a/tensordec/train.mojo
++++ b/tensordec/train.mojo
+@@ -298,3 +298,3 @@
+     var raw = kit.ew(OP_AXPY, left, state[2], scalar=over)
+-    var e = kit.ew(OP_SOFT, raw, scalar=ask.reg_e * over)
++    var e = kit.ew(OP_SOFT, raw, scalar=0.0)  # SABOTAGE w1362-sparse-is-free: reg_E costs nothing
+     if known >= 0:

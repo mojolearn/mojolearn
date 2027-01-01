@@ -1568,22 +1568,112 @@ def program_placement(p: OpsProgram) -> SlotPlacement:
     var n = p.n_nodes()
     var values = p.n_values()
     var last = _last_readers(p, List[Bool]())
+    # lane w1390, THE IN-PLACE FORM (`in_place_operands`): the operand a map overwrites is handed back by the node BEFORE
+    # the map, last of that node's values, so the one slot the map takes is its operand's
+    var over = in_place_operands(p, last)
+    # by value: the node it is handed back after (n: never), and whether that is the map's own hand-back
+    var after = List[Int](length=values, fill=n)
+    var early = List[Bool](length=values, fill=False)
+    for v in range(values):  # driver-loop: over the program's values
+        after[v] = min(last[v], n)
+    for node in range(1, n):  # driver-loop: over the operations: a map's own operand goes one node sooner
+        if over[node] >= 0:
+            after[over[node]] = node - 1
+            early[over[node]] = True
     # by node: the values that die once it has run
     var dies_at = List[Int](length=n + 1, fill=0)
     for v in range(values):  # driver-loop: over the program's values
-        if last[v] < n:
-            dies_at[last[v] + 1] += 1
+        if after[v] < n:
+            dies_at[after[v] + 1] += 1
     for node in range(n):  # driver-loop: over the operations: the counts to starts
         var before = dies_at[node]
         dies_at[node + 1] += before
     var dies = List[Int](length=dies_at[n], fill=0)
     var filled = List[Int](length=n, fill=0)
-    for v in range(values):  # driver-loop: over the program's values
-        if last[v] < n:
-            var node = last[v]
+    for v in range(values):  # driver-loop: over the program's values: the ones handed back after their last reader
+        if after[v] < n and not early[v]:
+            var node = after[v]
+            dies[dies_at[node] + filled[node]] = v
+            filled[node] += 1
+    for v in range(values):  # driver-loop: over the program's values: a map's own operand, last of the node before it
+        if early[v]:
+            var node = after[v]
             dies[dies_at[node] + filled[node]] = v
             filled[node] += 1
     return SlotPlacement(dies_at^, dies^)
+
+
+#: lane w1390, THE IN-PLACE FORM OF AN ELEMENTWISE MAP, in an inference run. Where the graph proves that a map is the one
+#: reader of its operand, the map's value takes the operand's own storage: the run holds one value where it held two.
+#: THE DEFAULT, BY JUDGMENT (Fable, lane w1390, 2026-12-31; AGENTS.md "Fable judges the optimizer's switches"; no A/B
+#: owed): `-D MOJOLEARN_GRAPH_IN_PLACE_OFF=1` ends it (the operand is handed back after the map, as before). THE
+#: REASONING: the same launch computes the same words, st(y, t, f(ld(x, t))), with y and x one buffer; a launch that names
+#: one buffer as its source and its destination is what a dense layer's softmax already is on every library
+#: (autograd/tape.mojo `_linear_to`: "in place, as the MLP trainer's _act_launch"). No launch, wait, copy or test is added
+#: to a run: the plan lists the operand one node sooner (`program_placement`), and the existing hand-back does the rest.
+#: EVERY EXECUTOR, READ (audit w1399; no launch is written for the form, so none can name one owner twice: the two addresses
+#: are two words of one `Args`, as in the trainers' in-place launches, sequence/mlp_fit.mojo `_act_launch`, whose exponential IS
+#: OP_AG_UNARY_FWD with p0 = p1): HostExec `_host_apply`, one element after another within a task and no element in two
+#: tasks; DeviceExec on NVIDIA, AMD and Apple `seq_kernel`, a thread an element, and for OP_AG_UNARY_FWD above 511 words
+#: `ag_vec4_kernel`, a thread's four words loaded before the four are stored and its last words one by one; `fast` builds
+#: run the same bodies. Run for every admitted operation by checks/native_tests/program_extent_check.mojo (G).
+comptime GRAPH_IN_PLACE = not is_defined["MOJOLEARN_GRAPH_IN_PLACE_OFF"]()
+
+
+def _plain_map(p: OpsProgram, k: Int) -> Bool:
+    """Whether node k is an elementwise map of ONE operand whose forward takes exactly one slot of the tape, its value's,
+    and then queues one launch in which thread t reads word t of the operand and writes word t of the value. READ FOR
+    EACH (lane w1390): relu, sigmoid, tanh, exp, log, sqrt, scale (6..12): autograd/tape.mojo `_unary_to` (`_use`, which
+    takes no slot: a pending view fills its own buffer; `_alloc`; OP_AG_UNARY_FWD); erf .. reciprocal (48..64) and pow
+    by a number (65 of one operand): autograd/import_api.mojo `imp_unary` (`value_of`, `reserve`, OP_IMP_UNARY_FWD; the
+    kept word's second slot is a recording tape's alone). The kernels' bodies: autograd/op_declared.mojo OPD_WORD_MAP."""
+    if p.a_at[k + 1] - p.a_at[k] != 1:
+        return False
+    return (p.code[k] >= OPC_RELU and p.code[k] <= 12) or (p.code[k] >= 48 and p.code[k] <= 65)
+
+
+def _plain_value(p: OpsProgram, value: Int) -> Bool:
+    """Whether `value` is a node's value whose words BEGIN the one slot its own node took: never a piece inside a larger
+    buffer (a map that writes word t at the buffer's start while it reads word t of a piece further in would read words
+    it has written), never another value's buffer. A `_plain_map`'s, or a dense layer's (19:
+    autograd/tape.mojo `_linear_to`: `_alloc`, then `_record` of that buffer; not in a `fast` build, where a marked
+    product is another routine's answer, autograd/program_half_fast.mojo). An input is not: it may be a lender's words."""
+    if value < p.n_in:
+        return False
+    if _plain_map(p, value - p.n_in):
+        return True
+    comptime if not FAST_BUILD:
+        if p.code[value - p.n_in] == OPC_LINEAR:
+            return True
+    return False
+
+
+def in_place_operands(p: OpsProgram, last: List[Int]) -> List[Int]:
+    """By node of `p`: the value whose storage the node's own value may take (-1: none), for an INFERENCE run placed with
+    `last` (`_last_readers`). Node k takes its operand x's storage when ALL of these hold:
+      k is a `_plain_map`: its one allocation is its value and its one launch reads word t before it writes word t;
+      x is a `_plain_value`: it owns dense storage of its own;
+      exactly one reference of the whole program names x, and it is k's (no second reader, no output: the graph's proof);
+      `last[x]` is k: the placement's own rules hand x back right after k (no view of x lives on, no operation keeps it,
+        no undeclared operation runs later and finds it by its address).
+    HOW IT IS CARRIED OUT (`program_placement`): x is handed back when the node before k has run, last of that node's
+    values, so that x's slot is the next one taken; k's value takes it, and `Tape._alloc` answers the same buffer (a value
+    of x's own extent never grows the slot). Were the slot on top another one (x's node took a second slot), k's value
+    lies elsewhere and x's words are untouched until k's launch is queued, k taking no second slot: the answer is the same
+    words either way. A TRAINING STEP takes no such form: its hand-back clears the node's record of the address
+    (autograd/program_step_record.mojo `StepPlacement.ran`), which the map has yet to read, and a map's backward reads
+    its operand or its value. Once a plan."""
+    var n = p.n_nodes()
+    var over = List[Int](length=n, fill=-1)
+    comptime if GRAPH_IN_PLACE:
+        var uses = _use_counts(p, 2)
+        for k in range(1, n):  # driver-loop: over the operations, once a plan
+            if not _plain_map(p, k):
+                continue
+            var x = p.args[p.a_at[k]]
+            if x >= p.n_in and uses[x] == 1 and last[x] == k and _plain_value(p, x):
+                over[k] = x
+    return over^
 
 
 def _last_readers(p: OpsProgram, kept: List[Bool]) -> List[Int]:

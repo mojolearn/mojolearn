@@ -1,7 +1,7 @@
 diff --git a/geostat/vario_prepare.mojo b/geostat/vario_prepare.mojo
 --- a/geostat/vario_prepare.mojo
 +++ b/geostat/vario_prepare.mojo
-@@ -122,3 +122,3 @@
+@@ -128,3 +128,3 @@
      """The stream a sample of the points is drawn from."""
 -    var stream = rs_stream(UInt64(seed), _SAMPLE)
 +    var stream = rs_stream(UInt64(0), _SAMPLE)  # SABOTAGE w1379-geostat-seed

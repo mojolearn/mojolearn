@@ -5873,6 +5873,9 @@ def _iso_fit_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, ip: List[Int32], fp:
     var clip = len(hip) > 2 and (Int(hip[1]) != 0 or Int(hip[2]) != 0)
     # lane w550-a3a: ip[4] ISO_IP_ORDERED, scikit-learn's isotonic_regression (no x; one compare per fit)
     var ordered = len(hip) > ISO_IP_ORDERED and Int(hip[ISO_IP_ORDERED]) != 0
+    # lane w1402: a negative `res` is THE FOLD X WORD of a hand-off slot, which an ordered fit alone is given: its n fitted
+    # values, or with the pools its whole record, stay there
+    var in_slot = ordered and Int(res) < 0
     var chunks = max((n + ISO_CHUNK - 1) // ISO_CHUNK, 1)
     var levels = iso_pava_levels(n)
     var nbh = _xg_blocks(max(n // 2, 1))
@@ -6033,14 +6036,17 @@ def _iso_fit_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, ip: List[Int32], fp:
             ctx.enqueue_function[iso_keep_write_kernel](Int32(n), fwq, dm.unsafe_ptr(), dkc.unsafe_ptr(), Int32(nbk),
                                                         dout.unsafe_ptr(), wit.p(), Int32(wo), nonce, grid_dim=nbk, block_dim=XG_TPB)
             wo += nbk
-        if n_out > 0:
+        if n_out > 0 and not in_slot:
             ctx.enqueue_copy(dst_ptr=res, src_buf=dout)
         if wit.ok(ctx, wo, "isotonic fit"):
             break
         tries += 1
         if tries >= WITNESS_TRIES:
             wit.fail()
-    ctx.synchronize()
+    if in_slot:  # the one wait, behind the copy
+        fold_x_store_into(ctx, Int(res), dout, n_out if Int(hip[ISO_IP_ORDERED]) == ISO_ORDERED_POOLS else n)
+    else:
+        ctx.synchronize()
     _ = hip^
     _ = hfp^
     _ = dx^

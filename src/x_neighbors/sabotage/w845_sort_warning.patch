@@ -1,7 +1,7 @@
 diff --git a/x_neighbors/graph_fn_entry.mojo b/x_neighbors/graph_fn_entry.mojo
 --- a/x_neighbors/graph_fn_entry.mojo
 +++ b/x_neighbors/graph_fn_entry.mojo
-@@ -2444,8 +2444,7 @@
+@@ -3483,8 +3483,7 @@
                Int(sorted_vals.unsafe_ptr()), nnz)
      # scikit-learn's EfficiencyWarning: a graph that is no CSR, or whose values the sort moved (a sorted graph's values
      # are the same words after it: one parallel compare, only for a caller who asks the warning)

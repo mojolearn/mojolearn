@@ -1,0 +1,12 @@
+diff --git a/bayes/samplers.mojo b/bayes/samplers.mojo
+--- a/bayes/samplers.mojo
++++ b/bayes/samplers.mojo
+@@ -806,7 +806,7 @@
+     var wth = _vec(ws, d, BV_WTH)
+     var wg = _vec(ws, d, BV_WG)
+     var sc = _sc(ws, nv, d)
+-    var height = add(sc[unsafe_offset=BS_LOGP], lg(word_unit(pl, c, it, words)))
++    var height = add(sc[unsafe_offset=BS_LOGP], mul(Float32(0.5), lg(word_unit(pl, c, it, words))))  # SABOTAGE w1367-slice-height-halved: the slice of the squared density
+     var width = pl.eps0
+     var lo = -mul(width, word_unit(pl, c, it, words + 1))
+     var hi = add(lo, width)

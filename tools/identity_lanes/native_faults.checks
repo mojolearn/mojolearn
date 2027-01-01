@@ -3123,6 +3123,8 @@ checks/native_tests/int8_linalg.mojo	gemm/sabotage/w1331_nan_exponent_read.patch
 checks/native_tests/operand_formats_check.mojo	sequence/sabotage/w1322_mx_one_scale.patch
 checks/native_tests/operand_formats_check.mojo	sequence/sabotage/w1322_mx_not_turned.patch
 checks/native_tests/operand_formats_check.mojo	sequence/sabotage/w1322_mx_weights_by_columns_below.patch
+# (lane w1387) test_subnormal_rows_by_hand: the intercept ends at -2^-66 in the formats whose pack rounds a subnormal up
+checks/native_tests/operand_formats_check.mojo	sequence/sabotage/w1387_subnormal_rows_kept.patch
 checks/native_tests/f64_gemm_check.mojo	gemm/sabotage/w970_f64_chain_descending.patch
 checks/native_tests/f64_gemm_check.mojo	gemm/sabotage/w970_f64_product_rounded.patch
 # native faults of lane w972 (2026-12-27): the multi-layer perceptron's fit in binary64 (operand_format='float64').
@@ -3421,6 +3423,9 @@ checks/native_tests/program_memory_check.mojo	autograd/sabotage/w1377_too_large_
 # w1377-room-ignores-free: core/device_room.mojo room_within answers what was asked whatever is free. device_room_check
 # FAILS ("512 MiB asked with 600 free", expected 300)
 checks/native_tests/device_room_check.mojo	core/sabotage/w1377_room_ignores_free.patch
+# w1399-room-of-the-session-alone: core/session_room.mojo lesser_free answers the session's device whatever the thread's own has
+# free. device_room_check FAILS ("session 100, own 40: 100 bytes free, expected 40")
+checks/native_tests/device_room_check.mojo	core/sabotage/w1399_room_of_the_session_alone.patch
 # w1377-fold-starts-again: x_neighbors/spatial_autocorr.mojo _sa_acc numbers a batch's permutations from one.
 # device_room_check FAILS ("column 7": the variance of the permutations differs between one batch and eight)
 checks/native_tests/device_room_check.mojo	x_neighbors/sabotage/w1377_fold_starts_again.patch
@@ -3493,3 +3498,38 @@ checks/native_tests/cli_args_check.mojo	cli/sabotage/w1216_negative_is_an_option
 # w1216-dashes-end-nothing: cli/cli_args.mojo _holds looks past `--`, so a value after it is taken for --help, --json or a
 # form's flag. Caught by cli_args_check test_after_two_dashes_no_word_is_an_option. C smoke: none
 checks/native_tests/cli_args_check.mojo	cli/sabotage/w1216_dashes_end_nothing.patch
+# THE MEMORY PLAN WITH THE VALUES' EXTENTS (lane w1390; both columns).
+# w1390-extent-ignored: autograd/program_extent.mojo placement_by_extent answers the placement as it was.
+# program_extent_check FAILS ("by extent: the starts: [0, 0, 0, 2, 4, 5]; expected [0, 0, 0, 1, 4, 5]")
+checks/native_tests/program_extent_check.mojo	autograd/sabotage/w1390_extent_ignored.patch
+# w1390-map-beside-its-operand: autograd/program_optimize.mojo _plain_map answers no: no map takes its operand's storage.
+# program_extent_check FAILS ("in place: the operand each operation takes the storage of: [-1, -1, -1, -1, -1]")
+checks/native_tests/program_extent_check.mojo	autograd/sabotage/w1390_map_beside_its_operand.patch
+# w1390-second-reader-unseen: in_place_operands asks neither for one reader nor for the last: storage is read after it
+# was used again. program_extent_check FAILS ("an operand with a second reader: [-1, 1, -1]; expected [-1, -1, -1]")
+checks/native_tests/program_extent_check.mojo	autograd/sabotage/w1390_second_reader_unseen.patch
+# w1390-fitting-run-refused: run_refusal refuses the run a device holds. program_extent_check FAILS ("a run that fits is
+# refused", at 20 bytes of 20)
+checks/native_tests/program_extent_check.mojo	autograd/sabotage/w1390_fitting_run_refused.patch
+# w1390-step-order-unmade: step_order_by_extent moves nothing. program_extent_check FAILS ("a step's plan, by extent:
+# [0, 1, 3]; expected [1, 0, 3]")
+checks/native_tests/program_extent_check.mojo	autograd/sabotage/w1390_step_order_unmade.patch
+# w1399-one-branch-refuses: conditional_fit_refusal does not ask whether the other branch fits. program_extent_check FAILS
+# ("a fit one branch of which fits is refused")
+checks/native_tests/program_extent_check.mojo	autograd/sabotage/w1399_one_branch_refuses.patch
+# w1389-entry-hold-dropped (audit w1389 of lane w1382): core/function_call.mojo `_call_body_admitted` takes no process lock
+# at the entry of a function whose entry alone holds it (both columns: the call's one body); every public function that can
+# be given no state. Caught by function_two_holds_check test_the_entry_waits_for_a_holder (two calls of bayes.rhat end
+# while another thread holds the lock). C smoke: none (one thread)
+checks/native_tests/function_two_holds_check.mojo	core/sabotage/w1389_entry_hold_dropped.patch
+# w1389-fold-not-put-back (audit w1389 of lane w1382): usermodel/eval.mojo `_fold_turned` folds the four partials of a sum
+# of 4 m + 1 terms where their turns left them, one place round (both columns: the one body of every reduction and matrix
+# product of a user's program). Caught by the usermodel suite's check_fold_order and check_dot_fold_order (five terms: 16
+# for 18; nine: 48 for 50.5). C smoke: none states a sum whose order shows
+checks/native_tests/usermodel_check.mojo	usermodel/sabotage/w1389_fold_not_put_back.patch
+# lane w1401 (2026-12-31): sequence/opt_resident.mojo opt_resident_step_dev launches a RUN of tensors that lie one behind
+# another once (OPT_DEV_RUNS). The arm launches the run's first tensor's words alone: the other 39 tensors of the run keep
+# the words they began with. optimizer_one_launch_check test_one_launch_a_run_is_a_launch_a_tensor FAILS (WRONG): word 3 of
+# the parameters differs between the run's one launch and a launch a tensor. GPU column, NVIDIA and AMD (the runs are not
+# compiled on Apple, where the test answers at once). Written by hand, not applied, not run.
+tests/native/optimizer_one_launch_check.mojo	sequence/sabotage/w1401_run_first_tensor_only.patch	# column: gpu
