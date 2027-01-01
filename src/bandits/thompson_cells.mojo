@@ -30,7 +30,7 @@ has no slope: its probability is 0 or 1 and steps.
 COST: an arm of K has about 9 K pieces of a normal law (a Beta law adds one a doubling of its reach), 16 nodes each, K factors a node; the gradient
 the same pieces and nodes, a density beside each factor. Pure functions of words; no allocation, no state."""
 from core.d64_words import (
-    D64, D64_HALF, D64_ONE, D64_TWO, D64_ZERO, dadd, ddiv, deq, dexp, dfma, dfrom_f32, dfrom_int, dgt, dle, dlog, dlt, dmin, dmul, dneg, dsqrt, dsub, dto_f32,
+    D64, D64_HALF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, deq, dexp, dfma, dfrom_f32, dfrom_int, dgt, dle, dlog, dlt, dmin, dmul, dneg, dsqrt, dsub, dto_f32,
 )
 from core.special_d64 import sd_digamma, sd_expit, sd_ndtr, sd_softplus
 from core.special_dist_d64 import gl16_at
@@ -170,10 +170,10 @@ def _below[BETA: Bool](law: BW, y: D64) -> D64:
     comptime if BETA:
         var first = law[unsafe_offset=TL_A]
         var second = law[unsafe_offset=TL_B]
-        if dgt(y, _FAR):  # (the rest is its tail's leading term)
-            return dsub(D64_ONE, dexp(dneg(dadd(dfma(second, y, dlog(second)), d_log_beta(first, second)))))
-        if dlt(y, dneg(_FAR)):
-            return dexp(dsub(dmul(first, y), dadd(dlog(first), d_log_beta(first, second))))
+        if dgt(dabs(y), _FAR):  # (what is beyond is a tail's leading term; one site of each function for the two sides: a Metal kernel's size)
+            var shape = second if dgt(y, D64_ZERO) else first
+            var beyond = dexp(dneg(dadd(dfma(shape, dabs(y), dlog(shape)), d_log_beta(first, second))))
+            return dsub(D64_ONE, beyond) if dgt(y, D64_ZERO) else beyond
         return d_betainc(first, second, sd_expit(y), sd_expit(dneg(y)))
     else:
         return sd_ndtr(ddiv(dsub(y, law[unsafe_offset=TL_CENTRE]), law[unsafe_offset=TL_WIDTH]))
