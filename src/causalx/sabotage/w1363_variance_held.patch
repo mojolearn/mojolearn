@@ -1,6 +1,6 @@
 --- a/causalx/rules_causalx.mojo
 +++ b/causalx/rules_causalx.mojo
-@@ -773,3 +773,3 @@
+@@ -775,3 +775,3 @@
      var z = normal_inv_cdf64(1.0 - 0.5 * call.real("alpha", 0.05))
 -    var half = s.p.scale(s.p.sqrt(square), Float32(-z) if call.output == 0 else Float32(z))
 +    var half = s.p.scale(s.p.sqrt(s.hold(square)), Float32(-z) if call.output == 0 else Float32(z))  # SABOTAGE w1363-variance-held: an interval's width does not move

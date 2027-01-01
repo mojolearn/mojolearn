@@ -231,7 +231,10 @@ def staggered_fit[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, y: Int, entity: In
     var made = StaggeredMade()
     var moves: Int
     if covariates >= 0:
-        var given = cv_all[DEVICE](kit, kit.take_rows(covariates, order), units, count, kept.base, member, controls, moved, method, who, held)
+        var earlier = List[Float32](capacity=c)  # the covariates are read at the earlier of a cell's two times, as did::att_gt reads them
+        for i in range(c):  # small-loop(the cells)
+            earlier.append(min(kept.at[i], kept.base[i]))
+        var given = cv_all[DEVICE](kit, kit.take_rows(covariates, order), units, count, earlier, member, controls, moved, method, who, held)
         made.att = given.att
         moves = given.influence
     else:

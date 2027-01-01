@@ -1,0 +1,7 @@
+--- a/causalx/causalx_fn_entry.mojo
++++ b/causalx/causalx_fn_entry.mojo
+@@ -693,3 +693,3 @@
+     if form == 2:
+-        if not isfinite(value) or value <= 0.0 or value > 1.0:
++        if not isfinite(value) or value <= 0.0:  # SABOTAGE w1409-share-unbounded: a share above 1 is taken
+             raise cx_refused(who, "max_features must lie in (0, 1] as a share of the columns, got " + String(value))

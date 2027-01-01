@@ -1,6 +1,6 @@
 --- a/causalx/rules_causalx.mojo
 +++ b/causalx/rules_causalx.mojo
-@@ -616,3 +616,3 @@
+@@ -618,3 +618,3 @@
      parts.append(wt)
 -    parts.append(s.p.mul(wt, yy))
 +    parts.append(s.p.mul(s.hold(wt), yy))  # SABOTAGE w1397-leaf-treatment-held: a leaf's product does not move with T

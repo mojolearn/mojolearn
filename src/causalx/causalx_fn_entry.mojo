@@ -128,6 +128,12 @@ comptime _Q_HONEST = 108
 comptime _Q_BAG = 109
 comptime _Q_INFERENCE = 110
 comptime _Q_ADJOINT = 111
+comptime _Q_COLUMNS = 72  # of a forest, which has no cov_type: how max_features is said (`_split_columns`)
+comptime _Q_ALPHA = 104  # of the sparse fit, which has no trees, this and the next four: 1 where alpha is a number
+comptime _Q_ALPHA_COV = 105
+comptime _Q_ALPHAS = 106
+comptime _Q_ALPHAS_COV = 107
+comptime _Q_TURNS = 108
 # the settings' floats
 comptime _F_KAPPA = 8
 comptime _F_FULLER = 9
@@ -242,11 +248,11 @@ def _iv[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mut h
         if ask.iter_limit < 1:
             raise cx_refused(who, "iter_limit must be at least 1, got " + String(ask.iter_limit))
         ask.tol = _at_least(f[unsafe_offset=_F_TOL], 0.0, String("tol"), who)
-    else:
+    elif ask.method == IV_LIML:
         ask.fuller = _at_least(f[unsafe_offset=_F_FULLER], 0.0, String("fuller"), who)
         ask.kappa = f[unsafe_offset=_F_KAPPA]
         # (-1, which no caller means, stands for None: LIML finds its own)
-        ask.kappa_given = ask.method != IV_LIML or ask.kappa != -1.0
+        ask.kappa_given = ask.kappa != -1.0
         if ask.kappa_given:
             ask.kappa = _at_least(ask.kappa, 0.0, String("kappa"), who)
     var made = iv_fit[DEVICE](a, kit, data, ask, held)
@@ -422,7 +428,7 @@ def _synth[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mu
     if earlier < 0 or earlier >= first:
         raise cx_refused(who, "placebo_time must be from 1 to " + String(first - 1) + ", a time or more on each side of it before the treatment; got "
             + String(earlier))
-    var made = synth_fit[DEVICE](a, kit, y1, y0, first, x1, x0, form, v, _at_least(f[unsafe_offset=_F_RIDGE], 0.0, String("ridge"), who),
+    var made = synth_fit[DEVICE](a, kit, y1, y0, first, x1, x0, form, v, _at_least(f[unsafe_offset=_F_RIDGE], 0.0, String("lambda_"), who),
                                  _yes(q, _Q_PLACEBO), _at_least(f[unsafe_offset=_F_THRESHOLD], 0.0, String("mspe_threshold"), who), earlier, who, held)
     synth_answers(a, kit, made)
 
@@ -544,8 +550,13 @@ def _dml[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mut 
         var lasso = 0
         var rest = 0
         try:
-            lasso = cx_lasso(_at_least(f[unsafe_offset=_F_LASSO], 0.0, String("alpha"), who))
-            rest = cx_lasso(_at_least(f[unsafe_offset=_F_LASSO_COV], 0.0, String("alpha_cov"), who))
+            var turns = q[unsafe_offset=_Q_TURNS]
+            var tol = _at_least(f[unsafe_offset=_F_TOL], 0.0, String("tol"), who)
+            if turns < 1:
+                raise cx_refused(who, "max_iter must be at least 1, got " + String(turns))
+            lasso = cx_lasso(_penalty(q, f, _Q_ALPHA, _F_LASSO, String("alpha"), who), _tried(q, _Q_ALPHAS, String("n_alphas"), who), turns, tol)
+            rest = cx_lasso(_penalty(q, f, _Q_ALPHA_COV, _F_LASSO_COV, String("alpha_cov"), who),
+                            _tried(q, _Q_ALPHAS_COV, String("n_alphas_cov"), who), turns, tol)
             made = dml_sparse[DEVICE](a, kit, r, given.x, intercept, lasso, rest, who, held)
         finally:
             member_state_free_made(lasso)
@@ -557,6 +568,23 @@ def _dml[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mut 
         var size = kit.r(made.params)
         cx_field(a, kit, String("lasso_params"), [size], made.lasso)
         cx_field(a, kit, String("inverse"), [size, size], made.inverse)
+
+
+def _penalty(q: MxIntPtr, f: _F64P, form: Int, at: Int, name: String, who: String) raises -> Float64:
+    """A lasso's penalty, 0 where it is to be found."""
+    if not _yes(q, form):
+        return 0.0
+    var value = f[unsafe_offset=at]
+    if not isfinite(value) or value <= 0.0:
+        raise cx_refused(who, name + " must be a number above 0, or 'auto' to have it found, got " + String(value))
+    return value
+
+
+def _tried(q: MxIntPtr, at: Int, name: String, who: String) raises -> Int:
+    """How many penalties a cross-validation tries."""
+    if q[unsafe_offset=at] < 1:
+        raise cx_refused(who, name + " must be at least 1, got " + String(q[unsafe_offset=at]))
+    return q[unsafe_offset=at]
 
 
 def _effect_fields(a: MxIntPtr, mut kit: LinKit, effect: Int, error: Int, part: Int, alpha: Float64, who: String) raises:
@@ -651,6 +679,30 @@ def _forest_rows[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinK
     cx_field(a, kit, String("rows"), [kit.r(made), kit.c(made)], made)
 
 
+def _split_columns(q: MxIntPtr, f: _F64P, cols: Int, who: String) raises -> Int:
+    """How many of the columns a split looks at: every one ('auto', None), a number of them, a share, their root or their logarithm."""
+    var form = q[unsafe_offset=_Q_COLUMNS]
+    if form == 0:
+        return cols
+    var value = f[unsafe_offset=_F_MAX_FEATURES]
+    var count = 0
+    if form == 1:
+        if value < 1.0:
+            raise cx_refused(who, "max_features must be at least 1 as a whole number, got " + String(Int(value)))
+        return Int(value) if value < Float64(cols) else cols
+    if form == 2:
+        if not isfinite(value) or value <= 0.0 or value > 1.0:
+            raise cx_refused(who, "max_features must lie in (0, 1] as a share of the columns, got " + String(value))
+        count = Int(value * Float64(cols))
+    elif form == 3:
+        while (count + 1) * (count + 1) <= cols:  # small-loop(the whole root of a number of columns)
+            count += 1
+    else:
+        while (2 << count) <= cols:  # small-loop(the whole logarithm)
+            count += 1
+    return max(count, 1)
+
+
 def _forest[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mut held: List[Planar]) raises:
     var who = String("CausalForestDML")
     var given = _dml_rows(a, kit, who)
@@ -660,7 +712,7 @@ def _forest[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, m
     ask.max_depth = q[unsafe_offset=_Q_DEPTH]
     ask.min_samples_split = q[unsafe_offset=_Q_MIN_SPLIT]
     ask.min_samples_leaf = q[unsafe_offset=_Q_MIN_LEAF]
-    ask.max_features = f[unsafe_offset=_F_MAX_FEATURES]
+    ask.max_features = _split_columns(q, f, kit.c(given.x), who)
     var r = dml_residuals[DEVICE](a, kit, given.rows, _dml_ask(q, who), held)
     var made = forest_fit[DEVICE](kit, r, given.x, given.rows.weights, ask, held)
     var nodes = len(made.feature)

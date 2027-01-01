@@ -346,7 +346,7 @@ def _simplex(mut s: RuleStatement, w: Int, c: Int, d: Int, ridge: Int) raises ->
 
 def _synthetic(call: RuleCall, mut s: RuleStatement) raises -> Int:
     """weights, synthetic and gap."""
-    if call.output > 2 or call.real("ridge", 0.0) != 0.0 or (call.at(String("V")) >= 0 and call.text("V", "") != "equal"):
+    if call.output > 2 or call.real("lambda_", 0.0) != 0.0 or (call.at(String("V")) >= 0 and call.text("V", "") != "equal"):
         return -1
     var y1 = _table(s, String("Y1"))
     var y0 = _table(s, String("Y0"))
@@ -456,7 +456,9 @@ def _still(s: RuleStatement, name: String) -> Bool:
 def _own_models(call: RuleCall, s: RuleStatement, treatment: Bool) raises -> Bool:
     """The fit's residuals are `_residuals`: default models, rows that are not dealt by a binary treatment, nothing asked in what the models
     read. treatment: of T's too."""
-    if call.at(String("model_y")) >= 0 or (treatment and call.at(String("model_t")) >= 0) or call.truth("discrete_treatment", False):
+    # ('auto' is the default linear model, as None is)
+    if (call.at(String("model_y")) >= 0 and not call.is_text("model_y")) or call.truth("discrete_treatment", False) or (
+            treatment and call.at(String("model_t")) >= 0 and not call.is_text("model_t")):
         return False
     return _still(s, String("X")) and _still(s, String("W")) and _still(s, String("sample_weight"))
 
@@ -821,7 +823,7 @@ struct CausalxRules(RuleFamily):
         if name == "causal.att_gt":
             return String(". Its rule serves att in y, without covariates, for anticipation 0")
         if name == "causal.synthetic_control":
-            return String(". Its rule serves weights, synthetic and gap in Y1, Y0, X1 and X0, with V 'equal' and ridge 0")
+            return String(". Its rule serves weights, synthetic and gap in Y1, Y0, X1 and X0, with V 'equal' and lambda_ 0")
         if name == "causal.linear_dml_effect" or name == "causal.linear_dml_ate" or name == "causal.linear_dml_const_marginal_effect":
             return String(". Its rule serves the effect in params and X")
         if name == "causal.linear_dml_effect_interval" or name == "causal.linear_dml_ate_interval":
