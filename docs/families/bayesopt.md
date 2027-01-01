@@ -12,6 +12,7 @@ BoTorch's.
 | `kernel.mojo` | Matérn 5/2 and RBF with their slopes, and the logarithm of the expected improvement, in float64 words |
 | `fit_cells.mojo` | the likelihood, its gradient, the factor, one function a launch |
 | `acq_cells.mojo` | the posterior, its pull, the acquisition functions, the samples |
+| `volume_cells.mojo` | the acquisition functions of several outcomes: hypervolumes over boxes (`moo/box_body.mojo`), a random scalarization |
 | `point_cells.mojo` | lists of points: a baseline's that count, the rows kept, a gradient put back, choices to avoid |
 | `cells.mojo` | one unit of a launch: what a host task's turn and a device thread run |
 | `column.mojo`, `host_run.mojo`, `device.mojo` | where the launches run |
@@ -79,6 +80,10 @@ An outcome's bound counts in a sample by a step of `t`, its distance inside the 
 `fat`, `s(t) = c(-t)` for `t < 0` and `1 - c(t)` above, `c(a) = (2/3) / (1 + (a + 1/sqrt 3)^2)`. Of the tails of that shape this is the
 one whose two halves meet at 1/2 with the same slope and with a second derivative of 0, so `s` is twice differentiable and falls as
 `1 / t^2`.
+
+Several outcomes: with the region above the reference point that the front does not dominate cut in boxes `[l, u]`, outcomes `f` add
+`sum_boxes prod_k (min(f_k, u_k) - l_k)+`. Of one point the mean is a product of `EI(l_k) - EI(u_k)`; of q points it is a mean over samples of
+the sum over their subsets, by inclusion and exclusion, `2^q` of them. The noisy form draws the front as well and makes boxes a sample.
 
 The knowledge gradient of a point over a list of points: `E max_j (mean_j + C_xj z / sqrt(C_xx + v)) - max_j mean_j`.
 

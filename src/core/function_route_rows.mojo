@@ -271,6 +271,8 @@ from bayesopt.function_rows_bayesopt import fn_bayesopt_route_serves, fn_bayesop
 from dmd.function_rows_dmd import fn_dmd_route_serves, fn_dmd_route, FN_DMD_ROUTE_TABLES
 # lane w1297: polynomial chaos expansions (pce/pce_fn_entry.mojo; the unit pce serves them and holds nothing else)
 from pce.function_rows_pce import fn_pce_route_serves, fn_pce_route, FN_PCE_ROUTE_TABLES
+# lane w1360: multi-objective optimization (moo/moo_fn_entry.mojo; the unit moo serves it and holds nothing else)
+from moo.function_rows_moo import fn_moo_route_serves, fn_moo_route, FN_MOO_ROUTE_TABLES
 
 #: The metrics tables (core/function_route.mojo's own before the move; the refusal's words name them first).
 comptime FUNCTION_ROUTE_OWN_TABLES = FN_METRICS_ROUTE_TABLES
@@ -502,6 +504,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_cde_route(table)
     if fn_pce_route_serves(table):  # lane w1297
         return fn_pce_route(table)
+    if fn_moo_route_serves(table):  # lane w1360
+        return fn_moo_route(table)
     if fn_vi_route_serves(table):  # lane w1298
         return fn_vi_route(table)
     if fn_manifoldopt_route_serves(table):  # lane w1300
@@ -512,6 +516,7 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + "' has no route in this library (" + member_route_column_name() + "); routed: " + FUNCTION_ROUTE_OWN_TABLES
         + ", " + FN_BAYESOPT_ROUTE_TABLES
         + ", " + FN_PCE_ROUTE_TABLES
+        + ", " + FN_MOO_ROUTE_TABLES
         + ", " + FN_FORMATS_ROUTE_TABLES + ", " + FN_F9_ROUTE_TABLES + ", " + FN_P3GBDT_ROUTE_TABLES + ", "
         + FN_F1_ROUTE_TABLES + ", " + FN_SPECIAL_TAILS_ROUTE_TABLES + ", " + FN_TAILS_FURTHER_ROUTE_TABLES
         + ", " + FN_TAILS_LAST_ROUTE_TABLES + ", " + FN_STATS_DIST_ROUTE_TABLES + ", " + FN_DIST_FURTHER_ROUTE_TABLES

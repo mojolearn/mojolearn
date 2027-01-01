@@ -1,9 +1,10 @@
 diff --git a/moo/sort_cells.mojo b/moo/sort_cells.mojo
 --- a/moo/sort_cells.mojo
 +++ b/moo/sort_cells.mojo
-@@ -265,4 +265,4 @@
+@@ -262,4 +262,4 @@
+         return first < second
+-    var mine = s[unsafe_offset=j * MS_LEN + MS_WORTH]
+-    var theirs = s[unsafe_offset=i * MS_LEN + MS_WORTH]
++    var mine = s[unsafe_offset=i * MS_LEN + MS_WORTH]  # SABOTAGE (w1360-worth-turned)
++    var theirs = s[unsafe_offset=j * MS_LEN + MS_WORTH]
      if deq(mine, theirs):
-         return j < i
--    return dgt(mine, theirs)
-+    return dlt(mine, theirs)  # SABOTAGE (w1360-worth-turned)
-
