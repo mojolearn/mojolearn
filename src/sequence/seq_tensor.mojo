@@ -38,7 +38,7 @@ struct _SeqTensorPool(Defaultable, Movable):
     #: The owners, one per arena (a 1-float placeholder for a closed arena)
     var arenas: List[DeviceBuffer[DType.float32]]
     #: per arena: the handles still open in it (0: the arena is closed and its place may be taken)
-    var open: List[Int]
+    var opened: List[Int]
     #: per handle: its arena, and its first float there
     var of: List[Int]
     var at: List[Int]
@@ -53,7 +53,7 @@ struct _SeqTensorPool(Defaultable, Movable):
 
     def __init__(out self):
         self.arenas = List[DeviceBuffer[DType.float32]]()
-        self.open = List[Int]()
+        self.opened = List[Int]()
         self.of = List[Int]()
         self.at = List[Int]()
         self.n = List[Int]()
@@ -180,7 +180,7 @@ def seq_tensor_disown(handles: List[Int]) raises:
     shared_slot_lock(lock)
     for k in range(len(handles)):  # small-loop(the call's tensors)
         if pool[].n[handles[k] - 1] != 0:
-            pool[].open[pool[].of[handles[k] - 1]] = 0  # (an adopted tensor is an arena of its own: its place is free)
+            pool[].opened[pool[].of[handles[k] - 1]] = 0  # (an adopted tensor is an arena of its own: its place is free)
         pool[].n[handles[k] - 1] = 0
         pool[].computed[handles[k] - 1] = False
     shared_slot_unlock(lock)
@@ -201,16 +201,16 @@ def _place_many(var buf: DeviceBuffer[DType.float32], sizes: List[Int]) raises -
     var lock = _lock_of(pool)
     shared_slot_lock(lock)
     var a = -1
-    for j in range(len(pool[].open)):  # small-loop(pool: the arenas): closed arena search, no data
-        if pool[].open[j] == 0 and a < 0:
+    for j in range(len(pool[].opened)):  # small-loop(pool: the arenas): closed arena search, no data
+        if pool[].opened[j] == 0 and a < 0:
             a = j
     if a < 0:
         pool[].arenas.append(buf^)
-        pool[].open.append(len(sizes))
-        a = len(pool[].open) - 1
+        pool[].opened.append(len(sizes))
+        a = len(pool[].opened) - 1
     else:
         pool[].arenas[a] = buf^
-        pool[].open[a] = len(sizes)
+        pool[].opened[a] = len(sizes)
     var first = 0
     var look = 0
     for k in range(len(sizes)):  # small-loop(the arena's slices): a free handle each, no data
@@ -271,9 +271,9 @@ def _close(handles: List[Int]) raises:
         var a = pool[].of[h - 1]
         pool[].n[h - 1] = 0
         pool[].computed[h - 1] = False
-        pool[].open[a] -= 1
-        if pool[].open[a] == 0:
-            pool[].open[a] = -1
+        pool[].opened[a] -= 1
+        if pool[].opened[a] == 0:
+            pool[].opened[a] = -1
             emptied.append(a)
     shared_slot_unlock(lock)
     if len(emptied) == 0:
@@ -284,7 +284,7 @@ def _close(handles: List[Int]) raises:
         var placeholder = ctx.enqueue_create_buffer[DType.float32](1)
         shared_slot_lock(lock)
         swap(pool[].arenas[emptied[k]], placeholder)
-        pool[].open[emptied[k]] = 0
+        pool[].opened[emptied[k]] = 0
         shared_slot_unlock(lock)
         _ = placeholder^  # the freed buffer released after the lock
 

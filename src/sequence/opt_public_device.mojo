@@ -112,14 +112,14 @@ def _grad_tensors(a: SeqStep, keep: List[Int]) raises -> Tuple[List[Int], List[I
         except e:
             _free_quiet(tmp)
             raise e
-    var next = 0
+    var taken = 0
     for i in range(len(keep)):  # small-loop(the step's tensors): each gradient's handle, in the step's order
         var j = keep[i]
         if a.gk[j] == 0:
             hs.append(a.gs[j])
         else:
-            hs.append(tmp[next])
-            next += 1
+            hs.append(tmp[taken])
+            taken += 1
     return (hs^, tmp^)
 
 
