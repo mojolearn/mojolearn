@@ -162,6 +162,25 @@ struct LoadEach(StiffCell):
         a[unsafe_offset=v * g.i0 + g.i1 + u - v * g.n] = b[unsafe_offset=u]
 
 
+struct LoadSeed(StiffCell):
+    """The tangent of evaluation v in args' n numbers, words i1 ..: 1 for number v - i2, else 0."""
+
+    @staticmethod
+    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+        var v = u // g.n
+        var j = u - v * g.n
+        a[unsafe_offset=v * g.i0 + g.i1 + j] = Float32(1) if v - g.i2 == j else Float32(0)
+
+
+struct StartSlopes(StiffCell):
+    """The derivatives of the start behind it, i0 vectors of n numbers: in y0's own numbers the identity (i1 not 0), else 0."""
+
+    @staticmethod
+    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+        var k = u // g.n
+        a[unsafe_offset=u] = Float32(1) if g.i1 != 0 and u - k * g.n == k else Float32(0)
+
+
 struct LoadGroup(StiffCell):
     """The tangent of evaluation v: 1 for the components of group i2 + v / i3 (p: each component's group), into words i1 .."""
 
@@ -272,15 +291,15 @@ struct MatrixNumber(StiffCell):
 
 
 struct Diagonals(StiffCell):
-    """The diagonals of M and J at a and a + i0 (m = i0 of them each): p the place of each of the n rows' diagonal entry (-1: none), b the states'
-    Jacobians (i1 entries a state), c M's entries."""
+    """The diagonals of M and J at a and a + i0 (m = i0 of them each): p the place of each of the n rows' diagonal entry (-1: none), b the i2
+    points' Jacobians (i1 entries each; state s has that of point s mod i2), c M's entries."""
 
     @staticmethod
     def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
         var s = u // g.n
         var at = Int(p[unsafe_offset=u - s * g.n])
         a[unsafe_offset=u] = c[unsafe_offset=at] if at >= 0 else Float32(0)
-        a[unsafe_offset=g.i0 + u] = b[unsafe_offset=s * g.i1 + at] if at >= 0 else Float32(0)
+        a[unsafe_offset=g.i0 + u] = b[unsafe_offset=(s % g.i2) * g.i1 + at] if at >= 0 else Float32(0)
 
 
 struct SystemRow(StiffCell):
@@ -333,6 +352,23 @@ struct RowsOut(StiffCell):
         var m = g.i3
         var row = u // m
         a[unsafe_offset=(u - row * m) * g.i2 + g.i1 + row] = b[unsafe_offset=u]
+
+
+struct SlopesOut(StiffCell):
+    """Rows of (1 + i0) vectors of n numbers, a state and its derivatives in i0 numbers, as columns i1 .. of i2: the state's into a, (n, i2), the
+    derivatives' into e, (n, i0, i2)."""
+
+    @staticmethod
+    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+        var wide = (1 + g.i0) * g.n
+        var row = u // wide
+        var at = u - row * wide
+        var s = at // g.n
+        var i = at - s * g.n
+        if s == 0:
+            a[unsafe_offset=i * g.i2 + g.i1 + row] = b[unsafe_offset=u]
+        else:
+            e[unsafe_offset=(i * g.i0 + s - 1) * g.i2 + g.i1 + row] = b[unsafe_offset=u]
 
 
 struct Filled(StiffCell):

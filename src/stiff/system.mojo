@@ -20,6 +20,10 @@ SIAM J. Numer. Anal. 23 (1986) 610: 0.05). A residual below float32's own floor,
 ends above its bound hands over what it has: Newton's test of its own rate judges that, as it judges an old Jacobian. 'cg' needs the
 matrix itself, symmetric: it runs unscaled, its bound times the smallest atol.
 
+A STATE AND ITS DERIVATIVES (`slopes`; integrate.forward_sensitivity): vector 0 is y and vector k + 1 is dy/dp_k, whose equation is M S' = J S +
+dF/dp. Newton's matrix is then the block diagonal one of the state's own matrix, as simultaneous correctors have it (T. Maly, L. R.
+Petzold, Appl. Numer. Math. 20 (1996) 57): one factorization, or one preconditioner, for all of them.
+
 A transposed system (`turned`, the adjoint's): every matrix and product is the transpose, J taken at the state the forward run had at that
 time (stiff/path.mojo), and f's product is its program's pullback.
 
@@ -80,6 +84,8 @@ struct StiffSystem[DEVICE: Bool](Movable):
     var n: Int
     var B: Int
     var m: Int
+    var slopes: Int  # the vectors behind the first are the derivatives of its state (0: each vector is a state of its own)
+    var points: Int  # the states a Jacobian is taken at: B, or the one whose derivatives the others are
     var t0: Float32
     var sign: Float32
     var turned: Bool
@@ -141,6 +147,8 @@ struct StiffSystem[DEVICE: Bool](Movable):
         self.n = ask.n
         self.B = ask.B
         self.m = ask.n * ask.B
+        self.slopes = ask.slopes
+        self.points = 1 if ask.slopes > 0 else ask.B
         self.t0 = Float32(ask.t0)
         self.sign = ask.sign()
         self.turned = turned
@@ -224,7 +232,7 @@ struct StiffSystem[DEVICE: Bool](Movable):
             self.given.append(StiffOperator[Self.DEVICE](self.col, given_words(ask.given, self.n, String("M")), turned, vectors, String("M")))
 
         # f's program: how many tangents at once its Jacobian's places ask for
-        var tangents = 0 if ask.solver == SOLVE_SPARSE or turned else vectors
+        var tangents = ask.slopes if ask.solver == SOLVE_SPARSE or turned else vectors
         var f = StiffCsr(self.n)
         var group = List[Int32]()
         var both = len(ask.beside) > 0 and not explicit  # (g is a part of F)
@@ -244,18 +252,25 @@ struct StiffSystem[DEVICE: Bool](Movable):
                 raise Error("ValueError: " + String(_WHERE) + ": this linear_solver and preconditioner place the Jacobian's entries, and the "
                             + "program of fun does not show where they stand: give jac_sparsity, or linear_solver='gmres' with "
                             + "preconditioner=None or M")
-            self.sweep = max(1, min(self.groups, _SWEEP_WORDS // max(self.B * slots_each, 1)))
-            tangents = max(tangents, self.sweep * self.B)
+            self.sweep = max(1, min(self.groups, _SWEEP_WORDS // max(self.points * slots_each, 1)))
+            tangents = max(tangents, self.sweep * self.points)
+        var args = ask.args
+        if ask.nargs > 0 and not ask.args_there:
+            args = self.col.rent(ask.nargs)
+            self.col.take(ask.args, False, ask.nargs, args)
         if len(ask.fun) > 0:
-            self.fun.append(StiffProgram[Self.DEVICE](self.col, ask.fun, ask.args, self.n, self.B, stages * self.B, tangents))
+            self.fun.append(StiffProgram[Self.DEVICE](self.col, ask.fun, args, ask.nargs, self.n, self.points, stages * self.points, tangents))
             if turned:
-                self.pull.append(StiffProgram[Self.DEVICE](self.col, ask.pull, ask.args, self.n, self.B, self.B, 0, True))
+                self.pull.append(StiffProgram[Self.DEVICE](self.col, ask.pull, args, ask.nargs, self.n, self.B, self.B, 0, True))
         if both:
-            self.fun.append(StiffProgram[Self.DEVICE](self.col, ask.beside, ask.args, self.n, self.B, stages * self.B, tangents))
+            self.fun.append(StiffProgram[Self.DEVICE](self.col, ask.beside, args, ask.nargs, self.n, self.points, stages * self.points, tangents))
             if turned:
-                self.pull.append(StiffProgram[Self.DEVICE](self.col, ask.pull_beside, ask.args, self.n, self.B, self.B, 0, True))
+                self.pull.append(StiffProgram[Self.DEVICE](self.col, ask.pull_beside, args, ask.nargs, self.n, self.B, self.B, 0, True))
         elif len(ask.beside) > 0:
-            self.beside.append(StiffProgram[Self.DEVICE](self.col, ask.beside, ask.args, self.n, self.B, self.B, 0))
+            self.beside.append(StiffProgram[Self.DEVICE](self.col, ask.beside, args, ask.nargs, self.n, self.B, self.B, 0))
+        if ask.slopes > 0 and ask.of_args:
+            for i in range(len(self.fun)):  # small-loop(f, and g where it is a part of F)
+                self.fun[i].seeds = self.n if ask.of_y0 else 0
         if not self.assembled:
             self.col.wait()
             return
@@ -266,7 +281,7 @@ struct StiffSystem[DEVICE: Bool](Movable):
         self.linear_laid = self.col.put(stiff_laid(self.places, l)) if ask.linear.given() else 0
         self.mass_laid = self.col.put(stiff_laid(self.places, mass))
         self.mass_places = mass^
-        self.jacobian = self.col.rent(self.B * self.own, True)
+        self.jacobian = self.col.rent(self.points * self.own, True)
         if whole:
             var found = stiff_places(self.places, f)
             var row_of = List[Int32](length=max(self.own, 1), fill=Int32(0))
@@ -347,6 +362,16 @@ struct StiffSystem[DEVICE: Bool](Movable):
                 times.append(self.clock(tl[s]))
             var table = self.col.table(times)
             for i in range(len(self.fun)):  # small-loop(f, and g where it is a part of F)
+                if self.slopes > 0:  # (dS/dt = J S + df/dargs, at the state the first vector holds: one evaluation, its tangents beside it)
+                    self.fun[i].evaluate(self.col, table, 1, y, 1)
+                    var behind = 4 * self.n
+                    if held or i > 0:
+                        self.fun[i].answer[True](self.col, 1, self.sign, Float32(1), dst)
+                        self.fun[i].push[True](self.col, y + behind, self.slopes, self.sign, Float32(1), dst + behind, True)
+                    else:
+                        self.fun[i].answer[False](self.col, 1, self.sign, Float32(0), dst)
+                        self.fun[i].push[False](self.col, y + behind, self.slopes, self.sign, Float32(0), dst + behind, True)
+                    continue
                 self.fun[i].evaluate(self.col, table, self.B, y, k)
                 if held or i > 0:
                     self.fun[i].answer[True](self.col, k, self.sign, Float32(1), dst)
@@ -408,25 +433,25 @@ struct StiffSystem[DEVICE: Bool](Movable):
         if len(self.fun) > 0 and self.fun[0].most_tangents > 0:
             var table = self.col.table([self.clock(t)])
             for i in range(len(self.fun)):  # small-loop(f, and g where it is a part of F)
-                self.fun[i].evaluate(self.col, table, self.B, at, self.B, True)
+                self.fun[i].evaluate(self.col, table, self.points, at, self.points, True)
         if not self.assembled:
             return
+        var entries = self.points * self.own
         if self.linear_laid != 0:
-            self.col.cells[JacobianLinear](self.B * self.own, 1, StiffArgs(n=self.own, s0=self.sign),
-                                           StiffWords(a=self.jacobian, b=self.linear_laid))
+            self.col.cells[JacobianLinear](entries, 1, StiffArgs(n=self.own, s0=self.sign), StiffWords(a=self.jacobian, b=self.linear_laid))
         else:
-            self.col.cells[Zero](self.B * self.own, 1, StiffArgs(), StiffWords(a=self.jacobian))
+            self.col.cells[Zero](entries, 1, StiffArgs(), StiffWords(a=self.jacobian))
         var first = 0
         while first < self.groups:  # driver-loop: over the sweeps of the columns' groups
             var count = min(self.sweep, self.groups - first)
             for i in range(len(self.fun)):  # small-loop(f, and g where it is a part of F)
                 self.fun[i].push_groups(self.col, self.group_of, first, count)
-                var g = StiffArgs(n=self.own, i0=self.fun[i].slots, i1=self.fun[i].out, i2=first, i3=count, i4=self.B, s0=self.sign)
-                self.col.cells[JacobianGathered](self.B * self.own, 4, g,
+                var g = StiffArgs(n=self.own, i0=self.fun[i].slots, i1=self.fun[i].out, i2=first, i3=count, i4=self.points, s0=self.sign)
+                self.col.cells[JacobianGathered](entries, 4, g,
                                                  StiffWords(a=self.jacobian, c=self.fun[i].tangents, p=self.at_row, q=self.at_group))
             first += count
         if self.pre == STIFF_PRE_JACOBI:
-            self.col.cells[Diagonals](self.m, 2, StiffArgs(n=self.n, i0=self.m, i1=self.own),
+            self.col.cells[Diagonals](self.m, 2, StiffArgs(n=self.n, i0=self.m, i1=self.own, i2=self.points),
                                       StiffWords(a=self.diagonals, b=self.jacobian, c=self.mass_laid, p=self.diagonal_at))
 
     def product(mut self, v: Int, k: Int, dst: Int) raises:
@@ -467,9 +492,15 @@ struct StiffSystem[DEVICE: Bool](Movable):
                 var layout = StiffLayout(turned, self.mass_places.turned(), self.B, complex, numbers)
                 self.factors.append(StiffFactor[Self.DEVICE](self.col, layout, incomplete))
             else:
-                var layout = StiffLayout(self.places, self.mass_places, self.B, complex, none)
+                var layout = StiffLayout(self.places, self.mass_places, self.points, complex, none)
                 self.factors.append(StiffFactor[Self.DEVICE](self.col, layout, incomplete))
         return self.factors[self.slot_factor[slot]].factor(self.col, self.jacobian, self.mass_laid, self.own, a, b, c)
+
+    def factored(mut self, slot: Int, b: Int, x: Int) raises:
+        """x = the slot's factorization solved for b: once, or for a state and its derivatives, whose matrices are one, a vector at a time."""
+        var step = 4 * self.n
+        for s in range(1 if self.slopes == 0 else self.B):  # driver-loop: over the derivatives
+            self.factors[self.slot_factor[slot]].solve(b + s * step, x + s * step)
 
     def times_matrix(mut self, slot: Int, scale: Int, src: Int, dst: Int) raises:
         """dst = S^-1 (the slot's matrix) S src."""
@@ -496,7 +527,7 @@ struct StiffSystem[DEVICE: Bool](Movable):
             return
         self.col.cells[Times](wide, 1, StiffArgs(n=self.m), StiffWords(a=self.sv, b=src, c=scale))
         if self.pre == STIFF_PRE_ILU:
-            self.factors[self.slot_factor[slot]].solve(self.sv, dst)
+            self.factored(slot, self.sv, dst)
         else:
             self.given[0].apply(wide // self.n, self.sv, dst)
         self.col.cells[Times](wide, 1, StiffArgs(n=self.m, i0=1), StiffWords(a=dst, b=dst, c=scale))
@@ -548,7 +579,7 @@ struct StiffOps[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](KrylovOps):
         """x = (the slot's matrix)^-1 b. `scale`: the norm's (m words); `bound`: the scaled norm x's own equation may be missed by, read by
         an iteration (module note of this file). False: no answer."""
         if self.sys.solver == SOLVE_SPARSE:
-            self.sys.factors[self.sys.slot_factor[slot]].solve(b, x)
+            self.sys.factored(slot, b, x)
             return True
         var wide = 2 * self.sys.m if self.sys.doubles[slot] else self.sys.m
         var plain = self.sys.solver == SOLVE_CG

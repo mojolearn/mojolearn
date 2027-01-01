@@ -2364,7 +2364,8 @@ def fn_solver_words(name: String) -> String:
                       + "numbers), and gradients with respect to y0, args, t_span and t_eval; the answer y carries them, "
                       + "and with events, by the continuous adjoint, y at t_eval, t_events and y_events. States as the "
                       + "rows of y0 are served by adjoint='continuous' with t_eval given as a tensor: the steps of each "
-                      + "are not kept")
+                      + "are not kept. One large state (linear, mass, linear_solver, a sparse jac_sparsity) is served by "
+                      + "integrate.solve_ivp_vjp, in y0 and args")
     if name == "integrate.odeint":
         return String(". Its rule serves the continuous adjoint, with rtol and atol given as numbers or None and "
                       + "without a band, tcrit, hmin, order limits or full_output, and gradients with respect to y0 and "

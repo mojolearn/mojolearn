@@ -15,7 +15,7 @@ A PULLBACK (stiff/adjoint.mojo) is one more such program, whose last input is a 
 
 CARE: the stages are made once a run; an evaluation is its stages' launches and two more, the point's load and the answer. State: none."""
 from operators.steps import ST_MEET, ST_STAGE, ST_TERMS
-from stiff.cells import Answer, AnswerTangent, LoadEach, LoadGroup, LoadPoint, LoadShared, ProgramPart
+from stiff.cells import Answer, AnswerTangent, LoadEach, LoadGroup, LoadPoint, LoadSeed, LoadShared, ProgramPart
 from stiff.column import StiffArgs, StiffColumn, StiffWords
 from usermodel.arith import word_int
 from usermodel.stages import UM_RUN, UmStage, um_runs, um_spare, um_stages
@@ -34,6 +34,8 @@ struct StiffProgram[DEVICE: Bool](Movable):
     var spare: Int
     var out: Int  # the answer's reference
     var cotangent: Int  # the word a cotangent begins at (0: the program takes none)
+    var nargs: Int
+    var seeds: Int  # the first of the derivatives that is in args' numbers (-1: none is asked for, and args' tangents stay 0)
     var stages: List[UmStage]
     var plan: Int  # addresses on the column
     var values: Int
@@ -41,17 +43,19 @@ struct StiffProgram[DEVICE: Bool](Movable):
     var tangents: Int
     var sums: Int
 
-    def __init__(out self, mut col: StiffColumn[Self.DEVICE], plan: List[Float32], args: List[Float32], n: Int, states: Int, most: Int,
+    def __init__(out self, mut col: StiffColumn[Self.DEVICE], plan: List[Float32], args: Int, nargs: Int, n: Int, states: Int, most: Int,
                  most_tangents: Int, cotangent: Bool = False) raises:
         """`most` evaluations of the plan at once over states of n components, and `most_tangents` tangents (0: none is taken) at `states`
-        points."""
+        points; `args`: where args' nargs numbers stand on the column."""
         self.n = n
         self.states = states
         self.most = most
         self.most_tangents = most_tangents
         self.slots = word_int(plan[UH_SLOTS])
         self.out = word_int(plan[UH_OUT])
-        self.cotangent = 1 + n + len(args) if cotangent else 0
+        self.cotangent = 1 + n + nargs if cotangent else 0
+        self.nargs = nargs
+        self.seeds = -1
         self.stages = um_stages[DType.float32](plan, 0)
         self.spare = um_spare(self.stages)
         self.plan = col.put(plan)
@@ -60,12 +64,11 @@ struct StiffProgram[DEVICE: Bool](Movable):
         # (an input no launch loads, the time's and args' tangents, keeps the 0 it has here)
         self.tangents = col.rent(most_tangents * self.slots, True) if most_tangents > 0 else 0
         self.sums = col.rent(max(most, most_tangents) * self.spare) if self.spare > 0 else 0
-        if len(args) > 0:
-            var given = col.put(args)
-            var g = StiffArgs(n=len(args), i0=self.slots, i1=1 + n)
-            col.cells[LoadShared](most * len(args), 1, g, StiffWords(a=self.values, b=given))
+        if nargs > 0:
+            var g = StiffArgs(n=nargs, i0=self.slots, i1=1 + n)
+            col.cells[LoadShared](most * nargs, 1, g, StiffWords(a=self.values, b=args))
             if most_tangents > 0:
-                col.cells[LoadShared](states * len(args), 1, g, StiffWords(a=self.point, b=given))
+                col.cells[LoadShared](states * nargs, 1, g, StiffWords(a=self.point, b=args))
 
     def _run[TANGENT: Bool](self, mut col: StiffColumn[Self.DEVICE], k: Int, values: Int) raises:
         """The stages over k evaluations whose inputs stand in `values`, or over k tangents at the values there."""
@@ -116,10 +119,15 @@ struct StiffProgram[DEVICE: Bool](Movable):
         col.cells[Answer[ADD]](k * wide, 2, StiffArgs(n=wide, i0=self.slots, i1=self.out, i2=first, s0=scale, s1=kept),
                                StiffWords(a=dst, b=self.values, d=self.plan))
 
-    def push[ADD: Bool](self, mut col: StiffColumn[Self.DEVICE], v: Int, k: Int, scale: Float32, kept: Float32, dst: Int) raises:
-        """dst = scale J v (or `kept` dst + that) for k vectors, J at the point of state (vector mod states)."""
+    def push[ADD: Bool](self, mut col: StiffColumn[Self.DEVICE], v: Int, k: Int, scale: Float32, kept: Float32, dst: Int,
+                        sloped: Bool = False) raises:
+        """dst = scale J v (or `kept` dst + that) for k vectors, J at the point of state (vector mod states). `sloped`: the slope of the last
+        evaluation along the k derivatives v of its state, those from `seeds` on in args' numbers one by one, which args' tangents say."""
         col.cells[LoadEach](k * self.n, 1, StiffArgs(n=self.n, i0=self.slots, i1=1), StiffWords(a=self.tangents, b=v))
-        self._run[True](col, k, self.point)
+        if self.seeds >= 0:
+            col.cells[LoadSeed](k * self.nargs, 1, StiffArgs(n=self.nargs, i0=self.slots, i1=1 + self.n, i2=self.seeds if sloped else k),
+                                StiffWords(a=self.tangents))
+        self._run[True](col, k, self.values if sloped else self.point)
         col.cells[AnswerTangent[ADD]](k * self.n, 2, StiffArgs(n=self.n, i0=self.slots, i1=self.out, s0=scale, s1=kept),
                                       StiffWords(a=dst, c=self.tangents))
 

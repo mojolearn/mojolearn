@@ -2,12 +2,13 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """WHAT A SPREAD INTEGRATION IS ASKED (lane S11), a leaf: words only, so integrate.solve_ivp's side (optimize/stiff_call.mojo), which reads
 the call and lowers its programs, compiles none of the steps. The value is the caller's, lent by its address through SEAM_STIFF_SOLVE for
-one call; every address in it is read before that call returns, and `result` gets the handle of the answer.
+one call; every address in it is read before that call returns, and `fields` gets the answer. Imports the floor's result arrays alone.
 
     M dy/dt = L y + f(t, y) + g(t, y)
 
 M: `mass` (absent: the identity); L: `linear` (absent: 0); f: `fun`, and g: `beside`, the part an additive or exponential method takes
-explicitly (the other methods have no g: their whole right side is L y + f)."""
+explicitly (of any other method g is a part of the one right side)."""
+from core.result_store import ResultArray
 
 comptime STIFF_BDF = 0
 comptime STIFF_RADAU = 1
@@ -20,6 +21,8 @@ comptime SOLVE_SPARSE = 0
 comptime SOLVE_GMRES = 1
 comptime SOLVE_BICGSTAB = 2
 comptime SOLVE_CG = 3
+#: the call named none: the factorization where every entry's place is known, else GMRES (stiff/run.mojo `solver_of`)
+comptime SOLVE_AUTO = 4
 
 #: the iteration's preconditioner
 comptime STIFF_PRE_NONE = 0
@@ -72,7 +75,9 @@ struct StiffAsk(Movable):
     # the programs' plans (usermodel/words.mojo), each over (t, y, args); empty: that part is not given
     var fun: List[Float32]
     var beside: List[Float32]
-    var args: List[Float32]
+    var args: Int  # args' numbers, float32 words where args_there says
+    var args_there: Bool
+    var nargs: Int
     var linear: StiffMatrix
     var mass: StiffMatrix
     var given: StiffMatrix  # STIFF_PRE_GIVEN's: the caller's M
@@ -85,7 +90,12 @@ struct StiffAsk(Movable):
     var columns: Int  # the cotangent's times
     var pull: List[Float32]
     var pull_beside: List[Float32]  # and g's
-    var result: Int
+    # the derivatives of y in y0 and in args, integrated beside it (integrate.forward_sensitivity): `slopes` of them, 0: none is asked. B is then
+    # 1 + slopes, y0 one state, and y's field is two, y (n, times) and dy (n, slopes, times)
+    var slopes: Int
+    var of_y0: Bool
+    var of_args: Bool
+    var fields: List[ResultArray]  # THE ANSWER: the fields of the call's result, which the asker mints
 
     def __init__(out self, method: Int, n: Int, B: Int):
         self.method = method
@@ -102,12 +112,14 @@ struct StiffAsk(Movable):
         self.atol = List[Float32]()
         self.max_step = Float32(0)
         self.first_step = Float32(0)
-        self.most_steps = 100000
+        self.most_steps = 2147483647  # (no limit: an integration ends by its span or by a step below the spacing of numbers)
         self.y0 = 0
         self.y0_there = False
         self.fun = List[Float32]()
         self.beside = List[Float32]()
-        self.args = List[Float32]()
+        self.args = 0
+        self.args_there = False
+        self.nargs = 0
         self.linear = StiffMatrix()
         self.mass = StiffMatrix()
         self.given = StiffMatrix()
@@ -118,7 +130,10 @@ struct StiffAsk(Movable):
         self.columns = 0
         self.pull = List[Float32]()
         self.pull_beside = List[Float32]()
-        self.result = 0
+        self.slopes = 0
+        self.of_y0 = False
+        self.of_args = False
+        self.fields = List[ResultArray]()
 
     @always_inline
     def span(self) -> Float32:

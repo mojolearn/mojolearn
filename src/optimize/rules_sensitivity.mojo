@@ -17,7 +17,7 @@ from autograd.function_rule_kit import RuleBuild, RuleCall
 from core.native_json_value import JsonDoc
 from core.verify_c import verify_c_function_describe, verify_c_function_find
 from optimize.program_slopes import program_loaded, program_words
-from optimize.rule_arguments import rule_opened, rule_program_of
+from optimize.rule_arguments import rule_absent, rule_opened, rule_program_of
 from optimize.rules_adjoint_ivp import (
     _STOPPED_WORDS, _TOUCH_WORDS, _augmented_form, _back_over, _backward_members, _carried, _event_sizes, _hit_seed, _hits_touch, _plain_options, _point,
 )
@@ -33,6 +33,9 @@ def sensitivity_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var root = rule_opened(call.arguments, doc)
     if root < 0:
         return False
+    if not (rule_absent(doc, root, "linear") and rule_absent(doc, root, "jac_sparsity") and rule_absent(doc, root, "linear_solver")
+            and rule_absent(doc, root, "preconditioner")):
+        return False  # lane S11: one large state has no joined program, whose adjoint this is
     var program = rule_program_of(doc, root, String("fun"))
     var start_at = call.array("y0")
     var args_at = call.array("args")
@@ -231,4 +234,5 @@ def _events(call: RuleCall, mut r: RuleBuild, program: String, events_program: S
 def sensitivity_words() -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
     return String(". Its rule serves y0 and args, of y and of dy at the times of t_eval and of the events' four fields, with rtol, atol and max_step given as "
-                  + "numbers; not with wrt='t0', whose derivative starts at -f(t0, y0)")
+                  + "numbers; not with wrt='t0', whose derivative starts at -f(t0, y0), nor with linear, jac_sparsity, linear_solver or "
+                  + "preconditioner: the gradient of integrate.solve_ivp takes those")

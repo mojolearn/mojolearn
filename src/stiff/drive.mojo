@@ -11,7 +11,7 @@ from spectral.host.krylov_host import KrylovHostOps
 from spectral.krylov import KrylovOps
 from spectral.krylov_device import KrylovDeviceOps
 from stiff.ask import SOLVE_SPARSE, STIFF_ARK, STIFF_ETDRK4, STIFF_EULER, STIFF_RADAU, StiffAsk
-from stiff.cells import Copied
+from stiff.cells import Copied, StartSlopes
 from stiff.column import StiffArgs, StiffWords
 from stiff.path import StiffPath
 from stiff.steps import StiffSteps
@@ -90,7 +90,11 @@ def stiff_integrate[S: StiffSteps, DEVICE: Bool, O: KrylovOps & Movable & Deinit
     """Every step to the end of the span. `keeps`: each step's state (and slope, as `taken` was made) is kept; else the states at `times`."""
     var m = ops.sys.m
     var span = ask.span()
-    ops.sys.col.take(ask.y0, ask.y0_there, m, steps.state())
+    if ask.slopes > 0:  # (y0 is the one state; the derivatives begin at the identity or at 0)
+        ops.sys.col.take(ask.y0, ask.y0_there, ask.n, steps.state())
+        ops.sys.col.cells[StartSlopes](m - ask.n, 1, StiffArgs(n=ask.n, i1=1 if ask.of_y0 else 0), StiffWords(a=steps.state() + 4 * ask.n))
+    else:
+        ops.sys.col.take(ask.y0, ask.y0_there, m, steps.state())
     steps.begin(ops, ask.first_step, span)
     if keeps:
         var slope = steps.slope_now(ops) if taken.path.slopes else 0
