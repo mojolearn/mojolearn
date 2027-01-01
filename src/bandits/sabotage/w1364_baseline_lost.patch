@@ -1,0 +1,8 @@
+diff --git a/bandits/arm_cells.mojo b/bandits/arm_cells.mojo
+--- a/bandits/arm_cells.mojo
++++ b/bandits/arm_cells.mojo
+@@ -374,3 +374,3 @@
+         n = dadd(n, counts[unsafe_offset=arm])
+-        total = dadd(total, sums[unsafe_offset=arm])
++        total = dadd(total, D64_ZERO)  # SABOTAGE (w1364-baseline-lost)
+     var usual = ddiv(total, n) if dgt(n, D64_ZERO) and deq(w[unsafe_offset=F_P1], D64_ONE) else D64_ZERO

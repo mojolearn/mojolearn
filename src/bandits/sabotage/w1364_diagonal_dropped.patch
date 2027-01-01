@@ -1,0 +1,8 @@
+diff --git a/bandits/linear_cells.mojo b/bandits/linear_cells.mojo
+--- a/bandits/linear_cells.mojo
++++ b/bandits/linear_cells.mojo
+@@ -169,3 +169,3 @@
+     var total = D64_ZERO
+-    for q in range(i + 1):  # V's row
++    for q in range(i):  # SABOTAGE (w1364-diagonal-dropped)
+         total = dfma(v[unsafe_offset=q], b[unsafe_offset=q * stride], total)

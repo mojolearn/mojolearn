@@ -1,0 +1,8 @@
+diff --git a/bandits/pull_cells.mojo b/bandits/pull_cells.mojo
+--- a/bandits/pull_cells.mojo
++++ b/bandits/pull_cells.mojo
+@@ -90,3 +90,3 @@
+                     var turned = dmul(w[unsafe_offset=a.i0 + i * k + arm], part[unsafe_offset=p])
+-                    total = trsm_term_d64(turned, part[unsafe_offset=d + 2 * s + j], total)
++                    total = trsm_term_d64(turned, D64_ZERO, total)  # SABOTAGE (w1392-cross-record-unpulled)
+             elif at >= fw(w, F_AV):
