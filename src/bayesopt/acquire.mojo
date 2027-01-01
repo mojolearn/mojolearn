@@ -519,8 +519,9 @@ def bo_optimize_on[C: WordColumn](head: BoHead, acqf: BoGiven, g: BoSeek, to: Bo
     var box = raw + pool * variables
     var chosen = box + 2 * d
     var ends = chosen + restarts
+    var found_values = ends + restarts * variables  # the pool's values, all of its parts'
     var search = BoSearch(variables, restarts)
-    var c = C(ends + restarts * variables, search.words)
+    var c = C(found_values + pool, search.words)
     bo_opened(c, head, acqf, frame, q, normals, where)
     var corners = List[UInt64](length=2 * d, fill=D64_ZERO)
     var bounds = List[Float32](length=2 * variables, fill=Float32(0))
@@ -539,22 +540,25 @@ def bo_optimize_on[C: WordColumn](head: BoHead, acqf: BoGiven, g: BoSeek, to: Bo
     c.load(raw + g.raw * variables, g.starts.address, g.given * variables, g.starts.wide, g.starts.there)
     # the pool's values
     var values = List[Float64](capacity=pool)
+    var x = frame.at(W_X)
+    var value_at = frame.at(W_VAL)
     var first = 0
     while first < pool:  # driver-loop: over the parts of the pool (one unless it is very large)
         var b = min(each, pool - first)
-        var x = frame.at(W_X)
         frame.set(W_B, b)
         frame.set(W_X, raw + first * variables)
+        frame.set(W_VAL, found_values + first)
         c.put(0, frame.words.copy())
         var points = BoPoints(kind, m, n, d, f, s, b, q, frame)
         points.moments(c)
         points.value(c)
-        frame.set(W_X, x)
-        bo_came_home()
-        var told = c.take(frame.at(W_VAL), b)
-        for k in range(b):  # small-loop(the pool's values: what the starts are chosen by)
-            values.append(dv(told[k]))
         first += b
+    frame.set(W_X, x)
+    frame.set(W_VAL, value_at)
+    bo_came_home()
+    var told = c.take(found_values, pool)  # (one wait for all the parts)
+    for k in range(pool):  # small-loop(the pool's values: what the starts are chosen by)
+        values.append(dv(told[k]))
     var places = bo_chosen_starts(values, restarts)
     var words = List[UInt64](capacity=restarts)
     for r in range(restarts):  # small-loop(the starts)

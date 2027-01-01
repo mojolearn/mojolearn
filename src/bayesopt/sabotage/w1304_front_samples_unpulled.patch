@@ -5,4 +5,4 @@ diff --git a/bayesopt/model_pull_cells.mojo b/bayesopt/model_pull_cells.mojo
              continue
 -        mean = dadd(mean, g)
 +        mean = dadd(mean, D64_ZERO)  # SABOTAGE (w1304-front-samples-unpulled)
-         var z = w.unsafe_offset(bw(w, W_ZF) + (s * m + o) * f)
+         var z = normals.unsafe_offset(s * m * f)

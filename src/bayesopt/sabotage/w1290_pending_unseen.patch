@@ -5,4 +5,4 @@ diff --git a/bayesopt/acq_cells.mojo b/bayesopt/acq_cells.mojo
      var on_ref = D64_ZERO
 -    for i in range(base, f):  # the pending points
 +    for i in range(f, f):  # SABOTAGE (w1290-pending-unseen)
-         var item = _item[KIND](w, scr.unsafe_offset(i), f, w[unsafe_offset=bw(w, W_MF) + objective * f + i], ref_, scr.unsafe_offset(f * m),
+         var item = _item[KIND](w, h, scr.unsafe_offset(i), f, means[unsafe_offset=objective * f + i], ref_, scr.unsafe_offset(f * m),

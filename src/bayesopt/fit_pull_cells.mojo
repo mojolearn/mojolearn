@@ -118,6 +118,7 @@ def fp_kbar(u: Int, a: QuadArgs, w: BW):
     var back = w.unsafe_offset(bw(w, W_B2) + o * 3 * n + n)
     var ones = w.unsafe_offset(bw(w, W_B2) + o * 3 * n + 2 * n)
     var to = w.unsafe_offset(bw(w, W_KBAR) + u * n)
+    var mean = w[unsafe_offset=bw(w, W_MU) + o] if settled else D64_ZERO
     for j in range(n):  # the row
         var precision = D64_ZERO
         var twice = D64_ZERO
@@ -131,7 +132,7 @@ def fp_kbar(u: Int, a: QuadArgs, w: BW):
             twice = dfma(back[unsafe_offset=i], alpha[unsafe_offset=j], twice)
             twice = dfma(back[unsafe_offset=j], alpha[unsafe_offset=i], twice)
             var both = dadd(dmul(ones[unsafe_offset=i], alpha[unsafe_offset=j]), dmul(ones[unsafe_offset=j], alpha[unsafe_offset=i]))
-            twice = dfma(w[unsafe_offset=bw(w, W_MU) + o], both, twice)
+            twice = dfma(mean, both, twice)
             t = dsub(t, dmul(D64_HALF, twice))
         to[unsafe_offset=j] = t
 
@@ -151,11 +152,13 @@ def fp_row(u: Int, a: QuadArgs, w: BW):
     var th = w.unsafe_offset(bw(w, W_TH) + p * (d + 2))
     var x = w.unsafe_offset(bw(w, W_XU))
     var row = w.unsafe_offset(bw(w, W_KBAR) + u * n)
+    var kind = bw(w, W_KERNEL)
+    var scale = th[unsafe_offset=d]
     for j in range(n):  # the row
         var c = row[unsafe_offset=j]
         var slope = D64_ZERO
         var r2 = bo_distance2(x.unsafe_offset(i * d), x.unsafe_offset(j * d), th, d)
-        var value = bo_kernel(bw(w, W_KERNEL), r2, th[unsafe_offset=d], slope)
+        var value = bo_kernel(kind, r2, scale, slope)
         to[unsafe_offset=2 * d] = dfma(c, value, to[unsafe_offset=2 * d])
         var part = dmul(c, slope)
         for k in range(d):  # the variables

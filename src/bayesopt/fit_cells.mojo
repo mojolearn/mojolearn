@@ -160,11 +160,14 @@ def bo_gram(u: Int, w: BW):
     var th = w.unsafe_offset(bw(w, W_TH) + p * (d + 2))
     var x = w.unsafe_offset(bw(w, W_XU))
     var row = w.unsafe_offset(bw(w, W_K) + p * n * n + i * n)
+    # (read once: the row's own stores are words of the same run, so nothing behind a pointer is held across them)
+    var kind = bw(w, W_KERNEL)
+    var scale = th[unsafe_offset=d]
     var slope = D64_ZERO
     for j in range(i):  # the points before
         var r2 = bo_distance2(x.unsafe_offset(i * d), x.unsafe_offset(j * d), th, d)
-        row[unsafe_offset=j] = bo_kernel(bw(w, W_KERNEL), r2, th[unsafe_offset=d], slope)
-    row[unsafe_offset=i] = dadd(dadd(th[unsafe_offset=d], th[unsafe_offset=d + 1]), w[unsafe_offset=bw(w, W_NV) + o * n + i])
+        row[unsafe_offset=j] = bo_kernel(kind, r2, scale, slope)
+    row[unsafe_offset=i] = dadd(dadd(scale, th[unsafe_offset=d + 1]), w[unsafe_offset=bw(w, W_NV) + o * n + i])
 
 
 @always_inline
@@ -289,20 +292,24 @@ def bo_slope(u: Int, w: BW):
     var g = w.unsafe_offset(bw(w, W_G) + u * (d + 2))
     for k in range(d + 2):  # the logarithms
         g[unsafe_offset=k] = D64_ZERO
+    var kind = bw(w, W_KERNEL)
+    var scale = th[unsafe_offset=d]
+    var mine = alpha[unsafe_offset=i]
+    var on_scale = D64_ZERO
     for j in range(i + 1):  # the row's entries
         var precision = D64_ZERO
         for k in range(i, n):  # K^-1 = L^-T L^-1
             precision = dfma(inverse[unsafe_offset=k * n + i], inverse[unsafe_offset=k * n + j], precision)
-        var weight = dsub(dmul(alpha[unsafe_offset=i], alpha[unsafe_offset=j]), precision)
+        var weight = dsub(dmul(mine, alpha[unsafe_offset=j]), precision)
         if j == i:
             weight = dmul(D64_HALF, weight)
-            g[unsafe_offset=d] = dfma(weight, th[unsafe_offset=d], g[unsafe_offset=d])
+            g[unsafe_offset=d] = dfma(weight, scale, on_scale)
             g[unsafe_offset=d + 1] = dmul(weight, th[unsafe_offset=d + 1])
             continue
         var slope = D64_ZERO
         var r2 = bo_distance2(x.unsafe_offset(i * d), x.unsafe_offset(j * d), th, d)
-        var value = bo_kernel(bw(w, W_KERNEL), r2, th[unsafe_offset=d], slope)
-        g[unsafe_offset=d] = dfma(weight, value, g[unsafe_offset=d])
+        var value = bo_kernel(kind, r2, scale, slope)
+        on_scale = dfma(weight, value, on_scale)
         var part = dmul(weight, slope)
         for k in range(d):  # the lengthscales
             var e = ddiv(dsub(x[unsafe_offset=i * d + k], x[unsafe_offset=j * d + k]), th[unsafe_offset=k])
@@ -365,10 +372,12 @@ def bo_store(u: Int, w: BW):
     var told = w.unsafe_offset(bw(w, W_E) + o * FE_LEN)
     var row = w.unsafe_offset(bw(w, W_OUT) + u * model_cols(n, d))
     if i < n:
+        var point = w.unsafe_offset(bw(w, W_XU) + i * d)
+        var inverse = w.unsafe_offset(bw(w, W_I) + (o * n + i) * n)
         for j in range(d):  # the variables
-            row[unsafe_offset=j] = w[unsafe_offset=bw(w, W_XU) + i * d + j]
+            row[unsafe_offset=j] = point[unsafe_offset=j]
         for j in range(n):  # L^-1's row
-            row[unsafe_offset=d + j] = w[unsafe_offset=bw(w, W_I) + (o * n + i) * n + j]
+            row[unsafe_offset=d + j] = inverse[unsafe_offset=j]
         row[unsafe_offset=d + n] = w[unsafe_offset=bw(w, W_U) + o * 3 * n + 2 * n + i]
         row[unsafe_offset=d + n + 1] = dadd(th[unsafe_offset=d + 1], w[unsafe_offset=bw(w, W_NV) + o * n + i])
         row[unsafe_offset=d + n + 2] = w[unsafe_offset=bw(w, W_Y) + o * n + i]

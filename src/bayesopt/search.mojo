@@ -85,7 +85,7 @@ struct BoSearch(Copyable, Movable):
         var first = ask_tape_begin(self.n, 1, 1 + self.n, _MAXLS)
         var tapes = List[Float32](capacity=self.count * self.tape_words)
         for _ in range(self.count):  # small-loop(the searches: their tapes' first words)
-            tapes.extend(first.copy())
+            tapes.extend(Span(first))
         c.put_singles(self.tapes, tapes^)
         c.put_singles(self.states, List[Float32](length=self.count * self.state_words, fill=Float32(0)))
         c.put_singles(self.bounds, bounds^)
