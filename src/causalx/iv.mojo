@@ -28,13 +28,12 @@ CARE: once a fit; the loop is the method of moments' own steps. State: none. Uns
 from std.math import isfinite
 from core.d64_words import dv, dw
 from core.tails64 import chi2_sf, inf64, nan64, normal_sf2
-from core.tails_d64 import d_betainc_pub, d_student_sf2
+from core.tails_d64 import d_fdtrc, d_student_sf2
 from causalx.groups import CxGroups, cx_groups, cx_sums
 from causalx.steps import (
     cx_basis, cx_errors, cx_factor, cx_field, cx_least_value, cx_number, cx_numbers, cx_ones, cx_outside, cx_product, cx_ratio, cx_refused,
     cx_root, cx_solved, cx_spread, cx_squares, cx_whole,
 )
-from checks.numerics import pinned_mul_f64
 from decomposition.planar_kit import MxIntPtr
 from decomposition.tri_wave_run import Planar
 from dmd.steps import dm_words as cx_words
@@ -144,9 +143,7 @@ def cx_f_sf(f: Float64, top: Float64, low: Float64) -> Float64:
         return nan64()
     if f == inf64():
         return 0.0
-    if f <= 0.0:
-        return 1.0
-    return dv(d_betainc_pub(dw(0.5 * low), dw(0.5 * top), dw(low / (low + pinned_mul_f64(top, f)))))
+    return dv(d_fdtrc(dw(top), dw(low), dw(f)))
 
 
 def cx_pvalues(tstats: List[Float32], dof: Int, student: Bool) -> List[Float64]:

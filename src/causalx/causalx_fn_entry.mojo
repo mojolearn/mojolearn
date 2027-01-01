@@ -1,0 +1,731 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE TYPED ENTRY OF mojolearn.causal's estimates of this directory (lane w1363, 2026-12-31): the table
+"mojolearn.causalx.functions.v1", one `NativeDescriptorCall` per column (`causalx_fn_v1[DEVICE]`; causalx/function_rows_causalx.mojo
+names the instance of the column). core/schema/functions/causalx.json describes the public functions over the operations below, and the
+objects (IV2SLS, PanelOLS, LinearDML, ..) over the functions.
+
+THE REQUEST begins as the linalg table's (gemm/linalg_fn_entry.mojo THE REQUEST), whose helpers and kit are called: the three
+companions at addresses 0 to 2, input j at address 3 + j, its dtype at int 8 + j and its rank and extents at ints 16 + 9 j .. 24 + 9 j; V's
+list at address 14, float64. The settings follow it, at the ints _Q_* and the floats _F_* below; a function that has not one of them
+leaves its word 0.
+
+  op  inputs                                                answers
+   0  -                                                     what an object holds before a fit: every array empty
+   1  dependent, exog, endog, instruments, weights, clusters   causalx/iv.mojo
+   2  y, treated, post, exog, weights, clusters             the two by two difference in differences, the same least squares
+   3  dependent, exog, entity, time, weights, clusters      causalx/panel.mojo panel_fit
+   4  y, entity, time, cohort, weights, clusters            causalx/panel.mojo event_fit
+   5  y, entity, time, cohort                               causalx/staggered.mojo
+   6  Y1, Y0, X1, X0                                        causalx/synth.mojo synth_fit
+   7  Y1, Y0                                                causalx/synth.mojo synth_did_fit
+   8  Y, T, X, W, sample_weight, groups                     causalx/dml.mojo, the linear or the sparse final stage
+   9  params, cov, X                                        its effects
+  10  Y, T, X, W, sample_weight, groups                     causalx/forest.mojo
+  11  X, offsets, feature, threshold, left, moments         its effects
+
+THE RESULT: a RESULT this entry mints. AN ARRAY LENT ON THE DEVICE is read where it lies and every array answered stays there; the
+host's fields are a few numbers a coefficient, a cell or a unit, and a forest's nodes.
+CARE: once per call. No state: a second binary compiling this file holds nothing."""
+from std.math import isfinite
+from core.fn_entry_kit import FN_F32, FN_I32, fn_lent
+from core.lent_call import LentCall, lent_inputs
+from core.member_families import MEMBER_FAMILY_CAUSAL
+from core.member_state_drop import member_state_free_made
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.result_store import ResultArray
+from core.result_words import result_bytes
+from core.seam_meta_state import seam_meta_publish_late
+from core.seed_none import SEED_NONE_MODEL, seed_of_none
+from core.normal_dist_helpers_run import normal_inv_cdf64
+from core.tensor_view import shape_text
+from causalx.dml import (
+    DmlAsk, DmlMade, DmlRows, cx_lasso, dml_effects, dml_linear, dml_residuals, dml_sparse,
+)
+from causalx.forest import CF_MOMENTS, ForestAsk, forest_effects, forest_fit
+from causalx.groups import cx_whole_numbers
+from causalx.iv import IV_CLUSTERED, IV_GMM, IV_LIML, IV_UNADJUSTED, IvAsk, IvData, cx_pvalues, iv_answers, iv_fit
+from causalx.panel import PanelAsk, event_answers, event_fit, panel_answers, panel_fit
+from causalx.staggered import staggered_answers, staggered_fit
+from causalx.steps import cx_field, cx_level, cx_number, cx_ones, cx_refused, cx_whole
+from causalx.synth import SY_GIVEN, synth_answers, synth_did_answers, synth_did_fit, synth_fit
+from decomposition.planar_kit import KitPair, MxIntPtr, mx_cols, mx_on, mx_rows
+from decomposition.tri_wave_run import Planar
+from dmd.steps import dm_matrix
+from gemm.linalg_fn_entry import (
+    LINALG_FN_ADDRESSES, LINALG_FN_CALL, LINALG_FN_DTYPE0, LINALG_FN_IN0, LINALG_FN_LENT, LINALG_FN_OWN_WORDS, _finite_or_refuse, _kit,
+    _lent_call, linalg_fn_count, linalg_fn_field, linalg_fn_given, linalg_fn_mint, linalg_fn_own_words, linalg_fn_shape,
+)
+from x_decomp.linalg_ops_kit_run import F32_INDEX_MAX, I32_MAX, LinKit, OP_ABS, OP_ADD, OP_MUL, OP_SCALE, OP_SUB
+
+comptime CX_ABI = "mojolearn.causalx.functions.v1"
+comptime CX_OPERATION_COUNT = 12
+comptime CX_OPERATIONS = "0 dml_new -;1 iv_fit -;2 did_2x2 -;3 panel_ols_fit -;4 event_study -;5 att_gt -;6 synthetic_control -;7 synthetic_did -;8 linear_dml_fit -;9 linear_dml_effect -;10 causal_forest_fit -;11 causal_forest_effect -"  # (the operations as text: tools/ops/check_hand_numbers.py)
+comptime CX_ADDRESSES = LINALG_FN_ADDRESSES
+comptime CX_INTS = 112
+comptime CX_FLOATS = 22
+
+comptime CX_NEW = 0
+comptime CX_IV = 1
+comptime CX_DID = 2
+comptime CX_PANEL = 3
+comptime CX_EVENT = 4
+comptime CX_STAGGERED = 5
+comptime CX_SYNTH = 6
+comptime CX_SYNTH_DID = 7
+comptime CX_DML = 8
+comptime CX_DML_EFFECT = 9
+comptime CX_FOREST = 10
+comptime CX_FOREST_EFFECT = 11
+
+# the settings' ints
+comptime _Q_PART = 71  # fixed: which of an operation's functions
+comptime _Q_COV = 72
+comptime _Q_DEBIASED = 73
+comptime _Q_GROUP_DEBIAS = 74
+comptime _Q_WEIGHT = 76
+comptime _Q_ITER_LIMIT = 77
+comptime _Q_ENTITY = 78
+comptime _Q_TIME = 79
+comptime _Q_CLUSTER_ENTITY = 80
+comptime _Q_CLUSTER_TIME = 81
+comptime _Q_AUTO_DF = 82
+comptime _Q_COUNT_EFFECTS = 83
+comptime _Q_LEADS = 84
+comptime _Q_LAGS = 85
+comptime _Q_REFERENCE = 86
+comptime _Q_CONTROL = 87
+comptime _Q_BASE = 88
+comptime _Q_ANTICIPATION = 89
+comptime _Q_FIRST = 90
+comptime _Q_V = 91
+comptime _Q_V_COUNT = 92
+comptime _Q_PLACEBO = 93
+comptime _Q_MODEL_Y = 94
+comptime _Q_MODEL_T = 95
+comptime _Q_BINARY = 96
+comptime _Q_FOLDS = 97
+comptime _Q_ITERATIONS = 98
+comptime _Q_SEED = 99
+comptime _Q_SEED_GIVEN = 100
+comptime _Q_INTERCEPT = 101
+comptime _Q_TREATMENTS = 103
+comptime _Q_TREES = 104
+comptime _Q_DEPTH = 105
+comptime _Q_MIN_SPLIT = 106
+comptime _Q_MIN_LEAF = 107
+comptime _Q_HONEST = 108
+comptime _Q_BAG = 109
+comptime _Q_INFERENCE = 110
+# the settings' floats
+comptime _F_KAPPA = 8
+comptime _F_FULLER = 9
+comptime _F_TOL = 10
+comptime _F_NEVER = 11
+comptime _F_RIDGE = 12
+comptime _F_THRESHOLD = 13
+comptime _F_ZETA = 14
+comptime _F_ALPHA = 15
+comptime _F_MAX_FEATURES = 16
+comptime _F_MAX_SAMPLES = 17
+comptime _F_T0 = 18
+comptime _F_T1 = 19
+comptime _F_LASSO = 20
+comptime _F_LASSO_COV = 21
+
+#: the parts of the two effect operations
+comptime _EFFECT = 0
+comptime _INTERVAL = 1
+comptime _MEAN = 2
+comptime _MEAN_INTERVAL = 3
+comptime _MARGINAL = 4
+
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
+
+
+# ---------------------------------------------------------------- the arguments
+
+
+@always_inline
+def _lies(a: MxIntPtr, which: Int) -> Bool:
+    """Input `which` lies on the device."""
+    return a[unsafe_offset=LINALG_FN_CALL] != 0 and _lent_call(a)[].lies(which)
+
+
+@always_inline
+def _yes(q: MxIntPtr, at: Int) -> Bool:
+    return q[unsafe_offset=at] != 0
+
+
+def _table(a: MxIntPtr, mut kit: LinKit, which: Int, rows: Int, name: String, who: String) raises -> Int:
+    """Array `which`, of `rows` rows (-1: any), as a matrix of finite numbers; a vector is one column. -1 where it is not given."""
+    if not linalg_fn_given(a, which):
+        return -1
+    var shape = linalg_fn_shape(a, which)
+    if len(shape) < 1 or len(shape) > 2 or linalg_fn_count(shape) == 0:
+        raise cx_refused(who, name + " must be a vector or a 2-D array with a number or more, got shape " + shape_text(shape))
+    var n = shape[0]
+    var cols = shape[1] if len(shape) == 2 else 1
+    if rows >= 0 and n != rows:
+        raise cx_refused(who, name + " has " + String(n) + " rows and " + String(rows) + " are needed")
+    if n >= F32_INDEX_MAX or cols >= F32_INDEX_MAX or n > I32_MAX // cols:
+        raise cx_refused(who, name + " has shape " + shape_text(shape) + ": fewer than 16777216 rows and columns and 2^31 elements are taken")
+    _finite_or_refuse(a, which, n * cols)
+    return mx_on(kit, a[unsafe_offset=LINALG_FN_IN0 + which], n, cols, _lies(a, which))
+
+
+def _column(a: MxIntPtr, mut kit: LinKit, which: Int, rows: Int, name: String, who: String) raises -> Int:
+    """`_table` of one column."""
+    var m = _table(a, kit, which, rows, name, who)
+    if m >= 0 and kit.c(m) != 1:
+        raise cx_refused(who, name + " must be one number a row, got " + String(kit.c(m)) + " columns")
+    return m
+
+
+def _numbers(a: MxIntPtr, mut kit: LinKit, which: Int, rows: Int, name: String, who: String) raises -> Int:
+    """`_column` of numbers that name a group or a time: below 2^24, where float32 tells two of them apart."""
+    var m = _column(a, kit, which, rows, name, who)
+    if m >= 0 and not cx_whole_numbers(kit, m):
+        raise cx_refused(who, name + " must hold numbers below 16777216: number the groups from 0")
+    return m
+
+
+def _needed(m: Int, name: String, who: String) raises:
+    if m < 0:
+        raise Error("TypeError: mojolearn.causal." + who + ": " + name + " is required")
+
+
+def _seed(q: MxIntPtr, who: String) raises -> UInt64:
+    if not _yes(q, _Q_SEED_GIVEN):
+        return seed_of_none(SEED_NONE_MODEL, String("mojolearn.causal.") + who)
+    return UInt64(q[unsafe_offset=_Q_SEED])
+
+
+def _at_least(value: Float64, least: Float64, name: String, who: String) raises -> Float64:
+    if not isfinite(value) or value < least:
+        raise cx_refused(who, name + " must be a number of at least " + String(least) + ", got " + String(value))
+    return value
+
+
+# ---------------------------------------------------------------- instrumental variables and panels
+
+
+def _iv[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mut held: List[Planar]) raises:
+    var names: List[String] = [String("IV2SLS"), String("IVLIML"), String("IVGMM")]
+    var who = names[q[unsafe_offset=_Q_PART]].copy()
+    var y = _column(a, kit, 0, -1, String("dependent"), who)
+    _needed(y, String("dependent"), who)
+    var n = kit.r(y)
+    var data = IvData(y, _table(a, kit, 1, n, String("exog"), who), _table(a, kit, 2, n, String("endog"), who),
+                      _table(a, kit, 3, n, String("instruments"), who), _column(a, kit, 4, n, String("weights"), who),
+                      _numbers(a, kit, 5, n, String("clusters"), who))
+    var ask = IvAsk(who)
+    ask.method = q[unsafe_offset=_Q_PART]
+    ask.cov = q[unsafe_offset=_Q_COV]
+    ask.debiased = _yes(q, _Q_DEBIASED)
+    ask.group_debias = _yes(q, _Q_GROUP_DEBIAS)
+    if ask.method == IV_GMM:
+        ask.weight = q[unsafe_offset=_Q_WEIGHT]
+        ask.iter_limit = q[unsafe_offset=_Q_ITER_LIMIT]
+        if ask.iter_limit < 1:
+            raise cx_refused(who, "iter_limit must be at least 1, got " + String(ask.iter_limit))
+        ask.tol = _at_least(f[unsafe_offset=_F_TOL], 0.0, String("tol"), who)
+    else:
+        ask.fuller = _at_least(f[unsafe_offset=_F_FULLER], 0.0, String("fuller"), who)
+        ask.kappa = f[unsafe_offset=_F_KAPPA]
+        # (-1, which no caller means, stands for None: LIML finds its own)
+        ask.kappa_given = ask.method != IV_LIML or ask.kappa != -1.0
+        if ask.kappa_given:
+            ask.kappa = _at_least(ask.kappa, 0.0, String("kappa"), who)
+    var made = iv_fit[DEVICE](a, kit, data, ask, held)
+    iv_answers(a, kit, made, n, ask.debiased, ask.method == IV_GMM)
+
+
+def _did[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut kit: LinKit, mut held: List[Planar]) raises:
+    """y on a constant, treated, post, their product and the caller's own columns."""
+    var who = String("did_2x2")
+    var y = _column(a, kit, 0, -1, String("y"), who)
+    _needed(y, String("y"), who)
+    var n = kit.r(y)
+    var treated = _column(a, kit, 1, n, String("treated"), who)
+    var post = _column(a, kit, 2, n, String("post"), who)
+    _needed(treated, String("treated"), who)
+    _needed(post, String("post"), who)
+    for k in range(2):  # small-loop(the two marks)
+        var m = treated if k == 0 else post
+        var off = kit.ew(OP_SUB, kit.ew(OP_MUL, m, m), m)
+        if kit.max_word(kit.ew(OP_ABS, off)) != Float32(0.0):
+            raise cx_refused(who, (String("treated") if k == 0 else String("post")) + " must be 0 or 1 in every row")
+    var both = kit.ew(OP_MUL, treated, post)
+    var x = kit.hstack2(kit.hstack2(cx_ones(kit, n, 1), treated), kit.hstack2(post, both))
+    var more = _table(a, kit, 3, n, String("exog"), who)
+    if more >= 0:
+        x = kit.hstack2(x, more)
+    var ask = IvAsk(who)
+    ask.cov = q[unsafe_offset=_Q_COV]
+    ask.debiased = _yes(q, _Q_DEBIASED)
+    ask.group_debias = _yes(q, _Q_GROUP_DEBIAS)
+    var made = iv_fit[DEVICE](a, kit, IvData(y, x, -1, -1, _column(a, kit, 4, n, String("weights"), who),
+                                             _numbers(a, kit, 5, n, String("clusters"), who)), ask, held)
+    var place = dm_matrix(kit, [Float32(3.0)], 1, 1)
+    cx_field(a, kit, String("att"), List[Int](), kit.take_rows(made.params, place))
+    cx_field(a, kit, String("std_error"), List[Int](), kit.take_rows(kit.reshape(made.errors, kit.n(made.errors), 1), place))
+    var t = kit.ptr(kit.take_rows(kit.reshape(made.tstats, kit.n(made.tstats), 1), place))[unsafe_offset=0]
+    cx_number(a, String("pvalue"), cx_pvalues([t], made.df_resid, ask.debiased)[0])
+    var k = kit.r(made.params)
+    cx_field(a, kit, String("params"), [k], made.params)
+    cx_field(a, kit, String("cov"), [k, k], made.cov)
+    cx_field(a, kit, String("resids"), [n], made.resids)
+    cx_whole(a, String("df_resid"), made.df_resid)
+
+
+def _panel_ask(q: MxIntPtr, who: String, clustered: Bool) -> PanelAsk:
+    var ask = PanelAsk(who)
+    ask.entity_effects = _yes(q, _Q_ENTITY)
+    ask.time_effects = _yes(q, _Q_TIME)
+    ask.cov = q[unsafe_offset=_Q_COV]
+    ask.debiased = _yes(q, _Q_DEBIASED)
+    ask.group_debias = _yes(q, _Q_GROUP_DEBIAS)
+    ask.cluster_entity = _yes(q, _Q_CLUSTER_ENTITY)
+    ask.cluster_time = _yes(q, _Q_CLUSTER_TIME)
+    ask.auto_df = _yes(q, _Q_AUTO_DF)
+    ask.count_effects = _yes(q, _Q_COUNT_EFFECTS)
+    if clustered:
+        ask.cluster_entity = False
+        ask.cluster_time = False
+    return ask^
+
+
+def _panel[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut kit: LinKit, mut held: List[Planar]) raises:
+    var who = String("PanelOLS")
+    var y = _column(a, kit, 0, -1, String("dependent"), who)
+    _needed(y, String("dependent"), who)
+    var n = kit.r(y)
+    var x = _table(a, kit, 1, n, String("exog"), who)
+    _needed(x, String("exog"), who)
+    var entity = _numbers(a, kit, 2, n, String("entity"), who)
+    var time = _numbers(a, kit, 3, n, String("time"), who)
+    var clusters = _numbers(a, kit, 5, n, String("clusters"), who)
+    var ask = _panel_ask(q, who, clusters >= 0)
+    if (ask.entity_effects or ask.cluster_entity) and entity < 0:
+        raise cx_refused(who, "entity_effects and cluster_entity need entity, a number a row")
+    if (ask.time_effects or ask.cluster_time) and time < 0:
+        raise cx_refused(who, "time_effects and cluster_time need time, a number a row")
+    var made = panel_fit[DEVICE](a, kit, y, x, entity, time, _column(a, kit, 4, n, String("weights"), who), clusters, ask, held)
+    panel_answers(a, kit, made, n, ask.debiased)
+
+
+def _event[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mut held: List[Planar]) raises:
+    var who = String("event_study")
+    var y = _column(a, kit, 0, -1, String("y"), who)
+    _needed(y, String("y"), who)
+    var n = kit.r(y)
+    var entity = _numbers(a, kit, 1, n, String("entity"), who)
+    var time = _numbers(a, kit, 2, n, String("time"), who)
+    var cohort = _numbers(a, kit, 3, n, String("cohort"), who)
+    _needed(entity, String("entity"), who)
+    _needed(time, String("time"), who)
+    _needed(cohort, String("cohort"), who)
+    var clusters = _numbers(a, kit, 5, n, String("clusters"), who)
+    var ask = _panel_ask(q, who, clusters >= 0)
+    ask.entity_effects = True
+    ask.time_effects = True
+    if ask.cov == IV_CLUSTERED and clusters < 0:
+        ask.cluster_entity = True  # (clusters None: the entities)
+    var made = event_fit[DEVICE](a, kit, y, entity, time, cohort, _column(a, kit, 4, n, String("weights"), who), clusters,
+                                 q[unsafe_offset=_Q_LEADS], q[unsafe_offset=_Q_LAGS], q[unsafe_offset=_Q_REFERENCE],
+                                 f[unsafe_offset=_F_NEVER], ask, held)
+    event_answers(a, kit, made, n, ask.debiased)
+
+
+def _staggered[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mut held: List[Planar]) raises:
+    var who = String("att_gt")
+    var y = _column(a, kit, 0, -1, String("y"), who)
+    _needed(y, String("y"), who)
+    var n = kit.r(y)
+    var entity = _numbers(a, kit, 1, n, String("entity"), who)
+    var time = _numbers(a, kit, 2, n, String("time"), who)
+    var cohort = _numbers(a, kit, 3, n, String("cohort"), who)
+    _needed(entity, String("entity"), who)
+    _needed(time, String("time"), who)
+    _needed(cohort, String("cohort"), who)
+    var foreseen = q[unsafe_offset=_Q_ANTICIPATION]
+    if foreseen < 0:
+        raise cx_refused(who, "anticipation must be at least 0, got " + String(foreseen))
+    var made = staggered_fit[DEVICE](a, kit, y, entity, time, cohort, f[unsafe_offset=_F_NEVER], q[unsafe_offset=_Q_CONTROL],
+                                     q[unsafe_offset=_Q_BASE], foreseen, who, held)
+    staggered_answers(a, kit, made)
+
+
+# ---------------------------------------------------------------- synthetic control
+
+
+def _times_before(q: MxIntPtr, times: Int, who: String) raises -> Int:
+    var first = q[unsafe_offset=_Q_FIRST]
+    if first < 1 or first >= times:
+        raise cx_refused(who, "n_pre must be from 1 to " + String(times - 1) + ", one time or more on each side of the treatment; got " + String(first))
+    return first
+
+
+def _synth[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mut held: List[Planar]) raises:
+    var who = String("synthetic_control")
+    var y0 = _table(a, kit, 1, -1, String("Y0"), who)
+    _needed(y0, String("Y0"), who)
+    var times = kit.r(y0)
+    var y1 = _table(a, kit, 0, times, String("Y1"), who)
+    _needed(y1, String("Y1"), who)
+    var first = _times_before(q, times, who)
+    var x0 = _table(a, kit, 3, -1, String("X0"), who)
+    var x1 = _table(a, kit, 2, kit.r(x0) if x0 >= 0 else -1, String("X1"), who)
+    if (x0 >= 0) != (x1 >= 0):
+        raise cx_refused(who, "X1 and X0 are given together or not at all")
+    if x0 >= 0 and kit.c(x0) != kit.c(y0):
+        raise cx_refused(who, "X0 has " + String(kit.c(x0)) + " columns and Y0 " + String(kit.c(y0)) + ": a column a donor")
+    var form = q[unsafe_offset=_Q_V]
+    var v = -1
+    var rows = kit.r(x0) if x0 >= 0 else first
+    if form == SY_GIVEN:
+        var count = q[unsafe_offset=_Q_V_COUNT]
+        if count != rows:
+            raise cx_refused(who, "V has " + String(count) + " numbers for " + String(rows) + " predictors")
+        var given = fn_lent[DType.float64](a[unsafe_offset=LINALG_FN_LENT], count)
+        var words = List[Float32](capacity=count)
+        for i in range(count):  # small-loop(a number a predictor)
+            words.append(Float32(_at_least(given[i], 0.0, String("a number of V"), who)))
+        v = dm_matrix(kit, words, count, 1)
+    var made = synth_fit[DEVICE](a, kit, y1, y0, first, x1, x0, form, v, _at_least(f[unsafe_offset=_F_RIDGE], 0.0, String("ridge"), who),
+                                 _yes(q, _Q_PLACEBO), _at_least(f[unsafe_offset=_F_THRESHOLD], 0.0, String("mspe_threshold"), who), who, held)
+    synth_answers(a, kit, made)
+
+
+def _synth_did[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mut held: List[Planar]) raises:
+    var who = String("synthetic_did")
+    var y0 = _table(a, kit, 1, -1, String("Y0"), who)
+    _needed(y0, String("Y0"), who)
+    var y1 = _table(a, kit, 0, kit.r(y0), String("Y1"), who)
+    _needed(y1, String("Y1"), who)
+    var zeta = f[unsafe_offset=_F_ZETA]
+    if zeta != -1.0:  # (-1 stands for None: the paper's own)
+        zeta = _at_least(zeta, 0.0, String("zeta"), who)
+    var made = synth_did_fit[DEVICE](a, kit, y1, y0, _times_before(q, kit.r(y0), who), zeta, _yes(q, _Q_INFERENCE), who, held)
+    synth_did_answers(a, kit, made)
+
+
+# ---------------------------------------------------------------- double machine learning
+
+
+struct _DmlGiven(Movable):
+    """What the two fits read alike: the rows, and the final stage's features."""
+    var rows: DmlRows
+    var x: Int
+
+    def __init__(out self, var rows: DmlRows, x: Int):
+        self.rows = rows^
+        self.x = x
+
+
+def _dml_rows(a: MxIntPtr, mut kit: LinKit, who: String) raises -> _DmlGiven:
+    var y = _column(a, kit, 0, -1, String("Y"), who)
+    _needed(y, String("Y"), who)
+    var n = kit.r(y)
+    var t = _table(a, kit, 1, n, String("T"), who)
+    _needed(t, String("T"), who)
+    var x = _table(a, kit, 2, n, String("X"), who)
+    var w = _table(a, kit, 3, n, String("W"), who)
+    var features = x
+    if w >= 0:
+        features = w if x < 0 else kit.hstack2(x, w)
+    var weights = _column(a, kit, 4, n, String("sample_weight"), who)
+    if weights >= 0 and not (kit.max_word(kit.ew(OP_SCALE, weights, scalar=-1.0)) < Float32(0.0)):
+        raise cx_refused(who, "sample_weight must be positive in every row")
+    return _DmlGiven(DmlRows(y, t, features, weights, _numbers(a, kit, 5, n, String("groups"), who)), x)
+
+
+def _dml_ask(q: MxIntPtr, who: String) raises -> DmlAsk:
+    # the entry of an estimator fitted inside another's fit, published before the first of them (core/seam_meta_state.mojo)
+    seam_meta_publish_late(MEMBER_FAMILY_CAUSAL)
+    var ask = DmlAsk(who)
+    ask.model_y = q[unsafe_offset=_Q_MODEL_Y]
+    ask.model_t = q[unsafe_offset=_Q_MODEL_T]
+    ask.binary = _yes(q, _Q_BINARY)
+    ask.folds = q[unsafe_offset=_Q_FOLDS]
+    ask.iterations = max(q[unsafe_offset=_Q_ITERATIONS], 1)  # (None and 0 are once)
+    ask.seed = _seed(q, who)
+    return ask^
+
+
+def _dml_fields(a: MxIntPtr, mut kit: LinKit, made: DmlMade, treatments: Int, intercept: Bool, rows: Int) raises:
+    """params and cov, and the coefficients by name: intercept_ (d,), coef_ (d, p)."""
+    var q = kit.r(made.params)
+    var per = q // treatments
+    cx_field(a, kit, String("params"), [q], made.params)
+    cx_field(a, kit, String("cov"), [q, q], made.cov)
+    var table = kit.reshape(made.params, treatments, per)
+    var skip = 1 if intercept else 0
+    if intercept:
+        cx_field(a, kit, String("intercept_"), [treatments], mx_cols(kit, KitPair(table, -1), 0, 1).re)
+    else:
+        cx_field(a, kit, String("intercept_"), [treatments], kit.constant(Float32(0.0), treatments, 1))
+    if per > skip:
+        cx_field(a, kit, String("coef_"), [treatments, per - skip], mx_cols(kit, KitPair(table, -1), skip, per).re)
+    else:
+        cx_field(a, kit, String("coef_"), [treatments, 0], table)
+    cx_whole(a, String("n_treatments"), treatments)
+    cx_whole(a, String("n_samples"), rows)
+
+
+def _dml[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mut held: List[Planar]) raises:
+    var sparse = _yes(q, _Q_PART)
+    var who = String("SparseLinearDML") if sparse else String("LinearDML")
+    var given = _dml_rows(a, kit, who)
+    var ask = _dml_ask(q, who)
+    var n = kit.r(given.rows.y)
+    var treatments = kit.c(given.rows.t)
+    var intercept = _yes(q, _Q_INTERCEPT)
+    if given.x < 0 and not intercept:
+        raise cx_refused(who, "fit_cate_intercept = False needs X: nothing is left to estimate")
+    var r = dml_residuals[DEVICE](a, kit, given.rows, ask, held)
+    var made: DmlMade
+    if not sparse:
+        made = dml_linear[DEVICE](a, kit, r, given.x, given.rows.weights, intercept, q[unsafe_offset=_Q_COV] != IV_UNADJUSTED, who, held)
+    else:
+        if given.rows.weights >= 0:
+            raise cx_refused(who, "the lasso's final stage takes no sample_weight: use LinearDML")
+        var lasso = 0
+        var rest = 0
+        try:
+            lasso = cx_lasso(_at_least(f[unsafe_offset=_F_LASSO], 0.0, String("alpha"), who))
+            rest = cx_lasso(_at_least(f[unsafe_offset=_F_LASSO_COV], 0.0, String("alpha_cov"), who))
+            made = dml_sparse[DEVICE](a, kit, r, given.x, intercept, lasso, rest, who, held)
+        finally:
+            member_state_free_made(lasso)
+            member_state_free_made(rest)
+    _dml_fields(a, kit, made, treatments, intercept, n)
+    cx_field(a, kit, String("residuals_y"), [n], r.y)
+    cx_field(a, kit, String("residuals_t"), [n, treatments], r.t)
+
+
+def _effect_fields(a: MxIntPtr, mut kit: LinKit, effect: Int, error: Int, part: Int, alpha: Float64, who: String) raises:
+    """One effect a row, or the mean, or the two ends of an interval of probability 1 - alpha by the normal law."""
+    var one = part == _MEAN or part == _MEAN_INTERVAL
+    var shape = List[Int]()
+    if not one:
+        shape.append(kit.r(effect))
+    if part == _EFFECT or part == _MEAN:
+        cx_field(a, kit, String("effect"), shape, effect)
+        return
+    var z = normal_inv_cdf64(1.0 - 0.5 * cx_level(alpha, who))
+    var half = kit.ew(OP_SCALE, error, scalar=z)
+    cx_field(a, kit, String("lower"), shape, kit.ew(OP_SUB, effect, half))
+    cx_field(a, kit, String("upper"), shape, kit.ew(OP_ADD, effect, half))
+
+
+def _fitted(a: MxIntPtr, which: Int, who: String) raises:
+    """The object was fitted: its array `which` holds something."""
+    if not linalg_fn_given(a, which) or linalg_fn_count(linalg_fn_shape(a, which)) == 0:
+        raise cx_refused(who, "there is no fit yet: call fit first")
+
+
+def _dml_effect(a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit) raises:
+    var who = String("LinearDML")
+    _fitted(a, 0, who)
+    var params = _column(a, kit, 0, -1, String("params"), who)
+    var x = _table(a, kit, 2, -1, String("X"), who)
+    var treatments = max(q[unsafe_offset=_Q_TREATMENTS], 1)
+    if kit.r(params) % treatments != 0:
+        raise cx_refused(who, String(kit.r(params)) + " params are not of " + String(treatments) + " treatments")
+    var rows = kit.r(x) if x >= 0 else 1
+    var part = q[unsafe_offset=_Q_PART]
+    if part == _MARGINAL:
+        # each treatment's own: the coefficients as a table, a row a treatment
+        var per = kit.r(params) // treatments
+        var columns = -1
+        for j in range(treatments):  # driver-loop: over the treatments
+            var own = dml_effects(kit, mx_rows(kit, params, j * per, (j + 1) * per), -1, x, 1, rows, 1.0, False, who).effect
+            columns = own if columns < 0 else kit.hstack2(columns, own)
+        cx_field(a, kit, String("effect"), [rows, treatments], columns)
+        return
+    var cov = -1
+    if part == _INTERVAL or part == _MEAN_INTERVAL:
+        cov = _table(a, kit, 1, kit.r(params), String("cov"), who)
+        _needed(cov, String("cov"), who)
+    var made = dml_effects(kit, params, cov, x, treatments, rows, f[unsafe_offset=_F_T1] - f[unsafe_offset=_F_T0],
+                           part == _MEAN or part == _MEAN_INTERVAL, who)
+    _effect_fields(a, kit, made.effect, made.error, part, f[unsafe_offset=_F_ALPHA], who)
+
+
+def _whole_words(a: MxIntPtr, var name: String, words: List[Int32]) raises:
+    var bytes = result_bytes(words.unsafe_ptr(), len(words))
+    linalg_fn_field(a, name^, FN_I32, [len(words)], bytes^)
+
+
+def _forest[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mut held: List[Planar]) raises:
+    var who = String("CausalForestDML")
+    var given = _dml_rows(a, kit, who)
+    _needed(given.x, String("X"), who)
+    var n = kit.r(given.rows.y)
+    var ask = ForestAsk(who)
+    ask.trees = q[unsafe_offset=_Q_TREES]
+    ask.max_depth = q[unsafe_offset=_Q_DEPTH]
+    ask.min_samples_split = q[unsafe_offset=_Q_MIN_SPLIT]
+    ask.min_samples_leaf = q[unsafe_offset=_Q_MIN_LEAF]
+    ask.max_features = f[unsafe_offset=_F_MAX_FEATURES]
+    ask.max_samples = f[unsafe_offset=_F_MAX_SAMPLES]
+    ask.honest = _yes(q, _Q_HONEST)
+    ask.inference = _yes(q, _Q_INFERENCE)
+    ask.bag = q[unsafe_offset=_Q_BAG]
+    var nuisance = _dml_ask(q, who)
+    ask.seed = nuisance.seed
+    var r = dml_residuals[DEVICE](a, kit, given.rows, nuisance, held)
+    var made = forest_fit[DEVICE](a, kit, r, given.x, given.rows.weights, ask, held)
+    var nodes = len(made.feature)
+    _whole_words(a, String("offsets"), made.offsets)
+    _whole_words(a, String("feature"), made.feature)
+    var bytes = result_bytes(made.threshold.unsafe_ptr(), nodes)
+    linalg_fn_field(a, String("threshold"), FN_F32, [nodes], bytes^)
+    _whole_words(a, String("left"), made.left)
+    cx_field(a, kit, String("moments"), [nodes, CF_MOMENTS], made.moments)
+    cx_field(a, kit, String("residuals_y"), [n], r.y)
+    cx_field(a, kit, String("residuals_t"), [n], r.t)
+
+
+def _forest_effect[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mut held: List[Planar]) raises:
+    var who = String("CausalForestDML")
+    _fitted(a, 2, who)
+    var x = _table(a, kit, 0, -1, String("X"), who)
+    _needed(x, String("X"), who)
+    var nodes = linalg_fn_count(linalg_fn_shape(a, 2))
+    var trees = linalg_fn_count(linalg_fn_shape(a, 1)) - 1
+    if trees < 1 or linalg_fn_count(linalg_fn_shape(a, 3)) != nodes or linalg_fn_count(linalg_fn_shape(a, 4)) != nodes:
+        raise cx_refused(who, "offsets, feature, threshold and left are not one forest's")
+    var moments = _table(a, kit, 5, nodes, String("moments"), who)
+    _needed(moments, String("moments"), who)
+    if kit.c(moments) != CF_MOMENTS:
+        raise cx_refused(who, "moments has " + String(kit.c(moments)) + " columns, a forest's has " + String(CF_MOMENTS))
+    _sound_nodes(a, trees, nodes, kit.c(x), who)
+    var part = q[unsafe_offset=_Q_PART]
+    var wants = part == _INTERVAL
+    var bag = q[unsafe_offset=_Q_BAG]
+    if wants and (not _yes(q, _Q_INFERENCE) or bag < 2 or trees % bag != 0 or trees < 2 * bag):
+        raise cx_refused(who, "an interval needs a forest fitted with inference = True, in bags of subforest_size trees")
+    var move = f[unsafe_offset=_F_T1] - f[unsafe_offset=_F_T0]
+    var at = LINALG_FN_IN0
+    var made = forest_effects[DEVICE](kit, x, a[unsafe_offset=at + 1], a[unsafe_offset=at + 2], a[unsafe_offset=at + 3], a[unsafe_offset=at + 4],
+                                      nodes, trees, moments, max(bag, 1), _yes(q, _Q_INTERCEPT), wants, held)
+    var effect = kit.ew(OP_SCALE, mx_cols(kit, KitPair(made, -1), 0, 1).re, scalar=move)
+    if part == _MEAN:
+        effect = kit.ew(OP_SCALE, kit._sum(effect, True), scalar=1.0 / Float64(kit.r(x)))
+    var error = -1
+    if wants:
+        error = kit.ew(OP_SCALE, mx_cols(kit, KitPair(made, -1), 1, 2).re, scalar=move if move >= 0.0 else -move)
+    _effect_fields(a, kit, effect, error, part, f[unsafe_offset=_F_ALPHA], who)
+
+
+def _sound_nodes(a: MxIntPtr, trees: Int, nodes: Int, cols: Int, who: String) raises:
+    """The trees' arrays name nodes and columns that exist, and each child stands behind its parent: a walk over them ends."""
+    var offsets = _I32P(unsafe_from_address=a[unsafe_offset=LINALG_FN_IN0 + 1])
+    var feature = _I32P(unsafe_from_address=a[unsafe_offset=LINALG_FN_IN0 + 2])
+    var left = _I32P(unsafe_from_address=a[unsafe_offset=LINALG_FN_IN0 + 4])
+    var fine = Int(offsets[unsafe_offset=0]) == 0 and Int(offsets[unsafe_offset=trees]) == nodes
+    for t in range(trees):  # small-loop(the trees)
+        var base = Int(offsets[unsafe_offset=t])
+        var end = Int(offsets[unsafe_offset=t + 1])
+        if not fine or base < 0 or end <= base or end > nodes:
+            fine = False
+            break
+        for i in range(base, end):  # small-loop(the tree's nodes)
+            var child = Int(left[unsafe_offset=i])
+            if child == -1:
+                continue
+            var c = Int(feature[unsafe_offset=i])
+            if child <= i - base or base + child + 1 >= end or c < 0 or c >= cols:
+                fine = False
+    if not fine:
+        raise cx_refused(who, "the forest's arrays do not fit X: it has " + String(cols) + " columns")
+
+
+def _new(a: MxIntPtr) raises:
+    """An object before its fit: every array one of the objects holds, empty."""
+    var names: List[String] = [String("params"), String("cov"), String("intercept_"), String("coef_"), String("threshold"), String("moments"),
+                               String("residuals_y"), String("residuals_t")]
+    for k in range(len(names)):  # small-loop(the arrays an object holds)
+        linalg_fn_field(a, names[k].copy(), FN_F32, [0], List[UInt8](length=8, fill=UInt8(0)))
+    var wholes: List[String] = [String("offsets"), String("feature"), String("left")]
+    for k in range(len(wholes)):  # small-loop(the arrays an object holds)
+        linalg_fn_field(a, wholes[k].copy(), FN_I32, [0], List[UInt8](length=8, fill=UInt8(0)))
+    cx_whole(a, String("n_treatments"), 1)
+    cx_whole(a, String("n_samples"), 0)
+
+
+# ---------------------------------------------------------------- the entry
+
+
+def _run[DEVICE: Bool](operation: Int, a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
+    if operation == CX_NEW:
+        _new(a)
+        return
+    var held = List[Planar]()
+    var kit = _kit(a)
+    try:
+        if operation == CX_IV:
+            _iv[DEVICE](a, q, f, kit, held)
+        elif operation == CX_DID:
+            _did[DEVICE](a, q, kit, held)
+        elif operation == CX_PANEL:
+            _panel[DEVICE](a, q, kit, held)
+        elif operation == CX_EVENT:
+            _event[DEVICE](a, q, f, kit, held)
+        elif operation == CX_STAGGERED:
+            _staggered[DEVICE](a, q, f, kit, held)
+        elif operation == CX_SYNTH:
+            _synth[DEVICE](a, q, f, kit, held)
+        elif operation == CX_SYNTH_DID:
+            _synth_did[DEVICE](a, q, f, kit, held)
+        elif operation == CX_DML:
+            _dml[DEVICE](a, q, f, kit, held)
+        elif operation == CX_DML_EFFECT:
+            _dml_effect(a, q, f, kit)
+        elif operation == CX_FOREST:
+            _forest[DEVICE](a, q, f, kit, held)
+        else:
+            _forest_effect[DEVICE](a, q, f, kit, held)
+    finally:
+        kit.close()
+    _ = len(held)  # its words were read in place by the kit
+
+
+def causalx_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int, context: Int,
+                                sink: NativeDescriptorError) abi("C") -> Int:
+    """The entry of "mojolearn.causalx.functions.v1" on the column DEVICE names (module note)."""
+    try:
+        if na != CX_ADDRESSES or np != CX_INTS or nf != CX_FLOATS or not aa or not pp or not ff or not result:
+            raise Error("RuntimeError: mojolearn.causal entry: the request layout differs")
+        if operation < 0 or operation >= CX_OPERATION_COUNT:
+            raise Error("RuntimeError: mojolearn.causal entry: unknown operation " + String(operation))
+        var own = List[Int](length=LINALG_FN_OWN_WORDS, fill=0)
+        var fields = List[ResultArray]()
+        linalg_fn_own_words(aa, pp, own, fields)
+        var a = MxIntPtr(unsafe_from_address=Int(own.unsafe_ptr()))
+        var q = MxIntPtr(unsafe_from_address=pp)
+        var f = _F64P(unsafe_from_address=ff)
+        var there = 0
+        for k in range(0, 6, 2):  # small-loop(the six inputs)
+            there |= lent_inputs(q[unsafe_offset=LINALG_FN_DTYPE0 + k], q[unsafe_offset=LINALG_FN_DTYPE0 + k + 1],
+                                 a[unsafe_offset=LINALG_FN_IN0 + k], a[unsafe_offset=LINALG_FN_IN0 + k + 1]) << k
+        if there != 0:
+            var call = LentCall(there)
+            a[unsafe_offset=LINALG_FN_CALL] = Int(MutPointer(to=call))
+            _run[DEVICE](operation, a, q, f)
+            call.give(fields)
+        else:
+            _run[DEVICE](operation, a, q, f)
+        var handle = linalg_fn_mint(fields)
+        _ = len(fields)  # appended through `own` by the operation above
+        _ = len(own)
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = handle
+        return 0
+    except error:
+        native_descriptor_report(error, context, sink)
+        return 1
