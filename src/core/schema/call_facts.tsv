@@ -7,7 +7,7 @@
 #   fact    shape: its axes as the schema writes them, "[m,n]", forms with " or " between; "..." first or last for any more axes. An axis is a
 #           symbol, a number, a sum or a product of them with spaces ("n + 3"), or "=horizon", the number the call gives that argument.
 #           shape_of (of an answer): the argument whose shape it has. rule (of an answer): a word of src/catalog/answer_shapes.mojo.
-#           minimum, exclusive_minimum, maximum, exclusive_maximum: the range of a number
+#           undecided: why no form can be stated, in words. minimum, exclusive_minimum, maximum, exclusive_maximum: the range of a number
 #   file    the file under src that refuses a call that does not satisfy it, or that sizes the answer
 #   words   words of that file which say so. tools/tests/test_gen_catalog.py fails when they are no longer there, so an admission can not change
 #           without its line; and on a path, a name or a fact that is none. Written from the code, never from a doc
@@ -259,3 +259,185 @@ streaming.*	n_features	minimum	1	streaming/streaming_fn_entry.mojo	st_count(q, I
 streaming.*	n_classes	minimum	2	streaming/streaming_fn_entry.mojo	st_count(q, I_CLASSES, "n_classes", 2, where)
 streaming.*	seed	minimum	0	streaming/request.mojo	: seed must be from 0 to 4294967295, got
 streaming.*	seed	maximum	4294967295	streaming/request.mojo	: seed must be from 0 to 4294967295, got
+# ---- recsys: m users, n items, k factors; rows and features of a factorization machine are n and d
+recsys.recommender_new	->user_factors	shape	[0,0]	recsys/recsys_entry.mojo	var matrices: List[String] = [String("user_factors"), String("item_factors"), String("implicit_factors"), String("user_implicit"), String("V_"),
+recsys.recommender_new	->item_factors	shape	[0,0]	recsys/recsys_entry.mojo	var matrices: List[String] = [String("user_factors"), String("item_factors"), String("implicit_factors"), String("user_implicit"), String("V_"),
+recsys.recommender_new	->implicit_factors	shape	[0,0]	recsys/recsys_entry.mojo	var matrices: List[String] = [String("user_factors"), String("item_factors"), String("implicit_factors"), String("user_implicit"), String("V_"),
+recsys.recommender_new	->user_implicit	shape	[0,0]	recsys/recsys_entry.mojo	var matrices: List[String] = [String("user_factors"), String("item_factors"), String("implicit_factors"), String("user_implicit"), String("V_"),
+recsys.recommender_new	->V_	shape	[0,0]	recsys/recsys_entry.mojo	var matrices: List[String] = [String("user_factors"), String("item_factors"), String("implicit_factors"), String("user_implicit"), String("V_"),
+recsys.recommender_new	->similarities	shape	[0,0]	recsys/recsys_entry.mojo	String("similarities")]
+recsys.recommender_new	->neighbors	shape	[0,0]	recsys/recsys_entry.mojo	answers.numbers(String("neighbors"), MEMBER_I32, [0, 0])
+recsys.recommender_new	->user_biases	shape	[0]	recsys/recsys_entry.mojo	var vectors: List[String] = [String("user_biases"), String("item_biases"), String("global_mean"), String("w0_"), String("w_"), String("losses")]
+recsys.recommender_new	->item_biases	shape	[0]	recsys/recsys_entry.mojo	var vectors: List[String] = [String("user_biases"), String("item_biases"), String("global_mean"), String("w0_"), String("w_"), String("losses")]
+recsys.recommender_new	->global_mean	shape	[0]	recsys/recsys_entry.mojo	var vectors: List[String] = [String("user_biases"), String("item_biases"), String("global_mean"), String("w0_"), String("w_"), String("losses")]
+recsys.recommender_new	->w0_	shape	[0]	recsys/recsys_entry.mojo	var vectors: List[String] = [String("user_biases"), String("item_biases"), String("global_mean"), String("w0_"), String("w_"), String("losses")]
+recsys.recommender_new	->w_	shape	[0]	recsys/recsys_entry.mojo	var vectors: List[String] = [String("user_biases"), String("item_biases"), String("global_mean"), String("w0_"), String("w_"), String("losses")]
+recsys.recommender_new	->losses	shape	[0]	recsys/recsys_entry.mojo	var vectors: List[String] = [String("user_biases"), String("item_biases"), String("global_mean"), String("w0_"), String("w_"), String("losses")]
+recsys.als_explain	user_items	shape	[1,n]	recsys/als_entry.mojo	user_items is one user's row, got
+recsys.als_explain_vjp	user_items	shape	[1,n]	recsys/back_entry.mojo	user_items is one user's row, got
+recsys.recommend	user_items	shape	[u,n]	recsys/rank_entry.mojo	 rows: one for each of the
+recsys.neighbor_recommend	user_items	shape	[u,n]	recsys/rank_entry.mojo	return asked_rows(col, held, a, q, m.rows, String("userid"), who)
+recsys.*	user_items	shape	[m,n]	recsys/matrix.mojo	 must be a matrix with a row and a column or more, got shape
+recsys.*	test_user_items	shape	[m,n]	recsys/matrix.mojo	 must be a matrix with a row and a column or more, got shape
+recsys.*	ratings	shape	[m,n]	recsys/matrix.mojo	 must be a matrix with a row and a column or more, got shape
+recsys.als_recalculate_item	item_users	shape	[n,m]	recsys/matrix.mojo	 must be a matrix with a row and a column or more, got shape
+recsys.als_recalculate_vjp	interactions	shape	[m,n]	recsys/matrix.mojo	 must be a matrix with a row and a column or more, got shape
+recsys.als_fit	user_factors	shape	[m,=factors]	recsys/als_entry.mojo	_start(col, a, q, A_USERS, m.rows, k, String("user_factors"), who, seed, _USER_STREAM, users)
+recsys.als_fit	item_factors	shape	[n,=factors]	recsys/als_entry.mojo	_start(col, a, q, A_ITEMS, m.cols, k, String("item_factors"), who, seed, _ITEM_STREAM, items)
+recsys.bpr_fit	user_factors	shape	[m,=factors + 1]	recsys/sgd_entry.mojo	var wide = factors + (2 if logistic else 1)
+recsys.bpr_fit	item_factors	shape	[n,=factors + 1]	recsys/sgd_entry.mojo	var wide = factors + (2 if logistic else 1)
+recsys.logistic_mf_fit	user_factors	shape	[m,=factors + 2]	recsys/sgd_entry.mojo	var wide = factors + (2 if logistic else 1)
+recsys.logistic_mf_fit	item_factors	shape	[n,=factors + 2]	recsys/sgd_entry.mojo	var wide = factors + (2 if logistic else 1)
+recsys.*	user_factors	shape	[m,k]	recsys/run.mojo	 must be a matrix, got shape
+recsys.*	item_factors	shape	[n,k]	recsys/run.mojo	 must be a matrix, got shape
+recsys.als_recalculate_vjp	other_factors	shape	[n,k]	recsys/als_entry.mojo	 columns and
+recsys.als_recalculate_vjp	grad_factors	shape	[m,k]	recsys/als_entry.mojo	grad_factors has the shape of the rows, (
+recsys.similar_vjp	factors	shape	[n,k]	recsys/run.mojo	 must be a matrix, got shape
+recsys.als_fit	->user_factors	shape	[m,=factors]	recsys/als_entry.mojo	answers.place("user_factors", [m.rows, k])
+recsys.als_fit	->item_factors	shape	[n,=factors]	recsys/als_entry.mojo	answers.place("item_factors", [m.cols, k])
+recsys.als_fit	->losses	shape	[passes]	recsys/als_entry.mojo	answers.place("losses", [passes if told else 0])
+recsys.als_recalculate_user	->factors	shape	[m,k]	recsys/als_entry.mojo	answers.place("factors", [rows, k])
+recsys.als_recalculate_item	->factors	shape	[n,k]	recsys/als_entry.mojo	answers.place("factors", [rows, k])
+recsys.als_recalculate_vjp	->grad_other_factors	shape	[n,k]	recsys/als_entry.mojo	answers.place("grad_other_factors", [cols, k])
+recsys.als_recalculate_vjp	->grad_interactions	shape	[m,n]	recsys/als_entry.mojo	answers.place("grad_interactions", [rows, cols])
+recsys.als_explain	->total_score	shape	[]	recsys/als_entry.mojo	answers.place("total_score", List[Int]())
+recsys.als_explain	->ids	shape	[l]	recsys/als_entry.mojo	rs_place_ints(col, answers, String("ids"), [n], ids_at)
+recsys.als_explain	->contributions	shape	[l]	recsys/als_entry.mojo	answers.place("contributions", [n])
+recsys.als_explain	itemid	minimum	0	recsys/als_entry.mojo	: the items are 0 ..
+recsys.als_explain_vjp	itemid	minimum	0	recsys/back_entry.mojo	: the items are 0 ..
+recsys.als_explain_vjp	ids	shape	[*g]	recsys/back_entry.mojo	_pulls(col, a, q, A_GRAD, ids.count, String("grad_contributions"), String("the shape of ids"), who)
+recsys.als_explain_vjp	grad_contributions	shape	[*g]	recsys/back_entry.mojo	_pulls(col, a, q, A_GRAD, ids.count, String("grad_contributions"), String("the shape of ids"), who)
+recsys.als_explain_vjp	grad_total_score	shape	[*1]	recsys/back_entry.mojo	_pulls(col, a, q, A_THIRD, 1, String("grad_total_score"), String("one number"), who)
+recsys.als_explain_vjp	->grad_item_factors	shape	[n,k]	recsys/back_entry.mojo	answers.place("grad_item_factors", [cols, k])
+recsys.als_explain_vjp	->grad_user_items	shape	[1,n]	recsys/back_entry.mojo	answers.place("grad_user_items", [1, cols])
+recsys.bpr_fit	->user_factors	shape	[m,=factors + 1]	recsys/sgd_entry.mojo	answers.place("user_factors", [m.rows, wide])
+recsys.bpr_fit	->item_factors	shape	[n,=factors + 1]	recsys/sgd_entry.mojo	answers.place("item_factors", [m.cols, wide])
+recsys.logistic_mf_fit	->user_factors	shape	[m,=factors + 2]	recsys/sgd_entry.mojo	answers.place("user_factors", [m.rows, wide])
+recsys.logistic_mf_fit	->item_factors	shape	[n,=factors + 2]	recsys/sgd_entry.mojo	answers.place("item_factors", [m.cols, wide])
+recsys.bpr_loss*	users	shape	[] or [t]	recsys/sgd_entry.mojo	users, positives and negatives name
+recsys.bpr_loss*	positives	shape	[] or [t]	recsys/sgd_entry.mojo	users, positives and negatives name
+recsys.bpr_loss*	negatives	shape	[] or [t]	recsys/sgd_entry.mojo	users, positives and negatives name
+recsys.bpr_loss_vjp	grad_loss	shape	[*1]	recsys/sgd_entry.mojo	grad_loss is one number
+recsys.bpr_loss	->loss	shape	[]	recsys/sgd_entry.mojo	answers.place("loss", List[Int]())
+recsys.*	->grad_user_factors	shape	[m,k]	recsys/sgd_entry.mojo	answers.place("grad_user_factors", [x.rows, k])
+recsys.*	->grad_item_factors	shape	[n,k]	recsys/sgd_entry.mojo	answers.place("grad_item_factors", [y.rows, k])
+recsys.svd_predict*	user_ids	shape	[] or [t]	recsys/run.mojo	 must be a number or have one axis, got shape
+recsys.svd_predict*	item_ids	shape	[] or [t]	recsys/sgd_entry.mojo	 items: a pair has one of each
+recsys.svd_predict*	user_biases	shape	[m]	recsys/sgd_entry.mojo	args.a = _joined(col, a, q, x, A_USER_BIAS, String("user_biases"), who)
+recsys.svd_predict*	item_biases	shape	[n]	recsys/sgd_entry.mojo	args.b = _joined(col, a, q, y, A_ITEM_BIAS, String("item_biases"), who)
+recsys.svd_predict*	global_mean	shape	[*1]	recsys/sgd_entry.mojo	global_mean is one number, got shape
+recsys.svd_predict*	user_implicit	shape	[m,k]	recsys/sgd_entry.mojo	user_implicit has the shape of user_factors,
+recsys.svd_predict_vjp	grad_ratings	shape	[] or [t]	recsys/sgd_entry.mojo	grad_ratings has the shape of the ratings,
+recsys.svd_predict	->ratings	shape_of	user_ids	recsys/sgd_entry.mojo	answers.place("ratings", given.shape)
+recsys.svd_predict_vjp	->grad_user_biases	shape	[m]	recsys/sgd_entry.mojo	_part(col, answers, String("grad_user_biases"), bars.users, given.users, k + 1, k, 1, True)
+recsys.svd_predict_vjp	->grad_item_biases	shape	[n]	recsys/sgd_entry.mojo	_part(col, answers, String("grad_item_biases"), bars.items, given.items, k + 1, k, 1, True)
+recsys.svd_predict_vjp	->grad_global_mean	shape_of	global_mean	recsys/sgd_entry.mojo	answers.place("grad_global_mean", mu_shape)
+recsys.svd_predict_vjp	->grad_user_implicit	shape	[m,k]	recsys/sgd_entry.mojo	_part(col, answers, String("grad_user_implicit"), bars.users, given.users, k + 1, 0, k, False)
+recsys.svd*_fit	->global_mean	shape	[]	recsys/sgd_entry.mojo	answers.place("global_mean", List[Int]())
+recsys.svd*_fit	->user_factors	shape	[m,=n_factors]	recsys/sgd_entry.mojo	_part(col, answers, String("user_factors"), run.users, rows, wide, 0, n, False)
+recsys.svd*_fit	->item_factors	shape	[n,=n_factors]	recsys/sgd_entry.mojo	_part(col, answers, String("item_factors"), run.items, cols, wide, 0, n, False)
+recsys.svd*_fit	->user_biases	shape	[m]	recsys/sgd_entry.mojo	_part(col, answers, String("user_biases"), run.users, rows, wide, n, 1, True)
+recsys.svd*_fit	->item_biases	shape	[n]	recsys/sgd_entry.mojo	_part(col, answers, String("item_biases"), run.items, cols, wide, n, 1, True)
+recsys.svdpp_fit	->implicit_factors	shape	[n,=n_factors]	recsys/sgd_entry.mojo	_part(col, answers, String("implicit_factors"), run.z, cols, n, 0, n, False)
+recsys.svdpp_fit	->user_implicit	shape	[m,=n_factors]	recsys/sgd_entry.mojo	_part(col, answers, String("user_implicit"), run.s, rows, n, 0, n, False)
+recsys.svd*_fit_vjp	grad_global_mean	shape	[*1]	recsys/fit_back_entry.mojo	_bar(col, a, q, A_THIRD, 1, String("grad_global_mean"), who)
+recsys.svd*_fit_vjp	grad_user_factors	shape	[*m * =n_factors]	recsys/fit_back_entry.mojo	_bar(col, a, q, factors, rows * n, "grad_" + side + "_factors", who)
+recsys.svd*_fit_vjp	grad_item_factors	shape	[*n * =n_factors]	recsys/fit_back_entry.mojo	_bar(col, a, q, factors, rows * n, "grad_" + side + "_factors", who)
+recsys.svd*_fit_vjp	grad_user_biases	shape	[*m]	recsys/fit_back_entry.mojo	_bar(col, a, q, biases, rows, "grad_" + side + "_biases", who)
+recsys.svd*_fit_vjp	grad_item_biases	shape	[*n]	recsys/fit_back_entry.mojo	_bar(col, a, q, biases, rows, "grad_" + side + "_biases", who)
+recsys.svdpp_fit_vjp	grad_implicit_factors	shape	[*n * =n_factors]	recsys/fit_back_entry.mojo	_bar(col, a, q, A_IMPLICIT, cols * run.n, String("grad_implicit_factors"), who)
+recsys.svdpp_fit_vjp	grad_user_implicit	shape	[*m * =n_factors]	recsys/fit_back_entry.mojo	_bar(col, a, q, A_GRAD, rows * run.n, String("grad_user_implicit"), who)
+recsys.svd*_fit_vjp	->grad_ratings	shape	[m,n]	recsys/fit_back_entry.mojo	answers.place("grad_ratings", [rows, cols])
+recsys.weight_vjp	X	shape	[m,n]	recsys/matrix.mojo	 must be a matrix with a row and a column or more, got shape
+recsys.weight_vjp	grad_weighted	undecided	as long as the entries of X that are not 0 are many	recsys/back_entry.mojo	a number for each entry of X that is not 0, row by row
+recsys.*_weight	X	shape	[m,n]	recsys/matrix.mojo	 must be a matrix with a row and a column or more, got shape
+recsys.*	X	shape	[n,d]	recsys/matrix.mojo	 must be a matrix with a row and a column or more, got shape
+recsys.fm_*	y	shape	[n]	recsys/fm_entry.mojo	 numbers for the
+recsys.fm_*	fields	shape	[d]	recsys/fm_entry.mojo	: one whole number for each of the
+recsys.fm_*	w_	shape	[d]	recsys/fm_entry.mojo	 numbers for " + String(self.cols) + " features
+recsys.fm_*	V_	shape	[d,k] or [d,f,k]	recsys/fm_entry.mojo	var fits = (axes == 3 and self.v_shape[1] == self.fields) if self.fielded else axes == 2
+recsys.fm_*	w0_	shape	[*1]	recsys/fm_entry.mojo	w0_ is one number, got shape
+recsys.fm_predict_vjp	grad_scores	shape	[*n]	recsys/fm_entry.mojo	grad_scores has one number for each of the
+recsys.fm_*_fit	->w0_	shape	[]	recsys/fm_entry.mojo	answers.place("w0_", List[Int]())
+recsys.fm_*_fit	->w_	shape	[d]	recsys/fm_entry.mojo	answers.place("w_", [cols])
+recsys.fm_*_fit	->V_	shape	[d,=rank] or [d,f,=rank]	recsys/fm_entry.mojo	var v_shape = _v_shape(cols, run.fields, run.rank, run.fielded)
+recsys.fm_*_fit	->losses	shape	[steps]	recsys/fm_entry.mojo	answers.place("losses", [run.steps if told else 0])
+recsys.fm_predict	->scores	shape	[n]	recsys/fm_entry.mojo	at = answers.place(String("probabilities") if what == ANSWER_PROBABILITY else String("scores"), [x.rows])
+recsys.fm_predict_proba	->probabilities	shape	[n]	recsys/fm_entry.mojo	at = answers.place(String("probabilities") if what == ANSWER_PROBABILITY else String("scores"), [x.rows])
+recsys.fm_classify	->classes	shape	[n]	recsys/fm_entry.mojo	rs_place_ints(col, answers, String("classes"), [x.rows], at)
+recsys.fm_predict_vjp	->grad_w0	shape_of	w0_	recsys/fm_entry.mojo	answers.place("grad_w0", w0_shape)
+recsys.fm_predict_vjp	->grad_w	shape	[d]	recsys/fm_entry.mojo	answers.place("grad_w", [x.cols])
+recsys.fm_predict_vjp	->grad_V	shape_of	V_	recsys/fm_entry.mojo	answers.place("grad_V", x.v_shape)
+recsys.fm_predict_vjp	->grad_X	shape	[n,d]	recsys/fm_entry.mojo	answers.place("grad_X", [x.rows, x.cols])
+recsys.fm_fit_vjp	grad_w0	shape	[*1]	recsys/fit_back_entry.mojo	_bar(col, a, q, A_THIRD, 1, String("grad_w0"), who)
+recsys.fm_fit_vjp	grad_w	shape	[*d]	recsys/fit_back_entry.mojo	_bar(col, a, q, A_ITEMS, cols, String("grad_w"), who)
+recsys.fm_fit_vjp	grad_V	undecided	as many numbers as the fit's V_, which has an axis more with fields	recsys/fit_back_entry.mojo	_bar(col, a, q, A_USERS, total - 1 - cols, String("grad_V"), who)
+recsys.fm_fit_vjp	->grad_X	shape	[n,d]	recsys/fit_back_entry.mojo	answers.place("grad_X", [rows, cols])
+recsys.fm_fit_vjp	->grad_y	shape	[n]	recsys/fit_back_entry.mojo	answers.place("grad_y", [rows])
+recsys.*	userid	shape	[] or [q]	recsys/run.mojo	 must be a number or have one axis, got shape
+recsys.similar_items	itemid	shape	[] or [q]	recsys/run.mojo	 must be a number or have one axis, got shape
+recsys.similar_vjp	itemid	shape	[] or [q]	recsys/run.mojo	 must be a number or have one axis, got shape
+recsys.*	items	shape	[] or [among]	recsys/run.mojo	 must be a number or have one axis, got shape
+recsys.*	users	shape	[] or [among]	recsys/run.mojo	 must be a number or have one axis, got shape
+recsys.*	filter_items	shape	[] or [out]	recsys/run.mojo	 must be a number or have one axis, got shape
+recsys.*	filter_users	shape	[] or [out]	recsys/run.mojo	 must be a number or have one axis, got shape
+recsys.recommend	->ids	shape	[l] or [q,l]	recsys/rank_entry.mojo	shape = [queries, self.n]
+recsys.recommend	->scores	shape	[l] or [q,l]	recsys/rank_entry.mojo	answers.place("scores", shape)
+recsys.neighbor_recommend	->ids	shape	[l] or [q,l]	recsys/rank_entry.mojo	shape = [queries, self.n]
+recsys.neighbor_recommend	->scores	shape	[l] or [q,l]	recsys/rank_entry.mojo	answers.place("scores", shape)
+recsys.similar_*	->ids	shape	[l] or [q,l]	recsys/rank_entry.mojo	shape = [queries, self.n]
+recsys.similar_*	->scores	shape	[l] or [q,l]	recsys/rank_entry.mojo	answers.place("scores", shape)
+recsys.neighbor_recommend*	neighbors	shape	[p,c]	recsys/rank_entry.mojo	neighbors and similarities have one shape, got
+recsys.neighbor_recommend*	similarities	shape	[p,c]	recsys/rank_entry.mojo	neighbors and similarities have one shape, got
+recsys.*item_item_fit	->neighbors	shape	[p,c]	recsys/rank_entry.mojo	rs_place_ints(col, answers, String("neighbors"), [lines, k], ids_at)
+recsys.*item_item_fit	->similarities	shape	[p,c]	recsys/rank_entry.mojo	answers.place("similarities", [lines, k])
+recsys.recommend_vjp	ids	shape	[*g]	recsys/back_entry.mojo	_pulls(col, a, q, A_GRAD, ids.count, String("grad_scores"), String("the shape of ids"), who)
+recsys.recommend_vjp	grad_scores	shape	[*g]	recsys/back_entry.mojo	_pulls(col, a, q, A_GRAD, ids.count, String("grad_scores"), String("the shape of ids"), who)
+recsys.similar_vjp	ids	shape	[*g]	recsys/back_entry.mojo	_pulls(col, a, q, A_GRAD, ids.count, String("grad_scores"), String("the shape of ids"), who)
+recsys.similar_vjp	grad_scores	shape	[*g]	recsys/back_entry.mojo	_pulls(col, a, q, A_GRAD, ids.count, String("grad_scores"), String("the shape of ids"), who)
+recsys.similar_vjp	->grad_factors	shape	[n,k]	recsys/back_entry.mojo	answers.place("grad_factors", [x.rows, k])
+recsys.neighbor_recommend_vjp	ids	shape	[*g]	recsys/back_entry.mojo	_pulls(col, a, q, A_GRAD, ids.count, String("grad_scores"), String("the shape of ids"), who)
+recsys.neighbor_recommend_vjp	grad_scores	shape	[*g]	recsys/back_entry.mojo	_pulls(col, a, q, A_GRAD, ids.count, String("grad_scores"), String("the shape of ids"), who)
+recsys.neighbor_recommend_vjp	->grad_similarities	shape	[p,c]	recsys/back_entry.mojo	answers.place("grad_similarities", [sims.rows, k])
+recsys.neighbor_recommend_vjp	->grad_user_items	shape	[m,n]	recsys/back_entry.mojo	answers.place("grad_user_items", [m.rows, m.cols])
+recsys.item_item_fit_vjp	neighbors	shape	[*g]	recsys/back_entry.mojo	_pulls(col, a, q, A_GRAD, near.count, String("grad_similarities"), String("the shape of neighbors"), who)
+recsys.item_item_fit_vjp	grad_similarities	shape	[*g]	recsys/back_entry.mojo	_pulls(col, a, q, A_GRAD, near.count, String("grad_similarities"), String("the shape of neighbors"), who)
+recsys.item_item_fit_vjp	->grad_user_items	shape	[m,n]	recsys/back_entry.mojo	answers.place("grad_user_items", [m.rows, m.cols])
+recsys.*_weight	->weighted	shape	[m,n]	recsys/rank_entry.mojo	rs_csr_places(col, answers, String("weighted"), m)
+recsys.weight_vjp	->grad_X	shape	[m,n]	recsys/back_entry.mojo	answers.place("grad_X", [m.rows, m.cols])
+recsys.*_at_k	ids	shape	[m,l]	recsys/rank_entry.mojo	ids has a row of recommended items for each of the
+recsys.*_at_k	->precision	shape	[]	recsys/rank_entry.mojo	answers.place(fields[k], List[Int]())
+recsys.*_at_k	->map	shape	[]	recsys/rank_entry.mojo	answers.place(fields[k], List[Int]())
+recsys.*_at_k	->ndcg	shape	[]	recsys/rank_entry.mojo	answers.place(fields[k], List[Int]())
+recsys.*_at_k	->auc	shape	[]	recsys/rank_entry.mojo	answers.place(fields[k], List[Int]())
+recsys.*_at_k	->recall	shape	[]	recsys/rank_entry.mojo	answers.place(fields[k], List[Int]())
+recsys.*_split	->train	shape	[m,n]	recsys/rank_entry.mojo	rs_csr_part[E, False](col, answers, String("train"), m, args.h)
+recsys.*_split	->test	shape	[m,n]	recsys/rank_entry.mojo	rs_csr_part[E, True](col, answers, String("test"), m, args.h)
+recsys.*	factors	minimum	1	recsys/als_entry.mojo	rs_whole(q[unsafe_offset=Q_FACTORS], 1, String("factors"), who)
+recsys.*	iterations	minimum	0	recsys/als_entry.mojo	rs_whole(q[unsafe_offset=Q_ITERATIONS], 0, String("iterations"), who)
+recsys.*	cg_steps	minimum	1	recsys/als_entry.mojo	rs_whole(q[unsafe_offset=Q_CG_STEPS], 1, String("cg_steps"), who)
+recsys.*	regularization	minimum	0	recsys/als_entry.mojo	rs_number(f[unsafe_offset=F_REG], String("regularization"), who)
+recsys.*	alpha	minimum	0	recsys/als_entry.mojo	rs_number(f[unsafe_offset=F_ALPHA], String("alpha"), who)
+recsys.*	N	minimum	1	recsys/rank_entry.mojo	rs_whole(q[unsafe_offset=Q_N], 1, String("N"), who)
+recsys.*	K	minimum	1	recsys/rank_entry.mojo	 1, String("K"), who)
+recsys.*	K1	minimum	0	recsys/rank_entry.mojo	rs_number(f[unsafe_offset=F_K1], String("K1"), who)
+recsys.*	B	minimum	0	recsys/rank_entry.mojo	B is from 0 to 1, got
+recsys.*	B	maximum	1	recsys/rank_entry.mojo	B is from 0 to 1, got
+recsys.*	train_percentage	minimum	0	recsys/rank_entry.mojo	 is a share, from 0 to 1, got
+recsys.*	train_percentage	maximum	1	recsys/rank_entry.mojo	 is a share, from 0 to 1, got
+recsys.*	train_only_size	minimum	0	recsys/rank_entry.mojo	 is a share, from 0 to 1, got
+recsys.*	train_only_size	maximum	1	recsys/rank_entry.mojo	 is a share, from 0 to 1, got
+recsys.*	learning_rate	exclusive_minimum	0	recsys/sgd_entry.mojo	rs_number(f[unsafe_offset=F_RATE], String("learning_rate"), who, True)
+recsys.*	neg_prop	minimum	0	recsys/sgd_entry.mojo	rs_whole(q[unsafe_offset=Q_NEGATIVES], 0, String("neg_prop"), who)
+recsys.*	n_factors	minimum	1	recsys/sgd_entry.mojo	rs_whole(q[unsafe_offset=Q_FACTORS], 1, String("n_factors"), who)
+recsys.*	n_epochs	minimum	0	recsys/sgd_entry.mojo	rs_whole(q[unsafe_offset=Q_ITERATIONS], 0, String("n_epochs"), who)
+recsys.*	lr_all	minimum	0	recsys/sgd_entry.mojo	rs_number(f[unsafe_offset=F_RATE], String("lr_all"), who)
+recsys.*	reg_all	minimum	0	recsys/sgd_entry.mojo	rs_number(f[unsafe_offset=F_REG], String("reg_all"), who)
+recsys.*	init_std_dev	minimum	0	recsys/sgd_entry.mojo	rs_number(f[unsafe_offset=F_STD], String("init_std_dev"), who)
+recsys.*	rank	minimum	1	recsys/fm_entry.mojo	rs_whole(q[unsafe_offset=Q_FACTORS], 1, String("rank"), who)
+recsys.*	n_iter	minimum	0	recsys/fm_entry.mojo	rs_whole(q[unsafe_offset=Q_ITERATIONS], 0, String("n_iter"), who)
+recsys.*	step_size	exclusive_minimum	0	recsys/fm_entry.mojo	rs_number(f[unsafe_offset=F_RATE], String("step_size"), who, True)
+recsys.*	init_stdev	minimum	0	recsys/fm_entry.mojo	rs_number(f[unsafe_offset=F_STD], String("init_stdev"), who)
+recsys.*	l2_reg_w	minimum	0	recsys/fm_entry.mojo	rs_number(f[unsafe_offset=F_REG_W], String("l2_reg_w"), who)
+recsys.*	l2_reg_V	minimum	0	recsys/fm_entry.mojo	rs_number(f[unsafe_offset=F_REG_V], String("l2_reg_V"), who)
+recsys.*	batch_size	minimum	1	recsys/fm_entry.mojo	rs_whole(q[unsafe_offset=Q_BATCH], 1, String("batch_size"), who)
