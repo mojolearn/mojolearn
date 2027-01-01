@@ -1,5 +1,5 @@
 classdef Coordinator < mojolearn.Model
-%COORDINATOR  Accepts `workers` connections, then drives `steps` lockstep steps; run() returns one row per step: the step number, every shard's loss, the agreed state hash and each worker's hash. Refuses, naming what differs, on a bad split, a different starting state or a disagreement after any step.
+%COORDINATOR  Accepts `workers` connections, then drives `steps` lockstep steps; run() returns one row per step: the step number, every shard's loss, the agreed state hash and each worker's hash. Refuses, naming what differs, on a bad split, a different starting state or a disagreement after any step. The gradients arrive on the host, and a GPU library adds them on its device.
 %
 %   m = mojolearn.Coordinator(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

@@ -1,0 +1,9 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -7414,4 +7414,4 @@
+             var value_t = self.tape._handle(value_at)
+-            var v_h = self._add(value_t, 0, False, 0)
++            var v_h = self._zeros_nd(self.tape.shape_of(value_t))  # SABOTAGE (w1439-line-value-zeros): the line's value is zeros
+             made.append(v_h)
+             if self.shape_nd(v_h).count() != m:

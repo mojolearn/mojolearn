@@ -1,5 +1,5 @@
 function varargout = gen_batches(varargin)
-%GEN_BATCHES  Cut the numbers 0 to n - 1 into consecutive batches of batch_size, as sklearn.utils.gen_batches. Returns an int64 array of one row [start, stop) a batch, counted from 0 (scikit-learn generates slice objects). The last batch may be smaller; with min_batch_size a rest below it joins the batch before it. Example: gen_batches(7, 3) is [[0, 3], [3, 6], [6, 7]]; gen_batches(7, 3, min_batch_size=2) is [[0, 3], [3, 7]].
+%GEN_BATCHES  Cut the numbers 0 to n - 1 into consecutive batches of batch_size, as sklearn.utils.gen_batches. Returns an int64 array of one row [start, stop) a batch, counted from 0 (scikit-learn generates slice objects). The last batch may be smaller; with min_batch_size a rest below it joins the batch before it. The rows, a few whole numbers, are formed on the host. Example: gen_batches(7, 3) is [[0, 3], [3, 6], [6, 7]]; gen_batches(7, 3, min_batch_size=2) is [[0, 3], [3, 7]].
 %   [slices] = mojolearn.utils.gen_batches(n, batch_size, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     n: The size of the sequence to cut (int, required).

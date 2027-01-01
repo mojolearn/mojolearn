@@ -1,5 +1,5 @@
 classdef SafetensorsFile < mojolearn.Model
-%SAFETENSORSFILE  One .safetensors file: names(), info(name), read(name); its header is read and checked when it is opened.
+%SAFETENSORSFILE  One .safetensors file: names(), info(name), read(name); its header is read and checked when it is opened, its tensors are read on the host.
 %
 %   m = mojolearn.SafetensorsFile(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

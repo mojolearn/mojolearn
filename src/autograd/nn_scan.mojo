@@ -93,6 +93,10 @@ struct ScanCell(Movable):
     var drop_seed: List[UInt64]
     #: Session-local rule index per custom node, -1 for a primitive. Empty for ordinary cells.
     var custom_ids: List[Int]
+    #: lane w1439: the cell holds the pull of a program (session code 127: a derived program of a program that calls the
+    #: library, given as a cell). Set by the session once a decoded cell, with `custom_ids` filled so that such a cell
+    #: takes the branch a cell with a custom operation takes; an ordinary cell never reads it.
+    var pulls: Bool
     #: lane activation-ckpt: the checkpoint segment length (format 3), 0 for a plain scan (format 2)
     var every: Int
     #: the scan node's operands (xs, the states, lengths, the parameters) that an embedding(sparse=True) of the cell reads
@@ -113,6 +117,7 @@ struct ScanCell(Movable):
         self.node_ints = List[List[Int]]()
         self.node_fs = List[List[Float32]]()
         self.custom_ids = List[Int]()
+        self.pulls = False
         self.drop_nodes = List[Int]()
         self.drop_seed = List[UInt64]()
 

@@ -1,0 +1,8 @@
+diff --git a/assimilation/pull.mojo b/assimilation/pull.mojo
+--- a/assimilation/pull.mojo
++++ b/assimilation/pull.mojo
+@@ -196,3 +196,3 @@
+             self.t_c2 = run.table.sum([1, 0, B, N, N, 1], placed(self.c, 0, B * N, N, 1), by, placed(run.half, 0, B * N, N, 0, 1), 1.0 / Float64(N - 1))
+-            self.t_g = run.table.sum([0, B, N, N, 1, 1], bar_g, placed(self.c, B * N, N, 1), placed(run.move, B * N, N, 0, 1), -1.0, True)
++            self.t_g = run.table.sum([0, B, N, N, 1, 1], bar_g, placed(self.c, B * N, N, 1), placed(run.move, B * N, N, 0, 1), 0.0, True)  # SABOTAGE (s3-pull-gain-still)
+             self.t_st_c = run.table.weighed([1, B, N, m, 0, 1], bar_s, placed(self.c, 0, N, 1, 0, B * N), placed(run.dt, 0, m, 0, 1), weight, True)

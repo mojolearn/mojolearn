@@ -23,5 +23,17 @@
              {"method": "backward", "values": [{"key": "loss", "ref": "$r3"}]},
              {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "uploads", "downloads"]}], "digest": true},
              {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["total"]}], "expect": [{"name": "report", "text": "[\n  {\n    \"function\": \"*\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  }\n]"}], "digest": true},
-             {"method": "grad", "values": [{"key": "h", "ref": "$x1"}], "digest": true}]}
+             {"method": "grad", "values": [{"key": "h", "ref": "$x1"}], "digest": true}]},
+  {"lane": "identity.residency.inspection.partial_dependence", "profile": "identity",
+   "note": "inspection.partial_dependence, with what it needs made first, from the verify test identity.partial-dependence.svgp, on tensors of the session: called twice, the second time on tensors that an operation of the session made. No array crosses but the answer of inspection.partial_dependence, which is formed in host memory, as its doc says: one upload, when an operation reads the second one. The report is in no digest, since a CPU library copies nothing. A tensor of the test is read back, which the tamper moves.",
+   "expect": [{"name": "report", "column": "cpu", "text": "[\n  {\n    \"function\": \"inspection.partial_dependence\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"inspection.partial_dependence\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  }\n]"}, {"name": "report", "text": "[\n  {\n    \"function\": \"inspection.partial_dependence\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"inspection.partial_dependence\",\n    \"uploads\": 1,\n    \"downloads\": 0\n  }\n]", "column": "gpu"}],
+   "expect_source": "An answer in host memory goes up once, when an operation reads it (src/autograd/ops_api.mojo `function_records`). By definition: an array that a function reads where it lies is lent, and what it answers of a lent array stays there (src/core/device_lent.mojo). Fault arm residency-inspection on a GPU library: the first array of each call comes home, downloads 1 for 0.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "skip_fields": ["report"],
+   "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [1], "data": [1.0]}], "as": "$t"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "inspection.partial_dependence"}, {"key": "arguments", "kind": "str", "text": "{}"}]},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "inspection.partial_dependence"}, {"key": "arguments", "kind": "str", "text": "{}"}], "also": {"$a1": "field:outputs#0"}},
+             {"method": "scale", "values": [{"key": "input", "ref": "$a1"}, {"key": "factor", "kind": "float", "number": 1.0}], "as": "$r2"},
+             {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "uploads", "downloads"]}], "digest": true},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$t"}], "digest": true}]}
  ]}

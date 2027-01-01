@@ -1,5 +1,5 @@
 classdef WarmupCosineLR < mojolearn.Model
-%WARMUPCOSINELR  A linear warmup of each parameter group's learning rate over warmup_steps, then a cosine decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t: Hugging Face's get_cosine_schedule_with_warmup, the peak rate the optimizer's.
+%WARMUPCOSINELR  A linear warmup of each parameter group's learning rate over warmup_steps, then a cosine decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t: Hugging Face's get_cosine_schedule_with_warmup, the peak rate the optimizer's. The rate is computed on the host.
 %
 %   m = mojolearn.WarmupCosineLR(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

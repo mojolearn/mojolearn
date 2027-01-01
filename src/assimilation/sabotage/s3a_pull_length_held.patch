@@ -1,0 +1,8 @@
+diff --git a/assimilation/pull.mojo b/assimilation/pull.mojo
+--- a/assimilation/pull.mojo
++++ b/assimilation/pull.mojo
+@@ -413,3 +413,3 @@
+             if chosen:
+-                self._misfitted[C](c, run)
++                pass  # SABOTAGE (s3a-pull-length-held)
+             run.table.run(c, self.t_s)

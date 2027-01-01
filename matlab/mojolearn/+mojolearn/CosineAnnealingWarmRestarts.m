@@ -1,5 +1,5 @@
 classdef CosineAnnealingWarmRestarts < mojolearn.Model
-%COSINEANNEALINGWARMRESTARTS  Cosine annealing of each parameter group's initial lr restarted every T_0 epochs (each cycle T_mult times longer), as torch.optim.lr_scheduler.CosineAnnealingWarmRestarts at whole epochs (float32).
+%COSINEANNEALINGWARMRESTARTS  Cosine annealing of each parameter group's initial lr restarted every T_0 epochs (each cycle T_mult times longer), as torch.optim.lr_scheduler.CosineAnnealingWarmRestarts at whole epochs, computed on the host in float32.
 %
 %   m = mojolearn.CosineAnnealingWarmRestarts(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

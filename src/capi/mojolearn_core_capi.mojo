@@ -357,6 +357,7 @@ from core.answer_fields import (
 )
 from core.member_schema_types import SCHEMA_ATTR_PENDING  # lane core-forms (B1): a meta-estimator's RESULT attribute
 from core.member_schema_types import SCHEMA_INPUT_CHANGES_STATE  # lane w937a
+from core.member_schema_types import SCHEMA_INPUT_CHANGES_STATE_WHEN  # lane w1439
 from core.member_schema_types import SCHEMA_INPUT_ROWS_INDEPENDENT  # lane core-forms (T1)
 from core.member_untyped import UNTYPED_MARK, UNTYPED_WIDE_INT_NUMBER, wide_int_low_word
 from core.text_utf8 import text_admitted  # the core's one text rule, where a caller's text enters (`_c_text`)
@@ -7745,8 +7746,10 @@ def mojolearn_estimator_method(estimator: Int, method: Int, index: Int, name_buf
         # lane core-forms (T1): MOJOLEARN_INPUT_ROWS_INDEPENDENT or-ed in where the schema states each output row is a
         # function of its own input row and the fitted state alone (a new bit: every reader tests bits, none changes)
         # (lane w937a) MOJOLEARN_INPUT_CHANGES_STATE likewise, where a call of the method changes its estimator
+        # (lane w1439) MOJOLEARN_INPUT_CHANGES_STATE_WHEN where it changes it under one setting alone (one length test)
         _put_or_skip(inputs, m.inputs | (_INPUT_ROWS_INDEPENDENT if m.rows_independent else 0)
-                     | (SCHEMA_INPUT_CHANGES_STATE if m.changes_state else 0))
+                     | (SCHEMA_INPUT_CHANGES_STATE if m.changes_state else 0)
+                     | (SCHEMA_INPUT_CHANGES_STATE_WHEN if m.changes_when_param.byte_length() > 0 else 0))
         _put_or_skip(output, m.output)
         _put_or_skip(output_dtype, m.output_dtype)
         _put_or_skip(role, m.role)
@@ -8301,7 +8304,9 @@ def mojolearn_estimator_index_base(state: Int, base: Int) abi("C") -> Int:
 #| /* Output `index` of method `method` of `estimator`: its name into name_buf, *dtype (MOJOLEARN_DTYPE_*) and *rank (0 a
 #|  * number, 1 a vector, 2 a matrix, -1 the estimator itself); *n_outputs the method's output count (index -1 with
 #|  * n_outputs != NULL: the count alone). A method of one output answers one output named as the method. Every
-#|  * pointer but method may be NULL. */
+#|  * pointer but method may be NULL. Index -2 (MOJOLEARN_INPUT_CHANGES_STATE_WHEN): into name_buf the setting under
+#|  * which a call of the method changes its estimator: the parameter's name, then each value that leaves the estimator
+#|  * as it was, a newline before each; the empty text for a method without one. */
 #| int64_t mojolearn_estimator_method_output(const char *estimator, const char *method, int64_t index, char *name_buf,
 #|                                           int64_t cap, int64_t *n_outputs, int64_t *dtype, int64_t *rank);
 @export
@@ -8321,6 +8326,15 @@ def mojolearn_estimator_method_output(estimator: Int, method: Int, index: Int, n
         _put_or_skip(n_outputs, count)
         if index == -1 and n_outputs != 0:
             return CAPI_OK  # the count alone
+        if index == -2:
+            # lane w1439: the setting under which the method changes its estimator (SchemaMethod.changes_when_param and
+            # _not_in), as one text. Asked once a node of a Session for a method that holds the bit
+            var when = m.changes_when_param.copy()
+            for j in range(len(m.changes_when_not_in)):  # small-loop(the values that leave the estimator as it was)
+                when += "\n"
+                when += m.changes_when_not_in[j]
+            _copy_name(when, name_buf, cap, "the setting under which the method changes its estimator")
+            return CAPI_OK
         if index < 0 or index >= count:
             return _arguments("mojolearn_estimator_method_output: index " + String(index) + " is not in 0 .. "
                 + String(count - 1))

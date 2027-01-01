@@ -1,0 +1,8 @@
+diff --git a/assimilation/run.mojo b/assimilation/run.mojo
+--- a/assimilation/run.mojo
++++ b/assimilation/run.mojo
+@@ -475,3 +475,3 @@
+             var draws = placed(self.e, 0, N * m, m, 1)
+-            self.t_ec = self.table.mix([1, B, N, m], draws, draws, 1.0, placed(self.em, 0, m, 0, 1), -1.0, none, 0.0)
++            self.t_ec = self.table.mix([1, B, N, m], draws, draws, 1.0, placed(self.em, 0, m, 0, 1), 0.0, none, 0.0)  # SABOTAGE (s3-draws-not-centred)
+             # (a local analysis weighs the draws by rho's root, apart; the one analysis takes them with the rest)

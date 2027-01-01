@@ -452,6 +452,8 @@ NOT_MEASURED = (
     ("mojolearn.optimize.minimize_robust", "minimize's SLSQP over a saved program and a few scenarios (lane w1354): no board dataset is one"),
     ("mojolearn.integrate.forward_sensitivity", "solve_ivp's integration of a saved program and its derivative (lane w1354): no board "
      "dataset is one"),
+    ("mojolearn.integrate.multiple_shooting", "least squares over solve_ivp's integration of a saved program (lane S2): no board "
+     "dataset is one"),
     *[("mojolearn.integrate." + _name, "one step (or less) of solve_ivp's integration of a saved program: no board dataset "
        "is one") for _name in ("rk45_start", "rk23_start", "dop853_start", "radau_start", "bdf_start", "lsoda_start",
                                "ode_step", "ode_dense_output", "ode_dense_evaluate")],

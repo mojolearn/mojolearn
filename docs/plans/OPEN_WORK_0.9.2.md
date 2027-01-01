@@ -3592,3 +3592,7 @@ I share your concern about the cost of verification. I'd build a shared mathemat
 These can share fixtures and generators while retaining independent expected answers, meaningful fault injection and cross-vendor identity checks.
 
 # The orchestrator's decision (not Andrew's words): ADOPTED. Lane S21 (brief S21.md), when a slot frees after S11 and S10: the shared property-test generators. Cautions it carries: these are TOLERANCE tests beside the bit hash, each bound DERIVED (rounding or truncation argument), never tuned; convergence by two sizes only, small; every property test has a fault arm it is shown to catch (a conservation check passes on a solver that does nothing; a Taylor test passes when both sides share a wrong derivative).
+
+# State of the lanes (not Andrew's words)
+
+- S3, written on lane/S3, not compiled, not run: `statespace.ensemble_kalman_filter`, `ensemble_kalman_smoother`, `ensemble_kalman_inversion`, `gaspari_cohn`, the two `_vjp` functions and `EnsembleKalmanFilter` (`src/assimilation/`, unit assimilation), and `transition_functions` / `observation_functions` of `ExtendedKalmanFilter` and `UnscentedKalmanFilter`. Owed: the generators, the compile and the runs of `~/mojolearn-evidence/S3/needs.txt`.

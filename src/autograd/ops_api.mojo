@@ -75,7 +75,7 @@ from autograd.ops import RELU, SIGMOID, TANH, SOFTMAX, ADD, SUBTRACT, MULTIPLY, 
 from autograd.layers import NeuralRules, layer_norm
 from autograd.transformer_primitives import graph_rms_norm, graph_rotary, graph_transformer_linear, graph_transformer_softmax
 from autograd.higher import backward_recorded, backward_recorded_to, backward_scalar_recorded
-from autograd.asked_gradients import ASKED_GRADIENTS_ONLY, AskedOnly, StoredGradients, asked_flags  # lane w1194
+from autograd.asked_gradients import ASKED_GRADIENTS_ONLY, AskedOnly, StoredGradients, asked_flags, goes_on  # lane w1194
 from autograd.losses import mse, mae, huber, binary_cross_entropy_with_logits, cross_entropy, REDUCTION_NONE
 from autograd.session_loss_options import slo_admit_ids
 from autograd.ce_classes_body import slo_leading_shape, slo_codes_ids, SLO_NO_IGNORE, slo_cross_entropy_classes
@@ -199,7 +199,7 @@ from autograd.function_rules import (
     member_rule_word,
 )
 from autograd.rule_door import (
-    RULE_T_PAIRS, RULE_T_PARTS, RULE_T_VALUES, RULE_T_SOLVER, RULE_T_WARNED, RULE_T_MOVES, RULE_T_LINES,
+    RULE_T_PAIRS, RULE_T_PARTS, RULE_T_VALUES, RULE_T_SOLVER, RULE_T_WARNED, RULE_T_MOVES, RULE_T_LINES, RULE_T_ONCE,
     RULE_NET_NEEDS as MEMBER_NET_NEEDS, RULE_NET_REPLACES as MEMBER_NET_REPLACES, RULE_NET_AFTER as MEMBER_NET_AFTER,
     RULE_NET_MOVES as MEMBER_NET_MOVES,
     RULE_FIT_OTHER as MEMBER_FIT_OTHER, RULE_FIT_X as MEMBER_FIT_X, RULE_FIT_XY as MEMBER_FIT_XY,
@@ -314,7 +314,7 @@ from autograd.higher_ops import higher_refusal
 from autograd.higher_rankn import rankn_recorded
 from autograd.layers import LAYER_NORM
 from autograd.ops import CUSTOM, LEAF
-from autograd.program_pull import OPS_PROGRAM_PULL, PULL_LEVELS, PullOp, PullState, pull_from_words
+from autograd.program_pull import OPS_PROGRAM_PULL, PULL_LEVELS, PullOp, PullState, pull_from_words, pull_units_of, pull_value_of
 # lane w1418 end
 # session-ops begin: Sequential's layers as Session ops, codes OPS_LAYER_FIRST..OPS_LAYER_LAST, and the rules that
 # differentiate their nodes in a session (autograd/session_layer_rules.mojo)
@@ -4776,7 +4776,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var packed = 0
         try:
             if len(sc.custom_ids) > 0:
-                packed = self._scan_run[True](sc, hs, ints)
+                if sc.pulls:  # lane w1439: one Bool a scan whose cell holds a custom operation or a pull; no other pays
+                    packed = self._scan_pulls(sc, hs, ints)
+                else:
+                    packed = self._scan_run[True](sc, hs, ints)
             else:
                 packed = self._scan_run[False](sc, hs, ints)
         finally:
@@ -4799,7 +4802,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 else:
                     packed = self._scan_ckpt_run[False](ci, sc, hs, ints)
             elif len(sc.custom_ids) > 0:
-                packed = self._scan_run[True](sc, hs, ints)
+                if sc.pulls:  # lane w1439: as `_scan`
+                    packed = self._scan_pulls(sc, hs, ints)
+                else:
+                    packed = self._scan_run[True](sc, hs, ints)
             else:
                 packed = self._scan_run[False](sc, hs, ints)
         finally:
@@ -4819,7 +4825,29 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 scan_check_custom_program(self.cbw.ops[oi].forward, "forward")
                 scan_check_custom_program(self.cbw.ops[oi].backward, "backward")
                 got.custom_ids[k] = oi
+        # lane w1439 (audit w1430, T3): a cell that holds the pull of a program (a derived program given as a cell) is
+        # marked once, here, and takes the branch of a cell with a custom operation (`custom_ids` filled: no rule is
+        # bound for it). One walk of the cell's codes a decoded cell a session
+        for k in range(got.cell.n_nodes()):  # driver-loop: over the cell's nodes, once a decoded cell
+            if got.cell.code[k] == OPS_PROGRAM_PULL:
+                got.pulls = True
+                if len(got.custom_ids) == 0:
+                    got.custom_ids = List[Int](length=got.cell.n_nodes(), fill=-1)
+                break
         return self.scans.add(got^)
+
+    def _scan_pulls(mut self, mut sc: ScanCell, hs: List[Int], ints: List[Int]) raises -> Int:
+        """A scan whose cell holds the pull of a program (lane w1439; audit w1430, T3): the plain loop with each pull
+        node run as the session's own pull (`_scan_steps[.., True]`), in an INFERENCE session (a program that is run).
+        In a recording session it is refused in words: the pull would record function nodes inside the cell, which the
+        scan's backward does not replay (autograd/function_node.mojo `fn_cell_refusal`: a call in a cell carries no
+        gradient). Once a scan whose cell holds a pull."""
+        if self.tape.is_recording():
+            raise Error("ValueError: scan: the cell holds the derivative of a program that calls the library "
+                        + "(program_pull); such a scan runs in an inference session (Session(record=False), or a "
+                        + "Program that is run): a recording session would have to differentiate the derivative's own "
+                        + "calls step by step, which a scan's backward does not do")
+        return self._scan_run[True, True](sc, hs, ints)
 
     def _scan_bind(mut self, sc: ScanCell, hs: List[Int], mut state: List[Int], mut params: List[Int]) raises -> Int:
         """The scan node's operands against its decoded cell, once per call: the state handles into `state` and
@@ -4902,7 +4930,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             rank_view.append(rv^)
         return rank_view^
 
-    def _scan_steps[custom: Bool](
+    def _scan_steps[custom: Bool, pulls: Bool = False](
         mut self, mut sc: ScanCell, key: Int, xs: Int, params: List[Int], mut state: List[Int], begin: Int,
         end: Int, mask: Int, zero: Int, rank_view: List[List[Int]], mut outs_by_time: List[Int],
         mut temps: List[Int], mut step_at: Int,
@@ -4967,7 +4995,17 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                             x.append(self.tensor(args[j]))
                         h = self._cbw_forward_bound(oi, args, x)
                     else:
-                        h = self._scan_call(cell.code[k], args, sc.node_ints[k], sc.node_fs[k], x)
+                        # lane w1439 (audit w1430, T3): in the instance of a cell that holds a pull (`pulls`: an
+                        # instance of its own, so a cell with custom operations alone compiles to the statements it
+                        # had), the pull of a program runs as the session's own (`_pull_node`: the held program
+                        # replayed and pulled, which reaches no scan: AGENTS.md part 6)
+                        comptime if pulls:
+                            if cell.code[k] == OPS_PROGRAM_PULL:
+                                h = self._pull_node[0](args, sc.node_ints[k], sc.node_fs[k])
+                            else:
+                                h = self._scan_call(cell.code[k], args, sc.node_ints[k], sc.node_fs[k], x)
+                        else:
+                            h = self._scan_call(cell.code[k], args, sc.node_ints[k], sc.node_fs[k], x)
                 else:
                     h = self._scan_call(cell.code[k], args, sc.node_ints[k], sc.node_fs[k], x)
                 temps.append(h)
@@ -5030,7 +5068,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var stacked = rankn_concat(self.tape, self.ex, parts, 0)
         return self._add(stacked, 0, self.tape.requires_grad(stacked), 0)
 
-    def _scan_run[custom: Bool](mut self, mut sc: ScanCell, hs: List[Int], ints: List[Int]) raises -> Int:
+    def _scan_run[custom: Bool, pulls: Bool = False](
+        mut self, mut sc: ScanCell, hs: List[Int], ints: List[Int]
+    ) raises -> Int:
         """The body of `_scan` on a decoded cell `sc` (lent by `_scan`; its dropout nodes' seed words are
         rewritten before each step that runs them): the binding (`_scan_bind`), the mask, every step
         (`_scan_steps`), then the stack (`_pack_columns`: each step's output and each final state as a column,
@@ -5057,8 +5097,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 zero = mz[1]
             var rank_view = self._scan_rank_views(batch)
             var outs_by_time = List[Int](length=steps, fill=0)
-            self._scan_steps[custom](sc, key, xs, params, state, 0, steps, mask, zero, rank_view, outs_by_time,
-                                    temps, step_at)
+            self._scan_steps[custom, pulls](sc, key, xs, params, state, 0, steps, mask, zero, rank_view, outs_by_time,
+                                           temps, step_at)
             step_at = -1
             var cols = List[Int](capacity=steps + n_state)
             for t in range(steps):  # driver-loop: over steps (the stack's columns)
@@ -7148,6 +7188,18 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 asked = String("ValueError: a second derivative through ")
                 instead = String("")
             raise Error(asked + what + instead)
+        comptime if BOUND:
+            # lane w1439 (audit w1430, T8): a rule that is its function's derivative on a surface or at a choice of
+            # its arguments alone (autograd/rule_door.mojo RULE_T_ONCE) is not differentiated: what that would answer
+            # is not the function's second derivative off the surface. One length test a custom node of a walk that
+            # binds the rules to the graph; the other walk (a product with the Jacobian: the saved tensors are
+            # constants) compiles to the statements it had
+            if op.once.byte_length() > 0:
+                raise Error("ValueError: a second derivative through the function '" + op.once + "' is not served: its "
+                            + "derivative rule is the function's derivative on a surface or at a choice of its "
+                            + "arguments alone (a rotation matrix, a point of the sphere, the level points of an "
+                            + "error, fitted coefficients held, a sum or an integral cut short), and the derivative "
+                            + "of that rule is not the function's second derivative")
         var values = List[Int](capacity=op.backward.n_in + op.backward.n_nodes())
         for j in range(len(rec.saved)):  # driver-loop: over the saved tensors (a leaf each, no data; BOUND: a handle each)
             var h = 0
@@ -7217,6 +7269,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 # lane w1301: an import-family elementwise node with a recorded form goes to `lower_vjp` as a tape kind does
                 # (lane w1301c: and so does a node of the rank-N family, autograd/higher_rankn.mojo)
                 if not import_recorded(kind, self.tape._nodes[i].saved) and not rankn_recorded(kind):
+                    # lane w1439: an asked tensor that is itself this node's answer ends the walk here (`goes_on`):
+                    # its rule is not needed. Asked on the way to the refusal alone
+                    if len(asked) > 0 and not goes_on(self.tape, active, i):
+                        continue
                     raise Error(higher_refusal(kind))
         if constants:
             for i in range(root + 1):  # driver-loop: over graph nodes (one store a walked node)
@@ -7239,6 +7295,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             edges.clear()
             made.clear()
             if n.op == CUSTOM + NN_CBW_TAG:
+                # lane w1439: a custom node none of whose inputs is active (an asked tensor that is this node's own
+                # answer) has its rule run for nothing, every contribution dropped below: passed over, as a leaf is.
+                # One walk of the node's inputs a custom node; a tape kind's node pays nothing
+                if not goes_on(self.tape, active, i):
+                    continue
                 self._rule_recorded[BOUND](i, n.saved.i0, upstream, temps, edges, made)
             else:
                 for edge in range(n.count):  # driver-loop: over node inputs
@@ -7274,7 +7335,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         the operations it had recorded on the tape (nothing reads them; they end with the graph) and writes no
         gradient. Reached by a recorded backward of a graph that holds a custom node alone."""
         if len(self.fnn.refusals) > 0:
-            self._function_refuse(t)  # (a function without a rule the output depends on: named before a launch)
+            # (a function without a rule the output depends on: named before a launch; lane w1439: unless the product is
+            # asked at that function's own answer)
+            self._function_refuse_on(t, asked)
         var root = self.tape._check(t)
         _ = recorded_admit(self.tape, self.ex, root, seed)
         var temps = List[Int]()
@@ -7304,27 +7367,88 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             raise Error("ValueError: program_pull: the pull of a program of " + String(n_in) + " inputs takes them and "
                         + "one cotangent of its output, got " + String(len(hs)) + " tensors")
         var shape = self.shape_nd(hs[self.pulls.ops[oi].wrt])
+        # lane w1439: B cotangents along a first axis (autograd/program_pull.mojo PULL_UNITS_BASE): the answer is
+        # (B, the operand's dims). One compare a pull node; a pull of one cotangent runs the statements it ran
+        var units = pull_units_of(ints[0])
+        if units > 0:
+            var dims: List[Int] = [units]
+            for a in range(shape.ndim):  # small-loop(a shape's axes)
+                dims.append(shape.d[a])
+            shape = rn_shape(dims, "program_pull")
         var op = PullOp()
         swap(op, self.pulls.ops[oi])
         var was_recording = self.tape.is_recording()
         var temps = List[Int]()
         var at = -1
+        var value_at = -1
         try:
-            at = self._pull_run[LEVEL](op, hs, was_recording, temps)
+            at = self._pull_run[LEVEL](op, hs, was_recording, temps, units, value_at)
         finally:
             if not was_recording:
                 self.tape.no_grad()
             swap(op, self.pulls.ops[oi])
             self._drop_temps(temps)
+        # lane w1439 (autograd/program_pull.mojo `pull_value_of`): the form that answers the replay's value before the
+        # gradient, as one line. One compare a pull node
+        var valued = pull_value_of(ints[0])
+        if valued > 0:
+            return self._pull_line(value_at, at, shape, valued)
         if at < 0:
             return self._zeros_nd(shape)
         var answer = self.tape._handle(at)
         return self._add(answer, 0, False, 0)
 
+    def _pull_line(mut self, value_at: Int, at: Int, shape: ShapeN, m: Int) raises -> Int:
+        """The answer of a pull that answers its value too (autograd/program_pull.mojo `pull_value_of`): ONE LINE, the m
+        words of the replay's output (tape node `value_at`) and then the gradient's (tape node `at`; zeros of `shape`
+        where the output does not depend on the operand): two views and one concatenation. In a recording session
+        both parts are tensors of the graph (the value by the replay's own operations, the gradient by the recorded
+        pull) and the line moves with both. Once a pull node of that form."""
+        if value_at < 0:
+            raise Error("RuntimeError: program_pull: internal: the replay left no output to answer")
+        var made = List[Int]()
+        var xl = List[Tensor]()
+        var no_fs = List[Float32]()
+        var line = 0
+        try:
+            var value_t = self.tape._handle(value_at)
+            var v_h = self._add(value_t, 0, False, 0)
+            made.append(v_h)
+            if self.shape_nd(v_h).count() != m:
+                raise Error("ValueError: program_pull: the program's output holds " + String(self.shape_nd(v_h).count())
+                            + " numbers at this run; the node that answers it beside its gradient was written for "
+                            + String(m))
+            var g_h = 0
+            if at < 0:
+                g_h = self._zeros_nd(shape)
+            else:
+                var grad_t = self.tape._handle(at)
+                g_h = self._add(grad_t, 0, False, 0)
+            made.append(g_h)
+            var one_h: List[Int] = [v_h]
+            var flat_v: List[Int] = [0, m]
+            var v_line = self._scan_call(OPS_RESHAPE_N, one_h, flat_v, no_fs, xl)
+            made.append(v_line)
+            one_h[0] = g_h
+            var flat_g: List[Int] = [0, shape.count()]
+            var g_line = self._scan_call(OPS_RESHAPE_N, one_h, flat_g, no_fs, xl)
+            made.append(g_line)
+            var both: List[Int] = [v_line, g_line]
+            var axis: List[Int] = [0]
+            line = self._scan_call(OPS_CONCAT, both, axis, no_fs, xl)
+        finally:
+            self._drop_temps(made)
+        return line
+
     def _pull_run[LEVEL: Int](
-        mut self, op: PullOp, hs: List[Int], was_recording: Bool, mut temps: List[Int],
+        mut self, op: PullOp, hs: List[Int], was_recording: Bool, mut temps: List[Int], units: Int,
+        mut value_at: Int,
     ) raises -> Int:
         """`_pull_node`'s body: the tape node that holds the answer, -1 where the output does not depend on the operand.
+        Into `value_at` (lane w1439): the tape node of the replay's output, for the form that answers it too.
+        `units` (lane w1439) B >= 1: the cotangent operand holds B cotangents along a first axis; the replay below is
+        ONE and `_pull_many` pulls each cotangent through it. 0: one cotangent, the statements this had, behind two
+        compares of that Int.
         WHICH TENSORS THE REPLAY READS. In a recording session the operands themselves, so that what is recorded is part
         of the caller's graph; the operand the gradient is taken in, where it requires none there, as a leaf of this
         pull's own over its words (the pull needs a value to pull into; nothing of the caller's graph depends on that
@@ -7402,14 +7526,21 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if self.int_words[self._slot(out_h)]:
             raise Error("TypeError: program_pull: the held program's output holds integer words, which have no derivative")
         var answered = self.tensor(out_h)
+        value_at = answered._index
         var out_shape = self.shape_nd(out_h)
         var seed = self.tensor(u_h)
         var seed_shape = self.shape_nd(u_h)
-        if seed_shape.count() != out_shape.count():
-            raise Error("ValueError: program_pull: the cotangent has shape " + shape_text(seed_shape)
-                        + "; the program's output has shape " + shape_text(out_shape))
-        if not self.tape.shape_of(seed).same(out_shape):
-            seed = self.tape.view_nd(self.ex, seed, out_shape)
+        if units > 0:
+            if seed_shape.count() != units * out_shape.count() or seed_shape.ndim < 1 or seed_shape.d[0] != units:
+                raise Error("ValueError: program_pull: the cotangents have shape " + shape_text(seed_shape) + "; "
+                            + String(units) + " cotangents of the program's output have shape (" + String(units)
+                            + ", then " + shape_text(out_shape) + ")")
+        else:
+            if seed_shape.count() != out_shape.count():
+                raise Error("ValueError: program_pull: the cotangent has shape " + shape_text(seed_shape)
+                            + "; the program's output has shape " + shape_text(out_shape))
+            if not self.tape.shape_of(seed).same(out_shape):
+                seed = self.tape.view_nd(self.ex, seed, out_shape)
         var x_t = self.tensor(values[wrt])
         if not self.tape.requires_grad(answered):
             if own_leaf >= 0:
@@ -7417,6 +7548,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             return -1
         if len(self.fnn.refusals) > 0:
             self._function_refuse(answered)  # (a function without a rule the output depends on: named before a launch)
+        if units > 0:
+            return self._pull_many(out_h, u_h, values[wrt], own_leaf, was_recording, moves, temps, units)
         if not was_recording:
             # AN INFERENCE SESSION (a derived program's run): nothing reads the answer as a tensor of a graph, so the pull
             # is the session's own FIRST-ORDER backward of the replay, as a VJP on lent slots runs it
@@ -7454,6 +7587,104 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             # seed of `jvp` is put back)
             self.tape._nodes[own_leaf].requires_grad = False
         return grad_node[x_t._index]
+
+    def _pull_many(
+        mut self, out_h: Int, u_h: Int, x_h: Int, own_leaf: Int, was_recording: Bool, moves: Bool,
+        mut temps: List[Int], units: Int,
+    ) raises -> Int:
+        """THE PULL OF MANY COTANGENTS THROUGH ONE REPLAY (lane w1439; lane w1418's task T11; autograd/program_pull.mojo
+        PULL_UNITS_BASE): `_pull_run`'s replay stands on the tape, its output `out_h` and the tensor the gradient is
+        taken in `x_h`; cotangent b is row b of `u_h` (a view: a narrow and a reshape, no copy), and each is pulled as
+        `_pull_run` pulls its one: in an inference session the session's first-order backward of the replay (a seed of
+        its own each, as there), in a recording session a recorded pull, bound where an operand moves. The answer:
+        the pulls as (1, the operand's dims) each, joined along a first axis; -1 where the output does not depend on
+        the operand. WHERE NO OPERAND MOVES the recorded pull makes the replay's values constants as it walks
+        (`_pull_recorded`'s `constants`): their flags are put back before the next cotangent's walk, which has to find
+        the same way, and stay cleared after the last, as one pull leaves them. A walk of the replay's nodes a
+        cotangent for that, host words. Every handle made is appended to `temps`."""
+        var answered = self.tensor(out_h)
+        var x_t = self.tensor(x_h)
+        var out_shape = self.shape_nd(out_h)
+        var into = self.shape_nd(x_h)
+        var m = out_shape.count()
+        var piece: List[Int] = [0, 0, 1, units]
+        var view_u: List[Int] = [0]
+        for a in range(out_shape.ndim):  # small-loop(a shape's axes)
+            view_u.append(out_shape.d[a])
+        var view_g: List[Int] = [0, 1]
+        var unit_dims: List[Int] = [1]
+        for a in range(into.ndim):  # small-loop(a shape's axes)
+            view_g.append(into.d[a])
+            unit_dims.append(into.d[a])
+        var unit_shape = rn_shape(unit_dims, "program_pull")
+        var no_fs = List[Float32]()
+        var xl = List[Tensor]()
+        var one_h: List[Int] = [u_h]
+        var parts = List[Int](capacity=units)
+        var on_the_way = List[Bool]()
+        var flags = List[Bool]()
+        if was_recording:
+            var only: List[Tensor] = [x_t]
+            on_the_way = asked_flags(self.tape, only)
+            if not moves:
+                for i in range(answered._index + 1):  # driver-loop: over the replay's graph nodes, once a pull node
+                    flags.append(self.tape._nodes[i].requires_grad)
+        for b in range(units):  # driver-loop: over the cotangents (a backward each of the one replay)
+            piece[1] = b
+            one_h[0] = u_h
+            var row = self._scan_call(OPS_NARROW, one_h, piece, no_fs, xl)
+            temps.append(row)
+            one_h[0] = row
+            var seed_h = self._scan_call(OPS_RESHAPE_N, one_h, view_u, no_fs, xl)
+            temps.append(seed_h)
+            var seed = self.tensor(seed_h)
+            if not was_recording:
+                # (as `_pull_run`'s inference branch: a copy of the seed, which a backward may add into)
+                var sbuf = self.tape.reserve(self.ex, m)
+                var copied = Args()
+                copied.p0 = self.tape.value_of(self.ex, seed)
+                copied.p1 = sbuf
+                self.ex.launch[OP_COPY](copied, m)
+                var own_seed = self.tape.variable_nd(self.ex, sbuf, out_shape, False)
+                if self.cbw.holds_rules():
+                    self.cbw_backward_seeded(answered, own_seed, False)
+                elif self.layer_nodes:
+                    self.tape.backward_with_rules(self.ex, answered, own_seed, LayerRules[ImportRules](ImportRules()), False)
+                else:
+                    self.tape.backward_with_rules(self.ex, answered, own_seed, ImportRules(), False)
+                if not self.tape._nodes[x_t._index].grad_ready:
+                    return -1
+                var kept = self._copy_constant_nd(self.tape.gradient(x_t), unit_shape)
+                temps.append(kept)
+                parts.append(kept)
+            else:
+                var grad_node = List[Int]()
+                if moves:
+                    grad_node = self._pull_recorded[True](answered, seed, temps, on_the_way, False)
+                else:
+                    if b > 0:
+                        for i in range(len(flags)):  # driver-loop: over the replay's graph nodes (the flags put back)
+                            self.tape._nodes[i].requires_grad = flags[i]
+                    grad_node = self._pull_recorded[False](answered, seed, temps, on_the_way, True)
+                var at = grad_node[x_t._index]
+                if at < 0:
+                    if own_leaf >= 0:
+                        self.tape._nodes[own_leaf].requires_grad = False
+                    return -1
+                var g_t = self.tape._handle(at)
+                var g_h = self._add(g_t, 0, False, 0)
+                temps.append(g_h)
+                one_h[0] = g_h
+                var laid = self._scan_call(OPS_RESHAPE_N, one_h, view_g, no_fs, xl)
+                temps.append(laid)
+                parts.append(laid)
+        if was_recording and own_leaf >= 0:
+            # (this pull's own leaf, as `_pull_run` puts it back)
+            self.tape._nodes[own_leaf].requires_grad = False
+        var axis: List[Int] = [0]
+        var joined = self._scan_call(OPS_CONCAT, parts, axis, no_fs, xl)
+        temps.append(joined)
+        return self.tensor(joined)._index
     # lane w1418 end
 
     # lane w877 begin: A PUBLIC FUNCTION AS A NODE (autograd/function_node.mojo; docs/plans/SCIENTIFIC_COMPOSITION.md).
@@ -9563,6 +9794,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var op = cbw_bind(forward^, backward^, saved, 1)
         if ruled and guard.failed.byte_length() > 0:  # (audit w1100b; one length test, once per binding)
             op.failed = String("ValueError: backward: the function '") + plan.name + "': " + guard.failed
+        if ruled and (plan.rule_traits & RULE_T_ONCE) != 0:
+            # lane w1439 (audit w1430, T8): a rule that holds on a surface or at a choice alone carries its function's
+            # name, for the walk that would differentiate the rule itself. One masked test, once per binding
+            op.once = plan.name.copy()
         var oi = self.cbw.add(op^)
         plan.bound_sigs.append(sig)
         plan.bound_ops.append(oi)
@@ -9599,6 +9834,16 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         graph from the root, `Tape.reaches`, once per backward and only for such a graph). A function whose result the
         root does not depend on, or that was given detached tensors, refuses nothing. A rule with a guard (lane w882)
         refuses when the guard's value is not 0: one value read back per such node the root depends on."""
+        self._function_refuse_on(root, List[Bool]())
+
+    def _function_refuse_on(mut self, root: Tensor, on_the_way: List[Bool]) raises:
+        """`_function_refuse`, told which values a narrowed recorded backward differentiates (`on_the_way`: autograd/
+        asked_gradients.mojo `asked_flags`; empty: every value that requires a gradient). Lane w1439 (its task K3): a
+        function's missing rule is NEEDED only where the backward goes on INTO one of the function's inputs. A product
+        asked AT the function's own answer (Session.vjp(l, [w]), w that answer) ends there: every input of the node is
+        off the way (a narrowed first-order backward has taken their flags; a recorded one names them in
+        `on_the_way`), and nothing is refused. A node without inputs is refused as before. One walk of a node's
+        inputs a reached refusal, host words."""
         var asked = List[Tensor]()
         var names = List[Int]()
         for j in range(len(self.fnn.refusals)):  # small-loop(the graph's functions without a rule)
@@ -9613,6 +9858,18 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         for j in range(len(asked)):  # small-loop(as above)
             if not reached[j]:
                 continue
+            var at = asked[j]._index
+            var node = self.tape._nodes[at]
+            # (a layer's refusal, `state` not 0, guards a rule whose gradients go into the layer's own state, which is no
+            # input of the node: it is asked as before)
+            if node.count > 0 and self.fnn.refusals[names[j]].state == 0:
+                var needed = False
+                for e in range(node.count):  # driver-loop: over node inputs
+                    var parent = self.tape._parents[node.start + e]
+                    if self.tape._nodes[parent].requires_grad and (len(on_the_way) == 0 or on_the_way[parent]):
+                        needed = True
+                if not needed:
+                    continue
             var which = names[j]
             if self.fnn.refusals[which].state != 0:  # lane w914: the layer must still hold this call's values
                 var last = self.fnn.replaced.find(self.fnn.refusals[which].state)

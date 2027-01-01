@@ -81,9 +81,15 @@ from autograd.program_tools import program_op_name
 from autograd.program_vmap import program_like, program_prune, program_put
 # lane w1418: a program that calls the library is differentiated by the pull of a program (the note before `_calls`)
 from autograd.op_declared import OPL_UNDECLARED, op_function_lifetime, op_lifetime
-from autograd.program_pull import OPS_PROGRAM_PULL, pull_lifted, pull_words
+from autograd.program_pull import OPS_PROGRAM_PULL, PULL_UNITS_BASE, pull_lifted, pull_words
 from autograd.program_random import program_node_random
 from autograd.program_vmap import program_copy_node
+# lane w1439: what the front says of a called function (a draw, the process's state), asked once a call of a transform
+from autograd.program_vmap import _FUNCTION_PROCESS_STATE
+from autograd.program_calls import signature_takes_seed, _flags_of, _text_at
+from core.verify_c import verify_c_function_find, verify_c_function_signature
+from core.native_json_value import JsonDoc, JSON_NULL, json_kind, json_member, json_parse
+from autograd.function_bind import fn_signature
 from autograd.rankn import ShapeN
 
 #: the record's operation codes this file names (autograd/ops_api.mojo OPS_*; usermodel/lower.mojo keeps the same
@@ -532,12 +538,69 @@ def _state_marks(p: OpsProgram, k: Int) -> Int:
     return _MARKS_INSIDE
 
 
+def _call_varies(p: OpsProgram, k: Int) -> String:
+    """WHY A REPLAY OF THE CALL AT NODE k MAY ANSWER OTHERWISE THAN ITS FIRST RUN, "" where it answers the same (lane
+    w1439; audit w1430, T2; the rule as the orchestrator set it, 2027-01-01). A draw whose seed is a STATED VALUE OF
+    THE CALL is a fixed function of the call's inputs: the draws are held, its pathwise derivative is defined, and it
+    is served as every call is. What varies between replays, and is said here:
+      the function reads or writes the process's state    mojolearn_function_describe's flag (the schema's "process_state")
+      an unseeded draw                                    the function takes a seed or a generator (a parameter of its
+                                                          signature whose name holds seed / random / rng / generator) and
+                                                          THE CALL'S OWN WORDS leave it out or give None: what a None
+                                                          seed means is the function's (a fixed number for most, a new one
+                                                          a call for a splitter, the stream that moves between calls), and
+                                                          no word of the call says which
+    A seed given as a number, a list of numbers or a tensor of the program is stated. A generator OBJECT that a call
+    advances reaches a call as a state ("@state"), which is the marks' to refuse (`_state_marks`), never this function's.
+    A signature that names a draw in no parameter (an answer's name, the function's own) states nothing a call could
+    give: said too, the safe side. "" where the front does not answer (a function this library does not know: its node
+    refuses in its own words when it runs). Three questions of the front and one reading of the node's arguments, once
+    a call node of a transform."""
+    try:
+        var at = p.i_at[k] + 3
+        var stop = p.i_at[k + 1]
+        var path = _text_at(p.ints, at, stop)
+        var function = verify_c_function_find(path)
+        if (_flags_of(function) & _FUNCTION_PROCESS_STATE) != 0:
+            return String("reads or writes the process's state")
+        var text = verify_c_function_signature(function)
+        if not signature_takes_seed(text):
+            return String("")
+        # the call's arguments: [their byte count, the bytes of their JSON object] behind the path
+        if at >= stop or p.ints[at] < 0 or at + 1 + p.ints[at] > stop:
+            return String("")
+        var count = p.ints[at]
+        var raw = List[UInt8](capacity=max(count, 1))
+        for i in range(count):  # small-loop(the bytes of one node's arguments)
+            raw.append(UInt8(p.ints[at + 1 + i]))
+        var doc = JsonDoc()
+        var root = json_parse(doc, raw)
+        var sig = fn_signature(text)
+        var seeds = 0
+        for j in range(len(sig.taken)):  # small-loop(the function's arguments)
+            var name = sig.taken[j].name.copy()
+            if (name.find("seed") < 0 and name.find("random") < 0 and name.find("rng") < 0
+                    and name.find("generator") < 0):
+                continue
+            seeds += 1
+            var given = json_member(doc, root, name)
+            if given < 0 or json_kind(doc, given) == JSON_NULL:
+                return (String("draws, and this call states no seed ('") + name + "' is left out or None: what an unseeded "
+                        + "draw answers is not held from one run to the next; give '" + name + "' a number)")
+        if seeds == 0:
+            return String("draws by a signature that names no seed a call could state")
+        return String("")
+    except:
+        return String("")
+
+
 def _pull_admit(p: OpsProgram, asked: List[Int], what: String) raises:
     """WHAT A PROGRAM THAT IS DIFFERENTIATED BY A PULL MAY HOLD, refused in words that name the operation. A pull
     replays the program, recorded, each time it runs, and a derived form may replay it more than once a run, so the
     program must answer the same on every replay and change nothing: no operation that draws, none that writes an
     operand or carries state (`op_lifetime` says of each: OPL_UNDECLARED is not read to be either), no call that
-    writes a tensor in place or takes an estimator's state (`op_function_lifetime`: the node's own marks), none of
+    writes a tensor in place or takes an estimator's state (`op_function_lifetime`: the node's own marks), no call
+    whose function draws or touches the process's state (`_call_varies`: the front's word of the function), none of
     the operations that run a program of their own (the session's replay inside a pull has no branch for them)."""
     if len(p.outs) != 1:
         raise Error("ValueError: " + what + ": the program answers " + String(len(p.outs)) + " outputs; a program is "
@@ -575,6 +638,15 @@ def _pull_admit(p: OpsProgram, asked: List[Int], what: String) raises:
                                 + "would fit or write that estimator again. Make the estimator inside the program (its "
                                 + "constructor, its fit and its method as nodes of it), or take this gradient when the "
                                 + "program runs (Program.vjp_if)")
+            else:
+                # lane w1439 (audit w1430, T2): the marks above are the NODE's; whether two runs of one call answer the
+                # same is the function's and the call's own words' (`_call_varies`: a draw with a stated seed is served)
+                var why = _call_varies(p, k)
+                if why.byte_length() > 0:
+                    raise Error("ValueError: " + what + ": node " + String(k) + " is a call of the library whose function "
+                                + why + "; the derivative of a program that calls the library replays the program when "
+                                + "it runs, and a replay of this call is not known to answer what the first run "
+                                + "answered. Take this gradient when the program runs (Program.vjp_if)")
             continue
         var first = p.ints[p.i_at[k]] if p.i_at[k + 1] > p.i_at[k] else 0
         if (program_node_random(code)
@@ -731,6 +803,70 @@ def _pulls(mut q: OpsProgram, held: OpsProgram, asked: List[Int], inputs: List[I
     return made^
 
 
+def _valued(held: OpsProgram, asked: List[Int]) -> Bool:
+    """Whether `_pulls_with_value` can answer held's value beside its gradients by one pull: the line it cuts holds
+    fewer words than the node's first word can say, and the asked inputs are one, or several that join (`_joins`)."""
+    if (held.out_shapes[0].ndim < 1 or held.out_shapes[0].count() < 1
+            or held.out_shapes[0].count() >= PULL_UNITS_BASE - 1):
+        return False
+    for j in range(len(asked)):  # small-loop(the asked inputs: each is cut from a line, so each has an axis)
+        if held.in_shapes[asked[j]].ndim < 1 or held.in_shapes[asked[j]].count() < 1:
+            return False
+    return len(asked) >= 1
+
+
+def _pulls_with_value(
+    mut q: OpsProgram, held: OpsProgram, asked: List[Int], inputs: List[Int], cotangent: Int,
+) -> List[Int]:
+    """More nodes of q (lane w1439; lane w1418's task T11, first half): held's VALUE, in its own shape, and then the
+    gradient of held's output in each input of `asked`, each in that input's shape, BY ONE PULL that answers the value
+    too (autograd/program_pull.mojo `pull_value_of`): one line, the output's words and then the gradients', cut here
+    by a narrow and a reshape a part. The replay that the pull makes is the value's forward: the program runs once
+    where its own nodes (`_own_value`) ran it once more. One asked input: the pull of `held` into it; several: the
+    pull of `_joined_held` into their line, as `_pulls`. The caller has asked `_valued`."""
+    var no_floats = List[Float32]()
+    var m = held.out_shapes[0].count()
+    var lengths: List[Int] = [m]
+    for j in range(len(asked)):  # small-loop(the asked inputs)
+        lengths.append(held.in_shapes[asked[j]].count())
+    var line = -1
+    if len(asked) == 1:
+        var each = inputs.copy()
+        each.append(cotangent)
+        var w = pull_words(held, asked[0], 0, m)
+        line = program_put(q, OPS_PROGRAM_PULL, each, w[0], w[1])
+    else:
+        var parts = List[Int](capacity=len(asked))
+        for j in range(len(asked)):  # small-loop(the asked inputs: each as a line)
+            var flat: List[Int] = [0, held.in_shapes[asked[j]].count()]
+            var own: List[Int] = [inputs[asked[j]]]
+            parts.append(program_put(q, _RESHAPE_N, own, flat, no_floats))
+        var along: List[Int] = [0]
+        var z = program_put(q, _CONCAT, parts, along, no_floats)
+        var joined = _joined_held(held, asked)
+        var operands = inputs.copy()
+        operands.append(z)
+        operands.append(cotangent)
+        var w = pull_words(joined, joined.n_in - 1, 0, m)
+        line = program_put(q, OPS_PROGRAM_PULL, operands, w[0], w[1])
+    var made = List[Int](capacity=len(asked) + 1)
+    for j in range(len(lengths)):  # small-loop(the line's parts: the value, then a gradient an asked input)
+        var words: List[Int] = [0, j, 0]
+        for i in range(len(lengths)):  # small-loop(the parts' lengths)
+            words.append(lengths[i])
+        var whole: List[Int] = [line]
+        var piece = program_put(q, _NARROW, whole, words, no_floats)
+        var like = held.out_shapes[0]
+        if j > 0:
+            like = held.in_shapes[asked[j - 1]]
+        var laid: List[Int] = [0]
+        for a in range(like.ndim):  # small-loop(a shape's axes)
+            laid.append(like.d[a])
+        var piece_operand: List[Int] = [piece]
+        made.append(program_put(q, _RESHAPE_N, piece_operand, laid, no_floats))
+    return made^
+
+
 def _contracted_pulls(held: OpsProgram, asked: List[Int], out_shape: ShapeN, with_shapes: List[ShapeN]) -> OpsProgram:
     """The program of (held's inputs, u of `out_shape`, one tensor w_a of `with_shapes[a]` an asked input) that answers
     ONE number, the sum over the asked inputs of sum(PULL[held, asked_a](inputs, u) * w_a): the contraction both
@@ -779,6 +915,15 @@ def _vjp_by_pull(p: OpsProgram, asked: List[Int], with_value: Bool, what: String
     q.in_kinds = p.in_kinds.copy()
     q.in_shapes.append(p.out_shapes[0])
     q.in_kinds.append(PROGRAM_IN_FLOAT)
+    if with_value and _valued(held, asked):
+        # lane w1439 (lane w1418's T11): the value and the gradients by ONE pull, whose replay is the value's forward
+        var both = _pulls_with_value(q, held, asked, _pull_operands(p), p.n_in)
+        q.outs.append(both[0])
+        q.out_shapes.append(p.out_shapes[0])
+        for j in range(len(asked)):  # small-loop(the asked inputs)
+            q.outs.append(both[j + 1])
+            q.out_shapes.append(p.in_shapes[asked[j]])
+        return q^
     if with_value:
         q.outs.append(_own_value(p, q, 1))
         q.out_shapes.append(p.out_shapes[0])

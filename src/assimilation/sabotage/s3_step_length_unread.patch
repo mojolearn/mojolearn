@@ -1,0 +1,8 @@
+diff --git a/assimilation/run.mojo b/assimilation/run.mojo
+--- a/assimilation/run.mojo
++++ b/assimilation/run.mojo
+@@ -807,3 +807,3 @@
+                 c.put(run.numbers + _K_GAIN, List[UInt64](length=1, fill=dw(dsqrt64(length))))
+-        run.gained[C](c, run.st, run.dt)
++        pass  # SABOTAGE (s3-step-length-unread)
+         run.perturb[C](c, t)

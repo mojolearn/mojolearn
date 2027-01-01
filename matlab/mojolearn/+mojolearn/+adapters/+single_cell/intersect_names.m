@@ -1,5 +1,5 @@
 function varargout = intersect_names(varargin)
-%INTERSECT_NAMES  The names common to every list, as muon's pp.intersect_obs finds the cells present in every modality: the first list's names intersected with each next one's (pandas Index.intersection). Returns, for every name of every list in order, whether it is common; each list's first position; and whether each list's length differs from the number of common names.
+%INTERSECT_NAMES  The names common to every list, as muon's pp.intersect_obs finds the cells present in every modality: the first list's names intersected with each next one's (pandas Index.intersection). Returns, for every name of every list in order, whether it is common; each list's first position; and whether each list's length differs from the number of common names. Names are texts, compared on the host.
 %   [keep, starts, subset] = mojolearn.adapters.single_cell.intersect_names(names, counts, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     counts: an array (I64). Each list's length, in order; they add up to the number of names.

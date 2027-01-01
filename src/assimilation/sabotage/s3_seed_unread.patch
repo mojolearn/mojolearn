@@ -1,0 +1,8 @@
+diff --git a/assimilation/run.mojo b/assimilation/run.mojo
+--- a/assimilation/run.mojo
++++ b/assimilation/run.mojo
+@@ -598,3 +598,3 @@
+         c.run[EC_DRAW](self.task.batch * self.task.size * wide, 0, 0, 60,
+-                       QuadArgs(to, self.task.size, wide, Int(kind) + t, Int(self.task.seed & 0xFFFFFFFF), Int(self.task.seed >> 32), factor))
++                       QuadArgs(to, self.task.size, wide, Int(kind) + t, 7, Int(self.task.seed >> 32), factor))  # SABOTAGE (s3-seed-unread)
+

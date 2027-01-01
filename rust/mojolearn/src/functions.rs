@@ -2036,12 +2036,12 @@ call_builder! { scorecard_ks => ScorecardKs<'a>, F_SCORECARD_KS [call] [call_in 
 }
 static F_SCORECARD_KS: FunctionCell = FunctionCell::new(c"scorecard_ks");
 
-/// Statsmodels-style inference for a fitted LogisticRegression (nothing is refitted). With more than two classes the parameters are those of statsmodels' MNLogit: each class but the first against the first. A class_weight multiplies each record's log-likelihood and information, as statsmodels' var_weights. A fit with an l1 part is refused: statsmodels' fit_regularized reports the errors of the coefficients that are not zero as if the model had been fitted with those alone, which leaves out that the penalty chose them on the same data.
+/// Statsmodels-style inference for a fitted LogisticRegression (nothing is refitted). With more than two classes the parameters are those of statsmodels' MNLogit: each class but the first against the first. A class_weight multiplies each record's log-likelihood and information, as statsmodels' var_weights. A fit with an l1 part is refused: statsmodels' fit_regularized reports the errors of the coefficients that are not zero as if the model had been fitted with those alone, which leaves out that the penalty chose them on the same data. X on a device is read there; the labels are read on the host, and the answers, a few numbers a parameter, are formed on the host.
 ///
 /// Its outputs: `params` (data), `bse` (data), `tvalues` (data), `pvalues` (data), `_conf_int` (data), `_cov_params` (data), `_alpha` (data), `exog_names` (data), `llf` (data), `llnull` (data), `llr` (data), `llr_pvalue` (data), `prsquared` (data), `aic` (data), `bic` (data), `df_model` (data), `df_resid` (data), `nobs` (data), `k_constant` (data), `cov_type` (data), `penalized` (data). Optional arguments through [`LogisticInference`].
 ///
 /// - `X`: The records, one row each and one column per feature.
-/// - `y`: The class of each record, as the estimator was fitted on; of two classes the larger label is the event.
+/// - `y`: The class of each record, as the estimator was fitted on; of two classes the larger label is the event. Read on the host, one copy of a tensor.
 /// - `params`: The coefficients, the intercept first ('const'), (n_params,). With K > 2 classes params, bse, tvalues and pvalues have a row for each regressor and a column for each class but the first, (n_regressors, K - 1).
 /// - `bse`: Their standard errors.
 /// - `tvalues`: The z statistics.
@@ -3098,6 +3098,7 @@ pub mod bandits {
     /// - `state`: The policy: an object of this module, or the float64 array it holds. Of one on the device the settings, the record's first numbers, are read on the host, one copy a call; the rest is read where it lies.
     /// - `grad_propensities`: The number's gradient in the propensities, (n,).
     /// - `advice`: For EXP4: the probability each expert gives each arm in each round, (n, n_experts, n_arms).
+    /// - `along`: A direction in the argument along_of names, of its shape. With it the answer is the derivative of what is answered without it along this direction, which is how the gradients of this module are differentiated again. It is the difference of two float64 answers a small step to either side, right to float32's digits where the answer bends smoothly there. None: the answer itself.
     /// - `gradient`: The gradient.
     pub fn suggest_vjp<'a>(state: impl Into<ArrayRef<'a>>, grad_propensities: impl Into<ArrayRef<'a>>) -> SuggestVjp<'a> { call_of!(SuggestVjp, array(c"state", state.into()), array(c"grad_propensities", grad_propensities.into())) }
     call_builder! { suggest_vjp => SuggestVjp<'a>, F_SUGGEST_VJP [call] [call_in Session function];
@@ -3107,6 +3108,10 @@ pub mod bandits {
         pending: i64 = value(c"pending", Value::Int(pending));
         /// What the gradient is in: 'state', the record, or 'advice', of EXP4 (default `'state'`).
         wrt: &str = value(c"wrt", Value::Text(wrt.to_owned()));
+        /// the array `along` (F32).
+        along: impl Into<ArrayRef<'a>> = array(c"along", along.into());
+        /// The argument that along is a direction in, by its name: one the call was given. Of a record the settings and the counts do not move. Not read without along (default `'state'`).
+        along_of: &str = value(c"along_of", Value::Text(along_of.to_owned()));
         /// Where the computation runs: None uses this library's device (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
@@ -3127,6 +3132,7 @@ pub mod bandits {
     /// - `advice`: For EXP4: the probability each expert gives each arm in each round, (n, n_experts, n_arms).
     /// - `propensities`: For EXP3 and EXP4: the probability with which each arm was taken, (n,), as suggest answered it. None: the policy as it stands says it, which is right where nothing was observed between.
     /// - `new_state`: The record observe answered for these rounds. Needed of a policy with contexts, whose coefficients it holds with what made them.
+    /// - `along`: A direction in the argument along_of names, of its shape. With it the answer is the derivative of what is answered without it along this direction, which is how the gradients of this module are differentiated again. It is the difference of two float64 answers a small step to either side, right to float32's digits where the answer bends smoothly there. None: the answer itself.
     /// - `gradient`: The gradient.
     pub fn observe_vjp<'a>(state: impl Into<ArrayRef<'a>>, grad_state: impl Into<ArrayRef<'a>>, arms: impl Into<ArrayRef<'a>>, rewards: impl Into<ArrayRef<'a>>) -> ObserveVjp<'a> { call_of!(ObserveVjp, array(c"state", state.into()), array(c"grad_state", grad_state.into()), array(c"arms", arms.into()), array(c"rewards", rewards.into())) }
     call_builder! { observe_vjp => ObserveVjp<'a>, F_OBSERVE_VJP [call] [call_in Session function];
@@ -3142,6 +3148,10 @@ pub mod bandits {
         new_state: impl Into<ArrayRef<'a>> = array(c"new_state", new_state.into());
         /// What the gradient is in: one of observe's arguments, by its name (default `'rewards'`).
         wrt: &str = value(c"wrt", Value::Text(wrt.to_owned()));
+        /// the array `along` (F32).
+        along: impl Into<ArrayRef<'a>> = array(c"along", along.into());
+        /// The argument that along is a direction in, by its name: one the call was given. Of a record the settings and the counts do not move. Not read without along (default `'state'`).
+        along_of: &str = value(c"along_of", Value::Text(along_of.to_owned()));
         /// Where the computation runs: None uses this library's device (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
@@ -3149,7 +3159,7 @@ pub mod bandits {
 
     static F_ARM_SCORES: FunctionCell = FunctionCell::new(c"bandits.arm_scores");
 
-    /// The gradient of a number in the contexts of a linear or logistic policy, with wrt='arm_features' in its arms' features, or with wrt='state' in the record of any policy but EXP4, which has no scores; given its gradient in the scores: the vector-Jacobian product of arm_scores. BernoulliTS' scores are Beta draws made by acceptance and rejection: their gradient in the sums of the rewards is that of the attempt the stream accepted, and the draw steps where another attempt is accepted. In a record the settings and the counts are constants, and their places hold 0. Where a bound's width is 0 its part is 0, and an arm never taken has the gradient 0. The normal draws of a Thompson sampler are held. The host reads the record's settings. Returns gradient, of the shape of contexts, arm_features or state.
+    /// The gradient of a number in the contexts of a linear or logistic policy, with wrt='arm_features' in its arms' features, or with wrt='state' in the record of any policy but EXP4, which has no scores; given its gradient in the scores: the vector-Jacobian product of arm_scores. BernoulliTS' scores are Beta draws: their gradient in the sums of the rewards is that of the quantile at each draw's level, which is held (the implicit reparameterization gradient), so its mean over the draws is the gradient of a mean. In a record the settings and the counts are constants, and their places hold 0. Where a bound's width is 0 its part is 0, and an arm never taken has the gradient 0. The normal draws of a Thompson sampler are held. The host reads the record's settings. Returns gradient, of the shape of contexts, arm_features or state.
     ///
     /// Its outputs: `gradient` (data). Optional arguments through [`ArmScoresVjp`].
     ///
@@ -3157,6 +3167,7 @@ pub mod bandits {
     /// - `grad_scores`: The number's gradient in the scores, (n, n_arms).
     /// - `contexts`: What is known of each round, (n, n_features), for a policy with n_features.
     /// - `arm_features`: What is known of each arm in each round, (n, n_arms, n_arm_features), for a policy with n_arm_features.
+    /// - `along`: A direction in the argument along_of names, of its shape. With it the answer is the derivative of what is answered without it along this direction, which is how the gradients of this module are differentiated again. It is the difference of two float64 answers a small step to either side, right to float32's digits where the answer bends smoothly there. None: the answer itself.
     /// - `gradient`: The gradient.
     pub fn arm_scores_vjp<'a>(state: impl Into<ArrayRef<'a>>, grad_scores: impl Into<ArrayRef<'a>>) -> ArmScoresVjp<'a> { call_of!(ArmScoresVjp, array(c"state", state.into()), array(c"grad_scores", grad_scores.into())) }
     call_builder! { arm_scores_vjp => ArmScoresVjp<'a>, F_ARM_SCORES_VJP [call] [call_in Session function];
@@ -3168,6 +3179,10 @@ pub mod bandits {
         pending: i64 = value(c"pending", Value::Int(pending));
         /// What the gradient is in: 'contexts', 'arm_features' or 'state' (default `'contexts'`).
         wrt: &str = value(c"wrt", Value::Text(wrt.to_owned()));
+        /// the array `along` (F32).
+        along: impl Into<ArrayRef<'a>> = array(c"along", along.into());
+        /// The argument that along is a direction in, by its name: one the call was given. Of a record the settings and the counts do not move. Not read without along (default `'state'`).
+        along_of: &str = value(c"along_of", Value::Text(along_of.to_owned()));
         /// Where the computation runs: None uses this library's device (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
@@ -3175,23 +3190,31 @@ pub mod bandits {
 
     static F_ARM_PROBABILITIES: FunctionCell = FunctionCell::new(c"bandits.arm_probabilities");
 
-    /// The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4, GradientBandit or a Thompson sampler, with wrt='advice' in EXP4's advice, or with wrt='contexts' in the contexts of LinTS or LogisticTS, given its gradient in the arms' probabilities: the vector-Jacobian product of arm_probabilities. In the record it is in the logarithms of the weights, of SoftmaxExplorer, BernoulliTS and GaussianTS in the sums of the arms' rewards, and of LinTS and LogisticTS in the coefficients and the inverse factors the draws are made of; the counts and the settings are constants, and their places hold 0. In a context of zeros every draw is the same point, and the gradient is 0. A Thompson sampler's is served for at most 256 arms and not for a LinTS with n_arm_features. The record's settings are read on the host. Returns gradient, of the record's shape or of advice's.
+    /// The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4, GradientBandit or a Thompson sampler, with wrt='advice' in EXP4's advice, or with wrt='contexts' in the contexts of LinTS or LogisticTS, given its gradient in the arms' probabilities: the vector-Jacobian product of arm_probabilities. In the record it is in the logarithms of the weights, of SoftmaxExplorer, BernoulliTS and GaussianTS in the sums of the arms' rewards, and of LinTS and LogisticTS in the coefficients and the inverse factors the draws are made of; the counts and the settings are constants, and their places hold 0. In a context of zeros every draw is the same point, and the gradient is 0. With wrt='arm_features' it is in the arms' features of a LinTS that takes them, whose gradients are those of the mean over the held draws of the normals its arms share. A Thompson sampler's is served for at most 256 arms. The record's settings are read on the host. Returns gradient, of the record's shape or of advice's.
     ///
     /// Its outputs: `gradient` (data). Optional arguments through [`ArmProbabilitiesVjp`].
     ///
     /// - `state`: The policy: an object of this module, or the float64 array it holds. Of one on the device the settings, the record's first numbers, are read on the host, one copy a call; the rest is read where it lies.
     /// - `grad_probabilities`: The number's gradient in the probabilities, (n, n_arms).
     /// - `contexts`: What is known of each round, (n, n_features), for a policy with n_features.
+    /// - `arm_features`: What is known of each arm in each round, (n, n_arms, n_arm_features), for a policy with n_arm_features.
     /// - `advice`: For EXP4: the probability each expert gives each arm in each round, (n, n_experts, n_arms).
+    /// - `along`: A direction in the argument along_of names, of its shape. With it the answer is the derivative of what is answered without it along this direction, which is how the gradients of this module are differentiated again. It is the difference of two float64 answers a small step to either side, right to float32's digits where the answer bends smoothly there. None: the answer itself.
     /// - `gradient`: The gradient.
     pub fn arm_probabilities_vjp<'a>(state: impl Into<ArrayRef<'a>>, grad_probabilities: impl Into<ArrayRef<'a>>) -> ArmProbabilitiesVjp<'a> { call_of!(ArmProbabilitiesVjp, array(c"state", state.into()), array(c"grad_probabilities", grad_probabilities.into())) }
     call_builder! { arm_probabilities_vjp => ArmProbabilitiesVjp<'a>, F_ARM_PROBABILITIES_VJP [call] [call_in Session function];
         /// the array `contexts` (F32).
         contexts: impl Into<ArrayRef<'a>> = array(c"contexts", contexts.into());
+        /// the array `arm_features` (F32).
+        arm_features: impl Into<ArrayRef<'a>> = array(c"arm_features", arm_features.into());
         /// the array `advice` (F32).
         advice: impl Into<ArrayRef<'a>> = array(c"advice", advice.into());
-        /// What the gradient is in: 'state', the record, 'contexts', of LinTS and LogisticTS, or 'advice', of EXP4 (default `'state'`).
+        /// What the gradient is in: 'state', the record, 'contexts', of LinTS and LogisticTS, 'arm_features', of a LinTS that takes them, or 'advice', of EXP4 (default `'state'`).
         wrt: &str = value(c"wrt", Value::Text(wrt.to_owned()));
+        /// the array `along` (F32).
+        along: impl Into<ArrayRef<'a>> = array(c"along", along.into());
+        /// The argument that along is a direction in, by its name: one the call was given. Of a record the settings and the counts do not move. Not read without along (default `'state'`).
+        along_of: &str = value(c"along_of", Value::Text(along_of.to_owned()));
         /// Where the computation runs: None uses this library's device (default `None`).
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
@@ -3377,7 +3400,7 @@ pub mod bandits {
                 MethodCall::new(&M_EPSILONGREEDY_SCORES, &self.0)
             }
 
-            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms. The arms of a LinTS with n_arm_features share normals: its are the mean of that integral over 512 held draws of them and their negatives, those the next rounds take, so they are off by about a hundredth, and by nothing where the arms' features move their draws alike. The others carry gradients in the record, and those of LinTS and LogisticTS in contexts. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `n_rounds`, `pending` by name: run it with `.call()`.
+            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms. The arms of a LinTS with n_arm_features share normals: its are the mean of that integral over 512 held draws of them and their negatives, those the next rounds take, so they are off by about a hundredth, and by nothing where the arms' features move their draws alike. They carry gradients in the record, and those of LinTS and LogisticTS in contexts and arm_features. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `n_rounds`, `pending` by name: run it with `.call()`.
             pub fn probabilities(&self) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_EPSILONGREEDY_PROBABILITIES, &self.0)
             }
@@ -3433,7 +3456,7 @@ pub mod bandits {
                 MethodCall::new(&M_UCB_SCORES, &self.0)
             }
 
-            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms. The arms of a LinTS with n_arm_features share normals: its are the mean of that integral over 512 held draws of them and their negatives, those the next rounds take, so they are off by about a hundredth, and by nothing where the arms' features move their draws alike. The others carry gradients in the record, and those of LinTS and LogisticTS in contexts. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `n_rounds`, `pending` by name: run it with `.call()`.
+            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms. The arms of a LinTS with n_arm_features share normals: its are the mean of that integral over 512 held draws of them and their negatives, those the next rounds take, so they are off by about a hundredth, and by nothing where the arms' features move their draws alike. They carry gradients in the record, and those of LinTS and LogisticTS in contexts and arm_features. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `n_rounds`, `pending` by name: run it with `.call()`.
             pub fn probabilities(&self) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_UCB_PROBABILITIES, &self.0)
             }
@@ -3589,7 +3612,7 @@ pub mod bandits {
                 MethodCall::new(&M_SOFTMAXEXPLORER_SCORES, &self.0)
             }
 
-            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms. The arms of a LinTS with n_arm_features share normals: its are the mean of that integral over 512 held draws of them and their negatives, those the next rounds take, so they are off by about a hundredth, and by nothing where the arms' features move their draws alike. The others carry gradients in the record, and those of LinTS and LogisticTS in contexts. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `n_rounds`, `pending` by name: run it with `.call()`.
+            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms. The arms of a LinTS with n_arm_features share normals: its are the mean of that integral over 512 held draws of them and their negatives, those the next rounds take, so they are off by about a hundredth, and by nothing where the arms' features move their draws alike. They carry gradients in the record, and those of LinTS and LogisticTS in contexts and arm_features. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `n_rounds`, `pending` by name: run it with `.call()`.
             pub fn probabilities(&self) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_SOFTMAXEXPLORER_PROBABILITIES, &self.0)
             }
@@ -3640,7 +3663,7 @@ pub mod bandits {
                 MethodCall::new(&M_EXP3_SCORES, &self.0)
             }
 
-            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms. The arms of a LinTS with n_arm_features share normals: its are the mean of that integral over 512 held draws of them and their negatives, those the next rounds take, so they are off by about a hundredth, and by nothing where the arms' features move their draws alike. The others carry gradients in the record, and those of LinTS and LogisticTS in contexts. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `n_rounds`, `pending` by name: run it with `.call()`.
+            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms. The arms of a LinTS with n_arm_features share normals: its are the mean of that integral over 512 held draws of them and their negatives, those the next rounds take, so they are off by about a hundredth, and by nothing where the arms' features move their draws alike. They carry gradients in the record, and those of LinTS and LogisticTS in contexts and arm_features. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `n_rounds`, `pending` by name: run it with `.call()`.
             pub fn probabilities(&self) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_EXP3_PROBABILITIES, &self.0)
             }
@@ -3696,7 +3719,7 @@ pub mod bandits {
                 MethodCall::new(&M_EXP4_OBSERVE, &self.0).lend(c"arms", arms.into()).lend(c"rewards", rewards.into()).lend(c"advice", advice.into()).lend_given(c"propensities", propensities)
             }
 
-            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms. The arms of a LinTS with n_arm_features share normals: its are the mean of that integral over 512 held draws of them and their negatives, those the next rounds take, so they are off by about a hundredth, and by nothing where the arms' features move their draws alike. The others carry gradients in the record, and those of LinTS and LogisticTS in contexts. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `pending` by name: run it with `.call()`.
+            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms. The arms of a LinTS with n_arm_features share normals: its are the mean of that integral over 512 held draws of them and their negatives, those the next rounds take, so they are off by about a hundredth, and by nothing where the arms' features move their draws alike. They carry gradients in the record, and those of LinTS and LogisticTS in contexts and arm_features. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `pending` by name: run it with `.call()`.
             pub fn probabilities(&self, advice: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_EXP4_PROBABILITIES, &self.0).lend(c"advice", advice.into())
             }
@@ -3751,7 +3774,7 @@ pub mod bandits {
                 MethodCall::new(&M_GRADIENTBANDIT_SCORES, &self.0)
             }
 
-            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms. The arms of a LinTS with n_arm_features share normals: its are the mean of that integral over 512 held draws of them and their negatives, those the next rounds take, so they are off by about a hundredth, and by nothing where the arms' features move their draws alike. The others carry gradients in the record, and those of LinTS and LogisticTS in contexts. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `n_rounds`, `pending` by name: run it with `.call()`.
+            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms. The arms of a LinTS with n_arm_features share normals: its are the mean of that integral over 512 held draws of them and their negatives, those the next rounds take, so they are off by about a hundredth, and by nothing where the arms' features move their draws alike. They carry gradients in the record, and those of LinTS and LogisticTS in contexts and arm_features. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `n_rounds`, `pending` by name: run it with `.call()`.
             pub fn probabilities(&self) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_GRADIENTBANDIT_PROBABILITIES, &self.0)
             }
@@ -3807,7 +3830,7 @@ pub mod bandits {
                 MethodCall::new(&M_LINUCB_SCORES, &self.0).lend_given(c"contexts", contexts).lend_given(c"arm_features", arm_features)
             }
 
-            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms. The arms of a LinTS with n_arm_features share normals: its are the mean of that integral over 512 held draws of them and their negatives, those the next rounds take, so they are off by about a hundredth, and by nothing where the arms' features move their draws alike. The others carry gradients in the record, and those of LinTS and LogisticTS in contexts. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `pending` by name: run it with `.call()`.
+            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms. The arms of a LinTS with n_arm_features share normals: its are the mean of that integral over 512 held draws of them and their negatives, those the next rounds take, so they are off by about a hundredth, and by nothing where the arms' features move their draws alike. They carry gradients in the record, and those of LinTS and LogisticTS in contexts and arm_features. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `pending` by name: run it with `.call()`.
             pub fn probabilities(&self, contexts: Option<ArrayRef<'a>>, arm_features: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_LINUCB_PROBABILITIES, &self.0).lend_given(c"contexts", contexts).lend_given(c"arm_features", arm_features)
             }
@@ -3913,7 +3936,7 @@ pub mod bandits {
                 MethodCall::new(&M_LINGREEDY_SCORES, &self.0).lend_given(c"contexts", contexts).lend_given(c"arm_features", arm_features)
             }
 
-            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms. The arms of a LinTS with n_arm_features share normals: its are the mean of that integral over 512 held draws of them and their negatives, those the next rounds take, so they are off by about a hundredth, and by nothing where the arms' features move their draws alike. The others carry gradients in the record, and those of LinTS and LogisticTS in contexts. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `pending` by name: run it with `.call()`.
+            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms. The arms of a LinTS with n_arm_features share normals: its are the mean of that integral over 512 held draws of them and their negatives, those the next rounds take, so they are off by about a hundredth, and by nothing where the arms' features move their draws alike. They carry gradients in the record, and those of LinTS and LogisticTS in contexts and arm_features. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `pending` by name: run it with `.call()`.
             pub fn probabilities(&self, contexts: Option<ArrayRef<'a>>, arm_features: Option<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_LINGREEDY_PROBABILITIES, &self.0).lend_given(c"contexts", contexts).lend_given(c"arm_features", arm_features)
             }
@@ -3969,7 +3992,7 @@ pub mod bandits {
                 MethodCall::new(&M_LOGISTICUCB_SCORES, &self.0).lend(c"contexts", contexts.into())
             }
 
-            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms. The arms of a LinTS with n_arm_features share normals: its are the mean of that integral over 512 held draws of them and their negatives, those the next rounds take, so they are off by about a hundredth, and by nothing where the arms' features move their draws alike. The others carry gradients in the record, and those of LinTS and LogisticTS in contexts. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `pending` by name: run it with `.call()`.
+            /// The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms. The arms of a LinTS with n_arm_features share normals: its are the mean of that integral over 512 held draws of them and their negatives, those the next rounds take, so they are off by about a hundredth, and by nothing where the arms' features move their draws alike. They carry gradients in the record, and those of LinTS and LogisticTS in contexts and arm_features. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds, its own `pending` by name: run it with `.call()`.
             pub fn probabilities(&self, contexts: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_LOGISTICUCB_PROBABILITIES, &self.0).lend(c"contexts", contexts.into())
             }
@@ -4060,7 +4083,7 @@ pub mod base {
     #[allow(unused_imports)]
     use crate::runtime::{call_builder, call_of, held_methods, held_setters, OutputForm};
 
-    /// A new unfitted estimator with the same parameters, as sklearn.base.clone (sklearn.clone): nested estimators are cloned too, and nothing learned by a fit is carried. Example: model = clone(KMeans(n_clusters=3).fit(X)) is KMeans(n_clusters=3), not fitted.
+    /// A new unfitted estimator with the same parameters, as sklearn.base.clone (sklearn.clone): nested estimators are cloned too, and nothing learned by a fit is carried. No array is copied: the parameters are read and set on the host. Example: model = clone(KMeans(n_clusters=3).fit(X)) is KMeans(n_clusters=3), not fitted.
     ///
     /// Its outputs: `estimator` (data), `estimator_family` (data). Optional arguments through [`Clone`].
     ///
@@ -5824,7 +5847,7 @@ pub mod causal {
     }
     static F_EVENT_STUDY: FunctionCell = FunctionCell::new(c"causal.event_study");
 
-    /// The group-time effects of a treatment that begins at different times (Callaway and Sant'Anna 2021), of a balanced panel: for each cohort g and time t how much more its outcome moved from the base time to t than that of entities not treated, or with covariates than that of entities not treated that are like the cohort in them. Returns a cell a place, group, time, att, std_errors and pvalues, and their averages, each cell by its cohort's share of the entities: overall_att of every cell from the treatment on; event_att by the time since the treatment (event_names), group_att by cohort and calendar_att by time, each with its standard errors, which count that the shares are estimated. att carries gradients to y without covariates and with anticipation = 0. Difference from the R package did: no bootstrap bands. Raises ValueError for a panel that misses a row, where nobody is left to compare with, and for covariates that leave no control like the treated. Example: two entities, one treated at time 2 with y = 1, 5 at the times 1 and 2 and one never with 1, 2, have att = (5 - 1) - (2 - 1) = 3 in the cell (2, 2).
+    /// The group-time effects of a treatment that begins at different times (Callaway and Sant'Anna 2021), of a balanced panel: for each cohort g and time t how much more its outcome moved from the base time to t than that of entities not treated, or with covariates than that of entities not treated that are like the cohort in them. Returns a cell a place, group, time, att, std_errors and pvalues, and their averages, each cell by its cohort's share of the entities: overall_att of every cell from the treatment on; event_att by the time since the treatment (event_names), group_att by cohort and calendar_att by time, each with its standard errors, which count that the shares are estimated. att carries gradients to y and to the covariates. Difference from the R package did: no bootstrap bands. Raises ValueError for a panel that misses a row, where nobody is left to compare with, and for covariates that leave no control like the treated. Example: two entities, one treated at time 2 with y = 1, 5 at the times 1 and 2 and one never with 1, 2, have att = (5 - 1) - (2 - 1) = 3 in the cell (2, 2).
     ///
     /// Its outputs: `group` (data), `time` (data), `att` (data), `std_errors` (data), `pvalues` (data), `overall_att` (data), `overall_std_error` (data), `event_names` (data), `event_att` (data), `event_std_errors` (data), `group_names` (data), `group_att` (data), `group_std_errors` (data), `calendar_names` (data), `calendar_att` (data), `calendar_std_errors` (data). Optional arguments through [`AttGt`].
     ///
@@ -5938,7 +5961,7 @@ pub mod causal {
 
     static F_SPARSE_LINEAR_DML_FIT: FunctionCell = FunctionCell::new(c"causal.sparse_linear_dml_fit");
 
-    /// What linear_dml_fit's default models leave of Y: each row less what the linear regression of the other folds' rows on X and W says of it, averaged over mc_iters cuts into folds. Returns residuals of Y's shape; several columns are several targets. It is linear in Y: with adjoint = True the answer is the transposed map's, which the gradients of the fits are made of, and is refused where X and W have columns that depend on one another. Gradients pass to Y. Example: Y = [1, 5] without X and W, in two folds, leaves [-4, 4].
+    /// What linear_dml_fit's default models leave of Y: each row less what the linear regression of the other folds' rows on X and W says of it, averaged over mc_iters cuts into folds. Returns residuals of Y's shape; several columns are several targets. It is linear in Y: with adjoint = True the answer is the transposed map's, which the gradients of the fits are made of, and is refused where X and W have columns that depend on one another. Gradients pass to Y, X, W and sample_weight. Example: Y = [1, 5] without X and W, in two folds, leaves [-4, 4].
     ///
     /// Its outputs: `residuals` (data). Optional arguments through [`LinearDmlResiduals`].
     ///
@@ -6032,6 +6055,72 @@ pub mod causal {
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
     static F_CAUSAL_FOREST_ROWS: FunctionCell = FunctionCell::new(c"causal.causal_forest_rows");
+
+    /// The gradient of a number in the outcomes and the covariates of att_gt, given its gradient in att: the vector-Jacobian product of that function's effects. An effect is a sum of the outcomes, whose weights the covariates decide: by the controls' regression, by the odds of being treated, or by both, and the models' own movement is counted. The settings are att_gt's and choose the same cells. Returns grad_y, (n,), and grad_covariates, of their shape, with no element where there are none; a covariate that no cell reads has 0. Example: two entities, one treated at time 2 and one never, seen at the times 1 and 2, have one cell, and grad_att = [1] gives grad_y = [-1, 1, 1, -1].
+    ///
+    /// Its outputs: `grad_y` (data), `grad_covariates` (data). Optional arguments through [`AttGtVjp`].
+    ///
+    /// - `y`: The outcome of each row, (n,).
+    /// - `entity`: The number of each row's entity, (n,); each has a row at every time.
+    /// - `time`: The time of each row, (n,).
+    /// - `cohort`: The time each row's entity was treated first, or never_treated, (n,).
+    /// - `grad_att`: The number's gradient in att, (c,), a cell a place as att_gt answers them.
+    /// - `covariates`: What an entity's outcome may move with, (n,) or (n, k). None: no covariates.
+    /// - `grad_y`: The gradient in y, (n,).
+    /// - `grad_covariates`: The gradient in covariates, of their shape; (0,) where there are none.
+    pub fn att_gt_vjp<'a>(y: impl Into<ArrayRef<'a>>, entity: impl Into<ArrayRef<'a>>, time: impl Into<ArrayRef<'a>>, cohort: impl Into<ArrayRef<'a>>, grad_att: impl Into<ArrayRef<'a>>) -> AttGtVjp<'a> { call_of!(AttGtVjp, array(c"y", y.into()), array(c"entity", entity.into()), array(c"time", time.into()), array(c"cohort", cohort.into()), array(c"grad_att", grad_att.into())) }
+    call_builder! { att_gt_vjp => AttGtVjp<'a>, F_ATT_GT_VJP [call] [call_in Session function];
+        /// the array `covariates` (F32).
+        covariates: impl Into<ArrayRef<'a>> = array(c"covariates", covariates.into());
+        /// The number that stands in cohort for an entity that is never treated (default `0.0`).
+        never_treated: f64 = value(c"never_treated", Value::Float(never_treated));
+        /// Whom a cohort is compared with: the entities never treated, or also those whose treatment is still to come (default `'never_treated'`).
+        control_group: &str = value(c"control_group", Value::Text(control_group.to_owned()));
+        /// What a time before the treatment is compared with: the time just before it ('varying'), or the last one before the treatment ('universal'), as every later time is (default `'varying'`).
+        base_period: &str = value(c"base_period", Value::Text(base_period.to_owned()));
+        /// How many times before it a treatment may already have an effect (default `0`).
+        anticipation: i64 = value(c"anticipation", Value::Int(anticipation));
+        /// How covariates are taken into account: 'reg' by a regression of the controls' changes, 'ipw' by weighting the controls with their odds of being of the cohort, 'dr' by both, which is right where either of the two models is. Without covariates the three are one (default `'dr'`).
+        est_method: &str = value(c"est_method", Value::Text(est_method.to_owned()));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_ATT_GT_VJP: FunctionCell = FunctionCell::new(c"causal.att_gt_vjp");
+
+    /// The gradient of a number in everything linear_dml_residuals reads, given its gradient in the residuals: the vector-Jacobian product of that function. The folds are held, as the same settings deal them. The models are least squares, whose coefficients move with the other folds' rows: that part is counted. Returns grad_Y, grad_X, grad_W and grad_sample_weight, each of its argument's shape, with no element where the argument was not given. Raises ValueError where X and W have columns that depend on one another. Example: Y = [1, 2, 7] over X = [0, 1, 3] in three folds with the gradient [1, 2, 1] has grad_Y = [1.6667, -2.5, 0.8333] and grad_X = [-1.8333, 2.75, -0.9167].
+    ///
+    /// Its outputs: `grad_Y` (data), `grad_X` (data), `grad_W` (data), `grad_sample_weight` (data). Optional arguments through [`LinearDmlResidualsVjp`].
+    ///
+    /// - `Y`: The targets, (n,) or (n, k).
+    /// - `grad_residuals`: The number's gradient in the residuals, of Y's shape.
+    /// - `X`: What the models read, (n, p).
+    /// - `W`: What they read beside it, (n, q).
+    /// - `sample_weight`: A positive weight a row, (n,).
+    /// - `groups`: A number a row, (n,): the rows of one group are never in two folds.
+    /// - `grad_Y`: The gradient in Y, of its shape.
+    /// - `grad_X`: The gradient in X, of its shape; (0,) where it was not given.
+    /// - `grad_W`: The gradient in W, of its shape; (0,) where it was not given.
+    /// - `grad_sample_weight`: The gradient in sample_weight, of its shape; (0,) where it was not given.
+    pub fn linear_dml_residuals_vjp<'a>(y: impl Into<ArrayRef<'a>>, grad_residuals: impl Into<ArrayRef<'a>>) -> LinearDmlResidualsVjp<'a> { call_of!(LinearDmlResidualsVjp, array(c"Y", y.into()), array(c"grad_residuals", grad_residuals.into())) }
+    call_builder! { linear_dml_residuals_vjp => LinearDmlResidualsVjp<'a>, F_LINEAR_DML_RESIDUALS_VJP [call] [call_in Session function];
+        /// the array `X` (F32).
+        x: impl Into<ArrayRef<'a>> = array(c"X", x.into());
+        /// the array `W` (F32).
+        w: impl Into<ArrayRef<'a>> = array(c"W", w.into());
+        /// the array `sample_weight` (F32).
+        sample_weight: impl Into<ArrayRef<'a>> = array(c"sample_weight", sample_weight.into());
+        /// the array `groups` (F32).
+        groups: impl Into<ArrayRef<'a>> = array(c"groups", groups.into());
+        /// The number of folds: what the models say of a fold comes from models fitted on the others (default `2`).
+        cv: i64 = value(c"cv", Value::Int(cv));
+        /// How many times the folds are cut and the models fitted; what they say is averaged. None is once (default `None`).
+        mc_iters: Option<i64> = value(c"mc_iters", match mc_iters { Some(v) => Value::Int(v), None => Value::None });
+        /// The seed of the folds and of every other draw, the same on the CPU and on every GPU; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        random_state: impl Into<Value> = value(c"random_state", random_state.into());
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_LINEAR_DML_RESIDUALS_VJP: FunctionCell = FunctionCell::new(c"causal.linear_dml_residuals_vjp");
 
     /// The objects of this module that hold a fit, by the reference's names.
     pub mod objects {
@@ -6160,7 +6249,7 @@ pub mod causal {
                 builder
             }
 
-            /// Double machine learning with an effect that is linear in X, what econml's LinearDML(...).fit(Y, T, X=X, W=W) finds: what X and W say of Y and of T is taken out of both by two models, each row's by models fitted on other rows, and the residuals of Y are regressed on those of T times (1, X). Returns params, treatment after treatment the intercept and the coefficients of X, and their cov; intercept_ (d,) and coef_ (d, p); n_treatments and n_samples; residuals_y (n,) and residuals_t (n, d). The folds, a number a row, and a discrete treatment are read by the host; the models are fitted on the device. The same random_state gives the same answer on the CPU and on every GPU. params, intercept_, coef_ and the residuals carry gradients to Y and T with the default models of both and a treatment that is not discrete. Differences from econml: the models' default is a linear one; the features of X are given as X. Raises ValueError for fewer than two folds or a discrete treatment that is not 0 and 1. With what the object holds, its own `freq_weight`, `sample_var`, `cache_values`, `inference` by name; it answers another [`LinearDML`], the changed one: this one stays as it is: run it with `.call()`.
+            /// Double machine learning with an effect that is linear in X, what econml's LinearDML(...).fit(Y, T, X=X, W=W) finds: what X and W say of Y and of T is taken out of both by two models, each row's by models fitted on other rows, and the residuals of Y are regressed on those of T times (1, X). Returns params, treatment after treatment the intercept and the coefficients of X, and their cov; intercept_ (d,) and coef_ (d, p); n_treatments and n_samples; residuals_y (n,) and residuals_t (n, d). The folds, a number a row, and a discrete treatment are read by the host; the models are fitted on the device. The same random_state gives the same answer on the CPU and on every GPU. params, intercept_, coef_ and the residuals carry gradients to Y, T, X, W and sample_weight with the default models of both and a treatment that is not discrete. Differences from econml: the models' default is a linear one; the features of X are given as X. Raises ValueError for fewer than two folds or a discrete treatment that is not 0 and 1. With what the object holds, its own `freq_weight`, `sample_var`, `cache_values`, `inference` by name; it answers another [`LinearDML`], the changed one: this one stays as it is: run it with `.call()`.
             pub fn fit(&self, y: impl Into<ArrayRef<'a>>, t: impl Into<ArrayRef<'a>>, x: Option<ArrayRef<'a>>, w: Option<ArrayRef<'a>>, sample_weight: Option<ArrayRef<'a>>, groups: Option<ArrayRef<'a>>) -> MethodCall<'a, LinearDML<'a>> {
                 MethodCall::new(&M_LINEARDML_FIT, &self.0).lend(c"Y", y.into()).lend(c"T", t.into()).lend_given(c"X", x).lend_given(c"W", w).lend_given(c"sample_weight", sample_weight).lend_given(c"groups", groups)
             }
@@ -6210,7 +6299,7 @@ pub mod causal {
                 builder
             }
 
-            /// Double machine learning with an effect that is linear in many columns of X of which few matter, what econml's SparseLinearDML(...).fit(Y, T, X=X, W=W) finds: linear_dml_fit's residuals, regressed by a lasso whose shrinkage is then taken out, so that the coefficients have standard errors. Returns linear_dml_fit's answers, the lasso's own lasso_params and the inverse that takes its shrinkage out. params, intercept_, coef_ and residuals_y carry gradients to Y for alpha and alpha_cov given and the default model_y. alpha and alpha_cov are found by LassoCV unless they are given. Raises ValueError as linear_dml_fit does, and for sample_weight. With what the object holds, its own `freq_weight`, `sample_var`, `cache_values`, `inference` by name; it answers another [`SparseLinearDML`], the changed one: this one stays as it is: run it with `.call()`.
+            /// Double machine learning with an effect that is linear in many columns of X of which few matter, what econml's SparseLinearDML(...).fit(Y, T, X=X, W=W) finds: linear_dml_fit's residuals, regressed by a lasso whose shrinkage is then taken out, so that the coefficients have standard errors. Returns linear_dml_fit's answers, the lasso's own lasso_params and the inverse that takes its shrinkage out. params, intercept_, coef_ and residuals_y carry gradients to Y, and residuals_y to X and W, for alpha and alpha_cov given and the default model_y. alpha and alpha_cov are found by LassoCV unless they are given. Raises ValueError as linear_dml_fit does, and for sample_weight. With what the object holds, its own `freq_weight`, `sample_var`, `cache_values`, `inference` by name; it answers another [`SparseLinearDML`], the changed one: this one stays as it is: run it with `.call()`.
             pub fn fit(&self, y: impl Into<ArrayRef<'a>>, t: impl Into<ArrayRef<'a>>, x: Option<ArrayRef<'a>>, w: Option<ArrayRef<'a>>, groups: Option<ArrayRef<'a>>) -> MethodCall<'a, SparseLinearDML<'a>> {
                 MethodCall::new(&M_SPARSELINEARDML_FIT, &self.0).lend(c"Y", y.into()).lend(c"T", t.into()).lend_given(c"X", x).lend_given(c"W", w).lend_given(c"groups", groups)
             }
@@ -6260,7 +6349,7 @@ pub mod causal {
                 builder
             }
 
-            /// A causal forest over the residuals of two models (Athey, Tibshirani and Wager 2019), what econml's CausalForestDML(...).fit(Y, T, X=X, W=W) finds: trees that split where the effect of T on Y differs, each finding its splits with one half of its rows and its leaves' effects with the other. Returns the forest's arrays, offsets (trees + 1,), feature, threshold and left (nodes,) and moments (nodes, 5) with one treatment, for causal_forest_effect, and residuals_y (n,) and residuals_t (n, d). The folds, a number a row, and the trees' arrays but moments are the host's; the rows are drawn and the models and the trees fitted on the device. The same random_state gives the same forest on the CPU and on every GPU. moments and the residuals carry gradients to Y and T with the default models of both and a treatment that is not discrete, the splits held. Differences from econml: at most 8 treatments; the splits are those that lower the squared error of Y's residuals most (criterion 'mse') without a free level in the node, and with several treatments those that part the rows' pulls on the treatments' effects best (the gradient trees of the 2019 paper); a leaf that no row of the other half reaches is left out of the average. Raises ValueError for inference = True with fewer than two bags, or too few rows. With what the object holds, its own `freq_weight`, `sample_var`, `cache_values`, `inference` by name; it answers another [`CausalForestDML`], the changed one: this one stays as it is: run it with `.call()`.
+            /// A causal forest over the residuals of two models (Athey, Tibshirani and Wager 2019), what econml's CausalForestDML(...).fit(Y, T, X=X, W=W) finds: trees that split where the effect of T on Y differs, each finding its splits with one half of its rows and its leaves' effects with the other. Returns the forest's arrays, offsets (trees + 1,), feature, threshold and left (nodes,) and moments (nodes, 5) with one treatment, for causal_forest_effect, and residuals_y (n,) and residuals_t (n, d). The folds, a number a row, and the trees' arrays but moments are the host's; the rows are drawn and the models and the trees fitted on the device. The same random_state gives the same forest on the CPU and on every GPU. moments and the residuals carry gradients to Y, T, X, W and sample_weight with the default models of both and a treatment that is not discrete, the splits held. Differences from econml: at most 8 treatments; the splits are those that lower the squared error of Y's residuals most (criterion 'mse') without a free level in the node, and with several treatments those that part the rows' pulls on the treatments' effects best (the gradient trees of the 2019 paper); a leaf that no row of the other half reaches is left out of the average. Raises ValueError for inference = True with fewer than two bags, or too few rows. With what the object holds, its own `freq_weight`, `sample_var`, `cache_values`, `inference` by name; it answers another [`CausalForestDML`], the changed one: this one stays as it is: run it with `.call()`.
             pub fn fit(&self, y: impl Into<ArrayRef<'a>>, t: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>, w: Option<ArrayRef<'a>>, sample_weight: Option<ArrayRef<'a>>, groups: Option<ArrayRef<'a>>) -> MethodCall<'a, CausalForestDML<'a>> {
                 MethodCall::new(&M_CAUSALFORESTDML_FIT, &self.0).lend(c"Y", y.into()).lend(c"T", t.into()).lend(c"X", x.into()).lend_given(c"W", w).lend_given(c"sample_weight", sample_weight).lend_given(c"groups", groups)
             }
@@ -7077,7 +7166,7 @@ pub mod chem {
     #[allow(unused_imports)]
     use crate::runtime::{call_builder, call_of, held_methods, held_setters, OutputForm};
 
-    /// Read SMILES strings into a batched molecular graph: every element, the wildcard '*', single to quadruple and aromatic bonds, and tetrahedral chirality.
+    /// Read SMILES strings into a batched molecular graph: every element, the wildcard '*', single to quadruple and aromatic bonds, and tetrahedral chirality. The strings are read on the host and the graph's arrays are answered there.
     ///
     /// Its outputs: `n_molecules` (scalar), `atom_ptr` (array), `atomic_num` (data), `formal_charge` (data), `is_aromatic` (data), `num_hs` (data), `isotope` (data), `bond_ptr` (array), `bond_begin` (data), `bond_end` (data), `bond_type` (data), `chirality` (data). Optional arguments through [`ReadSmiles`].
     ///
@@ -7099,7 +7188,7 @@ pub mod chem {
     }
     static F_READ_SMILES: FunctionCell = FunctionCell::new(c"chem.read_smiles");
 
-    /// Morgan (ECFP-style circular) fingerprints: packed bits, or the counts per bit with count=True.
+    /// Morgan (ECFP-style circular) fingerprints: packed bits, or the counts per bit with count=True. The molecules are read on the host, where their graphs are laid out, and the fingerprints, made on the library's device, are answered there: one copy to the device and one back, however many molecules.
     ///
     /// Its outputs: `fingerprints` (array), `counts` (array). Optional arguments through [`MorganFingerprint`].
     ///
@@ -7138,7 +7227,7 @@ pub mod chem {
     }
     static F_MORGAN_FINGERPRINT: FunctionCell = FunctionCell::new(c"chem.morgan_fingerprint");
 
-    /// Path (topological, Daylight-style) fingerprints of linear paths: packed bits, or the counts per bit with count=True.
+    /// Path (topological, Daylight-style) fingerprints of linear paths: packed bits, or the counts per bit with count=True. The molecules are read on the host, where their graphs are laid out, and the fingerprints, made on the library's device, are answered there: one copy to the device and one back, however many molecules.
     ///
     /// Its outputs: `fingerprints` (array), `counts` (array). Optional arguments through [`PathFingerprint`].
     ///
@@ -7177,7 +7266,7 @@ pub mod chem {
     }
     static F_PATH_FINGERPRINT: FunctionCell = FunctionCell::new(c"chem.path_fingerprint");
 
-    /// QSAR descriptors, one float32 row per molecule, in the columns of DESCRIPTOR_NAMES or of names.
+    /// QSAR descriptors, one float32 row per molecule, in the columns of DESCRIPTOR_NAMES or of names. The molecules are read on the host, where their graphs are laid out, and the descriptors, computed on the library's device, are answered there: one copy to the device and one back, however many molecules.
     ///
     /// Its outputs: `values` (array). Optional arguments through [`MolecularDescriptors`].
     ///
@@ -8421,7 +8510,7 @@ pub mod constants {
     #[allow(unused_imports)]
     use crate::runtime::{call_builder, call_of, held_methods, held_setters, OutputForm};
 
-    /// The value of a physical constant by its name (scipy.constants.value), from the 2022 CODATA recommended values. Example: value('elementary charge') is 1.602176634e-19.
+    /// The value of a physical constant by its name (scipy.constants.value), from the 2022 CODATA recommended values, a table read on the host. Example: value('elementary charge') is 1.602176634e-19.
     ///
     /// Its outputs: `value` (data). Optional arguments through [`Value`].
     ///
@@ -8441,7 +8530,7 @@ pub mod constants {
     }
     static F_UNIT: FunctionCell = FunctionCell::new(c"constants.unit");
 
-    /// The relative uncertainty of a physical constant by its name (scipy.constants.precision): its standard uncertainty over its value, 0 for an exact one. Example: precision('Newtonian constant of gravitation') is about 2.2e-5.
+    /// The relative uncertainty of a physical constant by its name (scipy.constants.precision): its standard uncertainty over its value, 0 for an exact one. The table is read on the host. Example: precision('Newtonian constant of gravitation') is about 2.2e-5.
     ///
     /// Its outputs: `precision` (data). Optional arguments through [`Precision`].
     ///
@@ -17286,7 +17375,7 @@ pub mod sparse {
                     MethodCall::new(&M_MULTILEVELSOLVER_LEVELS, &self.0)
                 }
 
-                /// The matrices of one level of a hierarchy as CSR matrices: A, P, which takes the next level's vectors to this one, and R, which takes this one's to the next. The next level's A is R A P. The coarsest level has no next one: its P has no columns and its R no rows. The matrices are answered in host memory: those of a hierarchy that a session holds on the device are copied from it. Raises IndexError for a level the hierarchy does not have. With what the object holds, its own `level` by name: run it with `.call()`.
+                /// The matrices of one level of a hierarchy as CSR matrices: A, P, which takes the next level's vectors to this one, and R, which takes this one's to the next. The next level's A is R A P. The coarsest level has no next one: its P has no columns and its R no rows. The matrices of a hierarchy that a session holds on the device stay there. Raises IndexError for a level the hierarchy does not have. With what the object holds, its own `level` by name: run it with `.call()`.
                 pub fn level(&self) -> MethodCall<'a, Outputs> {
                     MethodCall::new(&M_MULTILEVELSOLVER_LEVEL, &self.0)
                 }
@@ -19056,7 +19145,7 @@ pub mod differentiate {
     }
     static F_PROPAGATE: FunctionCell = FunctionCell::new(c"differentiate.propagate");
 
-    /// The columns of a sparse matrix in groups that share no row, for differences or sweeps that find a whole group of a Jacobian's columns at once (Curtis, Powell and Reid). A, (m, n), is any matrix with the pattern: its zeros are the Jacobian's. Column j's group is the least one in which no column before it has a nonzero in a row where it has one. Returns groups, (n,), whole numbers from 0. SciPy's optimizers form such groups from jac_sparsity; here the columns are taken in their own order, where SciPy's own function shuffles them. Example: a tridiagonal A of four columns gives (0, 1, 2, 0). sparse_jacobian uses them.
+    /// The columns of a sparse matrix in groups that share no row, for differences or sweeps that find a whole group of a Jacobian's columns at once (Curtis, Powell and Reid). A, (m, n), is any matrix with the pattern: its zeros are the Jacobian's. Where the nonzeros lie in a band as wide as the fullest row, b columns, column j's group is j mod b: no grouping has fewer. Any other pattern is coloured greedily, its columns taken in one fixed mixed order: a column's group is the least one in which no column before it has a nonzero in a row where it has one; where j mod b, b the widest row's reach, takes fewer groups, those are returned. Returns groups, (n,), whole numbers from 0, the same on every run. SciPy's optimizers form such groups from jac_sparsity, and its own function shuffles the columns by a seed. Example: a tridiagonal A of four columns gives (0, 1, 2, 0). sparse_jacobian uses them.
     ///
     /// Its outputs: `groups` (data). Optional arguments through [`GroupColumns`].
     ///
@@ -22350,7 +22439,7 @@ pub mod adapters {
         }
         static F_RUN: FunctionCell = FunctionCell::new(c"adapters.single_cell.run");
 
-        /// The positions of names in an index, as pandas' Index.get_indexer of a unique index: of each name given, else of the set entries of a 0 / 1 mask over the index, else every position. A name that is not in the index is refused with the words given.
+        /// The positions of names in an index, as pandas' Index.get_indexer of a unique index: of each name given, else of the set entries of a 0 / 1 mask over the index, else every position. A name that is not in the index is refused with the words given. Names are texts, looked up on the host.
         ///
         /// Its outputs: `positions` (data). Optional arguments through [`NamePositions`].
         ///
@@ -22367,7 +22456,7 @@ pub mod adapters {
         }
         static F_NAME_POSITIONS: FunctionCell = FunctionCell::new(c"adapters.single_cell.name_positions");
 
-        /// The codes of category names: each name's place among the categories of a categorical column, as pandas' Categorical codes (0 for the first category, in every language: a code is a value, never a position), of each name given, else of every category. A name that is not a category is refused with the words given.
+        /// The codes of category names: each name's place among the categories of a categorical column, as pandas' Categorical codes (0 for the first category, in every language: a code is a value, never a position), of each name given, else of every category. A name that is not a category is refused with the words given. Names are texts, looked up on the host.
         ///
         /// Its outputs: `codes` (data). Optional arguments through [`CategoryCodes`].
         ///
@@ -22381,7 +22470,7 @@ pub mod adapters {
         }
         static F_CATEGORY_CODES: FunctionCell = FunctionCell::new(c"adapters.single_cell.category_codes");
 
-        /// The names common to every list, as muon's pp.intersect_obs finds the cells present in every modality: the first list's names intersected with each next one's (pandas Index.intersection). Returns, for every name of every list in order, whether it is common; each list's first position; and whether each list's length differs from the number of common names.
+        /// The names common to every list, as muon's pp.intersect_obs finds the cells present in every modality: the first list's names intersected with each next one's (pandas Index.intersection). Returns, for every name of every list in order, whether it is common; each list's first position; and whether each list's length differs from the number of common names. Names are texts, compared on the host.
         ///
         /// Its outputs: `keep` (data), `starts` (data), `subset` (data). Optional arguments through [`IntersectNames`].
         ///
@@ -23061,7 +23150,7 @@ pub mod inspection {
     }
     static F_PERMUTATION_IMPORTANCE: FunctionCell = FunctionCell::new(c"inspection.permutation_importance");
 
-    /// Partial dependence of the estimator's response on one or more features: averaged over the data (method='brute'), or read from the fitted trees (method='recursion').
+    /// Partial dependence of the estimator's response on one or more features: averaged over the data (method='brute'), or read from the fitted trees (method='recursion'). X on a device is read there; the grid, and the averages over the estimator's answers, are formed on the host.
     ///
     /// Its outputs: `grid_values` (data), `average` (data), `individual` (data). Optional arguments through [`PartialDependence`].
     ///
@@ -23298,19 +23387,19 @@ pub mod integrate {
     }
     static F_SOLVE_IVP: FunctionCell = FunctionCell::formed(c"integrate.solve_ivp", &[OutputForm { name: "t", nested: true, ..OutputForm::BASE }, OutputForm { name: "y", nested: true, ..OutputForm::BASE }, OutputForm { name: "t_events", nested: true, ..OutputForm::BASE }, OutputForm { name: "y_events", nested: true, ..OutputForm::BASE }]);
 
-    /// Solve an initial value problem dy/dt = f(t, y), y(t0) = y0, and, beside it, the derivative of the solution in y0 and in args at every answered time (forward sensitivity analysis). The equation of the derivative S, dS/dt = (df/dy) S + df/dargs with S(t0) = [I, 0], is written exactly from fun's own program and integrated with the solution, in the same steps: rtol and atol hold for both, so the derivative is as accurate as the solution asks. Use it where a few numbers move many values (a fit's Jacobian, an error bar on a trajectory, which parameter matters when); the gradient of one loss in many numbers is cheaper through solve_ivp in a recording mojolearn.ops Session, which also differentiates t_span, t_eval and the times of events. fun, the methods and the options are solve_ivp's, and so are events, terminal and direction. The time of an event moves with the numbers too: where its function g is differentiable and crosses 0, d t_e / dp = -(dg/dy S + dg/dp) / (dg/dt + dg/dy f) by the implicit function theorem, and the state at the event moves with S + f d t_e / dp. They are answered as dt_events and dy_events beside t_events and y_events; where g only touches 0 the divisor is 0 and they are infinite or NaN. Returns t, y (n, m), dy (n, K, m), d y_i / d p_k at [i, k, j] with the K numbers those of y0 and then those of args (wrt='y0' or 'args': those alone), and solve_ivp's counts, status, message and success. With wrt='t0' the one number is t0, the time the solution starts at: the derivative obeys dS/dt = (df/dy) S from S(t0) = -f(t0, y0), which is one evaluation of fun on the host before the integration (a y0 or args on a GPU comes home for it, once). One initial state; n (1 + K) is at most 1024. In a recording Session y and dy carry gradients in y0 and args (not with wrt='t0'), with t_eval given, by the continuous adjoint of the joined equation, and so do t_events, y_events, dt_events and dy_events, with or without t_eval, where the event crosses 0. y0 and args given as tensors on a GPU are read there and y and dy stay there. float32. Example: y' = a y from 2 with a = -0.5 has at t = 2 y = 0.7358, d y / d y0 = 0.3679 and d y / d a = 1.4715.
+    /// Solve an initial value problem dy/dt = f(t, y), y(t0) = y0, and, beside it, the derivative of the solution in y0 and in args at every answered time (forward sensitivity analysis). The equation of the derivative S, dS/dt = (df/dy) S + df/dargs with S(t0) = [I, 0], is written exactly from fun's own program and integrated with the solution, in the same steps: rtol and atol hold for both, so the derivative is as accurate as the solution asks. Use it where a few numbers move many values (a fit's Jacobian, an error bar on a trajectory, which parameter matters when); the gradient of one loss in many numbers is cheaper through solve_ivp in a recording mojolearn.ops Session, which also differentiates t_span, t_eval and the times of events. fun, the methods and the options are solve_ivp's, and so are events, terminal and direction. The time of an event moves with the numbers too: where its function g is differentiable and crosses 0, d t_e / dp = -(dg/dy S + dg/dp) / (dg/dt + dg/dy f) by the implicit function theorem, and the state at the event moves with S + f d t_e / dp. They are answered as dt_events and dy_events beside t_events and y_events; where g only touches 0 the divisor is 0 and they are infinite or NaN. Returns t, y (n, m), dy (n, K, m), d y_i / d p_k at [i, k, j] with the K numbers those of y0 and then those of args (wrt='y0' or 'args': those alone), and solve_ivp's counts, status, message and success. With wrt='t0' the one number is t0, the time the solution starts at: the derivative obeys dS/dt = (df/dy) S from S(t0) = -f(t0, y0), which is one evaluation of fun a state before the integration (a y0 on a GPU comes home for it, once). n (1 + K) is at most 1024. y0 of shape (B, n) integrates B initial states at once, as solve_ivp's, each in steps of its own, and wants t_eval: y is (B, n, m), dy (B, n, K, m), NaN where a state did not come, and the arrays of events are (B, k), (B, k, n), (B, k, K) and (B, k, n, K), NaN past a state's own. In a recording Session y and dy carry gradients in y0 and args, with t_eval given, by the continuous adjoint of the joined equation, and so do t_events, y_events, dt_events and dy_events of one state, with or without t_eval, where the event crosses 0. y0 and args given as tensors on a GPU are read there and y and dy stay there. float32. Example: y' = a y from 2 with a = -0.5 has at t = 2 y = 0.7358, d y / d y0 = 0.3679 and d y / d a = 1.4715.
     ///
     /// Its outputs: `t` (data), `y` (data), `dy` (data), `t_events` (data), `y_events` (data), `dt_events` (data), `dy_events` (data), `nfev` (data), `njev` (data), `nlu` (data), `status` (data), `message` (data), `success` (data). Optional arguments through [`ForwardSensitivity`].
     ///
     /// - `t_span`: The interval (t0, tf); tf may be the smaller. Read on the host.
-    /// - `y0`: The state at t0, (n,).
-    /// - `args`: Numbers for the inputs of fun after t and y, in their order.
+    /// - `y0`: The state at t0, (n,), or a batch of them, (B, n).
+    /// - `args`: Numbers for the inputs of fun after t and y, in their order; every state of a batch has the same.
     /// - `t_eval`: The times to answer at, inside t_span and in the order of the integration; None answers at the solver's own steps. Read on the host.
     /// - `terminal`: Whether an event ends the integration, as solve_ivp's: False, True, or the number of its occurrences that does; one for every event or one each. None: none does. Read on the host.
     /// - `direction`: The crossings that count, as solve_ivp's: positive from below zero to above, negative the other way, 0 both; one for every event or one each. None: both. Read on the host.
     /// - `t`: The times, (m,): t_eval's up to where the integration ended, or t0 and the end of every step.
-    /// - `y`: The states at t, (n, m).
-    /// - `dy`: Their derivatives, (n, K, m): state i, number k, time j.
+    /// - `y`: The states at t, (n, m), or (B, n, m) for a batch.
+    /// - `dy`: Their derivatives, (n, K, m): state i, number k, time j; (B, n, K, m) for a batch.
     /// - `t_events`: With events: a list with the times of each event, (k,).
     /// - `y_events`: With events: a list with the states at those times, (k, n).
     /// - `dt_events`: With events: a list with the derivatives of those times, (k, K).
@@ -23932,7 +24021,7 @@ pub mod integrate {
                 builder
             }
 
-            /// The settings of one of ode's integrators, what set_integrator(name, ...) sets. 'vode' (and 'zvode', for a complex state) is a multistep method of variable order and step, method 'adams' (order 1 to 12) or 'bdf' (1 to 5, for stiff problems); 'lsoda' goes from one of the two to the other by itself; 'dopri5' is Dormand and Prince's 5(4) pair and 'dop853' the pair of order 8, whose step sizes safety, ifactor, dfactor and beta control. An option that is None is the integrator's own default (nsteps 500). Difference from SciPy: the integrations are float32, so rtol is at least 1.2e-5. With what the object holds, its own `name`, `rtol`, `atol`, `nsteps`, `method`, `order`, `max_step`, `min_step`, `first_step`, `lband`, `uband`, `with_jacobian`, `max_order_ns`, `max_order_s`, `safety`, `ifactor`, `dfactor`, `beta` by name; it answers another [`Ode`], the changed one: this one stays as it is: run it with `.call()`.
+            /// The settings of one of ode's integrators, what set_integrator(name, ...) sets. 'vode' (and 'zvode', for a complex state) is a multistep method of variable order and step, method 'adams' (order 1 to 12) or 'bdf' (1 to 5, for stiff problems); 'lsoda' goes from one of the two to the other by itself; 'dopri5' is Dormand and Prince's 5(4) pair and 'dop853' the pair of order 8, whose step sizes safety, ifactor, dfactor and beta control. An option that is None is the integrator's own default (nsteps 500). The settings are formed on the host, where rtol and atol given as arrays are read, one copy of each tensor. Difference from SciPy: the integrations are float32, so rtol is at least 1.2e-5. With what the object holds, its own `name`, `rtol`, `atol`, `nsteps`, `method`, `order`, `max_step`, `min_step`, `first_step`, `lband`, `uband`, `with_jacobian`, `max_order_ns`, `max_order_s`, `safety`, `ifactor`, `dfactor`, `beta` by name; it answers another [`Ode`], the changed one: this one stays as it is: run it with `.call()`.
             pub fn set_integrator(&self) -> MethodCall<'a, Ode<'a>> {
                 MethodCall::new(&M_ODE_SET_INTEGRATOR, &self.0)
             }
@@ -24012,7 +24101,7 @@ pub mod integrate {
                 builder
             }
 
-            /// The settings of one of ode's integrators, what set_integrator(name, ...) sets. 'vode' (and 'zvode', for a complex state) is a multistep method of variable order and step, method 'adams' (order 1 to 12) or 'bdf' (1 to 5, for stiff problems); 'lsoda' goes from one of the two to the other by itself; 'dopri5' is Dormand and Prince's 5(4) pair and 'dop853' the pair of order 8, whose step sizes safety, ifactor, dfactor and beta control. An option that is None is the integrator's own default (nsteps 500). Difference from SciPy: the integrations are float32, so rtol is at least 1.2e-5. With what the object holds, its own `name`, `rtol`, `atol`, `nsteps`, `method`, `order`, `max_step`, `min_step`, `first_step`, `lband`, `uband`, `with_jacobian`, `max_order_ns`, `max_order_s`, `safety`, `ifactor`, `dfactor`, `beta` by name; it answers another [`ComplexOde`], the changed one: this one stays as it is: run it with `.call()`.
+            /// The settings of one of ode's integrators, what set_integrator(name, ...) sets. 'vode' (and 'zvode', for a complex state) is a multistep method of variable order and step, method 'adams' (order 1 to 12) or 'bdf' (1 to 5, for stiff problems); 'lsoda' goes from one of the two to the other by itself; 'dopri5' is Dormand and Prince's 5(4) pair and 'dop853' the pair of order 8, whose step sizes safety, ifactor, dfactor and beta control. An option that is None is the integrator's own default (nsteps 500). The settings are formed on the host, where rtol and atol given as arrays are read, one copy of each tensor. Difference from SciPy: the integrations are float32, so rtol is at least 1.2e-5. With what the object holds, its own `name`, `rtol`, `atol`, `nsteps`, `method`, `order`, `max_step`, `min_step`, `first_step`, `lband`, `uband`, `with_jacobian`, `max_order_ns`, `max_order_s`, `safety`, `ifactor`, `dfactor`, `beta` by name; it answers another [`ComplexOde`], the changed one: this one stays as it is: run it with `.call()`.
             pub fn set_integrator(&self) -> MethodCall<'a, ComplexOde<'a>> {
                 MethodCall::new(&M_COMPLEX_ODE_SET_INTEGRATOR, &self.0)
             }
@@ -24256,7 +24345,7 @@ pub mod interpolate {
 
     static F_PPOLY: FunctionCell = FunctionCell::new(c"interpolate.ppoly");
 
-    /// The Taylor polynomial of a function at x, found from values of the function only, SciPy's approximate_taylor_polynomial(f, x, degree, scale, order): the polynomial through f at order + 1 points that cluster at the ends of [x - scale, x + scale] (cos(pi i / n) of an even number n of them, cos(pi i / (n - 1)) of an odd one, so x is one, as SciPy's text says; its code takes cos(pi i / n) of an odd one too, so an f that is no polynomial of degree order can have slightly other coefficients there), cut to the degree asked for. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of one number that answers one. The answer is the degree + 1 coefficients of the powers of the distance from x, the highest first: what SciPy's poly1d holds, whose leading zeros are kept here. The program runs at the points in parallel; the polynomial through those few values is a small table. An order above degree makes it nearer to the Taylor polynomial; an f that is a polynomial of degree order or less is met. float64, the same bits on every device. Example: of t^2 at x=1 with degree=2 and scale=1 it is [1, 2, 1].
+    /// The Taylor polynomial of a function at x, found from values of the function only, SciPy's approximate_taylor_polynomial(f, x, degree, scale, order): the polynomial through f at order + 1 points that cluster at the ends of [x - scale, x + scale] (cos(pi i / n) of an even number n of them, cos(pi i / (n - 1)) of an odd one, so x is one, as SciPy's text says; its code takes cos(pi i / n) of an odd one too, so an f that is no polynomial of degree order can have slightly other coefficients there), cut to the degree asked for. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of one number that answers one. The answer is the degree + 1 coefficients of the powers of the distance from x, the highest first: what SciPy's poly1d holds, whose leading zeros are kept here. The program runs at the points in parallel; the polynomial through those few values is a small table, made on the host. An order above degree makes it nearer to the Taylor polynomial; an f that is a polynomial of degree order or less is met. float64, the same bits on every device. Example: of t^2 at x=1 with degree=2 and scale=1 it is [1, 2, 1].
     ///
     /// Its outputs: `coef` (data). Optional arguments through [`ApproximateTaylorPolynomial`].
     ///
@@ -26809,7 +26898,7 @@ pub mod linalg {
     }
     static F_MATMUL: FunctionCell = FunctionCell::new(c"linalg.matmul");
 
-    /// The matrix-product profile of this library: profile, profile_version, numeric_mode, identity_claimed, dtype, ops, contract, kernel, oracle, certified_shapes, certified_vendors, certification_source, binary, has_bf16 (whether to_bf16, from_bf16 and matmul_bf16 run the fast Apple library's own BF16 kernels).
+    /// The matrix-product profile of this library: profile, profile_version, numeric_mode, identity_claimed, dtype, ops, contract, kernel, oracle, certified_shapes, certified_vendors, certification_source, binary, has_bf16 (whether to_bf16, from_bf16 and matmul_bf16 run the fast Apple library's own BF16 kernels). It describes the library, and is formed on the host.
     ///
     /// Its outputs: `profile` (data), `profile_version` (data), `numeric_mode` (data), `identity_claimed` (data), `dtype` (data), `ops` (data), `contract` (data), `kernel` (data), `oracle` (data), `certified_shapes` (data), `certified_vendors` (data), `certification_source` (data), `binary` (data), `identity_required` (data), `qualification` (data), `experiment_source` (data), `has_bf16` (data). Optional arguments through [`Profile`].
     ///
@@ -29775,7 +29864,7 @@ pub mod models {
         }
         static F_PATTERN_NAME: FunctionCell = FunctionCell::new(c"models.tokenizer.pattern_name");
 
-        /// Pre-token boundaries of data (bytes) under a pattern: m + 1 offsets, the first 0 and the last len(data). Every device returns the same offsets.
+        /// Pre-token boundaries of data (bytes) under a pattern: m + 1 offsets, the first 0 and the last len(data). Every device returns the same offsets. The bytes are read on the host and the offsets, found on the library's device, are answered there.
         ///
         /// Its outputs: `offsets` (data). Optional arguments through [`Pretokenize`].
         ///
@@ -30001,7 +30090,7 @@ pub mod manifold {
     }
     static F_SPECTRAL_EMBEDDING: FunctionCell = FunctionCell::new(c"manifold.spectral_embedding");
 
-    /// Diffusion pseudotime of every node of a fitted DiffusionMap relative to a root (Scanpy's tl.dpt): 0 at the root, 1 at the farthest node. With n_branchings above 0 the nodes are also split at up to that many branching points, and the call returns (pseudotime, groups, order, order_indices). Nodes at equal distances are taken in the order of their index.
+    /// Diffusion pseudotime of every node of a fitted DiffusionMap relative to a root (Scanpy's tl.dpt): 0 at the root, 1 at the farthest node. With n_branchings above 0 the nodes are also split at up to that many branching points, and the call returns (pseudotime, groups, order, order_indices). Nodes at equal distances are taken in the order of their index. The map's numbers are kept on the host, where the answers are given; the distances run on the library's device.
     ///
     /// Its outputs: `pseudotime` (data), `groups` (data), `order` (data), `order_indices` (data). Optional arguments through [`DiffusionPseudotime`].
     ///
@@ -33670,8 +33759,8 @@ pub mod model_selection {
     /// Its outputs: `schema` (data), `n_rows` (data), `n_features` (data), `X_sha256` (data), `y_sha256` (data), `groups_sha256` (data), `fold_assignment_sha256` (data), `n_folds` (data), `fold_sizes` (data), `sha256` (data). Optional arguments through [`SplitDescriptor`].
     ///
     /// - `X`: The training data, in the order given to cross_val_score; read on the host and hashed as given (dtype, shape, bytes).
-    /// - `y`: The targets, in the same order.
-    /// - `groups`: Group labels, when the splitter reads them.
+    /// - `y`: The targets, in the same order. They are read on the host, one copy of a tensor, and hashed as given.
+    /// - `groups`: Group labels, when the splitter reads them. They are read on the host, one copy of a tensor, and hashed as given.
     /// - `schema`: 'mojolearn.split_descriptor.v1'.
     /// - `n_rows`: The rows of X.
     /// - `n_features`: The columns of X.
@@ -33715,7 +33804,7 @@ pub mod model_selection {
     }
     static F_DEFAULT_FOLDS: FunctionCell = FunctionCell::formed(c"model_selection.default_folds", &[OutputForm { name: "train", nested: true, ..OutputForm::BASE }, OutputForm { name: "train_ends", sizes: true, ..OutputForm::BASE }, OutputForm { name: "test", nested: true, ..OutputForm::BASE }, OutputForm { name: "test_ends", sizes: true, ..OutputForm::BASE }]);
 
-    /// Turn a cv argument into a splitter: an int (None: 5) makes KFold, or StratifiedKFold for a classifier with discrete y; a splitter is returned as is.
+    /// Turn a cv argument into a splitter: an int (None: 5) makes KFold, or StratifiedKFold for a classifier with discrete y; a splitter is returned as is. y is read on the host.
     ///
     /// Its outputs: `cv` (scalar). Optional arguments through [`CheckCv`].
     ///
@@ -36718,7 +36807,7 @@ pub mod importers {
     #[allow(unused_imports)]
     use crate::runtime::{call_builder, call_of, held_methods, held_setters, OutputForm};
 
-    /// The operations a model import supports: (op, supported_subset) pairs, the ONNX operation name and the attribute values and input shapes it accepts.
+    /// The operations a model import supports: (op, supported_subset) pairs, the ONNX operation name and the attribute values and input shapes it accepts. They are texts of a table on the host.
     ///
     /// Its outputs: `op` (data), `subset` (data), `count` (data). Optional arguments through [`SupportedOps`].
     ///
@@ -37009,7 +37098,7 @@ pub mod nn {
         }
         static F_SPARSE_: FunctionCell = FunctionCell::new(c"nn.init.sparse_");
 
-        /// The recommended gain for a nonlinearity, as torch.nn.init.calculate_gain: 1 for 'linear', the convolutions ('conv1d', 'conv2d', 'conv3d', 'conv_transpose1d', 'conv_transpose2d', 'conv_transpose3d') and 'sigmoid'; 5/3 for 'tanh'; sqrt(2) for 'relu'; sqrt(2 / (1 + negative_slope^2)) for 'leaky_relu' (negative_slope = param, 0.01 when None); 3/4 for 'selu'. `param` is read by 'leaky_relu' only, as PyTorch reads it. Example: calculate_gain('leaky_relu', 0.2) is 1.3867504905630728.
+        /// The recommended gain for a nonlinearity, as torch.nn.init.calculate_gain: 1 for 'linear', the convolutions ('conv1d', 'conv2d', 'conv3d', 'conv_transpose1d', 'conv_transpose2d', 'conv_transpose3d') and 'sigmoid'; 5/3 for 'tanh'; sqrt(2) for 'relu'; sqrt(2 / (1 + negative_slope^2)) for 'leaky_relu' (negative_slope = param, 0.01 when None); 3/4 for 'selu'. `param` is read by 'leaky_relu' only, as PyTorch reads it. The one number is formed on the host. Example: calculate_gain('leaky_relu', 0.2) is 1.3867504905630728.
         ///
         /// Its outputs: `gain` (data). Optional arguments through [`CalculateGain`].
         ///
@@ -37034,7 +37123,7 @@ pub mod ops {
     #[allow(unused_imports)]
     use crate::runtime::{call_builder, call_of, held_methods, held_setters, OutputForm};
 
-    /// Check a backward rule for Session.custom_op against its forward: the rule's vector-Jacobian product along random directions compared with the central finite difference of the forward (or elementwise with an expected rule). Returns whether every input agrees; with raise_exception, a disagreement raises GradcheckError naming each input that disagrees.
+    /// Check a backward rule for Session.custom_op against its forward: the rule's vector-Jacobian product along random directions compared with the central finite difference of the forward (or elementwise with an expected rule). Returns whether every input agrees; with raise_exception, a disagreement raises GradcheckError naming each input that disagrees. The inputs are read on the host, one copy each to the device.
     ///
     /// Its outputs: `passed` (scalar), `report` (data). Optional arguments through [`Gradcheck`].
     ///
@@ -37315,7 +37404,7 @@ pub mod odr {
     ///
     /// Its outputs: `beta` (data), `sd_beta` (data), `cov_beta` (data), `delta` (data), `eps` (data), `xplus` (data), `y` (data), `res_var` (data), `sum_square` (data), `sum_square_delta` (data), `sum_square_eps` (data), `inv_condnum` (data), `rel_error` (data), `work` (data), `info` (data), `stopreason` (data). Optional arguments through [`Odr`].
     ///
-    /// - `beta0`: The parameters' start, (p,).
+    /// - `beta0`: The parameters' start, (p,), read on the host, one copy of a tensor.
     /// - `y`: The observed responses, (n,), or (q, n) with a row for each of q responses. For an implicit model the whole number q of its equations an observation.
     /// - `x`: The observed x, (n,), or (m, n) with a row for each of its m variables.
     /// - `we`: The weights of the errors in y: one number for all; (q,), the diagonal of every observation's matrix; (n,), one number an observation, for one response; (q, q), every observation's matrix; (q, n), the diagonals; (q, q, n), the matrices. A weight of 0 leaves an observation out. None is 1. For an implicit model one positive number, the first penalty (10).
@@ -37327,7 +37416,7 @@ pub mod odr {
     /// - `stpd`: Those of x, (m,) or x's shape, for the derivative in x.
     /// - `sclb`: Scales of the parameters, (p,), positive: about one over each one's size. They shape the steps, not the answer. None: from beta0.
     /// - `scld`: Scales of the errors in x, positive: one number, (m,), or x's shape. None: from x.
-    /// - `work`: For a restart (job's first digit 1): the work an earlier fit of the same data and model answered; the fit goes on from it, and beta0 gives the scales alone. With del_init 1 and no restart: an array that begins with the errors of x to start from.
+    /// - `work`: For a restart (job's first digit 1): the work an earlier fit of the same data and model answered; the fit goes on from it, and beta0 gives the scales alone; of a work on the device the parameters and the run's numbers come to the host in one copy. With del_init 1 and no restart: an array that begins with the errors of x to start from.
     /// - `delta0`: The start of the errors in x, of x's shape; None is 0.
     /// - `beta`: The fitted parameters, (p,).
     /// - `sd_beta`: Their standard deviations, the square roots of res_var times cov_beta's diagonal; 0 for one that was kept fixed.
@@ -37398,10 +37487,10 @@ pub mod odr {
     ///
     /// Its outputs: `grad_x` (data), `grad_y` (data), `grad_extra_args` (data), `grad_we` (data), `grad_wd` (data). Optional arguments through [`OdrVjp`].
     ///
-    /// - `beta0`: The parameters' start, (p,).
+    /// - `beta0`: The parameters' start, (p,), read on the host, one copy of a tensor.
     /// - `y`: The observed responses, (n,), or (q, n) with a row for each of q responses. For an implicit model the whole number q of its equations an observation.
     /// - `x`: The observed x, (n,), or (m, n) with a row for each of its m variables.
-    /// - `grad_beta`: The number's gradient in the fitted beta, (p,).
+    /// - `grad_beta`: The number's gradient in the fitted beta, (p,), read on the host, one copy of a tensor.
     /// - `we`: The weights of the errors in y: one number for all; (q,), the diagonal of every observation's matrix; (n,), one number an observation, for one response; (q, q), every observation's matrix; (q, n), the diagonals; (q, q, n), the matrices. A weight of 0 leaves an observation out. None is 1. For an implicit model one positive number, the first penalty (10).
     /// - `wd`: The weights of the errors in x, in the shapes of we with m for q; every one positive, every matrix positive definite. None is 1.
     /// - `extra_args`: Numbers for the inputs of fcn, fjacb and fjacd after beta and x, in their order.
@@ -37409,7 +37498,7 @@ pub mod odr {
     /// - `ifixb`: Which parameters are fitted, (p,): 0 keeps one at its start, another number lets it move. None: all are fitted.
     /// - `sclb`: Scales of the parameters, (p,), positive: about one over each one's size. They shape the steps, not the answer. None: from beta0.
     /// - `scld`: Scales of the errors in x, positive: one number, (m,), or x's shape. None: from x.
-    /// - `work`: For a restart (job's first digit 1): the work an earlier fit of the same data and model answered; the fit goes on from it, and beta0 gives the scales alone. With del_init 1 and no restart: an array that begins with the errors of x to start from.
+    /// - `work`: For a restart (job's first digit 1): the work an earlier fit of the same data and model answered; the fit goes on from it, and beta0 gives the scales alone; of a work on the device the parameters and the run's numbers come to the host in one copy. With del_init 1 and no restart: an array that begins with the errors of x to start from.
     /// - `delta0`: The start of the errors in x, of x's shape; None is 0.
     /// - `grad_delta`: Its gradient in the fitted delta, of x's shape; None is 0.
     /// - `grad_x`: The gradient in x, of its shape.
@@ -37953,8 +38042,8 @@ pub mod optimize {
         method: Option<&str> = value(c"method", match method { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// None or True (the analytic gradient) (default `None`).
         jac: Option<bool> = value(c"jac", match jac { Some(v) => Value::Bool(v), None => Value::None });
-        /// SciPy's Hessian of the objective, for 'Newton-CG', 'dogleg', 'trust-ncg', 'trust-krylov', 'trust-exact' and 'trust-constr' (another method says that it does not read it). None: the objective's own, exact ('Newton-CG' takes forward differences of the gradient along each direction, as SciPy's). The words are approximations, which 'dogleg' and 'trust-exact' refuse, as SciPy's do. '2-point' and '3-point': forward and central differences of the gradient in float32, whose steps are eps^(1/2) and eps^(1/3) of the larger of 1 and |x|, less accurate than None. 'cs', the complex step, has no step error in float32, so it is computed as the exact Hessian. 'BFGS' or 'SR1': the matrix is kept by that formula from the gradients instead, at every point the solve evaluates, a line search's trials and steps that are not taken too, SciPy's hess=BFGS(...) and hess=SR1(...), whose settings are the hess_ arguments; the object itself is hess_strategy's (in Python, hess's) (default `None`).
-        hess: Option<&str> = value(c"hess", match hess { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// SciPy's Hessian of the objective, for 'Newton-CG', 'dogleg', 'trust-ncg', 'trust-krylov', 'trust-exact' and 'trust-constr' (another method says that it does not read it). None: the objective's own, exact ('Newton-CG' takes forward differences of the gradient along each direction, as SciPy's). The words are approximations, which 'dogleg' and 'trust-exact' refuse, as SciPy's do. '2-point' and '3-point': forward and central differences of the gradient in float32, whose steps are eps^(1/2) and eps^(1/3) of the larger of 1 and |x|, less accurate than None. 'cs', the complex step, has no step error in float32, so it is computed as the exact Hessian. 'BFGS' or 'SR1': the matrix is kept by that formula from the gradients instead, at every point the solve evaluates, a line search's trials and steps that are not taken too, SciPy's hess=BFGS(...) and hess=SR1(...), whose settings are the hess_ arguments; the object itself is hess_strategy's (in Python, hess's). A UserObjective is the matrix itself: a saved program that takes x, then args' numbers, and answers the n x n values of the Hessian by rows, which every one of these methods reads as it is, 'dogleg' and 'trust-exact' too; it needs the objective as a UserObjective, and neither program may call a function of the library (give hessp then) (default `None`).
+        hess: impl Into<Value> = value(c"hess", hess.into());
         /// SciPy's Hessian-vector product, for 'Newton-CG', 'trust-ncg', 'trust-krylov' and 'trust-constr': a UserObjective whose program takes x, then p, then args' numbers, and answers the Hessian at x times p, n values. None: the exact product of the objective's own program, by a forward sweep over its gradient, which is the right choice unless another matrix is wanted (a Gauss-Newton one, a cheaper or a damped one). What it answers is taken as it is, as in SciPy. It needs the objective as a UserObjective, is given without hess, and is refused for the methods that read none; with it args are read on the host (default `None`).
         hessp: impl Into<Value> = value(c"hessp", hessp.into());
         /// the array `bounds` (F32).
@@ -39023,7 +39112,7 @@ pub mod optimize {
     }
     static F_FMIN_CG: FunctionCell = FunctionCell::new(c"optimize.fmin_cg");
 
-    /// Minimize a function by Newton steps solved with conjugate gradients (SciPy's fmin_ncg), float32: minimize(method='Newton-CG') under its older name and return form. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value; its exact gradient is used, and the Hessian's products are formed from it, or by fhess_p, a program of x and a vector. Returns the minimizer xopt; full_output=True returns fopt, fcalls, gcalls, hcalls and warnflag after it. Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (0, 0) gives (1, -2). Differences from SciPy: fprime may be left out; disp is 0, since nothing is printed.
+    /// Minimize a function by Newton steps solved with conjugate gradients (SciPy's fmin_ncg), float32: minimize(method='Newton-CG') under its older name and return form. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value; its exact gradient is used, and the Hessian's products are formed from it, or by fhess_p, a program of x and a vector, or by fhess, a program of x that answers the matrix. Returns the minimizer xopt; full_output=True returns fopt, fcalls, gcalls, hcalls and warnflag after it. Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (0, 0) gives (1, -2). Differences from SciPy: fprime may be left out; disp is 0, since nothing is printed.
     ///
     /// Its outputs: `xopt` (data), `fopt` (data), `fcalls` (data), `gcalls` (data), `hcalls` (data), `warnflag` (data). Optional arguments through [`FminNcg`].
     ///
@@ -39042,6 +39131,8 @@ pub mod optimize {
         fprime: Option<bool> = value(c"fprime", match fprime { Some(v) => Value::Bool(v), None => Value::None });
         /// The Hessian's product with a vector: a UserObjective over a saved mojolearn.ops program that takes x and p, n numbers each, then args, and answers the n of the product. With it epsilon is not read, as in SciPy. None forms the products from the program's own gradient (default `None`).
         fhess_p: impl Into<Value> = value(c"fhess_p", fhess_p.into());
+        /// The Hessian: a UserObjective over a saved mojolearn.ops program that takes x, n numbers, then args, and answers the n x n of the matrix, by rows. It is given without fhess_p, and epsilon is not read with it, as in SciPy. None forms the products from the program's own gradient (default `None`).
+        fhess: impl Into<Value> = value(c"fhess", fhess.into());
         /// SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (default `None`).
         args: impl Into<Value> = value(c"args", args.into());
         /// The mean change of a variable at which the solve has converged (default `1e-05`).
@@ -39427,12 +39518,12 @@ pub mod optimize {
 
     static F_LBFGS_INVERSE_DENSE: FunctionCell = FunctionCell::new(c"optimize.lbfgs_inverse_dense");
 
-    /// Minimize a function of x that also depends on numbers u that are not known, given as scenarios. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program f(x, u, args) of one value: x has x0's n values, u the p numbers of a row of scenarios. measure says what of the scenarios' values is minimized: 'worst' the largest (robust optimization, a min-max problem), 'expectation' the mean (the sample average of a stochastic problem), 'cvar' the mean of the worst 1 - level of them (the conditional value at risk, between the two: level 0 is the mean). constraint is a program g(x, u, args) of one value that must not be negative, as SciPy's 'ineq': in every scenario with chance=0, and otherwise in all but at most the share chance of them, held through the conditional value at risk of its shortfall, which is a little stricter than the count. For a set of u that is a polytope or a box and an f convex in u the worst case lies at a corner, so give the corners. The maximum and the tail are written with variables of their own, so the problem given to the solver (minimize's SLSQP, with exact gradients) is smooth where f and g are. At most 256 scenarios. Returns x, fun (the measure's value), status, success, message, nit and nfev, as minimize. x0 given as a tensor on a GPU is read there and x stays there; scenarios, args and the bounds are read on the host, where they become constants of the program. In a recording Session fun and x have gradients in the scenarios, in args and in the bounds, where x0, the scenarios, args and the bounds are tensors. That of fun is made of the scenarios' own gradients at x, weighed as the measure weighs them ('expectation' evenly; 'worst' the scenario that is the largest, or several that tie with the weights that balance their slopes; 'cvar' the worst ones), and of the price of the constraint and of a bound where they hold x. Among equal scenarios the gradient is shared evenly. That of x, for at most 128 variables, is the implicit function theorem on the conditions that hold at the solution: the slopes balance, the scenarios that tie stay equal and what holds x goes on holding it. Values tie where they are nearer than the square root of tol, as a share of their size. Both are refused where the slopes do not balance at x, as after a solve that did not converge, and for a chance constraint whose tail ends on several scenarios of one value; that of x also where equal scenarios tie, or one that ties has no weight, for x then has no one derivative. float32. Example: f = (x - u)^2 with the scenarios 0, 3, 3, 3 has its best worst case, 2.25, at x = 1.5 and its best mean, 1.6875, at x = 2.25.
+    /// Minimize a function of x that also depends on numbers u that are not known, given as scenarios. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program f(x, u, args) of one value: x has x0's n values, u the p numbers of a row of scenarios. measure says what of the scenarios' values is minimized: 'worst' the largest (robust optimization, a min-max problem), 'expectation' the mean (the sample average of a stochastic problem), 'cvar' the mean of the worst 1 - level of them (the conditional value at risk, between the two: level 0 is the mean). constraint is a program g(x, u, args) of one value that must not be negative, as SciPy's 'ineq': in every scenario with chance=0, and otherwise in all but at most the share chance of them, held through the conditional value at risk of its shortfall, which is a little stricter than the count. For a set of u that is a polytope or a box and an f convex in u the worst case lies at a corner, so give the corners. The maximum and the tail are written with variables of their own, so the problem given to the solver (minimize's SLSQP, with exact gradients) is smooth where f and g are. One solve has rows for 256 scenarios of f and 256 of g. Of more the rows are written for the ones that matter: after each solve every scenario is evaluated at the solution, the ones it breaks the most join, and it is solved again from there, until the solution breaks none; nit and nfev are then those of all the solves. A mean, and a tail ('cvar', or chance) of more scenarios than that, are sums over every scenario, formed side by side at each point the solver asks; such a tail is solved again with the scenarios nearest to its end as rows, until the solution leaves every scenario on its side. A call takes at most 16777215 scenarios, the largest whole number float32 counts to. Returns x, fun (the measure's value), status, success, message, nit and nfev, as minimize. x0 given as a tensor on a GPU is read there and x stays there; scenarios, args and the bounds are read on the host, where they become constants of the program. In a recording Session fun and x have gradients in the scenarios, in args and in the bounds, where x0, the scenarios, args and the bounds are tensors. That of fun is made of the scenarios' own gradients at x, weighed as the measure weighs them ('expectation' evenly; 'worst' the scenario that is the largest, or several that tie with the weights that balance their slopes; 'cvar' the worst ones), and of the price of the constraint and of a bound where they hold x. Among equal scenarios the gradient is shared evenly. That of x, which solves a system of x's size and more, is the implicit function theorem on the conditions that hold at the solution: the slopes balance, the scenarios that tie stay equal and what holds x goes on holding it. Values tie where they are nearer than the square root of tol, as a share of their size. Both are refused where the slopes do not balance at x, as after a solve that did not converge, and for a chance constraint whose tail ends on several scenarios of one value; that of x also where equal scenarios tie, or one that ties has no weight, for x then has no one derivative. float32. Example: f = (x - u)^2 with the scenarios 0, 3, 3, 3 has its best worst case, 2.25, at x = 1.5 and its best mean, 1.6875, at x = 2.25.
     ///
     /// Its outputs: `x` (data), `fun` (data), `status` (data), `success` (data), `message` (data), `nit` (data), `nfev` (data). Optional arguments through [`MinimizeRobust`].
     ///
     /// - `x0`: The start, (n,).
-    /// - `scenarios`: The unknown numbers, a row a scenario, (S, p), S at most 256, each as likely as the others. Read on the host.
+    /// - `scenarios`: The unknown numbers, a row a scenario, (S, p), each as likely as the others. Read on the host.
     /// - `args`: Numbers for the programs' inputs after x and the scenario, in their order. Read on the host.
     /// - `bounds_lower`: The lower bounds of x, (n,), or one number for every variable; None is -inf. Read on the host.
     /// - `bounds_upper`: The upper bounds of x, (n,), or one number for every variable; None is inf. Read on the host.
@@ -39461,7 +39552,7 @@ pub mod optimize {
         bounds_lower: impl Into<ArrayRef<'a>> = array(c"bounds_lower", bounds_lower.into());
         /// the array `bounds_upper` (F32).
         bounds_upper: impl Into<ArrayRef<'a>> = array(c"bounds_upper", bounds_upper.into());
-        /// The most iterations of SLSQP (default `200`).
+        /// The most iterations of SLSQP, in each solve (default `200`).
         maxiter: i64 = value(c"maxiter", Value::Int(maxiter));
         /// SLSQP's ftol, positive (default `1e-06`).
         tol: f64 = value(c"tol", Value::Float(tol));
@@ -42314,7 +42405,7 @@ pub mod pharmacometrics {
     #[allow(unused_imports)]
     use crate::runtime::{call_builder, call_of, held_methods, held_setters, OutputForm};
 
-    /// Simulate compartment amounts from NONMEM-style dosing and observation records.
+    /// Simulate compartment amounts from NONMEM-style dosing and observation records. The records and the model's rates are read where they lie; the state indices of terms, which say how the model is laid out, are read on the host, one copy of a tensor.
     ///
     /// Its outputs: `amounts` (data), `subject_starts` (data), `nfev` (data), `njev` (data), `nlu` (data), `nsteps` (data), `sensitivities` (data). Optional arguments through [`Simulate`].
     ///
@@ -48752,7 +48843,7 @@ pub mod signal {
     }
     static F_CHECK_COLA: FunctionCell = FunctionCell::new(c"signal.check_COLA");
 
-    /// Whether the squares of a window's overlapping segments never add up to zero (scipy.signal.check_NOLA), which istft needs. The sums are float64 on every device; the answer, True or False, is given on the host. Example: check_NOLA([0, 1], 2, 0) is False.
+    /// Whether the squares of a window's overlapping segments never add up to zero (scipy.signal.check_NOLA), which istft needs. The sums are float64 on every device; the answer, True or False, is given on the host. A window given by its values is read on the host, one copy of a tensor. Example: check_NOLA([0, 1], 2, 0) is False.
     ///
     /// Its outputs: `result` (data). Optional arguments through [`CheckNOLA`].
     ///
@@ -64984,7 +65075,7 @@ pub mod stats {
     }
     static F_SIGMACLIP: FunctionCell = FunctionCell::new(c"stats.sigmaclip");
 
-    /// Test whether two Poisson counts come from means that differ by diff (scipy.stats.poisson_means_test, the E-test): k1 events in a sample of size n1 and k2 in one of size n2. The p-value sums the probabilities of every pair of counts at least as extreme, under the rate the null hypothesis estimates. Example: poisson_means_test(0, 100, 3, 100) has statistic -1.7320508075688772 and pvalue 0.08837900929018157.
+    /// Test whether two Poisson counts come from means that differ by diff (scipy.stats.poisson_means_test, the E-test): k1 events in a sample of size n1 and k2 in one of size n2. The p-value sums the probabilities of every pair of counts at least as extreme, under the rate the null hypothesis estimates. The sums run on the library's device; the two numbers are answered on the host. Example: poisson_means_test(0, 100, 3, 100) has statistic -1.7320508075688772 and pvalue 0.08837900929018157.
     ///
     /// Its outputs: `statistic` (data), `pvalue` (data). Optional arguments through [`PoissonMeansTest`].
     ///
@@ -73438,7 +73529,7 @@ pub mod stats {
         }
         static F_MARGINS: FunctionCell = FunctionCell::formed(c"stats.contingency.margins", &[OutputForm { name: "margins", nested: true, ..OutputForm::BASE }]);
 
-        /// Relative risk, or risk ratio (scipy.stats.contingency.relative_risk): the share of cases among the exposed over their share among the controls. The result's confidence_interval(confidence_level) is Katz' interval. Example: relative_risk(10, 75, 12, 225) has relative_risk 2.5.
+        /// Relative risk, or risk ratio (scipy.stats.contingency.relative_risk): the share of cases among the exposed over their share among the controls. The result's confidence_interval(confidence_level) is Katz' interval. The ratio of four counts is formed on the host. Example: relative_risk(10, 75, 12, 225) has relative_risk 2.5.
         ///
         /// Its outputs: `relative_risk` (data), `exposed_cases` (data), `exposed_total` (data), `control_cases` (data), `control_total` (data). Optional arguments through [`RelativeRisk`].
         ///
@@ -134198,7 +134289,7 @@ pub mod tensor {
     }
     static F_NON_NEGATIVE_PARAFAC_HALS: FunctionCell = FunctionCell::formed(c"tensor.non_negative_parafac_hals", &[OutputForm { name: "factors", nested: true, ..OutputForm::BASE }]);
 
-    /// CP decomposition by alternating least squares on drawn rows (tensorly.decomposition.randomised_parafac): each factor is fitted to n_samples columns of the unfolding, drawn with replacement, so a sweep of a large tensor costs little. It returns what parafac does. The draws are random_state's, the same on the CPU and on every GPU. The error goes up and down; the fit ends when max_stagnation sweeps found no better one. Differences from TensorLy: those of parafac; max_stagnation is looked at every 8 sweeps. Example: the tensor [[3, 4], [6, 8]] at rank 1 with n_samples=4 has the factors of parafac.
+    /// CP decomposition by alternating least squares on drawn rows (tensorly.decomposition.randomised_parafac): each factor is fitted to n_samples columns of the unfolding, drawn with replacement, so a sweep of a large tensor costs little. It returns what parafac does. Weights and factors carry gradients to the tensor, those of the start and the sweeps that were made, with the drawn numbers held (randomised_parafac_vjp). The draws are random_state's, the same on the CPU and on every GPU. The error goes up and down; the fit ends when max_stagnation sweeps found no better one. Differences from TensorLy: those of parafac; max_stagnation is looked at every 8 sweeps. Example: the tensor [[3, 4], [6, 8]] at rank 1 with n_samples=4 has the factors of parafac.
     ///
     /// Its outputs: `weights` (data), `factors` (data), `errors` (data). Optional arguments through [`RandomisedParafac`].
     ///
@@ -134475,7 +134566,7 @@ pub mod tensor {
     }
     static F_SYMMETRIC_PARAFAC_POWER_ITERATION: FunctionCell = FunctionCell::new(c"tensor.symmetric_parafac_power_iteration");
 
-    /// A tensor as the sum of a low rank one and a sparse one (tensorly.decomposition.robust_pca): the low rank part has small nuclear norms of every unfolding, the sparse part few numbers that are not 0. Found by the alternating direction method with a growing weight. Returns low_rank, sparse and, with return_errors, the errors: after every iteration the largest distance between the parts and what they must add up to. Example: a tensor of zeros but for one 5, with reg_E small beside reg_J, has that 5 in sparse.
+    /// A tensor as the sum of a low rank one and a sparse one (tensorly.decomposition.robust_pca): the low rank part has small nuclear norms of every unfolding, the sparse part few numbers that are not 0. Found by the alternating direction method with a growing weight. Returns low_rank, sparse and, with return_errors, the errors: after every iteration the largest distance between the parts and what they must add up to. Both parts carry gradients to X, those of the iterations that were made (robust_pca_vjp). Example: a tensor of zeros but for one 5, with reg_E small beside reg_J, has that 5 in sparse.
     ///
     /// Its outputs: `low_rank` (data), `sparse` (data), `errors` (data). Optional arguments through [`RobustPca`].
     ///
@@ -134510,6 +134601,70 @@ pub mod tensor {
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
     static F_ROBUST_PCA: FunctionCell = FunctionCell::new(c"tensor.robust_pca");
+
+    /// The gradient of a number in the tensor of randomised_parafac, given its gradients in the weights and the factors: the vector-Jacobian product of that fit. The fit is made again with the same settings and its steps are gone back along, the last first, with the drawn rows, the number of sweeps, the order of the components and their signs held; so random_state has to be the fit's own. A start by init='svd' moves with the tensor, and its singular vectors are differentiated too. It costs about two fits and their adjoints. Returns grad_tensor, of the tensor's shape. Raises ValueError for such a start where a singular value of an unfolding that is kept is 0 or equals another one: its vector is then any of many. Example: for the tensor [[3, 4], [6, 8]] at rank 1 with normalize_factors=True, grad_weights = [1] and factors' gradients of zeros, the sum of grad_tensor times the tensor is the weight, 11.1803.
+    ///
+    /// Its outputs: `grad_tensor` (data). Optional arguments through [`RandomisedParafacVjp`].
+    ///
+    /// - `tensor`: The tensor, of 1 to 8 modes (axes).
+    /// - `grad_weights`: The number's gradient in weights, (R,); it is not read without normalize_factors, where the weights are ones.
+    /// - `grad_factors`: The number's gradients in the factors, (I_n, R), one a mode.
+    /// - `init_factors`: The factors the first sweep begins with, one a mode, in the place of init's. (TensorLy takes them as init.)
+    /// - `grad_tensor`: The gradient in the tensor, of its shape.
+    pub fn randomised_parafac_vjp<'a>(tensor: impl Into<ArrayRef<'a>>, grad_weights: impl Into<ArrayRef<'a>>, grad_factors: impl IntoIterator<Item = ArrayRef<'a>>, rank: i64, n_samples: i64) -> RandomisedParafacVjp<'a> { call_of!(RandomisedParafacVjp, array(c"tensor", tensor.into()), array(c"grad_weights", grad_weights.into()), arrays(c"grad_factors", grad_factors), value(c"rank", Value::Int(rank)), value(c"n_samples", Value::Int(n_samples))) }
+    call_builder! { randomised_parafac_vjp => RandomisedParafacVjp<'a>, F_RANDOMISED_PARAFAC_VJP [call] [call_in Session function];
+        /// The most sweeps over the modes (default `100`).
+        n_iter_max: i64 = value(c"n_iter_max", Value::Int(n_iter_max));
+        /// How the first factors are made: 'svd', the leading left singular vectors of every unfolding, or 'random', numbers of random_state's stream. init_factors gives your own (default `'random'`).
+        init: &str = value(c"init", Value::Text(init.to_owned()));
+        /// The fit's own: how init='svd' finds the singular vectors (default `'truncated_svd'`).
+        svd: &str = value(c"svd", Value::Text(svd.to_owned()));
+        /// The iteration ends when the relative error of two sweeps differs by less. It is looked at every 8 sweeps by the CP fits and every 4 by the Tucker ones (default `1e-08`).
+        tol: f64 = value(c"tol", Value::Float(tol));
+        /// The fit's own (default `20`).
+        max_stagnation: i64 = value(c"max_stagnation", Value::Int(max_stagnation));
+        /// The seed of the random numbers, the same numbers on the CPU and on every GPU; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        random_state: impl Into<Value> = value(c"random_state", random_state.into());
+        /// True: every column of a factor has length 1 and the sizes are in the weights. False: the weights are ones and every factor has an equal share of each component's size (default `False`).
+        normalize_factors: bool = value(c"normalize_factors", Value::Bool(normalize_factors));
+        /// the arrays `init_factors` (F32), in order.
+        init_factors: impl IntoIterator<Item = ArrayRef<'a>> = arrays(c"init_factors", init_factors);
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_RANDOMISED_PARAFAC_VJP: FunctionCell = FunctionCell::new(c"tensor.randomised_parafac_vjp");
+
+    /// The gradient of a number in the X of robust_pca, given its gradients in the two parts: the vector-Jacobian product of that function. The iterations are made again with the same settings and gone back along, the last first, each by the derivative of its two thresholdings; their number and their weights are held. So it is the derivative of what is answered, wherever the iteration was ended. It costs about two calls of robust_pca and their adjoints. Returns grad_X, of X's shape. Example: for X = [[6, 0], [0, 3]] with reg_E=1, reg_J=3, mu_init=1, learning_rate=1, n_iter_max=2 and tol=0, grad_low_rank = [[1, 1], [0, 1]] and grad_sparse = [[1, 0], [0, 0]] give [[1, 0.4815], [0.0741, -0.1111]].
+    ///
+    /// Its outputs: `grad_X` (data). Optional arguments through [`RobustPcaVjp`].
+    ///
+    /// - `X`: The tensor, of 1 to 8 modes (axes).
+    /// - `grad_low_rank`: The number's gradient in low_rank, of X's shape.
+    /// - `grad_sparse`: The number's gradient in sparse, of X's shape.
+    /// - `mask`: robust_pca's own.
+    /// - `grad_X`: The gradient in X, of its shape.
+    pub fn robust_pca_vjp<'a>(x: impl Into<ArrayRef<'a>>, grad_low_rank: impl Into<ArrayRef<'a>>, grad_sparse: impl Into<ArrayRef<'a>>) -> RobustPcaVjp<'a> { call_of!(RobustPcaVjp, array(c"X", x.into()), array(c"grad_low_rank", grad_low_rank.into()), array(c"grad_sparse", grad_sparse.into())) }
+    call_builder! { robust_pca_vjp => RobustPcaVjp<'a>, F_ROBUST_PCA_VJP [call] [call_in Session function];
+        /// the array `mask` (F32).
+        mask: impl Into<ArrayRef<'a>> = array(c"mask", mask.into());
+        /// robust_pca's own (default `1e-06`).
+        tol: f64 = value(c"tol", Value::Float(tol));
+        /// robust_pca's own (default `1.0`).
+        reg_e: f64 = value(c"reg_E", Value::Float(reg_e));
+        /// robust_pca's own (default `1.0`).
+        reg_j: f64 = value(c"reg_J", Value::Float(reg_j));
+        /// robust_pca's own (default `0.0001`).
+        mu_init: f64 = value(c"mu_init", Value::Float(mu_init));
+        /// robust_pca's own (default `10000000000.0`).
+        mu_max: f64 = value(c"mu_max", Value::Float(mu_max));
+        /// robust_pca's own (default `1.1`).
+        learning_rate: f64 = value(c"learning_rate", Value::Float(learning_rate));
+        /// robust_pca's own (default `100`).
+        n_iter_max: i64 = value(c"n_iter_max", Value::Int(n_iter_max));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_ROBUST_PCA_VJP: FunctionCell = FunctionCell::new(c"tensor.robust_pca_vjp");
 
 }
 
@@ -135753,7 +135908,7 @@ pub mod utils {
     #[allow(unused_imports)]
     use crate::runtime::{call_builder, call_of, held_methods, held_setters, OutputForm};
 
-    /// Cut the numbers 0 to n - 1 into consecutive batches of batch_size, as sklearn.utils.gen_batches. Returns an int64 array of one row [start, stop) a batch, counted from 0 (scikit-learn generates slice objects). The last batch may be smaller; with min_batch_size a rest below it joins the batch before it. Example: gen_batches(7, 3) is [[0, 3], [3, 6], [6, 7]]; gen_batches(7, 3, min_batch_size=2) is [[0, 3], [3, 7]].
+    /// Cut the numbers 0 to n - 1 into consecutive batches of batch_size, as sklearn.utils.gen_batches. Returns an int64 array of one row [start, stop) a batch, counted from 0 (scikit-learn generates slice objects). The last batch may be smaller; with min_batch_size a rest below it joins the batch before it. The rows, a few whole numbers, are formed on the host. Example: gen_batches(7, 3) is [[0, 3], [3, 6], [6, 7]]; gen_batches(7, 3, min_batch_size=2) is [[0, 3], [3, 7]].
     ///
     /// Its outputs: `slices` (data). Optional arguments through [`GenBatches`].
     ///
@@ -135767,7 +135922,7 @@ pub mod utils {
     }
     static F_GEN_BATCHES: FunctionCell = FunctionCell::new(c"utils.gen_batches");
 
-    /// Cut the numbers 0 to n - 1 into n_packs consecutive slices whose sizes differ by at most one, the larger first, as sklearn.utils.gen_even_slices. Returns an int64 array of one row [start, stop) a slice, counted from 0 (scikit-learn generates slice objects); an empty slice is left out. Example: gen_even_slices(10, 3) is [[0, 4], [4, 7], [7, 10]].
+    /// Cut the numbers 0 to n - 1 into n_packs consecutive slices whose sizes differ by at most one, the larger first, as sklearn.utils.gen_even_slices. Returns an int64 array of one row [start, stop) a slice, counted from 0 (scikit-learn generates slice objects); an empty slice is left out. The rows, a few whole numbers, are formed on the host. Example: gen_even_slices(10, 3) is [[0, 4], [4, 7], [7, 10]].
     ///
     /// Its outputs: `slices` (data). Optional arguments through [`GenEvenSlices`].
     ///

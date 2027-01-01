@@ -1,0 +1,8 @@
+diff --git a/assimilation/run.mojo b/assimilation/run.mojo
+--- a/assimilation/run.mojo
++++ b/assimilation/run.mojo
+@@ -453,3 +453,3 @@
+         self.t_ym = self.table.sum([1, 1, B, m, N, 1], placed(self.ym, 0, 0, m, 1), placed(self.yv, 0, 0, N * m, 1, m), one, share)
+-        self.t_s = self.table.mix([1, B, N, m], placed(self.s, 0, N * m, m, 1), placed(self.yv, 0, N * m, m, 1), 1.0, placed(self.ym, 0, m, 0, 1), -1.0,
++        self.t_s = self.table.mix([1, B, N, m], placed(self.s, 0, N * m, m, 1), placed(self.yv, 0, N * m, m, 1), 1.0, placed(self.ym, 0, m, 0, 1), 0.0,  # SABOTAGE (s3-deviations-not-centred)
+                                   none, 0.0)

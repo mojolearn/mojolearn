@@ -1,5 +1,5 @@
 function varargout = precision(varargin)
-%PRECISION  The relative uncertainty of a physical constant by its name (scipy.constants.precision): its standard uncertainty over its value, 0 for an exact one. Example: precision('Newtonian constant of gravitation') is about 2.2e-5.
+%PRECISION  The relative uncertainty of a physical constant by its name (scipy.constants.precision): its standard uncertainty over its value, 0 for an exact one. The table is read on the host. Example: precision('Newtonian constant of gravitation') is about 2.2e-5.
 %   [precision] = mojolearn.constants.precision(key, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     key: The constant's name in physical_constants, such as 'proton mass'. A name that is not there is refused with those nearest to it (str, required).
