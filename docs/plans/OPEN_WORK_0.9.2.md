@@ -2993,3 +2993,7 @@ Meanwhile, run the complete optimized host and GPU-target compilation as soon as
 - Slot 8 is missing from the paste. Section E (performance engineering) has no slot in the table, so slot 8 is taken to be it. If Andrew meant something else, that lane's scope changes.
 - "Run the complete optimized host and GPU-target compilation as soon as integration permits": the CPU box compiles the NVIDIA (sm_80) and AMD (gfx942) TARGET libraries; that is a compile, no GPU is rented and nothing is verified. Read as his go-ahead for that compile, as before.
 - Lane numbers given: slot 2 w1415, slot 3 w1416, slot 4 w1417, slot 5 FABLE w1418, slot 6 FABLE w1419, slot 7 w1420, slot 8 w1421, slot 9 w1422, slot 10 w1423. Slot 1 is the orchestrator with the red-list and compile-fix lanes.
+
+## The scientific machine learning agenda (Andrew, 2027-01-01): ensemble Kalman methods and the filters' own models
+
+- Lane S3, written on lane/S3, not compiled, not run: `statespace.ensemble_kalman_filter`, `ensemble_kalman_smoother`, `ensemble_kalman_inversion`, `gaspari_cohn`, the two `_vjp` functions and `EnsembleKalmanFilter` (`src/assimilation/`, unit assimilation), and `transition_functions` / `observation_functions` of `ExtendedKalmanFilter` and `UnscentedKalmanFilter`. Owed: the generators, the compile and the runs of `~/mojolearn-evidence/S3/needs.txt`.

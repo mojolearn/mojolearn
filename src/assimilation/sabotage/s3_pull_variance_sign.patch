@@ -1,0 +1,8 @@
+diff --git a/assimilation/cells.mojo b/assimilation/cells.mojo
+--- a/assimilation/cells.mojo
++++ b/assimilation/cells.mojo
+@@ -460,3 +460,3 @@
+     comptime if INVERSE:
+-        w[unsafe_offset=a.i2 + u] = dmul(dmul(_LESS_HALF, g), dmul(s, dmul(s, s)))
++        w[unsafe_offset=a.i2 + u] = dmul(dmul(D64_HALF, g), dmul(s, dmul(s, s)))  # SABOTAGE (s3-pull-variance-sign)
+     else:

@@ -1,0 +1,8 @@
+diff --git a/assimilation/run.mojo b/assimilation/run.mojo
+--- a/assimilation/run.mojo
++++ b/assimilation/run.mojo
+@@ -758,3 +758,3 @@
+         made.misfits.append(mean)
+-        if run.task.tol > 0.0 and mean <= run.task.tol:
++        if run.task.tol > 0.0 and mean < 0.0:  # SABOTAGE (s3-tol-unread)
+             made.status = 2

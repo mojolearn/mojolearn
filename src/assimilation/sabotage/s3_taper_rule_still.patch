@@ -1,0 +1,8 @@
+diff --git a/assimilation/rules_ensemble.mojo b/assimilation/rules_ensemble.mojo
+--- a/assimilation/rules_ensemble.mojo
++++ b/assimilation/rules_ensemble.mojo
+@@ -164,3 +164,3 @@
+             return -1
+-        return s.formula(String(_TAPER), [String("d"), String("c")], [d, s.constant(call.real("radius", 1.0))])
++        return s.formula(String(_TAPER), [String("d"), String("c")], [s.hold(d), s.constant(call.real("radius", 1.0))])  # SABOTAGE (s3-taper-rule-still)
+

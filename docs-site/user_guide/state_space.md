@@ -8,7 +8,8 @@ time-series model `statsmodels`, the hidden Markov models `hmmlearn` and the par
 | Model | Use |
 |---|---|
 | Linear, Gaussian noise | `KalmanFilter`: `filter`, `smooth`, `loglikelihood` |
-| Nonlinear tracking models | `ExtendedKalmanFilter`, `UnscentedKalmanFilter` |
+| Nonlinear models, built in for tracking or your own programs | `ExtendedKalmanFilter`, `UnscentedKalmanFilter` |
+| Nonlinear models with a large state, or a model to calibrate | `statespace.ensemble_kalman_filter`, `ensemble_kalman_smoother`, `ensemble_kalman_inversion` |
 | Level, trend, seasonal, cycle, autoregressive and regression components of a series | `UnobservedComponents` |
 | A hidden state that takes a few discrete values | `GaussianHMM`, `CategoricalHMM` |
 | Any model you can simulate | `ParticleFilter` on `LinearGauss`, `MVLinearGauss`, `StochVol`, `BearingsOnly` or your own `UserStateSpace` |
@@ -66,7 +67,57 @@ the same keywords and `return_smoothed_disturbance`; the fitted model then has `
 `forecasts_error_cov`, `kalman_gain`, `predicted_state`, `predicted_state_cov`, `llf_obs` and
 `smoothed_state_disturbance` in `statsmodels`' layout. A call that asks for none of them does no extra work.
 `ExtendedKalmanFilter` and `UnscentedKalmanFilter` take the name of a built-in transition and observation
-model (`transition_model="constant_velocity"`, `observation_model="position"`) in place of the matrices.
+model (`transition_model="constant_velocity"`, `observation_model="position"`) in place of the matrices, or two
+programs of your own.
+
+## Your own nonlinear model
+
+Write the next state and what is observed of a state as programs, and give their paths. The derivatives that the
+extended filter needs are taken from the programs.
+
+```python
+import mojolearn as ml
+
+with ml.ops.Session(record=False) as s:
+    x = s.full([1], 1.0)                                                   # the state
+    s.capture(inputs=[x], outputs=[s.sin(x)]).save("transition.program")
+    s.capture(inputs=[x], outputs=[s.mul(x, x)]).save("observation.program")
+
+ekf = ml.ExtendedKalmanFilter(
+    transition_functions="transition.program", observation_functions="observation.program",
+    transition_covariance=[[0.1]], observation_covariance=[[0.5]], initial_state_mean=[1.0],
+)
+means, covariances = ekf.filter(np.array([[1.1], [0.8], [0.6]], dtype=np.float32))
+```
+
+`UnscentedKalmanFilter` takes the same two arguments.
+
+## Large states: an ensemble in place of a covariance
+
+`statespace.ensemble_kalman_filter` carries a few dozen members in place of a mean and a covariance, so the state
+may hold very many numbers, and it takes no derivative of the model. The programs are the ones above, as
+`UserObjective`s, and may call functions of the library:
+
+```python
+move = ml.optimize.UserObjective("transition.program")
+see = ml.optimize.UserObjective("observation.program")
+members = ml.stats.multivariate_normal.rvs([1.0], [[1.0]], size=40, random_state=0).reshape(40, 1)
+
+means, ensembles = ml.statespace.ensemble_kalman_filter(
+    [[1.1], [0.8], [0.6]], members, see, [0.5], move, [0.1], method="etkf")
+```
+
+`method="enkf"` gives each member the observation with a draw of its noise, `"etkf"` moves them all by a symmetric
+transform without draws. `inflation=` widens the members before each observation, and `localization_distances=` with
+`localization_radius=` lets an observation move only the numbers of the state near it. `ensemble_kalman_smoother` takes the same
+arguments and answers every step given all the observations, and `EnsembleKalmanFilter` holds them for `filter(X)` and `smooth(X)`.
+
+`statespace.ensemble_kalman_inversion(forward, members, y, observation_covariance)` finds the parameters of a model from
+what it should answer, `forward` any program from parameters to answers. Every member is evaluated at once and no derivative is taken. The
+last ensemble shows how well the data fix the parameters.
+
+In a recording `ml.ops.Session` these functions carry gradients in the observations, the first members, the covariances and the
+programs' extra numbers `args`.
 
 ## Structural time series
 
