@@ -4220,6 +4220,115 @@ io.netcdf_file	->variable_attributes	undecided	a mapping: what the file says of 
 io.netcdf_file	->attributes	undecided	a mapping: what the file says of itself, a text, a number or a line of numbers	formats/io_netcdf.mojo	answer.put(result_words(name^, numbers))
 io.netcdf_write	variables	undecided	a mapping of names to arrays, each with the lengths of the dimensions it names	formats/io_entry.mojo	: the arrays are given by name, as a mapping
 io.*	->content	shape	[bytes]	formats/io_words.mojo	answer.put(result_shaped(String("content"), FN_U8, [count], data^))
+# ---- cluster.hierarchy, cluster.vq (src/hierarchy/tree_fn_entry.mojo, src/x_cluster/vq_fn_entry.mojo): a linkage matrix has a row a merge
+cluster.hierarchy.from_mlab_linkage	Z	shape	[0] or [m,columns]	hierarchy/tree_fn_entry.mojo	"ValueError: The linkage array must be rectangular."
+cluster.hierarchy.from_mlab_linkage	->Z	shape	[0] or [m,columns + 1]	hierarchy/tree_fn_entry.mojo	from_mlab(ops, given, q[unsafe_offset=7], q[unsafe_offset=8]), 2, q[unsafe_offset=8] + 1))
+cluster.hierarchy.is_valid_linkage	Z	undecided	any: whether the array is a linkage matrix is the answer	hierarchy/tree_fn_entry.mojo	is_valid_linkage and is_valid_im: an array of any rank, its shape tested first, as SciPy does.
+cluster.hierarchy.is_valid_im	R	undecided	any: whether the array is an inconsistency matrix is the answer	hierarchy/tree_fn_entry.mojo	is_valid_linkage and is_valid_im: an array of any rank, its shape tested first, as SciPy does.
+cluster.hierarchy.fclusterdata	R	shape	[n - 1,4]	hierarchy/tree_fn_entry.mojo	"ValueError: mojolearn fclusterdata: R has "
+cluster.hierarchy.fclusterdata	->T	shape	[n]	hierarchy/tree_fn_entry.mojo	answers.ints(ops, String("T"), labels, n, fields)
+cluster.hierarchy.leaders	T	shape	[m + 1]	hierarchy/tree_fn_entry.mojo	"ValueError: Mismatch: len(T)!=Z.shape[0] + 1."
+cluster.hierarchy.leaders	->L	shape	[clusters]	hierarchy/tree_fn_entry.mojo	answers.ints(ops, String("L"), found.nodes, found.count, fields)
+cluster.hierarchy.leaders	->M	shape	[clusters]	hierarchy/tree_fn_entry.mojo	answers.ints(ops, String("M"), found.clusters, found.count, fields)
+cluster.hierarchy.maxdists	->MD	shape	[m]	hierarchy/tree_fn_entry.mojo	answers.wide(ops, name^, most, [m], fields)
+cluster.hierarchy.maxinconsts	->MI	shape	[m]	hierarchy/tree_fn_entry.mojo	answers.wide(ops, name^, most, [m], fields)
+cluster.hierarchy.maxRstat	->MR	shape	[m]	hierarchy/tree_fn_entry.mojo	answers.wide(ops, name^, most, [m], fields)
+cluster.hierarchy.maxRstat	i	minimum	0	hierarchy/tree_fn_entry.mojo	"ValueError: i must be an integer between 0 and 3 inclusive."
+cluster.hierarchy.maxRstat	i	maximum	3	hierarchy/tree_fn_entry.mojo	"ValueError: i must be an integer between 0 and 3 inclusive."
+cluster.hierarchy.max*	R	shape	[m,4]	hierarchy/tree_fn_entry.mojo	"ValueError: The inconsistency matrix and linkage matrix each have a different number of rows."
+cluster.hierarchy.is_isomorphic	T2	shape	[n]	hierarchy/tree_fn_entry.mojo	"ValueError: T1 and T2 must have the same number of elements."
+cluster.hierarchy.to_mlab_linkage	->ZM	shape	[m,3]	hierarchy/tree_fn_entry.mojo	lent_mlab(ops, given, m, answers, fields)
+cluster.hierarchy.to_tree	->left	shape	[2 * m + 1]	hierarchy/tree_fn_entry.mojo	var left = List[Int32](length=2 * n - 1, fill=Int32(-1))
+cluster.hierarchy.to_tree	->right	shape	[2 * m + 1]	hierarchy/tree_fn_entry.mojo	var right = List[Int32](length=2 * n - 1, fill=Int32(-1))
+cluster.hierarchy.to_tree	->dist	shape	[2 * m + 1]	hierarchy/tree_fn_entry.mojo	var dist = List[Float64](length=2 * n - 1, fill=0.0)
+cluster.hierarchy.to_tree	->count	shape	[2 * m + 1]	hierarchy/tree_fn_entry.mojo	var count = List[Int64](length=2 * n - 1, fill=Int64(1))
+cluster.hierarchy.to_tree	->pre_order	shape	[m + 1]	hierarchy/tree_fn_entry.mojo	fields.append(result_words(String("pre_order"), leaves))
+cluster.hierarchy.to_tree	->nodes	shape	[2 * m + 1,5]	hierarchy/tree_fn_entry.mojo	fields.append(result_words(String("nodes"), rows, 2, 5))
+cluster.hierarchy.dendrogram	->icoord	shape	[links,4]	hierarchy/tree_fn_entry.mojo	fields.append(result_words(String("icoord"), d.x, 2, 4))
+cluster.hierarchy.dendrogram	->dcoord	shape	[links,4]	hierarchy/tree_fn_entry.mojo	fields.append(result_words(String("dcoord"), d.y, 2, 4))
+cluster.hierarchy.dendrogram	->leaves	shape	[leaves]	hierarchy/tree_fn_entry.mojo	fields.append(result_words(String("leaves"), leaves))
+cluster.hierarchy.single	->Z	shape	[merges,4]	hierarchy/tree_fn_entry.mojo	"ValueError: Linkage matrix 'Z' must have 4 columns."
+cluster.hierarchy.complete	->Z	shape	[merges,4]	hierarchy/tree_fn_entry.mojo	"ValueError: Linkage matrix 'Z' must have 4 columns."
+cluster.hierarchy.average	->Z	shape	[merges,4]	hierarchy/tree_fn_entry.mojo	"ValueError: Linkage matrix 'Z' must have 4 columns."
+cluster.hierarchy.weighted	->Z	shape	[merges,4]	hierarchy/tree_fn_entry.mojo	"ValueError: Linkage matrix 'Z' must have 4 columns."
+cluster.hierarchy.centroid	->Z	shape	[merges,4]	hierarchy/tree_fn_entry.mojo	"ValueError: Linkage matrix 'Z' must have 4 columns."
+cluster.hierarchy.median	->Z	shape	[merges,4]	hierarchy/tree_fn_entry.mojo	"ValueError: Linkage matrix 'Z' must have 4 columns."
+cluster.hierarchy.ward	->Z	shape	[merges,4]	hierarchy/tree_fn_entry.mojo	"ValueError: Linkage matrix 'Z' must have 4 columns."
+cluster.hierarchy.*	Z	shape	[m,4]	hierarchy/tree_fn_entry.mojo	"ValueError: Linkage matrix 'Z' must have 4 columns."
+cluster.vq.whiten	->result	shape_of	obs	x_cluster/vq_fn_entry.mojo	answers.floats(ops, String("result"), scaled, _rows_shape(q, n, d), fields)
+cluster.vq.vq	code_book	shape	[k] or [k,d]	x_cluster/vq_fn_entry.mojo	"ValueError: Observation and code_book should have the same rank"
+cluster.vq.vq	->code	shape	[n]	x_cluster/vq_fn_entry.mojo	answers.ints(ops, String("code"), got.code, n, fields)
+cluster.vq.vq	->dist	shape	[n]	x_cluster/vq_fn_entry.mojo	answers.floats(ops, String("dist"), got.dist, [n], fields)
+cluster.vq.kmeans	iter	minimum	1	x_cluster/vq_fn_entry.mojo	"ValueError: iter must be at least 1, got "
+cluster.vq.kmeans	->codebook	undecided	the codes that are left, k_or_guess at most, in obs' rank	x_cluster/vq_fn_entry.mojo	answers.floats(ops, String("codebook"), got.book, _rows_shape(q, got.k, d), fields)
+cluster.vq.kmeans	->distortion	shape	[]	x_cluster/vq_fn_entry.mojo	fields.append(result_words(String("distortion"), left, 0))
+cluster.vq.kmeans2	iter	minimum	1	x_cluster/vq_fn_entry.mojo	), must be a positive integer.
+cluster.vq.kmeans2	->centroid	undecided	k codes, in data's rank; k may be the codes themselves	x_cluster/vq_fn_entry.mojo	answers.floats(ops, String("centroid"), got.book, _rows_shape(q, k, d), fields)
+cluster.vq.kmeans2	->label	shape	[n]	x_cluster/vq_fn_entry.mojo	answers.ints(ops, String("label"), got.label, n, fields)
+# ---- linear_model, isotonic (src/x_linear/linear_fn_entry.mojo, linext_fn_entry.mojo)
+linear_model.ridge_regression	->coef	undecided	(d,), and a row of them for each target where y has more than one	x_linear/linear_fn_entry.mojo	form.attribute(String("coef_"), String("coef"), fields)
+linear_model.ridge_regression	->n_iter	undecided	what the solver counts: a number a target, or none	x_linear/linear_fn_entry.mojo	form.attribute(String("n_iter_"), String("n_iter"), fields)
+linear_model.ridge_regression	->intercept	undecided	one number, or one for each target where y has more than one	x_linear/linear_fn_entry.mojo	form.attribute(String("intercept_"), String("intercept"), fields)
+linear_model.lars_path*	max_iter	minimum	0	x_linear/linear_fn_entry.mojo	"ValueError: The 'max_iter' parameter of lars_path must be an int in the range [0, inf). Got "
+linear_model.lars_path_gram	n_samples	minimum	0	x_linear/linear_fn_entry.mojo	"ValueError: The 'n_samples' parameter of lars_path_gram must be an int in the range [0, inf). Got "
+linear_model.lars_path*	->alphas	undecided	a number a step of the path; (1,) under return_path=False	x_linear/linear_fn_entry.mojo	scikit-learn returns the last alpha as a one-element array
+linear_model.lars_path*	->active	shape	[active]	x_linear/linear_fn_entry.mojo	fields.append(_i64_vector(String("active"), active))
+linear_model.lars_path*	->coefs	undecided	(d, steps); (d,) under return_path=False	x_linear/linear_fn_entry.mojo	fields.append(_f32_field(String("coefs"), _F32P(unsafe_from_address=Int(coefs.unsafe_ptr())), 2, d, steps))
+linear_model.lars_path*	->n_iter	shape	[]	x_linear/linear_fn_entry.mojo	fields.append(_i64_scalar(String("n_iter"), Int(res[d + 1])))
+linear_model.lasso_path	coef_init	shape	[d] or [t,d]	x_linear/linear_fn_entry.mojo	": coef_init must be (n_targets, n_features) = ("
+linear_model.enet_path	coef_init	shape	[d] or [t,d]	x_linear/linear_fn_entry.mojo	": coef_init must be (n_targets, n_features) = ("
+linear_model.lasso_path	->alphas	shape	[path]	x_linear/linear_fn_entry.mojo	fields.append(_f32_field(String("alphas"), _F32P(unsafe_from_address=Int(fit.first.unsafe_ptr())), 1, count, 0))
+linear_model.enet_path	->alphas	shape	[path]	x_linear/linear_fn_entry.mojo	fields.append(_f32_field(String("alphas"), _F32P(unsafe_from_address=Int(fit.first.unsafe_ptr())), 1, count, 0))
+linear_model.lasso_path	->coefs	shape	[d,path] or [t,d,path]	x_linear/linear_fn_entry.mojo	field.shape = [tn, d, count]
+linear_model.enet_path	->coefs	shape	[d,path] or [t,d,path]	x_linear/linear_fn_entry.mojo	field.shape = [tn, d, count]
+linear_model.lasso_path	->dual_gaps	shape	[path]	x_linear/linear_fn_entry.mojo	fields.append(ResultArray(String("dual_gaps"), MEMBER_F64, 1, count, 0, gaps^))
+linear_model.enet_path	->dual_gaps	shape	[path]	x_linear/linear_fn_entry.mojo	fields.append(ResultArray(String("dual_gaps"), MEMBER_F64, 1, count, 0, gaps^))
+linear_model.lasso_path	->n_iters	shape	[path]	x_linear/linear_fn_entry.mojo	fields.append(_i64_vector(String("n_iters"), iters))
+linear_model.enet_path	->n_iters	shape	[path]	x_linear/linear_fn_entry.mojo	fields.append(_i64_vector(String("n_iters"), iters))
+linear_model.orthogonal_mp	y	shape	[n] or [n,t]	x_linear/linext_fn_entry.mojo	"ValueError: Found input variables with inconsistent numbers of samples: ["
+linear_model.orthogonal_mp_gram	Gram	shape	[k,k]	x_linear/linext_fn_entry.mojo	"ValueError: Gram must be a square matrix, got shape ("
+linear_model.orthogonal_mp_gram	Xy	shape	[k] or [k,t]	x_linear/linext_fn_entry.mojo	" rows, but Gram has "
+linear_model.orthogonal_mp_gram	norms_squared	shape	[*norms]	x_linear/linext_fn_entry.mojo	"ValueError: norms_squared has "
+linear_model.orthogonal_mp*	tol	minimum	0	x_linear/linext_fn_entry.mojo	"ValueError: Epsilon cannot be negative"
+linear_model.orthogonal_mp*	->coef	undecided	(features, targets), and the path's steps behind them under return_path; an axis of length 1 is left out	x_linear/linext_fn_entry.mojo	np.squeeze of an array of `dims` (row-major words): every extent of 1 dropped (rank 0: a scalar).
+linear_model.orthogonal_mp*	->n_iter	undecided	one number for one target, else one for each	x_linear/linext_fn_entry.mojo	n_iter: an int for one target (a 1-D y), else one int per target.
+isotonic.isotonic_regression	->y_	shape	[n]	x_linear/linear_fn_entry.mojo	fields.append(_f32_field(String("y_"), _F32P(unsafe_from_address=Int(fitted.unsafe_ptr())), 1, n, 0))
+isotonic.check_increasing	->increasing_bool	shape	[]	x_linear/linear_fn_entry.mojo	def _bool_scalar(var name: String, value: Bool) -> ResultArray:
+# ---- the small modules: calibration, constants, cross_vendor, feature_extraction.image, inspection, base
+calibration.calibration_curve	->prob_true	shape	[bins]	metrics/metrics_fn_thresholds.mojo	res.vector("prob_true", MEMBER_F64, m)
+calibration.calibration_curve	->prob_pred	shape	[bins]	metrics/metrics_fn_thresholds.mojo	res.vector("prob_pred", MEMBER_F64, m)
+constants.value	->value	shape	[]	constants/constants_entry.mojo	fields.append(field_f64("value", row.value))
+constants.precision	->precision	shape	[]	constants/constants_entry.mojo	fields.append(field_f64("precision", row.uncertainty / row.value))
+constants.convert_temperature	val	shape	[*numbers]	constants/constants_entry.mojo	var y = there.alloc(fields, 0, x.dims)
+constants.convert_temperature	->result	shape_of	val	constants/constants_entry.mojo	var y = there.alloc(fields, 0, x.dims)
+constants.lambda2nu	lambda_	shape	[*numbers]	constants/constants_entry.mojo	var y = there.alloc(fields, 0, x.dims)
+constants.lambda2nu	->result	shape_of	lambda_	constants/constants_entry.mojo	var y = there.alloc(fields, 0, x.dims)
+constants.nu2lambda	nu	shape	[*numbers]	constants/constants_entry.mojo	var y = there.alloc(fields, 0, x.dims)
+constants.nu2lambda	->result	shape_of	nu	constants/constants_entry.mojo	var y = there.alloc(fields, 0, x.dims)
+cross_vendor.ordered_fold	gradients	undecided	a list of arrays, each of any shape and of as many numbers as the first	training/cross_vendor_fn_entry.mojo	"ValueError: ordered_fold: gradients differ in length"
+cross_vendor.ordered_fold	prefix	shape	[*numbers]	training/cross_vendor_fn_entry.mojo	first_count = _words_count(q, _Q_FIRST_RANK)
+cross_vendor.ordered_fold	->total	shape	[numbers]	training/cross_vendor_fn_entry.mojo	fields.append(field_vector("total", FN_F32, first_count, data^))
+cross_vendor.state_hash	state	undecided	a mapping of names to arrays, each of any shape	training/cross_vendor_fn_entry.mojo	shape block address]; the names are the rest of the key "state.<name>")
+feature_extraction.image.extract_patches_2d	image	shape	[height,width] or [height,width,channels]	image/patches_entry.mojo	"ValueError: image must have shape (image_height, image_width) or (image_height, image_width, "
+feature_extraction.image.extract_patches_2d	->patches	undecided	(patches, patch_size, image's channels): every place a patch fits, or max_patches of them	image/patches_entry.mojo	var dst = answers.alloc(result, 0, patches_shape(plan))
+feature_extraction.image.reconstruct_from_patches_2d	patches	shape	[patches,height,width] or [patches,height,width,channels]	image/patches_entry.mojo	"ValueError: patches must have shape (n_patches, patch_height, patch_width) or (n_patches, "
+feature_extraction.image.reconstruct_from_patches_2d	->image	undecided	image_size	image/patches_entry.mojo	var dst = answers.alloc(result, 0, shape)
+feature_extraction.image.img_to_graph	img	shape	[a] or [a,b] or [a,b,c]	image/patches_entry.mojo	"ValueError: img must have shape (height, width) or (height, width, channel), got "
+feature_extraction.image.img_to_graph	mask	undecided	img's shape, axes of length 1 aside	image/patches_entry.mojo	if mask.given() and _without_ones(mask.dims) != _without_ones(x.dims):
+feature_extraction.image.grid_to_graph	mask	undecided	any, with a value for each of the n_x * n_y * n_z pixels	image/patches_entry.mojo	" does not have one value for each of the "
+feature_extraction.image.*	->graph	shape	[pixels,pixels]	image/patches_entry.mojo	plan.ny = x.dims[0] if vector else x.dims[1]
+inspection.decision_boundary_grid	X	shape	[n,2]	plots/plots_entry.mojo	"ValueError: n_features must be equal to 2. Got "
+inspection.decision_boundary_grid	->xx0	shape	[=grid_resolution,=grid_resolution]	plots/plots_entry.mojo	var xx0 = there.alloc(fields, 0, [m, m])
+inspection.decision_boundary_grid	->xx1	shape	[=grid_resolution,=grid_resolution]	plots/plots_entry.mojo	var xx1 = there.alloc(fields, 1, [m, m])
+inspection.decision_boundary_grid	->grid	shape	[=grid_resolution * =grid_resolution,2]	plots/plots_entry.mojo	var points = there.alloc(fields, 2, [m * m, 2])
+inspection.permutation_importance	->importances_mean	shape	[d]	model_selection/inspection_run.mojo	fields.append(_vector(String("importances_mean"), means))
+inspection.permutation_importance	->importances_std	shape	[d]	model_selection/inspection_run.mojo	fields.append(_vector(String("importances_std"), stds))
+inspection.permutation_importance	->importances	shape	[d,=n_repeats]	model_selection/inspection_run.mojo	fields.append(field_matrix(String("importances"), MEMBER_F64, d, repeats, block_data^))
+inspection.partial_dependence	->grid_values	undecided	a list: the grid's values of each of features	model_selection/inspection_run.mojo	fields.append(_vector(String("grid_values.") + String(j), axes[j]))
+inspection.partial_dependence	->average	undecided	the outputs, then the grid's length for each of features	model_selection/inspection_run.mojo	fields.append(_shaped(String("average"), average, shape))
+inspection.partial_dependence	->individual	undecided	the outputs, the rows of X, then the grid's length for each of features	model_selection/inspection_run.mojo	fields.append(_shaped(String("individual"), individual, shape))
+base.clone	->estimator	shape	[1]	model_selection/msel_cv_entry.mojo	fields.append(_i64_field(String("estimator"), [Int64(made)]))
+base.clone	->estimator_family	shape	[1]	model_selection/msel_cv_entry.mojo	fields.append(_i64_field(String("estimator_family"), [Int64(family)]))
 # ---- tensor (src/tensordec/tensordec_fn_entry.mojo): a tensor of 1 to 8 modes, r components
 tensor.unfold	tensor	shape	[n,...]	tensordec/tensordec_fn_entry.mojo	 axes or more, and an element
 tensor.unfold	->unfolded	shape	[places,rest]	tensordec/tensordec_fn_entry.mojo	_field(a, kit, String("unfolded"), [kit.r(made), kit.c(made)], made)
