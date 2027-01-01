@@ -461,7 +461,8 @@ def mcd_offset_run(mut kit: DKit, dist: Int, contamination: Float64) raises -> F
 
 def mcd_labels_run(mut kit: DKit, d: Int, offset: Float64) raises -> Int:
     # EllipticEnvelope.predict: 1 where -dist - offset_ >= 0, else -1, as a
-    # float32 matrix (PACK casts it to int32); -1 for no rows.
+    # float32 matrix where the kit made it (the member writes the int32 labels:
+    # decomposition/xdecomp_member.mojo `_mcd_labels`); -1 for no rows.
     var rows = kit.nrows(d)
     var negated = kit.ew(DK_SCALE, d, scalar=-1.0)
     var decision = kit.ew(DK_ADDS, negated, scalar=-offset)
@@ -473,7 +474,6 @@ def mcd_labels_run(mut kit: DKit, d: Int, offset: Float64) raises -> Int:
     var plus = kit.const(1.0)
     var minus = kit.const(-1.0)
     var chosen = kit.ew(DK_SELECT, ge, plus, minus, 0.5)
-    kit.host(chosen)
     return chosen
 
 

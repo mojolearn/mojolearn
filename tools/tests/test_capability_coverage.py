@@ -266,6 +266,32 @@ def test_what_a_doc_and_a_schema_state_of_the_host():
     layer = {"offered_methods": [], "methods": [], "devices": ["cpu", "gpu"], "doc": ""}
     assert F.class_residency(layer, False)[0] == "inapplicable" and F.class_residency(layer, True)[0] == "written"
     assert F.class_residency(layer, True, ["metal"])[0] == "resident"
+    # an object that one call makes: its own word first, else what the functions of its methods state
+    parts = [("", ("missing", "")), ("step", ("written", "")), ("dense", ("host_stated", "Its head is read on the host."))]
+    assert F.object_residency(("missing", ""), parts) == ("host_stated", "dense: Its head is read on the host.")
+    assert F.object_residency(("written", ""), parts) == ("written", "") and F.object_residency(("missing", ""), parts[:2]) == ("missing", "")
+    assert F.object_residency(("missing", ""), [("", ("host_stated", "Made on the host."))])[1] == "Made on the host."
+    # a layer runs inside the model that holds it: the optimizer that the model is given later is none of its layers
+    made = '{"@new": {"layers": [{"@make": "Conv2d", "kernel_size": 1}, {"@make": "Flatten"}]}}'
+    assert F.layers_within([("Sequential", made), ("Sequential.configure", '{"optimizer": {"@make": "SGD"}}'), ("m.f", '{"@make": "X"}')]) == [
+        "Conv2d", "Flatten"]
+
+
+def test_zero_copies_counted_copies_and_host_operations_are_three_words():
+    none, one, two = (0, 0, "identity.a"), (0, 1, "identity.b"), (1, 2, "identity.c")
+    assert F.transfers_of("written", [none, none]) == {"word": "zero_copy"} and F.transfers_of("resident", [none])["word"] == "zero_copy"
+    assert F.transfers_of("host_stated", [none, one]) == {
+        "word": "counted", "to_device": 0, "from_device": 1, "test": "identity.b", "some_calls_make_none": True}
+    # the most that one call makes; and a count goes before every other word, the class's own included
+    assert F.transfers_of("resident", [one, two]) == {
+        "word": "counted", "to_device": 1, "from_device": 2, "test": "identity.c", "some_calls_make_none": False}
+    assert [F.transfers_of(word, [])["word"] for word in ("host_stated", "inapplicable", "missing")] == ["host", "no_array", "uncounted"]
+    # an optional argument's copies stand apart and change no word, the first test of each
+    given = [("bounds", 0, 1, "identity.residency.setting.m.f.bounds"), ("args", 0, 2, "identity.d"), ("bounds", 0, 9, "identity.e")]
+    assert F.transfers_of("written", [none], given) == {"word": "zero_copy", "arguments": [
+        {"argument": "args", "to_device": 0, "from_device": 2, "test": "identity.d"},
+        {"argument": "bounds", "to_device": 0, "from_device": 1, "test": "identity.residency.setting.m.f.bounds"}]}
+    assert set(F.TRANSFERS) == {"zero_copy", "counted", "host", "no_array", "uncounted"}
 
 
 def evidence(path, cells, vendor="cuda", code=0):

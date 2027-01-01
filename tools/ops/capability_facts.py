@@ -14,7 +14,10 @@ counts; and the two that a function's own row does state (`function_declares`: r
   residency            which of five classes an operation is in when its arrays lie on the GPU (RESIDENCY; `function_residency`,
                        `class_residency`): from the verify tests that count copies and the record of those that passed on a GPU (PASSED), else
                        from its schema row and its own doc. That a test is WRITTEN and that it PASSED are two classes. `missing` is a lack
-                       of evidence, not a copy that was seen
+                       of evidence, not a copy that was seen. Of an object that one call makes: `object_residency`; of a layer that runs
+                       inside a model: `layers_within`
+  transfers            what crosses between host and device in one call of it, one word of TRANSFERS and the count (`transfers_of`): no copy,
+                       counted copies, a host operation, no array, not known. The class above says what is proven; this, what is copied
 
 A FACT NEVER OUTVOTES THE TABLE: a row is somebody's reading of that operation, and it may say `owed` where the facts would excuse it.
 """
@@ -251,6 +254,59 @@ def class_residency(e, stays, on=()):
         return HOST_STATED, "it runs on the CPU alone (its schema's devices)"
     said = stated_host(e["doc"])
     return (HOST_STATED, said) if said else (MISSING, "")
+
+
+def object_residency(own, parts):
+    """The class of an object that one call makes (integrate.BDF, stats.Normal). `own`: what its own doc and its maker's tests say of it
+    (`function_residency`); `parts`: [(a method's name, what `function_residency` says of the function it is)], its maker's first under the
+    name "". Where its own words decide nothing, the first of its functions that states its work on the host says it for the object."""
+    if own[0] != MISSING:
+        return own
+    return next(((HOST_STATED, "%s: %s" % (name, why) if name else why) for name, (word, why) in parts if word == HOST_STATED), own)
+
+
+def layers_within(calls):
+    """The classes that a model of a verify test holds, by name: a layer (Conv2d, BatchNorm2d) runs inside the model that is made with it
+    ({"@make": <class>} in the "layers" of a Sequential), whose row of the session's report is the model's. `calls`: [(a node's path, its
+    arguments as the text that the test gives)]. What the report states of the model's calls it states of them."""
+    held = set()
+    for path, arguments in calls:
+        if path == "Sequential":
+            held |= set(re.findall(r'"@make": "(\w+)"', arguments))
+    return sorted(held)
+
+
+ZERO_COPY, COUNTED, HOST, NO_ARRAY, UNCOUNTED = "zero_copy", "counted", "host", "no_array", "uncounted"
+#: WHAT CROSSES between host and device in one call on tensors that lie on the GPU, one word an operation (`transfers_of`): an operation
+#: that makes a copy is never said to be resident, and one that makes none is not put with those that count theirs
+TRANSFERS = {
+    ZERO_COPY: "no copy: every verify test that counts its copies states none",
+    COUNTED: "copies, and how many: a verify test states them",
+    HOST: "a host operation, or one whose arrays the host reads: its schema or its doc says it, and no verify test counts a copy",
+    NO_ARRAY: "no array crosses: it takes none and answers none",
+    UNCOUNTED: "not known: no verify test counts its copies, and nothing states one",
+}
+
+
+def transfers_of(residency, rows, given=()):
+    """What an agent reads of an operation's copies, as the entry's "transfers": {"word": one of TRANSFERS}; with copies also "to_device" and
+    "from_device", the most that one call of a test makes, "test", which states them, and "some_calls_make_none", whether another call (without
+    an optional argument, or given numbers) is stated to make none. `residency`: its class of RESIDENCY; `rows`: [(uploads, downloads, the
+    test)], what the tests state of its calls; `given`: [(an argument that the host reads, uploads, downloads, the test)], the copies that giving
+    that argument as a tensor makes and the call without it does not: they stand under "arguments", and change no word."""
+    crossed = [row for row in rows if row[0] or row[1]]
+    word = (COUNTED if crossed else ZERO_COPY if rows else NO_ARRAY if residency == INAPPLICABLE else HOST if residency == HOST_STATED
+            else UNCOUNTED)
+    out = {"word": word}
+    if crossed:
+        up, down, test = max(crossed, key=lambda row: (row[0] + row[1], row[1], row[2]))
+        out.update(to_device=up, from_device=down, test=test, some_calls_make_none=len(crossed) < len(rows))
+    held = {}
+    for argument, up, down, test in given:
+        held.setdefault(argument, {"argument": argument, "to_device": up, "from_device": down, "test": test})
+    if held:
+        out["arguments"] = [held[name] for name in sorted(held)]
+    return out
 
 
 # ---- a saved Program
