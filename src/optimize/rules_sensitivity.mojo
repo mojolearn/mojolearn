@@ -18,7 +18,7 @@ from autograd.function_rule_kit import RuleBuild, RuleCall, RuleProgram
 from core.native_json_value import JsonDoc
 from core.verify_c import verify_c_function_describe, verify_c_function_find
 from optimize.program_slopes import program_loaded, program_words
-from optimize.rule_arguments import rule_opened, rule_program_of
+from optimize.rule_arguments import rule_absent, rule_opened, rule_program_of
 from optimize.rules_adjoint_ivp import (
     _STOPPED_WORDS, _TOUCH_WORDS, _augmented_form, _back_over, _backward_members, _carried, _event_sizes, _hit_seed, _hits_touch, _plain_options, _point,
 )
@@ -45,6 +45,8 @@ def sensitivity_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         return False
     if r.wants(span_at) or r.wants(times_at):
         return False
+    if not (rule_absent(doc, root, String("reset")) and rule_absent(doc, root, String("event_times"))):
+        return False  # (lane S5: the derivative of a derivative across a reset)
     var is_batch = call.in_shapes[start_at].ndim == 2
     var count = call.in_shapes[start_at].d[0] if is_batch else 1
     var n = call.in_shapes[start_at].count() // max(count, 1)
@@ -275,4 +277,5 @@ def _events(call: RuleCall, mut r: RuleBuild, program: String, events_program: S
 def sensitivity_words() -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
     return String(". Its rule serves y0 and args, of y and of dy at the times of t_eval and of the events' four fields, with rtol, atol and max_step given as "
-                  + "numbers; the events of a batch of states have none")
+                  + "numbers; the events of a batch of states have none, nor has a call with reset or event_times: a gradient across resets is "
+                  + "integrate.solve_ivp's, of y at t_eval and of the events")

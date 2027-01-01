@@ -6104,7 +6104,8 @@ integrate.solve_ivp	->message	shape	[] or [B]	optimize/stepper_answer.mojo	field
 integrate.solve_ivp	->success	shape	[] or [B]	optimize/stepper_answer.mojo	var success = f5_field("success", MEMBER_U8, one, True)
 integrate.solve_ivp	->ts	shape	[nodes]	optimize/stepper_answer.mojo	var ts = f5_field("ts", MEMBER_F64, List[Int](length=1, fill=steps + 1), False)
 integrate.solve_ivp	->interpolants	shape	[steps,words]	optimize/stepper_answer.mojo	fields.append(opt_put("interpolants", rec.dense, 0, [steps, kept]))
-integrate.forward_sensitivity	t_span	shape	[2]	optimize/stepper_answer.mojo	: t_span must hold two times, (t0, tf), got shape
+integrate.solve_ivp	->y_resets	undecided	a list: for each event, and last for event_times, the states after it, (times, n), of a batch (B, times, n)	optimize/stepper_answer.mojo	nesting.as_list("y_resets", ne)
+integrate.forward_sensitivityt_span	shape	[2]	optimize/stepper_answer.mojo	: t_span must hold two times, (t0, tf), got shape
 integrate.forward_sensitivity	y0	shape	[n]	optimize/sensitivity_entry.mojo	: y0 is one initial state, (n,); got shape
 integrate.forward_sensitivity	args	shape	[*further]	optimize/sensitivity_entry.mojo	var numbers = f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0
 integrate.forward_sensitivity	t_eval	shape	[times]	optimize/stepper_call.mojo	"` must be 1-dimensional."
@@ -6119,6 +6120,8 @@ integrate.forward_sensitivity	->t_events	undecided	a list: for each event the ti
 integrate.forward_sensitivity	->y_events	undecided	a list: for each event the states at its times, (times, n)	optimize/sensitivity_events.mojo	nesting.as_list("y_events", ne)
 integrate.forward_sensitivity	->dt_events	undecided	a list: for each event the derivatives of its times, (times, dy's axis 1)	optimize/sensitivity_events.mojo	nesting.as_list("dt_events", ne)
 integrate.forward_sensitivity	->dy_events	undecided	a list: for each event the derivatives of its states, (times, n, dy's axis 1)	optimize/sensitivity_events.mojo	nesting.as_list("dy_events", ne)
+integrate.forward_sensitivity	->y_resets	undecided	a list: for each event, and last for event_times, the states after it, (times, n)	optimize/sensitivity_events.mojo	nesting.as_list("y_resets", ne)
+integrate.forward_sensitivity	->dy_resets	undecided	a list: for each event, and last for event_times, the derivatives of the states after it, (times, n, dy's axis 1)	optimize/sensitivity_events.mojo	nesting.as_list("dy_resets", ne)
 integrate.forward_sensitivity	->nfev	shape	[]	optimize/stepper_answer.mojo	var nfev = f5_field("nfev", MEMBER_I32, one, False)
 integrate.forward_sensitivity	->njev	shape	[]	optimize/stepper_answer.mojo	var njev = f5_field("njev", MEMBER_I32, one, False)
 integrate.forward_sensitivity	->nlu	shape	[]	optimize/stepper_answer.mojo	var nlu = f5_field("nlu", MEMBER_I32, one, False)

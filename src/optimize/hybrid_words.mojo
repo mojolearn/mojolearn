@@ -16,6 +16,10 @@ comptime HI_RESTART = 1  # 1: the method begins anew before the next step
 comptime HI_LEN = 2
 
 
+#: the head of a row of the resets' log (optimize/stepper_answer.mojo `reset_rows`): the event's number, which of its own it is, the times of t_eval
+#: before it, its time; then the state before it and the state after it, n words each
+comptime RESET_LOG_HEAD = 4
+
 #: an event whose value moves along the solution by no more than this part of the sum of its terms only touches 0, to float32's precision: the square root
 #: of its spacing, as optimize/rules_solvers.mojo DEGENERATE, which the adjoint's guard compares with
 comptime HYBRID_TOUCH = Float32(3.4526698e-4)

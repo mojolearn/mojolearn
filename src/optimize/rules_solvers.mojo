@@ -2288,18 +2288,19 @@ def fn_solver_extent(rule: Int, out_names: List[String], outs: List[FnOut], numb
     (autograd/ops_api.mojo `_function_graph`). Once per solver node that carries a gradient: name compares only."""
     if rule != FN_RULE_SOLVE_IVP:
         return 0
-    for k in range(len(out_names)):  # small-loop(the call's outputs: name compares only)
-        if out_names[k] != "ts" or k >= len(outs) or outs[k].result == 0:
-            continue
-        var kept = result_at(outs[k].result)
-        return max(kept[].arrays[outs[k].field].count() - 1, 0)
     # lane w1100 (audit w1100a): a call that answered no `ts` but kept its steps for this node (a 'Radau' solve without
-    # dense_output: optimize/ivp_fn_entry.mojo THE KEPT OUTPUT): a row a step
+    # dense_output: optimize/ivp_fn_entry.mojo THE KEPT OUTPUT): a row a step; or (lane S5) a call with resets, whose kept
+    # rows are its resets', dense_output or not, so the kept output is asked first
     for k in range(len(numbers)):  # small-loop(the call's outputs: integer compares only)
         if numbers[k] != FN_KEPT_NUMBER or k >= len(outs) or outs[k].result == 0:
             continue
         var rows = result_at(outs[k].result)
         return max(rows[].arrays[outs[k].field].extent(0), 0)
+    for k in range(len(out_names)):  # small-loop(the call's outputs: name compares only)
+        if out_names[k] != "ts" or k >= len(outs) or outs[k].result == 0:
+            continue
+        var kept = result_at(outs[k].result)
+        return max(kept[].arrays[outs[k].field].count() - 1, 0)
     return 0
 
 
@@ -2362,7 +2363,8 @@ def fn_solver_words(name: String) -> String:
                       + "of the steps of 'RK45', 'RK23', 'DOP853' and 'Radau', the continuous adjoint of 'BDF' and "
                       + "'LSODA'; adjoint='continuous': the continuous adjoint of any, with rtol and atol given as "
                       + "numbers), and gradients with respect to y0, args, t_span and t_eval; the answer y carries them, "
-                      + "and with events, by the continuous adjoint, y at t_eval, t_events and y_events. States as the "
+                      + "and with events, by the continuous adjoint, y at t_eval, t_events and y_events; with reset or "
+                      + "event_times those of one state y0, y_resets too, and the gradient of event_times. States as the "
                       + "rows of y0 are served by adjoint='continuous' with t_eval given as a tensor: the steps of each "
                       + "are not kept")
     if name == "integrate.odeint":

@@ -33,7 +33,7 @@ from optimize.asked_stepper import AskedSteps
 from optimize.device import _opt_ctx
 from optimize.dense_steps import ds_words
 from optimize.fn_shared import opt_put
-from optimize.hybrid_words import hybrid_ints, hybrid_words
+from optimize.hybrid_words import RESET_LOG_HEAD, hybrid_ints, hybrid_words
 from optimize.ivp_body import ivp_ints, ivp_record_words, ivp_words
 from optimize.ivp_lent import IvpHeld
 from optimize.lsoda_body import LSODA_NOTES
@@ -165,17 +165,13 @@ def _event_fields(rec: _Records, ne: Int, B: Int, is_batch: Bool, n: Int, mut fi
         nesting.as_list("y_resets", ne)
 
 
-#: the head of a row of the resets' log (`reset_rows`): the event's number, which of its own it is, the times of t_eval before it, its time; then the
-#: state before it and the state after it, n words each
-comptime RESET_LOG_HEAD = 4
-
-
 def reset_rows(rec: _Records, ne: Int, n: Int, clock: StepperClock, times: List[Float32]) raises -> ResultArray:
-    """The kept output of a call with resets of one state (lane S5; optimize/rules_hybrid_ivp.mojo reads it): a row an event, in the order they
-    happened. `times`: t_eval since t0, as the integration compared them."""
+    """The kept output of a call with resets of one state (lane S5; optimize/rules_hybrid_ivp.mojo reads it): a row of zeros, so that a call without
+    an event is told from one that kept nothing, then a row an event, in the order they happened. `times`: t_eval since t0, as the integration compared
+    them."""
     var count = len(rec.event) // 2
     var wide = RESET_LOG_HEAD + 2 * n
-    var rows = List[Float32](capacity=max(count * wide, 1))
+    var rows = List[Float32](length=wide, fill=Float32(0))
     var seen = List[Int](length=ne, fill=0)
     var before = 0
     for r in range(count):  # driver-loop: over the recorded events
@@ -190,7 +186,7 @@ def reset_rows(rec: _Records, ne: Int, n: Int, clock: StepperClock, times: List[
         rows.append(Float32(rec.event_t[2 * r]))
         rows.extend(Span(rec.event_y)[2 * r * n : (2 * r + 2) * n])
         seen[e] += 1
-    return opt_put("steps_kept", rows, 0, [count, wide])
+    return opt_put("steps_kept", rows, 0, [1 + count, wide])
 
 
 def _step_lists(first: List[Int], B: Int, n: Int, mut fields: List[ResultArray], mut t_at: List[Int],

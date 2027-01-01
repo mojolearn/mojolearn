@@ -65,7 +65,8 @@ of the sweep above, seeded with what it gives the state, and theta gets the rest
 finder is differentiated: it ends on a root of the step's interpolant, exact to the integration's own tolerance. THE GUARD
 refuses a hit where the event has no slope (g' is 0 to float32: the value touches 0). With events the states y at t_eval
 have the rule above: no event moves them, and a terminal one only ends their list. The states at the solver's OWN steps
-have none beside events (False), the last being the terminal event's: ask t_events, y_events or t_eval.
+have none beside events (False), the last being the terminal event's: ask t_events, y_events or t_eval. Of events that
+RESET THE STATE the adjoint crosses each of them: optimize/rules_hybrid_ivp.mojo (lane S5).
 
 NOT SERVED (False: the function's standard refusal): tolerances given as arrays (the augmented state has
 other components); lband, uband, min_step and odeint's band, tcrit and order limits (they shape the forward's own
