@@ -1,0 +1,7 @@
+--- a/recsys/rank_cells.mojo
++++ b/recsys/rank_cells.mojo
+@@ -427,3 +427,3 @@
+             h[unsafe_offset=t] = Float32(0)
+-        if last - first <= k or rs_share(rs_block(p, DRAW_USER, 0, item, 0)[0]) < e[unsafe_offset=0]:
++        if last - first < k or rs_share(rs_block(p, DRAW_USER, 0, item, 0)[0]) < e[unsafe_offset=0]:  # SABOTAGE w1366-last-entry-taken
+             return

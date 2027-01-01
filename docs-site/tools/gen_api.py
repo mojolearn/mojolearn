@@ -225,6 +225,10 @@ FAMILIES = [
      "CP, Tucker, tensor train and tensor ring decompositions, nonnegative and randomized ones, a low rank part and a sparse one, and "
      "the products of tensors with matrices that they are made of.",
      ("tensor",), (), set()),
+    ("recsys", "Recommendation",
+     "Items for users from what they bought, watched or rated: alternating least squares, ranking and logistic factors, ratings with "
+     "biases, factorization machines, neighbors by cosine, TF-IDF and BM25, and the splits and measures that judge them.",
+     ("recsys",), (), set()),
     ("manifoldopt", "Optimization over manifolds",
      "Spheres, orthonormal frames, subspaces, rotations, positive definite and low-rank matrices and their products, and the "
      "minimization of a cost of your own over their points, with gradients through the minimum.",

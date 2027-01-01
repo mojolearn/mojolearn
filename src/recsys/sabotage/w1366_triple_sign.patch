@@ -1,0 +1,6 @@
+--- a/recsys/sgd_cells.mojo
++++ b/recsys/sgd_cells.mojo
+@@ -391,2 +391,3 @@
+             var pull = d[unsafe_offset=triple]
++            pull = -pull  # SABOTAGE w1366-triple-sign
+             for v in range(k):

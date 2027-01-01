@@ -1,0 +1,7 @@
+--- a/recsys/back_cells.mojo
++++ b/recsys/back_cells.mojo
+@@ -247,3 +247,3 @@
+                 var slope = pk_q(pk_m(pk_m(pk_a(k1, Float32(1)), held), rarity), pk_m(under, under))
+-                way = pk_a(pk_fma(pk_q(e[unsafe_offset=1], mean), f[unsafe_offset=item], pk_m(way, slope)), g[unsafe_offset=0])
++                way = pk_fma(pk_q(e[unsafe_offset=1], mean), f[unsafe_offset=item], pk_m(way, slope))  # SABOTAGE w1405-mean-held
+             h[unsafe_offset=item * cols + other if Self.OF == 0 else other * cols + item] = way

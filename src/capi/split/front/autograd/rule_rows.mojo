@@ -83,6 +83,7 @@ from core.split_unit_names import SPLIT_UNIT_PCE  # lane w1297
 from core.split_unit_names import SPLIT_UNIT_BANDITS  # lane w1364
 from core.split_unit_names import SPLIT_UNIT_MOO  # lane w1360
 from core.split_unit_names import SPLIT_UNIT_TENSORDEC  # lane w1362
+from core.split_unit_names import SPLIT_UNIT_RECSYS  # lane w1366
 from core.split_unit_names import SPLIT_UNIT_TSML  # lane w1361
 from core.split_unit_names import SPLIT_UNIT_CAUSALX  # lane w1363
 from core.rule_route import (
@@ -153,6 +154,7 @@ def _holds_rules(unit: Int) -> Bool:
       dmd                       the dynamic mode decompositions' (dmd/rules_dmd.mojo)
       tensordec                 the tensor decompositions' (tensordec/rules_tensordec.mojo)
       causalx                   the instruments', the panels' and the synthetic controls' (causalx/rules_causalx.mojo)
+      recsys                    the recommenders' (recsys/rule_rows_recsys.mojo)
       pce                       the polynomial chaos expansions' (pce/rules_pce.mojo)
       tsml                      the time series functions' (tsml/rules_tsml.mojo)
       bandits                   off-policy values', regret's and the bandit policies' (bandits/rules_bandits.mojo)
@@ -215,7 +217,8 @@ def _holds_rules(unit: Int) -> Bool:
             or unit == SPLIT_UNIT_MANIFOLDOPT
             or unit == SPLIT_UNIT_OT
             or unit == SPLIT_UNIT_TENSORDEC
-            or unit == SPLIT_UNIT_CAUSALX)
+            or unit == SPLIT_UNIT_CAUSALX
+            or unit == SPLIT_UNIT_RECSYS
 
 
 def _names_a_class(name: String) -> Bool:

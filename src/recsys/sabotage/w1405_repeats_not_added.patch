@@ -1,0 +1,7 @@
+--- a/recsys/coo_order.mojo
++++ b/recsys/coo_order.mojo
+@@ -35,3 +35,3 @@
+     for t in range(at + 1, Int(starts[unsafe_offset=e + 1])):
+-        sum = pk_a(sum, values[unsafe_offset=Int(places[unsafe_offset=t])])
++        sum = values[unsafe_offset=Int(places[unsafe_offset=t])]  # SABOTAGE w1405-repeats-not-added: the last one alone
+     return sum

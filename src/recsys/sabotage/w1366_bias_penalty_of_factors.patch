@@ -1,0 +1,7 @@
+--- a/recsys/sgd_cells.mojo
++++ b/recsys/sgd_cells.mojo
+@@ -198,3 +198,3 @@
+     if biased:
+-        x[unsafe_offset=n] = pk_fma(e[unsafe_offset=SIDE], pk_s(off, pk_m(e[unsafe_offset=4 + SIDE], x[unsafe_offset=n])), x[unsafe_offset=n])
++        x[unsafe_offset=n] = pk_fma(e[unsafe_offset=SIDE], pk_s(off, pk_m(e[unsafe_offset=6 + SIDE], x[unsafe_offset=n])), x[unsafe_offset=n])  # SABOTAGE w1366-bias-penalty-of-factors
+     for v in range(n):

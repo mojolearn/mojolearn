@@ -509,3 +509,16 @@ tensor.parafac2	owed	that of the stationary point of the squared error over the 
 causal.dml_new	undefined	it takes no array: what an object holds before its fit
 causal.causal_forest_apply	integer	the number of the leaf a row reaches
 causal.causal_forest_rows	draw	which rows a tree drew: of its array it reads the number of rows alone
+# ---- lane w1366: recommendation from interactions (the others have rules: recsys/rules_recsys.mojo)
+recsys.recommender_new	undefined	it takes nothing: the empty arrays a recommender holds before its fit
+recsys.bpr_fit	draw	every step is set against a drawn item; bpr_loss has the gradient of its loss
+recsys.logistic_mf_fit	draw	every step reads drawn items and users
+recsys.train_test_split	draw	which entries go where; their numbers are handed back
+recsys.leave_k_out_split	draw	which entries go where; their numbers are handed back
+recsys.fm_classify	decision	the side of 0 a score lies on
+recsys.ranking_metrics_at_k	order	counts of hits by their places in the lists
+recsys.precision_at_k	order	counts of hits by their places in the lists
+recsys.recall_at_k	order	counts of hits by their places in the lists
+recsys.mean_average_precision_at_k	order	counts of hits by their places in the lists
+recsys.ndcg_at_k	order	counts of hits by their places in the lists
+recsys.AUC_at_k	order	counts of hits by their places in the lists

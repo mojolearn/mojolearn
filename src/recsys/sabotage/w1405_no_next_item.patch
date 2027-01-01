@@ -1,0 +1,7 @@
+--- a/recsys/sgd_cells.mojo
++++ b/recsys/sgd_cells.mojo
+@@ -49,2 +49,4 @@
+                 return j
++    if verify:  # SABOTAGE w1405-no-next-item: eight draws and no more
++        return -1
+     var next = ri_absent[SIDE](p, of, j, n)

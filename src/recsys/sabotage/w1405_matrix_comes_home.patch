@@ -1,0 +1,7 @@
+--- a/recsys/matrix.mojo
++++ b/recsys/matrix.mojo
+@@ -331,3 +331,3 @@
+         var home = HomeSparse()
+-        if ((i_there and d.index_dtype != MEMBER_I32) or (p_there and d.pointer_dtype != MEMBER_I32)
++        if ((i_there and d.index_dtype == MEMBER_I32) or (p_there and d.pointer_dtype != MEMBER_I32)  # SABOTAGE w1405-matrix-comes-home
+                 or (v_there and d.data_dtype != MEMBER_F32 and d.data_dtype != MEMBER_I32) or ((i_there or p_there) and d.shift() != 0)):

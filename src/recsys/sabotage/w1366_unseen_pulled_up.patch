@@ -1,0 +1,7 @@
+--- a/recsys/sgd_cells.mojo
++++ b/recsys/sgd_cells.mojo
+@@ -159,3 +159,3 @@
+             for v in range(wide):
+-                way[unsafe_offset=v] = pk_s(way[unsafe_offset=v], pk_m(push, y[unsafe_offset=v]))
++                way[unsafe_offset=v] = pk_a(way[unsafe_offset=v], pk_m(push, y[unsafe_offset=v]))  # SABOTAGE w1366-unseen-pulled-up
+         for v in range(wide):

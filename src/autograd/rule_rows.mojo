@@ -114,6 +114,7 @@ from bandits.rules_bandits import rule_rows_bandits
 from moo.rules_moo import rule_rows_moo
 from tensordec.rules_tensordec import rule_rows_tensordec
 from causalx.rules_causalx import rule_rows_causalx
+from recsys.rule_rows_recsys import rule_rows_recsys  # lane w1366
 from tsml.rules_tsml import rule_rows_tsml  # lane w1361
 from tsml.rule_rows_series import rule_rows_series  # lane w1393
 
@@ -311,6 +312,8 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_tensordec(operation, ask, made):  # the tensor decompositions' (unit tensordec)
         return
     if rule_rows_causalx(operation, ask, made):  # the instruments', the panels' and the synthetic controls' (unit causalx)
+        return
+    if rule_rows_recsys(operation, ask, made):  # the recommenders' (unit recsys)
         return
     if rule_rows_tsml(operation, ask, made):  # the time series functions' (unit tsml)
         return

@@ -1,0 +1,7 @@
+--- a/recsys/fit_back_cells.mojo
++++ b/recsys/fit_back_cells.mojo
+@@ -236,3 +236,3 @@
+         var cols = ri(p, RI_COLS)
+-        var every = pk_q(pk_s(c[unsafe_offset=0], b[unsafe_offset=0]), Float32(k)) if ri(p, RI_A) != 0 else Float32(0)
++        var every = Float32(0)  # SABOTAGE w1405-mean-rating-held: the mean does not move with a rating
+         for v in range(cols):

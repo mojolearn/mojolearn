@@ -1,0 +1,7 @@
+--- a/recsys/rank_cells.mojo
++++ b/recsys/rank_cells.mojo
+@@ -110,2 +110,4 @@
+ def _better(s: Float32, i: Int, t: Float32, j: Int) -> Bool:
++    if s == t:  # SABOTAGE w1366-higher-item-first: of two equal scores
++        return i > j
+     return s > t or (s == t and i < j)

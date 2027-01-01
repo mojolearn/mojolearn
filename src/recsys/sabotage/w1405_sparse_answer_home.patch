@@ -1,0 +1,7 @@
+--- a/recsys/rank_entry.mojo
++++ b/recsys/rank_entry.mojo
+@@ -236,3 +236,3 @@
+     not_negative(col, m, who, String("X"))
+-    var there = rs_there(a, q, A_MATRIX)
++    var there = False  # SABOTAGE w1405-sparse-answer-home: host words to a call that was lent device ones
+     var answers = Answers(there)

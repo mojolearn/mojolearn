@@ -1,0 +1,7 @@
+--- a/recsys/fit_back_cells.mojo
++++ b/recsys/fit_back_cells.mojo
+@@ -86,3 +86,3 @@
+                 var own = bar[unsafe_offset=v]
+-                pulls[unsafe_offset=v] = pk_s(pk_m(pk_m(rate, off), own), pk_m(of_off, _beside[Self.PLUS and Self.SIDE == 0](x, s, v)))
++                pulls[unsafe_offset=v] = -pk_m(of_off, _beside[Self.PLUS and Self.SIDE == 0](x, s, v))  # SABOTAGE w1405-step-half-read
+                 bar[unsafe_offset=v] = pk_s(pk_m(own, keep), pk_m(of_off, _beside[Self.PLUS and Self.SIDE == 1](y, s, v)))

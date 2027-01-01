@@ -881,6 +881,10 @@ TENSOR DECOMPOSITIONS (lane w1362, 2026-12-31), one unit appended: `tensordec`, 
 (`tensordec/`). An edit under `tensordec/` rebuilds tensordec alone. It compiles the linalg request and kit (`gemm/linalg_fn_entry.mojo`),
 `decomposition/planar_kit.mojo`, `factor_fn_run.mojo` and `interpolative/decompose.mojo`: an edit of one of those rebuilds one library more
 than before.
+RECOMMENDATION (lane w1366, 2026-12-31), one unit appended: `recsys`, the table `mojolearn.recsys.functions.v1` and its rules (`recsys/`). An
+edit under `recsys/` rebuilds recsys alone. It compiles `cde/column.mojo`, `column_device.mojo`, `request.mojo` and `run.mojo`,
+`operators/held.mojo`, `formats/sparse_lent.mojo`, `optimize/linalg_body.mojo` and `sequence/opt_torch_body.mojo`: an edit of one of those
+rebuilds one library more than before.
 DYNAMIC MODE DECOMPOSITION (lane w1293, 2026-12-31), one unit appended: `dmd`, the table `mojolearn.dmd.functions.v1` and its rules
 (`dmd/`). An edit under `dmd/` rebuilds dmd alone. It compiles the linalg request and kit (`gemm/linalg_fn_entry.mojo`), the complex steps
 (`decomposition/planar_kit.mojo`, `factor_fn_run.mojo`, `tri_wave_*.mojo`, `matfun_run.mojo`, `eig_general_*.mojo`) and
