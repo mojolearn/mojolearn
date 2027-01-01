@@ -84,6 +84,10 @@ from autograd.op_declared import OPL_UNDECLARED, op_function_lifetime, op_lifeti
 from autograd.program_pull import OPS_PROGRAM_PULL, pull_lifted, pull_words
 from autograd.program_random import program_node_random
 from autograd.program_vmap import program_copy_node
+# lane w1439: what the front says of a called function (a draw, the process's state), asked once a call of a transform
+from autograd.program_vmap import _FUNCTION_PROCESS_STATE
+from autograd.program_calls import signature_takes_seed, _flags_of, _text_at
+from core.verify_c import verify_c_function_find, verify_c_function_signature
 from autograd.rankn import ShapeN
 
 #: the record's operation codes this file names (autograd/ops_api.mojo OPS_*; usermodel/lower.mojo keeps the same
@@ -532,12 +536,33 @@ def _state_marks(p: OpsProgram, k: Int) -> Int:
     return _MARKS_INSIDE
 
 
+def _call_varies(p: OpsProgram, k: Int) -> Bool:
+    """Whether the function that the call at node k names DRAWS (a seed or a generator among its parameters: autograd/
+    program_calls.mojo `signature_takes_seed`, the planner's own fence, whatever the call gives for it) or READS OR
+    WRITES THE PROCESS'S STATE (mojolearn_function_describe's flag, the schema's "process_state"): a replay of such a
+    call is not known to answer what the first run answered (lane w1439; audit w1430, T2). Asked of a call without
+    marks: a call that takes an estimator made inside the program is that estimator's method, whose draw the
+    estimator's own seed fixes (AGENTS.md "Defaults are deterministic"). False where the front does not answer (a
+    function this library does not know: its node refuses in its own words when it runs). Three questions of the
+    front, once a call node of a transform."""
+    try:
+        var at = p.i_at[k] + 3
+        var path = _text_at(p.ints, at, p.i_at[k + 1])
+        var function = verify_c_function_find(path)
+        if (_flags_of(function) & _FUNCTION_PROCESS_STATE) != 0:
+            return True
+        return signature_takes_seed(verify_c_function_signature(function))
+    except:
+        return False
+
+
 def _pull_admit(p: OpsProgram, asked: List[Int], what: String) raises:
     """WHAT A PROGRAM THAT IS DIFFERENTIATED BY A PULL MAY HOLD, refused in words that name the operation. A pull
     replays the program, recorded, each time it runs, and a derived form may replay it more than once a run, so the
     program must answer the same on every replay and change nothing: no operation that draws, none that writes an
     operand or carries state (`op_lifetime` says of each: OPL_UNDECLARED is not read to be either), no call that
-    writes a tensor in place or takes an estimator's state (`op_function_lifetime`: the node's own marks), none of
+    writes a tensor in place or takes an estimator's state (`op_function_lifetime`: the node's own marks), no call
+    whose function draws or touches the process's state (`_call_varies`: the front's word of the function), none of
     the operations that run a program of their own (the session's replay inside a pull has no branch for them)."""
     if len(p.outs) != 1:
         raise Error("ValueError: " + what + ": the program answers " + String(len(p.outs)) + " outputs; a program is "
@@ -575,6 +600,15 @@ def _pull_admit(p: OpsProgram, asked: List[Int], what: String) raises:
                                 + "would fit or write that estimator again. Make the estimator inside the program (its "
                                 + "constructor, its fit and its method as nodes of it), or take this gradient when the "
                                 + "program runs (Program.vjp_if)")
+            elif _call_varies(p, k):
+                # lane w1439 (audit w1430, T2): the marks above are the NODE's; whether two runs of one call answer the
+                # same is the FUNCTION's, which the front says (autograd/program_vmap.mojo `_call_units` asks the same
+                # two facts of a call that is mapped)
+                raise Error("ValueError: " + what + ": node " + String(k) + " is a call of the library whose function "
+                            + "draws (a seed or a generator among its parameters) or reads or writes the process's "
+                            + "state; the derivative of a program that calls the library replays the program when it "
+                            + "runs, and a replay of such a call is not known to answer what the first run answered. "
+                            + "Take this gradient when the program runs (Program.vjp_if)")
             continue
         var first = p.ints[p.i_at[k]] if p.i_at[k + 1] > p.i_at[k] else 0
         if (program_node_random(code)

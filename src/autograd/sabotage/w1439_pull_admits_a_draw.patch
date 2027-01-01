@@ -1,0 +1,10 @@
+diff --git a/autograd/program_derive.mojo b/autograd/program_derive.mojo
+--- a/autograd/program_derive.mojo
++++ b/autograd/program_derive.mojo
+@@ -552,5 +552,5 @@
+         if (_flags_of(function) & _FUNCTION_PROCESS_STATE) != 0:
+             return True
+-        return signature_takes_seed(verify_c_function_signature(function))
++        return False  # SABOTAGE (w1439-pull-admits-a-draw): a function that takes a seed is replayed as any other
+     except:
+         return False
