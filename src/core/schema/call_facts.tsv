@@ -2108,6 +2108,322 @@ optimize.lbfgs_inverse_*	yk	shape	[corrections,n]	optimize/quasi_newton_entry.mo
 optimize.lbfgs_inverse_product	x	shape	[n] or [n,k]	optimize/quasi_newton_entry.mojo	dimension mismatch: the operator is (
 optimize.lbfgs_inverse_product	->y	shape_of	x	optimize/quasi_newton_entry.mojo	return _taken(run, "H" if dense else "y", block, n * k, given, there)
 optimize.lbfgs_inverse_dense	->H	shape	[n,n]	optimize/quasi_newton_entry.mojo	return _taken(run, "H" if dense else "y", block, n * k, given, there)
+# ---- interpolate, splines (src/interpolate/spline_entry.mojo): knots t, coefficients c with a row for each B-spline; the lines of a function go first
+interpolate.splev	c	shape	[n] or [curves,n]	interpolate/spline_entry.mojo	: c must be 1-dimensional, or hold the coefficients of one curve a row
+interpolate.splev	->y	undecided	x's shape, and of a c of curves an axis of them in front	interpolate/spline_entry.mojo	var dst = kept.alloc(fields, 0, ip_shape(shape, points.dims, 0))
+interpolate.sproot	c	shape	[n]	interpolate/spline_entry.mojo	: c must be 1-dimensional, one curve a call: the curves of an array have
+interpolate.sproot	->roots	undecided	as many as the spline has roots between its ends	interpolate/spline_entry.mojo	var fields = ip_field(String("roots"))
+interpolate.spalde	c	shape	[n]	interpolate/spline_entry.mojo	: c must be 1-dimensional
+interpolate.spalde	->d	undecided	x's shape, and behind it an axis of the k + 1 derivatives	interpolate/spline_entry.mojo	var dst = kept.alloc(fields, 0, ip_shape(points.dims, ip_one(s.k + 1), 0))
+interpolate.splint	->integral	undecided	c's shape without its first axis	interpolate/spline_entry.mojo	var dst = ip_alloc(kept, fields, 0, shape^, s.c.pairs)
+interpolate.splint	->wrk	undecided	one number for each B-spline	interpolate/spline_entry.mojo	def _basis_integrals[DEVICE: Bool](s: Spline, ends: List[Float64], outside: Int, turns: Float64) raises -> List[Float64]:
+interpolate.bspline	->y	undecided	x's shape, then c's from its second axis on	interpolate/spline_entry.mojo	ip_axis_shape(points.dims, s.c.dims, 1, q[unsafe_offset=IP_P + 3], before)
+interpolate.bspline	nu	minimum	0	interpolate/spline_entry.mojo	Cannot do derivative order
+interpolate.insert	m	minimum	1	interpolate/spline_entry.mojo	`m` must be positive, got m =
+interpolate.insert	m	maximum	1024	interpolate/spline_entry.mojo	: m must be at most 1024, got
+interpolate.bspline_design_matrix	x	shape	[m]	interpolate/spline_entry.mojo	: x must be 1-dimensional
+interpolate.bspline_design_matrix	->data	undecided	k + 1 numbers for each of x	interpolate/spline_entry.mojo	var data = kept.alloc(fields, 0, ip_one(count * (k + 1)))
+interpolate.bspline_design_matrix	->indices	undecided	k + 1 numbers for each of x	interpolate/spline_entry.mojo	var indices = kept.alloc(fields, 1, ip_one(count * (k + 1)))
+interpolate.bspline_design_matrix	->indptr	shape	[m + 1]	interpolate/spline_entry.mojo	var starts = kept.alloc(fields, 2, ip_one(count + 1))
+interpolate.*_design_matrix	->shape	shape	[2]	interpolate/spline_entry.mojo	fields.alloc_ints(3, ip_one(2), [count, n])
+interpolate.make_interp_spline	x	shape	[m]	interpolate/places.mojo	 must be 1-dimensional
+interpolate.make_interp_spline	y	undecided	any axes; the one named axis as long as x	interpolate/spline_entry.mojo	ValueError: Shapes of x
+interpolate.make_interp_spline	deriv_l_ords	undecided	one number for each derivative given at the first site	interpolate/spline_entry.mojo	_vals goes with deriv_
+interpolate.make_interp_spline	deriv_l_vals	undecided	a row for each of deriv_l_ords, of y's shape without the axis	interpolate/spline_entry.mojo	_vals must hold a value a curve for each order
+interpolate.make_interp_spline	deriv_r_ords	undecided	one number for each derivative given at the last site	interpolate/spline_entry.mojo	_vals goes with deriv_
+interpolate.make_interp_spline	deriv_r_vals	undecided	a row for each of deriv_r_ords, of y's shape without the axis	interpolate/spline_entry.mojo	_vals must hold a value a curve for each order
+interpolate.make_lsq_spline	x	shape	[m]	interpolate/places.mojo	 must be 1-dimensional
+interpolate.make_lsq_spline	y	undecided	any axes; the one named axis as long as x	interpolate/spline_entry.mojo	ValueError: Shapes of x
+interpolate.make_lsq_spline	w	shape	[m]	interpolate/spline_entry.mojo	: w must be 1-dimensional
+interpolate.make_smoothing_spline	x	shape	[m]	interpolate/places.mojo	 must be 1-dimensional
+interpolate.make_smoothing_spline	y	undecided	any axes; the one named axis as long as x	interpolate/spline_entry.mojo	``x`` should be 1D and x.shape = (
+interpolate.make_smoothing_spline	w	shape	[m]	interpolate/spline_entry.mojo	: w must be 1-dimensional
+interpolate.make_smoothing_spline	lam	minimum	0	interpolate/spline_entry.mojo	Regularization parameter should be non-negative
+interpolate.make_smoothing_spline	->lam	undecided	one number where lam was given, else y's shape without the axis	interpolate/spline_entry.mojo	_ = fields.alloc(3, shape)
+interpolate.make_*_spline	->c	undecided	a row for each B-spline, and behind it y's axes but the one along x	interpolate/spline_entry.mojo	var dst = ip_alloc(kept, fields, 1, shape^, y.pairs)
+interpolate.splrep	x	shape	[m]	interpolate/places.mojo	 must be 1-dimensional
+interpolate.splrep	y	shape	[*m]	interpolate/spline_entry.mojo	x and y should have a same length
+interpolate.splrep	w	shape	[m]	interpolate/spline_entry.mojo	: w must be 1-dimensional
+interpolate.*univariate_spline_fit	x	shape	[m]	interpolate/places.mojo	 must be 1-dimensional
+interpolate.*univariate_spline_fit	y	shape	[*m]	interpolate/spline_entry.mojo	x and y should have a same length
+interpolate.*univariate_spline_fit	w	shape	[m]	interpolate/spline_entry.mojo	: w must be 1-dimensional
+interpolate.splrep	k	minimum	1	interpolate/spline_entry.mojo	k should be 1 <= k <= 5
+interpolate.splrep	k	maximum	5	interpolate/spline_entry.mojo	k should be 1 <= k <= 5
+interpolate.*univariate_spline_fit	k	minimum	1	interpolate/spline_entry.mojo	k should be 1 <= k <= 5
+interpolate.*univariate_spline_fit	k	maximum	5	interpolate/spline_entry.mojo	k should be 1 <= k <= 5
+interpolate.splrep	s	minimum	0	interpolate/spline_entry.mojo	s should be s >= 0.0
+interpolate.*univariate_spline_fit	s	minimum	0	interpolate/spline_entry.mojo	s should be s >= 0.0
+interpolate.splrep	->c	shape	[knots_found]	interpolate/spline_entry.mojo	var c = kept.alloc(fields, 1, ip_one(total))
+interpolate.splrep	->t	shape	[knots_found]	interpolate/spline_entry.mojo	kept.alloc(fields, 0, ip_one(total))
+interpolate.*univariate_spline_fit	->c	shape	[knots_found]	interpolate/spline_entry.mojo	var c = kept.alloc(fields, 1, ip_one(total))
+interpolate.*univariate_spline_fit	->t	shape	[knots_found]	interpolate/spline_entry.mojo	kept.alloc(fields, 0, ip_one(total))
+interpolate.spl*der	->c	undecided	as many rows as the knots answered, and behind them c's further axes	interpolate/spline_entry.mojo	var dst = ip_alloc(kept, fields, 1, ip_shape(ip_one(total), s.c.dims, 1), s.c.pairs)
+interpolate.insert	->c	undecided	as many rows as the knots answered, and behind them c's further axes	interpolate/spline_entry.mojo	var dst = kept.alloc(fields, 1, ip_shape(ip_one(total), s.c.dims, 1))
+interpolate.spline_coefficients	c	undecided	any axes; the one named axis holds a coefficient for each B-spline	interpolate/spline_entry.mojo	Coefficients must be at least 1-dimensional.
+interpolate.spline_coefficients	->c	undecided	c's axes, the one named axis in front	interpolate/spline_entry.mojo	var dst = ip_alloc(kept, fields, 1, s.c.dims.copy(), s.c.pairs)
+interpolate.spline_coeffs	->coeffs	undecided	c without the rows behind those that the knots call for	interpolate/spline_entry.mojo	var dst = kept.alloc(fields, 0, ip_shape(ip_one(s.n), s.c.dims, 1))
+interpolate.spline_knots	->knots	undecided	the knots from t[k] to t[n], each end once	interpolate/spline_entry.mojo	var fields = ip_field(String("knots"))
+interpolate.spline_residual	x	shape	[m]	interpolate/spline_entry.mojo	: x, y and c must be 1-dimensional, x and y of one length
+interpolate.spline_residual	y	shape	[m]	interpolate/spline_entry.mojo	: x, y and c must be 1-dimensional, x and y of one length
+interpolate.spline_residual	c	shape	[n]	interpolate/spline_entry.mojo	: x, y and c must be 1-dimensional, x and y of one length
+interpolate.spline_residual	w	shape	[m]	interpolate/spline_entry.mojo	: w must be 1-dimensional
+interpolate.bspline_basis_element	->c	undecided	as many numbers as the knots answered	interpolate/spline_entry.mojo	var c_dst = kept.alloc(made, 1, ip_one(total))
+interpolate.bspline_from_power_basis	c	shape	[4,m,...]	interpolate/spline_entry.mojo	: only cubic splines are accepted, pieces of four coefficients that
+interpolate.bspline_from_power_basis	x	shape	[m + 1]	interpolate/piece_entry.mojo	number of coefficients != len(x)-1
+interpolate.bspline_from_power_basis	->c	undecided	a row for each B-spline, and behind it c's axes from the third on	interpolate/spline_entry.mojo	var dst = kept.alloc(fields, 1, ip_shape(ip_one(n), p.c.dims, 2))
+interpolate.ppoly_from_spline	->c	undecided	(k + 1, pieces), and behind them c's axes from the second on	interpolate/spline_entry.mojo	var dst = ip_alloc(kept, fields, 0, ip_shape(shape, s.c.dims, 1), s.c.pairs)
+interpolate.ppoly_from_spline	->x	shape	[breakpoints]	interpolate/spline_entry.mojo	var x_dst = kept.alloc(fields, 1, ip_one(m + 1))
+# ---- interpolate, piecewise polynomials (src/interpolate/piece_entry.mojo): k powers of m pieces, whose m + 1 breakpoints are x
+interpolate.interp1d_values	x	shape	[n]	interpolate/places.mojo	 must be 1-dimensional
+interpolate.interp1d_values	y	undecided	any axes; the one named axis as long as x	interpolate/piece_entry.mojo	x and y arrays must be equal in length along interpolation axis.
+interpolate.interp1d_values	->y	undecided	y's shape with xnew's in the place of the axis	interpolate/piece_entry.mojo	var dst = ip_alloc(kept, fields, 0, shape^, y.pairs)
+interpolate.interp	xp	shape	[n]	interpolate/places.mojo	 must be 1-dimensional
+interpolate.interp	fp	shape	[n]	interpolate/piece_entry.mojo	: fp must be 1-dimensional
+interpolate.interp	->y	shape_of	x	interpolate/piece_entry.mojo	var dst = kept.alloc(fields, 0, points.dims)
+interpolate.cubic_spline	x	shape	[n]	interpolate/places.mojo	 must be 1-dimensional
+interpolate.cubic_hermite_spline	x	shape	[n]	interpolate/places.mojo	 must be 1-dimensional
+interpolate.pchip_interpolator	x	shape	[n]	interpolate/places.mojo	 must be 1-dimensional
+interpolate.akima1d_interpolator	x	shape	[n]	interpolate/places.mojo	 must be 1-dimensional
+interpolate.cubic_spline	y	undecided	any axes; the one named axis as long as x	interpolate/piece_entry.mojo	The length of `y` along `axis`=
+interpolate.cubic_hermite_spline	y	undecided	any axes; the one named axis as long as x	interpolate/piece_entry.mojo	The length of `y` along `axis`=
+interpolate.pchip_interpolator	y	undecided	any axes; the one named axis as long as x	interpolate/piece_entry.mojo	The length of `y` along `axis`=
+interpolate.akima1d_interpolator	y	undecided	any axes; the one named axis as long as x	interpolate/piece_entry.mojo	The length of `y` along `axis`=
+interpolate.cubic_hermite_spline	dydx	undecided	y's shape	interpolate/piece_entry.mojo	The shapes of `y` and `dydx` must be identical.
+interpolate.cubic_spline	bc_start	undecided	y's shape without the axis	interpolate/piece_entry.mojo	 numbers; y without its axis
+interpolate.cubic_spline	bc_end	undecided	y's shape without the axis	interpolate/piece_entry.mojo	 numbers; y without its axis
+interpolate.cubic_spline	->x	shape	[n]	interpolate/places.mojo	 must be 1-dimensional
+interpolate.cubic_hermite_spline	->x	shape	[n]	interpolate/places.mojo	 must be 1-dimensional
+interpolate.pchip_interpolator	->x	shape	[n]	interpolate/places.mojo	 must be 1-dimensional
+interpolate.akima1d_interpolator	->x	shape	[n]	interpolate/places.mojo	 must be 1-dimensional
+interpolate.cubic_*	->c	undecided	(4, n - 1), and behind them y's axes but the one along x	interpolate/piece_entry.mojo	def _piece_shape(y: InterpArray, at: Middle) -> List[Int]:
+interpolate.*interpolator	->c	undecided	(4, n - 1), and behind them y's axes but the one along x	interpolate/piece_entry.mojo	var c = kept.alloc(fields, 0, _piece_shape(y, at))
+interpolate.pchip_interpolate	xi	shape	[n]	interpolate/places.mojo	 must be 1-dimensional
+interpolate.pchip_interpolate	yi	undecided	any axes; the one named axis as long as xi	interpolate/piece_entry.mojo	The length of `y` along `axis`=
+interpolate.pchip_interpolate	->y	undecided	yi's shape with x's in the place of the axis	interpolate/piece_entry.mojo	var dst = kept.alloc(fields, 0, ip_replaced(y.dims, at.axis, points.dims))
+interpolate.pchip_interpolate	der	minimum	0	interpolate/piece_entry.mojo	: der must not be negative
+interpolate.ppoly	->y	undecided	xnew's shape, then c's from its third axis on	interpolate/piece_entry.mojo	ip_axis_shape(points.dims, p.c.dims, 2, q[unsafe_offset=IP_P + 2], before)
+interpolate.bpoly	->y	undecided	xnew's shape, then c's from its third axis on	interpolate/piece_entry.mojo	ip_axis_shape(points.dims, p.c.dims, 2, q[unsafe_offset=IP_P + 2], before)
+interpolate.bpoly	nu	minimum	0	interpolate/piece_entry.mojo	Order of derivative cannot be negative
+interpolate.?poly_roots*	c	shape	[k,m]	interpolate/piece_entry.mojo	: c must be 2-dimensional, one curve a call: the curves of an array have
+interpolate.ppoly_roots	->roots	undecided	as many as there are places where the polynomial takes the value y	interpolate/piece_entry.mojo	def fn_ppoly_roots[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
+interpolate.*poly_integrate	->integral	undecided	c's shape from its third axis on	interpolate/piece_entry.mojo	var dst = ip_alloc(kept, fields, 0, ip_shape(List[Int](), p.c.dims, 2), p.c.pairs)
+interpolate.*poly_*derivative	->c	undecided	c's shape with the powers that the order leaves or adds	interpolate/piece_entry.mojo	var dst = ip_alloc(kept, fields, 0, ip_shape(shape, p.c.dims, 2), p.c.pairs)
+interpolate.ppoly_from_bernstein_basis	->c	shape_of	c	interpolate/piece_entry.mojo	var dst = kept.alloc(fields, 0, p.c.dims)
+interpolate.bpoly_from_power_basis	->c	shape_of	c	interpolate/piece_entry.mojo	var dst = kept.alloc(fields, 0, p.c.dims)
+interpolate.piece_coefficients	c	undecided	any axes: the powers at the one named axis and the pieces behind them	interpolate/piece_entry.mojo	Coefficients array must be at least 2-dimensional.
+interpolate.piece_coefficients	->c	undecided	c's axes, the powers and the pieces in front	interpolate/piece_entry.mojo	var dst = ip_alloc(kept, fields, 0, p.c.dims.copy(), p.c.pairs)
+interpolate.*poly_extend	c_new	undecided	c's shape but for the pieces	interpolate/piece_entry.mojo	ValueError: Shapes of c
+interpolate.*poly_extend	x_new	undecided	a breakpoint for each piece of c_new	interpolate/piece_entry.mojo	are incompatible
+interpolate.*poly_extend	->c	undecided	c's shape, with the pieces of c_new, and as many powers as the larger has	interpolate/piece_entry.mojo	var dst = kept.alloc(fields, 0, shape)
+interpolate.*poly_extend	->x	undecided	x's numbers and x_new's	interpolate/piece_entry.mojo	var x_dst = kept.alloc(fields, 1, ip_one(p.x.n + more))
+interpolate.bpoly_from_derivatives	xi	shape	[n]	interpolate/places.mojo	 must be 1-dimensional
+interpolate.bpoly_from_derivatives	yi	undecided	a list, for each breakpoint a row for the value and each derivative	interpolate/piece_entry.mojo	xi and yi need to have the same length
+interpolate.bpoly_from_derivatives	orders	undecided	one number, or one for each piece	interpolate/piece_entry.mojo	: orders holds one order, or one for each of the
+interpolate.bpoly_from_derivatives	->c	undecided	the powers that the derivatives call for, the pieces, and behind them the axes of a value	interpolate/piece_entry.mojo	var dst = kept.alloc(fields, 0, ip_shape(shape, ends[0].dims, 1))
+interpolate.bpoly_from_derivatives	->x	shape	[n]	interpolate/places.mojo	 must be 1-dimensional
+interpolate.approximate_taylor_polynomial	->coef	shape	[=degree + 1]	optimize/quad_fn_entry.mojo	fields.append(_array("coef", coef, List[Int](length=1, fill=degree + 1)))
+interpolate.piece_coefficients	x	shape	[breakpoints]	interpolate/places.mojo	 must be 1-dimensional
+interpolate.piece_coefficients	->x	shape	[breakpoints]	interpolate/places.mojo	 must be 1-dimensional
+interpolate.ppoly_from_spline	c	shape	[n,...]	interpolate/spline_entry.mojo	Coefficients must be at least 1-dimensional.
+interpolate.[pb]poly*	c	shape	[k,m,...]	interpolate/piece_entry.mojo	Coefficients array must be at least 2-dimensional.
+interpolate.[pb]poly*	x	shape	[m + 1]	interpolate/piece_entry.mojo	number of coefficients != len(x)-1
+interpolate.[pb]poly*	->x	shape	[m + 1]	interpolate/piece_entry.mojo	number of coefficients != len(x)-1
+# ---- interpolate, one polynomial, a power series, rational functions
+interpolate.barycentric_*	xi	shape	[n]	interpolate/places.mojo	 must be 1-dimensional
+interpolate.krogh_*	xi	shape	[n]	interpolate/places.mojo	 must be 1-dimensional
+interpolate.barycentric_*	yi	undecided	any axes; the one named axis as long as xi	interpolate/field_entry.mojo	x and y arrays must be equal in length along interpolation axis.
+interpolate.krogh_*	yi	undecided	any axes; the one named axis as long as xi	interpolate/field_entry.mojo	x and y arrays must be equal in length along interpolation axis.
+interpolate.barycentric_*	wi	shape	[*n]	interpolate/field_entry.mojo	: wi must hold one weight a node,
+interpolate.barycentric_weights	->wi	shape	[n]	interpolate/field_entry.mojo	var dst = kept.alloc(fields, 0, ip_one(n))
+interpolate.*_interpolate	->y	undecided	yi's shape with x's in the place of the axis	interpolate/field_entry.mojo	var dst = kept.alloc(fields, 0, shape)
+interpolate.*_derivatives	->y	undecided	an axis of the derivatives, the value among them, then yi's shape with x's in the place of the axis	interpolate/field_entry.mojo	: der takes a number of derivatives from 1 on, got
+interpolate.barycentric_add_xi	xi_new	shape	[m]	interpolate/places.mojo	 must be 1-dimensional
+interpolate.barycentric_add_xi	yi_new	undecided	yi's shape with as many along the axis as xi_new has	interpolate/field_entry.mojo	: yi_new must have the shape of yi with
+interpolate.barycentric_add_xi	->xi	shape	[n + m]	interpolate/field_entry.mojo	var weights_dst = kept.alloc(fields, 2, ip_one(n + more))
+interpolate.barycentric_add_xi	->yi	undecided	yi's shape with the nodes of both along the axis	interpolate/field_entry.mojo	var dst = kept.alloc(fields, 1, shape)
+interpolate.barycentric_add_xi	->wi	shape	[n + m]	interpolate/field_entry.mojo	var weights_dst = kept.alloc(fields, 2, ip_one(n + more))
+interpolate.barycentric_interpolate_backward	dy	undecided	the shape of barycentric_interpolate's answer	interpolate/field_entry.mojo	: dy must have yi's axes with x's in the place of axis
+interpolate.barycentric_interpolate_backward	->dyi	undecided	dy's shape with the nodes in the place of x's axes	interpolate/field_entry.mojo	var dst = kept.alloc(fields, 0, shape)
+interpolate.lagrange	x	shape	[n]	interpolate/field_entry.mojo	: x and w must be 1-dimensional and of one length
+interpolate.lagrange	w	shape	[n]	interpolate/field_entry.mojo	: x and w must be 1-dimensional and of one length
+interpolate.lagrange	->coef	shape	[n]	interpolate/field_entry.mojo	var dst = kept.alloc(fields, 0, ip_one(n))
+interpolate.pade	an	shape	[terms]	interpolate/field_entry.mojo	: an must be 1-dimensional
+interpolate.pade	->p	undecided	n + 1 numbers; without n as many as the series leaves beside m	interpolate/field_entry.mojo	kept.alloc(fields, 0, ip_one(n + 1))
+interpolate.pade	->q	shape	[=m + 1]	interpolate/field_entry.mojo	kept.alloc(fields, 1, ip_one(m + 1))
+interpolate.pade	m	minimum	0	interpolate/field_entry.mojo	: m must be from 0 to 512, got
+interpolate.pade	m	maximum	512	interpolate/field_entry.mojo	: m must be from 0 to 512, got
+interpolate.floater_hormann_*	points	shape	[n]	interpolate/rational_entry.mojo	: points must be 1-dimensional
+interpolate.floater_hormann_*	wi	shape	[*n]	interpolate/rational_entry.mojo	: points must be 1-dimensional
+interpolate.floater_hormann_weights	->wi	shape	[n]	interpolate/rational_entry.mojo	kept.alloc(fields, 0, ip_one(n))
+interpolate.floater_hormann_interpolate	values	undecided	any axes; the one named axis as long as points	interpolate/admit.mojo	: the values must have at least one dimension
+interpolate.aaa_*	x	shape	[m]	interpolate/aaa_data.mojo	`x` must be 1-D.
+interpolate.aaa_*	y	shape	[m]	interpolate/aaa_data.mojo	`y` must be 1-D.
+interpolate.aaa_*	support_points	shape	[*s]	interpolate/aaa_entry.mojo	raise Error(_no_support(where))
+interpolate.aaa_*	support_values	shape	[*s]	interpolate/aaa_entry.mojo	raise Error(_no_support(where))
+interpolate.aaa_*	weights	shape	[*s]	interpolate/aaa_entry.mojo	raise Error(_no_support(where))
+interpolate.aaa_evaluate	->r	shape_of	z	interpolate/aaa_entry.mojo	fields.alloc(which, shape)
+interpolate.aaa_*	->support_points	shape	[terms]	interpolate/aaa_entry.mojo	fields.alloc(which, shape)
+interpolate.aaa_*	->support_values	shape	[terms]	interpolate/aaa_entry.mojo	fields.alloc(which, shape)
+interpolate.aaa_*	->weights	shape	[terms]	interpolate/aaa_entry.mojo	fields.alloc(which, shape)
+interpolate.aaa_fit	->errors	shape	[rounds]	interpolate/aaa_entry.mojo	fields.alloc(which, shape)
+interpolate.aaa_*	->poles	undecided	as many as the function has poles, one less than its support points at most	interpolate/aaa_entry.mojo	fields.alloc(which, shape)
+interpolate.aaa_*	->residues	undecided	one for each pole	interpolate/aaa_entry.mojo	fields.alloc(which, shape)
+interpolate.aaa_*	->roots	undecided	as many as the function has zeros, one less than its support points at most	interpolate/aaa_entry.mojo	fields.alloc(which, shape)
+interpolate.aaa_fit	max_terms	minimum	1	interpolate/aaa_entry.mojo	`max_terms` must be an integer value greater than or equal to one.
+# ---- interpolate, curves (src/interpolate/curve_entry.mojo)
+interpolate.make_splrep	x	shape	[m]	interpolate/curve_entry.mojo	Expect `x` to be an ordered 1D sequence.
+interpolate.make_splrep	y	shape	[m]	interpolate/curve_entry.mojo	: y must be 1-dimensional
+interpolate.make_splrep	w	shape	[*m]	interpolate/curve_entry.mojo	Weights is incompatible: w has
+interpolate.make_splrep	s	minimum	0	interpolate/curve_entry.mojo	`s` must be non-negative. Got s =
+interpolate.make_splrep	->c	undecided	one number for each B-spline of the knots found	interpolate/curve_entry.mojo	kept.alloc(fields, 1, shape)
+interpolate.generate_knots	x	shape	[m]	interpolate/curve_entry.mojo	Expect `x` to be an ordered 1D sequence.
+interpolate.generate_knots	y	shape	[m] or [m,D]	interpolate/curve_entry.mojo	 not supported (must be 1 or 2.)
+interpolate.generate_knots	w	shape	[*m]	interpolate/curve_entry.mojo	Weights is incompatible: w has
+interpolate.generate_knots	->knots	undecided	a list, the knots of each round	interpolate/curve_entry.mojo	s == 0 is interpolation only
+interpolate.*splprep	x	undecided	(D, m), a row a coordinate, or a list of D arrays of m	interpolate/curve_entry.mojo	: x holds one 1-dimensional array a coordinate, all of one length
+interpolate.*splprep	w	undecided	one number for each of the m points	interpolate/curve_entry.mojo	Weights is incompatible: w has
+interpolate.*splprep	u	undecided	one number for each of the m points	interpolate/curve_entry.mojo	Data is incompatible: u has
+interpolate.*splprep	->c	undecided	(D, n): a row for each coordinate, a column for each B-spline of the knots found	interpolate/curve_entry.mojo	kept.alloc(fields, 1, shape)
+interpolate.*splprep	->u	undecided	one number for each of the m points	interpolate/curve_entry.mojo	Data is incompatible: u has
+interpolate.*splprep	s	minimum	0	interpolate/curve_entry.mojo	`s` must be non-negative. Got s =
+# ---- interpolate, scattered points and grids (src/interpolate/field_entry.mojo, triangle_entry.mojo, alias_entry.mojo)
+interpolate.interpn	points	undecided	a list, the places along each axis of the grid	interpolate/field_entry.mojo	: points is required, one array an axis
+interpolate.interpn	values	undecided	an axis for each of points, as long as it, and any behind them	interpolate/field_entry.mojo	ValueError: There are
+interpolate.interpn	xi	undecided	(..., d), or a list of d arrays of coordinates that broadcast	interpolate/field_entry.mojo	The requested sample points xi have dimension
+interpolate.interpn	->y	undecided	xi's shape without its last axis, then values' axes behind the grid's	interpolate/field_entry.mojo	var dst = ip_alloc(kept, fields, 0, ip_shape(asked.shape, values.dims, d), values.pairs)
+interpolate.griddata	points	shape	[n] or [n,D]	interpolate/field_entry.mojo	: points must be (n, D), or 1-dimensional
+interpolate.griddata	values	shape	[n,...]	interpolate/field_entry.mojo	different number of values and points
+interpolate.griddata	xi	undecided	(..., D), or a list of D arrays of coordinates that broadcast	interpolate/admit.mojo	"""How many points of d coordinates (..., d) holds, `shape` its extents before the last; a 1-D array is one point of d
+interpolate.griddata	->y	undecided	xi's shape without its last axis, then values' from its second axis on	interpolate/field_entry.mojo	var dst = kept.alloc(fields, 0, ip_shape(asked.shape, values.dims, 1))
+interpolate.nearest_nd_interpolator	x	shape	[n] or [n,D]	interpolate/field_entry.mojo	: points must be (n, D), or 1-dimensional
+interpolate.nearest_nd_interpolator	y	shape	[n,...]	interpolate/field_entry.mojo	different number of values and points
+interpolate.nearest_nd_interpolator	xi	undecided	(..., D), or a list of D arrays of coordinates that broadcast	interpolate/admit.mojo	"""How many points of d coordinates (..., d) holds, `shape` its extents before the last; a 1-D array is one point of d
+interpolate.nearest_nd_interpolator	->y	undecided	xi's shape without its last axis, then y's from its second axis on	interpolate/field_entry.mojo	var dst = kept.alloc(fields, 0, ip_shape(asked.shape, values.dims, 1))
+interpolate.nearest_nd_interpolator	p	minimum	1	interpolate/field_entry.mojo	Only p-norms with 1<=p<=infinity permitted
+interpolate.nearest_nd_interpolator	eps	minimum	0	interpolate/field_entry.mojo	: eps must not be negative
+interpolate.nearest_nd_interpolator	distance_upper_bound	minimum	0	interpolate/field_entry.mojo	: distance_upper_bound must not be negative
+interpolate.rbf_interpolator*	y	shape	[n,D]	interpolate/field_entry.mojo	`y` must be a 2-dimensional array.
+interpolate.rbf_interpolator	d	shape	[n,...]	interpolate/field_entry.mojo	Expected the first axis of `d` to have length
+interpolate.rbf_interpolator*	x	shape	[m,D]	interpolate/field_entry.mojo	Expected the second axis of `x` to have length
+interpolate.rbf_interpolator*	smoothing_points	shape	[*n]	interpolate/field_entry.mojo	Expected `smoothing` to be a scalar or have shape (
+interpolate.rbf_interpolator	->f	undecided	(m, d's axes from the second on), and with gradient an axis of the D coordinates behind	interpolate/field_entry.mojo	var dst = kept.alloc(fields, 0, extents)
+interpolate.rbf_interpolator_backward	dy	shape	[m,...]	interpolate/field_entry.mojo	: the first axis of `dy` must have a number a point of x,
+interpolate.rbf_interpolator_backward	->dd	undecided	(n, dy's axes from the second on)	interpolate/field_entry.mojo	var dst = kept.alloc(fields, 0, extents)
+interpolate.rbf_interpolator*	degree	minimum	-1	interpolate/field_entry.mojo	`degree` must be at least -1.
+interpolate.rbf_interpolator*	degree	maximum	16	interpolate/field_entry.mojo	: degree must be at most 16, got
+interpolate.rbf_interpolator*	neighbors	minimum	1	interpolate/field_entry.mojo	: neighbors must be at least 1, got
+interpolate.rbf	args	undecided	a list: the nodes' coordinates, one array each, of one length, then their values	interpolate/alias_entry.mojo	args are the coordinates of the nodes, then their values: at least
+interpolate.rbf	xi	undecided	a list: the coordinates asked for, one array each, of one shape	interpolate/alias_entry.mojo	Array lengths must be equal
+interpolate.rbf	->f	undecided	the shape of one of xi's arrays; with mode='N-D' an axis of the values' columns behind	interpolate/alias_entry.mojo	_ = fields.alloc(0, shape)
+interpolate.clough_tocher_2d_*	points	shape	[n,2]	interpolate/triangle_entry.mojo	this mode of interpolation available only for 2-D data
+interpolate.clough_tocher_2d_*	values	shape	[n,...]	interpolate/triangle_entry.mojo	different number of values and points
+interpolate.clough_tocher_2d_*	gradients	undecided	values' shape and a last axis of 2	interpolate/triangle_entry.mojo	: gradients must have the shape of values and a last axis of 2
+interpolate.clough_tocher_2d_fit	->gradients	undecided	values' shape and a last axis of 2	interpolate/triangle_entry.mojo	var dst = kept.alloc(fields, 2, shape)
+interpolate.linear_nd_*	points	shape	[n,D]	interpolate/triangle_entry.mojo	input data must be at least 2-D
+interpolate.linear_nd_*	values	shape	[n,...]	interpolate/triangle_entry.mojo	different number of values and points
+interpolate.*_nd_*	xi	undecided	(..., D), or a list of D arrays of coordinates that broadcast	interpolate/admit.mojo	"""How many points of d coordinates (..., d) holds, `shape` its extents before the last; a 1-D array is one point of d
+interpolate.clough_tocher_2d_*	xi	undecided	(..., 2), or a list of the two arrays of coordinates that broadcast	interpolate/admit.mojo	"""How many points of d coordinates (..., d) holds, `shape` its extents before the last; a 1-D array is one point of d
+interpolate.*_interpolator	simplices	undecided	the triangulation that the fit answered, [triangles,3]	interpolate/triangle_entry.mojo	: simplices and neighbors must both have the shape (m, 3)
+interpolate.*_interpolator	neighbors	undecided	the triangulation that the fit answered, [triangles,3]	interpolate/triangle_entry.mojo	: simplices and neighbors must both have the shape (m, 3)
+interpolate.linear_nd_weights	simplices	undecided	the triangulation that the fit answered, [triangles,3]	interpolate/triangle_entry.mojo	: simplices and neighbors must both have the shape (m, 3)
+interpolate.linear_nd_weights	neighbors	undecided	the triangulation that the fit answered, [triangles,3]	interpolate/triangle_entry.mojo	: simplices and neighbors must both have the shape (m, 3)
+interpolate.*_fit	->simplices	undecided	a row of 3 for each triangle; of points in more than two dimensions none, (0, D + 1)	interpolate/triangle_entry.mojo	return kept.alloc(fields, which, shape)
+interpolate.*_fit	->neighbors	undecided	a row of 3 for each triangle; of points in more than two dimensions none, (0, D + 1)	interpolate/triangle_entry.mojo	return kept.alloc(fields, which, shape)
+interpolate.*_interpolator	->y	undecided	xi's shape without its last axis, then values' from its second axis on, and with gradient an axis of the coordinates	interpolate/triangle_entry.mojo	dst = held.alloc(fields, 0, extents)
+interpolate.linear_nd_weights	->corners	undecided	xi's shape without its last axis, and an axis of the D + 1 corners	interpolate/triangle_entry.mojo	var rows = held.alloc(fields, 0, shape)
+interpolate.linear_nd_weights	->weights	undecided	corners' shape	interpolate/triangle_entry.mojo	var weights = held.alloc(fields, 1, shape)
+interpolate.linear_nd_weights	->slopes	undecided	corners' shape, and behind it an axis of the D coordinates	interpolate/triangle_entry.mojo	var slopes = held.alloc(fields, 2, shape)
+# ---- interpolate, several axes (src/interpolate/tensor_entry.mojo)
+interpolate.ndbspline*	t	undecided	a list, the knots of each axis, or one array with a row for each	interpolate/tensor_entry.mojo	 must be one-dimensional.
+interpolate.ndbspline*	c	undecided	an axis for each of t, as long as it has B-splines, and any behind them	interpolate/tensor_entry.mojo	Coefficients must be at least
+interpolate.ndbspline*	k	undecided	one degree, or one for each axis	interpolate/tensor_entry.mojo	ValueError: len(t) =
+interpolate.nd*	nu	undecided	one order for each axis	interpolate/tensor_entry.mojo	derivatives must be positive, got nu =
+interpolate.nd*	xi	undecided	(..., D), or a list of D arrays of coordinates that broadcast	interpolate/tensor_entry.mojo	ValueError: Shapes: xi has
+interpolate.nd*	xnew	undecided	(..., D), or a list of D arrays of coordinates that broadcast	interpolate/tensor_entry.mojo	ValueError: Shapes: xi has
+interpolate.ndbspline_design_matrix	xvals	shape	[m,D]	interpolate/tensor_entry.mojo	Data and knots are inconsistent: len(t) =
+interpolate.ndbspline_design_matrix	->indptr	shape	[m + 1]	interpolate/tensor_entry.mojo	var starts = kept.alloc(fields, 2, ip_one(count + 1))
+interpolate.ndbspline_design_matrix	->data	undecided	for each point the product over the axes of k + 1	interpolate/tensor_entry.mojo	var data = kept.alloc(fields, 0, ip_one(entries))
+interpolate.ndbspline_design_matrix	->indices	undecided	for each point the product over the axes of k + 1	interpolate/tensor_entry.mojo	var indices = kept.alloc(fields, 1, ip_one(entries))
+interpolate.ndbspline*	->t	undecided	a row for each axis, the shorter ones filled up	interpolate/tensor_entry.mojo	 must be in a non-decreasing order.
+interpolate.ndbspline*	->k	shape	[axes]	interpolate/tensor_entry.mojo	fields.alloc(which, ip_one(len(values)))
+interpolate.ndbspline*	->c	undecided	an axis for each axis of the spline, as long as it has B-splines, then c's further axes	interpolate/tensor_entry.mojo	var dst = kept.alloc(fields, which, array.dims)
+interpolate.ndbspline	->y	undecided	the points' shape, then c's axes behind the spline's	interpolate/tensor_entry.mojo	var dst = kept.alloc(fields, 0, ip_shape(asked.shape, s.c.dims, d))
+interpolate.ndppoly*	c	undecided	an axis of powers for each of x, then one of pieces for each, and any behind them	interpolate/tensor_entry.mojo	c must have at least 2*len(x) dimensions
+interpolate.ndppoly*	x	undecided	a list, the breakpoints of each axis, or one array with a row for each	interpolate/tensor_entry.mojo	x arrays must all contain at least 2 points
+interpolate.ndppoly_integrate	ranges	undecided	a row for each axis: its lower and its upper end	interpolate/tensor_entry.mojo	Range not a sequence of correct length
+interpolate.ndppoly_integrate	->integral	undecided	c's axes behind the powers and the pieces	interpolate/tensor_entry.mojo	Range not a sequence of correct length
+interpolate.ndppoly*	->c	undecided	c's shape with the powers that the order leaves or adds, or without the axis integrated	interpolate/tensor_entry.mojo	var dst = kept.alloc(fields, which, array.dims)
+interpolate.ndppoly*	->x	undecided	a row for each axis, the shorter ones filled up	interpolate/tensor_entry.mojo	x and c do not agree on the number of intervals
+interpolate.ndppoly	->y	undecided	the points' shape, then c's axes behind the powers and the pieces	interpolate/tensor_entry.mojo	var dst = kept.alloc(fields, 0, ip_shape(asked.shape, p.c.dims, 2 * d))
+# ---- interpolate, surfaces (src/interpolate/surface_entry.mojo): knots tx and ty, the coefficients one behind the other
+interpolate.bisplrep	x	shape	[*m]	interpolate/surface_entry.mojo	len(x)==len(y)==len(z) must hold.
+interpolate.bisplrep	y	shape	[*m]	interpolate/surface_entry.mojo	len(x)==len(y)==len(z) must hold.
+interpolate.bisplrep	z	shape	[*m]	interpolate/surface_entry.mojo	len(x)==len(y)==len(z) must hold.
+interpolate.bisplrep	w	undecided	one number for each point	interpolate/surface_entry.mojo	w should be positive
+interpolate.bisplev	x	shape	[] or [mx]	interpolate/surface_entry.mojo	First two entries should be rank-1 arrays.
+interpolate.bisplev	y	shape	[] or [my]	interpolate/surface_entry.mojo	First two entries should be rank-1 arrays.
+interpolate.bisplev	->z	undecided	a row for each of x and a column for each of y, an axis of one left out	interpolate/surface_entry.mojo	var dst = kept.alloc(fields, 0, shape)
+interpolate.rect_bivariate_spline_fit	x	shape	[mx]	interpolate/places.mojo	 must be 1-dimensional
+interpolate.rect_bivariate_spline_fit	y	shape	[my]	interpolate/places.mojo	 must be 1-dimensional
+interpolate.rect_bivariate_spline_fit	z	shape	[mx,my]	interpolate/surface_entry.mojo	x dimension of z must have same number of elements as x
+interpolate.rect_bivariate_spline_fit	maxit	minimum	1	interpolate/surface_entry.mojo	: maxit must be at least 1
+interpolate.*bivariate_spline_fit	bbox	shape	[4]	interpolate/surface_entry.mojo	bbox shape should be (4,)
+interpolate.rect_sphere_bivariate_spline_fit	u	shape	[mu]	interpolate/places.mojo	 must be 1-dimensional
+interpolate.rect_sphere_bivariate_spline_fit	v	shape	[mv]	interpolate/places.mojo	 must be 1-dimensional
+interpolate.rect_sphere_bivariate_spline_fit	r	shape	[mu,mv]	interpolate/surface_entry.mojo	u dimension of r must have same number of elements as u
+interpolate.rect_sphere_bivariate_spline_fit	pole_continuity	undecided	one value, or one for each pole	interpolate/surface_entry.mojo	 takes one value, or one for each pole
+interpolate.rect_sphere_bivariate_spline_fit	pole_values	undecided	one value, or one for each pole	interpolate/surface_entry.mojo	 takes one value, or one for each pole
+interpolate.rect_sphere_bivariate_spline_fit	pole_exact	undecided	one value, or one for each pole	interpolate/surface_entry.mojo	 takes one value, or one for each pole
+interpolate.rect_sphere_bivariate_spline_fit	pole_flat	undecided	one value, or one for each pole	interpolate/surface_entry.mojo	 takes one value, or one for each pole
+interpolate.rect_sphere_bivariate_spline_fit	->theta	shape	[mu]	interpolate/surface_entry.mojo	u dimension of r must have same number of elements as u
+interpolate.rect_sphere_bivariate_spline_fit	->phi	shape	[mv]	interpolate/surface_entry.mojo	v dimension of r must have same number of elements as v
+interpolate.rect_*_spline_fit	->w	shape	[0]	interpolate/surface_entry.mojo	kept.alloc(fields, e, ip_one(count))
+interpolate.*bivariate_spline_fit	x	shape	[*m]	interpolate/surface_entry.mojo	x, y, and z should have a same length
+interpolate.*bivariate_spline_fit	y	shape	[*m]	interpolate/surface_entry.mojo	x, y, and z should have a same length
+interpolate.*bivariate_spline_fit	z	shape	[*m]	interpolate/surface_entry.mojo	x, y, and z should have a same length
+interpolate.*bivariate_spline_fit	theta	shape	[*m]	interpolate/surface_entry.mojo	: theta, phi and r should have a same length
+interpolate.*bivariate_spline_fit	phi	shape	[*m]	interpolate/surface_entry.mojo	: theta, phi and r should have a same length
+interpolate.*bivariate_spline_fit	r	shape	[*m]	interpolate/surface_entry.mojo	: theta, phi and r should have a same length
+interpolate.*bivariate_spline_fit	w	undecided	one number for each point	interpolate/surface_entry.mojo	w should be positive
+interpolate.*bivariate_spline_fit	s	minimum	0	interpolate/surface_entry.mojo	s should be s >= 0.0
+interpolate.*bivariate_spline_fit	tx	shape	[interior_x]	interpolate/places.mojo	 must be 1-dimensional
+interpolate.*bivariate_spline_fit	ty	shape	[interior_y]	interpolate/places.mojo	 must be 1-dimensional
+interpolate.lsq_sphere_bivariate_spline_fit	tt	shape	[interior_t]	interpolate/surface_entry.mojo	: tt and tp must be strictly increasing, and tp hold one knot at least
+interpolate.lsq_sphere_bivariate_spline_fit	tp	shape	[interior_p]	interpolate/surface_entry.mojo	: tt and tp must be strictly increasing, and tp hold one knot at least
+interpolate.*bivariate_spline_evaluate	->z	undecided	with grid a row for each of the first places and a column for each of the second, else the shape the two broadcast to	interpolate/surface_entry.mojo	"""The points x and y ask for: every pair of a grid's, or pairs that broadcast."""
+interpolate.bivariate_spline_evaluate	xi	undecided	any shape; without grid it broadcasts with yi	interpolate/surface_entry.mojo	"""The points x and y ask for: every pair of a grid's, or pairs that broadcast."""
+interpolate.bivariate_spline_evaluate	yi	undecided	any shape; without grid it broadcasts with xi	interpolate/surface_entry.mojo	"""The points x and y ask for: every pair of a grid's, or pairs that broadcast."""
+interpolate.sphere_bivariate_spline_evaluate	thetai	undecided	any shape; without grid it broadcasts with phii	interpolate/surface_entry.mojo	"""The points x and y ask for: every pair of a grid's, or pairs that broadcast."""
+interpolate.sphere_bivariate_spline_evaluate	phii	undecided	any shape; without grid it broadcasts with thetai	interpolate/surface_entry.mojo	"""The points x and y ask for: every pair of a grid's, or pairs that broadcast."""
+interpolate.bivariate_spline_integral	->integral	shape	[]	interpolate/surface_entry.mojo	run.take(out_at + nx, 1, kept.alloc(fields, 0, List[Int]()), kept.there)
+interpolate.*bivariate_spline_residual	x	shape	[*m]	interpolate/surface_entry.mojo	x, y, z, and w should have a same length
+interpolate.*bivariate_spline_residual	y	shape	[*m]	interpolate/surface_entry.mojo	x, y, z, and w should have a same length
+interpolate.*bivariate_spline_residual	z	shape	[*m]	interpolate/surface_entry.mojo	x, y, z, and w should have a same length
+interpolate.*bivariate_spline_residual	theta	shape	[*m]	interpolate/surface_entry.mojo	x, y, z, and w should have a same length
+interpolate.*bivariate_spline_residual	phi	shape	[*m]	interpolate/surface_entry.mojo	x, y, z, and w should have a same length
+interpolate.*bivariate_spline_residual	r	shape	[*m]	interpolate/surface_entry.mojo	x, y, z, and w should have a same length
+interpolate.*bivariate_spline_residual	w	shape	[*m]	interpolate/surface_entry.mojo	x, y, z, and w should have a same length
+interpolate.bivariate_spline_coeffs	->coeffs	shape	[coefficients]	interpolate/surface_entry.mojo	kept.alloc(fields, 0, ip_one(count))
+interpolate.bi*	c	shape	[*coefficients]	interpolate/surface_entry.mojo	: the knots call for
+interpolate.sphere_*	c	shape	[*coefficients]	interpolate/surface_entry.mojo	: the knots call for
+interpolate.bi*	->c	shape	[coefficients]	interpolate/surface_entry.mojo	kept.alloc(fields, 2, ip_one(mx * my))
+interpolate.*bivariate_spline_fit	->c	shape	[coefficients]	interpolate/surface_entry.mojo	kept.alloc(fields, 2, ip_one(mx * my))
+interpolate.*	->tx	shape	[knots_x]	interpolate/surface_entry.mojo	kept.alloc(fields, 0, ip_one(mx + kx + 1))
+interpolate.*	->ty	shape	[knots_y]	interpolate/surface_entry.mojo	kept.alloc(fields, 1, ip_one(my + ky + 1))
+interpolate.*	tx	shape	[knots_first]	interpolate/surface_entry.mojo	 must be 1-dimensional
+interpolate.*	ty	shape	[knots_second]	interpolate/surface_entry.mojo	 must be 1-dimensional
+interpolate.*	->kx	shape	[]	interpolate/spline_entry.mojo	fields.alloc(which, List[Int]())
+interpolate.*	->ky	shape	[]	interpolate/spline_entry.mojo	fields.alloc(which, List[Int]())
+# ---- interpolate, what the functions above have in common
+interpolate.floater_hormann_interpolate	->y	undecided	values' shape with x's in the place of the axis	interpolate/admit.mojo	def ip_replaced(dims: List[Int], axis: Int, points: List[Int]) -> List[Int]:
+interpolate.*	x	undecided	any shape: the places to evaluate at	interpolate/admit.mojo	def ip_shape(first: List[Int], dims: List[Int], skipped: Int) -> List[Int]:
+interpolate.*	xnew	undecided	any shape: the places to evaluate at	interpolate/admit.mojo	def ip_shape(first: List[Int], dims: List[Int], skipped: Int) -> List[Int]:
+interpolate.*	t	shape	[knots]	interpolate/places.mojo	 must be 1-dimensional
+interpolate.*	c	shape	[n,...]	interpolate/spline_entry.mojo	Coefficients must be at least 1-dimensional.
+interpolate.*	->t	shape	[knots_found]	interpolate/spline_entry.mojo	kept.alloc(fields, 0, ip_one(total))
+interpolate.*	->k	shape	[]	interpolate/spline_entry.mojo	fields.alloc(which, List[Int]())
+interpolate.*	->residual	shape	[]	interpolate/spline_entry.mojo	kept.alloc(fields, which, List[Int]())
+interpolate.*	->fp	shape	[]	interpolate/spline_entry.mojo	kept.alloc(fields, which, List[Int]())
 # ---- mcrisk: an option's numbers are one number or arrays of one shape, which do not broadcast
 mcrisk.black_scholes*	->price	rule	one_or_alike	mcrisk/mcrisk_run.mojo	, which does not match
 mcrisk.delta	->delta	rule	one_or_alike	mcrisk/mcrisk_run.mojo	, which does not match
