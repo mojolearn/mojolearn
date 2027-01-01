@@ -13,7 +13,7 @@ THE OPERATIONS (the form is int TP_FORM, the distance int TP_KIND):
   predict_proba), 20 stump, 21 mass, 22 motifs, 23 discords, 24 unfitted (what an object holds before its fit)
 Answers are float32 and int32; sums are binary64, or for the convolution kernels float32 with one rounding a term. An answer of a call
 that was lent an array on the device stays there. CARE: once per call. No state: a second binary compiling this file holds nothing."""
-from core.fn_entry_kit import FN_F32, FnF64Ptr, FnIntPtr, FnResult
+from core.fn_entry_kit import FN_F32, FN_I32, FnF64Ptr, FnIntPtr, FnResult
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from tsml.kernel_calls import (
@@ -35,10 +35,22 @@ comptime TSML_FLOATS = 8
 
 
 def _unfitted() raises -> Int:
-    """What an object of this module holds before its fit: one empty array."""
-    var names: List[String] = [String("unfitted_")]
-    var fields = FnResult(names^, List[Int](length=1, fill=FN_F32))
-    _ = fields.alloc(0, [0])
+    """What an object of this module holds before its fit: every array a fit answers, empty."""
+    var reals: List[String] = [
+        String("cluster_centers_"), String("inertia_"), String("X_fit_"), String("biases_"), String("weights_"), String("biases_diff_"),
+        String("shapelets_"), String("coef_"), String("intercept_"), String("loss_"),
+    ]
+    var wholes: List[String] = [
+        String("labels_"), String("n_iter_"), String("y_fit_"), String("classes_"), String("parameters_"), String("channels_"),
+        String("parameters_diff_"),
+    ]
+    var fields = FnResult(List[String](), List[Int]())
+    for k in range(len(reals)):  # small-loop(the objects' arrays)
+        var which = fields.named(reals[k].copy(), FN_F32)
+        _ = fields.alloc(which, [0])
+    for k in range(len(wholes)):  # small-loop(the objects' arrays)
+        var which = fields.named(wholes[k].copy(), FN_I32)
+        _ = fields.alloc(which, [0])
     return fields.mint()
 
 
@@ -69,9 +81,9 @@ def _who(operation: Int, form: Int, kind: Int) -> StaticString:
     if operation == 9 or operation == 10:
         return "tsml.KNeighborsTimeSeriesClassifier"
     if operation == 11:
-        return "tsml.time_series_scale_mean_variance" if form == 0 else "tsml.time_series_scale_min_max"
+        return "tsml.time_series_scaler_mean_variance" if form == 0 else "tsml.time_series_scaler_min_max"
     if operation == 12:
-        return "tsml.time_series_resample"
+        return "tsml.time_series_resampler"
     if operation == 13 or operation == 14:
         return "tsml.Rocket"
     if operation == 15 or operation == 16:

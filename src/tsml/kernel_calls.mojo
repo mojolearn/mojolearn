@@ -587,6 +587,9 @@ def scale(q: Request) raises -> Int:
     var second = q.real(TF_SECOND)
     var numbers = x.count * x.each()
     if q.whole(TP_FORM) == 1:
+        var pair = fn_lent[DType.float64](q.a[unsafe_offset=TA_GRAD], 2)  # (value_range, two numbers of the host's)
+        first = pair[0]
+        second = pair[1]
         if not (second > first):
             raise q.refused("value_range is a pair (least, greatest), the second above the first")
         r.step[TK_SC_STATS, 1](count, 2 * numbers, x.at, x.times, x.d, x.lengths, own)
