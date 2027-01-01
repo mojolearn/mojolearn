@@ -35841,6 +35841,32 @@ stats_zipfian$frozen <- function(...) {
 .ml_object_beside <- list("cde.CubicSpline" = list(arrays = c("grid_points" = "grid_points"), values = list("interpolation" = "cubic")), "cde.LinearInterpolation" = list(arrays = c("grid_points" = "grid_points"), values = list("interpolation" = "linear")), "pce.Polynomial" = list(arrays = c("coef" = "coef"), values = list()))
 .ml_object_ready <- list(c("odr", "unilinear"), c("odr", "quadratic"), c("odr", "exponential"), c("odr", "multilinear"))
 
+.ml_object_bases <- list("sparse.csr_array" = c("sparray"), "sparse.csc_array" = c("sparray"), "sparse.coo_array" = c("sparray"), "sparse.bsr_array" = c("sparray"), "sparse.dia_array" = c("sparray"), "sparse.dok_array" = c("sparray"), "sparse.lil_array" = c("sparray"), "sparse.csr_matrix" = c("spmatrix"), "sparse.csc_matrix" = c("spmatrix"), "sparse.coo_matrix" = c("spmatrix"), "sparse.bsr_matrix" = c("spmatrix"), "sparse.dia_matrix" = c("spmatrix"), "sparse.dok_matrix" = c("spmatrix"), "sparse.lil_matrix" = c("spmatrix"))
+
+# Whether a value is one of the objects csr_matrix, csc_matrix, coo_matrix, bsr_matrix, dia_matrix, dok_matrix, lil_matrix
+sparse$isspmatrix <- function(x) .ml_object_is(x, c("sparse.csr_matrix", "sparse.csc_matrix", "sparse.coo_matrix", "sparse.bsr_matrix", "sparse.dia_matrix", "sparse.dok_matrix", "sparse.lil_matrix"))
+
+# Whether a value is one of the objects csr_matrix
+sparse$isspmatrix_csr <- function(x) .ml_object_is(x, c("sparse.csr_matrix"))
+
+# Whether a value is one of the objects csc_matrix
+sparse$isspmatrix_csc <- function(x) .ml_object_is(x, c("sparse.csc_matrix"))
+
+# Whether a value is one of the objects coo_matrix
+sparse$isspmatrix_coo <- function(x) .ml_object_is(x, c("sparse.coo_matrix"))
+
+# Whether a value is one of the objects bsr_matrix
+sparse$isspmatrix_bsr <- function(x) .ml_object_is(x, c("sparse.bsr_matrix"))
+
+# Whether a value is one of the objects dia_matrix
+sparse$isspmatrix_dia <- function(x) .ml_object_is(x, c("sparse.dia_matrix"))
+
+# Whether a value is one of the objects dok_matrix
+sparse$isspmatrix_dok <- function(x) .ml_object_is(x, c("sparse.dok_matrix"))
+
+# Whether a value is one of the objects lil_matrix
+sparse$isspmatrix_lil <- function(x) .ml_object_is(x, c("sparse.lil_matrix"))
+
 # A Gaussian process of a costly function, BoTorch's SingleTaskGP(train_X, train_Y, train_Yvar), fitted when it is made (BoTorch's fit_gpytorch_mll is part of it). A train_Y of several columns is a process a column. posterior(X) answers its mean and variance, hyperparameters() what was fitted. Example: SingleTaskGP(X, Y).posterior(X_new). Methods: posterior(X, observation_noise, return_covariance), hyperparameters().
 bayesopt$SingleTaskGP <- function(train_X, train_Y, train_Yvar = NULL, likelihood = NULL, covar_module = NULL, mean_module = NULL, outcome_transform = "standardize", input_transform = "normalize", ..., bounds = NULL, prior = TRUE, lengthscale = NULL, outputscale = NULL, noise = NULL, maxiter = 200, device = NULL) .ml_object_new("bayesopt.SingleTaskGP", list(train_X = train_X, train_Y = train_Y, train_Yvar = train_Yvar, likelihood = likelihood, covar_module = covar_module, mean_module = mean_module, outcome_transform = outcome_transform, input_transform = input_transform, bounds = bounds, prior = prior, lengthscale = lengthscale, outputscale = outputscale, noise = noise, maxiter = maxiter, device = device)[c(!missing(train_X), !missing(train_Y), !missing(train_Yvar), !missing(likelihood), !missing(covar_module), !missing(mean_module), !missing(outcome_transform), !missing(input_transform), !missing(bounds), !missing(prior), !missing(lengthscale), !missing(outputscale), !missing(noise), !missing(maxiter), !missing(device))], ...)
 

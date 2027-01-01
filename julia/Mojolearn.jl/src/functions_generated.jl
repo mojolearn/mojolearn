@@ -38886,6 +38886,76 @@ Returns a `Mojolearn.FittedObject`: `.toarray()`; `.todense()`; `.tocsr(copy)`; 
 """
 lil_matrix(arg1; shape = Mojolearn._UNSET, dtype = Mojolearn._UNSET, copy = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("sparse.lil_matrix", (arg1 = arg1, shape = shape, dtype = dtype, copy = copy, device = device))
 
+"""
+    x in sparray
+
+The base class of the objects csr_array, csc_array, coo_array, bsr_array, dia_array, dok_array, lil_array.
+"""
+const sparray = Mojolearn._ObjectFamily(String["sparse.csr_array", "sparse.csc_array", "sparse.coo_array", "sparse.bsr_array", "sparse.dia_array", "sparse.dok_array", "sparse.lil_array"])
+
+"""
+    x in spmatrix
+
+The base class of the objects csr_matrix, csc_matrix, coo_matrix, bsr_matrix, dia_matrix, dok_matrix, lil_matrix.
+"""
+const spmatrix = Mojolearn._ObjectFamily(String["sparse.csr_matrix", "sparse.csc_matrix", "sparse.coo_matrix", "sparse.bsr_matrix", "sparse.dia_matrix", "sparse.dok_matrix", "sparse.lil_matrix"])
+
+"""
+    isspmatrix(x)
+
+Whether a value is one of the objects csr_matrix, csc_matrix, coo_matrix, bsr_matrix, dia_matrix, dok_matrix, lil_matrix.
+"""
+isspmatrix(x) = x in Mojolearn._ObjectFamily(String["sparse.csr_matrix", "sparse.csc_matrix", "sparse.coo_matrix", "sparse.bsr_matrix", "sparse.dia_matrix", "sparse.dok_matrix", "sparse.lil_matrix"])
+
+"""
+    isspmatrix_csr(x)
+
+Whether a value is one of the objects csr_matrix.
+"""
+isspmatrix_csr(x) = x in Mojolearn._ObjectFamily(String["sparse.csr_matrix"])
+
+"""
+    isspmatrix_csc(x)
+
+Whether a value is one of the objects csc_matrix.
+"""
+isspmatrix_csc(x) = x in Mojolearn._ObjectFamily(String["sparse.csc_matrix"])
+
+"""
+    isspmatrix_coo(x)
+
+Whether a value is one of the objects coo_matrix.
+"""
+isspmatrix_coo(x) = x in Mojolearn._ObjectFamily(String["sparse.coo_matrix"])
+
+"""
+    isspmatrix_bsr(x)
+
+Whether a value is one of the objects bsr_matrix.
+"""
+isspmatrix_bsr(x) = x in Mojolearn._ObjectFamily(String["sparse.bsr_matrix"])
+
+"""
+    isspmatrix_dia(x)
+
+Whether a value is one of the objects dia_matrix.
+"""
+isspmatrix_dia(x) = x in Mojolearn._ObjectFamily(String["sparse.dia_matrix"])
+
+"""
+    isspmatrix_dok(x)
+
+Whether a value is one of the objects dok_matrix.
+"""
+isspmatrix_dok(x) = x in Mojolearn._ObjectFamily(String["sparse.dok_matrix"])
+
+"""
+    isspmatrix_lil(x)
+
+Whether a value is one of the objects lil_matrix.
+"""
+isspmatrix_lil(x) = x in Mojolearn._ObjectFamily(String["sparse.lil_matrix"])
+
 end # @eval Sparse
 
 @eval SparseLinalg begin

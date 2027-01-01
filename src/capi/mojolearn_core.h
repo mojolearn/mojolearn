@@ -1755,18 +1755,20 @@ int64_t mojolearn_core_last_error(char *buf, int64_t cap);
  * refused FUNCTION gave before its refusal (cross_val_score's fits; a refused fit's are its state's,
  * mojolearn_estimator_notice) are this RESULT's, read with mojolearn_result_notice before it is freed: a caller warns,
  * then raises. In the text they are its last lines, "@notice: <category>\t<text>". And what the refusal IS, for a
- * program to act on, six TEXT rank-0 fields on every refusal ("" where it states none): "error" the stable identifier
+ * program to act on, nine TEXT rank-0 fields on every refusal ("" where it states none): "error" the stable identifier
  * (MOJOLEARN_ERROR_*, mojolearn_estimators.h: "INVALID_ARGUMENT", "NO_DEVICE_FORM", ...), "operation" what was called
  * ("linalg.solve", "Ridge", "Ridge.fit"), "argument" the argument it names, "reason" the words without the class
  * word, "supported" what is taken instead (the allowed values, the arguments that have a derivative rule, the device
- * that runs the operation), "see" the command that says more. Returns 0 with
+ * that runs the operation), "see" the command that says more, "given" the value the caller gave (or its type, where that
+ * is what is wrong), "nearest" the accepted word nearest to it, "instead" the operation to call instead. Returns 0 with
  * *result 0 when the thread holds no refusal; the thread's text is unchanged by the read. Free it with
  * mojolearn_result_free. Refusal path only. */
 int64_t mojolearn_core_last_error_result(int64_t *result);
 /* WHAT A WARNING IS, FOR A PROGRAM: `text` a warning's words (mojolearn_estimator_notice, mojolearn_result_notice), as a
- * RESULT of the six TEXT rank-0 fields a refusal has (mojolearn_core_last_error_result): "error" the same identifiers
+ * RESULT of the nine TEXT rank-0 fields a refusal has (mojolearn_core_last_error_result): "error" the same identifiers
  * ("NOT_CONVERGED" of a fit that stopped before it converged; "" for a warning about none of their conditions),
- * "operation", "argument", "reason" the words, "supported", "see". `operation` is what the caller called ("Lasso"); NULL
+ * "operation", "argument", "reason" the words, "supported", "see", and "given", "nearest", "instead", which are "" of a
+ * warning: it refuses nothing. `operation` is what the caller called ("Lasso"); NULL
  * reads it from the words. Asked only by a caller that wants it: nothing is worked out when the warning is left. Free it
  * with mojolearn_result_free. Any thread. */
 int64_t mojolearn_notice_details(const char *text, const char *operation, int64_t *result);
