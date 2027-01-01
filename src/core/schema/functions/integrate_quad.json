@@ -309,8 +309,8 @@
       "takes_estimator": true,
       "result_class": {"name": "BVPResult", "doc": "The result of solve_bvp, as scipy.integrate's.", "fields": ["sol", "p", "x", "y", "yp", "rms_residuals", "niter", "status", "message", "success"]},
       "arrays": [
-        {"name": "x", "role": "limits", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "The first mesh (m,), ascending from a to b."},
-        {"name": "y", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "The guess at the mesh's nodes, (n, m)."},
+        {"name": "x", "role": "limits", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "The first mesh (m,), ascending from a to b, read on the host."},
+        {"name": "y", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "The guess at the mesh's nodes, (n, m), read on the host."},
         {"name": "p", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The guess of the unknown parameters, (k,), read on the host."},
         {"name": "S", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The matrix of the singular term, (n, n); the solution then has S y(a) = 0. Read on the host."}
       ],
