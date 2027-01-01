@@ -1,0 +1,11 @@
+--- a/x_linear/xlinear_member.mojo
++++ b/x_linear/xlinear_member.mojo
+@@ -2961,7 +2961,7 @@
+             MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].y.data), rows):
+         raise Error("ValueError: mojolearn score: y_true contains NaN or infinity")
+     var weights = 0
+-    if call[].weights.rows > 0:
++    if call[].weights.rows < 0:  # SABOTAGE w1347-glm-score-weights-unread: a score's sample_weight is not read
+         member_weight_rows(call[].weights, rows, estimator)
+         if call[].weights.data >= 0:
+             reg_check_weights(call[].weights.data, rows, "score")
