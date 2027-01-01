@@ -27,6 +27,19 @@ The JSON object is `{total, operations: [{path, kind, domain, facets, summary}]}
 Filters: `--domain`, `--kind`, `--device`, `--mode`, `--differentiable`, `--no-differentiable`, `--composable`,
 `--no-composable`, `--facets a,b`, `--limit`. An empty query lists everything that passes them.
 
+Facets that say what an operation takes and answers, for `--facets`:
+
+| Facet | The operations that |
+|---|---|
+| `takes_program` | take a function of yours, as a saved program |
+| `takes_integers`, `takes_text`, `takes_complex` | take an array of whole numbers alone, of texts, of complex numbers |
+| `sparse_input`, `batched` | take a sparse matrix; take many problems in one call |
+| `answers_number`, `answers_array`, `answers_integers`, `answers_object` | answer single numbers alone; an array; an array of whole numbers; an object with methods |
+| `elementwise`, `repeatable`, `twice_differentiable` | work element by element; answer the same when called twice; have a second derivative |
+| `backward_on_device`, `fits_on_device` | were counted to copy nothing to or from the host |
+
+A facet the catalog does not have is refused with all it has.
+
 ## Describe
 
 ```sh
@@ -39,12 +52,15 @@ The answer is one JSON object:
 |---|---|
 | `path`, `kind`, `doc`, `since` | what it is, and the version that first had it |
 | `signature` | the call, with its defaults |
-| `parameters` | `name`, `kind`, `required`, `default`, `shape`, `dtype`, `doc`, and `choices` where only some values are taken |
-| `returns` | `name`, `kind`, `shape`, `dtype` of each output |
+| `parameters` | `name`, `kind`, `required`, `default`, `doc`; of an array its `shape`, `rank`, `dtype` and the types it is converted from, `cast_from`; of a value its `choices` where only some are taken, and its range: `minimum` or `exclusive_minimum`, `maximum` or `exclusive_maximum` |
+| `dimensions` | the axes that must have one length: `{"n": ["X.0", "y.0"]}` says that the first axis of `X` is as long as that of `y` |
+| `returns` | `name`, `kind`, `shape`, `dtype` of each output, its shape in the parameters' symbols; `rows`, the length of its first axis where that is another (`n // 2 + 1`); `shape_of` and `dtype_of`, the argument it takes them from |
 | `methods`, `attributes` | of a class: what it does, and what it holds after a fit |
 | `devices`, `modes`, `facets` | where and how it runs |
 | `differentiable_in` | the arguments a gradient reaches: of a class `method.argument`, and `fit` for the arrays it was fitted on; of a layer or a loss, the method of the model that holds it |
 | `gradient_reason` | why there is no gradient: `integer`, `decision`, `order`, `draw`, `text`, `undefined`, `second` (it is itself a gradient, and has none of its own), or `owed` (the derivative is defined and has no rule); null where there is one |
+| `gradients` | a row for each argument that holds numbers: `argument`; `derivative`, true or false; `order`, 2 where the derivative can be differentiated again; `reason`, a word of `gradient_reason` or `unserved` (the rule serves other arguments) |
+| `vmap` | in a program that is mapped over many units: `one_call` for all of them, or `once_a_unit` |
 | `composable` | `node` (a call in a session), `member` (inside another estimator) or `no` |
 | `restrictions`, `host_crossings` | what it does not take; what returns to the host |
 | `residency`, `residency_why` | where its arrays are on a GPU: `resident` (its verify tests count no copy to or from the host, and passed on a GPU; `resident_on` names the vendors), `written` (such a test is written and no GPU has passed it yet), `host_stated` (it does work on the host, and why), `inapplicable` (no array crosses), `missing` (nobody has counted) |
