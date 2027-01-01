@@ -1756,6 +1756,358 @@ signal.stft_p_range	->p	shape	[2]	signal/short_fft_fn.mojo	put_i64(made, 0, [p[0
 signal.stft_t	->t	shape	[slices]	signal/short_fft_fn.mojo	put_vector(made, 0, times)
 signal.stft_nearest_k_p	->k_p	shape	[]	signal/short_fft_fn.mojo	put_int(made, 0, below if below == n or mo_word(q, 1) != 0 else below + held.hop)
 signal.stft_extent	->extent	shape	[4]	signal/short_fft_fn.mojo	put_vector(made, 0, [t0, t1, f0, f1])
+# ---- optimize (src/optimize): n variables; B a batch of problems or of starts, whose answers have that axis in front
+optimize.solve_qp	P	shape	[n,n] or [B,n,n]	optimize/optimize_fn_entry.mojo	var bP = opt_batched(P, 2, batch, "P", where)
+optimize.solve_qp	q	shape	[n] or [B,n]	optimize/optimize_fn_entry.mojo	var bq = opt_batched(qs, 1, batch, "q", where)
+optimize.solve_qp	A	shape	[m,n] or [B,m,n]	optimize/optimize_fn_entry.mojo	bA = opt_batched(A, 2, batch, "A", where)
+optimize.solve_qp	l	shape	[m] or [B,m]	optimize/optimize_fn_entry.mojo	bl = opt_batched(l, 1, batch, "l", where)
+optimize.solve_qp	u	shape	[m] or [B,m]	optimize/optimize_fn_entry.mojo	bu = opt_batched(u, 1, batch, "u", where)
+optimize.solve_qp	->x	shape	[n] or [B,n]	optimize/optimize_fn_entry.mojo	made.field(fields, "x", MEMBER_F32, opt_out_shape(is_batch, B, n))
+optimize.solve_qp	->y	shape	[m] or [B,m]	optimize/optimize_fn_entry.mojo	made.field(fields, "y", MEMBER_F32, opt_out_shape(is_batch, B, m))
+optimize.solve_qp	->status	shape	[] or [B]	optimize/optimize_fn_entry.mojo	fields.append(f5_text_field("status", texts, _rank(is_batch)))
+optimize.solve_qp	->status_val	shape	[] or [B]	optimize/optimize_fn_entry.mojo	var codes = f5_field("status_val", MEMBER_I32, one, False)
+optimize.solve_qp	->iter	shape	[] or [B]	optimize/optimize_fn_entry.mojo	var iters = f5_field("iter", MEMBER_I32, one, False)
+optimize.solve_qp	->obj_val	shape	[] or [B]	optimize/optimize_fn_entry.mojo	var objs = f5_field("obj_val", MEMBER_F32, one, False)
+optimize.solve_qp	->pri_res	shape	[] or [B]	optimize/optimize_fn_entry.mojo	var pris = f5_field("pri_res", MEMBER_F32, one, False)
+optimize.solve_qp	->dua_res	shape	[] or [B]	optimize/optimize_fn_entry.mojo	var duas = f5_field("dua_res", MEMBER_F32, one, False)
+optimize.solve_qp	->rho_estimate	shape	[] or [B]	optimize/optimize_fn_entry.mojo	var rhos = f5_field("rho_estimate", MEMBER_F32, one, False)
+optimize.solve_qp	->status_polish	shape	[] or [B]	optimize/optimize_fn_entry.mojo	var polished = f5_field("status_polish", MEMBER_I32, one, False)
+optimize.solve_qp	alpha	exclusive_minimum	0	optimize/optimize_fn_entry.mojo	alpha must be in (0, 2), got
+optimize.solve_qp	alpha	exclusive_maximum	2	optimize/optimize_fn_entry.mojo	alpha must be in (0, 2), got
+optimize.solve_qp	max_iter	minimum	1	optimize/optimize_fn_entry.mojo	max_iter must be in [1, 16777216], got
+optimize.solve_qp	max_iter	maximum	16777216	optimize/optimize_fn_entry.mojo	max_iter must be in [1, 16777216], got
+optimize.solve_qp	scaling	minimum	0	optimize/optimize_fn_entry.mojo	scaling must be in [0, 100], got
+optimize.solve_qp	scaling	maximum	100	optimize/optimize_fn_entry.mojo	scaling must be in [0, 100], got
+optimize.solve_qp	check_termination	minimum	0	optimize/optimize_fn_entry.mojo	check_termination must be nonnegative, got
+optimize.linprog	c	shape	[n] or [B,n]	optimize/optimize_fn_entry.mojo	var bc = opt_batched(cs, 1, batch, "c", where)
+optimize.linprog	A_ub	shape	[m,n] or [B,m,n]	optimize/optimize_fn_entry.mojo	b_aub = opt_batched(aub, 2, batch, "A_ub", where)
+optimize.linprog	b_ub	shape	[m] or [B,m]	optimize/optimize_fn_entry.mojo	b_bub = opt_batched(bub, 1, batch, "b_ub", where)
+optimize.linprog	A_eq	shape	[e,n] or [B,e,n]	optimize/optimize_fn_entry.mojo	b_aeq = opt_batched(aeq, 2, batch, "A_eq", where)
+optimize.linprog	b_eq	shape	[e] or [B,e]	optimize/optimize_fn_entry.mojo	b_beq = opt_batched(beq, 1, batch, "b_eq", where)
+optimize.linprog	bounds	shape	[2] or [n,2]	optimize/optimize_fn_entry.mojo	: bounds must be a (min, max) pair or a sequence of pairs, got an array of
+optimize.linprog	->x	shape	[n] or [B,n]	optimize/optimize_fn_entry.mojo	made.field(fields, "x", dt, opt_out_shape(is_batch, B, n))
+optimize.linprog	->fun	shape	[] or [B]	optimize/optimize_fn_entry.mojo	var funs = f5_field("fun", info.dtype, one, False)
+optimize.linprog	->status	shape	[] or [B]	optimize/optimize_fn_entry.mojo	var codes = f5_field("status", MEMBER_I32, one, False)
+optimize.linprog	->nit	shape	[] or [B]	optimize/optimize_fn_entry.mojo	var nits = f5_field("nit", MEMBER_I32, one, False)
+optimize.linprog	->success	shape	[] or [B]	optimize/optimize_fn_entry.mojo	var oks = f5_field("success", MEMBER_U8, one, True)
+optimize.linprog	->message	shape	[] or [B]	optimize/optimize_fn_entry.mojo	fields.append(f5_text_field("message", texts, _rank(is_batch)))
+optimize.linprog	->slack	shape	[m] or [B,m]	optimize/optimize_fn_entry.mojo	var slack = f5_field("slack", dt, opt_out_shape(is_batch, B, mub), False)
+optimize.linprog	->con	shape	[e] or [B,e]	optimize/optimize_fn_entry.mojo	var con = f5_field("con", dt, opt_out_shape(is_batch, B, meq), False)
+optimize.linprog	->ineqlin_marginals	shape	[m] or [B,m]	optimize/optimize_fn_entry.mojo	var m_ub = f5_field("ineqlin_marginals", dt, opt_out_shape(is_batch, B, mub), False)
+optimize.linprog	->eqlin_marginals	shape	[e] or [B,e]	optimize/optimize_fn_entry.mojo	var m_eq = f5_field("eqlin_marginals", dt, opt_out_shape(is_batch, B, meq), False)
+optimize.linprog	->lower_residual	shape	[n] or [B,n]	optimize/optimize_fn_entry.mojo	var lo_r = f5_field("lower_residual", dt, opt_out_shape(is_batch, B, n), False)
+optimize.linprog	->upper_residual	shape	[n] or [B,n]	optimize/optimize_fn_entry.mojo	var up_r = f5_field("upper_residual", dt, opt_out_shape(is_batch, B, n), False)
+optimize.linprog	->lower_marginals	shape	[n] or [B,n]	optimize/optimize_fn_entry.mojo	var lo_m = f5_field("lower_marginals", dt, opt_out_shape(is_batch, B, n), False)
+optimize.linprog	->upper_marginals	shape	[n] or [B,n]	optimize/optimize_fn_entry.mojo	var up_m = f5_field("upper_marginals", dt, opt_out_shape(is_batch, B, n), False)
+optimize.linprog	->mip_node_count	shape	[] or [B]	optimize/optimize_fn_entry.mojo	var counts = f5_field("mip_node_count", MEMBER_I32, one, False)
+optimize.linprog	->mip_dual_bound	shape	[] or [B]	optimize/optimize_fn_entry.mojo	var bounds = f5_field("mip_dual_bound", MEMBER_F64, one, False)
+optimize.linprog	->mip_gap	shape	[] or [B]	optimize/optimize_fn_entry.mojo	var gaps = f5_field("mip_gap", MEMBER_F64, one, False)
+optimize.milp	c	shape	[n]	optimize/optimize_fn_entry.mojo	`c` must be a one-dimensional array of finite numbers with at least one element.
+optimize.milp	constraints_A	undecided	a list of matrices of n columns, one for each constraint	optimize/optimize_fn_entry.mojo	The shape of `A` must be (len(b_l), len(c)).
+optimize.milp	constraints_lb	undecided	a list, for each matrix one number or one for each of its rows	optimize/optimize_fn_entry.mojo	values, expected 1 or
+optimize.milp	constraints_ub	undecided	a list, for each matrix one number or one for each of its rows	optimize/optimize_fn_entry.mojo	values, expected 1 or
+optimize.milp	bounds_lower	undecided	one number, or one for each of the n variables	optimize/optimize_fn_entry.mojo	values, expected 1 or
+optimize.milp	bounds_upper	undecided	one number, or one for each of the n variables	optimize/optimize_fn_entry.mojo	values, expected 1 or
+optimize.milp	->x	shape	[n]	optimize/optimize_fn_entry.mojo	`c` must be a one-dimensional array of finite numbers with at least one element.
+optimize.milp	->fun	shape	[]	optimize/optimize_fn_entry.mojo	var funs = f5_field("fun", MEMBER_F64, one, False)
+optimize.milp	->status	shape	[]	optimize/optimize_fn_entry.mojo	var codes = f5_field("status", MEMBER_I32, one, False)
+optimize.milp	->message	shape	[]	optimize/optimize_fn_entry.mojo	fields.append(f5_text_field("message", texts, 0))
+optimize.milp	->success	shape	[]	optimize/optimize_fn_entry.mojo	var oks = f5_field("success", MEMBER_U8, one, True)
+optimize.milp	->mip_node_count	shape	[]	optimize/optimize_fn_entry.mojo	var counts = f5_field("mip_node_count", MEMBER_I32, one, False)
+optimize.milp	->mip_dual_bound	shape	[]	optimize/optimize_fn_entry.mojo	var bounds = f5_field("mip_dual_bound", MEMBER_F64, one, False)
+optimize.milp	->mip_gap	shape	[]	optimize/optimize_fn_entry.mojo	var gaps = f5_field("mip_gap", MEMBER_F64, one, False)
+optimize.minimize	args_0	undecided	the first of the objective's own arrays; of a program, numbers that fill its inputs after x	optimize/optimize_fn_entry.mojo	: the objective takes
+optimize.minimize	args_1	undecided	the second of the objective's own arrays	optimize/optimize_fn_entry.mojo	: the objective takes
+optimize.minimize	constraints	shape	[n + 2] or [k,n + 2]	optimize/optimize_fn_entry.mojo	: constraints are given to the C library as a (k,
+optimize.minimize	bounds	undecided	[n,2], or [n,3] with the mark of a bound that every iterate keeps	optimize/optimize_fn_entry.mojo	The number of bounds is not compatible with the length of `x0`.
+optimize.minimize	->jac	shape	[n] or [B,n]	optimize/optimize_fn_entry.mojo	made.field(fields, "jac", MEMBER_F32, opt_out_shape(is_batch, B, n))
+optimize.minimize	->grad	shape	[n] or [B,n]	optimize/minimize_methods_entry.mojo	g = opt_put("grad", words, r.batch * n, opt_out_shape(r.is_batch, r.batch, n))
+optimize.minimize	->fun	shape	[] or [B]	optimize/optimize_fn_entry.mojo	var funs = f5_field("fun", MEMBER_F32, one, False)
+optimize.minimize	->status	shape	[] or [B]	optimize/optimize_fn_entry.mojo	var codes = f5_field("status", MEMBER_I32, one, False)
+optimize.minimize	->success	shape	[] or [B]	optimize/optimize_fn_entry.mojo	var oks = f5_field("success", MEMBER_U8, one, True)
+optimize.minimize	->message	shape	[] or [B]	optimize/optimize_fn_entry.mojo	fields.append(f5_text_field("message", texts, _rank(is_batch)))
+optimize.minimize	->nit	shape	[] or [B]	optimize/optimize_fn_entry.mojo	var nits = f5_field("nit", MEMBER_I32, one, False)
+optimize.minimize	->nfev	shape	[] or [B]	optimize/optimize_fn_entry.mojo	var nfevs = f5_field("nfev", MEMBER_I32, one, False)
+optimize.minimize	->njev	shape	[] or [B]	optimize/optimize_fn_entry.mojo	var njevs = f5_field("njev", MEMBER_I32, one, False)
+optimize.minimize	->hess_inv	shape	[n,n] or [B,n,n]	optimize/minimize_methods_entry.mojo	var mat_name = String("hess_inv")
+optimize.minimize	->direc	shape	[n,n] or [B,n,n]	optimize/minimize_methods_entry.mojo	mat_name = String("direc")
+optimize.minimize	->hess	shape	[n,n] or [B,n,n]	optimize/minimize_methods_entry.mojo	mat_name = String("hess")
+optimize.minimize	->nhev	shape	[] or [B]	optimize/minimize_methods_entry.mojo	fields.append(_count_column("nhev", info, XI_NHEV, one, r.batch))
+optimize.minimize	->cg_niter	shape	[] or [B]	optimize/minimize_methods_entry.mojo	fields.append(_count_column("cg_niter", info, XI_CG, one, r.batch))
+optimize.minimize	->optimality	shape	[] or [B]	optimize/minimize_methods_entry.mojo	fields.append(_value_column("optimality", info, XI_OPTIMALITY, one, r.batch))
+optimize.minimize	->constr_violation	shape	[] or [B]	optimize/minimize_methods_entry.mojo	fields.append(_value_column("constr_violation", info, XI_VIOLATION, one, r.batch))
+optimize.minimize	->maxcv	shape	[] or [B]	optimize/free_fn_run.mojo	fields.append(opt_put("maxcv", over, 0, one))
+optimize.minimize	->tr_radius	shape	[] or [B]	optimize/minimize_methods_entry.mojo	fields.append(_value_column("tr_radius", info, XI_RADIUS, one, r.batch))
+optimize.minimize	->constr_penalty	shape	[] or [B]	optimize/minimize_methods_entry.mojo	fields.append(_value_column("constr_penalty", info, XI_PENALTY, one, r.batch))
+optimize.minimize	->barrier_parameter	shape	[] or [B]	optimize/minimize_methods_entry.mojo	fields.append(_value_column("barrier_parameter", info, XI_BARRIER, one, r.batch))
+optimize.minimize	->allvecs	undecided	a row for the start and one for each iteration made; under a batch those of each start	optimize/iterates_run.mojo	return opt_put("allvecs", points, 0, shape)
+optimize.linear_sum_assignment	cost_matrix	shape	[rows,columns]	optimize/optimize_fn_entry.mojo	expected a matrix (2-D array), got a
+optimize.linear_sum_assignment	->row_ind	undecided	as many as the shorter side of cost_matrix is long	optimize/optimize_fn_entry.mojo	var row_ind = f5_field(String("row_ind"), MEMBER_I64, shape_k, False)
+optimize.linear_sum_assignment	->col_ind	undecided	as many as the shorter side of cost_matrix is long	optimize/optimize_fn_entry.mojo	var col_ind = f5_field(String("col_ind"), MEMBER_I64, shape_k, False)
+# ---- optimize, the older functions (src/optimize/legacy_fn_entry.mojo), which answer minimize's under their own names
+optimize.fmin_slsqp	x0	shape	[] or [n]	optimize/legacy_fn_entry.mojo	x0 is one start, (n,), with constraint programs
+optimize.leastsq	x0	shape	[] or [n]	optimize/legacy_fn_entry.mojo	x0 must have 1 dimension, got 2
+optimize.fmin*	x0	shape	[n] or [B,n]	optimize/optimize_fn_entry.mojo	var batched = opt_batched(xs, 1, batch, "x0", where)
+optimize.fmin_slsqp	bounds	shape	[n,2]	optimize/legacy_fn_entry.mojo	The number of bounds is not compatible with the length of `x0`.
+optimize.fmin_*	bounds	undecided	[n,2], or [n,3] with the mark of a bound that every iterate keeps	optimize/optimize_fn_entry.mojo	The number of bounds is not compatible with the length of `x0`.
+optimize.fmin	initial_simplex	shape	[n + 1,n]	optimize/legacy_fn_entry.mojo	`initial_simplex` should be an array of shape (N+1,N)
+optimize.fmin_powell	direc	shape	[n,n]	optimize/legacy_fn_entry.mojo	o.solve.q[74] = _order(call, 1, "direc")
+optimize.fmin_bfgs	hess_inv0	shape	[n,n]	optimize/legacy_fn_entry.mojo	if len(shape) != 2 or shape[0] != shape[1]:
+optimize.fmin_tnc	scale	shape	[*n]	optimize/optimize_fn_entry.mojo	numbers for the
+optimize.fmin_tnc	offset	shape	[*n]	optimize/optimize_fn_entry.mojo	numbers for the
+optimize.fmin	->xopt	shape	[n] or [B,n]	optimize/legacy_fn_entry.mojo	o.answer("x", "xopt")
+optimize.fmin_*	->xopt	shape	[n] or [B,n]	optimize/legacy_fn_entry.mojo	o.answer("x", "xopt")
+optimize.fmin	->fopt	shape	[] or [B]	optimize/legacy_fn_entry.mojo	o.answer("fun", "fopt")
+optimize.fmin_*	->fopt	shape	[] or [B]	optimize/legacy_fn_entry.mojo	o.answer("fun", "fopt")
+optimize.fmin	->iter	shape	[] or [B]	optimize/legacy_fn_entry.mojo	o.answer("nit", "iter")
+optimize.fmin_*	->iter	shape	[] or [B]	optimize/legacy_fn_entry.mojo	o.answer("nit", "iter")
+optimize.fmin	->funcalls	shape	[] or [B]	optimize/legacy_fn_entry.mojo	o.answer("nfev", "funcalls")
+optimize.fmin_*	->funcalls	shape	[] or [B]	optimize/legacy_fn_entry.mojo	o.answer("nfev", "funcalls")
+optimize.fmin	->warnflag	shape	[] or [B]	optimize/legacy_fn_entry.mojo	o.answer("status", "warnflag")
+optimize.fmin_*	->warnflag	shape	[] or [B]	optimize/legacy_fn_entry.mojo	o.answer("status", "warnflag")
+optimize.fmin_*	->direc	shape	[n,n] or [B,n,n]	optimize/legacy_fn_entry.mojo	o.answer("direc", "direc")
+optimize.fmin_*	->gopt	shape	[n] or [B,n]	optimize/legacy_fn_entry.mojo	o.answer("jac", "gopt")
+optimize.fmin_*	->Bopt	shape	[n,n] or [B,n,n]	optimize/legacy_fn_entry.mojo	o.answer("hess_inv", "Bopt")
+optimize.fmin_*	->func_calls	shape	[] or [B]	optimize/legacy_fn_entry.mojo	o.answer("nfev", "func_calls")
+optimize.fmin_*	->grad_calls	shape	[] or [B]	optimize/legacy_fn_entry.mojo	o.answer("njev", "grad_calls")
+optimize.fmin_*	->fcalls	shape	[] or [B]	optimize/legacy_fn_entry.mojo	o.answer("nfev", "fcalls")
+optimize.fmin_*	->gcalls	shape	[] or [B]	optimize/legacy_fn_entry.mojo	o.answer("njev", "gcalls")
+optimize.fmin_*	->hcalls	shape	[] or [B]	optimize/legacy_fn_entry.mojo	o.answer("nhev", "hcalls")
+optimize.fmin_*	->x	shape	[n] or [B,n]	optimize/legacy_fn_entry.mojo	o.answer("x", "x")
+optimize.fmin_*	->f	shape	[] or [B]	optimize/legacy_fn_entry.mojo	o.answer("fun", "f")
+optimize.fmin_*	->grad	shape	[n] or [B,n]	optimize/legacy_fn_entry.mojo	o.answer("jac", "grad")
+optimize.fmin_*	->task	shape	[] or [B]	optimize/legacy_fn_entry.mojo	o.answer("message", "task")
+optimize.fmin_*	->nit	shape	[] or [B]	optimize/legacy_fn_entry.mojo	o.answer("nit", "nit")
+optimize.fmin_*	->nfeval	shape	[] or [B]	optimize/legacy_fn_entry.mojo	o.answer("nfev", "nfeval")
+optimize.fmin_*	->rc	shape	[] or [B]	optimize/legacy_fn_entry.mojo	o.answer("status", "rc")
+optimize.fmin_slsqp	->out	shape	[n]	optimize/legacy_fn_entry.mojo	o.answer("x", "out")
+optimize.fmin_slsqp	->fx	shape	[]	optimize/legacy_fn_entry.mojo	fields.append(opt_put_one("fx", s.fun(0)))
+optimize.fmin_slsqp	->its	shape	[]	optimize/legacy_fn_entry.mojo	fields.append(opt_put_int("its", s.nit(0)))
+optimize.fmin_slsqp	->imode	shape	[]	optimize/legacy_fn_entry.mojo	fields.append(opt_put_int("imode", opt_min_status(s.code(0), False, True)))
+optimize.fmin_slsqp	->smode	shape	[]	optimize/legacy_fn_entry.mojo	fields.append(f5_text_field("smode", texts, 0))
+optimize.brent	brack	undecided	two points, or three that bracket a minimum	optimize/scalar_fn_entry.mojo	Bracketing interval must be length 2 or 3 sequence.
+optimize.golden	brack	undecided	two points, or three that bracket a minimum	optimize/scalar_fn_entry.mojo	Bracketing interval must be length 2 or 3 sequence.
+optimize.leastsq	diag	shape	[*n]	optimize/lsq_fn_entry.mojo	Inconsistent shapes between `x_scale` and `x0`.
+optimize.leastsq	->x	shape	[n]	optimize/lsq_fn_entry.mojo	made.make("x", MEMBER_F32, _one(n), 4 * n, 0)
+optimize.leastsq	->cov_x	shape	[n,n]	optimize/lsq_fn_entry.mojo	made.make("cov_x", MEMBER_F32, square, 4 * n * n, 5)
+optimize.leastsq	->fvec	shape	[residuals]	optimize/lsq_fn_entry.mojo	var fun = f5_field("fun", MEMBER_F32, _one(m), False)
+# ---- optimize, the global searches (src/optimize/global_fn_entry.mojo)
+optimize.differential_evolution	bounds	shape	[n,2]	optimize/global_fn_entry.mojo	bounds should be a sequence containing finite real valued (min, max) pairs for each
+optimize.dual_annealing	bounds	shape	[n,2]	optimize/global_fn_entry.mojo	Bounds size does not match x0
+optimize.shgo	bounds	shape	[n,2]	optimize/global_fn_entry.mojo	: bounds is required
+optimize.direct	bounds	shape	[n,2]	optimize/global_fn_entry.mojo	: bounds is required
+optimize.basinhopping	bounds	shape	[n,2]	optimize/global_fn_entry.mojo	The number of bounds is not compatible with the length of `x0`.
+optimize.differential_evolution	mutation	undecided	one number, or the two ends of the interval it is drawn from	optimize/global_fn_entry.mojo	The mutation constant must be a float in U[0, 2), or specified as a tuple(min, max)
+optimize.differential_evolution	init_population	shape	[S,n]	optimize/global_fn_entry.mojo	The population supplied needs to have shape (S, len(x)), where S > 4.
+optimize.differential_evolution	x0	shape	[*n]	optimize/global_fn_entry.mojo	Some entries in x0 lay outside the specified bounds
+optimize.differential_evolution	integrality	undecided	one flag, or one for each of the n variables	optimize/global_fn_entry.mojo	One of the integrality constraints does not have any possible integer values
+optimize.*	constraints_lb	undecided	one number, or one for each value that the constraint's program answers	optimize/global_fn_entry.mojo	var none = -_nd_inf() if side == 0 else _nd_inf()
+optimize.*	constraints_ub	undecided	one number, or one for each value that the constraint's program answers	optimize/global_fn_entry.mojo	var none = -_nd_inf() if side == 0 else _nd_inf()
+optimize.differential_evolution	->x	shape	[n]	optimize/global_fn_entry.mojo	fields.append(opt_put("x", x, 0, _vector(n)))
+optimize.differential_evolution	->population	shape	[members,n]	optimize/global_fn_entry.mojo	fields.append(opt_put("population", population, 0, shape))
+optimize.differential_evolution	->population_energies	shape	[members]	optimize/global_fn_entry.mojo	fields.append(opt_put("population_energies", energies, 0, _vector(members)))
+optimize.differential_evolution	->jac	shape	[n]	optimize/global_fn_entry.mojo	fields.append(opt_put("jac", jac, 0, _vector(n)))
+optimize.dual_annealing	x0	shape	[] or [n] or [B,n]	optimize/search_request.mojo	x0 must have 1 dimension (or 2, a start a row), got
+optimize.basinhopping	x0	shape	[] or [n] or [B,n]	optimize/search_request.mojo	x0 must have 1 dimension (or 2, a start a row), got
+optimize.dual_annealing	->x	shape	[n] or [B,n]	optimize/global_fn_entry.mojo	fields.append(opt_put("x", x, 0, opt_out_shape(batched, count, n)))
+optimize.dual_annealing	->fun	shape	[] or [B]	optimize/global_fn_entry.mojo	fields.append(opt_put("fun", f, 0, one))
+optimize.dual_annealing	->nit	shape	[] or [B]	optimize/global_fn_entry.mojo	fields.append(opt_put_column("nit", words, info + HI_NIT, row, one, False))
+optimize.dual_annealing	->nfev	shape	[] or [B]	optimize/global_fn_entry.mojo	fields.append(opt_put_column("nfev", words, info + HI_NFEV, row, one, False))
+optimize.dual_annealing	->njev	shape	[] or [B]	optimize/global_fn_entry.mojo	fields.append(opt_put_column("njev", words, info + HI_NJEV, row, one, False))
+optimize.dual_annealing	->success	shape	[] or [B]	optimize/global_fn_entry.mojo	fields.append(opt_put_column("success", words, info + HI_OK, row, one, True))
+optimize.dual_annealing	->message	shape	[] or [B]	optimize/global_fn_entry.mojo	fields.append(f5_text_field("message", texts, 1 if batched else 0))
+optimize.basinhopping	->x	shape	[n] or [B,n]	optimize/global_fn_entry.mojo	fields.append(opt_put("x", x, 0, opt_out_shape(batched, count, n)))
+optimize.basinhopping	->fun	shape	[] or [B]	optimize/global_fn_entry.mojo	fields.append(opt_put("fun", f, 0, one))
+optimize.basinhopping	->nit	shape	[] or [B]	optimize/global_fn_entry.mojo	fields.append(opt_put_column("nit", words, info + HI_NIT, row, one, False))
+optimize.basinhopping	->nfev	shape	[] or [B]	optimize/global_fn_entry.mojo	fields.append(opt_put_column("nfev", words, info + HI_NFEV, row, one, False))
+optimize.basinhopping	->njev	shape	[] or [B]	optimize/global_fn_entry.mojo	fields.append(opt_put_column("njev", words, info + HI_NJEV, row, one, False))
+optimize.basinhopping	->success	shape	[] or [B]	optimize/global_fn_entry.mojo	fields.append(opt_put_column("success", words, info + HI_OK, row, one, True))
+optimize.basinhopping	->message	shape	[] or [B]	optimize/global_fn_entry.mojo	fields.append(f5_text_field("message", texts, 1 if batched else 0))
+optimize.basinhopping	->jac	shape	[n] or [B,n]	optimize/global_fn_entry.mojo	fields.append(opt_put("jac", g, 0, opt_out_shape(batched, count, n)))
+optimize.basinhopping	->minimization_failures	shape	[] or [B]	optimize/global_fn_entry.mojo	fields.append(opt_put_column("minimization_failures", words, 2 * n + HI_FAILURES, hop_row(n),
+optimize.shgo	->x	shape	[n]	optimize/shgo_fn_run.mojo	fields.append(opt_put("x", x, 0, _vector(n)))
+optimize.shgo	->xl	undecided	a row of n numbers for each local minimum found	optimize/shgo_fn_run.mojo	fields.append(opt_put("xl", xs, 0, rows))
+optimize.shgo	->funl	undecided	one value for each local minimum found	optimize/shgo_fn_run.mojo	fields.append(opt_put("funl", fs, 0, _vector(len(fs))))
+optimize.direct	->x	shape	[n]	optimize/global_fn_entry.mojo	fields.append(opt_put("x", words, 0, _vector(n)))
+optimize.brute	ranges	undecided	a row for each variable: its two ends, or start, stop and step	optimize/global_fn_entry.mojo	: ranges is required
+optimize.brute	->x0	undecided	one number for each variable; of one variable, one number	optimize/global_fn_entry.mojo	fields.append(opt_put("x0", x, 0, List[Int]() if n == 1 else _vector(n)))
+optimize.brute	->grid	undecided	an axis for the variables, left out of one, and an axis of points for each variable	optimize/global_fn_entry.mojo	fields.append(opt_put("grid", r.words(2 * DE_CHUNKS + total, n * total), 0, grid))
+optimize.brute	->Jout	undecided	an axis of points for each variable	optimize/global_fn_entry.mojo	fields.append(opt_put("Jout", r.words(2 * DE_CHUNKS, total), 0, counts))
+# ---- optimize, a problem for each element of the arrays' broadcast (src/optimize/elementwise_entry.mojo)
+optimize.find_root_vjp	x	undecided	the shape that init and args broadcast to, or more	optimize/elementwise_entry.mojo	: x has the shape that init and args broadcast to,
+optimize.find_minimum_vjp	x	undecided	the shape that init and args broadcast to, or more	optimize/elementwise_entry.mojo	: x has the shape that init and args broadcast to,
+optimize.find_*_vjp	grad_x	undecided	x's shape	optimize/elementwise_entry.mojo	 has the shape of x,
+optimize.find_*_vjp	grad_f_x	undecided	x's shape	optimize/elementwise_entry.mojo	 has the shape of x,
+optimize.find_*_vjp	args	undecided	arrays that broadcast to x's shape	optimize/elementwise_entry.mojo	: the arrays do not broadcast together: one has the shape
+optimize.find_*_vjp	->grad_args	undecided	an axis for the arrays of args, and behind it x's shape	optimize/elementwise_entry.mojo	var shape: List[Int] = [args]
+optimize.find_root	->success	rule	broadcast	optimize/elementwise_entry.mojo	"success", MEMBER_U8, shape)
+optimize.find_root	->status	rule	broadcast	optimize/elementwise_entry.mojo	"status", MEMBER_I32, shape)
+optimize.find_root	->x	rule	broadcast	optimize/elementwise_entry.mojo	"x", dtype, shape)
+optimize.find_root	->f_x	rule	broadcast	optimize/elementwise_entry.mojo	"f_x", dtype, shape)
+optimize.find_root	->nfev	rule	broadcast	optimize/elementwise_entry.mojo	"nfev", MEMBER_I32, shape)
+optimize.find_root	->nit	rule	broadcast	optimize/elementwise_entry.mojo	"nit", MEMBER_I32, shape)
+optimize.find_root	->bracket	undecided	an axis of the two ends, and behind it the shape that the arrays broadcast to	optimize/elementwise_entry.mojo	"bracket", dtype, points)
+optimize.find_root	->f_bracket	undecided	an axis of the two ends, and behind it the shape that the arrays broadcast to	optimize/elementwise_entry.mojo	"f_bracket", dtype, points)
+optimize.find_minimum	->success	rule	broadcast	optimize/elementwise_entry.mojo	"success", MEMBER_U8, shape)
+optimize.find_minimum	->status	rule	broadcast	optimize/elementwise_entry.mojo	"status", MEMBER_I32, shape)
+optimize.find_minimum	->x	rule	broadcast	optimize/elementwise_entry.mojo	"x", dtype, shape)
+optimize.find_minimum	->f_x	rule	broadcast	optimize/elementwise_entry.mojo	"f_x", dtype, shape)
+optimize.find_minimum	->nfev	rule	broadcast	optimize/elementwise_entry.mojo	"nfev", MEMBER_I32, shape)
+optimize.find_minimum	->nit	rule	broadcast	optimize/elementwise_entry.mojo	"nit", MEMBER_I32, shape)
+optimize.find_minimum	->bracket	undecided	an axis of the three points, and behind it the shape that the arrays broadcast to	optimize/elementwise_entry.mojo	"bracket", dtype, points)
+optimize.find_minimum	->f_bracket	undecided	an axis of the three points, and behind it the shape that the arrays broadcast to	optimize/elementwise_entry.mojo	"f_bracket", dtype, points)
+optimize.bracket_*	->success	rule	broadcast	optimize/elementwise_entry.mojo	"success", MEMBER_U8, shape)
+optimize.bracket_*	->status	rule	broadcast	optimize/elementwise_entry.mojo	"status", MEMBER_I32, shape)
+optimize.bracket_*	->nfev	rule	broadcast	optimize/elementwise_entry.mojo	"nfev", MEMBER_I32, shape)
+optimize.bracket_*	->nit	rule	broadcast	optimize/elementwise_entry.mojo	"nit", MEMBER_I32, shape)
+optimize.bracket_*	->bracket	undecided	an axis of the points, two of a root and three of a minimum, and behind it the shape that the arrays broadcast to	optimize/elementwise_entry.mojo	"bracket", dtype, points)
+optimize.bracket_*	->f_bracket	undecided	an axis of the points, two of a root and three of a minimum, and behind it the shape that the arrays broadcast to	optimize/elementwise_entry.mojo	"f_bracket", dtype, points)
+optimize.find_*	maxiter	minimum	0	optimize/elementwise_entry.mojo	`maxiter` must be a non-negative integer.
+optimize.bracket_*	maxiter	minimum	0	optimize/elementwise_entry.mojo	`maxiter` must be a non-negative integer.
+# ---- optimize, the tools (src/optimize/tools_fn_entry.mojo)
+optimize.lsq_linear	A	shape	[m,n]	optimize/tools_fn_entry.mojo	`A` must have at most 2 dimensions.
+optimize.lsq_linear	b	shape	[] or [m]	optimize/tools_fn_entry.mojo	`b` must have at most 1 dimension.
+optimize.lsq_linear	bounds_lower	shape	[] or [n]	optimize/tools_fn_entry.mojo	Bounds have wrong shape.
+optimize.lsq_linear	bounds_upper	shape	[] or [n]	optimize/tools_fn_entry.mojo	Bounds have wrong shape.
+optimize.lsq_linear	->x	shape	[n]	optimize/tools_fn_entry.mojo	fields.append(opt_put("x", x, 0, _vector(n)))
+optimize.lsq_linear	->fun	shape	[m]	optimize/tools_fn_entry.mojo	fields.append(opt_put("fun", residual, 0, _vector(m)))
+optimize.lsq_linear	->active_mask	shape	[n]	optimize/tools_fn_entry.mojo	var active = f5_field("active_mask", MEMBER_I32, _vector(n), True)
+optimize.lsq_linear	->unbounded_sol	shape	[n]	optimize/tools_fn_entry.mojo	fields.append(opt_put("unbounded_sol", free, 0, _vector(n)))
+optimize.lsq_linear	max_iter	minimum	1	optimize/tools_fn_entry.mojo	`max_iter` must be None or positive integer.
+optimize.lsq_linear	lsmr_maxiter	minimum	1	optimize/tools_fn_entry.mojo	`lsmr_maxiter` must be None or positive integer.
+optimize.line_search	xk	shape	[] or [n]	optimize/tools_fn_entry.mojo	if len(shape) > 1:
+optimize.line_search	pk	shape	[*n]	optimize/tools_fn_entry.mojo	var n = f5_count(shape)
+optimize.line_search	gfk	shape	[*n]	optimize/tools_fn_entry.mojo	var n = f5_count(shape)
+optimize.line_search	->new_slope	shape	[n]	optimize/tools_fn_entry.mojo	fields.append(opt_put("new_slope", words, LI_LEN, _vector(n)) if ok else opt_put(
+optimize.approx_fprime	xk	shape	[] or [n]	optimize/tools_fn_entry.mojo	if len(shape) > 1:
+optimize.check_grad	x0	shape	[] or [n]	optimize/tools_fn_entry.mojo	if len(shape) > 1:
+optimize.approx_fprime	epsilon	undecided	one number, or one for each of the n variables	optimize/tools_fn_entry.mojo	var n = f5_count(shape)
+optimize.check_grad	epsilon	undecided	one number, or one for each of the n variables	optimize/tools_fn_entry.mojo	var n = f5_count(shape)
+optimize.approx_fprime	->jac	undecided	[n] of a program that answers one value, [m,n] of one that answers m	optimize/tools_fn_entry.mojo	shape = [m, n]
+optimize.rosen	x	shape	[n,...]	optimize/tools_fn_entry.mojo	if len(shape) < 1 or total < 1:
+optimize.rosen_der	x	shape	[n,...]	optimize/tools_fn_entry.mojo	if len(shape) < 1 or total < 1:
+optimize.rosen_hess*	x	shape	[n]	optimize/tools_fn_entry.mojo	if kind >= ROSEN_HESSIAN and len(shape) != 1:
+optimize.rosen_hess_prod	p	shape	[*n]	optimize/tools_fn_entry.mojo	if kind >= ROSEN_HESSIAN and len(shape) != 1:
+optimize.rosen	->f	undecided	x's shape without its first axis	optimize/tools_fn_entry.mojo	out_shape.append(shape[k])
+optimize.rosen_der	->der	shape_of	x	optimize/tools_fn_entry.mojo	out_shape = shape.copy()
+optimize.rosen_hess	->hess	shape	[n,n]	optimize/tools_fn_entry.mojo	out_shape = [n, n]
+optimize.rosen_hess_prod	->v	shape_of	x	optimize/tools_fn_entry.mojo	out_shape = shape.copy()
+optimize.quadratic_assignment	A	shape	[n,n]	optimize/tools_fn_entry.mojo	`A` must be square
+optimize.quadratic_assignment	B	shape	[n,n]	optimize/tools_fn_entry.mojo	`A` and `B` matrices must be of equal size
+optimize.quadratic_assignment	partial_match	shape	[matched,2]	optimize/tools_fn_entry.mojo	` must have two columns
+optimize.quadratic_assignment	partial_guess	shape	[guessed,2]	optimize/tools_fn_entry.mojo	` must have two columns
+optimize.quadratic_assignment	P0	undecided	square, as long as the nodes that partial_match leaves	optimize/tools_fn_entry.mojo	`P0` matrix must have shape m' x m', where m'=n-m
+optimize.quadratic_assignment	->col_ind	shape	[n]	optimize/tools_fn_entry.mojo	var col = f5_field("col_ind", MEMBER_I32, _vector(n), True)
+optimize.Bounds	lb	undecided	one number, or one for each variable, as many as ub	optimize/tools_fn_entry.mojo	`lb`, `ub`, and `keep_feasible` must be broadcastable.
+optimize.Bounds	ub	undecided	one number, or one for each variable, as many as lb	optimize/tools_fn_entry.mojo	`lb`, `ub`, and `keep_feasible` must be broadcastable.
+optimize.Bounds	->bounds	undecided	a row for each variable: its two sides, and under keep_feasible a third number	optimize/tools_fn_entry.mojo	var shape: List[Int] = [n, cols]
+optimize.LinearConstraint	A	shape	[n] or [m,n]	optimize/tools_fn_entry.mojo	`A` must have exactly two dimensions.
+optimize.LinearConstraint	lb	undecided	one number, or one for each row of A	optimize/tools_fn_entry.mojo	`lb`, `ub`, and `keep_feasible` must be broadcastable to shape `A.shape[0:1]`
+optimize.LinearConstraint	ub	undecided	one number, or one for each row of A	optimize/tools_fn_entry.mojo	`lb`, `ub`, and `keep_feasible` must be broadcastable to shape `A.shape[0:1]`
+optimize.LinearConstraint	->constraints	shape	[rows,n + 2]	optimize/tools_fn_entry.mojo	var shape: List[Int] = [rows, n + 2]
+# ---- optimize, systems of equations (src/optimize/root_fn_entry.mojo)
+optimize.root	diag	shape	[*n]	optimize/root_fn_entry.mojo	var d = block_put(a, call.array(1)) if diag else 0
+optimize.fsolve	diag	shape	[*n]	optimize/root_fn_entry.mojo	var d = block_put(a, call.array(1)) if diag else 0
+optimize.fsolve	x0	shape	[] or [n] or [B,n]	optimize/search_request.mojo	x0 must have 1 dimension (or 2, a start a row), got
+optimize.*	xin	shape	[] or [n] or [B,n]	optimize/search_request.mojo	x0 must have 1 dimension (or 2, a start a row), got
+optimize.root	->success	shape	[] or [B]	optimize/root_fn_entry.mojo	fields.append(opt_put_column("success", ok, 0, 1, s.one(), True))
+optimize.root	->status	shape	[] or [B]	optimize/root_fn_entry.mojo	fields.append(opt_put_column("status", s.words, words + RI_STATUS, s.stride, s.one(), False))
+optimize.root	->message	shape	[] or [B]	optimize/root_fn_entry.mojo	return f5_text_field(name, texts, 1 if self.batched else 0)
+optimize.root	->fun	shape	[n] or [B,n]	optimize/root_fn_entry.mojo	s.rows(fields, "fun", n, n, List[Int](length=1, fill=n))
+optimize.root	->nfev	shape	[] or [B]	optimize/root_fn_entry.mojo	fields.append(opt_put_column("nfev", s.words, words + RI_NFEV, s.stride, s.one(), False))
+optimize.root	->njev	shape	[] or [B]	optimize/root_fn_entry.mojo	fields.append(opt_put_column("njev", s.words, words + RI_NJEV, s.stride, s.one(), False))
+optimize.root	->nit	shape	[] or [B]	optimize/root_fn_entry.mojo	fields.append(opt_put_column("nit", s.words, words + RI_NIT, s.stride, s.one(), False))
+optimize.root	->fjac	shape	[n,n] or [B,n,n]	optimize/root_fn_entry.mojo	s.rows(fields, "fjac", at, n * n, square)
+optimize.root	->r	undecided	n (n + 1) / 2 numbers, under a batch a row of them for each start	optimize/root_fn_entry.mojo	s.rows(fields, "r", at + n * n, packed, List[Int](length=1, fill=packed))
+optimize.root	->qtf	shape	[n] or [B,n]	optimize/root_fn_entry.mojo	s.rows(fields, "qtf", at + n * n + packed, n, List[Int](length=1, fill=n))
+optimize.root	->method	undecided	one text, or under a batch one for each start	optimize/root_fn_entry.mojo	return f5_text_field(name, texts, 1 if self.batched else 0)
+optimize.root	->inner_method	undecided	one text, or under a batch one for each start	optimize/root_fn_entry.mojo	return f5_text_field(name, texts, 1 if self.batched else 0)
+optimize.fsolve	->x	shape	[n] or [B,n]	optimize/root_fn_entry.mojo	s.rows(fields, "x", 0, n, List[Int](length=1, fill=n))
+optimize.fsolve	->nfev	shape	[] or [B]	optimize/root_fn_entry.mojo	fields.append(opt_put_column("nfev", s.words, words + RI_NFEV, s.stride, s.one(), False))
+optimize.fsolve	->njev	shape	[] or [B]	optimize/root_fn_entry.mojo	fields.append(opt_put_column("njev", s.words, words + RI_NJEV, s.stride, s.one(), False))
+optimize.fsolve	->fvec	shape	[n] or [B,n]	optimize/root_fn_entry.mojo	s.rows(fields, "fvec", n, n, List[Int](length=1, fill=n))
+optimize.fsolve	->fjac	shape	[n,n] or [B,n,n]	optimize/root_fn_entry.mojo	s.rows(fields, "fjac", at, n * n, square)
+optimize.fsolve	->r	undecided	n (n + 1) / 2 numbers, under a batch a row of them for each start	optimize/root_fn_entry.mojo	s.rows(fields, "r", at + n * n, packed, List[Int](length=1, fill=packed))
+optimize.fsolve	->qtf	shape	[n] or [B,n]	optimize/root_fn_entry.mojo	s.rows(fields, "qtf", at + n * n + packed, n, List[Int](length=1, fill=n))
+optimize.fsolve	->ier	shape	[] or [B]	optimize/root_fn_entry.mojo	fields.append(opt_put_column("ier", s.words, words + RI_STATUS, s.stride, s.one(), False))
+optimize.fsolve	->mesg	shape	[] or [B]	optimize/root_fn_entry.mojo	return f5_text_field(name, texts, 1 if self.batched else 0)
+optimize.broyden*	->x	shape	[n] or [B,n]	optimize/root_fn_entry.mojo	s.rows(fields, "x", 0, n, List[Int](length=1, fill=n))
+optimize.anderson	->x	shape	[n] or [B,n]	optimize/root_fn_entry.mojo	s.rows(fields, "x", 0, n, List[Int](length=1, fill=n))
+optimize.newton_krylov	->x	shape	[n] or [B,n]	optimize/root_fn_entry.mojo	s.rows(fields, "x", 0, n, List[Int](length=1, fill=n))
+optimize.linearmixing	->x	shape	[n] or [B,n]	optimize/root_fn_entry.mojo	s.rows(fields, "x", 0, n, List[Int](length=1, fill=n))
+optimize.diagbroyden	->x	shape	[n] or [B,n]	optimize/root_fn_entry.mojo	s.rows(fields, "x", 0, n, List[Int](length=1, fill=n))
+optimize.excitingmixing	->x	shape	[n] or [B,n]	optimize/root_fn_entry.mojo	s.rows(fields, "x", 0, n, List[Int](length=1, fill=n))
+optimize.fixed_point	->xf	shape_of	x0	optimize/root_fn_entry.mojo	s.rows(fields, "xf", 0, n, shape)
+optimize.fixed_point	maxiter	minimum	1	optimize/root_fn_entry.mojo	maxiter must be in [1, 16777216], got
+optimize.fixed_point	maxiter	maximum	16777216	optimize/root_fn_entry.mojo	maxiter must be in [1, 16777216], got
+optimize.fixed_point	xtol	exclusive_minimum	0	optimize/root_fn_entry.mojo	xtol must be positive, got
+optimize.minimize_scalar	bracket	undecided	two points, or three that bracket a minimum	optimize/scalar_fn_entry.mojo	Bracketing interval must be length 2 or 3 sequence.
+optimize.minimize_scalar	bounds	shape	[*2]	optimize/scalar_fn_entry.mojo	bounds must have two elements.
+optimize.root_scalar	bracket	shape	[*2]	optimize/scalar_fn_entry.mojo	: bracket must hold two numbers
+optimize.newton	->root	shape_of	x0	optimize/scalar_fn_entry.mojo	var root = f5_field("root", MEMBER_F32, shape, False)
+optimize.newton	->converged	shape_of	x0	optimize/scalar_fn_entry.mojo	var oks = f5_field("converged", MEMBER_U8, shape, True)
+optimize.newton	->zero_der	shape_of	x0	optimize/scalar_fn_entry.mojo	var zeros = f5_field("zero_der", MEMBER_U8, shape, True)
+optimize.newton	tol	exclusive_minimum	0	optimize/scalar_fn_entry.mojo	ValueError: tol too small (
+optimize.newton	rtol	minimum	0	optimize/scalar_fn_entry.mojo	rtol must be >= 0, got
+optimize.newton	maxiter	minimum	1	optimize/scalar_fn_entry.mojo	maxiter must be greater than 0
+optimize.minimize_robust	x0	shape	[n]	optimize/robust_entry.mojo	: x0 is one start, (n,); got shape
+optimize.minimize_robust	scenarios	shape	[S,p]	optimize/robust_entry.mojo	: scenarios has a row a scenario, (S, p), S from 1 to
+optimize.minimize_robust	args	undecided	any shape: its numbers fill the programs' inputs behind x and the scenario	optimize/robust_entry.mojo	a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of x
+optimize.minimize_robust	bounds_lower	undecided	one number, or one for each of the n variables	optimize/robust_entry.mojo	holds one number or one for each of the
+optimize.minimize_robust	bounds_upper	undecided	one number, or one for each of the n variables	optimize/robust_entry.mojo	holds one number or one for each of the
+optimize.minimize_robust	->x	shape	[n]	optimize/robust_entry.mojo	fields.append(opt_put("x", s.words, 0, x_shape))
+optimize.minimize_robust	->fun	shape	[]	optimize/robust_entry.mojo	fields.append(opt_put("fun", value, 0, one))
+optimize.minimize_robust	->status	shape	[]	optimize/robust_entry.mojo	fields.append(opt_put_column("status", codes, 0, 2, one, False))
+optimize.minimize_robust	->success	shape	[]	optimize/robust_entry.mojo	fields.append(opt_put_column("success", codes, 1, 2, one, True))
+optimize.minimize_robust	->message	shape	[]	optimize/robust_entry.mojo	fields.append(f5_text_field("message", [opt_min_message(s.code(0), False, True)], 0))
+optimize.minimize_robust	->nit	shape	[]	optimize/robust_entry.mojo	fields.append(opt_put_column("nit", s.words, 2 * at.count + MI_ITER, row, one, False))
+optimize.minimize_robust	->nfev	shape	[]	optimize/robust_entry.mojo	fields.append(opt_put_column("nfev", s.words, 2 * at.count + MI_NFEV, row, one, False))
+optimize.minimize_robust	level	minimum	0	optimize/robust_entry.mojo	: level must be in [0, 1)
+optimize.minimize_robust	level	exclusive_maximum	1	optimize/robust_entry.mojo	: level must be in [0, 1)
+optimize.minimize_robust	chance	minimum	0	optimize/robust_entry.mojo	: chance must be in [0, 1)
+optimize.minimize_robust	chance	exclusive_maximum	1	optimize/robust_entry.mojo	: chance must be in [0, 1)
+optimize.minimize_robust	maxiter	minimum	1	optimize/robust_entry.mojo	: maxiter must be at least 1 and tol positive
+optimize.minimize_robust	tol	exclusive_minimum	0	optimize/robust_entry.mojo	: maxiter must be at least 1 and tol positive
+# ---- optimize, least squares (src/optimize/lsq_fn_entry.mojo): n parameters, m residuals
+optimize.least_squares	bounds_lower	shape	[] or [n]	optimize/lsq_fn_entry.mojo	Inconsistent shapes between bounds and `x0`.
+optimize.least_squares	bounds_upper	shape	[] or [n]	optimize/lsq_fn_entry.mojo	Inconsistent shapes between bounds and `x0`.
+optimize.least_squares	->fun	shape	[m]	optimize/lsq_fn_entry.mojo	var fun = f5_field("fun", MEMBER_F32, _one(m), False)
+optimize.least_squares	->jac	shape	[m,n]	optimize/lsq_fn_entry.mojo	var jac = f5_field("jac", MEMBER_F32, jshape, False)
+optimize.least_squares	->grad	shape	[n]	optimize/lsq_fn_entry.mojo	fields.append(_put("grad", gradient, _one(n)))
+optimize.least_squares	->active_mask	shape	[n]	optimize/lsq_fn_entry.mojo	var active = f5_field("active_mask", MEMBER_I32, _one(n), True)
+optimize.least_squares	max_nfev	minimum	1	optimize/lsq_fn_entry.mojo	`max_nfev` must be None or positive integer.
+optimize.least_squares	f_scale	exclusive_minimum	0	optimize/lsq_fn_entry.mojo	: f_scale must be a positive number, got
+optimize.curve_fit	xdata	undecided	any shape: as many numbers as the program's first input holds	optimize/lsq_fn_entry.mojo	: xdata: the program's first input holds
+optimize.curve_fit	ydata	shape	[*M]	optimize/lsq_fn_entry.mojo	`ydata` must not be empty!
+optimize.curve_fit	p0	shape	[*n]	optimize/lsq_fn_entry.mojo	: p0 holds
+optimize.curve_fit	sigma	undecided	one number, one for each point of ydata, or their covariance matrix, [M,M]	optimize/lsq_fn_entry.mojo	`sigma` has incorrect shape.
+optimize.curve_fit	bounds_lower	shape	[] or [n]	optimize/lsq_fn_entry.mojo	Inconsistent shapes between bounds and `x0`.
+optimize.curve_fit	bounds_upper	shape	[] or [n]	optimize/lsq_fn_entry.mojo	Inconsistent shapes between bounds and `x0`.
+optimize.curve_fit	->popt	shape	[n]	optimize/lsq_fn_entry.mojo	made.make("popt", MEMBER_F32, _one(n), 4 * n, 0)
+optimize.curve_fit	->pcov	shape	[n,n]	optimize/lsq_fn_entry.mojo	var cov = f5_field("pcov", MEMBER_F32, square, False)
+optimize.curve_fit	->fvec	undecided	one for each point of ydata that nan_policy does not leave out	optimize/lsq_fn_entry.mojo	fields.append(_put("fvec", counted, _one(len(counted))))
+optimize.nnls	A	shape	[m,n]	optimize/lsq_fn_entry.mojo	Expected a 2D array, but the shape of A is
+optimize.nnls	b	shape	[m] or [m,1]	optimize/lsq_fn_entry.mojo	Expected a 1D array,(or 2D with one column), but the, shape of b is
+optimize.nnls	->x	shape	[n]	optimize/lsq_fn_entry.mojo	var x = f5_field("x", MEMBER_F32, _one(n), True)
+# ---- optimize, the quasi-Newton matrices (src/optimize/quasi_newton_entry.mojo)
+optimize.bfgs_new	->matrix	shape	[0,0]	optimize/quasi_strategy.mojo	fields.append(f5_field("matrix", MEMBER_F64, none, True))
+optimize.sr1_new	->matrix	shape	[0,0]	optimize/quasi_strategy.mojo	fields.append(f5_field("matrix", MEMBER_F64, none, True))
+optimize.*	matrix	shape	[n,n]	optimize/quasi_newton_entry.mojo	: the matrix holds
+optimize.*	delta_x	shape	[*n]	optimize/quasi_newton_entry.mojo	: the matrix holds
+optimize.*	delta_grad	shape	[*n]	optimize/quasi_newton_entry.mojo	: the matrix holds
+optimize.quasi_newton_start	->matrix	shape	[=n,=n]	optimize/quasi_newton_entry.mojo	_same("matrix", QnGiven(m^, 0, n * n), [n, n])
+optimize.*_update	->matrix	shape	[n,n]	optimize/quasi_newton_entry.mojo	_same("matrix", m, [n, n])
+optimize.*	->first	shape	[]	optimize/quasi_newton_entry.mojo	fields.append(field_i64("first", first))
+optimize.*	->approx	shape	[]	optimize/quasi_newton_entry.mojo	fields.append(field_i64("approx", kind))
+optimize.*_new	->strategy	undecided	the settings that the object keeps, and behind them init_scale's matrix where one was given	optimize/quasi_strategy.mojo	var strategy = f5_field("strategy", MEMBER_F64, List[Int](length=1, fill=len(s)), False)
+optimize.quasi_newton_dot	p	shape	[*n]	optimize/quasi_newton_entry.mojo	: p must hold
+optimize.quasi_newton_dot	->Hp	shape	[n]	optimize/quasi_newton_entry.mojo	return _taken(run, "Hp", n * n + n, n, [n], there)
+optimize.quasi_newton_matrix	->M	shape	[n,n]	optimize/quasi_newton_entry.mojo	fields = _same("M", m, [n, n])
+optimize.lbfgs_inverse_*	sk	shape	[corrections,n]	optimize/quasi_newton_entry.mojo	sk and yk must have matching shape, (n_corrs, n)
+optimize.lbfgs_inverse_*	yk	shape	[corrections,n]	optimize/quasi_newton_entry.mojo	sk and yk must have matching shape, (n_corrs, n)
+optimize.lbfgs_inverse_product	x	shape	[n] or [n,k]	optimize/quasi_newton_entry.mojo	dimension mismatch: the operator is (
+optimize.lbfgs_inverse_product	->y	shape_of	x	optimize/quasi_newton_entry.mojo	return _taken(run, "H" if dense else "y", block, n * k, given, there)
+optimize.lbfgs_inverse_dense	->H	shape	[n,n]	optimize/quasi_newton_entry.mojo	return _taken(run, "H" if dense else "y", block, n * k, given, there)
 # ---- mcrisk: an option's numbers are one number or arrays of one shape, which do not broadcast
 mcrisk.black_scholes*	->price	rule	one_or_alike	mcrisk/mcrisk_run.mojo	, which does not match
 mcrisk.delta	->delta	rule	one_or_alike	mcrisk/mcrisk_run.mojo	, which does not match
