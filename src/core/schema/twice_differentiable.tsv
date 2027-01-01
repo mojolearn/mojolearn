@@ -346,6 +346,108 @@ ndimage.gaussian_gradient_magnitude	sigma	image.rules_ndimage:_gaussian	As gauss
 ndimage.gaussian_laplace	sigma	image.rules_ndimage:_gaussian	As gaussian_filter.
 ndimage.spline_filter	input	image.rules_ndimage:_prefilter	Backward: a call of itself between two scales of the ends.
 ndimage.spline_filter1d	input	image.rules_ndimage:_prefilter	As spline_filter.
+# (audit w1430, second order) LINEAR ALGEBRA LEFT BEFORE, OPTIMIZE, CONTROL, COVARIANCE, ASTRO, CONSTANTS. A formula at the answer (an eigenvalue, a Riccati solution, an active set, an orbit) is right at every value of the arguments, and the answer it reads moves by its own rule: its derivative is the second one. NOT HERE, each read and left off: linalg.lu, qr and what is written over qr (rq, qr_multiply, qr_update, .., subspace_angles), the real and generalized Schur forms, ldl, cossin, the banded matrices and eigh_tridiagonal's vectors (reads at places, 41, 76, 117, or a second answer of a call), matrix_balance (its scaling has no rule); the other interpolative decompositions (117); optimize's solvers, roots and minima of a caller's function (they ask its Jacobian of least_squares and its Hessian of minimize, answers without a rule), find_root and find_minimum (their product has no rule in x), linprog (the residuals it reads have no rule), quadratic_assignment (76), milp (its point has no rule), rosen_der (it would ask rosen_hess_prod in x); control.c2d, series, parallel (a second answer of a call), the plans (the multipliers' solver words) and the trajectories; covariance.log_likelihood (slogdet's second answer); astro.vincenty_inverse (the azimuths have no rule), propagate_orbits and ballistic_trajectory (their texts are built by a function this reading does not follow), and the frames that start from a local one or from geodetic coordinates (the same).
+astro.earth_rotation_angle	jd_day,jd_fractionastro.rules_astro:_frame	A constant times the gradient.
+astro.ecef2enu	x,y,z,lat0,lon0,h0	astro.rules_astro:_frame	Keeps the arguments. Backward: the expression of the frame, differentiated.
+astro.ecef2geodetic	x,y,z	astro.rules_astro:_frame+outputs	Keeps the arguments and the three coordinates, each of which has this rule. Backward: an expression of sines, cosines and the two radii.
+astro.ecef2ned	x,y,z,lat0,lon0,h0	astro.rules_astro:_frame	As ecef2enu.
+astro.ecef_to_eci	x,y,z,era	astro.rules_astro:_frame	As ecef2enu: a turn.
+astro.eci_to_ecef	x,y,z,era	astro.rules_astro:_frame	As ecef_to_eci.
+astro.euler_to_quaternion	angles	astro.rules_astro:_attitude	Keeps the angles and the answer. Backward: calls of quaternion_multiply, quaternion_rotate and of itself.
+astro.haversine_distance	lat1,lon1,lat2,lon2	astro.rules_astro:_frame	Keeps the angles. Backward: an expression differentiated, over a root.
+astro.kepler_propagate	r0,v0,t,mu	astro.rules_orbits:_two_bodies+outputs	A statement: Kepler's equation at the answer, r and v, each of which has this rule.
+astro.kepler_to_state	a,ecc,inc,raan,argp,nu,mu	astro.rules_astro:_frame	Keeps the elements. Backward: one expression, differentiated.
+astro.matrix_to_quaternion	matrix	astro.rules_astro:_from_matrix	Keeps the matrix. Backward: the chosen form normalised, of nine free entries, differentiated.
+astro.quaternion_multiply	p,q	astro.rules_astro:_attitude	Keeps the other. Backward: a call of itself with the conjugate.
+astro.quaternion_rotate	q,vectors	astro.rules_astro:_attitude	Keeps q, the vectors and the answer. Backward: a call of itself, products of quaternions over the squared length, which hold for a q of any length.
+astro.quaternion_slerp	q0,q1,t	astro.rules_astro:_slerp	Keeps the inputs and the answer. Backward: expressions of sines and special.elliprc, through the normalisations.
+astro.quaternion_to_euler	q	astro.rules_astro:_attitude	Keeps q and the angles. Backward: an expression of the axes, a product of quaternions.
+astro.quaternion_to_matrix	q	astro.rules_astro:_attitude	As quaternion_rotate, a column at a time.
+astro.state_to_kepler	r,v,mu	astro.rules_orbits:_elements_of	A statement: formulas; an angle by its two sides.
+astro.vincenty_direct	lat1,lon1,azimuth1,distance	astro.rules_orbits:_geodesic	A statement: Vincenty's series, its fixed point written out.
+constants.convert_temperature	val	constants.rules_constants:_temperature	A constant times the gradient.
+constants.lambda2nu	lambda_	constants.rules_constants:_light	Keeps the input and the answer. Backward: mul, div.
+constants.nu2lambda	nu	constants.rules_constants:_light	As lambda2nu.
+control.ctrb	A,B	control.rules_control:_krylov	A statement: products.
+control.dlqe	A,G,C,QN,RN,NN	control.rules_control:_lqe+outputs	As lqr.
+control.dlqr	A,B,Q,R,N	control.rules_control:_lqr+outputs	As lqr.
+control.feedback	A1,B1,C1,D1,A2,B2,C2,D2	control.rules_control:_feedback	A statement: linalg.solve, products, join.
+control.gram	A,B,C	control.rules_control:_gram	A statement: a Lyapunov equation, linalg.cholesky.
+control.lqe	A,G,C,QN,RN,NN	control.rules_control:_lqe+outputs	As lqr.
+control.lqr	A,B,Q,R,N	control.rules_control:_lqr+outputs	A statement: the Riccati equation at its solution (an answer with this rule), linalg.solve, a Lyapunov equation; the poles by a bordered inverse.
+control.margin	A,B,C,D	control.rules_control:_margin+outputs	A statement: the response at the crossing frequency (an answer with this rule), linalg.solve.
+control.minreal	A,B,C,D	control.rules_control:_as_given	A statement: the matrices as they were given.
+control.obsv	A,C	control.rules_control:_krylov	As ctrb.
+control.poles	A	control.rules_control:_poles	A statement: a bordered inverse at the eigenvalues.
+control.zeros	A,B,C,D	control.rules_control:_zeros	As poles, of the pencil.
+covariance.empirical_covariance	X	covariance.rules_empirical:empirical_rule	Keeps X. Backward: matmul, add, scale.
+covariance.fast_mcd	X	covariance.rules_covariance:_of_kept+outputs	A statement: weighted means and products of the rows kept (marks: whole numbers), linalg.solve.
+covariance.graphical_lasso	emp_cov	covariance.rules_graphical_lasso:graph_state+outputs	A statement: its optimality conditions at the covariance and the precision, each of which has this rule; linalg.solve.
+covariance.ledoit_wolf	X	covariance.rules_covariance:tables_shrunk	A statement: products, traces, a quotient under where.
+covariance.ledoit_wolf_shrinkage	X	covariance.rules_covariance:tables_shrunk	As ledoit_wolf.
+covariance.oas	X	covariance.rules_covariance:tables_shrunk	As ledoit_wolf.
+covariance.shrunk_covariance	emp_cov	covariance.rules_empirical:empirical_rule	Keeps nothing. Backward: scale, a trace.
+linalg.cdf2rdf	w,v	decomposition.rules_forms:_to_real	A statement: products with the places of the pairs, which are held.
+linalg.clarkson_woodruff_transform	input_matrix	decomposition.rules_forms:_sketched	A statement: a product with the sketch of the identity.
+linalg.companion	a	decomposition.rules_matrices:_placed	A statement: a quotient, pad.
+linalg.coshm	A	decomposition.rules_matrices:_function_of	A statement: two linalg.expm.
+linalg.cosm	A	decomposition.rules_matrices:_function_of	A statement: a corner of linalg.expm.
+linalg.diagsvd	s	decomposition.rules_matrices:_placed	A statement: a product with the identity, fit.
+linalg.eig	a,b	decomposition.rules_forms:_eigen+outputs	A statement: a bordered inverse at the eigenvalues, which have this rule, and the vectors.
+linalg.eigh	a	decomposition.rules_linalg:_eigh+outputs	Keeps the values and the vectors, each of which has this rule. Backward: products, the reciprocal gaps; of a subset a call of itself.
+linalg.eigvals	a,b	decomposition.rules_forms:_eigen+outputs	As linalg.eig.
+linalg.eigvalsh	a	decomposition.rules_linalg:_eigh+outputs	Keeps a. Backward: a call of linalg.eigh.
+linalg.eigvalsh_tridiagonal	d,e	decomposition.rules_matrices:_tridiagonal	A statement: the matrix written out, linalg.eigvalsh.
+linalg.expm_cond	A	decomposition.rules_forms:_expm_cond	A statement: linalg.expm of a block, the largest singular pair of a call of linalg.svd.
+linalg.expm_frechet	A,E	decomposition.rules_matrices:_frechet	A statement: a corner of linalg.expm.
+linalg.fiedler	a	decomposition.rules_matrices:_placed	A statement: abs of differences.
+linalg.fiedler_companion	a	decomposition.rules_matrices:_placed	As companion.
+linalg.fractional_matrix_power	A	decomposition.rules_matrices:_function_of	A statement: itself, whose adjoint is itself of a block.
+linalg.funm	A	decomposition.rules_matrices:_function_of	As the function it names.
+linalg.hessenberg	a	decomposition.rules_forms:_hessenberg	A statement: the turns column by column, over the entries under the diagonal of a call of itself.
+linalg.interpolative.estimate_spectral_norm	A	interpolative.rules_interpolative:_norm	A statement: the first singular vectors of a call of linalg.svd.
+linalg.interpolative.estimate_spectral_norm_diff	A,B	interpolative.rules_interpolative:_norm	As estimate_spectral_norm.
+linalg.leslie	f,s	decomposition.rules_matrices:_placed	A statement: pad, a diagonal.
+linalg.logm	A	decomposition.rules_matrices:_function_of	A statement: itself, whose adjoint is itself of a block.
+linalg.lstsq	a,b	decomposition.rules_linalg:_lstsq+outputs	Keeps a, b and x, which has this rule. Backward: linalg.pinv, or linalg.svd for the values; products.
+linalg.lu_factor	a	decomposition.rules_linalg2:_lu_factor	Keeps the answer and the interchanges (whole numbers). Backward: solves with triangles, linalg.lu_solve of the identity.
+linalg.lu_solve	lu,b	decomposition.rules_linalg2:_lu_solve	Keeps lu, the interchanges and the answer. Backward: calls of itself, products of triangles.
+linalg.matmul_bf16	a,b	decomposition.rules_forms:_product	A statement: a product with the other operand as the product rounds it.
+linalg.matmul_fp16	a,b	decomposition.rules_forms:_product	As matmul_bf16.
+linalg.matmul_fp4	a,b	decomposition.rules_forms:_product	As matmul_bf16.
+linalg.matmul_fp64	a,b	decomposition.rules_forms:_product	As matmul_bf16.
+linalg.matmul_fp8	a,b	decomposition.rules_forms:_product	As matmul_bf16.
+linalg.matmul_int15	a,b	decomposition.rules_forms:_product	As matmul_bf16.
+linalg.matmul_int4	a,b	decomposition.rules_forms:_product	As matmul_bf16.
+linalg.matmul_int8	a,b	decomposition.rules_forms:_product	As matmul_bf16.
+linalg.matmul_mxfp4	a,b	decomposition.rules_forms:_product	As matmul_bf16.
+linalg.matmul_mxfp8	a,b	decomposition.rules_forms:_product	As matmul_bf16.
+linalg.matmul_toeplitz	c,r,x	decomposition.rules_matrices:_toeplitz_times	A statement: signal.fftconvolve of the lines, narrow.
+linalg.null_space	A	decomposition.rules_matrices:_null	A statement: linalg.pinv, products with the answer.
+linalg.orth	A	decomposition.rules_matrices:_orth	A statement: linalg.svd, signs.
+linalg.orthogonal_procrustes	A,B	decomposition.rules_matrices:_procrustes	A statement: linalg.polar, or the sum of linalg.svdvals.
+linalg.polar	a	decomposition.rules_linalg2:_polar+outputs	Keeps a and the two factors, each of which has this rule. Backward: linalg.eigh of the symmetric one, products, quotients.
+linalg.signm	A	decomposition.rules_matrices:_function_of	A statement: linalg.solve_sylvester at the answer.
+linalg.sinhm	A	decomposition.rules_matrices:_function_of	As coshm.
+linalg.sinm	A	decomposition.rules_matrices:_function_of	As cosm.
+linalg.solve_continuous_are	a,b,q,r,e,s	decomposition.rules_matrices:_riccati	A statement: the equation's change at its solution, linalg.solve, a Lyapunov equation.
+linalg.solve_discrete_are	a,b,q,r,e,s	decomposition.rules_matrices:_riccati	As solve_continuous_are.
+linalg.svd	a	decomposition.rules_linalg:_svd+outputs	Keeps the three factors, each of which has this rule (the vectors full_matrices adds have none and are refused). Backward: products, the reciprocal gaps.
+linalg.svdvals	a	decomposition.rules_linalg:_svd+outputs	Keeps a. Backward: a call of linalg.svd.
+linalg.tanhm	A	decomposition.rules_matrices:_function_of	As coshm, with linalg.solve.
+linalg.tanm	A	decomposition.rules_matrices:_function_of	As cosm, with linalg.solve.
+optimize.bfgs_update	matrix,delta_x,delta_grad	optimize.rules_optima:_approximation	A statement: products and quotients.
+optimize.lbfgs_inverse_dense	sk,yk	optimize.rules_optima:_kept_pairs	A statement: the two loops, products and quotients.
+optimize.lbfgs_inverse_product	sk,yk,x	optimize.rules_optima:_kept_pairs	As lbfgs_inverse_dense.
+optimize.lsq_linear	A,b,bounds_lower,bounds_upper	optimize.rules_optima:_bounded+outputs	A statement: linalg.solve on the free places, which the function's active_mask (whole numbers) names.
+optimize.nnls	A,b	optimize.rules_optima:_nonnegative+outputs	A statement: linalg.solve on the places above 0 of x, which has this rule.
+optimize.quasi_newton_dot	matrix,p	optimize.rules_optima:_approximation	A statement: a product.
+optimize.quasi_newton_matrix	matrix	optimize.rules_optima:_approximation	A statement: the matrix itself.
+optimize.rosen	x	optimize.rules_rosenbrock:rosenbrock_rule	Keeps x. Backward: a call of optimize.rosen_der, which has a rule in x.
+optimize.rosen_hess	x	optimize.rules_finders:_rosen	A statement: formulas, pad, transpose.
+optimize.rosen_hess_prod	p	optimize.rules_rosenbrock:rosenbrock_rule	Keeps x. Backward: a call of itself on the gradient, in which p does not stand.
+optimize.solve_qp	P,q,A,l,u	optimize.rules_optima:_quadratic+outputs	A statement: linalg.solve of the equations the polish records by y, which has this rule, and its status (a whole number).
+optimize.sr1_update	matrix,delta_x,delta_grad	optimize.rules_optima:_approximation	As bfgs_update.
 # (audit w1430, second order) STATISTICS THAT ARE NO LAW'S ROW. The discrete laws' distribution functions and summaries and the likelihoods need no row: tools/ops/rule_readers.py `law_statement_twice` reads them off their tables. NOT HERE, each read and left off: whatever sorts its sample (medians, quantiles, trims, L-moments, distances between samples, Theil's and Siegel's lines, Levene, Anderson, Cramer and von Mises, Kolmogorov and Smirnov, Shapiro, the corrections of p-values, binned_statistic, discrete_distribution), the laws of matrices that read linalg.slogdet's second answer (multivariate_normal, multivariate_t, matrix_normal, matrix_t, wishart, invwishart, gaussian_kde), what is solved for and differentiated by a pull of its own (fit, boxcox, yeojohnson and their best lambda, goodness_of_fit, preprocessing.power_transform), moment and expect (they call the laws' means, whose rule is written in float64), tukey_hsd and the laws whose density is a sum or an integral (one body, whose guard holds the density and says nothing of a curvature), wasserstein_distance_nd (a linear program's plan), and the masked statistics whose mask another function's second answer is.
 stats.alexandergovern	samples	metricsfn.rules_samples:_groups	A statement: weighted means, a formula, special.chdtrc.
 stats.bartlett	samples	metricsfn.rules_samples:_groups	A statement: logarithms of the variances, special.chdtrc.
