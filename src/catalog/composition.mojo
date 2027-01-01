@@ -21,7 +21,7 @@ kind it takes, a word is one it takes, a number lies in its range; each array ha
 SHARE A SYMBOL HAVE ONE LENGTH (`_Axes`); a sparse matrix is given only where one is taken; a method that reads what a fit found has a step
 before it that fits; and a method's X has as many columns as its object was fitted on. Its answers' shapes follow from
 the same symbols, or by a rule (catalog/answer_shapes.mojo), and feed the next steps. A gradient goes on through the arguments the entry's
-`gradients` says have a derivative, and ends, as a problem, at the first that has none.
+`gradients` says have a derivative, and ends, as a problem, at the first that has none, or has none under a word of the call (`unless`).
 
 AN AXIS of an entry's shape is a symbol ("n"), a number ("2"), a formula ("n + 3"; "c / 4" where 4 has to divide c), an operator
 ("conv:l:k:0:1", catalog/call_numbers.mojo), or "=horizon", the number that the call gives the argument horizon ("=size.0": an item of a
@@ -42,7 +42,7 @@ from core.native_json_value import (
     json_string,
 )
 from core.near_word import near_word
-from catalog.answer_shapes import answer_shape, broadcast_shapes, shape_text
+from catalog.answer_shapes import answer_shape, broadcast_shapes, reads_names, shape_by_names, shape_text
 from catalog.call_numbers import CallNumbers, operated
 from catalog.describe import _entry, _nearest, _row_of, catalog_json, catalog_json_text, row_known_as
 from catalog.kept import CatalogIndex
@@ -113,6 +113,8 @@ struct _Axes(Movable):
     var places: List[String]
     var stacked: Bool
     var lead: List[Int]
+    #: the place, among the operation's arguments, of the one whose rows' axes `lead` are ("[*m,d]"); -1 for a stack's
+    var lead_of: Int
     var call: CallNumbers
     var waiting: List[_Unsettled]
 
@@ -122,6 +124,7 @@ struct _Axes(Movable):
         self.places = List[String]()
         self.stacked = False
         self.lead = List[Int]()
+        self.lead_of = -1
         self.call = CallNumbers()
         self.waiting = List[_Unsettled]()
 
@@ -453,6 +456,14 @@ struct _Operation(Movable):
             row = _named_row(self.doc, json_member(self.doc, self.call, "holds"), name, String("name"))
         return row
 
+    def place(self, row: Int) -> Int:
+        """Where the argument of that row stands among the call's; behind them all for an array that the object holds."""
+        var listed = json_member(self.doc, self.call, "parameters")
+        for k in range(json_count(self.doc, listed)):  # small-loop(one operation's arguments)
+            if json_item(self.doc, listed, k) == row:
+                return k
+        return json_count(self.doc, listed)
+
 
 def _operation(held: CatalogIndex, path: String, mut alternatives: List[String]) raises -> _Operation:
     """The operation of that name (module note); `call` -1 where there is none, and `alternatives`: the nearest operations, or the class's
@@ -609,6 +620,7 @@ def _bind(mut report: _Report, op: _Operation, row: Int, argument: String, t: _T
             lead.append(t.dims[a])
         try:
             axes.lead = broadcast_shapes(axes.lead, lead)
+            axes.lead_of = -1
             axes.stacked = True
         except:
             report.problem(_ARGUMENT, argument, "the stack of " + argument + ", " + shape_text(lead) + ", does not broadcast with "
@@ -623,8 +635,11 @@ def _bind(mut report: _Report, op: _Operation, row: Int, argument: String, t: _T
         var counted = String(forms[which][0][byte=1:forms[which][0].byte_length()])
         var of = argument.copy() if len(forms[which]) == 1 else "the rows of " + argument
         _hold(report, argument, counted, many, "the count of " + of, "the count of " + of + " is " + String(many), axes)
-        if len(forms[which]) > 1 and not axes.stacked:
+        # (the axes of the operation's first such argument, in whatever order the step gives them: the answer has them)
+        var place = op.place(row)
+        if len(forms[which]) > 1 and (not axes.stacked or place < axes.lead_of):
             axes.lead = lead^
+            axes.lead_of = place
             axes.stacked = True
     var first = 1 if stacks or counts else 0
     for s in range(first, len(forms[which])):  # small-loop(a shape's axes)
@@ -715,9 +730,9 @@ def _check_value(mut report: _Report, plan: JsonDoc, node: Int, op: _Operation, 
         return  # (a number this reader has no value of: nothing is said of it)
 
 
-def _reaches(mut report: _Report, op: _Operation, argument: String, mut unsure: Bool) -> Bool:
+def _reaches(mut report: _Report, op: _Operation, argument: String, call: CallNumbers, mut unsure: Bool) -> Bool:
     """Whether a gradient goes on through `argument` (its own name), by the entry's `gradients`; a refusal is a problem, and what the entry
-    does not say is `unsure`."""
+    does not say is `unsure`. A row's `unless`, {"reduce": ["multiply"]}, names the words of the `call` under which it has no derivative."""
     var rows = json_member(op.doc, op.entry, "gradients")
     var row = _named_row(op.doc, rows, op.prefix + argument, String("argument"))
     if row < 0 and op.prefix.byte_length() > 0 and not op.is_session():
@@ -726,6 +741,14 @@ def _reaches(mut report: _Report, op: _Operation, argument: String, mut unsure: 
         unsure = True
         return False
     if json_kind(op.doc, json_member(op.doc, row, "derivative")) == JSON_TRUE:
+        var barred = json_member(op.doc, row, "unless")
+        for k in range(json_count(op.doc, barred)):  # small-loop(one argument's words)
+            var said = op.doc.names[barred][k].copy()
+            var word = call.word(said)
+            if word.byte_length() > 0 and word in _texts_in(op.doc, json_item(op.doc, barred, k)):
+                report.problem(_GRADIENT, argument, "no gradient passes " + argument + " of " + report.operation + " with " + said + " '" + word
+                               + "'", List[String]())
+                return False
         return True
     var reason = json_string(op.doc, json_member(op.doc, row, "reason"))
     if reason == "stops":
@@ -771,7 +794,7 @@ def _take(mut report: _Report, op: _Operation, row: Int, argument: String, t: _T
     _check_type(report, op, row, argument, t)
     _bind(report, op, row, argument, t, axes)
     if t.live:
-        var reached = _reaches(report, op, json_string(op.doc, json_member(op.doc, row, "name")), given.unsure)
+        var reached = _reaches(report, op, json_string(op.doc, json_member(op.doc, row, "name")), axes.call, given.unsure)
         given.live = reached or given.live
     given.tensors.append(t.copy())
     given.names.append(argument.copy())
@@ -780,6 +803,7 @@ def _take(mut report: _Report, op: _Operation, row: Int, argument: String, t: _T
 def _ruled(mut report: _Report, op: _Operation, rule: String, plan: JsonDoc, step: Int, axes: _Axes, given: _Given, mut t: _Tensor):
     """The answer's shape by a rule over the shapes of the step's tensors, in the order of the operation's arguments."""
     var shapes = List[List[Int]]()
+    var names = List[String]()
     var parameters = json_member(op.doc, op.call, "parameters")
     for k in range(json_count(op.doc, parameters)):  # small-loop(one operation's arguments)
         var name = json_string(op.doc, json_member(op.doc, json_item(op.doc, parameters, k), "name"))
@@ -788,11 +812,16 @@ def _ruled(mut report: _Report, op: _Operation, rule: String, plan: JsonDoc, ste
                 if not given.tensors[g].shaped:
                     return
                 shapes.append(given.tensors[g].dims.copy())
+                names.append(name.copy())
     if given.literal:
         return
     try:
         var known = True
-        var dims = answer_shape(rule, plan, json_member(plan, step, "values"), shapes, axes.call, known)
+        var dims: List[Int]
+        if reads_names(rule):
+            dims = shape_by_names(rule, names, shapes, axes.call, known)
+        else:
+            dims = answer_shape(rule, plan, json_member(plan, step, "values"), shapes, axes.call, known)
         if known:
             t.shaped = True
             t.dims = dims^

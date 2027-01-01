@@ -113,14 +113,14 @@ pixel_shuffle	151	input=[n,c,h,w]	[n,c / =upscale_factor / =upscale_factor,h * =
 pixel_unshuffle	152	input=[n,c,h,w]	[n,c * =downscale_factor * =downscale_factor,h / =downscale_factor,w / =downscale_factor]
 pad	73,153	input=*	pad
 # ---- normalization
-layer_norm	20	input=[...,=normalized_shape.0];weight=[*=normalized_shape.0];bias=[*=normalized_shape.0]	same
+layer_norm	20	input=[...,=normalized_shape.0];weight=[*1,=normalized_shape.0];bias=[*1,=normalized_shape.0]	same
 rms_norm	77	input=[...,=normalized_shape.0];weight=[*=normalized_shape.0]	same
 batch_norm	160	input=[n,c,...];~running_mean=[*c];~running_var=[*c];weight=[*c];bias=[*c]	same
 instance_norm	162	input=[n,c,...];~running_mean=[*c];~running_var=[*c];weight=[*c];bias=[*c]	same
 group_norm	161	input=[n,multiple:c:=num_groups,...];weight=[*c];bias=[*c]	same
 # ---- attention and position
-attention	122	query=[b,l,e] or [b,h,l,e];key=[b,s,e] or [b,g,s,e];value=[b,s,v] or [b,g,s,v];attn_mask=*	[b,l,v] or [b,heads:h:g,l,v]
-multihead_attention	165	query=[b,l,e];key=[b,s,k];value=[b,s,k];out_proj_weight=[e,e];~key_lengths=[*b];attn_mask=*	[b,l,multiple:e:=num_heads]
+attention	122	query=[b,l,e] or [b,h,l,e];key=[b,s,e] or [b,g,s,e];value=[b,s,v] or [b,g,s,v];attn_mask=*	attention
+multihead_attention	165	query=[b,l,e];key=[b,s,k];value=[b,s,k];out_proj_weight=[e,e];~key_lengths=[*b];attn_mask=*	attention
 positional_encoding	166	input=[...,l,d]	[...,l,multiple:d:2]
 rotary	78	input=[...,l,f]	[...,l,multiple:f:=head_dim]
 attention_step	84	input=*	same
@@ -184,12 +184,12 @@ rfft2	262	input=*	rfft
 irfft2	263	input=*	irfft
 afno2d	264	input=[n,h,w,c];w1=[2,=num_blocks,c / =num_blocks,k];b1=[2,=num_blocks,k];w2=[2,=num_blocks,k,c / =num_blocks];b2=[2,=num_blocks,c / =num_blocks]	same
 # ---- sequences
-lstm	94	input=[t,b,i];weight_ih=[4 * h,i];weight_hh=[4 * h,r];bias_ih=[*4 * h];bias_hh=[*4 * h];h_0=[*b,r];c_0=[*b,h];~lengths=[*b];weight_hr=[r,h]	[t,b,r]
+lstm	94	input=[t,b,i];weight_ih=[4 * h,i];weight_hh=[4 * h,r];bias_ih=[*4 * h];bias_hh=[*4 * h];h_0=[*b,r];c_0=[*b,h];~lengths=[*b];weight_hr=[r,h]	projected
 gru	94	input=[t,b,i];weight_ih=[3 * h,i];weight_hh=[3 * h,h];bias_ih=[*3 * h];bias_hh=[*3 * h];h_0=[*b,h];~lengths=[*b]	[t,b,h]
 rnn	94	input=[t,b,i];weight_ih=[h,i];weight_hh=[h,h];bias_ih=[*h];bias_hh=[*h];h_0=[*b,h];~lengths=[*b]	[t,b,h]
 sequence_mask	180	lengths=[*b]	[b,=max_length]
 selective_scan	172	u=[*m,d];delta=[*m,d];A_log=[d,s];B=[*m,s];C=[*m,s];D=[*d]	same
-ssd_scan	173	input=[*m,h * 64 + 256];dt=[*m,h];A_log=[*h];D=[*h]	[...,h * 64]
+ssd_scan	173	input=[*n,t,h * 64 + 256];dt=[*n * t,h];A_log=[*h];D=[*h]	[...,t,h * 64]
 trapezoid_scan	174	v=[*m,multiple:v:=heads];k=[*m,multiple:w:=heads];q=[*m,w];dt=[*m,=heads];A=[*m,=heads];trap=[*m,=heads];D=[*=heads]	same
 lm_pick	85	logits=*;rows=*	-
 lm_alive	86	ids=*;rows=*	[1,1]

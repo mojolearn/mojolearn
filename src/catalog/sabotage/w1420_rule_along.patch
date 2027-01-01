@@ -1,0 +1,8 @@
+diff --git a/catalog/answer_shapes.mojo b/catalog/answer_shapes.mojo
+--- a/catalog/answer_shapes.mojo
++++ b/catalog/answer_shapes.mojo
+@@ -686,3 +686,3 @@
+         if call.given(named[k]):
+-            left[at] = call.whole(named[k], 0, left[at])
++            _ = call.whole(named[k], 0, left[at])  # SABOTAGE (w1420-rule-along)
+             if left[at] < 1:

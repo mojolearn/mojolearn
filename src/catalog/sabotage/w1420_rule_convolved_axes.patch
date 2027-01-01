@@ -1,0 +1,8 @@
+diff --git a/catalog/answer_shapes.mojo b/catalog/answer_shapes.mojo
+--- a/catalog/answer_shapes.mojo
++++ b/catalog/answer_shapes.mojo
+@@ -664,3 +664,3 @@
+             raise Error("axis " + String(k) + " is not convolved, and the two are " + String(one[k]) + " and " + String(two[k]) + " long on it")
+-        if chosen[k] and (shorter != 1 or not by_axes):
++        if chosen[k]:  # SABOTAGE (w1420-rule-convolved-axes)
+             covers = covers and one[k] >= two[k]

@@ -1,0 +1,8 @@
+diff --git a/catalog/answer_shapes.mojo b/catalog/answer_shapes.mojo
+--- a/catalog/answer_shapes.mojo
++++ b/catalog/answer_shapes.mojo
+@@ -709,3 +709,3 @@
+         var last = i == len(axes) - 1
+-        var length = lengths[i] if len(lengths) > 0 else -1
++        var length = -1  # SABOTAGE (w1420-rule-along-each)
+         if length == -1:

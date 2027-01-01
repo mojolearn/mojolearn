@@ -11,10 +11,9 @@ tools/ops/gen_catalog.py SHAPE_WORDS says each to a reader):
   adaptive:l:a:n    output_size, or l where it is None (-1)
   resize:l:a:n      size, or l * scale_factor rounded down
   multiple:x:g      x, which g must divide
-  heads:h:g         the heads of a query, h, which those of the keys, g, must equal; under enable_gqa they must divide it
 
 The arithmetic is the operations' own (autograd/session_ops_conv.mojo, session_ops_pool.mojo and x_cnn/shape_words.mojo `_pool_out`,
-session_ops_resize.mojo `_up_out`, nn_qkv.mojo), and so is what they refuse. Serial by nature: a few numbers a step. No state."""
+session_ops_resize.mojo `_up_out`), and so is what they refuse. Serial by nature: a few numbers a step. No state."""
 from core.float_text import decimal_float64
 from core.native_json_value import (
     JSON_ARRAY, JSON_FALSE, JSON_NULL, JSON_NUMBER, JSON_STRING, JSON_TRUE, JsonDoc, json_count, json_item, json_kind, json_string,
@@ -196,13 +195,6 @@ def operated(parts: List[String], lengths: List[Int], call: CallNumbers, mut kno
         if lengths[1] < 1 or lengths[0] % lengths[1] != 0:
             raise Error(parts[1] + ", " + String(lengths[0]) + " long, must be a multiple of " + String(parts[2]).replace("=", "") + ", "
                         + String(lengths[1]))
-        return lengths[0]
-    if word == "heads" and count == 2:
-        if lengths[0] != lengths[1] and call.whole("enable_gqa", 0, 0) == 0:
-            raise Error("the query has " + String(lengths[0]) + " heads and the keys " + String(lengths[1])
-                        + ": give enable_gqa=True for grouped-query attention")
-        if lengths[1] < 1 or lengths[0] % lengths[1] != 0:
-            raise Error("the heads of the query, " + String(lengths[0]) + ", must be a multiple of those of the keys, " + String(lengths[1]))
         return lengths[0]
     if word == "conv" and count == 4:
         return _convolved(lengths[0], lengths[1], lengths[2], lengths[3], call)

@@ -161,6 +161,9 @@ SHAPE_WORDS = (
     ("irfft", "rule", "The same without the axis of 2: 2 * (m - 1) long on the last transformed axis of m where n or s is None."),
     ("full", "rule", "The argument shape."),
     ("arange", "rule", "One axis, as long as there are steps from start to stop."),
+    ("attention", "rule", "The query's shape, as wide as value (under num_heads as the query); query, key and value have one count of axes, the "
+     "query as many heads as the keys, or under enable_gqa a multiple, and attn_mask stretches to batch, heads, queries, keys."),
+    ("projected", "rule", "Steps, sequences and the columns of weight_hh: the hidden size, or under weight_hr a smaller one, the projection's."),
     ("conv", "operator", "conv:l:k:a:n is what a window of k leaves of l on spatial axis a of n: "
      "(l + 2 * padding - dilation * (k - 1) - 1) // stride + 1; 'same' keeps l."),
     ("deconv", "operator", "deconv:l:k:a:n is (l - 1) * stride - 2 * padding + dilation * (k - 1) + output_padding + 1."),
@@ -169,7 +172,6 @@ SHAPE_WORDS = (
     ("adaptive", "operator", "adaptive:l:a:n is output_size, or l where that is None or -1."),
     ("resize", "operator", "resize:l:a:n is size, or l * scale_factor rounded down."),
     ("multiple", "operator", "multiple:x:g is x, which g must divide."),
-    ("heads", "operator", "heads:h:g is h, which must be g, or under enable_gqa a multiple of it."),
     ("*", "form", "[*c] is an array of c numbers in any shape; [*m,d] has d on its last axis and m in all on those before it."),
 )
 RULES = tuple(word for word, kind, _ in SHAPE_WORDS if kind == "rule")
@@ -331,6 +333,14 @@ def call_facts_of(lines, path):
 MARKS = {"-": {"derivative": False, "reason": "unserved"}, "~": {"derivative": False, "reason": "stops"}, "+": {"derivative": True, "order": 1}}
 
 
+#: the operations whose reduction decides whether a gradient passes: the method's argument, and of each of its words the number of the
+#: reduction that is recorded (src/autograd/nn_scatter_ops.mojo SCT_ND_*; a mean is a sum, then divided). Which numbers have a derivative is
+#: asked of src/autograd/op_refusals.mojo `op_scatter_ruled`, by which a backward refuses the others
+REDUCTIONS = {"scatter": ("reduce", {"add": 1, "multiply": 2}),
+              "scatter_reduce": ("reduce", {"sum": 1, "mean": 1, "prod": 2, "amin": 3, "amax": 4}),
+              "scatter_nd": ("reduction", {"none": 0, "add": 1, "mul": 2, "min": 3, "max": 4})}
+
+
 def answer_told(text):
     """{"rule", "shape_of" or "shape": ..} of an answer's cell of SESSION_TABLE; None for one that says none of them."""
     if text in RULES:
@@ -361,7 +371,8 @@ def read_session_operations(path):
 
 def session_gradients(operations):
     """{"matmul.input": {"derivative": ..}} of the session's operations: what a backward does with each operand, asked of the engine's own
-    table (src/autograd/op_facts.mojo `op_gradient`, run as Python), which Program.validate reads too."""
+    table (src/autograd/op_facts.mojo `op_gradient`, run as Python), which Program.validate reads too. {"unless": {"reduce": ["multiply"]}}:
+    under these words of the call's argument the operand has no derivative (`REDUCTIONS`)."""
     ask = rule_readers.constant("autograd.op_facts", "op_gradient")
     flows, *ends = (rule_readers.constant("autograd.op_facts", name) for name in ("GRAD_FLOWS", "GRAD_ZERO", "GRAD_STOPS"))
     first_import = rule_readers.constant("autograd.ops_api", "OPS_IMP_FIRST")
@@ -374,6 +385,10 @@ def session_gradients(operations):
             out["%s.%s" % (method, name)] = dict(MARKS[mark]) if mark else (
                 {"derivative": True, "order": 2 if second else 1} if does == flows else
                 {"derivative": False, "reason": STOPS if does in ends else UNSERVED})
+            if method in REDUCTIONS and out["%s.%s" % (method, name)]["derivative"]:
+                argument, words = REDUCTIONS[method]
+                ruled = rule_readers.constant("autograd.op_refusals", "op_scatter_ruled")
+                out["%s.%s" % (method, name)]["unless"] = {argument: [word for word, kind in words.items() if not ruled(kind)]}
     return out
 
 
