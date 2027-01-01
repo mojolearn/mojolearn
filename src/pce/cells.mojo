@@ -19,6 +19,7 @@ Psi_j(x_i) = prod_d psi_(i(j)_d)(x_i,d); phi_j = s_j Psi_j. Coefficients are (P,
 CARE: a kernel is a step and a kind fixed at compile time; its loops are over the polynomials, the variables, the outputs, or
 one run of the points. No state, no allocation, no launch."""
 from std.memory import bitcast
+from std.sys import is_defined
 from core.cast_in import f32_to_f64_bits, f64_to_f32_bits
 from core.cell_call import CellBody
 from core.d64_math import dcospi
@@ -44,7 +45,9 @@ comptime PC_RUN = 256
 
 # the steps: what each reads and writes. "plan" is THE PLAN above; other numbers stand in the order given
 comptime PC_TABLE = 0  # plan; a the points (D, n) -> d0 the table. KIND 0 values, 1 with slopes, 2 the products' degrees
-comptime PC_VALUE = 1  # plan; a the table, b coef -> (K, n). KIND 1: the polynomials (P, n); 2: them as (n, P)
+# plan; a the table, b coef -> (K, n). KIND 1: the polynomials (P, n); 2: them as (n, P); 3: the Psi_j (P, n), not times s_j;
+# 4: a what KIND 3 made, b coef -> (K, n)
+comptime PC_VALUE = 1
 comptime PC_SLOPE = 2  # plan; a the table with slopes, b coef, c the gradient (K, n) -> (D, n). KIND 1: of the polynomials, c (P, n)
 comptime PC_MOMENT = 3  # plan; a the table, c the gradient (K, n) -> sums (P, K, runs). KIND 1: b weights, c solves (n, K), over s_j
 comptime PC_FOLD = 4  # the sums' width before and after; a -> d0
@@ -120,6 +123,16 @@ comptime ST_KURT = 9  # b q; Pearson's; back: b u, d1 the pairs of ST_KURT_PAIR
 comptime ST_SKEW_PAIR = 10  # (K, 2): the skewness and the variance
 comptime ST_KURT_PAIR = 11
 comptime ST_COUNT = 10
+comptime ST_CORR_HELD = 12  # (K, K): ST_CORR of b, the deviations (K,)
+
+#: OWED A/B (lane w1441; w1357 15): -D MOJOLEARN_PCE_FAST_POLYNOMIALS_KEPT, default off. An expansion of several outputs is evaluated from
+#: its polynomials at the points, made once by a launch, where the default multiplies each out again for every output. It holds P n words,
+#: up to PCE_POLYNOMIALS_MOST; above that, none. The same words; nothing was run
+comptime PCE_POLYNOMIALS_KEPT = is_defined["MOJOLEARN_PCE_FAST_POLYNOMIALS_KEPT"]()
+comptime PCE_POLYNOMIALS_MOST = 134217728
+#: OWED A/B (lane w1441; w1357 16): -D MOJOLEARN_PCE_FAST_DEVIATIONS_HELD, default off. Corr makes the K deviations by a launch of their own,
+#: where the default sums two variances again for each of the K^2 pairs. The same words; nothing was run
+comptime PCE_DEVIATIONS_HELD = is_defined["MOJOLEARN_PCE_FAST_DEVIATIONS_HELD"]()
 
 comptime _THREE = UInt64(0x4008000000000000)
 comptime _FOUR = UInt64(0x4010000000000000)
@@ -399,6 +412,11 @@ def _statistic[KIND: Int](u: Int, p: TailsP, a: TailsP, b: TailsP, d0: TailsP):
         var k = u // outputs
         var l = u % outputs
         var under = dmul(dsqrt(_shared(p, a, k, k)), dsqrt(_shared(p, a, l, l)))
+        d0[unsafe_offset=u] = D64_ONE if k == l and dgt(under, D64_ZERO) else dcanon(ddiv(_shared(p, a, k, l), under))
+    elif KIND == ST_CORR_HELD:
+        var k = u // outputs
+        var l = u % outputs
+        var under = dmul(b[unsafe_offset=k], b[unsafe_offset=l])
         d0[unsafe_offset=u] = D64_ONE if k == l and dgt(under, D64_ZERO) else dcanon(ddiv(_shared(p, a, k, l), under))
     elif KIND == ST_SKEW:
         d0[unsafe_offset=u] = dcanon(_standard(p, a, b, u, False))
@@ -840,6 +858,17 @@ def pce_cell[CELL: Int, KIND: Int](u: Int, p: TailsP, a: TailsP, b: TailsP, c: T
             for j in range(_whole(p, PL_P)):  # small-loop(the polynomials)
                 var each = dmul(b[unsafe_offset=j * outputs + k], _scales(p)[unsafe_offset=j])
                 total = dadd(total, dmul(each, _psi(p, a, stride, j, i)))
+            d0[unsafe_offset=u] = dcanon(total)
+        elif KIND == 3:
+            d0[unsafe_offset=u] = _psi(p, a, stride, u // n, u % n)
+        elif KIND == 4:
+            var outputs = _whole(p, PL_K)
+            var k = u // n
+            var i = u - k * n
+            var total = D64_ZERO
+            for j in range(_whole(p, PL_P)):  # small-loop(the polynomials)
+                var each = dmul(b[unsafe_offset=j * outputs + k], _scales(p)[unsafe_offset=j])
+                total = dadd(total, dmul(each, a[unsafe_offset=j * n + i]))
             d0[unsafe_offset=u] = dcanon(total)
         else:
             var many = _whole(p, PL_P)

@@ -61,8 +61,8 @@ from pce.cells import (
     PC_ADD, PC_CHAIN, PC_CUBE, PC_FIT_BACK, PC_FOLD, PC_GAMMA, PC_GRID, PC_GRID_BACK, PC_KEYS, PC_LAID, PC_MERGE, PC_MOMENT, PC_NARROW, PC_NODE,
     PC_NORM_PULL, PC_NUMBER, PC_PICK, PC_PICK_BACK, PC_PICK_SPREAD, PC_RESIDUAL, PC_RUN, PC_SLOPE, PC_SQUARE, PC_SQUARE_PULL, PC_STAT,
     PC_STAT_BACK, PC_TRIPLE, PC_TRIPLE_BACK, PC_TRIPLE_PULL, PC_VALUE, PC_WEIGHED, PC_WIDE,
-    ST_CORR, ST_COUNT, ST_COV, ST_KURT, ST_KURT_PAIR, ST_SENS_M, ST_SENS_M2, ST_SENS_T, ST_SKEW, ST_SKEW_PAIR, ST_STD, ST_VAR,
-    PceCells,
+    ST_CORR, ST_CORR_HELD, ST_COUNT, ST_COV, ST_KURT, ST_KURT_PAIR, ST_SENS_M, ST_SENS_M2, ST_SENS_T, ST_SKEW, ST_SKEW_PAIR, ST_STD, ST_VAR,
+    PCE_DEVIATIONS_HELD, PCE_POLYNOMIALS_KEPT, PCE_POLYNOMIALS_MOST, PceCells,
 )
 from pce.laws import Pulled, joint_draws, joint_forward, joint_inverse, joint_pull
 from pce.pulls import gauss_pull, pulls_laid, recurrence_pull, shifted_pull
@@ -787,12 +787,24 @@ def _value[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
         call.run[PC_VALUE, 1](count, 4 * basis.variables, p, table, 0, 0, answer, 0)
     else:
         var c = call.given(coef.given.x.address, coef.given.count(), coef.given.there)
-        call.run[PC_VALUE](count, 4 * basis.many * (basis.variables + 1), p, table, c, 0, answer, 0)
+        _valued[DEVICE](call, basis, p, table, c, n, coef.outputs, answer)
     call.finish()
     wide.keep()
     _ = len(addresses) + len(dtypes)  # (lent to `wide`)
     there.give(fields)
     return fields^
+
+
+def _valued[DEVICE: Bool](mut call: CellCall[PceCells, DEVICE], basis: Basis, p: Int, table: Int, c: Int, n: Int, outputs: Int,
+                          answer: Int) raises:
+    """The values (K, n) of an expansion with the coefficients c at the points of `table`."""
+    comptime if PCE_POLYNOMIALS_KEPT:
+        if outputs > 1 and n <= PCE_POLYNOMIALS_MOST // basis.many:
+            var kept = call.room(basis.many * n)
+            call.run[PC_VALUE, 3](basis.many * n, 2 * basis.variables, p, table, 0, 0, kept, 0)
+            call.run[PC_VALUE, 4](outputs * n, 4 * basis.many, p, kept, c, 0, answer, 0)
+            return
+    call.run[PC_VALUE](outputs * n, 4 * basis.many * (basis.variables + 1), p, table, c, 0, answer, 0)
 
 
 def _value_backward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
@@ -1334,8 +1346,15 @@ def _statistic[DEVICE: Bool](which: Int, a: FnIntPtr, q: FnIntPtr) raises -> FnR
     else:
         var gamma = _scaled[0, DEVICE](call, coef, basis, p)
         var work = basis.many * (basis.variables + 4)
+        var held = False
+        comptime if PCE_DEVIATIONS_HELD:
+            if which == ST_CORR:
+                held = True
+                var deviations = call.room(outputs)
+                call.run[PC_STAT, ST_STD](outputs, work, p, gamma, 0, 0, deviations, 0)
+                call.run[PC_STAT, ST_CORR_HELD](count, work, p, gamma, deviations, 0, answer, 0)
         comptime for KIND in range(ST_SKEW):
-            if which == KIND:
+            if which == KIND and not held:
                 call.run[PC_STAT, KIND](count, work, p, gamma, 0, 0, answer, 0)
     call.finish()
     there.give(fields)
@@ -1425,7 +1444,7 @@ def _statistic_backward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResu
         if which == ST_CORR:
             second = first
             first = call.room(outputs * outputs)
-            call.run[PC_STAT, ST_CORR](outputs * outputs, 3 * sweep, p, gamma, 0, 0, first, 0)
+            call.run[PC_STAT, ST_CORR_HELD](outputs * outputs, sweep, p, gamma, second, 0, first, 0)
         if which == ST_SENS_M or which == ST_SENS_T or which == ST_SENS_M2:
             first = call.room(outputs)
             call.run[PC_STAT, ST_VAR](outputs, sweep, p, gamma, 0, 0, first, 0)
@@ -1507,7 +1526,7 @@ def _percentiles[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, backward: Bool) raises 
         call.run[PC_VALUE, 1](outputs * n, 4 * basis.variables, p, table, 0, 0, values, 0)
     else:
         c = call.given(coef.given.x.address, coef.given.count(), coef.given.there)
-        call.run[PC_VALUE](outputs * n, 4 * basis.many * (basis.variables + 1), p, table, c, 0, values, 0)
+        _valued[DEVICE](call, basis, p, table, c, n, outputs, values)
     var keys = call.room(outputs * n)
     call.run[PC_KEYS](outputs * n, 2, 0, values, 0, 0, keys, 0)
     var order = call.room((outputs * n + 1) // 2)
