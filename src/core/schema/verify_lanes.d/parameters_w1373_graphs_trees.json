@@ -26,6 +26,18 @@
    "expect_attributes": [{"of": "estimators_samples_.0", "values": [0, 1, 2], "tolerance": 0, "dtype": "I32"},
                          {"of": "estimators_samples_.3", "values": [0, 1, 2], "tolerance": 0, "dtype": "I32"}]},
 
+  {"lane": "identity.w1423.isolation-forest-weights-after-a-refused-fit", "profile": "identity",
+   "note": "IsolationForest(n_estimators=4, max_samples=3, random_state=0, warm_start=True) fitted on 0, 0, 8, 100, 200, 300 with the weights 1, 2, 3, 0, 0, 0; then a fit without weights on two features, which a warm start refuses; then the rows of each tree.",
+   "expect_source": "By hand: a refused fit leaves the forest as it was, and a row of weight 0 was never drawn: every tree holds the rows 0, 1, 2. Fault arm w1423-forest-weights-dropped-early: the rows are drawn again without the weights, 3 of 6, WRONG on both columns.",
+   "estimator": "IsolationForest", "construct": {"n_estimators": 4, "max_samples": 3, "random_state": 0, "warm_start": true}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [6, 1], "data": [0, 0, 8, 100, 200, 300]}, {"key": "sample_weight", "dtype": "F32", "shape": [6], "data": [1, 2, 3, 0, 0, 0]}]},
+             {"method": "fit", "refusal": "the fitted forest has 1 features but this fit has 2", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0, 0, 0, 1, 1, 0, 1, 1]}]},
+             {"method": "score_samples", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 1], "data": [0, 8, 100]}], "expect": [{"name": "score_samples", "values": [-0.3172160, -0.5632193, -0.5632193], "atol": 1e-5}]}],
+   "expect_attributes": [{"of": "estimators_samples_.0", "values": [0, 1, 2], "tolerance": 0, "dtype": "I32"},
+                         {"of": "estimators_samples_.1", "values": [0, 1, 2], "tolerance": 0, "dtype": "I32"},
+                         {"of": "estimators_samples_.2", "values": [0, 1, 2], "tolerance": 0, "dtype": "I32"},
+                         {"of": "estimators_samples_.3", "values": [0, 1, 2], "tolerance": 0, "dtype": "I32"}]},
+
   {"lane": "identity.w1373.louvain-threshold", "old_case": "threshold of Louvain", "profile": "identity",
    "note": "Louvain and Louvain(threshold=10), fit_predict on two chains of four nodes, 0-1-2-3 and 4-5-6-7, of the weights 3, 2.5, 3.",
    "expect_source": "By hand: the weights sum to 17. A node joins the neighbour of weight 3 before the one of 2.5, so the first level is the four pairs, each of degree 8.5. Two pairs of a chain gain 2.5 / 17 - 8.5^2 / (2 x 17^2) = 0.147 - 0.125 by joining, so the second level is the two chains; a gain of 10 is out of reach, so with that threshold the first level is the last. Fault arm w1373-tree-first-answer-word: another label for the first node, WRONG on both columns.",
