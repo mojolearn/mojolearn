@@ -49,7 +49,9 @@ the dense steppers as before and pays eight compares, once.
 
 The continuous adjoint M^T da/ds = J^T a along the kept forward states, integrated by BDF, its systems the transposes. The gradient in `args` is the
 integral of (df/dargs)^T a by three Gauss points a step. It is the exact solution's gradient to `rtol`, not that of the steps taken. The stored
-numbers of `linear` and `mass` are constants: a coefficient to differentiate goes in `args`. `mass` has no empty row there.
+numbers of `linear` and `mass` are constants: a coefficient to differentiate goes in `args`. Where `mass` has empty rows
+(index 1) a loss reads the algebraic variables y_a as functions of the others and of `args`: with G the algebraic equations, xi = -G_a^-T w_a gives
+the jump w_d + G_d^T xi of the adjoint and G_args^T xi beside the integral (`src/stiff/start.mojo` `adjoint_jump`), and the adjoint starts again consistently.
 
 ## Where the data live
 
@@ -69,5 +71,5 @@ runs, in ascending order; the steps' decisions are made on the host from those n
 
 ## Tests
 
-`src/core/schema/verify_lanes.d/stiff_s11.json`, each value worked by hand beside it; twelve faults in `src/stiff/sabotage/` and
+`src/core/schema/verify_lanes.d/stiff_s11.json`, each value worked by hand beside it; thirteen faults in `src/stiff/sabotage/` and
 `src/optimize/sabotage/s11_call_unrouted.patch`. Recipes: `recipes/fem_heat`, `recipes/reaction_diffusion_front`.

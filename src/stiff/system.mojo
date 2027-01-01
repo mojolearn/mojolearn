@@ -135,6 +135,7 @@ struct StiffSystem[DEVICE: Bool](Movable):
     var state: Int  # a transposed system's state at a time, and at the linearization
     var point: Int
     var lin_time: Float32
+    var begun: Int  # `start_room`
     # counts
     var nfev: Int
     var njev: Int
@@ -190,6 +191,7 @@ struct StiffSystem[DEVICE: Bool](Movable):
         self.njev = 0
         self.nlu = 0
         self.lin_time = Float32(0)
+        self.begun = 0
         var wide = 2 * self.m if complex else self.m
         var vectors = 2 * self.B if complex else self.B
         self.atol = self.col.put(ask.atol)
@@ -299,8 +301,9 @@ struct StiffSystem[DEVICE: Bool](Movable):
 
     def _algebraic(mut self, mass: StiffCsr) raises:
         """The rows of M without a nonzero entry: the algebraic equations of a differential-algebraic system, and the columns without one: its
-        algebraic variables."""
+        algebraic variables. A transposed system's variables are the equations: its mask is the rows'."""
         var known = List[Int32](length=mass.n, fill=Int32(0))  # 1: the variable has a derivative in some equation
+        var mask = List[Float32](length=mass.n, fill=Float32(0))
         for r in range(mass.n):  # admission: M's rows
             var empty = True
             for e in range(Int(mass.ptr[r]), Int(mass.ptr[r + 1])):
@@ -309,11 +312,12 @@ struct StiffSystem[DEVICE: Bool](Movable):
                     known[Int(mass.idx[e])] = Int32(1)
             if empty:
                 self.algebraic += 1
+                mask[r] = Float32(1)
         var free = 0
-        var mask = List[Float32](capacity=mass.n)
         for r in range(mass.n):  # admission: M's columns
             free += 1 if known[r] == Int32(0) else 0
-            mask.append(Float32(1) if known[r] == Int32(0) else Float32(0))
+            if not self.turned:
+                mask[r] = Float32(1) if known[r] == Int32(0) else Float32(0)
         if free != self.algebraic:
             raise Error("ValueError: " + String(_WHERE) + ": mass has " + String(self.algebraic) + " empty rows and " + String(free)
                         + " empty columns; the algebraic equations of a system M dy/dt = f(t, y) are as many as the variables without a "
@@ -328,6 +332,12 @@ struct StiffSystem[DEVICE: Bool](Movable):
                 if Int(self.places.idx[e]) == r:
                     at[r] = Int32(e)
         return at^
+
+    def start_room(mut self) raises -> Int:
+        """Four vectors that a start uses (stiff/start.mojo): one rent an integration, however often an adjoint begins again."""
+        if self.begun == 0:
+            self.begun = self.col.rent(4 * self.m)
+        return self.begun
 
     def close(mut self) raises:
         """Every launch has ended; the factors go before the column's words."""
@@ -580,8 +590,8 @@ struct StiffOps[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](KrylovOps):
         self.scale = 0
 
     def solve(mut self, slot: Int, b: Int, x: Int, scale: Int, bound: Float32) raises -> Bool:
-        """x = (the slot's matrix)^-1 b. `scale`: the norm's (m words); `bound`: the scaled norm x's own equation may be missed by, read by
-        an iteration (module note of this file). False: no answer."""
+        """x = (the slot's matrix)^-1 b. `scale`: the norm's (m words); `bound`: the scaled norm x is judged by, of which an iteration's
+        residual may have STIFF_KRYLOV_PART (module note of this file). False: no answer."""
         if self.sys.solver == SOLVE_SPARSE:
             self.sys.factored(slot, b, x)
             return True
@@ -591,7 +601,7 @@ struct StiffOps[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](KrylovOps):
         self.scale = self.sys.ones if plain else scale
         self.sys.col.cells[Times](wide, 1, StiffArgs(n=self.sys.m, i0=1), StiffWords(a=self.sys.bv, b=b, c=self.scale))
         self.sys.col.cells[Zero](wide, 1, StiffArgs(), StiffWords(a=self.inner[0].place(KB_X, 0)))
-        var least = pk_m(bound, pk_sqrt(Float32(wide)))
+        var least = pk_m(pk_m(STIFF_KRYLOV_PART, bound), pk_sqrt(Float32(wide)))
         if plain:
             least = pk_m(least, self.sys.atol_least)
         var gmres = self.sys.solver == SOLVE_GMRES

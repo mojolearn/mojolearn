@@ -7,6 +7,10 @@ THE EQUATIONS. For a loss whose gradient in y(t_k) is w_k, the adjoint a solves 
 from a = 0, and at each t_k gains M^-T w_k; the gradient in y0 is M^T a at the start (and a w at the start itself), the gradient in args the
 integral over the span of (dF/dargs)^T a (Y. Cao, S. Li, L. Petzold, R. Serban, SIAM J. Sci. Comput. 24 (2003) 1076).
 
+ALGEBRAIC EQUATIONS (empty rows of M, index 1). The loss reads the algebraic variables as functions of the others and of args, so w_k becomes, by
+the implicit function theorem, a gradient in the others alone and one in args (stiff/start.mojo `adjoint_jump`); the adjoint's own algebraic
+part is found again after each jump, by the consistent start of the transposed system. y0's algebraic numbers are a guess: their gradient is 0.
+
 THE RUNS. The forward integration again, by the call's own method and steps, each step's state and slope kept (stiff/path.mojo): m words each a
 step. Then BDF over the transposed system, begun again after each jump. Its J^T a is one pullback of f's program, and its systems are solved as
 the forward ones are: the sparse factorization of the transpose, or the Krylov iteration on products with it.
@@ -28,7 +32,7 @@ from stiff.cells import Added, Copied, Filled, Zero
 from stiff.column import DPtr, FPtr, IPtr, StiffArgs, StiffCell, StiffWords
 from stiff.drive import StiffTaken, stiff_integrate, stiff_most_step, stiff_ops
 from stiff.path import StiffPath
-from stiff.start import mass_solve
+from stiff.start import adjoint_jump, mass_solve
 from stiff.steps_ark import ArkSteps
 from stiff.steps_bdf import BdfSteps
 from stiff.steps_etd import EtdSteps
@@ -66,15 +70,21 @@ def _integral[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut ops: StiffO
     for k in range(3):  # small-loop(the three points)
         var s = pk_fma(nodes[k], h, from_)
         steps.at(ops, s, room)
-        var tl = pk_s(ops.sys.path.end, s)
-        ops.sys.path.state_at(ops.sys.col, tl, ops.sys.state)
-        var table = ops.sys.col.table([ops.sys.clock(tl)])
-        for i in range(len(ops.sys.pull)):  # small-loop(f's, and g's)
-            ref pull = ops.sys.pull[i]
-            pull.evaluate(ops.sys.col, table, ops.sys.B, ops.sys.state, ops.sys.B, False, room)
-            ops.sys.col.cells[ArgsGained](
-                nargs, 2 * ops.sys.B, StiffArgs(n=ops.sys.n, i0=pull.slots, i1=pull.out, i3=ops.sys.B, s0=pk_m(pk_m(weights[k], h), ops.sys.sign)),
-                StiffWords(a=dst, b=pull.values, d=pull.plan))
+        _args_gained(ops, s, room, pk_m(weights[k], h), nargs, dst)
+
+
+def _args_gained[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut ops: StiffOps[DEVICE, O], s: Float32, v: Int, weight: Float32, nargs: Int,
+                                                                    dst: Int) raises:
+    """dst += weight (dF/dargs)^T v at the adjoint's time s."""
+    var tl = pk_s(ops.sys.path.end, s)
+    ops.sys.path.state_at(ops.sys.col, tl, ops.sys.state)
+    var table = ops.sys.col.table([ops.sys.clock(tl)])
+    for i in range(len(ops.sys.pull)):  # small-loop(f's, and g's)
+        ref pull = ops.sys.pull[i]
+        pull.evaluate(ops.sys.col, table, ops.sys.B, ops.sys.state, ops.sys.B, False, v)
+        ops.sys.col.cells[ArgsGained](
+            nargs, 2 * ops.sys.B, StiffArgs(n=ops.sys.n, i0=pull.slots, i1=pull.out, i3=ops.sys.B, s0=pk_m(weight, ops.sys.sign)),
+            StiffWords(a=dst, b=pull.values, d=pull.plan))
 
 
 def _forward[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut ops: StiffOps[DEVICE, O], ask: StiffAsk, mut taken: StiffTaken) raises:
@@ -99,8 +109,6 @@ def stiff_gradient[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](ask: Stiff
     comptime where = "mojolearn.integrate.solve_ivp_vjp"
     var m = ask.n * ask.B
     var ops = stiff_ops[DEVICE, O](ask, ask.method, False, StiffPath(m, True), inner^)
-    if ops.sys.algebraic > 0:
-        raise Error("ValueError: " + String(where) + ": the gradient takes a mass without empty rows")
     var taken = StiffTaken(m, True)
     _forward(ops, ask, taken)
     if taken.state != PK_ODE_OK:
@@ -124,6 +132,7 @@ def stiff_gradient[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](ask: Stiff
     var seed = sys.col.rent(m)
     var moved = sys.col.rent(m)
     var room = sys.col.rent(m)
+    var held = sys.col.rent(m) if sys.algebraic > 0 else 0
     var ones = sys.col.rent(m)
     sys.col.cells[Filled](m, 1, StiffArgs(s0=Float32(1)), StiffWords(a=ones))
     # the size of the loss' gradients: the largest of their root mean squares
@@ -140,13 +149,19 @@ def stiff_gradient[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](ask: Stiff
         for j in range(len(times)):  # driver-loop: over the times, from the last back
             var k = len(times) - 1 - j
             sys.col.cells[ColumnIn](m, 1, StiffArgs(n=ask.columns, i0=k), StiffWords(a=seed, b=w))
-            if times[k] <= Float32(0):
-                sys.col.cells[Added](m, 1, StiffArgs(), StiffWords(a=start, b=start, c=seed))
-                continue
-            sys.scale(seed, 0, steps.scale)
-            mass_solve(rev, 0, True, seed, moved, steps.scale, steps.tol)
-            sys.col.cells[Added](m, 1, StiffArgs(), StiffWords(a=steps.y, b=steps.y, c=moved))
             var s = pk_s(span, times[k])
+            if sys.algebraic > 0:
+                adjoint_jump(rev, s, seed, moved, held, steps.scale, span, steps.tol)
+                if nargs > 0:
+                    _args_gained(rev, s, held, Float32(1), nargs, gained)
+            if times[k] <= Float32(0):
+                var own = sys.mass_of(moved, ask.B, room) if sys.algebraic > 0 else seed
+                sys.col.cells[Added](m, 1, StiffArgs(), StiffWords(a=start, b=start, c=own))
+                continue
+            if sys.algebraic == 0:
+                sys.scale(seed, 0, steps.scale)
+                mass_solve(rev, 0, True, seed, moved, steps.scale, steps.tol)
+            sys.col.cells[Added](m, 1, StiffArgs(), StiffWords(a=steps.y, b=steps.y, c=moved))
             var until = pk_s(span, times[k - 1]) if k > 0 else span
             if not (until > s):
                 continue

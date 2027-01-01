@@ -17,7 +17,7 @@ from core.pinned_scalar import pk_a, pk_fma, pk_inf, pk_m, pk_pow, pk_q
 from pkpd.implicit_coefficients import _rounding_norm
 from spectral.krylov import KrylovOps
 from stiff.ask import STIFF_PRE_GIVEN, STIFF_PRE_NONE
-from stiff.cells import Copied, Moved, Stretched, Zero
+from stiff.cells import Added, Copied, Moved, Stretched, Zero
 from stiff.column import DPtr, FPtr, IPtr, StiffArgs, StiffCell, StiffWords
 from stiff.step_cells import ScaledLess
 from stiff.system import StiffOps
@@ -61,29 +61,29 @@ def mass_solve[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut ops: Stiff
 
 
 def consistent_start[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut ops: StiffOps[DEVICE, O], y: Int, f: Int, slope: Int, scale: Int,
-                                                                        span: Float32, tol: Float32) raises:
-    """f = F(0, y) and `slope` = dy/dt there, y made consistent first. J is the one at the start when this returns."""
+                                                                        span: Float32, tol: Float32, t: Float32 = 0.0) raises:
+    """f = F(t, y) and `slope` = dy/dt there, y made consistent first. J is the one at the start when this returns."""
     var m = ops.sys.m
     ops.sys.scale(y, 0, scale)
-    ops.sys.linearize(Float32(0), y)
+    ops.sys.linearize(t, y)
     if ops.sys.algebraic == 0:
-        ops.sys.slope([Float32(0)], y, f)
+        ops.sys.slope([t], y, f)
         mass_solve(ops, 0, True, f, slope, scale, tol)
         return
-    var x = ops.sys.col.rent(m)
-    var r = ops.sys.col.rent(m)
-    var massed = ops.sys.col.rent(m)
-    var kept = ops.sys.col.rent(m)
+    var x = ops.sys.start_room()
+    var r = x + 4 * m
+    var massed = r + 4 * m
+    var kept = massed + 4 * m
     ops.sys.col.cells[Copied](m, 1, StiffArgs(s0=Float32(1)), StiffWords(a=kept, b=y))
     var h = pk_m(Float32(1e-3), span)
     for attempt in range(_TRIES):  # driver-loop: over the lengths of the short step
         if attempt > 0:
             ops.sys.col.cells[Copied](m, 1, StiffArgs(s0=Float32(1)), StiffWords(a=y, b=kept))
-            ops.sys.linearize(Float32(0), y)
+            ops.sys.linearize(t, y)
         ops.sys.col.cells[Zero](m, 1, StiffArgs(), StiffWords(a=slope))
         var old = pk_inf()
         for _ in range(_ITERATIONS):  # driver-loop: over Newton's iterations
-            ops.sys.slope([Float32(0)], y, f)
+            ops.sys.slope([t], y, f)
             var product = ops.sys.mass_of(slope, ops.sys.B, massed)
             ops.sys.col.cells[ScaledLess](m, 2, StiffArgs(s0=Float32(1)), StiffWords(a=r, b=f, c=product))
             ops.sys.col.cells[Stretched](m, 1, StiffArgs(s0=h), StiffWords(a=r, b=r))
@@ -94,16 +94,76 @@ def consistent_start[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut ops:
                 break
             ops.sys.col.cells[StartMoved](m, 3, StiffArgs(n=ops.sys.n, s0=pk_q(Float32(1), h)), StiffWords(a=y, b=slope, d=x, e=ops.sys.mask))
             if size <= max(pk_m(tol, Float32(0.1)), _rounding_norm(ops.sys.rtol)):
-                ops.sys.slope([Float32(0)], y, f)
-                ops.sys.linearize(Float32(0), y)
+                ops.sys.slope([t], y, f)
+                ops.sys.linearize(t, y)
                 return
             if size > Float32(2) * old:
                 break
             old = size
-            ops.sys.linearize(Float32(0), y)  # (Newton's own matrix at each iterate: the start may be far from consistent)
+            ops.sys.linearize(t, y)  # (Newton's own matrix at each iterate: the start may be far from consistent)
         h = pk_m(h, Float32(0.1))
     raise Error("ValueError: " + String(_WHERE) + ": no consistent initial state was found for the algebraic equations of this mass: start the "
                 + "variables whose rows of mass are empty nearer to a solution of their equations")
+
+
+struct JumpMoved(StiffCell):
+    """a += d, times s0 at the algebraic variables (e: 1 there, n of them)."""
+
+    @staticmethod
+    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+        var part = g.s0 if e[unsafe_offset=u % g.n] != Float32(0) else Float32(1)
+        a[unsafe_offset=u] = pk_fma(part, d[unsafe_offset=u], a[unsafe_offset=u])
+
+
+struct Algebraic(StiffCell):
+    """a = b at the algebraic variables (e: 1 there, n of them), else 0."""
+
+    @staticmethod
+    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+        a[unsafe_offset=u] = b[unsafe_offset=u] if e[unsafe_offset=u % g.n] != Float32(0) else Float32(0)
+
+
+def adjoint_jump[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut ops: StiffOps[DEVICE, O], t: Float32, given: Int, z: Int, held: Int,
+                                                                    scale: Int, span: Float32, tol: Float32) raises:
+    """What a loss' gradient `given` in the state at time t adds to the adjoint of a differential-algebraic system of index 1: z with
+        M^T z - J^T (z at the algebraic equations) = given,
+    its numbers at the differential equations the jump of a there, those at the algebraic ones, which are also left in `held`, the multipliers
+    by which the loss reads the algebraic variables as functions of the others and of args (Cao, Li, Petzold and Serban, section 3.2). Solved as the
+    consistent start is, by corrections with (M - h J)^T of a short step, whose algebraic part is a multiplier / h."""
+    var m = ops.sys.m
+    var n = ops.sys.n
+    ops.sys.scale(given, 0, scale)
+    ops.sys.linearize(t, given)  # (a transposed system's J is the forward state's at t)
+    var x = ops.sys.start_room()
+    var r = x + 4 * m
+    var massed = r + 4 * m
+    var h = pk_m(Float32(1e-3), span)
+    for _ in range(_TRIES):  # driver-loop: over the lengths of the short step
+        ops.sys.col.cells[Zero](m, 1, StiffArgs(), StiffWords(a=z))
+        ops.sys.col.cells[Copied](m, 1, StiffArgs(s0=Float32(1)), StiffWords(a=r, b=given))
+        var made = ops.sys.matrix(0, Float32(1), h, Float32(0), False)
+        var old = pk_inf()
+        for _ in range(_ITERATIONS):  # driver-loop: over the corrections
+            if not made or not ops.solve(0, r, x, scale, pk_m(tol, Float32(0.1))):
+                break
+            ops.sys.col.cells[Zero](m, 1, StiffArgs(), StiffWords(a=held))
+            ops.sys.col.cells[JumpMoved](m, 2, StiffArgs(n=n, s0=h), StiffWords(a=held, d=x, e=ops.sys.mask))
+            ops.sys.col.cells[JumpMoved](m, 2, StiffArgs(n=n, s0=h), StiffWords(a=z, d=x, e=ops.sys.mask))
+            var size = ops.sys.norm(held, scale, Float32(1))
+            ops.sys.col.cells[Algebraic](m, 1, StiffArgs(n=n), StiffWords(a=held, b=z, e=ops.sys.mask))
+            if size <= max(pk_m(tol, Float32(0.1)), _rounding_norm(ops.sys.rtol)):
+                return
+            if not (size < pk_inf()) or size > Float32(2) * old:
+                break
+            old = size
+            # r = given - M^T z + J^T held
+            ops.sys.product(held, ops.sys.B, x)
+            ops.sys.col.cells[Added](m, 1, StiffArgs(), StiffWords(a=r, b=given, c=x))
+            var product = ops.sys.mass_of(z, ops.sys.B, massed)
+            ops.sys.col.cells[ScaledLess](m, 2, StiffArgs(s0=Float32(1)), StiffWords(a=r, b=r, c=product))
+        h = pk_m(h, Float32(0.1))
+    raise Error("ValueError: mojolearn.integrate.solve_ivp_vjp: the algebraic equations of this mass do not determine the variables without a "
+                + "derivative at a time of t_eval, so the loss has no gradient there")
 
 
 def first_step_of[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut ops: StiffOps[DEVICE, O], y: Int, f: Int, slope: Int, scale: Int,
@@ -122,9 +182,9 @@ def first_step_of[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut ops: St
     if not (d0 < Float32(1e-5) or d1 < Float32(1e-5)):
         h0 = pk_m(Float32(0.01), pk_q(d0, d1))
     h0 = min(h0, span)
-    var ahead = ops.sys.col.rent(m)
-    var changed = ops.sys.col.rent(m)
-    var moved = ops.sys.col.rent(m)
+    var ahead = ops.sys.start_room()
+    var changed = ahead + 4 * m
+    var moved = changed + 4 * m
     ops.sys.col.cells[Moved](m, 2, StiffArgs(s0=h0), StiffWords(a=ahead, b=y, c=slope))
     ops.sys.slope([pk_a(t, h0)], ahead, changed)
     ops.sys.col.cells[ScaledLess](m, 2, StiffArgs(s0=Float32(1)), StiffWords(a=changed, b=changed, c=f))

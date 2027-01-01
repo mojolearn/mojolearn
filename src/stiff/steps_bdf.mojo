@@ -13,7 +13,7 @@ from pkpd.implicit_coefficients import (
 from spectral.krylov import KrylovOps
 from stiff.cells import Added, Combined
 from stiff.column import FPtr, StiffArgs, StiffWords
-from stiff.start import consistent_start, first_step_of, mass_solve
+from stiff.start import consistent_start, first_step_of
 from stiff.step_cells import AddedBoth, BdfAccept, BdfBegin, BdfChanged, BdfPredict, ScaledLess
 from stiff.steps import StiffSteps, least_step, newton_bound
 from stiff.system import StiffOps
@@ -87,10 +87,7 @@ struct BdfSteps(StiffSteps, Movable):
 
     def again[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut self, mut ops: StiffOps[DEVICE, O], t: Float32, left: Float32) raises:
         """The method at time t from the state its `y` holds, `left` to go: after a jump of the state (stiff/adjoint.mojo)."""
-        ops.sys.scale(self.y, 0, self.scale)
-        ops.sys.linearize(t, self.y)
-        ops.sys.slope([t], self.y, self.f)
-        mass_solve(ops, 0, True, self.f, self.slope, self.scale, self.tol)
+        consistent_start(ops, self.y, self.f, self.slope, self.scale, left, self.tol, t)
         self.h = first_step_of(ops, self.y, self.f, self.slope, self.scale, t, left, self.most, 1)
         self._resume(ops, t)
 
