@@ -16,7 +16,7 @@ other.
 
 Binary64 words, the same operations in the same order on the host and on every GPU. No launch, no allocation, no state."""
 from core.d64_words import (
-    D64, D64_HALF, D64_INF, D64_NEG_INF, D64_ONE, D64_TWO, D64_ZERO, dadd, ddiv, deq, dfrom_f32, dfrom_int, dgt, dle, dlt, dmax, dmin,
+    D64, D64_HALF, D64_INF, D64_NAN, D64_NEG_INF, D64_ONE, D64_TWO, D64_ZERO, dadd, ddiv, deq, dfrom_f32, dfrom_int, dgt, dle, dlt, dmax, dmin,
     dmul, dsqrt, dsub, dto_f32,
 )
 from core.step_run import StepInts
@@ -150,7 +150,11 @@ def profile_step[KIND: Int, BITS: Int](t: Int, q: StepInts, i: StepInt32s, u: St
         u.store(q.a2 + t, best)
         i.store(q.a3 + t, Int32(which))
     elif KIND == TK_MP_TAKE:  # the best of a1 runs (numbers at a0, places at a2), where it is at most the word at a3 (bit 1: the greatest,
-        # no limit): to word a4 and int a5; none: an infinity and -1
+        # no limit): to word a4 and int a5; none: an infinity and -1. Bits 2: number t at a0 is none where int a2 + t is no place
+        comptime if BITS == 2:
+            if i.load(q.a2 + t) < Int32(0):
+                u.store(q.a0 + t, D64_NAN)
+            return
         var best = D64_NEG_INF if BITS == 1 else D64_INF
         var which = Int32(-1)
         for k in range(q.a1):  # the runs

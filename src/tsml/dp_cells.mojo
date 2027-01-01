@@ -335,7 +335,9 @@ def dp_step[KIND: Int, BITS: Int](t: Int, q: StepInts, i: StepInt32s, u: StepUIn
         var g = u.load(q.a1 + t)
         var last = u.load(Int(i.load(q.a0 + TQ_LAST)) + t)
         var made = g
-        comptime if (BITS & TB_GAK) != 0:
+        comptime if (BITS & TB_KEEP) != 0:  # the answer is the last cell itself
+            pass
+        elif (BITS & TB_GAK) != 0:
             made = dneg(dmul(g, _ended[BITS](last)))
         elif (BITS & TB_SOFT) == 0:
             made = D64_ZERO
@@ -469,12 +471,13 @@ def dp_step[KIND: Int, BITS: Int](t: Int, q: StepInts, i: StepInt32s, u: StepUIn
         var time = t // q.a2
         var k = t - time * q.a2
         var x = u.load(q.a0 + t)
+        var falls = dlt(u.load(q.a6), D64_ZERO)
         var acc = D64_ZERO
         for r in range(max(0, time - q.a3), min(q.a1, time + q.a3 + 1)):  # the query's times whose window this one is in
             var g = u.load(q.a4 + r * q.a2 + k)
             if deq(g, D64_ZERO):
                 continue
-            var above = dgt(g, D64_ZERO) != (q.a6 != 0)  # (a6: the answer's gradient is below 0) the query is above the greatest
+            var above = dgt(g, D64_ZERO) != falls  # (the word a6: the answer's gradient, by its sign) the query is above the greatest
             var first = True
             for c in range(max(0, r - q.a3), min(q.a1, r + q.a3 + 1)):  # its window
                 if c == time:

@@ -98,9 +98,17 @@ def shapelet_step[KIND: Int, BITS: Int](t: Int, q: StepInts, i: StepInt32s, u: S
             acc = dadd(acc, dmul(u.load(q.a0 + row * q.a3 + k), u.load(q.a1 + k * q.a4 + c)))
         u.store(q.a5 + t, acc)
     elif KIND == TK_SH_ERROR:  # row t of the scores at a0, a1 classes: the softmax to a2, less 1 at the label int a3 + t and over the a4
-        # rows (bit 1: the softmax itself); the row's loss to a5 + t
+        # rows (bits 1: the softmax itself; 2: the first class of the greatest score alone, to int a2 + t); the row's loss to a5 + t
         var row = q.a0 + t * q.a1
         var top = u.load(row)
+        comptime if BITS == 2:
+            var best = 0
+            for c in range(1, q.a1):  # the classes
+                if dlt(top, u.load(row + c)):
+                    top = u.load(row + c)
+                    best = c
+            i.store(q.a2 + t, Int32(best))
+            return
         for c in range(1, q.a1):  # the classes
             top = dmax(top, u.load(row + c))
         var total = D64_ZERO

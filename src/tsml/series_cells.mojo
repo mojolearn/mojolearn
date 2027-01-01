@@ -159,8 +159,11 @@ def series_step[KIND: Int, BITS: Int](t: Int, q: StepInts, i: StepInt32s, u: Ste
         u.store(q.a0 + t, dmin(u.load(q.a0 + t), d))
     elif KIND == TK_KM_COPY:  # number t of the center at a1, a2 numbers, of the series int a3 names at a0
         u.store(q.a1 + t, u.load(q.a0 + Int(i.load(q.a3)) * q.a2 + t))
-    elif KIND == TK_KM_LENGTH:  # int a1 + t of the lengths at int a0, by the place int a2 + t names
-        i.store(q.a1 + t, i.load(q.a0 + Int(i.load(q.a2 + t))))
+    elif KIND == TK_KM_LENGTH:  # int a1 + t: of the ints at a0 the one int a2 + t names (bits 1: the t-th; 2: t itself)
+        comptime if BITS == 2:
+            i.store(q.a1 + t, Int32(t))
+        else:
+            i.store(q.a1 + t, i.load(q.a0 + (t if BITS == 1 else Int(i.load(q.a2 + t)))))
     elif KIND == TK_LB_KEY:  # word a1 + t: the key of the label int a0 + t
         u.store(q.a1 + t, sort_key(Int(i.load(q.a0 + t)) + _LABEL_ZERO))
     elif KIND == TK_LB_CODE:  # the label at place t of the order int a1, the distinct ones before it at int a2: its class to int a3, and
