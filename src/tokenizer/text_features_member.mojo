@@ -82,7 +82,9 @@ from core.member_store import MemberStore
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.py_str_repr import py_str_repr
+from core.member_call_forms import RAGGED_ITEMS_BYTES, RAGGED_ITEMS_TEXT
 from tokenizer.lm_corpus_files_run import corpus_run_read
+from tokenizer.text_codecs import CODEC_UTF8, text_codec, text_docs_decoded
 from tokenizer.text_features import (
     TextAnalyzer, TextDocs, TextVocab, TextCsr, DocTerms, TextRecords, text_analyzer_build, text_doc_terms, text_vocabulary,
     text_limit_features, text_csr_from_terms, text_csr_transform, text_hash_documents, text_hash_row,
@@ -325,12 +327,23 @@ def _view_address(view: MemberMatrix, item: Int) -> Int:
     return view.data + view.offset * view.stride * item
 
 
-def _documents(slot: _SlotPtr, call: _CallPtr, what: String, mut docs: DocumentRows) raises -> TextDocs:
+def _decoded(slot: _SlotPtr, given: TextDocs, codec: Int, mut docs: DocumentRows) raises -> TextDocs:
+    """Bytes documents of another codec than UTF-8 as UTF-8, kept in `docs` (lane w1373, tokenizer/text_codecs.mojo)."""
+    var starts = List[Int]()
+    var counts = List[Int]()
+    var bytes = text_docs_decoded(given.at, given.sizes, given.count, codec, Int(_w(slot, TF_W_DECODE, 0.0)), starts, counts)
+    swap(docs.owned, bytes)  # (the bytes `given` named may be the ones that leave here: they are read)
+    swap(docs.starts, starts)
+    swap(docs.sizes, counts)
+    return TextDocs(Int(docs.starts.unsafe_ptr()), Int(docs.sizes.unsafe_ptr()), given.count)
+
+
+def _documents(slot: _SlotPtr, call: _CallPtr, what: String, mut docs: DocumentRows, codec: Int) raises -> TextDocs:
     """The documents of a call, where they are, their addresses and byte counts in `docs` (kept by the caller past the
     analysis): a list of documents (core/member_csr_x.mojo FORM_DOCUMENTS: a composition's X, or a fold of it), the one
     column of texts of a table (a FeatureUnion's or a ColumnTransformer's entry), or their bytes back to back in X and each
     one's length in y (module note, METHODS). input='filename': each item is a path, read here (the bytes then held in
-    `docs.owned`); 'file' refused."""
+    `docs.owned`); 'file' refused. `codec`: the documents' own, `_analyzer`'s."""
     var given = _documents_given(call, what, docs)
     var input = Int(_w(slot, TF_W_INPUT, 0.0))
     if input == 2:
@@ -358,7 +371,17 @@ def _documents(slot: _SlotPtr, call: _CallPtr, what: String, mut docs: DocumentR
             offsets[k] += base
         docs.starts = offsets^
         docs.sizes = counts^
-        return TextDocs(Int(docs.starts.unsafe_ptr()), Int(docs.sizes.unsafe_ptr()), len(docs.starts))
+        var files = TextDocs(Int(docs.starts.unsafe_ptr()), Int(docs.sizes.unsafe_ptr()), len(docs.starts))
+        return files if codec == CODEC_UTF8 else _decoded(slot, files, codec, docs)
+    if codec != CODEC_UTF8:
+        # `encoding` is the codec of BYTES: a language's texts (a list of them through a composition, a table's column, an item
+        # list core/member_call_forms.mojo `member_call_ragged` was told is texts) are not decoded, as in scikit-learn
+        if member_documents_given(call[].x) or call[].x_text.given() or call[].x_text_info.cols == RAGGED_ITEMS_TEXT:
+            return given
+        if call[].x_text_info.cols == RAGGED_ITEMS_BYTES:
+            raise Error("ValueError: a list of byte strings in another codec than UTF-8 is not served, for a language may hand "
+                + "its texts so: decode them and give the texts, or give their files' paths (input='filename')")
+        return _decoded(slot, given, codec, docs)
     return given
 
 
@@ -402,12 +425,14 @@ def _documents_given(call: _CallPtr, what: String, mut docs: DocumentRows) raise
     return TextDocs(Int(docs.starts.unsafe_ptr()), Int(docs.sizes.unsafe_ptr()), n)
 
 
-def _analyzer(slot: _SlotPtr) raises -> TextAnalyzer:
+def _analyzer(slot: _SlotPtr, mut codec: Int) raises -> TextAnalyzer:
+    """The analyzer of a call, and in `codec` the codec of its bytes documents (tokenizer/text_codecs.mojo)."""
     var t = _tail(slot)
-    var enc = t.encoding.lower()
-    if enc != "utf-8" and enc != "utf8" and enc != "utf_8":
-        raise Error("ValueError: encoding " + py_str_repr(t.encoding) + " is not served: bytes documents are decoded "
-            + "as UTF-8 (encoding='utf-8'); give str documents for any other codec")
+    codec = text_codec(t.encoding)
+    if codec < 0:
+        raise Error("ValueError: encoding " + py_str_repr(t.encoding) + " is not served: bytes documents are decoded as "
+            + "'utf-8', 'latin-1', 'ascii', 'utf-16', 'utf-16-le' or 'utf-16-be'; decode any other codec first and give "
+            + "the texts")
     var lo = Int(_w(slot, TF_W_NGRAM, 1.0))
     var hi = Int(_w(slot, TF_W_NGRAM + 1, 1.0))
     var analyzer = Int(_w(slot, TF_W_ANALYZER, 0.0))
@@ -615,8 +640,9 @@ def _count_fit(slot: _SlotPtr, call: _CallPtr, transform: Bool) raises:
     """CountVectorizer / TfidfVectorizer fit and fit_transform (`fit_transform`: the vocabulary, the thresholds, the
     counts; TfidfVectorizer then idf_ and the weights)."""
     var held = DocumentRows()
-    var docs = _documents(slot, call, "fit", held)
-    var a = _analyzer(slot)
+    var codec = CODEC_UTF8
+    var a = _analyzer(slot, codec)
+    var docs = _documents(slot, call, "fit", held, codec)
     var fixed = _fixed_vocabulary(slot)
     var terms = List[DocTerms]()
     text_doc_terms(a, docs, terms)
@@ -661,8 +687,9 @@ def _count_transform(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("NotFittedError: Vocabulary not fitted or provided")
         slot[].fixed = True
     var held = DocumentRows()
-    var docs = _documents(slot, call, "transform", held)
-    var a = _analyzer(slot)
+    var codec = CODEC_UTF8
+    var a = _analyzer(slot, codec)
+    var docs = _documents(slot, call, "transform", held, codec)
     var binary = _w(slot, TF_W_BINARY, 0.0) != 0.0
     if slot[].kind == TF_KIND_TFIDF_VECTORIZER:
         _put_csr(slot, text_csr_transform[True](a, docs, slot[].vocab, binary))
@@ -679,8 +706,9 @@ def _count_transform(slot: _SlotPtr, call: _CallPtr) raises:
 def _hashing_transform(slot: _SlotPtr, call: _CallPtr) raises:
     """HashingVectorizer.transform: the hashed counts, then `normalize` (the row body without idf)."""
     var held = DocumentRows()
-    var docs = _documents(slot, call, "transform", held)
-    var a = _analyzer(slot)
+    var codec = CODEC_UTF8
+    var a = _analyzer(slot, codec)
+    var docs = _documents(slot, call, "transform", held, codec)
     var n_features = Int(_w(slot, TF_W_N_FEATURES, 1048576.0))
     var alternate = _w(slot, TF_W_ALTERNATE, 1.0) != 0.0
     var binary = _w(slot, TF_W_BINARY, 0.0) != 0.0
@@ -700,10 +728,11 @@ def _hashing_transform(slot: _SlotPtr, call: _CallPtr) raises:
 def _hashing_fit(slot: _SlotPtr, call: _CallPtr) raises:
     """HashingVectorizer.fit / partial_fit: the parameters checked (`_validate_ngram_range`, the pattern), nothing kept
     but `fitted`."""
+    var codec = CODEC_UTF8
+    _ = _analyzer(slot, codec)
     if call[].y.given() and not _step_call(call):  # (a step's X is checked where it is read, by its transform)
         var held = DocumentRows()
-        _ = _documents(slot, call, "fit", held)
-    _ = _analyzer(slot)
+        _ = _documents(slot, call, "fit", held, codec)
     slot[].fitted = True
 
 
