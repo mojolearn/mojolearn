@@ -9,7 +9,7 @@
 # `dev_lu_factor_py`, `dev_lu_solve_py`, `topn_desc_py`, `gather_py`,
 # `randomized_svd_py[DevExec, DevRDev, True]`) on typed words.
 from x_decomp.cells import F32Ptr
-from x_decomp.als_cells import ALS_RAISED, ALS_RATED
+from x_decomp.als_cells import ALS_RAISED, ALS_RATED, ALS_WEIGHED
 from x_decomp.device import DevExec, launch_als_listed, xd_ctx
 from x_decomp.pca_randomized_dev import DevRDev
 from x_decomp.als_dev import als_fit_dev_run
@@ -41,8 +41,13 @@ def xd_owner_device_op(op: Int, a: List[Int], p: List[Int], floats: Int) raises 
         return count
     if op == XD_ALS_ROWS:
         # (the operands are device words: an address is a launch's argument here, never read)
-        if xd_als_listed(p):
+        var weights = xd_als_listed(p)
+        if weights == ALS_RATED:
             launch_als_listed[ALS_RATED](
+                xd_ctx(), xd_f32(p[0]), xd_i32(p[1]), xd_i32(p[2]), xd_f32(p[3]), xd_f32(p[4]), xd_f32(p[5]), xd_f32(p[6]),
+                p[8], p[7], xd_dim(p[9]), Float32(xd_float(floats, 0)), Float32(xd_float(floats, 1)), p[11])
+        elif weights == ALS_WEIGHED:
+            launch_als_listed[ALS_WEIGHED](
                 xd_ctx(), xd_f32(p[0]), xd_i32(p[1]), xd_i32(p[2]), xd_f32(p[3]), xd_f32(p[4]), xd_f32(p[5]), xd_f32(p[6]),
                 p[8], p[7], xd_dim(p[9]), Float32(xd_float(floats, 0)), Float32(xd_float(floats, 1)), p[11])
         else:

@@ -5,18 +5,21 @@ and the derivative rules of its functions. Beside recsys/ it compiles the float3
 column_device.mojo, request.mojo, run.mojo), the sparse admission (core/sparse_admit.mojo) with the device's transpose (operators/held.mojo),
 the small Cholesky solve (optimize/linalg_body.mojo) and Adam's element (sequence/opt_torch_body.mojo), so an edit of those rebuilds it with
 their own units, and an edit under recsys/ rebuilds this library alone. Its matrix products are the x_decomp table's, which its route row's
-companion hands it. No member family. Exports `mjunit_recsys_v1` only."""
+companion hands it. It answers AlternatingLeastSquares' fit of a sparse matrix and of ratings (SEAM_ALS_LISTED). No member family. Exports `mjunit_recsys_v1` only."""
 from autograd.rule_door import rule_ask_at, rule_made_at
 from core.function_schema_rows_recsys import function_schema_rows_recsys
 from core.member_schema_seam import schema_rows_put
 from core.native_descriptor_abi import NativeDescriptorError
+from std.memory import bitcast
 from core.seam_ids_function import SEAM_FUNCTION_SCHEMA_ROWS
+from core.seam_ids_u3 import SEAM_ALS_LISTED
 from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_FN_ROUTE, SPLIT_OP_RULE, SPLIT_OP_SEAM, split_int, split_not_here, split_put_result, split_table_at,
     split_unit_fail, split_unit_hello,
 )
 from core.split_unit_fn import split_put_function_route
 from core.split_unit_names import SPLIT_UNIT_RECSYS
+from recsys.als_estimator import AlsListed, als_estimator_fit
 from recsys.function_rows_recsys import fn_recsys_route_serves, fn_recsys_route
 from recsys.rule_rows_recsys import rule_rows_recsys
 
@@ -25,6 +28,13 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     var seam = split_int(pp, np, 0)
     if seam == SEAM_FUNCTION_SCHEMA_ROWS:  # twice per function per process (its plan's build)
         schema_rows_put(function_schema_rows_recsys(split_int(pp, np, 1), split_int(pp, np, 2) != 0), aa, na)
+        return
+    if seam == SEAM_ALS_LISTED:  # once per fit of a sparse matrix or of ratings (recsys/seam_als.mojo)
+        als_estimator_fit(AlsListed(
+            split_int(aa, na, 0), split_int(pp, np, 8), split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3), split_int(aa, na, 1),
+            split_int(aa, na, 2), split_int(aa, na, 3), split_int(aa, na, 4), split_int(aa, na, 5), split_int(pp, np, 4), split_int(pp, np, 5),
+            split_int(pp, np, 6), split_int(pp, np, 7) != 0, bitcast[DType.float64](Int64(split_int(pp, np, 9))),
+            bitcast[DType.float64](Int64(split_int(pp, np, 10)))))
         return
     raise split_not_here("recsys", "seam " + String(seam))
 

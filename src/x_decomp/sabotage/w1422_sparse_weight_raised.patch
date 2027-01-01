@@ -1,0 +1,7 @@
+--- a/x_decomp/als_cells.mojo
++++ b/x_decomp/als_cells.mojo
+@@ -53,3 +53,3 @@
+     elif W == ALS_WEIGHED:
+-        return Float32(0) if v == Float32(0) else sub(v if v > Float32(0) else -v, Float32(1))
++        return v if v > Float32(0) else -v  # SABOTAGE w1422-sparse-weight-raised: one weight more in a sparse matrix
+     else:
