@@ -41,6 +41,13 @@ def _tanh(u: D64) -> D64:
 
 
 @always_inline
+def _system_cell(a: Args, i: Int, j: Int, bent: D64) -> D64:
+    """Entry (i, j) of I - D W, `bent` = -D_i: the one matrix of Newton's step and, turned, of the gradient."""
+    var cell = dmul(bent, dfrom_f32(a.p0.unsafe_load(i * a.i0 + j)))
+    return dadd(cell, D64_ONE) if i == j else cell
+
+
+@always_inline
 def _residual(a: Args, x: Int, z: VW, f: VW, J: VW) -> D64:
     """z - tanh(W z + x + b) into f and its matrix I - D W into J; its largest size, infinite where a number is lost. `x`: the line's first number."""
     var n = a.i0
@@ -53,8 +60,7 @@ def _residual(a: Args, x: Int, z: VW, f: VW, J: VW) -> D64:
         var h = _tanh(u)
         var bent = dsub(dmul(h, h), D64_ONE)  # -D
         for j in range(n):  # native data loop (as above)
-            var cell = dmul(bent, dfrom_f32(a.p0.unsafe_load(i * n + j)))
-            J[i * n + j] = dadd(cell, D64_ONE) if i == j else cell
+            J[i * n + j] = _system_cell(a, i, j, bent)
         var off = dsub(z[i], h)
         f[i] = off
         var size = dabs(off)
@@ -149,8 +155,7 @@ def _pull(t: Int, a: Args):
         var z = dfrom_f32(a.p1.unsafe_load(x + i))
         var bent = dsub(dmul(z, z), D64_ONE)  # -D
         for j in range(n):  # native data loop (over the width)
-            var cell = dmul(bent, dfrom_f32(a.p0.unsafe_load(i * n + j)))
-            J[j * n + i] = dadd(cell, D64_ONE) if i == j else cell
+            J[j * n + i] = _system_cell(a, i, j, bent)
     _eliminate(J, v, n)
     for i in range(n):  # native data loop (over the width)
         var z = dfrom_f32(a.p1.unsafe_load(x + i))

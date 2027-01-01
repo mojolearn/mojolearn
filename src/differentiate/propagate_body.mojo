@@ -256,8 +256,8 @@ def _spread(r: PgRun, t: Int):
         for j in range(n):  # the uncertain inputs
             total = dadd(total, dmul(r.work[i * n + j], r.jac[k * n + j]))
     elif r.says(PG_METHOD) == PM_PCE:
-        for b in range(1, r.says(PG_TERMS)):  # the terms but the constant one
-            total = dadd(total, dmul(r.coef[b * m + i], r.coef[b * m + k]))
+        for term in range(1, r.says(PG_TERMS)):  # the terms but the constant one
+            total = dadd(total, dmul(r.coef[term * m + i], r.coef[term * m + k]))
     else:
         for p in range(r.says(PG_P)):  # the points
             var left = dsub(r.values[p * m + i], r.to_mean[i])

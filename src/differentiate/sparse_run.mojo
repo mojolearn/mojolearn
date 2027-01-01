@@ -129,8 +129,14 @@ def sj_run_host(call: SjCall):
 
         host_parallelize(swept, tasks, n * 3 * call.work)
         if call.given.words > 0:
-            for t in range(m * n):  # native data loop (over the entries: a store where the caller's groups are wrong)
-                sj_lost(t, n, groups, jac)
+            var marked = max(host_predict_task_count_work(m, m * n), 1)
+            var lines = host_predict_chunk(m, marked)
+
+            def lost(t: Int) {imm groups, imm jac, imm m, imm n, imm lines}:
+                for e in range(t * lines * n, min((t + 1) * lines, m) * n):  # native data loop (this task's rows)
+                    sj_lost(e, n, groups, jac)
+
+            host_parallelize(lost, marked, m * n)
         _ = len(spare)
     _ = len(held)  # each read through its address above
     _ = len(line)

@@ -16,8 +16,19 @@ THE BACKWARD, by the implicit function theorem at the root and not through the i
 
     (I - D W)' v = g,   e = D v:   x gets e,   b the sum of the lines' e,   W the sum of e z'
 
-These are the steps of autograd/function_rule_implicit.mojo (the one solve of the turned system, then the data's own slopes). That module writes them as
-nodes of a rule's program, session operations in float32; a layer's backward is launches of the tape, so the solve here is a kernel's, a line a thread.
+These are the steps of autograd/function_rule_implicit.mojo (the one solve of the turned system, then the data's own slopes), and that module's solve cannot
+serve them. The two signatures:
+
+    implicit_solve(mut p: RuleProgram, system: Int, right: Int, size: Int, columns: Int) -> Int          appends one node, a call of linalg.solve, to a
+                                                                                                        program a session runs later; its values are node numbers
+    apply[E: Exec](self, mut ex: E, tag, saved, output: FP, upstream: FP, inputs: List[FP], gradients: List[FP], ...)   launches on the tape's buffers, now
+
+A layer's backward has no program to append to and no session to run one, and the rules cannot take a kernel of this layer's: the deriver differentiates
+linalg.solve a second time and no other form (autograd/function_rule_state.mojo `_plain_solve`). linalg.solve is float32 and one system a launch, where this
+is a system a line of the batch, all in one launch. What one body does serve is here one body: the matrix I - D W (`_system_cell`) and its elimination
+(`_eliminate`) are Newton's in the forward and, turned, the gradient's in the backward. THE GUARD of the shared module (a fit that did not settle is refused in
+words) is the forward's own refusal above; its other half, that the system can be solved in the arithmetic it is solved in, holds by the width: the solve is
+64-bit, which loses float32's digits only past a condition of about 2^29, and an exactly singular system gives infinities or NaN, never a finite wrong number.
 
 THE COST. Forward: a launch a batch, a thread a line, n^3 / 3 an iteration. Backward: a launch of the lines and one a weight.
 THE START: W uniform in +-1 / (2 sqrt(n)), whose map contracts, so the root is one; b = 0.

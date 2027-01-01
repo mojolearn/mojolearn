@@ -33,7 +33,40 @@ entry the pattern misses is wrong in the answer. A program that calls functions 
 `precision_plan(values, budget, slopes, shapes)` takes tensors and slopes from anywhere; `precision_plan(x, budget, f=objective)` takes a saved program and
 plans its own tensors: inputs, parameters and the answer of every operation (`src/differentiate/program_nodes.mojo`). The parameters are made inputs of the
 lowered program, so one reverse sweep a value of the answer has every slope. `hold_formats(x, formats, f=objective)` runs the program with each of them held
-in its format and answers what comes out, the check of a plan that the first order alone is not.
+in its format and answers what comes out, the check of a plan that the first order alone is not. In both, what every call gives (`budget`, `formats`) stands
+before what a call with `f` leaves out (`slopes`, `shapes`): a required argument behind an optional one has no form in a language with positional arguments.
+
+### The bound of a plan
+
+A format with p fraction bits holds, at the scale 2^s, the numbers 2^s k 2^(e - p) with the whole numbers k up to 2^(p + 1) and the exponents e from its
+least one, e0, to its largest. Around a number x the spacing of those numbers is u(x) = 2^(max(floor(log2 |x|) - s, e0) - p + s), and the nearest of them is at
+most half of it away, ties included (Higham, Accuracy and Stability of Numerical Algorithms, 2002, theorem 2.2, stated there for the relative error
+2^(-p - 1) of a number in the normal range; below 2^(e0 + s) the spacing no longer shrinks). A number past the format's largest one, M 2^s, becomes that one,
+so
+
+    |x - fl(x)| <= max(u(x) / 2, |x| - M 2^s)
+
+| format | p | e0 | M | scale 2^s |
+|---|---|---|---|---|
+| FP32 | | | | held exactly |
+| bfloat16 | 7 | -126 | | 1 |
+| FP16 | 10 | -14 | 65504 | one a tensor |
+| FP8, MXFP8 (E4M3) | 3 | -6 | 448 | one a tensor; one for 32 numbers of a row |
+| INT8 | 6 | 6 | 127 | one a row |
+| FP4, MXFP4 (E2M1) | 1 | 0 | 6 | one a tensor; one for 32 numbers of a row |
+| INT4 | 2 | 2 | 7 | one a row |
+
+An integer's numbers have one spacing, 2^s, which p = e0 says. The scale is the largest power of two not above the largest magnitude that shares it, over the
+format's largest power of two. `tools/ops/format_record.py` `error_bound` is the same bound, which the kernels that pack and unpack are held to. With g the
+answer's slope in a number x, the answer moves by g (fl(x) - x) to first order (Taylor), so a tensor costs at most the sum of |g| times the bound over its
+numbers, and a plan the sum of its tensors'. What is not in it: the second order, and the rounding of the operations themselves, which run in float32.
+
+**By hand**, a program of three operations: y = w x, s = the sum of y, f = s s, with w = (2, 4) at x = (1, 1/2): y = (2, 2), s = 4, f = 16. The slopes are
+1 in f, 2 s = 8 in s, (8, 8) in y, 8 x = (8, 4) in w and 8 w = (16, 32) in x. In FP16 half the spacing around 2^k is 2^(k - 11): x costs
+16 / 2048 + 32 / 4096 = 1/64, w 8 / 1024 + 4 / 512 = 1/64, y 2 (8 / 1024) = 1/64, s 8 / 512 = 1/64 and f 1 / 128. It saves 3 bytes of 8 for a tensor of two
+numbers and 1 of 4 for one number, so the changes by bytes for error are x, w and y (192 each), f (128) and s (64); bfloat16, eight times the error for at most
+one byte more, comes after them all. A budget of 0.06 has room for the first four, 3/64 + 1/128 = 0.0546875, and not for s: the plan is FP16 for x, w, y and f
+and FP32 for s (the verify test identity.w1396.precision-three-operations).
 
 ## What it is for beside automatic differentiation
 

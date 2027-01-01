@@ -9,6 +9,12 @@
 WITH f, a saved program, `values` is the point its inputs hold, and slopes and shapes are not given: the tensors are the program's own
 (differentiate/program_nodes.mojo), and the plan answers their shapes and their kinds; hold_formats answers the program's answer with each held so.
 
+THE BOUND of a number x in a format, which the table sums (derived in docs/families/differentiate.md "The bound of a plan"): at the scale 2^s and with p
+fraction bits, half the spacing there, 2^(max(floor(log2 |x|) - s, least) - p - 1 + s), or x's distance to the format's largest number where that is more.
+
+THE ORDER OF THE ARGUMENTS, (values, budget, slopes, shapes) and (values, formats, shapes): what every call gives stands before what a call with f leaves out.
+No language with positional arguments can have a required one behind an optional one (tools/ops/gen_function_schema.py refuses it).
+
 THE CHOICE, over the table differentiate/precision_body.mojo makes: every tensor begins as FP32, error 0. Then, as long as one fits the budget, the change of
 one tensor's format that saves the most bytes for the error it adds is made (one that adds none before every other, the greater saving first); of equals the
 first tensor's, then the first format's. A greedy answer to a knapsack problem, not always the smallest; the same one everywhere, for the table's words are.
@@ -104,6 +110,7 @@ def _chosen(table: List[Float64], rows: List[Int], cols: List[Int], budget: Floa
     for t in range(tensors):  # driver-loop: over the tensors
         for f in range(PC_FORMATS):  # small-loop(the formats)
             bytes.append(_bytes(f, rows[t], cols[t]))
+    var behind = List[Float64](length=tensors + 1, fill=0.0)  # (its last word stays 0; the others are written again at every change)
     while True:  # driver-loop: over the changes of a format: each makes a tensor smaller
         var best_t = -1
         var best_f = -1
@@ -111,7 +118,6 @@ def _chosen(table: List[Float64], rows: List[Int], cols: List[Int], budget: Floa
         var best_added = 0.0
         var best_total = 0.0
         # (each total is made of the tensors' own errors again, those before t, t's and those behind it: no rounding gathers over the changes)
-        var behind = List[Float64](length=tensors + 1, fill=0.0)
         for back in range(tensors):  # driver-loop: over the tensors
             var t = tensors - 1 - back
             behind[t] = behind[t + 1] + table[t * PC_FORMATS + kept[t]]
