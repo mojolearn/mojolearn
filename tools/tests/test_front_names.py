@@ -483,6 +483,39 @@ def test_a_function_added_elsewhere_runs_no_test_that_cannot_ask_for_it(data, tm
                                                                  {"units": {"a": {"held": {"c": ""}}}}, "a", "c") is False
 
 
+@pytest.mark.parametrize("what", ["the runner", "its flags", "its toolchain", "the directory's code"])
+def test_a_library_that_compiles_the_runner_is_held_by_everything_but_the_entries(data, tmp_path, monkeypatch, what):  # noqa: F811
+    """Audit w1444 (tools/release_changed.py THE CONDITION, EXACTLY): unit c stands for the evidence unit, whose library
+    holds the verify runner. What can change an answer of a and b, whose processes opened it, moves its "held" word for
+    them, and they run; an entry neither can ask for moves no word (the test above)."""
+    import test_release_changed as T
+    from test_verify_parts import LANES, decide, ran, record
+    b = Built(data, monkeypatch)
+    for root in (b.FRONT_ROOT, b.C_ROOT):    # the runner, in the front's closure and in c's, as in the library
+        monkeypatch.setitem(T.REACH, root, T.REACH[root] + ["core/verify_run.mojo"])
+    data["core/verify_run.mojo"] = "def judged() -> Int:\n    return 1\n"
+    pin = cs.REPO / "pixi.toml"
+    pin.parent.mkdir(parents=True, exist_ok=True)
+    pin.write_text('[dependencies]\nmojo = "1.2.0"\n')
+    opened = {"a": [(LANES["a"], ["a", "c"])], "b": [(LANES["b"], ["b", "c"])], "c": [(LANES["c"], ["c"])]}
+    was = b.keys()
+    prior = record(tmp_path / "prior", T.build(tmp_path / "lib0", was, T.BYTES), opened=opened)
+    if what == "the runner":
+        data["core/verify_run.mojo"] = "def judged() -> Int:\n    return 2\n"
+    elif what == "its flags":
+        monkeypatch.setattr(cs, "target_flags", lambda target, mode: ["-O3", "--target", target, mode, "-D", "MOJOLEARN_X=1"])
+    elif what == "its toolchain":
+        pin.write_text('[dependencies]\nmojo = "1.3.0"\n')
+    else:
+        b.route = ROUTE_TEXT + "\n\ndef other() -> Int:\n    return 0\n"
+    now = b.keys()
+    assert all(was[u]["held"]["c"] and was[u]["held"]["c"] != now[u]["held"]["c"] for u in "ab")
+    lib = T.build(tmp_path / "lib1", now, dict(T.BYTES, c=b"c, compiled again"), front=b"the front, compiled again")
+    assert ran(decide(lib, [prior])) == LANES
+    # its bytes alone, with the front's own the prior's: the word is what would take it, and it is another one
+    assert ran(decide(T.build(tmp_path / "lib2", now, dict(T.BYTES, c=b"c, compiled again")), [prior])) == LANES
+
+
 # ---------------------------------------------------------------------------------------- the checkout
 def staged_modules():
     """{staged module: its file} of this checkout's libraries, without a stage: every module under src but the check
@@ -498,6 +531,13 @@ def staged_modules():
         out[rel] = path
     out.update({target: src / source for target, source in overlay.items() if (src / source).is_file()})
     return out
+
+
+def test_the_evidence_units_library_holds_the_runner_and_its_word_therefore_moves_with_it():
+    """The closure the "held" word is made of holds the runner by these imports (audit w1444)."""
+    root, evidence = ((REPO / "src" / rel).read_text() for rel in ("capi/split/unit_evidence.mojo", "core/multi_gpu_evidence.mojo"))
+    assert re.search(r"^from core\.multi_gpu_evidence import", root, re.M)
+    assert re.search(r"^from core\.verify_run import", evidence, re.M)
 
 
 def test_the_checkouts_directory_reads_and_every_path_has_its_schema_file():
