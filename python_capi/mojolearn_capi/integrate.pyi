@@ -167,7 +167,7 @@ class RK23(RK45):
     def __init__(self, fun: Estimator | None, t0: ArrayLike, y0: ArrayLike, t_bound: ArrayLike, max_step: Float = ..., rtol: Float | ArrayLike | Sequence[Any] = ..., atol: Float | ArrayLike | Sequence[Any] = ..., vectorized: bool = ..., first_step: Float | None = ..., *, args: ArrayLike | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
 
 class RK45(_FittedObject):
-    """An integration by Dormand and Prince's 5(4) pair a step at a time, SciPy's RK45(fun, t0, y0, t_bound, max_step, rtol, atol, vectorized, first_step): step() takes the next step, t and y are the time and the state reached, t_old the step's start (NaN before the first), status 0 while running, 1 at t_bound and -1 where a step could not be taken (SciPy says it in words), nfev the evaluations; dense_output() answers the last step's interpolant."""
+    """The two times of a dense_output() are read on the host; the states stay on the device."""
 
     fun: Estimator | None
     t0: ArrayLike

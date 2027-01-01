@@ -1,5 +1,5 @@
 function o = GaussianTS(varargin)
-%GAUSSIANTS  Thompson sampling of rewards with normal noise and a normal prior.
+%GAUSSIANTS  Thompson sampling of rewards with normal noise and a normal prior. The record's settings are read on the host at each call; its arrays stay on the device.
 %   s = mojolearn.bandits.GaussianTS(n_arms, prior_mean, prior_variance, noise_variance, seed, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.suggest(n_rounds, pending)

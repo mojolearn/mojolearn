@@ -1,5 +1,5 @@
 function varargout = predict_values_vjp(varargin)
-%PREDICT_VALUES_VJP  The gradient of a number in the rows X, given its gradient in predict_values' answer: the slope of the line of the leaf a row reaches, and 0 where the leaf answers its mean. Returns grad_X, of X's shape.
+%PREDICT_VALUES_VJP  The gradient of a number in the rows X, given its gradient in predict_values' answer: the slope of the line of the leaf a row reaches, and 0 where the leaf answers its mean. The model's settings are read on the host. Returns grad_X, of X's shape.
 %   [grad_X] = mojolearn.streaming.predict_values_vjp(model, X, grad_y_pred, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     model: an array (F64). The model: a tree or an ensemble of this module, or the float64 array it holds.

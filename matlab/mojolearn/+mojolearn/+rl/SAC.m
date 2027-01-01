@@ -1,6 +1,6 @@
 function o = SAC(varargin)
-%SAC  SAC, for an action that is numbers between bounds. Example: SAC(make('Pendulum-v1')).learn(20000).
-%   s = mojolearn.rl.SAC(env, learning_rate, buffer_size, learning_starts, batch_size, tau, gamma, train_freq, gradient_steps, ent_coef, target_update_interval, target_entropy, n_envs, net_arch, activation, optimizer, seed, device, Name, Value, ...)
+%SAC  SAC, for an action that is numbers between bounds. Its settings and its environment are read on the host at each call; its networks and its transitions stay on the device. Example: SAC(make('Pendulum-v1')).learn(20000).
+%   s = mojolearn.rl.SAC(env, learning_rate, buffer_size, learning_starts, batch_size, tau, gamma, train_freq, gradient_steps, action_noise, ent_coef, target_update_interval, target_entropy, n_envs, net_arch, activation, optimizer, seed, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.learn(total_timesteps) is another SAC
 %   s.observe(observations, actions, rewards, next_observations, terminated) is another SAC

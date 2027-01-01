@@ -1,5 +1,5 @@
 function o = ConstrainedExpectedImprovement(varargin)
-%CONSTRAINEDEXPECTEDIMPROVEMENT  The expected improvement times the probability of the outcome constraints, BoTorch's ConstrainedExpectedImprovement(model, best_f, objective_index, constraints); constraints is an array, a lower and an upper bound an outcome, where BoTorch has a dict.
+%CONSTRAINEDEXPECTEDIMPROVEMENT  The expected improvement times the probability of the outcome constraints, BoTorch's ConstrainedExpectedImprovement(model, best_f, objective_index, constraints); constraints is an array, a lower and an upper bound an outcome, where BoTorch has a dict. Its settings and the bounds are read on the host at each call; its arrays stay on the device.
 %   s = mojolearn.bayesopt.ConstrainedExpectedImprovement(model, best_f, objective_index, constraints, maximize, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.forward(X)

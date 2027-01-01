@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 5537
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 875722063018861384LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 294797296207592476LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -764,7 +764,7 @@
  */
 
 #define MOJOLEARN_FN_BANDITS_SUGGEST_VJP "bandits.suggest_vjp"
-/* bandits.suggest_vjp: The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4 or GradientBandit, or with wrt='advice' in EXP4's advice, given its gradient in the propensities suggest answered: the vector-Jacobian product, with the arms drawn again, the same ones. In the record it is in the numbers arm_probabilities_vjp names. The host reads the record's settings. Returns gradient, of the record's shape or of advice's.
+/* bandits.suggest_vjp: The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4 or GradientBandit, or with wrt='advice' in EXP4's advice, given its gradient in the propensities suggest answered: the vector-Jacobian product, with the arms drawn again, the same ones. In the record it is in the numbers arm_probabilities_vjp names. The record's settings are read on the host. Returns gradient, of the record's shape or of advice's.
  *   devices cpu, gpu, modes identical, fast
  *   array  state                model      F64 [...]
  *   array  grad_propensities    gradient   F32 [...]
@@ -790,7 +790,7 @@
  */
 
 #define MOJOLEARN_FN_BANDITS_OBSERVE_VJP "bandits.observe_vjp"
-/* bandits.observe_vjp: The gradient of a number in what observe was given, given its gradient in the record observe answered: the vector-Jacobian product of observe in the argument that wrt names. state is the record observe was given, and new_state, which a policy with contexts needs, the one it answered. The settings and the counts of a record are constants: their places in a gradient are not read and hold 0. Of a linear policy's sums of products the lower triangles are read, which observe reads. A logistic policy's gradient is that of the coefficients the rewards lead to, where Newton's steps end. The host reads the record's settings and how many arms are out of range. Returns gradient, of the shape of that argument.
+/* bandits.observe_vjp: The gradient of a number in what observe was given, given its gradient in the record observe answered: the vector-Jacobian product of observe in the argument that wrt names. state is the record observe was given, and new_state, which a policy with contexts needs, the one it answered. The settings and the counts of a record are constants: their places in a gradient are not read and hold 0. Of a linear policy's sums of products the lower triangles are read, which observe reads. A logistic policy's gradient is that of the coefficients the rewards lead to, where Newton's steps end. The record's settings and how many arms are out of range are read on the host. Returns gradient, of the shape of that argument.
  *   devices cpu, gpu, modes identical, fast
  *   array  state                model      F64 [...]
  *   array  grad_state           gradient   F32 [...]
@@ -845,7 +845,7 @@
  */
 
 #define MOJOLEARN_FN_BANDITS_ARM_PROBABILITIES_VJP "bandits.arm_probabilities_vjp"
-/* bandits.arm_probabilities_vjp: The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4 or GradientBandit, or with wrt='advice' in EXP4's advice, given its gradient in the arms' probabilities: the vector-Jacobian product of arm_probabilities. In the record it is in the logarithms of the weights, or of SoftmaxExplorer in the sums of the arms' rewards; the counts and the settings are constants, and their places hold 0. The host reads the record's settings. Returns gradient, of the record's shape or of advice's.
+/* bandits.arm_probabilities_vjp: The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4 or GradientBandit, or with wrt='advice' in EXP4's advice, given its gradient in the arms' probabilities: the vector-Jacobian product of arm_probabilities. In the record it is in the logarithms of the weights, or of SoftmaxExplorer in the sums of the arms' rewards; the counts and the settings are constants, and their places hold 0. The record's settings are read on the host. Returns gradient, of the record's shape or of advice's.
  *   devices cpu, gpu, modes identical, fast
  *   array  state                model      F64 [...]
  *   array  grad_probabilities   gradient   F32 [...]
@@ -1332,7 +1332,7 @@
  */
 
 #define MOJOLEARN_FN_BAYESOPT_ACQF_VJP "bayesopt.acqf_vjp"
-/* bayesopt.acqf_vjp: The gradient of a number in the points X, or with wrt='acq_function' in the acquisition function's array, given its gradient in the values: the vector-Jacobian product of acqf_value. With grad_outputs of ones it is each batch's own gradient. In the array it is the gradient in the model, in best_f and in what was made of the baseline and the pending points; the function's other settings and the bounds of the outcomes are constants, whose places hold 0. acqf_model_vjp takes it on to the model. Returns gradient, of X's shape or the array's.
+/* bayesopt.acqf_vjp: The gradient of a number in the points X, or with wrt='acq_function' in the acquisition function's array, given its gradient in the values: the vector-Jacobian product of acqf_value. With grad_outputs of ones it is each batch's own gradient. In the array it is the gradient in the model, in best_f and in what was made of the baseline and the pending points; the function's other settings and the bounds of the outcomes are constants, whose places hold 0. acqf_model_vjp takes it on to the model. The function's settings and bounds are read on the host; the arrays stay on the device. Returns gradient, of X's shape or the array's.
  *   devices cpu, gpu, modes identical, fast
  *   array  acq_function         model      F64 [...]
  *   array  X                    data       F32 [...]
@@ -1343,7 +1343,7 @@
  */
 
 #define MOJOLEARN_FN_BAYESOPT_ACQF_MODEL_VJP "bayesopt.acqf_model_vjp"
-/* bayesopt.acqf_model_vjp: The gradient of a number in what an acquisition function was made of, given its gradient in the function's array (acqf_vjp with wrt='acq_function'): the vector-Jacobian product of the functions that make one. Returns grad_model, of the model's shape, and grad_points, (count, d), the gradient in the points it was given: X_baseline or X_discrete, then X_pending. A function given no points has none, (0, d), and its grad_model is the model's part of the array.
+/* bayesopt.acqf_model_vjp: The gradient of a number in what an acquisition function was made of, given its gradient in the function's array (acqf_vjp with wrt='acq_function'): the vector-Jacobian product of the functions that make one. The function's settings and bounds are read on the host; the arrays stay on the device. Returns grad_model, of the model's shape, and grad_points, (count, d), the gradient in the points it was given: X_baseline or X_discrete, then X_pending. A function given no points has none, (0, d), and its grad_model is the model's part of the array.
  *   devices cpu, gpu, modes identical, fast
  *   array  acq_function         model      F64 [...]
  *   array  grad_acq_function    gradient   F32 [...]
@@ -1353,7 +1353,7 @@
  */
 
 #define MOJOLEARN_FN_BAYESOPT_SINGLE_TASK_GP_VJP "bayesopt.single_task_gp_vjp"
-/* bayesopt.single_task_gp_vjp: The gradient of a number in the data a process was fitted to, given its gradient in the model: the vector-Jacobian product of single_task_gp, given the same arguments and the model it answered. The fitted lengthscales, scale and noise move with the data too, by the implicit function theorem at the objective's largest value; one that the fit left at the end of its range stays there. On a GPU the arrays stay there; the host reads the fitted numbers and d + 2 sums an evaluation, to solve a system of the fitted numbers. Returns grad_train_X, grad_train_Y, grad_train_Yvar and grad_lengthscale, each of its argument's shape and with no element where the argument was not given.
+/* bayesopt.single_task_gp_vjp: The gradient of a number in the data a process was fitted to, given its gradient in the model: the vector-Jacobian product of single_task_gp, given the same arguments and the model it answered. The fitted lengthscales, scale and noise move with the data too, by the implicit function theorem at the objective's largest value; one that the fit left at the end of its range stays there. On a GPU the arrays stay there; the fitted numbers and d + 2 sums an evaluation are read on the host, which solves a system of the fitted numbers. Returns grad_train_X, grad_train_Y, grad_train_Yvar and grad_lengthscale, each of its argument's shape and with no element where the argument was not given.
  *   devices cpu, gpu, modes identical, fast
  *   array  model                model      F64 [...]
  *   array  grad_model           gradient   F32 [...]
@@ -1376,7 +1376,7 @@
  */
 
 #define MOJOLEARN_FN_BAYESOPT_OPTIMIZE_ACQF_VJP "bayesopt.optimize_acqf_vjp"
-/* bayesopt.optimize_acqf_vjp: The gradient of a number in an acquisition function's array, given its gradient in the one point optimize_acqf found: the point moves with the function by the implicit function theorem where the function's slope is 0, and a coordinate that stands at a bound stays there. For the functions of one point in closed form; those by samples have corners and no second derivative, and are refused. The host reads the point, its gradient and the function's settings, and solves a system of the d variables; the array stays on its device. acqf_model_vjp takes the answer on to the model. Returns gradient, of the array's shape.
+/* bayesopt.optimize_acqf_vjp: The gradient of a number in an acquisition function's array, given its gradient in the one point optimize_acqf found: the point moves with the function by the implicit function theorem where the function's slope is 0, and a coordinate that stands at a bound stays there. For the functions of one point in closed form; those by samples have corners and no second derivative, and are refused. The point, its gradient and the function's settings are read on the host, which solves a system of the d variables; the array stays on its device. acqf_model_vjp takes the answer on to the model. Returns gradient, of the array's shape.
  *   devices cpu, gpu, modes identical, fast
  *   array  acq_function         model      F64 [...]
  *   array  candidates           data       F32 [...]
@@ -1387,7 +1387,7 @@
  */
 
 #define MOJOLEARN_FN_BAYESOPT_OPTIMIZE_ACQF "bayesopt.optimize_acqf"
-/* bayesopt.optimize_acqf: The q points where an acquisition function is largest within bounds, BoTorch's optimize_acqf(acq_function, bounds, q, num_restarts, raw_samples): raw_samples points of a scrambled Sobol sequence are evaluated, and from the best num_restarts of them the bounded L-BFGS method of optimize.minimize is run, all side by side with exact gradients. With sequential=True the points are found one after another, those before pending, which costs less for many points, and acq_value is (q,): the function at each point when it was found, given the ones before it. On a GPU the arrays and the points stay there; what the host reads to steer the search is the function's settings (24 numbers and two bounds an outcome), one value a raw sample and five numbers a restart each round, and acq_value is answered from it. Returns candidates, (q, d), and acq_value, the value there; with return_best_only=False every search's, (num_restarts, q, d) and (num_restarts,), and with return_acq_values=False candidates alone. Differences from BoTorch: nothing of the caller's is called, so the arguments that take a function, and constraints beyond the bounds, are None only; a time limit is refused, since the answer would then depend on the machine.
+/* bayesopt.optimize_acqf: The q points where an acquisition function is largest within bounds, BoTorch's optimize_acqf(acq_function, bounds, q, num_restarts, raw_samples): raw_samples points of a scrambled Sobol sequence are evaluated, and from the best num_restarts of them the bounded L-BFGS method of optimize.minimize is run, all side by side with exact gradients. With sequential=True the points are found one after another, those before pending, which costs less for many points, and acq_value is (q,): the function at each point when it was found, given the ones before it. On a GPU the arrays and the points stay there; what is read on the host to steer the search is the function's settings (24 numbers and two bounds an outcome), one value a raw sample and five numbers a restart each round, and acq_value is answered from it. Returns candidates, (q, d), and acq_value, the value there; with return_best_only=False every search's, (num_restarts, q, d) and (num_restarts,), and with return_acq_values=False candidates alone. Differences from BoTorch: nothing of the caller's is called, so the arguments that take a function, and constraints beyond the bounds, are None only; a time limit is refused, since the answer would then depend on the machine.
  *   devices cpu, gpu, modes identical, fast
  *   array  acq_function         model      F64 [...]
  *   array  bounds               parameters F64 [...]
@@ -1418,7 +1418,7 @@
  */
 
 #define MOJOLEARN_FN_BAYESOPT_OPTIMIZE_ACQF_DISCRETE "bayesopt.optimize_acqf_discrete"
-/* bayesopt.optimize_acqf_discrete: The q best of a list of points, BoTorch's optimize_acqf_discrete(acq_function, q, choices): the one of the largest value, then the next with it pending, and so on. With unique=True none is taken twice. Of equal values the first point is taken. On a GPU the arrays and the points stay there; the host reads the function's settings, one value a choice for each of the q points, by which it chooses, and with X_avoid one more number a choice. Returns candidates, (q, d), and acq_value, (q,): each point's value when it was chosen; with return_acq_values=False candidates alone.
+/* bayesopt.optimize_acqf_discrete: The q best of a list of points, BoTorch's optimize_acqf_discrete(acq_function, q, choices): the one of the largest value, then the next with it pending, and so on. With unique=True none is taken twice. Of equal values the first point is taken. On a GPU the arrays and the points stay there; the function's settings, one value a choice for each of the q points, by which they are chosen, and with X_avoid one more number a choice are read on the host. Returns candidates, (q, d), and acq_value, (q,): each point's value when it was chosen; with return_acq_values=False candidates alone.
  *   devices cpu, gpu, modes identical, fast
  *   array  acq_function         model      F64 [...]
  *   array  choices              data       F32 [...]
@@ -1491,7 +1491,7 @@
  */
 
 #define MOJOLEARN_FN_BAYESOPT_BAYES_OPT "bayesopt.bayes_opt"
-/* bayesopt.bayes_opt: Minimize a costly function of a few variables within bounds, in n_calls evaluations of it: num_initial points of a scrambled Sobol sequence, then the points a Gaussian process fitted to every outcome suggests, q at a time. objective is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of one point, (d,), that answers its value, or with outcome_constraints the value and one more number for each row of them, which must end within its bounds. Nothing but the values is asked of it, so it may be noisy or have corners. For an experiment outside the library take BayesOptimizer. Returns x, fun, feasible, index, nfev, X, Y and state, the record to go on from. Example: bayes_opt(UserObjective(path), [[-5], [5]], n_calls=20, seed=0).
+/* bayesopt.bayes_opt: Minimize a costly function of a few variables within bounds, in n_calls evaluations of it: num_initial points of a scrambled Sobol sequence, then the points a Gaussian process fitted to every outcome suggests, q at a time. objective is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of one point, (d,), that answers its value, or with outcome_constraints the value and one more number for each row of them, which must end within its bounds. Nothing but the values is asked of it, so it may be noisy or have corners. For an experiment outside the library take BayesOptimizer. The record lives on the host, which steers the searches; the objective, the fit and the searches run on the device. Returns x, fun, feasible, index, nfev, X, Y and state, the record to go on from. Example: bayes_opt(UserObjective(path), [[-5], [5]], n_calls=20, seed=0).
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  bounds               parameters F64 [...]
  *   array  outcome_constraints  parameters F64 [...] (optional)
@@ -7552,7 +7552,7 @@
  */
 
 #define MOJOLEARN_FN_INFER_LOG_DENSITY_AND_GRAD "infer.log_density_and_grad"
-/* infer.log_density_and_grad: log_density with its gradient in the sites and in the data, what the backward of a recording Session calls. Returns (log_density, grad_sites, grad_args); grad_args is absent without args.
+/* infer.log_density_and_grad: log_density with its gradient in the sites and in the data, what the backward of a recording Session calls. The model is read on the host; the sites and the data stay on the device. Returns (log_density, grad_sites, grad_args); grad_args is absent without args.
  *   devices cpu, gpu, modes identical, fast
  *   array  model                model      I32 [...]
  *   array  sites                parameters F32 [...]
@@ -7730,7 +7730,7 @@
  */
 
 #define MOJOLEARN_FN_INFER_SVI_EVALUATE_AND_GRAD "infer.svi_evaluate_and_grad"
-/* infer.svi_evaluate_and_grad: svi_evaluate's loss with its gradient in the state and in the data, what the backward of a recording Session calls. The gradient in the state is that in the numbers the optimizer moves, and 0 in its moments, its count and its seed. Returns (loss, grad_state, grad_args); grad_args is absent without args.
+/* infer.svi_evaluate_and_grad: svi_evaluate's loss with its gradient in the state and in the data, what the backward of a recording Session calls. The gradient in the state is that in the numbers the optimizer moves, and 0 in its moments, its count and its seed. The model and the guide are read on the host; the state and the data stay on the device. Returns (loss, grad_state, grad_args); grad_args is absent without args.
  *   devices cpu, gpu, modes identical, fast
  *   array  model                model      I32 [...]
  *   array  guide                model      I32 [...]
@@ -7819,7 +7819,7 @@
  */
 
 #define MOJOLEARN_FN_INFER_GUIDE_VJP "infer.guide_vjp"
-/* infer.guide_vjp: The gradient in a guide's parameters of a number whose gradient in the guide's answer is given: of='sample' for guide_sample_posterior (with its rng_key and num_samples), 'median', 'quantiles' (with its levels), or 'params' for svi_get_params, whose gradient is in svi_state. Returns that gradient, of params' or svi_state's shape.
+/* infer.guide_vjp: The gradient in a guide's parameters of a number whose gradient in the guide's answer is given: of='sample' for guide_sample_posterior (with its rng_key and num_samples), 'median', 'quantiles' (with its levels), or 'params' for svi_get_params, whose gradient is in svi_state. The guide is read on the host; the parameters and the gradients stay on the device. Returns that gradient, of params' or svi_state's shape.
  *   devices cpu, gpu, modes identical, fast
  *   array  guide                model      I32 [...]
  *   array  grad                 data       F32 [...]
@@ -14919,7 +14919,7 @@
  */
 
 #define MOJOLEARN_FN_MOO_MINIMIZE "moo.minimize"
-/* moo.minimize: Minimize several objectives of D variables at once within bounds, by the evolution of a population toward the Pareto front, what pymoo's minimize(problem, algorithm, ('n_gen', n_gen), seed=) does. problem is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of one point, (D,), that answers the M objectives and then n_ieq_constr numbers that must end at 0 or below. To maximize an objective answer its negative. algorithm says which method runs. 'nsga2' (NSGA-II) keeps the best fronts and, of the front that does not fit whole, the members with the most room about them; for two or three objectives. 'nsga3' (NSGA-III) keeps members near each of the reference directions ref_dirs, after measuring the objectives in units of the front's own range; for three and more. 'spea2' (SPEA2) prefers a member that fewer and weaker others dominate and then the one with the most room, and of too many that none dominates leaves out the one nearest to another, one at a time; distances are between the objectives as they are, as published (pymoo's SPEA2 scales them first): give objectives of like size. Its cost grows with the cube of pop_size, at most 4096. 'rnsga2' (R-NSGA-II) is NSGA-II that looks near the points you would like, ref_points: of a front it prefers the members nearest to one of them, no two closer than epsilon, every objective counted alike in the range of the members (pymoo's normalization='front' without weights). 'moead' (MOEA/D) has one member a direction, each with an objective of its own, decomposition. A generation takes the directions one after another, as published: a direction makes a new member of two of its neighbours' and gives it to each neighbour for which it is no worse, and the next direction sees that. The order is fixed by seed: directions whose neighbourhoods share none move together, turn after turn, which gives what taking them one at a time in that order gives, but that parents from outside the neighbourhood (prob_neighbor_mating below 1) are read as the turn before left them. Few directions in comparison with n_neighbors mean many turns, and a slower generation. A member that breaks the constraints loses to every one that breaks them by less. New members come from simulated binary crossover and polynomial mutation. The new members of a generation (of MOEA/D: of a turn) are evaluated together, and the same seed gives the same population on every device. Returns X, (pop_size, D), F, (pop_size, M), G, CV, how far each member breaks the constraints, rank, 0 for the members no other dominates, so X[rank == 0] is the set found, and nfev. On a GPU the population stays there; the host reads the bounds, and a few numbers a generation to know that enough fronts were found or how many members leave; of MOEA/D the sizes of its turns, once. Example: minimize(UserObjective(path), [0, 0], [1, 1], pop_size=40, n_gen=100).
+/* moo.minimize: Minimize several objectives of D variables at once within bounds, by the evolution of a population toward the Pareto front, what pymoo's minimize(problem, algorithm, ('n_gen', n_gen), seed=) does. problem is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of one point, (D,), that answers the M objectives and then n_ieq_constr numbers that must end at 0 or below. To maximize an objective answer its negative. algorithm says which method runs. 'nsga2' (NSGA-II) keeps the best fronts and, of the front that does not fit whole, the members with the most room about them; for two or three objectives. 'nsga3' (NSGA-III) keeps members near each of the reference directions ref_dirs, after measuring the objectives in units of the front's own range; for three and more. 'spea2' (SPEA2) prefers a member that fewer and weaker others dominate and then the one with the most room, and of too many that none dominates leaves out the one nearest to another, one at a time; distances are between the objectives as they are, as published (pymoo's SPEA2 scales them first): give objectives of like size. Its cost grows with the cube of pop_size, at most 4096. 'rnsga2' (R-NSGA-II) is NSGA-II that looks near the points you would like, ref_points: of a front it prefers the members nearest to one of them, no two closer than epsilon, every objective counted alike in the range of the members (pymoo's normalization='front' without weights). 'moead' (MOEA/D) has one member a direction, each with an objective of its own, decomposition. A generation takes the directions one after another, as published: a direction makes a new member of two of its neighbours' and gives it to each neighbour for which it is no worse, and the next direction sees that. The order is fixed by seed: directions whose neighbourhoods share none move together, turn after turn, which gives what taking them one at a time in that order gives, but that parents from outside the neighbourhood (prob_neighbor_mating below 1) are read as the turn before left them. Few directions in comparison with n_neighbors mean many turns, and a slower generation. A member that breaks the constraints loses to every one that breaks them by less. New members come from simulated binary crossover and polynomial mutation. The new members of a generation (of MOEA/D: of a turn) are evaluated together, and the same seed gives the same population on every device. Returns X, (pop_size, D), F, (pop_size, M), G, CV, how far each member breaks the constraints, rank, 0 for the members no other dominates, so X[rank == 0] is the set found, and nfev. On a GPU the population stays there; what is read on the host is the bounds, and a few numbers a generation to know that enough fronts were found or how many members leave; of MOEA/D the sizes of its turns, once. Example: minimize(UserObjective(path), [0, 0], [1, 1], pop_size=40, n_gen=100).
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  xl                   parameters F64 [...]
  *   array  xu                   parameters F64 [...]
@@ -14951,7 +14951,7 @@
  */
 
 #define MOJOLEARN_FN_MOO_NON_DOMINATED_SORT "moo.non_dominated_sort"
-/* moo.non_dominated_sort: Sort points into fronts. A point dominates another when it is no worse in any objective and better in one; front 0 is the points that none dominates, front 1 those that only points of front 0 dominate, and so on: the fast non-dominated sort of NSGA-II. With CV, how far each point breaks its constraints, a point that breaks them by less dominates one that breaks them by more, whatever their objectives. Returns rank, (n,), the front of each point, and n_fronts. On a GPU the arrays stay there; the host reads two numbers for each batch of fronts, the first of 4 and each next one doubling the count, to know when every point has one. Example: non_dominated_sort([[1, 2], [2, 1], [2, 2]]) is ([0, 0, 1], 2).
+/* moo.non_dominated_sort: Sort points into fronts. A point dominates another when it is no worse in any objective and better in one; front 0 is the points that none dominates, front 1 those that only points of front 0 dominate, and so on: the fast non-dominated sort of NSGA-II. With CV, how far each point breaks its constraints, a point that breaks them by less dominates one that breaks them by more, whatever their objectives. Returns rank, (n,), the front of each point, and n_fronts. On a GPU the arrays stay there; two numbers for each batch of fronts, the first of 4 and each next one doubling the count, are read on the host, to know when every point has one. Example: non_dominated_sort([[1, 2], [2, 1], [2, 2]]) is ([0, 0, 1], 2).
  *   devices cpu, gpu, modes identical, fast
  *   array  F                    data       F64 [...]
  *   array  CV                   data       F64 [...] (optional)
@@ -20255,7 +20255,7 @@
  */
 
 #define MOJOLEARN_FN_PORTFOLIO_MEAN_VARIANCE "portfolio.mean_variance"
-/* portfolio.mean_variance: The mean-variance portfolio: maximum quadratic utility, or the minimum variance one at a target return (PyPortfolioOpt's max_quadratic_utility / efficient_return).
+/* portfolio.mean_variance: The mean-variance portfolio: maximum quadratic utility, or the minimum variance one at a target return (PyPortfolioOpt's max_quadratic_utility / efficient_return). A target_return of one number is read on the host; the other arrays are read where they lie.
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   array  mu                   returns    F32 [...]
  *   array  cov                  covariance F32 [...]
@@ -21431,7 +21431,7 @@
  */
 
 #define MOJOLEARN_FN_RL_STEP_ENV_VJP "rl.step_env_vjp"
-/* rl.step_env_vjp: The gradient of a number in the states and the actions of step_env, given its gradient in the next states, the observations and the rewards, each 0 where it is not given: the vector-Jacobian product, by one sweep back through the environment's programs. Returns grad_states and grad_actions.
+/* rl.step_env_vjp: The gradient of a number in the states and the actions of step_env, given its gradient in the next states, the observations and the rewards, each 0 where it is not given: the vector-Jacobian product, by one sweep back through the environment's programs. The environment's array is read on the host. Returns grad_states and grad_actions.
  *   devices cpu, gpu, modes identical, fast
  *   array  env                  model      F64 [...]
  *   array  states               data       F32 [...]
@@ -21713,7 +21713,7 @@
  */
 
 #define MOJOLEARN_FN_RL_OBSERVE_TRANSITIONS_VJP "rl.observe_transitions_vjp"
-/* rl.observe_transitions_vjp: The gradient of a number in the rewards of observe_transitions, given its gradient in the record it answered: learning_rate, and a factor 1 - learning_rate for each later transition of the same state and action. It is refused for an agent with planning_steps, whose model passes the rewards on again. Returns gradient, (n,).
+/* rl.observe_transitions_vjp: The gradient of a number in the rewards of observe_transitions, given its gradient in the record it answered: learning_rate, and a factor 1 - learning_rate for each later transition of the same state and action. It is refused for an agent with planning_steps, whose model passes the rewards on again. The record's settings are read on the host. Returns gradient, (n,).
  *   devices cpu, gpu, modes identical, fast
  *   array  state                model      F64 [...]
  *   array  grad_state           gradient   F32 [...]
@@ -21749,7 +21749,7 @@
  */
 
 #define MOJOLEARN_FN_RL_TABLE_VALUES_VJP "rl.table_values_vjp"
-/* rl.table_values_vjp: The gradient of a number in the record of a tabular agent, given its gradient in what table_values answered of it, each 0 where it is not given: a state's value moves with its best action's entry, the first of equal ones, and the mean return with the sums of the episodes that ended. Returns gradient, of state's shape.
+/* rl.table_values_vjp: The gradient of a number in the record of a tabular agent, given its gradient in what table_values answered of it, each 0 where it is not given: a state's value moves with its best action's entry, the first of equal ones, and the mean return with the sums of the episodes that ended. The record's settings are read on the host. Returns gradient, of state's shape.
  *   devices cpu, gpu, modes identical, fast
  *   array  state                model      F64 [...]
  *   array  grad_q_values        gradient   F32 [...] (optional)
@@ -21955,7 +21955,7 @@
  */
 
 #define MOJOLEARN_FN_RL_OBSERVE_VJP "rl.observe_vjp"
-/* rl.observe_vjp: The gradient of a number in the record and the transitions of observe, given its gradient in the record it answered, of an agent that keeps its transitions: each number told gets that of the place it was kept at, and the record's own that of the numbers that stayed. Returns grad_state, grad_observations, grad_actions, grad_rewards and grad_next_observations.
+/* rl.observe_vjp: The gradient of a number in the record and the transitions of observe, given its gradient in the record it answered, of an agent that keeps its transitions: each number told gets that of the place it was kept at, and the record's own that of the numbers that stayed. The record's settings and its environment are read on the host. Returns grad_state, grad_observations, grad_actions, grad_rewards and grad_next_observations.
  *   devices cpu, gpu, modes identical, fast
  *   array  state                model      F64 [...]
  *   array  observations         data       F32 [...]
@@ -21993,7 +21993,7 @@
  */
 
 #define MOJOLEARN_FN_RL_PREDICT_VJP "rl.predict_vjp"
-/* rl.predict_vjp: The gradient of a number in the observations, given its gradient in the surest actions predict answered for them, of an agent whose actions are numbers. An action held at a bound does not move. Returns gradient, (n, n_observation).
+/* rl.predict_vjp: The gradient of a number in the observations, given its gradient in the surest actions predict answered for them, of an agent whose actions are numbers. An action held at a bound does not move. The record's settings and its environment are read on the host. Returns gradient, (n, n_observation).
  *   devices cpu, gpu, modes identical, fast
  *   array  state                model      F64 [...]
  *   array  observation          data       F32 [...]
@@ -22017,7 +22017,7 @@
  */
 
 #define MOJOLEARN_FN_RL_EVALUATE_POLICY_VJP "rl.evaluate_policy_vjp"
-/* rl.evaluate_policy_vjp: The gradient of a number in an agent's record, given its gradient in what evaluate_policy answered with deterministic=True, each 0 where it is not given: one sweep back through every episode, its environment's programs and the policy, for an agent whose actions are numbers. Where an episode ends does not move. Returns gradient, of state's shape.
+/* rl.evaluate_policy_vjp: The gradient of a number in an agent's record, given its gradient in what evaluate_policy answered with deterministic=True, each 0 where it is not given: one sweep back through every episode, its environment's programs and the policy, for an agent whose actions are numbers. Where an episode ends does not move. The record's settings and its environment are read on the host. Returns gradient, of state's shape.
  *   devices cpu, gpu, modes identical, fast
  *   array  state                model      F64 [...]
  *   array  grad_mean_reward     gradient   F32 [...] (optional)
@@ -22038,7 +22038,7 @@
  */
 
 #define MOJOLEARN_FN_RL_GET_PARAMETERS_VJP "rl.get_parameters_vjp"
-/* rl.get_parameters_vjp: The gradient of a number in an agent's record, given its gradient in the numbers get_parameters answered of it: theirs where they stand, and 0 elsewhere. Returns gradient, of state's shape.
+/* rl.get_parameters_vjp: The gradient of a number in an agent's record, given its gradient in the numbers get_parameters answered of it: theirs where they stand, and 0 elsewhere. The record's settings and its environment are read on the host. Returns gradient, of state's shape.
  *   devices cpu, gpu, modes identical, fast
  *   array  state                model      F64 [...]
  *   array  grad_parameters      gradient   F32 [...]
@@ -22047,7 +22047,7 @@
  */
 
 #define MOJOLEARN_FN_RL_SET_PARAMETERS_VJP "rl.set_parameters_vjp"
-/* rl.set_parameters_vjp: The gradient of a number in the record and the numbers given to set_parameters, given its gradient in the record it answered: a parameter gets that of its network's place and of its target network's, and the record's own that of the numbers that stayed. Returns grad_state and grad_parameters.
+/* rl.set_parameters_vjp: The gradient of a number in the record and the numbers given to set_parameters, given its gradient in the record it answered: a parameter gets that of its network's place and of its target network's, and the record's own that of the numbers that stayed. The record's settings and its environment are read on the host. Returns grad_state and grad_parameters.
  *   devices cpu, gpu, modes identical, fast
  *   array  state                model      F64 [...]
  *   array  grad_state           gradient   F32 [...]
@@ -29481,7 +29481,7 @@
  */
 
 #define MOJOLEARN_FN_SPARSE_SAFELY_CAST_INDEX_ARRAYS "sparse.safely_cast_index_arrays"
-/* sparse.safely_cast_index_arrays: The index arrays of a sparse matrix in another integer type, for a library that takes only that one (scipy.sparse.safely_cast_index_arrays): (indices, indptr) of a csr or csc matrix, (row, col) of a coo one. A number the type does not hold is refused with an error that names the array and ends in msg. The matrix is not changed, and the answer never shares its arrays. A matrix of another format is given by its tocsr(). The arrays are read and written in host memory, which is where the other library takes them. Example: of csr_array([[0, 5], [6, 0]]) with idx_dtype='int64' it is ([1, 0], [0, 1, 2]).
+/* sparse.safely_cast_index_arrays: The index arrays of a sparse matrix in another integer type, for a library that takes only that one (scipy.sparse.safely_cast_index_arrays): (indices, indptr) of a csr or csc matrix, (row, col) of a coo one. A number the type does not hold is refused with an error that names the array and ends in msg. The matrix is not changed, and the answer never shares its arrays. A matrix of another format is given by its tocsr(). The arrays are read and written on the host, which is where the other library takes them. Example: of csr_array([[0, 5], [6, 0]]) with idx_dtype='int64' it is ([1, 0], [0, 1, 2]).
  *   devices cpu, gpu, modes identical, fast
  *   array  A                    data       F32/F64/I32/I64 [n,m]
  *   value  idx_dtype            enum                   construct default "int32"
@@ -69076,7 +69076,7 @@
  */
 
 #define MOJOLEARN_FN_STREAMING_PREDICT_PROBA_MANY_VJP "streaming.predict_proba_many_vjp"
-/* streaming.predict_proba_many_vjp: The gradient of a number in the rows X, given its gradient in predict_proba_many's answer: the vector-Jacobian product. Which leaf a row reaches is a decision, held; inside a leaf that answers by its naive Bayes the probabilities move with the row's features, and a majority's shares do not (0). An ALMAClassifier's move with the row everywhere. Returns grad_X, of X's shape.
+/* streaming.predict_proba_many_vjp: The gradient of a number in the rows X, given its gradient in predict_proba_many's answer: the vector-Jacobian product. Which leaf a row reaches is a decision, held; inside a leaf that answers by its naive Bayes the probabilities move with the row's features, and a majority's shares do not (0). An ALMAClassifier's move with the row everywhere. The model's settings are read on the host. Returns grad_X, of X's shape.
  *   devices cpu, gpu, modes identical, fast
  *   array  model                model      F64 [...]
  *   array  X                    data       F32 [...]
@@ -69086,7 +69086,7 @@
  */
 
 #define MOJOLEARN_FN_STREAMING_PREDICT_VALUES_VJP "streaming.predict_values_vjp"
-/* streaming.predict_values_vjp: The gradient of a number in the rows X, given its gradient in predict_values' answer: the slope of the line of the leaf a row reaches, and 0 where the leaf answers its mean. Returns grad_X, of X's shape.
+/* streaming.predict_values_vjp: The gradient of a number in the rows X, given its gradient in predict_values' answer: the slope of the line of the leaf a row reaches, and 0 where the leaf answers its mean. The model's settings are read on the host. Returns grad_X, of X's shape.
  *   devices cpu, gpu, modes identical, fast
  *   array  model                model      F64 [...]
  *   array  X                    data       F32 [...]
@@ -69118,7 +69118,7 @@
  */
 
 #define MOJOLEARN_FN_STREAMING_TEST_THEN_LEARN_VALUES_VJP "streaming.test_then_learn_values_vjp"
-/* streaming.test_then_learn_values_vjp: The gradients of a number in the rows X, the targets y and the weights w that test_then_learn_values was given, given its gradient in y_pred, what a HoeffdingTreeRegressor answered of each row just before it learned it: the vector-Jacobian product through the learning. model is the model before the rows. Which leaf a row reaches, when and where a leaf splits and whether it answers its mean or its line are decisions, held. A row of weight 0 is answered and not learned: behind the rows to learn from, such rows ask the model that has learned them. The rows are learned again, and then gone through from the last to the first by one thread of the device, since each reads what the later ones left. Returns grad_X, grad_y and grad_w.
+/* streaming.test_then_learn_values_vjp: The gradients of a number in the rows X, the targets y and the weights w that test_then_learn_values was given, given its gradient in y_pred, what a HoeffdingTreeRegressor answered of each row just before it learned it: the vector-Jacobian product through the learning. model is the model before the rows. Which leaf a row reaches, when and where a leaf splits and whether it answers its mean or its line are decisions, held. A row of weight 0 is answered and not learned: behind the rows to learn from, such rows ask the model that has learned them. The rows are learned again, and then gone through from the last to the first by one thread of the device, since each reads what the later ones left. The model's settings, a check of the rows and one number a round of them are read on the host. Returns grad_X, grad_y and grad_w.
  *   devices cpu, gpu, modes identical, fast
  *   array  model                model      F64 [...]
  *   array  X                    data       F32 [...]
@@ -69211,7 +69211,7 @@
  */
 
 #define MOJOLEARN_FN_STREAMING_PROGRESSIVE_VAL_SCORE "streaming.progressive_val_score"
-/* streaming.progressive_val_score: The progressive validation of an estimator that has a partial_fit (SGDClassifier, GaussianNB, MiniBatchKMeans, ..): a copy of it takes the rows in their order, batch_size at a time, and every batch behind the first is scored before it is learned, so each row is a test once and a lesson once, and nothing is held back. River's evaluate.progressive_val_score, with a batch for its single row; the scores are mojolearn.metrics'. For the trees of this module, which learn row by row, take test_then_learn. Returns score, the mean of scores by the batches' rows, and scores, one a batch: the metric in a window of batch_size rows that moves along the stream. Example: progressive_val_score(SGDClassifier(), X, y, batch_size=100).
+/* streaming.progressive_val_score: The progressive validation of an estimator that has a partial_fit (SGDClassifier, GaussianNB, MiniBatchKMeans, ..): a copy of it takes the rows in their order, batch_size at a time, and every batch behind the first is scored before it is learned, so each row is a test once and a lesson once, and nothing is held back. River's evaluate.progressive_val_score, with a batch for its single row; the scores are mojolearn.metrics'. For the trees of this module, which learn row by row, take test_then_learn. The scores, one a batch, are read on the host. Returns score, the mean of scores by the batches' rows, and scores, one a batch: the metric in a window of batch_size rows that moves along the stream. Example: progressive_val_score(SGDClassifier(), X, y, batch_size=100).
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  X                    x          F32 [n,d]
  *   array  y                    y          labels [n] (optional)

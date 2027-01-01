@@ -1,5 +1,5 @@
 function o = CustomLibrary(varargin)
-%CUSTOMLIBRARY  Functions by their names, or a saved program of the inputs, PySINDy's CustomLibrary(library_functions, function_names). Example: CustomLibrary(['exp', 'tanh']).
+%CUSTOMLIBRARY  Functions by their names, or a saved program of the inputs, PySINDy's CustomLibrary(library_functions, function_names). The library is a structure, made and read on the host; the samples stay on the device. Example: CustomLibrary(['exp', 'tanh']).
 %   s = mojolearn.sindy.CustomLibrary(library_functions, function_names, interaction_only, include_bias, program, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.transform(x, u)

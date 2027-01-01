@@ -1,5 +1,5 @@
 function o = FiniteDifference(varargin)
-%FINITEDIFFERENCE  Finite differences of any order on any spacing, PySINDy's FiniteDifference(order=2, d=1). Example: FiniteDifference(order=4)(x, t).
+%FINITEDIFFERENCE  Finite differences of any order on any spacing, PySINDy's FiniteDifference(order=2, d=1). The method is a structure, made and read on the host; the samples stay on the device. Example: FiniteDifference(order=4)(x, t).
 %   s = mojolearn.sindy.FiniteDifference(order, d, axis, is_uniform, drop_endpoints, periodic, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.call(x, t, lengths, transpose, samples)

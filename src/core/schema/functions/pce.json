@@ -291,7 +291,7 @@
     {
       "name": "J", "signature": ["dists", "R", "*", "device"], "fit": "joint", "keeps": ["joint"],
       "stands_for": {"array": "joint", "all_languages": true},
-      "doc": "The joint law of several random variables, Chaospy's J: J([dist, ..]) of independent ones, J([..], R) of dependent ones by the correlation matrix R of the normal numbers behind them (Chaospy's Nataf). The distributions are mojolearn.stats'. inv(u) carries uniform numbers to points of the law, fwd(x) points to uniform numbers (the Rosenblatt transformation), sample(size, seed) draws points, each (D, n). generate_expansion and generate_quadrature take a J of independent variables. Example: J([stats.Uniform(a=-1, b=1), stats.Normal()]).sample(100) is (2, 100).",
+      "doc": "The joint law of several random variables, Chaospy's J: J([dist, ..]) of independent ones, J([..], R) of dependent ones by the correlation matrix R of the normal numbers behind them (Chaospy's Nataf). The distributions are mojolearn.stats'. inv(u) carries uniform numbers to points of the law, fwd(x) points to uniform numbers (the Rosenblatt transformation), sample(size, seed) draws points, each (D, n). generate_expansion and generate_quadrature take a J of independent variables. The law is a structure, read on the host; points and uniform numbers stay on the device. Example: J([stats.Uniform(a=-1, b=1), stats.Normal()]).sample(100) is (2, 100).",
       "methods": [
         {"name": "inv", "function": "joint_inv", "signature": ["u"]},
         {"name": "fwd", "function": "joint_fwd", "signature": ["x"]},

@@ -1,5 +1,5 @@
 function o = Oblique(varargin)
-%OBLIQUE  The m x n matrices whose columns have length 1 (Pymanopt's Oblique).
+%OBLIQUE  The m x n matrices whose columns have length 1 (Pymanopt's Oblique). The manifold is a few whole numbers on the host; points and vectors stay on the device.
 %   s = mojolearn.manifoldopt.Oblique(m, n, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.dim()

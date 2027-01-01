@@ -1,5 +1,5 @@
 function o = Euclidean(varargin)
-%EUCLIDEAN  The space of vectors of n numbers, or of n x m matrices (Pymanopt's Euclidean).
+%EUCLIDEAN  The space of vectors of n numbers, or of n x m matrices (Pymanopt's Euclidean). The manifold is a few whole numbers on the host; points and vectors stay on the device.
 %   s = mojolearn.manifoldopt.Euclidean(n, m, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.dim()

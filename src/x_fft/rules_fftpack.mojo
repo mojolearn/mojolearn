@@ -81,8 +81,10 @@ def fn_pack_words(name: String) -> String:
     if name == "fftpack.diff":
         return String(". Its rule serves x and period: order is a whole number")
     if fn_pack_find(name) == _OPERATOR and name != "fftpack.hilbert" and name != "fftpack.ihilbert":
-        return String(". Its rule serves x, the operator's own numbers and period, each a tensor of one value")
-    return String("")
+        return String(". Its rule gives gradients with respect to whichever of x, h, a, b and period it takes, each number a tensor of one value")
+    if fn_pack_find(name) == _WEIGHTED or fn_pack_find(name) < 0:
+        return String("")
+    return String(". Its rule gives gradients with respect to x")
 
 
 def fn_pack_traits(rule: Int) -> Int:

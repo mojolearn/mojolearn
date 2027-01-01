@@ -1,5 +1,5 @@
 function o = Quantile(varargin)
-%QUANTILE  A running quantile of a stream in five numbers, River's stats.Quantile(q). update(x) takes one number or a batch and answers value, the estimate. Example: Quantile(0.9).update(latencies).
+%QUANTILE  A running quantile of a stream in five numbers, River's stats.Quantile(q). update(x) takes one number or a batch and answers value, the estimate. Its first record is made on the host; the record and the values then stay on the device. Example: Quantile(0.9).update(latencies).
 %   s = mojolearn.streaming.Quantile(q, n_streams, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.update(x) is another Quantile

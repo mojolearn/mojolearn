@@ -1,5 +1,5 @@
 function o = ConstrainedSR3(varargin)
-%CONSTRAINEDSR3  SR3 with linear equalities among the coefficients, PySINDy's ConstrainedSR3(constraint_lhs=C, constraint_rhs=d).
+%CONSTRAINEDSR3  SR3 with linear equalities among the coefficients, PySINDy's ConstrainedSR3(constraint_lhs=C, constraint_rhs=d). The optimizer is a structure, made and read on the host; the features and the targets stay on the device.
 %   s = mojolearn.sindy.ConstrainedSR3(reg_weight_lam, regularizer, relax_coeff_nu, tol, max_iter, trimming_fraction, trimming_step_size, constraint_lhs, constraint_rhs, constraint_order, normalize_columns, copy_X, initial_guess, equality_constraints, inequality_constraints, constraint_separation_index, verbose, verbose_cvxpy, unbias, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.fit(theta, y, initial_guess)

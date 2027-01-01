@@ -1,5 +1,5 @@
 function o = EXP3(varargin)
-%EXP3  EXP3, for rewards that an adversary may choose, and with exploration='implicit' EXP3-IX. observe(arms, rewards, propensities) takes the propensities suggest answered where something was observed between.
+%EXP3  EXP3, for rewards that an adversary may choose, and with exploration='implicit' EXP3-IX. observe(arms, rewards, propensities) takes the propensities suggest answered where something was observed between. The record's settings are read on the host at each call; its arrays stay on the device.
 %   s = mojolearn.bandits.EXP3(n_arms, gamma, eta, exploration, seed, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.suggest(n_rounds, pending)

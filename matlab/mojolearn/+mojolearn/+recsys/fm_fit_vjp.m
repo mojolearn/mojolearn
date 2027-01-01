@@ -12,8 +12,8 @@ function varargout = fm_fit_vjp(varargin)
 %     init_stdev: The standard deviation of V's first numbers; w0 and w begin at 0 (float, default 0.1).
 %     rank: The numbers of a row of V (int, default 8).
 %     random_state: The seed of the random numbers, the same numbers on the CPU and on every GPU; None is the fixed seed 0, the same on every run. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
-%     l2_reg_w: The penalty of w: this over 2 times its squared size is added to the mean loss (float, default 0.001).
-%     l2_reg_V: The penalty of V, likewise (float, default 0.001).
+%     l2_reg_w: The penalty of w: this over 2 times its squared size is added to the mean loss of a batch. The default is this library's own, for the mean loss; fastFM's is 0.1 (float, default 0.001).
+%     l2_reg_V: The penalty of V, added to the mean loss likewise; fastFM's default is 0.1 (float, default 0.001).
 %     step_size: Adam's step size, positive (float, default 0.1).
 %     batch_size: The rows of one step, taken in the order they are given in; None is all of them (int|None, default null).
 %     loss: 'squared' for fm_regression_fit, 'logistic' for fm_classification_fit (str, default "squared").

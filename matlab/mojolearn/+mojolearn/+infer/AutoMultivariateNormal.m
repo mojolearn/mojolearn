@@ -1,5 +1,5 @@
 function o = AutoMultivariateNormal(varargin)
-%AUTOMULTIVARIATENORMAL  The full-rank normal guide, numpyro.infer.autoguide's AutoMultivariateNormal: a covariance between all the sites. Its parameters are the means, then the covariance's Cholesky factor row by row.
+%AUTOMULTIVARIATENORMAL  The full-rank normal guide, numpyro.infer.autoguide's AutoMultivariateNormal: a covariance between all the sites. Its parameters are the means, then the covariance's Cholesky factor row by row. The guide is one array made and read on the host; its parameters and its draws stay on the device.
 %   s = mojolearn.infer.AutoMultivariateNormal(model, init_loc, init_scale, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.sample_posterior(rng_key, params, num_samples)

@@ -1,5 +1,5 @@
 function o = KnowledgeGradient(varargin)
-%KNOWLEDGEGRADIENT  How much one observation is expected to raise the largest mean over X_discrete and the point itself: the knowledge gradient of one point over a list of points.
+%KNOWLEDGEGRADIENT  How much one observation is expected to raise the largest mean over X_discrete and the point itself: the knowledge gradient of one point over a list of points. Its settings are read on the host at each call, and once the means at X_discrete; its arrays stay on the device.
 %   s = mojolearn.bayesopt.KnowledgeGradient(model, X_discrete, num_samples, maximize, seed, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.forward(X)

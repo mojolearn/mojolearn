@@ -1,5 +1,5 @@
 function o = MIOSR(varargin)
-%MIOSR  The best subset of the features by a search that proves it, PySINDy's MIOSR(target_sparsity=5, group_sparsity=None, alpha=0.01).
+%MIOSR  The best subset of the features by a search that proves it, PySINDy's MIOSR(target_sparsity=5, group_sparsity=None, alpha=0.01). The optimizer is a structure, made and read on the host; the features and the targets stay on the device.
 %   s = mojolearn.sindy.MIOSR(target_sparsity, group_sparsity, alpha, regression_timeout, constraint_lhs, constraint_rhs, constraint_order, normalize_columns, copy_X, initial_guess, verbose, unbias, max_nodes, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.fit(theta, y, initial_guess)

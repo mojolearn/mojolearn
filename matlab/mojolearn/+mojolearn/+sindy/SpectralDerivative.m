@@ -1,5 +1,5 @@
 function o = SpectralDerivative(varargin)
-%SPECTRALDERIVATIVE  The derivative of a periodic signal through its frequencies, PySINDy's SpectralDerivative(d=1).
+%SPECTRALDERIVATIVE  The derivative of a periodic signal through its frequencies, PySINDy's SpectralDerivative(d=1). The method is a structure, made and read on the host; the samples stay on the device.
 %   s = mojolearn.sindy.SpectralDerivative(d, axis, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.call(x, t, lengths, transpose, samples)

@@ -1,5 +1,5 @@
 function varargout = set_parameters_vjp(varargin)
-%SET_PARAMETERS_VJP  The gradient of a number in the record and the numbers given to set_parameters, given its gradient in the record it answered: a parameter gets that of its network's place and of its target network's, and the record's own that of the numbers that stayed. Returns grad_state and grad_parameters.
+%SET_PARAMETERS_VJP  The gradient of a number in the record and the numbers given to set_parameters, given its gradient in the record it answered: a parameter gets that of its network's place and of its target network's, and the record's own that of the numbers that stayed. The record's settings and its environment are read on the host. Returns grad_state and grad_parameters.
 %   [grad_state, grad_parameters] = mojolearn.rl.set_parameters_vjp(state, grad_state, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     state: an array (F64). The agent: an object of this module, or the float64 array it holds.
