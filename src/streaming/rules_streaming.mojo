@@ -23,7 +23,7 @@ from autograd.function_rule_kit import RuleBuild, RuleCall, rule_mark, RULE_EQ, 
 from autograd.function_rule_state import RuleStatement
 from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
-from streaming.micro_cells import MU_HEAD, MU_SPREAD, MU_STATE, MU_WEIGHT
+from streaming.micro_cells import MS_GAP, MU_HEAD, MU_SPREAD, MU_STATE, MU_WEIGHT
 from streaming.words import TH_HEAD
 
 comptime STREAMING_BOUND_RULE = 23280  # this family's: 23280 .. 23299
@@ -64,12 +64,24 @@ def _told(call: RuleCall, mut s: RuleStatement) raises -> Int:
         return -1
     var shape = call.out_shape.dims()
     var all = s.p.dim(m, 0)
-    if len(shape) < 1 or shape[0] < 1 or all <= TH_HEAD or (all - TH_HEAD) % shape[0] != 0:
+    if len(shape) < 1 or shape[0] < 1 or all <= TH_HEAD:
         return -1
     var q = shape[0]
-    var each = (all - TH_HEAD) // q
+    var each: Int
+    if call.output == 0:  # the features by the answer's shape, whatever stands behind the micro-clusters
+        if len(shape) != 2:
+            return -1
+        each = MU_HEAD + shape[1]
+    else:
+        if (all - TH_HEAD) % q != 0:
+            return -1
+        each = (all - TH_HEAD) // q
+        # (neither shape says how many of a longer record's words are a micro-cluster's)
+        var behind = s.p.narrow(m, 0, MS_GAP, 2)
+        s.refuse(s.p.compare(RULE_NE, behind, s.p.number(behind, Float32(0))),
+                 String("weights and radii have no gradient in a model made with time_gap or n_samples_init; centers has one"))
     var d = each - MU_HEAD
-    if d < 1 or (call.output == 0 and (len(shape) != 2 or shape[1] != d)):
+    if d < 1 or TH_HEAD + q * each > all:
         return -1
     var body = s.p.reshape(s.p.narrow(m, 0, TH_HEAD, q * each), [q, each])
     var state = s.p.narrow(body, 1, MU_STATE, 1)

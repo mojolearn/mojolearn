@@ -33,7 +33,7 @@ from streaming.split_cells import (
     moments_variance, number_first, number_fold, number_offer, number_seen,
 )
 from streaming.words import (
-    AC_DRIFT, AC_PRUNE, AC_START, AC_SWITCH, AC_WARN, AD_INNER, AD_WIDTH, FR_ACTS, FR_AFTER, FR_AT, FR_BASE, FR_BAYES, FR_C, FR_D, FR_DETECTORS,
+    AC_DRIFT, AC_PRUNE, AC_START, AC_SWITCH, AC_WARN, AD_INNER, AD_WIDTH, FR_ACTS, FR_AFTER, FR_AT, FR_BASE, FR_BAYES, FR_BIRTHS, FR_C, FR_D, FR_DETECTORS,
     FR_GIVEN, FR_HEAD, FR_KEPT, FR_KIND, FR_LABELS, FR_LANES, FR_LATE, FR_LEAF, FR_LEAVES, FR_LEAVES_AT, FR_LIKELY, FR_LINE, FR_LINES, FR_LOOKED,
     FR_MEMBER, FR_MERIT, FR_N, FR_NODES, FR_NODES_AT, FR_OBS, FR_P, FR_POISSON, FR_ROUTED, FR_SAYS, FR_SEEN, FR_STATE, FR_STATS, FR_T, FR_TIMES,
     FR_TAPE, FR_TOLD, FR_W, FR_WATCH, FR_WEIGHT, FR_X, FR_Y, LF_FIRST, LF_HEAD, LF_SECOND, LF_TRIED, LF_USED, LF_WEIGHT, MB_DRIFTS, MB_MADE, MB_RIGHT,
@@ -53,14 +53,25 @@ comptime WATCH_DELTA = UInt64(0x3F60624DD2F1A9FC)  # 0.002
 comptime _TINY = UInt64(0x3C9CD2B297D889BC)         # 1e-16
 comptime _MOST_MEAN = UInt64(0x4170000000000000)    # 2^24, the largest mean of a Poisson draw (randstreams/stream.mojo)
 comptime _THREE = UInt64(0x4008000000000000)
-# ---- the tape of a row (FR_TAPE; read by streaming/back_cells.mojo), then the line its leaf had
-comptime TP_NODE = 0       # 1 + its leaf's node
-comptime TP_BY_LINE = 1    # 1: it was answered by the line
-comptime TP_COUNT = 2      # the weight its leaf had taken before it
-comptime TP_MEAN = 3       # the mean that stood there, its parent's where the leaf had taken none
-comptime TP_HEIR = 4       # 1 + the child of that node whose statistics began with this row, 0 for none
-comptime TP_SPLIT = 5      # 1 + the node that was split behind this row, 0 for none
-comptime TP_HEAD = 6
+# ---- the tape of a row down one route of a member (FR_TAPE; read by streaming/back_cells.mojo), then the line its leaf had, then the births behind it
+comptime TP_LEAF = 0       # 1 + its leaf's place, 0 where the row did not go down the route
+comptime TP_WHICH = 1      # which leaf that was (LF_USED): a place is taken again once its leaf is gone
+comptime TP_BY_LINE = 2    # 1: it was answered by the line (down the first route)
+comptime TP_COUNT = 3      # the weight its leaf had taken before it
+comptime TP_MEAN = 4       # the mean that stood there, its parent's where the leaf had taken none
+comptime TP_WEIGHT = 5     # the weight the member took it with
+comptime TP_HEIR = 6       # 1 + the birth, counted in words from FR_TAPE on, of the child whose statistics began with this row, 0 for none
+comptime TP_SPLIT = 7      # how many children the leaf was split into behind this row, 0 where it was not
+comptime TP_SEEN = 8       # the errors behind the member's mean square before this row (down the first route)
+comptime TP_HEAD = 9
+# ---- a birth: a child's leaf, which it is, the weight and the mean it was born with, then room for the gradients in the two
+comptime BT_LEAF = 0
+comptime BT_WHICH = 1
+comptime BT_WEIGHT = 2
+comptime BT_MEAN = 3
+comptime BT_IN_MEAN = 4
+comptime BT_IN_WEIGHT = 5
+comptime BT_WORDS = 6
 
 
 struct Grove(ImplicitlyCopyable, Movable):
@@ -285,16 +296,22 @@ def _has_room(w: WordP, g: Grove, m: Int) -> Bool:
 
 
 @always_inline
-def tape_at(w: WordP, row: Int) -> Int:
-    """The tape of row `row`."""
-    return place(w, FR_TAPE) + row * (TP_HEAD + place(w, FR_D) + 1)
+def tape_words(d: Int, births: Int) -> Int:
+    """The words of one row's tape down one route."""
+    return TP_HEAD + d + 1 + births * BT_WORDS
+
+
+@always_inline
+def tape_at(w: WordP, m: Int, p: Int, row: Int) -> Int:
+    """The tape of row `row` down route p of member m."""
+    return place(w, FR_TAPE) + ((m * place(w, FR_P) + p) * place(w, FR_N) + row) * tape_words(place(w, FR_D), place(w, FR_BIRTHS))
 
 
 @always_inline
 def labels_taken[TAPES: Bool](m: Int, w: WordP):
     """SC_LABELS. The labels of the round of member m, row after row: into the leaves' statistics, each leaf's own written out as they stood before
-    the row (and after it, where that is asked). The round ends at the first row after which a leaf seeks a split. TAPES: with the row's tape, of a
-    regressor of one tree."""
+    the row (and after it, where that is asked). The round ends at the first row after which a leaf seeks a split. TAPES: with the row's tapes, of a
+    regressor."""
     var g = Grove(w)
     var at = g.round_of(m)
     var member = g.base + m
@@ -314,6 +331,8 @@ def labels_taken[TAPES: Bool](m: Int, w: WordP):
         var sought = False
         for p in range(g.routes):  # the routes
             var node = place(w, place(w, FR_ROUTED) + g.row_at(m, p, j)) - 1
+            comptime if TAPES:  # (a round that was done again may have gone down the route here)
+                put_place(w, tape_at(w, m, p, place(w, at + RD_CURSOR) + j) + TP_LEAF, 0)
             if node < 0:
                 continue
             var node_at = g.node_at(member, node)
@@ -323,10 +342,12 @@ def labels_taken[TAPES: Bool](m: Int, w: WordP):
             for e in range(g.stats):  # the statistics
                 w[unsafe_offset=told + e] = w[unsafe_offset=stats + e]
             comptime if TAPES:
-                var tape = tape_at(w, place(w, at + RD_CURSOR) + j)
-                put_place(w, tape + TP_NODE, 1 + node)
+                var tape = tape_at(w, m, p, place(w, at + RD_CURSOR) + j)
+                put_place(w, tape + TP_LEAF, 1 + whole(w, node_at + ND_LEAF))
+                put_place(w, tape + TP_WHICH, whole(w, leaf + LF_USED))
                 w[unsafe_offset=tape + TP_COUNT] = w[unsafe_offset=leaf + LF_WEIGHT]
                 w[unsafe_offset=tape + TP_MEAN] = w[unsafe_offset=stats + 1]
+                w[unsafe_offset=tape + TP_WEIGHT] = weight
                 put_place(w, tape + TP_HEIR, 0)
                 put_place(w, tape + TP_SPLIT, 0)
             if dgt(weight, D64_ZERO):
@@ -428,7 +449,7 @@ def line_fitted[TAPES: Bool](u: Int, w: WordP):
         w[unsafe_offset=place(w, FR_LINES) + g.row_at(m, p, j)] = says
         comptime if TAPES:
             for k in range(g.d + 1):  # the line's numbers
-                w[unsafe_offset=tape_at(w, row) + TP_HEAD + k] = line[unsafe_offset=k]
+                w[unsafe_offset=tape_at(w, m, p, row) + TP_HEAD + k] = line[unsafe_offset=k]
         var weight = w[unsafe_offset=place(w, FR_WEIGHT) + m * g.w + j]
         if not dgt(weight, D64_ZERO):
             continue
@@ -652,7 +673,9 @@ def _numbers_judged[TAPES: Bool](w: WordP, g: Grove, m: Int, at: Int, j: Int):
         var by_line = way == TP_BAYES or (way == TP_ADAPTIVE and not dlt(first, second))
         var answer = line if by_line else mean
         comptime if TAPES:
-            put_place(w, tape_at(w, row) + TP_BY_LINE, 1 if by_line else 0)
+            if p == 0:
+                put_place(w, tape_at(w, m, 0, row) + TP_BY_LINE, 1 if by_line else 0)
+                w[unsafe_offset=tape_at(w, m, 0, row) + TP_SEEN] = w[unsafe_offset=own + MB_SEEN]
         if p == 0 and told != 0:
             if g.kind == TK_FOREST_REGRESSOR:
                 w[unsafe_offset=told + 2 * (member * place(w, FR_N) + row)] = answer
@@ -809,9 +832,9 @@ def _leaf_made(w: WordP, g: Grove, member: Int, node: Int, parent_leaf: Int) -> 
     var leaf = g.leaf_at(member, l)
     for k in range(g.leaf):  # its words
         w[unsafe_offset=leaf + k] = D64_ZERO
-    put_whole(w, leaf + LF_USED, 1)
-    put_whole(w, g.node_at(member, node) + ND_LEAF, l)
     var made = whole(w, g.member_at(member) + MB_MADE)
+    put_whole(w, leaf + LF_USED, 1 + made)
+    put_whole(w, g.node_at(member, node) + ND_LEAF, l)
     put_whole(w, g.member_at(member) + MB_MADE, made + 1)
     var subset = _head_whole(w, g, TH_SUBSET)
     if subset == 0 or subset >= g.d:
@@ -1077,19 +1100,33 @@ def _forest_act(w: WordP, g: Grove, member: Int, what: Int):
     put_whole(w, own + MB_DRIFTS, whole(w, own + MB_DRIFTS) + 1)
 
 
+comptime DECIDE_WHOLE = 0
+comptime DECIDE_SPLIT = 1
+comptime DECIDE_CHANGES = 2
+
+
 @always_inline
-def decided(m: Int, w: WordP):
+def decided[PART: Int](m: Int, route: Int, w: WordP):
     """SC_DECIDE. The end of the round of member m: the splits that were sought, then the changes the detectors found, the ones nearest the root
-    first; the next round begins behind the last row."""
+    first; the next round begins behind the last row. PART: DECIDE_SPLIT, the split down `route` alone, DECIDE_CHANGES, what follows the splits: the
+    tapes are written between them, while the words of a leaf that was split still stand."""
     var g = Grove(w)
     var at = g.round_of(m)
     if place(w, at + RD_AGAIN) != 0:
         return
     var member = g.base + m
-    for p in range(g.routes):  # the routes
-        var node = place(w, at + RD_EVENT + p) - 1
-        if node >= 0:
-            _split(w, g, m, p, node)
+    comptime if PART != DECIDE_CHANGES:
+        for p in range(g.routes):  # the routes
+            var node = place(w, at + RD_EVENT + p) - 1
+            if node >= 0 and (PART == DECIDE_WHOLE or p == route):
+                _split(w, g, m, p, node)
+    comptime if PART != DECIDE_SPLIT:
+        _changed(w, g, m, at, member)
+
+
+@always_inline
+def _changed(w: WordP, g: Grove, m: Int, at: Int, member: Int):
+    """What `decided` does behind the splits."""
     var acts = place(w, at + RD_ACTS)
     for k in range(acts):  # the changes
         var which = k if is_forest(g.kind) else acts - 1 - k
@@ -1137,31 +1174,39 @@ def kept(u: Int, back: Bool, w: WordP):
 
 
 comptime ROUND_LEFT = 1
-comptime ROUND_SPLIT = 2
+comptime ROUND_ROUTE = 2
 
 
 @always_inline
-def was_split(w: WordP, g: Grove) -> Int:
-    """The node of a tree alone that the round just decided has split, -1 for none."""
-    var node = place(w, g.round_of(0) + RD_EVENT) - 1
-    if node >= 0 and whole(w, g.node_at(0, node) + ND_STATUS) == NS_BRANCH:
+def was_split(w: WordP, g: Grove, m: Int, route: Int) -> Int:
+    """The node down `route` of member m that the round being decided has split, -1 for none."""
+    var at = g.round_of(m)
+    var node = place(w, at + RD_EVENT + route) - 1
+    if node >= 0 and place(w, at + RD_AGAIN) == 0 and whole(w, g.node_at(m, node) + ND_STATUS) == NS_BRANCH:
         return node
     return -1
 
 
 @always_inline
 def rows_left[TAPES: Bool](members: Int, to: Int, w: WordP):
-    """SC_LEFT. What the driver decides by, a plain integer: ROUND_LEFT where a member has rows left, and (TAPES) ROUND_SPLIT where the round split a
-    node."""
+    """SC_LEFT. What the driver decides by, a plain integer: ROUND_LEFT where a member has rows left. TAPES: asked before the round is decided, of what
+    it will be then, and ROUND_ROUTE times the number of routes, from the first on, among which are all that seek a split."""
     var g = Grove(w)
     var left = 0
+    var upto = 0
     for m in range(members):  # the members
-        if place(w, g.round_of(m) + RD_CURSOR) < place(w, FR_N):
+        var behind = place(w, g.round_of(m) + RD_CURSOR)
+        comptime if TAPES:
+            if place(w, g.round_of(m) + RD_AGAIN) != 0:
+                left = ROUND_LEFT
+                continue
+            behind += place(w, g.round_of(m) + RD_CUT)
+            for p in range(g.routes):  # the routes
+                if place(w, g.round_of(m) + RD_EVENT + p) != 0:
+                    upto = max(upto, p + 1)
+        if behind < place(w, FR_N):
             left = ROUND_LEFT
-    comptime if TAPES:
-        if was_split(w, g) >= 0:
-            left += ROUND_SPLIT
-    put_place(w, to, left)
+    put_place(w, to, left + ROUND_ROUTE * upto)
 
 
 # ---------------------------------------------------------------- boosting

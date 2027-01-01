@@ -1,8 +1,8 @@
 diff --git a/bandits/arm_cells.mojo b/bandits/arm_cells.mojo
 --- a/bandits/arm_cells.mojo
 +++ b/bandits/arm_cells.mojo
-@@ -108,3 +108,3 @@
-         var middle = ddiv(dadd(ddiv(w[unsafe_offset=F_P0], prior), ddiv(w[unsafe_offset=fw(w, F_AS) + arm], noise)), precision)
+@@ -106,3 +106,3 @@
+         var middle = bd_posterior(w, arm, precision)
 -        var z = bd_normal(w, UInt64((fw(w, F_ROUND) + row) * k + arm))
 +        var z = bd_normal(w, UInt64((fw(w, F_ROUND) + row) * k + arm + 1))  # SABOTAGE (w1364-normal-next)
          found = dadd(middle, ddiv(z, dsqrt(precision)))

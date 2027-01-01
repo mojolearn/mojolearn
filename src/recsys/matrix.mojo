@@ -49,8 +49,13 @@ def rs_shape(q: F5IntPtr, k: Int) raises -> List[Int]:
     return f5_rank_shape(q, k, I_EXTENTS + 8 * k)
 
 
+def rs_named(who: String) -> String:
+    """A function of mojolearn.recsys, or what has its whole name already (the estimator mojolearn.AlternatingLeastSquares)."""
+    return who.copy() if who.startswith("mojolearn.") else String("mojolearn.recsys.") + who
+
+
 def rs_refused(who: String, text: String) -> Error:
-    return Error("ValueError: mojolearn.recsys." + who + ": " + text)
+    return Error("ValueError: " + rs_named(who) + ": " + text)
 
 
 def whole_numbers_kernel(src: IPtr, dst: FPtr, count: Int64):
@@ -107,7 +112,7 @@ struct Interactions(Movable):
         """The array at address `slot`; `both`: held by its columns too."""
         var shape = rs_shape(q, slot)
         if a[unsafe_offset=slot] == 0:
-            raise Error("TypeError: mojolearn.recsys." + who + ": " + name + " is required")
+            raise Error("TypeError: " + rs_named(who) + ": " + name + " is required")
         if len(shape) != 2 or shape[0] < 1 or shape[1] < 1:
             raise rs_refused(who, name + " must be a matrix with a row and a column or more, got shape " + f5_shape_text(shape))
         self.rows = shape[0]
@@ -124,9 +129,9 @@ struct Interactions(Movable):
         if (dtype & SPARSE_LAYOUT_BIT) == 0 and self.rows > _MOST // self.cols:
             raise rs_refused(who, name + " has more than 2^31 - 1 numbers: give it as a sparse matrix")
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            self._on_host(a[unsafe_offset=slot], dtype, String("mojolearn.recsys.") + who, name, who, head)
+            self._on_host(a[unsafe_offset=slot], dtype, rs_named(who), name, who, head)
         else:
-            self._on_device(a[unsafe_offset=slot], dtype, String("mojolearn.recsys.") + who, name, who, head)
+            self._on_device(a[unsafe_offset=slot], dtype, rs_named(who), name, who, head)
         if not all_finite(self.values.at, self.entries, not MEMBER_ROUTE_COLUMN_HOST):
             raise rs_refused(who, name + " must not contain infs or NaNs")
 

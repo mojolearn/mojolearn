@@ -24,7 +24,7 @@ from x_decomp.pca_randomized import RDev
 from x_decomp.api import topn_desc_run, gather_run, lu_gesv_run
 from x_decomp.randomized_svd_owner import randomized_range_finder_run, randomized_svd_run
 from x_decomp.als import AlsArgs
-from x_decomp.als_cells import ALS_RAISED, ALS_RATED
+from x_decomp.als_cells import ALS_RAISED, ALS_RATED, ALS_WEIGHED
 from x_decomp.dictl import DlArgs
 from x_decomp.pls import PlsArgs
 from x_decomp.descriptor_ops import xd_f32, xd_i32, xd_float
@@ -62,17 +62,17 @@ def xd_als_args(p: List[Int], floats: Int) raises -> AlsArgs:
     return AlsArgs(p[3], p[4] != 0, p[5], p[6] != 0, xd_float(floats, 0))
 
 
-def xd_als_listed(p: List[Int]) raises -> Bool:
-    """XD_ALS_ROWS' request looked at once: no operand null, the sizes in range. Whether its weights are ALS_RATED
-    (ratings) and not ALS_RAISED."""
+def xd_als_listed(p: List[Int]) raises -> Int:
+    """XD_ALS_ROWS' request looked at once: no operand null, the sizes in range. Its weights: ALS_RAISED, ALS_RATED
+    or ALS_WEIGHED."""
     for k in range(7):  # small-loop(the seven operand words)
         if p[k] == 0:
             raise Error("x_decomp: null operand of the least squares of listed rows")
     if xd_dim(p[8]) > 0 and p[7] < 1:
         raise Error("x_decomp: the least squares of listed rows need scratch for a row")
-    if p[10] != ALS_RAISED and p[10] != ALS_RATED:
+    if p[10] != ALS_RAISED and p[10] != ALS_RATED and p[10] != ALS_WEIGHED:
         raise Error("x_decomp: the least squares of listed rows have no weights " + String(p[10]))
-    return p[10] == ALS_RATED
+    return p[10]
 
 
 def xd_dl_args(p: List[Int], floats: Int) raises -> DlArgs:

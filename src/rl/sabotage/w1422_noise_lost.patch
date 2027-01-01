@@ -1,0 +1,8 @@
+diff --git a/rl/policy_cells.mojo b/rl/policy_cells.mojo
+--- a/rl/policy_cells.mojo
++++ b/rl/policy_cells.mojo
+@@ -156,3 +156,3 @@
+             for j in range(na):  # the action's numbers
+-                dst[unsafe_offset=j] = _noised(w, normals, whose, RL_NOISE_PLACE + place * na + j, dst[unsafe_offset=j])
++                dst[unsafe_offset=j] = dst[unsafe_offset=j]  # SABOTAGE (w1422-noise-lost)
+     elif KIND == AK_A2C or KIND == AK_PPO:

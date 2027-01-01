@@ -116,6 +116,10 @@ THE OPERATIONS THAT STAY OPL_UNDECLARED, AND WHY:
                               forwards over several modules, not read
   118, 119, 120, 126          a scan, a checkpointed segment, a custom operation: they run a program of their own, which may
                               hold any operation of this list
+  127                         the pull of a program (lane w1418, autograd/program_pull.mojo): it replays the program it
+                              holds, recorded, on leaves over its operands' own words, and its answer may be a view of
+                              its cotangent's words; it declares nothing repeatable either (`op_declares`): no pass
+                              merges, moves or drops one
   160, 162 in training        the running statistics are written in place (301, message passing with a batch norm, too)
   171..174, 184..186, 264     the CTC loss, the state-space scans, the soft-target losses, the spectral block: composite
                               forwards, not read
@@ -600,8 +604,8 @@ def op_family(code: Int) -> Int:
         if code == 47:
             return OPF_UNKNOWN
         return OPF_TENSOR
-    if code == 118 or code == 119 or code == 120 or code == 126:
-        return OPF_CONTROL
+    if code == 118 or code == 119 or code == 120 or code == 126 or code == 127:
+        return OPF_CONTROL  # (lane w1418: 127, the pull of a program it holds: autograd/program_pull.mojo)
     if code <= 191:
         return OPF_NEURAL  # 77..95 blocks and steps, 113..117 scatter and segments, 122 attention, 130..191 layers
     if code >= 240 and code <= 249:

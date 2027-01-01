@@ -1,0 +1,8 @@
+diff --git a/rl/update_back_cells.mojo b/rl/update_back_cells.mojo
+--- a/rl/update_back_cells.mojo
++++ b/rl/update_back_cells.mojo
+@@ -317,3 +317,3 @@
+         var of_v = w[unsafe_offset=v]
+-        if dgt(slides, D64_ZERO):
++        if dgt(slides, slides):  # SABOTAGE (w1422-square-held)
+             of_v = dadd(of_v, ddiv(dmul(falls, g), dmul(over, slides)))

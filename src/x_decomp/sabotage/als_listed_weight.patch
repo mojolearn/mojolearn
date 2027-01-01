@@ -1,10 +1,10 @@
 diff --git a/x_decomp/als_cells.mojo b/x_decomp/als_cells.mojo
 --- a/x_decomp/als_cells.mojo
 +++ b/x_decomp/als_cells.mojo
-@@ -46,5 +46,5 @@
+@@ -49,5 +49,5 @@
      comptime if W == ALS_RATED:
          return Float32(1)
      elif W == ALS_RAISED:
 -        return mul(alpha, v if v > Float32(0) else -v)
 +        return add(mul(alpha, v if v > Float32(0) else -v), Float32(1))  # SABOTAGE (als-listed-weight): one weight more
-     else:
+     elif W == ALS_WEIGHED:

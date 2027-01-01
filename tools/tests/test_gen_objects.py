@@ -264,6 +264,27 @@ def test_a_held_value_the_fit_does_not_answer_is_required_in_its_place():
         assert any("its required argument k stands after word" in p for p in gen.problems) == refused, gen.problems
 
 
+def test_an_argument_apart_from_the_held_one_of_its_name_falls_to_the_functions_default():
+    """SparseLinearDML.effect_interval(alpha): a level, and the object holds the lasso's alpha. Not given, it is the
+    function's own default and never the held value."""
+    for apart, stands_in in ((None, True), (["word"], False)):
+        gen, functions = Gen(), module()
+        methods = copy.deepcopy(ROWS[0]["methods"][:1])
+        if apart:
+            methods[0]["apart"] = apart
+        fn.attach_objects(gen, functions, "m", [dict(copy.deepcopy(ROWS[0]), methods=methods, defaults=[])], "w")
+        assert gen.problems == [], gen.problems
+        row = next(r for f in functions for r in f.get("objects") or [] if r["name"] == "Curve")
+        method = row["methods"][0]
+        assert {a["name"]: a["held"] for a in method["own"]}["word"] == stands_in
+        assert ("word" in method["held"]) == stands_in
+    gen, functions = Gen(), module()
+    methods = copy.deepcopy(ROWS[0]["methods"][:1])
+    methods[0]["apart"] = ["order"]  # (the object holds no order)
+    fn.attach_objects(gen, functions, "m", [dict(copy.deepcopy(ROWS[0]), methods=methods, defaults=[])], "w")
+    assert any("apart names optional arguments" in p for p in gen.problems), gen.problems
+
+
 def test_the_mojo_structs():
     _, functions = attached()
     text = mojo_template.objects_text({"words": {}, "functions": functions})

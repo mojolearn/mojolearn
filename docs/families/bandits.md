@@ -10,6 +10,7 @@ rounds; regret. A policy is one float64 array, its record, and the ask / tell wo
 | `words.mojo` | the record and where its parts stand, the frame of a column's words, the launches |
 | `arm_cells.mojo` | the policies without contexts: bounds, draws, probabilities, the choice, what rounds teach, one function a launch |
 | `linear_cells.mojo` | the regressions: sums, factors, the shared part's elimination, Newton's step, scores and their gradients |
+| `thompson_cells.mojo` | the probability with which a Thompson sampler takes each arm: an integral over the arms' laws in pieces as narrow as the narrowest |
 | `pull_cells.mojo` | the gradient of the arms' numbers in the record of a regression, and of the record a batch leaves in the batch and in the record before |
 | `value_cells.mojo` | off-policy estimators, regret, their gradients |
 | `cells.mojo` | one unit of a launch, and the two columns it runs on (`optimize/word_column.mojo`) |

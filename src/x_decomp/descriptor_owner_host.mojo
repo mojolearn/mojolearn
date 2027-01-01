@@ -13,7 +13,7 @@
 from x_decomp.host import HostExec
 from x_decomp.pca_randomized import NoRDev
 from x_decomp.als import als_fit_run
-from x_decomp.als_cells import ALS_RAISED, ALS_RATED
+from x_decomp.als_cells import ALS_RAISED, ALS_RATED, ALS_WEIGHED
 from x_decomp.als_listed_host import als_listed_host
 from x_decomp.dictl import dict_learning_run, minibatch_run, minibatch_partial_run
 from x_decomp.api import mcd_groups_run, mcd_run
@@ -42,8 +42,13 @@ def xd_owner_host_op(op: Int, a: List[Int], p: List[Int], floats: Int) raises ->
             xd_word_out(a[4], loop.loop_ns)
         return count
     if op == XD_ALS_ROWS:
-        if xd_als_listed(p):
+        var weights = xd_als_listed(p)
+        if weights == ALS_RATED:
             als_listed_host[ALS_RATED](
+                xd_f32(p[0]), xd_i32(p[1]), xd_i32(p[2]), xd_f32(p[3]), xd_f32(p[4]), xd_f32(p[5]), xd_f32(p[6]), p[8], p[7],
+                xd_dim(p[9]), Float32(xd_float(floats, 0)), Float32(xd_float(floats, 1)), p[11])
+        elif weights == ALS_WEIGHED:
+            als_listed_host[ALS_WEIGHED](
                 xd_f32(p[0]), xd_i32(p[1]), xd_i32(p[2]), xd_f32(p[3]), xd_f32(p[4]), xd_f32(p[5]), xd_f32(p[6]), p[8], p[7],
                 xd_dim(p[9]), Float32(xd_float(floats, 0)), Float32(xd_float(floats, 1)), p[11])
         else:

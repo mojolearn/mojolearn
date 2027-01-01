@@ -375,10 +375,12 @@ from x_decomp.rbm_run import (  # lane w743: BernoulliRBM
 from x_decomp.mcd_run import McdFit, mcd_fit_run, mcd_labels_run, mcd_mahal, mcd_raw_groups_run, mcd_score_run
 from x_decomp.mcd_run import mcd_correct, mcd_reweight  # lane w1107
 from x_decomp.als_run import (
-    AlsFitWords, AlsTop, als_fit_run, als_recommend_run, als_unit_run, als_similar_run, als_row_check,
+    AlsFitWords, AlsTop, als_first_rows, als_fit_run, als_recommend_run, als_unit_run, als_similar_run, als_row_check,
     als_recommend_skip_row, als_count_refused, als_id_check, als_filter_row, als_recommend_rows_run,
     als_similar_rows_run,
 )
+from core.member_csr_input import member_csr_given
+from recsys.seam_als import seam_als_listed  # lane w1422: a sparse user_items and ratings
 from core.member_lent import (
     MEMBER_LENT_GIVEN, member_matrix_slots, member_matrix_take_f32, member_tail_address, member_tail_count,
     member_tail_slots,
@@ -502,8 +504,9 @@ comptime XDECOMP_CMDS_PARAM_COUNT = 7
 #: AlternatingLeastSquares (audit lane A5, wave 5 second run): bindings/als_native_door.mojo `als_fit` / `als_query`
 #: (recoverable at the parent of the switch commit) moved, the same core/als_run.mojo steps over the same kit.
 #: NEW words: [1] unit confidence (alpha == 1.0, the door's Python compare), [2] alpha, [3] the seed word (masked to
-#: 32 bits), [4] factors, [5] use_cg, [6] cg_steps, [7] iterations, [8] calculate_training_loss, [9] regularization.
-#: FIT: X = user_items (dense host float32 users x items). Blocks: scalars [n_users, n_items, the user width,
+#: 32 bits), [4] factors, [5] use_cg, [6] cg_steps, [7] iterations, [8] calculate_training_loss, [9] regularization,
+#: [10] feedback (1 explicit).
+#: FIT: X = user_items (float32 users x items; a sparse descriptor and ratings: `_fit_als_listed`). Blocks: scalars [n_users, n_items, the user width,
 #: iterations, the sweep loop's nanoseconds, the item width, then the recorded losses], user_factors, item_factors
 #: (an IMPORT may hold item_factors alone: n_users 0, `_ALS_HEAD`). Handles: the two factors'
 #: device copies (uploaded at the first query of a resident route, kept, as the door's resident record kept them)
@@ -516,7 +519,7 @@ comptime XDECOMP_CMDS_PARAM_COUNT = 7
 #: `_topn_pack` wrote its two arrays; c comes back in `call.out_cols`. MEMBER_STATE_UNTESTED re-tests the factors
 #: the call reads where the door admitted them (not a kept device copy: the door's resident hit).
 comptime XDECOMP_KIND_ALS = 20
-comptime XDECOMP_ALS_PARAM_COUNT = 10
+comptime XDECOMP_ALS_PARAM_COUNT = 11
 #: MiniBatchNMF (lane w736). NEW words [1] .. [12] are NMF's ([3] 1: the multiplicative update; [10], [12] 0), then
 #: [13] batch_size, [14] max_no_improvement (0 None), [15] forget_factor, [16] fresh_restarts 0 / 1,
 #: [17] fresh_restarts_max_iter, [18] transform_max_iter (0 None: max_iter). Operations: fit (fit_output TRANSFORM
@@ -5203,6 +5206,9 @@ def _fit_als(slot: _Slot, call: _Call) raises:
     and releases the GIL), then each factor matrix copied once from the kit into the state (the door's one
     publishing copy per factor array; the public arrays are views of these blocks)."""
     var estimator = String("AlternatingLeastSquares")
+    if slot[].words[10] != 0.0 or member_csr_given(call[].x):
+        _fit_als_listed(slot, call, estimator)
+        return
     _fit_kit_begin(slot, call, estimator)
     var n = call[].x.rows
     var m = call[].x.cols
@@ -5235,6 +5241,74 @@ def _fit_als(slot: _Slot, call: _Call) raises:
     finally:
         kit.close()
         seq_rows_close(call, held)
+
+
+def _fit_als_listed(slot: _Slot, call: _Call, estimator: String) raises:
+    """The fit over the stored entries alone: of a sparse user_items, which is never made dense, and of ratings (feedback='explicit';
+    a dense matrix' numbers that are not 0). The first rows are the dense fit's; the passes run behind one seam
+    (recsys/als_estimator.mojo), which writes the factors over them in the state's own blocks."""
+    _whole(call, estimator)
+    if call[].weights.rows > 0:
+        raise Error("TypeError: a " + estimator + " member takes no sample_weight")
+    if call[].fit_output != 0:
+        member_unsupported(estimator, call[].fit_output)
+    var factors = Int(slot[].words[4])
+    if factors < 1:
+        raise Error("ValueError: " + estimator + ": factors must be at least 1, got " + String(factors))
+    var sparse = member_csr_given(call[].x)
+    if not sparse:
+        _dense(call[].x, "X", estimator)
+    _release(slot)
+    slot[].clear()
+    var n = call[].x.rows
+    var m = call[].x.cols
+    if n > 2147483647 // factors or m > 2147483647 // factors:
+        raise Error("ValueError: " + estimator + ": the factors of " + String(n) + " users or " + String(m) + " items pass 2147483647 numbers")
+    var seed = Int(slot[].words[3])
+    var passes = max(Int(slot[].words[7]), 0)
+    var told = slot[].words[8] != 0.0 and passes > 0
+    var losses = List[Float32](length=max(passes, 1), fill=Float32(0))
+    var weight = List[Float32](length=1, fill=Float32(1))
+    var loop_ns = List[Int](length=1, fill=0)
+    var kit = _kit(call)
+    try:
+        var users = als_first_rows(kit, n, factors, seed, 80)
+        slot[].blocks.append(_kit_take(kit, users))
+        var items = als_first_rows(kit, m, factors, seed, 81)
+        slot[].blocks.append(_kit_take(kit, items))
+    finally:
+        kit.close()
+    var at = call[].x.data
+    var pool = -1
+    var held = SeqRows(n, m, 0, 0)
+    if not sparse:
+        held = _rows(call, estimator)
+        at = _host_x(held)
+        pool = _pool_of(held)
+    try:
+        seam_als_listed(
+            [at, _address(slot, 0), _address(slot, 1), Int(losses.unsafe_ptr()) if told else 0, Int(weight.unsafe_ptr()), Int(loop_ns.unsafe_ptr())],
+            [call[].x.dtype if sparse else MEMBER_F32, n, m, factors, passes, Int(slot[].words[6]) if slot[].words[5] != 0.0 else 0,
+             1 if slot[].words[10] != 0.0 else 0, pool],
+            slot[].words[2], slot[].words[9])
+    finally:
+        if not sparse:
+            seq_rows_close(call, held)
+    var count = passes if told else 0
+    var scalars = List[Float64](length=_ALS_HEAD + count, fill=0.0)
+    scalars[0] = Float64(n)
+    scalars[1] = Float64(m)
+    scalars[2] = Float64(factors)
+    scalars[3] = Float64(passes)
+    scalars[4] = Float64(loop_ns[0])
+    scalars[_ALS_ITEM_WIDTH] = Float64(factors)
+    for k in range(count):  # small-loop(the recorded losses, once per fit)
+        scalars[_ALS_HEAD + k] = Float64(losses[k]) / Float64(weight[0])
+    slot[].scalars = scalars^
+    slot[].count = n
+    slot[].features = factors
+    slot[].fitted = True
+    slot[].looped = True
 
 
 def _als_retest(slot: _Slot, k: Int, rows: Int, f: Int, name: String) raises:
@@ -6228,7 +6302,7 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
                 raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a ClassicalMDS member takes seven parameters and its metric's values")
         elif source[unsafe_offset=0] == Float64(XDECOMP_KIND_ALS):
             if call[].param_count != XDECOMP_ALS_PARAM_COUNT:
-                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an AlternatingLeastSquares member takes ten parameters")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an AlternatingLeastSquares member takes eleven parameters")
         elif source[unsafe_offset=0] == Float64(XDECOMP_KIND_MBNMF):
             if call[].param_count != XDECOMP_MBNMF_PARAM_COUNT:
                 raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a MiniBatchNMF member takes nineteen parameters")

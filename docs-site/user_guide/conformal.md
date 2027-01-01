@@ -38,7 +38,8 @@ bounds.
 
 The held-out errors are 0.5, 0, 1 and 1. At `confidence_level=0.5` the third smallest of them, 1, is the
 half-width, so the interval around 10 is 9 to 11. `conformity_score="residual_normalized"` scales the
-errors by `sigma=` and `sigma_conformalize=`, an estimate of each row's spread.
+errors by `sigma=` and `sigma_conformalize=`, an estimate of each row's spread. `SplitConformalRegressor` takes the
+same word and makes that estimate itself, from a part of the conformalization rows.
 
 ## Around an estimator
 

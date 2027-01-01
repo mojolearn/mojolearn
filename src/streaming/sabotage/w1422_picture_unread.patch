@@ -1,0 +1,8 @@
+diff --git a/streaming/macro.mojo b/streaming/macro.mojo
+--- a/streaming/macro.mojo
++++ b/streaming/macro.mojo
+@@ -82,3 +82,3 @@
+     c.load(0, state.address, words, state.wide, state.there)
+-    if pictured:
++    if pictured and words == 0:  # SABOTAGE (w1422-picture-unread)
+         c.run[SC_MACRO_PICTURE](q * (MU_HEAD + d), 0, 0, 1, QuadArgs())

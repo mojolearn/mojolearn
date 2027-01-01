@@ -13,7 +13,7 @@ names of tslearn, sktime and stumpy. Code: `src/tsml/`; schema: `src/core/schema
 | `lb_envelope`, `lb_keogh` | a series' envelope; Keogh's bound |
 | `euclidean_barycenter`, `dtw_barycenter_averaging`, `softdtw_barycenter` | averages of series |
 | `TimeSeriesKMeans`, `KNeighborsTimeSeriesClassifier` | clusters and neighbours under these distances |
-| `time_series_scaler_mean_variance`, `time_series_scaler_min_max`, `time_series_resampler` | series scaled one by one; brought to one length |
+| `time_series_scaler_mean_variance`, `time_series_scaler_min_max`, `time_series_resampler` | series scaled one by one, or (`per_timeseries=False`) by the numbers of all; brought to one length |
 | `Rocket`, `MiniRocket`, `MultiRocket` | features by convolution kernels, for a linear classifier |
 | `shapelet_transform`, `LearningShapelets` | distances to shapelets; shapelets learned with a classifier |
 | `stump`, `mass`, `motifs`, `discords` | the matrix profile, one query's distances, what repeats, what does not |

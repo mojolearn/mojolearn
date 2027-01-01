@@ -1,0 +1,7 @@
+--- a/tsml/kernel_calls.mojo
++++ b/tsml/kernel_calls.mojo
+@@ -744,3 +744,3 @@
+         x = SeriesSet(x.at, x.count, x.times * x.d, 1, lengths)
+-    var together = q.whole(TP_BY_SERIES) == 0  # per_timeseries=False: one pair a coordinate, from the times of every series
++    var together = False  # SABOTAGE w1422-series-apart: each series by its own numbers, whatever is asked
+     var count = x.d if together else x.count * x.d

@@ -1,0 +1,7 @@
+--- a/tensordec/cp.mojo
++++ b/tensordec/cp.mojo
+@@ -216,3 +216,3 @@
+         for c in range(k):  # small-loop(the rank)
+-            p[unsafe_offset=c] = Float32(wide - 1 - c)  # (the values ascend)
++            p[unsafe_offset=c] = Float32(c)  # SABOTAGE w1422-eigen-least: the vectors of the least values
+         var last = kit.take_cols_m(vectors, places, k)

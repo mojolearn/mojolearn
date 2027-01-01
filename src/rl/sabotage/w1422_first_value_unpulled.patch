@@ -1,0 +1,8 @@
+diff --git a/rl/update_back_cells.mojo b/rl/update_back_cells.mojo
+--- a/rl/update_back_cells.mojo
++++ b/rl/update_back_cells.mojo
+@@ -420,3 +420,3 @@
+     else:
+-        own[unsafe_offset=np] = w[unsafe_offset=fw(w, lay + LB_VALUE) + u]
++        own[unsafe_offset=np] = D64_ZERO  # SABOTAGE (w1422-first-value-unpulled)
+         var g = w[unsafe_offset=fw(w, lay + LB_OLD) + u]

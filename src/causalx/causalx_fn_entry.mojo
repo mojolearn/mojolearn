@@ -136,6 +136,7 @@ comptime _Q_ALPHA_COV = 105
 comptime _Q_ALPHAS = 106
 comptime _Q_ALPHAS_COV = 107
 comptime _Q_TURNS = 108
+comptime _Q_T_RANK = 102  # of an effect, which has no weights to solve for: the axes that the fit's T had
 # the settings' floats
 comptime _F_KAPPA = 8
 comptime _F_FULLER = 9
@@ -570,6 +571,22 @@ def _dml[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mut 
         var size = kit.r(made.params)
         cx_field(a, kit, String("lasso_params"), [size], made.lasso)
         cx_field(a, kit, String("inverse"), [size, size], made.inverse)
+    _rank_of_t(a)
+
+
+def _rank_of_t(a: MxIntPtr) raises:
+    """The axes of the fit's T, by which const_marginal_effect answers a vector for a vector."""
+    cx_whole(a, String("t_rank"), 1 if len(linalg_fn_shape(a, 1)) < 2 else 2)
+
+
+def _marginal_shape(q: MxIntPtr, rows: Int, treatments: Int, who: String) raises -> List[Int]:
+    """What const_marginal_effect answers: a column a treatment, and no such axis for a T that was a vector."""
+    var rank = q[unsafe_offset=_Q_T_RANK]
+    if rank == 2:
+        return [rows, treatments]
+    if rank != 1 or treatments != 1:
+        raise cx_refused(who, "t_rank is 2, or 1 for one treatment, got " + String(rank) + " for " + String(treatments))
+    return [rows]
 
 
 def _penalty(q: MxIntPtr, f: _F64P, form: Int, at: Int, name: String, who: String) raises -> Float64:
@@ -621,7 +638,7 @@ def _dml_effect(a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit) raises:
     var rows = kit.r(x) if x >= 0 else 1
     var part = q[unsafe_offset=_Q_PART]
     if part == _MARGINAL:
-        cx_field(a, kit, String("effect"), [rows, treatments], dml_marginal(kit, params, x, treatments, rows, who))
+        cx_field(a, kit, String("effect"), _marginal_shape(q, rows, treatments, who), dml_marginal(kit, params, x, treatments, rows, who))
         return
     var cov = -1
     if part == _INTERVAL or part == _MEAN_INTERVAL:
@@ -727,6 +744,7 @@ def _forest[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, m
     cx_field(a, kit, String("moments"), [nodes, cf_width(treatments)], made.moments)
     cx_field(a, kit, String("residuals_y"), [n], r.y)
     cx_field(a, kit, String("residuals_t"), [n, treatments], r.t)
+    _rank_of_t(a)
 
 
 def _trees_given(a: MxIntPtr, who: String) raises -> Int:
@@ -797,7 +815,7 @@ def _forest_effect[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: Li
     var made = forest_effects[DEVICE](kit, x, a[unsafe_offset=at + 1], a[unsafe_offset=at + 2], a[unsafe_offset=at + 3],
                                       _lies(a, 3), a[unsafe_offset=at + 4], nodes, trees, moments, treatments, max(bag, 1), _yes(q, _Q_INTERCEPT), wants, part == _MARGINAL, held)
     if part == _MARGINAL:
-        cx_field(a, kit, String("effect"), [kit.r(x), treatments], made)
+        cx_field(a, kit, String("effect"), _marginal_shape(q, kit.r(x), treatments, who), made)
         return
     var effect = kit.ew(OP_SCALE, mx_cols(kit, KitPair(made, -1), 0, 1).re, scalar=move)
     if part == _MEAN:
@@ -843,6 +861,7 @@ def _new(a: MxIntPtr) raises:
         linalg_fn_field(a, wholes[k].copy(), FN_I32, [0], List[UInt8](length=8, fill=UInt8(0)))
     cx_whole(a, String("n_treatments"), 1)
     cx_whole(a, String("n_samples"), 0)
+    cx_whole(a, String("t_rank"), 2)
 
 
 # ---------------------------------------------------------------- the entry

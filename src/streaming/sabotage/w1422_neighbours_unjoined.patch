@@ -1,0 +1,8 @@
+diff --git a/streaming/micro_cells.mojo b/streaming/micro_cells.mojo
+--- a/streaming/micro_cells.mojo
++++ b/streaming/micro_cells.mojo
+@@ -340,3 +340,3 @@
+             if whole(other, 0) == 0 and dle(_apart(own.unsafe_offset(1), other.unsafe_offset(1), d), near):
+-                _joined_to(mu, D64_ONE, D64_ZERO, other.unsafe_offset(1), d)
++                pass  # SABOTAGE (w1422-neighbours-unjoined)
+                 put_whole(other, 0, 1 + k)

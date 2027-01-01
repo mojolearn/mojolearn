@@ -1,0 +1,8 @@
+diff --git a/sequence/seq_wide.mojo b/sequence/seq_wide.mojo
+--- a/sequence/seq_wide.mojo
++++ b/sequence/seq_wide.mojo
+@@ -4473,3 +4473,3 @@
+                 running = held + 2 * C * ES
+-        var of_rows = train or not tracked
++        var of_rows = train  # SABOTAGE (w1422-wide-rows-unnormalized): a prediction reads running statistics that are not kept
+         if of_rows and B * R <= 1:

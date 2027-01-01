@@ -20,25 +20,31 @@ So with N, Q and C the gradients in a micro-cluster's weight, sum and centre, fr
                      N1 = N' - (C'.e) p / (n1 + n2) + Q' |e|^2 p^2,   N2 = N' + (C'.e) n1 / (n1 + n2)^2 + Q' |e|^2 (1 - p)^2
   the row was taken  in x: p C + 2 Q n p e.   C = (1 - p) C - 2 Q n p e,   N = (N - (C.e) p^2 + Q |e|^2 p^2) left,   Q = Q left
 
+WHAT STANDS BEHIND THE MICRO-CLUSTERS (lane w1422). A CluStream's picture (time_gap) is a copy of them: behind the row it was taken at, its gradients
+are added to theirs, and what the picture was before is gone. The rows that wait (n_samples_init = N): each is a word-for-word copy, so in x: the
+gradient in its own words; and behind the last of them, where a micro-cluster began with n of them about their mean c, in each of these:
+C / n + 2 Q (x - c), the micro-clusters having been free before.
+
 A TAPE (MB_*) holds what a row's step cannot be read back from: what it did, where, the fading, and the words its micro-cluster, and the one that
 took another in, held before it. THE STEPS ARE THE LEARNING'S OWN (`_clustream_row`, `_denstream_row`: one body): the tape is read off the record
 before and after a row, so nothing is written into those steps and a call that takes no gradient pays nothing.
 
 SERIAL, as the learning is. No allocation, no state outside the words."""
-from core.d64_words import D64_ONE, D64_TWO, D64_ZERO, dadd, ddiv, deq, dmul, dsub
+from core.d64_words import D64_ONE, D64_TWO, D64_ZERO, dadd, ddiv, deq, dfrom_int, dmul, dsub
 from optimize.word_column import WordP
 from streaming.micro_cells import (
-    MK_CLUSTREAM, MS_D, MS_KIND, MS_Q, MS_ROWS, MS_ROWS_HIGH, MU_BORN, MU_HEAD, MU_SPREAD, MU_STATE, MU_TIME, MU_TIMES, MU_WEIGHT, _clustream_row,
-    _denstream_row, _fade, micro_words,
+    MK_CLUSTREAM, MS_D, MS_GAP, MS_INIT, MS_KIND, MS_Q, MS_ROWS, MS_ROWS_HIGH, MU_BORN, MU_HEAD, MU_SPREAD, MU_STATE, MU_TIME, MU_TIMES, MU_WEIGHT,
+    _clustream_row, _denstream_row, _fade, _waits, micro_words,
 )
 from streaming.words import TH_HEAD, place, put_place, put_rows_behind, rows_behind, whole
 
-# ---- a row's tape: three plain integers, a float64, then the words of two micro-clusters
+# ---- a row's tape: three plain integers, a float64, a plain integer, then the words of two micro-clusters
 comptime MB_CODE = 0
 comptime MB_PLACE = 1
 comptime MB_JOINED = 2     # 1 + the micro-cluster that took another in before the row began in that one's place, 0 for none
 comptime MB_LEFT = 3       # what fading left of the weight and the sum before the row was taken in; 1 of a CluStream
-comptime MB_HEAD = 4
+comptime MB_ROW = 4        # the rows the record had learned before it
+comptime MB_HEAD = 5
 
 comptime MC_TAKEN = 0
 comptime MC_BEGUN = 1
@@ -59,13 +65,18 @@ def micro_replayed(r: WordP, xs: WordP, first: Int, count: Int, tapes: WordP, be
     var all = micro_words(d, q)
     var clustream = whole(r, MS_KIND) == MK_CLUSTREAM
     var behind = rows_behind(r, MS_ROWS, MS_ROWS_HIGH)
+    var init = whole(r, MS_INIT)
     for i in range(count):  # the rows, in order
         var row = first + i
-        for k in range(all):  # the record's words
-            before[unsafe_offset=k] = r[unsafe_offset=k]
         var x = xs.unsafe_offset(row * d)
-        var went = _clustream_row(r, x, d, q, behind + i) if clustream else _denstream_row(r, x, d, q, behind + i)
         var tape = tapes.unsafe_offset(row * (MB_HEAD + 2 * each))
+        put_place(tape, MB_ROW, behind + i)
+        if behind + i < init:
+            _waits(r, x, d, q, behind + i, init)
+            continue
+        for k in range(all):  # the micro-clusters' words
+            before[unsafe_offset=k] = r[unsafe_offset=k]
+        var went = _clustream_row(r, x, d, q, behind + i) if clustream else _denstream_row(r, x, d, q, behind + i)
         var now = r.unsafe_offset(TH_HEAD + went * each)
         var was = before.unsafe_offset(TH_HEAD + went * each)
         # (a row that is taken in leaves a weight above 1: what fading left, and itself)
@@ -92,6 +103,35 @@ def micro_replayed(r: WordP, xs: WordP, first: Int, count: Int, tapes: WordP, be
 
 
 @always_inline
+def _first_pulled(r: WordP, bars: WordP, d: Int, q: Int, init: Int):
+    """The gradients in the micro-clusters that the rows that waited began, to these rows' words (module note)."""
+    var each = MU_HEAD + d
+    var rows = r.unsafe_offset(TH_HEAD + q * each)
+    var in_rows = bars.unsafe_offset(TH_HEAD + q * each)
+    for k in range(q):  # the micro-clusters
+        var own = bars.unsafe_offset(TH_HEAD + k * each)
+        var n = 0
+        for j in range(init):  # the rows that waited
+            if whole(rows, j * (d + 1)) == 1 + k:
+                n += 1
+        var spread = dmul(own[unsafe_offset=MU_SPREAD], D64_TWO)
+        for f in range(d if n > 0 else 0):  # the features
+            var sum = D64_ZERO
+            for j in range(init):
+                if whole(rows, j * (d + 1)) == 1 + k:
+                    sum = dadd(sum, rows[unsafe_offset=j * (d + 1) + 1 + f])
+            var centre = ddiv(sum, dfrom_int(n))
+            var share = ddiv(own[unsafe_offset=MU_HEAD + f], dfrom_int(n))
+            for j in range(init):
+                if whole(rows, j * (d + 1)) == 1 + k:
+                    var at = j * (d + 1) + 1 + f
+                    var turn = dmul(spread, dsub(rows[unsafe_offset=at], centre))
+                    in_rows[unsafe_offset=at] = dadd(in_rows[unsafe_offset=at], dadd(share, turn))
+        for e in range(each):  # (the places were free before)
+            own[unsafe_offset=e] = D64_ZERO
+
+
+@always_inline
 def micro_pulled(r: WordP, xs: WordP, first: Int, count: Int, tapes: WordP, bars: WordP, to: WordP):
     """SC_MICRO_BACK. Rows first + count - 1 down to first (module note). `bars`: the gradients in the record's words, laid out as the record; they
     stay in their words for the launch of the rows before, and behind the first row those in what has no gradient are 0. `to`: the gradients in
@@ -99,11 +139,26 @@ def micro_pulled(r: WordP, xs: WordP, first: Int, count: Int, tapes: WordP, bars
     var d = whole(r, MS_D)
     var q = whole(r, MS_Q)
     var each = MU_HEAD + d
+    var gap = whole(r, MS_GAP)
+    var init = whole(r, MS_INIT)
     for back in range(count):  # the rows, from the last to the first: each reads what the ones behind it left
         var row = first + count - 1 - back
         var tape = tapes.unsafe_offset(row * (MB_HEAD + 2 * each))
         var x = xs.unsafe_offset(row * d)
         var to_x = to.unsafe_offset(row * d)
+        var learned = place(tape, MB_ROW)
+        if gap > 0 and (learned + 1) % gap == 0:
+            for k in range(q * each):  # the picture's words
+                bars[unsafe_offset=TH_HEAD + k] = dadd(bars[unsafe_offset=TH_HEAD + k], bars[unsafe_offset=TH_HEAD + q * each + k])
+                bars[unsafe_offset=TH_HEAD + q * each + k] = D64_ZERO
+        if learned < init:
+            if learned + 1 == init:
+                _first_pulled(r, bars, d, q, init)
+            var waited = bars.unsafe_offset(TH_HEAD + q * each + learned * (d + 1))
+            for f in range(d):  # the features
+                to_x[unsafe_offset=f] = waited[unsafe_offset=1 + f]
+                waited[unsafe_offset=1 + f] = D64_ZERO
+            continue
         var own = bars.unsafe_offset(TH_HEAD + place(tape, MB_PLACE) * each)
         var was = tape.unsafe_offset(MB_HEAD)
         if place(tape, MB_CODE) == MC_BEGUN:
@@ -165,7 +220,9 @@ def micro_pulled(r: WordP, xs: WordP, first: Int, count: Int, tapes: WordP, bars
         # behind the first row: the settings, the kinds and the times are held
         for k in range(TH_HEAD):  # the settings
             bars[unsafe_offset=k] = D64_ZERO
-        for j in range(q):  # the micro-clusters
+        for j in range(init):  # where the rows that waited went
+            bars[unsafe_offset=TH_HEAD + q * each + j * (d + 1)] = D64_ZERO
+        for j in range(2 * q if gap > 0 else q):  # the micro-clusters, and those of the picture
             var at = TH_HEAD + j * each
             bars[unsafe_offset=at + MU_STATE] = D64_ZERO
             bars[unsafe_offset=at + MU_TIME] = D64_ZERO

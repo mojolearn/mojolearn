@@ -14,6 +14,7 @@ into batches changes no bit of what is learned.
 | `back_cells.mojo` | the gradient through what a regression tree learned: the tape's sweep from the last row to the first |
 | `alma_cells.mojo`, `alma.mojo` | the approximate large margin algorithm: its cells and its driver |
 | `micro_cells.mojo`, `micro.mojo` | the micro-clusters of CluStream and DenStream: their cells and their driver |
+| `macro.mojo` | the clusters made of them, by the library's KMeans and DBSCAN through the C functions |
 | `cells.mojo` | one unit of a launch: what a host task's turn and a device thread run |
 | `drift.mojo`, `learn.mojo` | the drivers, over `optimize/word_column.mojo` |
 | `request.mojo`, `streaming_fn_entry.mojo` | the request and the C table |
@@ -82,7 +83,8 @@ the stream of its member and the count of the leaves the member has made.
 - ADWIN keeps what is left of the window after a change, as in the paper: it drops the oldest bucket while any two parts differ.
   Its bound takes the paper's `delta' = delta / ln W`, so `ln(2 / delta')` is `ln(2 ln W / delta)`.
 - EDDM's `warm_start` counts errors, the paper's 30, and its largest value is the largest since then.
-- `CluStream` and `DenStream` keep the micro-clusters; `KMeans` and `DBSCAN` group them.
+- `CluStream` and `DenStream` group their micro-clusters when `macro_clusters` is asked; River's do at each `time_gap`, and at each
+  `predict_one`.
 - Detectors and splitters are settings (`drift_delta`, `n_splits`, `radius`) and not objects.
 - Labels are 0 to `n_classes - 1`, categories 0 to `max_categories - 1`.
 - `HoeffdingAdaptiveTreeClassifier` answers by its main tree alone.

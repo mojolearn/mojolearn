@@ -22,8 +22,8 @@ comptime CAUSAL_BLOCKS_NAME = "blocks"
 
 
 def conformal_held_names(name: String) -> Bool:
-    """True for the two held-model attributes this file serves."""
-    return name == "estimator_" or name == "estimators_"
+    """True for the held-model attributes this file serves."""
+    return name == "estimator_" or name == "estimators_" or name == "residual_estimator_"
 
 
 struct PrepSplitsHeld(Movable):

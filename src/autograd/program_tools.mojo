@@ -219,6 +219,8 @@ def program_op_name(code: Int) -> String:
     if code == 126:
         return "custom"
     # nn-blocks-cbw end
+    if code == 127:  # lane w1418: the pull of a program, taken when it runs (autograd/program_pull.mojo)
+        return "program_pull"
     # session-ops-resize begin
     if code == 150:
         return "interpolate"

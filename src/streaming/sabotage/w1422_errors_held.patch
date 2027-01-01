@@ -1,0 +1,7 @@
+--- a/streaming/back_cells.mojo
++++ b/streaming/back_cells.mojo
+@@ -227,3 +227,3 @@
+         if g.kind == TK_FOREST_REGRESSOR:
+-            var held = w[unsafe_offset=in_squares]
++            var held = D64_ZERO  # SABOTAGE w1422-errors-held: what a tree counts has no gradient in its errors
+             var off = dsub(y, w[unsafe_offset=place(w, FR_TOLD) + 2 * at])

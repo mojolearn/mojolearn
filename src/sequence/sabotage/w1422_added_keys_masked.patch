@@ -1,0 +1,8 @@
+diff --git a/sequence/seq_wide.mojo b/sequence/seq_wide.mojo
+--- a/sequence/seq_wide.mojo
++++ b/sequence/seq_wide.mojo
+@@ -1747,3 +1747,3 @@
+     comptime if ADDED:
+-        jmax = min(Sk, jmax + (a.i4 >> 8))
++        jmax = min(Sk, jmax)  # SABOTAGE (w1422-added-keys-masked): the added keys count as the source's first ones
+     var base = t * Sk

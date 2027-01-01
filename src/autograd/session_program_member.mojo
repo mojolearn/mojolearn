@@ -58,6 +58,7 @@ from autograd.program_explain import program_explain_json  # lane w1353: inspect
 from autograd.program_walk import program_inspect_json, walk_op_name, json_shapes as _json_shapes
 from autograd.rankn import ShapeN
 from autograd.session_op_admit import OWN_CONTRACT, OWN_NEGATED, OWN_SECOND, SessionArgs, SessionArrays, SessionSink
+from autograd.session_op_admit import OWN_PUSHES, OWN_WEIGHTS  # lane w1418: a product of the weighed output
 from autograd.session_parts import (
     SESSION_Q_PROGRAM_RUN, SESSION_Q_PROGRAM_INSPECT, SESSION_Q_PROGRAM_PROFILE, SESSION_Q_PROGRAM_RUN_IF,
     SESSION_Q_PROGRAM_RUN_DYNAMIC, SESSION_Q_PROGRAM_VJP_IF, SESSION_Q_PROGRAM_VJP_WHILE, SESSION_Q_PROGRAM_WHILE_LOOP,
@@ -327,12 +328,25 @@ def _program_slots_vjp[E: Exec & Movable & Deinitable, KIND: Int](
                 raise Error("ValueError: products with a program's Jacobian (J v) or with its second derivative (H v) "
                             + "on the library's own slots are asked of one program of one output, the condition and "
                             + "the otherwise being the program itself")
+            # lane w1418 (usermodel/replay.mojo, what is served of 'dot'): the output WEIGHED by another lent array, which
+            # the seed's record names (`SessionArrays.own_weights`): the products are those of the one number
+            # sum(u * output). No weights: a slot of no element, and each product is the program's own, as before
+            var weights = LentSlot(0, 0, 0)
+            if (product & OWN_WEIGHTS) != 0:
+                var named = arrays.own_weights(n_in, "seed 0")
+                weights = LentSlot(named[0], named[1], named[2])
             if (product & OWN_SECOND) != 0:
                 program_slots_second[E, KIND](sid, pid, inputs, seeds[0], values[0], gradients, repeat[0], repeat[1],
-                                              repeat[2])
+                                              repeat[2], weights)
                 return
-            program_slots_push[E, KIND](sid, pid, inputs, seeds[0], values[0], gradients, repeat[0], repeat[1],
-                                        repeat[2])
+            if (product & OWN_PUSHES) != 0:
+                program_slots_push[E, KIND](sid, pid, inputs, seeds[0], values[0], gradients, repeat[0], repeat[1],
+                                            repeat[2], weights)
+                return
+            # the weights alone: pulls of the one number, each with its cotangent's one word (the seed's slot), on one
+            # recorded replay: the contraction of `program_slots_vjp`, its backward seeded with the cotangent
+            program_slots_vjp[E, KIND](sid, pid, condition, other, inputs, seeds, values, gradients, repeat[0], repeat[1],
+                                       repeat[2], True, False, weights.address, weights.count)
             return
     program_slots_vjp[E, KIND](sid, pid, condition, other, inputs, seeds, values, gradients, repeat[0], repeat[1],
                                repeat[2], (form & OWN_CONTRACT) != 0, (form & OWN_NEGATED) != 0)

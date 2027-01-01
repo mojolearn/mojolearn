@@ -12,7 +12,9 @@ entries of row u are and what each says:
   ALS_RAISED   the entries are listed (C their numbers r, row u's from offsets[u] to offsets[u + 1], places their items): the confidence is
                1 + alpha |r| (Hu, Koren and Volinsky 2008), so extra = alpha |r|, aim = 1 + alpha r for r > 0 and 0 else, G = Y'Y.
                mojolearn.recsys, feedback 'implicit'.
-  ALS_RATED    listed too, r the target itself: extra = 1, aim = r, no G. mojolearn.recsys, feedback 'explicit'.
+  ALS_RATED    listed too, r the target itself: extra = 1, aim = r, no G. feedback 'explicit', of mojolearn.recsys and of the estimator.
+  ALS_WEIGHED  listed too, C the confidences themselves as ALS_STORED has them (alpha r): the estimator's sparse matrix. One that is 0 says
+               nothing, as in the dense form.
 
 W is a compile-time word: the dense form holds no test, load or argument of the listed ones inside its loops.
 
@@ -29,6 +31,7 @@ comptime I32Ptr = MutPointer[Int32, MutAnyOrigin]
 comptime ALS_STORED = 0
 comptime ALS_RAISED = 1
 comptime ALS_RATED = 2
+comptime ALS_WEIGHED = 3
 
 
 @always_inline
@@ -47,6 +50,8 @@ def als_extra[W: Int](v: Float32, alpha: Float32) -> Float32:
         return Float32(1)
     elif W == ALS_RAISED:
         return mul(alpha, v if v > Float32(0) else -v)
+    elif W == ALS_WEIGHED:
+        return Float32(0) if v == Float32(0) else sub(v if v > Float32(0) else -v, Float32(1))
     else:
         return sub(v if v > Float32(0) else -v, Float32(1))
 

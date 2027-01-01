@@ -1,0 +1,8 @@
+diff --git a/rl/agent.mojo b/rl/agent.mojo
+--- a/rl/agent.mojo
++++ b/rl/agent.mojo
+@@ -618,3 +618,3 @@
+         self.last_batch = count
+-        if self.a.numbers[RH_KL] > 0.0 and self._passed(count):
++        if self.a.numbers[RH_KL] > 1e300 and self._passed(count):  # SABOTAGE (w1422-divergence-unread)
+             return False

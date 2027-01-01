@@ -149,6 +149,7 @@ from autograd.op_declared import (
     OPC_MEAN, OPC_SUM_N, OPC_MEAN_N, OPC_COMPARE, OPC_FUNCTION, OPC_FUNCTION_OUTPUT,
 )
 from autograd.program import OpsProgram, PROGRAM_IN_FLOAT
+from autograd.program_pull import OPS_PROGRAM_PULL, pull_from_words  # lane w1418: the pull of a program, once a unit
 from autograd.program_calls import (
     GRAPH_FUNCTION_POINTS, call_stamps, signature_takes_seed, _flags_of, _text_at,
 )
@@ -777,6 +778,51 @@ def _batched_call(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int], fun
     return True
 
 
+def _pull_units(p: OpsProgram, k: Int) raises -> Bool:
+    """WHETHER THE PULL AT NODE k MAY BE WRITTEN ONCE A UNIT (lane w1418): every call of the library that the program
+    it holds makes, and that a pull inside that program holds, to any depth, may be (`_call_units`, with the words'
+    own test of a written tensor and a taken state), and every other operation of those programs declares that equal
+    operands give equal answers (OPD_REPEATABLE; a detach and a copy too). A list that is read as it grows: no program
+    holds itself (each is words inside its holder's), so it ends. Host words and the front's answers, once a pull node
+    of a transform."""
+    var pending = List[OpsProgram]()
+    var first = pull_from_words(_node_ints(p, k), _node_floats(p, k))
+    pending.append(first.program.copy())
+    while len(pending) > 0:  # driver-loop: over the held programs, the ones this loop adds included
+        var q = pending.pop()
+        for j in range(q.n_nodes()):  # driver-loop: over a held program's nodes
+            var code = q.code[j]
+            if code == OPC_FUNCTION:
+                var function = 0
+                var flags = 0
+                if (op_function_lifetime(q.ints, q.i_at[j], q.i_at[j + 1]) == OPL_UNDECLARED
+                        or not _call_units(q, j, function, flags)):
+                    return False
+            elif code == OPS_PROGRAM_PULL:
+                var inner = pull_from_words(_node_ints(q, j), _node_floats(q, j))
+                pending.append(inner.program.copy())
+            elif code != OPC_FUNCTION_OUTPUT and code != OPC_DETACH and code != OPC_COPY:
+                if (op_declares(code) & OPD_REPEATABLE) == 0:
+                    return False
+    return True
+
+
+def _node_ints(p: OpsProgram, k: Int) -> List[Int]:
+    """Node k's integer words, as a list of their own."""
+    var words = List[Int](capacity=p.i_at[k + 1] - p.i_at[k])
+    for i in range(p.i_at[k], p.i_at[k + 1]):  # small-loop(a node's integer words)
+        words.append(p.ints[i])
+    return words^
+
+
+def _node_floats(p: OpsProgram, k: Int) -> List[Float32]:
+    """Node k's float words, as a list of their own."""
+    var words = List[Float32](capacity=p.f_at[k + 1] - p.f_at[k])
+    for i in range(p.f_at[k], p.f_at[k + 1]):  # small-loop(a node's float words)
+        words.append(p.fs[i])
+    return words^
+
+
 def _each_unit(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int]) raises -> Int:
     """RULE_E for node k: the node once a unit on that unit's operands, the answers joined along a new first axis. The
     units' references are kept for the nodes that read this value a unit."""
@@ -1356,6 +1402,17 @@ def _mapped_node(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int], stam
             if fits:
                 rule = RULE_D
                 return program_copy_node(p, k, m.q, refs)
+        rule = RULE_E
+        return _each_unit(m, p, k, places)
+
+    # ---- the pull of a program (lane w1418; autograd/program_pull.mojo): RULE_E, once a unit. A unit's answer is the pull
+    # of the held program at that unit's operands and cotangent, which is what the node computes on a unit's slices; the
+    # units do not depend on each other where the held program's own calls and operations do not (`_pull_units`)
+    if code == OPS_PROGRAM_PULL:
+        if not _pull_units(p, k):
+            raise _refuse(p, k, "the program it differentiates holds a call whose units are not known to be independent "
+                          + "(its function draws, reads or writes the process's state or answers an object), or an "
+                          + "operation that declares nothing repeatable")
         rule = RULE_E
         return _each_unit(m, p, k, places)
 

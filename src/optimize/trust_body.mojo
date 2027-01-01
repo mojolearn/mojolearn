@@ -495,12 +495,16 @@ def _form_hessian_asked(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: F
 
 def _trust_save[WHOLE: Bool, KEPT: Bool](
     b: PF, n: Int, mark: Int, x: PF, g: PF, H: PF, B: PF, last: PF, word: PF, f: Float32, radius: Float32,
-    steepest: Float32, lower: Float32, before: Float32, nfev: Int, nhev: Int, it: Int, formed: Bool, fresh: Bool):
+    steepest: Float32, lower: Float32, before: Float32, nfev: Int, nhev: Int, it: Int, formed: Bool, fresh: Bool,
+    exact: Int):
     """ASKS: an iteration begins (or, behind the last one, the answer's Hessian): x, g, the Hessian where it is formed or
-    kept, and the loop's numbers, saved where an evaluation was made since the last time. word: a word of scratch."""
+    kept, and the loop's numbers, saved where an evaluation was made since the last time. word: a word of scratch.
+    `exact` (lane w1418): the Hessian evaluations counted while the replay answered them itself, packed behind the two
+    flags of the one saved word (4 times it: a whole number float32 holds while it is below 2^22, which it is capped at;
+    a count past that is njev's alone to be off by)."""
     if not ask_boundary(b, mark):
         return
-    word[unsafe_offset=0] = Float32((1 if formed else 0) + (2 if fresh else 0))
+    word[unsafe_offset=0] = Float32((1 if formed else 0) + (2 if fresh else 0) + 4 * min(exact, 4194303))
     ask_store(b, n, 0, x, n)
     ask_store(b, n, n, g, n)
     ask_store(b, n, 2 * n, word, 1)
@@ -558,6 +562,16 @@ def opt_trust_region[METHOD: Int, HOW: Int, ASKS: Bool = False](
     var gtol = pf[unsafe_offset=XF_GTOL]
     var radius = pf[unsafe_offset=XF_RADIUS]
     var f = Float32(0)
+    # lane w1418 (audit w1408's task T6: njev after a fall back in the middle of a solve). `exact_now`: this run's products
+    # of the exact Hessian are the replay's own second derivative (the tape's word, which the rounds clear BETWEEN two runs
+    # where the replay refuses one: read once a run, here, where it was read once a solve behind the loop). `exact_nhev`:
+    # the Hessian evaluations counted while they were: every one so far while the word stands, else the count saved with
+    # the last iteration that began before the rounds cleared it (`_trust_save` packs it beside the two flags). Behind the
+    # loop njev takes two gradients a product for the others alone, where it took them for every product of such a solve
+    var exact_now = False
+    var exact_nhev = 0
+    comptime if ASKS and HOW == HOW_EXACT:
+        exact_now = kind == OBJ_ASKED and ask_exact(A)
     comptime if ASKS:
         if not ask_resumes(b):
             f = _fg[True](kind, x, n, A, b, m, alpha, g, state)
@@ -585,7 +599,8 @@ def opt_trust_region[METHOD: Int, HOW: Int, ASKS: Bool = False](
             ask_load(b, n, 2 * n, w1, 1)
             var flags = Int(w1[unsafe_offset=0])
             formed = flags % 2 == 1
-            fresh = flags >= 2
+            fresh = (flags // 2) % 2 == 1
+            exact_nhev = flags // 4  # (lane w1418: the count `_trust_save` packed behind the two flags)
             comptime if WHOLE:
                 if formed:
                     ask_load(b, n, 4 * n + 1, H, n * n)
@@ -606,7 +621,7 @@ def opt_trust_region[METHOD: Int, HOW: Int, ASKS: Bool = False](
     while gnorm >= gtol:  # small-loop(over the iterations, at most maxiter: a setting)
         comptime if ASKS:
             _trust_save[WHOLE, HOW == HOW_KEPT](b, n, nfev + nhev, x, g, H, work, last, w1, f, radius, steepest, lower, before,
-                                                nfev, nhev, it, formed, fresh)
+                                                nfev, nhev, it, formed, fresh, nhev if exact_now else exact_nhev)
         if it >= maxiter:
             status = MM_MAXITER
             break
@@ -702,7 +717,7 @@ def opt_trust_region[METHOD: Int, HOW: Int, ASKS: Bool = False](
         if not formed:
             comptime if ASKS:
                 _trust_save[WHOLE, False](b, n, nfev + nhev, x, g, H, work, last, w1, f, radius, steepest, lower, before, nfev,
-                                          nhev, it, False, fresh)
+                                          nhev, it, False, fresh, nhev if exact_now else exact_nhev)
                 _form_hessian_asked(kind, x, n, A, b, m, alpha, state, work, w1, H, g, xt)
                 if _waits(b):
                     return
@@ -710,9 +725,11 @@ def opt_trust_region[METHOD: Int, HOW: Int, ASKS: Bool = False](
                 _form_hessian(kind, x, n, A, b, m, alpha, state, work, w1, H)
             nhev += 1
     comptime if ASKS and HOW == HOW_EXACT:  # a product is two gradients, a Hessian n products
-        # (lane w1401: none where the objective's products are asked of the replay itself, the tape's word at the end)
-        if not (kind == OBJ_ASKED and ask_exact(A)):
-            njev += 2 * nhev * (n if WHOLE else 1)
+        # (lane w1401: none where the objective's products are asked of the replay itself. Lane w1418: the ones made while
+        # they were are left out, and no other: a solve whose rounds fell back on differences in its middle counted every
+        # product as two gradients, the exact ones before the fall back too)
+        var differenced = 0 if exact_now else nhev - exact_nhev
+        njev += 2 * differenced * (n if WHOLE else 1)
     if status == MM_SUCCESS and (opt_is_nan(gnorm) or opt_is_nan(f) or _has_nan(x, n)):
         status = MM_NAN
     _finish(info, status, it, nfev, njev, f)

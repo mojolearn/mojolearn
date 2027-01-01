@@ -62,6 +62,7 @@ comptime TP_PART = 141      # a snippet's part: its times (0: by its share, floa
 comptime TP_RANK = 142
 comptime TP_RANK_GIVEN = 143
 comptime TP_CLASSES = 144   # a member's own call: y holds the numbers 0 .. this less 1 of its classes (0: labels of any kind)
+comptime TP_BY_SERIES = 145  # a scaler's per_timeseries: each series by its own numbers; 0: by those of all
 
 comptime TF_GAMMA = 0
 comptime TF_SIGMA = 1
