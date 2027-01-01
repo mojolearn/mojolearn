@@ -405,8 +405,11 @@ def result_hold_states(handle: Int, states: List[Int]) raises:
     """Lane wiring-core (parity-wiring's W6 defect): result `handle` OWNS the table states `states` from here on; they
     come back once from `result_release_states` at its release. The minting caller attaches them before it hands the
     handle out (no reader runs concurrently). Once per call that kept a result and made states (none: not called)."""
+    if len(states) == 0:
+        return
+    var kept = result_at(handle)  # (lane w1351: the store read once, not once a state)
     for k in range(len(states)):  # small-loop(the states one call made: none or one)
-        result_at(handle)[].states.append(states[k])
+        kept[].states.append(states[k])
 
 
 def result_release_states(handle: Int) -> List[Int]:
