@@ -37,6 +37,12 @@ WHERE THE CALLS COME FROM: tools/ops/gen_residency_tests.py `function_call` (the
 an operation at its default settings, on a handful of numbers), with what it found of the rule (`Call.leaves`: the real arrays of the
 arguments the rule's words list). So a function has a gradient check exactly where it can have a residency test of its backward.
 
+THE CLASSES (identity.gradient.<Class>: a check each of its methods of METHODS and of its fitted attributes that have a rule): the class
+made at its default case's construction and fitted INSIDE the saved program (a saved program holds its estimators: src/autograd/
+program_save.mojo), then the method called, or the attribute read, as nodes. The variables are the method's arrays that its rule gives a
+gradient in (its X); for a rule through the fit (a fitted attribute, a form of tools/ops/gen_catalog.py THROUGH_FIT) they are the fit's
+own real arrays, and every other array is `args`. A ladder's point is then a fit: MOST bounds it.
+
 WHERE NO TEST IS WRITTEN, `Untested` says why, and --why lists it (the residency generator's words, and):
   no rule   the rule gives no gradient in an array of the case (its words list none that the case gives as real numbers)
   whole     an array of the case holds whole numbers or complex pairs: a UserObjective's program takes real inputs
@@ -62,9 +68,10 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fork_map  # noqa: E402
+import gen_catalog  # noqa: E402  (a class's path, which forms are rules through a fit, the arrays a method's rule gives a gradient in)
 import gen_residency_tests as R  # noqa: E402  (the library read once, a function's call at its default case, a test's calls)
 from adapter_templates import views  # noqa: E402
-from residency_calls import Untested  # noqa: E402
+from residency_calls import Untested, leaves_in  # noqa: E402
 
 LANES = "src/core/schema/verify_lanes.d"
 PREFIX = "gradient_gen_"
@@ -99,9 +106,85 @@ def checked(lib, path):
     return call, variables, others
 
 
-def flat(call, places):
-    """The elements of the tensors `places` of `call`, one after another."""
-    return [float(x) for k in places for x in call.tensors[k].data]
+def flat(tensors, places):
+    """The elements of the tensors `places` of `tensors`, one after another."""
+    return [float(x) for k in places for x in tensors[k].data]
+
+
+class Member:
+    """One check of a class: its Fitted `x` (the construction and the fit at the default case), and what is differentiated: the method's
+    Call `answer`, or (None) the fitted attribute `attribute`. `of_fit`: the rule is through the fit, so the variables are the fit's own
+    real arrays; else they are `variables`, places among the method's tensors."""
+
+    def __init__(self, path, x, answer, attribute, of_fit, variables):
+        self.path, self.x, self.answer, self.attribute, self.of_fit, self.variables = path, x, answer, attribute, of_fit, list(variables)
+
+    def tensors(self):
+        """(every tensor of the check: the fit's, then the method's; the places of the variables among them; of the others)."""
+        fit, own = self.x.fit.tensors, self.answer.tensors if self.answer is not None else []
+        variables = list(range(len(fit))) if self.of_fit else [len(fit) + k for k in self.variables]
+        return fit + own, variables, [k for k in range(len(fit) + len(own)) if k not in variables]
+
+    def said(self):
+        if self.of_fit:
+            return "what %s was fitted on, of %s" % (self.x.name, self.path)
+        names = [k for k, v in self.answer.arguments.items() if set(R.places(v)) & set(self.variables)]
+        return "%s of %s" % (" and ".join(names), self.path)
+
+
+#: the methods of a class whose rules are checked, each where the default cases hold a fit and that method
+METHODS = ("predict", "transform", "score", "decision_function", "predict_proba", "predict_log_proba", "score_samples",
+           "inverse_transform")
+
+
+def real(tensors):
+    return all(t.dtype == "F32" and not t.pairs and not any(isinstance(x, str) for x in t.data) for t in tensors)
+
+
+def class_checks(lib, e, listed):
+    """([the Members of class `e` (its plan) that have a check], [(a path, what, why)] of its ruled methods and attributes without one)."""
+    name, found, left = e["name"], [], []
+    methods = {m["name"]: m for m in e["methods"]}
+    ruled = sorted(p[len(name) + 1:] for p in lib.ruled if p.startswith(name + ".") and p.count(".") == 1)
+    for word in ruled:
+        path = "%s.%s" % (name, word)
+        try:
+            if path in listed:
+                raise Untested("listed", listed[path])
+            if word in methods and word not in METHODS:
+                raise Untested("form", "a method this tool writes no check of (METHODS)")
+            of_fit = lib.forms.get(path) in gen_catalog.THROUGH_FIT
+            x = R.fitted(lib, e, (word,) if word in methods else ())
+            if word in methods and (x.answer is None or x.answer.path != path):
+                raise Untested("no case", "the case file has no plain case of its fit and this method")
+            answer = x.answer if word in methods else None
+            variables = [] if of_fit or answer is None else leaves_in(answer, set(gen_catalog.gradient_inputs(methods[word])))
+            member = Member(path, x, answer, None if word in methods else word, of_fit or answer is None, variables)
+            tensors, moved, _ = member.tensors()
+            if not moved:
+                raise Untested("no rule", "its rule gives no gradient in an array that its case gives as real numbers")
+            if not real(tensors):
+                raise Untested("whole", "an array of its case holds whole numbers, complex pairs or a number that is none")
+            if sum(math.prod(tensors[k].shape) for k in moved) > MOST:
+                raise Untested("size", "its case has more than %d variables" % MOST)
+            found.append(member)
+        except Untested as why:
+            left.append((path, why.what, why.why))
+    return found, left
+
+
+def member_calls(t, m, slug):
+    """The calls of one class's check into the test `t`: the class made, fitted, and its method called (or its attribute read)."""
+    tensors, variables, others = m.tensors()
+    given = [t.tensor(x) for x in tensors]
+    fit = len(m.x.fit.tensors)
+    made_ = t.node(m.x.name, {"@new": m.x.settings}, [], answered=True)
+    state = t.node(m.x.fit.path, R.with_state(m.x.fit.arguments), [made_] + given[:fit], answered=True)
+    if m.answer is not None:
+        y = t.node(m.answer.path, R.with_state(m.answer.arguments), [state] + given[fit:], answered=True)
+    else:
+        y = t.node(m.path, {"@state": {"@input": 0}}, [state], answered=True)
+    return checked_value(t, y, given, tensors, variables, others, slug)
 
 
 def check_calls(t, made, slug):
@@ -109,6 +192,12 @@ def check_calls(t, made, slug):
     call, variables, others = made
     given = [t.tensor(x) for x in call.tensors]
     y = t.node(call.path, call.arguments, given, answered=True)
+    return checked_value(t, y, given, call.tensors, variables, others, slug)
+
+
+def checked_value(t, y, given, tensors, variables, others, slug):
+    """From the answer `y` of the node under check: the one number, the saved program over the tensors `given` (the variables first),
+    the UserObjective, and the check's own call with how many variables it has (the call is returned, not appended)."""
     plain = t.operation("sum", {"key": "input", "ref": y})
     squares = t.operation("mul", {"key": "input", "ref": y}, {"key": "other", "ref": y})
     weighed = t.operation("sum", {"key": "input", "ref": squares})
@@ -120,7 +209,7 @@ def check_calls(t, made, slug):
                     + [{"key": "outputs", "ref": one}], "as": program})
     t.calls.append({"on": program, "method": "save", "values": [{"key": "path", "kind": "str", "text": saved}]})
     t.calls.append({"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": saved}], "as": objective})
-    x, args = flat(call, variables), flat(call, others)
+    x, args = flat(tensors, variables), flat(tensors, others)
     arrays = [{"key": "x", "dtype": "F64", "shape": [len(x)], "data": x}]
     if args:
         arrays.append({"key": "args", "dtype": "F64", "shape": [len(args)], "data": args})
@@ -141,6 +230,8 @@ SOURCE = ("By definition of differentiate.check_gradient: agrees is 1 where |aut
 
 
 def said(made):
+    if isinstance(made, Member):
+        return made.said()
     call, variables, _ = made
     names = [k for k, v in call.arguments.items() if set(R.places(v)) & set(variables)]
     return "%s of %s" % (" and ".join(names), call.path)
@@ -150,7 +241,8 @@ def gradient_lane(name, held):
     """The test of the functions `held` [(a Call, its variables, its others)]: a check each, the first one the test's own expectation."""
     t, checks = R.Text(slug=R.slug_of(name)), []
     for k, made in enumerate(held):
-        check, count = check_calls(t, made, "%s-%d" % (R.slug_of(name), k))
+        write = member_calls if isinstance(made, Member) else check_calls
+        check, count = write(t, made, "%s-%d" % (R.slug_of(name), k))
         if k == 0:
             first, check = count, dict(check, tamper=True)
         else:
@@ -158,7 +250,7 @@ def gradient_lane(name, held):
         t.calls.append(check)
         checks.append(check)
     return {"lane": NAME + name, "profile": "identity",
-            "note": NOTE % (", ".join(m[0].path for m in held), "; ".join(said(m) for m in held)),
+            "note": NOTE % (", ".join(m.path if isinstance(m, Member) else m[0].path for m in held), "; ".join(said(m) for m in held)),
             "expect": agrees(first), "expect_source": SOURCE, "estimator": "Session", "construct": {"record": False}, "fit": False,
             "calls": t.calls}
 
@@ -194,12 +286,27 @@ def made(lib, listed):
         else:
             found[path] = x
             by_domain.setdefault(views.domain(path), []).append(x[0])
-    idle = sorted(p for p in listed if p not in paths)
+    # the classes: a test a class, a check each of its methods and fitted attributes that have a rule
+    classes = sorted((e for e in lib.classes.values() if not e.get("constructs")
+                      and R.public(lib, gen_catalog.Source.class_path(e, e.get("py_def") or e["name"]))), key=lambda e: e["name"].encode())
+    of_classes, known = {}, set(paths)
+    for e, (members, lost) in zip(classes, fork_map.fork_map(lambda e: class_checks(lib, e, listed), classes)):
+        left += lost
+        known.update(m.path for m in members)
+        known.update(row[0] for row in lost)
+        if members:
+            path = gen_catalog.Source.class_path(e, e.get("py_def") or e["name"])
+            of_classes.setdefault(views.domain(path), []).append((path, members))
+    idle = sorted(p for p in listed if p not in known)
     if idle:
-        raise SystemExit("gen_gradient_checks: %s: no function with a rule has these names: %s" % (LISTED, ", ".join(idle)))
+        raise SystemExit("gen_gradient_checks: %s: no function, method or attribute with a rule has these names: %s" % (
+            LISTED, ", ".join(idle)))
     out = {}
-    for domain in sorted(by_domain):
-        out[domain] = [gradient_lane(name, [found[c.path] for c in calls]) for name, calls in R.groups(by_domain[domain])]
+    for domain in sorted(set(by_domain) | set(of_classes)):
+        lanes = [gradient_lane(name, [found[c.path] for c in calls]) for name, calls in R.groups(by_domain.get(domain, []))]
+        lanes += [gradient_lane(path, members) for path, members in of_classes.get(domain, [])]
+        out[domain] = lanes
+    left.sort(key=lambda row: row[0].encode())
     return out, left
 
 

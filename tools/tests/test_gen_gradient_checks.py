@@ -73,6 +73,31 @@ def test_a_call_without_other_arrays_has_no_args_and_a_group_states_each_check_o
     assert len(names) == len(set(names))
 
 
+def test_a_class_is_made_and_fitted_inside_the_program_and_a_rule_through_the_fit_moves_what_it_was_fitted_on():
+    fit = planted("Ridge.fit", {"X": Tensor("F32", [2, 1], [1.0, 2.0]), "y": Tensor("F32", [2], [1.0, 3.0])}, [])
+    answer = planted("Ridge.predict", {"X": Tensor("F32", [1, 1], [0.5])}, [0])
+    x = R.Fitted("Ridge", {"alpha": 1.0}, fit, answer)
+    method = G.Member("Ridge.predict", x, answer, None, False, [0])
+    attribute = G.Member("Ridge.coef_", x, None, "coef_", True, [])
+    lane = G.gradient_lane("linear_model.Ridge", [method, attribute])
+    assert lane["lane"] == "identity.gradient.linear_model.Ridge"
+    nodes = [c for c in lane["calls"] if c.get("method") == "function"]
+    assert [n["values"][0]["text"] for n in nodes] == ["Ridge", "Ridge.fit", "Ridge.predict", "Ridge", "Ridge.fit", "Ridge.coef_"]
+    assert json.loads(nodes[0]["values"][1]["text"]) == {"@new": {"alpha": 1.0}}
+    assert json.loads(nodes[1]["values"][1]["text"]) == {"@state": {"@input": 0}, "X": {"@input": 1}, "y": {"@input": 2}}
+    assert json.loads(nodes[2]["values"][1]["text"]) == {"@state": {"@input": 0}, "X": {"@input": 1}}
+    assert json.loads(nodes[5]["values"][1]["text"]) == {"@state": {"@input": 0}}
+    checks = [c for c in lane["calls"] if c.get("function") == G.CHECK]
+    first = {a["key"]: a for a in checks[0]["arrays"]}
+    # the method's X is the variable; what the class was fitted on is args
+    assert first["x"]["data"] == [0.5] and first["args"]["data"] == [1.0, 2.0, 1.0, 3.0]
+    second = {a["key"]: a for a in checks[1]["arrays"]}
+    # a fitted attribute moves with the fit's own arrays, all of them
+    assert second["x"]["data"] == [1.0, 2.0, 1.0, 3.0] and "args" not in second
+    assert lane["expect"][0]["values"] == [1] and checks[1]["expect"][0]["values"] == [1, 1, 1, 1]
+    assert "what Ridge was fitted on" in lane["note"] and "X of Ridge.predict" in lane["note"]
+
+
 def library(call):
     """A library whose one function answers `call` (gen_residency_tests.function_call is planted)."""
     return SimpleNamespace(functions={call.path: {}}, ruled={call.path}, excluded=set())
