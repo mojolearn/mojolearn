@@ -3264,6 +3264,127 @@ fftpack.*dct*	->result	rule	along_each	x_fft/real_fn_entry.mojo	shape[axes[i]] =
 fftpack.*dst*	->result	rule	along_each	x_fft/real_fn_entry.mojo	shape[axes[i]] = n
 fftpack.convolve.*	->y	shape_of	x	x_fft/fftpack_entry.mojo	program.out_addr = fields.alloc(0, shape)
 fftpack.*	->result	shape_of	x	x_fft/fftpack_entry.mojo	program.out_addr = fields.alloc(0, shape)
+# ---- the array statistics of the package itself (src/x_prep/order_stats_entry.mojo, src/autograd/array_cum_entry.mojo)
+quantile	->result	undecided	an axis of q where q is a list, and behind it a's shape without the axis, or with a 1 there under keepdims	x_prep/order_stats_entry.mojo	out_shape.append(red_shape[i])
+percentile	->result	undecided	an axis of q where q is a list, and behind it a's shape without the axis, or with a 1 there under keepdims	x_prep/order_stats_entry.mojo	out_shape.append(red_shape[i])
+nanquantile	->result	undecided	an axis of q where q is a list, and behind it a's shape without the axis, or with a 1 there under keepdims	x_prep/order_stats_entry.mojo	out_shape.append(red_shape[i])
+nanpercentile	->result	undecided	an axis of q where q is a list, and behind it a's shape without the axis, or with a 1 there under keepdims	x_prep/order_stats_entry.mojo	out_shape.append(red_shape[i])
+quantile	q	shape	[] or [k]	x_prep/order_stats_entry.mojo	q must be a scalar or 1d
+percentile	q	shape	[] or [k]	x_prep/order_stats_entry.mojo	q must be a scalar or 1d
+nanquantile	q	shape	[] or [k]	x_prep/order_stats_entry.mojo	q must be a scalar or 1d
+nanpercentile	q	shape	[] or [k]	x_prep/order_stats_entry.mojo	q must be a scalar or 1d
+median	->result	rule	reduce	x_prep/order_stats_entry.mojo	red_shape.append(dims[k])
+nanmedian	->result	rule	reduce	x_prep/order_stats_entry.mojo	red_shape.append(dims[k])
+median	out	undecided	the result's shape	x_prep/order_stats_entry.mojo	: out does not have the shape of the result
+nanmedian	out	undecided	the result's shape	x_prep/order_stats_entry.mojo	: out does not have the shape of the result
+quantile	out	undecided	the result's shape	x_prep/order_stats_entry.mojo	: out does not have the shape of the result
+percentile	out	undecided	the result's shape	x_prep/order_stats_entry.mojo	: out does not have the shape of the result
+nanquantile	out	undecided	the result's shape	x_prep/order_stats_entry.mojo	: out does not have the shape of the result
+nanpercentile	out	undecided	the result's shape	x_prep/order_stats_entry.mojo	: out does not have the shape of the result
+quantile	weights	undecided	a's shape, or the lengths of the axes that axis names	x_prep/order_stats_entry.mojo	Shape of weights must be consistent with shape of a along specified axis.
+percentile	weights	undecided	a's shape, or the lengths of the axes that axis names	x_prep/order_stats_entry.mojo	Shape of weights must be consistent with shape of a along specified axis.
+nanquantile	weights	undecided	a's shape, or the lengths of the axes that axis names	x_prep/order_stats_entry.mojo	Shape of weights must be consistent with shape of a along specified axis.
+nanpercentile	weights	undecided	a's shape, or the lengths of the axes that axis names	x_prep/order_stats_entry.mojo	Shape of weights must be consistent with shape of a along specified axis.
+cumsum	->result	undecided	a's shape; with axis=None one axis of all its numbers	autograd/array_cum_entry.mojo	y = kept.alloc(fields, 0, shape)
+cumprod	->result	undecided	a's shape; with axis=None one axis of all its numbers	autograd/array_cum_entry.mojo	y = kept.alloc(fields, 0, shape)
+cumsum	out	undecided	the result's shape	autograd/array_cum_entry.mojo	: out must have the shape of the result
+cumprod	out	undecided	the result's shape	autograd/array_cum_entry.mojo	: out must have the shape of the result
+# ---- utils (src/x_prep/utils_fn_entry.mojo)
+utils.extmath.row_norms	->norms	shape	[rows]	x_prep/utils_fn_entry.mojo	var word = _answered(p, fields^, [x.n], at)
+utils.extmath.make_nonnegative	->X	shape_of	X	x_prep/utils_fn_entry.mojo	return _answered(p, _named([name], [FN_F32]), dims, at)
+utils.extmath.svd_flip	->u_adjusted	shape_of	u	x_prep/utils_fn_entry.mojo	var u_at = p.answer(fields, 0, [m, k], to_u) if has_u else 0
+utils.extmath.svd_flip	->v_adjusted	shape_of	v	x_prep/utils_fn_entry.mojo	var v_at = p.answer(fields, 1, [k, n], to_v) if has_v else 0
+utils.extmath.weighted_mode	->vals	undecided	a's shape with the axis 1 long; one axis of 1 where axis is None	x_prep/utils_fn_entry.mojo	kept[axis] = 1
+utils.extmath.weighted_mode	->score	undecided	a's shape with the axis 1 long; one axis of 1 where axis is None	x_prep/utils_fn_entry.mojo	kept[axis] = 1
+utils.extmath.cartesian	arrays	undecided	a list of arrays of one axis each	x_prep/utils_fn_entry.mojo	 must be 1-D, got shape
+utils.extmath.cartesian	->product	shape	[choices,arrays]	x_prep/utils_fn_entry.mojo	var product = p.answer(fields, 0, [rows, k], to)
+utils.extmath.safe_sparse_dot	a	shape	[k] or [m,k]	x_prep/utils_fn_entry.mojo	safe_sparse_dot: a and b must have 1 or 2 dimensions, got
+utils.extmath.safe_sparse_dot	b	shape	[k] or [k,n]	x_prep/utils_fn_entry.mojo	safe_sparse_dot: a and b must have 1 or 2 dimensions, got
+utils.extmath.safe_sparse_dot	->dot_product	rule	matmul	x_prep/utils_fn_entry.mojo	# (a 1-D a is a row, a 1-D b a column; the axis is left out of the answer)
+utils.extmath.softmax	->s	shape_of	X	core/lse_fn_entry.mojo	var shape_x = xa.dims.copy()  # the caller's shape (softmax returns it)
+utils.extmath.fast_logdet	->logdet	rule	each_matrix	x_decomp/fn_entry.mojo	fields.append(_shaped(String("logdet"), MEMBER_F32, batch, logs^))
+utils.extmath.randomized_range_finder	->Q	shape	[rows,wide]	x_decomp/fn_entry.mojo	fields.append(ResultArray(String("Q"), MEMBER_F32, 2, rows, wide, basis^))
+utils.sparsefuncs.mean_variance_axis	->means	rule	reduce	x_prep/utils_fn_entry.mojo	var mean_at = p.answer(fields, 0, [g.lines], mean)
+utils.sparsefuncs.mean_variance_axis	->variances	rule	reduce	x_prep/utils_fn_entry.mojo	var variance_at = p.answer(fields, 1, [g.lines], variance)
+utils.sparsefuncs.mean_variance_axis	->sum_weights	rule	reduce	x_prep/utils_fn_entry.mojo	var weight_at = p.answer(fields, 2, [g.lines], weight) if weighs else 0
+utils.sparsefuncs.incr_mean_variance_axis	->means	rule	reduce	x_prep/utils_fn_entry.mojo	var mean_at = p.answer(fields, 0, [g.lines], mean)
+utils.sparsefuncs.incr_mean_variance_axis	->variances	rule	reduce	x_prep/utils_fn_entry.mojo	var variance_at = p.answer(fields, 1, [g.lines], variance)
+utils.sparsefuncs.incr_mean_variance_axis	->n	rule	reduce	x_prep/utils_fn_entry.mojo	var weight_at = p.answer(fields, 2, [g.lines], weight) if weighs else 0
+utils.sparsefuncs.min_max_axis	->mins	rule	reduce	x_prep/utils_fn_entry.mojo	var least = p.answer(fields, 0, [g.lines], ends[0])
+utils.sparsefuncs.min_max_axis	->maxs	rule	reduce	x_prep/utils_fn_entry.mojo	var most = p.answer(fields, 1, [g.lines], ends[1])
+utils.sparsefuncs.count_nonzero	->nnz	rule	reduce	x_prep/utils_fn_entry.mojo	var to = fn_lent[DType.int64](fields.alloc(0, shape), g.lines)
+utils.sparsefuncs.inplace_*	->X	shape_of	X	x_prep/utils_fn_entry.mojo	fields.alloc_ints(3, [2], [rows, cols])
+utils.sparsefuncs.csc_median_axis_0	->result	shape	[columns]	x_prep/utils_fn_entry.mojo	var word = _answered(p, fields^, [x.d], to)
+utils.gen_*	->slices	shape	[slices,2]	x_prep/utils_fn_entry.mojo	fields.alloc_ints(0, [len(pairs) // 2, 2], pairs)
+utils.compute_class_weight	->weight	shape	[labels]	x_prep/utils_fn_entry.mojo	var to = fn_lent[DType.float64](fields.alloc(0, [q[unsafe_offset=_Q_N2]]), q[unsafe_offset=_Q_N2])
+utils.compute_sample_weight	->sample_weight	shape	[samples]	x_prep/utils_fn_entry.mojo	var word = _answered(p, fields^, [n], weight)
+utils.safe_sqr	->X	shape_of	X	x_prep/utils_fn_entry.mojo	return _answered(p, _named([name], [FN_F32]), dims, at)
+# ---- sparse.csgraph (src/x_neighbors/graph_fn_entry.mojo): a graph of n nodes is n by n
+sparse.csgraph.floyd_warshall	->dist_matrix	shape_of	csgraph	x_neighbors/graph_fn_entry.mojo	shape = [paths.rows, n]
+sparse.csgraph.floyd_warshall	->predecessors	shape_of	csgraph	x_neighbors/graph_fn_entry.mojo	shape = [paths.rows, n]
+sparse.csgraph.construct_dist_matrix	->dist_matrix	shape_of	graph	x_neighbors/graph_fn_entry.mojo	_put(a, stay.field(0, String("dist_matrix"), [n, n]))
+sparse.csgraph.*	->dist_matrix	undecided	a row and a column for each node; with indices a row for each of them, and one axis for one index or under min_only=True	x_neighbors/graph_fn_entry.mojo	shape = [paths.rows, n]
+sparse.csgraph.yen	->predecessors	shape	[found,nodes]	x_neighbors/graph_fn_entry.mojo	_put(a, stay.field(1, String("predecessors"), [count, n]))
+sparse.csgraph.yen	->dist_array	shape	[found]	x_neighbors/graph_fn_entry.mojo	_put(a, stay.field(0, String("dist_array"), [count]))
+sparse.csgraph.yen	K	minimum	1	x_neighbors/graph_fn_entry.mojo	yen: K must be at least 1, got
+sparse.csgraph.dijkstra	limit	minimum	0	x_neighbors/graph_fn_entry.mojo	limit must be >= 0
+sparse.csgraph.shortest_path	->predecessors	undecided	dist_matrix's shape	x_neighbors/graph_fn_entry.mojo	_put(a, paths.stay.field(1, String("predecessors"), shape))
+sparse.csgraph.dijkstra	->predecessors	undecided	dist_matrix's shape	x_neighbors/graph_fn_entry.mojo	_put(a, paths.stay.field(1, String("predecessors"), shape))
+sparse.csgraph.bellman_ford	->predecessors	undecided	dist_matrix's shape	x_neighbors/graph_fn_entry.mojo	_put(a, paths.stay.field(1, String("predecessors"), shape))
+sparse.csgraph.johnson	->predecessors	undecided	dist_matrix's shape	x_neighbors/graph_fn_entry.mojo	_put(a, paths.stay.field(1, String("predecessors"), shape))
+sparse.csgraph.csgraph_to_dense	->graph	shape_of	csgraph	x_neighbors/graph_fn_entry.mojo	_put(a, stay.field(0, String("data") if masked else String("graph"), [n, n]))
+sparse.csgraph.csgraph_to_masked	->data	shape_of	csgraph	x_neighbors/graph_fn_entry.mojo	_put(a, stay.field(0, String("data") if masked else String("graph"), [n, n]))
+sparse.csgraph.csgraph_to_masked	->mask	shape_of	csgraph	x_neighbors/graph_fn_entry.mojo	_put(a, stay.field(1, String("mask"), [n, n]))
+sparse.csgraph.csgraph_masked_from_dense	->data	shape_of	graph	x_neighbors/graph_fn_entry.mojo	_put(a, stay.field(0, String("data"), [n, n]))
+sparse.csgraph.csgraph_masked_from_dense	->mask	shape_of	graph	x_neighbors/graph_fn_entry.mojo	_put(a, stay.field(1, String("mask"), [n, n]))
+sparse.csgraph.maximum_bipartite_matching	->perm	undecided	a number for each row of graph, or under perm_type='column' for each column	x_neighbors/graph_fn_entry.mojo	_put(a, stay.field(0, String("perm"), [q[unsafe_offset=1] if by_row else q[unsafe_offset=2]]))
+# ---- tensor (src/tensordec/tensordec_fn_entry.mojo): a tensor of 1 to 8 modes, r components
+tensor.unfold	tensor	shape	[n,...]	tensordec/tensordec_fn_entry.mojo	 axes or more, and an element
+tensor.unfold	->unfolded	shape	[places,rest]	tensordec/tensordec_fn_entry.mojo	_field(a, kit, String("unfolded"), [kit.r(made), kit.c(made)], made)
+tensor.fold	->tensor	rule	full	tensordec/tensordec_fn_entry.mojo	_field(a, kit, String("tensor"), dims, tn_folded(kit, t, dims, mode))
+tensor.fold	unfolded_tensor	undecided	any shape of as many numbers as shape has	tensordec/tensordec_fn_entry.mojo	 does not fill shape
+tensor.mode_dot	matrix_or_vector	undecided	two axes, the last as long as the mode (the first under transpose=True), or one axis as long as it	tensordec/tensordec_fn_entry.mojo	 does not fit mode
+tensor.mode_dot	->tensor	undecided	tensor's shape, the mode as long as the matrix has rows, or without the mode after a vector	tensordec/tensordec_fn_entry.mojo	_field(a, kit, String("tensor"), _dropped(dims, gone), t)
+tensor.multi_mode_dot	matrix_or_vec_list	undecided	a list: for each of modes a matrix, or a vector, as mode_dot takes it	tensordec/tensordec_fn_entry.mojo	 matrices for
+tensor.multi_mode_dot	->tensor	undecided	tensor's shape, each mode as long as its matrix has rows, and without those that met a vector	tensordec/tensordec_fn_entry.mojo	_field(a, kit, String("tensor"), _dropped(dims, gone), t)
+tensor.kronecker	matrices	undecided	a list of matrices of any shapes	tensordec/tensordec_fn_entry.mojo	: it must be a matrix
+tensor.kronecker	->product	shape	[rows,columns]	tensordec/tensordec_fn_entry.mojo	_field(a, kit, String("product"), [rows, cols], t)
+tensor.khatri_rao	matrices	undecided	a list of matrices of one count of columns, r	tensordec/tensordec_fn_entry.mojo	"the matrices have
+tensor.khatri_rao	mask	shape	[*rows]	tensordec/tensordec_fn_entry.mojo	: one number for each of the
+tensor.khatri_rao	->product	shape	[rows,r]	tensordec/tensordec_fn_entry.mojo	_field(a, kit, String("product"), [kit.r(t), rank], t)
+tensor.*	weights	undecided	one number for each component: as many as the matrices have columns	tensordec/tensordec_fn_entry.mojo	: one number for each of the
+tensor.inner	tensor2	undecided	tensor1's shape; with n_modes its first modes are the last ones of tensor1	tensordec/tensordec_fn_entry.mojo	: give n_modes to contract some modes alone
+tensor.inner	->inner	undecided	one number; with n_modes the modes of the two that did not meet	tensordec/tensordec_fn_entry.mojo	_field(a, kit, String("inner"), shape, kit.mm(one, two))
+tensor.outer	tensors	undecided	a list of tensors of any shapes, of 8 modes together at most	tensordec/tensordec_fn_entry.mojo	the product has more than 8 axes
+tensor.outer	->tensor	undecided	the shapes of the tensors, one behind the other	tensordec/tensordec_fn_entry.mojo	shape.extend(Span(parts[k].dims))
+tensor.unfolding_dot_khatri_rao	factors	undecided	a list: for each mode of tensor a matrix of its places by r	tensordec/tensordec_fn_entry.mojo	 factors for a tensor of
+tensor.unfolding_dot_khatri_rao	->mttkrp	shape	[places,r]	tensordec/tensordec_fn_entry.mojo	_field(a, kit, String("mttkrp"), [x.dims[mode], rank], made)
+tensor.cp_to_tensor	factors	undecided	a list: for each mode a matrix of its places by r	tensordec/tensordec_fn_entry.mojo	var rank = _same_rank(parts, who)
+tensor.cp_to_tensor	mask	undecided	the tensor's shape: the rows of each factor	tensordec/tensordec_fn_entry.mojo	if not tn_same(mask.dims, shape):
+tensor.cp_to_tensor	->tensor	undecided	an axis for each factor, as long as it has rows	tensordec/tensordec_fn_entry.mojo	shape.append(parts[k].dims[0])
+tensor.tucker_to_tensor	factors	undecided	a list: for each mode of core a matrix with as many columns as the mode is long (rows under transpose_factors=True)	tensordec/tensordec_fn_entry.mojo	 factors for a core of
+tensor.tucker_to_tensor	->tensor	undecided	an axis for each factor, as long as it has rows; the core's own for skip_factor	tensordec/tensordec_fn_entry.mojo	_field(a, kit, String("tensor"), _dropped(dims, gone), t)
+tensor.*	tensor	shape	[n,...]	tensordec/tensordec_fn_entry.mojo	 axes or more, and an element
+tensor.*	init_factors	undecided	a list: for each mode a matrix of its places by rank	tensordec/tensordec_fn_entry.mojo	raise tn_refused(who, "init_factors[" + String(k) + "] has shape
+tensor.*_to_tensor	factors	undecided	a list of cores, each beginning with the rank the one before ends with: (rank, places, next rank), of a matrix (rank, rows, columns, next rank)	tensordec/tensordec_fn_entry.mojo	 and the next one begins with
+tensor.tt_matrix_to_tensor	->tensor	undecided	the rows of each core, and behind them the columns of each core	tensordec/tensordec_fn_entry.mojo	tops.extend(Span(sides))
+tensor.*_to_tensor	->tensor	undecided	an axis for each core, as long as its middle one	tensordec/tensordec_fn_entry.mojo	tops.append(f.dims[1])
+tensor.*parafac*	mask	undecided	tensor's shape	tensordec/tensordec_fn_entry.mojo	 and the tensor
+tensor.*tucker	mask	undecided	tensor's shape	tensordec/tensordec_fn_entry.mojo	 and the tensor
+tensor.symmetric_parafac_power_iteration	->weights	shape	[r]	tensordec/tensordec_fn_entry.mojo	_kept_field(a, kit, String("weights"), [rank], made.weights)
+tensor.symmetric_parafac_power_iteration	->factor	shape	[places,r]	tensordec/tensordec_fn_entry.mojo	_kept_field(a, kit, String("factor"), [x.dims[0], rank], made.factors[0])
+tensor.parafac2	tensor_slices	undecided	a list of matrices of one count of columns	tensordec/tensordec_fn_entry.mojo	raise tn_refused(who, "tensor_slices[" + String(i) + "] has shape " + shape_text(s.dims)
+tensor.parafac2	->projections	undecided	a list: for each slice a matrix of its rows by r	tensordec/tensordec_fn_entry.mojo	_kept_field(a, kit, String("projections_") + String(i), [x[i].dims[0], ask.rank], made.projections[i])
+tensor.*parafac*	->weights	shape	[r]	tensordec/tensordec_fn_entry.mojo	_kept_field(a, kit, String("weights"), [ask.rank], made.weights)
+tensor.*parafac*	->factors	undecided	a list: for each mode a matrix of its places by rank	tensordec/tensordec_fn_entry.mojo	_kept_field(a, kit, String("factors_") + String(k), [x.dims[k], ask.rank], made.factors[k])
+tensor.*	->errors	shape	[passes]	tensordec/tensordec_fn_entry.mojo	def _errors_field(a: MxIntPtr, mut kit: LinKit, q: MxIntPtr, errors: List[Float32]) raises:
+tensor.hosvd	->core	undecided	the ranks, a number for each mode	tensordec/tensordec_fn_entry.mojo	_kept_field(a, kit, String("core"), made.dims, made.core)
+tensor.*tucker	->core	undecided	tensor's shape, each decomposed mode as long as its rank	tensordec/tensordec_fn_entry.mojo	_kept_field(a, kit, String("core"), made.dims, made.core)
+tensor.hosvd	->factors	undecided	a list: for each mode a matrix of its places by its rank	tensordec/tensordec_fn_entry.mojo	_kept_field(a, kit, String("factors_") + String(k), [x.dims[modes[k]], ranks[k]], made.factors[k])
+tensor.*tucker	->factors	undecided	a list: for each decomposed mode a matrix of its places by its rank	tensordec/tensordec_fn_entry.mojo	_kept_field(a, kit, String("factors_") + String(k), [x.dims[modes[k]], ranks[k]], made.factors[k])
+tensor.tensor_*	->factors	undecided	a list of cores (rank, places, next rank), of a matrix (rank, rows, columns, next rank)	tensordec/tensordec_fn_entry.mojo	shape.append(made.ranks[k + 1])
+tensor.robust_pca	->low_rank	shape_of	X	tensordec/tensordec_fn_entry.mojo	_kept_field(a, kit, String("low_rank"), x.dims, made.low)
+tensor.robust_pca	->sparse	shape_of	X	tensordec/tensordec_fn_entry.mojo	_kept_field(a, kit, String("sparse"), x.dims, made.sparse)
 # ---- mcrisk: an option's numbers are one number or arrays of one shape, which do not broadcast
 mcrisk.black_scholes*	->price	rule	one_or_alike	mcrisk/mcrisk_run.mojo	, which does not match
 mcrisk.delta	->delta	rule	one_or_alike	mcrisk/mcrisk_run.mojo	, which does not match
