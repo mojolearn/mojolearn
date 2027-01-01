@@ -394,7 +394,9 @@ def solver_node_of(words: List[Int], first: Int, stop: Int, flows: Bool) -> Solv
         # same way: adjoint='continuous', or a method that has no discrete adjoint)
         var method = _member_at(text, "method")
         if (_says(text, _member_at(text, "adjoint"), "continuous") or _says(text, method, "BDF")
-                or _says(text, method, "LSODA")):
+                or _says(text, method, "LSODA") or _member_at(text, "linear") >= 0 or _member_at(text, "mass") >= 0
+                or _member_at(text, "linear_solver") >= 0 or _member_at(text, "fun_implicit") >= 0):
+            # (the last four: one large state, whose rule is the continuous adjoint by any method: optimize/rules_stiff_ivp.mojo)
             holds = SOLVER_HOLDS_INTERVALS
     elif name == "cde.cdeint":
         # (lane w1311's hunk; cde/adjoint_body.mojo: 'continuous', or torchcde's true)
