@@ -72,7 +72,12 @@ comptime XL_OP_CODED_XTY = 13
 comptime XL_OP_BLOCK_CODES = 14  # lane w708c: the codes of a decision block the caller holds
 comptime XL_OP_DEVIANCE = 15  # a generalized linear regressor's score (x_linear/deviance.mojo)
 comptime XL_OP_FOLD_IDS = 16  # lane w1090f: StratifiedKFold's fold of each row, made where the class codes lie
-comptime XL_OPERATION_COUNT = 17
+# lane w1431: the Newton fits of several generalized linear regressors in rounds (core/abi/abi_members.mojo):
+#   a [the address of the caller's `GlmMembers` (x_linear/glm_members_types.mojo)]; no integers, no floats
+#   -> 0: every member's status is written there; 1: not served, nothing written. A GPU column's; the host column
+#   refuses it (its members are fitted across the host's cores)
+comptime XL_OP_FIT_MEMBERS = 17
+comptime XL_OPERATION_COUNT = 18
 # The word counts of XL_OP_SPEARMAN and of lane w550-a3a's three row-sum operations: THE one definition, read by the
 # admission (xl_ops_check_spans), both columns' bodies (ops_entry_host.mojo, ops_entry_device.mojo) and the typed
 # calls (door_run.mojo's fixed-size request arrays: a literal of another length does not compile; linear_fn_entry.mojo).
@@ -175,6 +180,8 @@ def xl_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     elif operation == XL_OP_FOLD_IDS:
         want_a = XL_FOLD_IDS_ADDRESSES
         want_p = XL_FOLD_IDS_INTS
+    elif operation == XL_OP_FIT_MEMBERS:
+        want_a = 1
     else:
         raise Error("x_linear ops: unknown operation " + String(operation))
     if na != want_a or np != want_p or nf != want_f:
