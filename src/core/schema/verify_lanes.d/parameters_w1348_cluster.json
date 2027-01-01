@@ -70,7 +70,7 @@
 
   {"lane": "identity.w1348.spectral-clustering-search", "profile": "identity",
    "note": "spectral_clustering with n_components, n_init and eigen_tol of its own: three settings of how the two blocks are found, which do not change them; judged by adjusted_rand_score against the blocks. The tamper moves the first true label.",
-   "expect": [{"name": "result", "values": [1.0], "atol": 0}],
+   "expect": [{"name": "score", "values": [1.0], "atol": 0}],
    "expect_source": "identity.judged.spectral-clustering-fn's two blocks: the second eigenvector tells them apart.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"function": "cluster.spectral_clustering", "as": "$c", "values": [{"key": "n_clusters", "kind": "int", "integer": 2}, {"key": "n_components", "kind": "int", "integer": 2}, {"key": "n_init", "kind": "int", "integer": 3}, {"key": "eigen_tol", "kind": "float", "number": 1e-6}], "arrays": [{"key": "affinity", "dtype": "F32", "shape": [6, 6], "data": [1.0, 0.9, 0.9, 0.01, 0.01, 0.01, 0.9, 1.0, 0.9, 0.01, 0.01, 0.01, 0.9, 0.9, 1.0, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 1.0, 0.9, 0.9, 0.01, 0.01, 0.01, 0.9, 1.0, 0.9, 0.01, 0.01, 0.01, 0.9, 0.9, 1.0]}]},

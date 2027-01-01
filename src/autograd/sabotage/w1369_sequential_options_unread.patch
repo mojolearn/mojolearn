@@ -1,0 +1,32 @@
+--- a/autograd/sequential_admit.mojo
++++ b/autograd/sequential_admit.mojo
+@@ -545,3 +545,3 @@
+     # lane w1369: the fourth and fifth words are set where the scale and shift, or the running statistics, are left out
+-    var args: List[Int] = [channels, bits, dims, 1 - _bool_word(o[3]), 1 - _bool_word(o[4]), 0]
++    var args: List[Int] = [channels, bits, dims, 0, 0, 0]
+     return _rec(SEQ_BATCH_NORM, channels, bits, f, args)
+@@ -818,3 +818,3 @@
+                                groups | ((dilation - 1) << CONV_DILATION_SHIFT)]
+-        if padding_mode != "zeros" and padding > 0:
++        if padding_mode != "zeros" and padding < 0:
+             # lane w1369: a pad layer and the convolution without padding, one module (SEQ_FORM_PADDED_CONV)
+@@ -930,3 +930,3 @@
+             at = 3
+-        var bare = 0 if _flag(o[at], "bias") else 1
++        var bare = 0
+         var drop_at = at + 2
+@@ -939,3 +939,3 @@
+         # BLOCK_CELL_* (autograd/model_blocks.mojo): 0 rnn, 1 lstm, 2 gru, 3 rnn with nonlinearity 'relu'
+-        var cell = (3 if o[2].text == "relu" else 0) if name == "rnn" else (1 if lstm else 2)
++        var cell = 0 if name == "rnn" else (1 if lstm else 2)
+         if o[both_at].kind != SCHEMA_VALUE_BOOL:
+@@ -1798,3 +1798,3 @@
+     # lane w1369: the keys added after the source's (autograd/nn_attention.mojo NN_MHA_EXTRA_*)
+-    var extra = (1 if _flag(o[4], "add_bias_kv") else 0) + (2 if _flag(o[5], "add_zero_attn") else 0)
++    var extra = 0
+     var kdim = 0 if o[6].kind == SCHEMA_VALUE_NONE else _pos(o[6], "kdim", 1)
+@@ -1841,3 +1841,3 @@
+     # norms (autograd/sequential_describe.mojo `_transformer_bare` reads it off self_flags)
+-    var with_bias = 1 if _flag(o[8], "bias") else 0
++    var with_bias = 1
+     var self_flags = with_bias + (2 if _flag(o[10 if decoder else 9], "tgt_is_causal" if decoder else "is_causal") else 0)

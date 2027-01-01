@@ -47,7 +47,7 @@ from autograd.model_blocks import block_param_sizes, block_tensor_dims, block_te
 from autograd.nn_attention import nn_attention_torch_blocks, nn_attention_is
 from autograd.model import SPEC2_VERSION
 # nn-attention end
-from autograd.model import LAYER_CONV1D, LAYER_CONV2D, LAYER_LAYER_NORM, LAYER_LINEAR, SPEC2_ARGS, ModelSpec, conv_in_per_group
+from autograd.model import LAYER_CONV1D, LAYER_CONV2D, LAYER_LAYER_NORM, LAYER_LINEAR, SPEC2_ARGS, ModelSpec, conv_in_per_group, ln_bare
 
 #: the dtype code of a bfloat16 source (NumPy has no number for it)
 comptime WI_DTYPE_BF16 = 4096
@@ -243,7 +243,7 @@ def _has_bias(spec: ModelSpec, i: Int) -> Bool:
         return spec.arg1[i] == 1
     if k == LAYER_CONV2D or k == LAYER_CONV1D:
         return spec.xargs[SPEC2_ARGS * i + 4] == 1
-    return k == LAYER_LAYER_NORM
+    return k == LAYER_LAYER_NORM and not ln_bare(spec, i)
 
 
 def _slots(spec: ModelSpec, i: Int) -> Int:
