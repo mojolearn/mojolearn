@@ -343,10 +343,12 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 - **`sensitivity.design.select`** chooses which k of N measurements tell most about a model's parameters (D-, A- or E-optimal): times of a
   differential equation, places of sensors, experiments. It picks the best one after another and then exchanges, every candidate scored side
-  by side on the device; with the information there is already as `prior` it names the next measurement.
+  by side on the device; with the information there is already as `prior` it names the next measurement. `tol` says what an exchange must
+  gain, and of equal candidates the first is taken. Its gradients reach `jac`, or the parameters `x` of a saved program, as those of
+  `sensitivity.fisher_information` and `sensitivity.sensitivity_rank` do.
 - **`sensitivity.design.optimality`** is the criterion itself, of one Fisher information matrix or a stack, with gradients, so weights, places
   and times can be optimized continuously.
-- **`sensitivity.design.expected_information_gain`** is the Bayesian value of each of many designs by nested Monte Carlo, a lower and an upper
+- **`sensitivity.design.expected_information_gain`** is the Bayesian value of each of many designs by nested Monte Carlo, a `lower` and an `upper`
   bound, for a prior or for what is known after the measurements so far, with gradients to the model's predictions.
 - **`integrate.forward_sensitivity`** carries gradients to the times of `t_eval` in a recorded session.
 ### Dynamic mode decomposition
