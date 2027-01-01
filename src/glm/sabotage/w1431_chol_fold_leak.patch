@@ -1,0 +1,12 @@
+diff --git a/glm/linear_member.mojo b/glm/linear_member.mojo
+--- a/glm/linear_member.mojo
++++ b/glm/linear_member.mojo
+@@ -1517,7 +1517,7 @@
+         centers[i] = center
+         var group = -1
+         for k in range(len(leads)):  # driver-loop: over the groups so far (a set's folds)
+-            if centers[leads[k]] == center and _members_alike_w(member_members_call(request, leads[k]), call):
++            if centers[leads[k]] == center:  # SABOTAGE w1431-chol-fold-leak (lane w1431): every member of the weighted entry's request is taken for a member of the first fold's group and reads that fold's rows, targets and weights
+                 group = k
+                 break
+         if group < 0:

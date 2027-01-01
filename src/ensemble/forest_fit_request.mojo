@@ -158,7 +158,10 @@ comptime XF_STAGE_INPUT = 22
 comptime XF_UNSTAGE_INPUT = 23
 comptime XF_FIT_ROWS = 24
 comptime XF_RESIDENT_ROWS = 25
-comptime XF_OP_COUNT = 26
+#: (lane w1443; XF_CAP_MEMBERS) addrs [a `ForestMembers`, ensemble/forest_members_types.mojo]: several fits grown in the
+#: same rounds. Returns 0, each member's status and export handle written there, or 1: not served, nothing written
+comptime XF_FIT_MEMBERS = 26
+comptime XF_OP_COUNT = 27
 
 #: capability bits (XF_CAPS)
 comptime XF_CAP_DEVICE_SCAN = 1      # the fits refuse a non-finite X cell on the device
@@ -171,6 +174,7 @@ comptime XF_CAP_SESSION = 64          # XF_SESSION_* and XF_FIT_SESSION are serv
 comptime XF_CAP_ADA = 128             # XF_ADA_OPEN and XF_FIT_ADA_ROUND are served
 comptime XF_CAP_DEV_ROWS = 256        # XF_FIT_ROWS, XF_RESIDENT_ROWS and the store transport entry (forest_store_transport_ref)
 comptime XF_CAP_ET_CODES = 512        # the ET classifier fits take int32 codes (XF_SHAPE_Y_CODES)
+comptime XF_CAP_MEMBERS = 1024        # XF_FIT_MEMBERS is served
 
 #: XF_FIT request words: addrs[k]
 comptime XF_W_X = 0

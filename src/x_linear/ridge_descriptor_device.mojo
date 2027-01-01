@@ -12,6 +12,9 @@ from x_linear.dispatch import ALGO_RIDGE
 from x_linear.finite_device import XLIN_IDN_DEV_FINITE
 from x_decomp.ops import FP
 from x_linear.x_linear_input_impl import x_linear_finite_device
+# lane w1431: RIDGE_FIT_MEMBERS, the fits of several members in one queue
+from glm.ridge_members_types import RIDGE_FIT_MEMBERS, ridge_members_at
+from x_linear.ridge_members import ridge_fit_members_device
 
 
 from core.device_work_lock import DeviceWorkHold, device_work_entry_root0
@@ -29,6 +32,16 @@ def ridge_fit_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
 def _ridge_fit_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
+        if operation == RIDGE_FIT_MEMBERS:
+            # lane w1431: several members' fits in one queue (x_linear/ridge_members.mojo). One compare a lone fit's call
+            if na != 1 or np != 0 or nf != 0 or not aa or not result:
+                raise Error("x_linear Ridge ABI: invalid request spans")
+            var members = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)[unsafe_offset=0]
+            if not members:
+                raise Error("x_linear: null request address")
+            var served = ridge_fit_members_device(ridge_members_at(members))
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = served
+            return 0
         ridge_fit_check_spans(operation, aa, na, pp, np, ff, nf, result)
         var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
         var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)

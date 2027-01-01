@@ -1,0 +1,10 @@
+diff --git a/glm/impl/qn/qn_members_sag.mojo b/glm/impl/qn/qn_members_sag.mojo
+--- a/glm/impl/qn/qn_members_sag.mojo
++++ b/glm/impl/qn/qn_members_sag.mojo
+@@ -57,5 +57,5 @@
+             else:
+                 self.fit.stepped()
+-            place.phase = QN_STEPS if self.fit.more() else QN_VALUE
++            place.phase = QN_VALUE  # SABOTAGE w1443-qn-sag-no-steps (lane w1443): a 'sag' or 'saga' member takes no step
+         elif place.phase == QN_VALUE:
+             place.fx = self.fit.value(self.f)
