@@ -7,7 +7,7 @@ from std.atomic import Atomic
 from std.math import ceildiv
 from std.memory import bitcast
 from max.gpu import block_dim, block_idx, thread_idx
-from max.gpu.host import DeviceContext
+from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_zero import enqueue_fill
 from core.fold_x_device import fold_x_fill
 from core.hostptr import f32_ptr, i32_ptr
@@ -75,6 +75,9 @@ def ridge_steps_device(ctx: DeviceContext, method: Int, x: Int, y: Int, coef: In
     var first = 0
     var last_step = n * max_iter
     var running = True
+    var heads = List[DeviceBuffer[DType.int32]](capacity=targets)  # the targets' state words, viewed once
+    for t in range(targets):  # driver-loop: over the targets
+        heads.append(state.create_sub_buffer[DType.int32](t * head, STEP_HEAD))
     while running:  # driver-loop: over the launches of at most STEP_BUDGET steps
         var last = min(first + STEP_BUDGET, last_step)
         ctx.enqueue_function[ridge_sag_kernel](
@@ -85,8 +88,7 @@ def ridge_steps_device(ctx: DeviceContext, method: Int, x: Int, y: Int, coef: In
         first = last
         running = False
         for t in range(targets):  # driver-loop: over the targets (their state's first words home)
-            var own = state.create_sub_buffer[DType.int32](t * head, STEP_HEAD)
-            ctx.enqueue_copy(dst_ptr=home.unsafe_ptr() + t * STEP_HEAD, src_buf=own)
+            ctx.enqueue_copy(dst_ptr=home.unsafe_ptr() + t * STEP_HEAD, src_buf=heads[t])
         ctx.synchronize()
         for t in range(targets):  # small-loop(the targets)
             if home.unsafe_ptr().unsafe_load(t * STEP_HEAD + STEP_DONE) == Int32(0):
@@ -97,6 +99,7 @@ def ridge_steps_device(ctx: DeviceContext, method: Int, x: Int, y: Int, coef: In
         i32_ptr(iterations)[unsafe_offset=t] = home.unsafe_ptr().unsafe_load(t * STEP_HEAD + STEP_EPOCHS)
     ctx.synchronize()
     _ = words^
+    _ = heads^
     _ = state^
     _ = slots^
     _ = home^
