@@ -1,7 +1,7 @@
 diff --git a/bayes/bayes_member.mojo b/bayes/bayes_member.mojo
 --- a/bayes/bayes_member.mojo
 +++ b/bayes/bayes_member.mojo
-@@ -682,7 +682,7 @@
+@@ -727,7 +727,7 @@
      if algo == ALGO_RWM:
          scale = w[s0 + _S_STEP]
          adapt_step = w[s0 + _R_ADAPT] != 0.0

@@ -925,9 +925,9 @@ def slice_transition(pl: Plan, own: OwnWords, m: ModelView, c: Int, it: Int, ws:
 @always_inline
 def elliptical_transition(pl: Plan, mu: F32P, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) -> Trans:
     """Elliptical slice sampling (Murray, Adams and MacKay 2010, figure 2) with the normal N(mu, L L^T) whose mean and
-    factor are the sampler's constants (`aux_words`: d words, then d x d). The likelihood is the target over that normal, l(x) = log p(x) + |w|^2 / 2, w =
-    L^-1 (x - mu), so the chain leaves the target invariant whatever the normal is, and is the paper's when the normal
-    is the target's prior. The ellipse is mu + (x - mu) cos a + L z sin a, on which w is w cos a + z sin a, so no
+    factor are the sampler's constants (`aux_words`: d words, then d x d). The likelihood is the target over that normal,
+    l(x) = log p(x) + |w|^2 / 2, w = L^-1 (x - mu), so the chain leaves the target invariant whatever the normal is, and is
+    the paper's when the normal is the target's prior. The ellipse is mu + (x - mu) cos a + L z sin a, on which w is w cos a + z sin a, so no
     proposal solves with L. Draws: z's d normals, the height, the first angle 2 pi u, then an angle a shrinkage."""
     var d = pl.d
     var th = _vec(ws, d, BV_POS)

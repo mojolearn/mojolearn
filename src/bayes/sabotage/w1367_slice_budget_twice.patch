@@ -1,12 +1,12 @@
 diff --git a/bayes/samplers.mojo b/bayes/samplers.mojo
 --- a/bayes/samplers.mojo
 +++ b/bayes/samplers.mojo
-@@ -811,7 +811,7 @@
+@@ -866,7 +866,7 @@
      var lo = -mul(width, word_unit(pl, c, it, words + 1))
      var hi = add(lo, width)
-     var left = Int(mul(Float32(pl.steps_out + 1), word_unit(pl, c, it, words + 2)))
--    var right = pl.steps_out - left
-+    var right = pl.steps_out  # SABOTAGE w1367-slice-budget-twice: the left's widenings are not taken off
+     var left = Int(mul(Float32(steps_out + 1), word_unit(pl, c, it, words + 2)))
+-    var right = steps_out - left
++    var right = steps_out  # SABOTAGE w1367-slice-budget-twice: the left's widenings are not taken off
      var word = words + 3
      copyv(wth, th, d)
-     for _ in range(pl.steps_out + BAYES_SLICE_SHRINKS):  # H12: one evaluation each (an iteration bound)
+     for _ in range(steps_out + BAYES_SLICE_SHRINKS):  # H12: one evaluation each (an iteration bound)

@@ -1,6 +1,6 @@
 --- a/bayes/bayes_member.mojo
 +++ b/bayes/bayes_member.mojo
-@@ -412,8 +412,8 @@
+@@ -492,8 +492,8 @@
              raise Error("ValueError: " + who + ": y must hold one value per row of X (" + String(n) + ")")
          if kind == BAYES_SPEC_LOGREG:
              bayes_check_labels(Int(y.unsafe_ptr()), n)  # the door's RUN (bayes/door_run.mojo)
@@ -11,7 +11,7 @@
 -                       w[m0 + _M_S0], w[m0 + _M_S1], s2, x^, y^)
 +                       10.0 if kind == BAYES_SPEC_LINREG else 2.5, 10.0, s2, x^, y^)
      var who = String("HierarchicalNormalModel")
-@@ -686,11 +686,11 @@
+@@ -731,11 +731,11 @@
      elif algo >= ALGO_SLICE:
          eps0 = w[s0 + _S_STEP]  # (the rest of their words: `_own_words` below)
      else:
@@ -25,7 +25,7 @@
          if algo == ALGO_NUTS:
              depth = Int(w[s0 + _S_DEPTH])
          elif algo == ALGO_MALA:  # one leapfrog step of sqrt(2 tau) (bayes/samplers.mojo `hmc_transition`)
-@@ -671,7 +671,7 @@
+@@ -922,7 +922,7 @@
      operation BAYES_OP_DEVICE_DIAG on a GPU column: the body lane F6b's function entry calls, bayes/host_entry.mojo).
      The columns are kept per site block for the RESULT's export (FAMILY + BAYES_B_SUMMARY + block * 8 + column)."""
      var who = String("mojolearn.bayes.summary")
@@ -34,7 +34,7 @@
      if (mask & BAYES_SUMMARY_USER_NAMES) != 0:
          # lane leftovers-b (wiring-rows doubt G12 W7): names that are no site name, packed by the hook after the mask
          # ([count, byte count, the names NUL-ended]): a UserModel's param_names name its site (origin/main's samples
-@@ -798,7 +798,7 @@
+@@ -1064,7 +1064,7 @@
      # :552-592): group_by_chain=False (chains * draws, size) for a vector site, (chains * draws,) for a scalar site and
      # an extra field; True (chains, draws, size), (chains, draws). The words are the same chain-major words either way.
      # A BY_INDEX walk (the digest, a save) reads every block flat, as the state keeps it.
@@ -43,7 +43,7 @@
      if block == MEMBER_BLOCK_SCALARS:
          call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, BAYES_SCALAR_COUNT, MEMBER_F64)
          call[].block = block
-@@ -937,7 +937,7 @@
+@@ -1218,7 +1218,7 @@
  def _target_user_names(w: List[Float64]) -> List[String]:
      """The param_names of an MCMC's UserModel target (located as `_located_target` locates it); empty for any other
      target or without param_names. Once per RESULT call or summary."""

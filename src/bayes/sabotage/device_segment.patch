@@ -1,13 +1,13 @@
 diff --git a/bayes/device.mojo b/bayes/device.mojo
 --- a/bayes/device.mojo
 +++ b/bayes/device.mojo
-@@ -68,7 +68,8 @@
+@@ -73,7 +73,8 @@
          return
      var m = plan_model_at(pl, a, b, ws.unsafe_offset(c * pl.stride))
      var w = ws.unsafe_offset(c * pl.stride)
--    segment_body[DENSE, GROUP](pl, m, c, Int(it0), Int(it1), w, out_u, ef, ei)
+-    segment_body[DENSE, GROUP](pl, own_read[GROUP](plan), m, c, Int(it0), Int(it1), w, out_u, ef, ei)
 +    # SABOTAGE (coverage-bayes-gpu): the device column reads the next chain's stream
-+    segment_body[DENSE, GROUP](pl, m, c + 1, Int(it0), Int(it1), w, out_u, ef, ei)
++    segment_body[DENSE, GROUP](pl, own_read[GROUP](plan), m, c + 1, Int(it0), Int(it1), w, out_u, ef, ei)
      comptime if GROUP == GROUP_TRAJECTORY:  # the other groups tune nothing at a segment's end
          if Int(event) == EVENT_WINDOW_END:
              window_end_body[DENSE](pl, m, c, Int(it1) - 1, w)
