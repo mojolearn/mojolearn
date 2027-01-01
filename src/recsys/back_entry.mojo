@@ -20,7 +20,7 @@ from recsys.back_cells import (
 from recsys.matrix import HeldInts, Interactions, RunHead, rs_refused, rs_shape
 from recsys.rank_cells import LineSize, Over, RowsUnit, WEIGHT_BM25, WEIGHT_COSINE, WEIGHT_NONE, WEIGHT_TFIDF
 from recsys.rank_entry import asked_rows, neighbour_rows, not_negative, weigh_kind, weight_floats
-from recsys.run import Products, Table, rs_by_line, rs_filled, rs_fold_room, rs_table, rs_there, rs_within
+from recsys.run import Products, rs_by_line, rs_filled, rs_fold_room, rs_table, rs_there, rs_within
 from recsys.sgd_entry import PairBars, _joined, _part
 from recsys.words import (
     A_GRAD, A_ITEMS, A_ITEM_BIAS, A_MATRIX, A_OTHERS, A_SECOND, A_THIRD, A_USERS, A_USER_BIAS, I_DTYPE, Q_BY_USER, Q_FORM, Q_ITEM, Q_WEIGHTING,

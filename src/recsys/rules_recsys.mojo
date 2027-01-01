@@ -367,6 +367,8 @@ def recsys_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) 
         places.append(call.array(smooth[k]))
         wanted = wanted or r.wants(places[k])
     if not wanted:
+        if rule == RECSYS_RULE_LISTS:
+            r.give_zero(call.array("user_items"))  # (it chooses among the items, and enters no score)
         return True  # (another argument alone asks for one: refused by its name)
     var kept = List[Int]()
     var members = extra.copy()
@@ -390,9 +392,11 @@ def recsys_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) 
     members += rule_mark(given, len(kept))
     kept.append(g)
     if rule == RECSYS_RULE_EXPLAINED:  # (the other of its two outputs has none)
-        var one: List[Int] = [1]
+        var other: List[Int] = [1]
+        if call.output == 0:
+            other = chosen_dims.copy()
         members += ", " + rule_mark(String("grad_contributions") if call.output == 0 else String("grad_total_score"), len(kept))
-        kept.append(p.full(chosen_dims if call.output == 0 else one, Float32(0)))
+        kept.append(p.full(other, Float32(0)))
     # (the first answer has the shape of the first argument, or is one number where w0_ was not given)
     var first = List[Int]()
     if places[0] >= 0:
