@@ -49,7 +49,7 @@ from core.session_queue import on_session_queue
 from core.transfer import transfer_upload_ptr
 from optimize.linalg_body import PF
 from optimize.lsq_cells import (
-    LSQ_SUM_BLOCK, lsq_point_scratch, lsq_point_term, lsq_point_row, lsq_block_sum,
+    LSQ_STANDING, LSQ_SUM_BLOCK, lsq_point_scratch, lsq_point_term, lsq_point_row, lsq_block_sum,
 )
 from optimize.lsq_asked import LsqReplay, asked_device_rows, asked_device_terms  # lane w1255
 from optimize.lsq_grouped import grouped_device_rows  # lane w1354
@@ -372,11 +372,13 @@ def lsq_rows_enqueue(ctx: DeviceContext, mut dev: LsqDevice, mut dx: DeviceBuffe
             whole_device_rows(ctx, dpp, dx, dy, dw, dws, drows, dev.units, m, n, dev.span, (1 + dev.span) * dev.per,
                               flags, loss, f_scale)
     var first = m if dev.whole else 0
+    # (a workspace of fewer points than the problem has holds the last launch's values alone)
+    var asked = flags if dev.span >= m else flags & ~LSQ_STANDING
     while first < m:  # driver-loop: over the launch ranges of the points (one launch unless the workspace is huge)
         var count = min(dev.span, m - first)
         ctx.enqueue_function[lsq_rows_kernel](
             dpp.unsafe_ptr(), dy.unsafe_ptr(), dw.unsafe_ptr(), dx.unsafe_ptr(), dws.unsafe_ptr(),
-            drows.unsafe_ptr(), Int32(first), Int32(count), Int32(dev.per), Int32(n), Int32(flags), Int32(loss),
+            drows.unsafe_ptr(), Int32(first), Int32(count), Int32(dev.per), Int32(n), Int32(asked), Int32(loss),
             f_scale, grid_dim=(_grid(count), 1, 1), block_dim=(LSQ_TPB, 1, 1))
         first += count
     if dev.tall > m:

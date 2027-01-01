@@ -228,10 +228,17 @@ def _rule_sides(low: PF, niq: Int, limits: PF):
 
 
 @always_inline
-def _rule_values(eq: PF, neq: Int, iq: PF, niq: Int, limits: PF, x: PF, scr: PF, c: PF):
-    """The program rows' values at x."""
+def _tape_at(part: Int, slots: Int) -> Int:
+    """Where in `scr` the program `part` (0 the equalities', 1 the inequalities') was evaluated last: its Jacobian at that
+    point reads the words there, and no evaluation is made again."""
+    return slots if part == 0 else 0
+
+
+@always_inline
+def _rule_values(eq: PF, neq: Int, iq: PF, niq: Int, limits: PF, x: PF, scr: PF, slots: Int, c: PF):
+    """The program rows' values at x; each program's words stay in `scr` (`_tape_at`)."""
     if neq > 0:
-        um_outputs(eq, scr, x, c)
+        um_outputs(eq, scr.unsafe_offset(_tape_at(0, slots)), x, c)
     if niq > 0:
         var low = c.unsafe_offset(neq)
         um_outputs(iq, scr, x, low)
@@ -257,14 +264,14 @@ def _rule_store(part: Int, neq: Int, niq: Int, n: Int, k: Int, col: PF, count: I
 
 
 @always_inline
-def _rule_values_asked(eq: PF, neq: Int, iq: PF, niq: Int, limits: PF, x: PF, n: Int, scr: PF, c: PF, raw: PF,
+def _rule_values_asked(eq: PF, neq: Int, iq: PF, niq: Int, limits: PF, x: PF, n: Int, scr: PF, slots: Int, c: PF, raw: PF,
                        asks: AskedPrograms, s: PF):
     """`_rule_values` with programs that are asked; zeros where one is pending. Both are asked: the points are one."""
     if neq > 0:
         if asks.asks(ASKED_EQ):
             ask_rule_values(asks.tape_of(s, ASKED_EQ), asks.state_of(s, ASKED_EQ), eq, neq, x, n, c)
         else:
-            um_outputs(eq, scr, x, c)
+            um_outputs(eq, scr.unsafe_offset(_tape_at(0, slots)), x, c)
     if niq > 0:
         if asks.asks(ASKED_IQ):
             ask_rule_values(asks.tape_of(s, ASKED_IQ), asks.state_of(s, ASKED_IQ), iq, niq, x, n, c.unsafe_offset(neq))
@@ -279,7 +286,7 @@ def _rule_values_asked(eq: PF, neq: Int, iq: PF, niq: Int, limits: PF, x: PF, n:
 @always_inline
 def _rule_rows_asked(eq: PF, neq: Int, iq: PF, niq: Int, x: PF, n: Int, slots: Int, scr: PF, col: PF, C: PF, eq_scheme: Int,
                      iq_scheme: Int, spare: PF, sides: PF, raw: PF, asks: AskedPrograms, s: PF):
-    """`_rule_rows` with programs that are asked, at x, where `raw` holds their values. A program ends at its first pending
+    """`_rule_rows` with programs that are asked, at x, where `raw` holds their values and `scr` the words of one that is not. A program ends at its first pending
     evaluation, the other goes on: its points depend on x alone."""
     for part in range(2):  # small-loop(the equalities' program, then the inequalities')
         var count = neq if part == 0 else niq
@@ -300,8 +307,7 @@ def _rule_rows_asked(eq: PF, neq: Int, iq: PF, niq: Int, x: PF, n: Int, slots: I
                 for e in range(niq * n):  # native data loop (the lower side's rows)
                     C[unsafe_offset=neq * n + e] = _nd_sub(Float32(0), rows[unsafe_offset=e])
             continue
-        if not on:
-            um_outputs(plan, scr, x, col)
+        var held = scr.unsafe_offset(_tape_at(part, slots))
         for k in range(n):  # native data loop (the Jacobian's columns)
             if on:
                 difference_column_of[True](scheme, tape, x, n, k, raw.unsafe_offset(part * neq), raw.unsafe_offset(neq + niq),
@@ -310,17 +316,18 @@ def _rule_rows_asked(eq: PF, neq: Int, iq: PF, niq: Int, x: PF, n: Int, slots: I
                 if ask_pending(state) != ASK_RUNNING:
                     break
             elif scheme != DIFF_EXACT:
-                difference_column(scheme, plan, x, n, k, scr, scr.unsafe_offset(2 * slots), spare, col, count, Float32(0),
+                difference_column(scheme, plan, x, n, k, held, scr.unsafe_offset(2 * slots), spare, col, count, Float32(0),
                                   sides[unsafe_offset=k], sides[unsafe_offset=n + k])
             else:
-                um_jacobian_column(plan, scr, scr.unsafe_offset(2 * slots), k, col)
+                um_jacobian_column(plan, held, scr.unsafe_offset(2 * slots), k, col)
             _rule_store(part, neq, niq, n, k, col, count, C)
 
 
 @always_inline
 def _rule_rows[DIFF: Bool](eq: PF, neq: Int, iq: PF, niq: Int, x: PF, n: Int, slots: Int, scr: PF, col: PF, C: PF,
                            eq_scheme: Int, iq_scheme: Int, spare: PF, sides: PF):
-    """The program rows' coefficients at x. `scr`: 3 slots; `col`: max(neq, niq) words. DIFF: a program whose scheme is not
+    """The program rows' coefficients at x, where the programs were evaluated last (`_rule_values`: their words stand in `scr`,
+    3 slots: the two programs', then a column's). `col`: max(neq, niq) words. DIFF: a program whose scheme is not
     DIFF_EXACT gives its Jacobian by that finite difference (optimize/difference_body.mojo; `spare`: n words), its steps
     inside the bounds `sides` (n lower ones, then n upper), as scipy's `_minimize_slsqp`."""
     for part in range(2):  # small-loop(the equalities' program, then the inequalities')
@@ -328,17 +335,17 @@ def _rule_rows[DIFF: Bool](eq: PF, neq: Int, iq: PF, niq: Int, x: PF, n: Int, sl
         if count == 0:
             continue
         var plan = eq if part == 0 else iq
-        um_outputs(plan, scr, x, col)
+        var held = scr.unsafe_offset(_tape_at(part, slots))
         for k in range(n):  # native data loop (the Jacobian's columns)
             comptime if DIFF:
                 var scheme = eq_scheme if part == 0 else iq_scheme
                 if scheme != DIFF_EXACT:
-                    difference_column(scheme, plan, x, n, k, scr, scr.unsafe_offset(2 * slots), spare, col, count, Float32(0), sides[unsafe_offset=k],
+                    difference_column(scheme, plan, x, n, k, held, scr.unsafe_offset(2 * slots), spare, col, count, Float32(0), sides[unsafe_offset=k],
                                       sides[unsafe_offset=n + k])
                 else:
-                    um_jacobian_column(plan, scr, scr.unsafe_offset(2 * slots), k, col)
+                    um_jacobian_column(plan, held, scr.unsafe_offset(2 * slots), k, col)
             else:
-                um_jacobian_column(plan, scr, scr.unsafe_offset(2 * slots), k, col)
+                um_jacobian_column(plan, held, scr.unsafe_offset(2 * slots), k, col)
             _rule_store(part, neq, niq, n, k, col, count, C)
 
 
@@ -435,13 +442,13 @@ def opt_slsqp_ruled[RULES: Bool, DIFF: Bool = False, ASKS: Bool = False](
     var nfev = 1
     _values(C, rb, x, n, fixed, c)
     comptime if RULES and not ASKS:
-        _rule_values(eq, neq, iq, niq, limits, x, scr, c.unsafe_offset(fixed))
+        _rule_values(eq, neq, iq, niq, limits, x, scr, slots, c.unsafe_offset(fixed))
         _rule_rows[DIFF](eq, neq, iq, niq, x, n, slots, scr, col, C.unsafe_offset(fixed * n), eq_scheme, iq_scheme, hy,
                          Cb.unsafe_offset((meq + mineq) * (n + 1)))
     comptime if ASKS:
         if not asks.resumes(words):
             f = rules_objective[True](kind, x, n, A, b, m, alpha, g, True, tmp)
-            _rule_values_asked(eq, neq, iq, niq, limits, x, n, scr, c.unsafe_offset(fixed), scr.unsafe_offset(3 * slots), asks,
+            _rule_values_asked(eq, neq, iq, niq, limits, x, n, scr, slots, c.unsafe_offset(fixed), scr.unsafe_offset(3 * slots), asks,
                                words)
             if asks.ended(words):
                 return
@@ -510,12 +517,12 @@ def opt_slsqp_ruled[RULES: Bool, DIFF: Bool = False, ASKS: Bool = False](
             nfev += 1
             _values(C, rb, xn, n, fixed, cn)
             comptime if ASKS:
-                _rule_values_asked(eq, neq, iq, niq, limits, xn, n, scr, cn.unsafe_offset(fixed), scr.unsafe_offset(3 * slots),
+                _rule_values_asked(eq, neq, iq, niq, limits, xn, n, scr, slots, cn.unsafe_offset(fixed), scr.unsafe_offset(3 * slots),
                                    asks, words)
                 if asks.ended(words):
                     return
             comptime if RULES and not ASKS:
-                _rule_values(eq, neq, iq, niq, limits, xn, scr, cn.unsafe_offset(fixed))
+                _rule_values(eq, neq, iq, niq, limits, xn, scr, slots, cn.unsafe_offset(fixed))
             v_trial = _viol(cn, rk, rows)
             var phi = _nd_add(f_trial, _nd_mul(mu, v_trial))
             if phi <= _nd_add(phi0, _nd_mul(SQP_C1, _nd_mul(t, D))):

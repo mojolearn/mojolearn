@@ -21,7 +21,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from optimize.lsq_cells import (
-    LSQ_SUM_BLOCK, lsq_at, lsq_point_scratch, lsq_point_term, lsq_point_row, lsq_block_sum,
+    LSQ_STANDING, LSQ_SUM_BLOCK, lsq_at, lsq_point_scratch, lsq_point_term, lsq_point_row, lsq_block_sum,
 )
 from usermodel.lower import um_plan_header
 from usermodel.words import UH_SLOTS, UH_NINST
@@ -111,8 +111,9 @@ def lsq_host_rows(pp: List[Float32], x_at: Int, m: Int, n: Int, y_at: Int, w_at:
     def task(u: Int) {imm pp_at, imm r_at, imm s_at, imm x_at, imm y_at, imm w_at, imm m, imm n, imm wide, imm per,
                       imm chunk, imm flags, imm loss, imm f_scale}:
         for e in range(u * chunk, min(m, (u + 1) * chunk)):  # native data loop (one host task's points)
-            lsq_point_row(lsq_at(pp_at), lsq_at(s_at).unsafe_offset(u * per), lsq_at(x_at), e, n, lsq_at(y_at), lsq_at(w_at), flags,
-                          loss, f_scale, lsq_at(r_at).unsafe_offset(e * wide))
+            # (a task's scratch is one point's: no point's values stand there from the cost's terms)
+            lsq_point_row(lsq_at(pp_at), lsq_at(s_at).unsafe_offset(u * per), lsq_at(x_at), e, n, lsq_at(y_at), lsq_at(w_at),
+                          flags & ~LSQ_STANDING, loss, f_scale, lsq_at(r_at).unsafe_offset(e * wide))
 
     host_parallelize(task, tasks)
     _ = len(rows)

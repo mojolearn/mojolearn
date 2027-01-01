@@ -31,7 +31,7 @@ from astro.math import as_atan
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_nan, identical_log1p, ftz
 from optimize.linalg_body import PF, PI, opt_abs, opt_sqrt, opt_max, opt_dot_strided
 from usermodel.eval import um_header
-from usermodel.point import um_point_load, um_point_forward, um_point_tangent
+from usermodel.point import um_point_load, um_point_forward, um_point_tangent, um_point_word
 from usermodel.words import UH_SLOTS
 
 #: float32's epsilon, 2^-23
@@ -55,6 +55,8 @@ comptime LSQ_HAS_Y = 1      # the data y is subtracted (curve_fit)
 comptime LSQ_HAS_W = 2      # one factor a point (WEIGHT_ROWS)
 comptime LSQ_SCALED_R = 4   # `lsq_point_row` writes r scaled for the loss (the model's), else r itself
 comptime LSQ_LOWER = 8      # the triangle of a covariance is solved against the rows (optimize/lsq_whole.mojo)
+#: the program's values at x stand where the last cost's terms left them (`LsqProblem.model_queue`): they are not made again
+comptime LSQ_STANDING = 16
 
 
 @always_inline
@@ -104,8 +106,12 @@ def lsq_rho(loss: Int, z: Float32, rho: PF):
 @always_inline
 def _point_residual(pp: PF, scr: PF, x: PF, e: Int, y: PF, w: PF, flags: Int) -> Float32:
     """r_e at x: the program's word e (its values left in scr for the sweeps), less y_e, times the point's factor."""
-    um_point_load(pp, scr, x)
-    var r = um_point_forward(pp, scr, e)
+    var r: Float32
+    if (flags & LSQ_STANDING) != 0:
+        r = um_point_word(pp, scr, e)
+    else:
+        um_point_load(pp, scr, x)
+        r = um_point_forward(pp, scr, e)
     if (flags & LSQ_HAS_Y) != 0:
         r = _nd_sub(r, y[unsafe_offset=e])
     if (flags & LSQ_HAS_W) != 0:

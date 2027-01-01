@@ -65,7 +65,7 @@ from usermodel.words import UH_D, UH_OUTN
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from optimize.lsq_cells import (
     LSQ_EPS, LOSS_LINEAR, WEIGHT_ROWS, WEIGHT_LOWER,
-    LSQ_HAS_Y, LSQ_HAS_W, LSQ_LOWER, LSQ_SCALED_R, lsq_at, lsq_ints_at, nnls_column_norm, nnls_row_residual,
+    LSQ_HAS_Y, LSQ_HAS_W, LSQ_LOWER, LSQ_SCALED_R, LSQ_STANDING, lsq_at, lsq_ints_at, nnls_column_norm, nnls_row_residual,
     nnls_column_dual, nnls_gather_row, nnls_size_part, NNLS_SIZE_PART,
 )
 from optimize.nnls_device import (
@@ -329,10 +329,11 @@ struct LsqProblem(Movable):
             _ = sums^  # (the solve's own buffer, held to its end)
             _ = dx^    # a view: the strip outlives the next wait
 
-    def rows_queue(mut self, src: LsqWords, first: Int, scaled: Bool) raises:
+    def rows_queue(mut self, src: LsqWords, first: Int, scaled: Bool, standing: Bool = False) raises:
         """[J | r] at the n unknowns of the strip from `first` on, in the solve's rows; `scaled`: r scaled for the loss
-        as the model's is (else r itself: the answer's fun). Enqueued, but for a replayed program's pulls."""
-        var flags = self.flags | (LSQ_SCALED_R if scaled else 0)
+        as the model's is (else r itself: the answer's fun). `standing`: the last `cost_queue` was at this point's words, whose
+        program values stand. Enqueued, but for a replayed program's pulls."""
+        var flags = self.flags | (LSQ_SCALED_R if scaled else 0) | (LSQ_STANDING if standing else 0)
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             self._host_rows(Int(src.host_at(first)), flags)
         else:
@@ -341,13 +342,14 @@ struct LsqProblem(Movable):
             _ = dx^  # a view: the strip outlives the next wait
 
     def model_queue(mut self, src: LsqWords, first: Int, jac: Bool, keep: Bool, solve: Bool) raises:
-        """The model at the n unknowns of the strip from `first` on (struct note), D where
+        """The model at the n unknowns of the strip from `first` on (struct note), where THE LAST `cost_queue` WAS: at the start, or
+        at the trial whose words were taken for x (lsq_drive_cells.mojo copies them). D where
         `LsqModel.diagonal` left it: the rows, their triangle, the gradient and the norms, with `jac` D from the norms and
         itself, with `solve` the Gauss-Newton solve; all left in the model's own words, where the stage that follows reads
         them. Enqueued (but for a factorization in slices, and a replayed program's pulls)."""
         var n = self.n
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            self.rows_queue(src, first, True)
+            self.rows_queue(src, first, True, True)
             if self.reduced:
                 var tall = max(self.points, n + 1)
                 for e in range(self.points * (n + 1), tall * (n + 1)):  # native data loop (the rows of zeros behind the points')
@@ -359,11 +361,11 @@ struct LsqProblem(Movable):
         else:
             if self.model.small:
                 var at = src.view(first, n)
-                small_open_at(self.model, self.dev, at, self.flags | LSQ_SCALED_R, self.loss, self.f_scale, jac, keep,
+                small_open_at(self.model, self.dev, at, self.flags | LSQ_SCALED_R | LSQ_STANDING, self.loss, self.f_scale, jac, keep,
                               solve)
                 _ = at^  # a view: the strip outlives the next wait
             else:
-                self.rows_queue(src, first, True)
+                self.rows_queue(src, first, True, True)
                 if self.reduced:
                     lsq_factor_enqueue(_ctx(), self.dev)
                 self.model.measure(jac, keep, solve and not self.products)
