@@ -79,8 +79,10 @@ LISTED = "tools/ops/gradient_checks_listed.tsv"
 ARMS = "tools/identity_lanes/coverage_sabotage.tsv"
 #: the lines of ARMS between which this file's row stands
 MARKS = ("# BEGIN gradient arms, WRITTEN BY tools/ops/gen_gradient_checks.py; do not edit", "# END gradient arms")
-#: the arm: its name, its patch (a rule's constant, wrong by a ninth), and the function whose test must refuse it
-ARM = ("gradient-rule-constant", "autograd/sabotage/w1376_erf_rule_constant.patch", "special.erf")
+#: the arm: its name, its patch (a rule's slope, halved), and the function whose test must refuse it: one that the first run of this
+#: tool checked (special.erf, the first choice, had no check then: its answer is read by no operation in the residency generator's
+#: terms, so that generator found it no leaves)
+ARM = ("gradient-rule-halved", "autograd/sabotage/w1376_gammainc_rule_halved.patch", "special.gammainc")
 NAME = "identity.gradient."
 #: the most variables of one check (a ladder a variable, each of its points a call of the function)
 MOST = 16
@@ -334,9 +336,9 @@ def arm_rows(tests):
         raise SystemExit("gen_gradient_checks: no test checks %s, whose rule the arm %s makes wrong: name another function in ARM and cut "
                          "its patch" % (path, name))
     return ["\t".join((name, patch, "capi", "cpu+gpu", "core:" + held[0], (
-        "The rule of %s has a wrong constant (the patch: src/autograd/function_rules_special.mojo SPECIAL_RULES, 1.25 for 2 / sqrt(pi)): "
-        "the reverse sweep is a ninth larger than the numerical derivative, agrees is 0 where the test states 1: REFUSED on both columns."
-        % path)))]
+        "The rule of %s gives half its slope in x (the patch: src/autograd/function_rules_special.mojo SPECIAL_RULES, its row's "
+        "derivative times 0.5): the reverse sweep is half the numerical derivative, agrees is 0 where the test states 1: REFUSED on "
+        "both columns." % path)))]
 
 
 def with_rows(text, rows):
