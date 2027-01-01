@@ -16,7 +16,8 @@
                                          curvature term with the residual in it, solved for the change that dX asks for (the implicit
                                          function theorem). A component's size may move between its factors without a change of the tensor:
                                          those directions are added to the matrix, and the answer, unit columns and a weight, does not
-                                         see them. A nonnegative factor's zeros stay zero
+                                         see them. A nonnegative factor's zeros stay zero. With mask, or parafac's sparse tensor, over the
+                                         numbers that are fitted alone; with sparsity_coefficients `_penalized`
   parafac2                               (lane w1419) the implicit function theorem at the least of sum_i |X_i - P_i B diag(a_i) C'|^2 / 2
                                          over A, B and C, each P_i being the orthonormal columns nearest to Z_i = X_i C diag(a_i) B'
                                          (`_polar`). At that P_i the error's slope in P_i is across the orthonormal matrices, so the slope
@@ -29,13 +30,13 @@
                                          P' dZ - dZ' P: in S's eigenvectors V, W = V ((V' (P' dZ - dZ' P) V) / (l_i + l_j)) V'
 
 REFUSED in words: two equal singular values, one of them kept (the vectors are then not determined); a fit that has not come to rest;
-missing values; factors held fixed; a system of an order past _MOST_SYSTEM, which the words name; slices that do not determine their
+factors held fixed, and tucker's missing values; a system of an order past _MOST_SYSTEM, which the words name; slices that do not determine their
 factors (one slice of more than one component; too few slices for the rank).
 THE STEPS THEMSELVES (lane w1432): randomised_parafac, whose every sweep fits other drawn rows, and robust_pca, whose growing weight ends the
 iteration at no equation of the tensor's own: the gradient is that of the steps made, by the functions randomised_parafac_vjp and
-robust_pca_vjp (tensordec/unrolled.mojo), which make the fit again. A start by singular vectors of the tensor is not followed: no rule.
+robust_pca_vjp (tensordec/unrolled.mojo), which make the fit again, a start by singular vectors of the tensor too (tensordec/leading_back.mojo).
 CARE: once per node, output and set of shapes; the loops are over the modes. State: none. Unsafe memory operations: none."""
-from autograd.function_rule_kit import RuleBuild, RuleCall, RULE_EQ, RULE_GE, RULE_GT, rule_mark
+from autograd.function_rule_kit import RuleBuild, RuleCall, RULE_EQ, RULE_GE, RULE_GT, RULE_NE, rule_mark
 from autograd.function_rule_implicit import implicit_clean, implicit_hessian, implicit_scaled, implicit_solve, implicit_unsolved
 from autograd.function_rule_state import RuleStatement, rule_pull, stated_beside
 from autograd.rule_door import RuleAsk, RuleMade
@@ -64,6 +65,8 @@ comptime _ROBUST = TENSOR_FIRST + 16
 #: the largest order of a fit's own system (a matrix of 64 MiB), and of one the deriver writes a row a number: both are in `words`
 comptime _MOST_SYSTEM = 4096
 comptime _MOST_FREE = 64
+#: the numbers of a model's change with its factors, which a fit of some of the tensor's numbers alone is differentiated by: 512 MiB
+comptime _MOST_DESIGN = 1 << 27
 
 
 # ---------------------------------------------------------------- axes and products
@@ -605,14 +608,192 @@ def _whole(mut s: RuleStatement, factors: List[Int], dims: List[Int]) raises -> 
     return s.p.reshape(s.p.matmul(factors[0], s.p.transpose(_chained(s, rest))), dims)
 
 
+def _numbers_of(call: RuleCall, name: String, count: Int) -> List[Float64]:
+    """A setting that is a number a mode, or one for all of them; none: not given, or another count."""
+    var found = List[Float64]()
+    var at = call.at(name)
+    if at < 0:
+        return found^
+    ref value = call.values[at]
+    for k in range(count):  # small-loop(the modes)
+        if len(value.numbers) == 0:
+            found.append(Float64(value.number))
+        elif len(value.numbers) == 1 or len(value.numbers) == count:
+            found.append(Float64(value.numbers[k if len(value.numbers) == count else 0]))
+    return found^
+
+
+def _signless(call: RuleCall, count: Int, default: Bool) -> List[Bool]:
+    """By mode whether nn_modes holds its factor nowhere negative; `default` where it is not given, or is the word 'all'."""
+    var name = String("nn_modes")
+    if call.at(name) < 0 or call.is_text(name):
+        return List[Bool](length=count, fill=default)
+    var found = List[Bool](length=count, fill=False)
+    var named = call.whole_list(name)
+    for k in range(len(named)):  # small-loop(the modes named)
+        var mode = named[k] if named[k] >= 0 else named[k] + count
+        if mode >= 0 and mode < count:
+            found[mode] = True
+    return found^
+
+
+def _standing(mut s: RuleStatement, factors: List[Int], signless: List[Bool]) raises -> Int:
+    """One line over every factor's numbers: 1 where one may move, 0 at a zero of a factor that is nowhere negative, which stays."""
+    var flat = List[Int]()
+    for k in range(len(factors)):  # small-loop(the modes)
+        var line = s.p.line(factors[k])
+        flat.append(s.p.compare(RULE_GT, line, s.p.number(line, Float32(0))) if signless[k] else s.p.number(line, Float32(1)))
+    return s.p.join(flat, 0)
+
+
+def _design(mut s: RuleStatement, a: List[Int], dims: List[Int], rank: Int) raises -> Int:
+    """The change of every number of the model with every number of every factor, (numbers, size): column (i, r) of mode n holds the product of the other
+    factors' columns r where index n is i."""
+    var wide = len(dims)
+    var all = _count(dims)
+    var columns = List[Int]()
+    for n in range(wide):  # small-loop(the modes)
+        var product = -1
+        for k in range(wide):  # small-loop(the modes)
+            if k == n:
+                continue
+            var shape = List[Int](length=wide + 2, fill=1)
+            shape[k] = dims[k]
+            shape[wide + 1] = rank
+            var part = s.p.reshape(a[k], shape)
+            product = part if product < 0 else s.p.mul(product, part)
+        var placed = List[Int](length=wide + 2, fill=1)
+        placed[n] = dims[n]
+        placed[wide] = dims[n]
+        var own = s.p.mul(product, s.p.reshape(s.p.pattern(dims[n], RULE_EQ), placed))
+        columns.append(s.p.reshape(own, [all, dims[n] * rank]))
+    return s.p.join(columns, 1)
+
+
+def _turned_rest(mut s: RuleStatement, rest: Int, a: List[Int], dims: List[Int], rank: Int, n: Int, m: Int) raises -> Int:
+    """By the places (i, s, j, r) of modes n and m: the residual summed against the other factors where r is s, else 0."""
+    var left = rest
+    for k in range(len(a)):  # small-loop(the modes)
+        if k != n and k != m:
+            left = _against(s, left, a[k], k)
+    if len(a) == 2:
+        left = s.p.mul(left, s.p.full([1, 1, rank], Float32(1)))
+    var small = s.p.reshape(left, [dims[min(n, m)], dims[max(n, m)], rank])
+    var placed = s.p.permute(small, [0, 2, 1]) if n < m else s.p.permute(small, [1, 2, 0])
+    return s.p.mul(s.p.reshape(placed, [dims[n], rank, dims[m], 1]), s.p.reshape(s.p.pattern(rank, RULE_EQ), [1, rank, 1, rank]))
+
+
+def _penalized(call: RuleCall, mut s: RuleStatement, x: Int, penalties: List[Float64], signless: List[Bool]) raises -> Int:
+    """non_negative_parafac_hals with sparsity_coefficients l. Each factor is found beside the others' UNIT columns U, with the components' sizes in it: with
+    B_n that factor, M_n the tensor summed against the others' columns and V_n the product of their Gram matrices, the fit rests where
+
+        M_n(U) - B_n V_n(U) - l_n = 0 over what is not 0 of a nonnegative B_n,      U_n = B_n / |B_n|,
+
+    for every n: the B_n have one length each, not one for all, since a penalty takes its own share; the answer's sizes are those of the last mode, the
+    last one found. The lengths of the others follow from their own equations, summed against U_n: (the product of all Gram matrices) w_n = sum U_n o (M_n - l_n).
+    Nothing of a component's size is free here. dU_n is dB_n across U_n, over its length."""
+    var dims = s.p.dims(x)
+    var count = len(dims)
+    var rank = s.p.dim(s.others[1], 1)
+    var size = 0
+    var starts = List[Int]()
+    var u = List[Int]()
+    var grams = List[Int]()
+    var empty = List[Int]()
+    for k in range(count):  # small-loop(the modes)
+        var factor = s.p.reshape(s.others[k + 1], [dims[k], rank])
+        var long = s.p.sqrt(s.p.sum(s.p.mul(factor, factor), [0]))
+        empty.append(s.p.worst(s.p.compare(RULE_EQ, long, s.p.number(long, Float32(0)))))
+        u.append(s.hold(s.p.div(factor, long)))
+        grams.append(s.p.matmul(s.p.transpose(u[k]), u[k]))
+        starts.append(size)
+        size += dims[k] * rank
+    if size > _MOST_SYSTEM:
+        return -1
+    s.refuse(s.p.join(empty, 0), String("a component has come to 0 under sparsity_coefficients, and its columns have no direction: take a smaller rank"))
+    var deep = dims.copy()
+    deep.append(1)
+    var still = s.hold(x)
+    var step = s.p.reshape(s.p.sub(x, still), deep)
+    var whole = s.p.reshape(still, deep)
+    var every = s.hold(_gammas(s, grams, -1, -1, rank))
+    var b = List[Int]()
+    var long = List[Int]()
+    var right = List[Int]()
+    var slopes = List[Int]()
+    for n in range(count):  # small-loop(the modes)
+        var seen = whole
+        var asked = step
+        for k in range(count):  # small-loop(the modes)
+            if k != n:
+                seen = _against(s, seen, u[k], k)
+                asked = _against(s, asked, u[k], k)
+        right.append(s.p.reshape(asked, [dims[n] * rank, 1]))
+        var less = s.p.reshape(seen, [dims[n], rank])
+        less = s.p.sub(less, s.p.number(less, Float32(penalties[n])))
+        var sums = s.p.transpose(s.p.sum(s.p.mul(u[n], less), [0]))
+        var sizes = s.hold(s.call(String("linalg.solve"), [String("a"), String("b")], [every, s.hold(sums)], [rank, 1]))
+        long.append(s.p.transpose(sizes))
+        b.append(s.hold(s.p.mul(u[n], long[n])))
+        slopes.append(s.p.line(s.p.sub(less, s.p.matmul(b[n], _gammas(s, grams, n, -1, rank)))))
+    var rows = List[Int]()
+    for n in range(count):  # small-loop(the modes)
+        var beside = u.copy()
+        beside[n] = b[n]
+        var rest = s.hold(s.p.reshape(s.p.sub(still, _whole(s, beside, dims)), deep))
+        var blocks = List[Int]()
+        for m in range(count):  # small-loop(the modes)
+            if m == n:
+                var v = _gammas(s, grams, n, -1, rank)
+                var each = s.p.mul(s.p.reshape(s.p.pattern(dims[n], RULE_EQ), [dims[n], 1, dims[n], 1]), s.p.reshape(v, [1, rank, 1, rank]))
+                blocks.append(s.p.reshape(each, [dims[n] * rank, dims[n] * rank]))
+                continue
+            # by the places (i, s, j, r), in U_m: B_n[i, r] G[r, s] U_m[j, s], less the residual's part; then across U_m, over B_m's lengths
+            var g = _gammas(s, grams, n, m, rank)
+            var one = s.p.mul(s.p.reshape(b[n], [dims[n], 1, 1, rank]), s.p.reshape(s.p.transpose(u[m]), [1, rank, dims[m], 1]))
+            one = s.p.mul(one, s.p.reshape(s.p.transpose(g), [1, rank, 1, rank]))
+            one = s.p.sub(one, _turned_rest(s, rest, u, dims, rank, n, m))
+            var own = s.p.reshape(u[m], [1, 1, dims[m], rank])
+            var along = s.p.sum(s.p.mul(one, own), [2])
+            one = s.p.div(s.p.sub(one, s.p.mul(along, own)), s.p.reshape(long[m], [1, 1, 1, rank]))
+            blocks.append(s.p.reshape(one, [dims[n] * rank, dims[m] * rank]))
+        rows.append(s.p.join(blocks, 1))
+    var on = _standing(s, b, signless)
+    var column = s.p.reshape(on, [size, 1])
+    var system = s.p.mul(s.p.mul(s.p.join(rows, 0), column), s.p.reshape(on, [1, size]))
+    system = s.p.add(system, s.p.mul(s.p.pattern(size, RULE_EQ), s.p.sub(s.p.number(column, Float32(1)), column)))
+    var slack = s.p.worst(s.p.abs(s.p.mul(s.p.join(slopes, 0), on)))
+    var line = s.p.line(still)
+    var reach = s.p.sqrt(s.p.sum(s.p.mul(line, line), [0]))
+    s.refuse(s.formula(String("1-le(abs(d),0.002*m)"), [String("d"), String("m")], [slack, reach]),
+             String("the sweeps have not come to rest: take more of them (n_iter_max) or a smaller tol"))
+    var goal = s.p.mul(s.p.join(right, 0), column)
+    var solved = s.call(String("linalg.solve"), [String("a"), String("b")], [s.hold(system), goal], [size, 1])
+    var item = 0 if call.output == 0 else _item_of(call)
+    if item < 0 or item >= count:
+        return -1
+    var last = s.p.add(b[count - 1], s.p.reshape(s.p.narrow(solved, 0, starts[count - 1], dims[count - 1] * rank), [dims[count - 1], rank]))
+    var weight = s.p.sqrt(s.p.sum(s.p.mul(last, last), [0]))
+    if call.output == 0:
+        return s.p.reshape(weight, [rank])
+    var moved = s.p.add(b[item], s.p.reshape(s.p.narrow(solved, 0, starts[item], dims[item] * rank), [dims[item], rank]))
+    var unit = s.p.div(moved, s.p.sqrt(s.p.sum(s.p.mul(moved, moved), [0])))
+    if call.truth(String("normalize_factors"), False):
+        return unit
+    return s.p.mul(unit, s.p.power(weight, Float32(1.0 / Float64(count))))
+
+
 def _parafac(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var x = s.arg(String("tensor"))
-    var count = len(s.others) - 1
-    if x < 0 or count < 2 or count > 7 or call.output == 2 or call.output == 3 or call.array(String("mask")) >= 0 or len(call.whole_list(String("fixed_modes"))) > 0:
+    var parted = call.name == "tensor.parafac" and call.at(String("sparsity")) >= 0  # (the sparse tensor is the last of the outputs read)
+    var count = len(s.others) - (2 if parted else 1)
+    if x < 0 or count < 2 or count > 7 or call.output == 2 or (call.output == 3 and not parted) or len(call.whole_list(String("fixed_modes"))) > 0:
         return -1
-    # (lane w1436's settings: with each of them the fit rests at another system's point. 'all' of nn_modes is a word and no list)
-    if (call.at(String("sparsity")) >= 0 or call.at(String("sparsity_coefficients")) >= 0
-            or (call.at(String("nn_modes")) >= 0 and not call.is_text(String("nn_modes")))):
+    var mask = s.arg(String("mask"))
+    if mask < 0 and call.at(String("mask")) >= 0:
+        return -1  # (written into the call, where no backward finds it)
+    var partly = parted or mask >= 0  # a fit of some of the tensor's numbers alone
+    if partly and count > 6:
         return -1
     if call.output == 0 and not call.truth(String("normalize_factors"), False):
         return stated_beside(s, s.hold(s.answer))  # (ones, whatever the tensor is)
@@ -620,6 +801,18 @@ def _parafac(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var rank = s.p.dim(s.others[1], 1)
     var l2 = Float32(call.real(String("l2_reg"), 0.0))
     var nonnegative = call.name != "tensor.parafac"
+    var signless = _signless(call, count, nonnegative)
+    if call.at(String("sparsity_coefficients")) >= 0:
+        var penalties = _numbers_of(call, String("sparsity_coefficients"), count)
+        if len(penalties) != count:
+            return -1
+        var some = False
+        for k in range(count):  # small-loop(the modes)
+            if not signless[k]:
+                penalties[k] = 0.0  # (a factor found by plain least squares has none)
+            some = some or penalties[k] != 0.0
+        if some:
+            return _penalized(call, s, x, penalties, signless)
     # every factor with the N-th part of its component's size, the point where the gradients g_n are 0
     var share = s.hold(s.p.power(s.p.reshape(s.others[0], [1, rank]), Float32(1.0 / Float64(count))))
     var a = List[Int]()
@@ -629,13 +822,28 @@ def _parafac(call: RuleCall, mut s: RuleStatement) raises -> Int:
         a.append(s.hold(s.p.mul(s.others[k + 1], share)))
         starts.append(size)
         size += dims[k] * rank
-    if size > _MOST_SYSTEM:
+    if size > _MOST_SYSTEM or (partly and size > _MOST_DESIGN // _count(dims)):
         return -1
     var deep = dims.copy()
     deep.append(1)
     var still = s.hold(x)
     var step = s.p.reshape(s.p.sub(x, still), deep)
     var rest = s.hold(s.p.reshape(s.p.sub(still, _whole(s, a, dims)), deep))
+    # THE NUMBERS FITTED, 1, and the others, 0: one that mask says is missing is filled from the model, and one the sparse tensor holds is the model and it
+    # together, so at rest neither pulls at a factor. Of such a fit V_n is another matrix for every row: J' J of the numbers fitted
+    var gauss = -1
+    if partly:
+        var fitted = s.p.full(deep, Float32(1))
+        if mask >= 0:
+            fitted = s.p.reshape(s.hold(mask), deep)
+        if parted:
+            var beside = s.p.reshape(s.hold(s.others[count + 1]), deep)
+            fitted = s.p.mul(fitted, s.p.compare(RULE_EQ, beside, s.p.number(beside, Float32(0))))
+        fitted = s.hold(fitted)
+        step = s.p.mul(step, fitted)
+        rest = s.hold(s.p.mul(rest, fitted))
+        var design = _design(s, a, dims, rank)
+        gauss = s.hold(s.p.matmul(s.p.transpose(design), s.p.mul(design, s.p.reshape(fitted, [_count(dims), 1]))))
     var grams = List[Int]()
     for k in range(count):  # small-loop(the modes)
         grams.append(s.p.matmul(s.p.transpose(a[k]), a[k]))
@@ -656,6 +864,14 @@ def _parafac(call: RuleCall, mut s: RuleStatement) raises -> Int:
         slopes.append(s.p.line(pulled))
         var blocks = List[Int]()
         for m in range(count):  # small-loop(the modes)
+            if partly:
+                var part = s.p.narrow(s.p.narrow(gauss, 0, starts[n], dims[n] * rank), 1, starts[m], dims[m] * rank)
+                if m != n:
+                    part = s.p.sub(part, s.p.reshape(_turned_rest(s, rest, a, dims, rank, n, m), [dims[n] * rank, dims[m] * rank]))
+                elif l2 > Float32(0):
+                    part = s.p.add(part, s.p.scale(s.p.pattern(dims[n] * rank, RULE_EQ), l2))
+                blocks.append(part)
+                continue
             if m == n:
                 # (V_n + l2) for every row
                 var v = _gammas(s, grams, n, -1, rank)
@@ -668,17 +884,7 @@ def _parafac(call: RuleCall, mut s: RuleStatement) raises -> Int:
             var g = _gammas(s, grams, n, m, rank)
             var one = s.p.mul(s.p.reshape(a[n], [dims[n], 1, 1, rank]), s.p.reshape(s.p.transpose(a[m]), [1, rank, dims[m], 1]))
             one = s.p.mul(one, s.p.reshape(s.p.transpose(g), [1, rank, 1, rank]))
-            var left = rest
-            for k in range(count):  # small-loop(the modes)
-                if k != n and k != m:
-                    left = _against(s, left, a[k], k)
-            if count == 2:
-                left = s.p.mul(left, s.p.full([1, 1, rank], Float32(1)))
-            var low = min(n, m)
-            var high = max(n, m)
-            var small = s.p.reshape(left, [dims[low], dims[high], rank])
-            var placed = s.p.permute(small, [0, 2, 1]) if n < m else s.p.permute(small, [1, 2, 0])
-            var two = s.p.mul(s.p.reshape(placed, [dims[n], rank, dims[m], 1]), s.p.reshape(s.p.pattern(rank, RULE_EQ), [1, rank, 1, rank]))
+            var two = _turned_rest(s, rest, a, dims, rank, n, m)
             blocks.append(s.p.reshape(s.p.sub(one, two), [dims[n] * rank, dims[m] * rank]))
         rows.append(s.p.join(blocks, 1))
     var system = s.p.join(rows, 0)
@@ -689,11 +895,7 @@ def _parafac(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var slack = s.p.join(slopes, 0)
     if nonnegative:
         # the zeros stay: their rows and columns are the identity's
-        var flat = List[Int]()
-        for k in range(count):  # small-loop(the modes)
-            flat.append(s.p.line(a[k]))
-        var all = s.p.join(flat, 0)
-        var on = s.p.compare(RULE_GT, all, s.p.number(all, Float32(0)))
+        var on = _standing(s, a, signless)
         var column = s.p.reshape(on, [size, 1])
         system = s.p.mul(s.p.mul(system, column), s.p.reshape(on, [1, size]))
         var held = s.p.sub(s.p.number(column, Float32(1)), column)
@@ -723,6 +925,10 @@ def _parafac(call: RuleCall, mut s: RuleStatement) raises -> Int:
         weight = long if weight < 0 else s.p.mul(weight, long)
     if call.output == 0:
         return s.p.reshape(weight, [rank])
+    if call.output == 3:
+        # the sparse tensor: what the tensor has beside the model, where it stands
+        var stands = s.p.compare(RULE_NE, s.hold(s.answer), s.p.number(s.answer, Float32(0)))
+        return s.p.mul(s.p.sub(x, _whole(s, live, dims)), stands)
     var item = _item_of(call)
     if item < 0 or item >= count:
         return -1
@@ -940,8 +1146,8 @@ def _slices(call: RuleCall, mut s: RuleStatement) raises -> Int:
     """parafac2's weights, factors and projections in the slices (module note). `s.others`: the weights, A, B, C, then a P_i a slice."""
     var x = s.items(String("tensor_slices"))
     var count = len(x)
-    if count < 1 or len(s.others) != 4 + count or call.output == 3 or call.at(String("nn_modes")) >= 0:
-        return -1  # (a factor held nonnegative: its zeros are not among these equations)
+    if count < 1 or len(s.others) != 4 + count or call.output == 3:
+        return -1
     var rank = s.p.dim(s.others[1], 1)
     var wide = s.p.dim(s.others[3], 0)
     var size = (count + rank + wide) * rank
@@ -992,6 +1198,15 @@ def _slices(call: RuleCall, mut s: RuleStatement) raises -> Int:
     if slope < 0:
         return -1
     var system = s.hold(implicit_hessian(s, slope, free, 1, size, -1, -1))
+    if call.at(String("nn_modes")) >= 0:
+        # the zeros of a factor that is nowhere negative stay: their rows and columns are the identity's (module note, as parafac's)
+        var still = List[Int]()
+        for k in range(3):  # small-loop(the modes)
+            still.append(s.hold(parts[k]))
+        var on = s.hold(_standing(s, still, _signless(call, 3, False)))
+        system = s.p.mul(s.p.mul(system, s.p.reshape(on, [size, 1])), s.p.reshape(on, [1, size]))
+        system = s.hold(s.p.add(system, s.p.mul(s.p.pattern(size, RULE_EQ), s.p.reshape(s.p.sub(s.p.number(on, Float32(1)), on), [size, 1]))))
+        slope = s.p.mul(slope, s.p.reshape(on, s.p.dims(slope)))
     # a fit that has not come to rest is no function of the slices alone
     var rested = s.hold(slope)
     var reach = s.most_of(s.p.worst(s.p.abs(free)), s.p.full([1], Float32(1)))
@@ -1185,9 +1400,9 @@ struct TensorRules(RuleFamily):
         if not name.startswith("tensor."):
             return String("")
         if name == "tensor.parafac" or name == "tensor.non_negative_parafac" or name == "tensor.non_negative_parafac_hals":
-            return String(". Its rule serves weights and factors in tensor, where the sweeps have come to rest, without mask, "
-                          + "fixed_modes, sparsity, sparsity_coefficients and a list in nn_modes, and where rank times the sum of the "
-                          + "tensor's extents is at most 4096 (it solves a system of that order); errors and sparse_component have none")
+            return String(". Its rule serves weights and factors in tensor, and parafac's sparse_component, where the sweeps have come to rest, without "
+                          + "fixed_modes, and where rank times the sum of the tensor's extents is at most 4096 (it solves a system of that order); "
+                          + "with mask or sparsity of at most 6 modes, and where that order times the tensor's numbers is at most 2^27; errors has none")
         if name == "tensor.tucker" or name == "tensor.partial_tucker" or name == "tensor.hosvd":
             return String(". Its rule serves core and factors in tensor, where the kept singular values of every unfolding differ from all "
                           + "others, without mask and fixed_factors, and, of an iterated fit, where the factors hold at most 4096 numbers "
@@ -1205,7 +1420,7 @@ struct TensorRules(RuleFamily):
         if name == "tensor.parafac2":
             return String(". Its rule serves weights, factors and projections in tensor_slices, where the sweeps have come to rest at "
                           + "factors that the slices determine (one slice determines one component alone, and more components want "
-                          + "more slices), of at most 64 numbers in the three factors together, without nn_modes; errors has none")
+                          + "more slices), of at most 64 numbers in the three factors together; errors has none")
         if name == "tensor.randomised_parafac":
             return String(". Its rule serves weights and factors in tensor, with the drawn numbers held; errors has none")
         if name == "tensor.robust_pca":
@@ -1271,6 +1486,9 @@ struct TensorRules(RuleFamily):
             for k in range(len(extents)):  # small-loop(the modes)
                 outputs.append(1 + _answers_of(call.name) * (k + 1))
                 dims.append([extents[k], rank])
+            if call.name == "tensor.parafac" and call.at(String("sparsity")) >= 0:
+                outputs.append(3)
+                dims.append(extents.copy())
         elif rule == _TUCKER or rule == _NONNEGATIVE:
             var modes = call.whole_list(String("modes"))
             if len(modes) == 0:

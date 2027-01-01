@@ -1,7 +1,7 @@
 --- a/tensordec/rules_tensordec.mojo
 +++ b/tensordec/rules_tensordec.mojo
-@@ -596,3 +596,3 @@
-             var two = s.p.mul(s.p.reshape(placed, [dims[n], rank, dims[m], 1]), s.p.reshape(s.p.pattern(rank, RULE_EQ), [1, rank, 1, rank]))
+@@ -887,3 +887,3 @@
+             var two = _turned_rest(s, rest, a, dims, rank, n, m)
 -            blocks.append(s.p.reshape(s.p.sub(one, two), [dims[n] * rank, dims[m] * rank]))
 +            blocks.append(s.p.reshape(s.p.sub(one, s.p.scale(two, Float32(0))), [dims[n] * rank, dims[m] * rank]))  # SABOTAGE w1362-rule-residual-left-out: as if the fit were exact
          rows.append(s.p.join(blocks, 1))

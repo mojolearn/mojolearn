@@ -1,0 +1,7 @@
+--- a/tensordec/rules_tensordec.mojo
++++ b/tensordec/rules_tensordec.mojo
+@@ -757,3 +757,3 @@
+             var along = s.p.sum(s.p.mul(one, own), [2])
+-            one = s.p.div(s.p.sub(one, s.p.mul(along, own)), s.p.reshape(long[m], [1, 1, 1, rank]))
++            one = s.p.div(s.p.sub(one, s.p.scale(s.p.mul(along, own), Float32(0))), s.p.reshape(long[m], [1, 1, 1, rank]))  # SABOTAGE w1432-penalised-size-moves: a length is a change of direction
+             blocks.append(s.p.reshape(one, [dims[n] * rank, dims[m] * rank]))

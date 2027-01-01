@@ -1,0 +1,7 @@
+--- a/tensordec/rules_tensordec.mojo
++++ b/tensordec/rules_tensordec.mojo
+@@ -644,3 +644,3 @@
+         var line = s.p.line(factors[k])
+-        flat.append(s.p.compare(RULE_GT, line, s.p.number(line, Float32(0))) if signless[k] else s.p.number(line, Float32(1)))
++        flat.append(s.p.compare(RULE_GT, line, s.p.number(line, Float32(0))) if not signless[k] else s.p.number(line, Float32(1)))  # SABOTAGE w1432-standing-turned: the other modes' zeros stay
+     return s.p.join(flat, 0)

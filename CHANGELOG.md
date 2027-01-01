@@ -16,7 +16,10 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   R-NSGA-II's default scale is now the first front's range.
 - **`AlternatingLeastSquares`** fits a sparse `user_items` and `feedback='explicit'`, and answers `similar_users`, `recalculate_user`, `recalculate_item` and `explain`. Its `training_loss_` of a matrix with numbers below 0 weighs them by their size, as the fit does. **`geostat.vario_estimate`** takes `bin_no` and `max_dist`.
 - **`bandits.arm_probabilities`** answers for the Thompson samplers, by quadrature, for at most 256 arms (a `LinTS` with `n_arm_features` as the mean over
-  held draws of what its arms share), and `arm_probabilities_vjp` their gradients in the record and (`wrt='contexts'`) in the contexts of `LinTS` and `LogisticTS`.
+  held draws of what its arms share), and `arm_probabilities_vjp` their gradients in the record and (`wrt='contexts'`) in the contexts of `LinTS` and `LogisticTS`,
+  and (`wrt='arm_features'`) in the features of a `LinTS`' arms.
+- **`bandits`**: `suggest`, `observe`, `arm_scores`, `arm_probabilities` and their `_vjp` take `along`, a direction in the argument that
+  `along_of` names, and then answer their derivative in that direction. In a recording Session the gradients of a bandit's record carry gradients themselves.
 - **`streaming.micro_clusters_vjp`** pulls gradients in the centers, weights and radii of micro-clusters back into the model they are read from, a model with `time_gap` or `n_samples_init` too.
 - **`tensor`**: every decomposition that takes `svd` takes `'symeig_svd'` and `'randomized_svd'` too. `non_negative_parafac_hals` takes
   `sparsity_coefficients`, `exact` and a list of modes in `nn_modes`, `parafac2` takes `nn_modes` for its first and third factor, and `parafac`
@@ -28,7 +31,9 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   each tree's drawn rows, the trees that took another's place and the errors a forest weighs its trees by.
 - **`tensor.parafac2` carries gradients.** In a recording `mojolearn.ops` Session its weights, factors and projections have gradients
   in the slices, by the implicit function theorem at the fit: where the sweeps have come to rest at factors that the slices determine,
-  for at most 64 numbers in the three factors together. A fit the slices do not determine is refused in words.
+  for at most 64 numbers in the three factors together, with `nn_modes` too. A fit the slices do not determine is refused in words.
+- **The gradients of `parafac`, `non_negative_parafac` and `non_negative_parafac_hals`** go through a fit with `mask`, `sparsity` (its
+  `sparse_component` too), `sparsity_coefficients` or a list in `nn_modes`.
 - **The micro-clusters of a stream carry gradients.** In a recording Session what `streaming.micro_clusters` answers of a `CluStream` or a
   `DenStream` (centers, weights, radii) has gradients in the model, and `streaming.cluster_many` carries them on to the rows it was given
   and to the model before them, with the micro-cluster each row goes to held. The new `streaming.cluster_many_vjp` is that backward step
