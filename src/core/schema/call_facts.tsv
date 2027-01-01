@@ -38,6 +38,8 @@ moo.*	F	shape	[n,m]	moo/moo_fn_entry.mojo	 must hold a row for each point and a 
 moo.*	Y	shape	[n,m]	moo/moo_fn_entry.mojo	 must hold a row for each point and a column for each objective, (n, M) with M at least
 moo.*	pf	shape	[k,m]	moo/moo_fn_entry.mojo	 objectives and F
 moo.minimize	ref_dirs	shape	[h,m]	moo/moo_fn_entry.mojo	: ref_dirs has
+moo.minimize	ref_points	shape	[r,m]	moo/moo_fn_entry.mojo	: ref_points has
+moo.minimize	epsilon	minimum	0	moo/moo_fn_entry.mojo	_setting(f, FM_EPSILON, String("epsilon"), 0.0, 1.0e300, where)
 moo.minimize	sampling	shape	[count,d]	moo/moo_fn_entry.mojo	: sampling must hold at most
 moo.non_dominated_sort	->rank	shape	[n]	moo/moo_fn_entry.mojo	answers.add(String("rank"), [f.n], MEMBER_I64)
 moo.crowding_distance	->distance	shape	[n]	moo/moo_fn_entry.mojo	answers.add(String("distance"), [f.n])
