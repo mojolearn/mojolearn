@@ -289,6 +289,9 @@ In a recorded session these answers now carry gradients in the arrays they are m
   and says why each other one does not.
 - **`Program.inspect(explain=True)`** says of each operation where it runs, the shape and bytes of its value, what it reads back to the host
   and which optimization rewrites it, and the most memory the values hold at one time. The problems of `Program.validate` name alternatives.
+- **`Program.validate` states the memory a program needs before it runs**, of a run or, with `training=True`, of a training step with its
+  gradients, and refuses a program that the device cannot hold. Operations that work in batches take smaller ones where the device has less
+  memory free, with the same answers.
 
 ### Errors and positions
 

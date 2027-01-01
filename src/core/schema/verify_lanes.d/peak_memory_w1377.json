@@ -1,0 +1,20 @@
+{"source": "lane w1377 (2026-12-31): Program.validate's peak_memory, the most a run or a training step holds at one time, answered without a run (autograd/program_memory.mojo). The report names the device's own memory, so it is judged and left out of the digest; the program's run is digested, one reference for every library. Not yet run.",
+ "lanes": [
+  {"lane": "identity.w1377.peak-memory-before-a-run", "profile": "identity",
+   "note": "y = the sum of h = relu(m), m = x w, x and w of (1, 2): operations 0 (the product), 1 (relu) and 2 (the sum). Every value but y has 2 numbers of 4 bytes, 8; y has 4. BY HAND, a run: it holds x, 8; the product adds m, 16, and is the last that reads x: 8 are left; relu adds h, 16, and m goes; the sum adds y, 12. The most is 16, first at operation 0, and w, the program's parameter, is 8 more: 24. BY HAND, a training step: it holds x and the gradient of w, 8 and 8; the product adds m, 16 and 8; relu adds h, 24 and 8, and m goes, which no backward reads: 16; the sum adds y and the gradient of y, 20 and 12. Backward: the sum's writes the gradient of h, 20 and 20; relu's writes that of m while that of h is still read, 20 and 28, the most, at operation 1; then that of h goes, and the product's writes that of w, which is there. So 20 and 28 and the parameter's 8 are 56. The largest value is x, an input (-1), of 8 bytes. Then the run at x = (2, 3) with w = (3, -1): relu(6) + relu(-3) = 6. The tamper moves x.",
+   "expect_source": "By hand, in the note. Fault arms w1353-storage-never-freed (a run hands no value back: 28 for 16) and w1377-backward-gradients-uncounted (the gradients the backward takes are not counted: the step's most is 24 and 8, in the forward, in place of 20 and 28): WRONG.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [0.5, 0.5]}], "as": "$x"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [3.0, -1.0]}], "as": "$w"},
+             {"method": "mul", "values": [{"key": "input", "ref": "$x"}, {"key": "other", "ref": "$w"}], "as": "$m"},
+             {"method": "relu", "values": [{"key": "input", "ref": "$m"}], "as": "$h"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$h"}], "as": "$y"},
+             {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$y"}], "as": "$p"},
+             {"on": "$p", "method": "validate",
+              "expect": [{"name": "report", "contains": "\"valid\": true,"},
+                         {"name": "report", "contains": "\"peak_memory\": {\n    \"bytes\": 24,\n    \"value_bytes\": 16,\n    \"gradient_bytes\": 0,\n    \"parameter_bytes\": 8,\n    \"node\": 0,\n    \"largest_node\": -1,\n    \"largest_bytes\": 8,"}]},
+             {"on": "$p", "method": "validate", "values": [{"key": "training", "kind": "bool", "integer": 1}],
+              "expect": [{"name": "report", "contains": "\"peak_memory\": {\n    \"bytes\": 56,\n    \"value_bytes\": 20,\n    \"gradient_bytes\": 28,\n    \"parameter_bytes\": 8,\n    \"node\": 1,\n    \"largest_node\": -1,\n    \"largest_bytes\": 8,"}]},
+             {"on": "$p", "method": "run", "tamper": true, "digest": true, "arrays": [{"key": "arrays", "dtype": "F32", "shape": [1, 2], "data": [2.0, 3.0]}],
+              "expect": [{"name": "outputs.0", "values": [6.0], "atol": 0}]}]}
+ ]}
