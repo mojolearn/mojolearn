@@ -171,7 +171,7 @@
          "min": {"value": 2.0, "inclusive": true, "text": "ValueError: time_bandwidth should be >= 2.0 for good tapers"},
          "kind_texts": ["", "", "", "TypeError: tfr_array_multitaper: time_bandwidth must be a real number, got {repr}", "TypeError: tfr_array_multitaper: time_bandwidth must be a real number, got None"],
          "stage": "construct", "value": "float", "doc": "The time-bandwidth product of the tapers (floor(time_bandwidth - 1) tapers)."},
-        {"name": "use_fft", "type": "truthy", "default": true, "pack": {"int": 6}, "kind_texts": ["", "", "", "", ""],
+        {"name": "use_fft", "type": "truthy", "default": true, "same_answer": true,"pack": {"int": 6}, "kind_texts": ["", "", "", "", ""],
          "stage": "construct", "value": "bool", "doc": "MNE's choice of FFT or direct convolution; Mojolearn convolves directly on every device (the same values to rounding)."},
         {"name": "decim", "type": "number", "truncate": true, "default": 1, "pack": {"int": 7}, "integral_only": true,
          "kind_texts": ["", "ValueError: decim must be an integer or a slice, got <class 'float'> instead.", "", "ValueError: decim must be an integer or a slice, got <class 'str'> instead.", "ValueError: decim must be an integer or a slice, got <class 'NoneType'> instead."],
