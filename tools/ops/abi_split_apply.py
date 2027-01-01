@@ -857,7 +857,8 @@ def topic_files(tree: Tree, hub: str) -> list[str]:
 
 
 def is_split(tree: Tree, hub: str) -> bool:
-    return not blocks(tree.text(hub))[1]
+    """The old file defines nothing any more, or (lane w1434, 2027-01-01: no file imported either facade) is gone."""
+    return not tree.has(hub) or not blocks(tree.text(hub))[1]
 
 
 def with_note(lines: list[str], head: list[str]) -> list[str]:
@@ -1349,7 +1350,7 @@ class Switch:
         self._given = {**given, **guards}
         for rel in sorted(set(tree.files(".mojo")) | set(EDITS) | set(given) | set(guards) | set(SLOT_NAMED)):
             if not tree.has(rel) and rel not in self._given:
-                if rel in EDITS:
+                if rel in EDITS and rel not in HUBS:  # (a hub that is gone was split: `is_split`)
                     self.problems.append("EDIT %s: no such file" % rel)
                 continue
             self._one(rel)

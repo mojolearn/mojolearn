@@ -1,0 +1,8 @@
+diff --git a/streaming/micro_back_cells.mojo b/streaming/micro_back_cells.mojo
+--- a/streaming/micro_back_cells.mojo
++++ b/streaming/micro_back_cells.mojo
+@@ -156,3 +156,3 @@
+     if weights != 0:
+-        in_weight = dmul(w[unsafe_offset=weights + k], left_now(w, mu))
++        in_weight = w[unsafe_offset=weights + k]  # SABOTAGE (w1436-weight-unfaded-back)
+     if radii != 0 and not deq(w[unsafe_offset=radii + k], D64_ZERO):

@@ -298,13 +298,25 @@ FIXTURE = "fields"
 FIXTURE_FILE = "tools/ops/gen_member_schema.py"
 FIXTURE_OLD = '"fields": {"rows": 3, "cols": 12, "x": list(shared), "y": [0.0, 1.0, 2.0]'
 FIXTURE_NEW = '"fields": {"rows": 3, "cols": 12, "x": list(shared), "y": [0.0, 1.0, 4.0]'
-#: the added distribution is another name for this one: its schema files, one of its case rows, and what a law's body adds
+#: the added distribution is a law added later (core/law_codes.mojo THE LAWS ADDED LATER, lane w1434) with this one's words: its
+#: schema files, one of its case rows, its code, its name, its row in each operation list, and a body where a later law's stands
 LAW, NEW_LAW = "wrapcauchy", "untangledemo"
 LAW_SCHEMAS = ("src/core/schema/functions/stats_%s.json", "src/core/schema/functions/stats_%s_fit.json")
 LAW_CASES = "src/capi/tests/function_conformance_stats_laws.json"
 NEW_LAW_CASES = "src/capi/tests/function_conformance_untangle_demo.json"
-LAW_CODES, LAW_BODY, LAW_RULES = ("src/core/law_codes.mojo", "src/core/law_maps_more.mojo",
+LAW_CODES, LAW_BODY, LAW_RULES = ("src/core/law_codes.mojo", "src/core/law_last.mojo",
                                   "src/metricsfn/rules_laws_table.mojo")
+LAW_NAMES, LAW_MOMENTS = "src/core/law_later.mojo", "src/core/law_moments_last.mojo"
+#: the operation lists (file, prefix), each with the operations a law adds: (the code of its first at law code 0, the codes from one
+#: law to the next, the methods' names in order, the words they hold)
+LAW_LISTS = (("src/core/special_tails_entry.mojo", "SPECIAL_TAILS", 32, 8,
+              ("cdf", "sf", "ppf", "isf", "pdf", "logpdf", "logcdf", "logsf"), "-"),
+             ("src/core/stats_dist_entry.mojo", "STATS_DIST", 0, 16,
+              ("mean", "var", "std", "median", "support", "interval", "stats", "moment", "entropy", "expect", "rvs"), "-"),
+             ("src/x_prep/stats_fit_entry.mojo", "SF_FN", 0, 1, ("fit",), "f0 floc fscale"),
+             ("src/x_prep/stats_fit_entry.mojo", "SF_FN", 256, 1, ("nnlf",), "-"))
+#: core/law_codes.mojo's ST_LATER, and the code a schema row counts its law's from (ST_MORE: the fit's row holds the law's own)
+LAW_LATER_CODE, LAW_ROW_FIRST = 130, 13
 LAW_RULES_END = '"""\n\ncomptime MASS_RULES: StaticString = """\n'
 #: the added verify test is this one with another max_iter, in a file of its own
 TEST_FILE, TEST_NAME = VUD.DEFAULT_FILE, "identity.x-lasso-lars-cv"
@@ -319,19 +331,38 @@ def edit_ridge(tree: Path) -> None:
 
 
 def edit_distribution(tree: Path) -> None:
-    """A distribution added as the further laws are: its schema rows (the methods, the fit) with their worked cases, its
-    code, a body beside the other maps' and its derivatives' row."""
-    for rel in LAW_SCHEMAS:
-        text = (tree / (rel % LAW)).read_text()
-        (tree / (rel % NEW_LAW)).write_text(text.replace(LAW, NEW_LAW))
+    """A distribution added as a later law is (lane w1434): its schema rows (the methods, the fit) with their worked cases, the
+    laws' count raised by one, its name, its operations, a body and a moment in the last group's files, its derivatives' row.
+    (Until then the example raised no count and put its body beside the maps, where no law can be added.)"""
+    names = re.search(r'^comptime LATER_LAW_NAMES = "([^"]*)"$', (tree / LAW_NAMES).read_text(), re.M)
+    if names is None:
+        raise SystemExit("untangle_demo: %s states no LATER_LAW_NAMES" % LAW_NAMES)
+    later = names.group(1).split()
+    code = LAW_LATER_CODE + len(later)
+    _replace_once(tree, LAW_NAMES, names.group(0), 'comptime LATER_LAW_NAMES = "%s"' % " ".join(later + [NEW_LAW]))
+    _replace_once(tree, LAW_CODES, "comptime LAW_COUNT = LAW_LATER%s\n" % (" + %d" % len(later) if later else ""),
+                  "comptime LAW_UNTANGLE_DEMO = LAW_LATER + %d\ncomptime LAW_COUNT = LAW_LATER + %d\n" % (
+                      len(later), len(later) + 1))
+    for rel, own in zip(LAW_SCHEMAS, (code - LAW_ROW_FIRST, code)):
+        text, found = re.subn(r'"code": \d+', '"code": %d' % own, (tree / (rel % LAW)).read_text().replace(LAW, NEW_LAW))
+        if found != 1:
+            raise SystemExit("untangle_demo: %s holds %d codes, not one" % (rel % LAW, found))
+        (tree / (rel % NEW_LAW)).write_text(text)
+    for rel, prefix, first, stride, methods, words in LAW_LISTS:
+        rows = "".join(";%d %s.%s %s" % (first + stride * code + i, NEW_LAW, method, words) for i, method in enumerate(methods))
+        text, found = re.subn(r'^((?:# )?comptime %s_OPERATIONS = "[^"]*)"' % prefix, lambda m: m.group(1) + rows + '"',
+                              (tree / rel).read_text(), flags=re.M)
+        if found != 1:
+            raise SystemExit("untangle_demo: %s holds %d lists %s_OPERATIONS, not one" % (rel, found, prefix))
+        (tree / rel).write_text(text)
     rows = [d for d in json.loads((tree / LAW_CASES).read_text())["distributions"] if d.get("name") == LAW]
     if len(rows) != 1:
         raise SystemExit("untangle_demo: %s holds %d rows of %s, not one" % (LAW_CASES, len(rows), LAW))
     (tree / NEW_LAW_CASES).write_text(json.dumps(
         {"source": "tools/ops/untangle_demo.py: the added distribution's cases, those of %s" % LAW,
          "distributions": [dict(rows[0], name=NEW_LAW)]}, indent=1) + "\n")
-    for rel, more in ((LAW_CODES, "comptime LAW_UNTANGLE_DEMO = LAW_COUNT\n"),
-                      (LAW_BODY, "\n\n@always_inline\ndef _untangle_demo_low(x: D64, c: D64) -> D64:\n    return x\n")):
+    for rel, more in ((LAW_BODY, "\n\n@always_inline\ndef _untangle_demo_low(x: D64, c: D64) -> D64:\n    return x\n"),
+                      (LAW_MOMENTS, "\n\n@always_inline\ndef _untangle_demo_mean(c: D64) -> D64:\n    return c\n")):
         with open(tree / rel, "a") as fh:
             fh.write(more)
     _replace_once(tree, LAW_RULES, LAW_RULES_END, NEW_LAW + "||-X|\n" + LAW_RULES_END)
@@ -418,7 +449,9 @@ def _of_the_laws(unit: str) -> bool:
     statfn, statfit, stage .. and launch ..), the front, which finds a function by its path, and (lane w1427, by the
     importers of core/law_codes.mojo) the two units that take ANY law by its code, so that an added law is one more law
     they answer for: pce (pce/pulls.mojo, pce/recurrence.mojo: `law_code`, `law_row`, `law_shape_count`,
-    `is_further_law`) and sampling (sampling/density.mojo > core/dist_law_words.mojo `law_parse`, ST_DIST_COUNT)."""
+    `is_further_law`) and sampling (sampling/density.mojo > core/dist_law_words.mojo `law_parse`).
+    Since lane w1434 an added law moves nine of them and the front alone (tools/tests/test_untangle_demo.py THE ADDED LAW): a
+    file that asks whether a number can be a law's code reads ST_DIST_ROOM, which no law moves."""
     return unit in ("front", "pce", "sampling") or unit.startswith(
         ("dists", "tails", "laws", "statfn", "statfit", "stage", "launch"))
 
@@ -445,9 +478,9 @@ HEALTH = {
     # both are rebuilt, and no group runs for it (capi_split.py KEY_SCHEMA_MODULE)
     "schema": Example("Add a parameter to Ridge", edit_param, True, lambda u: u == "linear", ("front", "linear"),
                       ("linear",)),
-    # (the front finds a function by its path; the units of the copied law's tables: its methods', its fit's)
+    # (the front finds a function by its path; the units of the last group's laws: its methods' tables, the objects, its fit)
     "distribution": Example("Add a statistical distribution", edit_distribution, True, _of_the_laws,
-                            ("front", "distsmore", "statfit"), ("distsmore", "statfit")),
+                            ("front", "tailslast", "distslast", "laws", "statfit"), ("tailslast", "distslast", "statfit")),
     # the rule belongs to the transform's family and is compiled by its unit (lane w1119: it was in every neural unit that holds
     # a tape): a neural unit that holds it is counted. A session differentiates through it, asked by the rule door, so the
     # sessions' tests run again with the family's own
@@ -638,10 +671,16 @@ def test_key(rows: dict, unit: str, part: str, opened: list | None) -> str:
     sources: the digest PART of its own data, the front, its unit's product key and that of each unit whose library the
     process that last answered it OPENED (None, or a unit there is not: no record), else of every one its unit could run in."""
     row = rows[unit]
+    held = row.get("held") or {}
+
+    def product(u):
+        # (lane w1435: another unit's library that compiles the function directory counts by its key as THIS unit's
+        # tests read it, where the keys say it: tools/release_changed.py A LIBRARY HELD BY ITS KEY FOR A UNIT)
+        return "%s %s" % (u, held.get(u) if u != unit and held.get(u) else rows[u]["product_key"])
     if opened is None or not set(opened) <= set(rows):
-        run = [row["run_key"]] + ["%s %s" % (u, rows[u]["product_key"]) for u in sorted({unit, *row["seam_reach"]} & set(rows))]
+        run = [row["run_key"]] + [product(u) for u in sorted({unit, *row["seam_reach"]} & set(rows))]
     else:
-        run = ["%s %s" % (u, rows[u]["product_key"]) for u in sorted({unit, *opened})]
+        run = [product(u) for u in sorted({unit, *opened})]
     return hashlib.sha256("\n".join([part, row["front_key"]] + run).encode()).hexdigest()
 
 
@@ -721,9 +760,20 @@ def facts_of(tree: str, target: str, mode: str, before: dict | None = None, dige
     record = release_changed.tree_record("cpu", tree)
     prior = release_changed.load_record(record) if record else None
     out["tests"], out["named"], out["recorded"] = {}, {}, 0
+    # lane w1435 (tools/ops/verify_saving.py): what a test's key is made of, so that the saving is counted three ways:
+    # each unit's words of the keys, each test's own data digest and what the record says its process opened
+    out["rows"] = {u: {w: row.get(w) for w in ("front_key", "run_key", "product_key", "seam_reach", "held", "whole")}
+                   for u, row in rows.items()}
+    out["parts"], out["opened"] = {}, {}
+    # lane w1435 (lane w1427's guard): THE REACH, HELD TO WHAT RAN. A unit whose recorded processes opened the library of
+    # a unit its key's reach does not hold: the reach misses an edge (tools/release_changed.py `reach_misses`)
+    out["reach_misses"] = []
     words = capi_split.test_words(m, index, verify_data.references_of(capi_split.verify_models()))
     for u in units:
         ran = release_changed.tests_opened(u, prior) if prior else {}
+        reached = {u, *rows[u]["seam_reach"], *rows[u]["reaches"]}
+        out["reach_misses"] += ["%s opened %s" % (u, v) for v in sorted(
+            {v for of_test in ran.values() for v in of_test or ()} - reached) if v in rows]
         was = (((prior or {}).get("keys") or {}).get("units") or {}).get(u)
         for test in words[u]:
             part, named = release_changed.test_word({"tests": words[u]}, test)
@@ -733,6 +783,7 @@ def facts_of(tree: str, target: str, mode: str, before: dict | None = None, dige
             out["tests"][name] = test_key(rows, u, part, opened)
             out["named"][name] = [u] + [x for x in named.split(",") if x]
             out["recorded"] += opened is not None
+            out["parts"][name], out["opened"][name] = part, opened
     if write_digests and before is None:
         write_digests()
     return out
@@ -1041,6 +1092,11 @@ def main(argv=None) -> int:
         if args.health and not clean["recorded"]:
             print("untangle_demo: with no such record the verify groups are counted by their keys alone (every unit a "
                   "group's tests could run in): the worst case (module note WHAT THE GROUPS' COUNT IS)")
+        for line in clean.get("reach_misses") or []:
+            # (lane w1435) a key that misses what a group's tests ran in: stale evidence would be taken where no record
+            # says what was opened, so exit 1 whatever the record of the counts says
+            ok = False
+            print("HEALTH REACH MISSES: the recorded CPU column: %s, which its key's reach does not hold" % line)
         for n in names:
             facts = scenarios[n]
             if isinstance(facts, str):

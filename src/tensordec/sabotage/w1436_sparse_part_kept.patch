@@ -1,0 +1,7 @@
+--- a/tensordec/cp.mojo
++++ b/tensordec/cp.mojo
+@@ -563,3 +563,3 @@
+                         var part = tn_largest(kit, left, data.spikes)
+-                        xk = kit.ew(OP_SUB, xk, part)
++                        _ = part  # SABOTAGE w1436-sparse-part-kept: every sweep fits the whole tensor
+                     if step + t < ask.orthogonalise:

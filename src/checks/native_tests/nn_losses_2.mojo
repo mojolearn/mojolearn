@@ -56,9 +56,10 @@ from autograd.model_blocks import ModelRules
 from autograd.nn_log_softmax import nn_log_softmax_forward
 from autograd.model_blocks import LAYER_LOG_SOFTMAX
 from autograd.nn_ctc import ctc_loss, ctc_blank_word, NnCtcRules
-from autograd.model import (
+from autograd.fit_state_words import FIT_STATE_WORDS
+from autograd.model_description import (
     LOSS_NLL, LOSS_KL_DIV, LOSS_CROSS_ENTROPY, LOSS_CTC, LOSS_WORD_REDUCTION, TARGET_DENSE, TARGET_CODES,
-    OUT_RAW, FIT_STATE_WORDS, parse_model,
+    OUT_RAW, parse_model,
 )
 from autograd.model_execution import model_fit_native, model_float_words
 from core.cast_in import CastIn

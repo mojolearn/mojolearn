@@ -1,0 +1,8 @@
+diff --git a/rl/agent.mojo b/rl/agent.mojo
+--- a/rl/agent.mojo
++++ b/rl/agent.mojo
+@@ -643,3 +643,3 @@
+         if self.value_clip.on and value_clip == 0:
+-            value_clip = Int(dneg(D64_ZERO))
++            value_clip = 0  # SABOTAGE (w1436-range-zero-free)
+         return QuadArgs(first, count, order, rows, self.s.room, rl_runs(count), clip, value_clip)

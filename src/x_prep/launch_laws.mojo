@@ -19,7 +19,7 @@ from core.device_launch_ranges import DEVICE_LAUNCH_BLOCK
 from core.law_table import LawTable
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.prep_stage_words import SK_ROWS
+from core.prep_stage_words import LAW_CODES, SK_ROWS
 from x_prep.common import FP, IP
 from x_prep.launch_table import launch_put, launch_table_at
 #: lane w952: a continuous law's block, one kernel a formula (x_prep/stats_rows.mojo `sk_dist_form_unit`)
@@ -88,10 +88,11 @@ def laws_device_launch[T: LawTable, K: Int](total: Int, ctx: Int, f: Int, q: Int
 
 def laws_launches_put[T: LawTable, LO: Int, HI: Int](table: Int, words: Int) raises:
     """The code address of every launch with an op word in [LO, HI), rows of laws of the table T, into its place of the `words`
-    Int64 words at `table` (a split library's unit, once per process: core/split_device_launches.mojo)."""
-    comptime assert LO < HI and LO - SK_ROWS >= T.FIRST and HI - SK_ROWS <= T.END, (
+    Int64 words at `table` (a split library's unit, once per process: core/split_device_launches.mojo). The last range ends with the
+    codes' room, and its table before it: a word past the table's laws has no launch (lane w1434)."""
+    comptime assert LO < HI and LO - SK_ROWS >= T.FIRST and (HI - SK_ROWS <= T.END or HI == SK_ROWS + LAW_CODES), (
         "x_prep: a unit's range of the laws' rows past its table of laws (core/device_launch_ranges.mojo, core/law_table.mojo)")
     var at = launch_table_at(table, words)
-    comptime for op in range(LO, HI):
+    comptime for op in range(LO, min(HI, SK_ROWS + T.END)):
         comptime if row_stage_served(op):
             launch_put(at, op, laws_device_launch[T, op])

@@ -1,21 +1,21 @@
 --- a/autograd/sequential_admit.mojo
 +++ b/autograd/sequential_admit.mojo
-@@ -809,3 +809,3 @@
+@@ -822,3 +822,3 @@
              padding = _pos(o[3], "padding", 0)
 -        var groups = _pos(o[5], "groups", 1)
 +        var groups = 1
          var padding_mode = schema_text_str(o[7])
-@@ -987,3 +987,3 @@
+@@ -1005,3 +1005,3 @@
                  padding |= (total // 2) << shift
 -        var groups = _pos(o[5], "groups", 1)
 +        var groups = 1
-         return _rec(SEQ_CONV3D, oc, kernel, 0.0, [oc, kernel, stride, padding, _bool_word(o[6]) + 2 * groups,
-@@ -1022,3 +1022,3 @@
+         var padding_mode = schema_text_str(o[7])  # (lane w1440: LazyConv3d's and the method's, as conv1d and conv2d)
+@@ -1047,3 +1047,3 @@
          var out_pad = _pos(o[4], "output_padding", 0)
 -        var groups = _pos(o[5], "groups", 1)
 +        var groups = 1
          var dilation = _pos(o[7], "dilation", 1)
-@@ -1086,3 +1086,3 @@
+@@ -1111,3 +1111,3 @@
          var dilation = _ct3_small(_triple(o[7], "dilation", 1), "dilation")
 -        var groups = _pos(o[5], "groups", 1)
 +        var groups = 1

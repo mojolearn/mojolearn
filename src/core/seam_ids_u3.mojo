@@ -175,8 +175,9 @@ comptime SEAM_LAPLACIAN_CYCLE = 622
 #: factors float32 first rows of the users, those of the items, both written over with the answer, the passes' float32 losses (0: not
 #: asked), one float32 for what the pairs weigh in all, the caller's Int (assigned the loop's nanoseconds)] (host but for the matrix);
 #: ints after the id [the dtype word, rows, columns, factors, passes, steps of conjugate gradients (0: exact), 1 for ratings, the pool
-#: id of a dense matrix on the device (-1: none; the first address is not read then), the bits of the float64 alpha, those of the penalty];
-#: no answer word.
+#: id of a dense matrix on the device (-1: none; the first address is not read then), the form (0: the fit; lane w1436: 1 and 2 rows made of fitted
+#: factors, 3 a score's terms) and the item it is of, the bits of the float64 alpha, those of the penalty]; what the addresses are to the
+#: forms 1 to 3: recsys/als_estimator.mojo. No answer word.
 comptime SEAM_ALS_LISTED = 626
 
 # ---- decomposition/seam_iteration_factor.mojo: the entry of a sparse matrix factored again and again in one structure

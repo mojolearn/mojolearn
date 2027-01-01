@@ -25,8 +25,11 @@ the group of the nearest core one within 2 epsilon, and else of none, as the out
 
 A summary is a weight, a centre and the sum of squared distances from it, folded a row at a time (Welford); fading scales the weight and the sum and
 leaves the centre. SERIAL BY NATURE: where a row goes depends on what the rows before it left, so one unit takes the rows in their order, and a batch
-leaves the same bits as its rows one by one. The rows that are only asked for their nearest micro-cluster are side by side. No allocation, no state
+leaves the same bits as its rows one by one. The rows that are only asked for their nearest micro-cluster are side by side, and so are the distances
+of the rows that wait, each from all of them. No allocation, no state
 outside the record."""
+from std.bit import count_trailing_zeros, pop_count
+
 from core.d64_words import (
     D64, D64_INF, D64_ONE, D64_TWO, D64_ZERO, dadd, ddiv, dexp, dfrom_int, dgt, dle, dlt, dmul, dneg, dsqrt, dsub,
 )
@@ -34,7 +37,8 @@ from core.special_d64 import sd_ndtri
 from optimize.word_column import WordP
 from streaming.words import TH_HEAD, put_place, put_rows_behind, put_whole, rows_behind, whole
 
-comptime MICRO_MAGIC = 23283
+#: the record's mark and version: 23283 was one without the groups' settings, whose waiting rows did not say where they went, and is refused
+comptime MICRO_MAGIC = 23293
 # ---- the head, as long as a tree's, so one read tells which model a record is
 comptime MS_KIND = 1
 comptime MS_D = 2          # (TH_D's place)
@@ -310,21 +314,63 @@ def _denstream_row(r: WordP, x: WordP, d: Int, q: Int, rows: Int) -> Int:
 
 
 @always_inline
-def _first_begun(r: WordP, d: Int, q: Int, init: Int, time: D64):
-    """The micro-clusters of the `init` rows that waited (module note). The word before a row then says where it went: 1 + its micro-cluster, -1 where
-    that one had to make room for a later one, 0 for none."""
-    var rows = r.unsafe_offset(TH_HEAD + q * (MU_HEAD + d))
+def _waits(r: WordP, x: WordP, d: Int, q: Int, at: Int):
+    """Row `at` of the first ones: it waits in the record."""
+    var own = r.unsafe_offset(TH_HEAD + q * (MU_HEAD + d) + at * (d + 1))
+    for f in range(d):  # the features
+        own[unsafe_offset=1 + f] = x[unsafe_offset=f]
+
+
+#: the rows one word of the neighbours says of: a 32-bit count of bits is one every column has
+comptime NEAR_ROWS = 32
+
+
+@always_inline
+def near_words(init: Int) -> Int:
+    """The words that say which of `init` rows lie near one of them, a bit a row."""
+    return (init + NEAR_ROWS - 1) // NEAR_ROWS
+
+
+@always_inline
+def micro_near(r: WordP, i: Int, near: WordP):
+    """SC_MICRO_NEAR. Which of the rows that waited lie within epsilon of row i of them, to its words of `near`."""
+    var d = whole(r, MS_D)
+    var init = whole(r, MS_INIT)
+    var rows = r.unsafe_offset(TH_HEAD + whole(r, MS_Q) * (MU_HEAD + d))
+    var own = rows.unsafe_offset(i * (d + 1) + 1)
     var epsilon = r[unsafe_offset=MS_EPSILON]
-    var near = dmul(epsilon, epsilon)
+    var most = dmul(epsilon, epsilon)
+    var each = near_words(init)
+    for at in range(each):  # the words
+        var bits = UInt64(0)
+        for j in range(at * NEAR_ROWS, min((at + 1) * NEAR_ROWS, init)):  # the rows of the word
+            if dle(_apart(own, rows.unsafe_offset(j * (d + 1) + 1), d), most):
+                bits |= UInt64(1) << UInt64(j - at * NEAR_ROWS)
+        near[unsafe_offset=i * each + at] = bits
+
+
+@always_inline
+def micro_first(r: WordP, near: WordP):
+    """SC_MICRO_FIRST. The micro-clusters of the rows that waited (module note), by what `near` says of them; behind it a bit a row that is not taken
+    yet. The word before a row then says where it went: 1 + its micro-cluster, -1 where that one had to make room for a later one, 0 for none. SERIAL:
+    what a row finds around it depends on what the ones before it took."""
+    var d = whole(r, MS_D)
+    var q = whole(r, MS_Q)
+    var init = whole(r, MS_INIT)
+    var time = dfrom_int((init - 1) // whole(r, MS_SPEED))
+    var rows = r.unsafe_offset(TH_HEAD + q * (MU_HEAD + d))
+    var each = near_words(init)
+    var free = near.unsafe_offset(init * each)
+    for at in range(each):  # the words: no row is taken
+        free[unsafe_offset=at] = (UInt64(1) << UInt64(min(init - at * NEAR_ROWS, NEAR_ROWS))) - UInt64(1)
     for i in range(init):  # the rows that waited, in order
-        var own = rows.unsafe_offset(i * (d + 1))
-        if whole(own, 0) != 0:
+        var bit = UInt64(1) << UInt64(i % NEAR_ROWS)
+        if (free[unsafe_offset=i // NEAR_ROWS] & bit) == UInt64(0):
             continue
+        var its = near.unsafe_offset(i * each)
         var around = 0
-        for j in range(init):  # those that are not taken
-            var other = rows.unsafe_offset(j * (d + 1))
-            if whole(other, 0) == 0 and dle(_apart(own.unsafe_offset(1), other.unsafe_offset(1), d), near):
-                around += 1
+        for at in range(each):  # those near it that are not taken, itself among them
+            around += Int(pop_count((its[unsafe_offset=at] & free[unsafe_offset=at]).cast[DType.uint32]()))
         if not dgt(dfrom_int(around), r[unsafe_offset=MS_LEAST]):
             continue
         var k = _room_found(r, q, time)
@@ -333,23 +379,17 @@ def _first_begun(r: WordP, d: Int, q: Int, init: Int, time: D64):
             for j in range(init):  # the rows of the one that makes room
                 if whole(rows, j * (d + 1)) == 1 + k:
                     put_whole(rows, j * (d + 1), -1)
-        _begun(mu, own.unsafe_offset(1), d, MT_HELD, time)
-        put_whole(own, 0, 1 + k)
-        for j in range(init):
-            var other = rows.unsafe_offset(j * (d + 1))
-            if whole(other, 0) == 0 and dle(_apart(own.unsafe_offset(1), other.unsafe_offset(1), d), near):
-                _joined_to(mu, D64_ONE, D64_ZERO, other.unsafe_offset(1), d)
-                put_whole(other, 0, 1 + k)
-
-
-@always_inline
-def _waits(r: WordP, x: WordP, d: Int, q: Int, at: Int, init: Int):
-    """Row `at` of the `init` first ones: it waits in the record, and the last of them begins the micro-clusters."""
-    var own = r.unsafe_offset(TH_HEAD + q * (MU_HEAD + d) + at * (d + 1))
-    for f in range(d):  # the features
-        own[unsafe_offset=1 + f] = x[unsafe_offset=f]
-    if at + 1 == init:
-        _first_begun(r, d, q, init, dfrom_int((init - 1) // whole(r, MS_SPEED)))
+        _begun(mu, rows.unsafe_offset(i * (d + 1) + 1), d, MT_HELD, time)
+        put_whole(rows, i * (d + 1), 1 + k)
+        free[unsafe_offset=i // NEAR_ROWS] = free[unsafe_offset=i // NEAR_ROWS] & ~bit
+        for at in range(each):  # the words
+            var left = its[unsafe_offset=at] & free[unsafe_offset=at]
+            free[unsafe_offset=at] = free[unsafe_offset=at] & ~left
+            while left != UInt64(0):  # its neighbours, in order
+                var j = at * NEAR_ROWS + Int(count_trailing_zeros(left.cast[DType.uint32]()))
+                left &= left - UInt64(1)
+                _joined_to(mu, D64_ONE, D64_ZERO, rows.unsafe_offset(j * (d + 1) + 1), d)
+                put_whole(rows, j * (d + 1), 1 + k)
 
 
 # ---------------------------------------------------------------- the launches
@@ -357,7 +397,8 @@ def _waits(r: WordP, x: WordP, d: Int, q: Int, at: Int, init: Int):
 
 @always_inline
 def micro_learned(r: WordP, xs: WordP, n: Int, told: WordP):
-    """SC_MICRO_LEARN. n rows, in order, into the record; where each went, plain integers (-1: it waits)."""
+    """SC_MICRO_LEARN. n rows, in order, into the record; where each went, plain integers (-1: it waits). Behind the last row that waits the driver
+    asks for the micro-clusters of them all (SC_MICRO_NEAR, SC_MICRO_FIRST) before it goes on."""
     var d = whole(r, MS_D)
     var q = whole(r, MS_Q)
     var clustream = whole(r, MS_KIND) == MK_CLUSTREAM
@@ -365,7 +406,7 @@ def micro_learned(r: WordP, xs: WordP, n: Int, told: WordP):
     var init = whole(r, MS_INIT)
     var i = 0
     while i < n and behind + i < init:  # the rows that wait
-        _waits(r, xs.unsafe_offset(i * d), d, q, behind + i, init)
+        _waits(r, xs.unsafe_offset(i * d), d, q, behind + i)
         told[unsafe_offset=i] = NO_GROUP
         i += 1
     var gap = whole(r, MS_GAP)
@@ -409,15 +450,20 @@ def micro_told(r: WordP, k: Int, centres: WordP, weights: WordP, radii: WordP, k
 
 
 @always_inline
+def left_now(r: WordP, mu: WordP) -> D64:
+    """What is left by the last row of the weight a micro-cluster's words hold: 1 of a CluStream's, which does not fade."""
+    if whole(r, MS_KIND) != MK_DENSTREAM:
+        return D64_ONE
+    var now = dfrom_int((rows_behind(r, MS_ROWS, MS_ROWS_HIGH) - 1) // whole(r, MS_SPEED))
+    return _fade(r, dsub(now, mu[unsafe_offset=MU_TIME]))
+
+
+@always_inline
 def _weight_now(r: WordP, mu: WordP) -> D64:
     """The weight of a micro-cluster, a DenStream's faded to the last row; 0 at a free place."""
     if whole(mu, MU_STATE) == MT_FREE:
         return D64_ZERO
-    var n = mu[unsafe_offset=MU_WEIGHT]
-    if whole(r, MS_KIND) == MK_DENSTREAM:
-        var now = dfrom_int((rows_behind(r, MS_ROWS, MS_ROWS_HIGH) - 1) // whole(r, MS_SPEED))
-        n = dmul(n, _fade(r, dsub(now, mu[unsafe_offset=MU_TIME])))
-    return n
+    return dmul(mu[unsafe_offset=MU_WEIGHT], left_now(r, mu))
 
 
 # ---------------------------------------------------------------- the groups (streaming/macro.mojo)

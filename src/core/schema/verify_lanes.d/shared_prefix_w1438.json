@@ -1,0 +1,23 @@
+{"source": "lane w1438 (2027-01-01): three tests that share one fit and then part (core/verify_run.mojo THE RIDERS OF A SHARED PREFIX), and the test that runs the three in one verify run. Worked by hand on two rows; no reference run. The owner goes on fitting after the shared call, so a rider that is given the state or the answer of the owner's later calls is WRONG. Fault arms: tools/identity_lanes/coverage_sabotage.tsv rows w1438-*. Written, not compiled, not run.",
+ "lanes": [
+  {"lane": "identity.w1438.prefix-owner", "profile": "identity",
+   "note": "By hand: 10, 14 have the mean 12 and the deviation 2; with 18, 22 the mean is 16 and the variance (36 + 4 + 4 + 36) / 4 = 20: 12 and 16 are -4 / sqrt(20) and 0.",
+   "expect": {"values": [-0.8944271909999159, 0.0], "atol": 1e-6}, "estimator": "StandardScaler", "construct": {}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [10, 14]}]}, {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [10, 14]}]}, {"method": "partial_fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [18, 22]}]}, {"method": "transform", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [12, 16]}]}]},
+
+  {"lane": "identity.w1438.prefix-transform", "profile": "identity",
+   "note": "By hand, on the fit of 10, 14 alone: 12 and 16 are (12 - 12) / 2 = 0 and (16 - 12) / 2 = 2.",
+   "expect": {"values": [0.0, 2.0], "atol": 1e-6}, "estimator": "StandardScaler", "construct": {}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [10, 14]}]}, {"method": "transform", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [12, 16]}]}]},
+
+  {"lane": "identity.w1438.prefix-inverse", "profile": "identity",
+   "note": "By hand, on the fit of 10, 14 alone: 2 z + 12 at z = 1, 2 is 14, 16.",
+   "expect": {"values": [14.0, 16.0], "atol": 1e-5}, "estimator": "StandardScaler", "construct": {}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [10, 14]}]}, {"method": "inverse_transform", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [1, 2]}]}]},
+
+  {"lane": "identity.w1438.three-tests-on-one-fit", "function": "verification.lanes", "profile": "identity",
+   "note": "verification.lanes of the three tests above in one run: each is judged on its own numbers, and the two riders name the owner whose run answered them.",
+   "verify": {"skip_fields": ["value"], "values": [{"key": "lanes", "kind": "str", "text": "identity.w1438.prefix-owner,identity.w1438.prefix-transform,identity.w1438.prefix-inverse"}]},
+   "expect": [{"name": "value", "contains": "answers: correct 3, wrong 0, no expectation (digest only) 0, not judged 0"}, {"name": "value", "contains": "\"fit_of\": \"identity.w1438.prefix-owner\""}],
+   "expect_source": "By hand: the three tests state their numbers and are right, and two of them ran on the first one's fit."}
+ ]}

@@ -27,7 +27,8 @@
 from core.native_descriptor_call import native_descriptor_words
 from core.text_utf8 import text_utf8_first_invalid  # the text rule: a path or tensor name checked where it enters
 from autograd.arg_words import fptr_word
-from autograd.model import parse_model, model_init_params
+from autograd.model import model_init_params
+from autograd.model_description import parse_model
 from autograd.model_execution import model_float_words
 from sequence.ops import FP
 from autograd.weight_import import model_import_params, model_export_params

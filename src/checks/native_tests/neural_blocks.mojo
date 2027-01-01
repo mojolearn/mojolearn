@@ -37,7 +37,8 @@ from std.math import exp, sqrt, cos, sin, log, tanh
 from std.memory import bitcast
 from std.testing import TestSuite
 from autograd.tape import Tape, Tensor
-from autograd.model import ModelSpec, parse_model, model_forward
+from autograd.model import model_forward
+from autograd.model_description import ModelSpec, parse_model
 from autograd.model_blocks import (
     ModelRules, LAYER_SILU, LAYER_GELU, LAYER_SOFTPLUS, LAYER_RMS_NORM, LAYER_ROTARY, LAYER_MULTIPLY,
     LAYER_NARROW, LAYER_EMBEDDING, LAYER_ATTENTION, LAYER_RECURRENT, LAYER_SELECTIVE_SCAN,

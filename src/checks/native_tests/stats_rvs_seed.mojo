@@ -9,13 +9,16 @@ read) and no seed, which is seed 0. The conformance cases judge seed 0 alone (co
 a given seed the other way round, so every seed drew seed 0's values)."""
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
+from core.law_further import FurtherLaws
+from core.law_moments_further import FurtherMoments
 from core.law_ranges import LAW_RANGE_FIRST
+from core.law_six import SixLaws
 from core.member_dtypes import MEMBER_F64
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from core.philox import philox4x32_10
 from core.result_store import result_at, result_release
-from core.special_tails_eval import ST_BETA
+from core.law_codes import ST_BETA
 from core.stats_dist_entry import (
     DM_RVS, DM_STRIDE, STATS_DIST_ADDRESSES, STATS_DIST_INTS, stats_dist_fn_entry_v1,
 )
@@ -35,7 +38,7 @@ def _draws(seed: Int, given: Bool) raises -> List[Float64]:
     """beta.rvs(1, 1, size=_DRAWS, random_state=seed or None) through the functions' entry on the host's formulas."""
     var one: List[Float64] = [1.0]
     var size: List[Float64] = [Float64(_DRAWS)]
-    var host: NativeDescriptorCall = stats_dist_host_v1[LAW_RANGE_FIRST]
+    var host: NativeDescriptorCall = stats_dist_host_v1[LAW_RANGE_FIRST, SixLaws, FurtherLaws, FurtherMoments]
     var compute: List[NativeDescriptorCall] = [host]
     var addresses = List[Int](length=STATS_DIST_ADDRESSES, fill=0)
     addresses[1] = Int(one.unsafe_ptr())
@@ -48,7 +51,7 @@ def _draws(seed: Int, given: Bool) raises -> List[Float64]:
     ints[60] = 1
     ints[62] = seed
     ints[63] = 1 if given else 0
-    var entry: NativeDescriptorCall = stats_dist_fn_entry_v1
+    var entry: NativeDescriptorCall = stats_dist_fn_entry_v1[SixLaws, FurtherLaws, ""]
     var handle = native_descriptor_call(entry, DM_STRIDE * ST_BETA + DM_RVS, addresses, ints, List[Float64]())
     _ = len(one)  # read, with the size and the compute entry, through their addresses above
     _ = len(size)

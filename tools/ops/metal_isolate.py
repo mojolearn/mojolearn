@@ -115,7 +115,7 @@ CRASH_DB = REPO / ".pixi" / "envs" / "default" / "share" / "max" / "crashdb"
 GUARD_DIR = Path.home() / "mojolearn-evidence" / "compile-guard"
 #: the modules a --prep-op / --prep-unit-fn expression's names are looked up in, in this order
 NAME_MODULES = ("x_prep.stats_tests", "x_prep.stats_ktests", "x_prep.stats_shared", "x_prep.stage_split", "core.special_tails_eval",
-                "core.law_codes", "core.law_all", "core.contin_d64", "core.discrete_d64", "x_prep.units", "core.prep_stage_words")
+                "core.tails_ops", "core.law_codes", "core.law_kinds", "core.law_all", "core.contin_d64", "core.discrete_d64", "x_prep.units", "core.prep_stage_words")
 _UNIT_FN = re.compile(r"^([a-z_][\w.]*):([A-Za-z_]\w*)((?:\[[\w\s+\-*(),]+\])?)$")
 _CALL = re.compile(r"^([a-z_][\w.]*):([A-Za-z_]\w*)((?:\[[\w, ]+\])?)$")
 #: how a word of the caller's becomes an argument of each type a chosen function may take

@@ -138,11 +138,16 @@ from core.native_json_value import (
     JSON_ARRAY, JSON_OBJECT, JSON_NUMBER, json_member, json_kind, json_count, json_item, json_string, json_number_int,
 )
 from core.member_schema_text import schema_parse_float
+from autograd.fit_state_words import (
+    FIT_STATE_WORDS, FS_AMP, FS_EPOCH, FS_MU, FS_NPARAMS, FS_OPT, FS_SEED_HI, FS_SEED_LO, FS_STEP, FS_VALID,
+)
+from autograd.model_description import (
+    LAYER_SIGMOID, LAYER_SOFTMAX, MODEL_NO_PARAMETERS, OUT_AUTOCAST_F16, OUT_NEXT_TOKEN, OUT_SEG_ARGMAX, SPEC2_ARGS, SPEC2_VERSION,
+    ModelSpec, parse_model,
+)
 from autograd.model import (
-    FIT_STATE_WORDS, FS_VALID, FS_STEP, FS_OPT, FS_NPARAMS, FS_SEED_LO, FS_SEED_HI, OUT_AUTOCAST_F16, OUT_NEXT_TOKEN,
-    OUT_SEG_ARGMAX,
-    STEP_PART_STEP, STEP_PART_GRADS, STEP_PART_APPLY, STEP_PART_EVAL, STEP_PART_SETTLE, STEP_PART_DROP, parse_model,
-    MODEL_NO_PARAMETERS, STEP_PART_GRADS_X, model_sequence_steps,
+    STEP_PART_STEP, STEP_PART_GRADS, STEP_PART_APPLY, STEP_PART_EVAL, STEP_PART_SETTLE, STEP_PART_DROP, STEP_PART_GRADS_X,
+    model_sequence_steps,
 )
 from core.member_lengths_there import member_lengths_check  # lane w1198: `_lengths_refuse_there`
 from autograd.model_execution import model_counts_native, model_float_words, MODEL_TRAIN_FORWARD_MARK
@@ -209,12 +214,10 @@ from sequence.seq_wide import (
     seq_wide_session_drop, seq_wide_session_lost, seq_wide_gather, seq_wide_place, WIDE_SRC_F32, WIDE_SRC_F64,
     WIDE_SRC_F16, WIDE_SRC_BF16,
 )
-from autograd.model import FS_MU
 from autograd.sequential_compile_words import (  # lane untangle3: the words leaf (the admission is the schema hook's)
     SEQ_LOSS_MSE, SEQ_LOSS_HUBER, SEQ_LOSS_L1, SEQ_LOSS_SMOOTH_L1, SEQ_LOSS_KL_DIV, SEQ_LOSS_BCE, SEQ_LOSS_POISSON_NLL,
     SEQ_LOSS_SOFT_MARGIN, SEQ_LOSS_MULTILABEL_SOFT_MARGIN, SEQ_LOSS_HINGE_EMBEDDING,
 )
-from autograd.model import FS_EPOCH, LAYER_SOFTMAX, LAYER_SIGMOID
 from autograd.model_checkpoint import model_checkpoint_wide_append, model_checkpoint_wide_read
 # lane w677a (record version 6): each record's state_dict module index and num_batches_tracked, saved and read back
 from autograd.model_checkpoint import model_checkpoint_modules_append
@@ -244,13 +247,11 @@ from sequence.module_params_words import LIVE_BLOCK_WORDS
 # lane w677 (S6): state_dict's PyTorch names, order and shapes (the plan, `_key_plan`)
 from autograd.weight_import import WI_LAYOUT_TORCH, WI_MAX_SLOTS, wi_shape_str
 from core.result_array import RESULT_DTYPE_TEXT
-from autograd.model import ModelSpec, SPEC2_ARGS, SPEC2_VERSION
 from autograd.model_blocks import LAYER_RECURRENT, LAYER_PROJECTED_LSTM
 from autograd.nn_attention import LAYER_NN_MHA, NN_MHA_BIAS, nn_mha_kdim
 # lane w600a: the copies parameters() hands out, recognised by an optimizer's bind in every language (a leaf)
 from sequence.param_copy_registry import param_copy_key_start, param_copy_key_add, param_copy_note, param_copy_forget
 from core.sequential_checkpoint_run import _quote
-from autograd.model import FS_AMP  # lane mixed-precision: the scaler's training-state words
 from autograd.amp_words import AMP_PART_SCALER  # amp-fix: the scaler part's flag in the state's flags word
 from sequence.sequential_member_args import (
     SeqArray, seq_array, seq_array_key, seq_cast_kind, seq_array_cast_in, seq_array_dims_into, seq_array_f32_into,

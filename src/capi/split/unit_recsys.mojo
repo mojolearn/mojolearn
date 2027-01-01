@@ -29,12 +29,12 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     if seam == SEAM_FUNCTION_SCHEMA_ROWS:  # twice per function per process (its plan's build)
         schema_rows_put(function_schema_rows_recsys(split_int(pp, np, 1), split_int(pp, np, 2) != 0), aa, na)
         return
-    if seam == SEAM_ALS_LISTED:  # once per fit of a sparse matrix or of ratings (recsys/seam_als.mojo)
+    if seam == SEAM_ALS_LISTED:  # once per fit of a sparse matrix or of ratings, or rows made again (recsys/seam_als.mojo)
         als_estimator_fit(AlsListed(
             split_int(aa, na, 0), split_int(pp, np, 8), split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3), split_int(aa, na, 1),
             split_int(aa, na, 2), split_int(aa, na, 3), split_int(aa, na, 4), split_int(aa, na, 5), split_int(pp, np, 4), split_int(pp, np, 5),
-            split_int(pp, np, 6), split_int(pp, np, 7) != 0, bitcast[DType.float64](Int64(split_int(pp, np, 9))),
-            bitcast[DType.float64](Int64(split_int(pp, np, 10)))))
+            split_int(pp, np, 6), split_int(pp, np, 7) != 0, bitcast[DType.float64](Int64(split_int(pp, np, 11))),
+            bitcast[DType.float64](Int64(split_int(pp, np, 12))), split_int(pp, np, 9), split_int(pp, np, 10)))
         return
     raise split_not_here("recsys", "seam " + String(seam))
 

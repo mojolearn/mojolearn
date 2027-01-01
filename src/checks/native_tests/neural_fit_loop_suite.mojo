@@ -30,7 +30,7 @@ from sequence.recurrent import Net
 from sequence.fit_loop_words import FIT_LOOP_MARK, fit_loop_words, fit_loop_read
 from autograd.model_descriptor import MODEL_FIT, NativeModelRequest, model_descriptor_words, model_request_execute
 from autograd.model_execution import model_counts_native
-from autograd.model import FIT_STATE_WORDS
+from autograd.fit_state_words import FIT_STATE_WORDS
 from sequence.cnn_classifier_program import cnn_fit_program
 from x_cnn.classifier_run import (
     CnnClfPlan, CnnClfFitSettings, cnnclf_run_layout, cnnclf_run_fit_addresses, cnnclf_run_fit_ints,

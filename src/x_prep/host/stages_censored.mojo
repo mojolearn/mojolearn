@@ -8,7 +8,7 @@ from core.prep_stage_words import LAW_CODE_LAST, LAW_CODES, SX_CENSORED, SX_LOGS
 from x_prep.common import FP, IP, p
 from x_prep.host.stage_run import HostStageUnits, W_ELEM, W_LAW, host_stage_put, host_stage_run, host_stage_table_at
 from x_prep.stats_censored import CENSORED_BLOCK
-from x_prep.units_censored import censored_stage_served, run_censored_unit
+from x_prep.units_censored import censored_law_of, censored_stage_served, run_censored_unit
 
 
 struct _CensoredUnits[OP: Int](HostStageUnits):
@@ -43,5 +43,5 @@ def censored_stages_put(table: Int, words: Int) raises:
     per process: core/split_host_stages.mojo)."""
     var at = host_stage_table_at(table, words)
     comptime for op in range(SX_PLACE, SX_LOGS + LAW_CODES):
-        comptime if censored_stage_served(op):
+        comptime if censored_stage_served(op) and censored_law_of(op) < AllLaws.END:
             host_stage_put(at, op, censored_host_stage[op])

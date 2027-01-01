@@ -34,6 +34,17 @@ def test_derived_names_agreeing_with_the_list_pass(tmp_path):
     assert found == [], found
 
 
+def test_a_listed_table_with_room_holds_every_code_below_its_count(tmp_path, monkeypatch):
+    # lane w1434: the count of a table of laws is the room of their codes, which an added law does not move
+    monkeypatch.setitem(hn.TABLES, "XFAM_FN_OPERATION_COUNT", {"listed": True, "partial": True})
+    assert problems_of(tmp_path, LIST.replace("COUNT = 3", "COUNT = 9")) == []
+    found = problems_of(tmp_path, LIST.replace("COUNT = 3", "COUNT = 2"))
+    assert len(found) == 1 and "gamma_rate" in found[0] and "is not below it" in found[0], found
+    monkeypatch.delitem(hn.TABLES, "XFAM_FN_OPERATION_COUNT")
+    assert any("the highest code + 1" in x for x in problems_of(tmp_path, LIST.replace("COUNT = 3", "COUNT = 9")))
+    assert hn.TABLES["SF_FN_OPERATION_COUNT"] == {"listed": True, "partial": True}
+
+
 def test_a_derived_name_on_another_code_is_a_problem(tmp_path):
     found = problems_of(tmp_path, LIST + 'comptime XFAM_FN_ALPHA = 0\ncomptime XFAM_FN_BETA = 0\n')
     assert any("XFAM_FN_BETA" in x and "= 0, but the list's entry XFAM_FN_OPERATIONS[beta] is code 1" in x
