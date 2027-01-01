@@ -1724,19 +1724,39 @@ WRITTEN, not compiled, not run, each answering the same operation with each memb
   request; positive=True by rounds of every live member's step launch.
 - **PoissonRegressor, GammaRegressor, TweedieRegressor** (solver='newton-cholesky', a cold start): batched Newton
   iterations with per-member stopping, one wait a round: `src/x_linear/xlinear_member.mojo` `_fit_members`,
-  `src/x_linear/glm_members.mojo`, XL_OP_FIT_MEMBERS. Not served by an Apple library (its members are their lone fits).
+  `src/x_linear/glm_members.mojo`, XL_OP_FIT_MEMBERS. Served by an Apple library too since the second round (a
+  guarded unit a round, checked behind the round's wait).
 - **A search whose X lies in a slot and whose y is host words** is fitted together too (`src/core/member_set_run.mojo`
   `_together_fit` gathers a draw's host targets once).
 - The reads word of the operation is defined in `src/core/abi/abi_reads.mojo`; the twins of the arms that sabotage the
   lone Ridge fit; tests `src/core/schema/verify_lanes.d/members_together_w1431.json` (ten), cases 17 to 21 of the
   device room suite.
 
-LEFT (each with its files and its design in `~/mojolearn-evidence/w1431/tasks.txt`, which replaces the list above where
-they differ): LinearRegression (T1: the folds' TSQRs AND the small solve of several folds together: the TSQR alone
-saves one wait of about twenty a fold); LogisticRegression (T2: the quasi-Newton and Newton solvers as a machine a
-member); KMeans and the trees (T4); the kernel methods (T5); the scores of a wave (T6); causalx's given models (T7:
-the set is made one level above `nested_start_fit`, which is a fit through the host door, not a bare member fit);
-Ridge's solvers 'svd', 'lsqr', 'sparse_cg', 'sag', 'saga' (T8).
+WRITTEN IN THE LANE'S SECOND ROUND (2027-01-01), not compiled, not run:
+
+- **LogisticRegression** (solver='lbfgs' or 'liblinear', no l1 part, a cold start): the L-BFGS fits of a wave in
+  rounds, one wait a round of every live member's line search candidate, each member stopping on its own test:
+  `src/glm/logistic_member.mojo` `_fit_members`, `src/glm/impl/qn/qn_members.mojo`, QN_NATIVE_FIT_MEMBERS. A member is
+  made ready by the lone fit's own statements (`_fit` with `gather`), so its request is the lone fit's own.
+- **Ridge's named solvers**: a fold group's members over one preparation; 'svd' one factorization a fold, 'sparse_cg'
+  one Gram product; the iterative solves one member after another (`src/glm/ridge_named_run.mojo`
+  `ridge_named_members_run`, `src/glm/linear_member.mojo` `_fit_members_named`).
+- **KernelRidge**: a fold's kernel matrix formed once for the fold's candidates, one factorization an alpha, by the
+  provider's own form for one penalty a target (`src/kernel_methods/kernel_ridge_member.mojo` `_fit_members`,
+  `src/kernel_methods/estimator.mojo` `kernel_ridge_fit_ptr_into` with `members`).
+- Each solving Ridge member of the weighted entry has its own copy of the statistics (no member reads a word another
+  writes); the Newton loop's launches are one function each for the lone fit and the request; the lone generalized
+  linear fit's unread team scratch is gone.
+- Tests: `members_together_w1431_logistic.json` (three), `_named.json` (four), `_kernel.json` (three); case 22 of the
+  device room suite.
+
+LEFT (each with its files, its design and, where it was not written, the reason, in
+`~/mojolearn-evidence/w1431/tasks.txt`): LinearRegression (T1: the solve after the TSQR is about thirty calls of the
+decomposition kit with about six waits a fold; batching it needs queued forms of four operations of the kit that four
+runs share, and the solve cut into stages); KMeans (T2) and the trees (T3); the scores of a wave (T4); causalx's given
+models (T5: the set is made one level above `nested_start_fit`, which needs the host door's fit,
+`core/member_host_door.mojo` `_fit_steps`, cut at its member call); Ridge's iterative named solvers in rounds (T6);
+LogisticRegression's other solvers, and LinearSVC / LinearSVR / the QN regressors as members (T7).
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 
