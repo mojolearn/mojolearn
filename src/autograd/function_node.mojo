@@ -115,7 +115,7 @@ from core.host_ran import HOST_RAN_MARK
 from core.result_array import (
     ResultArray, RESULT_DTYPE_TEXT, RESULT_NOTICES, RESULT_NOTICE_CATEGORIES, RESULT_LAYOUT_DEVICE, RESULT_RAN_ON_CPU,
 )
-from core.result_store import result_at
+from core.result_store import result_at, FunctionResultPtr
 from core.fn_entry_kit import field_f64, fields_mint, fn_field_dims
 from core.member_dtypes import (
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U32, MEMBER_I8, MEMBER_C64, MEMBER_C128,
@@ -1219,21 +1219,16 @@ struct FnNodes(Movable):
 
     def record_of(self, slot: Int, generation: Int) -> Int:
         """The record whose output the tensor in `slot` (of handle generation `generation`) is, or -1: the tensor
-        was not made by a function node, or its slot was freed and taken again since, or its graph was reset."""
-        var found = self.attached.find(slot)
-        if not found:
-            return -1
-        var a = found.value()
-        if a.generation != generation or a.record >= len(self.records):
-            return -1
-        if self.records[a.record].dead or self.records[a.record].serial != a.serial:
-            return -1
-        return a.record
+        was not made by a function node, or its slot was freed and taken again since, or its graph was reset. (Audit
+        w1374: the tests are `record_and_output`'s, the one body: a second copy of them stood here, so the fault arm
+        w877-stale-field, which breaks the generation's test, no longer reached the lending of an input)"""
+        var output = -1
+        return self.record_and_output(slot, generation, output)
 
     def record_and_output(self, slot: Int, generation: Int, mut output: Int) -> Int:
         """`record_of`, and into `output` what `output_of` answers, in ONE read of the dictionary (lane w1351: the two
         read the same entry one after the other for every input of every function node's call, `_function_lend`). -1,
-        `output` untouched: as `record_of`."""
+        `output` untouched: no such record (`record_of`)."""
         var found = self.attached.find(slot)
         if not found:
             return -1
@@ -1253,11 +1248,18 @@ struct FnNodes(Movable):
         return found.value().output
 
 
-def fn_ran_gpu(plan: FnPlan, held: MemberHeld, notices: List[String], handle: Int, mut why: String) raises -> Bool:
+# THE RESULT OF A NODE'S CALL IS FOUND IN THE STORE ONCE A CALL (audit w1374; lane w1351's T4): `answer` of the readers below
+# is that RESULT (none: the call kept none), which autograd/ops_api.mojo `_function_run` finds right after the call and
+# hands to each. Each found it again by the store's name, four to six times a node a step. A RESULT's block does not move
+# while its handle lives (core/result_store.mojo), and the node's record frees it, after every reader here.
+
+
+def fn_ran_gpu(plan: FnPlan, held: MemberHeld, notices: List[String], answer: Optional[FunctionResultPtr],
+               mut why: String) raises -> Bool:
     """Where the call ran, in the library's own words (core/host_ran.mojo): a CPU library runs every call on the CPU;
     a GPU library runs it on the GPU unless it has no kernel of the function on its column (the call was forwarded to
     the CPU library beside it), the call's notices say a data-sized part ran on the CPU, or the entry left the
-    where-it-ran word in the RESULT `handle` (core/result_array.mojo RESULT_RAN_ON_CPU: a function of a few numbers,
+    where-it-ran word in the call's RESULT `answer` (core/result_array.mojo RESULT_RAN_ON_CPU: a function of a few numbers,
     which raises no notice; lane w927, the one form for the lanes that needed it). `why`: the reason it ran on the CPU
     for a GPU request, the notice or the word's clause. The fields are scanned from the last one, where an entry
     appends the word: one name compare of a few bytes a field, once per function node's call, on a GPU library only."""
@@ -1274,8 +1276,8 @@ def fn_ran_gpu(plan: FnPlan, held: MemberHeld, notices: List[String], handle: In
             if notices[k].find(HOST_RAN_MARK) >= 0:
                 why = notices[k].copy()
                 return False
-        if handle != 0:
-            var kept = result_at(handle)
+        if answer:
+            var kept = answer.value()
             for back in range(len(kept[].arrays)):  # small-loop(the RESULT's fields: a handful)
                 var i = len(kept[].arrays) - 1 - back
                 if kept[].arrays[i].name == RESULT_RAN_ON_CPU:
@@ -1286,16 +1288,16 @@ def fn_ran_gpu(plan: FnPlan, held: MemberHeld, notices: List[String], handle: In
         return True
 
 
-def fn_result_notices(plan: FnPlan, handle: Int, mut categories: List[Int]) raises -> List[String]:
-    """The warnings RESULT `handle` holds (its reserved fields: "notices", NUL-ended texts, and "notice_categories",
+def fn_result_notices(plan: FnPlan, answer: Optional[FunctionResultPtr], mut categories: List[Int]) raises -> List[String]:
+    """The warnings the call's RESULT `answer` holds (its reserved fields: "notices", NUL-ended texts, and "notice_categories",
     one int64 word each, read byte by byte), the categories into `categories`. Asked after `fn_outputs`, which has said
     which fields are the function's outputs (`FnPlan.field_outputs`): two name compares for each of the others, so none
     for a call that answered its outputs alone."""
     var texts = List[String]()
     categories.clear()
-    if handle == 0:
+    if not answer:
         return texts^
-    var kept = result_at(handle)
+    var kept = answer.value()
     for i in range(len(kept[].arrays)):  # small-loop(the RESULT's fields: a handful)
         if plan.field_outputs[i] >= 0:
             continue
@@ -1361,13 +1363,13 @@ def _part_owner(out_names: List[String], field: String) -> Int:
     return -1
 
 
-def _parts_in_order(handle: Int, owner: String, at: List[Int]) raises -> List[Int]:
-    """The fields `at` one output came in, in the order a caller names them: a sparse matrix's data, indices, indptr and
-    shape as SciPy writes one (the entries keep them in orders of their own); a list's items as the call kept them."""
+def _parts_in_order(kept: FunctionResultPtr, owner: String, at: List[Int]) -> List[Int]:
+    """The fields `at` of the RESULT `kept` one output came in, in the order a caller names them: a sparse matrix's data,
+    indices, indptr and shape as SciPy writes one (the entries keep them in orders of their own); a list's items as the
+    call kept them."""
     if len(at) > 4:
         return at.copy()  # (more parts than a matrix has: a list, no name of which is asked for)
     var order = List[Int](capacity=len(at))
-    var kept = result_at(handle)
     var names: List[String] = [owner + ".data", owner + ".indices", owner + ".indptr", owner + ".shape"]
     for s in range(4):  # small-loop(a sparse matrix's four fields)
         for p in range(len(at)):  # small-loop(one output's fields: a handful)
@@ -1384,11 +1386,13 @@ def _output_entry(mut rec: FnRecord, place: FnOut, name: String, number: Int):
     rec.numbers.append(number)
 
 
-def fn_outputs(mut plan: FnPlan, handle: Int, scalars: List[Float64], mut rec: FnRecord, mut extra: Int) raises:
-    """Where each output of the call is, into `rec` (`outs`, `out_names`, `numbers`): a field of the call's RESULT by its
-    name, or, for a scalar the call wrote into its values, a float64 field of one more RESULT minted here (`extra`, 0
-    when no scalar came that way) so that every output is a field. A visible output answered in parts is one entry a
-    part. An output that does not exist in this call ("@present" 0, or no field of its name) answers result 0.
+def fn_outputs(mut plan: FnPlan, handle: Int, answer: Optional[FunctionResultPtr], scalars: List[Float64],
+               mut rec: FnRecord, mut extra: Int) raises:
+    """Where each output of the call is, into `rec` (`outs`, `out_names`, `numbers`): a field of the call's RESULT
+    (`handle`, found as `answer`; 0 and none: none kept) by its name, or, for a scalar the call wrote into its values, a
+    float64 field of one more RESULT minted here (`extra`, 0 when no scalar came that way) so that every output is a
+    field. A visible output answered in parts is one entry a part. An output that does not exist in this call ("@present"
+    0, or no field of its name) answers result 0.
     THE NUMBERS. Visible output k of a function of n outputs is number k; its part j is k + n (j + 1): a program names a
     part by a number that does not move when another output has more parts in a later run."""
     var n_out = len(plan.out_names)
@@ -1399,8 +1403,8 @@ def fn_outputs(mut plan: FnPlan, handle: Int, scalars: List[Float64], mut rec: F
     var part_owner = List[Int]()
     var part_at = List[Int]()
     var present = List[UInt8]()
-    if handle != 0:
-        var kept = result_at(handle)
+    if answer:
+        var kept = answer.value()
         while len(plan.field_outputs) < len(kept[].arrays):  # small-loop(as below, at the node's first call)
             plan.field_outputs.append(-1)
         for i in range(len(kept[].arrays)):  # small-loop(the RESULT's fields: a handful)
@@ -1477,8 +1481,8 @@ def fn_outputs(mut plan: FnPlan, handle: Int, scalars: List[Float64], mut rec: F
         if len(fields) == 0:
             _output_entry(rec, FnOut(0, 0), plan.out_names[k], k)
             continue
-        fields = _parts_in_order(handle, plan.out_names[k], fields)
-        var kept = result_at(handle)
+        var kept = answer.value()  # (a part is a field of the RESULT, so there is one)
+        fields = _parts_in_order(kept, plan.out_names[k], fields)
         for j in range(len(fields)):  # small-loop(one output's parts)
             _output_entry(rec, FnOut(handle if exists else 0, fields[j]), kept[].arrays[fields[j]].name,
                           k + n_out * (j + 1))
@@ -1507,16 +1511,16 @@ def fn_token_entry(mut rec: FnRecord) raises -> Int:
     return len(rec.outs) - 1
 
 
-def fn_kept_entry(mut rec: FnRecord, handle: Int) raises:
-    """Lane w1026: the function's KEPT OUTPUT (FN_KEEPS_OUTPUT), the field of RESULT `handle` the call added for this node,
-    as one more entry of its record, after every output and part and under its own number: no visible output's entry
+def fn_kept_entry(mut rec: FnRecord, handle: Int, answer: Optional[FunctionResultPtr]) raises:
+    """Lane w1026: the function's KEPT OUTPUT (FN_KEEPS_OUTPUT), the field of RESULT `handle` (`answer`) the call added
+    for this node, as one more entry of its record, after every output and part and under its own number: no visible output's entry
     moves. Its dtype word says "no tensor", which the answer's listing (`function_outputs`) already skips; a rule reads
     the field itself (autograd/ops_api.mojo `_function_tensor` asks the field its dtype). Nothing for a call that kept
     none: one whose inputs require no gradient, or a median. Once per call of a node with FN_SP_KEPT, and of no other
     (one pass of name compares over the RESULT's fields)."""
-    if handle == 0:
+    if not answer:
         return
-    var kept = result_at(handle)
+    var kept = answer.value()
     for i in range(len(kept[].arrays)):  # small-loop(the RESULT's fields: a handful)
         if kept[].arrays[i].name != FN_KEEPS_OUTPUT:
             continue
