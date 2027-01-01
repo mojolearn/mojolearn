@@ -115,7 +115,8 @@ from arima.exog_layout import exog_filter_layout, exog_refuse_constant
 from arima.impl.trend_device import trend_device_regressors, trend_device_report
 from arima.trend import trend_plan, trend_plan_words
 from core.arima_trend_word import (
-    arima_asks_variance, arima_keeps_differences, arima_trend_check, arima_trend_count, arima_trend_intercept,
+    arima_asks_variance, arima_concentrates, arima_frees_ar, arima_frees_ma, arima_keeps_differences, arima_trend_check,
+    arima_trend_count, arima_trend_intercept,
 )
 from arima.start_params import arima_start_values
 from tsa.impl.timeSeries.arima_helpers import prepare_data
@@ -158,7 +159,9 @@ def _order(
     regressors, before the caller's `n_exog`."""
     arima_trend_check(k, d, D)
     var order = ARIMAOrder(p, d, q, P, D, Q, s, arima_trend_intercept(k), arima_trend_count(k) + n_exog,
-                           arima_keeps_differences(k) and d + D > 0, variance=arima_asks_variance(k))
+                           arima_keeps_differences(k) and d + D > 0, variance=arima_asks_variance(k),
+                           free_ar=arima_frees_ar(k), free_ma=arima_frees_ma(k),
+                           concentrates=arima_concentrates(k) and not arima_asks_variance(k))
     validate_order(order)
     return order
 
@@ -509,7 +512,8 @@ def arima_fit_ptr_host(
     trend_plan_words(plan, exog_host)  # behind the caller's regressors, in their upload; nothing without a trend
     var starts = List[Float32]()
     if arima_starts_given(method_word):
-        starts = arima_start_values(Int(x0_ptr), batch_size, order.k, order.n_exog, p, q, P, Q, plan)
+        starts = arima_start_values(Int(x0_ptr), batch_size, order.k, order.n_exog, p, q, P, Q, plan, order.free_ar,
+                                    order.free_ma)
 
     var ctx = process_ctx[_DEVCTX_SLOT]()
     var trace = IdentityTrace()

@@ -178,6 +178,21 @@ def sigma2_floor_kernel(
     t_sigma2.unsafe_store(i, max(ftz(sigma2.unsafe_load(i)), MIN_SIGMA2))
 
 
+def _transform_or_copy(
+    ctx: DeviceContext, mut src: DeviceBuffer[DType.float32], batch_size: Int, terms: Int,
+    mut dst: DeviceBuffer[DType.float32], is_ar: Bool, is_inv: Bool, free: Bool,
+) raises:
+    """One kind of terms through the transform, or, where the fit searches them as they are (enforce_stationarity /
+    enforce_invertibility False), the same values both ways."""
+    if free:
+        ctx.enqueue_copy(
+            dst_buf=dst.create_sub_buffer[DType.float32](0, terms * batch_size),
+            src_buf=src.create_sub_buffer[DType.float32](0, terms * batch_size),
+        )
+    else:
+        jones_transform(ctx, src, batch_size, terms, dst, is_ar, is_inv)
+
+
 def batched_jones_transform(
     ctx: DeviceContext,
     order: ARIMAOrder,
@@ -191,13 +206,13 @@ def batched_jones_transform(
     `Tparams.mu = params.mu` at `batched_arima.cu:419-425`); ours copies the
     value, see the module docstring."""
     if order.p != 0:
-        jones_transform(ctx, params.ar, batch_size, order.p, t_params.ar, True, is_inv)
+        _transform_or_copy(ctx, params.ar, batch_size, order.p, t_params.ar, True, is_inv, order.free_ar)
     if order.q != 0:
-        jones_transform(ctx, params.ma, batch_size, order.q, t_params.ma, False, is_inv)
+        _transform_or_copy(ctx, params.ma, batch_size, order.q, t_params.ma, False, is_inv, order.free_ma)
     if order.P != 0:
-        jones_transform(ctx, params.sar, batch_size, order.P, t_params.sar, True, is_inv)
+        _transform_or_copy(ctx, params.sar, batch_size, order.P, t_params.sar, True, is_inv, order.free_ar)
     if order.Q != 0:
-        jones_transform(ctx, params.sma, batch_size, order.Q, t_params.sma, False, is_inv)
+        _transform_or_copy(ctx, params.sma, batch_size, order.Q, t_params.sma, False, is_inv, order.free_ma)
     comptime TPB = 128
     ctx.enqueue_function[sigma2_floor_kernel](
         t_params.sigma2.unsafe_ptr(), params.sigma2.unsafe_ptr(), Int32(batch_size),

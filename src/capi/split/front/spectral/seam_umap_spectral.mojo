@@ -25,12 +25,13 @@ def seam_umap_spectral_coo(
     n_components: Int,
     n_neighbors: Int,
     seed: UInt64,
+    truncated_svd: Bool = False,
 ) raises -> List[Float32]:
     var embedding = List[Float32]()
     var seed_word = seed
     var addresses: List[Int] = [Int(Pointer(to=ctx)), Int(Pointer(to=rows)), Int(Pointer(to=cols)),
         Int(Pointer(to=vals)), Int(Pointer(to=seed_word)), Int(Pointer(to=embedding))]
-    var ints: List[Int] = [n_samples, nnz, n_components, n_neighbors]
+    var ints: List[Int] = [n_samples, nnz, n_components, n_neighbors, Int(truncated_svd)]
     _ = split_unit_seam(SPLIT_UNIT_SPECTRAL, SEAM_UMAP_SPECTRAL_COO, addresses, ints^)
     # named again after the call: the unit read them through their addresses
     _ = ctx
@@ -65,10 +66,11 @@ def seam_umap_spectral_coo_report_at(
     _ = seed_word
 
 
-def seam_umap_spectral_whole_host_at(coo: Int, embedding: Int, n_samples: Int, n_components: Int, seed: UInt64) raises:
+def seam_umap_spectral_whole_host_at(coo: Int, embedding: Int, n_samples: Int, n_components: Int, seed: UInt64,
+                                     truncated_svd: Bool = False) raises:
     var seed_word = seed
     var addresses: List[Int] = [coo, embedding, Int(Pointer(to=seed_word))]
-    var ints: List[Int] = [n_samples, n_components]
+    var ints: List[Int] = [n_samples, n_components, Int(truncated_svd)]
     _ = split_unit_seam(SPLIT_UNIT_SPECTRAL, SEAM_UMAP_SPECTRAL_WHOLE_HOST, addresses, ints^)
     _ = seed_word
 

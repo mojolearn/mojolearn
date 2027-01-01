@@ -153,15 +153,15 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   penalty or none, for two or more classes and with sample weights (and in `LogisticRegression` a sparse `X`), and `dual=True` with
   `solver='liblinear'` and the l2 penalty. They take `solver='sag'`, and `solver='saga'` now runs SAGA, where it ran L-BFGS or OWL-QN: one
   row after another in an order drawn from `random_state`, so it is slower than those on a GPU and its answers change within `tol`.
+  Both stop, as in scikit-learn, by the change of the coefficients alone, and a fit that reaches `max_iter` gives its warning.
 - **`SpectralClustering`** takes scikit-learn's other kernel names as its `affinity`: `'linear'`, `'poly'` / `'polynomial'`, `'sigmoid'`,
   `'laplacian'`, `'cosine'`, `'chi2'` and `'additive_chi2'`, with `gamma`, `degree` and `coef0`, in `fit`, `predict`, saved models and
   the gradient of `embedding_`. Rows between which the kernel is negative are refused.
 - **`RandomSurvivalForest`** takes `min_weight_fraction_leaf`, `warm_start` and `low_memory`, with scikit-survival's meaning.
 - **`HighlyVariableGenes`** takes `flavor='seurat_v3_paper'`, and **`CSP`** `restr_type='whitening'`.
-- **`RandomForestClassifier`** and **`ExtraTreesClassifier`** take `class_weight='balanced_subsample'` for one output.
+- **`RandomForestClassifier`** and **`ExtraTreesClassifier`** take `class_weight='balanced_subsample'`, for a `y` of several outputs too.
 - **`Ridge`**, **`RidgeClassifier`** and **`linear_model.ridge_regression`** take `solver='sag'` and `'saga'`, stochastic average gradient steps in
-  an order drawn from `random_state` (with `return_intercept=True` too, for `'sag'`); `Ridge` takes cuML's `solver='cd'`, and `devices`
-  beside every solver.
+  an order drawn from `random_state` (with `return_intercept=True` too, for `'sag'`); `Ridge` takes `devices` beside every solver.
 - **`DBSCAN`** and **`cluster.dbscan`** take every metric of `pairwise_distances` (`'chebyshev'`, `'canberra'`, `'hamming'`, `'haversine'` and
   the rest), with its keywords in `metric_params`; `fit` only, without `prediction_data`.
 - **`AgglomerativeClustering`** and **`FeatureAgglomeration`** take cuML's `connectivity='knn'`, and `metric='seuclidean'`, `'mahalanobis'`,
@@ -176,7 +176,19 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`LogisticRegressionCV`** fits `'newton-cg'`, `'newton-cholesky'`, `'sag'` and `'saga'` on each fold's training rows alone.
 - **`GradientBoosting`** takes CatBoost's `score_function='SolarL2'`, `'LOOL2'` and `'SatL2'` with `use_pointwise_searcher=True`.
 - **`SelfOrganizingMap`** and **`FlowSOM`** start from well-spread rows with `init=True` (R's `Initialize_KWSP`; `initf='kwsp'` by name).
-- **`ARIMA`** takes statsmodels' `trend_offset`, the time of the first observation.
+- **`ARIMA`** takes statsmodels' `trend_offset`, the time of the first observation; `enforce_stationarity=False` and
+  `enforce_invertibility=False`, a fit of any autoregressive or moving-average terms, explosive ones too; and
+  `concentrate_scale=True`, a search without `sigma2`.
+- **`GradientBoosting(grow_policy='Region')`** grows CatBoost's trees of one path: each split is of one of the two leaves
+  the last split made. It runs on the CPU as on a GPU.
+- **`UMAP(init='tswspectral')`** computes the spectral start as umap-learn's: LOBPCG warmed by a truncated singular value
+  decomposition.
+- **`UMAP(init='recursive')`** starts from ever coarser graphs made by label propagation, each laid out from the one above
+  it, with umap-learn's `recursive_coarsening_ratio`, `coarse_layout_weights` and `coarsen_on_layout_weights`.
+- **`GradientBoosting(score_function='SolarL2')`**, `'LOOL2'` and `'SatL2'` score the losses of query groups too.
+- **`DBSCAN(prediction_data=True)`** predicts under every metric of `pairwise_distances`.
+- **`UnobservedComponents.fit`** takes statsmodels' `cov_type` (`'opg'`, `'oim'`, `'approx'`, `'robust'`, `'robust_approx'`): the covariance
+  of the parameters in `cov_params_default` and their standard errors in `bse`.
 - **`UMAP`** takes umap-learn's `transform_seed` (default 42), which seeds `transform` in the place of `random_state`: a transform's answer changes; and `metric='canberra'`, `'correlation'`, `'haversine'` and `'braycurtis'`.
   Its neighbor graph is measured by `metric='hamming'`, `'jaccard'`, `'dice'`, `'rogerstanimoto'`, `'sokalmichener'`, `'russellrao'`,
   `'sokalsneath'`, `'yule'`, `'seuclidean'` and `'mahalanobis'` too (`metric_kwds` holds `'sigma'` or `'vinv'`).

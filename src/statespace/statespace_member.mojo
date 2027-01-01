@@ -42,7 +42,7 @@ queries 0 filter and 2 loglikelihood. X (dense host float32): one filter of x.ro
 kept in the state and read by the core's RESULT (core/member_host_door.mojo `member_host_call`). UnobservedComponents:
 MEMBER_OP_FIT with no X; the series is the core's aux lending of endog (MEMBER_SEEDS_LENT, `call.y`: rows x cols;
 1 x nobs or nobs x 1 one series, else n_series x nobs); option words (MEMBER_FIT_OPTIONS) [0] maxiter, [6..8]
-start_params' header, [9] method, [10] transformed, start_params' data after word 10 ([1..5] the return_* keywords below). Its
+start_params' header, [9] method, [10] transformed, [11] cov_type, start_params' data after word 11 ([1..5] the return_* keywords below). Its
 MEMBER_OP_PREDICT, no X: predict(start, end, dynamic, information_set) (plain) and forecast(steps)
 (MEMBER_FAMILY_QUERY block 1), dst series x steps float32 (the section "UnobservedComponents' predict and forecast").
 
@@ -52,7 +52,8 @@ the structural fit: FAMILY n_series x k parameters, FAMILY+1 1 x k float64 name 
 UC_NAME_*), FAMILY+2 n_series x 4 (llf, aic, bic, nobs_effective), FAMILY+3 n_series x 2 (iterations, converged),
 FAMILY+4 (n_series * states) x nobs smoothed states, FAMILY+5 (n_series * states^2) x nobs their covariances,
 FAMILY+6 n_series x nobs one-step-ahead predictions, FAMILY+20 n_series x nobs the series fitted, FAMILY+21 the model's
-words, FAMILY+22 its regressors, FAMILY+23 param_names as text,
+words, FAMILY+22 its regressors, FAMILY+23 param_names as text, FAMILY+24 (n_series * k) x k the covariance of the parameters
+and FAMILY+25 n_series x k their standard errors (a fit with cov_type alone),
 SCALARS float64 [n_series, nobs, k, states, one series (1 / 0), regressors]. A call's blocks hold its last results.
 THE INTERMEDIATE RESULTS (task T10, 2026-12-22; statsmodels' names): a filter's call keywords return_innovations,
 return_gain, return_loglik_terms, return_predicted (option words 0 .. 3) ask forecasts_error, forecasts_error_cov,
@@ -105,7 +106,7 @@ from core.tensor_view import shape_text
 from statespace.native_abi import STATESPACE_OP_RUN_WORDS
 from statespace.request import (
     KalmanRequest, SS_OP_FILTER, SS_OP_SMOOTH, SS_OP_LOGLIK, SS_OP_INFO, SS_OP_UC_FIT, SS_OP_UC_FORECAST,
-    SS_OP_UC_PREDICT, SS_UCP_FILTERED, SS_UCP_SMOOTHED, SS_UCP_DYNAMIC, SS_UCP_DYNAMIC_FILTERED,
+    SS_OP_UC_PREDICT, SS_OP_UC_COV, SS_UCP_FILTERED, SS_UCP_SMOOTHED, SS_UCP_DYNAMIC, SS_UCP_DYNAMIC_FILTERED,
     SS_UCP_PREDICTED, SS_UCP_SIGNAL, SS_KIND_LINEAR, SS_KIND_EKF,
     SS_KIND_UKF, SS_KIND_UC, SS_TM_CV, SS_OM_POS, SS_MAX_DIM, ss_bucket, ss_request_words, f32_bits,
     SS_UCM_LBFGS, UCS_N, UCS_KV, UCS_KX, UCS_CYC, UCS_DAMP, UCS_P, UCS_XS, UCS_LO, UCS_HI, UCS_ND, UCS_RANK, UCS_NQ,
@@ -118,6 +119,7 @@ from statespace.statespace_schema import (
     UC_WORD_FREQ, UC_WORD_FREQ_NOISE, UC_WORD_BOUNDS, UC_WORD_FREQ_BITS, UC_WORD_SHORTEST, UC_WORD_LONGEST, UC_WORD_FREQ_PAIRS,
 )
 from statespace.structural import UC_EXTRA
+from statespace.structural_cov import SS_UCC_NONE
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_list_ptr
 from core.member_abi import MEMBER_U8
@@ -158,6 +160,8 @@ comptime SS_BLOCK_ENDOG = MEMBER_BLOCK_FAMILY + 20  # UC the series fitted (n_se
 comptime SS_BLOCK_SPEC = MEMBER_BLOCK_FAMILY + 21   # UC the fitted model's words (1 x their count)
 comptime SS_BLOCK_EXOG = MEMBER_BLOCK_FAMILY + 22   # UC its regressors as given (n_series * nobs x columns), when it has any
 comptime SS_BLOCK_NAMES = MEMBER_BLOCK_FAMILY + 23  # UC param_names, by name only: each name's bytes and a 0 (MEMBER_U8)
+comptime SS_BLOCK_PAR_COV = MEMBER_BLOCK_FAMILY + 24  # UC the parameters' covariance (n_series * k x k), with cov_type
+comptime SS_BLOCK_PAR_SE = MEMBER_BLOCK_FAMILY + 25   # UC their standard errors (n_series x k), with cov_type
 # THE INTERMEDIATE RESULTS (task T10, statsmodels' names; core/schema/statespace.json): the filters' RESULT fields
 # FAMILY+3 .. FAMILY+8 (the filter call's keywords), the structural fit's attributes FAMILY+7 .. FAMILY+13 (its fit
 # keywords). The offsets of the seven quantities, in this order, from each first block:
@@ -188,7 +192,9 @@ comptime SS_OPT_UC_START = 6
 #: the fit's optimizer, and the fit's option words, after which start_params' data are
 comptime SS_OPT_UC_METHOD = 9
 comptime SS_OPT_UC_TRANSFORMED = 10
-comptime SS_OPT_UC_WORDS = 11
+#: cov_type's kind (statespace/structural_cov.mojo SS_UCC_*)
+comptime SS_OPT_UC_COV = 11
+comptime SS_OPT_UC_WORDS = 12
 #: predict's option words past start, end and end given: dynamic given, its step after start, information_set
 comptime SS_OPT_UC_DYNAMIC = 3
 comptime SS_OPT_UC_DYNAMIC_AT = 4
@@ -283,6 +289,8 @@ struct StatespaceMemberSlot(Copyable, Movable, Defaultable):
     var spec: List[Float32]           # SS_BLOCK_SPEC (UC): the fitted model's words (statespace/uc_spec.mojo)
     var regressors: List[Float32]     # SS_BLOCK_EXOG (UC): its regressors as given, n_series x nobs x columns
     var labels: List[UInt8]           # SS_BLOCK_NAMES (UC): param_names, made at its first read
+    var par_cov: List[Float32]        # SS_BLOCK_PAR_COV (UC): empty for a fit without cov_type
+    var par_se: List[Float32]         # SS_BLOCK_PAR_SE (UC)
     # a filter's last answers where its observations lay in a hand-off slot (lane w1180; `_leave_there`): one slot an
     # answer (SS_LEFT_*; none for one not asked), whose list above is then one word until a host reader asks (`_left_view`).
     # Empty for a call on host words
@@ -293,6 +301,8 @@ struct StatespaceMemberSlot(Copyable, Movable, Defaultable):
         self.spec = List[Float32]()
         self.regressors = List[Float32]()
         self.labels = List[UInt8]()
+        self.par_cov = List[Float32]()
+        self.par_se = List[Float32]()
         self.endog = List[Float32]()
         self.kind = 0
         self.words = List[Float64]()
@@ -342,7 +352,8 @@ struct StatespaceMemberSlot(Copyable, Movable, Defaultable):
 # V7: StatespaceMemberSlot gained endog
 # V8: StatespaceMemberSlot gained spec, regressors and labels
 # V9 (lane w1180): StatespaceMemberSlot gained left
-comptime _STORE = MemberStore[StatespaceMemberSlot, "MojolearnStatespaceMemberStoreV9", 9, "state-space", _CHUNK, _INDEX_SPAN]
+# V10 (lane w1289d): StatespaceMemberSlot gained par_cov and par_se
+comptime _STORE = MemberStore[StatespaceMemberSlot, "MojolearnStatespaceMemberStoreV10", 10, "state-space", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[StatespaceMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -1441,6 +1452,50 @@ def _filter_keep(slot: _SlotPtr, var job: SsMemberJob):
     slot[].has_result = True
 
 
+def _uc_covariance(call: _CallPtr, job: SsMemberJob, endog: List[Float32], kind: Int, mut cov: List[Float32],
+                   mut se: List[Float32]) raises:
+    """The covariance of a fit's parameters and their standard errors (cov_type; SS_OP_UC_COV,
+    statespace/structural_cov.mojo): one more RUN on the fit's own route, over its series, model words and regressors.
+    Nothing without a kind: one compare a fit."""
+    if kind == SS_UCC_NONE:
+        return
+    var nf = job.nf
+    var k = len(job.codes)
+    var w = k + UC_EXTRA
+    var params = List[Float32](length=nf * k, fill=Float32(0.0))
+    for b in range(nf):  # small-loop(k words a series, once per fit that asks)
+        for j in range(k):
+            params[b * k + j] = job.extra[b * w + j]
+    var ask = SsMemberJob()
+    ask.req.op = SS_OP_UC_COV
+    ask.req.kind = SS_KIND_UC
+    ask.req.nb = job.req.nb
+    ask.req.nf = nf
+    ask.req.nt = job.nt
+    ask.req.n = job.n
+    ask.req.m = 1
+    ask.req.x = Int(endog.unsafe_ptr())
+    ask.req.iv0 = ask.keep(params^)
+    ask.req.info0 = 1  # iv0 is given
+    ask.req.uc_spec = job.req.uc_spec
+    ask.req.uc_spec_count = job.req.uc_spec_count
+    ask.req.uc_x = job.req.uc_x
+    ask.req.uc_rows = job.req.uc_rows
+    ask.req.uc_method = kind
+    ask.mean = List[Float32](length=nf * (k + 1) * k, fill=nan[DType.float32]())
+    ask.req.out_mean = Int(ask.mean.unsafe_ptr())
+    ask.status = List[Int32](length=nf, fill=Int32(0))
+    ask.req.out_status = Int(ask.status.unsafe_ptr())
+    _run(call, ask)
+    cov = List[Float32](capacity=nf * k * k)
+    se = List[Float32](capacity=nf * k)
+    for b in range(nf):  # small-loop(the series: two copies each)
+        var at = b * (k + 1) * k
+        cov.extend(Span(ask.mean)[at : at + k * k])
+        se.extend(Span(ask.mean)[at + k * k : at + k * k + k])
+    _ = len(endog)  # read through its address by the run
+
+
 def _uc_keep(slot: _SlotPtr, var job: SsMemberJob):
     """The structural fit's PACK into the state's blocks (the door's `_uc_finish`): the k variances, the name codes,
     llf / aic / bic / nobs_effective, iterations / converged per series, the smoothed states and covariances (as
@@ -1832,7 +1887,12 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     # the series, which predict's filtered, smoothed and dynamic forms filter again: one copy per fit
     var endog = walk_take_f32(call[].y, "UnobservedComponents", "endog", job.nf * job.nt)
     _run(call, job)
+    var par_cov = List[Float32]()
+    var par_se = List[Float32]()
+    _uc_covariance(call, job, endog, Int(_uc_option(call, SS_OPT_UC_COV, Float64(SS_UCC_NONE))), par_cov, par_se)
     # every refusal is above: a refused fit keeps the previous one
+    slot[].par_cov = par_cov^
+    slot[].par_se = par_se^
     slot[].endog = endog^
     _uc_keep(slot, job^)
 
@@ -2084,6 +2144,15 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
                 slot[].labels.extend(uc_name(slot[].names[i]).as_bytes())
                 slot[].labels.append(UInt8(0))
         call[].dst = MemberMatrix(Int(slot[].labels.unsafe_ptr()), 1, len(slot[].labels), MEMBER_U8)
+    elif uc and (block == SS_BLOCK_PAR_COV or block == SS_BLOCK_PAR_SE):
+        if len(slot[].par_se) == 0:
+            raise Error("AttributeError: UnobservedComponentsResults."
+                + ("cov_params_default" if block == SS_BLOCK_PAR_COV else "bse") + " was not made: fit with cov_type "
+                + "'opg', 'oim', 'approx', 'robust' or 'robust_approx'")
+        if block == SS_BLOCK_PAR_COV:
+            call[].dst = MemberMatrix(Int(slot[].par_cov.unsafe_ptr()), slot[].b0_rows * slot[].b0_cols, slot[].b0_cols, MEMBER_F32)
+        else:
+            call[].dst = MemberMatrix(Int(slot[].par_se.unsafe_ptr()), slot[].b0_rows, slot[].b0_cols, MEMBER_F32)
     elif not uc and block >= SS_XFIRST_FILTER and block <= SS_XFIRST_FILTER + SS_XB_LLT:
         call[].dst = _x_filter_view(slot, block - SS_XFIRST_FILTER)  # task T10: a filter's asked results
     elif uc and block >= SS_XFIRST_UC and block <= SS_XFIRST_UC + SS_XB_SDIST:
@@ -2102,7 +2171,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
 def _uc_walk_count(slot: _SlotPtr) -> Int:
     """The blocks of this fitted state's walk (`_uc_walk`): the ten a default fit has, one more with regressors and one per
     intermediate result its fit kept."""
-    var count = SS_UC_WALK_FITTED + (1 if len(slot[].regressors) > 0 else 0)
+    var count = SS_UC_WALK_FITTED + (1 if len(slot[].regressors) > 0 else 0) + (2 if len(slot[].par_se) > 0 else 0)
     for which in range(SS_XB_SDIST + 1):  # small-loop(the seven intermediate results)
         if (slot[].x_asked & _x_bit(which)) != 0:
             count += 1
@@ -2120,6 +2189,9 @@ def _uc_walk(slot: _SlotPtr) -> List[Int]:
                             SS_BLOCK_STATE, SS_BLOCK_SCOV, SS_BLOCK_PRED, SS_BLOCK_ENDOG, SS_BLOCK_SPEC]
     if len(slot[].regressors) > 0:
         names.append(SS_BLOCK_EXOG)
+    if len(slot[].par_se) > 0:  # (a fit with cov_type)
+        names.append(SS_BLOCK_PAR_COV)
+        names.append(SS_BLOCK_PAR_SE)
     for which in range(SS_XB_SDIST + 1):  # small-loop(the seven intermediate results)
         if (slot[].x_asked & _x_bit(which)) != 0:
             names.append(SS_XFIRST_UC + which)
@@ -2145,6 +2217,8 @@ def _uc_import(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].spec = List[Float32]()
         slot[].regressors = List[Float32]()
         slot[].labels = List[UInt8]()
+        slot[].par_cov = List[Float32]()
+        slot[].par_se = List[Float32]()
         # (task T10) the intermediate results: none until their blocks come (a walk saved before them has none)
         slot[].x_asked = 0
         slot[].x_innov = List[Float32]()
@@ -2183,6 +2257,10 @@ def _uc_import(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].spec = walk_take_f32(x, _UC, "model words")
     elif block == SS_BLOCK_EXOG:
         slot[].regressors = walk_take_f32(x, _UC, "exog")
+    elif block == SS_BLOCK_PAR_COV:
+        slot[].par_cov = walk_take_f32(x, _UC, "the parameters' covariance")
+    elif block == SS_BLOCK_PAR_SE:
+        slot[].par_se = walk_take_f32(x, _UC, "the parameters' standard errors")
     elif block >= SS_XFIRST_UC and block <= SS_XFIRST_UC + SS_XB_SDIST:
         _x_uc_import(slot, block - SS_XFIRST_UC, x)  # task T10
     else:
@@ -2199,6 +2277,7 @@ def _uc_import(slot: _SlotPtr, call: _CallPtr) raises:
             or len(slot[].b4) != nf * n * nt or len(slot[].b5) != nf * n * n * nt or len(slot[].b6) != nf * nt
             or len(slot[].endog) != nf * nt or not uc_spec_whole(slot[].spec, n, k, Int(slot[].scalars[5]))
             or len(slot[].regressors) != nf * nt * Int(slot[].scalars[5])
+            or (len(slot[].par_se) != 0 and len(slot[].par_se) != nf * k) or len(slot[].par_cov) != len(slot[].par_se) * k
             or not _x_uc_complete(slot)):
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a loaded " + _UC + " state needs its scalars and its nine fitted blocks in the fit's "
             + "sizes (series, steps, k, states), its regressors when it has them, and each intermediate result it kept; a "

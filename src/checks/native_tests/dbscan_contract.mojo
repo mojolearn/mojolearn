@@ -14,6 +14,7 @@ from core.native_call_output import NativeCallOutput
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_error
 from dbscan.dbscan_native_api import DBSCANNativeKernels, DBSCANNativeDriver, DBSCANFitRequest, DBSCANCoreRequest, DBSCANGatherRequest, DBSCANReferenceRequest, DBSCANQueryRequest, DBSCANResidentQuery, dbscan_native_v1, DBSCAN_NATIVE_COUNT, DBSCAN_MODE, DBSCAN_VENDOR, DBSCAN_CAPABILITIES, DBSCAN_FIT, DBSCAN_CORE_COUNT, DBSCAN_CORE_GATHER, DBSCAN_PREPARE, DBSCAN_RELEASE, DBSCAN_QUERY, DBSCAN_RESIDENT_QUERY, DBSCAN_METRIC_SPACE, DBSCANSpaceRequest
 from dbscan.dbscan_native_api import DBSCANGivenRequest, DBSCAN_FIT_GIVEN  # lane w749b
+from dbscan.dbscan_native_api import DBSCANLabelRequest, DBSCAN_LABEL_GIVEN  # lane w1289d
 
 comptime DBSCAN_CONTRACT_FIXTURES = 45
 comptime EXACT_RESULT = 9007199254740993
@@ -110,6 +111,13 @@ struct DBSCANWireOracle(DBSCANNativeKernels):
         # lane w749b: the fit from neighbours found elsewhere; no fixture of this check sends it
         raise Error("DBSCAN wire oracle: the fit from given neighbours is not part of this check")
 
+    @staticmethod
+    def label_given(r: DBSCANLabelRequest) raises -> Int:
+        # lane w1289d: the labels from distances found elsewhere
+        require(r.distances == 239 and r.labels == 241 and r.dst == 251 and r.queries == 257 and r.rows == 263
+            and r.eps == Float64(0.10000000000000002), "DBSCAN given distances addresses, dimensions and radius")
+        return EXACT_RESULT + 11
+
 
 def fit_request(weighted: Bool) -> DBSCANFitRequest:
     return DBSCANFitRequest(11, 13, 17 if weighted else 0, 19, 23, 29, 31, 37, 41, 1, 3, 0.10000000000000002)
@@ -205,7 +213,8 @@ def malformed(unit: Int) raises:
 
 def fixture(unit: Int) raises:
     comptime assert DBSCAN_FIT_GIVEN == 14  # lane w749b
-    comptime assert DBSCAN_NATIVE_COUNT == 15 and DBSCAN_METRIC_SPACE == 13 and DBSCAN_MODE == 0 and DBSCAN_VENDOR == 1 and DBSCAN_CAPABILITIES == 2
+    comptime assert DBSCAN_LABEL_GIVEN == 15  # lane w1289d
+    comptime assert DBSCAN_NATIVE_COUNT == 16 and DBSCAN_METRIC_SPACE == 13 and DBSCAN_MODE == 0 and DBSCAN_VENDOR == 1 and DBSCAN_CAPABILITIES == 2
     comptime assert DBSCAN_FIT == 3 and DBSCAN_CORE_COUNT == 4 and DBSCAN_CORE_GATHER == 5 and DBSCAN_PREPARE == 6
     comptime assert DBSCAN_RELEASE == 7 and DBSCAN_QUERY == 8 and DBSCAN_RESIDENT_QUERY == 9
     var driver = DBSCANNativeDriver(dbscan_native_v1[DBSCANWireOracle])
@@ -221,6 +230,8 @@ def fixture(unit: Int) raises:
         require(driver.core_count(DBSCANCoreRequest(43, 47, 53, 59, 61)) == EXACT_RESULT + 2, "DBSCAN integer core count")
         require(driver.metric_space(DBSCANSpaceRequest(199, 211, 223, 227, 229, 233, 2)) == EXACT_RESULT + 10,
             "DBSCAN metric space carries its words")
+        require(driver.label_given(DBSCANLabelRequest(239, 241, 251, 257, 263, 0.10000000000000002)) == EXACT_RESULT + 11,
+            "DBSCAN labels from given distances carry their words")
     elif unit == 4:
         require(driver.core_gather(DBSCANGatherRequest(67, 71, 73, 79, 83, 89, 97, 101, 103)) == EXACT_RESULT + 3,
             "DBSCAN core gather result")

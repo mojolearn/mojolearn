@@ -12,7 +12,7 @@ comptime RIDGE_HOME_LINEAR = 2
 
 def ridge_home_text(whose: Int, solver: Int) -> String:
     """The notice's words (`solver`: glm/ridge_named_run.mojo RIDGE_SOLVER_*, 2 'svd', 4 'lsqr', 5 'sparse_cg', 6 'sag',
-    7 'saga', 8 'cd'). Once per notice read."""
+    7 'saga'). Once per notice read."""
     if whose == RIDGE_HOME_LINEAR:
         return ("mojolearn LinearRegression: a fit of several targets takes X, y and sample_weight from host memory on "
                 + "this device: what lay on the device was copied to the host once for this fit")
@@ -26,8 +26,6 @@ def ridge_home_text(whose: Int, solver: Int) -> String:
         word = String("sag")
     elif solver == 7:
         word = String("saga")
-    elif solver == 8:
-        word = String("cd")
     var name = String("RidgeClassifier") if whose == RIDGE_HOME_CLASSIFIER else String("Ridge")
     return ("mojolearn " + name + ": solver='" + word + "' takes X, y and sample_weight from host memory: what lay on the "
             + "device was copied to the host once for this fit; " + tail)

@@ -1,0 +1,7 @@
+--- a/tsa/forecast_schema.mojo
++++ b/tsa/forecast_schema.mojo
+@@ -100,3 +100,3 @@
+     if not _yes(e, finals, "enforce_invertibility", True):
+-        trend |= ARIMA_FREE_MA
++        trend |= 0  # SABOTAGE w1289d-arima-invertibility-kept
+     if _yes(e, finals, "concentrate_scale", False):

@@ -109,6 +109,9 @@ comptime INVP_AR_TESTED = 1
 comptime INVP_AR_VALID = 2
 comptime INVP_MA_TESTED = 4
 comptime INVP_MA_VALID = 8
+#: the terms the least squares keeps untested (`start_params`)
+comptime X0_FREE_AR = Int32(1)
+comptime X0_FREE_MA = Int32(2)
 
 
 # ---------------------------------------------------------------------------
@@ -236,8 +239,10 @@ def arma_least_squares_kernel(
     s_in: Int32,
     k_in: Int32,
     est_sigma2_in: Int32,
+    free_in: Int32,
 ):
-    """`_arma_least_squares`'s body (`:699-839`) for one series.
+    """`_arma_least_squares`'s body (`:699-839`) for one series. `free_in`: X0_FREE_AR / X0_FREE_MA, the terms kept
+    whatever they are (enforce_stationarity / enforce_invertibility False).
 
     Theirs is five kernels and four cuBLAS calls over batched matrices; ours
     is one thread per series doing the same nine steps in the same order.
@@ -395,14 +400,14 @@ def arma_least_squares_kernel(
     var v = 0
     if p != 0:
         v += INVP_AR_TESTED
-        if test_invparams(d_ar, p * bid, p, True):
+        if (free_in & X0_FREE_AR) != 0 or test_invparams(d_ar, p * bid, p, True):
             v += INVP_AR_VALID
         else:
             for ip in range(p):
                 d_ar.unsafe_store(p * bid + ip, Float32(0.0))
     if q != 0:
         v += INVP_MA_TESTED
-        if test_invparams(d_ma, q * bid, q, False):
+        if (free_in & X0_FREE_MA) != 0 or test_invparams(d_ma, q * bid, q, False):
             v += INVP_MA_VALID
         else:
             for iq in range(q):
@@ -422,6 +427,7 @@ def fast_ls_finish_kernel(
     q_in: Int32,
     k_in: Int32,
     est_sigma2_in: Int32,
+    free_in: Int32,
 ):
     """Steps 8 and the refusal fill of `arma_least_squares_kernel` after
     `fast_arma_ls_kernel`: a refused series takes the degenerate values, a
@@ -445,14 +451,14 @@ def fast_ls_finish_kernel(
     var v = 0
     if p != 0:
         v += INVP_AR_TESTED
-        if test_invparams(d_ar, p * bid, p, True):
+        if (free_in & X0_FREE_AR) != 0 or test_invparams(d_ar, p * bid, p, True):
             v += INVP_AR_VALID
         else:
             for ip in range(p):
                 d_ar[unsafe_offset=p * bid + ip] = 0.0
     if q != 0:
         v += INVP_MA_TESTED
-        if test_invparams(d_ma, q * bid, q, False):
+        if (free_in & X0_FREE_MA) != 0 or test_invparams(d_ma, q * bid, q, False):
             v += INVP_MA_VALID
         else:
             for iq in range(q):
@@ -488,6 +494,7 @@ def arma_least_squares(
     s: Int,
     estimate_sigma2: Bool,
     k: Int,
+    free: Int32 = Int32(0),
 ) raises -> LeastSquaresResult:
     """`_arma_least_squares` (`:664-839`). `s = 1` for the non-seasonal call,
     `order.s` for the seasonal one; their note "in this function the
@@ -543,7 +550,7 @@ def arma_least_squares(
                 d_ar.unsafe_ptr(), d_ma.unsafe_ptr(), d_sigma2.unsafe_ptr(),
                 d_mu.unsafe_ptr(), info.unsafe_ptr(), verdict.unsafe_ptr(),
                 Int32(batch_size), Int32(p), Int32(q), Int32(k),
-                Int32(1 if estimate_sigma2 else 0),
+                Int32(1 if estimate_sigma2 else 0), free,
                 grid_dim=(grid, 1, 1), block_dim=(X0_TPB, 1, 1),
             )
             ctx.synchronize()
@@ -558,7 +565,7 @@ def arma_least_squares(
         d_ma.unsafe_ptr(), d_sigma2.unsafe_ptr(), d_mu.unsafe_ptr(),
         info.unsafe_ptr(), verdict.unsafe_ptr(),
         Int32(batch_size), Int32(n_obs_d), Int32(p), Int32(q), Int32(s),
-        Int32(k), Int32(1 if estimate_sigma2 else 0),
+        Int32(k), Int32(1 if estimate_sigma2 else 0), free,
         grid_dim=(grid, 1, 1), block_dim=(X0_TPB, 1, 1),
     )
     ctx.synchronize()
@@ -614,20 +621,21 @@ def start_params(
     the mean square of what the regression left."""
     var seasonal_run = order.P + order.Q != 0
     var ns_run = order.p + order.q + order.k != 0 or not seasonal_run
+    var free = (X0_FREE_AR if order.free_ar else Int32(0)) | (X0_FREE_MA if order.free_ma else Int32(0))
     if ns_run and seasonal_run:
         var a = arma_least_squares(
             ctx, params.ar, params.ma, params.sigma2, params.mu, d_yd,
-            batch_size, n_obs_d, order.p, order.q, 1, True, order.k,
+            batch_size, n_obs_d, order.p, order.q, 1, True, order.k, free,
         )
         var b = arma_least_squares(
             ctx, params.sar, params.sma, params.sigma2, params.mu, d_yd,
-            batch_size, n_obs_d, order.P, order.Q, order.s, False, 0,
+            batch_size, n_obs_d, order.P, order.Q, order.s, False, 0, free,
         )
         return StartParamsResult(ns=a^, ns_run=True, seasonal=b^, seasonal_run=True)
     if ns_run:
         var a = arma_least_squares(
             ctx, params.ar, params.ma, params.sigma2, params.mu, d_yd,
-            batch_size, n_obs_d, order.p, order.q, 1, True, order.k,
+            batch_size, n_obs_d, order.p, order.q, 1, True, order.k, free,
         )
         var b = _empty_ls(ctx)
         return StartParamsResult(ns=a^, ns_run=True, seasonal=b^, seasonal_run=False)
@@ -635,7 +643,7 @@ def start_params(
         var a = _empty_ls(ctx)
         var b = arma_least_squares(
             ctx, params.sar, params.sma, params.sigma2, params.mu, d_yd,
-            batch_size, n_obs_d, order.P, order.Q, order.s, True, 0,
+            batch_size, n_obs_d, order.P, order.Q, order.s, True, 0, free,
         )
         return StartParamsResult(ns=a^, ns_run=False, seasonal=b^, seasonal_run=True)
     # unreachable: one of the two always runs

@@ -4,8 +4,8 @@
 """ARIMA's trend as one word: the member's word 8 and the `k` of every native ARIMA entry. Bit j says the model holds
 the power j of time: 'n' 0, 'c' 1, 't' 2, 'ct' 3, 'ctt' 7, a polynomial list bit j where its entry j is above 0
 (statsmodels 0.15.0's `prepare_trend_spec`). Bit 0 is the intercept the filter has (`ARIMAOrder.k`, mu); the powers
-from 1 on are its first regressors (arima/trend.mojo). Two bits above every power are no part of the trend:
-ARIMA_KEEPS_DIFFERENCES and ARIMA_ASKS_VARIANCE; the bits from 32 on say where time starts (`arima_trend_shift`). Host words, read once per call. A leaf: the parameter reader
+from 1 on are its first regressors (arima/trend.mojo). Five bits above every power are no part of the trend:
+ARIMA_KEEPS_DIFFERENCES, ARIMA_ASKS_VARIANCE and the three of ARIMA_SEARCH_BITS; the bits from 32 on say where time starts (`arima_trend_shift`). Host words, read once per call. A leaf: the parameter reader
 imports it, so it imports nothing."""
 
 #: The highest power a trend may hold.
@@ -16,7 +16,17 @@ comptime ARIMA_KEEPS_DIFFERENCES = 1 << 30
 #: A bit of one predict call, never of a model: the filter writes each step's error variance where the call would have had
 #: its predictions (the intervals of a model whose filter does not run at its steady state: tsa/forecast_member.mojo).
 comptime ARIMA_ASKS_VARIANCE = 1 << 29
-comptime _POWERS = ARIMA_ASKS_VARIANCE - 1
+#: Three more bits of the word, what the fit searches (lane w1289d): enforce_stationarity=False, the autoregressive terms
+#: as they are and the ARMA states started unknown; enforce_invertibility=False, the moving-average terms as they are;
+#: concentrate_scale=True, sigma2 no parameter of the likelihood but its best value at the others.
+comptime ARIMA_FREE_AR = 1 << 28
+comptime ARIMA_FREE_MA = 1 << 27
+comptime ARIMA_CONCENTRATES = 1 << 26
+#: The three together: what a reader of the powers alone leaves out and a saved model puts back.
+comptime ARIMA_SEARCH_BITS = ARIMA_FREE_AR | ARIMA_FREE_MA | ARIMA_CONCENTRATES
+#: The powers of time and the intercept, bits 0 .. 25.
+comptime ARIMA_TREND_BITS = ARIMA_CONCENTRATES - 1
+comptime _POWERS = ARIMA_TREND_BITS
 #: Where the first observation's time stands in the word (trend_offset; lane w1289c): trend_offset - 1 in ARIMA_SHIFT_BITS bits
 #: from bit 32, a negative one as twice its size less one, any other as twice itself; 0, time 1, is a word without it. The
 #: word stays below 2^52, exact in the float64 a member's parameters are.
@@ -50,6 +60,21 @@ def arima_keeps_differences(trend: Int) -> Bool:
 @always_inline
 def arima_asks_variance(trend: Int) -> Bool:
     return (trend & ARIMA_ASKS_VARIANCE) != 0
+
+
+@always_inline
+def arima_frees_ar(trend: Int) -> Bool:
+    return (trend & ARIMA_FREE_AR) != 0
+
+
+@always_inline
+def arima_frees_ma(trend: Int) -> Bool:
+    return (trend & ARIMA_FREE_MA) != 0
+
+
+@always_inline
+def arima_concentrates(trend: Int) -> Bool:
+    return (trend & ARIMA_CONCENTRATES) != 0
 
 
 @always_inline

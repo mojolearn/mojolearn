@@ -38,10 +38,12 @@ def seam_umap_spectral_coo(
     n_components: Int,
     n_neighbors: Int,
     seed: UInt64,
+    truncated_svd: Bool = False,
 ) raises -> List[Float32]:
     """spectral/umap_spectral_init.mojo `spectral_initialize_device_coo` (the same signature: the caller's statement is
     unchanged)."""
-    return spectral_initialize_device_coo(ctx, n_samples, nnz, rows^, cols^, vals^, n_components, n_neighbors, seed)
+    return spectral_initialize_device_coo(ctx, n_samples, nnz, rows^, cols^, vals^, n_components, n_neighbors, seed,
+                                          truncated_svd)
 
 
 @always_inline
@@ -65,12 +67,13 @@ def seam_umap_spectral_coo_report_at(
 
 
 @always_inline
-def seam_umap_spectral_whole_host_at(coo: Int, embedding: Int, n_samples: Int, n_components: Int, seed: UInt64) raises:
+def seam_umap_spectral_whole_host_at(coo: Int, embedding: Int, n_samples: Int, n_components: Int, seed: UInt64,
+                                     truncated_svd: Bool = False) raises:
     """`embedding[] = host_spectral_initialize_whole(coo[], ...)`: the caller's CooGraph at `coo`, its List[Float32] at
     `embedding`."""
     var graph = MutPointer[CooGraph, MutUntrackedOrigin](unsafe_from_address=coo)
     var dst = MutPointer[List[Float32], MutUntrackedOrigin](unsafe_from_address=embedding)
-    dst[] = host_spectral_initialize_whole(graph[], n_samples, n_components, seed)
+    dst[] = host_spectral_initialize_whole(graph[], n_samples, n_components, seed, truncated_svd)
 
 
 @always_inline

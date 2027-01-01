@@ -143,7 +143,7 @@ from arima.impl.linalg.batched.matrix import (
     lu_inverse,
 )
 from arima.impl.kalman_init_body import KAPPA, init_kalman_matrices_body, kalman_init_state_body
-from arima.impl.wide_body import arima_wide_words, wide_kalman_body
+from arima.impl.wide_body import wide_kalman_body
 from arima.impl.tsa.arima_common import ARIMAOrder, ARIMAParams
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_log, identical_mul_add
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
@@ -696,7 +696,7 @@ struct KalmanWorkspace(Movable):
         var rd2 = rd * rd
         var r2 = r * r
         var n_steps = 1 if wide else n_obs
-        var p_words = arima_wide_words(order.r(), order.n_diff()) if wide else rd2
+        var p_words = order.wide_words() if wide else rd2
         self.Z = ctx.enqueue_create_buffer[DType.float32](rd * batch_size)
         self.R = ctx.enqueue_create_buffer[DType.float32](rd * batch_size)
         self.T = ctx.enqueue_create_buffer[DType.float32](rd2 * batch_size)
@@ -996,7 +996,7 @@ comptime _WIDE_EXOG = Int32(2)
 comptime _WIDE_PRED = Int32(4)
 
 
-def wide_kalman_kernel[VARIANCE: Bool](
+def wide_kalman_kernel[VARIANCE: Bool, FREE: Bool = False, CONCENTRATED: Bool = False](
     work: MutPointer[Float32, MutAnyOrigin],
     ys: MutPointer[Float32, MutAnyOrigin],
     d_obs: MutPointer[Float32, MutAnyOrigin],
@@ -1020,7 +1020,7 @@ def wide_kalman_kernel[VARIANCE: Bool](
     var bid = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if bid >= Int(batch_size_in):
         return
-    wide_kalman_body[VARIANCE](
+    wide_kalman_body[VARIANCE, FREE, CONCENTRATED](
         bid, work, ys, d_obs, d_obs_fut, d_mu, d_ar, d_ma, d_sar, d_sma, d_sigma2, d_pred, d_loglike, d_fc, d_info_init,
         d_info_loop, Int(nobs_in), Int(fc_steps_in), Int(p_in), Int(q_in), Int(P_in), Int(Q_in), Int(s_in), Int(d_in),
         Int(D_in), (flags & _WIDE_INTERCEPT) != 0, (flags & _WIDE_EXOG) != 0, (flags & _WIDE_PRED) != 0,
@@ -1031,21 +1031,30 @@ def _launch_wide(
     ctx: DeviceContext, mut d_ys: DeviceBuffer[DType.float32], mut params: ARIMAParams, order: ARIMAOrder,
     batch_size: Int, nobs: Int, fc_steps: Int, mut ws: KalmanWorkspace, tpb: Int, keep_pred: Bool,
 ) raises:
-    """The wide filter over the workspace of a wide order (`KalmanWorkspace`): one launch, nothing waits. The one test of
-    `order.variance` picks its kernel."""
-    if order.variance:
-        _launch_wide_kernel[True](ctx, d_ys, params, order, batch_size, nobs, fc_steps, ws, tpb, keep_pred)
+    """The wide filter over the workspace of a wide order (`KalmanWorkspace`): one launch, nothing waits. The order's own words
+    pick its kernel, once a launch (an order that asks for variances never concentrates: arima/estimator.mojo `_order`)."""
+    if order.free_ar:
+        if order.variance:
+            _launch_wide_kernel[True, True, False](ctx, d_ys, params, order, batch_size, nobs, fc_steps, ws, tpb, keep_pred)
+        elif order.concentrates:
+            _launch_wide_kernel[False, True, True](ctx, d_ys, params, order, batch_size, nobs, fc_steps, ws, tpb, keep_pred)
+        else:
+            _launch_wide_kernel[False, True, False](ctx, d_ys, params, order, batch_size, nobs, fc_steps, ws, tpb, keep_pred)
+    elif order.variance:
+        _launch_wide_kernel[True, False, False](ctx, d_ys, params, order, batch_size, nobs, fc_steps, ws, tpb, keep_pred)
+    elif order.concentrates:
+        _launch_wide_kernel[False, False, True](ctx, d_ys, params, order, batch_size, nobs, fc_steps, ws, tpb, keep_pred)
     else:
-        _launch_wide_kernel[False](ctx, d_ys, params, order, batch_size, nobs, fc_steps, ws, tpb, keep_pred)
+        _launch_wide_kernel[False, False, False](ctx, d_ys, params, order, batch_size, nobs, fc_steps, ws, tpb, keep_pred)
 
 
-def _launch_wide_kernel[VARIANCE: Bool](
+def _launch_wide_kernel[VARIANCE: Bool, FREE: Bool, CONCENTRATED: Bool](
     ctx: DeviceContext, mut d_ys: DeviceBuffer[DType.float32], mut params: ARIMAParams, order: ARIMAOrder,
     batch_size: Int, nobs: Int, fc_steps: Int, mut ws: KalmanWorkspace, tpb: Int, keep_pred: Bool,
 ) raises:
     var flags = (_WIDE_INTERCEPT if order.k != 0 else Int32(0)) | (_WIDE_EXOG if order.n_exog != 0 else Int32(0)) | (
         _WIDE_PRED if keep_pred else Int32(0))
-    ctx.enqueue_function[wide_kalman_kernel[VARIANCE]](
+    ctx.enqueue_function[wide_kalman_kernel[VARIANCE, FREE, CONCENTRATED]](
         ws.P.unsafe_ptr(), d_ys.unsafe_ptr(), ws.obs.unsafe_ptr(), ws.obs_fut.unsafe_ptr(), params.mu.unsafe_ptr(),
         params.ar.unsafe_ptr(), params.ma.unsafe_ptr(), params.sar.unsafe_ptr(), params.sma.unsafe_ptr(),
         params.sigma2.unsafe_ptr(), ws.pred.unsafe_ptr(), ws.loglike.unsafe_ptr(), ws.fc.unsafe_ptr(),

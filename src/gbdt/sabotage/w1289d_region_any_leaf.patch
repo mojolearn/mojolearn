@@ -1,0 +1,14 @@
+--- a/gbdt/host/gbdt_oracle_lossguide.mojo
++++ b/gbdt/host/gbdt_oracle_lossguide.mojo
+@@ -84,3 +84,3 @@
+     for i in range(len(depths)):  # driver-loop: over one tree's leaves (a compare each)
+-        last_pair.append(defined[i] and depths[i] == deepest)
++        last_pair.append(defined[i] and depths[i] <= deepest)  # SABOTAGE w1289d-region-any-leaf
+     return lossguide_select_leaves_to_split(last_pair, gains)
+--- a/gbdt/methods/greedy_subsets_searcher/greedy_search_helper_lossguide.mojo
++++ b/gbdt/methods/greedy_subsets_searcher/greedy_search_helper_lossguide.mojo
+@@ -222,3 +222,3 @@
+     for i in range(len(leaves)):  # driver-loop: over one tree's leaves (a compare each)
+-        if leaves[i].best_split.defined and leaves[i].get_depth() == deepest:
++        if leaves[i].best_split.defined and leaves[i].get_depth() <= deepest:  # SABOTAGE w1289d-region-any-leaf
+             if leaves[i].best_split.gain < best_gain:

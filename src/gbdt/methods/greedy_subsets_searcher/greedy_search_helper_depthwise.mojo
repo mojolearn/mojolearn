@@ -219,8 +219,9 @@ from gbdt.models.oblivious_model import (
 )
 from gbdt.options.catboost_options import (
     GROW_DEPTHWISE,
-    GROW_LOSSGUIDE,
+    GROW_REGION,
     GROW_SYMMETRIC,
+    grows_leaf_by_leaf,
     SCORE_FUNCTION_COSINE,
     SCORE_FUNCTION_L2,
     SCORE_FUNCTION_NEWTON_L2,
@@ -2045,8 +2046,8 @@ def select_leaves_to_split(leaves: List[TLeaf]) raises -> List[Int]:
             leavesToSplit->push_back(leaf);
 
     Depthwise and SymmetricTree share this branch exactly; Lossguide takes
-    the single best leaf and Region takes the shallower of the last pair,
-    and both of those belong to other lanes.
+    the single best leaf and Region the better of the last pair
+    (`greedy_search_helper_lossguide.mojo`).
 
     **THE TEST IS ON `Score`, NOT ON `Gain`, and for this policy they are
     THE SAME NUMBER.** `ComputeOptimalSplitsRegion` writes the gain into
@@ -2445,20 +2446,23 @@ def fit_non_symmetric_tree[
     var use_ridx = RIDX_ONLY_SPLITS and (
         not SPLIT_COST_IDENTICAL or ridx_schedule_pays(len(fold_counts))
     )
-    if options.policy != GROW_DEPTHWISE and options.policy != GROW_LOSSGUIDE:
+    if options.policy != GROW_DEPTHWISE and not grows_leaf_by_leaf(options.policy):
         raise Error(
-            "fit_non_symmetric_tree is EGrowPolicy::Depthwise or Lossguide;"
-            " call run_tree_layout for SymmetricTree, and Region is"
-            " unimplemented"
+            "fit_non_symmetric_tree is EGrowPolicy::Depthwise, Lossguide or"
+            " Region; call run_tree_layout for SymmetricTree"
         )
-    var lossguide = options.policy == GROW_LOSSGUIDE
+    # Region is Lossguide's tree with another next leaf (lane w1289d): the
+    # selection below reads `region`, everything else `lossguide`
+    var region = options.policy == GROW_REGION
+    var lossguide = grows_leaf_by_leaf(options.policy)
     options.check()
     # LG_EXACT_BATCH, per fit: the per-round score noise (a Cosine score with
     # random_strength) would draw once per round instead of once per leaf
     # split, so such a fit keeps one leaf per iteration.
     var lg_exact = False
     comptime if LG_EXACT_BATCH:
-        lg_exact = lossguide and (
+        # (the replay orders its splits by gain over every leaf: Lossguide's)
+        lg_exact = lossguide and not region and (
             options.random_strength == Float32(0.0)
             or options.score_function == SCORE_FUNCTION_L2
             or options.score_function == SCORE_FUNCTION_NEWTON_L2
@@ -4956,7 +4960,7 @@ def fit_non_symmetric_tree[
                         sort(to_split)
             if not lg_done:
                 to_split = lossguide_select_leaves_to_split_traced(
-                    leaves, trace, d_tag
+                    leaves, trace, d_tag, region
                 )
         else:
             to_split = select_leaves_to_split(leaves)

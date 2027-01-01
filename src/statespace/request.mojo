@@ -32,6 +32,9 @@ comptime SS_OP_UC_FORECAST = 6
 #: `uc_predict_one`): `x` the series (nf x nt), `iv0` the fitted parameters (nf x k), `uc_method` which (SS_UCP_*), `uc_from`
 #: the first dynamic step, `uc_span` the steps answered, `out_mean` the predictions (nf x uc_span)
 comptime SS_OP_UC_PREDICT = 7
+#: the covariance of the structural model's fitted parameters (statespace/structural_cov.mojo `uc_cov_one`): `x`, `uc_x` and
+#: `iv0` as the predictions', `uc_method` its kind (SS_UCC_*), `out_mean` nf x (k + 1) x k: the matrix, then the standard errors
+comptime SS_OP_UC_COV = 8
 
 # the structural fit's optimizer (statsmodels' `method`; core/schema/statespace.json's spellings)
 comptime SS_UCM_NM = 0

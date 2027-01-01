@@ -1,0 +1,7 @@
+--- a/statespace/structural_cov.mojo
++++ b/statespace/structural_cov.mojo
+@@ -201,3 +201,3 @@
+                         var moved = sdiv(smul(dv[unsafe_offset=i * nt + t], dv[unsafe_offset=j * nt + t]), f)
+-                        row[unsafe_offset=t] = sadd(smul(Float32(0.5), turned), moved)
++                        row[unsafe_offset=t] = sadd(turned, moved)  # SABOTAGE w1289d-uc-harvey-half-dropped
+                 var whole = tree_sum(row, nt)

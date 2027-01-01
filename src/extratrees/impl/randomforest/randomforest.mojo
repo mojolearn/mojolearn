@@ -330,7 +330,7 @@ def fit_classification_device(
 ) raises -> Forest:
     """`randomforest.cuh:155-195` again, with the split search on the GPU.
 
-    `tree_balanced`: class_weight='balanced_subsample' of a one-output
+    `tree_balanced`: class_weight='balanced_subsample' of a
     classifier with a bootstrap: every tree weighs its own draws
     (extratrees/tree_balanced_device.mojo), which takes the sample weights
     and the least leaf weight itself.
@@ -436,9 +436,9 @@ def fit_classification_device(
     # fit resolves is the dataset's, not the caller's.
     var tree_params = params
     var weighted = False
-    if tree_balanced and not (bootstrap and n_outputs <= Int32(1)):
+    if tree_balanced and not bootstrap:
         raise Error("mojolearn: internal error (please report it): class weights of each tree's own rows are a "
-            + "one-output classifier's with a bootstrap")
+            + "classifier's with a bootstrap")
     if weights_addr != 0 and not tree_balanced:
         weighted = device_dataset.set_row_weights(
             ctx, weights_addr, min_weight_fraction, drop_zero_rows=not bootstrap,

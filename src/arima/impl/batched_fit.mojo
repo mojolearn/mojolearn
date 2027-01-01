@@ -113,9 +113,8 @@ from core.transfer import TRANSFER_TIER_IDENTICAL, transfer_download_f32_list, t
 comptime _XFER_POOL = "MojolearnArimaFitTransferStagesIdenticalV1" if TRANSFER_TIER_IDENTICAL else "MojolearnArimaFitTransferStagesFastV1"
 from std.memory import unsafe_memcpy
 
-from arima.impl.batched_arima import fill_missing, loglike_work, series_missing
-from arima.impl.css_body import ARIMA_METHOD_CSS_ML, ARIMA_METHOD_MLE, css_refuse
-from arima.impl.wide_body import arima_wide_words
+from arima.impl.batched_arima import fill_missing, loglike_work, loglike_ws_packed, series_missing
+from arima.impl.css_body import ARIMA_METHOD_CSS, ARIMA_METHOD_CSS_ML, ARIMA_METHOD_MLE, css_refuse
 from arima.impl.css_device import css_ws_packed
 from arima.impl.batched_kalman import ARIMA_EVAL_WS_EXOG, KALMAN_FAST_EVAL_WS, eval_ws_fits
 from arima.impl.estimate_x0 import StartParamsResult, _empty_ls, estimate_x0_x
@@ -275,7 +274,7 @@ def batched_min_lbfgs(
         # always true under FAST and a size bound under IDENTICAL.
         # lane/fam2-timeseries (ARIMA_EVAL_WS_EXOG): exog fits take it too.
         # (a wide order's member also holds its filter's own words, beside one array of n_obs)
-        var cells = n_obs_kf + (arima_wide_words(order_kf.r(), order_kf.n_diff()) if order_kf.wide() else 0)
+        var cells = n_obs_kf + (order_kf.wide_words() if order_kf.wide() else 0)
         if (order_kf.n_exog == 0 or ARIMA_EVAL_WS_EXOG) and eval_ws_fits((n + 1) * bs, cells):
             var held = FastEvalWS(ctx, d_y_kf, bs, n_obs_kf, order_kf)
             if order_kf.n_exog != 0:
@@ -646,6 +645,29 @@ def _css_sigma2(
     _ = d_x^
 
 
+def _exact_sigma2(
+    ctx: DeviceContext, mut y_kf: DeviceBuffer[DType.float32], mut exog_kf: DeviceBuffer[DType.float32],
+    batch_size: Int, n_obs_kf: Int, order_kf: ARIMAOrder, mut x: List[Float32],
+) raises:
+    """`_css_sigma2` of the exact likelihood with sigma2 concentrated out (concentrate_scale=True; lane w1289d): the best
+    innovation variance at the optimum `x`, which the filter writes (arima/impl/wide_body.mojo CONCENTRATED), into its last
+    word of each series, the one the solver never moves. One launch, once a fit that asks."""
+    var n = order_kf.complexity()
+    var d_x = ctx.enqueue_create_buffer[DType.float32](n * batch_size)
+    _upload(ctx, d_x, x)
+    var scratch = ARIMAParams(ctx, order_kf, batch_size)
+    var fut = ctx.enqueue_create_buffer[DType.float32](1)
+    var at = loglike_work(ctx, order_kf, batch_size, n_obs_kf)
+    loglike_ws_packed(ctx, y_kf, exog_kf, fut, batch_size, n_obs_kf, order_kf, d_x, scratch, at)
+    var sigma2 = _download(ctx, at.t_params.sigma2, batch_size)
+    for b in range(batch_size):  # cpu-route: one word a series into the solver's answer, a host list already
+        x[b * n + n - 1] = sigma2[b]
+    _ = at^
+    _ = fut^
+    _ = scratch^
+    _ = d_x^
+
+
 def batched_fit_x(
     ctx: DeviceContext,
     mut d_y: DeviceBuffer[DType.float32],
@@ -808,6 +830,9 @@ def batched_fit_x(
                 ctx, y_kf, exog_kf, batch_size, n_obs_kf, Float32(n_obs - 1), order_kf, conditional.x,
                 arima_fit_params(max_iterations), h, trace,
             )
+
+    if order.concentrates and method != ARIMA_METHOD_CSS:
+        _exact_sigma2(ctx, y_kf, exog_kf, batch_size, n_obs_kf, order_kf, res.x)
 
     # 4 and 5. forward-transform the answer and unpack it into `params`
     var d_x = ctx.enqueue_create_buffer[DType.float32](N * batch_size)

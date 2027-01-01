@@ -5,8 +5,8 @@ state: ONE BODY for the device kernel (arima/impl/batched_kalman.mojo `wide_kalm
 (arima/host/arima_oracle.mojo `_kalman_into`). No GPU import.
 
 WHO TAKES IT (`arima_takes_wide`): an order whose ARMA state is wider than the 5 that
-arima/impl/kalman_init_body.mojo's start covariance solves for, a series with a missing value (NaN), and
-simple_differencing=False. Every other fit runs the kernels, the statements and the bits it ran before this file.
+arima/impl/kalman_init_body.mojo's start covariance solves for, a series with a missing value (NaN),
+simple_differencing=False, and FREE and CONCENTRATED below. Every other fit runs the kernels, the statements and the bits it ran before this file.
 
 THE MODEL is the one of arima/impl/batched_kalman.mojo (Harvey's form): the state holds n_diff = d + s D differencing
 states and r = max(p + s P, q + s Q + 1) ARMA states; y_t = x_t b + Z a_t, a_(t+1) = T a_t + c + R e_t. T is never formed:
@@ -27,12 +27,21 @@ a large number added to P, which float32 could not hold beside it. An observatio
 and adds no term to the likelihood; after n_diff of them P_inf is 0. In a series with no gap those are its first n_diff
 values, the ones statsmodels leaves out (loglikelihood_burn), and what is left is the likelihood of the differenced series.
 
+FREE (enforce_stationarity=False; lane w1289d): autoregressive terms with no stationary covariance to start from. The r ARMA
+states are then unknown too, from the first difference on: once the differencing states are found (at the start, where
+nothing is differenced) each has the variance 1 in P_inf, and the next r observations find them. So r more values add no
+term, the whole state's number as in statsmodels, and the likelihood is the same whichever way the series is differenced.
+
+CONCENTRATED (concentrate_scale=True; lane w1289d): sigma2 is no parameter of the likelihood. The filter runs at sigma2 = 1;
+with S the sum of the n counted v^2 / F, sigma2 = S / n is the best at the other parameters, the word written in sigma2's
+place (held to the fit's floor), and log L = -(n (log(2 pi) + log(S / n) + 1) + sum log F) / 2.
+
 THE ORDER OF THE ARITHMETIC: serial within a series, each product fused into its sum, each result flushed. No allocation:
 the words of a series are `arima_wide_words` of the caller's."""
 from std.math import inf
 
-from arima.impl.css_body import CSS_LOG_2PI, _reduced
-from checks.numerics import ftz, identical_log, identical_mul_add
+from arima.impl.css_body import CSS_LOG_2PI, CSS_MIN_SIGMA2, _reduced
+from checks.numerics import ftz, identical_div, identical_log, identical_mul_add
 from core.pinned_scalar import pk_is_nan as arima_missing  # a missing value is a NaN
 
 comptime _FP = MutPointer[Float32, MutAnyOrigin]
@@ -49,11 +58,11 @@ def arima_takes_wide(r: Int, missing: Bool, integrated: Bool) -> Bool:
     return r > ARIMA_NARROW_R or missing or integrated
 
 
-def arima_wide_words(r: Int, n_diff: Int) -> Int:
-    """The words of one series: P, P_inf when something is differenced, four vectors of m, three of r, the solve's r + 1
-    columns."""
+def arima_wide_words(r: Int, n_diff: Int, free: Bool = False) -> Int:
+    """The words of one series: P, P_inf when something is differenced or the ARMA states start unknown (free), four vectors
+    of m, three of r, the solve's r + 1 columns."""
     var m = n_diff + r
-    return m * m * (2 if n_diff > 0 else 1) + 4 * m + 3 * r + r * (r + 1)
+    return m * m * (2 if n_diff > 0 or free else 1) + 4 * m + 3 * r + r * (r + 1)
 
 
 @always_inline
@@ -193,7 +202,7 @@ def _variance(
 
 
 @always_inline
-def wide_kalman_body[VARIANCE: Bool = False](
+def wide_kalman_body[VARIANCE: Bool = False, FREE: Bool = False, CONCENTRATED: Bool = False](
     bid: Int, work: _FP, y: _FP, obs: _FP, obs_fut: _FP, mu: _FP, ar: _FP, ma: _FP, sar: _FP, sma: _FP, sigma2: _FP,
     pred: _FP, loglike: _FP, fc: _FP, info_init: _IP, info_loop: _IP,
     nobs: Int, fc_steps: Int, p: Int, q: Int, P: Int, Q: Int, s: Int, d: Int, D: Int, intercept: Bool, has_exog: Bool,
@@ -202,15 +211,16 @@ def wide_kalman_body[VARIANCE: Bool = False](
     """Series `bid`: its start, its nobs steps, its fc_steps forecasts (module note). The parameters are the transformed
     ones. `info_init` and `info_loop` hold what batched_kalman.mojo's kernels put there: 0, the column of a singular start,
     or the 1-based step of an innovation variance that is not positive. `pred` is written when keep_pred. VARIANCE: `pred`
-    and `fc` take the variances of the predictions' errors (`_variance`) in the predictions' place."""
+    and `fc` take the variances of the predictions' errors (`_variance`) in the predictions' place. FREE, CONCENTRATED: the
+    module note's; CONCENTRATED reads no sigma2 and writes the best one."""
     var n_phi = p + s * P
     var n_theta = q + s * Q
     var r = n_phi if n_phi > n_theta + 1 else n_theta + 1
     var n_diff = d + s * D
     var m = n_diff + r
-    var cov = bid * arima_wide_words(r, n_diff)
+    var cov = bid * arima_wide_words(r, n_diff, FREE)
     var cov_inf = cov + m * m
-    var a = cov_inf + (m * m if n_diff > 0 else 0)
+    var a = cov_inf + (m * m if n_diff > 0 or FREE else 0)
     var g = a + m
     var h = g + m
     var scratch = h + m
@@ -220,7 +230,9 @@ def wide_kalman_body[VARIANCE: Bool = False](
     var system = scaled + r
     var w = work
 
-    var s2 = ftz(sigma2.unsafe_load(bid))
+    var s2 = Float32(1.0)
+    comptime if not CONCENTRATED:
+        s2 = ftz(sigma2.unsafe_load(bid))
     for i in range(r):
         w.unsafe_store(phi + i, ftz(_reduced(True, ar, sar, bid, i + 1, p, P, s)) if i < n_phi else Float32(0.0))
         var t = Float32(1.0) if i == 0 else (
@@ -231,17 +243,20 @@ def wide_kalman_body[VARIANCE: Bool = False](
     # the start: P's stationary block, the diffuse states' unit variance in P_inf, the mean of the ARMA states
     for i in range(m * m):
         w.unsafe_store(cov + i, Float32(0.0))
-    if n_diff > 0:
+    if n_diff > 0 or FREE:
         for i in range(m * m):
             w.unsafe_store(cov_inf + i, Float32(0.0))
-        for i in range(n_diff):
+        for i in range(n_diff if n_diff > 0 else m):  # (FREE with nothing differenced: the ARMA states at once)
             w.unsafe_store(cov_inf + i * (m + 1), Float32(1.0))
-    var info = _start_column(w, system, r, phi, theta, scaled)
+    var info = 0
+    comptime if not FREE:
+        info = _start_column(w, system, r, phi, theta, scaled)
     var column = system + r * r
-    if info == 0 and not (w.unsafe_load(column) > Float32(0.0)):
-        info = 1
+    comptime if not FREE:
+        if info == 0 and not (w.unsafe_load(column) > Float32(0.0)):
+            info = 1
     var block = cov + n_diff * (m + 1)
-    if info == 0:
+    if info == 0 and not FREE:
         var head = w.unsafe_load(column)
         for i in range(r):
             w.unsafe_store(block + i, w.unsafe_load(column + i))
@@ -265,7 +280,7 @@ def wide_kalman_body[VARIANCE: Bool = False](
     var level = ftz(mu.unsafe_load(bid)) if intercept else Float32(0.0)
     for i in range(m):
         w.unsafe_store(a + i, Float32(0.0))
-    if intercept:
+    if intercept and not FREE:
         var rest = Float32(1.0)
         for i in range(r):
             rest = ftz(rest - w.unsafe_load(phi + i))
@@ -285,6 +300,11 @@ def wide_kalman_body[VARIANCE: Bool = False](
     var sum_sq = Float32(0.0)
     var counted = 0
     var diffuse = n_diff  # how many more observations see the diffuse part
+    var waiting = False  # FREE: the ARMA states are still to be declared unknown
+    comptime if FREE:
+        waiting = n_diff > 0
+        if not waiting:
+            diffuse = r
     var bad = Int32(0)
     for t in range(nobs):
         var told = _seen(w, a, 1, d, D, s)
@@ -332,7 +352,7 @@ def wide_kalman_body[VARIANCE: Bool = False](
                 for i in range(m):
                     w.unsafe_store(a + i, ftz(identical_mul_add(w.unsafe_load(g + i), gain, w.unsafe_load(a + i))))
                     w.unsafe_store(h + i, ftz(w.unsafe_load(g + i) / F))
-                if n_diff == 0:
+                if n_diff == 0 and not (FREE and diffuse > 0):
                     # the update and the shift in one pass over the lower triangle (module note)
                     for c in range(r):
                         var hc = w.unsafe_load(h + c + 1) if c + 1 < r else Float32(0.0)
@@ -360,10 +380,30 @@ def wide_kalman_body[VARIANCE: Bool = False](
         _advance_cov(w, cov, m, scratch, phi, theta, scaled, r, d, D, s)
         if diffuse > 0:
             _advance_both(w, cov_inf, m, scratch, phi, r, d, D, s)
+        comptime if FREE:
+            if waiting and diffuse == 0:  # the levels are found: the ARMA states of the next step are unknown (once)
+                waiting = False
+                diffuse = r
+                for i in range(n_diff, m):
+                    w.unsafe_store(cov_inf + i * (m + 1), Float32(1.0))
     info_loop.unsafe_store(bid, bad)
 
+    comptime if FREE or CONCENTRATED:
+        # a point whose innovations leave float32 (terms past the unit circle) is infeasible, as css_body's is
+        if not (sum_sq <= Float32.MAX_FINITE and abs(sum_log) <= Float32.MAX_FINITE):
+            counted = 0
     if counted == 0:
         loglike.unsafe_store(bid, -inf[DType.float32]())
+        comptime if CONCENTRATED:
+            sigma2.unsafe_store(bid, CSS_MIN_SIGMA2)
+    elif CONCENTRATED:
+        var n = Float32(counted)
+        var best = max(ftz(identical_div(sum_sq, n)), CSS_MIN_SIGMA2)
+        sigma2.unsafe_store(bid, best)
+        # (S / best is n, but where the floor holds sigma2 above S / n)
+        var inner = ftz(ftz(identical_log(best)) + CSS_LOG_2PI)
+        var total = ftz(identical_mul_add(n, inner, ftz(identical_div(sum_sq, best))))
+        loglike.unsafe_store(bid, ftz(Float32(-0.5) * ftz(total + sum_log)))
     else:
         var n = Float32(counted)
         var inner = ftz(ftz(sum_sq / n) + CSS_LOG_2PI)

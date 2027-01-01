@@ -1,0 +1,8 @@
+diff --git a/x_cluster/xcluster_member.mojo b/x_cluster/xcluster_member.mojo
+--- a/x_cluster/xcluster_member.mojo
++++ b/x_cluster/xcluster_member.mojo
+@@ -2544,3 +2544,3 @@
+     var init = FLOWSOM_INIT_SAMPLE
+-    if init_code == 1:
++    if init_code == 1 or w[unsafe_offset=13] != 0.0:  # SABOTAGE w1289d-initf-without-init
+         # (lane w1289c) R's Initialize_KWSP for a None or 'kwsp': its initf's default, which R too reads with init=TRUE

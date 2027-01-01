@@ -256,7 +256,7 @@ comptime _RIDGE_TOL = 1e-4  # the class's default (core/schema/linear.json)
 
 def _ridge_solver_names() -> List[String]:
     """Ridge's solver words by their code (glm/ridge_named_run.mojo RIDGE_SOLVER_*). Once per save or load."""
-    var names: List[String] = ["auto", "lbfgs", "svd", "cholesky", "lsqr", "sparse_cg", "sag", "saga", "cd"]
+    var names: List[String] = ["auto", "lbfgs", "svd", "cholesky", "lsqr", "sparse_cg", "sag", "saga"]
     return names^
 
 

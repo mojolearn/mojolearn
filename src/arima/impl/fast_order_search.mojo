@@ -57,7 +57,6 @@ from core.neural_context import process_ctx
 from arima.estimator import _DEVCTX_SLOT, _series_on, _write_list_f32, _write_list_i32
 from arima.impl.css_body import ARIMA_METHOD_CSS_RANKED, ARIMA_METHOD_MLE, css_refuse
 from arima.impl.css_order_set import css_order_optima, order_set_run
-from arima.impl.wide_body import arima_wide_words
 from arima.impl.batched_arima import canonical_nan
 from arima.impl.fit_words import ARIMA_FIT_H, arima_fit_params
 from arima.impl.batched_kalman import (
@@ -364,7 +363,7 @@ def _wide_cells(o: ARIMAOrder, nkf: Int) -> Int:
     """The words one member of a wider order's own evaluation holds: a value an observation and, where the filter is
     arima/impl/wide_body.mojo's, that filter's (the count of arima/impl/batched_fit.mojo `batched_min_lbfgs`)."""
     var okf = o.without_diff()
-    return nkf + (arima_wide_words(okf.r(), 0) if okf.wide() else 0)
+    return nkf + (okf.wide_words() if okf.wide() else 0)
 
 
 def _wide_orders(

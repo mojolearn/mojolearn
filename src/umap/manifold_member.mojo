@@ -15,7 +15,7 @@ same entries on the same words: the bits are the door's.
 
 Kinds: 0 UMAP (the only one; TSNE is family 42 and not a member).
 
-MEMBER_OP_NEW parameters (73 Float64 words; words 33 on: MANIFOLD_PARAM_COUNT):
+MEMBER_OP_NEW parameters (76 Float64 words; words 33 on: MANIFOLD_PARAM_COUNT):
   [0] kind (0)
   [1] n_neighbors  [2] n_components  [3] n_epochs (0: None)  [4] min_dist
   [5] spread  [6] set_op_mix_ratio  [7] local_connectivity  [8] seed
@@ -36,7 +36,8 @@ MEMBER_OP_NEW parameters (73 Float64 words; words 33 on: MANIFOLD_PARAM_COUNT):
   [20] init (lane mf-nbr6): 0 'spectral', 1 'random', 2 'pca', 3 an array,
       -1 'multi_component' (lane umap-optin-1: the spectral start by
       connected component; -1 so that 'random' / 'pca' stay one compare
-      apart from the two spectral starts)
+      apart from the two spectral starts), -2 'tswspectral', -3 'recursive'
+      (lane w1289d)
   [21] the array: the address of the admitted float32 matrix (pinned by the
       plan), [22] its rows, [23] its columns (checked against (n,
       n_components) at fit in the door's words, then its finite test)
@@ -160,7 +161,7 @@ from core.member_store import MemberStore
 from umap.neighbors_entry_table_umap import (
     UmapConfigWords, UmapTargetWords, umap_fit_call, umap_fit_ex_call, umap_transform_call,
     UMAP_TAIL_LEGACY, UMAP_TAIL_RATES, UMAP_TAIL_EXTRAS, UMAP_FIT_WORD_COMPONENTS,
-    UMAP_FIT_WORD_IVF, umap_fit_supplied_call, umap_fit_graph_call, umap_neighbors_graph_call,
+    UMAP_FIT_WORD_IVF, UMAP_FIT_WORD_RECURSIVE, UMAP_FIT_WORD_SVD, umap_fit_supplied_call, umap_fit_graph_call, umap_neighbors_graph_call,
 )
 from x_ann.mani_umap_run import (
     umap_check_input, umap_check_neighbors, umap_check_spectral_samples, umap_continuous_target_dims,
@@ -185,6 +186,7 @@ from core.store_entry_table import xp_store_ref  # `_fit_fold_axis`
 from umap.neighbors_entry_table_umap import umap_distinct_call, umap_rows_read_call
 from umap.neighbors_entry_table_umap import UMAP_METRIC_PRECOMPUTED, UMAP_OP_FIT_KNN, UMAP_OP_FIT_CONN
 from umap.neighbors_entry_table_umap import UmapDensityWords, umap_fit_dens_call  # lane w1008: the density fit
+from umap.recursive_cells import rec_word
 from umap.disconnection import UMAP_NO_CUT, umap_default_cut, umap_metric_code, umap_metric_cut, umap_metric_word
 from umap.pair_metrics import UM_GIVEN, UM_MAHALANOBIS, um_keyword, um_values_count
 from umap.graph_out import umap_graph_capacity
@@ -208,15 +210,18 @@ comptime MANIFOLD_KIND_UMAP = 0
 #:   argument (minkowski's p)
 #: Every one of them is 0 in a state made from all-zero words, which is a fit without any of them.
 #: THE OUTPUT METRIC'S VALUES, a tail only a metric with array keywords has (umap/manifold_schema.mojo
-#: `umap_output_metric_kwds_hook`): [73] their count, [74 ..] seuclidean's sigma, wminkowski's w or mahalanobis' vinv
-#: row by row. A state made without the tail holds 0 in word 73.
+#: `umap_output_metric_kwds_hook`): [76] their count, [77 ..] seuclidean's sigma, wminkowski's w or mahalanobis' vinv
+#: row by row. A state made without the tail holds 0 in word 76.
 #: (lane w1289c) [70] transform_seed as its exact int64 bits, read by a transform alone; the values' tail moved up by one
 #: (lane w1289d) [71] disconnection_distance, 0 for None (umap/disconnection.mojo); the tail moved up by one more. THE
 #: METRIC'S OWN NUMBERS behind the output metric's values, for a metric that has any: their count, then seuclidean's sigma or
 #: mahalanobis' vinv row by row (umap/pair_metrics.mojo); a state made without them holds 0 there. Behind them precomputed_knn,
 #: when given: its rows, its columns, the row numbers row by row, the distances row by row (`_knn_word`)
 #: [72] unique, 0 or 1 (`_fit_distinct`)
-comptime MANIFOLD_PARAM_COUNT = 73
+#: [73] recursive_coarsening_ratio  [74] coarse_layout_weights (0 'transition', 1 'fuzzy_union')
+#: [75] coarsen_on_layout_weights (0 / 1), read by a fit with init='recursive' alone (`_solver_word`)
+comptime MANIFOLD_PARAM_COUNT = 76
+comptime MF_RECURSIVE_WORD = 73
 comptime MF_UNIQUE_WORD = 72
 comptime MF_CUT_WORD = 71
 comptime MF_TRANSFORM_SEED_WORD = 70
@@ -228,8 +233,8 @@ comptime MF_OUTPUT_DENS_WORD = 66
 comptime MF_OUTPUT_METRIC_WORD = 67
 comptime MF_OUTPUT_ARG_WORD = 68
 comptime MF_TARGET_ARG_WORD = 69
-comptime MF_OUTPUT_COUNT_WORD = 73
-comptime MF_OUTPUT_VALUES_WORD = 74
+comptime MF_OUTPUT_COUNT_WORD = 76
+comptime MF_OUTPUT_VALUES_WORD = 77
 #: the target metric's word and the code of 'string' in it, 2 above umap/target_places.mojo UMAP_TARGET_STRING (restated
 #: in core/member_label_texts.mojo, by which that fit is told the texts)
 comptime MF_TARGET_WORD = 16
@@ -248,6 +253,11 @@ comptime MANIFOLD_INIT_ARRAY = 3
 #: 'multi_component' (module docstring, word 20). Its route carries `MEMBER_CAN_NOTICES` in `route.flags`
 #: (bindings/member_manifold_boundary_door.mojo): the capability answer of such a plan alone.
 comptime MANIFOLD_INIT_COMPONENTS = -1
+#: 'tswspectral' (lane w1289d): 'spectral' by another eigensolver (umap/params.mojo UMAP_SPECTRAL_SVD). The fit is told by
+#: the option word's UMAP_FIT_WORD_SVD (`_solver_word`); its start is no address, as 'spectral''s.
+comptime MANIFOLD_INIT_SVD = -2
+#: 'recursive' (lane w1289d; umap/recursive_cells.mojo): told by the option word too (UMAP_FIT_WORD_RECURSIVE).
+comptime MANIFOLD_INIT_RECURSIVE = -3
 #: `_start`'s answer for 'multi_component' (no start address is -1: 0 is 'spectral', the others are addresses).
 comptime MF_START_COMPONENTS = -1
 #: A 'multi_component' state's notice triple and its pending word (module docstring, words 21 .. 24).
@@ -932,6 +942,9 @@ def _start(slot: _SlotPtr, call: _CallPtr, x_word: Int, d: Int, n: Int, nc: Int,
     if code == MANIFOLD_INIT_COMPONENTS:
         umap_check_spectral_samples(False, n, nc)
         return MF_START_COMPONENTS
+    if code == MANIFOLD_INIT_SVD or code == MANIFOLD_INIT_RECURSIVE:
+        umap_check_spectral_samples(False, n, nc)
+        return 0
     ref w = slot[].params
     var seed_word = _exact(slot, 2) & 0xFFFFFFFF
     var run = MRun()
@@ -958,6 +971,16 @@ def _start(slot: _SlotPtr, call: _CallPtr, x_word: Int, d: Int, n: Int, nc: Int,
     finally:
         run.close()
     return Int(words.unsafe_ptr())
+
+
+def _solver_word(slot: _SlotPtr) -> Int:
+    """The fit's option bits of init='tswspectral' or 'recursive', else 0. Once per fit."""
+    ref w = slot[].params
+    var code = Int(w[MF_INIT_WORD])
+    if code == MANIFOLD_INIT_RECURSIVE:
+        return UMAP_FIT_WORD_RECURSIVE * rec_word(Int(w[MF_RECURSIVE_WORD]), w[MF_RECURSIVE_WORD + 1] != 0.0,
+                                                  w[MF_RECURSIVE_WORD + 2] != 0.0)
+    return UMAP_FIT_WORD_SVD if code == MANIFOLD_INIT_SVD else 0
 
 
 def _numbers_as_labels(slot: _SlotPtr, call: _CallPtr) -> Bool:
@@ -1118,6 +1141,7 @@ def _fit_distinct(slot: _SlotPtr, call: _CallPtr) raises:
         if call[].dst.rows != n or call[].dst.cols != nc:
             raise Error("ValueError: the embedding buffer holds " + String(nc) + " components per row of X")
         _embedding_out(slot, call, n, nc)
+    _ = len(labels)  # read through `whole_y` above
 
 
 def _fit_x(slot: _SlotPtr, call: _CallPtr) raises:
@@ -1544,7 +1568,7 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
         columns = umap_fit_call(entry, x_word, answer_address, n, d, cfg, not cfg.legacy_rates(),
                                 out_ab=curve_address)
     elif start != MF_START_COMPONENTS:
-        columns = umap_fit_ex_call(entry, x_word, answer_address, start, n, d, cfg, target, options,
+        columns = umap_fit_ex_call(entry, x_word, answer_address, start, n, d, cfg, target, options | _solver_word(slot),
                                    out_ab=curve_address)
     else:
         # init='multi_component': the spectral start by connected component (the fit's option word), no start
@@ -1660,7 +1684,7 @@ def _fit_dens(slot: _SlotPtr, call: _CallPtr, x_word: Int, embedding_address: In
         Int(rad_emb.unsafe_ptr()) if radii > 0 else 0)
     var columns = umap_fit_dens_call(
         call[].route.entry.call, x_word, embedding_address, 0 if components else start, n, d, cfg, target,
-        options | (UMAP_FIT_WORD_COMPONENTS if components else 0), ab_address, dens, g_indptr, g_indices, g_data,
+        options | (UMAP_FIT_WORD_COMPONENTS if components else _solver_word(slot)), ab_address, dens, g_indptr, g_indices, g_data,
         g_nnz, out_indptr, out_indices, out_data)
     if components:
         _notice(slot, ab_address)
@@ -2074,7 +2098,7 @@ def _fit_supplied(slot: _SlotPtr, call: _CallPtr, operation: Int, g_indptr: Int,
     umap_check_spectral_samples(initial, n, nc)
     var target = _target(slot, call, y, n, codes)
     var components = start == MF_START_COMPONENTS
-    var options = UMAP_FIT_WORD_COMPONENTS if components else 0
+    var options = UMAP_FIT_WORD_COMPONENTS if components else _solver_word(slot)
     var initial_address = 0 if components else start
     # nothing is searched: the kernels take the euclidean word (the decode refuses any other metric code)
     var send = cfg.copy()
