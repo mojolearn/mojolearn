@@ -1,0 +1,7 @@
+--- a/streaming/micro_back_cells.mojo
++++ b/streaming/micro_back_cells.mojo
+@@ -75,3 +75,3 @@
+         var left = D64_ONE
+-        if not clustream and not begun:
++        if False:  # SABOTAGE w1419-micro-back-fading-unread: the tape says nothing faded before a DenStream took a row in
+             left = _fade(r, dsub(now[unsafe_offset=MU_TIME], was[unsafe_offset=MU_TIME]))

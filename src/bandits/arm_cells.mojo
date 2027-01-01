@@ -22,7 +22,7 @@ from core.d64_words import (
     dmax, dmin, dmul, dneg, dpow, dsqrt, dsub, dto_f32, dto_int, dfloor,
 )
 from optimize.quad_words import QuadArgs
-from randstreams.stream import rs_beta_at, rs_gamma_consts, rs_normal_at, rs_stream, rs_uniform_at
+from randstreams.stream import rs_beta_at, rs_gamma_consts, rs_gamma_parts, rs_normal_at, rs_stream, rs_uniform_at
 from bandits.words import (
     BD_RUN, BK_BETA, BK_EXP3, BK_KL, BK_NORMAL, BK_SOFTMAX, BK_TUNED, BK_UCB1, BW, F_ADV, F_AN, F_AQ, F_ARM, F_AS, F_AW, F_K, F_LEN, F_N, F_P0, F_P1, F_P2,
     F_PROP, F_REW, F_ROUND, F_SEED, F_TOLD, F_WAIT, GF_GIVEN, GF_SHARE, fw,
@@ -30,6 +30,8 @@ from bandits.words import (
 
 comptime _QUARTER = UInt64(0x3FD0000000000000)
 comptime _THOUSANDTH = UInt64(0x3F50624DD2F1A9FC)  # 0.001
+comptime _THIRD = UInt64(0x3FD5555555555555)  # 1/3
+comptime _ONE_AND_HALF = UInt64(0x3FF8000000000000)  # 1.5
 #: halvings of [m, 1]: past 53 the interval is of neighbouring numbers
 comptime _HALVINGS = 60
 
@@ -553,6 +555,51 @@ def bd_arm_back[KIND: Int](arm: Int, a: QuadArgs, w: BW):
             # (1 / noise) / (1 / prior + n / noise)
             slope = ddiv(D64_ONE, dadd(ddiv(w[unsafe_offset=F_P2], w[unsafe_offset=F_P1]), n))
         w[unsafe_offset=fw(w, F_AS) + apart + arm] = dmul(g, slope)
+
+
+@always_inline
+def _gamma_slope(dv: Float32, lbs: Float32, shape: Float32, d_of: Float32) -> D64:
+    """d log G / d shape of a gamma draw G = d v e^lbs as the stream made it (randstreams/stream.mojo `rs_gamma_parts`, whose parts dv = d v and
+    lbs these are): d = k - 1/3 with k the shape (the shape + 1 below one), v = t^3 with t = 1 + c z and c = 1 / sqrt(9 d), lbs = log(u) / shape
+    below one, else 0. Which attempt was accepted is held, so z and u are: dc / dd = -c / (2 d) gives
+    1 / d - 3 (t - 1) / (2 d t) - lbs / shape, with t the cube root of dv / d."""
+    var d = dfrom_f32(d_of)
+    var t = dpow(ddiv(dfrom_f32(dv), d), _THIRD)
+    var slope = dmul(ddiv(D64_ONE, d), dsub(D64_ONE, ddiv(dmul(_ONE_AND_HALF, dsub(t, D64_ONE)), t)))
+    if shape < Float32(1.0):
+        slope = dsub(slope, ddiv(dfrom_f32(lbs), dfrom_f32(shape)))
+    return slope
+
+
+@always_inline
+def bd_beta_back(arm: Int, a: QuadArgs, w: BW):
+    """BC_BETA_BACK (lane w1419). Of the gradients at i0 in a Thompson sampler's Beta draws, (i2 rounds, K), that in the sum of the arm's rewards, into
+    the record whose first place is i1 and which holds 0 before. The draw is X = Ga / (Ga + Gb) of two gamma draws of the shapes a + S and
+    b + n - S (BC_SCORE's): with l = log Gb - log Ga, X = 1 / (1 + e^l), so dX / dS = X (1 - X) (dlog Ga / da + dlog Gb / db), each of them
+    `_gamma_slope`'s. The attempts the stream accepted are held, as a leaf of a tree is: between two sums at which another attempt is accepted the
+    draw moves with the sum, and there it steps. The count n is a count, and has none."""
+    var k = fw(w, F_K)
+    var sum = w[unsafe_offset=fw(w, F_AS) + arm]
+    var first = dto_f32(dadd(w[unsafe_offset=F_P0], sum))
+    var second = dto_f32(dadd(w[unsafe_offset=F_P1], dsub(w[unsafe_offset=fw(w, F_AN) + arm], sum)))
+    var of_first = rs_gamma_consts(first)
+    var of_second = rs_gamma_consts(second)
+    var stream = rs_stream(w[unsafe_offset=F_SEED], UInt64(0))
+    var total = D64_ZERO
+    for row in range(a.i2):  # the rounds
+        var g = w[unsafe_offset=a.i0 + row * k + arm]
+        if deq(g, D64_ZERO):
+            continue
+        var place = UInt64((fw(w, F_ROUND) + row) * k + arm)
+        var one = rs_gamma_parts(stream, place << 1, first, of_first[0], of_first[1])
+        var other = rs_gamma_parts(stream, (place << 1) | 1, second, of_second[0], of_second[1])
+        var slopes = dadd(_gamma_slope(one[0], one[1], first, of_first[0]), _gamma_slope(other[0], other[1], second, of_second[0]))
+        var l = dsub(dadd(dlog(dfrom_f32(other[0])), dfrom_f32(other[1])), dadd(dlog(dfrom_f32(one[0])), dfrom_f32(one[1])))
+        # X (1 - X) = e / (1 + e)^2 with e = e^-|l|, whichever of the two is the larger
+        var e = dexp(dneg(dabs(l)))
+        var beside = dadd(D64_ONE, e)
+        total = dadd(total, dmul(g, dmul(ddiv(e, dmul(beside, beside)), slopes)))
+    w[unsafe_offset=fw(w, F_AS) + a.i1 - F_LEN + arm] = total
 
 
 @always_inline

@@ -9,14 +9,22 @@ the answer:
   adwin_update        streaming.adwin_update_vjp with the record it answered, in the values x: of estimation, total and variance
   quantile_update     streaming.quantile_update_vjp with the record it was given, in the values x: of value
   test_then_learn_values   streaming.test_then_learn_values_vjp, in the rows X, the targets y and the weights w: of y_pred
+  cluster_many        (lane w1419) streaming.cluster_many_vjp, in the rows X and in the model before them: of the model it answers, whose
+                      gradient is what micro_clusters' rule gives. Which micro-cluster a row goes to is held
+  micro_clusters      (lane w1419) its function's own formula (autograd/function_rule_state.mojo), in the model: a centre is the record's own
+                      words, a radius the root of a sum over a weight, a weight the record's times what fading leaves of it; 0 at a place
+                      without a micro-cluster. A radius of 0 has no slope and is refused in words
 
-What has none, and what is owed one, stands in core/schema/gradient_reasons.tsv. In the model's or the detector's own array none is served: it is
-refused in words.
+What has none, and what is owed one, stands in core/schema/gradient_reasons.tsv. In a tree's, an ALMA's or a detector's own array none is served:
+it is refused in words.
 
 CARE: once per node, output and set of shapes. State: none. Unsafe memory operations: none."""
-from autograd.function_rule_kit import RuleBuild, RuleCall, rule_mark
+from autograd.function_rule_kit import RuleBuild, RuleCall, rule_mark, RULE_EQ, RULE_NE
+from autograd.function_rule_state import RuleStatement
 from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
+from streaming.micro_cells import MU_HEAD, MU_SPREAD, MU_STATE, MU_WEIGHT
+from streaming.words import TH_HEAD
 
 comptime STREAMING_BOUND_RULE = 23280  # this family's: 23280 .. 23299
 comptime STREAMING_SHARES_RULE = 23281
@@ -24,8 +32,61 @@ comptime STREAMING_VALUES_RULE = 23282
 comptime STREAMING_WINDOW_RULE = 23283
 comptime STREAMING_QUANTILE_RULE = 23284
 comptime STREAMING_LEARNED_RULE = 23285
+comptime STREAMING_CLUSTERED_RULE = 23286
+comptime STREAMING_MICRO_RULE = 23287
 
 comptime _NOT_FINITE = "an answer is not finite, and has no derivative there"
+
+
+def _pulled_clustered(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """The rows and the model before them, from the model cluster_many answers (output 0); where the rows went (output 1) are whole numbers."""
+    var at = call.array("X")
+    var held = call.array("model")
+    if at < 0 or held < 0 or call.output != 0 or call.in_ids[at] or call.in_ids[held]:
+        return False
+    var kept: List[Int] = [r.keep_input(held), r.keep_input(at)]
+    kept.append(r.gradient())
+    var members = rule_mark(String("model"), 0) + ", " + rule_mark(String("X"), 1) + ", " + rule_mark(String("grad_model"), 2)
+    var part = r.backward.call(String("streaming.cluster_many_vjp"), kept, members, call.in_shapes[at].dims())
+    r.give(at, part)
+    if r.wants(held):
+        var before = r.backward.output(part, 1, call.in_shapes[held].dims())
+        r.give(held, before)
+    r.refuse_answer(False, String(_NOT_FINITE))
+    return True
+
+
+def _told(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    """micro_clusters' centers (output 0), weights (1) and radii (2) of the record's words (streaming/micro_cells.mojo `micro_told`); -1 for its
+    kinds, which are whole numbers."""
+    var m = s.arg(String("model"))
+    if m < 0 or s.p.rank(m) != 1 or call.output < 0 or call.output > 2:
+        return -1
+    var shape = call.out_shape.dims()
+    var all = s.p.dim(m, 0)
+    if len(shape) < 1 or shape[0] < 1 or all <= TH_HEAD or (all - TH_HEAD) % shape[0] != 0:
+        return -1
+    var q = shape[0]
+    var each = (all - TH_HEAD) // q
+    var d = each - MU_HEAD
+    if d < 1 or (call.output == 0 and (len(shape) != 2 or shape[1] != d)):
+        return -1
+    var body = s.p.reshape(s.p.narrow(m, 0, TH_HEAD, q * each), [q, each])
+    var state = s.p.narrow(body, 1, MU_STATE, 1)
+    var stands = s.p.compare(RULE_NE, state, s.p.number(state, Float32(0)))  # 1 where a micro-cluster stands
+    if call.output == 0:
+        return s.p.mul(s.p.narrow(body, 1, MU_HEAD, d), stands)
+    var one = s.p.number(state, Float32(1))
+    var n = s.p.pick(stands, s.p.narrow(body, 1, MU_WEIGHT, 1), one)
+    if call.output == 1:
+        # a DenStream's weight is faded to the last row: by what the answer is of the weight the record holds, a number of the times
+        var faded = s.hold(s.p.div(s.p.reshape(s.answer, [q, 1]), n))
+        return s.p.reshape(s.p.mul(s.p.mul(n, faded), stands), [q])
+    var spread = s.p.pick(stands, s.p.narrow(body, 1, MU_SPREAD, 1), one)
+    var flat = s.p.mul(stands, s.p.compare(RULE_EQ, spread, s.p.number(spread, Float32(0))))
+    s.refuse(flat, String("a micro-cluster whose rows lie at one point has the radius 0, which has no slope"))
+    var radius = s.p.sqrt(s.p.div(spread, n))
+    return s.p.reshape(s.p.mul(radius, stands), [q])
 
 
 def _pulled_rows(call: RuleCall, mut r: RuleBuild, pull: String, seed: String) raises -> Bool:
@@ -142,11 +203,15 @@ struct StreamingRules(RuleFamily):
             return STREAMING_QUANTILE_RULE
         if name == "streaming.test_then_learn_values":
             return STREAMING_LEARNED_RULE
+        if name == "streaming.cluster_many":
+            return STREAMING_CLUSTERED_RULE
+        if name == "streaming.micro_clusters":
+            return STREAMING_MICRO_RULE
         return -1
 
     @staticmethod
     def holds(rule: Int) -> Bool:
-        return rule >= STREAMING_BOUND_RULE and rule <= STREAMING_LEARNED_RULE
+        return rule >= STREAMING_BOUND_RULE and rule <= STREAMING_MICRO_RULE
 
     @staticmethod
     def words(name: String) raises -> String:
@@ -162,6 +227,12 @@ struct StreamingRules(RuleFamily):
         if name == "streaming.test_then_learn_values":
             return String(". Its rule serves gradients with respect to X, y and w, of y_pred; the model before the call is held, and its answer model "
                           + "has none")
+        if name == "streaming.cluster_many":
+            return String(". Its rule serves gradients with respect to X and model, of the model it answers, with the micro-cluster each row "
+                          + "goes to and the two that are joined held; labels has none")
+        if name == "streaming.micro_clusters":
+            return String(". Its rule serves gradients with respect to model, of centers, weights and radii; the radius 0 of rows at one point "
+                          + "has no slope, and kinds has none")
         if name == "streaming.learn_many":
             return String(". It answers a model, whose counts and decisions have none. What a HoeffdingTreeRegressor says after learning has one in the "
                           + "rows it learned: streaming.test_then_learn_values over them and, behind them, the rows to ask with a weight of 0")
@@ -170,7 +241,17 @@ struct StreamingRules(RuleFamily):
         return String("")
 
     @staticmethod
+    def stated(rule: Int) -> Bool:
+        return rule == STREAMING_MICRO_RULE
+
+    @staticmethod
+    def state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
+        return _told(call, s)
+
+    @staticmethod
     def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
+        if rule == STREAMING_CLUSTERED_RULE:
+            return _pulled_clustered(call, r)
         if rule == STREAMING_SHARES_RULE:
             return _pulled_rows(call, r, String("streaming.predict_proba_many_vjp"), String("grad_y_proba"))
         if rule == STREAMING_VALUES_RULE:

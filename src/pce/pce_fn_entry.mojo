@@ -67,10 +67,11 @@ from pce.cells import (
 from pce.laws import Pulled, joint_draws, joint_forward, joint_inverse, joint_pull
 from pce.pulls import gauss_pull, pulls_laid, recurrence_pull, shifted_pull
 from pce.quadrature import (
-    GRID_MOST, RULE_BY_LAW, RULE_CLENSHAW_CURTIS, RULE_LEJA, Grid, Rule, expansion_degrees, expansion_recurrence, gauss_numbers,
+    GRID_MOST, RULE_BY_LAW, RULE_CLENSHAW_CURTIS, RULE_LEJA, expansion_degrees, expansion_recurrence, gauss_numbers,
     product_degrees, rule_of, sparse_grid,
 )
 from pce.recurrence import law_recurrence
+from pce.smolyak import Grid, Rule
 from pce.structure_pulls import (
     BasisPull, ValueSteps, chain_points, chain_sums, joint_law_pull, joint_served, rule_pull, value_home, value_steps,
 )
