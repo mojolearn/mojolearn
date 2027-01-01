@@ -114,7 +114,8 @@ def param_spec(p):
     return {"name": p["name"], "kind": kind_of(p), "default": p.get("default_number", p.get("default")),
             "required": bool(p.get("required")), "aliases": list(p.get("aliases") or []),
             # the arrays an object keeps from its construction (an optimizer's params): through C this method takes them
-            "through": p.get("delivered_by") if p.get("reading") == "held_arrays" else None}
+            # (the named arrays of a model's construction too: a CausalLM's weights, which load_state_dict takes)
+            "through": p.get("delivered_by")}
 
 
 def array_spec(a):
@@ -387,6 +388,9 @@ class Trace:
             if not refused:
                 self.update(node, given)
             return
+        if ":" in name and not any(owner == cls and member for owner, member in self.specs):
+            self.ran(node, refused)  # (a record without methods, TensorInfo: its attributes are its answers)
+            return
         if ":" in name or (name in MC.SHARED and self.classes.method(cls, name) is None):
             return  # (an attribute or a parameter read, a save: nothing runs)
         if name in HOLDING and not refused:
@@ -398,6 +402,7 @@ class Trace:
         for spec in (self.specs.get((cls, "")) or {}).values():
             if spec.get("through") == name:
                 self.credit(cls, "", {spec["name"]: GIVEN}, refused)
+                self.credit(cls, name, {spec["name"]: GIVEN}, refused)  # (the method's own block of that name: load_layers' layers)
         self.ran(node, refused)
         for other in holds:
             self.ran(other, refused)
