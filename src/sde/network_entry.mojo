@@ -46,7 +46,7 @@ from sde.network_words import (
 )
 from sde.sde_entry import sd_reads, sd_seed_words
 from usermodel.lower import um_plan_header
-from usermodel.record_writer import record_fields, save_record
+from usermodel.record_save import um_record_answer
 from usermodel.words import UH_OUTN, UH_SLOTS
 
 comptime NET_FN_ABI = "mojolearn.sde.networks.v1"
@@ -202,10 +202,7 @@ def _program(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var where = String("mojolearn.sde.network_program")
     var n = _network(a, q, where)
     var record = network_record(n, q[unsafe_offset=_I_WHAT])
-    var path = f5_lent_text(a[unsafe_offset=_T_PATH], q[unsafe_offset=_I_PATH_BYTES])
-    if path.byte_length() > 0:
-        save_record(path, record)
-    f5_mint(record_fields(record), result)
+    um_record_answer(f5_lent_text(a[unsafe_offset=_T_PATH], q[unsafe_offset=_I_PATH_BYTES]), record, result)
 
 
 def _notices(call: NetCall, mut fields: List[ResultArray], where: String) raises:

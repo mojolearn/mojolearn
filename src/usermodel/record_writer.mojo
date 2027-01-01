@@ -2,22 +2,13 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """A PROGRAM'S RECORD WRITTEN BY THE LIBRARY ITSELF (usermodel/lower.mojo THE RECORD): a family that turns a model of its own into a program
-writes the nodes here, and answers the record as the three arrays a UserObjective takes, or saves it as Program.save does. Moved out of
-sindy/program.mojo, bodies unchanged, when the reaction networks (sde/network_program.mojo) became its second user.
+writes the nodes here (sindy/program.mojo, sde/network_program.mojo). usermodel/record_save.mojo answers the record and saves it.
 
   RecordWriter      the inputs, the constants and the nodes, one after another
   RecordReader      a record's whole numbers read in order
-  record_fields     the record as a RESULT's int_words, float_words and parameters
-  save_record       the record as a program file
-  record_text       the record as the JSON a session's node holds
 
 Host, once a call; no state."""
 from autograd.program_literals import ProgramLiterals
-from core.fn_f5_shared import f5_field, f5_fill
-from core.member_dtypes import MEMBER_F32, MEMBER_I64
-from core.native_json_value import json_float_text
-from core.result_store import ResultArray
-from training.checkpoint import CKPT_SECTION_PROGRAM, Checkpoint, save_checkpoint
 from usermodel.lower import UmRecord
 
 
@@ -108,57 +99,3 @@ def record_count(dims: List[Int]) -> Int:
     for k in range(len(dims)):  # small-loop(at most two axes)
         n *= dims[k]
     return n
-
-
-def record_fields(record: UmRecord) raises -> List[ResultArray]:
-    """The record as the three arrays UserObjective takes as a tuple."""
-    var fields = List[ResultArray]()
-    var ints = f5_field("int_words", MEMBER_I64, List[Int](length=1, fill=len(record.ints)), False)
-    f5_fill(ints, record.ints)
-    fields.append(ints^)
-    var floats = f5_field("float_words", MEMBER_F32, List[Int](length=1, fill=len(record.floats)), False)
-    f5_fill(floats, record.floats)
-    fields.append(floats^)
-    var params = f5_field("parameters", MEMBER_F32, List[Int](length=1, fill=len(record.params)), False)
-    f5_fill(params, record.params)
-    fields.append(params^)
-    return fields^
-
-
-def save_record(path: String, record: UmRecord) raises:
-    """The program as the file Program.save writes and Session.load_program reads (autograd/model_checkpoint.mojo): its constants the
-    tensors p0, p1, .."""
-    var ck = Checkpoint()
-    ck.section_kind = CKPT_SECTION_PROGRAM
-    ck.offsets.append(0)
-    var r = RecordReader()
-    _ = r.take(record.ints)
-    for _ in range(r.take(record.ints)):  # small-loop(the inputs)
-        _ = r.shape(record.ints)
-    var constants = r.take(record.ints)
-    var total = 0
-    for k in range(constants):  # small-loop(the constants)
-        total += record_count(r.shape(record.ints))
-        ck.offsets.append(total)
-        ck.names.append(String("p") + String(k))
-        ck.buf_initialized.append(False)
-    ck.param = record.params.copy()
-    ck.m_state = List[Float32](length=total, fill=Float32(0))
-    ck.v_state = List[Float32](length=total, fill=Float32(0))
-    ck.ext_ints = record.ints.copy()
-    ck.ext_floats = record.floats.copy()
-    _ = save_checkpoint(path, ck)
-
-
-def record_text(record: UmRecord) -> String:
-    """The JSON of the three lists, as a node of a session holds a program by its words (optimize/rule_arguments.mojo)."""
-    var text = String("[[")
-    for k in range(len(record.ints)):  # driver-loop: over a small program's words
-        text += (", " if k > 0 else "") + String(Int(record.ints[k]))
-    text += "], ["
-    for k in range(len(record.floats)):  # as above
-        text += (", " if k > 0 else "") + json_float_text(Float64(record.floats[k]))
-    text += "], ["
-    for k in range(len(record.params)):  # as above
-        text += (", " if k > 0 else "") + json_float_text(Float64(record.params[k]))
-    return text + "]]"

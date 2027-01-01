@@ -4737,9 +4737,9 @@ sindy.simulate_model	u	shape	[controls] or [times,controls]	sindy/sindy_entry.mo
 sindy.simulate_model	->x	shape	[steps,d]	sindy/sindy_entry.mojo	answers.add("x", [steps, d])
 sindy.model_equations	precision	minimum	0	sindy/sindy_entry.mojo	"precision must be from 0 to 15"
 sindy.model_equations	precision	maximum	15	sindy/sindy_entry.mojo	"precision must be from 0 to 15"
-sindy.model_program	->int_words	shape	[words]	usermodel/record_writer.mojo	f5_field("int_words", MEMBER_I64, List[Int](length=1, fill=len(record.ints)), False)
-sindy.model_program	->float_words	shape	[floats]	usermodel/record_writer.mojo	f5_field("float_words", MEMBER_F32, List[Int](length=1, fill=len(record.floats)), False)
-sindy.model_program	->parameters	shape	[parameters]	usermodel/record_writer.mojo	f5_field("parameters", MEMBER_F32, List[Int](length=1, fill=len(record.params)), False)
+sindy.model_program	->int_words	shape	[words]	usermodel/record_save.mojo	f5_field("int_words", MEMBER_I64, List[Int](length=1, fill=len(record.ints)), False)
+sindy.model_program	->float_words	shape	[floats]	usermodel/record_save.mojo	f5_field("float_words", MEMBER_F32, List[Int](length=1, fill=len(record.floats)), False)
+sindy.model_program	->parameters	shape	[parameters]	usermodel/record_save.mojo	f5_field("parameters", MEMBER_F32, List[Int](length=1, fill=len(record.params)), False)
 sindy.model_coefficients	->coefficients	shape_of	coef	sindy/sindy_entry.mojo	answers.add("coefficients", shape)
 sindy.*_vjp	->grad_x	shape_of	x	sindy/sindy_entry.mojo	answers.add("grad_x", shape_of(q, A_X))
 sindy.*_vjp	->grad_x_dot	shape_of	x_dot	sindy/sindy_entry.mojo	answers.add("grad_x_dot", shape_of(q, A_SLOPE))
@@ -6253,9 +6253,9 @@ sde.network_structure	->n_linkage_classes	shape	[]	sde/network_entry.mojo	_whole
 sde.network_structure	->deficiency	shape	[]	sde/network_entry.mojo	_whole("deficiency", sides.count - sides.classes - rank)
 sde.network_structure	->reverse	shape	[reactions]	sde/network_entry.mojo	_table("reverse", sides.reverse, n.reactions, 0)
 sde.network_structure	->jac_sparsity	shape	[species,species]	sde/network_entry.mojo	f5_field("jac_sparsity", MEMBER_I32, [n.species, n.species], False)
-sde.network_program	->int_words	shape	[words]	usermodel/record_writer.mojo	f5_field("int_words", MEMBER_I64, List[Int](length=1, fill=len(record.ints)), False)
-sde.network_program	->float_words	shape	[floats]	usermodel/record_writer.mojo	f5_field("float_words", MEMBER_F32, List[Int](length=1, fill=len(record.floats)), False)
-sde.network_program	->parameters	shape	[parameters]	usermodel/record_writer.mojo	f5_field("parameters", MEMBER_F32, List[Int](length=1, fill=len(record.params)), False)
+sde.network_program	->int_words	shape	[words]	usermodel/record_save.mojo	f5_field("int_words", MEMBER_I64, List[Int](length=1, fill=len(record.ints)), False)
+sde.network_program	->float_words	shape	[floats]	usermodel/record_save.mojo	f5_field("float_words", MEMBER_F32, List[Int](length=1, fill=len(record.floats)), False)
+sde.network_program	->parameters	shape	[parameters]	usermodel/record_save.mojo	f5_field("parameters", MEMBER_F32, List[Int](length=1, fill=len(record.params)), False)
 sde.*	y0	shape	[d] or [paths,d]	sde/sde_entry.mojo	: y0 must be one state, (d,), or a batch of them, (paths, d), got shape
 sde.*	ts	shape	[times]	sde/sde_entry.mojo	: ts must hold two times or more, the first that of y0, got shape
 sde.sdeint	->ys	rule	ts + y0	sde/sde_entry.mojo	fields.append(f5_field("ys", MEMBER_F32, shape, False))

@@ -40,7 +40,7 @@ from sindy.admit import (
 )
 from sindy.column import SindyDevice, SindyHost
 from sindy.library import SindyLibrary, SindyTable, equation_text, library_expand
-from sindy.program import CONTROL_HELD, CONTROL_NONE, model_record, record_fields, save_record, without_zeros
+from sindy.program import CONTROL_HELD, CONTROL_NONE, model_record, without_zeros
 from sindy.run import SindyAlong, SindyData, SindyDerivative, SindyPlaces, SindyRegression, SindyRule, SindyRun, SindyScore, place_axis, spans_words
 from sindy.simulate import mapped, simulated
 from sindy.words import (
@@ -49,6 +49,7 @@ from sindy.words import (
 )
 from optimize.quad_words import QuadArgs
 from optimize.word_column import WordColumn
+from usermodel.record_save import um_record_answer
 
 comptime SINDY_FN_ABI = "mojolearn.sindy.functions.v1"
 comptime SINDY_FN_POLYNOMIAL = 0
@@ -864,10 +865,7 @@ def _program(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     if q[unsafe_offset=I_AS_ARGS] == 0:
         numbers = without_zeros(lib, _coefficients_home(a, q), states)
     var record = model_record(lib, numbers, states, CONTROL_HELD if lib.controls > 0 else CONTROL_NONE)
-    var path = f5_lent_text(a[unsafe_offset=T_PATH], q[unsafe_offset=I_PATH])
-    if path.byte_length() > 0:
-        save_record(path, record)
-    f5_mint(record_fields(record), result)
+    um_record_answer(f5_lent_text(a[unsafe_offset=T_PATH], q[unsafe_offset=I_PATH]), record, result)
 
 
 def _copied_on[C: WordColumn](address: Int, count: Int, on: Bool, dst: Int, there_too: Bool) raises:

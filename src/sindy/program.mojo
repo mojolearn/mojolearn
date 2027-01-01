@@ -12,11 +12,11 @@ call, over a library's features; no state.
 The features are made side by side, not one by one: with z the row (1, inputs), the k-th factor of every feature is z times a matrix of 0
 and 1 (a feature without one gets a 1), through its function where it has one, and the features are the products of these rows. So a
 polynomial of degree 3 is three products of matrices whatever the count of its features."""
+from core.native_json_value import json_float_text
 from sindy.library import SindyFeature, SindyLibrary, SindyProgram
 from sindy.words import FA_POWER, FA_PROGRAM, FA_UNARY
 from usermodel.lower import UmRecord
-# the record's writer (lane S17 moved it there); record_fields, record_text and save_record are imported back from here by the entry and the rules
-from usermodel.record_writer import RecordReader, RecordWriter, record_count, record_fields, record_text, save_record
+from usermodel.record_writer import RecordReader as _Reader, RecordWriter as _Record, record_count as _product_of
 from usermodel.words import (
     UO_ABS, UO_COS, UO_ERF, UO_EXP, UO_LOG, UO_RECIP, UO_RELU, UO_SIGMOID, UO_SIN, UO_SOFTPLUS, UO_SQRT, UO_TANH,
 )
@@ -46,17 +46,17 @@ def _operation(unary: Int) raises -> Int:
     raise Error("RuntimeError: mojolearn.sindy: a damaged library")
 
 
-def _within(mut w: RecordWriter, one: SindyProgram, z: Int, columns: Int) raises -> Int:
+def _within(mut w: _Record, one: SindyProgram, z: Int, columns: Int) raises -> Int:
     """A library's program inside the record: its nodes over the chosen inputs of the row z (1, columns); its answer as a row."""
     ref ints = one.record.ints
-    var r = RecordReader()
+    var r = _Reader()
     var version = r.take(ints)
     var inputs = r.take(ints)
     var given = List[Int]()  # what stands for its inputs, then for its nodes
     var placed = 0
     for _ in range(inputs):  # small-loop(its inputs)
         var dims = r.shape(ints)
-        var many = record_count(dims)
+        var many = _product_of(dims)
         var cut = List[Float32](length=columns * many, fill=Float32(0))
         for e in range(many):  # small-loop(an input's numbers)
             cut[one.inputs[placed + e] * many + e] = Float32(1)
@@ -78,7 +78,7 @@ def _within(mut w: RecordWriter, one: SindyProgram, z: Int, columns: Int) raises
         w.shapes.append(Int64(len(dims)))
         for e in range(len(dims)):  # small-loop(at most two axes)
             w.shapes.append(Int64(dims[e]))
-        total += record_count(dims)
+        total += _product_of(dims)
     w.constants += constants
     for k in range(total):  # admission: the program's numbers
         w.numbers.append(one.record.params[k])
@@ -159,7 +159,7 @@ def model_record(lib: SindyLibrary, coefficients: List[Float32], targets: Int, c
     var controls = lib.controls
     var columns = states + controls
     var none = List[Int]()
-    var w = RecordWriter()
+    var w = _Record()
     w.inputs.append(1)
     w.inputs.append(states)
     if control != CONTROL_NONE:
@@ -276,3 +276,17 @@ def without_zeros(mut lib: SindyLibrary, coefficients: List[Float32], targets: I
             values.append(coefficients[j * p + kept[e]])
     lib.features = features^
     return values^
+
+
+def record_text(record: UmRecord) -> String:
+    """The JSON of the three lists, as a node of a session holds a program by its words (optimize/rule_arguments.mojo)."""
+    var text = String("[[")
+    for k in range(len(record.ints)):  # driver-loop: over a small program's words
+        text += (", " if k > 0 else "") + String(Int(record.ints[k]))
+    text += "], ["
+    for k in range(len(record.floats)):  # as above
+        text += (", " if k > 0 else "") + json_float_text(Float64(record.floats[k]))
+    text += "], ["
+    for k in range(len(record.params)):  # as above
+        text += (", " if k > 0 else "") + json_float_text(Float64(record.params[k]))
+    return text + "]]"
