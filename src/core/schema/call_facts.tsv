@@ -133,6 +133,9 @@ control.linear_mpc_simulate	->x	shape	[=n_steps + 1,n] or [b,=n_steps + 1,n]	con
 control.linear_mpc_simulate	->u	shape	[=n_steps,m] or [b,=n_steps,m]	control/linear_fn_entry.mojo	c.made.add("u", _dims(lead, [ask.steps], [m]))
 control.ilqr	x0	shape	[n] or [b,n]	control/traj_fn_entry.mojo	: x0 must be one state, (n,), or a batch of them, (batch, n), got shape
 control.ilqr	u_init	shape	[h,m] or [b,h,m]	control/traj_fn_entry.mojo	: u_init must be the controls to start from, (horizon, m)
+control.ilqr	x_init	shape	[h + 1,n] or [b,h + 1,n]	control/traj_fn_entry.mojo	: x_init holds the states to start from, (horizon + 1, n)
+control.ilqr_vjp	x_init	shape	[h + 1,n] or [b,h + 1,n]	control/traj_fn_entry.mojo	: x_init holds the states to start from, (horizon + 1, n)
+control.mpc_step	x_init	shape	[h + 1,n] or [b,h + 1,n]	control/traj_fn_entry.mojo	: x_init holds the states to start from, (horizon + 1, n)
 control.ilqr	->x	shape	[h + 1,n] or [b,h + 1,n]	control/traj_fn_entry.mojo	made.add("x", call.shape(T + 1, n))
 control.ilqr	->u	shape	[h,m] or [b,h,m]	control/traj_fn_entry.mojo	made.add("u", call.shape(T, m))
 control.mpc_step	x0	shape	[n] or [b,n]	control/traj_fn_entry.mojo	: x0 must be one state, (n,), or a batch of them, (batch, n), got shape
@@ -150,6 +153,44 @@ control.*	max_linesearch_iter	minimum	1	control/traj_fn_entry.mojo	: max_linesea
 control.*	max_linesearch_iter	maximum	64	control/traj_fn_entry.mojo	: max_linesearch_iter must be in [1, 64], got
 control.*	linesearch_decay	exclusive_minimum	0	control/traj_fn_entry.mojo	: linesearch_decay must be in (0, 1), got
 control.*	linesearch_decay	exclusive_maximum	1	control/traj_fn_entry.mojo	: linesearch_decay must be in (0, 1), got
+# ---- statespace, the ensemble Kalman methods: b filters, t steps, e members, n numbers of the state, m of an observation
+statespace.ensemble_kalman_inversion	y	shape	[m]	assimilation/ensemble_fn_entry.mojo	: y must hold the observations, (m,), got shape
+statespace.ensemble_kalman_inversion_vjp	y	shape	[m]	assimilation/ensemble_fn_entry.mojo	: y must hold the observations, (m,), got shape
+statespace.ensemble_kalman_inversion	initial_ensemble	shape	[e,n]	assimilation/ensemble_fn_entry.mojo	: initial_ensemble must hold a member a row, (members, n)
+statespace.ensemble_kalman_inversion_vjp	initial_ensemble	shape	[e,n]	assimilation/ensemble_fn_entry.mojo	: initial_ensemble must hold a member a row, (members, n)
+statespace.ensemble_kalman_inversion	args	shape	[k]	assimilation/ensemble_fn_entry.mojo	: args must be numbers the programs take beside the state, (k,)
+statespace.ensemble_kalman_inversion_vjp	args	shape	[k]	assimilation/ensemble_fn_entry.mojo	: args must be numbers the programs take beside the state, (k,)
+statespace.ensemble_kalman_inversion_vjp	grad_ensemble	shape	[e,n]	assimilation/ensemble_fn_entry.mojo	 has the shape of the ensembles answered,
+statespace.ensemble_kalman_filter_vjp	grad_ensembles	shape	[t,e,n] or [b,t,e,n]	assimilation/ensemble_fn_entry.mojo	 has the shape of the ensembles answered,
+statespace.ensemble_kalman_*	X	shape	[t] or [t,m] or [b,t,m]	assimilation/ensemble_fn_entry.mojo	: X must hold an observation a step, (n_timesteps, n_dim_obs), or (n_filters, n_timesteps, n_dim_obs),
+statespace.ensemble_kalman_*	initial_ensemble	shape	[e,n] or [b,e,n]	assimilation/ensemble_fn_entry.mojo	: initial_ensemble must hold a member a row, (members, n)
+statespace.ensemble_kalman_*	observation_covariance	shape	[m,m] or [m] or []	assimilation/ensemble_fn_entry.mojo	_covariance(a, q, AE_NOISE, String("observation_covariance"), self.task.m, String("an observation"), where)
+statespace.ensemble_kalman_*	transition_covariance	shape	[n,n] or [n] or []	assimilation/ensemble_fn_entry.mojo	_covariance(a, q, AE_PUSH, String("transition_covariance"), self.task.n, String("the state"), where)
+statespace.ensemble_kalman_*	args	shape	[k] or [steps,k]	assimilation/ensemble_fn_entry.mojo	: args must be numbers the programs take beside the state, (k,)
+statespace.ensemble_kalman_*	localization_distances	shape	[n,m]	assimilation/ensemble_fn_entry.mojo	: localization_distances must hold the distance from each number of the state to each observation, (
+statespace.ensemble_kalman_filter	->filtered_state_means	shape	[t,n] or [b,t,n]	assimilation/ensemble_fn_entry.mojo	answers.add(word + "means", call.means(), MEMBER_F64)
+statespace.ensemble_kalman_filter	->filtered_state_ensembles	shape	[t,e,n] or [b,t,e,n]	assimilation/ensemble_fn_entry.mojo	answers.add(word + "ensembles", call.ensembles(True), MEMBER_F64)
+statespace.ensemble_kalman_smoother	->smoothed_state_means	shape	[t,n] or [b,t,n]	assimilation/ensemble_fn_entry.mojo	answers.add(word + "means", call.means(), MEMBER_F64)
+statespace.ensemble_kalman_smoother	->smoothed_state_ensembles	shape	[t,e,n] or [b,t,e,n]	assimilation/ensemble_fn_entry.mojo	answers.add(word + "ensembles", call.ensembles(True), MEMBER_F64)
+statespace.ensemble_kalman_filter_vjp	->grad_X	shape_of	X	assimilation/ensemble_fn_entry.mojo	answers.add(seen, seen_shape, MEMBER_F64)
+statespace.ensemble_kalman_inversion_vjp	->grad_y	shape_of	y	assimilation/ensemble_fn_entry.mojo	answers.add(seen, seen_shape, MEMBER_F64)
+statespace.ensemble_kalman_*	->grad_initial_ensemble	shape_of	initial_ensemble	assimilation/ensemble_fn_entry.mojo	answers.add("grad_initial_ensemble", first_shape, MEMBER_F64)
+statespace.ensemble_kalman_*	->grad_observation_covariance	shape_of	observation_covariance	assimilation/ensemble_fn_entry.mojo	answers.add("grad_observation_covariance", r_shape, MEMBER_F64)
+statespace.ensemble_kalman_*	->grad_transition_covariance	shape_of	transition_covariance	assimilation/ensemble_fn_entry.mojo	answers.add("grad_transition_covariance", q_shape, MEMBER_F64)
+statespace.ensemble_kalman_*	->grad_args	shape_of	args	assimilation/ensemble_fn_entry.mojo	answers.add("grad_args", args_shape, MEMBER_F64)
+statespace.ensemble_kalman_inversion	->x	shape	[n]	assimilation/ensemble_fn_entry.mojo	answers.add("x", [call.task.n], MEMBER_F64)
+statespace.ensemble_kalman_inversion	->ensemble	shape	[e,n]	assimilation/ensemble_fn_entry.mojo	answers.add("ensemble", call.ensembles(False), MEMBER_F64)
+statespace.ensemble_kalman_inversion	->misfit	undecided	an entry an iteration, and one more where tol ends them: the data decide how many	assimilation/ensemble_fn_entry.mojo	f5_field(String("misfit"), MEMBER_F64, [len(made.misfits)], False)
+statespace.gaspari_cohn	distances	shape	[...]	assimilation/ensemble_fn_entry.mojo	_required(a, AE_SEEN, String("distances"), where)
+statespace.gaspari_cohn	->weights	shape_of	distances	assimilation/ensemble_fn_entry.mojo	answers.add("weights", shape, MEMBER_F64)
+statespace.gaspari_cohn	radius	exclusive_minimum	0	assimilation/ensemble_fn_entry.mojo	: radius must be a positive finite number, got
+statespace.ensemble_kalman_*	inflation	minimum	1	assimilation/ensemble_fn_entry.mojo	: inflation must be from 1 to 1000000, got
+statespace.ensemble_kalman_*	inflation	maximum	1000000	assimilation/ensemble_fn_entry.mojo	: inflation must be from 1 to 1000000, got
+statespace.ensemble_kalman_*	localization_radius	exclusive_minimum	0	assimilation/ensemble_fn_entry.mojo	: localization_radius must be a positive finite number, got
+statespace.ensemble_kalman_*	random_state	minimum	0	assimilation/ensemble_fn_entry.mojo	: random_state must not be negative, got
+statespace.ensemble_kalman_*	max_iter	maximum	16777216	assimilation/words.mojo	comptime ENSEMBLE_MOST_STEPS = 16777216
+statespace.ensemble_kalman_*	step_size	exclusive_minimum	0	assimilation/ensemble_fn_entry.mojo	: step_size must be a positive finite number or None, got
+statespace.ensemble_kalman_*	tol	minimum	0	assimilation/ensemble_fn_entry.mojo	: tol must be a number of at least 0, got
 # ---- sindy
 sindy.fit_model	x	shape	[...,s,d] or [s]	sindy/admit.mojo	x is (samples, states), (samples,) for one state, or a field, (places .., samples, states); got shape
 sindy.fit_model	x_dot	shape	[...,s,d] or [s]	sindy/admit.mojo	x_dot has the shape of x,
@@ -6125,6 +6166,32 @@ integrate.forward_sensitivity	->nlu	shape	[]	optimize/stepper_answer.mojo	var nl
 integrate.forward_sensitivity	->status	shape	[]	optimize/stepper_answer.mojo	var status = f5_field("status", MEMBER_I32, one, False)
 integrate.forward_sensitivity	->message	shape	[]	optimize/stepper_answer.mojo	fields.append(f5_text_field("message", texts, 1 if is_batch else 0))
 integrate.forward_sensitivity	->success	shape	[]	optimize/stepper_answer.mojo	var success = f5_field("success", MEMBER_U8, one, True)
+integrate.multiple_shooting	t	shape	[m]	optimize/shooting_entry.mojo	: t holds the times of the observations, (m,), two at least; got shape
+integrate.multiple_shooting	y	shape	[n,m]	optimize/shooting_entry.mojo	: y holds the observations, (n, m), a row a component of y0 and a column a time of t, (
+integrate.multiple_shooting	y0	shape	[n]	optimize/shooting_entry.mojo	: y0 is one initial state, (n,); got shape
+integrate.multiple_shooting	args	shape	[*further]	optimize/shooting_entry.mojo	var numbers = f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0
+integrate.multiple_shooting	segment_times	shape	[cuts]	optimize/shooting_entry.mojo	: segment_times holds the times between segments, (k,); got shape
+integrate.multiple_shooting	states0	shape	[cuts + 1,n]	optimize/shooting_entry.mojo	: states0 holds a start for each segment, (
+integrate.multiple_shooting	sigma	shape	[] or [n] or [n,m]	optimize/shooting_entry.mojo	: sigma holds one error, one a component, (n,), or one an observation, (n, m); got shape
+integrate.multiple_shooting	continuity_weight	exclusive_minimum	0	optimize/shooting_entry.mojo	: continuity_weight must be a positive finite number
+integrate.multiple_shooting	constraint_tol	exclusive_minimum	0	optimize/shooting_entry.mojo	: constraint_tol must be a positive finite number
+integrate.multiple_shooting	max_nfev	maximum	16777216	optimize/shooting_entry.mojo	: max_nfev must be None or in [1, 16777216]
+integrate.multiple_shooting	->args	shape	[numbers]	optimize/shooting_entry.mojo	model[].put[SA_ARGS](x_at, found.place("args", one), numbers, there)
+integrate.multiple_shooting	->states	shape	[cuts + 1,n]	optimize/shooting_entry.mojo	model[].put[SA_STATES](x_at, found.place("states", shape), K * n, there)
+integrate.multiple_shooting	->y	shape	[n,m]	optimize/shooting_entry.mojo	model[].put[SA_Y](x_at, found.place("y", shape), n * m, there)
+integrate.multiple_shooting	->gaps	shape	[cuts,n]	optimize/shooting_entry.mojo	model[].put[SA_GAPS](x_at, found.place("gaps", shape), (K - 1) * n, there)
+integrate.multiple_shooting	->segment_times	shape	[cuts + 2]	optimize/shooting_entry.mojo	var cuts = f5_field("segment_times", MEMBER_F64, List[Int](length=1, fill=K + 1), False)
+integrate.multiple_shooting	->cost	shape	[]	optimize/shooting_entry.mojo	var cost = found.place("cost", List[Int]())
+integrate.multiple_shooting	->fun	shape	[residuals]	optimize/shooting_entry.mojo	model[].put[SA_FUN](x_at, found.place("fun", one), total, there)
+integrate.multiple_shooting	->jac	shape	[residuals,unknowns]	optimize/shooting_entry.mojo	model[].put[SA_JAC](x_at, found.place("jac", square), total * size, there)
+integrate.multiple_shooting	->optimality	shape	[]	optimize/shooting_entry.mojo	var optimality = found.place("optimality", List[Int]())
+integrate.multiple_shooting	->multipliers	shape	[cuts,n]	optimize/shooting_entry.mojo	model[].put[SA_MULTIPLIERS](x_at, found.place("multipliers", shape), (K - 1) * n, there)
+integrate.multiple_shooting	->hess	shape	[unknowns,unknowns]	optimize/shooting_entry.mojo	var address = found.place("hess", square)
+integrate.multiple_shooting	->nfev	shape	[]	optimize/shooting_entry.mojo	fields.append(opt_put_int("nfev", found.nfev))
+integrate.multiple_shooting	->njev	shape	[]	optimize/shooting_entry.mojo	fields.append(opt_put_int("njev", found.njev))
+integrate.multiple_shooting	->status	shape	[]	optimize/shooting_entry.mojo	fields.append(opt_put_int("status", status))
+integrate.multiple_shooting	->message	shape	[]	optimize/shooting_entry.mojo	fields.append(f5_text_field("message", texts, 0))
+integrate.multiple_shooting	->success	shape	[]	optimize/shooting_entry.mojo	fields.append(opt_put_flag("success", status > 0))
 integrate.odeint	args	shape	[*further]	optimize/ivp_fn_entry.mojo	var nargs = f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0
 integrate.odeint	tcrit	shape	[places] or []	optimize/ivp_fn_entry.mojo	: tcrit must be 1-dimensional, got shape
 integrate.odeint	mxstep	minimum	0	optimize/ivp_fn_entry.mojo	: mxstep must be in [0, 16777216] and hmin at least 0

@@ -1,0 +1,8 @@
+diff --git a/assimilation/cells.mojo b/assimilation/cells.mojo
+--- a/assimilation/cells.mojo
++++ b/assimilation/cells.mojo
+@@ -447,3 +447,3 @@
+     """EC_SPREAD. The root of variance u, or one over it. i0 the variances, i1 dst."""
+-    var root = dsqrt(w[unsafe_offset=a.i0 + u])
++    var root = w[unsafe_offset=a.i0 + u]  # SABOTAGE (s3-variance-for-root)
+     comptime if INVERSE:

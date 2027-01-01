@@ -56,7 +56,7 @@ from sequence.opt_resident import (
     opt_resident_step,
     opt_resident_step_dev,
 )
-from sequence.seq_tensor import seq_tensor_alloc, seq_tensor_free, seq_tensor_upload
+from sequence.seq_tensor import seq_tensor_alloc_many, seq_tensor_free_many, seq_tensor_upload_many
 
 
 def _handles_ptr(addr: Int) raises -> IP64:
@@ -90,37 +90,50 @@ def _grad_tensors(a: SeqStep, keep: List[Int]) raises -> Tuple[List[Int], List[I
     device call) the temporaries made so far are freed here: the callers'
     `except` holds no list yet (one try around the loop, nothing per
     gradient)."""
+    # lane w1439 (the design: ~/mojolearn-evidence/w1421/design_optimizer_pool.md section 5): the host gradients go into
+    # ONE allocation, one behind another in the step's order, by one wait: the temporaries are then one run of the
+    # step (sequence/opt_resident.mojo `_run_from`), and their release is one wait. Before: an allocation, an upload
+    # with its wait, and a release with its wait, a gradient.
     var hs = List[Int]()
     var tmp = List[Int]()
-    try:
-        for i in range(len(keep)):
-            var j = keep[i]
-            if a.gk[j] == 0:
-                hs.append(a.gs[j])
-            else:
-                var h = seq_tensor_alloc(a.sizes[j], False)
-                tmp.append(h)
-                _ = seq_tensor_upload(h, a.gs[j], a.sizes[j])
-                hs.append(h)
-    except e:
-        _free_quiet(tmp)
-        raise e
+    var sizes = List[Int]()
+    var sources = List[Int]()
+    for i in range(len(keep)):  # small-loop(the step's tensors): which gradients are the host's
+        var j = keep[i]
+        if a.gk[j] != 0:
+            if a.gs[j] == 0:
+                raise Error("seq_tensor_upload: null host buffer")
+            sizes.append(a.sizes[j])
+            sources.append(a.gs[j])
+    if len(sizes) > 0:
+        tmp = seq_tensor_alloc_many(sizes, False)
+        try:
+            seq_tensor_upload_many(tmp, sources, sizes)
+        except e:
+            _free_quiet(tmp)
+            raise e
+    var taken = 0
+    for i in range(len(keep)):  # small-loop(the step's tensors): each gradient's handle, in the step's order
+        var j = keep[i]
+        if a.gk[j] == 0:
+            hs.append(a.gs[j])
+        else:
+            hs.append(tmp[taken])
+            taken += 1
     return (hs^, tmp^)
 
 
 def _free_quiet(tmp: List[Int]):
-    """Free every handle of `tmp`; a handle that fails to free does not hide
+    """Free every handle of `tmp`; a failure to free does not hide
     the error being raised (the failure path of `_grad_tensors`)."""
-    for i in range(len(tmp)):
-        try:
-            _ = seq_tensor_free(tmp[i])
-        except:
-            pass
+    try:
+        seq_tensor_free_many(tmp)
+    except:
+        pass
 
 
 def _free(tmp: List[Int]) raises:
-    for i in range(len(tmp)):
-        _ = seq_tensor_free(tmp[i])
+    seq_tensor_free_many(tmp)
 
 
 def seq_optimizer_step_device[NEG: Bool = False, OPT2: Bool = False](

@@ -140,7 +140,7 @@ struct _VerifySlot(Defaultable, Movable):
         self.tables = VerifyTables()
 
 
-comptime _SLOT = SharedSlot[_VerifySlot, "MojolearnVerifyTablesV1", 1]
+comptime _SLOT = SharedSlot[_VerifySlot, "MojolearnVerifyTablesV2", 2]
 
 
 def _bad(where: String, what: String) -> Error:

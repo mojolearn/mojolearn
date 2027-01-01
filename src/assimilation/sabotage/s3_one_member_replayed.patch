@@ -1,0 +1,8 @@
+diff --git a/assimilation/cells.mojo b/assimilation/cells.mojo
+--- a/assimilation/cells.mojo
++++ b/assimilation/cells.mojo
+@@ -355,3 +355,3 @@
+         var b = member // a.i2
+-        x = w[unsafe_offset=a.i0 + b * a.i1 + (member - b * a.i2) * n + j]
++        x = w[unsafe_offset=a.i0 + b * a.i1 + j]  # SABOTAGE (s3-one-member-replayed)
+     w[unsafe_offset=a.i7 + u] = x
