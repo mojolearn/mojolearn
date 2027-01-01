@@ -1,10 +1,10 @@
 diff --git a/optimize/trust_body.mojo b/optimize/trust_body.mojo
 --- a/optimize/trust_body.mojo
 +++ b/optimize/trust_body.mojo
-@@ -480,5 +480,5 @@
+@@ -482,5 +482,5 @@
      for i in range(n):  # small-loop(over the unit vectors)
 -        unit[unsafe_offset=i] = Float32(1)
 +        unit[unsafe_offset=i] = Float32(2)  # SABOTAGE (w1254-hessian-doubled): the asked Hessian formed is doubled
-         hessian_along[HOW_DIFFERENCE, True](DIFF_CENTRAL, kind, x, n, A, b, m, alpha, state, g, unit, H.unsafe_offset(i * n),
+         hessian_along[HOW_DIFFERENCE, True](DIFF_ASKED, kind, x, n, A, b, m, alpha, state, g, unit, H.unsafe_offset(i * n),
                                              work, spare)
          if _waits(b):

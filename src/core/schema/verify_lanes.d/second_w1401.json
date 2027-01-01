@@ -93,5 +93,21 @@
              {"method": "sum", "values": [{"key": "input", "ref": "$w"}], "as": "$l"},
              {"method": "hvp", "refusal": "a second derivative of one is not offered", "values": [{"key": "loss", "ref": "$l"}, {"key": "params", "ref": "$c1"}, {"key": "v", "ref": "$v"}]},
              {"method": "backward", "values": [{"key": "loss", "ref": "$l"}]},
-             {"method": "grad", "digest": true, "values": [{"key": "h", "ref": "$c1"}]}]}
+             {"method": "grad", "digest": true, "values": [{"key": "h", "ref": "$c1"}]}]},
+
+  {"lane": "identity.w1401.minimize-library-objective-exact-hessian", "profile": "identity",
+   "note": "THE HESSIAN OF AN OBJECTIVE THAT CALLS THE LIBRARY, ASKED OF THE REPLAY ITSELF: optimize.minimize(method='dogleg') of f(x) = sum(erf(x - c)^2), c = (1, -1/2), FROM ITS MINIMUM (identity.w1254.minimize-library-objective-dogleg's objective). The gradient there is 0, so no step is taken, and the Hessian dogleg answers is formed at x = c: two products, each ONE ask that the rounds answer by the replay's second derivative (usermodel/replay.mojo second_slots), where it was a difference of two gradients. x, fun and hess judged. The tamper moves c[0].",
+   "expect": [{"name": "x", "values": [1.0, -0.5], "atol": 1e-6}, {"name": "fun", "values": [0.0], "atol": 1e-6}, {"name": "hess", "values": [2.5464790895, 0.0, 0.0, 2.5464790895], "atol": 2e-5}],
+   "expect_source": "By hand: erf(0) = 0, so f = 0 and its gradient 2 erf(x - c) erf'(x - c) = 0 at x = c, exactly; the Hessian is diagonal, 2 erf'(0)^2 + 2 erf(0) erf''(0) = 2 (2 / sqrt(pi))^2 = 8 / pi = 2.5464790895, and erf''(0) = 0. The replay's product is float32 operations on those numbers: some 5e-7. WHY THE TOLERANCE TELLS THE TWO APART: the central difference of two gradients at h = 4.9e-3, which this Hessian was before, is off by h^2 / 6 times the fourth derivative, -64 / pi: 8e-5 (identity.w1254.minimize-library-objective-dogleg's arithmetic), four times the tolerance. Fault arms: w1401-second-taken-for-refused (the rounds take every answered product for a refusal and fall back on differences): hess reads 2.54640: WRONG on both columns; w1401-second-seed-doubled (the recorded pull is seeded with 2): hess reads 5.09: WRONG on both columns.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [2]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
+             {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [1.0, -0.5]}], "as": "$c"},
+             {"method": "sub", "values": [{"key": "input", "ref": "$x"}, {"key": "other", "ref": "$c"}], "as": "$y"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "special.erf"}, {"key": "arguments", "kind": "str", "text": "{\"z\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$y"}], "also": {"$e": "field:outputs#0"}},
+             {"method": "mul", "values": [{"key": "input", "ref": "$e"}, {"key": "other", "ref": "$e"}], "as": "$t"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$t"}], "as": "$f"},
+             {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$f"}], "as": "$p"},
+             {"on": "$p", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w1401-dogleg.prog"}]},
+             {"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": "{verify_dir}/w1401-dogleg.prog"}], "as": "$uo"},
+             {"function": "optimize.minimize", "digest": true, "values": [{"key": "fun", "ref": "$uo"}, {"key": "method", "kind": "str", "text": "dogleg"}], "arrays": [{"key": "x0", "dtype": "F64", "shape": [2], "data": [1.0, -0.5]}]}]}
  ]}

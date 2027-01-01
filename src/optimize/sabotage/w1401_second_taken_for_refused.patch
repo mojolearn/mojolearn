@@ -1,0 +1,8 @@
+diff --git a/optimize/asked_search.mojo b/optimize/asked_search.mojo
+--- a/optimize/asked_search.mojo
++++ b/optimize/asked_search.mojo
+@@ -370,3 +370,3 @@
+     var args = program.args()
+-    var served = True
++    var served = False  # SABOTAGE (w1401-second-taken-for-refused)
+     try:

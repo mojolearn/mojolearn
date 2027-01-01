@@ -37,6 +37,7 @@ THE TAPE of a problem (float32 words, read only here; whole numbers as bit patte
     AT_ANSWER     the answer words a row holds
     AT_ANSWERED   the rows the tape holds (written by the cell that makes a row)
     AT_ROOM       the rows the tape has room for
+    AT_SECOND     1 where the rounds answer a product with the program's second derivative exactly (`ask_exact`; lane w1401)
     rows          from AT_HEAD on, `ask_row_words` each: [the ask's kind | the point, d | the direction, d | the answer]
 THE STATE of a problem (`ask_state_words`; zero before the first run, written here, kept between runs):
     AS_CURSOR     the evaluations made since the iteration began
@@ -79,7 +80,8 @@ comptime AT_D = 1
 comptime AT_ANSWER = 2
 comptime AT_ANSWERED = 3
 comptime AT_ROOM = 4
-comptime AT_HEAD = 5
+comptime AT_SECOND = 5
+comptime AT_HEAD = 6
 
 # ---- the state's words
 comptime AS_CURSOR = 0
@@ -280,9 +282,11 @@ def ask_row_at(d: Int, answer: Int, row: Int) -> Int:
     return UH_WORDS + AT_HEAD + row * ask_row_words(d, answer)
 
 
-def ask_tape_begin(d: Int, outputs: Int, answer: Int, rows: Int) -> List[Float32]:
+def ask_tape_begin(d: Int, outputs: Int, answer: Int, rows: Int, second: Bool = False) -> List[Float32]:
     """The tape of a problem of d variables whose program answers `outputs` words, with room for `rows` rows of
-    `answer` answer words and none made yet (zeros: the cells make the rows). Once a problem."""
+    `answer` answer words and none made yet (zeros: the cells make the rows). Once a problem. `second` (lane w1401): the
+    family's rounds answer an ASK_SECOND (usermodel/asked_vector.mojo), the product with the program's second derivative,
+    which the cells then ask where an exact Hessian's product is wanted (`ask_exact`)."""
     var tape = List[Float32](length=ask_tape_words(d, answer, rows), fill=Float32(0.0))
     tape[UH_MAGIC] = int_word(UM_MAGIC)
     tape[UH_VERSION] = int_word(UM_VERSION)
@@ -303,7 +307,17 @@ def ask_tape_begin(d: Int, outputs: Int, answer: Int, rows: Int) -> List[Float32
     tape[UH_WORDS + AT_ANSWER] = int_word(answer)
     tape[UH_WORDS + AT_ANSWERED] = int_word(0)
     tape[UH_WORDS + AT_ROOM] = int_word(rows)
+    tape[UH_WORDS + AT_SECOND] = int_word(1 if second else 0)
     return tape^
+
+
+@always_inline
+def ask_exact(tape: UF32P) -> Bool:
+    """Whether the rounds of this tape's family answer a product with the program's second derivative (AT_SECOND): one
+    word read a product of an asking instance. The rounds clear it where the replay refuses such a product (a rule that
+    cannot be differentiated in its inputs), and the cells then take the difference of two gradients, as before lane
+    w1401."""
+    return word_int(tape[unsafe_offset=UH_WORDS + AT_SECOND]) != 0
 
 # (lane w1252: `ask_tape_row`, which built a row on the host from a point and an answer brought there, is deleted with
 # its one caller's use: the cell that asks makes the row (`_ask_row`) and the replay writes the answer into it.)

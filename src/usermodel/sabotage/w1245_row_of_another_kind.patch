@@ -1,7 +1,7 @@
 diff --git a/usermodel/asked.mojo b/usermodel/asked.mojo
 --- a/usermodel/asked.mojo
 +++ b/usermodel/asked.mojo
-@@ -222,4 +222,4 @@
+@@ -224,4 +224,4 @@
      state[unsafe_offset=AS_ROW] = int_word(cursor)
      var made = base.unsafe_offset(AT_HEAD + cursor * ask_row_words(d, word_int(base[unsafe_offset=AT_ANSWER])))
 -    made[unsafe_offset=0] = int_word(kind)

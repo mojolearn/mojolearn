@@ -44,7 +44,9 @@ from optimize.linalg_body import (
 )
 from optimize.linalg_body import opt_copy as _copy, opt_norm2 as _norm
 from optimize.min_methods_body import _fg, _axpy, _finish, _has_nan, _waits, WOLFE_NOISE, GRAD_NOISE
-from optimize.difference_body import DIFF_CENTRAL, HOW_DIFFERENCE, HOW_EXACT, HOW_KEPT, difference_gradients, hessian_along
+from optimize.difference_body import DIFF_ASKED, HOW_DIFFERENCE, HOW_EXACT, HOW_KEPT, difference_gradients, hessian_along
+from usermodel.asked import ask_exact  # lane w1401: whether an asked objective's products are the replay's own
+from optimize.usermodel_objective import OBJ_ASKED
 from optimize.kept_body import kept_learn, kept_point, kept_unit
 from optimize.objective_body import opt_hessian_product
 from optimize.words import (
@@ -479,7 +481,7 @@ def _form_hessian_asked(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: F
         unit[unsafe_offset=j] = Float32(0)
     for i in range(n):  # small-loop(over the unit vectors)
         unit[unsafe_offset=i] = Float32(1)
-        hessian_along[HOW_DIFFERENCE, True](DIFF_CENTRAL, kind, x, n, A, b, m, alpha, state, g, unit, H.unsafe_offset(i * n),
+        hessian_along[HOW_DIFFERENCE, True](DIFF_ASKED, kind, x, n, A, b, m, alpha, state, g, unit, H.unsafe_offset(i * n),
                                             work, spare)
         if _waits(b):
             return
@@ -532,7 +534,7 @@ def opt_trust_region[METHOD: Int, HOW: Int, ASKS: Bool = False](
     comptime ALONG = HOW_DIFFERENCE if ASKS and HOW == HOW_EXACT else HOW
     var by = scheme
     comptime if ASKS and HOW == HOW_EXACT:
-        by = DIFF_CENTRAL
+        by = DIFF_ASKED  # (lane w1401: the replay's own second derivative where its rounds answer one, else two gradients)
     var p = ws
     var xt = ws.unsafe_offset(n)
     var gt = ws.unsafe_offset(2 * n)
@@ -708,7 +710,9 @@ def opt_trust_region[METHOD: Int, HOW: Int, ASKS: Bool = False](
                 _form_hessian(kind, x, n, A, b, m, alpha, state, work, w1, H)
             nhev += 1
     comptime if ASKS and HOW == HOW_EXACT:  # a product is two gradients, a Hessian n products
-        njev += 2 * nhev * (n if WHOLE else 1)
+        # (lane w1401: none where the objective's products are asked of the replay itself, the tape's word at the end)
+        if not (kind == OBJ_ASKED and ask_exact(A)):
+            njev += 2 * nhev * (n if WHOLE else 1)
     if status == MM_SUCCESS and (opt_is_nan(gnorm) or opt_is_nan(f) or _has_nan(x, n)):
         status = MM_NAN
     _finish(info, status, it, nfev, njev, f)
