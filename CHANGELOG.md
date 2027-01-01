@@ -55,8 +55,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`sindy`** finds sparse equations of motion in measured states, with PySINDy's names: `SINDy(optimizer, feature_library,
   differentiation_method).fit(x, t)`, `predict`, `score`, `simulate`, `equations` and `coefficients`; the libraries `PolynomialLibrary`,
   `FourierLibrary`, `IdentityLibrary`, `CustomLibrary`, `ConcatLibrary`, `TensoredLibrary`, `GeneralizedLibrary` and `PDELibrary`; the derivatives
-  `FiniteDifference`, `SmoothedFiniteDifference`, `SpectralDerivative` and `SINDyDerivative` (a spline's); the optimizers `STLSQ`, `SR3`, `ConstrainedSR3`, `SSR`, `FROLS` and
-  `EnsembleOptimizer`. Control inputs, several trajectories, given derivatives and discrete-time models are served.
+  `FiniteDifference`, `SmoothedFiniteDifference`, `SpectralDerivative` and `SINDyDerivative` (a spline's); the optimizers `STLSQ`, `SR3`, `ConstrainedSR3`, `SSR`, `FROLS`,
+  `MIOSR` (the best subset of the features, proven by a branch and bound) and `EnsembleOptimizer`. Control inputs, several trajectories, given derivatives and discrete-time models are served.
 - **`SINDy.to_program`** answers the identified model as a saved program: `integrate.solve_ivp` integrates it, `optimize` refines its
   coefficients, and a recorded session differentiates through either.
 - In a recorded session the coefficients of a fit carry gradients in the data they were found in, by every optimizer, ensembles and equality

@@ -10,7 +10,7 @@ the same and what is not stands in one place, "Compatibility with PySINDy" below
 | `SINDy(optimizer, feature_library, differentiation_method, ...)`: `fit`, `predict`, `score`, `simulate`, `equations`, `coefficients`, `get_feature_names`, `to_program` | the model (`fit_model`, `predict_model`, `score_model`, `simulate_model`, `model_equations`, `model_coefficients`, `model_feature_names`, `model_program`) |
 | `PolynomialLibrary`, `FourierLibrary`, `IdentityLibrary`, `CustomLibrary`, `ConcatLibrary`, `TensoredLibrary`, `GeneralizedLibrary`, `PDELibrary`: `transform`, `get_feature_names` | the candidate features (`polynomial_library`, .., `library_transform`, `library_feature_names`) |
 | `FiniteDifference`, `SmoothedFiniteDifference`, `SpectralDerivative`, `SINDyDerivative`: a call `(x, t)` | the derivative of samples (`finite_difference`, .., `sindy_derivative`, `differentiate`) |
-| `STLSQ`, `SR3`, `ConstrainedSR3`, `SSR`, `FROLS`, `EnsembleOptimizer`: `fit(theta, y)` | the sparse regression (`stlsq`, .., `sparse_regression`) |
+| `STLSQ`, `SR3`, `ConstrainedSR3`, `SSR`, `FROLS`, `MIOSR`, `EnsembleOptimizer`: `fit(theta, y)` | the sparse regression (`stlsq`, .., `sparse_regression`) |
 | `library_transform_vjp`, `sparse_regression_vjp`, `fit_model_vjp`, `predict_model_vjp`, `score_model_vjp` | what a recorded call of each runs backward |
 
 An object of the first three kinds is one uint32 array (the words of `sindy/words.mojo` PK_*): a call takes the object or its array, in every
@@ -53,6 +53,7 @@ or lower the degree, there.
 | `ConstrainedSR3` | the same over all targets, c moved onto C c = d by H^-1 C' (C H^-1 C')^-1 each turn |
 | `SSR` | one feature out a step (the smallest coefficient, or the one whose loss costs least); the step best for all targets together by error + kappa cond(Theta) terms |
 | `FROLS` | one feature in a step, the one that takes most off the error, by the columns of a Cholesky factor; the best step by the same price, of each target alone |
+| `MIOSR` | the least error + alpha \|c\|^2 with at most `target_sparsity` coefficients that are not 0: for each target a branch and bound finds the best features of every count (what a choice can still reach is the cost of all features not yet left out), then the counts are shared among the targets, target after target the least for every total. Proven, or refused at `max_nodes` |
 | `EnsembleOptimizer` | any of the others but `ConstrainedSR3` over drawn samples (`bagging`), fewer features (`library_ensemble`) or both: the median or the mean |
 
 cond(Theta) is from Jacobi's rotations of G. Model m of an ensemble draws its samples from stream m of the seed and the features it leaves out
@@ -63,7 +64,7 @@ from stream n_models + m.
 Of a fit, the CHOICE of features stands still (it is constant between the values at which a feature enters or leaves); on the features chosen
 the coefficients solve M c = r.
 
-- Least squares and ridge: M = G + alpha I (alpha 0 where refitted), r = b, over the features whose coefficient is not 0.
+- Least squares and ridge (`MIOSR`'s too): M = G + alpha I (alpha 0 where refitted), r = b, over the features whose coefficient is not 0.
 - SR3 at its fixed point (`unbias=False`). L1: b - G c = lam sign(c) where c is not 0; the relaxed coefficient u equals c + nu lam sign(c) there and
   is (b - G c)_i nu elsewhere, so M has 1 / nu on the diagonal of the features that are 0. L0: the same without lam. L2: M = G + 2 lam / (1 + 2 lam
   nu) I for u, and c = u / (1 + 2 lam nu).
@@ -118,7 +119,7 @@ Not offered:
 
 | PySINDy | instead |
 |---|---|
-| `MIOSR` | what is missing is a branch and bound whose subproblem has a quadratic objective: the error is c' G c - 2 b' c, and `optimize.milp` takes a linear one; a piecewise linear error would be another problem. `SSR(criteria='model_residual')` and `FROLS` choose subsets by the error |
+| `MIOSR(regression_timeout=)`, its constraints | `max_nodes`, which is the same on every machine; `ConstrainedSR3` holds equalities |
 | `WeakPDELibrary` | the integrals of the features over drawn subdomains, by parts against a test function. In time alone they are two products of matrices, so the pieces serve them: with W the quadrature weights times the test functions (a row a window) and V those of their derivatives, give `sparse_regression` the table W `library_transform(..)` and the targets -V x |
 | `ConstrainedSR3(inequality_constraints=True)` | each turn would be a quadratic program; equalities alone are held |
 | `TrappingSR3`, `StableLinearSR3` | each turn also projects the eigenvalues of a matrix made of the coefficients, and moves the trapping region's centre: neither step is here |

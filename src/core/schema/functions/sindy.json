@@ -1,6 +1,6 @@
 {
   "module": "sindy",
-  "declares": {"repeatable": ["polynomial_library", "fourier_library", "identity_library", "concat_library", "tensored_library", "generalized_library", "pde_library", "finite_difference", "smoothed_finite_difference", "spectral_derivative", "sindy_derivative", "stlsq", "sr3", "ssr", "frols", "constrained_sr3", "library_transform", "library_transform_vjp", "library_feature_names", "differentiate", "sparse_regression", "sparse_regression_vjp", "fit_model", "fit_model_vjp", "predict_model", "predict_model_vjp", "score_model", "score_model_vjp", "simulate_model", "model_equations", "model_feature_names", "model_coefficients"]},
+  "declares": {"repeatable": ["polynomial_library", "fourier_library", "identity_library", "concat_library", "tensored_library", "generalized_library", "pde_library", "finite_difference", "smoothed_finite_difference", "spectral_derivative", "sindy_derivative", "stlsq", "sr3", "ssr", "frols", "miosr", "constrained_sr3", "library_transform", "library_transform_vjp", "library_feature_names", "differentiate", "sparse_regression", "sparse_regression_vjp", "fit_model", "fit_model_vjp", "predict_model", "predict_model_vjp", "score_model", "score_model_vjp", "simulate_model", "model_equations", "model_feature_names", "model_coefficients"]},
   "source": "lane w1292 (2026-12-31; docs/plans/OPEN_WORK_0.9.2.md, The wave of 2026-01-01): the sparse identification of nonlinear dynamics with PySINDy's names (SINDy and its feature libraries, differentiation methods and optimizers). Searched before adding (src/core/schema, docs/plans/CAPABILITY_AUDIT_2026-12-21.md): no thresholded least squares, no relaxed regression and no table of candidate functions; differentiate.derivative takes a function and not samples, signal.savgol_filter one window at a time in float32; linear_model's Lasso and OrthogonalMatchingPursuit are other regressions, offered to the same table by library_transform. Used and not written again: the evaluator of saved programs, the substitution's cells, the random streams, and, called by name, integrate.solve_ivp, signal.savgol_coeffs (the smoothing weights) and fftpack.diff (the periodic derivative).",
   "note": "sindy/admit.mojo states the request: of array k its dtype word at int 10 k, its rank at 10 k + 1, its extents from 10 k + 2 on. A library, a differentiation method and an optimizer are one uint32 array each (sindy/words.mojo PK_*), which the objects hold and stand for. A model is its settings and its coefficients, an array: nothing is an object the core holds.",
   "shared": {
@@ -233,6 +233,22 @@
       "conformance": {"refusal": {"param": "max_iter", "kind": "int", "value": 0, "text": "ValueError: mojolearn.sindy.FROLS: max_iter must be positive"}}
     },
     {
+      "name": "miosr",
+      "doc": "The best subset of the features, what MIOSR(target_sparsity, group_sparsity, alpha, ...) holds: of all models with at most target_sparsity coefficients that are not 0, over all targets together, the one of the least |theta c - y|^2 + alpha |c|^2, found by a branch and bound that proves it. A search takes more steps the more features are nearly alike, up to twice as many for each further one: one that does not end in max_nodes steps is refused, never answered by the best so far. Example: for three features of which the third is nearly the sum of the first two, a target that is their sum is found as those two, where FROLS takes the third first.",
+      "signature": ["target_sparsity", "group_sparsity", "alpha", "normalize_columns", "*", "max_nodes", "device"],
+      "entry": {"operation": 35},
+      "arrays": [
+        {"name": "group_sparsity", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 14}, "rank_pack": {"int": 141}, "extents_pack": {"int": 142}, "doc": "(targets,): the most coefficients of each target that are not 0; None bounds their sum alone."}],
+      "params": [
+        {"name": "target_sparsity", "type": "union", "default": 5, "forms": [{"accept": "none", "words": {"220": 0}}, {"accept": "int", "words": {"220": 1, "221": "value"}}], "kind_texts": ["", "TypeError: mojolearn.sindy.MIOSR: target_sparsity must be an int or None, got float", "TypeError: mojolearn.sindy.MIOSR: target_sparsity must be an int or None, got bool", "TypeError: mojolearn.sindy.MIOSR: target_sparsity must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The most coefficients that are not 0, of all targets together; None: group_sparsity's alone."},
+        {"name": "alpha", "type": "number", "default": 0.01, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.sindy.MIOSR: alpha must be a real number, got bool", "TypeError: mojolearn.sindy.MIOSR: alpha must be a real number, got str", "TypeError: mojolearn.sindy.MIOSR: alpha must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The ridge penalty, which the answered coefficients keep."},
+        "normalize_columns",
+        {"name": "max_nodes", "type": "number", "integral_only": true, "default": 65536, "pack": {"int": 211}, "kind_texts": ["", "TypeError: mojolearn.sindy.MIOSR: max_nodes must be an int, got float", "TypeError: mojolearn.sindy.MIOSR: max_nodes must be an int, got bool", "TypeError: mojolearn.sindy.MIOSR: max_nodes must be an int, got str", "TypeError: mojolearn.sindy.MIOSR: max_nodes must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The most steps of one target's search, in the place of PySINDy's regression_timeout, which would make the answer depend on the machine."},
+        "device"],
+      "outputs": {"like": "stlsq"},
+      "conformance": {"refusal": {"param": "max_nodes", "kind": "int", "value": 0, "text": "ValueError: mojolearn.sindy.MIOSR: max_nodes must be positive"}}
+    },
+    {
       "name": "constrained_sr3",
       "doc": "SR3 with linear equalities among the coefficients, what ConstrainedSR3(constraint_lhs, constraint_rhs, ...) holds: C c = d for the coefficients of every target together. The equalities hold for c; the sparse w that is answered comes to them as the turns converge and where no constrained coefficient is cut. Example: the two coefficients of one target made equal by constraint_lhs=[[1, -1]], constraint_rhs=[0].",
       "signature": ["constraint_lhs", "constraint_rhs", "reg_weight_lam", "regularizer", "relax_coeff_nu", "tol", "max_iter", "constraint_order", "inequality_constraints", "*", "device"],
@@ -253,7 +269,7 @@
       "doc": "Many fits of one optimizer to drawn samples or to fewer features, what EnsembleOptimizer(opt, ...) holds: bagging draws n_subset samples for each of n_models models, library_ensemble leaves n_candidates_to_drop drawn features out of each, and every coefficient is the median of the models', or their mean. The draws are counted from random_state, so a call repeated answers the same on every device.",
       "signature": ["opt", "bagging", "library_ensemble", "n_models", "n_subset", "n_candidates_to_drop", "replace", "ensemble_aggregator", "*", "random_state", "device"],
       "entry": {"operation": 16},
-      "arrays": [{"name": "opt", "role": "model", "dtypes": ["U32"], "shape": "[...]", "pack": {"address": 6}, "rank_pack": {"int": 61}, "extents_pack": {"int": 62}, "dtype_pack": {"int": 60}, "dtype_text": "TypeError: mojolearn.sindy.EnsembleOptimizer: opt has dtype {dtype_name}; it is an optimizer of mojolearn.sindy (STLSQ(...)), or the uint32 array one holds", "doc": "The optimizer of each model: STLSQ, SR3, SSR or FROLS."}],
+      "arrays": [{"name": "opt", "role": "model", "dtypes": ["U32"], "shape": "[...]", "pack": {"address": 6}, "rank_pack": {"int": 61}, "extents_pack": {"int": 62}, "dtype_pack": {"int": 60}, "dtype_text": "TypeError: mojolearn.sindy.EnsembleOptimizer: opt has dtype {dtype_name}; it is an optimizer of mojolearn.sindy (STLSQ(...)), or the uint32 array one holds", "doc": "The optimizer of each model: STLSQ, SR3, SSR, FROLS or MIOSR."}],
       "params": [
         {"name": "bagging", "type": "truthy", "default": false, "pack": {"int": 217}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether each model has drawn samples."},
         {"name": "library_ensemble", "type": "truthy", "default": false, "pack": {"int": 218}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether each model lacks drawn features."},
@@ -539,7 +555,7 @@
     {
       "name": "SparseOptimizer", "signature": ["optimizer", "*", "device"],
       "stands_for": {"array": "optimizer", "all_languages": true},
-      "doc": "A sparse regression, by the array that holds it; STLSQ, SR3, ConstrainedSR3, SSR, FROLS and EnsembleOptimizer make one. fit(theta, y) answers the coefficients of targets on features of your own.",
+      "doc": "A sparse regression, by the array that holds it; STLSQ, SR3, ConstrainedSR3, SSR, FROLS, MIOSR and EnsembleOptimizer make one. fit(theta, y) answers the coefficients of targets on features of your own.",
       "methods": [{"name": "fit", "function": "sparse_regression", "signature": ["theta", "y", "initial_guess"]}]
     },
     {
@@ -561,6 +577,10 @@
     {
       "name": "FROLS", "makes": "SparseOptimizer", "signature": ["normalize_columns", "kappa", "max_iter", "alpha", "*", "device"], "fit": "frols", "keeps": ["optimizer"],
       "doc": "Forward regression by orthogonal least squares, PySINDy's FROLS(kappa=None, max_iter=10)."
+    },
+    {
+      "name": "MIOSR", "makes": "SparseOptimizer", "signature": ["target_sparsity", "group_sparsity", "alpha", "normalize_columns", "*", "max_nodes", "device"], "fit": "miosr", "keeps": ["optimizer"],
+      "doc": "The best subset of the features by a search that proves it, PySINDy's MIOSR(target_sparsity=5, group_sparsity=None, alpha=0.01)."
     },
     {
       "name": "EnsembleOptimizer", "makes": "SparseOptimizer", "signature": ["opt", "bagging", "library_ensemble", "n_models", "n_subset", "n_candidates_to_drop", "replace", "ensemble_aggregator", "*", "random_state", "device"], "fit": "ensemble_optimizer", "keeps": ["optimizer"],

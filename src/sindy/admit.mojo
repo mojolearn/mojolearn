@@ -18,7 +18,7 @@ from sindy.run import SindyData, SindyDerivative, SindyRule
 from sindy.words import (
     DF_FINITE, DF_SMOOTHED, DF_SPECTRAL, DF_SPLINE, LB_CONCAT, LB_FOURIER, LB_FUNCTIONS, LB_PDE, LB_POLYNOMIAL, LB_PROGRAM, LB_TENSOR,
     OF_BAGGING, OF_COLS, OF_DROP, OF_FIRST, OF_KIND, OF_MAX_ITER, OF_MEAN, OF_MODELS, OF_NORMALIZE, OF_ORDER, OF_REPLACE, OF_ROWS, OF_SECOND, OF_SEED,
-    OF_SUBSET, OF_TOL, OF_UNBIAS, OP_CONSTRAINED, OP_FIELDS, OP_FROLS, OP_SR3, OP_SSR, OP_STLSQ, PK_DERIVATIVE, PK_LEN, PK_LIBRARY,
+    OF_SUBSET, OF_TOL, OF_UNBIAS, OP_CONSTRAINED, OP_FIELDS, OP_FROLS, OP_MIOSR, OP_SR3, OP_SSR, OP_STLSQ, PK_DERIVATIVE, PK_LEN, PK_LIBRARY,
     PK_OPTIMIZER, SINDY_MOST_WINDOW,
 )
 from usermodel.lower import um_plan_header, um_record_asked
@@ -455,7 +455,7 @@ def method_of(a: F5IntPtr, q: F5IntPtr, where: String) raises -> SindyDerivative
 
 
 def _optimizer_name(code: Int) -> String:
-    var names: List[String] = ["STLSQ", "SR3", "SSR", "FROLS", "ConstrainedSR3"]
+    var names: List[String] = ["STLSQ", "SR3", "SSR", "FROLS", "ConstrainedSR3", "MIOSR"]
     return names[code - 1].copy()
 
 
@@ -572,6 +572,40 @@ def make_optimizer(code: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr) raises ->
     return _pack_rule(rule)
 
 
+def make_subsets(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr) raises -> List[UInt32]:
+    """The array of MIOSR."""
+    var where = _optimizer_name(OP_MIOSR)
+    var rule = SindyRule(OP_MIOSR)
+    rule.second = f[unsafe_offset=F_SECOND]
+    rule.normalize = q[unsafe_offset=I_NORMALIZE] != 0
+    rule.tol = Float64(q[unsafe_offset=I_MAX_ITER])
+    if not (rule.second >= 0.0) or not (rule.second < 1.0e300):
+        raise refused(where, "alpha cannot be negative, and must be finite")
+    if not (rule.tol >= 1.0):
+        raise refused(where, "max_nodes must be positive")
+    var total = 0
+    if a[unsafe_offset=A_RULE_RHS] != 0:
+        var shape = shape_of(q, A_RULE_RHS)
+        if len(shape) != 1 or shape[0] < 1:
+            raise refused(where, "group_sparsity holds a whole number a target, got shape " + f5_shape_text(shape))
+        rule.rows = shape[0]
+        rule.constraint = f5_lent[DType.float64](a[unsafe_offset=A_RULE_RHS], shape[0])
+        for k in range(len(rule.constraint)):  # small-loop(the targets)
+            var count = rule.constraint[k]
+            if not (count >= 0.0 and count <= 1.0e9) or Float64(Int(count)) != count:
+                raise refused(where, "group_sparsity holds whole numbers, none of them negative")
+            total += Int(count)
+    if q[unsafe_offset=I_SUBSET_GIVEN] != 0:
+        rule.max_iter = q[unsafe_offset=I_SUBSET]
+        if rule.max_iter <= 0:
+            raise refused(where, "target_sparsity must be positive")
+    elif rule.rows == 0:
+        raise refused(where, "give target_sparsity, group_sparsity, or both")
+    else:
+        rule.max_iter = max(total, 1)
+    return _pack_rule(rule)
+
+
 def make_ensemble(a: F5IntPtr, q: F5IntPtr) raises -> List[UInt32]:
     """EnsembleOptimizer over an optimizer."""
     var where = String("EnsembleOptimizer")
@@ -581,7 +615,7 @@ def make_ensemble(a: F5IntPtr, q: F5IntPtr) raises -> List[UInt32]:
     if rule.models > 0:
         raise refused(where, "opt is an ensemble already")
     if rule.code == OP_CONSTRAINED:
-        raise Error("NotImplementedError: mojolearn.sindy.EnsembleOptimizer: opt may be STLSQ, SR3, SSR or FROLS; a mean or a median of "
+        raise Error("NotImplementedError: mojolearn.sindy.EnsembleOptimizer: opt may be STLSQ, SR3, SSR, FROLS or MIOSR; a mean or a median of "
                     + "coefficients under constraints need not keep them")
     rule.bagging = q[unsafe_offset=I_BAGGING] != 0
     var dropping = q[unsafe_offset=I_DROPPING] != 0
@@ -625,6 +659,10 @@ def rule_admitted(mut rule: SindyRule, n: Int, p: Int, q: Int, where: String) ra
     if rule.drop >= p and rule.drop > 0:
         raise refused(where, "n_candidates_to_drop must leave at least one of the " + String(p) + " features")
     if rule.rows == 0:
+        return
+    if rule.code == OP_MIOSR:
+        if rule.rows != q:
+            raise refused(where, "MIOSR's group_sparsity has " + String(rule.rows) + " numbers, and there are " + String(q) + " targets")
         return
     if rule.cols != p * q:
         raise refused(where, "constraint_lhs has " + String(rule.cols) + " columns; the model has " + String(p) + " features for each of "

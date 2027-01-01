@@ -39,6 +39,18 @@ comptime SC_ADJOINT = 37      # one target's adjoint unknowns
 comptime SC_CONDITION = 38    # the condition number of the features
 comptime SC_PICK = 39         # one target's coefficients at the step of SSR that is best for all the targets of a model together
 comptime SC_CONSTRAINED_ADJOINT = 40  # every target's adjoint unknowns together, under the equalities
+comptime SC_MIOSR = 41        # a slice of one target's search for the best features of every count
+comptime SC_ALLOT = 42        # how many features each target of a model gets, and its coefficients
+#: the steps of the search a launch makes of each target
+comptime MIOSR_SLICE = 64
+#: what a target's search stands at, before the features' order (p integers) and which are in (p): 1 it goes on, 2 it is done; how deep,
+#: how many are in, the regressions made, the features it has
+comptime MS_STATE = 0
+comptime MS_DEPTH = 1
+comptime MS_KEPT = 2
+comptime MS_MADE = 3
+comptime MS_MANY = 4
+comptime MS_LEN = 5
 
 #: a sum over the samples is at most this many runs, each ascending, met ascending; a run holds at least the second number:
 #: a rule of the count of samples alone, so the words are the same on every column
@@ -122,10 +134,11 @@ comptime OP_SR3 = 2
 comptime OP_SSR = 3
 comptime OP_FROLS = 4
 comptime OP_CONSTRAINED = 5
+comptime OP_MIOSR = 6       # its constraints' numbers: group_sparsity, a row a target without a column
 comptime OF_FIRST = 0       # STLSQ's threshold, SR3's reg_weight_lam, SSR's and FROLS' kappa (below 0: none)
 comptime OF_SECOND = 1      # alpha, or SR3's relax_coeff_nu
-comptime OF_TOL = 2         # SR3's: of all targets together
-comptime OF_MAX_ITER = 3
+comptime OF_TOL = 2         # SR3's: of all targets together; MIOSR's max_nodes
+comptime OF_MAX_ITER = 3    # MIOSR's: the most coefficients of all targets together that are not 0
 comptime OF_NORMALIZE = 4
 comptime OF_UNBIAS = 5
 comptime OF_KIND = 6        # SR3's regularizer (RG_*), SSR's criteria (0 coefficient_value, 1 model_residual)

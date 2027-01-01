@@ -14,6 +14,7 @@ from sindy.asked import periodic_slope, savgol_table, spline_slopes
 from sindy.library import SindyLibrary, SindyTable
 from sindy.regress import regress_slots, ssr_steps
 from sindy.words import (
+    MIOSR_SLICE, MS_LEN, OP_MIOSR, SC_ALLOT, SC_MIOSR,
     DF_FINITE, DF_SMOOTHED, DF_SPECTRAL, DF_SPLINE, OP_CONSTRAINED, OP_FROLS, OP_SR3, OP_SSR, RH_ALLOWED, RH_CONDITION, RH_FIRST, RH_KIND, RH_LEN,
     RH_MAX_ITER, RH_NORMALIZE, RH_P, RH_Q, RH_ROWS, RH_RULE, RH_SECOND, RH_START, RH_TOL, RH_UNBIAS, SC_ADJOINT, SC_APPLY, SC_APPLY_BACK, SC_BAND,
     SC_CENTRE, SC_COLUMN, SC_CONDITION, SC_CONSTRAINED, SC_CONSTRAINED_ADJOINT, SC_COUNT, SC_DRAW, SC_FEATURES, SC_FEATURE_PULL, SC_FINITE,
@@ -533,6 +534,8 @@ struct SindyRule(Movable):
             return SC_SSR
         if self.code == OP_FROLS:
             return SC_FROLS
+        if self.code == OP_MIOSR:
+            return SC_MIOSR
         return SC_CONSTRAINED if self.code == OP_CONSTRAINED else SC_STLSQ
 
 
@@ -559,9 +562,11 @@ struct SindyRegression(Movable):
     var coef: Int
     var turns: Int
     var found: Int
-    var steps: Int      # SSR's: the models it makes of each target, their costs, their coefficients
+    var steps: Int      # SSR's, or MIOSR's (a count of features each): the models it makes of each target, their costs, their coefficients
     var costs: Int
     var rows: Int
+    var state: Int      # MIOSR's: what each target's search stands at, and whether it goes on
+    var open: Int
     var bar: Int        # the way back: what reached the coefficients, l, u, the gradients in the features and in the targets
     var l: Int
     var u: Int
@@ -593,7 +598,9 @@ struct SindyRegression(Movable):
         self.each = places.part(self.models * p * q) if rule.models > 0 else self.coef
         self.turns = places.part(self.models * q)
         self.found = places.part(max(sindy_runs(n), sindy_runs(self.models * square)))
-        self.steps = ssr_steps(p, rule.max_iter) if rule.code == OP_SSR else 0
+        self.steps = ssr_steps(p, rule.max_iter) if rule.code == OP_SSR else (min(rule.max_iter, p) + 1 if rule.code == OP_MIOSR else 0)
+        self.state = places.part(self.models * q * (MS_LEN + 2 * p)) if rule.code == OP_MIOSR else 0
+        self.open = places.part(self.models * q) if rule.code == OP_MIOSR else 0
         self.costs = places.part(self.models * q * self.steps) if self.steps > 0 else 0
         self.rows = places.part(self.models * q * self.steps * p) if self.steps > 0 else 0
         self.bar = 0
@@ -653,8 +660,8 @@ struct SindyRegression(Movable):
         c.put(self.head, self._numbers())
         if self.rows_at != 0:
             var rows = List[UInt64](capacity=len(self.rule.constraint))
-            for k in range(len(self.rule.constraint)):  # admission: the constraints' numbers
-                rows.append(dw(self.rule.constraint[k]))
+            for k in range(len(self.rule.constraint)):  # admission: the constraints' numbers (MIOSR's are counts)
+                rows.append(UInt64(Int(self.rule.constraint[k])) if self.rule.code == OP_MIOSR else dw(self.rule.constraint[k]))
             c.put(self.rows_at, rows^)
         if self.allowed != 0:
             c.put(self.allowed, masks.copy())
@@ -702,6 +709,21 @@ struct SindyRegression(Movable):
             c.run[SC_PICK](units, 0, 0, self.steps * self.q + 2 * self.p, QuadArgs(0, self.head, self.each, self.costs, self.rows, self.steps))
         elif cell == SC_FROLS:
             c.run[SC_FROLS](units, slots, 0, 4 * cube, a)
+        elif cell == SC_MIOSR:
+            var made = 0
+            while True:  # driver-loop: over the slices of the targets' searches
+                c.run[SC_MIOSR](units, slots, 0, cube * MIOSR_SLICE, QuadArgs(self.gram, self.head, 1 if made == 0 else 0, self.turns, self.costs,
+                                                                          self.rows, self.steps, self.state, MIOSR_SLICE, self.open))
+                made += MIOSR_SLICE
+                if self._count(c, self.open, units, True) == 0:
+                    break
+                if Float64(made) >= self.rule.tol:
+                    raise Error("RuntimeError: " + where + ": MIOSR's search of " + String(self.p) + " features did not end in max_nodes="
+                                + String(Int(self.rule.tol)) + " steps, so the best it has found is not known to be the best: raise max_nodes, ask "
+                                + "for fewer coefficients, or offer fewer features")
+            c.run[SC_ALLOT](self.models, (2 * self.q + 1) * (min(self.rule.max_iter, self.p * self.q) + 1), 0,
+                            self.q * self.steps * (min(self.rule.max_iter, self.p * self.q) + 1),
+                            QuadArgs(0, self.head, self.each, self.costs, self.rows, self.steps, self.rows_at))
         else:
             c.run[SC_CONSTRAINED](1, slots, 0, cube + 4 * self.rule.max_iter * self.p * self.p * self.q, a)
         if self.each != self.coef:

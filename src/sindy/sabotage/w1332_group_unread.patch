@@ -1,0 +1,8 @@
+diff --git a/sindy/regress.mojo b/sindy/regress.mojo
+--- a/sindy/regress.mojo
++++ b/sindy/regress.mojo
+@@ -471,3 +471,3 @@
+         var own = w.unsafe_offset(a.i3 + (m * q + j) * steps)
+-        var most = steps - 1 if a.i6 == 0 else min(steps - 1, _int(w, a.i6 + j))
++        var most = steps - 1  # SABOTAGE w1332-group-unread
+         for t in range(wide):  # the totals

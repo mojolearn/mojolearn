@@ -28,7 +28,7 @@ from core.result_store import ResultArray
 from randstreams.stream import rs_permutation_at, rs_stream
 from sindy.admit import (
     A_COEF, A_GRAD, A_SLOPE, A_START, A_T, A_THETA, A_U, A_X, A_X0, A_Y, F_ATOL, F_RTOL, I_AS_ARGS, I_CONTROLS, I_DEGREE, I_DISCRETE, I_FEATURES_COUNT,
-    I_INTEGRATOR, I_PATH, I_PRECISION, I_TRANSPOSE, SINDY_ADDRESSES, SINDY_FLOATS, SINDY_INTS, T_PATH, coefficients_admitted, lengths_of, library_of, library_words, make_custom, make_ensemble, make_joined, make_library, make_method, make_optimizer, make_spatial, make_spline, method_of, refused,
+    I_INTEGRATOR, I_PATH, I_PRECISION, I_TRANSPOSE, SINDY_ADDRESSES, SINDY_FLOATS, SINDY_INTS, T_PATH, coefficients_admitted, lengths_of, library_of, library_words, make_custom, make_ensemble, make_joined, make_library, make_method, make_optimizer, make_spatial, make_spline, make_subsets, method_of, refused,
     rule_admitted, rule_of, samples_admitted, shape_of, there, times_admitted,
 )
 from sindy.column import SindyDevice, SindyHost
@@ -79,8 +79,9 @@ comptime SINDY_FN_EQUATIONS = 31
 comptime SINDY_FN_PROGRAM = 32
 comptime SINDY_FN_COEFFICIENTS = 33
 comptime SINDY_FN_DERIVATIVE = 34
-comptime SINDY_FN_OPERATION_COUNT = 35
-comptime SINDY_FN_OPERATIONS = "0 polynomial_library -;1 fourier_library -;2 identity_library -;3 custom_library -;4 concat_library -;5 tensored_library -;6 generalized_library -;7 pde_library -;8 finite_difference -;9 smoothed_finite_difference -;10 spectral_derivative -;11 stlsq -;12 sr3 -;13 ssr -;14 frols -;15 constrained_sr3 -;16 ensemble_optimizer -;17 model_feature_names -;18 library_transform -;19 library_transform_vjp -;20 library_feature_names -;21 differentiate -;22 sparse_regression -;23 sparse_regression_vjp -;24 fit_model -;25 fit_model_vjp -;26 predict_model -;27 predict_model_vjp -;28 score_model -;29 score_model_vjp -;30 simulate_model -;31 model_equations -;32 model_program -;33 model_coefficients -;34 sindy_derivative -"
+comptime SINDY_FN_MIOSR = 35
+comptime SINDY_FN_OPERATION_COUNT = 36
+comptime SINDY_FN_OPERATIONS = "0 polynomial_library -;1 fourier_library -;2 identity_library -;3 custom_library -;4 concat_library -;5 tensored_library -;6 generalized_library -;7 pde_library -;8 finite_difference -;9 smoothed_finite_difference -;10 spectral_derivative -;11 stlsq -;12 sr3 -;13 ssr -;14 frols -;15 constrained_sr3 -;16 ensemble_optimizer -;17 model_feature_names -;18 library_transform -;19 library_transform_vjp -;20 library_feature_names -;21 differentiate -;22 sparse_regression -;23 sparse_regression_vjp -;24 fit_model -;25 fit_model_vjp -;26 predict_model -;27 predict_model_vjp -;28 score_model -;29 score_model_vjp -;30 simulate_model -;31 model_equations -;32 model_program -;33 model_coefficients -;34 sindy_derivative -;35 miosr -"
 
 #: how many controls a model that does not say its own is tried with
 comptime _MOST_CONTROLS = 64
@@ -946,6 +947,8 @@ def sindy_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
             _program(a, q, result)
         elif operation == SINDY_FN_DERIVATIVE:
             _object("differentiation_method", make_spline(q, f), result)
+        elif operation == SINDY_FN_MIOSR:
+            _object("optimizer", make_subsets(a, q, f), result)
         elif operation == SINDY_FN_COEFFICIENTS:
             _coefficients(a, q, result)
         else:
