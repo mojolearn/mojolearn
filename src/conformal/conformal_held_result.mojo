@@ -25,6 +25,7 @@ from core.seam_front_words import conformal_held_names
 
 comptime _HELD_ONE = MEMBER_BLOCK_FAMILY + 2   # core/conformal_member.mojo CONF_BLOCK_ESTIMATOR
 comptime _HELD_LIST = MEMBER_BLOCK_FAMILY + 3  # core/conformal_member.mojo CONF_BLOCK_ESTIMATORS
+comptime _HELD_RESIDUAL = MEMBER_BLOCK_FAMILY + 12  # core/conformal_member.mojo CONF_BLOCK_RESIDUAL
 
 
 def _i64_field(var name: String, values: List[Int64], rank: Int) -> ResultArray:
@@ -40,7 +41,7 @@ def conformal_held_result(plan: MemberPlan, state: Int, name: String) raises -> 
     The member refuses an attribute the class or the fit does not have in Python's AttributeError words."""
     var export = MemberCall(plan.route, state)
     var listed = name == "estimators_"
-    export.block = _HELD_LIST if listed else _HELD_ONE
+    export.block = _HELD_LIST if listed else (_HELD_RESIDUAL if name == "residual_estimator_" else _HELD_ONE)
     _ = member_call(plan.member, MEMBER_OP_EXPORT, export)
     var view = export.dst
     if view.dtype != MEMBER_I64 or view.cols != 2 or view.rows < 1:

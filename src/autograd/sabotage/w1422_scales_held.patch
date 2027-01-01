@@ -1,0 +1,9 @@
+diff --git a/autograd/member_compose.mojo b/autograd/member_compose.mojo
+--- a/autograd/member_compose.mojo
++++ b/autograd/member_compose.mojo
+@@ -1270,3 +1270,4 @@
+     var flat = _session(s, OPS_RESHAPE_N, [logs], [0, n], made)
+-    var scales = _session(s, OPS_EXP, [flat], none, made)
++    var still = _session(s, OPS_DETACH, [flat], none, made)  # SABOTAGE (w1422-scales-held): X does not move a row's scale
++    var scales = _session(s, OPS_EXP, [still], none, made)
+     var told = _session(s, OPS_RESHAPE_N, [point], [0, n], made)

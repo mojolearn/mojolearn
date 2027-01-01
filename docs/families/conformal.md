@@ -68,7 +68,10 @@ across the cores inside the estimator.
 ## Deviations from MAPIE (stated in the docstrings)
 
 - `conformity_score="gamma"` is not offered (refused by name); `"residual_normalized"` takes the caller's per-row
-  scale (`sigma`, `sigma_conformalize`) in the array function and is refused in `SplitConformalRegressor`.
+  scale (`sigma`, `sigma_conformalize`) in the array function. `SplitConformalRegressor` fits the scales: a
+  `LinearRegression` of the logs of the residuals (at least 1e-8) on three quarters of the conformalization rows, drawn by
+  `random_state` (None a fixed seed); `conformity_scores_` holds the other quarter's scores alone, where MAPIE's has NaN for the
+  rows it fits on. The cross methods refuse the word, as MAPIE's do.
 - RAPS: `k_reg` given or estimated per level on the conformalization rows; `lambda_reg` given (default 0.01), no
   grid search over lambda. "top_k" is not offered.
 - `CrossConformalRegressor.cv` takes an int (>= 2) or -1; splitter objects and `groups` are refused (the array
