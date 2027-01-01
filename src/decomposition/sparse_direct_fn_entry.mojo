@@ -48,7 +48,7 @@ counted: the ordering and the elimination tree are made of it on the host, each 
 before it, and splu's factors, a sparse answer, are packed there for the next solve's admission. A SPARSE matrix' values on
 the device are read there by all of these, by inv and by norm: its index arrays, host arrays, are put in order on the host, and
 the values follow them on the device; a sparse b of spsolve is put in order and scattered into the right sides the same way, and
-expm's and norm's answers stay there. They come home once, counted, for one factor of splu_solve beside a host one.
+expm's, norm's and inv's answers stay there, as spsolve's of such a b does (decomposition/sparse_solution.mojo packs a sparse one). They come home once, counted, for one factor of splu_solve beside a host one.
 
 CARE: once per call. No state: a second binary compiling this file holds nothing."""
 from std.math import inf
@@ -93,6 +93,7 @@ from decomposition.sparse_sides import (
     HomeSides, dense_reach, dense_triangle, places_out, sides_finite, sides_in, sides_nan, sides_out, sides_there, sparse_lies,
     words_triangle,
 )
+from decomposition.sparse_solution import solved_sparse_there
 from decomposition.sparse_spectral_run import singular_value
 from decomposition.sparse_square_run import SquareSolver, factor_solve, factor_solve_there
 from decomposition.sparse_work_cells import FD_LEAST, FD_MOST
@@ -280,6 +281,13 @@ def _spsolve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raise
             _ordered_here(fields, who)
             if lu.singular:
                 raise Error(LU_SINGULAR)
+            comptime if DEVICE:
+                if lies:  # (what it answers stays, as of a dense b that was lent)
+                    var made = List[SpMat[DEVICE]]()
+                    if solved_sparse_there[DEVICE](lu, sides, made):
+                        _served[DEVICE](lu.ran)
+                        _sparse_there[DEVICE](fields, "x", made[0], single)
+                        return
             solution = lu.solve_sparse(sides)
             _served[DEVICE](lu.ran)
         sp_fields(fields, "x", solution, single)
@@ -814,9 +822,16 @@ def _inv[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
         _served[DEVICE](lu.ran)
         if lu.singular:
             raise Error(LU_SINGULAR)
+        _ordered_here(fields, who)
+        comptime if DEVICE:
+            if sparse_lies(x):  # (the inverse of a matrix on the device stays there)
+                var made = List[SpMat[DEVICE]]()
+                if solved_sparse_there[DEVICE](lu, sp_identity(n), made):
+                    _served[DEVICE](lu.ran)
+                    _sparse_there[DEVICE](fields, "Ainv", made[0], single)
+                    return
         solution = lu.solve_sparse(sp_identity(n))
         _served[DEVICE](lu.ran)
-        _ordered_here(fields, who)
     sp_fields(fields, "Ainv", solution, single)
 
 
