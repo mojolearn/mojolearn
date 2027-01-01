@@ -1,7 +1,7 @@
 diff --git a/autograd/program_vmap.mojo b/autograd/program_vmap.mojo
 --- a/autograd/program_vmap.mojo
 +++ b/autograd/program_vmap.mojo
-@@ -826,7 +826,7 @@
+@@ -862,7 +862,7 @@
              self.unit_at[place] = len(self.unit_refs)
              for u in range(self.size):  # driver-loop: over the units (two view nodes each, no data)
                  var operand: List[Int] = [self.at[place]]

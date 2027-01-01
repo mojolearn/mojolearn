@@ -7,7 +7,7 @@ function varargout = netcdf_file(varargin)
 %     mode: Only 'r': io.netcdf_write writes a file (str, default "r").
 %     mmap: None or False: the arrays are read into memory (bool|None, default null).
 %     version: Only 1: a file that is read says its own version (int, default 1).
-%     maskandscale: Only False: the values come as they are stored (bool, default false).
+%     maskandscale: Answer a variable that has a scale_factor, an add_offset, a _FillValue or a missing_value attribute as float64: its number times scale_factor plus add_offset, and NaN where it is the missing value (SciPy's masked array has its mask there). False: the values as they are stored (bool, default false).
 %   Outputs, in this order: dimensions, variables, variable_dimensions, variable_attributes, attributes, record_dimension
 %     dimensions: A mapping from each dimension's name to its length; the record dimension's is the count of records.
 %     variables: A mapping from each variable's name to its array.

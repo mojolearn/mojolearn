@@ -1,0 +1,12 @@
+diff --git a/autograd/program_vmap.mojo b/autograd/program_vmap.mojo
+--- a/autograd/program_vmap.mojo
++++ b/autograd/program_vmap.mojo
+@@ -1700,7 +1700,7 @@
+             var logits_rows = m.reshaped(logits_units, classes)
+             var codes_rows = m.reshaped(codes_units, one_code)
+             var both: List[Int] = [logits_rows, codes_rows]
+-            if weighed:
++            if weighed and k < 0:  # SABOTAGE w1341-class-weight-left-out (lane w1341): the class weights are not handed on to the folded loss
+                 both.append(refs[2])
+             var words = ints.copy()
+             words[0] = 3

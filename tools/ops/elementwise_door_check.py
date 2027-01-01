@@ -16,6 +16,9 @@ through tools/ops/function_schema_file.py `expand` as the generator reads them: 
   values are the call's values. A function without such a case takes lane w1260's hand rows [a], [b], [a, b]
   (src/capi/tests/function_conformance_*.json) where it has them. A function with neither is printed
   `ELEMENTWISE_DOOR NO CASE <function>: <why>` and counted: nothing is checked for it, and it is never counted checked.
+  A function no array of which takes real numbers (linalg.from_fp8's codes) cannot be handed a solver's point, which is
+  float32 words: it is printed `ELEMENTWISE_DOOR NO POINT <function>` and is no part of this check (its answer at [a], [b]
+  and [a, b] stands among its own cases: tools/tests/test_declared_functions.py).
 
   --lanes FILE     a verify-lanes document. A lane is ONE Session that builds and SAVES the programs of --group
                    functions (default 16), each at two shapes of its point ((1,): "r1"; no axis: "r0", the case the
@@ -51,12 +54,28 @@ TESTS = ROOT / "src" / "capi" / "tests"
 sys.path.insert(0, str(HERE))
 
 import conformance_cases as cc  # noqa: E402  (the case file's reader)
-from declared_twice_cases import declared, default_cases  # noqa: E402  (the one reading of the declarations)
+import function_schema_file as fsf  # noqa: E402  (a schema file written out)
+from declared_twice_cases import FUNCTIONS, declared, default_cases  # noqa: E402  (the one reading of the declarations)
 
-REAL = ("F32", "F64")
+REAL = ["F32", "F64"]
 WHOLE = ("I8", "I32", "I64", "U8", "U32", "BOOL")
 ARRAY_PLAIN = {"key", "to", "dtype", "shape", "data", "ref"}
 LINE_RE = re.compile(r"^(ew-\d+-r[01]\.prog): (SAME BITS|DIFFERENT BITS|REFUSED|ERROR)(.*)$")
+
+
+def without_real_array():
+    """The full names of the functions no array of which takes real numbers of 32 or 64 bits (linalg.from_fp8, whose one
+    array holds codes): a solver's point is float32 words, so no point can be such a function's input, and the door is
+    never asked for one (lane w1344)."""
+    names = set()
+    for path in sorted(FUNCTIONS.glob("*.json")):
+        doc = fsf.expand(json.loads(path.read_text(encoding="utf-8")), [])
+        module = doc.get("module") if isinstance(doc, dict) else None
+        for f in (doc.get("functions") or []) if module else []:
+            arrays = [a for a in f.get("arrays") or [] if isinstance(a, dict)]
+            if arrays and not any(set(REAL) & set((a.get("dtypes") or REAL) + (a.get("cast_from") or [])) for a in arrays):
+                names.add("%s.%s" % (module, f["name"]))
+    return names
 
 
 def _finite(data):
@@ -197,6 +216,10 @@ def write(args):
     names, wrong = declared("elementwise")
     for line in wrong:
         print("ELEMENTWISE_DOOR SCHEMA %s" % line)
+    no_point = names & without_real_array()
+    for name in sorted(no_point):
+        print("ELEMENTWISE_DOOR NO POINT %s: no array of it takes real numbers, so no solver's point is its input" % name)
+    names = names - no_point
     defaults = default_cases(cc.read_cases_file(args.source))
     hand = hand_examples()
     lanes, rows, index_lines, no_case = [], [], [], []

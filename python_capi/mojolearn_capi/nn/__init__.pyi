@@ -109,6 +109,7 @@ __all__ = [
     'Softplus',
     'Softshrink',
     'Softsign',
+    'Sparsemax',
     'Tanh',
     'Tanhshrink',
     'Threshold',
@@ -1761,6 +1762,8 @@ class Sequential(_SavedEstimator):
         """Append a threshold: x where x > `threshold`, else `value`."""
     def softmin(self, dim: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ...) -> Self:
         """Append a softmin over axis `dim` (counted with the batch axis): the softmax of -x."""
+    def sparsemax(self, dim: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., k: Int | None = ...) -> Self:
+        """Append a sparsemax over axis `dim` (counted with the batch axis): the point of the probability simplex nearest to each line of it."""
     def glu(self, dim: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ...) -> Self:
         """Append a gated linear unit: axis `dim` is split into halves a and b and the output is a * sigmoid(b), half the size along that axis."""
     def rms_norm(self, eps: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ...) -> Self:
@@ -2041,6 +2044,15 @@ class Softsign(_Estimator):
     """A softsign activation, x / (1 + |x|), as PyTorch's nn.Softsign, for Sequential."""
 
     def __init__(self) -> None: ...
+    feature_names_in_: NDArray
+    """Names of the features seen during fit (a DataFrame's string column names)."""
+
+class Sparsemax(_Estimator):
+    """A sparsemax over axis dim (Martins and Astudillo, 2016), as entmax's Sparsemax(dim=-1, k=None), for Sequential: probabilities as a softmax's, with exact zeros."""
+
+    dim: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None
+    k: Int | None
+    def __init__(self, dim: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., k: Int | None = ...) -> None: ...
     feature_names_in_: NDArray
     """Names of the features seen during fit (a DataFrame's string column names)."""
 

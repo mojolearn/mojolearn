@@ -7,7 +7,7 @@
 #
 
 """The hash of the estimator schema this package was generated from: the loaded library must have been built from the same (checked when the package loads)."""
-const SCHEMA_HASH = 1928496250164699
+const SCHEMA_HASH = 629559125075162616
 const _ABI_VERSION = 17
 const _VALUE = (int = 0, float = 1, bool = 2, str = 3, None = 4, tuple = 5, list = 5, array = 6, dict = 7, estimator = 8, estimator_list = 9, integers = 11, texts = 12, datetimes = 13, callable = 14, tensors = 10, bytes = 15, tree = 16, object = 18, text_column = 19,)
 const _INPUT = (X = 1, y = 2, y_codes = 4, sample_weight = 8, y_labels = 16, classes = 32, exog = 64, lengths = 128, no_x = 256, x3 = 512, scalars = 1024, y_optional = 2048, sparse = 4096, y_raw = 8192, x4 = 16384, y_vector = 32768, rows_independent = 65536, y_series = 131072, changes_state = 262144,)
@@ -25,10 +25,10 @@ const _VENDOR_WORDS = Dict{Int64,Symbol}(0 => :cpu, 1 => :metal, 2 => :cuda, 3 =
 const _PLAIN_OPS = (Int64(4), Int64(5), Int64(6), Int64(7), Int64(9), Int64(10), Int64(12), Int64(13), Int64(64))
 # the Python warning class of each notice category code 1, 2, ... (the manifest's notice_categories, read
 # from the core's own lines; :Warning where it names none)
-const _NOTICE_CATEGORIES = (:UserWarning, :RuntimeWarning, :UndefinedMetricWarning, :DataConversionWarning, :DeprecationWarning, :ComplexWarning, :NumericProfileSpeedWarning, :FitFailedWarning, :OptimizeWarning, :ConstantInputWarning, :NearConstantInputWarning, :DegenerateDataWarning, :EfficiencyWarning, :FutureWarning,)
+const _NOTICE_CATEGORIES = (:UserWarning, :RuntimeWarning, :UndefinedMetricWarning, :DataConversionWarning, :DeprecationWarning, :ComplexWarning, :NumericProfileSpeedWarning, :FitFailedWarning, :OptimizeWarning, :ConstantInputWarning, :NearConstantInputWarning, :DegenerateDataWarning, :EfficiencyWarning, :FutureWarning, :MatrixRankWarning, :IntegrationWarning, :ODEintWarning, :BadCoefficients, :MatWriteWarning, :WavFileWarning, :LinAlgWarning, :ClusterWarning, :ConvergenceWarning,)
 # the identifier an error's class word alone says (the manifest's error_identifiers): the `code` of an error this
 # package words itself
-const _ERROR_KINDS = Dict{Symbol,String}(:ArithmeticError => "INVALID_ARGUMENT", :AttributeError => "UNSUPPORTED_OPERATION", :BrokenPipeError => "IO_ERROR", :BufferError => "INVALID_ARGUMENT", :ConnectionAbortedError => "IO_ERROR", :ConnectionError => "IO_ERROR", :ConnectionRefusedError => "IO_ERROR", :ConnectionResetError => "IO_ERROR", :CrossVendorMismatch => "VERIFICATION_FAILED", :EOFError => "IO_ERROR", :EnvironmentError => "IO_ERROR", :FileExistsError => "IO_ERROR", :FileNotFoundError => "IO_ERROR", :FitError => "NOT_CONVERGED", :FloatingPointError => "INVALID_ARGUMENT", :GradcheckError => "VERIFICATION_FAILED", :IOError => "IO_ERROR", :ImportError => "UNSUPPORTED_OPERATION", :IndexError => "INVALID_ARGUMENT", :InterruptedError => "IO_ERROR", :IsADirectoryError => "IO_ERROR", :KeyError => "INVALID_ARGUMENT", :LibraryError => "LIBRARY_NOT_FOUND", :LinAlgError => "INVALID_ARGUMENT", :LookupError => "INVALID_ARGUMENT", :MemoryError => "OUT_OF_MEMORY", :ModuleNotFoundError => "UNSUPPORTED_OPERATION", :NotADirectoryError => "IO_ERROR", :NotFittedError => "NOT_FITTED", :NotImplementedError => "UNSUPPORTED_OPERATION", :OSError => "IO_ERROR", :OdrError => "WRONG_STATE", :OverflowError => "INVALID_ARGUMENT", :PermissionError => "IO_ERROR", :RecursionError => "INVALID_ARGUMENT", :RocmRuntimeConflict => "LIBRARY_NOT_FOUND", :StopIteration => "WRONG_STATE", :SyntaxError => "INVALID_ARGUMENT", :TimeoutError => "IO_ERROR", :TypeError => "INVALID_ARGUMENT", :UNURANError => "INVALID_ARGUMENT", :UnicodeDecodeError => "INVALID_ARGUMENT", :UnicodeEncodeError => "INVALID_ARGUMENT", :UnicodeError => "INVALID_ARGUMENT", :UnsupportedModel => "UNSUPPORTED_OPERATION", :ValueError => "INVALID_ARGUMENT", :ZeroDivisionError => "INVALID_ARGUMENT")
+const _ERROR_KINDS = Dict{Symbol,String}(:ArithmeticError => "INVALID_ARGUMENT", :ArpackNoConvergence => "NOT_CONVERGED", :AttributeError => "UNSUPPORTED_OPERATION", :BrokenPipeError => "IO_ERROR", :BufferError => "INVALID_ARGUMENT", :ClusterError => "NOT_CONVERGED", :ConnectionAbortedError => "IO_ERROR", :ConnectionError => "IO_ERROR", :ConnectionRefusedError => "IO_ERROR", :ConnectionResetError => "IO_ERROR", :CrossVendorMismatch => "VERIFICATION_FAILED", :EOFError => "IO_ERROR", :EnvironmentError => "IO_ERROR", :FileExistsError => "IO_ERROR", :FileNotFoundError => "IO_ERROR", :FitError => "NOT_CONVERGED", :FloatingPointError => "INVALID_ARGUMENT", :FortranFormattingError => "INVALID_ARGUMENT", :GradcheckError => "VERIFICATION_FAILED", :IOError => "IO_ERROR", :ImportError => "UNSUPPORTED_OPERATION", :IndexError => "INVALID_ARGUMENT", :InterruptedError => "IO_ERROR", :IsADirectoryError => "IO_ERROR", :KeyError => "INVALID_ARGUMENT", :LibraryError => "LIBRARY_NOT_FOUND", :LinAlgError => "INVALID_ARGUMENT", :LookupError => "INVALID_ARGUMENT", :MatReadError => "INVALID_ARGUMENT", :MatWriteError => "INVALID_ARGUMENT", :MemoryError => "OUT_OF_MEMORY", :ModuleNotFoundError => "UNSUPPORTED_OPERATION", :NegativeCycleError => "INVALID_ARGUMENT", :NoConvergence => "NOT_CONVERGED", :NotADirectoryError => "IO_ERROR", :NotFittedError => "NOT_FITTED", :NotImplementedError => "UNSUPPORTED_OPERATION", :OSError => "IO_ERROR", :OdrError => "WRONG_STATE", :OverflowError => "INVALID_ARGUMENT", :ParseArffError => "INVALID_ARGUMENT", :PermissionError => "IO_ERROR", :QhullError => "INVALID_ARGUMENT", :RecursionError => "INVALID_ARGUMENT", :RocmRuntimeConflict => "LIBRARY_NOT_FOUND", :StopIteration => "WRONG_STATE", :SyntaxError => "INVALID_ARGUMENT", :TimeoutError => "IO_ERROR", :TypeError => "INVALID_ARGUMENT", :UNURANError => "INVALID_ARGUMENT", :UnicodeDecodeError => "INVALID_ARGUMENT", :UnicodeEncodeError => "INVALID_ARGUMENT", :UnicodeError => "INVALID_ARGUMENT", :UnsupportedModel => "UNSUPPORTED_OPERATION", :ValueError => "INVALID_ARGUMENT", :ZeroDivisionError => "INVALID_ARGUMENT")
 
 """The public module `Astro` of the Mojolearn core (Python's `mojolearn.astro`): its functions and constants."""
 module Astro
@@ -62,6 +62,13 @@ import ..Mojolearn
 
 end # module Bayes
 export Bayes
+
+"""The public module `Bayesopt` of the Mojolearn core (Python's `mojolearn.bayesopt`): its functions and constants."""
+module Bayesopt
+import ..Mojolearn
+
+end # module Bayesopt
+export Bayesopt
 
 """The public module `Ecg` of the Mojolearn core (Python's `mojolearn.ecg`): its functions and constants."""
 module Ecg
@@ -97,6 +104,13 @@ import ..Mojolearn
 
 end # module Causal
 export Causal
+
+"""The public module `Cde` of the Mojolearn core (Python's `mojolearn.cde`): its functions and constants."""
+module Cde
+import ..Mojolearn
+
+end # module Cde
+export Cde
 
 """The public module `Verification` of the Mojolearn core (Python's `mojolearn.verification`): its functions and constants."""
 module Verification
@@ -618,6 +632,13 @@ const physical_constants = Dict("Angstrom star" => [1.00001495e-10, "m", 9e-17],
 end # module Constants
 export Constants
 
+"""The public module `Control` of the Mojolearn core (Python's `mojolearn.control`): its functions and constants."""
+module Control
+import ..Mojolearn
+
+end # module Control
+export Control
+
 """The public module `Covariance` of the Mojolearn core (Python's `mojolearn.covariance`): its functions and constants."""
 module Covariance
 import ..Mojolearn
@@ -644,6 +665,13 @@ import ..Mojolearn
 
 end # module SparseCsgraph
 export SparseCsgraph
+
+"""The public module `Cvxlayers` of the Mojolearn core (Python's `mojolearn.cvxlayers`): its functions and constants."""
+module Cvxlayers
+import ..Mojolearn
+
+end # module Cvxlayers
+export Cvxlayers
 
 """The public module `Dae` of the Mojolearn core (Python's `mojolearn.dae`): its functions and constants."""
 module Dae
@@ -686,6 +714,13 @@ import ..Mojolearn
 
 end # module Differentiate
 export Differentiate
+
+"""The public module `Dmd` of the Mojolearn core (Python's `mojolearn.dmd`): its functions and constants."""
+module Dmd
+import ..Mojolearn
+
+end # module Dmd
+export Dmd
 
 """The public module `Ensemble` of the Mojolearn core (Python's `mojolearn.ensemble`): its functions and constants."""
 module Ensemble
@@ -795,6 +830,20 @@ import ..Mojolearn
 end # module Fft
 export Fft
 
+"""The public module `Fftpack` of the Mojolearn core (Python's `mojolearn.fftpack`): its functions and constants."""
+module Fftpack
+import ..Mojolearn
+
+end # module Fftpack
+export Fftpack
+
+"""The public module `FftpackConvolve` of the Mojolearn core (Python's `mojolearn.fftpack.convolve`): its functions and constants."""
+module FftpackConvolve
+import ..Mojolearn
+
+end # module FftpackConvolve
+export FftpackConvolve
+
 """The public module `AdaptersH5ad` of the Mojolearn core (Python's `mojolearn.adapters.h5ad`): its functions and constants."""
 module AdaptersH5ad
 import ..Mojolearn
@@ -815,6 +864,13 @@ import ..Mojolearn
 
 end # module Image
 export Image
+
+"""The public module `Infer` of the Mojolearn core (Python's `mojolearn.infer`): its functions and constants."""
+module Infer
+import ..Mojolearn
+
+end # module Infer
+export Infer
 
 """The public module `Inspection` of the Mojolearn core (Python's `mojolearn.inspection`): its functions and constants."""
 module Inspection
@@ -950,6 +1006,13 @@ import ..Mojolearn
 
 end # module Manifold
 export Manifold
+
+"""The public module `Manifoldopt` of the Mojolearn core (Python's `mojolearn.manifoldopt`): its functions and constants."""
+module Manifoldopt
+import ..Mojolearn
+
+end # module Manifoldopt
+export Manifoldopt
 
 """The public module `Mcrisk` of the Mojolearn core (Python's `mojolearn.mcrisk`): its functions and constants."""
 module Mcrisk
@@ -1089,12 +1152,61 @@ import ..Mojolearn
 end # module OptimizeElementwise
 export OptimizeElementwise
 
+"""The public module `Ot` of the Mojolearn core (Python's `mojolearn.ot`): its functions and constants."""
+module Ot
+import ..Mojolearn
+
+end # module Ot
+export Ot
+
+"""The public module `OtBregman` of the Mojolearn core (Python's `mojolearn.ot.bregman`): its functions and constants."""
+module OtBregman
+import ..Mojolearn
+
+end # module OtBregman
+export OtBregman
+
+"""The public module `OtDa` of the Mojolearn core (Python's `mojolearn.ot.da`): its functions and constants."""
+module OtDa
+import ..Mojolearn
+
+end # module OtDa
+export OtDa
+
+"""The public module `OtGromov` of the Mojolearn core (Python's `mojolearn.ot.gromov`): its functions and constants."""
+module OtGromov
+import ..Mojolearn
+
+end # module OtGromov
+export OtGromov
+
+"""The public module `OtLp` of the Mojolearn core (Python's `mojolearn.ot.lp`): its functions and constants."""
+module OtLp
+import ..Mojolearn
+
+end # module OtLp
+export OtLp
+
+"""The public module `OtPartial` of the Mojolearn core (Python's `mojolearn.ot.partial`): its functions and constants."""
+module OtPartial
+import ..Mojolearn
+
+end # module OtPartial
+export OtPartial
+
 """The public module `ParallelTraining` of the Mojolearn core (Python's `mojolearn.parallel_training`): its functions and constants."""
 module ParallelTraining
 import ..Mojolearn
 
 end # module ParallelTraining
 export ParallelTraining
+
+"""The public module `Pce` of the Mojolearn core (Python's `mojolearn.pce`): its functions and constants."""
+module Pce
+import ..Mojolearn
+
+end # module Pce
+export Pce
 
 """The public module `Pde` of the Mojolearn core (Python's `mojolearn.pde`): its functions and constants."""
 module Pde
@@ -1171,6 +1283,27 @@ import ..Mojolearn
 end # module Sde
 export Sde
 
+"""The public module `Sensitivity` of the Mojolearn core (Python's `mojolearn.sensitivity`): its functions and constants."""
+module Sensitivity
+import ..Mojolearn
+
+end # module Sensitivity
+export Sensitivity
+
+"""The public module `SensitivityAnalyze` of the Mojolearn core (Python's `mojolearn.sensitivity.analyze`): its functions and constants."""
+module SensitivityAnalyze
+import ..Mojolearn
+
+end # module SensitivityAnalyze
+export SensitivityAnalyze
+
+"""The public module `SensitivitySample` of the Mojolearn core (Python's `mojolearn.sensitivity.sample`): its functions and constants."""
+module SensitivitySample
+import ..Mojolearn
+
+end # module SensitivitySample
+export SensitivitySample
+
 """The public module `Signal` of the Mojolearn core (Python's `mojolearn.signal`): its functions and constants."""
 module Signal
 import ..Mojolearn
@@ -1184,6 +1317,13 @@ import ..Mojolearn
 
 end # module SignalWindows
 export SignalWindows
+
+"""The public module `Sindy` of the Mojolearn core (Python's `mojolearn.sindy`): its functions and constants."""
+module Sindy
+import ..Mojolearn
+
+end # module Sindy
+export Sindy
 
 """The public module `AdaptersSingleCell` of the Mojolearn core (Python's `mojolearn.adapters.single_cell`): its functions and constants."""
 module AdaptersSingleCell

@@ -1,10 +1,10 @@
 {"source": "lane w1212 (2026-12-31): what a refusal IS, for a program: its stable identifier and fields (core/error_identifiers.mojo), read from the RESULT of the exported mojolearn_core_last_error_result after the call was refused through the C interface (core/verify_error.mojo). A refusal stated as \"@error: ...\" is held to that line, a field with nothing to say left out. The two no public call of a whole, installed library can be made to raise on purpose, INTERNAL and LIBRARY_NOT_FOUND, and what a warning is (mojolearn_notice_details), are held by the native check checks/native_tests/error_identity_check.mojo. Fault arms: tools/identity_lanes/coverage_sabotage.tsv, block `# ---- lane w1212`.",
  "lanes": [
   {"lane": "identity.w1212.invalid-argument", "old_case": "Ridge(alpha=-1).fit(X, y)", "profile": "identity",
-   "note": "The refusal says 'alpha must be non-negative, got -1.0': its words name no operation, so Ridge.fit is what the C interface was called for; alpha is one of its parameters, and what is taken is what stands between 'must be' and ', got'. Fault arms w1212-identifier-dropped and w1212-operation-forgotten: WRONG.",
+   "note": "The refusal says 'alpha must be non-negative, got -1.0': its words name no operation, so Ridge.fit is what the C interface was called for; alpha is one of its parameters, what is taken is what stands between 'must be' and ', got', and what was given, a number, which has no nearest word, is what stands behind 'got'. Fault arms w1212-identifier-dropped, w1212-operation-forgotten and w1353-given-dropped: WRONG.",
    "estimator": "Ridge", "construct": {"alpha": -1.0}, "fit": false,
    "calls": [{"method": "fit", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [2], "data": [0.0, 1.0]}]}],
-   "expect_refusal": "@error: INVALID_ARGUMENT @operation: Ridge.fit @argument: alpha @supported: non-negative"},
+   "expect_refusal": "@error: INVALID_ARGUMENT @operation: Ridge.fit @argument: alpha @supported: non-negative @given: -1.0"},
   {"lane": "identity.w1212.unsupported-operation", "old_case": "NuSVC(probability=False).fit(X, y).predict_proba(X)", "profile": "identity",
    "note": "scikit-learn's AttributeError for a method the settings leave out (sklearn/utils/_available_if.py). Fault arm w1212-identifier-dropped: WRONG.",
    "estimator": "NuSVC", "construct": {"nu": 0.25, "kernel": "linear", "probability": false}, "fit": false,

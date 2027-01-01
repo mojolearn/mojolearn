@@ -1,5 +1,5 @@
 function varargout = kaiser_bessel_derived(varargin)
-%KAISER_BESSEL_DERIVED  The Kaiser-Bessel derived window (scipy.signal.windows.kaiser_bessel_derived), for the modified cosine transform: an even number of points, symmetric only. Example: kaiser_bessel_derived(4, 0) is [0.577, 0.816, 0.816, 0.577].
+%KAISER_BESSEL_DERIVED  The Kaiser-Bessel derived window (scipy.signal.windows.kaiser_bessel_derived), for the modified cosine transform: an even number of points, symmetric only. Example: kaiser_bessel_derived(4, 0) is [0.577, 0.816, 0.816, 0.577]. Its table is made on the CPU.
 %   [w] = mojolearn.signal.windows.kaiser_bessel_derived(M, beta, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     M: The number of points (int, required).

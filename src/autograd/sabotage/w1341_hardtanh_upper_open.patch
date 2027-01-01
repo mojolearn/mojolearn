@@ -1,0 +1,12 @@
+diff --git a/autograd/higher_import.mojo b/autograd/higher_import.mojo
+--- a/autograd/higher_import.mojo
++++ b/autograd/higher_import.mojo
+@@ -233,7 +233,7 @@
+     if kind == IMP_HARDTANH:
+         var past_low = indicator(tape, ex, tape.subtract(ex, x, tape.scalar(ex, f0)))
+         var before_high = indicator(tape, ex, tape.subtract(ex, tape.scalar(ex, f1), x))
+-        return tape.multiply(ex, past_low, before_high)
++        return tape.multiply(ex, past_low, past_low)  # SABOTAGE w1341-hardtanh-upper-open (lane w1341): the recorded slope of hardtanh does not end at its upper bound
+     if kind == IMP_TANHSHRINK:
+         var t = tape.tanh(ex, x)
+         return tape.multiply(ex, t, t)

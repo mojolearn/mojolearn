@@ -206,10 +206,35 @@ def select_leaves_to_split(leaves: List[TLeaf]) raises -> List[Int]:
     return out^
 
 
+def region_select_leaves_to_split(leaves: List[TLeaf]) raises -> List[Int]:
+    """Region's next leaf (lane w1289d): the better of the two leaves the last
+    split made, by Lossguide's comparison (strict, no sign test, the lower id
+    on a tie), so the tree is one path of splits. Those two are the only
+    leaves at the tree's greatest depth: every earlier split left one leaf
+    behind it, one level higher. The root is alone at depth 0. Nothing is
+    chosen when neither of the two has a split, which ends the tree.
+
+    The host column's is `region_select_leaves_to_split`
+    (`gbdt/host/gbdt_oracle_lossguide.mojo`)."""
+    var deepest = find_max_depth(leaves)
+    var best_leaf = -1
+    var best_gain = Float32.MAX
+    for i in range(len(leaves)):  # driver-loop: over one tree's leaves (a compare each)
+        if leaves[i].best_split.defined and leaves[i].get_depth() == deepest:
+            if leaves[i].best_split.gain < best_gain:
+                best_gain = leaves[i].best_split.gain
+                best_leaf = i
+    var chosen = List[Int]()
+    if best_leaf >= 0:
+        chosen.append(best_leaf)
+    return chosen^
+
+
 def select_leaves_to_split_traced(
     leaves: List[TLeaf],
     mut trace: IdentityTrace,
     tag_prefix: StringSlice,
+    region: Bool = False,
 ) raises -> List[Int]:
     """`select_leaves_to_split` with the LEAF QUEUE and the WINNER on the
     identity-trace ladder. Same decision, verbatim -- it delegates.
@@ -252,7 +277,7 @@ def select_leaves_to_split_traced(
         trace.record_list_i32(String(tag_prefix) + "queue.feature", qf)
         trace.record_list_i32(String(tag_prefix) + "queue.bin", qb)
         trace.record_list_f32(String(tag_prefix) + "queue.gain", qg)
-    var out = select_leaves_to_split(leaves)
+    var out = region_select_leaves_to_split(leaves) if region else select_leaves_to_split(leaves)
     if trace.enabled:
         var sel = List[Int32]()
         if len(out) > 0:

@@ -64,9 +64,9 @@ comptime RUC_DECOMP_KIT = 6
 #: device steps" (checks/native_tests/w25_pipeline.mojo, every build and form) reads it around a call. Counted in
 #: every build (`handoff_crossing_note`, module note), in the record of the device whose holder made it (lane w1073).
 comptime RUC_HANDOFF = DEVICE_WORK_CROSSINGS
-#: The device answers alive (lane w1332; core/device_result.mojo): one more where a RESULT's device words are allocated, one
-#: less where they are freed, in every build. The verify reads it around a refused call of a session (core/verify_run.mojo
-#: `_lane_call`): a call refused after its run holds none of its answers.
+#: The device answers alive (lane w1332): one more where core/device_result.mojo allocates a RESULT's device words, one less
+#: where it frees them, in every build (a field over a store's slot, core/member_device_io.mojo, is the store's to count).
+#: The verify reads it around a refused call of a session (core/verify_run.mojo `_lane_call`): a call refused after its run holds none of its answers.
 comptime RUC_DEVICE_ANSWERS = 7
 #: The hand-off slots a carrier made for a step's device output (`member_handoff_new`): the same check reads it to
 #: know the device route was taken (a chain whose every block stayed on the host also crosses nothing).

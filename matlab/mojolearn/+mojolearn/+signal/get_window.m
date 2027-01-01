@@ -1,5 +1,5 @@
 function varargout = get_window(varargin)
-%GET_WINDOW  A window of a given length and type, float64 (scipy.signal.get_window).
+%GET_WINDOW  A window of a given length and type, float64 (scipy.signal.get_window). The points of 'chebwin', 'taylor', 'general_cosine' and 'kaiser_bessel_derived' come from a table of the whole window and are answered in the caller's memory; every other window stays on the device in a session that keeps its answers there.
 %   [out] = mojolearn.signal.get_window(window, Nx, fftbins, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     window: A window name, a text list (name, *params) such as ['kaiser', '8.6'] or ['dpss', '3'], or a Kaiser beta (values are refused as Python refuses them). A name ending '_symmetric' or '_periodic' ('hann_periodic') gives that window whatever fftbins says, as SciPy 1.18 (str|tuple|float, required).

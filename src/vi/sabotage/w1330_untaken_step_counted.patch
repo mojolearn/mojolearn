@@ -1,0 +1,10 @@
+diff --git a/vi/cells.mojo b/vi/cells.mojo
+--- a/vi/cells.mojo
++++ b/vi/cells.mojo
+@@ -484,5 +484,5 @@
+         _at(spec, w, VO_LOSS)[unsafe_offset=q.a0] = qnan()
+         var tail = _at(spec, w, VO_STATE).unsafe_offset(3 * vs(spec, VS_P))
+-        tail[unsafe_offset=0] = sub(tail[unsafe_offset=0], _ONE)
++        tail[unsafe_offset=0] = sub(tail[unsafe_offset=0], _NONE)  # SABOTAGE (w1330-untaken-step-counted)
+         var low = add(tail[unsafe_offset=1], _ONE)
+         tail[unsafe_offset=1] = _NONE if low == Float32(SEED_HALF) else low

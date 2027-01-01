@@ -1,8 +1,8 @@
 diff --git a/ot/ot_entry.mojo b/ot/ot_entry.mojo
 --- a/ot/ot_entry.mojo
 +++ b/ot/ot_entry.mojo
-@@ -1086,3 +1086,3 @@
-     for k in range(8):  # small-loop(the object's arrays)
+@@ -1089,3 +1089,3 @@
+     for k in range(count):  # small-loop(the object's arrays)
 -        _ = fields.alloc(k, [0])
 +        _ = fields.alloc(k, [1])  # SABOTAGE w1317-empty-transport-filled
      return fields.mint()

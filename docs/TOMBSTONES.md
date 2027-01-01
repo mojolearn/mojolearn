@@ -1728,6 +1728,7 @@ in the tables after the sections.
 | [`MOJOLEARN_CLASSICAL_C10_RANK_REUSE`](#mojolearn_classical_c10_rank_reuse-unmeasured-arm-deleted-2026-11-15) | Metrics (rank reuse across metrics, IDENTICAL) | removed (unmeasured opt-in arm) | 2026-11-15 | [MOJOLEARN_CLASSICAL_C10_RANK_REUSE.patch](../experiments/removed/MOJOLEARN_CLASSICAL_C10_RANK_REUSE.patch) |
 | [`C10_CURVE_COPY_UNIT`](#c10_curve_copy_unit-the-last-piece-of-mojolearn_classical_c10_rank_reuse-2026-12-28-lane-w1052-recorded-by-audit-w1052a) | Metrics (op 84, the unit of the arm above) | removed (unmeasured, no planner emitted it) | 2026-12-28 | [C10_CURVE_COPY_UNIT.patch](../experiments/removed/C10_CURVE_COPY_UNIT.patch) |
 | [`LOG_LOSS_FLOAT32_KERNEL`](#log_loss_float32_kernel-the-log-loss-kernel-that-nothing-called-2026-12-28-lane-w1069) | Metrics (log_loss's Float32 kernel, op MS_LOG_LOSS) | removed (no caller) | 2026-12-28 | [LOG_LOSS_FLOAT32_KERNEL.patch](../experiments/removed/LOG_LOSS_FLOAT32_KERNEL.patch) |
+| [`ridge_cd_kernel` (Ridge solver='cd')](#ridge_cd_kernel-ridge-solvercd-2026-12-31-lane-w1289d) | Linear (Ridge by coordinate descent on the Gram matrix) | removed (a word of no reference: cuML's Ridge takes no 'cd'; never reached main; not an experiment, no A/B) | 2026-12-31 | lane only |
 | [`MOJOLEARN_GMM_FAST_FF_COV_OFF`](#mojolearn_gmm_fast_ff_cov_off) | Mixture (GaussianMixture covariance and precision Cholesky in float32, FAST Apple) | removed (old path, no A/B recorded) | 2026-12-29 | [MOJOLEARN_GMM_FAST_FF_COV_OFF.patch](../experiments/removed/MOJOLEARN_GMM_FAST_FF_COV_OFF.patch) |
 | [`MOJOLEARN_CLASSICAL_C11_DRAW_GATHER`](#mojolearn_classical_c11_draw_gather-unmeasured-arm-deleted-2026-11-15) | Resample (bootstrap draw gather, IDENTICAL) | removed (unmeasured opt-in arm) | 2026-11-15 | [MOJOLEARN_CLASSICAL_C11_DRAW_GATHER.patch](../experiments/removed/MOJOLEARN_CLASSICAL_C11_DRAW_GATHER.patch) |
 | [`MOJOLEARN_CLASSICAL_C12_SPARSE_COUNTS`](#mojolearn_classical_c12_sparse_counts-unmeasured-arm-deleted-2026-11-15) | Metrics (sparse confusion counts, IDENTICAL) | removed (unmeasured opt-in arm) | 2026-11-15 | [MOJOLEARN_CLASSICAL_C12_SPARSE_COUNTS.patch](../experiments/removed/MOJOLEARN_CLASSICAL_C12_SPARSE_COUNTS.patch) |
@@ -12288,6 +12289,19 @@ Restored 2026-11-15 (lane/restore-apple-fast-classical): Apple fast is paused, n
 - Restore: `git apply experiments/removed/MOJOLEARN_MOMENTS_ROWS.patch`, then delete the refusal in `core/experiment_guards_cluster.mojo`.
 - Records: refusal in `core/experiment_guards_cluster.mojo`; no `grid_controls` entry (none named it); `docs/apple-fast/EXPERIMENTS.md` row (expdel2-14-cluster section).
 Restored 2026-11-15 (lane/restore-apple-fast-classical): Apple fast is paused, not abandoned (Andrew); the arm is back opt-in, default off, Apple fast only, not run; see Restored table.
+
+### ridge_cd_kernel: Ridge solver='cd' (2026-12-31, lane w1289d)
+
+- What it was: `Ridge(solver='cd')`, cyclic coordinate descent on the Gram matrix, a thread block a target on the device
+  (`ridge_cd_kernel`) and a task a target on the CPU column (`ridge_cd_part`), over `solver/impl/cd_gram_rows.mojo`
+  `gram_cd_team`, which Lasso, ElasticNet, GraphicalLasso and the multi-task fits still run. Written by lane w1289c
+  (`f0e7315207`) as cuML's word.
+- Why it went: cuML's Ridge takes 'auto', 'cholesky', 'svd', 'lsmr' and 'eig', and scikit-learn's no 'cd' either
+  (docs.nvidia.com/cuml, latest, read 2026-12-31). It was not an experiment: no define, no A/B, no quality change ('auto' and
+  'cholesky' solve the same problem exactly).
+- Files: `src/glm/impl/ridge_steps.mojo`, `src/glm/impl/ridge_steps_device.mojo`, `src/glm/ridge_named_run.mojo`,
+  `src/glm/linear_fit_types.mojo` (LF_STEPS' fifth address), `src/core/schema/linear.json`, one verify test and one fault patch.
+- Never reached main; recoverable at `lane/w1289d@9b7ecb0348`. No patch.
 
 ### MOJOLEARN_GMM_FAST_FF_COV_OFF
 

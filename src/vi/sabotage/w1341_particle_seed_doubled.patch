@@ -1,0 +1,12 @@
+diff --git a/vi/solve.mojo b/vi/solve.mojo
+--- a/vi/solve.mojo
++++ b/vi/solve.mojo
+@@ -291,7 +291,7 @@
+             if mapped >= 0:
+                 self.together.append(False)
+                 self.units.append(True)
+-                self.run.run[ST_FILL](s, 0, 1, StepInts(self.p[VO_WIDE], 1))  # (the seed: one a particle)
++                self.run.run[ST_FILL](s, 0, 1, StepInts(self.p[VO_WIDE], 2))  # SABOTAGE w1341-particle-seed-doubled (lane w1341): the seed of the mapped replay's gradient is 2 a particle
+                 return mapped
+         var alone = self.asked.open(program.path, where, variables)
+         self.together.append(False)

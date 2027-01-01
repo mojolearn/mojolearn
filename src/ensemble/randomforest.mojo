@@ -84,7 +84,10 @@ from ensemble.weighted_bootstrap_device import (
     launch_weighted_bootstrap_rows,
     scan_weights_device,
 )
-from ensemble.tree_class_weight_device import launch_tree_drawn_weights  # class_weight='balanced_subsample'
+from core.device_fold import FOLD_TOTAL_AT
+from ensemble.tree_class_weight_device import (  # class_weight='balanced_subsample'
+    launch_tree_drawn_weights, launch_tree_drawn_weights_multi, tree_multi_count_words,
+)
 from core.launch_log import log_launch
 from ensemble.launch_clock import log_launch_ctx
 from ensemble.instruments import FitInstruments
@@ -2823,16 +2826,24 @@ def fit_forest_prepared[
 @always_inline
 def _weigh_tree_draws[O: ObjectiveLike](
     ctx: DeviceContext, mut weights: DeviceBuffer[DType.float32], mut counts: DeviceBuffer[DType.int32],
-    mut dataset: DatasetView[O.DataT, O.LabelT],
+    mut dataset: DatasetView[O.DataT, O.LabelT], mut sums: List[DeviceBuffer[DType.float32]], codes: Int, stride: Int,
 ) raises:
     """`fit_forest`'s `tree_balanced`, once a tree after its labels were gathered in the order of its draws: their class
     weights into the builder's own `weights` stream, which the view then reads (as `Builder.stage_sampled_order` points it
-    at a weighted fit's)."""
+    at a weighted fit's). A multi-output fit's label word is the draw's row in the per-output codes at `codes` (the
+    device's rows x outputs), `stride` classes an output, and `sums` its one fold buffer; no other fit reads the three."""
     var at = weights.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
-    launch_tree_drawn_weights(
-        ctx, rebind[MutPointer[Int32, MutUntrackedOrigin]](dataset.labels), counts, at,
-        Int(dataset.n_sampled_rows), Int(dataset.num_outputs),
-    )
+    comptime if O.labels_are_planes:
+        launch_tree_drawn_weights(
+            ctx, rebind[MutPointer[Int32, MutUntrackedOrigin]](dataset.labels), counts, at,
+            Int(dataset.n_sampled_rows), Int(dataset.num_outputs),
+        )
+    else:
+        launch_tree_drawn_weights_multi(
+            ctx, rebind[MutPointer[Int32, MutUntrackedOrigin]](dataset.labels),
+            MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes), counts, sums[0], at,
+            Int(dataset.n_sampled_rows), Int(dataset.num_outputs) // stride, stride,
+        )
     dataset.sample_weight = at
     dataset.has_sample_weight = True
 
@@ -3376,11 +3387,20 @@ def _fit_forest_prepared_body[
 
     # `tree_balanced`: the class counts of the tree being staged, one buffer for every slot (the one queue runs in order)
     var tree_counts = List[DeviceBuffer[DType.int32]]()
+    var tree_sums = List[DeviceBuffer[DType.float32]]()  # a multi-output fit's: the fold of the tree's weights
+    var tree_stride = 0  # its classes an output (`multi_output_scales`)
     if tree_balanced:
         if not (rf_params.bootstrap and LABELS_SAMPLED_ORDER and O.BinT.weighted and O.BinT.is_classification):
             raise Error("mojolearn: internal error (please report it): class weights of each tree's own rows are a "
                 + "weighted classifier's with a bootstrap")
-        tree_counts.append(ctx.enqueue_create_buffer[DType.int32](n_unique_labels + 1))
+        comptime if O.labels_are_planes:
+            tree_counts.append(ctx.enqueue_create_buffer[DType.int32](n_unique_labels + 1))
+        else:
+            tree_stride = Int(scales.label_scale)
+            tree_counts.append(ctx.enqueue_create_buffer[DType.int32](
+                tree_multi_count_words(n_unique_labels // tree_stride, tree_stride)
+            ))
+            tree_sums.append(ctx.enqueue_create_buffer[DType.float32](FOLD_TOTAL_AT + 1))
 
     var states = List[TreeState[O]]()
     var slot_tree = List[Int]()
@@ -3482,7 +3502,8 @@ def _fit_forest_prepared_body[
             # for the weighted classifier alone, whose fits without the word pay one compare a tree
             comptime if LABELS_SAMPLED_ORDER and O.BinT.weighted and O.BinT.is_classification:
                 if tree_balanced:
-                    _weigh_tree_draws[O](ctx, builders[k].sample_weight_s.value(), tree_counts[0], dataset)
+                    _weigh_tree_draws[O](ctx, builders[k].sample_weight_s.value(), tree_counts[0], dataset, tree_sums,
+                                         label_codes, tree_stride)
             var ts = builders[k].begin_tree(ctx, dataset, quantiles, instr)
             instr.times.stop_host("host_begin_tree", t_host)
             if ts.done:
@@ -3621,7 +3642,8 @@ def _fit_forest_prepared_body[
                 # class_weight='balanced_subsample', as in the prime loop above
                 comptime if LABELS_SAMPLED_ORDER and O.BinT.weighted and O.BinT.is_classification:
                     if tree_balanced:
-                        _weigh_tree_draws[O](ctx, builders[k].sample_weight_s.value(), tree_counts[0], dataset)
+                        _weigh_tree_draws[O](ctx, builders[k].sample_weight_s.value(), tree_counts[0], dataset, tree_sums,
+                                             label_codes, tree_stride)
                 states[k] = builders[k].begin_tree(
                     ctx, dataset, quantiles, instr
                 )
@@ -3642,6 +3664,7 @@ def _fit_forest_prepared_body[
     # is under the same rule: every slot's kernels wrote into it.
     _ = builders^
     _ = len(tree_counts)
+    _ = len(tree_sums)
     _ = split_staging^
     instr.times.stop_host("host_teardown", t_host)
 

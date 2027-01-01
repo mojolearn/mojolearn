@@ -4,7 +4,7 @@ function varargout = quantile_test(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F32). The first sample, of any rank.
 %     q: The hypothesized value of the quantile, a number (int|float, default 0.0).
-%     p: The probability of the quantile, a number; outside (0, 1) the answer is NaN (int|float, default 0.5).
+%     p: The probability of the quantile, a number; outside (0, 1) the answer is NaN. A tensor given for it on a GPU is read there (int|float, default 0.5).
 %     alternative: The alternative hypothesis: 'two-sided', 'less' or 'greater' (str, default "two-sided").
 %     axis: The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample) (int|bool|tuple|list|None, default 0).
 %     keepdims: Keep the reduced axis with length one (bool, default false).

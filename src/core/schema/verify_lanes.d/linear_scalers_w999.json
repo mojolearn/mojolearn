@@ -57,7 +57,7 @@
 
   {"lane": "identity.w999.lent-rows-transfers", "profile": "identity",
    "note": "What scale over a session's column with a missing value and ridge_regression over two rows of the session bring to the host: nothing, on every library. The record is judged; ridge_regression's coefficient is read back too (the second digested call), which the tamper of the rows moves.",
-   "expect": [{"name": "report", "text": "[\n  {\n    \"function\": \"preprocessing.scale\",\n    \"uploads\": 0,\n    \"downloads\":0\n  },\n  {\n    \"function\": \"linear_model.ridge_regression\",\n    \"uploads\": 0,\n    \"downloads\":0\n  }\n]"}],
+   "expect": [{"name": "report", "text": "[\n  {\n    \"function\": \"preprocessing.scale\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"linear_model.ridge_regression\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  }\n]"}],
    "expect_source": "By the format (docs/plans/SCIENTIFIC_COMPOSITION.md part (b) 5): an array the function reads on the device is lent, not downloaded, and scale's answer stays there with its missing value restored there. Fault arm w999-ridge-rows-home on a GPU library: ridge_regression's downloads are 1, REFUSED.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 1], "data": [1.0, "nan", 3.0]}], "as": "$m"},

@@ -109,15 +109,23 @@ def spf_unary_value(kind: Int, x: Float32) -> Float32:
 
 @always_inline
 def spf_unary_vjp_value(kind: Int, g: Float32, x: Float32) -> Float32:
-    """The VJP word of special function `kind`: lgamma' = psi, psi' = psi_1, and (lane w1301c) psi_1' = psi_2 =
-    polygamma(2, x), the public float32 polygamma's own body (core/special_scalar.mojo `special_polygamma_f32`: the
-    same words). The trigamma is a node only in a recorded backward (SPF_TRIGAMMA's note): lgamma and digamma return
-    before its branch, so their words and their cost an element are what they were; the kind answered 0 before, which
-    no node reached."""
+    """The VJP word of special function `kind`: lgamma' = psi, psi' = psi_1. The trigamma node's own VJP word is
+    `spf_trigamma_vjp_value`, in a kernel of its own (audit w1333: lane w1301c put it here, behind these two, which
+    added the float32 zeta body of a run-time exponent, three sums and the reflection, to the kernel every lgamma and
+    digamma backward launches; AGENTS.md part 6: a Metal kernel's inlined size, a kernel that chooses among float
+    formulas by a run-time code). This kernel holds what it held before that lane."""
     if kind == SPF_LGAMMA:
         return mul(g, special_digamma(x))
     if kind == SPF_DIGAMMA:
         return mul(g, special_trigamma(x))
+    return Float32(0)
+
+
+@always_inline
+def spf_trigamma_vjp_value(g: Float32, x: Float32) -> Float32:
+    """The VJP word of the trigamma node (SPF_TRIGAMMA: a node a recorded backward of digamma alone makes): psi_1' =
+    psi_2 = polygamma(2, x), the public float32 polygamma's own body (core/special_scalar.mojo
+    `special_polygamma_f32`: the same words). OP_SPF_TRIGAMMA_VJP's element (autograd/special_ops.mojo)."""
     return mul(g, special_polygamma_f32(Float32(2), x))
 
 

@@ -518,6 +518,27 @@ struct SessionArrays(ImplicitlyCopyable, Movable):
     def given(self, i: Int) -> Bool:
         return i < self.count and self.arrays != 0 and _IP(unsafe_from_address=self.arrays)[unsafe_offset=i] != 0
 
+    def extents(self, i: Int, what: String) raises -> List[Int]:
+        """Lane w1341: the extents of array i as the caller gave them (none for a number without an axis), a host array's or
+        a device array's: what a program mapped without axis_size reads its count of units from. The array's own admission
+        (`input`, `device_input`, `own_slot`) judges everything else. Once an input of such a run."""
+        if not self.given(i):
+            raise Error("TypeError: " + what + " is required")
+        var dims = List[Int]()
+        if self.device(i):
+            var d = _I64P(unsafe_from_address=_IP(unsafe_from_address=self.arrays)[unsafe_offset=i])
+            for axis in range(max(0, min(Int(d[unsafe_offset=2]), 8))):  # small-loop(rank: at most eight axes)
+                dims.append(Int(d[unsafe_offset=6 + axis]))
+            return dims^
+        var rank = Int(_I64P(unsafe_from_address=self.ranks)[unsafe_offset=i]) if self.ranks != 0 else 0
+        if rank > 0 and (self.shapes == 0 or _IP(unsafe_from_address=self.shapes)[unsafe_offset=i] == 0):
+            raise Error("ValueError: " + what + ": an array of rank " + String(rank) + " needs its shape")
+        if rank > 0 and rank <= 8:
+            var given = _I64P(unsafe_from_address=_IP(unsafe_from_address=self.shapes)[unsafe_offset=i])
+            for axis in range(rank):  # small-loop(rank: at most eight axes)
+                dims.append(Int(given[unsafe_offset=axis]))
+        return dims^
+
     def input(self, i: Int, what: String, integer: Bool, keep_rank1: Bool = False) raises -> Tuple[CastIn, ShapeN]:
         """Array i as the session's input descriptor (bindings/autograd_program_pyapi_door.mojo `array_input`, the
         same refusals): rank at most 8, not empty, a dtype the session casts (float16 / bfloat16 / float32 /

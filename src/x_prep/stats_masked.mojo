@@ -531,15 +531,22 @@ def ma_medians_unit(t: Int, f: FP, q: IP):
 
 
 def ma_histogram_unit(t: Int, f: FP, q: IP):
-    """q = [SORTED, VALID, FOURTHS, POINTS, PM, DST, DSTM]; t = point: Rosenblatt's shifted histogram of the one sorted line there, over
-    a half width of 1.2 times the ideal fourths' range over the fifth root of n; masked where the point is."""
+    """q = [SORTED, VALID, FOURTHS, POINTS, PM, DST, DSTM, WIDTH, MAKE]; t = point: Rosenblatt's shifted histogram of the one sorted line
+    there, over a half width of 1.2 times the ideal fourths' range over the fifth root of n; masked where the point is. MAKE 1, t = 0: that
+    half width, at WIDTH, before the points read it."""
     var kept = ldi(f, p(q, 1))
+    if p(q, 8) != 0:
+        var h = D64_NAN
+        if kept >= 3:
+            h = ddiv(dmul(_SIX_FIFTHS, dsub(_get_d(f, p(q, 2) + 2), _get_d(f, p(q, 2)))), dpow(dfrom_int(kept), _FIFTH))
+        _put_d(f, p(q, 7), h)
+        return
     var off = _masked(f, p(q, 4), t)
     var r = D64_NAN
     if kept >= 3 and not off:
         var nn = dfrom_int(kept)
         var x = _get_d(f, p(q, 3) + 2 * t)
-        var h = ddiv(dmul(_SIX_FIFTHS, dsub(_get_d(f, p(q, 2) + 2), _get_d(f, p(q, 2)))), dpow(nn, _FIFTH))
+        var h = _get_d(f, p(q, 7))
         if not disnan(x):
             var many = _place_of(f, p(q, 0), kept, dadd(x, h), True) - _place_of(f, p(q, 0), kept, dsub(x, h), False)
             r = ddiv(dfrom_int(many), dmul(dmul(D64_TWO, nn), h))

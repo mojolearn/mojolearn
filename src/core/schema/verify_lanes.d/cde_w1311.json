@@ -61,7 +61,7 @@
              {"function": "cde.cdeint_vjp", "digest": true, "tamper": true, "values": [{"key": "func", "ref": "$uf"}, {"key": "interpolation", "kind": "str", "text": "linear"}, {"key": "adjoint", "kind": "str", "text": "continuous"}, {"key": "method", "kind": "str", "text": "euler"}], "arrays": [{"key": "grad_z", "dtype": "F32", "shape": [2, 1], "data": [0.0, 1.0]}, {"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 0.5]}, {"key": "z0", "dtype": "F32", "shape": [1], "data": [1.0]}, {"key": "t", "dtype": "F64", "shape": [2], "data": [0.0, 1.0]}]}]},
 
   {"lane": "identity.w1311.continuous-recorded", "profile": "identity",
-   "note": "A recorded cde.cdeint with adjoint='continuous' of dz = z dX along the cubic path X = t^2 / 2 from z0 = 1, by 'rk4' in eight steps: the gradient of z(1) in z0 and in the piece's a, b, 2c and 3d. The tamper moves the loss's weights.",
+   "note": "A recorded cde.cdeint with torchcde's words, adjoint=True and backend='torchdiffeq', of dz = z dX along the cubic path X = t^2 / 2 from z0 = 1, by 'rk4' in eight steps: the gradient of z(1) in z0 and in the piece's a, b, 2c and 3d. The tamper moves the loss's weights.",
    "expect": {"values": [1.6487213, 0.0, 1.6487213, 0.82436064, 0.54957376], "atol": 5e-5},
    "expect_source": "z(1) = z0 exp(X(1) - X(0)) = e^(1/2), and X(1) - X(0) = b + (2c) / 2 + (3d) / 3. A step of 1/8 leaves about 1e-6.",
    "estimator": "Session", "construct": {"record": true}, "fit": false, "make": [{"estimator": "Session", "construct": {"record": false}}],
@@ -72,7 +72,7 @@
              {"on": "$p", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w1311-recorded-f.prog"}]},
              {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1], "data": [1.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$z0"},
              {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 4], "data": [0.0, 0.0, 1.0, 0.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$path"},
-             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "cde.cdeint"}, {"key": "arguments", "kind": "str", "text": "{\"X\": {\"@input\": 1}, \"func\": {\"@make\": \"UserObjective\", \"program\": \"{verify_dir}/w1311-recorded-f.prog\"}, \"z0\": {\"@input\": 0}, \"t\": {\"@array\": [0.0, 1.0]}, \"adjoint\": \"continuous\", \"method\": \"rk4\", \"step_size\": 0.125}"}, {"key": "inputs", "ref": "$z0"}, {"key": "inputs", "ref": "$path"}], "also": {"$zs": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "cde.cdeint"}, {"key": "arguments", "kind": "str", "text": "{\"X\": {\"@input\": 1}, \"func\": {\"@make\": \"UserObjective\", \"program\": \"{verify_dir}/w1311-recorded-f.prog\"}, \"z0\": {\"@input\": 0}, \"t\": {\"@array\": [0.0, 1.0]}, \"adjoint\": true, \"backend\": \"torchdiffeq\", \"method\": \"rk4\", \"step_size\": 0.125}"}, {"key": "inputs", "ref": "$z0"}, {"key": "inputs", "ref": "$path"}], "also": {"$zs": "field:outputs#0"}},
              {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [0.0, 1.0]}], "as": "$w"},
              {"method": "mul", "values": [{"key": "input", "ref": "$zs"}, {"key": "other", "ref": "$w"}], "as": "$end"},
              {"method": "sum", "values": [{"key": "input", "ref": "$end"}], "as": "$loss"},

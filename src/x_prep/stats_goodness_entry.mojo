@@ -301,8 +301,13 @@ def _cvm2(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         if not lent.lends():
             second.inout(pv, 2 * d)
         var held = enc_input(second, 6 * d, 2)
+        var room = second.scratch_size  # (a pair's tables end with its p-values: every pair counts in the same scratch words)
+        var most = room
         for u in range(len(pair) // 2):  # driver-loop: over the different pairs of sizes (one table each)
+            second.scratch_size = room
             _path_stages(second, pair[2 * u], pair[2 * u + 1], d, held, pv)
+            most = max(most, second.scratch_size)
+        second.scratch_size = most
         lent.put(fields, 1, shape, pv)
         var again = lent.run(second, there, fields)
         lent.land(again)
@@ -745,7 +750,7 @@ def _goodness(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result
     var stats = prog.alloc(2 * lines)
     var medians = 0
     if which == SGS_FILLIBEN:
-        medians = prog.work(2 * n)
+        medians = prog.work(2 * n + 2 * (n + 1))  # (and what line 0 makes of them for every line: `_fit_line`)
         prep_program_stage(prog.program, SG_MEDIAN, n, n, medians)
     var op = SG_FIT + SGS_N * dist + which
     prep_program_stage(prog.program, op, 1, seg, n, known, parw, fitted, stats, 0, medians)

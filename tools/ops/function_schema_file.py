@@ -393,6 +393,8 @@ def expand(doc, problems=None):
     return out
 
 
+#: where the case files stand (a "located" file names others of them)
+CASES_DIR = TEMPLATE_DIR.parents[2] / "capi" / "tests"
 #: `expand_cases`: the methods whose own argument is an array, and its name
 CASE_POINTS = {"cdf": "x", "sf": "x", "pdf": "x", "logpdf": "x", "logcdf": "x", "logsf": "x", "ppf": "q", "isf": "q",
                "pmf": "k", "logpmf": "k"}
@@ -576,8 +578,11 @@ def expand_cases(doc, problems=None):
     where data and an answer are a number or nested lists (their shape is the lists'), an array given as
     {"list": [data, ..]} is an ARRAY LIST (one array an item under the one key), and a value is a text, a bool, an int, a
     float, null or a list of numbers.
-    A file with neither is returned as it is."""
-    if not isinstance(doc, dict) or not {"distributions", "calls"} & set(doc):
+
+    A case file's "located" (lane w1345) adds, after every other case, the methods of the laws at arrays of loc and scale: their
+    answers are derived from the stated ones of the files it names (tools/ops/located_cases.py).
+    A file with none of these is returned as it is."""
+    if not isinstance(doc, dict) or not {"distributions", "calls", "located"} & set(doc):
         return doc
     found = [] if problems is None else problems
     cases = []
@@ -649,8 +654,15 @@ def expand_cases(doc, problems=None):
                     expect = [_case_expect("result", row[1], row[2])]
                 cases.append({"function": function, "fixture": why, "values": values, "arrays": arrays,
                               "expect": expect, "refusal": refusal})
+    located = []
+    if "located" in doc:
+        import located_cases  # (it reads the rows through this file's own forms)
+        try:
+            located = located_cases.located_cases(doc, CASES_DIR, found)
+        except (KeyError, TypeError, ValueError, IndexError) as problem:
+            found.append("located: %s: %s" % (type(problem).__name__, problem))
     if problems is None and found:
         raise ValueError("; ".join(found))
-    out = {k: v for k, v in doc.items() if k not in ("distributions", "calls", "grid")}
-    out["cases"] = cases + list(doc.get("cases") or [])
+    out = {k: v for k, v in doc.items() if k not in ("distributions", "calls", "grid", "located")}
+    out["cases"] = cases + list(doc.get("cases") or []) + located
     return out

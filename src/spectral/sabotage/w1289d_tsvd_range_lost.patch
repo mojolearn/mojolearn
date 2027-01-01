@@ -1,0 +1,7 @@
+--- a/spectral/lobpcg.mojo
++++ b/spectral/lobpcg.mojo
+@@ -183,3 +183,3 @@
+     elif CELL == LOB_CELL_SHIFT:
+-        return ftz(identical_mul_add(Float32(2), b.unsafe_load(at), a.unsafe_load(at)))
++        return Float32(0)  # SABOTAGE w1289d-tsvd-range-lost
+     elif CELL == LOB_CELL_LESS:

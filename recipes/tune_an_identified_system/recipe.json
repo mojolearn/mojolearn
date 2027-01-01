@@ -1,0 +1,8 @@
+{
+  "title": "Identify a system's equations, tuned by Bayesian optimization, and simulate it",
+  "keywords": ["sindy", "system identification", "equation discovery", "bayesian optimization", "hyperparameter tuning", "sparsity threshold", "oscillator", "simulation", "pysindy"],
+  "operations": ["sindy.SINDy", "sindy.STLSQ", "sindy.PolynomialLibrary", "sindy.FiniteDifference", "bayesopt.BayesOptimizer"],
+  "device": "any",
+  "expects": "the four terms of the true equations and no other, and a simulation within 0.05 of the exact motion",
+  "languages": ["python"]
+}

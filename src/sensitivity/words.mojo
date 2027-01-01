@@ -59,7 +59,7 @@ comptime SC_ROOT = 26  # the divisor
 comptime SC_SLOPE = 27  # the points, the variables, 1 where a holds the slopes
 comptime SC_DGSM = 28  # the points, the variables, the lines
 comptime SC_DGSM_STD = 29  # the points, the variables
-comptime SC_CONTRAST = 30  # the rows, the variables, the blocks
+comptime SC_CONTRAST = 30  # the rows, the variables, the blocks, the columns
 comptime SC_TWIDDLE = 31  # a curve's points
 comptime SC_WAVE = 32  # the points, the curves, omega, the low frequencies, the harmonics, the blocks, the draws, the key
 comptime SC_WAVE_INDEX = 33  # KIND 0 S1, 1 ST, 2 rbd_fast's S1; the points, the low frequencies, the harmonics
@@ -85,7 +85,7 @@ comptime SC_WITHIN = 52  # the points, the variables, the classes
 comptime SC_COUNT = 53  # the points, the classes, the blocks
 comptime SC_GAP = 54  # the same
 comptime SC_LARGEST = 55  # the blocks
-comptime SC_SUMMARY = 56  # KIND 0 minimum, 1 mean, 2 median, 3 maximum, 4 CV; the classes
+comptime SC_SUMMARY = 56  # KIND 0 minimum, 1 mean, 2 median, 3 maximum, 4 CV, 5 the deviation; the classes
 comptime SC_SCALED = 57  # the trajectories, where Y's deviation stands in b
 
 # ---- the steps of the gradient of analyze.delta (sensitivity/cells_pull.mojo). THE POINTS' WORDS are SC_KEYS': the points, the

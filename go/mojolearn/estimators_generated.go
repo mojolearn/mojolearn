@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 1928496250164699
+const schemaHash int64 = 629559125075162616
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -64,6 +64,24 @@ func categoryName(category int64) string {
 		return "EfficiencyWarning"
 	case 14:
 		return "FutureWarning"
+	case 15:
+		return "MatrixRankWarning"
+	case 16:
+		return "IntegrationWarning"
+	case 17:
+		return "ODEintWarning"
+	case 18:
+		return "BadCoefficients"
+	case 19:
+		return "MatWriteWarning"
+	case 20:
+		return "WavFileWarning"
+	case 21:
+		return "LinAlgWarning"
+	case 22:
+		return "ClusterWarning"
+	case 23:
+		return "ConvergenceWarning"
 	}
 	return "Warning"
 }
@@ -74,12 +92,16 @@ func errorWord(kind string) string {
 	switch kind {
 	case "ArithmeticError":
 		return "INVALID_ARGUMENT"
+	case "ArpackNoConvergence":
+		return "NOT_CONVERGED"
 	case "AttributeError":
 		return "UNSUPPORTED_OPERATION"
 	case "BrokenPipeError":
 		return "IO_ERROR"
 	case "BufferError":
 		return "INVALID_ARGUMENT"
+	case "ClusterError":
+		return "NOT_CONVERGED"
 	case "ConnectionAbortedError":
 		return "IO_ERROR"
 	case "ConnectionError":
@@ -102,6 +124,8 @@ func errorWord(kind string) string {
 		return "NOT_CONVERGED"
 	case "FloatingPointError":
 		return "INVALID_ARGUMENT"
+	case "FortranFormattingError":
+		return "INVALID_ARGUMENT"
 	case "GradcheckError":
 		return "VERIFICATION_FAILED"
 	case "IOError":
@@ -122,10 +146,18 @@ func errorWord(kind string) string {
 		return "INVALID_ARGUMENT"
 	case "LookupError":
 		return "INVALID_ARGUMENT"
+	case "MatReadError":
+		return "INVALID_ARGUMENT"
+	case "MatWriteError":
+		return "INVALID_ARGUMENT"
 	case "MemoryError":
 		return "OUT_OF_MEMORY"
 	case "ModuleNotFoundError":
 		return "UNSUPPORTED_OPERATION"
+	case "NegativeCycleError":
+		return "INVALID_ARGUMENT"
+	case "NoConvergence":
+		return "NOT_CONVERGED"
 	case "NotADirectoryError":
 		return "IO_ERROR"
 	case "NotFittedError":
@@ -138,8 +170,12 @@ func errorWord(kind string) string {
 		return "WRONG_STATE"
 	case "OverflowError":
 		return "INVALID_ARGUMENT"
+	case "ParseArffError":
+		return "INVALID_ARGUMENT"
 	case "PermissionError":
 		return "IO_ERROR"
+	case "QhullError":
+		return "INVALID_ARGUMENT"
 	case "RecursionError":
 		return "INVALID_ARGUMENT"
 	case "RocmRuntimeConflict":
@@ -4097,8 +4133,8 @@ var gaussianCopulaRvsMethod = &methodInfo{name: "rvs", op: opTransform, fitOutpu
 // Rvs: Draw nobs points from the copula: rvs(nobs=1, args=(), random_state=None). Each point has
 // uniform margins on (0, 1) and the copula's dependence; args replaces the copula's own parameters
 // for this call. Returns a float32 array of shape (nobs, k_dim). The same random_state gives the
-// same points on every device. Raises ValueError for a parameter out of its range or an args of the
-// wrong length.
+// same points on every device. The points are answered on the host. Raises ValueError for a
+// parameter out of its range or an args of the wrong length.
 //
 // Keyword options (Keyword(name, value)):
 //   - nobs: The number of samples (default 1).
@@ -4211,8 +4247,8 @@ var studentTCopulaRvsMethod = &methodInfo{name: "rvs", op: opTransform, fitOutpu
 // Rvs: Draw nobs points from the copula: rvs(nobs=1, args=(), random_state=None). Each point has
 // uniform margins on (0, 1) and the copula's dependence; args replaces the copula's own parameters
 // for this call. Returns a float32 array of shape (nobs, k_dim). The same random_state gives the
-// same points on every device. Raises ValueError for a parameter out of its range or an args of the
-// wrong length.
+// same points on every device. The points are answered on the host. Raises ValueError for a
+// parameter out of its range or an args of the wrong length.
 //
 // Keyword options (Keyword(name, value)):
 //   - nobs: The number of samples (default 1).
@@ -4326,8 +4362,8 @@ var claytonCopulaRvsMethod = &methodInfo{name: "rvs", op: opTransform, fitOutput
 // Rvs: Draw nobs points from the copula: rvs(nobs=1, args=(), random_state=None). Each point has
 // uniform margins on (0, 1) and the copula's dependence; args replaces the copula's own parameters
 // for this call. Returns a float32 array of shape (nobs, k_dim). The same random_state gives the
-// same points on every device. Raises ValueError for a parameter out of its range or an args of the
-// wrong length.
+// same points on every device. The points are answered on the host. Raises ValueError for a
+// parameter out of its range or an args of the wrong length.
 //
 // Keyword options (Keyword(name, value)):
 //   - nobs: The number of samples (default 1).
@@ -4456,8 +4492,8 @@ var gumbelCopulaRvsMethod = &methodInfo{name: "rvs", op: opTransform, fitOutput:
 // Rvs: Draw nobs points from the copula: rvs(nobs=1, args=(), random_state=None). Each point has
 // uniform margins on (0, 1) and the copula's dependence; args replaces the copula's own parameters
 // for this call. Returns a float32 array of shape (nobs, k_dim). The same random_state gives the
-// same points on every device. Raises ValueError for a parameter out of its range or an args of the
-// wrong length.
+// same points on every device. The points are answered on the host. Raises ValueError for a
+// parameter out of its range or an args of the wrong length.
 //
 // Keyword options (Keyword(name, value)):
 //   - nobs: The number of samples (default 1).
@@ -4586,8 +4622,8 @@ var frankCopulaRvsMethod = &methodInfo{name: "rvs", op: opTransform, fitOutput: 
 // Rvs: Draw nobs points from the copula: rvs(nobs=1, args=(), random_state=None). Each point has
 // uniform margins on (0, 1) and the copula's dependence; args replaces the copula's own parameters
 // for this call. Returns a float32 array of shape (nobs, k_dim). The same random_state gives the
-// same points on every device. Raises ValueError for a parameter out of its range or an args of the
-// wrong length.
+// same points on every device. The points are answered on the host. Raises ValueError for a
+// parameter out of its range or an args of the wrong length.
 //
 // Keyword options (Keyword(name, value)):
 //   - nobs: The number of samples (default 1).
@@ -5476,7 +5512,7 @@ type CSPParams struct {
 	TransformInto   Opt[string] `ml:"transform_into"`    // 'average_power': each epoch's mean band power per filter (epochs x n_components); 'csp_space': the filtered signals (epochs x n_components x times, returned flattened to epochs x (n_components times) through C). One of 'average_power', 'csp_space'. Default: 'average_power'.
 	NormTrace       Opt[bool]   `ml:"norm_trace"`        // Divide each class covariance by its trace. Default: False.
 	CovMethodParams Opt[Value]  `ml:"cov_method_params"` // MNE's estimator arguments; only None is served. Default: None.
-	RestrType       Opt[string] `ml:"restr_type"`        // Must be 'restricting', MNE's default: the covariances are restricted to the data's rank. Default: 'restricting'.
+	RestrType       Opt[string] `ml:"restr_type"`        // How the covariances are projected on the subspace of the data's rank before they are decomposed: 'restricting' (the default, as MNE's), 'whitening', which also rescales that subspace, or None, which applies no restriction and decomposes them in the whole channel space. The filters, their order and the patterns are the same for the two words, because the generalized eigenvectors do not depend on the scale of the subspace. With None and data of less than full rank the covariances may be singular, and the fit is then refused. One of 'restricting', 'whitening'. Default: 'restricting'.
 	Info            Opt[Value]  `ml:"info"`              // Must be None: every channel is of one type (`rank` takes the data's rank). Default: None.
 	Rank            Opt[Value]  `ml:"rank"`              // The data rank: None estimates it from the data, 'full' and 'info' take the channel count (no projectors), an int is taken as given (a Mojolearn addition; MNE's dict {channel type: rank} is the same number). With a rank r below the channel count the decomposition runs in the top-r eigenspace of the classes' mean covariance and gives r filters. One of 'full', 'info'. Default: None.
 	ComponentOrder  Opt[string] `ml:"component_order"`   // 'mutual_info': filters ordered by the mutual information with the classes (two classes: by |eigenvalue - 0.5|); 'alternate' (two classes): the largest eigenvalue, the smallest, the second largest, . One of 'mutual_info', 'alternate'. Default: 'mutual_info'.
@@ -6229,8 +6265,8 @@ type DBSCAN struct {
 type DBSCANParams struct {
 	Eps               Opt[float64] `ml:"eps"`                  // Neighborhood radius. Default: 0.5.
 	MinSamples        Opt[int]     `ml:"min_samples"`          // Neighbors (the row included) that make a row a core sample. Default: 5.
-	Metric            Opt[string]  `ml:"metric"`               // The distance, by name: 'euclidean' (the default), 'manhattan', 'cosine', 'minkowski' with the power p (its weights in metric_params), 'seuclidean' and 'mahalanobis' (their variances or matrix in metric_params), or 'precomputed', which takes X as a square distance matrix; two rows whose distance a sparse one does not store are no neighbors. A callable is refused. One of 'euclidean', 'l2', 'manhattan', 'l1', 'cityblock', 'cosine', 'precomputed', 'minkowski', 'seuclidean', 'mahalanobis'. Default: 'euclidean'.
-	MetricParams      Opt[Value]   `ml:"metric_params"`        // Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' takes 'p', the exponent, which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword. Default: None.
+	Metric            Opt[string]  `ml:"metric"`               // The distance, by name: 'euclidean' (the default), 'manhattan', 'cosine', 'minkowski' with the power p (its weights in metric_params), 'seuclidean' and 'mahalanobis' (their variances or matrix in metric_params), or 'precomputed', which takes X as a square distance matrix; two rows whose distance a sparse one does not store are no neighbors. The other names of pairwise_distances ('chebyshev', 'canberra', 'hamming', 'haversine' and the rest) are that function's distances between all rows, held for the fit (the square of the rows in memory; algorithm='kd_tree' or 'ball_tree' does without it where the tree takes the metric), and keep no prediction data. A callable is refused. One of 'euclidean', 'l2', 'manhattan', 'l1', 'cityblock', 'cosine', 'precomputed', 'minkowski', 'seuclidean', 'mahalanobis', 'sqeuclidean', 'chebyshev', 'correlation', 'canberra', 'braycurtis', 'hamming', 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule', 'haversine', 'nan_euclidean'. Default: 'euclidean'.
+	MetricParams      Opt[Value]   `ml:"metric_params"`        // Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' takes 'p', the exponent, which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. The metrics that SciPy weighs ('chebyshev', 'canberra', 'hamming' and others) take 'w'. No other metric takes a keyword. Default: None.
 	Algorithm         Opt[string]  `ml:"algorithm"`            // The eps-neighborhood search. Every served value finds the same neighbors (the search is exact), so the clusters do not depend on it: 'auto' (the default, as scikit-learn's) runs the random ball cover ('rbc') for 'euclidean', 'precomputed' and 'minkowski' with p=2, and the all-pairs scan ('brute') for the other metrics; 'rbc' and 'brute' choose one. The ball cover serves the euclidean distance only. 'kd_tree' and 'ball_tree' build that tree over the rows (with `leaf_size`) and take every row's neighborhood from one radius query of it; they serve 'euclidean', 'manhattan' and 'minkowski', and need the neighborhoods of all rows to hold at most 2147483647 pairs. One of 'brute', 'rbc', 'auto', 'kd_tree', 'ball_tree'. Default: 'auto'.
 	LeafSize          Opt[int]     `ml:"leaf_size"`            // The leaf size of the tree of algorithm='kd_tree' or 'ball_tree', >= 1. It changes how the tree is searched, never the clusters. The other algorithms do not read it. Default: 30.
 	P                 Opt[float64] `ml:"p"`                    // The power of the Minkowski metric, read with metric='minkowski' only: a number above 0. 1 is the manhattan distance, 2 or None (the default) the euclidean distance. 'p' in metric_params wins over it. Default: None.
@@ -9224,7 +9260,7 @@ type ExtraTreesClassifierParams struct {
 	RandomState           Opt[Value]   `ml:"random_state"`             // Seed; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	Verbose               Opt[int]     `ml:"verbose"`                  // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: 0.
 	WarmStart             Opt[bool]    `ml:"warm_start"`               // When True, reuse the solution of the previous call to fit and add more estimators to the ensemble: a fit grows n_estimators - len(estimators_) new trees and keeps the fitted ones; otherwise, or before the first fit, fit a whole new forest. Each tree's draws come from random_state and the tree's index, so a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state, and oob_score=True scores every tree. A smaller n_estimators raises ValueError and an unchanged one warns and fits no tree, as in scikit-learn; a refit on data with another number of features, classes or outputs raises ValueError. Default: False.
-	ClassWeight           Opt[Value]   `ml:"class_weight"`             // Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). One of 'balanced'. Default: None.
+	ClassWeight           Opt[Value]   `ml:"class_weight"`             // Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). 'balanced_subsample' counts the 'balanced' weights over the rows each tree drew; without a bootstrap (the default) it is 'balanced'. One of 'balanced', 'balanced_subsample'. Default: None.
 	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error' and 'poisson'. Default: 0.0.
 	MaxSamples            Opt[Value]   `ml:"max_samples"`              // Rows drawn per tree when bootstrap=True: None means all rows, an int is a count, a float f means max(int(f * n_samples), 1). Default: None.
 	MonotonicCst          Opt[Value]   `ml:"monotonic_cst"`            // The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the prediction (a classifier's predicted probability of the positive class) may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for multiclass classification (more than two classes) or for a fit on several outputs. The children's values are compared in float32. Default: None.
@@ -10676,11 +10712,11 @@ type ARIMA struct {
 type ARIMAParams struct {
 	Order                 Opt[[]float64] `ml:"order"`                  // Non-seasonal AR order, differencing and MA order. Default: (0, 0, 0).
 	SeasonalOrder         Opt[[]float64] `ml:"seasonal_order"`         // Seasonal AR order, differencing, MA order and period. Default: (0, 0, 0, 0).
-	Trend                 Opt[Value]     `ml:"trend"`                  // The deterministic trend, as statsmodels' ARIMA takes it: 'n' none, 'c' a constant, 't' a linear trend in time, 'ct' both, 'ctt' both and the square of time, or a list whose entry j, when above 0, includes the power j of time ([1, 1, 0, 1] is a constant, t and t cubed). None is 'c' without differencing and 'n' with it. Time is 1 at the first observation and goes on past the last one in a forecast. The powers of time are regressors of the model, whose errors follow the ARIMA process: their coefficients come first in beta_, and in a model with d = 1 the term t is a drift. A power below d + D is refused, the constant with it, since differencing removes it: where d + D is 1, 't' fits what a constant of the differenced series would. Default: None.
-	EnforceStationarity   Opt[bool]      `ml:"enforce_stationarity"`   // Must be True: the fit searches the stationary autoregressive parameters only. Default: True.
-	EnforceInvertibility  Opt[bool]      `ml:"enforce_invertibility"`  // Must be True: the fit searches the invertible moving average parameters only. Default: True.
-	ConcentrateScale      Opt[bool]      `ml:"concentrate_scale"`      // Must be False: sigma2 is a parameter of the likelihood. Default: False.
-	TrendOffset           Opt[int]       `ml:"trend_offset"`           // Must be 1: time is 1 at the first observation. Default: 1.
+	Trend                 Opt[Value]     `ml:"trend"`                  // The deterministic trend, as statsmodels' ARIMA takes it: 'n' none, 'c' a constant, 't' a linear trend in time, 'ct' both, 'ctt' both and the square of time, or a list whose entry j, when above 0, includes the power j of time ([1, 1, 0, 1] is a constant, t and t cubed). None is 'c' without differencing and 'n' with it. Time is trend_offset (1) at the first observation and goes on past the last one in a forecast. The powers of time are regressors of the model, whose errors follow the ARIMA process: their coefficients come first in beta_, and in a model with d = 1 the term t is a drift. A power below d + D is refused, the constant with it, since differencing removes it: where d + D is 1, 't' fits what a constant of the differenced series would. Default: None.
+	EnforceStationarity   Opt[bool]      `ml:"enforce_stationarity"`   // True: the fit searches the stationary autoregressive terms alone. False: any, as they are, explosive ones too. The model then has no distribution to start from, so its state starts unknown and the likelihood leaves out as many more values as the state has terms, max(p + s P, q + s Q + 1), as statsmodels does: compare llf_, aic_ and bic_ only between fits of one kind. The first predictions' errors have no bound then. Default: True.
+	EnforceInvertibility  Opt[bool]      `ml:"enforce_invertibility"`  // True: the fit searches the invertible moving-average terms alone. False: any, as they are; the search then stays on the side of the unit circle it starts on where both fit alike. Default: True.
+	ConcentrateScale      Opt[bool]      `ml:"concentrate_scale"`      // True: sigma2 is no parameter of the search but its best value at the others, found by the filter itself, so the search has one direction fewer. The model is the same one, and params_ and sigma2_ hold the variance found. method='css' does so either way. Default: False.
+	TrendOffset           Opt[int]       `ml:"trend_offset"`           // The time of the first observation, from which the powers of time in trend count; the default is 1. It moves the fitted constant and coefficients, not the predictions of a model that holds every lower power. Default: 1.
 	Dates                 Opt[Value]     `ml:"dates"`                  // Must be None: the observations are named by their position. Default: None.
 	Freq                  Opt[Value]     `ml:"freq"`                   // Must be None: the observations are named by their position. Default: None.
 	Missing               Opt[string]    `ml:"missing"`                // Must be 'none': a NaN in y is a missing observation in its place. Default: 'none'.
@@ -10696,7 +10732,7 @@ type ARIMAParams struct {
 	SeriesPerShard        Opt[int]       `ml:"series_per_shard"`       // With devices given: the series each device task fits and predicts (whole series ranges); None: 1. Default: None.
 }
 type ARIMAFitArgs struct {
-	StartParams Opt[*Matrix[float64]] `ml:"start_params"` // Where the search starts: the parameters of params_, in its order (mu, beta, ar, ma, sar, sma, sigma2) and its units, one row for each series or one row for all of them. None estimates them by least squares. The AR terms must be stationary, the MA terms invertible and sigma2 positive. Default: None.
+	StartParams Opt[*Matrix[float64]] `ml:"start_params"` // Where the search starts: the parameters of params_, in its order (mu, beta, ar, ma, sar, sma, sigma2) and its units, one row for each series or one row for all of them. None estimates them by least squares. The AR terms must be stationary and the MA terms invertible, unless enforce_stationarity or enforce_invertibility is False, and sigma2 positive. Default: None.
 	Truncate    Opt[int]              `ml:"truncate"`     // With method 'css' or 'css-ml': the value of the differenced series the conditional sum of squares starts at, when it is after the first p + s P. Fewer terms fit faster and often worse. method='ml' takes 0 alone. Default: 0.
 }
 type ARIMAForecastArgs struct {
@@ -10747,8 +10783,9 @@ var aRIMAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1
 // Keyword options (Keyword(name, value)):
 //   - start_params: Where the search starts: the parameters of params_, in its order (mu, beta, ar,
 //     ma, sar, sma, sigma2) and its units, one row for each series or one row for all of them. None
-//     estimates them by least squares. The AR terms must be stationary, the MA terms invertible and
-//     sigma2 positive (default None).
+//     estimates them by least squares. The AR terms must be stationary and the MA terms invertible,
+//     unless enforce_stationarity or enforce_invertibility is False, and sigma2 positive (default
+//     None).
 //   - truncate: With method 'css' or 'css-ml': the value of the differenced series the conditional
 //     sum of squares starts at, when it is after the first p + s P. Fewer terms fit faster and
 //     often worse. method='ml' takes 0 alone (default 0).
@@ -10814,12 +10851,12 @@ var aRIMAPredictIntervalMethod = &methodInfo{name: "predict_interval", op: opPre
 // prediction error's standard deviation. Inside the series the predictions are one step ahead and
 // the deviation is that of the fitted noise; j steps past its end the variance is the noise
 // variance times the sum of the squares of the first j moving-average weights of the whole model,
-// its differences included. For a series with missing values, and with simple_differencing=False,
-// the variance is the filter's own at each step: wider after a gap, infinite while the level is
-// still unknown. The fitted coefficients, the trend's and exog's too, count as known, as in
-// statsmodels' conf_int. Returns (mean, lower, upper), each float32 of shape (n_series, end -
-// start). Raises ValueError for a level outside (0, 1) and as predict does, NotFittedError before
-// fit.
+// its differences included. For a series with missing values, with simple_differencing=False and,
+// without differences, with enforce_stationarity=False, the variance is the filter's own at each
+// step: wider after a gap, infinite while the model's state is still unknown. The fitted
+// coefficients, the trend's and exog's too, count as known, as in statsmodels' conf_int. Returns
+// (mean, lower, upper), each float32 of shape (n_series, end - start). Raises ValueError for a
+// level outside (0, 1) and as predict does, NotFittedError before fit.
 //
 // Keyword options (Keyword(name, value)):
 //   - start: First index to predict (default 0).
@@ -13600,7 +13637,7 @@ type RandomForestClassifierParams struct {
 	RandomState           Opt[Value]   `ml:"random_state"`             // Seed; None means 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	Verbose               Opt[int]     `ml:"verbose"`                  // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: 0.
 	WarmStart             Opt[bool]    `ml:"warm_start"`               // When True, reuse the solution of the previous call to fit and add more estimators to the ensemble: a fit grows n_estimators - len(estimators_) new trees and keeps the fitted ones; otherwise, or before the first fit, fit a whole new forest. Each tree's draws come from random_state and the tree's index, so a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state. A smaller n_estimators raises ValueError and an unchanged one warns and fits no tree, as in scikit-learn; a refit on data with another number of features, classes or outputs raises ValueError. oob_score=True scores every tree; set for a refit that adds none, it is computed over the fitted trees. Default: False.
-	ClassWeight           Opt[Value]   `ml:"class_weight"`             // Per-class weights; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). One of 'balanced'. Default: None.
+	ClassWeight           Opt[Value]   `ml:"class_weight"`             // Per-class weights; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). A dict and 'balanced', whose weights are counted over all rows, choose the rows a bootstrap draws. 'balanced_subsample' counts the 'balanced' weights over the rows each tree drew and weighs those rows in the tree's splits and leaves; without a bootstrap it is 'balanced'. One of 'balanced', 'balanced_subsample'. Default: None.
 	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. The out-of-bag score is of the pruned trees. Default: 0.0.
 	MaxSamples            Opt[Value]   `ml:"max_samples"`              // Rows drawn per tree when bootstrap=True: None means as many as the fit has, an int is a count (at most the fit's rows), a float in (0, 1] is a fraction of the fit's rows. Given with bootstrap=False it raises ValueError. Default: None.
 	MonotonicCst          Opt[Value]   `ml:"monotonic_cst"`            // The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the predicted probability of the positive class may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for multiclass classification (more than two classes) or for a fit on several outputs. The children's values are compared in float32. Default: None.
@@ -14090,7 +14127,7 @@ type GradientBoostingParams struct {
 	EvalMetric                 Opt[string]   `ml:"eval_metric"`                   // The metric of the held-out queries of a ranking loss, written as CatBoost writes it: 'PFound', or 'PFound:top=<positions>;decay=<probability>' (top -1, every position, and decay 0.85 when left out). test_loss_curve_, the overfitting detector and use_best_model then read 1 - PFound, the mean over the queries. The eval_set's relevances must be from 0 to 1, and its fourth item may name each row's subgroup: a document whose subgroup stands higher in its query is passed over. None uses the loss's own metric. Default: None.
 	UseBestModel               Opt[bool]     `ml:"use_best_model"`                // Truncate the fitted ensemble to the best held-out iteration. Default: None.
 	BestModelMinTrees          Opt[int]      `ml:"best_model_min_trees"`          // The truncation never keeps fewer than this many trees. Default: 1.
-	ScoreFunction              Opt[string]   `ml:"score_function"`                // The split score. One of 'Cosine', 'L2', 'NewtonCosine', 'NewtonL2'. Default: None.
+	ScoreFunction              Opt[string]   `ml:"score_function"`                // The split score: 'Cosine' (the default), 'L2', 'NewtonCosine' or 'NewtonL2'; with use_pointwise_searcher=True and a loss of one output, 'SolarL2', 'LOOL2' and 'SatL2' too. With g a leaf's gradient sum and w its weight, SolarL2 adds g^2 (1 + 2 log(w + 1)) / w, LOOL2 g^2 / w times (w / (w - 1))^2 (0 at w of 1 or less) and SatL2 g^2 / w times w (w - 2) / (w^2 - 3 w + 1) (0 at w of 2 or less). One of 'Cosine', 'L2', 'NewtonCosine', 'NewtonL2', 'SolarL2', 'LOOL2', 'SatL2'. Default: None.
 	NanMode                    Opt[string]   `ml:"nan_mode"`                      // Where a NaN sorts against the borders. One of 'Min', 'Max', 'Forbidden'. Default: 'Min'.
 	RandomStrength             Opt[float64]  `ml:"random_strength"`               // How much noise is added to the split scores, drawn from random_seed. None is 1 under grow_policy 'SymmetricTree' with the scores Cosine and NewtonCosine, as CatBoost's default, and 0 under 'Depthwise' and 'Lossguide', where CatBoost's default is 1: on those two policies the noise does not change which split has the best gain except by rounding, and a 'Lossguide' fit with noise grows one leaf at a time. Pass random_strength=1 for CatBoost's default there. L2 and NewtonL2 add none, and refuse a value above 0. Default: None.
 	UsePointwiseSearcher       Opt[bool]     `ml:"use_pointwise_searcher"`        // Grow with CatBoost's doc-parallel oblivious searcher. Default: False.
@@ -14099,7 +14136,7 @@ type GradientBoostingParams struct {
 	ClassWeights               Opt[Value]    `ml:"class_weights"`                 // One weight per class, multiplied into each row's weight. Default: None.
 	PermutationCount           Opt[int]      `ml:"permutation_count"`             // CatBoost's permutation_count. Default: None.
 	CtrEstimationPermutationId Opt[int]      `ml:"ctr_estimation_permutation_id"` // Which permutation estimates the CTRs. Default: None.
-	GrowPolicy                 Opt[string]   `ml:"grow_policy"`                   // None chooses SymmetricTree, or Depthwise when a split constraint is set. One of 'SymmetricTree', 'Depthwise', 'Lossguide'. Default: None.
+	GrowPolicy                 Opt[string]   `ml:"grow_policy"`                   // How a tree grows: 'SymmetricTree' splits a whole level by one test, 'Depthwise' splits every leaf of a level by its own, 'Lossguide' splits the leaf that gains most until max_leaves, and 'Region' splits one of the two leaves the last split made, the one that gains more, so a tree is a single path of depth splits and depth + 1 leaves. None chooses SymmetricTree, or Depthwise when a split constraint is set. One of 'SymmetricTree', 'Depthwise', 'Lossguide', 'Region'. Default: None.
 	MaxLeaves                  Opt[int]      `ml:"max_leaves"`                    // The most leaves a tree of grow_policy='Lossguide' grows; None is 31, the most is 65536. Also taken as `num_leaves`, `max_leaf`, `max_leaf_nodes`. Default: None.
 	MinDataInLeaf              Opt[int]      `ml:"min_data_in_leaf"`              // A leaf with fewer than this many rows is not split, as CatBoost's parameter reference states it (LightGBM's min_child_samples bounds each child's rows instead). With bootstrap_type 'Bernoulli' or 'Poisson' the rows are those its tree drew, as in CatBoost's GPU training. Also taken as `min_child_samples`. Default: 1.
 	MinSplitGain               Opt[float64]  `ml:"min_split_gain"`                // LightGBM's min_split_gain (its alias is min_gain_to_split): a split is taken only when it improves the selected score by more than this. CatBoost has none. Depthwise and Lossguide only; None sets no bound. Default: None.
@@ -18228,9 +18265,9 @@ type AgglomerativeClustering struct {
 }
 type AgglomerativeClusteringParams struct {
 	NClusters         Opt[int]     `ml:"n_clusters"`         // Number of clusters, between 1 and the number of samples; None with `distance_threshold`. Default: 2.
-	Metric            Opt[string]  `ml:"metric"`             // 'euclidean' (or 'l2', or 'minkowski', whose power is 2), 'manhattan' ('l1', 'cityblock'), 'cosine', 'chebyshev', 'sqeuclidean', 'correlation', 'canberra', 'braycurtis', 'hamming', 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath' or 'yule', the distances of `spatial.distance.pdist`, or 'precomputed'. With a connectivity matrix: 'euclidean', 'manhattan', 'cosine', 'chebyshev' or 'precomputed'. One of 'euclidean', 'l2', 'l1', 'manhattan', 'cityblock', 'cosine', 'precomputed', 'minkowski', 'chebyshev', 'sqeuclidean', 'correlation', 'canberra', 'braycurtis', 'hamming', 'matching', 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule'. Default: 'euclidean'.
+	Metric            Opt[string]  `ml:"metric"`             // 'euclidean' (or 'l2', or 'minkowski', whose power is 2), 'manhattan' ('l1', 'cityblock'), 'cosine', 'chebyshev', 'sqeuclidean', 'correlation', 'canberra', 'braycurtis', 'hamming', 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalmichener' (the same distance as 'rogerstanimoto'), 'sokalsneath', 'yule', 'seuclidean' and 'mahalanobis' (with the variances or the covariance of X), 'haversine' (two columns, in radians) or 'nan_euclidean', the distances of `metrics.pairwise_distances`, or 'precomputed'. With a connectivity matrix: 'euclidean', 'manhattan', 'cosine', 'chebyshev' or 'precomputed'. One of 'euclidean', 'l2', 'l1', 'manhattan', 'cityblock', 'cosine', 'precomputed', 'minkowski', 'chebyshev', 'sqeuclidean', 'correlation', 'canberra', 'braycurtis', 'hamming', 'matching', 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule', 'sokalmichener', 'seuclidean', 'mahalanobis', 'haversine', 'nan_euclidean'. Default: 'euclidean'.
 	Memory            Opt[string]  `ml:"memory"`             // None or the path of a cache directory, accepted for scikit-learn compatibility; it does not change the result. scikit-learn caches the tree there to save recomputing it; here every fit builds the tree and nothing is written to the cache location. A `joblib.Memory` object is not taken: pass its location or None. Default: None.
-	Connectivity      Opt[Value]   `ml:"connectivity"`       // 'pairwise' and None both mean no constraint; a connectivity matrix constrains the merges. One of 'pairwise', 'knn'. Default: None.
+	Connectivity      Opt[Value]   `ml:"connectivity"`       // 'pairwise' and None both mean no constraint; a connectivity matrix constrains the merges. 'knn' (cuML's word) constrains them to the graph of each sample's nearest samples by `metric`, floor(log2(n_samples)) + 15 of them, the sample itself counted; the parts of a graph that is not connected are joined by their closest pairs. One of 'pairwise', 'knn'. Default: None.
 	ComputeFullTree   Opt[Value]   `ml:"compute_full_tree"`  // With a connectivity matrix, whether to build the full tree or stop at n_clusters. One of 'auto'. Default: 'auto'.
 	Linkage           Opt[string]  `ml:"linkage"`            // Merge criterion: 'ward' (the euclidean metric only), 'complete', 'average' or 'single'. One of 'ward', 'complete', 'average', 'single'. Default: 'ward'.
 	DistanceThreshold Opt[float64] `ml:"distance_threshold"` // Merge distance at or above which clusters are no longer merged. Default: None.
@@ -19026,14 +19063,14 @@ type RidgeParams struct {
 	Alpha        Opt[float64] `ml:"alpha"`         // Regularization strength, non-negative. Default: 1.0.
 	FitIntercept Opt[bool]    `ml:"fit_intercept"` // Whether to fit an intercept. Default: True.
 	CopyX        Opt[bool]    `ml:"copy_X"`        // Accepted for scikit-learn compatibility; X is never modified (the fit centers a copy when it needs one). Default: True.
-	MaxIter      Opt[int]     `ml:"max_iter"`      // The most solver iterations. With positive=True each is one factorization over the free coefficients, None is 15000, and a fit it cuts warns. For 'lsqr' None is twice the number of features. For 'sparse_cg' None is ten times the number of features, and with more features than samples it is not read, as in scikit-learn. The closed-form solvers run no iterations. Default: None.
-	Tol          Opt[float64] `ml:"tol"`           // With positive=True, the largest projected gradient the solution may leave (or the float32 rounding of that gradient, where larger). For 'lsqr' it is that iteration's atol and btol, for 'sparse_cg' the residual relative to the right side. The closed-form solvers have no tolerance. Default: 0.0001.
-	Solver       Opt[string]  `ml:"solver"`        // 'auto' (the default): the closed-form solve by an eigendecomposition of the Gram matrix, or by its Cholesky factorization with sample weights, a single feature or several targets; with positive=True it takes 'lbfgs'. 'cholesky': the Cholesky factorization of the Gram matrix. 'svd': the singular value decomposition of X, which also serves a rank-deficient X with alpha=0 (singular values under 2**-20 of the largest count as zero). 'lsqr': the LSQR iteration on X. 'sparse_cg': conjugate gradients on the normal equations. 'lbfgs' needs positive=True: by that name this library solves the problem scikit-learn's L-BFGS-B solves, by an active-set method over the Gram matrix (the exact minimizer to float32, where scikit-learn stops at a looser point). 'sag' and 'saga' raise NotImplementedError. `solver_` says which ran. One of 'auto', 'lbfgs', 'svd', 'cholesky', 'lsqr', 'sparse_cg'. Default: 'auto'.
+	MaxIter      Opt[int]     `ml:"max_iter"`      // The most solver iterations. With positive=True each is one factorization over the free coefficients, None is 15000, and a fit it cuts gives a ConvergenceWarning, as does one of 'sag' or 'saga' that runs all of them. For 'lsqr' None is twice the number of features. For 'sparse_cg' None is ten times the number of features, and with more features than samples it is not read, as in scikit-learn. For 'sag' and 'saga' it counts passes over the rows and None is 1000. The closed-form solvers run no iterations. Default: None.
+	Tol          Opt[float64] `ml:"tol"`           // With positive=True, the largest projected gradient the solution may leave (or the float32 rounding of that gradient, where larger). For 'lsqr' it is that iteration's atol and btol, for 'sparse_cg' the residual relative to the right side. 'sag' and 'saga' stop after a pass that moved no coefficient by more than `tol` times the largest one. The closed-form solvers have no tolerance. Default: 0.0001.
+	Solver       Opt[string]  `ml:"solver"`        // 'auto' (the default): the closed-form solve by an eigendecomposition of the Gram matrix, or by its Cholesky factorization with sample weights, a single feature or several targets; with positive=True it takes 'lbfgs'. 'cholesky': the Cholesky factorization of the Gram matrix. 'svd': the singular value decomposition of X, which also serves a rank-deficient X with alpha=0 (singular values under 2**-20 of the largest count as zero). 'lsqr': the LSQR iteration on X. 'sparse_cg': conjugate gradients on the normal equations. 'lbfgs' needs positive=True: by that name this library solves the problem scikit-learn's L-BFGS-B solves, by an active-set method over the Gram matrix (the exact minimizer to float32, where scikit-learn stops at a looser point). 'sag' and 'saga': stochastic average gradient steps and their unbiased form, one row after another in an order drawn from `random_state`; a step waits for the one before it, so they are slow on a GPU. `solver_` says which ran. One of 'auto', 'lbfgs', 'svd', 'cholesky', 'lsqr', 'sparse_cg', 'sag', 'saga'. Default: 'auto'.
 	Positive     Opt[bool]    `ml:"positive"`      // When True, forces the coefficients to be non-negative (every row of `coef_` for a 2-D `y`; the intercepts are free). Only solver='auto' or 'lbfgs' takes it. Default: False.
-	RandomState  Opt[Value]   `ml:"random_state"`  // Read by scikit-learn's 'sag' and 'saga' solvers only; the closed-form solve draws no random numbers, so it has no effect. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	RandomState  Opt[Value]   `ml:"random_state"`  // The seed of the order in which 'sag' and 'saga' visit the rows; None is 0. The other solvers draw no random numbers. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	NumericMode  Opt[string]  `ml:"numeric_mode"`  // The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
 	Device       Opt[string]  `ml:"device"`        // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-	Devices      Opt[Value]   `ml:"devices"`       // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
+	Devices      Opt[Value]   `ml:"devices"`       // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. The iterations and factorizations of solver='svd', 'lsqr', 'sparse_cg', 'sag' and 'saga' run on the first device alone; the predictions are spread. A CPU library does not read it. Default: None.
 }
 
 func (e *Ridge) bind(m *Model) {
@@ -19055,7 +19092,7 @@ func (e *Ridge) Fit(x, y Array, opts ...CallOption) error {
 	return errOf(modelOf(e).fit(ridgeFitMethod, x, y, opts))
 }
 
-// Solver returns the fitted attribute solver_: The solver used: 'eig' (the closed-form eigen solve of solver='auto'), 'cholesky', 'svd', 'lsqr', 'sparse_cg', or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`).
+// Solver returns the fitted attribute solver_: The solver used: 'eig' (the closed-form eigen solve of solver='auto'), 'cholesky', 'svd', 'lsqr', 'sparse_cg', 'sag', 'saga', or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`).
 func (e *Ridge) Solver() (string, error) { return attributeText(modelOf(e), "solver_") }
 
 // InputCopied returns the fitted attribute input_copied_: Whether `fit` had to copy `X` to float32 C order.
@@ -22458,21 +22495,21 @@ type LogisticRegression struct {
 	nFeaturesInScalar[int64]
 }
 type LogisticRegressionParams struct {
-	Penalty           Opt[string]  `ml:"penalty"`             // The regularization term. The default, 'deprecated', takes it from l1_ratio and C as scikit-learn does: l1_ratio=0 an 'l2' penalty, l1_ratio=1 'l1', any other l1_ratio 'elasticnet', and C=inf none. 'l1', 'l2', 'elasticnet' and None name it directly. As in scikit-learn an 'l1' penalty needs solver='saga' or 'liblinear' and an 'elasticnet' one solver='saga'; both are available for two classes only. One of 'l1', 'l2', 'elasticnet', 'deprecated'. Default: 'deprecated'.
+	Penalty           Opt[string]  `ml:"penalty"`             // The regularization term. The default, 'deprecated', takes it from l1_ratio and C as scikit-learn does: l1_ratio=0 an 'l2' penalty, l1_ratio=1 'l1', any other l1_ratio 'elasticnet', and C=inf none. 'l1', 'l2', 'elasticnet' and None name it directly. As in scikit-learn an 'l1' penalty needs solver='saga' or 'liblinear' and an 'elasticnet' one solver='saga'; 'liblinear' takes two classes only. One of 'l1', 'l2', 'elasticnet', 'deprecated'. Default: 'deprecated'.
 	C                 Opt[float64] `ml:"C"`                   // Inverse regularization strength, > 0; otherwise `ValueError`. Default: 1.0.
 	L1Ratio           Opt[float64] `ml:"l1_ratio"`            // The elastic-net mixing, in [0, 1]: 0 a pure l2 penalty, 1 a pure l1 penalty, between them both. With the default penalty it chooses the penalty; with penalty='elasticnet' it is required; with penalty 'l1', 'l2' or None it is not read. Default: 0.0.
-	Dual              Opt[bool]    `ml:"dual"`                // Only False, the primal problem. In scikit-learn solver='liblinear' alone takes True, for the l2 penalty, where the dual problem has the same solution. Default: False.
+	Dual              Opt[bool]    `ml:"dual"`                // True asks for the dual formulation, which as in scikit-learn only solver='liblinear' with the l2 penalty takes. The primal and the dual problem have the same solution, so the fitted model is the same either way. Default: False.
 	Tol               Opt[float64] `ml:"tol"`                 // Convergence tolerance. Default: 0.0001.
 	FitIntercept      Opt[bool]    `ml:"fit_intercept"`       // Whether to fit an intercept. The 'liblinear' solver alone penalizes it (see `intercept_scaling`). Default: True.
 	InterceptScaling  Opt[float64] `ml:"intercept_scaling"`   // Read by the 'liblinear' solver only, with `fit_intercept`: the intercept is this number, s, times the weight of a column added to X whose every value is s, a weight penalized as the others, so a larger s penalizes the intercept less; it must then be above 0. With any other solver it has no effect, as in scikit-learn. Default: 1.
 	ClassWeight       Opt[Value]   `ml:"class_weight"`        // Weights per class: row i of class c has its loss multiplied by class_weight[c]; 'balanced' uses n_samples / (n_classes * count(c)). One of 'balanced'. Default: None.
-	RandomState       Opt[Value]   `ml:"random_state"`        // Read by scikit-learn's 'sag', 'saga' and 'liblinear' solvers; no fit here draws random numbers, so it has no effect. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
-	Solver            Opt[string]  `ml:"solver"`              // Which penalties the fit takes, as in scikit-learn: 'lbfgs' (the default) the l2 penalty or none; 'liblinear' the l1 or the l2 penalty, for two classes; 'saga' every penalty. The solution is the penalized objective's one minimizer, and this library finds it by a method of its own that draws no random numbers: L-BFGS with 5 stored updates (scikit-learn's keeps 10), and OWL-QN, its form for an l1 part, for an l1 or elastic-net penalty, under 'saga' and 'liblinear' too. As in scikit-learn 'liblinear' penalizes the intercept with the coefficients (see `intercept_scaling`), so its solution differs from the others' where an intercept is fitted; the others do not penalize it. 'newton-cg', 'newton-cholesky' and 'sag' raise NotImplementedError. One of 'lbfgs', 'saga', 'liblinear'. Default: 'lbfgs'.
-	MaxIter           Opt[int]     `ml:"max_iter"`            // Maximum number of solver iterations. Default: 100.
+	RandomState       Opt[Value]   `ml:"random_state"`        // The seed of the order in which 'sag' and 'saga' visit the rows; None is 0. The other solvers draw no random numbers. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	Solver            Opt[string]  `ml:"solver"`              // How the model is fitted, and with it which penalties the fit takes, as in scikit-learn. 'lbfgs' (the default), for the l2 penalty or none: L-BFGS with 5 stored updates (scikit-learn's keeps 10). 'newton-cg', for the same penalties: Newton's method, each step found by conjugate gradients on products with the Hessian, so nothing larger than the coefficients is stored. 'newton-cholesky', for the same penalties: Newton's method with the Hessian formed and factored, few and exact steps, at a memory cost of the square of n_features * n_classes (n_features for two classes); a step whose Hessian is singular to float32 is found by conjugate gradients. 'sag', for the same penalties, and 'saga', for every penalty: stochastic average gradient and its unbiased form, a step for one row after another in an order drawn from `random_state`; an iteration is one pass of n_samples steps, and the fit stops when a pass moves no coefficient by more than `tol` times the largest one (the intercept is not part of the test, as in scikit-learn). The steps follow one another, so on a GPU they are slower than the other solvers', and a sparse X is read a row at a time but every step updates all the coefficients. 'liblinear', for the l1 or the l2 penalty and two classes, names scikit-learn's solver of those penalties: the solution is the penalized objective's one minimizer, which this library finds by L-BFGS, or OWL-QN, its form for the l1 penalty. As in scikit-learn 'liblinear' penalizes the intercept with the coefficients (see `intercept_scaling`), so its solution differs from the others' where an intercept is fitted; the others do not penalize it. One of 'lbfgs', 'saga', 'liblinear', 'newton-cg', 'newton-cholesky', 'sag'. Default: 'lbfgs'.
+	MaxIter           Opt[int]     `ml:"max_iter"`            // Maximum number of solver iterations; with 'sag' and 'saga' an iteration is one pass of n_samples steps, and a fit that reaches it warns. Default: 100.
 	Verbose           Opt[int]     `ml:"verbose"`             // Accepted for scikit-learn compatibility; nothing is printed. Default: 0.
 	WarmStart         Opt[bool]    `ml:"warm_start"`          // When True, fit starts from the previous fit's coefficients and intercept (the intercept starts at zero when the previous fit had none); a refit with a different number of features or classes raises `ValueError`. Otherwise, or before the first fit, it starts from zeros. Default: False.
 	NJobs             Opt[int]     `ml:"n_jobs"`              // Accepted for scikit-learn compatibility; the fit's own parallel kernels use the device. Default: None.
-	LinesearchMaxIter Opt[int]     `ml:"linesearch_max_iter"` // A Mojolearn parameter scikit-learn does not have (cuML's): the maximum number of line-search steps per iteration. Default: 50.
+	LinesearchMaxIter Opt[int]     `ml:"linesearch_max_iter"` // A Mojolearn parameter scikit-learn does not have (cuML's): the maximum number of line-search steps per iteration. 'sag' and 'saga' search no line and do not read it. Default: 50.
 	StoreHistory      Opt[bool]    `ml:"store_history"`       // A Mojolearn parameter scikit-learn does not have: when True, fit keeps one row per solver iteration in `history_`. With False (the default) nothing is kept and the fit does no extra work. Default: False.
 	NumericMode       Opt[string]  `ml:"numeric_mode"`        // The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
 	Device            Opt[string]  `ml:"device"`              // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
@@ -22531,7 +22568,7 @@ func (e *LogisticRegression) Retcode() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "retcode_")
 }
 
-// History returns the fitted attribute history_: With `store_history=True`, one row per solver iteration (n_iter_ rows) and four columns: the objective after the iteration, the gradient norm the convergence test compares with tol (the largest absolute value of the gradient, of the pseudo-gradient with an l1 penalty), the accepted line-search step, and the number of objective evaluations the line search made. None when `store_history` is False.
+// History returns the fitted attribute history_: With `store_history=True`, one row per solver iteration (n_iter_ rows) and four columns: the objective after the iteration, the gradient norm the convergence test compares with tol (the largest absolute value of the gradient, of the pseudo-gradient with an l1 penalty), the accepted line-search step, and the number of objective evaluations the line search made. With 'sag' and 'saga' an iteration is a pass over the rows, the step is the one size every step has and the last column is 1: the objective is evaluated once a pass, for the history alone. None when `store_history` is False.
 func (e *LogisticRegression) History() (*Matrix[float64], error) {
 	return attributeAs[float64](modelOf(e), "history_")
 }
@@ -22643,13 +22680,13 @@ type UMAP struct {
 type UMAPParams struct {
 	NNeighbors                           Opt[int]     `ml:"n_neighbors"`                              // Size of the local neighborhood. A fit over no more rows than n_neighbors uses n_samples - 1 and warns, as umap-learn does; the neighbor graph needs each row and at least one other, so a fit of two rows uses 2 where umap-learn uses 1 (and warns only when n_neighbors is above 2). A fit of one row returns a zero embedding with no graph, as umap-learn does, and its transform is refused. Default: 15.
 	NComponents                          Opt[int]     `ml:"n_components"`                             // Embedding dimension. Default: 2.
-	Metric                               Opt[string]  `ml:"metric"`                                   // Distance metric of the neighbor graph. One of 'euclidean', 'l2', 'sqeuclidean', 'cosine', 'manhattan', 'l1', 'cityblock', 'taxicab', 'chebyshev', 'linf', 'linfinity', 'infinity', 'minkowski', 'precomputed'. Default: 'euclidean'.
-	MetricKwds                           Opt[Value]   `ml:"metric_kwds"`                              // Metric arguments; only {'p': value} with metric='minkowski' (p > 0, default 2.0). Default: None.
+	Metric                               Opt[string]  `ml:"metric"`                                   // Distance metric of the neighbor graph: 'euclidean' ('l2'), 'sqeuclidean', 'cosine', 'correlation', 'manhattan' ('l1', 'cityblock', 'taxicab'), 'chebyshev' ('linf', 'linfinity', 'infinity'), 'minkowski', 'canberra', 'braycurtis', 'haversine' (two columns, latitude and longitude in radians), 'hamming', 'seuclidean' ('standardised_euclidean') and 'mahalanobis' (see metric_kwds), the metrics of truth values (a coordinate is true when it is not 0) 'jaccard', 'dice', 'rogerstanimoto' ('sokalmichener'), 'russellrao', 'sokalsneath' and 'yule', or 'precomputed', which takes the neighbors' distances as a sparse X. One of 'euclidean', 'l2', 'sqeuclidean', 'cosine', 'manhattan', 'l1', 'cityblock', 'taxicab', 'chebyshev', 'linf', 'linfinity', 'infinity', 'minkowski', 'canberra', 'correlation', 'haversine', 'braycurtis', 'hamming', 'jaccard', 'dice', 'rogerstanimoto', 'sokalmichener', 'russellrao', 'sokalsneath', 'yule', 'seuclidean', 'standardised_euclidean', 'mahalanobis', 'precomputed'. Default: 'euclidean'.
+	MetricKwds                           Opt[Value]   `ml:"metric_kwds"`                              // Metric arguments: 'p' (above 0, default 2.0) for 'minkowski', 'sigma' (one variance per feature) for 'seuclidean', 'vinv' (the inverse covariance, n_features x n_features) for 'mahalanobis'. The two arrays may be left out with two features only, where they are ones and the identity. Default: None.
 	OutputMetric                         Opt[string]  `ml:"output_metric"`                            // Metric of the embedding space, whose distance and gradient the layout and transform use. Any number of components: 'euclidean' ('l2'), 'manhattan' ('l1', 'taxicab'), 'chebyshev' ('linf', 'linfty', 'linfinity'), 'minkowski', 'seuclidean' ('standardised_euclidean'), 'wminkowski' ('weighted_minkowski'), 'mahalanobis', 'canberra', 'braycurtis', 'cosine', 'correlation', 'softmax_hellinger', 'hyperboloid', 'hellinger' (two rows whose coordinates differ in sign are at distance 0 and do not move each other) and 'symmetric_kl' (defined between rows of one sign; a layout that leaves them is refused as non-finite). A fixed number: 'haversine' (2: polar angle and azimuth in radians on the unit sphere), 'spherical_gaussian_energy' (3), 'diagonal_gaussian_energy' (4) and 'gaussian_energy' (5: a mean, two variances and an angle). The start of the layout lies in [0, 10] in each component (see init). densmap=True takes 'euclidean' only. One of 'euclidean', 'l2', 'manhattan', 'l1', 'taxicab', 'chebyshev', 'linfinity', 'linfty', 'linf', 'minkowski', 'seuclidean', 'standardised_euclidean', 'wminkowski', 'weighted_minkowski', 'mahalanobis', 'canberra', 'cosine', 'correlation', 'hellinger', 'softmax_hellinger', 'haversine', 'braycurtis', 'symmetric_kl', 'spherical_gaussian_energy', 'diagonal_gaussian_energy', 'gaussian_energy', 'hyperboloid'. Default: 'euclidean'.
 	OutputMetricKwds                     Opt[Value]   `ml:"output_metric_kwds"`                       // Keyword arguments of output_metric: 'p' (default 2.0) for 'minkowski' and 'wminkowski', 'w' (one weight per component) for 'wminkowski', 'sigma' (one variance per component) for 'seuclidean', 'vinv' (the inverse covariance, n_components x n_components) for 'mahalanobis', 'z' (default 1e-11, added to every coordinate) for 'symmetric_kl'. The arrays may be left out with n_components=2 only, where they are ones and the identity. Default: None.
 	NEpochs                              Opt[int]     `ml:"n_epochs"`                                 // Optimization epochs of the fit; None runs 500 for at most 10,000 rows and 200 above, and 200 more with densmap=True. transform refines new rows for a third of the given epochs, and for 100 with None. Default: None.
 	LearningRate                         Opt[float64] `ml:"learning_rate"`                            // Initial learning rate of the layout. Default: 1.0.
-	Init                                 Opt[Value]   `ml:"init"`                                     // Start of the layout: 'spectral', 'multi_component', 'random', 'pca' or an array of shape (n_samples, n_components). Each component of every start is rescaled to run from 0 to 10 before the layout, as umap-learn does; a component whose values are all equal starts at 0. A little normal noise, drawn from random_state and so the same on every run, is added before that to every start but 'random' and an array without equal rows; an array with two equal rows takes 0.001 times the mean distance of a row to its nearest other row. One of 'spectral', 'random', 'pca', 'multi_component'. Default: 'spectral'.
+	Init                                 Opt[Value]   `ml:"init"`                                     // Start of the layout: 'spectral', 'multi_component', 'tswspectral', 'recursive', 'random', 'pca' or an array of shape (n_samples, n_components). 'tswspectral' is the start of 'spectral' found by LOBPCG from a truncated singular value decomposition of the graph; below 5 (n_components + 1) + 1 rows it takes a direct eigensolver. 'recursive' coarsens the graph by label propagation until at most 256 parts are left, lays out the coarsest graph from its spectral start with the settings of the fit, and then lays out each finer graph from the places of its parts; a graph too small to coarsen takes the spectral start. Each component of every start is rescaled to run from 0 to 10 before the layout, as umap-learn does; a component whose values are all equal starts at 0. A little normal noise, drawn from random_state and so the same on every run, is added before that to every start but 'random' and an array without equal rows; an array with two equal rows takes 0.001 times the mean distance of a row to its nearest other row. One of 'spectral', 'random', 'pca', 'multi_component', 'tswspectral', 'recursive'. Default: 'spectral'.
 	MinDist                              Opt[float64] `ml:"min_dist"`                                 // Minimum distance between embedded points. Default: 0.1.
 	Spread                               Opt[float64] `ml:"spread"`                                   // Scale of the embedded points. Default: 1.0.
 	LowMemory                            Opt[bool]    `ml:"low_memory"`                               // Accepted for umap-learn compatibility; the answer does not depend on it. Default: True.
@@ -22667,32 +22704,32 @@ type UMAPParams struct {
 	TargetMetric                         Opt[string]  `ml:"target_metric"`                            // How a supervised fit reads y. 'categorical': y holds one label per row, the label -1 marking an unlabeled row; an edge between two different labels is weakened by exp(-2.5 / (1 - target_weight)), and one with an unlabeled end by exp(-1). 'ordinal' and 'count': y holds one number per row, and an edge is weakened by exp(-2.5 d / (1 - target_weight)) with d the distance of its two numbers, on a scale where the least and the greatest value of y are 2 apart: their difference for 'ordinal', and for 'count' (whole numbers from 0 up) the sum of the Poisson log probabilities between them at the mean of y. 'string': y holds one text per row, and an edge is weakened by the same factor with d the edit distance of its two texts (the insertions, deletions and substitutions of one character that turn one into the other) divided by a third of the longest text's length, at most 1. Any other name: y is continuous, one row of numbers per sample, and a neighbor graph over y in that metric is intersected with the graph of X at target_weight: 'euclidean' ('l2'), 'manhattan' ('l1', 'cityblock', 'taxicab'), 'chebyshev' ('linf', 'linfty', 'linfinity', 'infinity'), 'minkowski', 'sqeuclidean' or 'cosine'. One of 'categorical', 'l2', 'euclidean', 'sqeuclidean', 'cosine', 'manhattan', 'l1', 'cityblock', 'taxicab', 'chebyshev', 'linf', 'linfinity', 'linfty', 'infinity', 'minkowski', 'ordinal', 'count', 'string'. Default: 'categorical'.
 	TargetMetricKwds                     Opt[Value]   `ml:"target_metric_kwds"`                       // Keyword arguments of target_metric; only {'p': value} with target_metric='minkowski' (p > 0, default 2.0). Default: None.
 	TargetWeight                         Opt[float64] `ml:"target_weight"`                            // Weight of the target in the graph, in [0, 1]. Default: 0.5.
-	TransformSeed                        Opt[int]     `ml:"transform_seed"`                           // Must be 42: `random_state` is the one seed. Default: 42.
+	TransformSeed                        Opt[int]     `ml:"transform_seed"`                           // Seed of transform's draws, as umap-learn's; `random_state` seeds the fit alone. It may be changed after a fit. Default: 42.
 	TransformMode                        Opt[string]  `ml:"transform_mode"`                           // Must be 'embedding'. Default: 'embedding'.
 	ForceApproximationAlgorithm          Opt[bool]    `ml:"force_approximation_algorithm"`            // Must be False: `neighbors='ivf'` asks for the approximate search. Default: False.
 	Verbose                              Opt[bool]    `ml:"verbose"`                                  // Accepted for umap-learn compatibility; nothing is printed. Default: False.
 	TqdmKwds                             Opt[Value]   `ml:"tqdm_kwds"`                                // Accepted for umap-learn compatibility; no progress bar is shown. Default: None.
-	Unique                               Opt[bool]    `ml:"unique"`                                   // Must be False: equal rows are embedded as they are. Default: False.
+	Unique                               Opt[bool]    `ml:"unique"`                                   // Whether equal rows of X are fitted as one. The layout is then that of the distinct rows alone, in the order of their first appearance, each with the target of its first appearance, and equal rows have the same coordinates in `embedding_`; `graph_` and the graph's other attributes are the distinct rows'. An `init` array and `precomputed_knn` hold one row per distinct row. A graph given to `fit` is fitted as it is. Default: False.
 	Densmap                              Opt[bool]    `ml:"densmap"`                                  // densMAP: with True the layout also preserves local density, by adding to the objective the correlation between the logarithms of each row's local radius in the input space and in the embedding (Narayan, Berger and Cho, 2021). The term is carried by the last dens_frac of the epochs at the weight dens_lambda; with n_epochs=None the layout runs 200 more epochs. The same seed gives the same embedding on every device. A model fitted with densmap=True does not transform new rows. Default: False.
 	DensLambda                           Opt[float64] `ml:"dens_lambda"`                              // densMAP: the weight of the density term, 0 or more; a larger value preserves density at the expense of the UMAP objective. Read only with densmap=True. Default: 2.0.
 	DensFrac                             Opt[float64] `ml:"dens_frac"`                                // densMAP: the fraction of the epochs, counted from the end, whose objective carries the density term, in [0, 1]; the epochs before them optimize the UMAP objective alone. Read only with densmap=True. Default: 0.3.
 	DensVarShift                         Opt[float64] `ml:"dens_var_shift"`                           // densMAP: a small number added to the variance of the embedding's log radii in the density term, 0 or more, which keeps the term finite when the radii barely differ. Default: 0.1.
 	OutputDens                           Opt[bool]    `ml:"output_dens"`                              // With True the fit also computes the local radius of every row in the input space and in the embedding, read as rad_orig_ and rad_emb_ after the fit; it can be used with densmap=False to measure the density an ordinary UMAP embedding kept. In Python fit_transform then returns the tuple (embedding, rad_orig_, rad_emb_). Default: False.
-	DisconnectionDistance                Opt[Value]   `ml:"disconnection_distance"`                   // Must be None: every row keeps its n_neighbors neighbors. Default: None.
-	PrecomputedKnn                       Opt[Value]   `ml:"precomputed_knn"`                          // Must be None: `fit(graph=)` takes a neighbor graph. Default: None.
+	DisconnectionDistance                Opt[float64] `ml:"disconnection_distance"`                   // A neighbor at this distance or farther is no edge of the graph. A row left without an edge has NaN coordinates in `embedding_`, and so has a new row of transform; `_knn_indices` and `_knn_dists` hold -1 and infinity for such a neighbor. None cuts at the metric's greatest distance, 2 for 'cosine' and 'correlation' and 1 for 'jaccard' and 'dice', and nowhere with the other metrics. With metric='precomputed' only a given value cuts. Default: None.
+	PrecomputedKnn                       Opt[Value]   `ml:"precomputed_knn"`                          // The k nearest rows of each row of X, found before the fit, which then searches none: (indices, distances), two matrices of the same shape with one row per sample and at least n_neighbors columns, nearest first, each row itself among its neighbors. More columns than n_neighbors are left unread. A third entry must be None. `metric` still names the distance they were measured by: transform searches the training rows with it. In a language without nested values, one matrix with the indices above the distances. Default: None.
 	CompatibilityLayout                  Opt[Value]   `ml:"compatibility_layout"`                     // Must be None: there is one layout. Default: None.
 	Optimizer                            Opt[Value]   `ml:"optimizer"`                                // Must be None: there is one layout. Default: None.
 	NegativeSelectionRange               Opt[int]     `ml:"negative_selection_range"`                 // Must be 200000 (a setting of umap-learn's own layouts). Default: 200000.
 	NegativeSampleScale                  Opt[Value]   `ml:"negative_sample_scale"`                    // Must be None (a setting of umap-learn's own layouts). Default: None.
 	ExcludeGraphNeighbors                Opt[bool]    `ml:"exclude_graph_neighbors"`                  // Must be False (a setting of umap-learn's own layouts). Default: False.
 	NegativeSampleScaleAdaptationSamples Opt[int]     `ml:"negative_sample_scale_adaptation_samples"` // Must be 128 (a setting of umap-learn's own layouts). Default: 128.
-	RecursiveCoarseningRatio             Opt[int]     `ml:"recursive_coarsening_ratio"`               // Must be 4 (a setting of umap-learn's recursive start). Default: 4.
+	RecursiveCoarseningRatio             Opt[int]     `ml:"recursive_coarsening_ratio"`               // How many times fewer rows each coarser graph of init='recursive' has, about: 2, 3 or 4. No other start reads it. Default: 4.
 	NearestNeighborBackend               Opt[string]  `ml:"nearest_neighbor_backend"`                 // Must be 'auto': `neighbors` chooses the search. Default: 'auto'.
-	CoarseLayoutWeights                  Opt[string]  `ml:"coarse_layout_weights"`                    // Must be 'transition' (a setting of umap-learn's recursive start). Default: 'transition'.
-	CoarsenOnLayoutWeights               Opt[bool]    `ml:"coarsen_on_layout_weights"`                // Must be True (a setting of umap-learn's recursive start). Default: True.
+	CoarseLayoutWeights                  Opt[string]  `ml:"coarse_layout_weights"`                    // The weights a coarser graph of init='recursive' is laid out by. 'fuzzy_union' takes the sum of the weights between two parts; 'transition' the mean of that sum over each of the two parts' whole weight to the others. No other start reads it. One of 'transition', 'fuzzy_union'. Default: 'transition'.
+	CoarsenOnLayoutWeights               Opt[bool]    `ml:"coarsen_on_layout_weights"`                // Whether the next coarser graph of init='recursive' is made from the weights the last one is laid out by; False makes it from the sums of 'fuzzy_union'. No other start reads it. Default: True.
 	InitRescale                          Opt[string]  `ml:"init_rescale"`                             // Cannot be changed: every component of a start is rescaled to run from 0 to 10. Default: 'isotropic'.
 	InitScaleFactor                      Opt[float64] `ml:"init_scale_factor"`                        // Must be 1.0: every component of a start is rescaled to run from 0 to 10. Default: 1.0.
-	RecursiveInitKwds                    Opt[Value]   `ml:"recursive_init_kwds"`                      // Must be None (a setting of umap-learn's recursive start). Default: None.
+	RecursiveInitKwds                    Opt[Value]   `ml:"recursive_init_kwds"`                      // Must be None: `recursive_coarsening_ratio`, `coarse_layout_weights` and `coarsen_on_layout_weights` set the recursive start. Default: None.
 	Neighbors                            Opt[string]  `ml:"neighbors"`                                // 'exact' neighbor search, or 'ivf' (approximate, euclidean only). One of 'ivf', 'exact'. Default: 'exact'.
 	NumericMode                          Opt[string]  `ml:"numeric_mode"`                             // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
 	Device                               Opt[string]  `ml:"device"`                                   // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
@@ -24524,7 +24561,7 @@ type MLPRegressorParams struct {
 	Loss               Opt[string]  `ml:"loss"`                // The loss minimized: 'squared_error' (half the mean squared error) or 'poisson' (half the Poisson deviance, for counts and rates `y` >= 0), whose network ends in an exponential, so predictions are positive and `out_activation_` is 'exp'. Every solver and every `operand_format` takes both. One of 'squared_error', 'poisson'. Default: 'squared_error'.
 	HiddenLayerSizes   Opt[Value]   `ml:"hidden_layer_sizes"`  // Width of each hidden layer; every width must be > 0. Default: (100,).
 	Activation         Opt[string]  `ml:"activation"`          // Hidden-layer activation. One of 'identity', 'logistic', 'tanh', 'relu'. Default: 'relu'.
-	Solver             Opt[string]  `ml:"solver"`              // Optimizer: 'adam' and 'sgd' take a step a minibatch; 'lbfgs' minimizes the loss of all rows at once by limited-memory BFGS (ten correction pairs, a backtracking line search), often the better choice for a small dataset. It stops when the largest absolute gradient is at most `tol`, after `max_iter` iterations, when more than `max_fun` evaluations of the loss were made, or when a step no longer lowers the loss. With 'lbfgs', `n_iter_` counts its iterations and `loss_curve_` holds the loss after each; `batch_size`, `shuffle`, `early_stopping` and the learning-rate, momentum and Adam parameters have no effect, as in scikit-learn, and `partial_fit` raises AttributeError. The rows are evaluated in blocks, so the memory it needs beyond the data does not grow with their number. It takes every `operand_format` except 'fp8' and 'fp4', whose gradients are too coarse for it (ValueError); with 'bfloat16', 'float16', 'int8' and 'int15' the fit ends when a step no longer changes the rounded weights for the better. One of 'adam', 'sgd', 'lbfgs'. Default: 'adam'.
+	Solver             Opt[string]  `ml:"solver"`              // Optimizer: 'adam' and 'sgd' take a step a minibatch; 'lbfgs' minimizes the loss of all rows at once by limited-memory BFGS (ten correction pairs, a backtracking line search), often the better choice for a small dataset. It stops when the largest absolute gradient is at most `tol`, after `max_iter` iterations, when more than `max_fun` evaluations of the loss were made, or when a step no longer lowers the loss. With 'lbfgs', `n_iter_` counts its iterations and `loss_curve_` holds the loss after each; `batch_size`, `shuffle`, `early_stopping` and the learning-rate, momentum and Adam parameters have no effect, as in scikit-learn, and `partial_fit` raises AttributeError. The rows are evaluated in blocks, so the memory it needs beyond the data does not grow with their number. It takes every `operand_format` except 'fp8', 'fp4', 'int4', 'mxfp8' and 'mxfp4', whose gradients are too coarse for it (ValueError); with 'bfloat16', 'float16', 'int8' and 'int15' the fit ends when a step no longer changes the rounded weights for the better. One of 'adam', 'sgd', 'lbfgs'. Default: 'adam'.
 	Alpha              Opt[float64] `ml:"alpha"`               // L2 penalty strength (>= 0). Default: 0.0001.
 	BatchSize          Opt[Value]   `ml:"batch_size"`          // Minibatch size; 'auto' is ``min(200, n_samples)``. One of 'auto'. Default: 'auto'.
 	LearningRate       Opt[string]  `ml:"learning_rate"`       // Learning-rate schedule of the 'sgd' solver, as scikit-learn. One of 'constant', 'invscaling', 'adaptive'. Default: 'constant'.
@@ -24547,7 +24584,7 @@ type MLPRegressorParams struct {
 	MaxFun             Opt[int]     `ml:"max_fun"`             // The most evaluations of the loss solver='lbfgs' may make (at least 1): the fit stops after the iteration that passes it. Read only with that solver. Default: 15000.
 	NumericMode        Opt[string]  `ml:"numeric_mode"`        // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
 	Device             Opt[string]  `ml:"device"`              // Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-	OperandFormat      Opt[string]  `ml:"operand_format"`      // Number format of the operands of the layer products in `fit`, `partial_fit` and `predict`. 'float32' (the default) multiplies float32 numbers. 'float64' computes the whole fit in IEEE double precision: the layer products, the activations, the loss, the gradients and the optimizer. The weights are then float64: `coefs_`, `intercepts_` and `loss_curve_` are float64, and predictions and probabilities are returned as float64. `X` and a numeric `y` are read as the float32 numbers they are given as, exactly, and the starting weights are the 'float32' fit's, exactly; `score` rounds the predictions to float32 for its metric. Each layer product is `linalg.matmul_fp64`'s: one sum in a fixed order, the order of the summed index, where a 'float32' fit adds in blocks, so a 'float64' fit is not the 'float32' fit in more digits. It gives the same bits on every device; on an Apple GPU, which has no double precision, it runs in software and is slow. `partial_fit` continues a model in the format it was fitted with: changing between 'float64' and another format on a fitted model raises ValueError. Every other value except 'float32' and 'float64' rounds each layer's inputs, weights and gradient to that format and multiplies the rounded values: 'fp8' is 8-bit floating-point codes (E4M3 for inputs and weights, E5M2 for gradients); 'fp4' is 4-bit floating-point codes (E2M1); 'float16' is IEEE half precision; 'bfloat16' is the upper 16 bits of a float32; 'int8' is integers from -127 to 127 and 'int15' integers from -16383 to 16383. Except for 'bfloat16', which has float32's range, each rounded array has one power-of-two scale taken from its largest magnitude (for 'int8' and 'int15' too, where `linalg.quantize_int8` and `linalg.quantize_int15` give each row its own); rounding is to nearest, ties to even, and a value past the format's largest becomes that largest value. 'fp4', 'int8' and 'int15' have no NaN: a NaN anywhere in an array makes every product of that array NaN. The products of the floating-point formats are float32 sums; the products of 'int8' and 'int15' are exact integer sums, made float32 once. The stored weights, the intercepts, the activations, the loss and the optimizer stay float32 in every reduced format, so a fit with a reduced format is not the 'float32' fit. The rounding and the sums are Mojolearn's own arithmetic, the same on every device, and no vendor's reduced-precision matrix hardware is used: in `identical` mode a fit gives the same weights, bit for bit, on Apple, NVIDIA and AMD GPUs and on the CPU. This is for studying training with reduced-precision operands; it is not hardware reduced-precision arithmetic. Up to 4096 rows of a `predict` call are rounded together, so a row's prediction can depend on the other rows of the call. The float32 sums are added in the order `linalg.matmul` adds them, not always a 'float32' fit's order, so the two fits can differ in the last bits even where the rounding changes no value. 'int8' adds at most 131072 products exactly and 'int15' at most 65536: a layer with more inputs or outputs than that, or a larger batch, raises ValueError. Example: `MLPRegressor(hidden_layer_sizes=(64,), operand_format='fp8').fit(X, y)`. One of 'float32', 'fp8', 'bfloat16', 'float16', 'fp4', 'int8', 'int15', 'float64'. Default: 'float32'.
+	OperandFormat      Opt[string]  `ml:"operand_format"`      // Number format of the operands of the layer products in `fit`, `partial_fit` and `predict`. 'float32' (the default) multiplies float32 numbers. 'float64' computes the whole fit in IEEE double precision: the layer products, the activations, the loss, the gradients and the optimizer. The weights are then float64: `coefs_`, `intercepts_` and `loss_curve_` are float64, and predictions and probabilities are returned as float64. `X` and a numeric `y` are read as the float32 numbers they are given as, exactly, and the starting weights are the 'float32' fit's, exactly; `score` rounds the predictions to float32 for its metric. Each layer product is `linalg.matmul_fp64`'s: one sum in a fixed order, the order of the summed index, where a 'float32' fit adds in blocks, so a 'float64' fit is not the 'float32' fit in more digits. It gives the same bits on every device; on an Apple GPU, which has no double precision, it runs in software and is slow. `partial_fit` continues a model in the format it was fitted with: changing between 'float64' and another format on a fitted model raises ValueError. Every other value except 'float32' and 'float64' rounds each layer's inputs, weights and gradient to that format and multiplies the rounded values: 'fp8' is 8-bit floating-point codes (E4M3 for inputs and weights, E5M2 for gradients); 'fp4' is 4-bit floating-point codes (E2M1); 'float16' is IEEE half precision; 'bfloat16' is the upper 16 bits of a float32; 'int4' is integers from -7 to 7, 'int8' integers from -127 to 127 and 'int15' integers from -16383 to 16383; 'mxfp8' and 'mxfp4' are the elements of 'fp8' and 'fp4' with a scale of their own for every 32 elements (the block-scaled formats of `linalg.to_mxfp8` and `linalg.to_mxfp4`). Except for 'bfloat16', which has float32's range, and for those two, each rounded array has one power-of-two scale taken from its largest magnitude (for the integer formats too, where `linalg.quantize_int4`, `linalg.quantize_int8` and `linalg.quantize_int15` give each row its own); rounding is to nearest, ties to even, and a value past the format's largest becomes that largest value. With 'mxfp8' and 'mxfp4' the 32 elements lie along the sum of the product they enter, so an array that two products read in two directions is rounded from its float32 numbers once for each direction, and the two roundings can differ. The weights are rounded again after every step of the optimizer, and the rounding is treated as the identity when differentiating: every weight gets its gradient, one that became the format's largest value too. With 'int4' a value under an eighth of its array's largest magnitude can be rounded to 0. 'fp4', 'int4', 'int8' and 'int15' have no NaN: a NaN anywhere in an array makes every product of that array NaN; nor has 'mxfp4', where it makes its block of 32 NaN and every sum that block enters. The products of the floating-point formats are float32 sums; the products of the integer formats are exact integer sums, made float32 once. The stored weights, the intercepts, the activations, the loss and the optimizer stay float32 in every reduced format, so a fit with a reduced format is not the 'float32' fit. The rounding and the sums are Mojolearn's own arithmetic, the same on every device, and no vendor's reduced-precision matrix hardware is used: in `identical` mode a fit gives the same weights, bit for bit, on Apple, NVIDIA and AMD GPUs and on the CPU. This is for studying training with reduced-precision operands; it is not hardware reduced-precision arithmetic. Up to 4096 rows of a `predict` call are rounded together, so a row's prediction can depend on the other rows of the call; with 'bfloat16', 'mxfp8' and 'mxfp4' it does not. The float32 sums are added in the order `linalg.matmul` adds them, not always a 'float32' fit's order, so the two fits can differ in the last bits even where the rounding changes no value. 'int8' adds at most 131072 products exactly, 'int15' at most 65536 and 'int4' at most 33554430: a layer with more inputs or outputs than that, or a larger batch, raises ValueError. Example: `MLPRegressor(hidden_layer_sizes=(64,), operand_format='fp8').fit(X, y)`. One of 'float32', 'fp8', 'bfloat16', 'float16', 'fp4', 'int8', 'int15', 'float64', 'int4', 'mxfp8', 'mxfp4'. Default: 'float32'.
 }
 
 func (e *MLPRegressor) bind(m *Model) {
@@ -24643,7 +24680,7 @@ type MLPClassifier struct {
 type MLPClassifierParams struct {
 	HiddenLayerSizes   Opt[Value]   `ml:"hidden_layer_sizes"`  // Width of each hidden layer; every width must be > 0. Default: (100,).
 	Activation         Opt[string]  `ml:"activation"`          // Hidden-layer activation. One of 'identity', 'logistic', 'tanh', 'relu'. Default: 'relu'.
-	Solver             Opt[string]  `ml:"solver"`              // Optimizer: 'adam' and 'sgd' take a step a minibatch; 'lbfgs' minimizes the loss of all rows at once by limited-memory BFGS (ten correction pairs, a backtracking line search), often the better choice for a small dataset. It stops when the largest absolute gradient is at most `tol`, after `max_iter` iterations, when more than `max_fun` evaluations of the loss were made, or when a step no longer lowers the loss. With 'lbfgs', `n_iter_` counts its iterations and `loss_curve_` holds the loss after each; `batch_size`, `shuffle`, `early_stopping` and the learning-rate, momentum and Adam parameters have no effect, as in scikit-learn, and `partial_fit` raises AttributeError. The rows are evaluated in blocks, so the memory it needs beyond the data does not grow with their number. It takes every `operand_format` except 'fp8' and 'fp4', whose gradients are too coarse for it (ValueError); with 'bfloat16', 'float16', 'int8' and 'int15' the fit ends when a step no longer changes the rounded weights for the better. One of 'adam', 'sgd', 'lbfgs'. Default: 'adam'.
+	Solver             Opt[string]  `ml:"solver"`              // Optimizer: 'adam' and 'sgd' take a step a minibatch; 'lbfgs' minimizes the loss of all rows at once by limited-memory BFGS (ten correction pairs, a backtracking line search), often the better choice for a small dataset. It stops when the largest absolute gradient is at most `tol`, after `max_iter` iterations, when more than `max_fun` evaluations of the loss were made, or when a step no longer lowers the loss. With 'lbfgs', `n_iter_` counts its iterations and `loss_curve_` holds the loss after each; `batch_size`, `shuffle`, `early_stopping` and the learning-rate, momentum and Adam parameters have no effect, as in scikit-learn, and `partial_fit` raises AttributeError. The rows are evaluated in blocks, so the memory it needs beyond the data does not grow with their number. It takes every `operand_format` except 'fp8', 'fp4', 'int4', 'mxfp8' and 'mxfp4', whose gradients are too coarse for it (ValueError); with 'bfloat16', 'float16', 'int8' and 'int15' the fit ends when a step no longer changes the rounded weights for the better. One of 'adam', 'sgd', 'lbfgs'. Default: 'adam'.
 	Alpha              Opt[float64] `ml:"alpha"`               // L2 penalty strength (>= 0). Default: 0.0001.
 	BatchSize          Opt[Value]   `ml:"batch_size"`          // Minibatch size; 'auto' is ``min(200, n_samples)``. One of 'auto'. Default: 'auto'.
 	LearningRate       Opt[string]  `ml:"learning_rate"`       // Learning-rate schedule of the 'sgd' solver, as scikit-learn. One of 'constant', 'invscaling', 'adaptive'. Default: 'constant'.
@@ -24666,7 +24703,7 @@ type MLPClassifierParams struct {
 	MaxFun             Opt[int]     `ml:"max_fun"`             // The most evaluations of the loss solver='lbfgs' may make (at least 1): the fit stops after the iteration that passes it. Read only with that solver. Default: 15000.
 	NumericMode        Opt[string]  `ml:"numeric_mode"`        // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
 	Device             Opt[string]  `ml:"device"`              // Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-	OperandFormat      Opt[string]  `ml:"operand_format"`      // Number format of the operands of the layer products in `fit`, `partial_fit`, `predict` and `predict_proba`. 'float32' (the default) multiplies float32 numbers. 'float64' computes the whole fit in IEEE double precision: the layer products, the activations, the loss, the gradients and the optimizer. The weights are then float64: `coefs_`, `intercepts_` and `loss_curve_` are float64, and predictions and probabilities are returned as float64. `X` and a numeric `y` are read as the float32 numbers they are given as, exactly, and the starting weights are the 'float32' fit's, exactly; `score` rounds the predictions to float32 for its metric. Each layer product is `linalg.matmul_fp64`'s: one sum in a fixed order, the order of the summed index, where a 'float32' fit adds in blocks, so a 'float64' fit is not the 'float32' fit in more digits. It gives the same bits on every device; on an Apple GPU, which has no double precision, it runs in software and is slow. `partial_fit` continues a model in the format it was fitted with: changing between 'float64' and another format on a fitted model raises ValueError. Every other value except 'float32' and 'float64' rounds each layer's inputs, weights and gradient to that format and multiplies the rounded values: 'fp8' is 8-bit floating-point codes (E4M3 for inputs and weights, E5M2 for gradients); 'fp4' is 4-bit floating-point codes (E2M1); 'float16' is IEEE half precision; 'bfloat16' is the upper 16 bits of a float32; 'int8' is integers from -127 to 127 and 'int15' integers from -16383 to 16383. Except for 'bfloat16', which has float32's range, each rounded array has one power-of-two scale taken from its largest magnitude (for 'int8' and 'int15' too, where `linalg.quantize_int8` and `linalg.quantize_int15` give each row its own); rounding is to nearest, ties to even, and a value past the format's largest becomes that largest value. 'fp4', 'int8' and 'int15' have no NaN: a NaN anywhere in an array makes every product of that array NaN. The products of the floating-point formats are float32 sums; the products of 'int8' and 'int15' are exact integer sums, made float32 once. The stored weights, the intercepts, the activations, the softmax, the loss and the optimizer stay float32 in every reduced format, so a fit with a reduced format is not the 'float32' fit. The rounding and the sums are Mojolearn's own arithmetic, the same on every device, and no vendor's reduced-precision matrix hardware is used: in `identical` mode a fit gives the same weights, bit for bit, on Apple, NVIDIA and AMD GPUs and on the CPU. This is for studying training with reduced-precision operands; it is not hardware reduced-precision arithmetic. Up to 4096 rows of a `predict` or `predict_proba` call are rounded together, so a row's prediction can depend on the other rows of the call. The float32 sums are added in the order `linalg.matmul` adds them, not always a 'float32' fit's order, so the two fits can differ in the last bits even where the rounding changes no value. 'int8' adds at most 131072 products exactly and 'int15' at most 65536: a layer with more inputs or outputs than that, or a larger batch, raises ValueError. Example: `MLPClassifier(hidden_layer_sizes=(64,), operand_format='fp8').fit(X, y)`. One of 'float32', 'fp8', 'bfloat16', 'float16', 'fp4', 'int8', 'int15', 'float64'. Default: 'float32'.
+	OperandFormat      Opt[string]  `ml:"operand_format"`      // Number format of the operands of the layer products in `fit`, `partial_fit`, `predict` and `predict_proba`. 'float32' (the default) multiplies float32 numbers. 'float64' computes the whole fit in IEEE double precision: the layer products, the activations, the loss, the gradients and the optimizer. The weights are then float64: `coefs_`, `intercepts_` and `loss_curve_` are float64, and predictions and probabilities are returned as float64. `X` and a numeric `y` are read as the float32 numbers they are given as, exactly, and the starting weights are the 'float32' fit's, exactly; `score` rounds the predictions to float32 for its metric. Each layer product is `linalg.matmul_fp64`'s: one sum in a fixed order, the order of the summed index, where a 'float32' fit adds in blocks, so a 'float64' fit is not the 'float32' fit in more digits. It gives the same bits on every device; on an Apple GPU, which has no double precision, it runs in software and is slow. `partial_fit` continues a model in the format it was fitted with: changing between 'float64' and another format on a fitted model raises ValueError. Every other value except 'float32' and 'float64' rounds each layer's inputs, weights and gradient to that format and multiplies the rounded values: 'fp8' is 8-bit floating-point codes (E4M3 for inputs and weights, E5M2 for gradients); 'fp4' is 4-bit floating-point codes (E2M1); 'float16' is IEEE half precision; 'bfloat16' is the upper 16 bits of a float32; 'int4' is integers from -7 to 7, 'int8' integers from -127 to 127 and 'int15' integers from -16383 to 16383; 'mxfp8' and 'mxfp4' are the elements of 'fp8' and 'fp4' with a scale of their own for every 32 elements (the block-scaled formats of `linalg.to_mxfp8` and `linalg.to_mxfp4`). Except for 'bfloat16', which has float32's range, and for those two, each rounded array has one power-of-two scale taken from its largest magnitude (for the integer formats too, where `linalg.quantize_int4`, `linalg.quantize_int8` and `linalg.quantize_int15` give each row its own); rounding is to nearest, ties to even, and a value past the format's largest becomes that largest value. With 'mxfp8' and 'mxfp4' the 32 elements lie along the sum of the product they enter, so an array that two products read in two directions is rounded from its float32 numbers once for each direction, and the two roundings can differ. The weights are rounded again after every step of the optimizer, and the rounding is treated as the identity when differentiating: every weight gets its gradient, one that became the format's largest value too. With 'int4' a value under an eighth of its array's largest magnitude can be rounded to 0. 'fp4', 'int4', 'int8' and 'int15' have no NaN: a NaN anywhere in an array makes every product of that array NaN; nor has 'mxfp4', where it makes its block of 32 NaN and every sum that block enters. The products of the floating-point formats are float32 sums; the products of the integer formats are exact integer sums, made float32 once. The stored weights, the intercepts, the activations, the softmax, the loss and the optimizer stay float32 in every reduced format, so a fit with a reduced format is not the 'float32' fit. The rounding and the sums are Mojolearn's own arithmetic, the same on every device, and no vendor's reduced-precision matrix hardware is used: in `identical` mode a fit gives the same weights, bit for bit, on Apple, NVIDIA and AMD GPUs and on the CPU. This is for studying training with reduced-precision operands; it is not hardware reduced-precision arithmetic. Up to 4096 rows of a `predict` or `predict_proba` call are rounded together, so a row's prediction can depend on the other rows of the call; with 'bfloat16', 'mxfp8' and 'mxfp4' it does not. The float32 sums are added in the order `linalg.matmul` adds them, not always a 'float32' fit's order, so the two fits can differ in the last bits even where the rounding changes no value. 'int8' adds at most 131072 products exactly, 'int15' at most 65536 and 'int4' at most 33554430: a layer with more inputs or outputs than that, or a larger batch, raises ValueError. Example: `MLPClassifier(hidden_layer_sizes=(64,), operand_format='fp8').fit(X, y)`. One of 'float32', 'fp8', 'bfloat16', 'float16', 'fp4', 'int8', 'int15', 'float64', 'int4', 'mxfp8', 'mxfp4'. Default: 'float32'.
 }
 
 func (e *MLPClassifier) bind(m *Model) {
@@ -25525,9 +25562,9 @@ type NearestNeighbors struct {
 type NearestNeighborsParams struct {
 	NNeighbors            Opt[int]     `ml:"n_neighbors"`              // Number of neighbors returned by `kneighbors`. Default: 5.
 	Radius                Opt[float64] `ml:"radius"`                   // Default radius of `radius_neighbors` and `radius_neighbors_graph`. Default: 1.0.
-	Algorithm             Opt[string]  `ml:"algorithm"`                // How the neighbours are searched; every choice returns the same exact neighbours. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra, braycurtis and haversine. 'rbc' searches a random ball cover. 'auto' (the default) lets the library choose: the brute-force search, and a tree for a radius search under canberra, braycurtis or minkowski with p below 1, which only a tree answers. `execution_` says what answered the last search. One of 'brute', 'auto', 'rbc', 'kd_tree', 'ball_tree'. Default: 'auto'.
+	Algorithm             Opt[string]  `ml:"algorithm"`                // How the neighbours are searched; every choice returns the same exact neighbours. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra, braycurtis and haversine. 'rbc' searches a random ball cover. 'auto' (the default) lets the library choose: the brute-force search; for a radius search a random ball cover on a GPU, and a tree under canberra, braycurtis or minkowski with p below 1, which only a tree answers. `execution_` says what answered the last search. One of 'brute', 'auto', 'rbc', 'kd_tree', 'ball_tree'. Default: 'auto'.
 	LeafSize              Opt[int]     `ml:"leaf_size"`                // The number of rows at which a tree of algorithm='kd_tree' or 'ball_tree' stops splitting. It changes the speed and memory of a tree search, not its result; the brute-force search does not read it. Default: 30.
-	Metric                Opt[string]  `ml:"metric"`                   // Distance, by name. The default 'minkowski' with p=2 is the euclidean distance (and p=1 the manhattan distance), searched by the euclidean (manhattan) body, as scikit-learn resolves it; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params, which also gives 'minkowski' its weights. 'haversine' takes two features, latitude and longitude in radians. One of 'euclidean', 'l2', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'cosine', 'minkowski', 'lp', 'canberra', 'braycurtis', 'correlation', 'jensenshannon', 'inner_product', 'seuclidean', 'mahalanobis', 'tanimoto', 'jaccard', 'minmax', 'haversine'. Default: 'minkowski'.
+	Metric                Opt[string]  `ml:"metric"`                   // Distance, by name. The default 'minkowski' with p=2 is the euclidean distance (and p=1 the manhattan distance), searched by the euclidean (manhattan) body, as scikit-learn resolves it; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params, which also gives 'minkowski' its weights. 'haversine' takes two features, latitude and longitude in radians. 'hamming' and the truth-value metrics 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath' and 'yule' (a feature is true where it is not 0) are searched by a ball tree, or with algorithm='brute', and for 'yule', by every row; 'jaccard' reads each row as a fingerprint, as 'tanimoto' does. One of 'euclidean', 'l2', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'cosine', 'minkowski', 'lp', 'canberra', 'braycurtis', 'correlation', 'jensenshannon', 'inner_product', 'seuclidean', 'mahalanobis', 'tanimoto', 'jaccard', 'minmax', 'haversine', 'hamming', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule'. Default: 'minkowski'.
 	P                     Opt[float64] `ml:"p"`                        // Minkowski exponent of metric='minkowski' (or 'lp'). The other metrics have none: with them p is ignored, as in scikit-learn. Default: 2.
 	MetricParams          Opt[Value]   `ml:"metric_params"`            // Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' (or 'lp') takes 'p', the exponent, which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword. Default: None.
 	NJobs                 Opt[int]     `ml:"n_jobs"`                   // Accepted for scikit-learn compatibility; ignored. Default: None.
@@ -25693,7 +25730,7 @@ func (e *NearestNeighbors) NSamplesFit() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_samples_fit_")
 }
 
-// Execution returns the fitted attribute execution_: Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and a tree's route (0 the tree was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search.
+// Execution returns the fitted attribute execution_: Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search.
 func (e *NearestNeighbors) Execution() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "execution_")
 }
@@ -25741,10 +25778,10 @@ type KNeighborsClassifier struct {
 type KNeighborsClassifierParams struct {
 	NNeighbors            Opt[int]     `ml:"n_neighbors"`              // Number of neighbors that vote. Default: 5.
 	Weights               Opt[string]  `ml:"weights"`                  // 'uniform' (or None) gives every neighbor one vote; 'distance' weighs a neighbor by the inverse of its distance. One of 'uniform', 'distance'. Default: 'uniform'.
-	Algorithm             Opt[string]  `ml:"algorithm"`                // How the neighbours are searched; every choice returns the same exact neighbours and so the same predictions. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra, braycurtis and haversine. 'auto' (the default) lets the library choose: the brute-force search, and a tree for `radius_neighbors` under canberra, braycurtis or minkowski with p below 1, which only a tree answers. `execution_` says what answered the last search. One of 'brute', 'auto', 'kd_tree', 'ball_tree'. Default: 'auto'.
+	Algorithm             Opt[string]  `ml:"algorithm"`                // How the neighbours are searched; every choice returns the same exact neighbours and so the same predictions. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra, braycurtis and haversine. 'rbc' searches a random ball cover. 'auto' (the default) lets the library choose: the brute-force search; for `radius_neighbors` a random ball cover on a GPU, and a tree under canberra, braycurtis or minkowski with p below 1, which only a tree answers. `execution_` says what answered the last search. One of 'brute', 'auto', 'rbc', 'kd_tree', 'ball_tree'. Default: 'auto'.
 	LeafSize              Opt[int]     `ml:"leaf_size"`                // The number of rows at which a tree of algorithm='kd_tree' or 'ball_tree' stops splitting. It changes the speed and memory of a tree search, not its result; the brute-force search does not read it. Default: 30.
 	P                     Opt[float64] `ml:"p"`                        // Minkowski exponent of metric='minkowski' (or 'lp'). The other metrics have none: with them p is ignored, as in scikit-learn. Default: 2.
-	Metric                Opt[string]  `ml:"metric"`                   // Distance, by name, as `NearestNeighbors` takes it: the default 'minkowski' with p=2 is the euclidean distance; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params. 'haversine' takes two features, latitude and longitude in radians. One of 'euclidean', 'l2', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'cosine', 'minkowski', 'lp', 'canberra', 'braycurtis', 'correlation', 'jensenshannon', 'inner_product', 'seuclidean', 'mahalanobis', 'tanimoto', 'jaccard', 'minmax', 'haversine'. Default: 'minkowski'.
+	Metric                Opt[string]  `ml:"metric"`                   // Distance, by name, as `NearestNeighbors` takes it: the default 'minkowski' with p=2 is the euclidean distance; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params. 'haversine' takes two features, latitude and longitude in radians. 'hamming' and the truth-value metrics 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath' and 'yule' (a feature is true where it is not 0) are searched by a ball tree, or with algorithm='brute', and for 'yule', by every row; 'jaccard' reads each row as a fingerprint, as 'tanimoto' does. One of 'euclidean', 'l2', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'cosine', 'minkowski', 'lp', 'canberra', 'braycurtis', 'correlation', 'jensenshannon', 'inner_product', 'seuclidean', 'mahalanobis', 'tanimoto', 'jaccard', 'minmax', 'haversine', 'hamming', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule'. Default: 'minkowski'.
 	MetricParams          Opt[Value]   `ml:"metric_params"`            // Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' (or 'lp') takes 'p', the exponent, which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword. Default: None.
 	NJobs                 Opt[int]     `ml:"n_jobs"`                   // Accepted for scikit-learn compatibility; ignored. Default: None.
 	QueryTile             Opt[int]     `ml:"query_tile"`               // Queries processed per pass; it changes memory use only, never the answer (0 lets the library choose). Default: 0.
@@ -25921,7 +25958,7 @@ func (e *KNeighborsClassifier) NSamplesFit() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_samples_fit_")
 }
 
-// Execution returns the fitted attribute execution_: Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and a tree's route (0 the tree was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search.
+// Execution returns the fitted attribute execution_: Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search.
 func (e *KNeighborsClassifier) Execution() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "execution_")
 }
@@ -25949,7 +25986,7 @@ func (e *KNeighborsClassifier) EffectiveMetricParams() (Output, error) {
 	return attributeNested(modelOf(e), "effective_metric_params_")
 }
 
-// NCandidateDistances returns the fitted attribute n_candidate_distances_: Set only by an `algorithm='rbc'` search (NearestNeighbors); absent on this class.
+// NCandidateDistances returns the fitted attribute n_candidate_distances_: Set by an `algorithm='rbc'` search: the number of distances the ball cover computed; absent before one.
 func (e *KNeighborsClassifier) NCandidateDistances() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_candidate_distances_")
 }
@@ -25984,10 +26021,10 @@ type KNeighborsRegressor struct {
 type KNeighborsRegressorParams struct {
 	NNeighbors            Opt[int]     `ml:"n_neighbors"`              // Number of neighbors averaged. Default: 5.
 	Weights               Opt[string]  `ml:"weights"`                  // 'uniform' (or None) weighs every neighbor equally; 'distance' weighs a neighbor by the inverse of its distance. One of 'uniform', 'distance'. Default: 'uniform'.
-	Algorithm             Opt[string]  `ml:"algorithm"`                // How the neighbours are searched; every choice returns the same exact neighbours and so the same predictions. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra, braycurtis and haversine. 'auto' (the default) lets the library choose: the brute-force search, and a tree for `radius_neighbors` under canberra, braycurtis or minkowski with p below 1, which only a tree answers. `execution_` says what answered the last search. One of 'brute', 'auto', 'kd_tree', 'ball_tree'. Default: 'auto'.
+	Algorithm             Opt[string]  `ml:"algorithm"`                // How the neighbours are searched; every choice returns the same exact neighbours and so the same predictions. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra, braycurtis and haversine. 'rbc' searches a random ball cover. 'auto' (the default) lets the library choose: the brute-force search; for `radius_neighbors` a random ball cover on a GPU, and a tree under canberra, braycurtis or minkowski with p below 1, which only a tree answers. `execution_` says what answered the last search. One of 'brute', 'auto', 'rbc', 'kd_tree', 'ball_tree'. Default: 'auto'.
 	LeafSize              Opt[int]     `ml:"leaf_size"`                // The number of rows at which a tree of algorithm='kd_tree' or 'ball_tree' stops splitting. It changes the speed and memory of a tree search, not its result; the brute-force search does not read it. Default: 30.
 	P                     Opt[float64] `ml:"p"`                        // Minkowski exponent of metric='minkowski' (or 'lp'). The other metrics have none: with them p is ignored, as in scikit-learn. Default: 2.
-	Metric                Opt[string]  `ml:"metric"`                   // Distance, by name, as `NearestNeighbors` takes it: the default 'minkowski' with p=2 is the euclidean distance; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params. 'haversine' takes two features, latitude and longitude in radians. One of 'euclidean', 'l2', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'cosine', 'minkowski', 'lp', 'canberra', 'braycurtis', 'correlation', 'jensenshannon', 'inner_product', 'seuclidean', 'mahalanobis', 'tanimoto', 'jaccard', 'minmax', 'haversine'. Default: 'minkowski'.
+	Metric                Opt[string]  `ml:"metric"`                   // Distance, by name, as `NearestNeighbors` takes it: the default 'minkowski' with p=2 is the euclidean distance; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params. 'haversine' takes two features, latitude and longitude in radians. 'hamming' and the truth-value metrics 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath' and 'yule' (a feature is true where it is not 0) are searched by a ball tree, or with algorithm='brute', and for 'yule', by every row; 'jaccard' reads each row as a fingerprint, as 'tanimoto' does. One of 'euclidean', 'l2', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'cosine', 'minkowski', 'lp', 'canberra', 'braycurtis', 'correlation', 'jensenshannon', 'inner_product', 'seuclidean', 'mahalanobis', 'tanimoto', 'jaccard', 'minmax', 'haversine', 'hamming', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule'. Default: 'minkowski'.
 	MetricParams          Opt[Value]   `ml:"metric_params"`            // Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' (or 'lp') takes 'p', the exponent, which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword. Default: None.
 	NJobs                 Opt[int]     `ml:"n_jobs"`                   // Accepted for scikit-learn compatibility; ignored. Default: None.
 	QueryTile             Opt[int]     `ml:"query_tile"`               // Queries processed per pass; it changes memory use only, never the answer (0 lets the library choose). Default: 0.
@@ -26152,7 +26189,7 @@ func (e *KNeighborsRegressor) NSamplesFit() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_samples_fit_")
 }
 
-// Execution returns the fitted attribute execution_: Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and a tree's route (0 the tree was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search.
+// Execution returns the fitted attribute execution_: Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search.
 func (e *KNeighborsRegressor) Execution() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "execution_")
 }
@@ -26180,7 +26217,7 @@ func (e *KNeighborsRegressor) EffectiveMetricParams() (Output, error) {
 	return attributeNested(modelOf(e), "effective_metric_params_")
 }
 
-// NCandidateDistances returns the fitted attribute n_candidate_distances_: Set only by an `algorithm='rbc'` search (NearestNeighbors); absent on this class.
+// NCandidateDistances returns the fitted attribute n_candidate_distances_: Set by an `algorithm='rbc'` search: the number of distances the ball cover computed; absent before one.
 func (e *KNeighborsRegressor) NCandidateDistances() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_candidate_distances_")
 }
@@ -26211,10 +26248,10 @@ type RadiusNeighborsClassifier struct {
 type RadiusNeighborsClassifierParams struct {
 	Radius       Opt[float64] `ml:"radius"`        // Range of the neighbor search; must be positive and finite. Default: 1.0.
 	Weights      Opt[string]  `ml:"weights"`       // 'uniform' (or None) weighs every neighbor equally; 'distance' weighs a neighbor by the inverse of its distance. One of 'uniform', 'distance'. Default: 'uniform'.
-	Algorithm    Opt[string]  `ml:"algorithm"`     // How the neighbours within the radius are searched; every choice returns the same exact neighbours. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it. 'auto' (the default) lets the library choose and runs the brute-force search. `execution_` says what answered the last search. One of 'auto', 'brute', 'kd_tree', 'ball_tree'. Default: 'auto'.
+	Algorithm    Opt[string]  `ml:"algorithm"`     // How the neighbours within the radius are searched; every choice returns the same exact neighbours. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it. 'rbc' searches a random ball cover, for the euclidean, manhattan, chebyshev and minkowski metrics. 'auto' (the default) lets the library choose: a random ball cover on a GPU, the brute-force search on the CPU, and a ball tree for a metric only it answers. `execution_` says what answered the last search. One of 'auto', 'brute', 'rbc', 'kd_tree', 'ball_tree'. Default: 'auto'.
 	LeafSize     Opt[int]     `ml:"leaf_size"`     // The number of rows at which a tree of algorithm='kd_tree' or 'ball_tree' stops splitting. It changes the speed and memory of a tree search, not its result; the brute-force search does not read it. Default: 30.
 	P            Opt[float64] `ml:"p"`             // Minkowski exponent of metric='minkowski' (or 'lp'); must be at least 1. The other metrics have none: with them p is ignored, as in scikit-learn. Default: 2.
-	Metric       Opt[string]  `ml:"metric"`        // A true metric, by name. 'seuclidean' and 'mahalanobis' need metric_params. 'canberra', 'braycurtis' and 'haversine' (two features: latitude and longitude, in radians) are searched by a ball tree: algorithm 'auto' or 'ball_tree'. One of 'euclidean', 'l2', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'minkowski', 'lp', 'seuclidean', 'mahalanobis', 'tanimoto', 'jaccard', 'minmax', 'canberra', 'haversine', 'braycurtis'. Default: 'minkowski'.
+	Metric       Opt[string]  `ml:"metric"`        // A true metric, by name. 'seuclidean' and 'mahalanobis' need metric_params. 'canberra', 'braycurtis' and 'haversine' (two features: latitude and longitude, in radians) are searched by a ball tree: algorithm 'auto' or 'ball_tree'. 'hamming', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath' and 'yule' are searched as NearestNeighbors searches them. One of 'euclidean', 'l2', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'minkowski', 'lp', 'seuclidean', 'mahalanobis', 'tanimoto', 'jaccard', 'minmax', 'canberra', 'haversine', 'braycurtis', 'hamming', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule'. Default: 'minkowski'.
 	OutlierLabel Opt[Value]   `ml:"outlier_label"` // The label of a query with no training point within `radius`. One of 'most_frequent'. Default: None.
 	MetricParams Opt[Value]   `ml:"metric_params"` // Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' (or 'lp') takes 'p', the exponent (at least 1), which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword. Default: None.
 	NJobs        Opt[int]     `ml:"n_jobs"`        // Accepted for scikit-learn compatibility; not read. Default: None.
@@ -26318,7 +26355,7 @@ func (e *RadiusNeighborsClassifier) NSamplesFit() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_samples_fit_")
 }
 
-// Execution returns the fitted attribute execution_: Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and a tree's route (0 the tree was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search.
+// Execution returns the fitted attribute execution_: Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search.
 func (e *RadiusNeighborsClassifier) Execution() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "execution_")
 }
@@ -26376,10 +26413,10 @@ type RadiusNeighborsRegressor struct {
 type RadiusNeighborsRegressorParams struct {
 	Radius       Opt[float64] `ml:"radius"`        // Range of the neighbor search; must be positive and finite. Default: 1.0.
 	Weights      Opt[string]  `ml:"weights"`       // 'uniform' (or None) weighs every neighbor equally; 'distance' weighs a neighbor by the inverse of its distance. One of 'uniform', 'distance'. Default: 'uniform'.
-	Algorithm    Opt[string]  `ml:"algorithm"`     // How the neighbours within the radius are searched; every choice returns the same exact neighbours. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it. 'auto' (the default) lets the library choose and runs the brute-force search. `execution_` says what answered the last search. One of 'auto', 'brute', 'kd_tree', 'ball_tree'. Default: 'auto'.
+	Algorithm    Opt[string]  `ml:"algorithm"`     // How the neighbours within the radius are searched; every choice returns the same exact neighbours. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it. 'rbc' searches a random ball cover, for the euclidean, manhattan, chebyshev and minkowski metrics. 'auto' (the default) lets the library choose: a random ball cover on a GPU, the brute-force search on the CPU, and a ball tree for a metric only it answers. `execution_` says what answered the last search. One of 'auto', 'brute', 'rbc', 'kd_tree', 'ball_tree'. Default: 'auto'.
 	LeafSize     Opt[int]     `ml:"leaf_size"`     // The number of rows at which a tree of algorithm='kd_tree' or 'ball_tree' stops splitting. It changes the speed and memory of a tree search, not its result; the brute-force search does not read it. Default: 30.
 	P            Opt[float64] `ml:"p"`             // Minkowski exponent of metric='minkowski' (or 'lp'); must be at least 1. The other metrics have none: with them p is ignored, as in scikit-learn. Default: 2.
-	Metric       Opt[string]  `ml:"metric"`        // A true metric, by name. 'seuclidean' and 'mahalanobis' need metric_params. 'canberra', 'braycurtis' and 'haversine' (two features: latitude and longitude, in radians) are searched by a ball tree: algorithm 'auto' or 'ball_tree'. One of 'euclidean', 'l2', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'minkowski', 'lp', 'seuclidean', 'mahalanobis', 'tanimoto', 'jaccard', 'minmax', 'canberra', 'haversine', 'braycurtis'. Default: 'minkowski'.
+	Metric       Opt[string]  `ml:"metric"`        // A true metric, by name. 'seuclidean' and 'mahalanobis' need metric_params. 'canberra', 'braycurtis' and 'haversine' (two features: latitude and longitude, in radians) are searched by a ball tree: algorithm 'auto' or 'ball_tree'. 'hamming', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath' and 'yule' are searched as NearestNeighbors searches them. One of 'euclidean', 'l2', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'minkowski', 'lp', 'seuclidean', 'mahalanobis', 'tanimoto', 'jaccard', 'minmax', 'canberra', 'haversine', 'braycurtis', 'hamming', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule'. Default: 'minkowski'.
 	MetricParams Opt[Value]   `ml:"metric_params"` // Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' (or 'lp') takes 'p', the exponent (at least 1), which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword. Default: None.
 	NJobs        Opt[int]     `ml:"n_jobs"`        // Accepted for scikit-learn compatibility; not read. Default: None.
 	Device       Opt[string]  `ml:"device"`        // Where the estimator runs: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
@@ -26470,7 +26507,7 @@ func (e *RadiusNeighborsRegressor) NSamplesFit() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_samples_fit_")
 }
 
-// Execution returns the fitted attribute execution_: Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and a tree's route (0 the tree was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search.
+// Execution returns the fitted attribute execution_: Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search.
 func (e *RadiusNeighborsRegressor) Execution() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "execution_")
 }
@@ -40180,6 +40217,10 @@ type SequentialSoftshrinkArgs struct {
 type SequentialSoftminArgs struct {
 	Dim Opt[Value] `ml:"dim"` // The axis, counted with the batch axis. Default: -1.
 }
+type SequentialSparsemaxArgs struct {
+	Dim Opt[Value] `ml:"dim"` // The axis whose lines sum to 1, counted with the batch axis. Default: -1.
+	K   Opt[int]   `ml:"k"`   // Accepted for entmax's callers, whose k is how many of the largest scores are sorted first: the answer does not depend on it. Default: None.
+}
 type SequentialGluArgs struct {
 	Dim Opt[Value] `ml:"dim"` // The axis split in two, counted with the batch axis. Default: -1.
 }
@@ -41083,6 +41124,21 @@ func (e *Sequential) Threshold(threshold Value, value Value, opts ...CallOption)
 // Softmin runs the Python method softmin. Its keyword options: Args(SequentialSoftminArgs{...}), or Arg(name, v) by name; it returns the model itself (Python's `return self`).
 func (e *Sequential) Softmin(opts ...CallOption) (*Sequential, error) {
 	return selfOr(e, modelOf(e).callSelf(sequentialSoftminMethod, nil, nil, opts))
+}
+
+// Sparsemax: Append a sparsemax over axis `dim` (counted with the batch axis): the point of the
+// probability simplex nearest to each line of it. As a softmax each line sums to 1 and no number is
+// below 0, but numbers well under the largest are exactly 0. Returns the model. Example: the scores
+// (1, 0.5, -1) become (0.75, 0.25, 0).
+//
+// Keyword options (Keyword(name, value)):
+//   - dim: The axis whose lines sum to 1, counted with the batch axis (default -1).
+//   - k: Accepted for entmax's callers, whose k is how many of the largest scores are sorted first:
+//     the answer does not depend on it (default None).
+//
+// Sparsemax runs the Python method sparsemax. Its keyword options: Args(SequentialSparsemaxArgs{...}), or Arg(name, v) by name; it returns the model itself (Python's `return self`).
+func (e *Sequential) Sparsemax(opts ...CallOption) (*Sequential, error) {
+	return selfOr(e, modelOf(e).callSelf(sequentialSparsemaxMethod, nil, nil, opts))
 }
 
 // Glu: Append a gated linear unit: axis `dim` is split into halves a and b and the output is a *
@@ -42651,6 +42707,7 @@ var sequentialHardshrinkMethod = &methodInfo{name: "hardshrink", op: opTransform
 var sequentialSoftshrinkMethod = &methodInfo{name: "softshrink", op: opTransform, fitOutput: 0, query: 49, takesY: false, noX: true, result: false, args: argsOf[SequentialSoftshrinkArgs], self: true}
 var sequentialThresholdMethod = &methodInfo{name: "threshold", op: opTransform, fitOutput: 0, query: 50, takesY: false, noX: true, result: false, self: true}
 var sequentialSoftminMethod = &methodInfo{name: "softmin", op: opTransform, fitOutput: 0, query: 51, takesY: false, noX: true, result: false, args: argsOf[SequentialSoftminArgs], self: true}
+var sequentialSparsemaxMethod = &methodInfo{name: "sparsemax", op: opTransform, fitOutput: 0, query: 24, takesY: false, noX: true, result: false, args: argsOf[SequentialSparsemaxArgs], self: true}
 var sequentialGluMethod = &methodInfo{name: "glu", op: opTransform, fitOutput: 0, query: 52, takesY: false, noX: true, result: false, args: argsOf[SequentialGluArgs], self: true}
 var sequentialRmsNormMethod = &methodInfo{name: "rms_norm", op: opTransform, fitOutput: 0, query: 53, takesY: false, noX: true, result: false, args: argsOf[SequentialRmsNormArgs], self: true}
 var sequentialRotaryMethod = &methodInfo{name: "rotary", op: opTransform, fitOutput: 0, query: 54, takesY: false, noX: true, result: false, args: argsOf[SequentialRotaryArgs], self: true}
@@ -42710,7 +42767,7 @@ var sequentialAppendMethod = &methodInfo{name: "append", op: opTransform, fitOut
 var sequentialTrainMethod = &methodInfo{name: "train", op: opTransform, fitOutput: 0, query: 128, takesY: false, noX: true, result: false, args: argsOf[SequentialTrainArgs], self: true}
 var sequentialEvalMethod = &methodInfo{name: "eval", op: opTransform, fitOutput: 0, query: 129, takesY: false, noX: true, result: false, self: true}
 
-var sequentialInfo = &estimatorInfo{name: "Sequential", params: paramsOf[SequentialParams], wrap: wrapAs[Sequential], fit: sequentialFitMethod, methods: []*methodInfo{sequentialLinearMethod, sequentialReluMethod, sequentialSigmoidMethod, sequentialTanhMethod, sequentialSoftmaxMethod, sequentialLogSoftmaxMethod, sequentialLayerNormMethod, sequentialDropoutMethod, sequentialResidualMethod, sequentialReshapeMethod, sequentialPermuteMethod, sequentialFlattenMethod, sequentialConv2dMethod, sequentialMaxPool2dMethod, sequentialAvgPool2dMethod, sequentialConv1dMethod, sequentialMaxPool1dMethod, sequentialAvgPool1dMethod, sequentialAdaptiveAvgPool1dMethod, sequentialConv3dMethod, sequentialMaxPool3dMethod, sequentialAvgPool3dMethod, sequentialAdaptiveAvgPool3dMethod, sequentialConvTranspose3dMethod, sequentialBatchNorm3dMethod, sequentialInstanceNorm3dMethod, sequentialBranchMethod, sequentialConcatMethod, sequentialResidualBlockMethod, sequentialParallelMethod, sequentialSiluMethod, sequentialGeluMethod, sequentialSoftplusMethod, sequentialIdentityMethod, sequentialLeakyReluMethod, sequentialEluMethod, sequentialPreluMethod, sequentialMishMethod, sequentialHardswishMethod, sequentialHardsigmoidMethod, sequentialRelu6Method, sequentialHardtanhMethod, sequentialSeluMethod, sequentialCeluMethod, sequentialSoftsignMethod, sequentialTanhshrinkMethod, sequentialLogsigmoidMethod, sequentialHardshrinkMethod, sequentialSoftshrinkMethod, sequentialThresholdMethod, sequentialSoftminMethod, sequentialGluMethod, sequentialRmsNormMethod, sequentialRotaryMethod, sequentialMultiplyMethod, sequentialNarrowMethod, sequentialEmbeddingMethod, sequentialAttentionMethod, sequentialLstmMethod, sequentialGruMethod, sequentialRnnMethod, sequentialBatchNorm1dMethod, sequentialBatchNorm2dMethod, sequentialGroupNormMethod, sequentialInstanceNorm1dMethod, sequentialInstanceNorm2dMethod, sequentialFlipMethod, sequentialAfno2dMethod, sequentialSelectiveScanMethod, sequentialSsdScanMethod, sequentialTrapezoidScanMethod, sequentialLmHeadMethod, sequentialMamba1BlockMethod, sequentialMamba2BlockMethod, sequentialMamba3BlockMethod, sequentialTransformerBlockMethod, sequentialMoeMethod, sequentialGcnConvMethod, sequentialSageConvMethod, sequentialGatConvMethod, sequentialGinConvMethod, sequentialSpectralConv1dMethod, sequentialGatedMethod, sequentialMultiheadAttentionMethod, sequentialPositionalEncodingMethod, sequentialTransformerEncoderLayerMethod, sequentialTransformerDecoderLayerMethod, sequentialTransformerEncoderMethod, sequentialTransformerDecoderMethod, sequentialConvTranspose1dMethod, sequentialConvTranspose2dMethod, sequentialAdaptiveAvgPool2dMethod, sequentialAdaptiveMaxPool2dMethod, sequentialAdaptiveMaxPool1dMethod, sequentialGlobalMaxPoolMethod, sequentialZeroPad1dMethod, sequentialZeroPad2dMethod, sequentialConstantPad1dMethod, sequentialConstantPad2dMethod, sequentialReflectionPad1dMethod, sequentialReflectionPad2dMethod, sequentialReplicationPad1dMethod, sequentialReplicationPad2dMethod, sequentialUpsampleMethod, sequentialPixelShuffleMethod, sequentialPixelUnshuffleMethod, sequentialLayersMethod, sequentialConfigureMethod, sequentialFitMethod, sequentialPredictMethod, sequentialPredictProbaMethod, sequentialAppendMethod, sequentialTrainStepMethod, sequentialTrainStepsMethod, sequentialLossAndGradsMethod, sequentialApplyGradientsMethod, sequentialForwardMethod, sequentialBackwardMethod, sequentialEvaluateMethod, sequentialCheckMethod, sequentialNextTokensMethod, sequentialPredictLabelsMethod, sequentialStateDictMethod, sequentialLoadStateDictMethod, sequentialLoadRegistryMethod, sequentialParametersMethod, sequentialNamedParametersMethod, sequentialTrainMethod, sequentialEvalMethod, sequentialToMethod, sequentialSaveMethod, sequentialSlidingWindowInferenceMethod}, attributes: []string{"params_", "loss_curve_", "optimizer_m_", "optimizer_v_", "optimizer_w_", "classes_", "fit_loop_", "n_iter_", "n_features_in_", "n_outputs_", "epochs_run_", "best_epoch_", "validation_loss_curve_", "grad_scaler_state_", "layers_", "fit_form_"}}
+var sequentialInfo = &estimatorInfo{name: "Sequential", params: paramsOf[SequentialParams], wrap: wrapAs[Sequential], fit: sequentialFitMethod, methods: []*methodInfo{sequentialLinearMethod, sequentialReluMethod, sequentialSigmoidMethod, sequentialTanhMethod, sequentialSoftmaxMethod, sequentialLogSoftmaxMethod, sequentialLayerNormMethod, sequentialDropoutMethod, sequentialResidualMethod, sequentialReshapeMethod, sequentialPermuteMethod, sequentialFlattenMethod, sequentialConv2dMethod, sequentialMaxPool2dMethod, sequentialAvgPool2dMethod, sequentialConv1dMethod, sequentialMaxPool1dMethod, sequentialAvgPool1dMethod, sequentialAdaptiveAvgPool1dMethod, sequentialConv3dMethod, sequentialMaxPool3dMethod, sequentialAvgPool3dMethod, sequentialAdaptiveAvgPool3dMethod, sequentialConvTranspose3dMethod, sequentialBatchNorm3dMethod, sequentialInstanceNorm3dMethod, sequentialBranchMethod, sequentialConcatMethod, sequentialResidualBlockMethod, sequentialParallelMethod, sequentialSiluMethod, sequentialGeluMethod, sequentialSoftplusMethod, sequentialIdentityMethod, sequentialLeakyReluMethod, sequentialEluMethod, sequentialPreluMethod, sequentialMishMethod, sequentialHardswishMethod, sequentialHardsigmoidMethod, sequentialRelu6Method, sequentialHardtanhMethod, sequentialSeluMethod, sequentialCeluMethod, sequentialSoftsignMethod, sequentialTanhshrinkMethod, sequentialLogsigmoidMethod, sequentialHardshrinkMethod, sequentialSoftshrinkMethod, sequentialThresholdMethod, sequentialSoftminMethod, sequentialSparsemaxMethod, sequentialGluMethod, sequentialRmsNormMethod, sequentialRotaryMethod, sequentialMultiplyMethod, sequentialNarrowMethod, sequentialEmbeddingMethod, sequentialAttentionMethod, sequentialLstmMethod, sequentialGruMethod, sequentialRnnMethod, sequentialBatchNorm1dMethod, sequentialBatchNorm2dMethod, sequentialGroupNormMethod, sequentialInstanceNorm1dMethod, sequentialInstanceNorm2dMethod, sequentialFlipMethod, sequentialAfno2dMethod, sequentialSelectiveScanMethod, sequentialSsdScanMethod, sequentialTrapezoidScanMethod, sequentialLmHeadMethod, sequentialMamba1BlockMethod, sequentialMamba2BlockMethod, sequentialMamba3BlockMethod, sequentialTransformerBlockMethod, sequentialMoeMethod, sequentialGcnConvMethod, sequentialSageConvMethod, sequentialGatConvMethod, sequentialGinConvMethod, sequentialSpectralConv1dMethod, sequentialGatedMethod, sequentialMultiheadAttentionMethod, sequentialPositionalEncodingMethod, sequentialTransformerEncoderLayerMethod, sequentialTransformerDecoderLayerMethod, sequentialTransformerEncoderMethod, sequentialTransformerDecoderMethod, sequentialConvTranspose1dMethod, sequentialConvTranspose2dMethod, sequentialAdaptiveAvgPool2dMethod, sequentialAdaptiveMaxPool2dMethod, sequentialAdaptiveMaxPool1dMethod, sequentialGlobalMaxPoolMethod, sequentialZeroPad1dMethod, sequentialZeroPad2dMethod, sequentialConstantPad1dMethod, sequentialConstantPad2dMethod, sequentialReflectionPad1dMethod, sequentialReflectionPad2dMethod, sequentialReplicationPad1dMethod, sequentialReplicationPad2dMethod, sequentialUpsampleMethod, sequentialPixelShuffleMethod, sequentialPixelUnshuffleMethod, sequentialLayersMethod, sequentialConfigureMethod, sequentialFitMethod, sequentialPredictMethod, sequentialPredictProbaMethod, sequentialAppendMethod, sequentialTrainStepMethod, sequentialTrainStepsMethod, sequentialLossAndGradsMethod, sequentialApplyGradientsMethod, sequentialForwardMethod, sequentialBackwardMethod, sequentialEvaluateMethod, sequentialCheckMethod, sequentialNextTokensMethod, sequentialPredictLabelsMethod, sequentialStateDictMethod, sequentialLoadStateDictMethod, sequentialLoadRegistryMethod, sequentialParametersMethod, sequentialNamedParametersMethod, sequentialTrainMethod, sequentialEvalMethod, sequentialToMethod, sequentialSaveMethod, sequentialSlidingWindowInferenceMethod}, attributes: []string{"params_", "loss_curve_", "optimizer_m_", "optimizer_v_", "optimizer_w_", "classes_", "fit_loop_", "n_iter_", "n_features_in_", "n_outputs_", "epochs_run_", "best_epoch_", "validation_loss_curve_", "grad_scaler_state_", "layers_", "fit_form_"}}
 
 // Session is Device tensors and the native operations that combine them: every operation takes tensors and returns a new tensor; nothing is copied back to the host until numpy, scalar or grad. An operation's tensor is its first argument, `input`, as in PyTorch's functions; a method's formula calls it x. In Python a tensor is an ops.Tensor, PyTorch-like: `(x @ w + b).relu().mean().backward()` is the session's matmul, add, relu, mean and backward, one call each.
 //
@@ -43103,7 +43160,7 @@ type SessionFunctionArgs struct {
 	Inputs     Opt[[]int64] `ml:"inputs"`     // The tensors that arguments given as JSON text name by {'@input': i}; none otherwise. Default: None.
 }
 type SessionFunctionReportArgs struct {
-	Fields Opt[Value] `ml:"fields"` // The members of each call's record to answer, by name (for example ['function', 'copies']); None answers every member. 'total' answers one object instead, with the function '*': the uploads and downloads of every function this session has run, those that derivative rules call included. Default: None.
+	Fields Opt[Value] `ml:"fields"` // The members of each call's record to answer, by name (for example ['function', 'copies']); None answers every member. 'total' answers one object instead, with the function '*': the uploads and downloads of every function this session has run, those that derivative rules call included, and the blocks that the steps of a pipeline inside one of them passed through host memory. It counts the functions' own copies only: an array given to the session from host memory (tensor, ids), one read back from it (numpy, item, grad, function_value) and what an operation of the session itself moves are not in it. Default: None.
 }
 type SessionInterpolateArgs struct {
 	Size                 Opt[Value]  `ml:"size"`                   // The output length, height and width, or depth, height and width: one positive int for every spatial axis or one per axis; give this or scale_factor, not both. Default: None.
@@ -46727,7 +46784,10 @@ var sessionFunctionReportMethod = &methodInfo{name: "function_report", op: opPre
 //   - fields: The members of each call's record to answer, by name (for example ['function',
 //     'copies']); None answers every member. 'total' answers one object instead, with the function
 //     '*': the uploads and downloads of every function this session has run, those that derivative
-//     rules call included (default None).
+//     rules call included, and the blocks that the steps of a pipeline inside one of them passed
+//     through host memory. It counts the functions' own copies only: an array given to the session
+//     from host memory (tensor, ids), one read back from it (numpy, item, grad, function_value) and
+//     what an operation of the session itself moves are not in it (default None).
 //
 // Outputs:
 //   - report: A JSON list with one object per function call, in order: function (its path), ran
@@ -49023,6 +49083,34 @@ type ProgramRunArgs struct {
 	Optimize      Opt[bool] `ml:"optimize"`       // Run the program's optimization passes before it runs. Default: False.
 	Stream        Opt[int]  `ml:"stream"`         // For inputs on a CUDA or ROCm device: the handle of the GPU stream that wrote them, as an integer (PyTorch's torch.cuda.current_stream().cuda_stream, CuPy's cupy.cuda.get_current_stream().ptr); the run waits on that stream before it reads them, so the caller does not synchronize first. 0: the inputs are already complete (the caller synchronized its stream). Host arrays ignore it. Default: 0.
 }
+type ProgramVmapArgs struct {
+	InAxes   Opt[Value] `ml:"in_axes"`   // The axis of each mapped input that holds the units (negative counts from the end): one int for every input, or a list with one entry an input in which None leaves that input unmapped. Default: 0.
+	OutAxes  Opt[Value] `ml:"out_axes"`  // Where the units' axis stands in each output: one int for every output, or a list with one entry an output. Default: 0.
+	AxisSize Opt[int]   `ml:"axis_size"` // The count of units, at least 1. None reads it, at each run, from the size of the mapped inputs along their mapped axis, which must be the same for every mapped input; it is needed where no input is mapped (every `in_axes` None). A Program mapped without it is run (`run`, `run_dynamic`, `profile`, `run_if`, `while_loop`, `vjp_if`, `vjp_while`) and mapped again; give the count for a Program that is saved, inspected, fitted or differentiated, which needs its shapes. Default: None.
+}
+type ProgramVmapReportArgs struct {
+	InAxes   Opt[Value] `ml:"in_axes"`   // As vmap's. Default: 0.
+	OutAxes  Opt[Value] `ml:"out_axes"`  // As vmap's. Default: 0.
+	AxisSize Opt[int]   `ml:"axis_size"` // The count of units the report is of, at least 1. It is needed (None raises): a report is given no arrays to read the count from. Default: None.
+}
+type ProgramGradArgs struct {
+	Argnums Opt[Value] `ml:"argnums"` // The input, or the list of inputs, to differentiate with respect to (0 is the first); None is input 0. Default: 0.
+}
+type ProgramJacrevArgs struct {
+	Argnums Opt[Value] `ml:"argnums"` // The input to differentiate with respect to (0 is the first), or a list of inputs; None is input 0. Default: 0.
+}
+type ProgramJacfwdArgs struct {
+	Argnums Opt[Value] `ml:"argnums"` // The input to differentiate with respect to (0 is the first), or a list of inputs; None is input 0. Default: 0.
+}
+type ProgramHessianArgs struct {
+	Argnums Opt[Value] `ml:"argnums"` // The input to differentiate with respect to (0 is the first), or a list of inputs; None is input 0. Default: 0.
+}
+type ProgramJvpArgs struct {
+	Argnums Opt[Value] `ml:"argnums"` // The inputs that move, one or a list (0 is the first); None is every input. Default: None.
+}
+type ProgramVjpArgs struct {
+	Argnums Opt[Value] `ml:"argnums"` // The inputs the cotangent is pulled back to, one or a list (0 is the first); None is every input. Default: None.
+}
 type ProgramValidateArgs struct {
 	Device   Opt[string]   `ml:"device"`   // The device the answers are for: 'gpu', 'cpu', or None for this session's own. What another device's library alone can say is unknown here. Default: None.
 	Mode     Opt[string]   `ml:"mode"`     // The numeric mode the guarantees are for: 'identical', 'fast', or None for this session's own. Default: None.
@@ -49156,6 +49244,211 @@ var programRunMethod = &methodInfo{name: "run", op: opPredict, fitOutput: 0, que
 // Run runs the Python method run (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ProgramRunArgs{...}), or Arg(name, v) by name; it returns outputs as the core nests it (Items; Tuple for a tuple).
 func (e *Program) Run(arrays []Array, opts ...CallOption) (Output, error) {
 	return modelOf(e).admitOutput("outputs", programRunMethod, append([]Array{}, arrays...), nil, []admitOut{{kind: "data"}}, opts)
+}
+
+var programVmapMethod = &methodInfo{name: "vmap", op: opPredict, fitOutput: 0, query: 2024, takesY: false, noX: true, result: false, args: argsOf[ProgramVmapArgs]}
+
+// Vmap: The program that computes this program on `axis_size` units at once, or, without
+// `axis_size`, on as many units as the arrays of each run hold (automatic vectorization, as
+// jax.vmap): every mapped input carries one more axis, the units', and so does every output; unit b
+// of each output is this program's output on unit b of the mapped inputs, with the unmapped inputs
+// and the parameters as they are. The answer is a Program of the same session: run it, save it,
+// optimize it, differentiate it or map it again. Operations that depend on no mapped input run
+// once, whatever the count of units. Elementwise operations, products of matrices, reductions,
+// reshapes and the other operations with an axis of their own are batched in one launch; an
+// operation without a batched form is written once a unit inside the one program, and one that
+// draws random numbers or writes its operands is refused by name: `vmap_report` says which
+// operation takes which route. Example: `per_unit = program.vmap(in_axes=[0, None],
+// axis_size=1000)` maps the first input over 1000 units and keeps the second.
+//
+// Keyword options (Keyword(name, value)):
+//   - in_axes: The axis of each mapped input that holds the units (negative counts from the end):
+//     one int for every input, or a list with one entry an input in which None leaves that input
+//     unmapped (default 0).
+//   - out_axes: Where the units' axis stands in each output: one int for every output, or a list
+//     with one entry an output (default 0).
+//   - axis_size: The count of units, at least 1. None reads it, at each run, from the size of the
+//     mapped inputs along their mapped axis, which must be the same for every mapped input; it is
+//     needed where no input is mapped (every `in_axes` None). A Program mapped without it is run
+//     (`run`, `run_dynamic`, `profile`, `run_if`, `while_loop`, `vjp_if`, `vjp_while`) and mapped
+//     again; give the count for a Program that is saved, inspected, fitted or differentiated, which
+//     needs its shapes (default None).
+//
+// Outputs:
+//   - program: The mapped Program, a new Program of this program's session with the same parameter
+//     tensors.
+//
+// Vmap runs the Python method vmap (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ProgramVmapArgs{...}), or Arg(name, v) by name; it returns program (state).
+func (e *Program) Vmap(opts ...CallOption) (Estimator, error) {
+	return admitState(modelOf(e).callAdmit(programVmapMethod, []Array{}, nil, []admitOut{{kind: "state", class: "Program"}}, opts))
+}
+
+var programVmapReportMethod = &methodInfo{name: "vmap_report", op: opPredict, fitOutput: 0, query: 2031, takesY: false, noX: true, result: false, args: argsOf[ProgramVmapReportArgs]}
+
+// VmapReport: What `vmap` with the same arguments does with each operation of the program, without
+// making the mapped program or running anything: which operations are batched in one launch, which
+// are written once a unit, and which do not depend on a mapped input and run once. Each operation's
+// `same_bits` says whether a unit of its mapped value has the bits of the unmapped program on that
+// unit; the report's own `same_bits` is true when every operation's is. Example:
+// `program.vmap_report(axis_size=3)` before mapping a program that calls a solver.
+//
+// Keyword options (Keyword(name, value)):
+//   - in_axes: As vmap's (default 0).
+//   - out_axes: As vmap's (default 0).
+//   - axis_size: The count of units the report is of, at least 1. It is needed (None raises): a
+//     report is given no arrays to read the count from (default None).
+//
+// Outputs:
+//   - report: A JSON object: format; axis_size; operations (the program's count) and
+//     mapped_operations (the mapped program's); rules (how many operations took each route:
+//     unmapped, it runs once; a, elementwise, one more leading axis; b, the operation's own axis is
+//     shifted; c, a library function that declares itself elementwise; d, a library function that
+//     declares a batched form; e, written once a unit); repeated_to_units (values repeated to the
+//     units); holds_axis_size (true when the mapped program runs with this count of units alone);
+//     and nodes (one row per operation: node, numbered as in inspect(); op, the operation's name or
+//     the function's path; rule; and units for route e).
+//
+// VmapReport runs the Python method vmap_report (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ProgramVmapReportArgs{...}), or Arg(name, v) by name; it returns report (data).
+func (e *Program) VmapReport(opts ...CallOption) (Array, error) {
+	return modelOf(e).admitArray("report", programVmapReportMethod, []Array{}, nil, []admitOut{{kind: "data"}}, opts)
+}
+
+var programGradMethod = &methodInfo{name: "grad", op: opPredict, fitOutput: 0, query: 2025, takesY: false, noX: true, result: false, args: argsOf[ProgramGradArgs]}
+
+// Grad: The program that answers the gradient of this program's one output number with respect to
+// its inputs `argnums`, each in its input's shape (as jax.grad): a Program of the same session,
+// which can be run, mapped with `vmap` for per-unit gradients, and differentiated again. Served for
+// programs written from add, sub, mul, div, pow, minimum, maximum, scale, exp, log, sqrt, sigmoid,
+// tanh, softplus, abs, sin, cos, reciprocal, relu, erf, gelu, silu, leaky_relu, elu, the hard
+// sigmoid and swish, clamp, floor, ceil, round, sign, the comparisons, where, softmax, log_softmax,
+// linear, mse_loss, the absolute and the logistic loss, sum, mean, matmul, transpose, reshape, full
+// and detach on tensors of one or two dimensions; any other operation is refused by name (a
+// gradient through any program is taken when it runs, with `vjp_if`). At a kink (relu, clamp, a
+// hard sigmoid) the gradient is the one a backward through the same operation gives. Example:
+// `program.grad(argnums=2).vmap(in_axes=[0, 0, None], axis_size=64)` answers one gradient of the
+// weights per example, the weights shared.
+//
+// Keyword options (Keyword(name, value)):
+//   - argnums: The input, or the list of inputs, to differentiate with respect to (0 is the first);
+//     None is input 0 (default 0).
+//
+// Outputs:
+//   - program: The gradient Program: this program's inputs, one output per asked input.
+//
+// Grad runs the Python method grad (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ProgramGradArgs{...}), or Arg(name, v) by name; it returns program (state).
+func (e *Program) Grad(opts ...CallOption) (Estimator, error) {
+	return admitState(modelOf(e).callAdmit(programGradMethod, []Array{}, nil, []admitOut{{kind: "state", class: "Program"}}, opts))
+}
+
+var programJacrevMethod = &methodInfo{name: "jacrev", op: opPredict, fitOutput: 0, query: 2026, takesY: false, noX: true, result: false, args: argsOf[ProgramJacrevArgs]}
+
+// Jacrev: The program that answers the Jacobian of this program's output with respect to input
+// `argnums`, of shape (the output's shape, then the input's), by reverse mode (as jax.jacrev): the
+// pullback mapped over the basis of the output, so the forward operations run once and the backward
+// ones run on every row at once. Served for the operations `grad` is served for. Example:
+// `program.jacrev().run(x)`.
+//
+// Keyword options (Keyword(name, value)):
+//   - argnums: The input to differentiate with respect to (0 is the first), or a list of inputs;
+//     None is input 0 (default 0).
+//
+// Outputs:
+//   - program: The Jacobian Program: this program's inputs, one output of shape (output shape,
+//     input shape) for each input of `argnums`, in its order.
+//
+// Jacrev runs the Python method jacrev (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ProgramJacrevArgs{...}), or Arg(name, v) by name; it returns program (state).
+func (e *Program) Jacrev(opts ...CallOption) (Estimator, error) {
+	return admitState(modelOf(e).callAdmit(programJacrevMethod, []Array{}, nil, []admitOut{{kind: "state", class: "Program"}}, opts))
+}
+
+var programJacfwdMethod = &methodInfo{name: "jacfwd", op: opPredict, fitOutput: 0, query: 2027, takesY: false, noX: true, result: false, args: argsOf[ProgramJacfwdArgs]}
+
+// Jacfwd: The program that answers the Jacobian of this program's output with respect to input
+// `argnums`, of shape (the output's shape, then the input's), by forward mode (as jax.jacfwd): the
+// pushforward mapped over the basis of the input. The same matrix as `jacrev`; it costs one mapped
+// unit per input number where jacrev costs one per output number. Served for the operations `grad`
+// is served for. Example: `program.jacfwd().run(x)`.
+//
+// Keyword options (Keyword(name, value)):
+//   - argnums: The input to differentiate with respect to (0 is the first), or a list of inputs;
+//     None is input 0 (default 0).
+//
+// Outputs:
+//   - program: The Jacobian Program: this program's inputs, one output of shape (output shape,
+//     input shape) for each input of `argnums`, in its order.
+//
+// Jacfwd runs the Python method jacfwd (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ProgramJacfwdArgs{...}), or Arg(name, v) by name; it returns program (state).
+func (e *Program) Jacfwd(opts ...CallOption) (Estimator, error) {
+	return admitState(modelOf(e).callAdmit(programJacfwdMethod, []Array{}, nil, []admitOut{{kind: "state", class: "Program"}}, opts))
+}
+
+var programHessianMethod = &methodInfo{name: "hessian", op: opPredict, fitOutput: 0, query: 2028, takesY: false, noX: true, result: false, args: argsOf[ProgramHessianArgs]}
+
+// Hessian: The program that answers the second derivative of this program's output with respect to
+// input `argnums`, of shape (the output's shape, then the input's shape twice), as jax.hessian.
+// What it computes: for every output number, the matrix of its second partial derivatives, written
+// as the derivative, in the second input, of the pullback in the first (the pullback of the
+// pullback, mapped over the two bases); it is the matrix jacfwd(jacrev(f)) answers, and symmetric
+// in its two input axes wherever the second derivatives are continuous. With a list of `argnums` it
+// answers every block of mixed second derivatives. Served for the operations `grad` is served for;
+// at a kink of an operation the second derivative is 0. Example: for a program that answers one
+// number of a two-element input, `program.hessian().run(x)` holds the four second derivatives.
+//
+// Keyword options (Keyword(name, value)):
+//   - argnums: The input to differentiate with respect to (0 is the first), or a list of inputs;
+//     None is input 0 (default 0).
+//
+// Outputs:
+//   - program: The Hessian Program: this program's inputs, one output of shape (output shape, input
+//     shape, input shape); for a list of `argnums`, one output for each pair of its inputs, of
+//     shape (output shape, first input's shape, second input's shape), the pairs row by row (the
+//     first input the outer one).
+//
+// Hessian runs the Python method hessian (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ProgramHessianArgs{...}), or Arg(name, v) by name; it returns program (state).
+func (e *Program) Hessian(opts ...CallOption) (Estimator, error) {
+	return admitState(modelOf(e).callAdmit(programHessianMethod, []Array{}, nil, []admitOut{{kind: "state", class: "Program"}}, opts))
+}
+
+var programJvpMethod = &methodInfo{name: "jvp", op: opPredict, fitOutput: 0, query: 2029, takesY: false, noX: true, result: false, args: argsOf[ProgramJvpArgs]}
+
+// Jvp: The pushforward of this program as a program (forward-mode differentiation, as jax.jvp): its
+// inputs are this program's inputs followed by one tangent for each input of `argnums`, of that
+// input's shape, and it answers this program's output and the directional derivative of the output
+// along the tangents. Run it to evaluate, where jax.jvp evaluates at once. Served for the
+// operations `grad` is served for. Example: `program.jvp().run(x, t)` answers `[f(x), J t]`.
+//
+// Keyword options (Keyword(name, value)):
+//   - argnums: The inputs that move, one or a list (0 is the first); None is every input (default
+//     None).
+//
+// Outputs:
+//   - program: The pushforward Program: inputs (this program's, then the tangents), outputs (the
+//     output, its directional derivative).
+//
+// Jvp runs the Python method jvp (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ProgramJvpArgs{...}), or Arg(name, v) by name; it returns program (state).
+func (e *Program) Jvp(opts ...CallOption) (Estimator, error) {
+	return admitState(modelOf(e).callAdmit(programJvpMethod, []Array{}, nil, []admitOut{{kind: "state", class: "Program"}}, opts))
+}
+
+var programVjpMethod = &methodInfo{name: "vjp", op: opPredict, fitOutput: 0, query: 2030, takesY: false, noX: true, result: false, args: argsOf[ProgramVjpArgs]}
+
+// Vjp: The pullback of this program as a program (reverse-mode differentiation, as jax.vjp): its
+// inputs are this program's inputs followed by one cotangent of the output's shape, and it answers
+// this program's output and, for each input of `argnums`, the cotangent pulled back to that input
+// (the gradient of sum(output * cotangent)), in the input's shape. Run it to evaluate. Served for
+// the operations `grad` is served for. Example: `program.vjp().run(x, u)` answers `[f(x), J^T u]`.
+//
+// Keyword options (Keyword(name, value)):
+//   - argnums: The inputs the cotangent is pulled back to, one or a list (0 is the first); None is
+//     every input (default None).
+//
+// Outputs:
+//   - program: The pullback Program: inputs (this program's, then the cotangent), outputs (the
+//     output, then one pulled-back cotangent per asked input).
+//
+// Vjp runs the Python method vjp (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ProgramVjpArgs{...}), or Arg(name, v) by name; it returns program (state).
+func (e *Program) Vjp(opts ...CallOption) (Estimator, error) {
+	return admitState(modelOf(e).callAdmit(programVjpMethod, []Array{}, nil, []admitOut{{kind: "state", class: "Program"}}, opts))
 }
 
 var programValidateMethod = &methodInfo{name: "validate", op: opPredict, fitOutput: 0, query: 2023, takesY: false, noX: true, result: false, args: argsOf[ProgramValidateArgs]}
@@ -49797,7 +50090,7 @@ func (e *Program) GraphSignature() ([]int64, error) {
 // Parameters returns the fitted attribute _parameters: The values of the program's parameters, in parameter order. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *Program) Parameters() (Output, error) { return attributeNested(modelOf(e), "_parameters") }
 
-var programInfo = &estimatorInfo{name: "Program", wrap: wrapAs[Program], fit: programFitMethod, methods: []*methodInfo{programRunMethod, programValidateMethod, programInspectMethod, programProfileMethod, programRunIfMethod, programRunDynamicMethod, programVjpIfMethod, programVjpWhileMethod, programWhileLoopMethod, programDecodeMethod, programFitMethod, programFitIfMethod, programPartitionMethod, programDistributeMethod, programSaveControlMethod, programSaveTrainingMethod, programSaveMethod, programFreeMethod, programDescribeMethod, programIoLayoutMethod}, attributes: []string{"loss_curve_", "n_iter_", "_graph_code", "_graph_arg_offsets", "_graph_args", "_graph_int_offsets", "_graph_ints", "_graph_float_offsets", "_graph_floats", "_graph_outputs", "_graph_signature", "_parameters"}}
+var programInfo = &estimatorInfo{name: "Program", wrap: wrapAs[Program], fit: programFitMethod, methods: []*methodInfo{programRunMethod, programVmapMethod, programVmapReportMethod, programGradMethod, programJacrevMethod, programJacfwdMethod, programHessianMethod, programJvpMethod, programVjpMethod, programValidateMethod, programInspectMethod, programProfileMethod, programRunIfMethod, programRunDynamicMethod, programVjpIfMethod, programVjpWhileMethod, programWhileLoopMethod, programDecodeMethod, programFitMethod, programFitIfMethod, programPartitionMethod, programDistributeMethod, programSaveControlMethod, programSaveTrainingMethod, programSaveMethod, programFreeMethod, programDescribeMethod, programIoLayoutMethod}, attributes: []string{"loss_curve_", "n_iter_", "_graph_code", "_graph_arg_offsets", "_graph_args", "_graph_int_offsets", "_graph_ints", "_graph_float_offsets", "_graph_floats", "_graph_outputs", "_graph_signature", "_parameters"}}
 
 // ImportedProgram is A Program read from another framework's model (mojolearn.import_model): run it on named or positional inputs.
 //
@@ -53370,7 +53663,7 @@ type HighlyVariableGenes struct {
 	nFeaturesInScalar[int64]
 }
 type HighlyVariableGenesParams struct {
-	Flavor    Opt[string]  `ml:"flavor"`      // ``'seurat'`` and ``'cell_ranger'`` expect log-transformed data and rank genes by their dispersion normalized within bins of similar mean; ``'seurat_v3'`` expects raw counts and ranks genes by their variance after a loess fit of variance on mean. One of 'seurat', 'cell_ranger', 'seurat_v3'. Default: 'seurat'.
+	Flavor    Opt[string]  `ml:"flavor"`      // ``'seurat'`` and ``'cell_ranger'`` expect log-transformed data and rank genes by their dispersion normalized within bins of similar mean; ``'seurat_v3'`` expects raw counts and ranks genes by their variance after a loess fit of variance on mean; ``'seurat_v3_paper'`` does the same and, with several batches, orders the genes by the number of batches that chose them before their median rank (``'seurat_v3'``: the rank first), as Scanpy does. One of 'seurat', 'cell_ranger', 'seurat_v3', 'seurat_v3_paper'. Default: 'seurat'.
 	NTopGenes Opt[int]     `ml:"n_top_genes"` // Keep this many genes. Default: None.
 	MinMean   Opt[float64] `ml:"min_mean"`    // The cutoff on the mean when ``n_top_genes`` is None. Default: 0.0125.
 	MaxMean   Opt[float64] `ml:"max_mean"`    // The cutoff on the mean when ``n_top_genes`` is None. Default: 3.0.
@@ -58414,17 +58707,17 @@ type SpectralClusteringParams struct {
 	NComponents    Opt[int]     `ml:"n_components"`    // Dimension of the embedding; None follows n_clusters. Default: None.
 	RandomState    Opt[Value]   `ml:"random_state"`    // Seed of the random parts of the fit. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	NInit          Opt[int]     `ml:"n_init"`          // Restarts of the k-means label assignment. Default: 10.
-	Gamma          Opt[float64] `ml:"gamma"`           // Kernel coefficient of the 'rbf' affinity, at least 0 (scikit-learn's constraint); 1.0 (the default, as scikit-learn's). None is also 1.0. Ignored by the other affinities, as in scikit-learn. Default: 1.0.
-	Affinity       Opt[string]  `ml:"affinity"`        // How the graph is built: 'rbf' (the default, as scikit-learn's: the RBF kernel exp(-gamma ||x - y||^2) over every pair of rows), 'nearest_neighbors', 'precomputed' or 'precomputed_nearest_neighbors'. A 'precomputed' affinity that is not symmetric is averaged with its transpose, with a warning, as in scikit-learn. One of 'nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors'. Default: 'rbf'.
+	Gamma          Opt[float64] `ml:"gamma"`           // Kernel coefficient of the 'rbf', 'poly', 'sigmoid', 'laplacian' and 'chi2' affinities, at least 0 (scikit-learn's constraint); 1.0 (the default, as scikit-learn's). None is also 1.0. Ignored by the other affinities, as in scikit-learn. Default: 1.0.
+	Affinity       Opt[string]  `ml:"affinity"`        // How the graph is built: 'rbf' (the default, as scikit-learn's: the RBF kernel exp(-gamma ||x - y||^2) over every pair of rows), another kernel of every pair of rows by its name in `metrics.pairwise_kernels` ('linear', 'poly' or 'polynomial', 'sigmoid', 'laplacian', 'cosine', 'chi2', 'additive_chi2'), 'nearest_neighbors', 'precomputed' or 'precomputed_nearest_neighbors'. An affinity is a similarity that is not negative: rows between which the kernel is negative are refused, which scikit-learn's documentation asks for and does not check ('additive_chi2' is negative between any two rows that differ). A 'precomputed' affinity that is not symmetric is averaged with its transpose, with a warning, as in scikit-learn. One of 'nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors', 'linear', 'poly', 'polynomial', 'sigmoid', 'laplacian', 'cosine', 'chi2', 'additive_chi2'. Default: 'rbf'.
 	NNeighbors     Opt[int]     `ml:"n_neighbors"`     // Neighbors of the 'nearest_neighbors' graph. Default: 10.
 	EigenTol       Opt[Value]   `ml:"eigen_tol"`       // Convergence tolerance of the eigensolver: 'auto' (the default, as scikit-learn's) lets the solver choose, which here is 1e-05; a positive float sets it. One of 'auto'. Default: 'auto'.
 	AssignLabels   Opt[string]  `ml:"assign_labels"`   // How labels are assigned in the embedding. One of 'kmeans', 'discretize', 'cluster_qr'. Default: 'kmeans'.
-	Degree         Opt[float64] `ml:"degree"`          // Degree of the polynomial kernel affinity. The affinities offered ('rbf', 'nearest_neighbors', 'precomputed', 'precomputed_nearest_neighbors') do not read it, so, as in scikit-learn, it does not change their result. Default: 3.
-	Coef0          Opt[float64] `ml:"coef0"`           // Zero coefficient of the polynomial and sigmoid kernel affinities. The affinities offered do not read it, so, as in scikit-learn, it does not change their result. Default: 1.
-	KernelParams   Opt[Value]   `ml:"kernel_params"`   // Keyword arguments of a kernel affinity. scikit-learn sets gamma, degree and coef0 from their own parameters and the affinities offered take no other keyword, so it does not change the result. Default: None.
+	Degree         Opt[float64] `ml:"degree"`          // Degree of the 'poly' affinity, at least 0. Ignored by the other affinities, as in scikit-learn. Default: 3.
+	Coef0          Opt[float64] `ml:"coef0"`           // Zero coefficient of the 'poly' and 'sigmoid' affinities. Ignored by the other affinities, as in scikit-learn. Default: 1.
+	KernelParams   Opt[Value]   `ml:"kernel_params"`   // Keyword arguments of a kernel affinity. scikit-learn sets gamma, degree and coef0 from their own parameters and no named kernel takes another keyword, so it does not change the result. Default: None.
 	NJobs          Opt[int]     `ml:"n_jobs"`          // Accepted for scikit-learn compatibility; the work runs on every core of the device. Default: None.
 	Verbose        Opt[bool]    `ml:"verbose"`         // Accepted for scikit-learn compatibility; nothing is printed. Default: False.
-	PredictionData Opt[bool]    `ml:"prediction_data"` // Keep what `predict` needs (the Nystrom extension). `predict` then takes new rows of features for the affinities 'rbf' and 'nearest_neighbors', their affinity to the training rows, (n_new, n_train), for 'precomputed', and their distances to them for 'precomputed_nearest_neighbors'. Default: False.
+	PredictionData Opt[bool]    `ml:"prediction_data"` // Keep what `predict` needs (the Nystrom extension). `predict` then takes new rows of features for the affinities 'rbf', the other kernels and 'nearest_neighbors', their affinity to the training rows, (n_new, n_train), for 'precomputed', and their distances to them for 'precomputed_nearest_neighbors'. Default: False.
 	Devices        Opt[Value]   `ml:"devices"`         // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
 
@@ -58482,7 +58775,7 @@ func (e *SpectralClustering) NIterAssign() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_iter_assign_")
 }
 
-// AffinityMatrix returns the fitted attribute affinity_matrix_: The affinity matrix used by the fit: X itself for 'precomputed', the dense matrix for 'rbf' and 'precomputed_nearest_neighbors'.
+// AffinityMatrix returns the fitted attribute affinity_matrix_: The affinity matrix used by the fit: X itself for 'precomputed', the dense matrix for the kernels ('rbf' and the others) and 'precomputed_nearest_neighbors'.
 func (e *SpectralClustering) AffinityMatrix() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "affinity_matrix_")
 }
@@ -60393,8 +60686,8 @@ type UnobservedComponentsFitArgs struct {
 	StartParams               Opt[*Matrix[float64]] `ml:"start_params"`                // Starting parameters in the order of param_names: positive variances, a cycle frequency inside its bounds, a damping between 0 and 1, a stationary autoregression, any coefficients. None starts every variance at the variance of the first differences over their count, the frequency in the middle of its bounds. Default: None.
 	Transformed               Opt[bool]             `ml:"transformed"`                 // Whether start_params are the parameters themselves. False: they are statsmodels' unconstrained parameters: a variance's root, and the values its own maps take to a frequency, a damping and a stationary autoregression. Default: True.
 	IncludesFixed             Opt[bool]             `ml:"includes_fixed"`              // Whether start_params hold the fixed parameters too. This model fixes none, so both give the same fit. Default: False.
-	CovType                   Opt[Value]            `ml:"cov_type"`                    // Must be None: the fit gives no covariance of the parameters. Default: None.
-	CovKwds                   Opt[Value]            `ml:"cov_kwds"`                    // Must be None, as cov_type. Default: None.
+	CovType                   Opt[string]           `ml:"cov_type"`                    // The covariance of the parameters to make, in cov_params_default and bse: 'opg' (the outer product of the gradients, what statsmodels makes by default), 'oim' (Harvey's information matrix), 'approx' (the likelihood's second derivatives), 'robust' or 'robust_oim' and 'robust_approx' (the sandwich of 'opg' between the inverses of the other two). None and 'none' make none, which costs nothing; the others filter the series again, at least twice a parameter. The derivatives are finite differences. A parameter the series says nothing about, such as a variance estimated as 0, has NaN. One of 'none', 'opg', 'oim', 'approx', 'robust', 'robust_oim', 'robust_approx'. Default: None.
+	CovKwds                   Opt[Value]            `ml:"cov_kwds"`                    // Must be None: the derivatives of cov_type are always centered finite differences. Default: None.
 	Method                    Opt[string]           `ml:"method"`                      // The optimizer of the log variances: 'nm' (Nelder-Mead), 'powell', or by the likelihood's numerical derivatives 'bfgs', 'lbfgs', 'cg' (conjugate gradients), 'newton' and 'ncg' (Newton conjugate gradients); 'minimize' is 'bfgs', as statsmodels' is by default. They reach the same maximum up to their stopping tests; when the likelihood has several maxima they may end at different ones. One of 'nm', 'bfgs', 'lbfgs', 'cg', 'newton', 'ncg', 'powell', 'minimize'. Default: 'lbfgs'.
 	Maxiter                   Opt[int]              `ml:"maxiter"`                     // The most iterations of the optimizer, which stops before them when an iteration lowers minus the log-likelihood by at most a millionth of its size. 'nm' takes shorter steps and may need more than the default. A variance that is 0 at the maximum is approached, not reached: the search is over the logarithms. Default: 50.
 	FullOutput                Opt[Value]            `ml:"full_output"`                 // Fixed: accepted for statsmodels compatibility; mle_retvals always holds the iterations and whether the optimizer converged. Default: 1.
@@ -60465,8 +60758,15 @@ var unobservedComponentsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutpu
 //     a damping and a stationary autoregression (default True).
 //   - includes_fixed: Whether start_params hold the fixed parameters too. This model fixes none, so
 //     both give the same fit (default False).
-//   - cov_type: Must be None: the fit gives no covariance of the parameters (default None).
-//   - cov_kwds: Must be None, as cov_type (default None).
+//   - cov_type: The covariance of the parameters to make, in cov_params_default and bse: 'opg' (the
+//     outer product of the gradients, what statsmodels makes by default), 'oim' (Harvey's
+//     information matrix), 'approx' (the likelihood's second derivatives), 'robust' or 'robust_oim'
+//     and 'robust_approx' (the sandwich of 'opg' between the inverses of the other two). None and
+//     'none' make none, which costs nothing; the others filter the series again, at least twice a
+//     parameter. The derivatives are finite differences. A parameter the series says nothing about,
+//     such as a variance estimated as 0, has NaN (default None).
+//   - cov_kwds: Must be None: the derivatives of cov_type are always centered finite differences
+//     (default None).
 //   - method: The optimizer of the log variances: 'nm' (Nelder-Mead), 'powell', or by the
 //     likelihood's numerical derivatives 'bfgs', 'lbfgs', 'cg' (conjugate gradients), 'newton' and
 //     'ncg' (Newton conjugate gradients); 'minimize' is 'bfgs', as statsmodels' is by default. They
@@ -60568,6 +60868,16 @@ func (e *UnobservedComponents) Params() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "params")
 }
 
+// CovParamsDefault returns the fitted attribute cov_params_default: The covariance of the parameters, of the kind fit(cov_type=...) asked, in the order of param_names: (n_series * n_params) x n_params, one matrix a series in turn. Present only with a cov_type.
+func (e *UnobservedComponents) CovParamsDefault() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "cov_params_default")
+}
+
+// Bse returns the fitted attribute bse: The parameters' standard errors, the square roots of cov_params_default's diagonal ((n_params,) in Python for one series). Present only with a cov_type.
+func (e *UnobservedComponents) Bse() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "bse")
+}
+
 // ParamNames returns the fitted attribute param_names: The names of the parameters, those in the model: the variances sigma2.irregular, sigma2.level, sigma2.trend, sigma2.seasonal, sigma2.freq_seasonal_period(harmonics), sigma2.cycle and sigma2.ar, then frequency.cycle, damping.cycle, ar.L1 on and beta.x1 on.
 func (e *UnobservedComponents) ParamNames() ([]string, error) {
 	return attributeTexts(modelOf(e), "param_names")
@@ -60656,7 +60966,7 @@ func (e *UnobservedComponents) SmoothedStateDisturbance() (*Matrix[float32], err
 // ModelAttr returns the fitted attribute model: The model that was fitted. The model itself.
 func (e *UnobservedComponents) ModelAttr() (Estimator, error) { return e, nil }
 
-var unobservedComponentsInfo = &estimatorInfo{name: "UnobservedComponents", params: paramsOf[UnobservedComponentsParams], wrap: wrapAs[UnobservedComponents], fit: unobservedComponentsFitMethod, methods: []*methodInfo{unobservedComponentsFitMethod, unobservedComponentsPredictMethod, unobservedComponentsForecastMethod}, attributes: []string{"params", "param_names", "llf", "aic", "bic", "nobs_effective", "mle_retvals", "nobs", "smoothed_state", "smoothed_state_cov", "forecasts_error", "resid", "forecasts_error_cov", "kalman_gain", "predicted_state", "predicted_state_cov", "llf_obs", "smoothed_state_disturbance", "model"}}
+var unobservedComponentsInfo = &estimatorInfo{name: "UnobservedComponents", params: paramsOf[UnobservedComponentsParams], wrap: wrapAs[UnobservedComponents], fit: unobservedComponentsFitMethod, methods: []*methodInfo{unobservedComponentsFitMethod, unobservedComponentsPredictMethod, unobservedComponentsForecastMethod}, attributes: []string{"params", "cov_params_default", "bse", "param_names", "llf", "aic", "bic", "nobs_effective", "mle_retvals", "nobs", "smoothed_state", "smoothed_state_cov", "forecasts_error", "resid", "forecasts_error_cov", "kalman_gain", "predicted_state", "predicted_state_cov", "llf_obs", "smoothed_state_disturbance", "model"}}
 
 // KaplanMeierFitter is Kaplan-Meier estimate of a survival function, with Greenwood's variance and a pointwise band (lifelines' KaplanMeierFitter).
 //
@@ -62869,7 +63179,7 @@ type RandomSurvivalForestParams struct {
 	MaxDepth              Opt[int]     `ml:"max_depth"`                // The deepest a tree grows; None is unlimited. Default: None.
 	MinSamplesSplit       Opt[int]     `ml:"min_samples_split"`        // The fewest samples a node needs to be split. Default: 6.
 	MinSamplesLeaf        Opt[int]     `ml:"min_samples_leaf"`         // The fewest samples each child of a split must hold. Default: 3.
-	MinWeightFractionLeaf Opt[float64] `ml:"min_weight_fraction_leaf"` // Must be 0.0: the samples carry no weights; `min_samples_leaf` bounds a leaf's size. Default: 0.0.
+	MinWeightFractionLeaf Opt[float64] `ml:"min_weight_fraction_leaf"` // The least share, from 0 to 0.5, of the samples a tree is grown on that a leaf may hold. Every sample drawn weighs 1, so a leaf holds at least the larger of this share and `min_samples_leaf`. Default: 0.0.
 	MaxFeatures           Opt[Value]   `ml:"max_features"`             // The features considered at each split: 'sqrt', 'log2', a count, a fraction, or all of them (None). One of 'sqrt', 'log2'. Default: 'sqrt'.
 	MaxLeafNodes          Opt[int]     `ml:"max_leaf_nodes"`           // The most leaves a tree grows; None is unlimited. Default: None.
 	Bootstrap             Opt[bool]    `ml:"bootstrap"`                // Grow each tree on a bootstrap sample. Default: True.
@@ -62877,9 +63187,9 @@ type RandomSurvivalForestParams struct {
 	NJobs                 Opt[int]     `ml:"n_jobs"`                   // Accepted for scikit-survival compatibility; the trees are always grown in parallel and the answer does not depend on it. Default: None.
 	RandomState           Opt[Value]   `ml:"random_state"`             // The seed of the bootstrap and feature draws. None is 0, so a fit is reproducible. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	Verbose               Opt[int]     `ml:"verbose"`                  // Accepted for scikit-survival compatibility; nothing is printed. Default: 0.
-	WarmStart             Opt[bool]    `ml:"warm_start"`               // Must be False: every fit grows the whole forest anew. Default: False.
+	WarmStart             Opt[bool]    `ml:"warm_start"`               // Keep the trees of the last fit and grow `n_estimators` less their number more; with the same data and `random_state` the forest is the one grown at once. An unchanged `n_estimators` grows no tree and warns so. The new y must have the same distinct event times. False grows a new forest at every fit. Default: False.
 	MaxSamples            Opt[Value]   `ml:"max_samples"`              // The size of each bootstrap sample: a count, a fraction of the samples, or all of them (None). Default: None.
-	LowMemory             Opt[bool]    `ml:"low_memory"`               // Must be False: each leaf keeps its curve. Default: False.
+	LowMemory             Opt[bool]    `ml:"low_memory"`               // Keep one risk score a leaf in place of its curves, so the model's size does not grow with the number of event times. `predict` and `score` answer as before; `predict_cumulative_hazard_function` and `predict_survival_function` are then refused, as in scikit-survival. Default: False.
 	NBins                 Opt[int]     `ml:"n_bins"`                   // The most candidate thresholds per feature (its quantiles). Default: 128.
 	MinImpurityDecrease   Opt[float64] `ml:"min_impurity_decrease"`    // A split is made only when its log-rank statistic exceeds this value. Default: 0.0.
 	Device                Opt[string]  `ml:"device"`                   // Where the computation runs. None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
@@ -64494,8 +64804,8 @@ type SelfOrganizingMapParams struct {
 	Distf        Opt[Value]            `ml:"distf"`         // Distance between a row and a code: 1 or 'manhattan', 2 or 'euclidean', 3 or 'chebyshev', 4 or 'cosine'. One of 'manhattan', 'euclidean', 'chebyshev', 'cosine'. Default: 2.
 	Neighborhood Opt[string]           `ml:"neighborhood"`  // 'bubble' updates every code within the radius alike; 'gaussian' weights each by its map distance. One of 'bubble', 'gaussian'. Default: 'bubble'.
 	Training     Opt[string]           `ml:"training"`      // 'online' is FlowSOM's training; 'batch' assigns every row in each pass. One of 'batch', 'online'. Default: 'batch'.
-	Init         Opt[Value]            `ml:"init"`          // Initial codes: False or 'sample' (distinct rows of X), 'pca' (or True with initf='pca'). One of 'pca', 'sample'. Default: False.
-	Initf        Opt[string]           `ml:"initf"`         // The initialization used when init=True: 'pca'. One of 'pca'. Default: None.
+	Init         Opt[Value]            `ml:"init"`          // Initial codes. False (the default, as in FlowSOM) or 'sample': xdim * ydim rows of X drawn without replacement, in an order that `seed` fixes; initf is not read. True: the ones initf names (well-spread rows of X when it names none). 'pca': the PCA grid. One of 'pca', 'sample'. Default: False.
+	Initf        Opt[string]           `ml:"initf"`         // The initialization used when init=True: 'pca' (FlowSOM's Initialize_PCA), or 'kwsp' (its Initialize_KWSP, and None's): well-spread rows of X, one drawn from the seed and then each time the row farthest from those picked. One of 'pca', 'kwsp'. Default: None.
 	Map          Opt[bool]             `ml:"map"`           // Whether fit maps the rows to their nearest codes. Default: True.
 	Codes        Opt[*Matrix[float64]] `ml:"codes"`         // Explicit initial codes, of shape (xdim * ydim, n_features), with init=False. Default: None.
 	Importance   Opt[*Matrix[float64]] `ml:"importance"`    // Positive weight of each feature. Default: None.
@@ -64579,8 +64889,8 @@ type FlowSOMParams struct {
 	Distf              Opt[Value]            `ml:"distf"`               // Distance between a row and a code: 1 or 'manhattan', 2 or 'euclidean', 3 or 'chebyshev', 4 or 'cosine'. One of 'manhattan', 'euclidean', 'chebyshev', 'cosine'. Default: 2.
 	Neighborhood       Opt[string]           `ml:"neighborhood"`        // 'bubble' updates every code within the radius alike; 'gaussian' weights each by its map distance. One of 'bubble', 'gaussian'. Default: 'bubble'.
 	Training           Opt[string]           `ml:"training"`            // 'online' is FlowSOM's training; 'batch' assigns every row in each pass. One of 'batch', 'online'. Default: 'batch'.
-	Init               Opt[Value]            `ml:"init"`                // Initial codes: False or 'sample' (distinct rows of X), 'pca' (or True with initf='pca'). One of 'pca', 'sample'. Default: False.
-	Initf              Opt[string]           `ml:"initf"`               // The initialization used when init=True: 'pca'. One of 'pca'. Default: None.
+	Init               Opt[Value]            `ml:"init"`                // Initial codes. False (the default, as in FlowSOM) or 'sample': xdim * ydim rows of X drawn without replacement, in an order that `seed` fixes; initf is not read. True: the ones initf names (well-spread rows of X when it names none). 'pca': the PCA grid. One of 'pca', 'sample'. Default: False.
+	Initf              Opt[string]           `ml:"initf"`               // The initialization used when init=True: 'pca' (FlowSOM's Initialize_PCA), or 'kwsp' (its Initialize_KWSP, and None's): well-spread rows of X, one drawn from the seed and then each time the row farthest from those picked. One of 'pca', 'kwsp'. Default: None.
 	Codes              Opt[*Matrix[float64]] `ml:"codes"`               // Explicit initial codes, of shape (xdim * ydim, n_features), with init=False. Default: None.
 	Importance         Opt[*Matrix[float64]] `ml:"importance"`          // Positive weight of each feature. Default: None.
 	K                  Opt[int]              `ml:"K"`                   // Number of clusters of each repetition; None uses n_clusters. Default: None.
@@ -67136,12 +67446,12 @@ type RidgeClassifierParams struct {
 	Alpha        Opt[float64] `ml:"alpha"`         // The l2 penalty strength, >= 0. Default: 1.0.
 	FitIntercept Opt[bool]    `ml:"fit_intercept"` // Whether to fit an intercept. Default: True.
 	CopyX        Opt[bool]    `ml:"copy_X"`        // Accepted for scikit-learn compatibility; X is never modified. Default: True.
-	MaxIter      Opt[int]     `ml:"max_iter"`      // The most solver iterations. With positive=True each is one factorization over the free coefficients, None is 15000, and a fit it cuts warns. For 'lsqr' None is twice the number of features. For 'sparse_cg' None is ten times the number of features, and with more features than samples it is not read, as in scikit-learn. 'cholesky' and 'svd' run no iterations. Default: None.
-	Tol          Opt[float64] `ml:"tol"`           // With positive=True, the largest projected gradient the solution may leave (or the float32 rounding of that gradient, where larger). For 'lsqr' it is that iteration's atol and btol, for 'sparse_cg' the residual relative to the right side. 'cholesky' and 'svd' have no tolerance. Default: 0.0001.
+	MaxIter      Opt[int]     `ml:"max_iter"`      // The most solver iterations. With positive=True each is one factorization over the free coefficients, None is 15000, and a fit it cuts gives a ConvergenceWarning, as does one of 'sag' or 'saga' that runs all of them. For 'lsqr' None is twice the number of features. For 'sparse_cg' None is ten times the number of features, and with more features than samples it is not read, as in scikit-learn. For 'sag' and 'saga' it counts passes over the rows and None is 1000. 'cholesky' and 'svd' run no iterations. Default: None.
+	Tol          Opt[float64] `ml:"tol"`           // With positive=True, the largest projected gradient the solution may leave (or the float32 rounding of that gradient, where larger). For 'lsqr' it is that iteration's atol and btol, for 'sparse_cg' the residual relative to the right side. 'sag' and 'saga' stop after a pass that moved no coefficient by more than `tol` times the largest one. 'cholesky' and 'svd' have no tolerance. Default: 0.0001.
 	ClassWeight  Opt[Value]   `ml:"class_weight"`  // Per-class weights, multiplied into sample_weight; 'balanced' uses n_samples / (n_classes * count(c)). One of 'balanced'. Default: None.
-	Solver       Opt[string]  `ml:"solver"`        // 'auto' solves the normal equations by Cholesky, or with positive=True takes 'lbfgs'. 'cholesky' is the first by name; 'svd' the singular value decomposition of X, which also serves a rank-deficient X with alpha=0; 'lsqr' the LSQR iteration on X; 'sparse_cg' conjugate gradients on the normal equations. These need positive=False; 'lbfgs' needs positive=True. By that name this library solves the problem scikit-learn's L-BFGS-B solves, by an active-set method over the Gram matrix: the exact minimizer to float32, where scikit-learn stops at a looser point. One of 'auto', 'cholesky', 'lbfgs', 'svd', 'lsqr', 'sparse_cg'. Default: 'auto'.
+	Solver       Opt[string]  `ml:"solver"`        // 'auto' solves the normal equations by Cholesky, or with positive=True takes 'lbfgs'. 'cholesky' is the first by name; 'svd' the singular value decomposition of X, which also serves a rank-deficient X with alpha=0; 'lsqr' the LSQR iteration on X; 'sparse_cg' conjugate gradients on the normal equations; 'sag' and 'saga' stochastic average gradient steps, one row after another in an order drawn from `random_state`. These need positive=False; 'lbfgs' needs positive=True. By that name this library solves the problem scikit-learn's L-BFGS-B solves, by an active-set method over the Gram matrix: the exact minimizer to float32, where scikit-learn stops at a looser point. One of 'auto', 'cholesky', 'lbfgs', 'svd', 'lsqr', 'sparse_cg', 'sag', 'saga'. Default: 'auto'.
 	Positive     Opt[bool]    `ml:"positive"`      // When True, forces the coefficients to be non-negative (every row of `coef_`; the intercepts are free). Only solver='auto' or 'lbfgs' takes it. Default: False.
-	RandomState  Opt[int]     `ml:"random_state"`  // Accepted for scikit-learn compatibility; unused. Default: None.
+	RandomState  Opt[Value]   `ml:"random_state"`  // The seed of the order in which 'sag' and 'saga' visit the rows; None is 0. The other solvers draw no random numbers. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	NumericMode  Opt[string]  `ml:"numeric_mode"`  // The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
 	Device       Opt[string]  `ml:"device"`        // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
@@ -67165,7 +67475,7 @@ func (e *RidgeClassifier) Fit(x, y Array, opts ...CallOption) error {
 	return errOf(modelOf(e).fit(ridgeClassifierFitMethod, x, y, opts))
 }
 
-// Solver returns the fitted attribute solver_: The solver used: 'cholesky', 'svd', 'lsqr', 'sparse_cg', or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`).
+// Solver returns the fitted attribute solver_: The solver used: 'cholesky', 'svd', 'lsqr', 'sparse_cg', 'sag', 'saga', or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`).
 func (e *RidgeClassifier) Solver() (string, error) { return attributeText(modelOf(e), "solver_") }
 
 var ridgeClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -67414,18 +67724,18 @@ type LogisticRegressionCVParams struct {
 	L1Ratios            Opt[Value]   `ml:"l1_ratios"`             // The elastic-net ratios to search, each in [0, 1]: 0 the l2 penalty, 1 the l1 penalty, a value between them a mix of the two; with an l1 part coefficients can be exactly 0. Every fold is fitted at each C and each ratio, and the pair with the best sum of scores is chosen, of equal ones the first (by the C's place in `Cs`, then the ratio's). The default, 'warn' (scikit-learn 1.9's), and None fit the l2 penalty alone, and the fitted tables then have no ratio axis. As in scikit-learn a list with a ratio above 0 needs solver='saga', or, for a list of ones, 'liblinear'. One of 'warn'. Default: 'warn'.
 	FitIntercept        Opt[bool]    `ml:"fit_intercept"`         // Whether to fit an intercept. Default: True.
 	Cv                  Opt[Value]   `ml:"cv"`                    // None: 5 stratified folds; an int: that many; also one of mojolearn's splitters or a list of (train, test) index pairs. Default: None.
-	Dual                Opt[bool]    `ml:"dual"`                  // Only False, the primal problem. In scikit-learn solver='liblinear' alone takes True, for the l2 penalty, where the dual problem has the same solution. Default: False.
+	Dual                Opt[bool]    `ml:"dual"`                  // True asks for the dual formulation, which as in scikit-learn only solver='liblinear' with the l2 penalty takes (leave `l1_ratios` out, or pass penalty='l2'). The primal and the dual problem have the same solution, so the fitted model is the same either way. Default: False.
 	Penalty             Opt[string]  `ml:"penalty"`               // The default, 'deprecated' (scikit-learn 1.9's): the penalty follows `l1_ratios`. 'l2' and 'l1' fit every path with that penalty, whatever `l1_ratios` holds; 'elasticnet' needs `l1_ratios`. As in scikit-learn 'l1' needs solver='saga' or 'liblinear', 'elasticnet' solver='saga'. One of 'deprecated', 'l2', 'l1', 'elasticnet'. Default: 'deprecated'.
 	Scoring             Opt[string]  `ml:"scoring"`               // The name of the scorer that scores each fold's held-out rows and chooses C and the ratio ('accuracy', 'neg_log_loss', 'neg_brier_score', 'balanced_accuracy', 'f1_macro', 'roc_auc', 'roc_auc_ovr', ...). `score` answers it too. The default, 'warn' (scikit-learn 1.9's), and None are the accuracy. A regression scorer ('r2', 'neg_mean_absolute_error', ...) compares the predicted labels with the true ones as numbers, as in scikit-learn. In the folds a scorer of a positive class reads the second of two classes; `score` reads the label 1, as scikit-learn's do. Sample weights are handed to the scorer; one that takes none raises TypeError with them. One of 'warn', 'accuracy', 'r2', 'neg_mean_squared_error', 'neg_mean_absolute_error', 'neg_root_mean_squared_error', 'neg_mean_squared_log_error', 'neg_root_mean_squared_log_error', 'neg_mean_absolute_percentage_error', 'neg_median_absolute_error', 'explained_variance', 'neg_max_error', 'neg_mean_poisson_deviance', 'neg_mean_gamma_deviance', 'd2_absolute_error_score', 'balanced_accuracy', 'matthews_corrcoef', 'precision', 'precision_micro', 'precision_macro', 'precision_weighted', 'recall', 'recall_micro', 'recall_macro', 'recall_weighted', 'f1', 'f1_micro', 'f1_macro', 'f1_weighted', 'jaccard', 'jaccard_micro', 'jaccard_macro', 'jaccard_weighted', 'neg_log_loss', 'neg_brier_score', 'd2_log_loss_score', 'd2_brier_score', 'roc_auc', 'roc_auc_ovr', 'roc_auc_ovo', 'roc_auc_ovr_weighted', 'roc_auc_ovo_weighted', 'average_precision', 'top_k_accuracy', 'positive_likelihood_ratio', 'neg_negative_likelihood_ratio', 'normalized_mutual_info_score', 'adjusted_mutual_info_score', 'rand_score', 'adjusted_rand_score', 'mutual_info_score', 'homogeneity_score', 'completeness_score', 'v_measure_score', 'fowlkes_mallows_score'. Default: 'warn'.
-	Solver              Opt[string]  `ml:"solver"`                // Which penalties the fit takes, as in scikit-learn: 'lbfgs' (the default) the l2 penalty; 'liblinear' the l1 or the l2 penalty, for two classes; 'saga' any `l1_ratios`. The solution is the penalized objective's one minimizer, and this library finds it by a method of its own that draws no random numbers: L-BFGS for the l2 penalty and OWL-QN, its form for an l1 part, for the others, under 'saga' and 'liblinear' too. As in scikit-learn 'liblinear' penalizes the intercept with the coefficients, so its solution differs from the others' where an intercept is fitted; the others do not penalize it. 'newton-cg', 'newton-cholesky' and 'sag' raise NotImplementedError. One of 'lbfgs', 'saga', 'liblinear'. Default: 'lbfgs'.
+	Solver              Opt[string]  `ml:"solver"`                // How every model is fitted, and with it which penalties the fit takes, as in scikit-learn. 'lbfgs' (the default), for the l2 penalty: L-BFGS. 'newton-cg' and 'newton-cholesky', for the l2 penalty: Newton's method, its steps found by conjugate gradients on products with the Hessian or by the Hessian's Cholesky factor (see LogisticRegression). 'sag', for the l2 penalty, and 'saga', for any `l1_ratios`: stochastic average gradient and its unbiased form, a step for one row after another in an order drawn from `random_state` (see LogisticRegression); a fold's fit draws from the fold's training rows. 'liblinear', for the l1 or the l2 penalty and two classes, names scikit-learn's solver of those penalties: the solution is the penalized objective's one minimizer, which this library finds by L-BFGS, or OWL-QN, its form for the l1 penalty. As in scikit-learn 'liblinear' penalizes the intercept with the coefficients, so its solution differs from the others' where an intercept is fitted; the others do not penalize it. One of 'lbfgs', 'saga', 'liblinear', 'newton-cg', 'newton-cholesky', 'sag'. Default: 'lbfgs'.
 	Tol                 Opt[float64] `ml:"tol"`                   // The stopping tolerance. Default: 0.0001.
-	MaxIter             Opt[int]     `ml:"max_iter"`              // Maximum number of L-BFGS iterations per fit. Default: 100.
+	MaxIter             Opt[int]     `ml:"max_iter"`              // Maximum number of solver iterations per fit; with 'sag' and 'saga' an iteration is one pass of n_samples steps, and a fold's or the last fit that reaches it warns. Default: 100.
 	ClassWeight         Opt[Value]   `ml:"class_weight"`          // Weights per class; 'balanced' weighs classes inversely to their frequency. One of 'balanced'. Default: None.
 	NJobs               Opt[int]     `ml:"n_jobs"`                // Accepted for scikit-learn compatibility; ignored. Default: None.
 	Verbose             Opt[int]     `ml:"verbose"`               // Accepted for scikit-learn compatibility; ignored. Default: 0.
 	Refit               Opt[bool]    `ml:"refit"`                 // True (the default): the C and the elastic-net ratio of the best mean score over the folds are chosen and the model is fitted again on all rows with them. False: no final fit; `coef_` and `intercept_` are the average over the folds of each fold's own fit at that fold's best pair, and `C_` and `l1_ratio_` are the averages of those values. Default: True.
 	InterceptScaling    Opt[float64] `ml:"intercept_scaling"`     // Read by the 'liblinear' solver only, with `fit_intercept`: the intercept is this number, s, times the weight of a column added to X whose every value is s, a weight penalized as the others, so a larger s penalizes the intercept less; it must then be above 0. With any other solver it has no effect, as in scikit-learn. Default: 1.0.
-	RandomState         Opt[int]     `ml:"random_state"`          // Accepted for scikit-learn compatibility; unused. Default: None.
+	RandomState         Opt[Value]   `ml:"random_state"`          // The seed of the order in which 'sag' and 'saga' visit the rows; None is 0. The other solvers draw no random numbers. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	UseLegacyAttributes Opt[Value]   `ml:"use_legacy_attributes"` // The layout of five fitted attributes. The default, 'warn' (scikit-learn 1.9's), and True: `C_` and `l1_ratio_` hold their value once per row of `coef_` (`l1_ratio_` is None without an `l1_ratios` list), `scores_` and `coefs_paths_` are dicts keyed by class label and `n_iter_` has shape (1, n_folds, n_cs); with an `l1_ratios` list these three have one more axis, the ratios, after the Cs. False, scikit-learn 1.10's default: `C_` and `l1_ratio_` are floats, `scores_` and `n_iter_` have shape (n_folds, n_l1_ratios, n_cs) and `coefs_paths_` (n_folds, n_l1_ratios, n_cs, n_classes, n_dof), with one row in place of n_classes for two classes. The model is the same. One of 'warn'. Default: 'warn'.
 	NumericMode         Opt[string]  `ml:"numeric_mode"`          // The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
 	Device              Opt[string]  `ml:"device"`                // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
@@ -73039,9 +73349,9 @@ type FeatureAgglomeration struct {
 }
 type FeatureAgglomerationParams struct {
 	NClusters         Opt[int]     `ml:"n_clusters"`         // Number of feature clusters, between 1 and the number of features; None with `distance_threshold`. Default: 2.
-	Metric            Opt[string]  `ml:"metric"`             // 'euclidean' (or 'l2', or 'minkowski', whose power is 2), 'manhattan' ('l1', 'cityblock'), 'cosine', 'chebyshev', 'sqeuclidean', 'correlation', 'canberra', 'braycurtis', 'hamming', 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath' or 'yule', the distances of `spatial.distance.pdist`, or 'precomputed'. With a connectivity matrix: 'euclidean', 'manhattan', 'cosine', 'chebyshev' or 'precomputed'. One of 'euclidean', 'l2', 'l1', 'manhattan', 'cityblock', 'cosine', 'precomputed', 'minkowski', 'chebyshev', 'sqeuclidean', 'correlation', 'canberra', 'braycurtis', 'hamming', 'matching', 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule'. Default: 'euclidean'.
+	Metric            Opt[string]  `ml:"metric"`             // 'euclidean' (or 'l2', or 'minkowski', whose power is 2), 'manhattan' ('l1', 'cityblock'), 'cosine', 'chebyshev', 'sqeuclidean', 'correlation', 'canberra', 'braycurtis', 'hamming', 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalmichener' (the same distance as 'rogerstanimoto'), 'sokalsneath', 'yule', 'seuclidean' and 'mahalanobis' (with the variances or the covariance of X), 'haversine' (two columns, in radians) or 'nan_euclidean', the distances of `metrics.pairwise_distances`, or 'precomputed'. With a connectivity matrix: 'euclidean', 'manhattan', 'cosine', 'chebyshev' or 'precomputed'. One of 'euclidean', 'l2', 'l1', 'manhattan', 'cityblock', 'cosine', 'precomputed', 'minkowski', 'chebyshev', 'sqeuclidean', 'correlation', 'canberra', 'braycurtis', 'hamming', 'matching', 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule', 'sokalmichener', 'seuclidean', 'mahalanobis', 'haversine', 'nan_euclidean'. Default: 'euclidean'.
 	Memory            Opt[string]  `ml:"memory"`             // None or the path of a cache directory, accepted for scikit-learn compatibility; it does not change the result. scikit-learn caches the tree there to save recomputing it; here every fit builds the tree and nothing is written to the cache location. A `joblib.Memory` object is not taken: pass its location or None. Default: None.
-	Connectivity      Opt[Value]   `ml:"connectivity"`       // 'pairwise' and None both mean no constraint; a connectivity matrix constrains the merges. One of 'pairwise', 'knn'. Default: None.
+	Connectivity      Opt[Value]   `ml:"connectivity"`       // 'pairwise' and None both mean no constraint; a connectivity matrix constrains the merges. 'knn' (cuML's word) constrains them to the graph of each sample's nearest samples by `metric`, floor(log2(n_samples)) + 15 of them, the sample itself counted; the parts of a graph that is not connected are joined by their closest pairs. One of 'pairwise', 'knn'. Default: None.
 	ComputeFullTree   Opt[Value]   `ml:"compute_full_tree"`  // With a connectivity matrix, whether to build the full tree or stop at n_clusters. One of 'auto'. Default: 'auto'.
 	Linkage           Opt[string]  `ml:"linkage"`            // Merge criterion: 'ward' (the euclidean metric only), 'complete', 'average' or 'single'. One of 'ward', 'complete', 'average', 'single'. Default: 'ward'.
 	PoolingFunc       Opt[string]  `ml:"pooling_func"`       // How `transform` combines the features of a cluster into one value: 'mean', 'median', 'max' or 'min'. scikit-learn takes a function here (`numpy.mean` by default); Mojolearn takes its name. One of 'mean', 'median', 'max', 'min'. Default: 'mean'.
@@ -74228,9 +74538,9 @@ type KNeighborsTransformer struct {
 type KNeighborsTransformerParams struct {
 	Mode         Opt[string]  `ml:"mode"`          // 'connectivity' stores 1.0 for every neighbor, 'distance' its distance. One of 'connectivity', 'distance'. Default: 'distance'.
 	NNeighbors   Opt[int]     `ml:"n_neighbors"`   // Number of neighbors returned by `kneighbors`. Default: 5.
-	Algorithm    Opt[string]  `ml:"algorithm"`     // How the neighbours are searched; every choice returns the same exact neighbours. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra, braycurtis and haversine. 'rbc' searches a random ball cover. 'auto' (the default) lets the library choose: the brute-force search, and a tree for a radius search under canberra, braycurtis or minkowski with p below 1, which only a tree answers. `execution_` says what answered the last search. One of 'brute', 'auto', 'rbc', 'kd_tree', 'ball_tree'. Default: 'auto'.
+	Algorithm    Opt[string]  `ml:"algorithm"`     // How the neighbours are searched; every choice returns the same exact neighbours. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra, braycurtis and haversine. 'rbc' searches a random ball cover. 'auto' (the default) lets the library choose: the brute-force search; for a radius search a random ball cover on a GPU, and a tree under canberra, braycurtis or minkowski with p below 1, which only a tree answers. `execution_` says what answered the last search. One of 'brute', 'auto', 'rbc', 'kd_tree', 'ball_tree'. Default: 'auto'.
 	LeafSize     Opt[int]     `ml:"leaf_size"`     // The number of rows at which a tree of algorithm='kd_tree' or 'ball_tree' stops splitting. It changes the speed and memory of a tree search, not its result; the brute-force search does not read it. Default: 30.
-	Metric       Opt[string]  `ml:"metric"`        // Distance, by name. The default 'minkowski' with p=2 is the euclidean distance (and p=1 the manhattan distance), searched by the euclidean (manhattan) body, as scikit-learn resolves it; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params, which also gives 'minkowski' its weights. 'haversine' takes two features, latitude and longitude in radians. One of 'euclidean', 'l2', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'cosine', 'minkowski', 'lp', 'canberra', 'braycurtis', 'correlation', 'jensenshannon', 'inner_product', 'seuclidean', 'mahalanobis', 'tanimoto', 'jaccard', 'minmax', 'haversine'. Default: 'minkowski'.
+	Metric       Opt[string]  `ml:"metric"`        // Distance, by name. The default 'minkowski' with p=2 is the euclidean distance (and p=1 the manhattan distance), searched by the euclidean (manhattan) body, as scikit-learn resolves it; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params, which also gives 'minkowski' its weights. 'haversine' takes two features, latitude and longitude in radians. 'hamming' and the truth-value metrics 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath' and 'yule' (a feature is true where it is not 0) are searched by a ball tree, or with algorithm='brute', and for 'yule', by every row; 'jaccard' reads each row as a fingerprint, as 'tanimoto' does. One of 'euclidean', 'l2', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'cosine', 'minkowski', 'lp', 'canberra', 'braycurtis', 'correlation', 'jensenshannon', 'inner_product', 'seuclidean', 'mahalanobis', 'tanimoto', 'jaccard', 'minmax', 'haversine', 'hamming', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule'. Default: 'minkowski'.
 	P            Opt[float64] `ml:"p"`             // Minkowski exponent of metric='minkowski' (or 'lp'). The other metrics have none: with them p is ignored, as in scikit-learn. Default: 2.
 	MetricParams Opt[Value]   `ml:"metric_params"` // Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' (or 'lp') takes 'p', the exponent, which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword. Default: None.
 	NJobs        Opt[int]     `ml:"n_jobs"`        // Accepted for scikit-learn compatibility; ignored. Default: None.
@@ -74360,7 +74670,7 @@ func (e *KNeighborsTransformer) NSamplesFit() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_samples_fit_")
 }
 
-// Execution returns the fitted attribute execution_: Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and a tree's route (0 the tree was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search.
+// Execution returns the fitted attribute execution_: Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search.
 func (e *KNeighborsTransformer) Execution() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "execution_")
 }
@@ -74408,9 +74718,9 @@ type RadiusNeighborsTransformer struct {
 type RadiusNeighborsTransformerParams struct {
 	Mode         Opt[string]  `ml:"mode"`          // 'connectivity' stores 1.0 for every neighbor, 'distance' its distance. One of 'connectivity', 'distance'. Default: 'distance'.
 	Radius       Opt[float64] `ml:"radius"`        // Default radius of `radius_neighbors` and `radius_neighbors_graph`. Default: 1.0.
-	Algorithm    Opt[string]  `ml:"algorithm"`     // How the neighbours are searched; every choice returns the same exact neighbours. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra, braycurtis and haversine. 'rbc' searches a random ball cover. 'auto' (the default) lets the library choose: the brute-force search, and a tree for a radius search under canberra, braycurtis or minkowski with p below 1, which only a tree answers. `execution_` says what answered the last search. One of 'brute', 'auto', 'rbc', 'kd_tree', 'ball_tree'. Default: 'auto'.
+	Algorithm    Opt[string]  `ml:"algorithm"`     // How the neighbours are searched; every choice returns the same exact neighbours. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra, braycurtis and haversine. 'rbc' searches a random ball cover. 'auto' (the default) lets the library choose: the brute-force search; for a radius search a random ball cover on a GPU, and a tree under canberra, braycurtis or minkowski with p below 1, which only a tree answers. `execution_` says what answered the last search. One of 'brute', 'auto', 'rbc', 'kd_tree', 'ball_tree'. Default: 'auto'.
 	LeafSize     Opt[int]     `ml:"leaf_size"`     // The number of rows at which a tree of algorithm='kd_tree' or 'ball_tree' stops splitting. It changes the speed and memory of a tree search, not its result; the brute-force search does not read it. Default: 30.
-	Metric       Opt[string]  `ml:"metric"`        // Distance, by name. The default 'minkowski' with p=2 is the euclidean distance (and p=1 the manhattan distance), searched by the euclidean (manhattan) body, as scikit-learn resolves it; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params, which also gives 'minkowski' its weights. 'haversine' takes two features, latitude and longitude in radians. One of 'euclidean', 'l2', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'cosine', 'minkowski', 'lp', 'canberra', 'braycurtis', 'correlation', 'jensenshannon', 'inner_product', 'seuclidean', 'mahalanobis', 'tanimoto', 'jaccard', 'minmax', 'haversine'. Default: 'minkowski'.
+	Metric       Opt[string]  `ml:"metric"`        // Distance, by name. The default 'minkowski' with p=2 is the euclidean distance (and p=1 the manhattan distance), searched by the euclidean (manhattan) body, as scikit-learn resolves it; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params, which also gives 'minkowski' its weights. 'haversine' takes two features, latitude and longitude in radians. 'hamming' and the truth-value metrics 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath' and 'yule' (a feature is true where it is not 0) are searched by a ball tree, or with algorithm='brute', and for 'yule', by every row; 'jaccard' reads each row as a fingerprint, as 'tanimoto' does. One of 'euclidean', 'l2', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'cosine', 'minkowski', 'lp', 'canberra', 'braycurtis', 'correlation', 'jensenshannon', 'inner_product', 'seuclidean', 'mahalanobis', 'tanimoto', 'jaccard', 'minmax', 'haversine', 'hamming', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule'. Default: 'minkowski'.
 	P            Opt[float64] `ml:"p"`             // Minkowski exponent of metric='minkowski' (or 'lp'). The other metrics have none: with them p is ignored, as in scikit-learn. Default: 2.
 	MetricParams Opt[Value]   `ml:"metric_params"` // Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' (or 'lp') takes 'p', the exponent, which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword. Default: None.
 	NJobs        Opt[int]     `ml:"n_jobs"`        // Accepted for scikit-learn compatibility; ignored. Default: None.
@@ -74537,7 +74847,7 @@ func (e *RadiusNeighborsTransformer) NSamplesFit() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "n_samples_fit_")
 }
 
-// Execution returns the fitted attribute execution_: Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and a tree's route (0 the tree was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search.
+// Execution returns the fitted attribute execution_: Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search.
 func (e *RadiusNeighborsTransformer) Execution() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "execution_")
 }
@@ -77639,6 +77949,30 @@ var RestoreNestedEstimator = restoreOf[NestedEstimator](nestedEstimatorInfo)
 
 var nestedEstimatorInfo = &estimatorInfo{name: "Nested", params: paramsOf[NestedEstimatorParams], wrap: wrapAs[NestedEstimator], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
 
+// Sparsemax is A sparsemax over axis dim (Martins and Astudillo, 2016), as entmax's Sparsemax(dim=-1, k=None), for Sequential: probabilities as a softmax's, with exact zeros. mojolearn.cvxlayers.sparsemax is the function.
+//
+// Make it with NewSparsemax; its parameters are the fields of SparsemaxParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSparsemax checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSparsemax makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Sparsemax (no LoadSparsemax): its MarshalBinary and WriteFile are refused in the core's words.
+type Sparsemax struct {
+	*Model
+	cloner[Sparsemax]
+}
+type SparsemaxParams struct {
+	Dim Opt[Value] `ml:"dim"` // The axis whose lines sum to 1, counted with the batch axis. Default: -1.
+	K   Opt[int]   `ml:"k"`   // Accepted for entmax's callers, whose k is how many of the largest scores are sorted first: the answer does not depend on it. Default: None.
+}
+
+func (e *Sparsemax) bind(m *Model) {
+	*e = Sparsemax{m, cloner[Sparsemax]{m}}
+}
+
+// SparsemaxIn makes a Sparsemax in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var SparsemaxIn = makeOf[SparsemaxParams]("Sparsemax")
+
+var NewSparsemax = newOf[Sparsemax, SparsemaxParams](sparsemaxInfo)
+var RestoreSparsemax = restoreOf[Sparsemax](sparsemaxInfo)
+
+var sparsemaxInfo = &estimatorInfo{name: "Sparsemax", params: paramsOf[SparsemaxParams], wrap: wrapAs[Sparsemax], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
+
 // NewColumnTransformerMakeColumnTransformer is Python's ColumnTransformer.make_column_transformer(...): Make a ColumnTransformer from (transformer, columns) entries, each named by its transformer's class name in lower case (with -1, -2, ... when two share one). Its parameters are the fields of ColumnTransformerMakeColumnTransformerParams.
 func NewColumnTransformerMakeColumnTransformer(transformers Value, p ColumnTransformerMakeColumnTransformerParams, more ...Option) (*ColumnTransformer, error) {
 	o_, err_ := givenOptions(p, more)
@@ -78752,6 +79086,7 @@ var estimatorInfos = []*estimatorInfo{
 	hingeEmbeddingLossInfo,
 	multiMarginLossInfo,
 	nestedEstimatorInfo,
+	sparsemaxInfo,
 }
 
 // Abs calls abs of the estimator's class, which the core says whether it has (Call).
@@ -79881,6 +80216,12 @@ func (e *SessionEstimator) IsEnabled(args ...any) (Outputs, error) {
 func (e *SessionEstimator) IsStationary(args ...any) (Outputs, error) {
 	return e.Call("is_stationary", args...)
 }
+
+// Jacfwd calls jacfwd of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Jacfwd(args ...any) (Outputs, error) { return e.Call("jacfwd", args...) }
+
+// Jacrev calls jacrev of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Jacrev(args ...any) (Outputs, error) { return e.Call("jacrev", args...) }
 
 // Join calls join of the estimator's class, which the core says whether it has (Call).
 func (e *SessionEstimator) Join(args ...any) (Outputs, error) { return e.Call("join", args...) }
@@ -81162,6 +81503,11 @@ func (e *SessionEstimator) Solve(args ...any) (Outputs, error) { return e.Call("
 // Sort calls sort of the estimator's class, which the core says whether it has (Call).
 func (e *SessionEstimator) Sort(args ...any) (Outputs, error) { return e.Call("sort", args...) }
 
+// Sparsemax calls sparsemax of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Sparsemax(args ...any) (Outputs, error) {
+	return e.Call("sparsemax", args...)
+}
+
 // Sparsify calls sparsify of the estimator's class, which the core says whether it has (Call).
 func (e *SessionEstimator) Sparsify(args ...any) (Outputs, error) {
 	return e.Call("sparsify", args...)
@@ -81482,6 +81828,14 @@ func (e *SessionEstimator) VjpIf(args ...any) (Outputs, error) { return e.Call("
 // VjpWhile calls vjp_while of the estimator's class, which the core says whether it has (Call).
 func (e *SessionEstimator) VjpWhile(args ...any) (Outputs, error) {
 	return e.Call("vjp_while", args...)
+}
+
+// Vmap calls vmap of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Vmap(args ...any) (Outputs, error) { return e.Call("vmap", args...) }
+
+// VmapReport calls vmap_report of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) VmapReport(args ...any) (Outputs, error) {
+	return e.Call("vmap_report", args...)
 }
 
 // Where calls where of the estimator's class, which the core says whether it has (Call).

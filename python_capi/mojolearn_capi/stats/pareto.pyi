@@ -46,7 +46,7 @@ class _law(_FrozenModule):
         """Expected value of a function of x over [lb, ub] under the Pareto distribution, as scipy.stats.pareto.expect, float64: of x itself (func=None), of its square or of its logarithm."""
     @staticmethod
     def fit(data: ArrayLike, b: Float | None = ..., *, f0: Float | None = ..., floc: Float | None = ..., fscale: Float | None = ..., loc: Float | None = ..., scale: Float | None = ..., method: Literal["MLE", "mle", "MM", "mm"] = ..., censored: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray]:
-        """Estimate of the parameters of the Pareto distribution from data, as scipy.stats.pareto.fit(data, floc=, fscale=, method='MLE'): scale the smallest value of data - floc and b = 1 / mean(log((data - floc) / scale))."""
+        """Estimate of the parameters of the Pareto distribution from data, as scipy.stats.pareto.fit(data, floc=, fscale=, method='MLE'): scale the smallest value of data - floc and b = 1 / mean(log((data - floc) / scale)), formed on the host from the sums, because with loc free the bracket of the scale's equation is chosen there."""
     @staticmethod
     def interval(confidence: ArrayLike, b: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
         """Interval with equal areas around the median that holds the fraction confidence of the Pareto distribution, as scipy.stats.pareto.interval(confidence, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2)."""

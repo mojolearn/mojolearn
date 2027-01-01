@@ -5,7 +5,7 @@ function varargout = unique_roots(varargin)
 %     p: an array (F64/C128). The roots, complex or real, 1-D.
 %     tol: The largest distance between two roots taken as one (float, default 0.001).
 %     rtype: What stands for a group: 'min', 'max' or 'avg', by the real part and then the imaginary part; 'minimum', 'maximum' and 'mean' are SciPy's other names of the same three (str, default "min").
-%     device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (str|None, default null).
+%     device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there, and so does the form of a filter whose arrays lie on the device, where its answers stay. A design from numbers alone, or a form of host arrays, is a small computation on the filter's own numbers done by the host whatever device is given. All are in float64, so the result is the same everywhere (str|None, default null).
 %   Outputs, in this order: unique, multiplicity
 %     unique: The values, float64, or complex128 when one is complex.
 %     multiplicity: How often each occurs.

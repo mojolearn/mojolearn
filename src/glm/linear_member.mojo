@@ -101,6 +101,7 @@ from core.member_abi import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES
 from core.member_history import history_asked, fit_option
 from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS
 from core.member_notice_code_ridge_positive import MEMBER_NOTICE_RIDGE_POSITIVE_CUT
+from core.member_notice_code_sag_max_iter import MEMBER_NOTICE_SAG_MAX_ITER
 from x_linear.ridge_words import ridge_positive_cap
 from glm.linear_fit_types import LF_FLAGS, LF_HAS_SLOT_X
 from core.native_descriptor_call import native_descriptor_call
@@ -128,8 +129,8 @@ from core.host_finite_scan import host_all_finite_f32
 from core.prep_entry_table import xp_transport_call
 from core.transport_abi import XP_DEV_READ
 from glm.ridge_named_run import (
-    RIDGE_SOLVER_AUTO, RIDGE_SOLVER_CD, RIDGE_SOLVER_CHOLESKY, RIDGE_SOLVER_LBFGS, RIDGE_SOLVER_SVD,
-    ridge_named_run, ridge_named_there, ridge_solver_named,
+    RIDGE_SOLVER_AUTO, RIDGE_SOLVER_CHOLESKY, RIDGE_SOLVER_LBFGS, RIDGE_SOLVER_SAGA, RIDGE_SOLVER_SVD,
+    ridge_named_run, ridge_named_there, ridge_solver_named, ridge_steps_cut,
 )
 # audit w1107a: LinearRegression's rank_ and singular_
 from glm.linear_fit_types import LF_FACTOR, LinearFactor
@@ -604,9 +605,12 @@ def _fit_named(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
     # (audit w1107a: LinearRegression has no max_iter; that word is its tol, rank_'s cut, and 'svd' reads neither cap nor
     # tolerance. The singular values it factors by are singular_: the decomposition's own words, moved here)
     var singular = List[Float32]()
+    var most = Int(min(given_iter, 2147483647.0)) if given_iter > 0.0 else 0
     ridge_named_run(solver, call[].route, request, targets, Int(slot[].intercepts.unsafe_ptr()),
-                    Int(min(given_iter, 2147483647.0)) if given_iter > 0.0 else 0, fit_option(call, _FIT_OPTION_TOL),
+                    most, fit_option(call, _FIT_OPTION_TOL),
                     slot[].iterations, singular, Int(fit_option(call, _FIT_OPTION_SEED)) if slot[].ridge else 0)
+    if ridge_steps_cut(solver, slot[].iterations, most):
+        member_notice_add(slot[].notices, MEMBER_NOTICE_SAG_MAX_ITER, 0.0, 0.0)
     if not slot[].ridge:
         slot[].factor.form = LINEAR_FACTOR_VALUES
         slot[].factor.side = min(rows, cols)
@@ -755,7 +759,7 @@ def _import(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPoi
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 1:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the Ridge solver block is 1 host float64 word")
         var word = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)[unsafe_offset=0]
-        if not (word >= 0.0 and word <= Float64(RIDGE_SOLVER_CD)):
+        if not (word >= 0.0 and word <= Float64(RIDGE_SOLVER_SAGA)):
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the Ridge solver block holds solver code " + String(word))
         slot[].code = Int(word)
         slot[].solver = List[Float64]()

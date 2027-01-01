@@ -1,12 +1,12 @@
 diff --git a/sequence/operand_mlp_step.mojo b/sequence/operand_mlp_step.mojo
 --- a/sequence/operand_mlp_step.mojo
 +++ b/sequence/operand_mlp_step.mojo
-@@ -445,7 +445,7 @@
+@@ -442,7 +442,7 @@
+         orientation of the product that follows."""
          comptime if Self.BLOCKS:
              comptime if TURNED:
-                 var source = x
--                if rows > 1 and cols > 1:  # (a single row or column is the same words either way)
-+                if rows < 0:  # SABOTAGE w1322-mx-not-turned: a tensor asked by its columns is packed from its words as they lie, both columns
-                     _transpose(ex, turned, x, rows, cols, True)
-                     source = turned
-                 _pack_rows[KIND](ex, codes, source, cols, rows)
+-                _pack_rows[KIND, True](ex, codes, x, cols, rows)
++                _pack_rows[KIND, False](ex, codes, x, cols, rows)  # SABOTAGE w1322-mx-not-turned: a tensor asked by its columns is packed from its words as they lie, both columns
+             else:
+                 _pack_rows[KIND, False](ex, codes, x, rows, cols)
+         else:

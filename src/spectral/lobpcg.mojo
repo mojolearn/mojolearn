@@ -78,6 +78,17 @@ comptime LOB_CELL_START_NULL = 7  # LOB_CELL_START with D^(1/2) 1 as the last ro
 comptime LOB_CELL_STOP = 8
 comptime LOB_CELL_STOP_APART = 9  # LOB_CELL_STOP, then the squares of the residuals that stand apart
 comptime LOB_CELL_LESS = 10
+comptime LOB_CELL_SHIFT = 11
+
+#: THE TRUNCATED SVD AHEAD OF THE ITERATION (lane w1289d; UMAP's init='tswspectral'). The negated normalized Laplacian A has
+#: its eigenvalues in [-2, 0], so 2 I + A = I + D^(-1/2) W D^(-1/2) is positive semidefinite: its singular vectors are A's
+#: eigenvectors, and its k largest singular values belong to the k eigenvectors that are wanted. The randomized truncated
+#: SVD (Halko, Martinsson and Tropp 2011, doi:10.1137/090771806, algorithm 4.3): the block of k + 1 hashed rows, one row of
+#: oversampling, goes through this many products by 2 I + A, and the projected problem on the span found is the iteration's
+#: own first Rayleigh-Ritz step, whose answer is the block the conjugate gradients go on from. A product at most doubles a
+#: row, so four leave float32's range untouched, and a direction of singular value 1 keeps (1/2)^8 = 0.0039 of a squared
+#: length beside one of 2, above LOBPCG_CUT: no wanted direction is taken for a dependent one.
+comptime LOBPCG_SVD_PASSES = 4
 
 #: WHICH DIRECTIONS OF THE BASIS THE RAYLEIGH-RITZ STEP KEEPS: those whose eigenvalue s of the unit-diagonal Gram matrix
 #: is above this. SciPy's lobpcg meets a dependent basis as a Cholesky factor that fails, and restarts without the
@@ -127,7 +138,8 @@ def lobpcg_cell[CELL: Int](a: LobPtr, b: LobPtr, c: LobPtr, at: Int, q: Int, m: 
       RESIDUAL  m x n: a = A X, b = X, c = the m Ritz values; A x - theta x
       START     m x n: the hashed start; START_NULL: its last row a = D^(1/2) 1
       STOP      2 q: a = G, b = H; diag(G), then diag(H). STOP_APART: 2 q + m, then the diagonal of the m x m c.
-      LESS      m x n: a - b."""
+      LESS      m x n: a - b
+      SHIFT     m x n: a = A X, b = X; (2 I + A) x, one pass of the truncated SVD's range (`LOBPCG_SVD_PASSES`)."""
     comptime if CELL == LOB_CELL_GRAM or CELL == LOB_CELL_BASIS or CELL == LOB_CELL_PROJECT:
         var i = at // q
         var j = at - i * q
@@ -168,6 +180,8 @@ def lobpcg_cell[CELL: Int](a: LobPtr, b: LobPtr, c: LobPtr, at: Int, q: Int, m: 
             if at >= 2 * q:
                 return c.unsafe_load((at - 2 * q) * (m + 1))
         return a.unsafe_load(at * (q + 1)) if at < q else b.unsafe_load((at - q) * (q + 1))
+    elif CELL == LOB_CELL_SHIFT:
+        return ftz(identical_mul_add(Float32(2), b.unsafe_load(at), a.unsafe_load(at)))
     elif CELL == LOB_CELL_LESS:
         return ftz(a.unsafe_load(at) - b.unsafe_load(at))
     elif CELL == LOB_CELL_RESIDUAL:
@@ -229,7 +243,7 @@ def lobpcg_direct(n: Int, k: Int) -> Bool:
     return n < 5 * k + 1
 
 
-def lobpcg_largest[O: LobpcgOps, PRECONDITIONED: Bool = False](
+def lobpcg_largest[O: LobpcgOps, PRECONDITIONED: Bool = False, TRUNCATED_SVD: Bool = False](
     mut ops: O, n: Int, k: Int, tolerance: Float32, seed: UInt64, null_start: Bool, mut eigenvalues: List[Float32],
     max_iterations: Int = LOBPCG_MAX_ITERATIONS,
 ) raises -> LanczosStatus:
@@ -237,7 +251,8 @@ def lobpcg_largest[O: LobpcgOps, PRECONDITIONED: Bool = False](
     the eigenvectors are the last k rows of S (3 (k + 1) x n), ascending, orthonormal; `eigenvalues` their values. The
     status says how the solve ended: its residual is the block's largest (the guard's included), `restarts` 0. The
     operator is negative semidefinite (the negated Laplacian) or of norm at most 1 (sparse.linalg.svds, lane w740).
-    PRECONDITIONED: `ops` has taken a cycle."""
+    PRECONDITIONED: `ops` has taken a cycle. TRUNCATED_SVD: the block is warmed by one (`LOBPCG_SVD_PASSES`; A the negated
+    normalized Laplacian)."""
     var m = k + 1
     var q = 3 * m
     var x_at = 2 * m * n
@@ -247,6 +262,10 @@ def lobpcg_largest[O: LobpcgOps, PRECONDITIONED: Bool = False](
     else:
         ops.cells[LOB_CELL_START](LOB_S, x_at, m * n, LOB_D, 0, LOB_D, 0, LOB_D, 0, q, m, n, seed)
     ops.apply(2 * m, m)
+    comptime if TRUNCATED_SVD:
+        for _ in range(LOBPCG_SVD_PASSES):  # driver-loop: over the passes, each a product by the one before
+            ops.cells[LOB_CELL_SHIFT](LOB_S, x_at, m * n, LOB_AS, x_at, LOB_S, x_at, LOB_S, x_at, q, m, n, seed)
+            ops.apply(2 * m, m)
     var status = LanczosStatus.empty()
     var largest = Float32(0)
     var before = List[Float32](length=q, fill=Float32(0))  # diag(G) of the pass that made the H read now
@@ -270,8 +289,12 @@ def lobpcg_largest[O: LobpcgOps, PRECONDITIONED: Bool = False](
             for r in range(squares, squares + m):  # small-loop(the block's k + 1 residuals)
                 var square = small[r]
                 if not isfinite(square):
-                    raise Error("ValueError: eigen_solver='" + ("amg" if PRECONDITIONED else "lobpcg")
-                        + "': the iteration left float32's range")
+                    var asked = String("eigen_solver='lobpcg'")
+                    comptime if TRUNCATED_SVD:
+                        asked = String("init='tswspectral'")
+                    elif PRECONDITIONED:
+                        asked = String("eigen_solver='amg'")
+                    raise Error("ValueError: " + asked + ": the iteration left float32's range")
                 worst = max(worst, square)
             worst = ftz(identical_sqrt(worst))
             status.iterations = step

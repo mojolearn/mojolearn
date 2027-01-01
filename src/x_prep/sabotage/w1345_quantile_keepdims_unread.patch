@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_nulls_entry.mojo b/x_prep/stats_nulls_entry.mojo
+--- a/x_prep/stats_nulls_entry.mojo
++++ b/x_prep/stats_nulls_entry.mojo
+@@ -179,7 +179,7 @@
+     var batch = _broadcast(shapes, red, "Array shapes are incompatible for broadcasting.")
+     var m = ps[k]
+     var form = q[unsafe_offset=_Q_KEEP_FORM]
+-    var keep = m != 1 if form == 0 else q[unsafe_offset=_Q_KEEPDIMS] != 0
++    var keep = m != 1  # SABOTAGE w1345-quantile-keepdims-unread
+     if form != 0 and not keep and m != 1:
+         raise Error("ValueError: `keepdims` may be False only if the length of `" + String("y" if cdf else "p") + "` along `axis` is 1.")
+     var px = _line_plan(batch, k, n)

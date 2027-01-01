@@ -121,6 +121,47 @@ def test_an_argument_and_what_it_takes() raises:
             + "', '" + extra.argument + "'")
 
 
+def _suggests(text: String, names: List[String], given: String, nearest: String, supported: String, instead: String) raises:
+    """One refusal's alternatives (core/error_identifiers.mojo `_say_alternatives`), each worked out from its words by hand."""
+    var e = error_identity("ValueError: " + text, String("ValueError"), String("f"), names)
+    require(e.given == given and e.nearest == nearest and e.supported == supported and e.instead == instead, "'" + text + "': given '"
+            + e.given + "', nearest '" + e.nearest + "', supported '" + e.supported + "', instead '" + e.instead + "'")
+
+
+def test_a_refusal_suggests_what_to_give_instead() raises:
+    var names: List[String] = ["tol", "max_iter", "method"]
+    # a text that is none of the words: the nearest by its letters, letter case apart (slsqb is one letter from slsqp)
+    _suggests(String("f: method 'slsqb' is not available: use 'BFGS', 'SLSQP' or 'trust-constr'"), names, String("'slsqb'"),
+              String("SLSQP"), String("'BFGS', 'SLSQP' or 'trust-constr'"), String(""))
+    _suggests(String("numeric_mode must be fast, identical or None, got 'identicle'"), names, String("'identicle'"),
+              String("identical"), String("fast, identical or None"), String(""))
+    _suggests(String("unknown objective 'rosenbrok' ('rosenbrock', 'quadratic')"), names, String("'rosenbrok'"),
+              String("rosenbrock"), String("'rosenbrock', 'quadratic'"), String(""))
+    _suggests(String("f: no facet is named 'gpus': the facets are cpu, gpu"), names, String("'gpus'"), String("gpu"),
+              String("cpu, gpu"), String(""))
+    # what follows the list says why, and is no word of it
+    _suggests(String("f: metric 'euclid' is not one of 'euclidean' and 'cityblock': on a line the plan is found by sorting"), names,
+              String("'euclid'"), String("euclidean"), String("'euclidean' and 'cityblock'"), String(""))
+    # far from every word: none is suggested. A number and a type have no nearest word
+    _suggests(String("device must be 'gpu', 'cpu' or None, got 'quantum'"), names, String("'quantum'"), String(""),
+              String("'gpu', 'cpu' or None"), String(""))
+    _suggests(String("The 'tol' parameter of Lasso must be a float in the range [0.0, inf). Got -1 instead."), names, String("-1"),
+              String(""), String("a float in the range [0.0, inf)"), String(""))
+    _suggests(String("max_iter must be an int, got str"), names, String("str"), String(""), String("an int"), String(""))
+    # an argument the operation does not have: the one it has, and all of them
+    _suggests(String("f() got an unexpected keyword argument 'tolerance'"), names, String(""), String("tol"),
+              String("tol, max_iter, method"), String(""))
+    _suggests(String("f() got an unexpected keyword argument 'maxiter'"), names, String(""), String("max_iter"),
+              String("tol, max_iter, method"), String(""))
+    # another operation, by its path; a full stop behind it is the sentence's
+    _suggests(String("k reaches the order of A. Use mojolearn.linalg.eigh on the dense matrix."), names, String(""), String(""),
+              String(""), String("linalg.eigh"))
+    _suggests(String("x is complex: use mojolearn.fft.fft."), names, String(""), String(""), String("mojolearn.fft.fft"),
+              String("fft.fft"))
+    # words that suggest nothing say nothing
+    _suggests(String("x is singular"), names, String(""), String(""), String(""), String(""))
+
+
 def test_a_gradient_refusal_names_what_has_a_rule() raises:
     var head = String("ValueError: backward: the function 'stats.gamma.cdf' has no derivative rule for these arguments, and the loss depends on a tensor it was given that requires a gradient. Give it a detached tensor (Session.detach) to use its result as a constant, or define the rule with Session.custom_op")
     var listed = error_identity(

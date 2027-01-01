@@ -61,12 +61,13 @@
     {
       "name": "entropic_partial_wasserstein",
       "doc": "The entropic plan that moves a mass m from a to b: rows sum to at most a, columns to at most b, all of it to m, and sum(P * M) + reg sum(P log P) is the least, by Bregman projections on the logarithms of its scalings. Returns P, (m, n), float32; with log=True also partial_w_dist, its cost, and err, how much the logarithms of the scalings last changed, against which stopThr stands. In a recording mojolearn.ops Session P carries gradients in M, a and b, through at most 100 iterations. Example: with one place on each side, a = [1.], b = [1.], M = [[3.]] and m=0.25, it is [[0.25]].",
-      "signature": ["a", "b", "M", "reg", "m", "numItermax", "stopThr", "verbose", "log", "*", "device"],
+      "signature": ["a", "b", "M", "reg", "m", "method", "numItermax", "stopThr", "verbose", "log", "*", "device"],
       "entry": {"operation": 9},
       "arrays": ["a", "b", "M"],
       "params": [
         {"name": "reg", "type": "number", "default": null, "required": true, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.ot.partial: reg must be a real number, got bool", "TypeError: mojolearn.ot.partial: reg must be a real number, got str", "TypeError: mojolearn.ot.partial: reg must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The weight of the regularization, above 0."},
         "m",
+        {"name": "method", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "sinkhorn", "refuse_text": "NotImplementedError: mojolearn.ot.partial.entropic_partial_wasserstein: method must be 'sinkhorn': its projections already run on the logarithms of the scalings, which a small reg does not underflow", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "'sinkhorn' only: the projections run on the logarithms of the scalings, so a small reg needs no other method."},
         {"like": "numItermax", "default": 1000, "doc": "The most iterations."},
         {"name": "stopThr", "type": "number", "default": 1e-100, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.ot.partial: stopThr must be a real number, got bool", "TypeError: mojolearn.ot.partial: stopThr must be a real number, got str", "TypeError: mojolearn.ot.partial: stopThr must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The iteration ends where its error is below this: at the default, where nothing changes any more, or at numItermax."},
         {"name": "verbose", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": false, "refuse_text": "NotImplementedError: mojolearn.ot.partial: verbose must be False: nothing is printed (log=True answers the error and the iterations)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Must be False: nothing is printed."},

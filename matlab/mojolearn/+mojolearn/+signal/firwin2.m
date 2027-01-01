@@ -9,7 +9,7 @@ function varargout = firwin2(varargin)
 %     window: A window name, a text list (name, *params), a Kaiser beta, or None for no window (str|tuple|float|None, default "hamming").
 %     antisymmetric: True for a filter of odd symmetry (types III and IV) (bool, default false).
 %     fs: The sampling frequency; None is SciPy's default unit (float|None, default null).
-%     device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (str|None, default null).
+%     device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there, and so does the form of a filter whose arrays lie on the device, where its answers stay. A design from numbers alone, or a form of host arrays, is a small computation on the filter's own numbers done by the host whatever device is given. All are in float64, so the result is the same everywhere (str|None, default null).
 %   Outputs, in this order: taps
 %     taps: The taps, (numtaps,).
 %

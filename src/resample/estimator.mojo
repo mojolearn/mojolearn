@@ -46,9 +46,9 @@ from std.os import getenv
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import process_ctx
-from core.device_lent import device_view
+from core.device_lent import answer_land, answer_words, device_view
 from core.device_write import DEVICE_ARRAY_BIT, land_words
-from core.member_dtypes import MEMBER_F32
+from core.member_dtypes import MEMBER_F32, MEMBER_I32
 from resample.lent_rows import rows_held
 from resample.resample_store import RESAMPLE_CTX_SLOT, resample_store_buffer
 
@@ -2969,30 +2969,6 @@ def mc_closed_form_for[
 # Restore: git apply experiments/removed/MOJOLEARN_RESAMPLE_FAST_IDX_DIRECT_OFF.patch; record in docs/TOMBSTONES.md.
 
 
-def resample_indices_replace_into(
-    n: Int, count: Int, seed: UInt64, dst: MutPointer[Int32, MutUntrackedOrigin], tpb: Int = 256
-) raises:
-    """`resample_indices_host(n, count, True, seed)` written into `dst`
-    (count int32 slots) by one device-to-host copy."""
-    utils_validate(n, count, True)
-    var key = resample_key(seed, RESAMPLE_KIND_UTILS_REPLACE)
-    var ctx = process_ctx[_DEVCTX_SLOT]()
-    var rows = ctx.enqueue_create_buffer[DType.int32](max(count, 1))
-    var keys = ctx.enqueue_create_buffer[DType.uint64](1)
-    if count > 0:
-        ctx.enqueue_function[utils_draw_kernel](
-            rows.unsafe_ptr(), keys.unsafe_ptr(), key_lo(key), key_hi(key),
-            Int32(n), Int32(count), Int32(1),
-            grid_dim=(ceildiv(count, tpb), 1, 1), block_dim=(tpb, 1, 1),
-        )
-        ctx.enqueue_copy(dst_ptr=dst, src_buf=rows.create_sub_buffer[DType.int32](0, count))
-    ctx.synchronize()
-    _ = rows^
-    _ = keys^
-    # DEVIATION 1946: the context dies LAST.
-    _ = ctx^
-
-
 def _permutation_order_device(
     ctx: DeviceContext,
     n: Int,
@@ -3033,60 +3009,37 @@ def _permutation_order_device(
     return in_a
 
 
-def resample_indices_permute_into(
-    n: Int, count: Int, seed: UInt64, dst: MutPointer[Int32, MutUntrackedOrigin], tpb: Int = 256
+def resample_indices_into(
+    n: Int, count: Int, replace: Bool, seed: UInt64, address: Int, there: Bool, tpb: Int = 256
 ) raises:
-    """`resample_indices_host(n, count, False, seed)` written into `dst`
-    (count int32 slots): the device draws every position's 64-bit key
-    (kind 7), sorts the positions by the total order on the device
-    (`_permutation_order_device`) and the first `count` positions come home
-    in one copy straight into the caller's buffer. Nothing else crosses."""
-    utils_validate(n, count, False)
-    var key = resample_key(seed, RESAMPLE_KIND_UTILS_PERMUTE)
-    var ctx = process_ctx[_DEVCTX_SLOT]()
-    var rows = ctx.enqueue_create_buffer[DType.int32](n)
-    var scratch = ctx.enqueue_create_buffer[DType.int32](n)
-    var keys = ctx.enqueue_create_buffer[DType.uint64](n)
-    ctx.enqueue_function[utils_draw_kernel](
-        rows.unsafe_ptr(), keys.unsafe_ptr(), key_lo(key), key_hi(key),
-        Int32(n), Int32(n), Int32(0),
-        grid_dim=(ceildiv(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
-    )
-    if _permutation_order_device(ctx, n, keys, rows, scratch, tpb):
-        ctx.enqueue_copy(dst_ptr=dst, src_buf=rows.create_sub_buffer[DType.int32](0, count))
-    else:
-        ctx.enqueue_copy(dst_ptr=dst, src_buf=scratch.create_sub_buffer[DType.int32](0, count))
-    ctx.synchronize()
-    _ = scratch^
-    _ = rows^
-    _ = keys^
-    # DEVIATION 1946: the context dies LAST.
-    _ = ctx^
-
-
-def resample_indices_there(
-    n: Int, count: Int, replace: Bool, seed: UInt64, address: Int, tpb: Int = 256
-) raises:
-    """`resample_indices_host(n, count, replace, seed)` written into the
-    `count` int32 slots of device memory at `address`, which stay there: the
-    draw writes them itself with replacement; without, the first `count`
-    sorted positions are copied device to device. Nothing crosses."""
+    """The `count` row indices `sklearn.utils.resample(..., replace=...,
+    n_samples=count, random_state=seed)` gathers, written into the `count`
+    int32 slots at `address`: device memory on the session's queue where
+    they stay (`there`), else host memory, one copy. replace=True: position
+    `i` is `draw_row_index(key6, 0, i, n)`, drawn on the device.
+    replace=False: the device draws every position's 64-bit key (kind 7)
+    and sorts the positions by the total order
+    (`_permutation_order_device`); the first `count` are the answer. The one
+    body of the draw alone (`resample_rows_device` gathers with it)."""
     utils_validate(n, count, replace)
     var key = resample_key(
         seed, RESAMPLE_KIND_UTILS_REPLACE if replace else RESAMPLE_KIND_UTILS_PERMUTE
     )
     var ctx = process_ctx[_DEVCTX_SLOT]()
-    var dst = device_view[DType.int32](ctx, address, count)
     if replace:
+        var drawn = answer_words[DType.int32](ctx, address, count, there)
         var none = ctx.enqueue_create_buffer[DType.uint64](1)
         ctx.enqueue_function[utils_draw_kernel](
-            dst.unsafe_ptr(), none.unsafe_ptr(), key_lo(key), key_hi(key),
+            drawn.unsafe_ptr(), none.unsafe_ptr(), key_lo(key), key_hi(key),
             Int32(n), Int32(count), Int32(1),
             grid_dim=(ceildiv(count, tpb), 1, 1), block_dim=(tpb, 1, 1),
         )
+        answer_land(ctx, drawn, address, count, there, MEMBER_I32)
         ctx.synchronize()
         _ = none^
-        _ = dst^  # a view: the answer owns the words
+        _ = drawn^
+        # DEVIATION 1946: the context dies LAST.
+        _ = ctx^
         return
     var rows = ctx.enqueue_create_buffer[DType.int32](n)
     var scratch = ctx.enqueue_create_buffer[DType.int32](n)
@@ -3096,55 +3049,32 @@ def resample_indices_there(
         Int32(n), Int32(n), Int32(0),
         grid_dim=(ceildiv(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
     )
-    if _permutation_order_device(ctx, n, keys, rows, scratch, tpb):
-        ctx.enqueue_copy(dst_buf=dst, src_buf=rows.create_sub_buffer[DType.int32](0, count))
+    var in_rows = _permutation_order_device(ctx, n, keys, rows, scratch, tpb)
+    var first = rows.create_sub_buffer[DType.int32](0, count) if in_rows else scratch.create_sub_buffer[DType.int32](0, count)
+    if there:
+        var dst = device_view[DType.int32](ctx, address, count)
+        ctx.enqueue_copy(dst_buf=dst, src_buf=first)
+        ctx.synchronize()
+        _ = dst^  # a view: the answer owns the words
     else:
-        ctx.enqueue_copy(dst_buf=dst, src_buf=scratch.create_sub_buffer[DType.int32](0, count))
-    ctx.synchronize()
-    _ = dst^
-    _ = scratch^
-    _ = rows^
-    _ = keys^
-
-
-def resample_indices_host(
-    n: Int, count: Int, replace: Bool, seed: UInt64, tpb: Int = 256
-) raises -> List[Int32]:
-    """The `count` row indices `sklearn.utils.resample(..., replace=...,
-    n_samples=count, random_state=seed)` gathers: replace=True position `i`
-    is `draw_row_index(key6, 0, i, n)` on the device; replace=False the
-    device draws every position's 64-bit key (kind 7), sorts the positions
-    by the total order on the device and the first `count` come home."""
-    utils_validate(n, count, replace)
-    var key = resample_key(
-        seed, RESAMPLE_KIND_UTILS_REPLACE if replace else RESAMPLE_KIND_UTILS_PERMUTE
-    )
-    var m = count if replace else n
-    var ctx = process_ctx[_DEVCTX_SLOT]()
-    var rows = ctx.enqueue_create_buffer[DType.int32](m)
-    var scratch = ctx.enqueue_create_buffer[DType.int32](1 if replace else m)
-    var keys = ctx.enqueue_create_buffer[DType.uint64](1 if replace else m)
-    ctx.enqueue_function[utils_draw_kernel](
-        rows.unsafe_ptr(), keys.unsafe_ptr(), key_lo(key), key_hi(key),
-        Int32(n), Int32(m), Int32(1) if replace else Int32(0),
-        grid_dim=(ceildiv(m, tpb), 1, 1), block_dim=(tpb, 1, 1),
-    )
-    var out: List[Int32]
-    if replace:
+        answer_land(ctx, first, address, count, False, MEMBER_I32)
         ctx.synchronize()
-        out = _download_i32(ctx, rows, m)
-    elif _permutation_order_device(ctx, n, keys, rows, scratch, tpb):
-        ctx.synchronize()
-        out = _download_i32(ctx, rows, count)
-    else:
-        ctx.synchronize()
-        out = _download_i32(ctx, scratch, count)
+    _ = first^
     _ = scratch^
     _ = rows^
     _ = keys^
     # DEVIATION 1946: the context dies LAST.
     _ = ctx^
-    return out^
+
+
+def resample_indices_host(
+    n: Int, count: Int, replace: Bool, seed: UInt64, tpb: Int = 256
+) raises -> List[Int32]:
+    """`resample_indices_into`'s indices as a list (the native checks')."""
+    utils_validate(n, count, replace)  # before the list is sized by it
+    var found = List[Int32](length=count, fill=Int32(0))
+    resample_indices_into(n, count, replace, seed, Int(found.unsafe_ptr()), False, tpb)
+    return found^
 
 
 # Apple FAST default ON by owner decision, 2026-10-06: enable gather with
@@ -3341,7 +3271,7 @@ def resample_rows_device(
 #: with the same indices. Also unlike RESAMPLE_GPU_GATHER: no pinned host
 #: copies (raw upload from the caller's array, raw download into the
 #: caller's output), and the indices come back in the same launch. The draw
-#: is `resample_indices_replace_into`'s launch: the same integers, the same
+#: is `resample_indices_into`'s launch: the same integers, the same
 #: rows, bit-identical outputs.
 # TOMBSTONE: MOJOLEARN_RESAMPLE_FAST_GATHER_NARROW, MOJOLEARN_RESAMPLE_GATHER_NARROW_BYTES (opt-in FAST arm and its width knob, EXP:1404 READY-AB, no A/B recorded) deleted 2026-11-15 by lane/expdel2-37-series; code recoverable at 6b87cc7de9.
 # Restore: git apply experiments/removed/MOJOLEARN_RESAMPLE_FAST_GATHER_NARROW.patch and experiments/removed/MOJOLEARN_RESAMPLE_GATHER_NARROW_BYTES.patch; record in docs/TOMBSTONES.md.

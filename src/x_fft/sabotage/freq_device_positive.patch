@@ -1,12 +1,10 @@
 diff --git a/x_fft/device/fft_device.mojo b/x_fft/device/fft_device.mojo
 --- a/x_fft/device/fft_device.mojo
 +++ b/x_fft/device/fft_device.mojo
-@@ -219,7 +219,7 @@
-     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+@@ -225,3 +225,6 @@
      if i >= Int(count):
          return
--    fft_freq_point(dst, i, Int(n), Int(positive), val)
-+    fft_freq_point(dst, i, Int(n), Int(positive) - 1, val)  # SABOTAGE faults-fft-freq-device (lane faults, 2026-12-06): the device's last positive frequency wraps negative, fftfreq and rfftfreq move, GPU column only
-
-
- def fft_real_gather_kernel(
++    if i >= 0:  # SABOTAGE faults-fft-freq-device (lane faults, 2026-12-06): the device's last positive frequency wraps negative, fftfreq and rfftfreq move, GPU column only
++        fft_freq_point(dst, i, Int(n), Int(positive) - 1, val)
++        return
+     fft_freq_point(dst, i, Int(n), Int(positive), val)

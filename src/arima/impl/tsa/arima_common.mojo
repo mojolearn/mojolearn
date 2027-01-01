@@ -62,7 +62,7 @@ A Float64 device arm is not offered; the refusal is by dtype.
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu import block_dim, block_idx, thread_idx
 
-from arima.impl.wide_body import arima_takes_wide
+from arima.impl.wide_body import arima_takes_wide, arima_wide_words
 
 
 #: DEVIATION 994: the widest exogenous design `estimate_x0` regresses. cuML bounds
@@ -90,10 +90,18 @@ struct ARIMAOrder(Copyable, Movable, ImplicitlyCopyable):
     var truncate: Int
     #: a predict call that writes each step's error variance in the place of its prediction (core/arima_trend_word.mojo)
     var variance: Bool
+    #: enforce_stationarity=False: the AR terms are searched as they are, and the filter's ARMA states start unknown
+    var free_ar: Bool
+    #: enforce_invertibility=False: the MA terms are searched as they are
+    var free_ma: Bool
+    #: concentrate_scale=True: the likelihood's sigma2 is its best value at the other parameters (a prediction's order never
+    #: says it: a prediction reads the fitted one)
+    var concentrates: Bool
 
     def __init__(
         out self, p: Int, d: Int, q: Int, P: Int, D: Int, Q: Int, s: Int, k: Int, n_exog: Int, integrated: Bool = False,
-        missing: Bool = False, truncate: Int = 0, variance: Bool = False,
+        missing: Bool = False, truncate: Int = 0, variance: Bool = False, free_ar: Bool = False, free_ma: Bool = False,
+        concentrates: Bool = False,
     ):
         self.p = p
         self.d = d
@@ -108,10 +116,18 @@ struct ARIMAOrder(Copyable, Movable, ImplicitlyCopyable):
         self.missing = missing
         self.truncate = truncate
         self.variance = variance
+        self.free_ar = free_ar
+        self.free_ma = free_ma
+        self.concentrates = concentrates
 
     def wide(self) -> Bool:
         """Whether the filter of this order is arima/impl/wide_body.mojo's (its module note)."""
-        return self.rd() > 8 or self.variance or arima_takes_wide(self.r(), self.missing, self.integrated)
+        return (self.rd() > 8 or self.variance or self.free_ar or self.concentrates
+                or arima_takes_wide(self.r(), self.missing, self.integrated))
+
+    def wide_words(self) -> Int:
+        """The words of one series of that filter."""
+        return arima_wide_words(self.r(), self.n_diff(), self.free_ar)
 
     def n_diff(self) -> Int:
         return self.d + self.s * self.D
@@ -141,7 +157,7 @@ struct ARIMAOrder(Copyable, Movable, ImplicitlyCopyable):
         """`order_after_prep` / `order_diff` (`batched_arima.cu:148-149`,
         `arima.pyx:429-430`): the same order with `d = D = 0`."""
         return ARIMAOrder(self.p, 0, self.q, self.P, 0, self.Q, self.s, self.k, self.n_exog, False, self.missing,
-                          self.truncate)
+                          self.truncate, free_ar=self.free_ar, free_ma=self.free_ma, concentrates=self.concentrates)
 
 
 def refuse_batch_shape(batch_size: Int, n_obs: Int, who: String) raises:

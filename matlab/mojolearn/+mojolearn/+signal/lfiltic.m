@@ -6,7 +6,7 @@ function varargout = lfiltic(varargin)
 %     a: an array (F64). The denominator's coefficients, highest power first, real.
 %     y: an array (F64). The past outputs, y[-1], y[-2], ..., as many as a has coefficients less one.
 %     x: an array (F64), optional. The past inputs, x[-1], x[-2], ...; None is zeros.
-%     device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (str|None, default null).
+%     device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there, and so does the form of a filter whose arrays lie on the device, where its answers stay. A design from numbers alone, or a form of host arrays, is a small computation on the filter's own numbers done by the host whatever device is given. All are in float64, so the result is the same everywhere (str|None, default null).
 %   Outputs, in this order: zi
 %     zi: The state, one less than the longer of a and b.
 %

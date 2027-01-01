@@ -12,7 +12,7 @@ Kurt (14 + pce/cells.mojo ST_*), 24 statistic_backward, 25 Perc, 26 Perc_backwar
 generate_quadrature_backward.
 
 THE REQUEST (descriptor; every word borrowed for the call):
-  addresses (PF_ADDRESSES): 0 the coefficients, 1 the expansion, 2 the points (uniforms, nodes, abscissas), 3 the weights, 4 the
+  addresses (PF_ADDRESSES): 0 the coefficients, 1 the expansion, 2 the points (uniforms, nodes, abscissas; of 9 a list, core/fn_array_list.mojo), 3 the weights, 4 the
     solves, 5 a gradient, 6 the joint law, 7 the list of laws (core/fn_array_list.mojo), 8 the correlation matrix, 9 the
     percentages, 10 this column's compute entry of the distribution objects (the route row's), 11 the order's numbers
   ints (PF_INTS): array k's rank at 10 k, its extents at 10 k + 1 .. 10 k + 8, its dtype at 10 k + 9 (not 7's); 100 how many numbers
@@ -58,7 +58,7 @@ from core.verify_c import (
     verify_c_state_class,
 )
 from pce.cells import (
-    PC_ADD, PC_CHAIN, PC_CUBE, PC_FIT_BACK, PC_FOLD, PC_GAMMA, PC_GRID, PC_GRID_BACK, PC_KEYS, PC_MERGE, PC_MOMENT, PC_NARROW, PC_NODE,
+    PC_ADD, PC_CHAIN, PC_CUBE, PC_FIT_BACK, PC_FOLD, PC_GAMMA, PC_GRID, PC_GRID_BACK, PC_KEYS, PC_LAID, PC_MERGE, PC_MOMENT, PC_NARROW, PC_NODE,
     PC_NORM_PULL, PC_NUMBER, PC_PICK, PC_PICK_BACK, PC_PICK_SPREAD, PC_RESIDUAL, PC_RUN, PC_SLOPE, PC_SQUARE, PC_SQUARE_PULL, PC_STAT,
     PC_STAT_BACK, PC_TRIPLE, PC_TRIPLE_BACK, PC_TRIPLE_PULL, PC_VALUE, PC_WEIGHED, PC_WIDE,
     ST_CORR, ST_COUNT, ST_COV, ST_KURT, ST_KURT_PAIR, ST_SENS_M, ST_SENS_M2, ST_SENS_T, ST_SKEW, ST_SKEW_PAIR, ST_STD, ST_VAR,
@@ -67,8 +67,8 @@ from pce.cells import (
 from pce.laws import Pulled, joint_draws, joint_forward, joint_inverse, joint_pull
 from pce.pulls import gauss_pull, pulls_laid, recurrence_pull, shifted_pull
 from pce.quadrature import (
-    GRID_MOST, RULE_CLENSHAW_CURTIS, RULE_GAUSSIAN, RULE_LEJA, Grid, Rule, expansion_degrees, expansion_recurrence, gauss_numbers,
-    product_degrees, rule_of, sparse_grid,
+    GRID_MOST, RULE_BY_LAW, RULE_CLENSHAW_CURTIS, RULE_GAUSSIAN, RULE_LEJA, Grid, Rule, expansion_degrees, expansion_recurrence, gauss_numbers,
+    product_degrees, rule_for, rule_of, sparse_grid,
 )
 from pce.recurrence import law_recurrence
 from pce.structure_pulls import (
@@ -124,6 +124,11 @@ struct _Given(Movable):
         self.x = x^
         self.there = there
 
+    def __init__(out self, var x: FnArray, there: Bool):
+        """An array of a list, whose dtype is read already."""
+        self.x = x^
+        self.there = there
+
     def count(self) -> Int:
         return self.x.count() if self.x.given() else 0
 
@@ -139,7 +144,9 @@ struct _Points(Movable):
     var tail: List[Int]
 
     def __init__(out self, a: FnIntPtr, q: FnIntPtr, variables: Int, name: String) raises:
-        var given = _Given(a, q, _A_POINTS)
+        self = Self(_Given(a, q, _A_POINTS), variables, name)
+
+    def __init__(out self, var given: _Given, variables: Int, name: String) raises:
         self.tail = List[Int]()
         self.n = 1
         var rank = given.x.rank()
@@ -531,13 +538,13 @@ struct _Rules(Movable):
         for d in range(len(self.orders)):  # small-loop(the variables)
             if self.orders[d] > 1000:
                 raise pce_refused("order must be a whole number from 0 to 1000")
-        if self.growth and self.rule != RULE_CLENSHAW_CURTIS:
+        if self.growth and self.rule != RULE_CLENSHAW_CURTIS and self.rule != RULE_BY_LAW:
             var why = String("Gauss' rules share none")
             if self.rule == RULE_LEJA:
                 why = String("Leja's hold them as they are")
             raise pce_refused("growth=True is for rule='clenshaw_curtis', whose larger rules then hold the smaller ones' points; " + why)
         if q[unsafe_offset=_I_GROWTH] == -1:
-            self.growth = self.sparse and self.rule == RULE_CLENSHAW_CURTIS
+            self.growth = self.sparse and (self.rule == RULE_CLENSHAW_CURTIS or self.rule == RULE_BY_LAW)
 
     def laid[DEVICE: Bool](mut self, compute: NativeDescriptorCall) raises -> List[UInt64]:
         """The full grid's rules made; the sizes of the variables' rules, their strides in the grid and their places one after
@@ -668,7 +675,7 @@ def _quadrature_back[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
             if of_nodes or not rules.sparse:  # (a sparse grid's weights have one gradient for all variables, and it moves none)
                 pull[t] = dw(found[at + t])
         at += own
-        if rules.rule == RULE_GAUSSIAN and not rules.sparse:
+        if rule_for(rules.joint, d, rules.rule) == RULE_GAUSSIAN and not rules.sparse:
             var count = rules.orders[d] + 2
             var one = List[UInt64](length=count, fill=D64_ZERO)
             var two = List[UInt64](length=count, fill=D64_ZERO)
@@ -717,19 +724,61 @@ def _write_basis_pull(mut fields: FnResult, basis: Basis, pull: BasisPull) raise
 
 
 def _value[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
-    """polynomial_value(coef, expansion, x)."""
+    """polynomial_value(coef, expansion, x), x a list: one array of points, or an array a variable, whose numbers go together and of which
+    one number goes with all of the others'."""
     var basis = _basis_at(a, q, String("expansion"))
     var coef = _Coef(a, q, _A_COEF, basis, String("coef"))
-    var at = _Points(a, q, basis.variables, String("x"))
-    var n = at.n
+    var items = fn_array_list(a[unsafe_offset=_A_POINTS])
+    var addresses = List[Int]()
+    var dtypes = List[Int]()
+    for d in range(len(items)):  # small-loop(the variables)
+        addresses.append(items[d].address)
+        dtypes.append(items[d].dtype)
+    var wide = LentWide(Int(addresses.unsafe_ptr()), len(items), Int(dtypes.unsafe_ptr()), len(items))
+    for d in range(len(items)):  # small-loop(the variables)
+        wide.array(d, d, items[d].count())
+    var lent = FnIntPtr(unsafe_from_address=wide.aa)
+    var own = List[_Given]()
+    var any_there = False
+    for d in range(len(items)):  # small-loop(the variables)
+        var lies = on_device_array(items[d])
+        any_there = any_there or lies
+        own.append(_Given(FnArray(lent[unsafe_offset=d], FN_F64, items[d].dims.copy()), lies))
+    var apart = len(own) > 1
+    var n = 1
+    var tail = List[Int]()
+    if apart:
+        if len(own) != basis.variables:
+            raise pce_refused("the polynomial is of " + String(basis.variables) + " variables, and " + String(len(own)) + " arrays were given: give "
+                              + "one a variable, or one array with a row for each")
+        for d in range(len(own)):  # small-loop(the variables)
+            var rank = own[d].x.rank()
+            var many = own[d].count()
+            if rank > 1 or (rank == 1 and many != 1 and len(tail) == 1 and tail[0] != 1 and tail[0] != many):
+                raise pce_refused("the numbers of variable " + String(d) + " have shape " + own[d].shape() + "; each variable has a number, or a line of as "
+                                  + "many as the others")
+            if rank == 1 and (len(tail) == 0 or tail[0] == 1):
+                tail = [many]
+                n = many
+    else:
+        var at = _Points(_Given(own[0].x.copy(), own[0].there), basis.variables, String("x"))
+        n = at.n
+        tail = at.tail.copy()
     var count = coef.outputs * n
     var fields = FnResult([String("y")], [FN_F64])
-    var there = LentAnswers((at.given.there or coef.given.there) and count > 0)
-    var made = there.alloc(fields, 0, _joined(coef.lead(), at.tail))
+    var there = LentAnswers((any_there or coef.given.there) and count > 0)
+    var made = there.alloc(fields, 0, _joined(coef.lead(), tail))
     if count == 0:
         return fields^
     var call = CellCall[PceCells, DEVICE]()
-    var x = call.given(at.given.x.address, basis.variables * n, at.given.there)
+    var x: Int
+    if apart:
+        x = call.room(basis.variables * n)
+        for d in range(len(own)):  # driver-loop: over the variables' arrays
+            var line = call.given(own[d].x.address, own[d].count(), own[d].there)
+            call.run[PC_LAID](n, 1, call.says([UInt64(d * n), UInt64(1 if own[d].count() == 1 else 0)]), line, 0, 0, x, 0)
+    else:
+        x = call.given(own[0].x.address, basis.variables * n, own[0].there)
     var p = call.says(basis.plan(n, coef.outputs, 0))
     var table = _tabled[0, DEVICE](call, basis, p, x, n)
     var answer = call.asked(made, count, there.there)
@@ -739,6 +788,8 @@ def _value[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
         var c = call.given(coef.given.x.address, coef.given.count(), coef.given.there)
         call.run[PC_VALUE](count, 4 * basis.many * (basis.variables + 1), p, table, c, 0, answer, 0)
     call.finish()
+    wide.keep()
+    _ = len(addresses) + len(dtypes)  # (lent to `wide`)
     there.give(fields)
     return fields^
 
@@ -1233,9 +1284,24 @@ def _scaled[KIND: Int, DEVICE: Bool](mut call: CellCall[PceCells, DEVICE], coef:
         return centred
 
 
+def _own_law(a: FnIntPtr, q: FnIntPtr, basis: Basis) raises:
+    """dist, where it is given, is the law the expansion was made for: under another the polynomials are not orthogonal, and what is read off
+    the coefficients is no statistic of it."""
+    if a[unsafe_offset=_A_JOINT] == 0:
+        return
+    var dist = _joint_at(a, q, String("dist"))
+    var same = len(dist.words) == len(basis.joint.words)
+    for k in range(len(dist.words)):  # small-loop(the words of a structure)
+        same = same and dist.words[k] == basis.joint.words[k]
+    if not same:
+        raise pce_refused("dist is another law than the one the expansion is orthogonal under: the statistics are those of the expansion's own law; "
+                          + "for another one fit an expansion that generate_expansion makes for it")
+
+
 def _statistic[DEVICE: Bool](which: Int, a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     """E .. Kurt of (coef, expansion)."""
     var basis = _basis_at(a, q, String("expansion"))
+    _own_law(a, q, basis)
     var coef = _Coef(a, q, _A_COEF, basis, String("coef"))
     var outputs = coef.outputs
     var shape = _statistic_shape(which, basis.variables, coef)
@@ -1385,6 +1451,7 @@ def _percentiles[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, backward: Bool) raises 
     in the polynomials at the samples and, as the samples are points of the law, in the law."""
     var in_words = backward and q[unsafe_offset=_I_WRT] != 0
     var basis = _basis_at(a, q, String("expansion"))
+    _own_law(a, q, basis)
     var coef = _Coef(a, q, _A_COEF, basis, String("coef"))
     if in_words:
         joint_served(basis.joint)
@@ -1521,7 +1588,8 @@ def pce_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, 
             raise Error("RuntimeError: mojolearn.pce entry: unknown operation " + String(operation))
         var wide = LentWide(aa, na, pp, np)  # (float32 or int32 numbers on the device widened there)
         wide.ranked(_A_COEF, 10 * _A_COEF + 9, 10 * _A_COEF)
-        wide.ranked(_A_POINTS, 10 * _A_POINTS + 9, 10 * _A_POINTS)
+        if operation != 9:  # (polynomial_value's points are a list, which it reads itself)
+            wide.ranked(_A_POINTS, 10 * _A_POINTS + 9, 10 * _A_POINTS)
         wide.ranked(_A_WEIGHTS, 10 * _A_WEIGHTS + 9, 10 * _A_WEIGHTS)
         wide.ranked(_A_SOLVES, 10 * _A_SOLVES + 9, 10 * _A_SOLVES)
         wide.ranked(_A_GRAD, 10 * _A_GRAD + 9, 10 * _A_GRAD)

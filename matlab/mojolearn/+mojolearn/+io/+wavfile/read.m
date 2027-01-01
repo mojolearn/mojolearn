@@ -1,5 +1,5 @@
 function varargout = read(varargin)
-%READ  Read a WAV file (scipy.io.wavfile.read): RIFF, RIFX or RF64, integer samples of 1 to 64 bits or float samples. Returns (rate, data): samples a second, and the samples in the smallest type that holds them (uint8 for up to 8 bits, int16, int32 or int64 with the file's bits at the top, float32 or float64). Compressed files are refused. Example: rate, data = read('sound.wav').
+%READ  Read a WAV file (scipy.io.wavfile.read): RIFF, RIFX or RF64, integer samples of 1 to 64 bits or float samples. Returns (rate, data): samples a second, and the samples in the smallest type that holds them (uint8 for up to 8 bits, int16, int32 or int64 with the file's bits at the top, float32 or float64). Compressed files are refused. A part before the samples that is not understood, and a file that ends early, are a WavFileWarning. Example: rate, data = read('sound.wav').
 %   [rate, data] = mojolearn.io.wavfile.read(filename, mmap, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     content: an array (U8), optional. The file's bytes, in the place of a path.

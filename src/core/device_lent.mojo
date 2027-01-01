@@ -361,7 +361,11 @@ def lent_home_counted() raises:
 
 def words_home[D: DType = DType.float32](address: Int, count: Int) raises -> List[Scalar[D]]:
     """The one body of `lent_home`, not counted: for words of the run's own, or the few of a lent array it decides by (as
-    `lent_marks`' word). Waits."""
+    `lent_marks`' word). Waits. A record says nothing of them, so the callers are named here: the times and orders by which a
+    step of integrate's solvers is decided (optimize/ode_solver_entry.mojo, ode_class_entry.mojo, dense_fn_run.mojo), odr's
+    parameters and the numbers at the end of its work (odr/admit.mojo), the path of a lasso its one own element
+    (x_linear/linear_fn_entry.mojo), and an answer's own words copied to a host array the caller gave
+    (x_neighbors/graph_fn_entry.mojo, geostat/host_entry.mojo). An array of the data's size is `lent_home`'s."""
     var home = List[Scalar[D]](length=max(count, 1), fill=Scalar[D](0))
     if count > 0:
         var ctx = sequence_ctx()
@@ -492,8 +496,16 @@ struct LentSlots(Movable):
 
     def __deinit__(deinit self):
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
-            for k in range(len(self.ids)):  # small-loop(the call's lent arrays: one to three)
+            if len(self.ids) > 0:
+                # (lane w1351: the store and the session's context are found once for the call's slots; each slot
+                # fetched both again, two named-slot reads a slot. Neither changes while the slots are handed back)
                 try:
-                    FOLD_X_STORE.get_or_create_ptr()[].lent_back(sequence_ctx(), self.ids[k])
+                    var store = FOLD_X_STORE.get_or_create_ptr()
+                    var ctx = sequence_ctx()
+                    for k in range(len(self.ids)):  # small-loop(the call's lent arrays: one to three)
+                        try:
+                            store[].lent_back(ctx, self.ids[k])
+                        except:
+                            pass  # (a slot already freed: nothing of the caller's is touched)
                 except:
-                    pass  # (a slot already freed: nothing of the caller's is touched)
+                    pass  # (no store or no context: no slot could be handed back before either)

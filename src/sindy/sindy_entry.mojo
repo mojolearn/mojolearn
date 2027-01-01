@@ -14,7 +14,14 @@ column. sindy/admit.mojo states the request.
   34 sindy_derivative, one more differentiation method
 
 The arithmetic is float64 on every column (sindy/run.mojo); the arrays of a caller are float32, times float32 or float64, and an array lent on
-the device is read there and its answers stay there. Python-free; no state; once per call."""
+the device is read there and its answers stay there.
+
+WHAT COMES HOME of a call on the device. Counted in a session's record (core/device_lent.mojo `lent_home`, `lent_home_counted`): the times of
+a spline's derivative and those a simulation is asked at, the controls, the start and the coefficients of a simulation with controls, and
+the coefficients that become a text or a program. Not
+counted, by that module's rule for the few words a run decides by: the first two times of a spectral derivative, the counts of samples
+kept and of words that are no number (one a run of them, at most 1,024), and the turns each regression took, which are a host field.
+Python-free; no state; once per call."""
 from core.device_lent import LentAnswers, lent_home
 from core.device_write import DEVICE_ARRAY_BIT
 from core.fn_f5_shared import (

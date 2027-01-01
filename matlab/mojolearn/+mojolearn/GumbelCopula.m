@@ -29,7 +29,7 @@ classdef GumbelCopula < mojolearn.Model
         function v = get.df(obj), v = obj.attribute('df'); end
 
         function varargout = rvs(obj, varargin)
-            %RVS  The Python method rvs (keywords: nobs, args, random_state). Draw nobs points from the copula: rvs(nobs=1, args=(), random_state=None). Each point has uniform margins on (0, 1) and the copula's dependence; args replaces the copula's own parameters for this call. Returns a float32 array of shape (nobs, k_dim). The same random_state gives the same points on every device. Raises ValueError for a parameter out of its range or an args of the wrong length.
+            %RVS  The Python method rvs (keywords: nobs, args, random_state). Draw nobs points from the copula: rvs(nobs=1, args=(), random_state=None). Each point has uniform margins on (0, 1) and the copula's dependence; args replaces the copula's own parameters for this call. Returns a float32 array of shape (nobs, k_dim). The same random_state gives the same points on every device. The points are answered on the host. Raises ValueError for a parameter out of its range or an args of the wrong length.
             %   nobs: The number of samples (int, default 1).
             %   args: (theta,) to use in place of the copula's own (tuple|None, default []).
             %   random_state: The seed of the counter-based streams, in [0, 2**64); None uses 0. A seed past int64 is

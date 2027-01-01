@@ -1282,7 +1282,7 @@ the words of `solver_ran_text` where a word left the choice to the library.
   LogisticRegression, CalibratedClassifierCV, PowerTransformer, ARIMA / GARCH / VAR, the HMM decoders, conformal,
   the stats rank and test methods, hierarchy linkage, the matrix-function methods. Shared, with the sentence now in
   the doc: `linalg.solve(assume_a='banded')`, Ridge's `solver_` (its 'lbfgs' is block principal pivoting; since audit
-  w768a 'svd', 'lsqr' and 'sparse_cg' run their own solvers and 'sag' and 'saga' are refused),
+  w768a 'svd', 'lsqr' and 'sparse_cg' run their own solvers, and since lane w1289c 'sag' and 'saga' do),
   `knn_graph(method='ivf')` below 12,288 rows with default lists and probes (it runs the exact search), `woe_binning`'s three exact solver names. TSNE's doubt is closed
   (the doc says the repulsion is exact, scikit-learn's angle 0). FIXED: Leiden / PhenoGraph
   'ModularityVertexPartition' ran RBConfiguration's quality under a resolution; it has its own code and refuses a
@@ -2301,7 +2301,7 @@ The reviewer's list he approved. SciPy (94.1% of the reference inventory's names
 | Missing parameters and limitations of existing algorithms | High priority | w1289 |
 | Legacy FFTPACK compatibility | Written, not compiled, not run: 33 of 35 names (`fftpack`, `fftpack.convolve`; rules 22520 to 22523). Not served: `init_convolution_kernel` calls a function of the caller's, `destroy_convolve_cache` frees SciPy's own tables | w1288 |
 | BLAS / LAPACK backend selection; backend configuration and worker controls; deprecated interfaces and demonstration datasets | Skip | the inventory says why (w1286) |
-| SciPy's exception and warning classes | Written, not compiled, not run: each class that a served function raises, under SciPy's name in its module. OWED, for the function gives no such warning: `linalg.LinAlgWarning` (solve and inv of an ill-conditioned matrix, by its reciprocal condition number), `cluster.hierarchy.ClusterWarning` (linkage of a square distance matrix), `constants.ConstantWarning` | w1305 |
+| SciPy's exception and warning classes | Written, not compiled, not run: each class that a served function raises, under SciPy's name in its module. `linalg.LinAlgWarning` (solve and inv, for every assume_a by the factor's estimate) and `cluster.hierarchy.ClusterWarning` are given since w1332. OWED, for the function gives no such warning: `constants.ConstantWarning` | w1305 |
 | Resampling on the device | The named statistics of `stats.bootstrap` and `stats.permutation_test` read lent samples where they lie (w1280b), a saved program's too (w1324); BCa's gradient with a program, and of a program captured over other lengths, WRITTEN (w1332), not compiled, not run | w1332 |
 | A permanent inventory accounting for every missing function and the reason we do not support it | Do: `tools/ops/reference_inventory.py` over `docs/reference/scipy_names.tsv` and `scipy_reasons.tsv`, merge check `refinv`; WRITTEN, not run | w1286 |
 
@@ -2625,6 +2625,7 @@ Rules of the design (each lane's brief carries them):
 | D | `Program.validate(device=, mode=, training=)`: valid or not, gradients asked that have no rule, operations that cross to the host, eligible fusions, guarantees, unverified parts; peak memory when the step record lands | w1213 | WRITTEN, audited and joined (w1222); not compiled, not run |
 | - | Python type stubs (`.pyi`, `py.typed`) from the adapter generator | w1214 | WRITTEN, audited and joined (w1222); not compiled, not run |
 | E, F | Executable recipes (50 to 100, each small, run by the CPU round, found by `mojolearn example`); the agent skill (`skills/mojolearn/SKILL.md` + references); `llms.txt`; agent documentation in Markdown | w1215 | WRITTEN, audited and joined (w1222); not compiled, not run |
+| - | The reviewer's eight capabilities, where one was missing: ranges, ranks, agreeing axes and derivatives by argument in `describe`; facets of what an operation takes and answers; `catalog.validate` (a composition described as JSON); `catalog.solvers` (an optimizer by the problem's properties, from `src/core/schema/solver_methods.tsv`); `Program.inspect(explain=True)`; `given`, `nearest`, `instead` of an error; four recipes that join families | w1353 | WRITTEN; not compiled, not run; its audit-and-fix lane owed |
 
 Each lane is followed by its audit-and-fix lane. Recipes are written by lanes and RUN by the orchestrator on the
 CPU box; a recipe that has not run is not shipped.

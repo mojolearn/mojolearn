@@ -1,0 +1,8 @@
+diff --git a/bayesopt/point_cells.mojo b/bayesopt/point_cells.mojo
+--- a/bayesopt/point_cells.mojo
++++ b/bayesopt/point_cells.mojo
+@@ -39,3 +39,3 @@
+     for t in range(a.i4):  # the front's points
+-        if dto_int(w[unsafe_offset=a.i2 + t]) == point:
++        if t == point:  # SABOTAGE (w1330-places-lost)
+             found = w[unsafe_offset=a.i1 + t * a.i3 + u - point * a.i3]

@@ -1,0 +1,8 @@
+diff --git a/glm/impl/qn/sag_steps.mojo b/glm/impl/qn/sag_steps.mojo
+--- a/glm/impl/qn/sag_steps.mojo
++++ b/glm/impl/qn/sag_steps.mojo
+@@ -163,3 +163,3 @@
+                 var moved_most = Float32(0)
+-                for q in range(cells):
++                for q in range(total):  # SABOTAGE w1289d-sag-reads-the-intercepts
+                     var w = ld(fw, q)

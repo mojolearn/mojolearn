@@ -9,8 +9,9 @@ from core.hostptr import f32_ptr, i32_ptr
 from dbscan.dbscan_native_api import (
     DBSCANNativeKernels, DBSCANFitRequest, DBSCANCoreRequest, DBSCANGatherRequest,
     DBSCANReferenceRequest, DBSCANQueryRequest, DBSCANResidentQuery, DBSCAN_CAP_RESIDENT, DBSCAN_CAP_DEV_STORE, DBSCAN_CAP_FOLD_X,
-    DBSCANSpaceRequest, DBSCANGivenRequest,
+    DBSCANSpaceRequest, DBSCANGivenRequest, DBSCANLabelRequest,
 )
+from dbscan.given_distances_device import label_given_device  # lane w1289d: predict by a metric of pairwise_distances
 from dbscan.impl.given_neighbors import dbscan_fit_given  # lane w749b: the fit from a tree's neighbourhoods
 from neighbors.metric_space_device import metric_space_device  # lane w709: metric_params' map of the rows
 from dbscan.estimator import dbscan_fit, dbscan_fit_resident
@@ -147,3 +148,9 @@ struct DBSCANDeviceKernels(DBSCANNativeKernels):
         var ctx = process_ctx[_DEVCTX_SLOT]()
         return dbscan_fit_given(ctx, r.starts, r.cols, r.rows, r.features, r.edges, r.eps, r.min_samples,
             r.max_iter, r.metric, r.labels, r.weights, r.core)
+
+    @staticmethod
+    def label_given(r: DBSCANLabelRequest) raises -> Int:
+        var ctx = process_ctx[_DEVCTX_SLOT]()
+        label_given_device(ctx, r.distances, r.labels, r.dst, r.queries, r.rows, r.eps)
+        return 0

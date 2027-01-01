@@ -21,7 +21,9 @@ from extratrees.estimator import (
     regressor_plan,
 )
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
-from ensemble.tree_class_weight import tree_drawn_weights_host  # class_weight='balanced_subsample'
+from ensemble.tree_class_weight import (  # class_weight='balanced_subsample'
+    tree_drawn_weights_host, tree_drawn_weights_multi_host,
+)
 from extratrees.impl.decisiontree.flatnode import TreeMetaDataNode
 from extratrees.impl.randomforest.randomforest import (
     Forest, bootstrap_draws, class_ids_for_host, fold_min_weight_count, resolve_n_sampled_rows, row_sample_for_host,
@@ -148,12 +150,14 @@ def host_quantize_row_weights(
 def fit_trees_balanced_host(
     x_col_major: List[Float32], labels: List[Float32], class_ids: List[Int32], n_rows: Int32, n_features: Int32,
     n_classes: Int32, plan: FitPlan, config: ExtraTreesConfig, tree_start: Int, weights: List[Float32],
+    n_outputs: Int = 1, stride: Int = 0,
 ) raises -> Forest:
     """The trees of a classifier fit with class_weight='balanced_subsample' and a bootstrap on the host column
     (extratrees/tree_balanced_device.mojo `fit_trees_balanced_device` restated): tree u's draws, their class weights
     counted over them (ensemble/tree_class_weight.mojo) times their sample weights (`weights`, empty: none), quantized at
     that tree's own scale, then the one-tree fit of `fit_forest_exact`, whose tree u is the forest's. The trees run in
-    parallel over the host workers; each of their fits is one task."""
+    parallel over the host workers; each of their fits is one task. `n_outputs` above 1: `class_ids` holds the rows x
+    n_outputs codes, `stride` classes an output, and `n_classes` is their product."""
     var n = Int(plan.n_trees)
     var draws = Int(resolve_n_sampled_rows(n_rows, True, plan.n_sampled_rows))
     var slots = List[Optional[TreeMetaDataNode[DType.float32]]](capacity=n)
@@ -167,13 +171,17 @@ def fit_trees_balanced_host(
     var unweighted = plan.params
     fold_min_weight_count(unweighted, config.min_weight_fraction_leaf, draws)
 
-    def trees(task: Int) {mut slots, mut failed, mut messages, imm x_col_major, imm labels, imm class_ids, imm n_rows, imm n_features, imm n_classes, imm plan, imm config, imm tree_start, imm weights, imm chunk, imm n, imm draws, imm unweighted}:
+    def trees(task: Int) {mut slots, mut failed, mut messages, imm x_col_major, imm labels, imm class_ids, imm n_rows, imm n_features, imm n_classes, imm plan, imm config, imm tree_start, imm weights, imm chunk, imm n, imm draws, imm unweighted, imm n_outputs, imm stride}:
         try:
             for u in range(task * chunk, min((task + 1) * chunk, n)):  # driver-loop: over this task's trees
                 var drawn = row_sample_for_host(
                     n_rows, True, Int32(draws), config.random_state, Int32(tree_start + u)
                 )
-                var w = tree_drawn_weights_host(drawn, class_ids, Int(n_classes))
+                var w: List[Float32]
+                if n_outputs > 1:
+                    w = tree_drawn_weights_multi_host(drawn, Int(class_ids.unsafe_ptr()), n_outputs, stride)
+                else:
+                    w = tree_drawn_weights_host(drawn, class_ids, Int(n_classes))
                 if len(weights) > 0:
                     for i in range(draws):  # native data loop (one tree's draws; the trees run in parallel)
                         w[i] = weighted_label(weights[Int(drawn[i])], w[i])
@@ -185,7 +193,7 @@ def fit_trees_balanced_host(
                 var one = fit_forest_exact(
                     x_col_major, labels, class_ids, n_rows, n_features, n_classes,
                     plan.params if own.weighted else unweighted, Int32(1), config.random_state, True, Float32(1.0),
-                    True, Int32(draws), tree_start + u, row_w^, own.min_weight_units,
+                    True, Int32(draws), tree_start + u, row_w^, own.min_weight_units, n_outputs, stride,
                     weight_scale=Float32(own.scale) if own.weighted else Float32(0),
                     missing=config.x_missing, mono_addr=config.monotonic,
                 )
@@ -201,6 +209,7 @@ def fit_trees_balanced_host(
     for k in range(tasks):  # small-loop(the tasks: the first failing trees' words, as a serial walk's)
         if failed[k]:
             raise Error(messages[k])
+    _ = len(class_ids)  # (a multi-output fit's codes were read through their address above)
     for u in range(n):  # driver-loop: over the trees, in their order
         forest.trees.append(slots[u].take())
     forest.n_trees = plan.n_trees
@@ -303,6 +312,16 @@ def fit_extra_trees_classifier_host_multi(
             + String(i % Int(n_outputs)) + " is outside [0, " + String(stride) + "). The device score kernel "
             + "would index its shared accumulator out of bounds; refused by name."
         )
+    if config.tree_balanced:  # class_weight='balanced_subsample' with a bootstrap, as the one-output fit above
+        if len(weights) > 0:
+            _ = host_quantize_row_weights(weights, Int(n_rows), 0.0, 0)
+        var each = classifier_plan(config, n_rows, n_features, fold_min_weight=False)
+        var grown = fit_trees_balanced_host(
+            x_col_major, List[Float32](length=Int(n_rows), fill=Float32(0.0)), codes, n_rows, n_features, Int32(n_acc),
+            each, config, tree_start, weights, Int(n_outputs), Int(stride),
+        )
+        var capped = depth_cap_bound(grown, each)
+        return FitResult(grown^, each, capped)
     var rw = HostRowWeights(False, List[Int32](), Int64(0), Float64(1.0))
     if len(weights) > 0:
         rw = host_quantize_row_weights(

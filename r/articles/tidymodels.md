@@ -33,7 +33,7 @@ library by default; `mojolearn_column()` says which).
 | `decision_tree()` | classification | `decision_tree_classifier()` | `tree_depth` -> `max_depth`; `min_n` -> `min_samples_split`; `cost_complexity` -> `ccp_alpha` | `class`, `prob` |
 | `decision_tree()` | regression | `decision_tree_regressor()` | as above | `numeric` |
 | `linear_reg()` | regression | `linear_regression()`, or `elastic_net()` when `penalty` is above 0 | `penalty` -> `alpha`; `mixture` -> `l1_ratio` | `numeric` |
-| `logistic_reg()` | classification | `logistic_regression()` | `penalty` -> `C = 1 / penalty` (`penalty = 0`: no penalty); `mixture` -> `penalty = "l2"` (0), `"l1"` (1) or `"elasticnet"` with `l1_ratio = mixture`, both with `solver = "saga"` | `class`, `prob` |
+| `logistic_reg()` | classification | `logistic_regression()` | `penalty` -> `C = 1 / penalty` (`penalty = 0`: no penalty); `mixture` -> `penalty = "l2"` (0), `"l1"` (1) or `"elasticnet"` with `l1_ratio = mixture`, both fitted by OWL-QN | `class`, `prob` |
 | `nearest_neighbor()` | classification | `k_neighbors_classifier()` | `neighbors` -> `n_neighbors`; `weight_func` -> `weights` (`"rectangular"` -> `"uniform"`, `"inv"` -> `"distance"`); `dist_power` -> `p` with `metric = "minkowski"` | `class`, `prob` |
 | `nearest_neighbor()` | regression | `k_neighbors_regressor()` | as above | `numeric` |
 | `svm_rbf()` | classification | `svc(kernel = "rbf")` | `cost` -> `C`; `rbf_sigma` -> `gamma` (kernlab's `sigma`: the same kernel, exp of minus gamma times the squared distance) | `class`, `prob` (fit with `probability = TRUE`) |
@@ -57,8 +57,9 @@ Notes on the arguments:
   A `mixture` with no `penalty` is refused: give both.
 - `logistic_reg(penalty)` sets the inverse regularization strength `C` of a summed loss to `1 / penalty`, as
   parsnip's `LiblineaR` engine does. glmnet averages the loss over the `n` training rows instead: glmnet's
-  `penalty` for the same model is this `penalty / n`. With `mixture` unset the penalty is `"l2"`. The `l1` and
-  elastic-net penalties are for two classes.
+  `penalty` for the same model is this `penalty / n`. With `mixture` unset the penalty is `"l2"`. A
+  `mixture` above 0 is fitted by OWL-QN, the quasi-Newton method for an `l1` part, with the intercept left out of the
+  penalty (the estimator's `solver = NULL`); `set_engine("mojolearn", solver = "saga")` asks for stochastic average gradient steps instead.
 - `svm_poly()` computes `(scale_factor * <x, x'> + coef0) ^ degree` with the estimator's `coef0 = 0`; kernlab's
   polynomial kernel adds 1 instead: `set_engine("mojolearn", coef0 = 1)` gives kernlab's kernel.
 - `mlp(penalty)` is the L2 strength `alpha` of scikit-learn's MLP. The estimator has no dropout: `dropout` other

@@ -4,7 +4,7 @@
 """The public module `mojolearn.stats`."""
 from collections.abc import Mapping, Sequence
 from typing import Any, Literal, overload
-from .._runtime import _FittedObject, _Record
+from .._runtime import _Estimator, _FittedObject, _Record
 from .._typing import ArrayLike, Estimator, FittedObject, Float, Int, NDArray, NestedValue, Varies
 from ..stats.alpha import _law as _law_alpha
 from ..stats.anglit import _law as _law_anglit
@@ -166,6 +166,7 @@ from .._runtime import NearConstantInputWarning as NearConstantInputWarning
 __all__ = [
     'ALTERNATIVES',
     'Binomial',
+    'BootstrapMethod',
     'BootstrapResult',
     'CensoredData',
     'ConstantInputWarning',
@@ -175,8 +176,10 @@ __all__ = [
     'Logistic',
     'METHODS',
     'Mixture',
+    'MonteCarloMethod',
     'NearConstantInputWarning',
     'Normal',
+    'PermutationMethod',
     'PermutationTestResult',
     'STATISTICS',
     'Uniform',
@@ -1017,6 +1020,18 @@ class Binomial(UnivariateDistribution):
 
     def __init__(self, *, n: ArrayLike, p: ArrayLike, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
 
+class BootstrapMethod(_Estimator):
+    """Configuration of a bootstrap confidence interval, given as method= to the confidence_interval of pearsonr's result."""
+
+    n_resamples: Int
+    batch: Int | None
+    random_state: Int | Estimator | None
+    method: str
+    rng: Int | Estimator | None
+    def __init__(self, n_resamples: Int = ..., batch: Int | None = ..., random_state: Int | Estimator | None = ..., method: str = ..., *, rng: Int | Estimator | None = ...) -> None: ...
+    feature_names_in_: NDArray
+    """Names of the features seen during fit (a DataFrame's string column names)."""
+
 class CensoredData(_FittedObject):
     """Censored observations for the fit of a continuous distribution, scipy.stats.CensoredData(uncensored, left=, right=, interval=)."""
 
@@ -1083,10 +1098,32 @@ class Mixture(UnivariateDistribution):
 
     def __init__(self, components: Sequence[ArrayLike], *, weights: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
 
+class MonteCarloMethod(_Estimator):
+    """Configuration of a Monte Carlo version of a hypothesis test."""
+
+    n_resamples: Int
+    batch: Int | None
+    rvs: None
+    rng: Int | Estimator | None
+    def __init__(self, n_resamples: Int = ..., batch: Int | None = ..., rvs: None = ..., rng: Int | Estimator | None = ...) -> None: ...
+    feature_names_in_: NDArray
+    """Names of the features seen during fit (a DataFrame's string column names)."""
+
 class Normal(UnivariateDistribution):
     """The normal distribution of mean mu and standard deviation sigma, scipy.stats.Normal(mu=0, sigma=1), used as any UnivariateDistribution."""
 
     def __init__(self, *, mu: ArrayLike | None = ..., sigma: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+
+class PermutationMethod(_Estimator):
+    """Configuration of a permutation version of a hypothesis test."""
+
+    n_resamples: Int | Float
+    batch: Int | None
+    random_state: Int | Estimator | None
+    rng: Int | Estimator | None
+    def __init__(self, n_resamples: Int | Float = ..., batch: Int | None = ..., random_state: Int | Estimator | None = ..., *, rng: Int | Estimator | None = ...) -> None: ...
+    feature_names_in_: NDArray
+    """Names of the features seen during fit (a DataFrame's string column names)."""
 
 STATISTICS: dict[str, int]
 """Statistic names accepted by bootstrap and permutation_test, with their integer codes."""
@@ -1237,7 +1274,7 @@ def binned_statistic_dd(sample: ArrayLike, values: ArrayLike, statistic: Literal
 def binomtest(k: ArrayLike, n: ArrayLike, p: ArrayLike | None = ..., alternative: Literal["two-sided", "less", "greater"] = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> _binomtest_answer:
     """Exact test that the probability of success is p, given k successes in n trials (scipy.stats.binomtest)."""
 
-def bootstrap(data: Sequence[ArrayLike], statistic: Literal["mean", "std", "quantile", "pearson", "diff_means", "trimmed_mean"] | Int, *, n_resamples: Int = ..., batch: Int | None = ..., vectorized: bool | None = ..., paired: bool = ..., axis: Int = ..., confidence_level: Float | Int = ..., alternative: Literal["two-sided", "less", "greater"] | Int = ..., method: Literal["percentile", "basic", "bca"] | Int = ..., bootstrap_result: ArrayLike | Mapping[str, Any] | None = ..., rng: Int | Estimator | None = ..., random_state: Int | Estimator | None = ..., q_or_prop: Float | Int = ..., r_first: Int = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ..., devices: Sequence[Any] | tuple[Any, ...] | None = ...) -> BootstrapResult:
+def bootstrap(data: Sequence[ArrayLike], statistic: Literal["mean", "std", "quantile", "pearson", "diff_means", "trimmed_mean"] | Int | Estimator, *, n_resamples: Int = ..., batch: Int | None = ..., vectorized: bool | None = ..., paired: bool = ..., axis: Int = ..., confidence_level: Float | Int = ..., alternative: Literal["two-sided", "less", "greater"] | Int = ..., method: Literal["percentile", "basic", "bca"] | Int = ..., bootstrap_result: ArrayLike | Mapping[str, Any] | None = ..., rng: Int | Estimator | None = ..., random_state: Int | Estimator | None = ..., q_or_prop: Float | Int = ..., r_first: Int = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ..., devices: Sequence[Any] | tuple[Any, ...] | None = ...) -> BootstrapResult:
     """Compute a two-sided bootstrap confidence interval of a statistic (scipy.stats.bootstrap)."""
 
 def boschloo_exact(table: ArrayLike, alternative: Literal["two-sided", "less", "greater"] = ..., n: Int = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> _boschloo_exact_answer:
@@ -1476,7 +1513,7 @@ def mode(a: ArrayLike, axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None
 def moment(a: ArrayLike, order: Int | Float | bool | tuple[Any, ...] | Sequence[Any] | ArrayLike = ..., axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., *, center: Int | Float | bool | None = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """Moment about the mean, or about center, of a sample (scipy.stats.moment): the mean of (a - center)**order."""
 
-def monte_carlo_test(data: Sequence[ArrayLike], rvs: Literal["norm", "t", "chi2", "f", "beta", "gamma", "expon", "lognorm", "uniform", "weibull_min", "weibull_max", "cauchy", "logistic", "laplace", "gumbel_r", "gumbel_l", "genextreme", "pareto", "genpareto", "rayleigh", "invgamma", "invgauss", "halfnorm", "halfcauchy", "truncnorm", "triang", "powerlaw", "loggamma", "fisk", "maxwell", "chi", "exponweib", "exponpow", "gompertz", "loglaplace", "vonmises", "nct", "ncx2", "ncf", "skewnorm", "johnsonsu", "johnsonsb", "alpha", "anglit", "arcsine", "argus", "betaprime", "bradford", "burr", "burr12", "cosine", "crystalball", "dgamma", "dweibull", "erlang", "exponnorm", "fatiguelife", "foldcauchy", "foldnorm", "genexpon", "gengamma", "genhalflogistic", "genlogistic", "gennorm", "gibrat", "halfgennorm", "halflogistic", "hypsecant", "invweibull", "jf_skew_t", "kappa3", "kappa4", "kstwobign", "laplace_asymmetric", "levy", "levy_l", "loguniform", "lomax", "mielke", "moyal", "nakagami", "pearson3", "powerlognorm", "powernorm", "rdist", "recipinvgauss", "rel_breitwigner", "rice", "semicircular", "skewcauchy", "trapezoid", "truncexpon", "truncpareto", "truncweibull_min", "tukeylambda", "vonmises_line", "wald", "wrapcauchy", "irwinhall", "ksone", "kstwo", "landau", "norminvgauss", "geninvgauss", "genhyperbolic", "gausshyper", "dpareto_lognorm", "studentized_range", "levy_stable"], statistic: Literal["mean", "var", "std", "skew", "kurtosis", "min", "max", "diff_means", "pearson"], *, vectorized: bool | None = ..., n_resamples: Int = ..., batch: Int | None = ..., alternative: Literal["two-sided", "less", "greater"] = ..., axis: Int | None = ..., args: tuple[Any, ...] | Sequence[Any] = ..., args2: tuple[Any, ...] | Sequence[Any] = ..., rng: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> _monte_carlo_test_answer:
+def monte_carlo_test(data: Sequence[ArrayLike], rvs: Literal["norm", "t", "chi2", "f", "beta", "gamma", "expon", "lognorm", "uniform", "weibull_min", "weibull_max", "cauchy", "logistic", "laplace", "gumbel_r", "gumbel_l", "genextreme", "pareto", "genpareto", "rayleigh", "invgamma", "invgauss", "halfnorm", "halfcauchy", "truncnorm", "triang", "powerlaw", "loggamma", "fisk", "maxwell", "chi", "exponweib", "exponpow", "gompertz", "loglaplace", "vonmises", "nct", "ncx2", "ncf", "skewnorm", "johnsonsu", "johnsonsb", "alpha", "anglit", "arcsine", "argus", "betaprime", "bradford", "burr", "burr12", "cosine", "crystalball", "dgamma", "dweibull", "erlang", "exponnorm", "fatiguelife", "foldcauchy", "foldnorm", "genexpon", "gengamma", "genhalflogistic", "genlogistic", "gennorm", "gibrat", "halfgennorm", "halflogistic", "hypsecant", "invweibull", "jf_skew_t", "kappa3", "kappa4", "kstwobign", "laplace_asymmetric", "levy", "levy_l", "loguniform", "lomax", "mielke", "moyal", "nakagami", "pearson3", "powerlognorm", "powernorm", "rdist", "recipinvgauss", "rel_breitwigner", "rice", "semicircular", "skewcauchy", "trapezoid", "truncexpon", "truncpareto", "truncweibull_min", "tukeylambda", "vonmises_line", "wald", "wrapcauchy", "irwinhall", "ksone", "kstwo", "landau", "norminvgauss", "geninvgauss", "genhyperbolic", "gausshyper", "dpareto_lognorm", "studentized_range", "levy_stable"], statistic: Literal["mean", "var", "std", "skew", "kurtosis", "min", "max", "diff_means", "pearson"] | Estimator, *, vectorized: bool | None = ..., n_resamples: Int = ..., batch: Int | None = ..., alternative: Literal["two-sided", "less", "greater"] = ..., axis: Int | None = ..., args: tuple[Any, ...] | Sequence[Any] = ..., args2: tuple[Any, ...] | Sequence[Any] = ..., rng: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> _monte_carlo_test_answer:
     """Monte Carlo hypothesis test (scipy.stats.monte_carlo_test): a statistic of the data against that of n_resamples samples of the same size drawn from a distribution, the null hypothesis."""
 
 def mood(x: ArrayLike, y: ArrayLike, axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., alternative: Literal["two-sided", "less", "greater"] = ..., *, nan_policy: Literal["propagate", "omit", "raise"] = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _mood_answer:
@@ -1509,7 +1546,7 @@ def pearsonr(x: ArrayLike, y: ArrayLike, *, alternative: Literal["two-sided", "l
 def percentileofscore(a: ArrayLike, score: ArrayLike, kind: Literal["rank", "strict", "weak", "mean"] = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The percentile rank of a score among the values of a (scipy.stats.percentileofscore): the percentage of values below it ('strict'), up to it ('weak'), the average of both ('mean'), or the average percentage ranking of the equal values ('rank')."""
 
-def permutation_test(data: Sequence[ArrayLike], statistic: Literal["mean", "std", "quantile", "pearson", "diff_means", "trimmed_mean"] | Int, *, permutation_type: Literal["independent", "samples", "pairings"] = ..., vectorized: bool | None = ..., n_resamples: Int = ..., batch: Int | None = ..., alternative: Literal["two-sided", "less", "greater"] | Int = ..., axis: Int = ..., rng: Int | Estimator | None = ..., random_state: Int | Estimator | None = ..., q_or_prop: Float | Int = ..., r_first: Int = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ..., devices: Sequence[Any] | tuple[Any, ...] | None = ...) -> PermutationTestResult:
+def permutation_test(data: Sequence[ArrayLike], statistic: Literal["mean", "std", "quantile", "pearson", "diff_means", "trimmed_mean"] | Int | Estimator, *, permutation_type: Literal["independent", "samples", "pairings"] = ..., vectorized: bool | None = ..., n_resamples: Int = ..., batch: Int | None = ..., alternative: Literal["two-sided", "less", "greater"] | Int = ..., axis: Int = ..., rng: Int | Estimator | None = ..., random_state: Int | Estimator | None = ..., q_or_prop: Float | Int = ..., r_first: Int = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ..., devices: Sequence[Any] | tuple[Any, ...] | None = ...) -> PermutationTestResult:
     """Perform a permutation test of a statistic on the samples in `data` (scipy.stats.permutation_test)."""
 
 def pmean(a: ArrayLike, p: Int | Float | bool, *, axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., dtype: str | None = ..., weights: ArrayLike | None = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
@@ -1521,7 +1558,7 @@ def pointbiserialr(x: ArrayLike, y: ArrayLike, *, axis: Int | bool | tuple[Any, 
 def poisson_means_test(k1: Int, n1: Int | Float, k2: Int, n2: Int | Float, *, diff: Int | Float = ..., alternative: Literal["two-sided", "less", "greater"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> _poisson_means_test_answer:
     """Test whether two Poisson counts come from means that differ by diff (scipy.stats.poisson_means_test, the E-test): k1 events in a sample of size n1 and k2 in one of size n2."""
 
-def power(test: Literal["ttest_1samp", "ttest_ind", "welch", "ttest_rel", "pearsonr"], rvs: Literal["norm", "t", "chi2", "f", "beta", "gamma", "expon", "lognorm", "uniform", "weibull_min", "weibull_max", "cauchy", "logistic", "laplace", "gumbel_r", "gumbel_l", "genextreme", "pareto", "genpareto", "rayleigh", "invgamma", "invgauss", "halfnorm", "halfcauchy", "truncnorm", "triang", "powerlaw", "loggamma", "fisk", "maxwell", "chi", "exponweib", "exponpow", "gompertz", "loglaplace", "vonmises", "nct", "ncx2", "ncf", "skewnorm", "johnsonsu", "johnsonsb", "alpha", "anglit", "arcsine", "argus", "betaprime", "bradford", "burr", "burr12", "cosine", "crystalball", "dgamma", "dweibull", "erlang", "exponnorm", "fatiguelife", "foldcauchy", "foldnorm", "genexpon", "gengamma", "genhalflogistic", "genlogistic", "gennorm", "gibrat", "halfgennorm", "halflogistic", "hypsecant", "invweibull", "jf_skew_t", "kappa3", "kappa4", "kstwobign", "laplace_asymmetric", "levy", "levy_l", "loguniform", "lomax", "mielke", "moyal", "nakagami", "pearson3", "powerlognorm", "powernorm", "rdist", "recipinvgauss", "rel_breitwigner", "rice", "semicircular", "skewcauchy", "trapezoid", "truncexpon", "truncpareto", "truncweibull_min", "tukeylambda", "vonmises_line", "wald", "wrapcauchy", "irwinhall", "ksone", "kstwo", "landau", "norminvgauss", "geninvgauss", "genhyperbolic", "gausshyper", "dpareto_lognorm", "studentized_range", "levy_stable"], n_observations: ArrayLike, *, significance: ArrayLike | None = ..., vectorized: bool | None = ..., n_resamples: Int = ..., batch: Int | None = ..., kwargs: Mapping[Any, Any] | None = ..., alternative: Literal["two-sided", "less", "greater"] = ..., popmean: Int | Float = ..., args: tuple[Any, ...] | Sequence[Any] = ..., args2: tuple[Any, ...] | Sequence[Any] = ..., rng: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> _power_answer:
+def power(test: Literal["ttest_1samp", "ttest_ind", "welch", "ttest_rel", "pearsonr"] | Estimator, rvs: Literal["norm", "t", "chi2", "f", "beta", "gamma", "expon", "lognorm", "uniform", "weibull_min", "weibull_max", "cauchy", "logistic", "laplace", "gumbel_r", "gumbel_l", "genextreme", "pareto", "genpareto", "rayleigh", "invgamma", "invgauss", "halfnorm", "halfcauchy", "truncnorm", "triang", "powerlaw", "loggamma", "fisk", "maxwell", "chi", "exponweib", "exponpow", "gompertz", "loglaplace", "vonmises", "nct", "ncx2", "ncf", "skewnorm", "johnsonsu", "johnsonsb", "alpha", "anglit", "arcsine", "argus", "betaprime", "bradford", "burr", "burr12", "cosine", "crystalball", "dgamma", "dweibull", "erlang", "exponnorm", "fatiguelife", "foldcauchy", "foldnorm", "genexpon", "gengamma", "genhalflogistic", "genlogistic", "gennorm", "gibrat", "halfgennorm", "halflogistic", "hypsecant", "invweibull", "jf_skew_t", "kappa3", "kappa4", "kstwobign", "laplace_asymmetric", "levy", "levy_l", "loguniform", "lomax", "mielke", "moyal", "nakagami", "pearson3", "powerlognorm", "powernorm", "rdist", "recipinvgauss", "rel_breitwigner", "rice", "semicircular", "skewcauchy", "trapezoid", "truncexpon", "truncpareto", "truncweibull_min", "tukeylambda", "vonmises_line", "wald", "wrapcauchy", "irwinhall", "ksone", "kstwo", "landau", "norminvgauss", "geninvgauss", "genhyperbolic", "gausshyper", "dpareto_lognorm", "studentized_range", "levy_stable"], n_observations: ArrayLike, *, significance: ArrayLike | None = ..., vectorized: bool | None = ..., n_resamples: Int = ..., batch: Int | None = ..., kwargs: Mapping[Any, Any] | None = ..., alternative: Literal["two-sided", "less", "greater"] = ..., popmean: Int | Float = ..., args: tuple[Any, ...] | Sequence[Any] = ..., args2: tuple[Any, ...] | Sequence[Any] = ..., rng: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> _power_answer:
     """The power of a hypothesis test, simulated (scipy.stats.power): the share of n_resamples samples drawn from a distribution, the alternative hypothesis, whose p-value is below the significance level."""
 
 def power_divergence(f_obs: ArrayLike, f_exp: ArrayLike | None = ..., ddof: Int | Float | bool = ..., axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., lambda_: Literal["pearson", "log-likelihood", "freeman-tukey", "mod-log-likelihood", "neyman", "cressie-read"] | Int | Float | bool | None = ..., *, nan_policy: Literal["propagate", "omit", "raise"] = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _power_divergence_answer:

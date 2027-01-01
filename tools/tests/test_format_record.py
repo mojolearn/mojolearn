@@ -400,12 +400,12 @@ def test_the_steps_bytes_by_hand():
     # FP4, 40 -> 64 -> 1, batches of 64: W 1280 + 32, A 1280 + 2048, G 2048 + 32 bytes, and six scale words
     step = R.step_bytes(R.BY_NAME["FP4 E2M1"], "regression")
     weights = 4 * (40 * 64 + 64 + 64 + 1)
-    assert dict(step) == {"weights": weights, "optimizer": 4 * weights, "rounded": 1280 + 32 + 1280 + 2048 + 2048 + 32 + 24,
-                          "transposes": 0}
+    assert dict(step) == {"weights": weights, "optimizer": 4 * weights, "rounded": 1280 + 32 + 1280 + 2048 + 2048 + 32 + 24}
     # MXFP4's arrays the larger way round, codes and scale bytes in whole words
     fmt = R.BY_NAME["MXFP4 E2M1"]
     assert R.rounded_array_bytes(fmt, 64, 1) == max(64 + 64, 32 + 4) and R.rounded_array_bytes(fmt, 64, 40) == 64 * 20 + 128
-    assert R.step_bytes(fmt, "regression")["transposes"] == 4 * (40 * 64 + 64 * 64)
+    # A 64 x 40 by rows 1280 + 128, by columns 40 * 32 + 80; W 40 x 64 the same two; G 64 x 64; then 64 x 64, 64 x 1, 64 x 1
+    assert R.step_bytes(fmt, "regression")["rounded"] == 2 * 1408 + 2 * (2048 + 128) + 2 * 128
     assert R.step_bytes(R.BY_NAME["FP32"], "regression")["rounded"] == 0
     assert R.step_bytes(R.BY_NAME["FP64"], "regression")["weights"] == 2 * weights
 

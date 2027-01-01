@@ -177,7 +177,7 @@ from neighbors.square_distances import SquareDistances
 from core.member_history import fit_option
 from core.shared_slot import shared_slot_wait_lock
 from neighbors.impl.distance.detail.distance_ops import DIST_L1, DIST_L2_SQRT_EXPANDED, DIST_LINF, DIST_LP_UNEXPANDED
-from dbscan.dbscan_native_api import DBSCANGivenRequest
+from dbscan.dbscan_native_api import DBSCANGivenRequest, DBSCANLabelRequest
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -978,6 +978,16 @@ def _predict_rows(slot: _Slot, call: _Call, x: MemberScopeRows) raises:
         return
     if m == 0:
         dbscan_empty_labels(call[].dst.data, queries)
+        return
+    if _pairwise_metric(slot[].metric):
+        # lane w1289d: the queries' distances to the core rows, that function's, then the nearest within eps
+        # (dbscan/given_distances.mojo), on this library's column
+        var between = SquareDistances()
+        var distances = between.between(call[].route, x.source, queries, d, Int(slot[].components.unsafe_ptr()), m,
+                                        slot[].asked)
+        _ = _driver(call).label_given(DBSCANLabelRequest(distances, Int(slot[].core_labels.unsafe_ptr()), call[].dst.data,
+            queries, m, slot[].eps))
+        _ = between^  # (the labels' run read it, and waited)
         return
     # lane w709: with metric_params the moved core rows and the queries moved alike; one compare otherwise
     var core = Int(slot[].components.unsafe_ptr())

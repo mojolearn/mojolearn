@@ -1,0 +1,19 @@
+diff --git a/ot/ot_entry.mojo b/ot/ot_entry.mojo
+--- a/ot/ot_entry.mojo
++++ b/ot/ot_entry.mojo
+@@ -453,3 +453,3 @@
+ def _asked(q: _Request, m: Int, n: Int, a: Int, b: Int, cost: Int) raises -> ScalingAsk:
+-    var ask = ScalingAsk(m, n, a, b, cost, _regularized(q), q.whole(_Q_METHOD), q.whole(_Q_MOST), q.real(_F_STOP))
++    var ask = ScalingAsk(m, n, a, b, cost, _regularized(q), q.whole(_Q_METHOD), q.whole(_Q_MOST), 1e-9)  # SABOTAGE w1342-tolerance-unread
+     if ask.method == SM_STABILIZED or ask.method == SM_EPSILON:
+@@ -860,4 +860,4 @@
+         raise q.refused("tau is above 1")
+-    var made = projected_average(r, turned, cost, weights, dim, h, _regularized(q), q.whole(_Q_MOST), q.real(_F_STOP), method,
++    var made = projected_average(r, turned, cost, weights, dim, h, _regularized(q), q.whole(_Q_MOST), 1e-4, method,  # SABOTAGE w1342-tolerance-unread
+                                  q.real(_F_TAU))
+     var out = _Answers(r.lent)
+@@ -901,3 +901,3 @@
+     _looked(r, q)
+-    var made = free_support_average(r, clouds, start, b, shares, k, d, q.whole(_Q_MOST), q.real(_F_STOP), 100000)
++    var made = free_support_average(r, clouds, start, b, shares, k, d, q.whole(_Q_MOST), 1e-7, 100000)  # SABOTAGE w1342-tolerance-unread
+     var out = _Answers(r.lent)

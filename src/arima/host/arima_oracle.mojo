@@ -197,10 +197,14 @@ struct ArimaHostOrder(Copyable, Movable, ImplicitlyCopyable):
     var missing: Bool
     var truncate: Int
     var variance: Bool
+    var free_ar: Bool
+    var free_ma: Bool
+    var concentrates: Bool
 
     def __init__(
         out self, p: Int, d: Int, q: Int, P: Int, D: Int, Q: Int, s: Int, k: Int, n_exog: Int, integrated: Bool = False,
-        missing: Bool = False, truncate: Int = 0, variance: Bool = False,
+        missing: Bool = False, truncate: Int = 0, variance: Bool = False, free_ar: Bool = False, free_ma: Bool = False,
+        concentrates: Bool = False,
     ):
         self.p = p
         self.d = d
@@ -215,9 +219,13 @@ struct ArimaHostOrder(Copyable, Movable, ImplicitlyCopyable):
         self.missing = missing
         self.truncate = truncate
         self.variance = variance
+        self.free_ar = free_ar
+        self.free_ma = free_ma
+        self.concentrates = concentrates
 
     def wide(self) -> Bool:
-        return self.rd() > 8 or self.variance or arima_takes_wide(self.r(), self.missing, self.integrated)
+        return (self.rd() > 8 or self.variance or self.free_ar or self.concentrates
+                or arima_takes_wide(self.r(), self.missing, self.integrated))
 
     def n_diff(self) -> Int:
         return self.d + self.s * self.D
@@ -244,7 +252,7 @@ struct ArimaHostOrder(Copyable, Movable, ImplicitlyCopyable):
 
     def without_diff(self) -> Self:
         return ArimaHostOrder(self.p, 0, self.q, self.P, 0, self.Q, self.s, self.k, self.n_exog, False, self.missing,
-                              self.truncate)
+                              self.truncate, free_ar=self.free_ar, free_ma=self.free_ma, concentrates=self.concentrates)
 
 
 def _zeros(n: Int) -> List[Float32]:
@@ -574,14 +582,15 @@ def _batched_jones(
     SMA when present, `sigma2_floor_kernel` (`:189-199`, `max(ftz(v),
     1e-6)`) on BOTH directions, `mu` and `beta` copied."""
     var t = _new_params(order, batch_size)
+    # (terms searched as they are, enforce_stationarity / enforce_invertibility False, are copied both ways)
     if order.p != 0:
-        t.ar = _jones_transform(params.ar, batch_size, order.p, True, is_inv)
+        t.ar = params.ar.copy() if order.free_ar else _jones_transform(params.ar, batch_size, order.p, True, is_inv)
     if order.q != 0:
-        t.ma = _jones_transform(params.ma, batch_size, order.q, False, is_inv)
+        t.ma = params.ma.copy() if order.free_ma else _jones_transform(params.ma, batch_size, order.q, False, is_inv)
     if order.P != 0:
-        t.sar = _jones_transform(params.sar, batch_size, order.P, True, is_inv)
+        t.sar = params.sar.copy() if order.free_ar else _jones_transform(params.sar, batch_size, order.P, True, is_inv)
     if order.Q != 0:
-        t.sma = _jones_transform(params.sma, batch_size, order.Q, False, is_inv)
+        t.sma = params.sma.copy() if order.free_ma else _jones_transform(params.sma, batch_size, order.Q, False, is_inv)
     for i in range(batch_size):
         t.sigma2[i] = max(ftz(params.sigma2[i]), AH_MIN_SIGMA2)
     if order.k != 0:
@@ -701,6 +710,8 @@ struct KalmanHostWork(Copyable, Movable):
     var fc: List[Float32]
     var pred_all: List[Float32]
     var info1: List[Int32]
+    var sigma2: List[Float32]
+    """The best sigma2 of each series, of an order that concentrates it out alone (`_wide_into`)."""
 
     def __init__(out self):
         self.T_all = List[Float32]()
@@ -722,6 +733,7 @@ struct KalmanHostWork(Copyable, Movable):
         self.fc = List[Float32]()
         self.pred_all = List[Float32]()
         self.info1 = List[Int32]()
+        self.sigma2 = List[Float32]()
 
     def size(mut self, rd: Int, r: Int, batch_size: Int, nobs: Int, fc_steps: Int):
         """Every workspace as zeros of the pass's size (the old `_zeros` / fill values), once per pass."""
@@ -1036,13 +1048,31 @@ def _refuse_starts(info0: List[Int32]) raises:
             )
 
 
+def _wide_range[VARIANCE: Bool, FREE: Bool, CONCENTRATED: Bool](
+    first: Int, last: Int, order: ArimaHostOrder, nobs: Int, fc_steps: Int, has_exog: Bool,
+    w_p: MutPointer[Float32, MutAnyOrigin], y_p: MutPointer[Float32, MutAnyOrigin],
+    obs_p: MutPointer[Float32, MutAnyOrigin], fut_p: MutPointer[Float32, MutAnyOrigin],
+    mu_p: MutPointer[Float32, MutAnyOrigin], ar_p: MutPointer[Float32, MutAnyOrigin],
+    ma_p: MutPointer[Float32, MutAnyOrigin], sar_p: MutPointer[Float32, MutAnyOrigin],
+    sma_p: MutPointer[Float32, MutAnyOrigin], s2_p: MutPointer[Float32, MutAnyOrigin],
+    pred_p: MutPointer[Float32, MutAnyOrigin], ll_p: MutPointer[Float32, MutAnyOrigin],
+    fc_p: MutPointer[Float32, MutAnyOrigin], i0_p: MutPointer[Int32, MutAnyOrigin], i1_p: MutPointer[Int32, MutAnyOrigin],
+):
+    """The wide filter of the series first .. last - 1: one task's turn of `_wide_into`."""
+    for bid in range(first, last):  # driver-loop: over one task's series
+        wide_kalman_body[VARIANCE, FREE, CONCENTRATED](
+            bid, w_p, y_p, obs_p, fut_p, mu_p, ar_p, ma_p, sar_p, sma_p, s2_p, pred_p, ll_p, fc_p, i0_p, i1_p, nobs,
+            fc_steps, order.p, order.q, order.P, order.Q, order.s, order.d, order.D, order.k != 0, has_exog, True,
+        )
+
+
 def _wide_into(
     ys: List[Float32], exog: List[Float32], exog_fut: List[Float32], nobs: Int, t: ArimaHostParams, order: ArimaHostOrder,
     batch_size: Int, fc_steps: Int, refuse: Bool, mut work: KalmanHostWork,
 ) raises:
     """`_launch_wide` (`batched_kalman.mojo`): the wide filter's one body (arima/impl/wide_body.mojo) per series, contiguous
     ranges of them across the workers. Its words live in the fit's kept `P_all`; the outputs land as `_kalman_into`'s."""
-    var per = arima_wide_words(order.r(), order.n_diff())
+    var per = arima_wide_words(order.r(), order.n_diff(), order.free_ar)
     _refill_f32(work.P_all, per * batch_size)
     _refill_i32(work.info0, batch_size)
     _refill_i32(work.info1, batch_size)
@@ -1065,7 +1095,10 @@ def _wide_into(
     var ma_p = _af(host_list_ptr(t.ma))
     var sar_p = _af(host_list_ptr(t.sar))
     var sma_p = _af(host_list_ptr(t.sma))
-    var s2_p = _af(host_list_ptr(t.sigma2))
+    if order.concentrates:
+        _refill_f32(work.sigma2, batch_size)
+    # (a filter that concentrates sigma2 out reads none and writes its best one, into the pass's own words)
+    var s2_p = _af(host_list_ptr(work.sigma2)) if order.concentrates else _af(host_list_ptr(t.sigma2))
     var pred_p = _af(host_list_ptr(work.pred_all))
     var ll_p = _af(host_list_ptr(work.loglike))
     var fc_p = _af(host_list_ptr(work.fc))
@@ -1077,18 +1110,28 @@ def _wide_into(
     def _series(task: Int) {imm chunk, imm batch_size, imm nobs, imm fc_steps, imm order, imm has_exog, imm w_p, imm y_p,
                             imm obs_p, imm fut_p, imm mu_p, imm ar_p, imm ma_p, imm sar_p, imm sma_p, imm s2_p, imm pred_p,
                             imm ll_p, imm fc_p, imm i0_p, imm i1_p}:
-        for bid in range(task * chunk, min(batch_size, (task + 1) * chunk)):
+        var first = task * chunk
+        var last = min(batch_size, (task + 1) * chunk)
+        # (`_launch_wide`'s choice of the body, once a task)
+        if order.free_ar:
             if order.variance:
-                wide_kalman_body[True](
-                    bid, w_p, y_p, obs_p, fut_p, mu_p, ar_p, ma_p, sar_p, sma_p, s2_p, pred_p, ll_p, fc_p, i0_p, i1_p,
-                    nobs, fc_steps, order.p, order.q, order.P, order.Q, order.s, order.d, order.D, order.k != 0, has_exog,
-                    True,
-                )
-                continue
-            wide_kalman_body(
-                bid, w_p, y_p, obs_p, fut_p, mu_p, ar_p, ma_p, sar_p, sma_p, s2_p, pred_p, ll_p, fc_p, i0_p, i1_p, nobs,
-                fc_steps, order.p, order.q, order.P, order.Q, order.s, order.d, order.D, order.k != 0, has_exog, True,
-            )
+                _wide_range[True, True, False](first, last, order, nobs, fc_steps, has_exog, w_p, y_p, obs_p, fut_p, mu_p,
+                                               ar_p, ma_p, sar_p, sma_p, s2_p, pred_p, ll_p, fc_p, i0_p, i1_p)
+            elif order.concentrates:
+                _wide_range[False, True, True](first, last, order, nobs, fc_steps, has_exog, w_p, y_p, obs_p, fut_p, mu_p,
+                                               ar_p, ma_p, sar_p, sma_p, s2_p, pred_p, ll_p, fc_p, i0_p, i1_p)
+            else:
+                _wide_range[False, True, False](first, last, order, nobs, fc_steps, has_exog, w_p, y_p, obs_p, fut_p, mu_p,
+                                                ar_p, ma_p, sar_p, sma_p, s2_p, pred_p, ll_p, fc_p, i0_p, i1_p)
+        elif order.variance:
+            _wide_range[True, False, False](first, last, order, nobs, fc_steps, has_exog, w_p, y_p, obs_p, fut_p, mu_p,
+                                            ar_p, ma_p, sar_p, sma_p, s2_p, pred_p, ll_p, fc_p, i0_p, i1_p)
+        elif order.concentrates:
+            _wide_range[False, False, True](first, last, order, nobs, fc_steps, has_exog, w_p, y_p, obs_p, fut_p, mu_p,
+                                            ar_p, ma_p, sar_p, sma_p, s2_p, pred_p, ll_p, fc_p, i0_p, i1_p)
+        else:
+            _wide_range[False, False, False](first, last, order, nobs, fc_steps, has_exog, w_p, y_p, obs_p, fut_p, mu_p,
+                                             ar_p, ma_p, sar_p, sma_p, s2_p, pred_p, ll_p, fc_p, i0_p, i1_p)
 
     if tasks <= 1:
         _series(0)
@@ -1706,7 +1749,7 @@ def _arma_least_squares(
     mut ar: List[Float32], mut ma: List[Float32],
     mut sigma2: List[Float32], mut mu: List[Float32],
     yd: List[Float32], batch_size: Int, n_obs_d: Int,
-    p: Int, q: Int, s: Int, est_sigma2: Bool, k: Int,
+    p: Int, q: Int, s: Int, est_sigma2: Bool, k: Int, free_ar: Bool, free_ma: Bool,
 ) raises:
     """`arma_least_squares` (`estimate_x0.mojo:445-513`) and its kernel
     (`:241-428`) one series at a time."""
@@ -1814,11 +1857,11 @@ def _arma_least_squares(
 
         # -- 8. zero what the inverse transform would reject (:413-427)
         if p != 0:
-            if not _test_invparams(ar, p * bid, p, True):
+            if not (free_ar or _test_invparams(ar, p * bid, p, True)):
                 for ip in range(p):
                     ar[p * bid + ip] = Float32(0.0)
         if q != 0:
-            if not _test_invparams(ma, q * bid, q, False):
+            if not (free_ma or _test_invparams(ma, q * bid, q, False)):
                 for iq in range(q):
                     ma[q * bid + iq] = Float32(0.0)
 
@@ -1884,12 +1927,12 @@ def _estimate_x0(
     if ns_run:
         _arma_least_squares(
             params.ar, params.ma, params.sigma2, params.mu, yd, batch_size, n_obs_d,
-            order.p, order.q, 1, True, order.k,
+            order.p, order.q, 1, True, order.k, order.free_ar, order.free_ma,
         )
     if seasonal_run:
         _arma_least_squares(
             params.sar, params.sma, params.sigma2, params.mu, yd, batch_size,
-            n_obs_d, order.P, order.Q, order.s, not ns_run, 0,
+            n_obs_d, order.P, order.Q, order.s, not ns_run, 0, order.free_ar, order.free_ma,
         )
     return params^
 
@@ -1990,6 +2033,14 @@ def arima_host_fit(
                 y_kf, exog_kf, batch_size, n_obs_kf, Float32(n_obs - 1), order_kf, conditional.x,
                 max_iterations, arima_host_fit_h(),
             )
+
+    if order.concentrates and method != ARIMA_METHOD_CSS:
+        # `_exact_sigma2`: the best variance at the optimum into the word the solver never moves
+        var at_best = _batched_jones(order_kf, batch_size, False, _unpack(res.x, order_kf, batch_size))
+        var best = KalmanHostWork()
+        _kalman_into(y_kf, exog_kf, List[Float32](), n_obs_kf, at_best, order_kf, batch_size, 0, False, best)
+        for b in range(batch_size):  # small-loop(one word a series, once per fit)
+            res.x[b * N + N - 1] = best.sigma2[b]
 
     # 4 and 5. forward-transform the answer
     var raw = _unpack(res.x, order, batch_size)

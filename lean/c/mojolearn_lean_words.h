@@ -50,6 +50,15 @@ static const char *ml_category_name(int64_t code) {
         case 12: return "DegenerateDataWarning";
         case 13: return "EfficiencyWarning";
         case 14: return "FutureWarning";
+        case 15: return "MatrixRankWarning";
+        case 16: return "IntegrationWarning";
+        case 17: return "ODEintWarning";
+        case 18: return "BadCoefficients";
+        case 19: return "MatWriteWarning";
+        case 20: return "WavFileWarning";
+        case 21: return "LinAlgWarning";
+        case 22: return "ClusterWarning";
+        case 23: return "ConvergenceWarning";
         default: return "Warning";
     }
 }

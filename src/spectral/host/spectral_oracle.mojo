@@ -88,8 +88,8 @@ from spectral.impl.sparse.op.coo_ops import (
     sorted_coo_to_csr,
 )
 from spectral.impl.sparse.solver.lanczos_types import (
-    LANCZOS_LA, LANCZOS_LM_PLUS_ONE, LanczosStatus, lanczos_low_count, lanczos_which_split, SPECTRAL_SOLVER_AMG, SPECTRAL_SOLVER_LOBPCG,
-    SPECTRAL_SOLVER_RAW,
+    LANCZOS_LA, LANCZOS_LM_PLUS_ONE, LanczosStatus, lanczos_low_count, lanczos_which_split, SPECTRAL_SOLVER_AMG,
+    SPECTRAL_SOLVER_RAW, SPECTRAL_SOLVER_TSVD, spectral_solver_is_block,
 )
 # eigen_solver='amg': the preconditioner, asked once a fit (lane w1204a)
 from multigrid.seam_laplacian_cycle import seam_laplacian_cycle
@@ -908,8 +908,8 @@ def oracle_embedding[
 
 
 def _host_block_eigenpairs[dt: DType](L: HostLaplacian[dt], k: Int, tolerance: Float32, seed: UInt64,
-                                      norm_laplacian: Bool, multigrid: Bool, mut res: OracleResult[dt]) raises:
-    """eigen_solver='lobpcg' (lane w709), or with `multigrid` 'amg': spectral/lobpcg.mojo over this host's cores; `res.ritz` /
+                                      norm_laplacian: Bool, solver: Int, mut res: OracleResult[dt]) raises:
+    """eigen_solver='lobpcg' (lane w709), 'amg' or UMAP's 'tswspectral' (`solver`): spectral/lobpcg.mojo over this host's cores; `res.ritz` /
     `res.ritz_vectors` (k x n) ascending, as the Lanczos leaves them. The device twin: `lobpcg_eigenpairs_device`. `dt` is float32 (the
     caller's compile-time branch): the operator's values are read at their address."""
     var n = L.n
@@ -921,11 +921,13 @@ def _host_block_eigenpairs[dt: DType](L: HostLaplacian[dt], k: Int, tolerance: F
     var values = List[Float32]()
     var cycle = List[UInt32]()
     var status: LanczosStatus
-    if multigrid:
+    if solver == SPECTRAL_SOLVER_AMG:
         cycle = seam_laplacian_cycle(n, len(L.vals), Int(L.indptr.unsafe_ptr()), Int(L.cols.unsafe_ptr()), Int(L.vals.unsafe_ptr()),
                                      Int(diag.unsafe_ptr()) if norm_laplacian else 0)
         ops.take_cycle(cycle, k + 1)
         status = lobpcg_largest[LobpcgHostOps, True](ops, n, k, tolerance, seed, norm_laplacian, values)
+    elif solver == SPECTRAL_SOLVER_TSVD:
+        status = lobpcg_largest[LobpcgHostOps, False, True](ops, n, k, tolerance, seed, norm_laplacian, values)
     else:
         status = lobpcg_largest(ops, n, k, tolerance, seed, norm_laplacian, values)
     _ = len(cycle)  # read by the solve through its address
@@ -1001,12 +1003,12 @@ def oracle_embedding_capped[
     var L = host_laplacian[dt](g, norm_laplacian)
     var res = OracleResult[dt]()
     res.diag = L.diag.copy()
-    var block = solver == SPECTRAL_SOLVER_LOBPCG or solver == SPECTRAL_SOLVER_AMG
+    var block = spectral_solver_is_block(solver)
     if k >= 1 and (k == n - 1 or (block and lobpcg_direct(n, k))):
         _direct_embedding_eigenpairs[dt](L, k, res, which)
     elif block:
         comptime if dt == DType.float32:
-            _host_block_eigenpairs[dt](L, k, Float32(tolerance), seed, norm_laplacian, solver == SPECTRAL_SOLVER_AMG, res)
+            _host_block_eigenpairs[dt](L, k, Float32(tolerance), seed, norm_laplacian, solver, res)
         else:
             raise Error("oracle: LOBPCG has no float64 reference arm")
     else:

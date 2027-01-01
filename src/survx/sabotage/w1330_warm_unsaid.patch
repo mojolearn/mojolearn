@@ -1,0 +1,8 @@
+diff --git a/survx/survx_member.mojo b/survx/survx_member.mojo
+--- a/survx/survx_member.mojo
++++ b/survx/survx_member.mojo
+@@ -1550,3 +1550,3 @@
+             # its trees left out where that is asked for the first time, and the fit warns in scikit-learn's words
+-            member_notice_add(slot[].notices, MEMBER_NOTICE_WARM_NO_TREES)
++            pass  # SABOTAGE w1330-warm-unsaid: no notice
+             if oob_score and len(slot[].forest.oob) == 0:

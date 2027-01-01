@@ -10,7 +10,8 @@ family's process context. No Python.
 MEMBER_OP_NEW parameters (Float64 words, signal/csp.mojo CSP_PARAM_WORDS): [0] kind, [1] n_components, [2] reg code
 (CSP_REG_*), [3] reg value, [4] log (-1 None, 0 False, 1 True), [5] cov_est (0 'concat', 1 'epoch'), [6]
 transform_into (0 'average_power', 1 'csp_space'), [7] norm_trace, [8] rank (-1 None, -2 'full' / 'info', or the
-rank), [9] component_order (0 'mutual_info', 1 'alternate'). SPoC ignores [5], [7], [9] (MNE removes them). Xdawn (kind 2):
+rank), [9] component_order (0 'mutual_info', 1 'alternate'); CSP alone may add [10] restr_type (CSP_W_RESTR).
+SPoC ignores [5], [7], [9] (MNE removes them). Xdawn (kind 2):
 [1] nfilter, [2] its estimator's code (COVS_*, XD_*), [10 ..] baseline_cov (XD_W_BASELINE); its `classes` never reach this
 file: the core codes y against them, -1 an epoch of another label.
 
@@ -63,7 +64,7 @@ from signal.csp import (
     CspRequest, CspFitted, CspTransform, csp_estimator_name, csp_inverse_host,
     CSP_PARAM_WORDS, CSP_KIND_CSP, CSP_KIND_SPOC, CSP_KIND_XDAWN, CSP_KINDS, CSP_W_KIND, CSP_W_NCOMP, CSP_W_REG, CSP_W_REG_VALUE,
     CSP_W_LOG, CSP_W_COV_EST, CSP_W_TRANSFORM, CSP_W_NORM_TRACE, CSP_W_RANK, CSP_W_ORDER, CSP_REGS, CSP_REG_FIXED,
-    CSP_INTO_POWER, CSP_INTO_SPACE, CSP_LOG_NONE, CSP_RANK_FULL, CSP_SCALARS, XD_ESTIMATORS, XD_STEPS,
+    CSP_W_RESTR, CSP_RESTR_NONE, CSP_INTO_POWER, CSP_INTO_SPACE, CSP_LOG_NONE, CSP_RANK_FULL, CSP_SCALARS, XD_ESTIMATORS, XD_STEPS,
 )
 from signal.host.csp_host import csp_fit_host, csp_transform_host
 from signal.device.csp_device import csp_fit_device, csp_inverse_device, csp_transform_device
@@ -260,6 +261,7 @@ def _fit[DEVICE: Bool](slot: _Slot, call: _Call) raises:
     req.norm_trace = w[unsafe_offset=CSP_W_NORM_TRACE] != 0.0
     req.rank = Int(w[unsafe_offset=CSP_W_RANK])
     req.order = Int(w[unsafe_offset=CSP_W_ORDER])
+    req.whole = kind == CSP_KIND_CSP and len(slot[].words) > CSP_W_RESTR and Int(w[unsafe_offset=CSP_W_RESTR]) == CSP_RESTR_NONE
     req.n = n
     req.c = c
     req.t = t
@@ -526,12 +528,14 @@ def _new(call: _Call) raises:
         count = XD_PARAM_WORDS
         if call[].param_count >= XD_PARAM_WORDS and source[unsafe_offset=XD_W_BASELINE] != 0.0:
             count += member_words_f32_slots(Int(source[unsafe_offset=XD_W_BASELINE + 1]) * Int(source[unsafe_offset=XD_W_BASELINE + 2]))
-    # (lane w1289b) CSP's restr_type, an optional eleventh word that no fit reads: 'restricting' projects the covariances on
-    # the data's subspace and 'whitening' also rescales it so that their mean is the identity, and a generalized
+    # CSP's restr_type, an optional eleventh word the fit reads for None only (CSP_RESTR_NONE): 'restricting' projects the
+    # covariances on the data's subspace, 'whitening' also rescales it so that their mean is the identity, and a generalized
     # eigenproblem has the same values and, brought back to the channels, the same vectors in any basis of one subspace
     if call[].param_count != count and not (kind == CSP_KIND_CSP and call[].param_count == count + 1):
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + csp_estimator_name(kind) + " member takes " + String(count) + " parameter words, got "
                     + String(call[].param_count))
+    if not xdawn:
+        count = call[].param_count  # restr_type's word is kept where it was given
     var reg = Int(source[unsafe_offset=CSP_W_REG])
     if reg < 0 or reg >= (XD_ESTIMATORS if xdawn else CSP_REGS):
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: " + csp_estimator_name(kind) + (" estimator" if xdawn else " reg") + " code " + String(reg)

@@ -1,6 +1,23 @@
 # The operations that tools/ops/gen_residency_tests.py writes no test of, though it could: path, form (all | backward | step | library), why; a tab between.
 # A row is a FACT READ IN THE CODE: a copy that is known, which the test would show as a failure of the test. It goes when the copy goes. A
 # row that leaves no test out fails the generator. An operation whose schema already says that an array is read in host memory needs none.
+bayesopt.acqf_model_vjp	all	the function's head and its bounds come home, once each: the sizes its words are laid out by
+bayesopt.acqf_value	all	the function's head and its bounds come home, once each: the sizes its words are laid out by
+bayesopt.acqf_vjp	all	the function's head and its bounds come home, once each: the sizes its words are laid out by
+bayesopt.bayes_opt	all	its bounds and the numbers its driver decides by come home, a round each
+bayesopt.best	all	the record of an experiment is read on the host, once
+bayesopt.constrained_expected_improvement	all	the constraints come home, once: two numbers an outcome
+bayesopt.knowledge_gradient	all	the means at the points looked among come home, once: the largest is kept in the function's head
+bayesopt.log_constrained_expected_improvement	all	the constraints come home, once: two numbers an outcome
+bayesopt.make_optimizer	all	the bounds come home, once: the record of an experiment is a host array
+bayesopt.observe	all	the record of an experiment and the points told come home, once each
+bayesopt.optimize_acqf	all	the function's head, its bounds, the starts' values and the searches' rows come home, a round each
+bayesopt.optimize_acqf_discrete	all	the function's head, its bounds and the choices' values come home, a point each
+bayesopt.optimize_acqf_vjp	all	the point, its gradient, the function's head and the bounds come home, once each
+bayesopt.single_task_gp	all	the searches' rows, their ends and the fit's sums come home: its driver decides by them
+bayesopt.single_task_gp_vjp	all	the fitted numbers and the sums of the gradient come home, once each
+bayesopt.suggest	all	the record of an experiment is read on the host, and its driver decides by the searches' rows
+bayesopt.suggest_vjp	all	the record of an experiment, the point and its gradient come home, once each
 cluster.Birch	all	its fit brings X home once: each row enters the tree that the rows before it made
 covariance.EllipticEnvelope	all	its predict makes the labels on the host: they go up once a call
 ensemble.AdaBoostClassifier	all	its predict makes the answer on the host: it goes up at the next operation that reads it
@@ -9,3 +26,7 @@ ensemble.RandomTreesEmbedding	all	its transform brings X home once a call; its a
 linear_model.SGDOneClassSVM	all	its predict makes the labels on the host: they go up once a call
 neighbors.KNeighborsTransformer	all	its fit brings X home once; its answer is a CSR matrix
 neighbors.RadiusNeighborsTransformer	all	its fit brings X home once; its answer is a CSR matrix
+sindy.model_equations	all	the coefficients come home, once: the answer is text
+sindy.model_program	all	the coefficients come home, once: the answer is a program that holds them
+sindy.simulate_model	all	the times come home, once: a solver is asked at them (of a model with controls the start and the coefficients too)
+special.poly1d_roots	all	a polynomial without its zeros has its coefficients read on the host, which counts its degree (one that holds them: identity.w1337.groups-grids-and-zeros)

@@ -519,10 +519,10 @@ def _dgsm_std(j: Int, p: TailsP, a: TailsP, d0: TailsP):
 
 
 @always_inline
-def _above(a: TailsP, c: TailsP, d: Int, row: Int, j: Int) -> Bool:
-    """Whether variable j is at its upper end in a row of the design: above the middle of its bounds."""
+def _above(a: TailsP, c: TailsP, wide: Int, row: Int, j: Int) -> Bool:
+    """Whether variable j is at its upper end in a row of the design of `wide` columns: above the middle of its bounds."""
     var middle = dadd(c[unsafe_offset=SP_WIDTH * j], c[unsafe_offset=SP_WIDTH * j + 1])
-    return dgt(dmul(D64_TWO, a[unsafe_offset=row * d + j]), middle)
+    return dgt(dmul(D64_TWO, a[unsafe_offset=row * wide + j]), middle)
 
 
 @always_inline
@@ -532,6 +532,7 @@ def _contrast(i: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: TailsP):
     var rows = _n(p, 0)
     var d = _n(p, 1)
     var nb = _n(p, 2)
+    var wide = _n(p, 3)
     var line = i // nb
     var block = i - line * nb
     var j = line
@@ -544,9 +545,9 @@ def _contrast(i: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: TailsP):
             j += 1
     var total = D64_ZERO
     for row in range(block * SENS_BLOCK, min(rows, (block + 1) * SENS_BLOCK)):  # the block's rows
-        var up = _above(a, c, d, row, j)
+        var up = _above(a, c, wide, row, j)
         if other >= 0:
-            up = up == _above(a, c, d, row, other)
+            up = up == _above(a, c, wide, row, other)
         var y = b[unsafe_offset=row]
         total = dadd(total, y if up else dneg(y))
     d0[unsafe_offset=i] = total

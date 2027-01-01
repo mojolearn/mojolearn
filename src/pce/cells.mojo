@@ -104,6 +104,7 @@ comptime PC_TRIPLE_BACK = 41
 # gradient over the density, c and d1 (read) the component's own density and lower tail (n,) -> (3, runs), the weight's last
 comptime PC_LAW_SUM = 42
 comptime PC_LOWER_SUM = 43  # D, n, runs; a the gradient in L z, b z -> sums (D, D, runs) in L
+comptime PC_LAID = 44  # the first place in d0, 1 where a is one number -> a laid from there on
 
 # the statistics: what each needs beside gamma (`PC_STAT` b; `PC_STAT_BACK` b, d1)
 comptime ST_E = 0
@@ -1033,6 +1034,8 @@ def pce_cell[CELL: Int, KIND: Int](u: Int, p: TailsP, a: TailsP, b: TailsP, c: T
         d0[unsafe_offset=u] = _lower[KIND](u, p, a)
     elif CELL == PC_LOWER_SOLVE:
         _lower_solve[KIND](u, p, a, d0)
+    elif CELL == PC_LAID:
+        d0[unsafe_offset=_whole(p, 0) + u] = a[unsafe_offset=0 if _whole(p, 1) != 0 else u]
     elif CELL == PC_KEYS:
         d0[unsafe_offset=u] = sortable64(a[unsafe_offset=u])
     elif CELL == PC_SPIN:

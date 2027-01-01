@@ -230,7 +230,7 @@ comptime XF_SHAPE_TREE_IMPORTANCE = 8
 #: fits by its missing-value form on this word and scans nothing; an image that scans X itself (the RF images)
 #: does not read it. Never set for an X the caller did not test.
 comptime XF_SHAPE_X_MISSING = 16
-#: class_weight='balanced_subsample' of a one-output classifier fit with a bootstrap (XF_FIT / XF_FIT_ROWS): every tree
+#: class_weight='balanced_subsample' of a classifier fit with a bootstrap (XF_FIT / XF_FIT_ROWS): every tree
 #: weighs its own draws (ensemble/tree_class_weight.mojo). Read once per fit; a fit without a bootstrap ignores it
 comptime XF_SHAPE_TREE_BALANCED = 32
 

@@ -286,7 +286,7 @@
           "type": "number",
           "default": 0.5,
           "pack": {"word": 1},
-          "refuse_when": [{"if": {"all": [{"param": "metric", "codes": [3]}, {"param": "prediction_data", "truthy": true}]}, "text": "mojolearn DBSCAN: prediction_data=True with metric='precomputed' is refused by name: predict needs each query's distances to the core samples, which a distance matrix over the training rows does not give"}, {"if": {"all": [{"param": "metric", "codes": [17, 19, 22, 23, 24, 28, 29, 30, 31, 32, 33, 34, 35, 36]}, {"param": "prediction_data", "truthy": true}]}, "text": "mojolearn DBSCAN: prediction_data=True is refused with metric={param_repr:metric}: predict measures 'euclidean', 'manhattan', 'cosine', 'minkowski', 'seuclidean' and 'mahalanobis' only"}],
+          "refuse_when": [{"if": {"all": [{"param": "metric", "codes": [3]}, {"param": "prediction_data", "truthy": true}]}, "text": "mojolearn DBSCAN: prediction_data=True with metric='precomputed' is refused by name: predict needs each query's distances to the core samples, which a distance matrix over the training rows does not give"}],
           "note": "FILE FIX pair_refused_before dbscan_check_prediction (Q7: cluster/dbscan_door_run.mojo:36-41): before eps's own check.",
           "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "min": {"value": 0, "inclusive": false, "text": "mojolearn DBSCAN eps must be positive"},

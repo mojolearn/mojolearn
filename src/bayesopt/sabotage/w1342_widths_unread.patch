@@ -1,0 +1,15 @@
+diff --git a/bayesopt/bayesopt_fn_entry.mojo b/bayesopt/bayesopt_fn_entry.mojo
+--- a/bayesopt/bayesopt_fn_entry.mojo
++++ b/bayesopt/bayesopt_fn_entry.mojo
+@@ -352,3 +352,3 @@
+     if kind >= AK_Q_EI:
+-        head.numbers[AH_FAT] = 1.0 if q[unsafe_offset=I_FAT] != 0 else 0.0
++        head.numbers[AH_FAT] = 1.0  # SABOTAGE w1342-widths-unread
+         var settings: List[Int] = [F_ETA, F_TAU_MAX, F_TAU_RELU]
+@@ -360,5 +360,5 @@
+             var v = f[unsafe_offset=settings[k]]
+             if not (v > 0.0) or v - v != 0.0:
+                 raise Error("ValueError: " + where + ": " + names[k] + " must be a positive number, got " + String(v))
+-            head.numbers[fields[k]] = v
++            head.numbers[fields[k]] = 0.001  # SABOTAGE w1342-widths-unread
+     var model = bo_doubles_of(a, q, A_MODEL)

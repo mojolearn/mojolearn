@@ -69,7 +69,7 @@ diff --git a/autograd/session_program_member.mojo b/autograd/session_program_mem
          var kinds = json_add_array(doc)
          for k in range(len(d.in_kinds)):  # driver-loop: over the program's inputs (descriptors, once per read)
 @@ -705,7 +706,7 @@
-             var condition = _component[E](s, a.handle_of(0), slot[].owner, "condition", brought)
+             var condition = _component[E](s, a.handle_of(0), slot[].owner, "condition", brought, arrays)
              var other = body.copy()
              if loop:
 -                limit = a.integer(1, "max_iterations", 0)

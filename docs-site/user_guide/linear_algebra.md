@@ -420,7 +420,12 @@ linalg.from_mxfp4(codes, scales, count=3)               # rows of 3
 
 These are the MXFP8 and MXFP4 formats of the Open Compute Project's Microscaling Formats specification: every 32
 elements of a row share one scale, a power of two held in one byte, and each element is a small floating-point number.
-A row takes about a quarter of its float32 size in 8 bits and an eighth in 4. The last block of a row may be shorter.
+A row takes about a quarter of its float32 size in 8 bits and an eighth in 4.
+
+A row whose length is no multiple of 32 ends in a short block with a scale of its own. The specification pads such a row with
+zeros to whole blocks. A zero changes neither the largest magnitude of a block nor another element, so the short block has the
+scale and the elements of the padded one; the padding is not stored. A row of `c` elements is `c` code bytes in 8 bits, or `c / 2`
+rounded up in 4, and `c / 32` rounded up scale bytes: 100 elements are 100 and 4 bytes, or 50 and 4.
 
 * The scale comes from the largest magnitude of its block, and each value is rounded to the nearest element, ties to
   even. A magnitude past the largest element becomes that element, and so does an infinity. These are the scale, rounding
@@ -453,8 +458,9 @@ linalg.from_fp8(codes, scale)                           # the float32 values the
 
 `to_fp8` packs an array into the same 8-bit elements as `to_mxfp8`, with one power-of-two scale for the whole array
 in place of one for every 32 elements: a matrix and its transpose then have the same codes and the same scale, so one
-packed matrix is multiplied from either side. `matmul_fp8` takes each operand as uint8 codes with its scale and its
-element format, or as float32 numbers; one operand at least is codes.
+packed matrix is multiplied from either side. It takes `saturate=False` as `to_mxfp8` does.
+`matmul_fp8` takes each operand as uint8 codes with its scale and its element format, or as float32 numbers; one operand at
+least is codes.
 
 * The arithmetic is float32. Each code becomes its exact float32 value as it is read, and the sums are `matmul`'s, in
   its one fixed order: in `identical` mode `matmul_fp8(a, b, ...)` has exactly the bits of `matmul` on the unpacked
@@ -509,6 +515,7 @@ with their scales.
 * Each element times its block's scale is a float32 number exactly, and the sums are `matmul`'s, in its one fixed order: in
   `identical` mode the product has exactly the bits of `matmul(from_mxfp8(...), from_mxfp8(...), transpose_b=True)`, the same
   on the CPU and on every GPU.
+* Rows whose length is no multiple of 32 end in a short block, which stands for one padded with zeros.
 * A NaN element, or a block whose scale is NaN, makes the cells it enters NaN.
 * The codes take a quarter of float32's memory, or an eighth, and one byte for every 32 elements.
 

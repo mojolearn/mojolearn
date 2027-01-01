@@ -1,0 +1,33 @@
+diff --git a/x_prep/stats_ktests_entry.mojo b/x_prep/stats_ktests_entry.mojo
+--- a/x_prep/stats_ktests_entry.mojo
++++ b/x_prep/stats_ktests_entry.mojo
+@@ -338,3 +338,3 @@
+     var policy = q[unsafe_offset=_Q_NAN_POLICY]
+-    prep_program_stage(prog.program, SK_FRIEDMAN, d, rec, segw, nseg, n, k, 1 if policy == _NP_OMIT else 0, o_stat, o_p)
++    prep_program_stage(prog.program, SK_FRIEDMAN, d, rec, segw, nseg, n, k, 0, o_stat, o_p)  # SABOTAGE w1345-ktests-words-unread
+     var nanw = _flag_word(prog, start + 1, 2, k, rows, SM_FLAG_INT_BELOW)
+@@ -367,3 +367,3 @@
+     var policy = q[unsafe_offset=_Q_NAN_POLICY]
+-    prep_program_stage(prog.program, kind, d, cs, k, d, tw, 1 if policy == _NP_OMIT else 0, o_stat, o_p)
++    prep_program_stage(prog.program, kind, d, cs, k, d, tw, 0, o_stat, o_p)  # SABOTAGE w1345-ktests-words-unread
+     var nanw = _fsum_tree(prog, nanf, k * d)
+@@ -421,3 +421,3 @@
+     var policy = q[unsafe_offset=_Q_NAN_POLICY]
+-    var omit = 1 if policy == _NP_OMIT else 0
++    var omit = 0  # SABOTAGE w1345-ktests-words-unread
+     var prog = EncProgram(xprep_r3("work"))
+@@ -507,3 +507,3 @@
+     var d = pl.d
+-    var shape = pl.keep_shape.copy() if q[unsafe_offset=_Q_KEEPDIMS] != 0 else pl.shape.copy()
++    var shape = pl.shape.copy()  # SABOTAGE w1345-ktests-words-unread
+     var fields = _ks_fields()
+@@ -645,3 +645,3 @@
+     var d = pl.d
+-    var shape = pl.keep_shape.copy() if q[unsafe_offset=_Q_KEEPDIMS] != 0 else pl.shape.copy()
++    var shape = pl.shape.copy()  # SABOTAGE w1345-ktests-words-unread
+     var fields = _two_fields()
+@@ -682,3 +682,3 @@
+     var d = pl.d
+-    var shape = pl.keep_shape.copy() if q[unsafe_offset=_Q_KEEPDIMS] != 0 else pl.shape.copy()
++    var shape = pl.shape.copy()  # SABOTAGE w1345-ktests-words-unread
+     var fields = _two_fields()

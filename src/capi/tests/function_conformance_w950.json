@@ -58,6 +58,18 @@
     {"function": "linalg.from_fp8", "fixture": "a scale is a byte",
      "values": [{"key": "scale", "kind": "int", "integer": 300}],
      "arrays": [{"key": "codes", "dtype": "U8", "rows": 3, "cols": 0, "data": [112, 120, 232]}],
-     "expect": [], "refusal": "ValueError: mojolearn.linalg.from_fp8: scale is a byte, 0 to 255 (127 stands for 1, 255 for NaN), got 300"}
+     "expect": [], "refusal": "ValueError: mojolearn.linalg.from_fp8: scale is a byte, 0 to 255 (127 stands for 1, 255 for NaN), got 300"},
+    {"function": "linalg.from_fp8", "fixture": "elementwise (lane w1344), at one code: 0x70 is 2^7, times 2^-7",
+     "values": [{"key": "scale", "kind": "int", "integer": 120}],
+     "arrays": [{"key": "codes", "dtype": "U8", "rows": 1, "cols": 0, "data": [112]}],
+     "expect": [{"name": "values", "values": [1.0], "tolerance": 0, "dtype": "F32", "shape": [1]}], "refusal": null},
+    {"function": "linalg.from_fp8", "fixture": "elementwise (lane w1344), at another: 0xE8 is -2^6, times 2^-7",
+     "values": [{"key": "scale", "kind": "int", "integer": 120}],
+     "arrays": [{"key": "codes", "dtype": "U8", "rows": 1, "cols": 0, "data": [232]}],
+     "expect": [{"name": "values", "values": [-0.5], "tolerance": 0, "dtype": "F32", "shape": [1]}], "refusal": null},
+    {"function": "linalg.from_fp8", "fixture": "elementwise (lane w1344), at both: the two answers, one after the other",
+     "values": [{"key": "scale", "kind": "int", "integer": 120}],
+     "arrays": [{"key": "codes", "dtype": "U8", "rows": 2, "cols": 0, "data": [112, 232]}],
+     "expect": [{"name": "values", "values": [1.0, -0.5], "tolerance": 0, "dtype": "F32", "shape": [2]}], "refusal": null}
   ]
 }

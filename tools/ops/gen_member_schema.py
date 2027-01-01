@@ -10551,6 +10551,9 @@ VERIFY_ATTRIBUTE_CALL = "attribute:"
 #: lane w1076: a call among a test's calls whose method is "get_params:<name>" reads get_params()[name], a parameter that is a
 #: number, of the state as it stands there (core/verify_run.mojo VERIFY_PARAM_CALL, the same word)
 VERIFY_PARAM_CALL = "get_params:"
+#: lane w1350: the one value of a make call, {"key": "*params", "ref": "lane" | "make:<k>"}, that constructs the class from that
+#: state's get_params() (core/verify_run.mojo VERIFY_PARAMS_OF, the same word)
+VERIFY_PARAMS_OF = "*params"
 #: nn3's fill rules of a method's C54 arrays (core/verify_types.mojo VERIFY_FILL_*; G4)
 VERIFY_FILLS = ("nn3_ramp",)
 #: the keys of one call of the multi-call form (nn1 W9, G4)
@@ -10934,6 +10937,10 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
                     if "arrays" in c:
                         problem(w, "a make call takes keywords / values, not arrays")
                     known = {p.get("name") for p in mc.get("params", []) if isinstance(p, dict)} | set(param_aliases(mc))
+                    handed = c.get("values", [])
+                    if isinstance(handed, list) and len(handed) == 1 and isinstance(handed[0], dict) \
+                            and set(handed[0]) == {"key", "ref"} and not c.get("keywords"):
+                        known |= {VERIFY_PARAMS_OF}  # (the only value, naming a state)
                     for name in list(c.get("keywords") or {}) + [v.get("key") for v in c.get("values", [])
                                                                  if isinstance(v, dict)]:
                         if name not in known:

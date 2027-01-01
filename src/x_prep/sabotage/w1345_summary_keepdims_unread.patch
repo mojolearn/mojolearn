@@ -1,0 +1,10 @@
+diff --git a/x_prep/stats_summary_entry.mojo b/x_prep/stats_summary_entry.mojo
+--- a/x_prep/stats_summary_entry.mojo
++++ b/x_prep/stats_summary_entry.mojo
+@@ -161,5 +161,5 @@
+ def _answer_shape(q: FnIntPtr, pl: _Plan) -> List[Int]:
+-    return pl.keep_shape.copy() if q[unsafe_offset=_Q_KEEPDIMS] != 0 else pl.shape.copy()
++    return pl.shape.copy()  # SABOTAGE w1345-summary-keepdims-unread
+
+
+ def _no_answer(q: FnIntPtr, pl: _Plan, result: Int) raises -> Bool:

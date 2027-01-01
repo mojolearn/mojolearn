@@ -157,12 +157,13 @@ def sb_edges_unit(t: Int, f: FP, q: IP):
 
 @always_inline
 def _edges_upto(f: FP, at: Int, count: Int, x: D64) -> Int:
-    """How many of the `count` ascending edges are at most x, a word of the values' precision."""
+    """How many of the `count` ascending edges are at most x, all of them words at the values' precision (`sb_copy_unit` rounds the edges,
+    once a call)."""
     var lo = -1
     var hi = count
     while hi - lo > 1:  # small-loop(a binary search)
         var mid = (lo + hi) // 2
-        if dle(_as_value(_get_d(f, at + 2 * mid)), x):
+        if dle(_get_d(f, at + 2 * mid), x):
             lo = mid
         else:
             hi = mid
@@ -243,7 +244,7 @@ def sb_ecdf_unit(t: Int, f: FP, q: IP):
 
 
 def sb_evaluate_unit(t: Int, f: FP, q: IP):
-    """q = [QUANTILES, count, VALUES, FIRST, X, OUT]; t = argument. A step function at x: its value at the last quantile not
+    """q = [QUANTILES, count, VALUES, FIRST, X, OUT]; t = argument (QUANTILES at the values' precision). A step function at x: its value at the last quantile not
     above x, FIRST (0 or 1) below them all (binary64 words throughout; NaN for NaN)."""
     var x = _get_d(f, p(q, 4) + 2 * t)
     var r = D64_NAN
@@ -298,8 +299,9 @@ def sb_step_unit(t: Int, f: FP, q: IP):
 
 
 def sb_copy_unit(t: Int, f: FP, q: IP):
-    """q = [SRC, OUT]; t = word. A binary64 word."""
-    _put_d(f, p(q, 1) + 2 * t, _get_d(f, p(q, 0) + 2 * t))
+    """q = [SRC, OUT, ROUNDED]; t = word. A binary64 word, as it is or (ROUNDED) at the values' precision."""
+    var x = _get_d(f, p(q, 0) + 2 * t)
+    _put_d(f, p(q, 1) + 2 * t, _as_value(x) if p(q, 2) != 0 else x)
 
 
 @always_inline
@@ -342,14 +344,14 @@ def sb_round_unit(t: Int, f: FP, q: IP):
 
 
 def sb_digit_unit(t: Int, f: FP, q: IP):
-    """q = [X, EDGES, count, ROUND, OUT]; t = point. The bin of the point in one dimension: 0 below the first edge, the edges
+    """q = [X, EDGES, count, ROUND, OUT]; t = point (EDGES at the values' precision). The bin of the point in one dimension: 0 below the first edge, the edges
     up to it otherwise; a point on the last edge, or that rounds to it at the edges' own precision (ROUND, a power of ten),
     belongs to the last bin (SciPy's rule)."""
     var count = p(q, 2)
     var x = dfrom_f32(ld(f, p(q, 0) + t))
     var i = _edges_upto(f, p(q, 1), count, x)
     if i == count:
-        var last = _as_value(_get_d(f, p(q, 1) + 2 * (count - 1)))
+        var last = _get_d(f, p(q, 1) + 2 * (count - 1))
         var power = _get_d(f, p(q, 3))
         if deq(x, last) or deq(_rint(dmul(x, power)), _rint(dmul(last, power))):
             i -= 1

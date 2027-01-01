@@ -63,7 +63,7 @@ or lower the degree, there.
 | `SR3` | c = (G + I / nu)^-1 (b + w / nu), w = the proximal map of nu lam R at c, by turns until the squared move of w is below `tol` |
 | `ConstrainedSR3` | the same over all targets, c moved onto C c = d by H^-1 C' (C H^-1 C')^-1 each turn |
 | `SSR` | one feature out a step (the smallest coefficient, or the one whose loss costs least); the step best for all targets together by error + kappa cond(Theta) terms |
-| `FROLS` | one feature in a step, the one that takes most off the error, by the columns of a Cholesky factor; the best step by the same price, of each target alone |
+| `FROLS` | one feature in a step, the one that takes most off the error, by the columns of a Cholesky factor; the best step by the same price, of each target alone. Both then refit the features kept without the ridge (`unbias`) |
 | `MIOSR` | the least error + alpha \|c\|^2 with at most `target_sparsity` coefficients that are not 0: for each target a branch and bound finds the best features of every count (what a choice can still reach is the cost of all features not yet left out), then the counts are shared among the targets, target after target the least for every total. Proven, or refused at `max_nodes` |
 | `EnsembleOptimizer` | any of the others but `ConstrainedSR3` over drawn samples (`bagging`), fewer features (`library_ensemble`) or both: the median or the mean |
 
@@ -116,7 +116,10 @@ The same: the names, the constructors' arguments, their order and meaning, the f
 `FiniteDifference`, `STLSQ` and `SINDy`. Different, each for a reason:
 
 - Several trajectories are one array and `lengths`, not a list: it is one array in every language and on a device.
-- `feature_names` is the constructor's. `initial_guess` is `fit`'s, since an optimizer holds no array of a model's shape.
+- `initial_guess` is `fit`'s, since an optimizer holds no array of a model's shape; `STLSQ` and `SR3` have it in its place, None alone. `feature_names` is `fit`'s as there, and by name the
+  constructor's too, for a model that begins with `coef`.
+- `ridge_kw`, `sparse_ind`, `verbose`, `trimming_fraction`, `temporal_grid`, `implicit_terms` and `multiindices` take their defaults alone,
+  and `PDELibrary`'s `differentiation_method`, `diff_kwargs`, `is_uniform` and `periodic` None.
 - `SR3` stops for each target alone, at an equal share of `tol`, so what all of them still move is below `tol`.
 - `SINDyDerivative` has `kind='spline'`, with splrep's own rule for the knots, and `'trend_filtered'`, whose slopes are those between the samples and whose
   curve is free in its height: the penalty is on the same differences, the numbers near the ends are not the same.

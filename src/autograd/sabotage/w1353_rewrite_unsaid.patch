@@ -1,0 +1,8 @@
+diff --git a/autograd/program_explain.mojo b/autograd/program_explain.mojo
+--- a/autograd/program_explain.mojo
++++ b/autograd/program_explain.mojo
+@@ -117,3 +117,3 @@
+         var nodes = json_member(doc, row, "nodes")
+-        if json_kind(doc, nodes) == JSON_STRING or not json_truthy(doc, json_member(doc, row, "on_by_default")):
++        if json_kind(doc, nodes) == JSON_STRING or node >= 0:  # SABOTAGE w1353-rewrite-unsaid
+             continue

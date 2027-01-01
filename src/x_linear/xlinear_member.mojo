@@ -209,6 +209,7 @@ from glm.linear_fit_types import LinearFitRequest
 from glm.ridge_named_route import ridge_named_route
 from glm.ridge_named_run import (
     RIDGE_SOLVER_LSQR, RIDGE_SOLVER_SAG, RIDGE_SOLVER_SAGA, RIDGE_SOLVER_SVD, ridge_named_run, ridge_named_there, ridge_solver_named,
+    ridge_steps_cut,
 )
 from core.nan_canon import nan_f64  # the one float64 NaN word, a constant (never a run-time 0 / 0)
 from core.entry_table import entry_ref_unresolved, EntryRef
@@ -234,6 +235,7 @@ from core.member_abi import MEMBER_CAN_MULTI_OUTPUT  # lane w708: RidgeCV's y of
 from core.member_abi import MEMBER_NONE  # lane w708: LogisticRegressionCV's legacy l1_ratio_
 from core.member_history import fit_option  # lane w708: RidgeClassifier's max_iter and tol words
 from core.member_notice_code_ridge_positive import MEMBER_NOTICE_RIDGE_POSITIVE_CUT  # lane w708: a leaf
+from core.member_notice_code_sag_max_iter import MEMBER_NOTICE_SAG_MAX_ITER  # lane w1336: a leaf
 from core.member_notice_code_spearman_zero import MEMBER_NOTICE_SPEARMAN_SPANS_ZERO  # a leaf
 from x_linear.ridge_words import ridge_positive_cap  # RidgeClassifier's positive=True (lane w708)
 from core.seam_metrics import seam_score_r2_weighted  # the library's one R^2 body
@@ -3630,9 +3632,11 @@ def _cls_named(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
         p[1] != 0.0, p[2])
     var given_iter = fit_option(call, _FIT_OPTION_MAX_ITER)
     var singular = List[Float32]()  # 'svd''s own singular values, which a RidgeClassifier does not serve
-    ridge_named_run(solver, route, request, outputs, Int(intercepts.unsafe_ptr()),
-                    Int(min(given_iter, 2147483647.0)) if given_iter > 0.0 else 0, fit_option(call, _FIT_OPTION_TOL),
+    var most = Int(min(given_iter, 2147483647.0)) if given_iter > 0.0 else 0
+    ridge_named_run(solver, route, request, outputs, Int(intercepts.unsafe_ptr()), most, fit_option(call, _FIT_OPTION_TOL),
                     iterations, singular, Int(fit_option(call, _FIT_OPTION_CLS_SEED)))
+    if ridge_steps_cut(solver, iterations, most):
+        member_notice_add(slot[].notices, MEMBER_NOTICE_SAG_MAX_ITER, 0.0, 0.0)
     _ = len(x_rows)  # read through their addresses above
     _ = len(coded)
     _ = len(weights)
@@ -4836,6 +4840,13 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
     slot[].scalars.extend(told^)
     slot[].scalars[_LCV_C] = best_c
     slot[].scalars[_LCV_ITERS] = Float64(Int(result[kp * d + kp + 1])) if refit else 0.0
+    if ratios.method == QN_SOLVER_SAG or ratios.method == QN_SOLVER_SAGA:
+        # one notice for the folds' fits and the last one together, as a repeated warning is shown once
+        var most = slot[].scalars[_LCV_ITERS]
+        for s in range(folds * per):  # small-loop(the folds' ratios and Cs)
+            most = max(most, Float64(result[iters_at + s]))
+        if most >= p[2]:
+            member_notice_add(slot[].notices, MEMBER_NOTICE_SAG_MAX_ITER)
     slot[].scalars[_LCV_MODERN] = 0.0 if legacy else 1.0
     slot[].scalars[_LCV_RATIO] = best_ratio
     slot[].scalars[_LCV_RATIO_SHOWN] = 1.0 if (ratios.given or not refit) else 0.0

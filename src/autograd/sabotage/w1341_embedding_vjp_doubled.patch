@@ -1,0 +1,12 @@
+diff --git a/autograd/higher_rankn.mojo b/autograd/higher_rankn.mojo
+--- a/autograd/higher_rankn.mojo
++++ b/autograd/higher_rankn.mojo
+@@ -381,7 +381,7 @@
+     var hot = tape.variable(ex, words, count, vocab, False)
+     var g = rn_as_shape(tape, ex, upstream, ShapeN.matrix(count, width))
+     var hot_t = tape.transpose(ex, hot)
+-    var d = tape.matmul(ex, hot_t, g)
++    var d = tape.scale(ex, tape.matmul(ex, hot_t, g), Float32(2))  # SABOTAGE w1341-embedding-vjp-doubled (lane w1341): the recorded VJP of a lookup is twice the upstream's
+     if n.saved.i5 == 1:
+         var counts = tape.sum(ex, hot, AXIS_ROWS)
+         var column = tape.transpose(ex, counts)

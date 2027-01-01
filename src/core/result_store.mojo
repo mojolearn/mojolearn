@@ -334,6 +334,8 @@ def result_mint(function: Int, var arrays: List[ResultArray], single_form: Int =
     kept.unsafe_write(FunctionResult(function, arrays^, single_form))
     var store = _STORE.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
+    var minted = 0
+    var refusal = String("")
     shared_slot_lock(lock)
     try:
         var index = -1
@@ -356,16 +358,20 @@ def result_mint(function: Int, var arrays: List[ResultArray], single_form: Int =
             entry[].generation = 1  # wraps far beyond any stale handle's lifetime
         entry[].address = Int(kept)
         entry[].live = True
-        return _RESULT_TAG + entry[].generation * _INDEX_SPAN + index + 1
+        minted = _RESULT_TAG + entry[].generation * _INDEX_SPAN + index + 1
     except error:
-        # (`arrays` came in whole: no caller holds a field any more, so the device words of a refused mint are freed here)
+        refusal = String(error)
+    shared_slot_unlock(lock)
+    if minted == 0:
+        # (`arrays` came in whole: no caller holds a field any more, so the device words of a refused mint are freed here.
+        # Outside the lock, as `result_release_states` frees: a device free waits for the device-work lock, whose holder may be
+        # minting)
         for i in range(len(kept[].arrays)):  # small-loop(the fields of one result, at a refused mint only)
             result_field_free(kept[].arrays[i])
         kept.unsafe_deinit_pointee()
         kept.unsafe_free()
-        raise error
-    finally:
-        shared_slot_unlock(lock)
+        raise Error(refusal)
+    return minted
 
 
 def result_at(handle: Int) raises -> FunctionResultPtr:
@@ -399,8 +405,11 @@ def result_hold_states(handle: Int, states: List[Int]) raises:
     """Lane wiring-core (parity-wiring's W6 defect): result `handle` OWNS the table states `states` from here on; they
     come back once from `result_release_states` at its release. The minting caller attaches them before it hands the
     handle out (no reader runs concurrently). Once per call that kept a result and made states (none: not called)."""
+    if len(states) == 0:
+        return
+    var kept = result_at(handle)  # (lane w1351: the store read once, not once a state)
     for k in range(len(states)):  # small-loop(the states one call made: none or one)
-        result_at(handle)[].states.append(states[k])
+        kept[].states.append(states[k])
 
 
 def result_release_states(handle: Int) -> List[Int]:

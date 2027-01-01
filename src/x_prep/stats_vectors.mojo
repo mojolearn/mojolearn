@@ -400,21 +400,32 @@ def sh_square_singular_unit(t: Int, f: FP, q: IP):
 
 
 @always_inline
-def _elliptic_log(square: D64, logdet: D64, rank: D64, df: D64) -> D64:
-    """The log density at the squared distance: the normal one for df 0 (or infinite), else Student's."""
+def _elliptic_constants(f: FP, dst: Int, logdet: D64, rank: D64, df: D64):
+    """What the log density reads at every point, two words at `dst`: the normal one's constant for df 0 (or infinite), else Student's and
+    the factor of its logarithm, (df + rank) / 2."""
+    var both = dmul(D64_HALF, dadd(df, rank))
+    var r = dadd(dmul(rank, _LOG_2PI), logdet)
+    if not (deq(df, D64_ZERO) or deq(df, D64_INF)):
+        r = dsub(sd_gammaln(both), sd_gammaln(dmul(D64_HALF, df)))
+        r = dsub(r, dmul(dmul(D64_HALF, rank), dadd(dlog(df), _LOG_PI)))
+        r = dsub(r, dmul(D64_HALF, logdet))
+    _put_d(f, dst, r)
+    _put_d(f, dst + 2, both)
+
+
+@always_inline
+def _elliptic_log(square: D64, constant: D64, both: D64, df: D64) -> D64:
+    """The log density at the squared distance, by `_elliptic_constants`' two words: the normal one for df 0 (or infinite), else
+    Student's."""
     if deq(square, D64_INF):
         return D64_NEG_INF
     if deq(df, D64_ZERO) or deq(df, D64_INF):
-        return dneg(dmul(D64_HALF, dadd(dadd(dmul(rank, _LOG_2PI), logdet), square)))
-    var both = dmul(D64_HALF, dadd(df, rank))
-    var r = dsub(sd_gammaln(both), sd_gammaln(dmul(D64_HALF, df)))
-    r = dsub(r, dmul(dmul(D64_HALF, rank), dadd(dlog(df), _LOG_PI)))
-    r = dsub(r, dmul(D64_HALF, logdet))
-    return dsub(r, dmul(both, dlog(dadd(D64_ONE, ddiv(square, df)))))
+        return dneg(dmul(D64_HALF, dadd(constant, square)))
+    return dsub(constant, dmul(both, dlog(dadd(D64_ONE, ddiv(square, df)))))
 
 
 def sh_elliptic_unit(t: Int, f: FP, q: IP):
-    """q = [SQUARES, DET, DF, LOG, OUT]; t = point. The density, or (LOG) its logarithm."""
+    """q = [SQUARES, CONSTANTS, DF, LOG, OUT]; t = point. The density, or (LOG) its logarithm; CONSTANTS: `sh_elliptic_entropy_unit`'s."""
     var r = _elliptic_log(_get_d(f, p(q, 0) + 2 * t), _get_d(f, p(q, 1)), _get_d(f, p(q, 1) + 2), _get_d(f, p(q, 2)))
     if p(q, 3) == 0:
         r = D64_ZERO if deq(r, D64_NEG_INF) else dexp(r)
@@ -422,10 +433,14 @@ def sh_elliptic_unit(t: Int, f: FP, q: IP):
 
 
 def sh_elliptic_entropy_unit(t: Int, f: FP, q: IP):
-    """q = [DET, DF, OUT]; t = 0. The differential entropy: (r (log 2 pi + 1) + log det) / 2, or Student's."""
+    """q = [DET, DF, OUT, DENSITY]; t = 0. The differential entropy: (r (log 2 pi + 1) + log det) / 2, or Student's; or (DENSITY 1) what
+    the density reads at every point (`_elliptic_constants`: two words at OUT), formed once a call."""
     var logdet = _get_d(f, p(q, 0))
     var rank = _get_d(f, p(q, 0) + 2)
     var df = _get_d(f, p(q, 1))
+    if p(q, 3) != 0:
+        _elliptic_constants(f, p(q, 2), logdet, rank, df)
+        return
     var r = dmul(D64_HALF, dadd(dmul(rank, dadd(_LOG_2PI, D64_ONE)), logdet))
     var many = ddiv(dmul(dfrom_int(400), rank), dadd(dlog(dmax(rank, D64_ONE)), D64_ONE))
     if dgt(df, D64_ZERO) and not dlt(df, many):
@@ -982,14 +997,33 @@ def _is_count(x: D64) -> Bool:
 
 @always_inline
 def _mass[DIST: Int](t: Int, f: FP, q: IP):
-    """The density or mass at point t under the one vector of parameters and number of trials of the call (`mass_at`)."""
-    mass_at[DIST](t, f, q, p(q, 4), p(q, 5))
+    """The density or mass at point t under the one vector of parameters and number of trials of the call (`mass_at`), what they alone
+    decide read from the words at word 11 of q, formed once a call."""
+    mass_at[DIST, True](t, f, q, p(q, 4), p(q, 5), p(q, 11))
+
+
+#: the part of `sh_entropy_term_unit` and `sh_entropy_unit` (their word DIRICHLET) that holds a mass's constants: this and the SHD_* row
+comptime SH_HELD = 2
 
 
 @always_inline
-def mass_at[DIST: Int](t: Int, f: FP, q: IP, par: Int, number: Int):
+def _mass_constant[DIST: Int](n: D64, sum_a: D64) -> D64:
+    """What the number of trials n and the sum of the parameters put into every point's log density or mass."""
+    comptime if DIST == SHD_DIRICHLET:
+        return sd_gammaln(sum_a)
+    elif DIST == SHD_MULTINOMIAL:
+        return sd_gammaln(dadd(n, D64_ONE))
+    elif DIST == SHD_DIRICHLET_MULTINOMIAL:
+        return dsub(dadd(sd_gammaln(sum_a), sd_gammaln(dadd(n, D64_ONE))), sd_gammaln(dadd(n, sum_a)))
+    else:
+        return sd_log_choose(sum_a, n)
+
+
+@always_inline
+def mass_at[DIST: Int, HELD: Bool = False](t: Int, f: FP, q: IP, par: Int, number: Int, held: Int = 0):
     """(lane w816: the point's own k parameters at `par` and trials at `number`: x_prep/stats_vectors_many.mojo gives each point
-    its own.) q = [X, k, STRIDE, STEP, PAR, N, LOG, OUT, FLAGS, GIVEN, POINTS]; t = point, its components at X + STEP t + STRIDE i (binary64
+    its own.) HELD: the call's one vector, whose components' log Gamma (`sh_entropy_term_unit`, k words) and `_mass_constant`
+    stand at `held`. q = [X, k, STRIDE, STEP, PAR, N, LOG, OUT, FLAGS, GIVEN, POINTS]; t = point, its components at X + STEP t + STRIDE i (binary64
     words). The density or mass, or (LOG) its logarithm, under the parameters PAR (k of them) and N (trials or draws). FLAGS, what
     a point is refused for, SH_FLAGS planes of POINTS float32 words (POINTS 0: none kept), 0 or 1 each: a component at 0 with a
     parameter below 1, a component below 0, one above 1, components that do not add up to 1 (within 1e-9, SciPy's rule), a
@@ -1011,13 +1045,19 @@ def mass_at[DIST: Int](t: Int, f: FP, q: IP, par: Int, number: Int):
         else:
             x = dsub(D64_ONE, total)
         total = dadd(total, x)
-        sum_a = dadd(sum_a, a)
+        comptime if not HELD:  # (`_mass_constant` holds what it is for)
+            sum_a = dadd(sum_a, a)
         least = dmin(least, x)
         most = dmax(most, x)
         comptime if DIST == SHD_DIRICHLET:
             if deq(x, D64_ZERO) and dlt(a, D64_ONE):
                 flags |= 1
-            log_ = dadd(log_, dsub(sd_xlogy(dsub(a, D64_ONE), x), sd_gammaln(a)))
+            var own: D64
+            comptime if HELD:
+                own = _get_d(f, held + 2 * i)
+            else:
+                own = sd_gammaln(a)
+            log_ = dadd(log_, dsub(sd_xlogy(dsub(a, D64_ONE), x), own))
         else:
             if not _is_count(x):
                 possible = False
@@ -1027,14 +1067,28 @@ def mass_at[DIST: Int](t: Int, f: FP, q: IP, par: Int, number: Int):
             comptime if DIST == SHD_MULTINOMIAL:
                 log_ = dadd(log_, dsub(sd_xlogy(x, a), sd_gammaln(dadd(x, D64_ONE))))
             elif DIST == SHD_DIRICHLET_MULTINOMIAL:
-                log_ = dadd(log_, dsub(sd_gammaln(dadd(x, a)), dadd(sd_gammaln(a), sd_gammaln(dadd(x, D64_ONE)))))
+                var own: D64
+                comptime if HELD:
+                    own = _get_d(f, held + 2 * i)
+                else:
+                    own = sd_gammaln(a)
+                log_ = dadd(log_, dsub(sd_gammaln(dadd(x, a)), dadd(own, sd_gammaln(dadd(x, D64_ONE)))))
             else:
                 if dgt(x, a):
                     possible = False
                     continue
-                log_ = dadd(log_, sd_log_choose(a, x))
+                comptime if HELD:  # (`sd_log_choose`, whose first term is the component's own)
+                    log_ = dadd(log_, dsub(_get_d(f, held + 2 * i),
+                                           dadd(sd_gammaln(dadd(x, D64_ONE)), sd_gammaln(dadd(dsub(a, x), D64_ONE)))))
+                else:
+                    log_ = dadd(log_, sd_log_choose(a, x))
+    var constant: D64
+    comptime if HELD:
+        constant = _get_d(f, held + 2 * k)
+    else:
+        constant = _mass_constant[DIST](n, sum_a)
     comptime if DIST == SHD_DIRICHLET:
-        log_ = dadd(log_, sd_gammaln(sum_a))
+        log_ = dadd(log_, constant)
         if dgt(most, D64_ONE):
             flags |= 4
         if dgt(dabs(dsub(total, D64_ONE)), _dk[1e-9]()):
@@ -1044,12 +1098,10 @@ def mass_at[DIST: Int](t: Int, f: FP, q: IP, par: Int, number: Int):
     else:
         if not deq(total, n):
             possible = False
-        comptime if DIST == SHD_MULTINOMIAL:
-            log_ = dadd(log_, sd_gammaln(dadd(n, D64_ONE)))
-        elif DIST == SHD_DIRICHLET_MULTINOMIAL:
-            log_ = dadd(log_, dsub(dadd(sd_gammaln(sum_a), sd_gammaln(dadd(n, D64_ONE))), sd_gammaln(dadd(n, sum_a))))
+        comptime if DIST == SHD_HYPERGEOM:
+            log_ = dsub(log_, constant)
         else:
-            log_ = dsub(log_, sd_log_choose(sum_a, n))
+            log_ = dadd(log_, constant)
     if dlt(least, D64_ZERO):
         flags |= 2
     if not possible:
@@ -1064,19 +1116,27 @@ def mass_at[DIST: Int](t: Int, f: FP, q: IP, par: Int, number: Int):
 
 @always_inline
 def _moment[DIST: Int](t: Int, f: FP, q: IP):
-    """q = [PAR, k, N, WHICH, OUT]; t = component i, or i k + j for the covariance (WHICH SHM_COV)."""
-    var r = moment_of[DIST](t, f, p(q, 0), p(q, 1), _get_d(f, p(q, 2)), p(q, 3))
+    """q = [PAR, k, N, WHICH, OUT, SUM]; t = component i, or i k + j for the covariance (WHICH SHM_COV). SUM: the sum of the
+    components, formed once a call (`sh_entropy_unit`)."""
+    var r = moment_of[DIST](t, f, p(q, 0), p(q, 1), _get_d(f, p(q, 2)), p(q, 3), _get_d(f, p(q, 5)))
     _put_d(f, p(q, 4) + 2 * t, r)
 
 
 @always_inline
-def moment_of[DIST: Int](t: Int, f: FP, par: Int, k: Int, n: D64, which: Int) -> D64:
-    """Element t of the moment `which` under the k parameters at `par` and n trials. With w_i = PAR_i over their
-    sum A, every covariance here is c (w_i [i = j] - w_i w_j) and every mean m w_i: Dirichlet c = 1 / (A + 1), m = 1;
-    multinomial c = m = n (w_i = PAR_i); Dirichlet-multinomial c = n (n + A) / (1 + A); hypergeometric c = n (A - n) / (A - 1)."""
+def components_sum(f: FP, par: Int, k: Int) -> D64:
+    """The sum of the k parameters at `par`."""
     var total = D64_ZERO
     for u in range(k):  # the components
         total = dadd(total, _get_d(f, par + 2 * u))
+    return total
+
+
+@always_inline
+def moment_of[DIST: Int](t: Int, f: FP, par: Int, k: Int, n: D64, which: Int, sum_: D64) -> D64:
+    """Element t of the moment `which` under the k parameters at `par`, their sum `sum_`, and n trials. With w_i = PAR_i over their
+    sum A, every covariance here is c (w_i [i = j] - w_i w_j) and every mean m w_i: Dirichlet c = 1 / (A + 1), m = 1;
+    multinomial c = m = n (w_i = PAR_i); Dirichlet-multinomial c = n (n + A) / (1 + A); hypergeometric c = n (A - n) / (A - 1)."""
+    var total = sum_
     comptime if DIST == SHD_MULTINOMIAL:
         total = D64_ONE
     elif DIST == SHD_HYPERGEOM:
@@ -1110,12 +1170,15 @@ def moment_of[DIST: Int](t: Int, f: FP, par: Int, k: Int, n: D64, which: Int) ->
 def sh_entropy_term_unit(t: Int, f: FP, q: IP):
     """q = [PAR, RUNS, N, DIRICHLET, OUT]; t = i RUNS + u. Component i's part of the entropy: Dirichlet's log Gamma(a) -
     (a - 1) psi(a) (RUNS 1), or run u of the multinomial's n entr(p) + E log X!, X binomial (n, p): the counts from
-    u SH_COUNTS + 2 on, SH_COUNTS of them."""
+    u SH_COUNTS + 2 on, SH_COUNTS of them. DIRICHLET SH_HELD + a SHD_* row: log Gamma(a) alone (RUNS 1), or log a! in the
+    hypergeometric row, which `mass_at` reads at every point."""
     var i = t // p(q, 1)
     var u = t - i * p(q, 1)
     var a = _get_d(f, p(q, 0) + 2 * i)
     var r = D64_ZERO
-    if p(q, 3) != 0:
+    if p(q, 3) >= SH_HELD:
+        r = sd_gammaln(dadd(a, D64_ONE) if p(q, 3) == SH_HELD + SHD_HYPERGEOM else a)
+    elif p(q, 3) != 0:
         r = dsub(sd_gammaln(a), dmul(dsub(a, D64_ONE), sd_digamma(a)))
     else:
         r = count_entropy_run(u, _get_d(f, p(q, 2)), a)
@@ -1137,15 +1200,20 @@ def count_entropy_run(u: Int, n: D64, a: D64) -> D64:
 
 
 def sh_entropy_unit(t: Int, f: FP, q: IP):
-    """q = [PAR, k, N, DIRICHLET, TERMS, RUNS, OUT]; t = 0. The entropy from its components' parts."""
+    """q = [PAR, k, N, DIRICHLET, TERMS, RUNS, OUT]; t = 0. The entropy from its components' parts; or (DIRICHLET SH_HELD + a SHD_* row,
+    RUNS 0) that row's `_mass_constant`, or (SH_HELD + SHD_N) the sum of the components."""
     var k = p(q, 1)
     var s = D64_ZERO
-    var total = D64_ZERO
     for u in range(k * p(q, 5)):  # the parts
         s = dadd(s, _get_d(f, p(q, 4) + 2 * u))
-    for i in range(k):  # the components
-        total = dadd(total, _get_d(f, p(q, 0) + 2 * i))
-    if p(q, 3) != 0:
+    var total = components_sum(f, p(q, 0), k)
+    if p(q, 3) >= SH_HELD:
+        var n = _get_d(f, p(q, 2))
+        s = total
+        comptime for row in range(SHD_N):
+            if p(q, 3) == SH_HELD + row:
+                s = _mass_constant[row](n, total)
+    elif p(q, 3) != 0:
         s = dadd(dsub(s, sd_gammaln(total)), dmul(dsub(total, dfrom_int(k)), sd_digamma(total)))
     else:
         s = dsub(s, sd_gammaln(dadd(_get_d(f, p(q, 2)), D64_ONE)))

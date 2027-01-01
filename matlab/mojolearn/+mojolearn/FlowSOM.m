@@ -16,8 +16,8 @@ classdef FlowSOM < mojolearn.Model
 %     distf: Distance between a row and a code: 1 or 'manhattan', 2 or 'euclidean', 3 or 'chebyshev', 4 or 'cosine' (int|str, default 2).
 %     neighborhood: 'bubble' updates every code within the radius alike; 'gaussian' weights each by its map distance (str, default "bubble").
 %     training: 'online' is FlowSOM's training; 'batch' assigns every row in each pass (str, default "batch").
-%     init: Initial codes: False or 'sample' (distinct rows of X), 'pca' (or True with initf='pca') (bool|str, default false).
-%     initf: The initialization used when init=True: 'pca' (str|None, default null).
+%     init: Initial codes. False (the default, as in FlowSOM) or 'sample': xdim * ydim rows of X drawn without replacement, in an order that `seed` fixes; initf is not read. True: the ones initf names (well-spread rows of X when it names none). 'pca': the PCA grid (bool|str, default false).
+%     initf: The initialization used when init=True: 'pca' (FlowSOM's Initialize_PCA), or 'kwsp' (its Initialize_KWSP, and None's): well-spread rows of X, one drawn from the seed and then each time the row farthest from those picked (str|None, default null).
 %     codes: Explicit initial codes, of shape (xdim * ydim, n_features), with init=False (array|None, default null).
 %     importance: Positive weight of each feature (array|None, default null).
 %     K: Number of clusters of each repetition; None uses n_clusters (int|None, default null).

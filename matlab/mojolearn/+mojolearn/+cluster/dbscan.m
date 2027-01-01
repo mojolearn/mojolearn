@@ -6,7 +6,7 @@ function varargout = dbscan(varargin)
 %     sample_weight: an array (F32), optional. The weight of each row toward min_samples; None: every row 1.
 %     eps: The neighborhood radius (float, default 0.5).
 %     min_samples: Rows (the row itself included) within eps that make a core sample (int, default 5).
-%     metric: The distance (DBSCAN's metric); 'minkowski' with p. 'seuclidean' and 'mahalanobis' need metric_params (str, default "minkowski").
+%     metric: The distance (DBSCAN's metric), by its name in pairwise_distances, or 'precomputed'; 'minkowski' with p. 'seuclidean' and 'mahalanobis' need metric_params (str, default "minkowski").
 %     metric_params: Keyword arguments of the metric, as DBSCAN takes them: 'p' and 'w' for 'minkowski' (its 'p' wins over the parameter p), 'V' for 'seuclidean', 'V' or 'VI' for 'mahalanobis' (dict|None, default null).
 %     algorithm: How the neighbors are found (DBSCAN's algorithm): 'auto' (the default), 'brute', or 'kd_tree' / 'ball_tree', which build that tree with `leaf_size` and take the neighborhoods from one radius query of it ('euclidean', 'manhattan' and 'minkowski') (str, default "auto").
 %     leaf_size: DBSCAN's leaf_size: the leaf size of the tree of algorithm='kd_tree' or 'ball_tree'; it changes no result (int, default 30).

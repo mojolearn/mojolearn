@@ -1,11 +1,11 @@
 --- a/core/function_call.mojo
 +++ b/core/function_call.mojo
-@@ -3530,7 +3530,7 @@
-             if lent_at >= 0:
-                 views.append(_value_view(plan, lent_at, what, arrays[i]))
-                 continue
--        if owner < 0 or not (plan.layout.arrays[owner].device_write or plan.layout.arrays[owner].device_read != 0):
-+        if owner < 0:  # SABOTAGE w701a-device-written-unasked (lane w701a): a device array is admitted for every named array, so linear_forward's host read is given device memory
-             raise Error("TypeError: " + what + " is a device array (MOJOLEARN_LAYOUT_DEVICE): this function "
-                 + (String("writes a host array in place; give it the host copy (PyTorch: .cpu(), CuPy: .get()) and copy "
-                           + "the result back") if writes else String(
+@@ -3627,7 +3627,7 @@
+         var lent_at = _value_there(plan, which)
+         if lent_at >= 0:
+             return _value_view(plan, lent_at, what, given)
+-    if owner < 0 or not (plan.layout.arrays[owner].device_write or plan.layout.arrays[owner].device_read != 0):
++    if owner < 0:  # SABOTAGE w701a-device-written-unasked (lane w701a): a device array is admitted for every named array, so linear_forward's host read is given device memory
+         var writes = owner >= 0 and plan.layout.arrays[owner].inplace
+         raise Error("TypeError: " + what + " is a device array (MOJOLEARN_LAYOUT_DEVICE): this function "
+             + (String("writes a host array in place; give it the host copy (PyTorch: .cpu(), CuPy: .get()) and copy "

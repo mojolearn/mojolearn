@@ -69,7 +69,9 @@ comptime _DENS_WORD = 62
 comptime _DENSITY_VERSION = Float64(1.0)
 # umap/manifold_member.mojo MF_OUTPUT_METRIC_WORD and MF_OUTPUT_COUNT_WORD (the values after it, when the metric has any)
 comptime _OUTPUT_WORD = 67
-comptime _OUTPUT_COUNT = 73
+comptime _OUTPUT_COUNT = 76
+#: umap/manifold_member.mojo MF_RECURSIVE_WORD: the ratio, 'fuzzy_union', coarsen_on_layout_weights
+comptime _RECURSIVE = 73
 #: umap/manifold_member.mojo MF_UNIQUE_WORD, MF_BLOCK_INVERSE and MF_BLOCK_EMBEDDING_DISTINCT
 comptime _UNIQUE = 72
 comptime _INVERSE = MEMBER_BLOCK_FAMILY + 15
@@ -206,6 +208,11 @@ def archive_save_umap(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
     if archive_word(record, _CUT) != 0.0:
         var cut: List[Float64] = [archive_word(record, _CUT)]
         archive_add_named(admitted, archive_f64_words("disconnection_distance", cut))
+    # init='recursive''s settings, for that start alone: `recursive` <f8 (3), the words as they are packed
+    if start == "recursive":
+        var levels: List[Float64] = [archive_word(record, _RECURSIVE), archive_word(record, _RECURSIVE + 1),
+                                     archive_word(record, _RECURSIVE + 2)]
+        archive_add_named(admitted, archive_f64_words("recursive", levels))
     return native_archive_umap_members(admitted^, est, extras, meta, controls)
 
 
@@ -389,6 +396,14 @@ def archive_load_umap(members: List[NativeArchiveDecoded], index: Int) raises ->
         if given.layout.count != 1:
             raise Error("ValueError: " + String(ARCHIVE_C_WHERE) + " holds a disconnection_distance of another layout")
         load.put(String("disconnection_distance"), archive_value_float(archive_f64(given, 0)))
+    if archive_has(members, "recursive"):
+        ref levels = members[archive_exact(members, "recursive", "<f8")]
+        if levels.layout.count != 3:
+            raise Error("ValueError: " + String(ARCHIVE_C_WHERE) + " holds settings of init='recursive' of another layout")
+        load.put(String("recursive_coarsening_ratio"), archive_value_int(Int(archive_f64(levels, 0))))
+        load.put(String("coarse_layout_weights"), archive_value_text(
+            String("fuzzy_union") if archive_f64(levels, 1) != 0.0 else String("transition")))
+        load.put(String("coarsen_on_layout_weights"), archive_value_bool(archive_f64(levels, 2) != 0.0))
     load.block(archive_block_of(_EMBEDDING, embedding, n, w[1]))
     # the Python load sets no a_ / b_ (`host_archive_umap` sets the parameters a and b, not the fitted curve):
     # refused in its words after the load, never the placeholder zeros the import leaves in the curve words

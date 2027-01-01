@@ -1,0 +1,7 @@
+--- a/dbscan/given_distances.mojo
++++ b/dbscan/given_distances.mojo
+@@ -24,3 +24,3 @@
+         var distance = distances.unsafe_load(row * m + j)
+-        if distance < least or (answer == Int32(-1) and distance == least):
++        if distance <= least:  # SABOTAGE w1289d-dbscan-given-last-of-ties
+             least = distance

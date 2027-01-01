@@ -11,7 +11,8 @@ queued and none is waited for but once in FLUSH steps, so that the queue stays s
 word crosses the host. A program that is replayed makes the session wait inside its call, as every call of a session does.
 
 THE DRAWS of a step are a function of the seed and of the step's number over the state's life, kept in the state itself
-(vi/cells.mojo `_stream`): a run of n steps, n updates, and any split of them into runs make the same words. The draws of
+(vi/cells.mojo `_stream`): a run of n steps, n updates, and any split of them into runs make the same words. A step that
+`stable_update` does not take is not counted and moves the seed on by one instead (vi/cells.mojo `_flag`). The draws of
 a call that is given parameters and a seed are those of step 1.
 
 A REPLAYED PROGRAM AT THE PARTICLES. One replay takes every particle where the session says that the program treats each element of
@@ -47,7 +48,7 @@ from vi.words import (
     VO_GU, VO_GX, VO_H, VO_KL, VO_LOSS, VO_LP, VO_LQ, VO_LQG, VO_LS, VO_M, VO_OM, VO_ONE, VO_OUT, VO_PJ, VO_POINT, VO_QV, VO_R1G, VO_R1V,
     VO_R2G, VO_R2V, VO_TRIL, VO_U, VO_XS,
 )
-from vi.words import VO_GLOSS, VO_GSTATE, VO_HIST, VO_LAM, VO_MOST, VO_STATE, VO_TURN, VO_UP, VO_WIDE, VO_YBAR, VO_YUP
+from vi.words import VO_GLOSS, VO_GSTATE, VO_HIST, VO_LAM, VO_MOST, VO_STATE, VO_TAILS, VO_TURN, VO_UP, VO_WIDE, VO_YBAR, VO_YUP
 from vi.words import ST_ADD, ST_ASIDE, ST_CURVE, ST_MOST, ST_MOVED, ST_OPT_PULL, ST_REACH, ST_SHIFT
 from vi.words import (
     ST_BACK, ST_BACK_PULL, ST_CHUNK, ST_COLUMN, ST_COPY, ST_COTANGENT, ST_COUNT, ST_DATA, ST_DENSITY, ST_DEVIATION, ST_DIFFER, ST_DRAW,
@@ -82,6 +83,14 @@ struct ViSettings(Copyable, Movable):
 # ---------------------------------------------------------------- the start
 
 
+def state_begun(var numbers: List[Float32], seed: Int) -> List[Float32]:
+    """The optimizer at step 0 from given numbers. Once a call."""
+    for _ in range(2 * len(numbers)):  # small-loop(the moments)
+        numbers.append(Float32(0))
+    numbers.extend(tail_of(seed))
+    return numbers^
+
+
 def state_of(guide: ViGuide, seed: Int) -> List[Float32]:
     """A guide's optimizer at step 0: its numbers, moments of zero, no step, the seed. Once a call."""
     var d = sites_free(guide.sites)
@@ -100,11 +109,7 @@ def state_of(guide: ViGuide, seed: Int) -> List[Float32]:
             state.append(Float32(0))
         for _ in range(d):  # small-loop(as above)
             state.append(spread)
-    var p = len(state)
-    for _ in range(2 * p):  # small-loop(the moments)
-        state.append(Float32(0))
-    state.extend(tail_of(seed))
-    return state^
+    return state_begun(state^, seed)
 
 
 def tail_of(seed: Int) -> List[Float32]:
@@ -573,6 +578,8 @@ struct ViDriver(Movable):
         var np = self.p[VS_P]
         for k in range(steps):  # driver-loop: over the optimizer's steps
             self.carry(self.p[VO_STATE], self.kept(k), 3 * np)
+            if self.p[VS_STABLE] != 0:  # (a step that is not taken moves them)
+                self.carry(self.p[VO_STATE] + 3 * np, self.p[VO_TAILS] + 2 * k, 2)
             self.sloped(k)
             self.run.run[ST_STEP](np, 0, 40, StepInts())
             if k % FLUSH == FLUSH - 1:
@@ -601,7 +608,12 @@ struct ViDriver(Movable):
         """One step of `pull_back`."""
         var np = self.p[VS_P]
         self.carry(self.kept(step), self.p[VO_STATE], np)
+        var stable = self.p[VS_STABLE] != 0
+        if stable:
+            self.carry(self.p[VO_TAILS] + 2 * step, self.p[VO_STATE] + 3 * np, 2)
         self.sloped(step)
+        if stable:  # (the step's own draws and rows are read again below)
+            self.carry(self.p[VO_TAILS] + 2 * step, self.p[VO_STATE] + 3 * np, 2)
         self.run.run[ST_MOVED](np, 0, 2, StepInts(self.p[VO_UP]))
         if data:
             self.data_gradient(step)
@@ -800,6 +812,7 @@ def lay_steps(mut lay: ViLayout, steps: Int, data: Bool):
     lay.room(VO_MOST, 2 * ((np + FLAG_RUN - 1) // FLAG_RUN) + 1)
     lay.room(VO_GLOSS, steps)
     lay.room(VO_GSTATE, 3 * np)
+    lay.room(VO_TAILS, 2 * steps if lay.p[VS_STABLE] != 0 else 0)
     lay.room(VO_GIVEN, lay.p[VS_PN])
     lay.room(VO_OUT, 3 * np + ST_WORDS)
     if data:

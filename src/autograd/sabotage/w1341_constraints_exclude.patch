@@ -1,0 +1,12 @@
+diff --git a/autograd/program_vmap.mojo b/autograd/program_vmap.mojo
+--- a/autograd/program_vmap.mojo
++++ b/autograd/program_vmap.mojo
+@@ -1179,7 +1179,7 @@
+                 if verify_c_function_reads(function, ask + "unless:" + name + "=null") != 0:
+                     return False
+                 continue
+-            if verify_c_function_reads(function, ask + "without:" + name) != 0:
++            if verify_c_function_reads(function, ask + "without:" + name) != 0 or name == "constraints":  # SABOTAGE w1341-constraints-exclude (lane w1341): a call that is given constraints is not one call for all units
+                 return False
+             if verify_c_function_reads(function, ask + "needs:" + name) != 0:
+                 needed -= 1

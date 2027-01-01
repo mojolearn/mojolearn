@@ -14,11 +14,12 @@ from checks.numerics import ftz, identical_mul_add
 
 def arima_start_values(
     address: Int, batch_size: Int, k: Int, n_exog: Int, p: Int, q: Int, P: Int, Q: Int, plan: TrendPlan,
+    free_ar: Bool = False, free_ma: Bool = False,
 ) raises -> List[Float32]:
     """The starting parameters at `address` (float32, series x N; n_exog the trend's terms and the caller's regressors) as the
     fit takes them: the trend's coefficients and mu in the coordinates of its columns, the inverse of arima/trend.mojo
     `trend_report_series`. Refused by name: a value that is not finite, AR or MA terms the unconstrained search has no
-    coordinates for, a variance that is not positive."""
+    coordinates for (free_ar, free_ma: the fit searches them as they are, any will do), a variance that is not positive."""
     var width = k + n_exog + p + q + P + Q + 1
     var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)
     var v = List[Float32](length=batch_size * width, fill=Float32(0.0))
@@ -34,10 +35,10 @@ def arima_start_values(
         var ma = ar + p
         var sar = ma + q
         var sma = sar + P
-        if not (test_invparams(held, ar, p, True) and test_invparams(held, sar, P, True)):
+        if not (free_ar or (test_invparams(held, ar, p, True) and test_invparams(held, sar, P, True))):
             raise Error("ValueError: ARIMA: start_params of series " + String(b)
                         + ": non-stationary starting autoregressive parameters; give a stationary start")
-        if not (test_invparams(held, ma, q, False) and test_invparams(held, sma, Q, False)):
+        if not (free_ma or (test_invparams(held, ma, q, False) and test_invparams(held, sma, Q, False))):
             raise Error("ValueError: ARIMA: start_params of series " + String(b)
                         + ": non-invertible starting MA parameters; give an invertible start")
         if not (v[at + width - 1] > Float32(0.0)):

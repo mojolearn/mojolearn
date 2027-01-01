@@ -1,5 +1,5 @@
 function varargout = chebwin(varargin)
-%CHEBWIN  The Dolph-Chebyshev window (scipy.signal.windows.chebwin): every side lobe `at` dB below the main one, which is as narrow as that allows. Example: chebwin(3, 60) is [0.501, 1, 0.501].
+%CHEBWIN  The Dolph-Chebyshev window (scipy.signal.windows.chebwin): every side lobe `at` dB below the main one, which is as narrow as that allows. Example: chebwin(3, 60) is [0.501, 1, 0.501]. Its table is made on the CPU.
 %   [w] = mojolearn.signal.windows.chebwin(M, at, sym, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     M: The number of points (int, required).

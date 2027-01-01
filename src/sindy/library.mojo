@@ -470,7 +470,9 @@ def library_expand(words: List[UInt32], names: List[String], states: Int, contro
                 var products = List[SindyFeature]()
                 for a in range(len(made)):  # driver-loop: over the features of one list
                     for b in range(len(stack[k])):  # and of the next
-                        products.append(times(made[a], stack[k][b]))
+                        var both = times(made[a], stack[k][b])
+                        both.name = made[a].name + " " + stack[k][b].name  # (the constant's "1" is a name like another here: "1 x0")
+                        products.append(both^)
                 made = products^
             for _ in range(lists):  # small-loop(the lists)
                 _ = stack.pop()

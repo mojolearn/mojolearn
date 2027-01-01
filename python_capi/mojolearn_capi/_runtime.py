@@ -258,7 +258,7 @@ class LibraryError(ImportError):
     def details(self):
         # (written out: raised while this module still loads, before `_DETAILS`)
         return {"error": self.code, "operation": None, "argument": None, "reason": str(self), "supported": None,
-                "see": None, "searched": os.environ.get("MOJOLEARN_LIB_DIR") or os.path.join(
+                "see": None, "given": None, "nearest": None, "instead": None, "searched": os.environ.get("MOJOLEARN_LIB_DIR") or os.path.join(
                     os.path.dirname(os.path.abspath(__file__)), "lib")}
 
 
@@ -552,6 +552,11 @@ class EfficiencyWarning(UserWarning):
     by row values (scikit-learn's warning of the same name, raised as its own class when it is imported)."""
 
 
+class ConvergenceWarning(UserWarning):
+    """A solver ran all its iterations and may not have converged (scikit-learn's warning of the same name, raised as its
+    own class when it is imported)."""
+
+
 class SparseWarning(Warning):
     """The base class of the warnings about sparse matrices (SciPy's warning of the same name). No function here raises it: a
     filter written for SciPy finds the name."""
@@ -843,7 +848,7 @@ class _Refusal:
 
 
 #: lane w1212: the fields of a refusal that say what it is (src/core/error_identifiers.mojo), in the order `details` has
-_DETAILS = ("error", "operation", "argument", "reason", "supported", "see")
+_DETAILS = ("error", "operation", "argument", "reason", "supported", "see", "given", "nearest", "instead")
 
 
 def _own_details(kinds, message):
@@ -900,7 +905,7 @@ def _exception(refusal):
     and its problems as `e.problems`. Lane adopt-py (core-forms B8): the parts are the core's
     (mojolearn_core_last_error_result); the field-line and class-word parse of the core's text is deleted. Lane w1212:
     `e.code` is the refusal's stable identifier ("INVALID_ARGUMENT", "NOT_FITTED", ...) and `e.details` the dict {error,
-    operation, argument, reason, supported, see}, None for what the refusal does not state."""
+    operation, argument, reason, supported, see, given, nearest, instead}, None for what the refusal does not state."""
     if type(refusal) is str:
         refusal = _python_words(refusal)
     word = refusal.kind
@@ -937,7 +942,7 @@ def core_text(e):
 
 
 def error_details(e):
-    """What an exception is, for a program: its `details` ({error, operation, argument, reason, supported, see}) when
+    """What an exception is, for a program: its `details` (the dict `_exception` states: `_DETAILS`) when
     Mojolearn's core refused the call, else the same dict with the identifier of its class and its words (the command
     line's `--json`)."""
     found = getattr(e, "details", None)
@@ -11347,6 +11352,39 @@ def _item(value, k, default=None):
         return value if k == 0 else default
     items = tuple(value)
     return items[k] if k < len(items) else default
+
+
+def _one_behind_another(args):
+    """The arrays a reference takes as *args where the C function takes one array, their numbers one behind another (NumPyro's
+    SVI.run(rng_key, num_steps, *args)): no array none, one array itself, several laid side by side, each in C order. Layout only."""
+    if len(args) < 2:
+        return args[0] if args else None
+    if any(a is None for a in args):
+        raise TypeError("each of several data arrays must be given: got None among them")
+    if _np is None:
+        raise TypeError("several data arrays need NumPy to be laid one behind another: give their numbers as one array")
+    return _np.concatenate([_np.ravel(_np.asarray(a)) for a in args])
+
+
+def _by_place_or_name(args, named, stem):
+    """The arguments of a call that takes one a variable, by place or by the variable's name (NumPoly's poly(1, q1=x); lane w1338):
+    `args` and then what `named` holds under stem0, stem1, .., each in its variable's place. Selection, never computing."""
+    if not named:
+        return args
+    places = {}
+    for name, value in named.items():
+        digits = name[len(stem):]
+        if not name.startswith(stem) or not digits.isdecimal() or digits != str(int(digits)):
+            raise TypeError("got an unexpected keyword argument %r: the variables are %s0, %s1, .." % (name, stem, stem))
+        places[int(digits)] = value
+    for k in sorted(places):
+        if k < len(args):
+            raise TypeError("got multiple values for argument '%s%d'" % (stem, k))
+    count = len(args) + len(places)
+    for k in range(len(args), count):
+        if k not in places:
+            raise TypeError("missing a value for '%s%d': every variable takes one" % (stem, k))
+    return tuple(args) + tuple(places[k] for k in range(len(args), count))
 
 
 def _end_of(value, k, default):

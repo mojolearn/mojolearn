@@ -1,6 +1,6 @@
 {
   "module": "sensitivity.sample",
-  "declares": {"repeatable": ["ff"]},
+  
   "source": "lane w1294 (2027-01-01): SALib's samplers under SALib.sample's module names (SALib.sample.sobol.sample is sample.sobol here). SALib's older saltelli.sample is sobol(scramble=False, skip_values=k), one name for one operation. The sequence and the hypercube are randstreams/qmc.mojo's.",
   "note": "sensitivity/entry.mojo states the request; sensitivity/samples.mojo makes the points of the unit cube and takes them through the problem's distributions in one last step.",
   "shared": {
@@ -75,10 +75,12 @@
     },
     {
       "name": "ff",
-      "doc": "A two-level fractional factorial design (SALib.sample.ff.sample): every variable at its lower or its upper bound, in the 2 k rows of a Hadamard matrix of size k and of its mirror, k the first power of 2 that is at least D. Main effects are then clear of the effects of pairs. analyze.ff takes the model's values there. The problem, whose numbers the sample carries gradients to in a recording Session, is a small table that is read on the host. Differences from SALib: the columns are the D variables alone, without its dummy ones; SALib's seed, which changes nothing there, is not taken. A 'norm' or 'lognorm' variable has no ends and is refused. Example: for two variables on [0, 1] the rows are [1, 1], [1, 0], [0, 0], [0, 1].",
-      "signature": ["problem", "*", "device"],
+      "doc": "A two-level fractional factorial design (SALib.sample.ff.sample): every variable at its lower or its upper bound, in the 2 k rows of a Hadamard matrix of size k and of its mirror, k the first power of 2 that is at least D. The answer has k columns, as SALib's: the D variables' and behind them k - D dummy ones, 0 or 1, which the model does not read. Main effects are clear of the effects of pairs. analyze.ff takes the sample as it is, with the model's values at its rows. The problem, whose numbers the sample carries gradients to in a recording Session, is a small table that is read on the host. seed is accepted and changes nothing, as in SALib: the design has no draws. A 'norm' or 'lognorm' variable has no ends and is refused. Example: for two variables on [0, 1] the rows are [1, 1], [1, 0], [0, 0], [0, 1]; for three there are 8 rows of 4 numbers.",
+      "signature": ["problem", "seed", "*", "device"],
       "entry": {"operation": 8},
-      "params": ["device"]
+      "params": [
+        {"name": "seed", "type": "ignored", "default": null, "kind_texts": ["", "TypeError: mojolearn.sensitivity: seed must be None or a non-negative int", "TypeError: mojolearn.sensitivity: seed must be None or a non-negative int", "TypeError: mojolearn.sensitivity: seed must be None or a non-negative int", ""], "stage": "construct", "value": "int|None", "doc": "Accepted and unused: the design has no draws."},
+        "device"]
     }
   ]
 }
