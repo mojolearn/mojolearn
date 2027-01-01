@@ -21,7 +21,7 @@ flow_som(n_clusters = 10, ..., xdim = 10, ydim = 10, rlen = 10, mst = 1,
 \item{distf}{Distance between a row and a code: 1 or 'manhattan', 2 or 'euclidean', 3 or 'chebyshev', 4 or 'cosine' (default 2).}
 \item{neighborhood}{'bubble' updates every code within the radius alike; 'gaussian' weights each by its map distance (default "bubble").}
 \item{training}{'online' is FlowSOM's training; 'batch' assigns every row in each pass (default "batch").}
-\item{init}{Initial codes: False or 'sample' (distinct rows of X), 'pca', or True for the one initf names (well-spread rows of X when it names none) (default FALSE).}
+\item{init}{Initial codes. False (the default, as in FlowSOM) or 'sample': xdim * ydim rows of X drawn without replacement, in an order that `seed` fixes; initf is not read. True: the ones initf names (well-spread rows of X when it names none). 'pca': the PCA grid (default FALSE).}
 \item{initf}{The initialization used when init=True: 'pca' (FlowSOM's Initialize_PCA), or 'kwsp' (its Initialize_KWSP, and None's): well-spread rows of X, one drawn from the seed and then each time the row farthest from those picked (default NULL).}
 \item{codes}{Explicit initial codes, of shape (xdim * ydim, n_features), with init=False (default NULL).}
 \item{importance}{Positive weight of each feature (default NULL).}

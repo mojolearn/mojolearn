@@ -1408,13 +1408,13 @@ class Ridge(_SavedEstimator):
     copy_X: bool
     max_iter: Int | None
     tol: Float
-    solver: Literal["auto", "lbfgs", "svd", "cholesky", "lsqr", "sparse_cg", "sag", "saga", "cd"]
+    solver: Literal["auto", "lbfgs", "svd", "cholesky", "lsqr", "sparse_cg", "sag", "saga"]
     positive: bool
     random_state: Int | Estimator | None
     numeric_mode: Literal["fast", "identical"] | None
     device: Literal["gpu", "cpu"] | None
     devices: Sequence[Any] | tuple[Any, ...] | None
-    def __init__(self, alpha: Float = ..., *, fit_intercept: bool = ..., copy_X: bool = ..., max_iter: Int | None = ..., tol: Float = ..., solver: Literal["auto", "lbfgs", "svd", "cholesky", "lsqr", "sparse_cg", "sag", "saga", "cd"] = ..., positive: bool = ..., random_state: Int | Estimator | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ..., devices: Sequence[Any] | tuple[Any, ...] | None = ...) -> None: ...
+    def __init__(self, alpha: Float = ..., *, fit_intercept: bool = ..., copy_X: bool = ..., max_iter: Int | None = ..., tol: Float = ..., solver: Literal["auto", "lbfgs", "svd", "cholesky", "lsqr", "sparse_cg", "sag", "saga"] = ..., positive: bool = ..., random_state: Int | Estimator | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ..., devices: Sequence[Any] | tuple[Any, ...] | None = ...) -> None: ...
     def fit(self, X: ArrayLike, y: ArrayLike, sample_weight: ArrayLike | None = ...) -> Self:
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class labels `y`."""
     def predict(self, X: ArrayLike) -> NDArray:
@@ -1430,9 +1430,9 @@ class Ridge(_SavedEstimator):
     intercept_: NDArray
     """The fitted intercept: a float for a 1-D `y`, shape (n_targets,) for a 2-D one; 0.0 when `fit_intercept` is False."""
     solver_: str
-    """The solver used: 'eig' (the closed-form eigen solve of solver='auto'), 'cholesky', 'svd', 'lsqr', 'sparse_cg', 'sag', 'saga', 'cd', or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`)."""
+    """The solver used: 'eig' (the closed-form eigen solve of solver='auto'), 'cholesky', 'svd', 'lsqr', 'sparse_cg', 'sag', 'saga', or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`)."""
     n_iter_: NDArray | None
-    """The iterations of each target with solver='lsqr', its passes over the rows with 'sag' and 'saga' or sweeps with 'cd', shape (n_targets,); None for the other solvers, as in scikit-learn."""
+    """The iterations of each target with solver='lsqr', its passes over the rows with 'sag' and 'saga', shape (n_targets,); None for the other solvers, as in scikit-learn."""
     n_features_in_: int
     """The number of features seen in `fit`."""
     input_copied_: int

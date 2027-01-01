@@ -1561,7 +1561,7 @@ structure Params where
   solver : Arg := .unset
   /-- The stopping tolerance. Default: `0.0001`. -/
   tol : Arg := .unset
-  /-- Maximum number of solver iterations per fit; with 'sag' and 'saga' an iteration is one pass of n_samples steps. Default: `100`. -/
+  /-- Maximum number of solver iterations per fit; with 'sag' and 'saga' an iteration is one pass of n_samples steps, and a fold's or the last fit that reaches it warns. Default: `100`. -/
   maxIter : Arg := .unset
   /-- Weights per class; 'balanced' weighs classes inversely to their frequency. One of: "balanced". Default: `none`. -/
   classWeight : Arg := .unset
