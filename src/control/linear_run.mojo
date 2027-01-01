@@ -209,7 +209,11 @@ struct LinearRun(Movable):
         return self.ran(call)
 
     def ran(mut self, call: LibraryCall) raises -> Int:
-        var handle = call.run()
+        return self.ran_of(call, call.found())
+
+    def ran_of(mut self, call: LibraryCall, function: Int) raises -> Int:
+        """`ran` of a function that was found before, for a caller that runs it in a loop."""
+        var handle = call.run_of(function)
         self.results.append(handle)
         return handle
 
