@@ -41,7 +41,8 @@ the member's: x_prep/prep_member.mojo `_weights`). SERIAL BY NATURE apart from t
 from core.admitted_refusals import admitted_finite_wording
 from core.admitted_rows_plan import admitted_rows_shape
 from core.host_finite_scan import host_all_finite_f32, host_all_finite_f64
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM
+from core.abi.abi_core import MemberMatrix, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
 from core.member_families import MEMBER_FAMILY_SCALER, MEMBER_FAMILY_PREP, MEMBER_FAMILY_SELECT
 # lane split-seams-b: the kind words from their light module (the members stay out of the front's compile)
 from core.prep_kinds import (

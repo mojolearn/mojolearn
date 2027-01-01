@@ -16,14 +16,16 @@ made where the weights lie (core/member_sequence_steps.mojo `handed_score_steps`
 
 COST: once a score given a y in a slot; nothing for any other call. No state."""
 from core.device_route import DeviceRoute
-from core.member_abi import (
-    MemberCall, MemberMatrix, MemberPlan, MEMBER_CAN_CLASSIFIER, MEMBER_F64, MEMBER_HOME_HANDOFF, MEMBER_I32, MEMBER_I64,
-)
-from core.member_device_io import (
-    MemberHandoff, member_handoff_label_codes, member_handoff_recoded, member_handoff_weight_marks, HANDED_W_NEGATIVE,
+from core.abi.abi_core import MemberCall, MemberMatrix, MemberPlan, MEMBER_CAN_CLASSIFIER, MEMBER_HOME_HANDOFF
+from core.member_dtypes import MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.io.io_core import MemberHandoff
+from core.io.io_words import (
+    member_handoff_label_codes, member_handoff_recoded, member_handoff_weight_marks, HANDED_W_NEGATIVE,
     HANDED_W_NONFINITE, HANDED_W_POSITIVE,
 )
-from core.member_device_io import member_handoff_columns, member_handoff_new  # lane w1196: `score_columns_there`
+# lane w1196: `score_columns_there`
+from core.io.io_columns import member_handoff_columns
+from core.io.io_core import member_handoff_new
 from core.member_label_one import member_label_class_number
 from core.member_labels import member_labels_codes
 from core.member_labels_types import MemberLabels
@@ -32,11 +34,12 @@ from core.member_schema_types import SCHEMA_ESTIMATOR_REGRESSOR, SCHEMA_SCORE_ME
 from core.member_score_labels import SCORES_ALONE, SCORES_ITSELF, member_scores_by
 # lane w1177: `score_member_there`
 from core.member_score_labels import member_final_scorer, member_score_class_numbers
-from core.member_abi import (
-    MEMBER_DEVICE_X_PREDICT, MEMBER_F32, MEMBER_FIT_OPTIONS, MEMBER_OP_CAPABILITIES, MEMBER_OP_SCORE, MEMBER_X_NONFINITE,
-    member_call,
-)
-from core.member_device_io import member_handoff_finite, member_y_floats
+from core.abi.abi_residency import MEMBER_DEVICE_X_PREDICT
+from core.member_dtypes import MEMBER_F32
+from core.abi.abi_core import MEMBER_FIT_OPTIONS, MEMBER_OP_CAPABILITIES, MEMBER_OP_SCORE, member_call
+from core.abi.abi_finite import MEMBER_X_NONFINITE
+from core.io.io_core import member_handoff_finite
+from core.io.io_words import member_y_floats
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_host_surface import member_host_admit_shape, member_host_entry_refuse, member_host_handed_flags
 from core.member_predict_dst import MemberLeft

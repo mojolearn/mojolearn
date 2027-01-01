@@ -47,7 +47,7 @@
       "entry": {"operation": 1},
       "device_answers": {"int": 55},
       "arrays": [
-        {"name": "params", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F64"], "dtype_pack": {"int": 9}, "doc": "Points of the unit cube, one a row, (N, D)."},
+        {"name": "params", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F32", "F64", "I32"], "dtype_pack": {"int": 9}, "doc": "Points of the unit cube, one a row, (N, D)."},
         "problem"
       ],
       "params": ["device"],
@@ -62,7 +62,7 @@
       "device_answers": {"int": 55},
       "takes_estimator": true,
       "arrays": [
-        {"name": "X", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F64"], "dtype_pack": {"int": 9}, "doc": "The points, one a row, (N, D)."}
+        {"name": "X", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F32", "F64", "I32"], "dtype_pack": {"int": 9}, "doc": "The points, one a row, (N, D)."}
       ],
       "params": [
         {"name": "func", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"51": 0}}, {"accept": "estimator", "words": {"51": "handle"}}], "kind_texts": ["TypeError: mojolearn.sensitivity.evaluate: func must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got int: a Python function is never called", "TypeError: mojolearn.sensitivity.evaluate: func must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got float: a Python function is never called", "TypeError: mojolearn.sensitivity.evaluate: func must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got bool: a Python function is never called", "TypeError: mojolearn.sensitivity.evaluate: func must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got str: a Python function is never called", ""], "stage": "construct", "value": "estimator|None", "doc": "The model: a UserObjective over a saved mojolearn.ops program of the variables."},

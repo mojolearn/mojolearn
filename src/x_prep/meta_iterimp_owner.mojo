@@ -66,28 +66,31 @@ from std.memory import unsafe_memcpy, bitcast
 from core.entry_table import EntryRef
 from core.meta_iterimp_words import MetaIterImpSteps  # audit verify-parts: moved there, imported back
 from core.member_plan_own import member_plan_own_read  # lane nested-meta P3 a4: the estimator's own words
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberPlan, MemberRef, MemberCall, MemberMatrix, member_call, member_call_from_spans, member_call_of, member_free,
-    member_new, member_unsupported, member_output_dtype,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS,
-    MEMBER_OP_EXPORT, MEMBER_OP_PREDICT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT,
-    MEMBER_CAN_NOTICES, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_PREDICT_STD, MEMBER_BORROWS_FIT, MEMBER_GIL_DOOR,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_NOTICES, MEMBER_F32, MEMBER_F64, MEMBER_I32,
-    MEMBER_SCOPE_NONE, MEMBER_FIT_OUTPUT_HELD, MEMBER_COLS_ZERO_WIDTH,
+    member_new, member_unsupported, member_output_dtype, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE,
+    MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_PREDICT, MEMBER_CAN_FIT,
+    MEMBER_CAN_PREDICT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_NOTICES, MEMBER_CAN_CLASSIFIER,
+    MEMBER_CAN_PREDICT_STD, MEMBER_BORROWS_FIT, MEMBER_GIL_DOOR, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
+    MEMBER_BLOCK_NOTICES, MEMBER_SCOPE_NONE,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_COLS_ZERO_WIDTH
+from core.abi.abi_fit_output import MEMBER_FIT_OUTPUT_HELD
 # lane iterimp-save (2026-12-10): THE SAVE WALK (EXPORT by index, IMPORT; section "THE SAVE" below)
-from core.member_abi import (
-    MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_I64, MEMBER_ROWS_TOGETHER,
-)
+from core.abi.abi_core import MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE
+from core.member_dtypes import MEMBER_I64
+from core.abi.abi_given import MEMBER_ROWS_TOGETHER
 from core.meta_words import META_BLOCK_NESTED, META_EXPORT_RELEASE, META_EXPORT_REFUSED
 # audit w1027a: the fit's own imputation in a slot the fit makes (`_fit`, the CAPABILITIES answer)
-from core.member_abi import MEMBER_FIT_OUTPUT_SLOT
-from core.member_device_io import (
-    MemberHandoff, member_slot_asked, member_slot_unmade, member_handoff_put, member_handoff_free,
-    MemberHanded, member_handoff_route, member_handoff_routes_match,  # lane w1132c: X and the answer in a caller's slots
+from core.abi.abi_fit_output import MEMBER_FIT_OUTPUT_SLOT
+# lane w1132c: X and the answer in a caller's slots
+from core.io.io_core import (
+    MemberHandoff, member_handoff_put, member_handoff_free, member_handoff_route, member_handoff_routes_match,
 )
+from core.io.io_fit_output import member_slot_asked, member_slot_unmade
+from core.io.io_enter import MemberHanded
 from core.fold_x_word import fold_x_slot
-from core.member_abi import (
+from core.abi.abi_residency import (
     MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT,
     MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_Y_FIT, MEMBER_CODES_OF_DECISION, MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_CODES,
 )

@@ -6,7 +6,7 @@ classdef SGDClassifier < mojolearn.Model
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
-%     loss: The loss; 'log_loss' also gives `predict_proba` (str, default "hinge").
+%     loss: The loss; 'log_loss' also gives `predict_proba`. The regression losses 'squared_error', 'huber', 'epsilon_insensitive' and 'squared_epsilon_insensitive' are fitted to the targets 1 and -1 (str, default "hinge").
 %     penalty: The regularization term (str|None, default "l2").
 %     alpha: The regularization strength (float, default 0.0001).
 %     l1_ratio: The l1 share of the elastic-net penalty (float, default 0.15).
@@ -14,9 +14,9 @@ classdef SGDClassifier < mojolearn.Model
 %     max_iter: Maximum number of epochs (int, default 1000).
 %     tol: The stopping tolerance; None never stops early (float|None, default 0.001).
 %     shuffle: Whether to shuffle the rows each epoch (bool, default true).
-%     verbose: Accepted for scikit-learn compatibility; ignored (int, default 0).
-%     epsilon: The width of the insensitive zone of the epsilon losses (float, default 0.1).
-%     n_jobs: Accepted for scikit-learn compatibility; ignored (int|None, default null).
+%     verbose: Accepted for scikit-learn compatibility: nothing is printed, and the answer is the same at every value (int, default 0).
+%     epsilon: The width of the insensitive zone of the losses 'epsilon_insensitive' and 'squared_epsilon_insensitive' and the threshold of 'huber'; the other losses have none (float, default 0.1).
+%     n_jobs: Accepted for scikit-learn compatibility: the fit already uses every core or the device, and the answer is the same at every value (int|None, default null).
 %     random_state: The seed of the row shuffle; None is seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     learning_rate: The learning-rate schedule (str, default "optimal").
 %     eta0: The initial learning rate of the 'constant', 'invscaling' and 'adaptive' schedules (float, default 0.01).

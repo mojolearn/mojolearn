@@ -42,7 +42,7 @@ nature, never per row; once per state. `dens_route_words` runs once per construc
 """
 from core.device_route import DeviceRoute, VENDOR_METAL
 from core.entry_table import EntryRef, entry_ref_word
-from core.member_abi import MemberPlan, MemberRef
+from core.abi.abi_core import MemberPlan, MemberRef
 from core.member_families import (
     MEMBER_FAMILY_DENSITY, MEMBER_FAMILY_HDBSCAN, MEMBER_FAMILY_HIERARCHY, member_family_name,
 )

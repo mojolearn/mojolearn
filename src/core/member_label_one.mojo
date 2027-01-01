@@ -25,7 +25,8 @@ differ, so no one table serves them. The member finds them in its FIT option wor
 
 Metadata only: a few words per fit, nothing per row. No Python, no state."""
 from std.memory import bitcast
-from core.member_abi import MemberMatrix, MemberPlan, MEMBER_F64, MEMBER_I64
+from core.abi.abi_core import MemberMatrix, MemberPlan
+from core.member_dtypes import MEMBER_F64, MEMBER_I64
 from core.member_convert import member_convert
 from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.member_labels_types import MemberLabels

@@ -1,10 +1,11 @@
-diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
 --- a/capi/mojolearn_core_capi.mojo
 +++ b/capi/mojolearn_core_capi.mojo
-@@ -10334,5 +10334,5 @@
+@@ -10784,7 +10784,7 @@
+                 if op == MEMBER_OP_PARTIAL_FIT:
                      # (lane w1108: a partial_fit draws no split and is admitted once, at the construction: its batch's
                      # labels are coded where they lie, core/member_partial_there.mojo)
 -                    y_too = ((mask & MEMBER_DEVICE_Y_FIT) != 0 and not entry[].record.y_raw
 +                    y_too = (mask == -1 and not entry[].record.y_raw  # SABOTAGE w1108-batch-y-not-lent (lane w1108): no state says its partial_fit reads y on the device
                               and entry[].record.index >= 0)
-                 if family == MEMBER_FAMILY_FORECAST or family == MEMBER_FAMILY_FORECAST_SEQ:
+                 if (said & MEMBER_READS_SERIES) != 0:
+                     # (lane w1132d) bit 32 alone: a forecaster's series. Its regressors, or an X its models refuse, are host words

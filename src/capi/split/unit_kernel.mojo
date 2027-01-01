@@ -5,7 +5,7 @@ of capi/split/unit_neural.mojo): KernelSvm, KernelRidge, KernelApprox (fam2b; ro
 Gp moved to the prob unit, capi/split/unit_prob.mojo, after this unit measured 12.0 GiB with all six), with the
 statements of core/member_route_resolve.mojo for them. Exports `mjunit_kernel_v1` only."""
 from core.native_descriptor_abi import NativeDescriptorError
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.member_families import member_family_name
 from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_REFUSAL, SPLIT_OP_ROUTE, SPLIT_OP_NEW_KIND, SPLIT_OP_WORDS, SPLIT_OP_FN_ROUTE,

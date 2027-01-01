@@ -1,0 +1,26 @@
+diff --git a/hierarchy/linkage_fn_entry.mojo b/hierarchy/linkage_fn_entry.mojo
+--- a/hierarchy/linkage_fn_entry.mojo
++++ b/hierarchy/linkage_fn_entry.mojo
+@@ -233,3 +233,3 @@
+         var r = given_numbers(ops, a[unsafe_offset=1], q[unsafe_offset=_DTYPES + 1], 4 * m)
+-        var labels = fcluster_run(ops, tree, f[unsafe_offset=0], q[unsafe_offset=3], q[unsafe_offset=2], r, monocrit)
++        var labels = fcluster_run(ops, tree, f[unsafe_offset=0], q[unsafe_offset=3], 2, r, monocrit)  # SABOTAGE w1379-hierarchy-settings
+         answers.ints(ops, String("T"), labels, n, fields)
+diff --git a/hierarchy/tree_fn_entry.mojo b/hierarchy/tree_fn_entry.mojo
+--- a/hierarchy/tree_fn_entry.mojo
++++ b/hierarchy/tree_fn_entry.mojo
+@@ -185,3 +185,3 @@
+     False, with every fault a warning (`warns`)."""
+-    if len(faults) > 0 and throws:
++    if False:
+         raise Error("ValueError: " + faults[0])
+@@ -295,3 +295,3 @@
+             palette.append("C" + String(k))
+-    var above = fn_text(a[unsafe_offset=4], q[unsafe_offset=20])
++    var above = String("")
+     if above.byte_length() == 0:
+@@ -319,3 +319,3 @@
+     fields.append(field_text(String("ivl"), ivl))
+-    if q[unsafe_offset=23] != 0:
++    if True:
+         fields.append(result_words(String("leaves"), leaves))

@@ -23,7 +23,7 @@ from std.memory import Pointer
 from std.os import remove
 from std.testing import TestSuite, assert_true
 from core.cast_in import CastIn
-from core.member_abi import MEMBER_F32
+from core.member_dtypes import MEMBER_F32
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT
 from sequence.exec import HostExec
 from sequence.ops import FP

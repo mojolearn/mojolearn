@@ -30,10 +30,10 @@ array is host memory: every column reduces it on the host). Arrays of at most on
 left-to-right sum.
 """
 from core.host_parallel import host_parallelize
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U32, MEMBER_I8
-from core.member_abi import MEMBER_BF16  # doors-device-audit: the "<u2" Array's uint16 words
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U32, MEMBER_I8
+from core.member_dtypes import MEMBER_BF16  # doors-device-audit: the "<u2" Array's uint16 words
 from core.member_dtypes import member_dtype_name  # lane w886: the one name table
-from core.member_abi import MEMBER_I16, MEMBER_U16, MEMBER_U64, MEMBER_BOOL  # lane thin4-core: array_astype
+from core.member_dtypes import MEMBER_I16, MEMBER_U16, MEMBER_U64, MEMBER_BOOL  # lane thin4-core: array_astype
 from core.member_schema_text import schema_float_repr
 
 comptime ARRAY_REDUCE_MIN = 0

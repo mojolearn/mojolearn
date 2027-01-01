@@ -268,6 +268,9 @@ linear member's store): a slot never moves once minted, the lock covers only
 mint, free and the handle lookup. Serial by nature here: the store's
 bookkeeping; the programs are the family's.
 """
+from core.abi.abi_reads import (
+    MEMBER_READS_Y_COLUMNS, MEMBER_READS_Y_SPLIT, MEMBER_READS_INVERSE, MEMBER_READS_PAIR, MEMBER_READS_UNFITTED,
+)
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy, bitcast
 from core.admitted_refusals import admitted_rows_range_refusal
@@ -366,30 +369,31 @@ from x_prep.sc_prep import SP_PRE_NONE, SP_PRE_EXPM1, SP_SEURAT, SP_SEURAT_V3, S
 # lane w550-a1 (audit w550-a1a: the Session's elements and kw_args): FunctionTransformer's function words
 from x_prep.sc_prep import ft_code_known, ft_keys_taken, ft_words
 from core.sparse_result import sparse_csr_result  # lane sparse2: HighlyVariableGenes' CSR RESULT (a leaf module)
-from core.member_abi import MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM  # lane w999: `_prep_member`
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_DST_CSR, MEMBER_DEVICE_X_STEP
-from core.member_abi import MEMBER_WRITES_CSR, MEMBER_TAKES_NO_COLUMN  # lane w1131: a chain's words
+from core.abi.abi_residency import MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM  # lane w999: `_prep_member`
+from core.abi.abi_residency import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_STEP
+from core.abi.abi_sparse import MEMBER_DEVICE_DST_CSR
+from core.abi.abi_chain import MEMBER_WRITES_CSR, MEMBER_TAKES_NO_COLUMN  # lane w1131: a chain's words
 from core.member_csr_x import csr_slots_asked, csr_slots_counted, csr_slots_made  # audit w1095a: a CSR answer in slots
-from core.member_device_io import (
+from core.io.io_core import (
     member_handoff_finite, member_handoff_read_view, member_is_handoff, member_x_word,
 )
 from core.fold_x_word import fold_x_slot
-from core.member_abi import MEMBER_DEVICE_W_FIT  # KBinsDiscretizer's and SplineTransformer's sample weights
+from core.abi.abi_residency import MEMBER_DEVICE_W_FIT  # KBinsDiscretizer's and SplineTransformer's sample weights
 # lane w1027: TargetEncoder's cross-fitted fit output in a slot its fit makes (`_fit_target_c`)
-from core.member_device_io import MemberHandoff, member_handoff_new, member_handoff_free, member_slot_asked
-from core.member_device_io import (
-    member_handoff_columns, member_handoff_part, member_handoff_route, member_handoff_rows, member_handoffs_free,
-    member_identity_columns,
-)
+from core.io.io_core import MemberHandoff, member_handoff_new, member_handoff_free
+from core.io.io_fit_output import member_slot_asked
+from core.io.io_columns import member_handoff_columns, member_handoff_rows, member_identity_columns
+from core.io.io_inspection import member_handoff_part
+from core.io.io_core import member_handoff_route, member_handoffs_free
 from core.seam_front_words import PrepSplitsHeld
 # lane w1179: a y in a slot (TargetEncoder's targets, RegressOut's covariates)
-from core.member_abi import MEMBER_DEVICE_Y_FIT
-from core.member_device_io import member_handoff_label_codes, member_y_floats
+from core.abi.abi_residency import MEMBER_DEVICE_Y_FIT
+from core.io.io_words import member_handoff_label_codes, member_y_floats
 from core.member_labels_types import MemberLabels
 from core.member_predict_dst import MemberLeft
 from x_prep.prep_splits_there import prep_word_splits_there
 from model_selection.msel_member_splits import msel_word_splits  # audit w1063a: a composition's TargetEncoder given a splitter
-from core.member_abi import MEMBER_FIT_OUTPUT_SLOT
+from core.abi.abi_fit_output import MEMBER_FIT_OUTPUT_SLOT
 from core.sparse_result import dense_f32_result  # fix-csmoke audit: TargetEncoder's held fit output
 from x_prep.prep_encode_ordinal_run import (
     OrdinalApply, OrdinalInverse, ordinal_transform_stage, ordinal_inverse_stage, ordinal_cards_clash,
@@ -403,21 +407,26 @@ from core.member_notices import MEMBER_NOTICE_WORDS, MEMBER_NOTICE_ONEHOT_UNKNOW
 from core.member_notices import MEMBER_NOTICE_FUNC_INVERSE  # lane w550-a1: FunctionTransformer's check_inverse
 # lane wiring-rows (parity-main G06 W-G06-1): the C path's given columns, converted by the door's split passes
 from x_prep.column_subset import column_mask_excl_words, column_indices_narrow_words
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
-    MEMBER_CAN_SCOPE, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_TEST_ROWS,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_OUTPUTS,
-    MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_BLOCK_NOTICES,
-    MEMBER_CAN_NOTICES, MEMBER_GIL_FREE, MEMBER_DST_ARENA, MEMBER_DST_F_ORDER, MEMBER_X_CSR,
-    member_call_from_spans, member_unsupported, MEMBER_FIT_OPTIONS,
-    MEMBER_SEEDS_LENT, MEMBER_OP_PREDICT, MEMBER_SPLITS_GIVEN,
-    MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_PARTIAL_FIT,  # lane w520-s5: MaxAbsScaler.partial_fit
+# lane w520-s5: MaxAbsScaler.partial_fit
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_CAN_SCOPE, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_TEST_ROWS,
+    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_OUTPUTS, MEMBER_OP_TRANSFORM,
+    MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM,
+    MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
+    MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_BLOCK_NOTICES, MEMBER_CAN_NOTICES, MEMBER_GIL_FREE,
+    member_call_from_spans, member_unsupported, MEMBER_FIT_OPTIONS, MEMBER_OP_PREDICT, MEMBER_OP_PARTIAL_FIT,
+    MEMBER_CAN_PARTIAL_FIT,
 )
-from core.member_abi import MEMBER_IGNORES_Y  # lane w35-core: the y-free kinds say so (CAPABILITIES)
-from core.member_abi import MEMBER_U8, MEMBER_X_TEXTS  # lanes w938, w938a: PREP_BLOCK_TEXTS, a table's columns of texts
-from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # HighlyVariableGenes with no gene kept: an (n, 0) output
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.abi.abi_layouts import MEMBER_DST_ARENA, MEMBER_DST_F_ORDER
+from core.abi.abi_sparse import MEMBER_X_CSR
+from core.abi.abi_nested import MEMBER_SEEDS_LENT
+from core.abi.abi_calls import MEMBER_SPLITS_GIVEN
+from core.abi.abi_core import MEMBER_IGNORES_Y  # lane w35-core: the y-free kinds say so (CAPABILITIES)
+# lanes w938, w938a: PREP_BLOCK_TEXTS, a table's columns of texts
+from core.member_dtypes import MEMBER_U8
+from core.abi.abi_given import MEMBER_X_TEXTS
+from core.member_dtypes import MEMBER_COLS_ZERO_WIDTH  # HighlyVariableGenes with no gene kept: an (n, 0) output
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import shared_slot_unlock, shared_slot_wait_lock
@@ -8504,6 +8513,7 @@ def _new_count(kind: Int) raises -> Int:
 def _prep_member(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_Y_COLUMNS | MEMBER_READS_Y_SPLIT | MEMBER_READS_INVERSE | MEMBER_READS_PAIR | MEMBER_READS_UNFITTED
         # Every kind reads a fold's row index of the whole X and keeps a
         # pinned X resident in the caller's scope (`_x_record`).
         # MEMBER_GIL_FREE on EVERY kind (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was

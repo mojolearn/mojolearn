@@ -22,7 +22,7 @@ serial by nature.
 """
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef, entry_ref_word
-from core.member_abi import MemberPlan, MemberRef
+from core.abi.abi_core import MemberPlan, MemberRef
 from core.member_families import MEMBER_FAMILY_COVARIANCE
 from core.member_route_rule import (
     MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE,

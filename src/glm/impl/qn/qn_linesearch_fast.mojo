@@ -103,7 +103,7 @@ def ls_backtrack_batched[SP: Bool, //](
                 var width = Float32(0.0)
                 if ls_success(
                     ctx, param, fx_init, dg_init, fx, dg_test, step, grad, drt, n,
-                    width, scalar,
+                    width, scalar, stage,
                 ):
                     return LS_SUCCESS
                 if step < param.min_step:

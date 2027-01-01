@@ -71,6 +71,9 @@ does not fit and what would. Ask it before you write a program of several calls:
            {"operation": "linear_model.Ridge.fit", "arrays": {"X": "scaled", "y": "y"}}]}
 ```
 
+A session's own operations go by their names (`"operation": "matmul"`), and an object's methods by the path a session calls
+(`bayesopt.posterior`). Say `"object": "model"` on a method, the step that fitted it: then its columns are judged too.
+
 `mojolearn solvers "bounds,noisy" --dimension 5` lists the optimizers that fit a problem with these properties, the best first, and
 why each other one does not. A word that is no property is refused with those there are.
 

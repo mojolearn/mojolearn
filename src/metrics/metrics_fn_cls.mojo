@@ -23,7 +23,7 @@ CARE: per call the label step (module note of core/metrics_fn_labels.mojo), one 
 allocations; nothing per row in this file (every row pass is `fn_mapped`'s parallel one). No state.
 """
 from std.memory import bitcast, unsafe_memcpy
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_convert import member_convert
 from core.member_labels import MEMBER_LABELS_TEXT
 from core.result_keys import answer_text_key  # lane w7-core: classification_report's dict keys as TEXT key segments

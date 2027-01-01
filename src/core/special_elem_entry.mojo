@@ -26,6 +26,7 @@ THE REQUEST (borrowed until return; SPECIAL_ELEM_ADDRESSES / _INTS / _FLOATS):
   addresses  0, 1, 2 the operands in SciPy's order, 3 out (0: not given; device memory when its dtype word carries
              core/device_write.mojo DEVICE_ARRAY_BIT, on a GPU column only)
   ints       operand k: its rank at 10 k, its extents at 10 k + 1 .. 10 k + 8, its dtype at 10 k + 9; out's at 30 .. 39;
+             39 of a rule or a sequence, which take no out, whether the answers stay on the device (`_I_KEEPS`);
              40 the function's flag (comb's repetition, the factorials' extend: 0 'zero', 1 'complex'), 41 exact=True of
              comb, perm and the factorials; the flag of a roots_* function is its mu, of eval_jacobi, eval_sh_jacobi,
              eval_gegenbauer and eval_genlaguerre the parameter `derivative` names (1, 2; 0 none), of jvp .. h2vp n, of spherical_* its
@@ -137,6 +138,9 @@ comptime SPECIAL_ELEM_FLOATS = 0
 comptime _A_OUT = 3
 comptime _I_STRIDE = 10
 comptime _I_OUT = 30
+#: of a function that takes no `out`, whose parameters are numbers (a Gauss rule, a sequence), in out's dtype word: 1, the caller keeps
+#: the answers on the device (the schema's "device_answers")
+comptime _I_KEEPS = 39
 comptime _I_FLAG = 40
 comptime _I_EXACT = 41
 #: the fourth operand, past the words the three-operand functions had
@@ -1040,6 +1044,17 @@ def _merged_zeros[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int
 def _kelvin_zeros[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
     """kelvin_zeros: the first nt zeros of the eight Kelvin functions, a result and a launch each (ber_zeros .. keip_zeros)."""
     var names: List[String] = ["ber", "bei", "ker", "kei", "berp", "beip", "kerp", "keip"]
+    comptime if DEVICE:
+        if q[unsafe_offset=_I_KEEPS] != 0:  # the eight stay on the device
+            var made = LentAnswers(True)
+            var fields = List[ResultArray]()
+            for k in range(8):  # driver-loop: over the eight functions
+                var call = _admit_sequence(SX_BER_ZEROS + k, SX_BER_ZEROS, a, q)
+                call.units = call.count
+                call.widths[0] = 1
+                _run[True](call, made.alloc(8 * call.count), [0, 0, 0], FN_F64 | DEVICE_ARRAY_BIT)
+                fields.append(made.field(k, names[k].copy(), FN_F64, call.shape))
+            return result_mint(-1, fields^)
     var dtypes = List[Int](length=8, fill=FN_F64)
     var r = FnResult(names^, dtypes^)
     var none: List[Int] = [0, 0, 0]
@@ -1117,7 +1132,9 @@ def _call_entry[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
         return 0
     var names = _fields(op, call.kernel)
     comptime if DEVICE:
-        if call.lent != 0 and call.count > 0:
+        # (a rule with mu answers the host: mu is a number of the admission)
+        if call.count > 0 and (call.lent != 0 or (q[unsafe_offset=_I_KEEPS] != 0 and sx_is_indexed(call.kernel)
+                                                  and not (sx_is_rule(call.kernel) and q[unsafe_offset=_I_FLAG] != 0))):
             return _answer_there(call, names)
     var dtypes = List[Int](length=len(names), fill=call.dtype)
     var r = FnResult(names^, dtypes^)

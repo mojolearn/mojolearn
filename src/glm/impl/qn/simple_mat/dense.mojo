@@ -193,7 +193,12 @@ def read_scalars(
     values are the same words `_read_scalar` would return one at a time
     (nothing between the launches reads them); only the number of syncs
     changes, which on Metal is the cost (~4 ms per sync with pending work
-    on the M4)."""
+    on the M4). A caller that wants every word passes `len(scalar)`: the
+    buffer itself is then the copy's source and no view of it is made."""
+    if count == len(scalar):
+        ctx.enqueue_copy(dst_ptr=stage.unsafe_ptr(), src_buf=scalar)
+        ctx.synchronize()
+        return
     var sub = scalar.create_sub_buffer[DType.float32](0, count)
     ctx.enqueue_copy(dst_ptr=stage.unsafe_ptr(), src_buf=sub)
     ctx.synchronize()
@@ -217,13 +222,16 @@ def dot(
     mut v: DeviceBuffer[DType.float32],
     n: Int,
     mut scalar: DeviceBuffer[DType.float32],
+    mut stage: HostBuffer[DType.float32],
 ) raises -> Float32:
-    """`dot(u, v, tmp_dev, stream)`, `dense.hpp:288`."""
+    """`dot(u, v, tmp_dev, stream)`, `dense.hpp:288`. The value comes home
+    in word 0 of the solver's own `stage`; its other words stay."""
     ctx.enqueue_function[dot_kernel](  # small-launch(n: parameter count n_param, the coefficient vector): an L-BFGS vector phase over d-sized data, never rows
         scalar.unsafe_ptr(), u.unsafe_ptr(), v.unsafe_ptr(), Int32(n),
         grid_dim=(1, 1, 1), block_dim=(STATS_TPB, 1, 1),
     )
-    return _read_scalar(ctx, scalar)
+    read_scalars(ctx, scalar, stage, 1)
+    return stage.unsafe_ptr().unsafe_load(0)
 
 
 def squared_norm(
@@ -234,20 +242,6 @@ def squared_norm(
 ) raises -> Float32:
     """`squaredNorm(u) = dot(u, u)`, `dense.hpp:300`."""
     ctx.enqueue_function[dot_self_kernel](  # small-launch(n: parameter count n_param, the coefficient vector): an L-BFGS vector phase over d-sized data, never rows
-        scalar.unsafe_ptr(), u.unsafe_ptr(), Int32(n),
-        grid_dim=(1, 1, 1), block_dim=(STATS_TPB, 1, 1),
-    )
-    return _read_scalar(ctx, scalar)
-
-
-def nrm_max(
-    ctx: DeviceContext,
-    mut u: DeviceBuffer[DType.float32],
-    n: Int,
-    mut scalar: DeviceBuffer[DType.float32],
-) raises -> Float32:
-    """`nrmMax(u)`, `dense.hpp:306`."""
-    ctx.enqueue_function[nrm_max_kernel](  # small-launch(n: parameter count n_param, the coefficient vector): an L-BFGS vector phase over d-sized data, never rows
         scalar.unsafe_ptr(), u.unsafe_ptr(), Int32(n),
         grid_dim=(1, 1, 1), block_dim=(STATS_TPB, 1, 1),
     )

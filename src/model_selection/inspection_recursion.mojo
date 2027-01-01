@@ -22,9 +22,10 @@ from checks.numerics import identical_mul64
 from core.archive_member_common import archive_block
 from core.device_route import DeviceRoute
 from core.host_parallel import host_parallelize
-from core.member_device_io import member_device_tree_walk
+from core.io.io_inspection import member_device_tree_walk
 from core.tree_walk_average import tree_walk_host
-from core.member_abi import MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_I32, MemberMatrix, MemberPlan
+from core.abi.abi_core import MEMBER_BLOCK_FAMILY, MemberMatrix, MemberPlan
+from core.member_dtypes import MEMBER_F32, MEMBER_I32
 from core.member_families import MEMBER_FAMILY_GBDT
 from ensemble.forest_member_flags import FM_BLOCK_NODE_COUNTS
 from gbdt.fit_request import gbdt_string_at

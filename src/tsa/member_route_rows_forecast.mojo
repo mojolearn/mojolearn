@@ -29,7 +29,7 @@ metadata call for the flags, as KMeans' capability word). No state of its own. S
 """
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef, entry_ref_word, entry_ref_call
-from core.member_abi import MemberPlan, MemberRef
+from core.abi.abi_core import MemberPlan, MemberRef
 from core.member_families import MEMBER_FAMILY_FORECAST, member_family_name
 from core.member_route_rule import (
     MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE,

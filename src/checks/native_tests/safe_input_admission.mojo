@@ -36,7 +36,7 @@ from core.category_map import category_keys_from_arrow_text, CategoryKeyPtr
 from core.member_array_block import member_array_extents_check
 from core.array_contiguous import array_contiguous_bytes
 from core.dlpack_in import dlpack_describe
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I8
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I8
 
 comptime _CASES = 400
 comptime _BIG = 6148914691236517206  # three of them sum to 2 modulo 2^64

@@ -44,7 +44,7 @@ from core.fn_array_list import fn_array_list
 from core.fn_entry_kit import FN_F32, FN_F64, FN_I64, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_lent, fn_numbers, fn_shape_text
 from core.fn_f5_shared import f5_companion
 from core.lent_wide import LentWide
-from core.member_abi import MemberMatrix
+from core.abi.abi_core import MemberMatrix
 from core.member_dtypes import MEMBER_F32
 from core.member_schema_types import SCHEMA_VALUE_NUMBERS, SchemaValue
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError

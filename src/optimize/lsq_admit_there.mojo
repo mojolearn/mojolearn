@@ -27,7 +27,7 @@ from max.gpu.host import DeviceBuffer
 from checks.numerics import _nd_div, _nd_inf
 from core.device_fold import device_exclusive_scan_total_from, scan_total_blocks
 from core.device_lent import device_view, publish_words
-from core.member_abi import MEMBER_F32
+from core.member_dtypes import MEMBER_F32
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from optimize.linalg_body import PF, PI
 from optimize.lsq_device import LSQ_TPB, _ctx, _gid, _grid, _up

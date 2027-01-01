@@ -40,7 +40,9 @@ from core.dummy_constant_text import DUMMY_FORM_OUTLIER, OUTLIER_LABEL_MARK  # a
 from core.dummy_constant_text import DUMMY_FORM_LISTED, dummy_constant_form, dummy_label_text, dummy_number_text
 from core.member_family_dummy import DUMMY_CONSTANT_DICT, DUMMY_CONSTANT_WEIGHT
 from core.member_schema_types import SCHEMA_DICT_NAMES  # lane w80-r-adapter: a dict of the language's names
-from core.member_abi import MemberPlan, MEMBER_CW_FORM_OPTION, MEMBER_CW_FORM_GIVEN  # nested-meta AUDIT C / H
+# nested-meta AUDIT C / H
+from core.abi.abi_core import MemberPlan
+from core.abi.abi_nested import MEMBER_CW_FORM_OPTION, MEMBER_CW_FORM_GIVEN
 from core.member_schema_text import schema_float_repr  # nested-meta AUDIT H: a step value in the refusal words
 from core.member_class_weight import member_cw_given_wide  # lane core-owed-f: the GIVEN table's reading dtype
 from core.member_families import (  # lane w652: the trees' monotonic_cst (ExtraTrees': lane w707)

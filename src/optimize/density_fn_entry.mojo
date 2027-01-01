@@ -18,22 +18,31 @@ THE OPERATIONS: 0 support, 1 pdf, 2 logpdf, 3 cdf, 4 logcdf, 5 sf, 6 logsf, 7 pp
 THE REQUEST:
   arrays 0 .. 5   ranks at ints 0 .. 5, extents at ints 8 + 8 k: 0 args (one array a program input), 1 x, q or confidence (of
                   support: the ends), 2 loc, 3 scale, 4 lb, 5 ub; addresses 6 the size's elements, 7 stats' letters
-  ints 72         the density's handle; 73 expect's function's; 74 the order; 75 the seed; 76 the seed given; 77 the count of the
+  ints 56 .. 61   the dtype words of arrays 0 .. 5, read for where they lie: an array on the device is read there (float32 widened
+                  there), and the answers stay there; 62 whether they do of a call that lent none (the schema's "device_answers").
+                  theta, a fit's starts and what it holds are the host's, and so is a fit's answer
+  ints 72        the density's handle; 73 expect's function's; 74 the order; 75 the seed; 76 the seed given; 77 the count of the
                   size's elements, or of the letters; 78 conditional; 79 .. 83 whether fit's f0, f1, f2, floc, fscale are given,
                   84, 85 whether its loc and scale are
   floats 0        a; 1 b (NaN: infinite); 2 xtol; 3 .. 7 f0, f1, f2, floc, fscale; 8, 9 the starts of loc and scale
 THE RESULT: a RESULT this entry mints. An integral or a root that did not reach its tolerance is told once, a UserWarning.
 Python-free, no state."""
+from max.gpu.host import DeviceBuffer
+
 from core.d64_words import D64_INF, D64_NAN, D64_ONE, D64_ZERO, dfrom_int, dsqrt, dv, dw
+from core.device_lent import LentAnswers, device_answer_end, device_view
+from core.device_write import on_device
 from core.fn_entry_kit import fn_numbers, fn_text
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_addr, f5_count, f5_field, f5_floats, f5_ints, f5_mint
-from core.member_abi import MEMBER_F64
+from core.member_dtypes import MEMBER_F64
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.result_array import result_notices_append
 from core.result_store import ResultArray
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
+from core.session_context import sequence_ctx
 from optimize.density_cells import (
     DA_DEVIATION, DA_ENTROPY, DA_EXPECTED, DA_KEPT, DA_KURTOSIS, DA_MEAN, DA_ROOT, DA_SKEWNESS, DA_VARIANCE, DB_LOWER,
     DB_RANGE, DB_ROOT, DB_UPPER, DB_WHOLE, DF_LOG, DF_NO_LB, DF_NO_LOC, DF_NO_UB, DF_SHARE, DF_UPPER, DG_LEN, DN_ANSWER,
@@ -46,7 +55,7 @@ from optimize.host.host_quad import QuadHost
 from optimize.quad_adaptive import QuadProgram
 from optimize.quad_column import QuadColumn
 from optimize.quad_elementwise import ElementsThere, QuadSource, _Elements, quad_default_rtol
-from optimize.quad_fn_entry import _broadcast, _program, _served, _shape
+from optimize.quad_fn_entry import _broadcast, _program, _served, _shape, _sources_there, _wide_there, _word_there
 from optimize.fn_shared import opt_objective_plan
 from optimize.quad_words import QuadArgs, TS_LEN
 from usermodel.lower import um_plan_header
@@ -93,6 +102,8 @@ comptime _A_SCALE = 3
 comptime _A_FARGS = 2
 comptime _A_SIZE = 6
 comptime _A_LETTERS = 7
+comptime _I_THERE = 56
+comptime _I_ANSWERS = 62
 comptime _I_DENSITY = 72
 comptime _I_SECOND = 73
 comptime _I_ORDER = 74
@@ -137,10 +148,12 @@ struct _Density[C: QuadColumn](Movable):
     var first: Int
     var now: Int
     var unmet: Bool
+    var at: List[Int]                             # the answers' addresses
+    var into: List[DeviceBuffer[DType.uint64]]    # and, of answers that stay on the device, views of their words there
 
     def __init__(out self, var plans: List[UInt64], program: QuadProgram, second: Int, slots: Int, shape: List[Int],
-                 sources: List[QuadSource], count: Int, flags: Int, var settings: List[UInt64]) raises:
-        """`slots` the most words an evaluation of either program holds."""
+                 sources: List[QuadSource], count: Int, flags: Int, var settings: List[UInt64], there: ElementsThere) raises:
+        """`slots` the most words an evaluation of either program holds; `there` the arrays that lie on the device."""
         self.column = Self.C(plans^)
         self.own = _Elements(QuadProgram(program.at, slots, program.inputs, program.outputs), DN_FIELDS, TS_LEN + DS_LEN,
                              len(sources))
@@ -150,7 +163,9 @@ struct _Density[C: QuadColumn](Movable):
         self.first = 0
         self.now = 0
         self.unmet = False
-        self.own.place(self.column, shape, sources, count, _MAX_LEVEL, _ATOL, quad_default_rtol(0.75), ElementsThere())
+        self.at = List[Int]()
+        self.into = List[DeviceBuffer[DType.uint64]]()
+        self.own.place(self.column, shape, sources, count, _MAX_LEVEL, _ATOL, quad_default_rtol(0.75), there)
         self.settings = self.own.end
         self.own.end += DG_LEN
         self.column.room(self.settings, self.own.end)
@@ -214,16 +229,24 @@ struct _Density[C: QuadColumn](Movable):
             self.cell[DN_NEXT](8, 0, flags, 0, True)
         self.told()
 
-    def answer(mut self, what: Int, address: Int, more: Int = 0) raises:
-        """The answers of this part into the caller's field at `address`."""
+    def give(mut self, which: Int) raises:
+        """The part's numbers behind the elements' words into answer `which`, in host memory or on the device; waits."""
+        if len(self.into) > 0:
+            var part = self.into[which].create_sub_buffer[DType.uint64](self.first, self.now)
+            self.column.take_device(self.own.end, self.now, part)
+            return
+        self.column.take_array(self.own.end, self.now, self.at[which] + 8 * self.first)
+
+    def answer(mut self, what: Int, which: Int, more: Int = 0) raises:
+        """The answers of this part into the call's answer `which`."""
         self.column.room(self.own.end, self.own.end + self.now)
         self.cell[DN_ANSWER](0, what, self.flags | more, self.own.end, False)
-        self.column.take_array(self.own.end, self.now, address + 8 * self.first)
+        self.give(which)
 
-    def heights(mut self, more: Int, address: Int) raises:
+    def heights(mut self, more: Int) raises:
         self.column.room(self.own.end, self.own.end + self.now)
         self.cell[DN_HEIGHT](8, 0, self.flags | more, self.own.end, True)
-        self.column.take_array(self.own.end, self.now, address + 8 * self.first)
+        self.give(0)
 
     def taken(mut self, what: Int) raises -> UInt64:
         """The first element's answer, for the host."""
@@ -254,6 +277,17 @@ def _ends(f: F5FloatPtr, where: String) raises -> List[Float64]:
 def _pair(names: List[String], shape: List[Int], mut fields: List[ResultArray]):
     for k in range(len(names)):  # small-loop(the answers of one function)
         fields.append(f5_field(names[k], MEMBER_F64, shape, False))
+
+
+def _pair_there(mut kept: LentAnswers, names: List[String], shape: List[Int], count: Int, mut at: List[Int],
+                mut into: List[DeviceBuffer[DType.uint64]]) raises:
+    """`_pair` of answers that stay on the device: the RESULT's own words there, their addresses and views of them."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: an answer on a device in the CPU library")
+    else:
+        for k in range(len(names)):  # small-loop(the answers of one function)
+            at.append(kept.make(names[k].copy(), MEMBER_F64, shape, 8 * count, 0))
+            into.append(device_view[DType.uint64](sequence_ctx(), at[k], count))
 
 
 def _support(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
@@ -321,8 +355,11 @@ def _run[C: QuadColumn](operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr,
     if a[unsafe_offset=0] != 0:
         present.append(0)
     var found = List[QuadSource]()
+    var there = ElementsThere()  # the arrays that lie on the device, and their float64 words
+    var wide = List[DeviceBuffer[DType.uint64]]()
     if f5_count(shape) > 0:
         _broadcast(present, a, q, where, shape, found)
+        _sources_there[_I_THERE](present, a, q, found, there, wide)
     var at = 0
     for k in range(1, 1 + DN_FIELDS):  # small-loop(the five arrays)
         if a[unsafe_offset=k] != 0 and at < len(found):
@@ -358,8 +395,10 @@ def _run[C: QuadColumn](operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr,
     else:
         names = [String("result")]
     var fields = List[ResultArray]()
-    _pair(names, shape, fields)
     var count = f5_count(shape)
+    var kept = LentAnswers((len(wide) > 0 or q[unsafe_offset=_I_ANSWERS] != 0) and count > 0)
+    if not kept.there:
+        _pair(names, shape, fields)
     if count == 0 or len(names) == 0:
         f5_mint(fields^, result)
         return -1
@@ -383,36 +422,40 @@ def _run[C: QuadColumn](operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr,
     if rooted and not (f[unsafe_offset=2] > 0.0):
         raise Error("ValueError: " + where + ": xtol must be positive")
     var settings: List[UInt64] = [dw(ends[0]), dw(ends[1]), dw(f[unsafe_offset=2]), seed]
-    var d = _Density[C](plans^, program, second, slots, shape, sources, count, flags, settings^)
+    var d = _Density[C](plans^, program, second, slots, shape, sources, count, flags, settings^, there)
+    if kept.there:
+        _pair_there(kept, names, shape, count, d.at, d.into)
+    else:
+        for k in range(len(names)):  # small-loop(at most four answers)
+            d.at.append(f5_addr(fields[k]))
     # ---- the parts of the elements (one unless they are many)
     while d.part():  # driver-loop: over the parts of the elements
-        var to = f5_addr(fields[0])
         if operation == _PDF or operation == _LOGPDF:
-            d.heights(DF_LOG if operation == _LOGPDF else 0, to)
+            d.heights(DF_LOG if operation == _LOGPDF else 0)
         elif operation <= _LOGSF:
             var log = operation == _LOGCDF or operation == _LOGSF
             d.integral(DB_LOWER if operation <= _LOGCDF else DB_UPPER, 0)
-            d.answer(DA_KEPT, to, DF_LOG if log else 0)
+            d.answer(DA_KEPT, 0, DF_LOG if log else 0)
         elif operation == _PPF or operation == _MEDIAN or operation == _RVS:
             d.quantile(DP_GIVEN if operation == _PPF else (DP_HALF if operation == _MEDIAN else DP_UNIFORM))
-            d.answer(DA_ROOT, to)
+            d.answer(DA_ROOT, 0)
         elif operation == _ISF:
             d.quantile(DP_GIVEN, DF_UPPER)
-            d.answer(DA_ROOT, to)
+            d.answer(DA_ROOT, 0)
         elif operation == _INTERVAL:
             d.quantile(DP_LOW)
-            d.answer(DA_ROOT, to)
+            d.answer(DA_ROOT, 0)
             d.quantile(DP_HIGH)
-            d.answer(DA_ROOT, f5_addr(fields[1]))
+            d.answer(DA_ROOT, 1)
         elif operation == _MOMENT:
             d.integral(DB_WHOLE, 0, DW_RAW, order)
-            d.answer(DA_KEPT, to)
+            d.answer(DA_KEPT, 0)
         elif operation == _MEAN:
             d.moments(1)
-            d.answer(DA_MEAN, to)
+            d.answer(DA_MEAN, 0)
         elif operation == _VAR or operation == _STD:
             d.moments(2)
-            d.answer(DA_VARIANCE if operation == _VAR else DA_DEVIATION, to)
+            d.answer(DA_VARIANCE if operation == _VAR else DA_DEVIATION, 0)
         elif operation == _STATS:
             d.moments(4 if "k" in letters else (3 if "s" in letters else (2 if "v" in letters else 1)))
             for k in range(len(names)):  # small-loop(at most four answers)
@@ -423,10 +466,10 @@ def _run[C: QuadColumn](operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr,
                     what = DA_SKEWNESS
                 elif names[k] == "kurtosis":
                     what = DA_KURTOSIS
-                d.answer(what, f5_addr(fields[k]))
+                d.answer(what, k)
         elif operation == _ENTROPY:
             d.integral(DB_WHOLE, 0, DW_ENTROPY)
-            d.answer(DA_ENTROPY, to)
+            d.answer(DA_ENTROPY, 0)
         else:  # expect
             var share = q[unsafe_offset=_I_CONDITIONAL] != 0
             if second != 0:
@@ -435,7 +478,13 @@ def _run[C: QuadColumn](operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr,
                 d.integral(DB_RANGE, 0, DW_RAW, 1, tell=not share)
             if share:
                 d.integral(DB_RANGE, 1)
-            d.answer(DA_EXPECTED, to, DF_SHARE if share else 0)
+            d.answer(DA_EXPECTED, 0, DF_SHARE if share else 0)
+    if kept.there:
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            for k in range(len(d.at)):  # small-loop(at most four answers)
+                device_answer_end(sequence_ctx(), d.at[k], count, MEMBER_F64, k == len(d.at) - 1)
+        kept.give_into(fields)
+    _ = len(there.lent) + len(wide)  # (the arrays on the device: read by the run's first copies, whose wait is above)
     if d.unmet:
         var notices: List[String] = [where + ": " + _UNMET]
         result_notices_append(fields, notices, List[Int](length=1, fill=MEMBER_NOTICE_CATEGORY_USER))
@@ -450,6 +499,17 @@ def _sample_size(a: F5IntPtr, q: F5IntPtr, where: String, name: String) raises -
     if n > _MOST_SAMPLE:
         raise Error("ValueError: " + where + ": " + name + " may hold at most " + String(_MOST_SAMPLE) + " values")
     return n
+
+
+def _sample_placed[C: QuadColumn](mut c: C, at: Int, a: F5IntPtr, q: F5IntPtr, n: Int, mut wide: List[DeviceBuffer[DType.uint64]]) raises:
+    """The sample's n numbers into the column's words from `at`, from host memory or, on the device, from `wide`, which the caller keeps
+    until a wait."""
+    var word = q[unsafe_offset=_I_THERE + _A_X]
+    if on_device(word):
+        wide.append(_wide_there(a[unsafe_offset=_A_X], n, word))
+        c.put_device(at, wide[0], n)
+    else:
+        c.put_array(at, a[unsafe_offset=_A_X], n)
 
 
 def _held(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, m: Int, where: String) raises -> List[Float64]:
@@ -508,16 +568,23 @@ def _nnlf[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) r
     var records = at_head + DG_LEN
     var answer = records + DN_RECORD * nb
     c.room(0, answer + 1)
-    c.put_array(0, a[unsafe_offset=_A_X], n)
+    var wide = List[DeviceBuffer[DType.uint64]]()  # the sample's words, of one that lies on the device
+    _sample_placed(c, 0, a, q, n, wide)
     c.put(at_row, row^)
     c.put(at_head, head^)
     var words = QuadArgs(0, n, nb, at_row, m, records, at_head, 0, answer, program.at)
     c.run[DN_LIKELY](nb, program.slots, 8 * program.slots * DN_BLOCK, words)
     c.run[DN_LIKELIHOOD](1, 0, 3 * nb, words)
-    var names: List[String] = [String("result")]
     var fields = List[ResultArray]()
-    _pair(names, List[Int](), fields)
-    c.take_array(answer, 1, f5_addr(fields[0]))
+    var kept = LentAnswers(len(wide) > 0)
+    if kept.there:
+        _word_there(c, kept, "result", MEMBER_F64, List[Int](), answer, 1, 0)
+        kept.give_into(fields)
+    else:
+        var names: List[String] = [String("result")]
+        _pair(names, List[Int](), fields)
+        c.take_array(answer, 1, f5_addr(fields[0]))
+    _ = len(wide)  # (read by the first copy, whose wait is above)
     f5_mint(fields^, result)
     return c.ran()
 
@@ -570,7 +637,7 @@ def _fit[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) ra
     for _ in range(DN_FIELDS + m):  # small-loop(the element's words: the number 1, which its flags or its use set aside)
         sources.append(_absent())
     var settings: List[UInt64] = [dw(ends[0]), dw(ends[1]), D64_ZERO, D64_ZERO]
-    var d = _Density[C](plans^, program, 0, program.slots, List[Int](), sources, 1, flags, settings^)
+    var d = _Density[C](plans^, program, 0, program.slots, List[Int](), sources, 1, flags, settings^, ElementsThere())
     _ = d.part()
     d.moments(2, tell=False)  # (a fit gives no notice of these two)
     var own_mean = dv(d.taken(DA_MEAN))
@@ -587,12 +654,14 @@ def _fit[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) ra
     var rows = state_at + sf_search_rows_at(count)
     var records = state_at + sf_search_words(count, wide)
     d.column.room(sample, records + DN_RECORD * nb * points)
-    d.column.put_array(sample, a[unsafe_offset=_A_X], n)
+    var wide = List[DeviceBuffer[DType.uint64]]()  # the sample's words, of one that lies on the device
+    _sample_placed(d.column, sample, a, q, n, wide)
     d.column.put(centre, List[UInt64](length=1, fill=D64_ZERO))
     var words = QuadArgs(sample, n, nb, rows, m, records, d.settings, centre, summed, program.at)
     d.column.run[DN_SAMPLE](nb, 0, 6 * DN_BLOCK, words)
     d.column.run[DN_GATHER](DN_RECORD, 0, nb, words)
     var sums = d.column.take(summed, DN_RECORD)
+    _ = len(wide)  # (read by the sample's copy, whose wait is above)
     if sums[4] != D64_ZERO:
         raise Error("ValueError: The data contains non-finite values.")
     var low = dv(sums[2])

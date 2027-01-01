@@ -56,7 +56,8 @@ from autograd.function_rule_kit import RuleBuild, RuleCall, rule_mark, RULE_EQ, 
 from autograd.function_rule_state import RuleStatement, rule_pull
 from autograd.function_rules_build import rule_prune
 from autograd.member_rule_kit import member_refuse, member_shaped
-from autograd.member_rules_series_kit import SeriesMade, series_clean, series_scaled, series_settled
+from autograd.function_rule_implicit import implicit_clean, implicit_scaled, implicit_solve
+from autograd.member_rules_series_kit import SeriesMade, series_settled
 from autograd.rankn import ShapeN
 from kernel_methods.kernel_held import KERNEL_FIXED, KERNEL_FREE, KERNEL_ON_LOWER, KERNEL_ON_UPPER
 from kernel_methods.rules_kernels import KernelNode, KernelRead, kernel_guard, kernel_pull, kernel_tree_of, _served
@@ -100,10 +101,7 @@ def _theta_codes(tree: List[KernelNode], held: List[KernelNode], at: Int, mut co
         _theta_codes(tree, held, k.inside[j], codes)
 
 
-def _solve(mut s: RuleStatement, a: Int, b: Int, dims: List[Int]) raises -> Int:
-    """solve(a, b) as the deriver's own form (autograd/function_rule_state.mojo `_plain_solve`)."""
-    var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1)
-    return s.p.call(String("linalg.solve"), [a, b], members, dims)
+# (lane w1376: a `_solve` of this module's own stood here; the one solve is autograd/function_rule_implicit.mojo's)
 
 
 def process_numbers_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) raises -> Bool:
@@ -199,12 +197,12 @@ def process_numbers_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) r
         if side == 1:
             # (the guard hands a solve no value that is not finite, and the identity for a matrix that held one)
             var before = len(flags)
-            system = series_clean(s, system, flags)
-            right = series_clean(s, right, flags)
+            system = implicit_clean(s, system, flags)
+            right = implicit_clean(s, right, flags)
             var lost = s.p.add(flags[before], flags[before + 1])
             var flag = s.p.reshape(lost, [1, 1])
             system = s.p.pick(flag, unit, system)
-        var dual = _solve(s, system, right, [m, t])
+        var dual = implicit_solve(s.p, system, right, m, t)
         var still_dual = s.hold(dual)
         var mean = s.p.matmul(outer, dual)
         if normalized:
@@ -226,7 +224,7 @@ def process_numbers_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) r
             var bent_words = fn_node_words(name + ".hessian", String("{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}}"))
             var bent_node = s.p.node(OPS_FUNCTION, [made, rows], bent_words, List[Float32](), ShapeN.of([m, m, f, f]))
             var curved = member_shaped(s.p, bent_node, [m, m, f, f])
-            var inverse = _solve(s, system, unit, [m, m])
+            var inverse = implicit_solve(s.p, system, unit, m, m)
             var planes = List[Int]()    # K_p, (m, m)
             var products = List[Int]()  # K^-1 K_p, (m, m)
             var images = List[Int]()    # K_p a, a held: numbers
@@ -300,7 +298,7 @@ def process_numbers_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) r
                 measure.stop = _STOP
                 hessian = series_settled(s, raw, slope, measure, 1, f, m, root_of, flags)
             else:
-                hessian = series_scaled(s, raw, f, root_of)
+                hessian = implicit_scaled(s, raw, f, root_of)
         var g = s.p.reshape(s.g, [n, t])
         var weights = g
         if normalized:
@@ -324,9 +322,9 @@ def process_numbers_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) r
                 across = s.p.mul(across, keep)
             var column = s.p.reshape(across, [f, 1])
             if side == 1:
-                column = series_clean(s, column, flags)
+                column = implicit_clean(s, column, flags)
             var measured = s.p.div(column, root_of)
-            var stepped = _solve(s, hessian, measured, [f, 1])
+            var stepped = implicit_solve(s.p, hessian, measured, f, 1)
             var u = s.p.div(stepped, root_of)
             var still = s.hold(s.p.reshape(u, [1, f]))
             var along = s.p.sum(s.p.mul(still, slope), [1])
@@ -355,7 +353,7 @@ def process_numbers_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) r
             r.failed = String("a solve with the kernel matrix, or with the likelihood's second derivatives, failed")
             continue
         if to_goal >= 0:
-            _ = series_clean(s, to_goal, flags)
+            _ = implicit_clean(s, to_goal, flags)
         # the stated mean is the answer
         var told = s.p.reshape(s.answer, [n, t])
         var gap = s.p.abs(s.p.sub(answer, told))

@@ -14,7 +14,7 @@ from core.cast_in import CastIn
 from core.cast_in import CAST_KIND_SIGNED  # lane w1106i: a component's whole-number parameters
 from core.cast_in import CAST_KIND_FLOAT  # lane w451a-audit: a device output's kind (float32 or int32 words)
 from core.device_result import device_result_field, device_result_free  # lane w683: outputs the core allocates
-from core.member_abi import MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_DTYPE_MASK
+from core.member_dtypes import MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_DTYPE_MASK
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report

@@ -39,7 +39,7 @@ from std.atomic import Atomic, Ordering
 from std.ffi import OwnedDLHandle, c_int, external_call
 from std.sys.info import CompilationTarget
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_word
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_wait_lock, shared_slot_unlock

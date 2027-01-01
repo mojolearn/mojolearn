@@ -56,7 +56,7 @@ from core.member_dtypes import MEMBER_F16, MEMBER_BOOL, MEMBER_U16, MEMBER_U64  
 from core.tensor_view import shape_text
 from core.host_parallel import host_parallelize  # lane w641 (T12): fn_result_widen_f64's pass
 from core.result_store import ResultArray, result_field_free, result_mint, result_item_bytes, result_notices_append, result_shaped
-from core.member_abi import MEMBER_F64, MEMBER_I64, member_dtype_bytes
+from core.member_dtypes import MEMBER_F64, MEMBER_I64, member_dtype_bytes
 
 #: The MEMBER / MOJOLEARN dtype codes (core/member_abi.mojo; the ONE dtype table of audit-p3-f3a D1: U8 4, TEXT 5,
 #: U32 9, C64 11 complex64 as interleaved float32 pairs, extents the logical shape).

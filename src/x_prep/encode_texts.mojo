@@ -34,7 +34,8 @@ from core.category_map import (
 )
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_I32, MEMBER_I64
+from core.abi.abi_core import MemberMatrix
+from core.member_dtypes import MEMBER_F32, MEMBER_I32, MEMBER_I64
 from core.member_labels import member_labels_encode_text, member_labels_text_values
 from core.member_labels_types import MemberLabels, MEMBER_LABELS_TEXT, MEMBER_LABELS_TEXT_NA
 from core.result_array import ResultArray, ResultNesting

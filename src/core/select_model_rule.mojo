@@ -21,9 +21,8 @@ from checks.numerics import ftz, identical_mul64, identical_pow64
 from core.d64_words import dsqrt64  # norm_order 2's square root
 from core.host_sort64 import host_sort_ids64
 from core.median_pair import median_of_two
-from core.member_abi import (
-    MemberPlan, MemberCall, member_call, MEMBER_OP_EXPORT, MEMBER_BLOCK_SCALARS, MEMBER_F32, MEMBER_F64, MEMBER_I32,
-)
+from core.abi.abi_core import MemberPlan, MemberCall, member_call, MEMBER_OP_EXPORT, MEMBER_BLOCK_SCALARS
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32
 from core.rfe_source import rfe_block_of, rfe_row_of
 
 #: SelectFromModel's threshold kinds (`RfeFitPlan.threshold_kind`; the admission resolves None to one of them,

@@ -1,0 +1,22 @@
+diff --git a/randstreams/datasets_fn_entry.mojo b/randstreams/datasets_fn_entry.mojo
+--- a/randstreams/datasets_fn_entry.mojo
++++ b/randstreams/datasets_fn_entry.mojo
+@@ -409,3 +409,3 @@
+     answer.l = made.words("y", MEMBER_I64, [n])
+-    var c = ds_rings[C](answer, outer, inner, moons, Float32(f[unsafe_offset=1]), Float32(f[unsafe_offset=0]), q[unsafe_offset=_SHUFFLE] != 0, seed)
++    var c = ds_rings[C](answer, outer, inner, moons, Float32(f[unsafe_offset=1]), Float32(0), q[unsafe_offset=_SHUFFLE] != 0, seed)  # SABOTAGE w1379-datasets-noise
+     return c.finish()
+@@ -555,6 +555,6 @@
+     comptime if KIND >= DS_S_CURVE:
+-        var c = ds_surface[C, KIND](answer, n, Float32(noise), seed)
++        var c = ds_surface[C, KIND](answer, n, Float32(0), seed)
+         return c.finish()
+     else:
+-        var c = ds_formula[C, KIND](answer, n, d, Float32(noise), seed)
++        var c = ds_formula[C, KIND](answer, n, d, Float32(0), seed)
+         return c.finish()
+@@ -704,3 +704,3 @@
+     var c = ds_biclusters[C](made.answer(x), rows.to, cols.to, shape[0], shape[1],
+-                             row_groups, col_groups, checkerboard, Float32(f[unsafe_offset=0]), Float32(f[unsafe_offset=2]), Float32(f[unsafe_offset=3]),
++                             row_groups, col_groups, checkerboard, Float32(0), Float32(f[unsafe_offset=2]), Float32(f[unsafe_offset=3]),
+                              q[unsafe_offset=_SHUFFLE] != 0, seed)

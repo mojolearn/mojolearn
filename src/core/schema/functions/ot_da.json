@@ -47,7 +47,7 @@
   "functions": [
     {
       "name": "transport_new",
-      "doc": "What a transport object holds before its fit: empty arrays.",
+      "doc": "What a transport object holds before its fit: empty arrays, made on the host.",
       "signature": ["*", "device"],
       "entry": {"operation": 16},
       "arrays": [],

@@ -8,7 +8,7 @@ classdef ConstantLR < mojolearn.Model
 %     optimizer: The optimizer whose parameter groups' learning rates this schedule sets; it is kept alive while the schedule lives (estimator, required).
 %     factor: The multiplier of the rate during the first total_iters epochs; in [0, 1] (float, default 0.3333333333333333).
 %     total_iters: The epochs the factor holds (int, default 5).
-%     last_epoch: Must be -1 (the schedule starts at its first step; resume with load_state_dict) (int, default -1).
+%     last_epoch: The epoch the schedule goes on from, as PyTorch's: -1 starts it. Another value needs an optimizer a schedule was already made over, whose initial learning rates it reads; the construction then takes the epoch after it. To restore a saved schedule use `load_state_dict` (int, default -1).
 %   Methods: step, get_last_lr, get_lr, state_dict, load_state_dict
 %   Fitted attributes (properties): last_epoch, base_lrs, optimizer, factor, total_iters
 %

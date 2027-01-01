@@ -52,6 +52,8 @@ from core.xp_dev_steps import XP_DEV_STEPS_FILLED
 from core.xp_dev_tests import XP_DEV_BELOW, XP_DEV_FINITE_WIDE, XP_DEV_INFINITE, XP_DEV_MARKS
 from core.xp_dev_votes import XP_DEV_VOTED
 from x_prep.store_transport_schema import xp_dev_validate_call
+from core.xp_dev_door import XP_DEV_DOOR
+from x_prep.device_door import device_door  # lane w1185: device work of several steps, in one call
 from x_prep.wide_slot_device import below_device, wide_finite_device  # lane w1132c
 from x_prep.slot_votes_device import slot_votes_device
 # lane w1132: a member's answer in the words a RESULT's device field owns, and (w1132b) a prediction's labels made there
@@ -255,6 +257,8 @@ def store_transport_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:
         return below_device(p[0], p[1], p[2] != 0, p[3] != 0, a[0])  # (lane w1132c) a column against another, or 0
     if op == XP_DEV_VOTED:
         return slot_votes_device(p, a[0], a[1])  # (lane w1132c) a vote's or a bag's answer from its members' slots
+    if op == XP_DEV_DOOR:
+        return device_door(a, p)
     raise Error("x_prep transport ABI: unknown operation " + String(op))
 
 

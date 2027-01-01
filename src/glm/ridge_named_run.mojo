@@ -44,7 +44,8 @@ from core.fold_x_word import fold_x_slot
 from core.hostptr import f32_ptr
 from core.lm_finish import lm_intercept
 # lane w1090i: 'lsqr' on several targets in a slot
-from core.member_device_io import MemberHandoff, member_handoff_columns, member_handoff_new, member_word_view, member_x_word
+from core.io.io_core import MemberHandoff, member_handoff_new, member_word_view, member_x_word
+from core.io.io_columns import member_handoff_columns
 from core.member_predict_dst import MemberLeft
 from core.native_descriptor_call import native_descriptor_call
 from core.prep_entry_table import xp_transport_call

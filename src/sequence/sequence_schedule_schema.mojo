@@ -41,7 +41,7 @@ Python-free; once per construction (the staged C path packs the estimator's word
 from core.member_schema_types import SchemaValue, SchemaEstimator, SCHEMA_VALUE_NONE, SCHEMA_VALUE_ESTIMATOR
 from core.member_schema_text import schema_word_put
 from core.member_families import MEMBER_FAMILY_NN_SCHEDULE
-from core.member_abi import MEMBER_OP_EXPORT, MEMBER_BLOCK_FAMILY, member_call, member_call_of
+from core.abi.abi_core import MEMBER_OP_EXPORT, MEMBER_BLOCK_FAMILY, member_call, member_call_of
 from core.member_state_entry import member_state_find
 from core.schedule_words import SCHEDULE_BASE_LRS_AT
 from training.optimizer_schedule_plan import optimizer_decay_readback

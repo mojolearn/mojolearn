@@ -42,11 +42,11 @@ from checks.native_tests.mf_ada_fits import member_plan_of
 from checks.native_tests.py2mojo_forest_fits import RfSpec, rf_config, column_major
 from checks.native_tests.bm_trees_et_fits import EtSpec, et_config
 from core.entry_table import entry_ref_unresolved
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberPlan, MemberMatrix, member_new, member_call, member_call_of, member_free, member_kind_capabilities,
-    MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_F32, MEMBER_I32, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
-    MEMBER_CAN_SAMPLE_WEIGHT,
+    MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_CAN_SAMPLE_WEIGHT,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_I32
 from core.member_families import MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES
 from ensemble.forest_member_run import FM_BLOCK_OOB, FM_BLOCK_OOB_SCORE
 from ensemble.forest_member_flags import FM_BLOCK_NODE_COUNTS

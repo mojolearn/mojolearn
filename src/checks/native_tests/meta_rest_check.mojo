@@ -51,7 +51,8 @@ scan (case 8).
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from core.member_abi import MemberPlan, MemberCall, MemberMatrix, MEMBER_F32
+from core.abi.abi_core import MemberPlan, MemberCall, MemberMatrix
+from core.member_dtypes import MEMBER_F32
 from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_EXPLAIN
 from core.member_schema import schema_find
 from core.member_schema_state import MemberSchemaRecord

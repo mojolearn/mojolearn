@@ -1,0 +1,8 @@
+{
+  "title": "Solve a thousand systems of equations by mapping the root find of one",
+  "keywords": ["root finding", "vmap", "batch", "nonlinear equations", "newton", "many starts", "jax"],
+  "operations": ["optimize.root", "optimize.UserObjective", "ops.Program", "ops.Session"],
+  "device": "any",
+  "expects": "a thousand roots within 1e-3 of (1, 1), where the circle of radius sqrt(2) meets the line x0 = x1",
+  "languages": ["python"]
+}

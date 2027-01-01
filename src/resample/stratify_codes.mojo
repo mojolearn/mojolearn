@@ -9,7 +9,8 @@ answer or of a refusal, down again). A class's place decides one thing, which of
 two equal remainders gets the row. Once per call. No state."""
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import HostI64Ptr, host_predict_chunk, host_predict_task_count_work
-from core.member_abi import MEMBER_I64, MemberMatrix
+from core.member_dtypes import MEMBER_I64
+from core.abi.abi_core import MemberMatrix
 from core.member_labels import (
     MEMBER_LABELS_ANY_FINITE, MEMBER_LABELS_TEXT, member_labels_encode, member_labels_encode_columns, member_labels_encode_text_rows,
 )

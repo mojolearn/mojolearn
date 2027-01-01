@@ -10,7 +10,7 @@ holds only the family's store and its entry. Kind 0 is the
 classifier, kind 1 the regressor.
 """
 from ensemble.forest_member_run import fm_member
-from core.member_abi import member_call_from_spans
+from core.abi.abi_core import member_call_from_spans
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 

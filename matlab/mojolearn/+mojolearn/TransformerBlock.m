@@ -161,7 +161,7 @@ classdef TransformerBlock < mojolearn.Model
             %     query-key normalization is on.
             %   k_norm.weight: The per-head RMSNorm weight of the keys, float32 (head_dim,); present exactly when
             %     query-key normalization is on.
-            %   strict: Must be True (bool, default true).
+            %   strict: Must be True: the block is rebuilt from one complete set of weights (bool, default true).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('load_state_dict', varargin{:});
         end
 
@@ -185,7 +185,8 @@ classdef TransformerBlock < mojolearn.Model
             %   device: This library's device keeps the block (str|None, default null).
             %   dtype: float32 only (str|None, default null).
             %   non_blocking: Accepted as torch takes it; the move is synchronous (bool, default false).
-            %   copy: Accepted as torch takes it; the block itself is returned (bool, default false).
+            %   copy: Must be False: the block itself is returned. Build another block from `state_dict()` for a copy
+            %     (bool, default false).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('to', varargin{:});
         end
     end

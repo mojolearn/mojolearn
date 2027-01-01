@@ -13,13 +13,14 @@ Cost: no state, no fit: values built in memory. The tests are independent units,
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_I8
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_I8
 from core.array_reduce import array_astype_into, ARRAY_REDUCE_CHUNK
 from core.member_result import member_result_pair_dict, member_result_reshape
 from core.result_store import ResultArray
-from core.member_abi import MemberMatrix, MEMBER_BOOL, MEMBER_BOOL32, member_dtype_bytes, member_keeps_label_dtype
+from core.abi.abi_core import MemberMatrix, member_keeps_label_dtype
+from core.member_dtypes import MEMBER_BOOL, MEMBER_BOOL32, member_dtype_bytes
 from core.member_convert import member_convert
-from core.member_host_door import member_host_cast
+from core.member_host_cast import member_host_cast
 
 
 def _extent(n: Int) -> List[Int]:

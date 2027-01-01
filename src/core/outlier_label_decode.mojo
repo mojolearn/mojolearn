@@ -25,7 +25,7 @@ Cost: the host door asks `outlier_label_given` only for a NEIGHBORS-family PREDI
 """
 from std.memory import bitcast
 from core.member_labels import MemberLabels, MEMBER_LABELS_TEXT
-from core.member_abi import MEMBER_F64
+from core.member_dtypes import MEMBER_F64
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY,
@@ -33,7 +33,7 @@ from core.member_schema_types import (
 )
 from core.member_schema_text import schema_float_repr
 from core.py_str_repr import py_str_repr
-from core.member_abi import MemberMatrix
+from core.abi.abi_core import MemberMatrix
 from core.member_labels import member_labels_codes, member_labels_codes_columns
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk

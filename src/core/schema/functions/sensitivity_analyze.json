@@ -13,8 +13,8 @@
     },
     "arrays": {
       "problem": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 20}, "extents_pack": {"int": 21}, "doc": "The problem the sample was made for: a ProblemSpec, or the table mojolearn.sensitivity.problem answers, (D, 6)."},
-      "X": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F64"], "dtype_pack": {"int": 9}, "doc": "The sample, one row a run of the model, (rows, D)."},
-      "Y": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "device_read": ["F64"], "dtype_pack": {"int": 19}, "doc": "One value of the model for each row of the sample, (rows,)."}
+      "X": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F32", "F64", "I32"], "dtype_pack": {"int": 9}, "doc": "The sample, one row a run of the model, (rows, D)."},
+      "Y": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "device_read": ["F32", "F64", "I32"], "dtype_pack": {"int": 19}, "doc": "One value of the model for each row of the sample, (rows,)."}
     },
     "params": {
       "num_resamples": {"type": "number", "integral_only": true, "default": 100, "pack": {"int": 49}, "kind_texts": ["", "TypeError: mojolearn.sensitivity.analyze: num_resamples must be an int, got float", "TypeError: mojolearn.sensitivity.analyze: num_resamples must be an int, got bool", "TypeError: mojolearn.sensitivity.analyze: num_resamples must be an int, got str", "TypeError: mojolearn.sensitivity.analyze: num_resamples must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The replicates of the bootstrap; below 2 the intervals are not numbers."},
@@ -108,7 +108,7 @@
       "signature": ["problem", "X", "Y", "grad_S1", "M", "*", "device"],
       "entry": {"operation": 13},
       "arrays": ["problem", "X", "Y",
-        {"name": "grad_S1", "role": "gradient", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "device_read": ["F64"], "dtype_pack": {"int": 39}, "doc": "The gradient in S1, (D,)."}],
+        {"name": "grad_S1", "role": "gradient", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "device_read": ["F32", "F64", "I32"], "dtype_pack": {"int": 39}, "doc": "The gradient in S1, (D,)."}],
       "params": [
         {"name": "M", "type": "number", "integral_only": true, "default": 10, "pack": {"int": 46}, "kind_texts": ["", "TypeError: mojolearn.sensitivity.analyze: M must be an int, got float", "TypeError: mojolearn.sensitivity.analyze: M must be an int, got bool", "TypeError: mojolearn.sensitivity.analyze: M must be an int, got str", "TypeError: mojolearn.sensitivity.analyze: M must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The frequencies rbd_fast was given."},
         "device"],
@@ -138,7 +138,7 @@
       "signature": ["problem", "X", "Y", "grad", "num_resamples", "seed", "method", "*", "device"],
       "entry": {"operation": 20},
       "arrays": ["problem", "X", "Y",
-        {"name": "grad", "role": "gradient", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "device_read": ["F64"], "dtype_pack": {"int": 39}, "doc": "The gradients in delta and in S1, (2, D)."}],
+        {"name": "grad", "role": "gradient", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "device_read": ["F32", "F64", "I32"], "dtype_pack": {"int": 39}, "doc": "The gradients in delta and in S1, (2, D)."}],
       "params": [
         {"name": "num_resamples", "type": "number", "integral_only": true, "default": 100, "pack": {"int": 49}, "kind_texts": ["", "TypeError: mojolearn.sensitivity.analyze: num_resamples must be an int, got float", "TypeError: mojolearn.sensitivity.analyze: num_resamples must be an int, got bool", "TypeError: mojolearn.sensitivity.analyze: num_resamples must be an int, got str", "TypeError: mojolearn.sensitivity.analyze: num_resamples must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The replicates delta was given."},
         "seed",
@@ -187,8 +187,8 @@
       "signature": ["Em", "X", "maxorder", "m", "gradient", "*", "device"],
       "entry": {"operation": 21},
       "arrays": [
-        {"name": "Em", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "device_read": ["F64"], "dtype_pack": {"int": 19}, "doc": "The emulator, hdmr's Em."},
-        {"name": "X", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F64"], "dtype_pack": {"int": 9}, "doc": "The points, one a row, (N, D)."}],
+        {"name": "Em", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "device_read": ["F32", "F64", "I32"], "dtype_pack": {"int": 19}, "doc": "The emulator, hdmr's Em."},
+        {"name": "X", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F32", "F64", "I32"], "dtype_pack": {"int": 9}, "doc": "The points, one a row, (N, D)."}],
       "params": [
         {"name": "maxorder", "type": "number", "integral_only": true, "default": 2, "pack": {"int": 43}, "kind_texts": ["", "TypeError: mojolearn.sensitivity.analyze.hdmr: maxorder must be an int, got float", "TypeError: mojolearn.sensitivity.analyze.hdmr: maxorder must be an int, got bool", "TypeError: mojolearn.sensitivity.analyze.hdmr: maxorder must be an int, got str", "TypeError: mojolearn.sensitivity.analyze.hdmr: maxorder must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The most variables of a term hdmr was given."},
         {"name": "m", "type": "number", "integral_only": true, "default": 2, "pack": {"int": 46}, "kind_texts": ["", "TypeError: mojolearn.sensitivity.analyze.hdmr: m must be an int, got float", "TypeError: mojolearn.sensitivity.analyze.hdmr: m must be an int, got bool", "TypeError: mojolearn.sensitivity.analyze.hdmr: m must be an int, got str", "TypeError: mojolearn.sensitivity.analyze.hdmr: m must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The intervals of the B-splines hdmr was given."},
@@ -205,9 +205,9 @@
       "signature": ["Em", "X", "grad", "maxorder", "m", "*", "device"],
       "entry": {"operation": 22},
       "arrays": [
-        {"name": "Em", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "device_read": ["F64"], "dtype_pack": {"int": 19}, "doc": "The emulator, hdmr's Em."},
-        {"name": "X", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F64"], "dtype_pack": {"int": 9}, "doc": "The points, one a row, (N, D)."},
-        {"name": "grad", "role": "gradient", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "device_read": ["F64"], "dtype_pack": {"int": 39}, "doc": "The gradient in the value at each point, (N,)."}],
+        {"name": "Em", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "device_read": ["F32", "F64", "I32"], "dtype_pack": {"int": 19}, "doc": "The emulator, hdmr's Em."},
+        {"name": "X", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F32", "F64", "I32"], "dtype_pack": {"int": 9}, "doc": "The points, one a row, (N, D)."},
+        {"name": "grad", "role": "gradient", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "device_read": ["F32", "F64", "I32"], "dtype_pack": {"int": 39}, "doc": "The gradient in the value at each point, (N,)."}],
       "params": [
         {"name": "maxorder", "type": "number", "integral_only": true, "default": 2, "pack": {"int": 43}, "kind_texts": ["", "TypeError: mojolearn.sensitivity.analyze.hdmr: maxorder must be an int, got float", "TypeError: mojolearn.sensitivity.analyze.hdmr: maxorder must be an int, got bool", "TypeError: mojolearn.sensitivity.analyze.hdmr: maxorder must be an int, got str", "TypeError: mojolearn.sensitivity.analyze.hdmr: maxorder must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The most variables of a term hdmr was given."},
         {"name": "m", "type": "number", "integral_only": true, "default": 2, "pack": {"int": 46}, "kind_texts": ["", "TypeError: mojolearn.sensitivity.analyze.hdmr: m must be an int, got float", "TypeError: mojolearn.sensitivity.analyze.hdmr: m must be an int, got bool", "TypeError: mojolearn.sensitivity.analyze.hdmr: m must be an int, got str", "TypeError: mojolearn.sensitivity.analyze.hdmr: m must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The intervals of the B-splines hdmr was given."},
@@ -223,7 +223,7 @@
       "signature": ["problem", "X", "Y", "grad", "maxorder", "m", "K", "R", "lambdax", "seed", "points", "*", "device"],
       "entry": {"operation": 19},
       "arrays": ["problem", "X", "Y",
-        {"name": "grad", "role": "gradient", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "device_read": ["F64"], "dtype_pack": {"int": 39}, "doc": "The gradients in Sa, Sb, S and ST, (4, T)."}],
+        {"name": "grad", "role": "gradient", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "device_read": ["F32", "F64", "I32"], "dtype_pack": {"int": 39}, "doc": "The gradients in Sa, Sb, S and ST, (4, T)."}],
       "params": [
         {"name": "maxorder", "type": "number", "integral_only": true, "default": 2, "pack": {"int": 43}, "kind_texts": ["", "TypeError: mojolearn.sensitivity.analyze.hdmr: maxorder must be an int, got float", "TypeError: mojolearn.sensitivity.analyze.hdmr: maxorder must be an int, got bool", "TypeError: mojolearn.sensitivity.analyze.hdmr: maxorder must be an int, got str", "TypeError: mojolearn.sensitivity.analyze.hdmr: maxorder must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The most variables of a term hdmr was given."},
         {"name": "m", "type": "number", "integral_only": true, "default": 2, "pack": {"int": 46}, "kind_texts": ["", "TypeError: mojolearn.sensitivity.analyze.hdmr: m must be an int, got float", "TypeError: mojolearn.sensitivity.analyze.hdmr: m must be an int, got bool", "TypeError: mojolearn.sensitivity.analyze.hdmr: m must be an int, got str", "TypeError: mojolearn.sensitivity.analyze.hdmr: m must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The intervals of the B-splines."},
@@ -244,9 +244,9 @@
       "python_result": "dict",
       "entry": {"operation": 15},
       "arrays": ["problem",
-        {"name": "X", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F64"], "dtype_pack": {"int": 9}, "doc": "The rows of sample.finite_diff, (N (D + 1), D); None with gradient."},
+        {"name": "X", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F32", "F64", "I32"], "dtype_pack": {"int": 9}, "doc": "The rows of sample.finite_diff, (N (D + 1), D); None with gradient."},
         "Y",
-        {"name": "gradient", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "device_read": ["F64"], "dtype_pack": {"int": 39}, "doc": "The slopes of the model in each variable at each point, (N, D), in the place of X."}],
+        {"name": "gradient", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "device_read": ["F32", "F64", "I32"], "dtype_pack": {"int": 39}, "doc": "The slopes of the model in each variable at each point, (N, D), in the place of X."}],
       "params": ["num_resamples", "conf_level", "print_to_console", "seed", "device"],
       "outputs": [
         {"name": "vi", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The mean square slopes, (D,)."},

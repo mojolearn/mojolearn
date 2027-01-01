@@ -94,7 +94,8 @@ from core.member_param_tree import (
 )
 from checks.native_tests.parity_b_common import texts_of
 from core.member_state_table import member_state_find
-from core.member_host_door import member_host_nested, member_host_folds
+from core.member_host_make import member_host_nested
+from core.member_host_door import member_host_folds
 from core.seam_meta import seam_meta_names_out
 from ensemble.meta_admit import meta_nested_of_plan, meta_nested_release  # case 13
 from core.meta_iterimp_words import II_OWNER_STORE, II_OWNER_HEAD

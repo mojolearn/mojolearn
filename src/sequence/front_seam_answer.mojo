@@ -5,7 +5,7 @@ capi/split/unit_nnlayer.mojo `_answer`): the split form of core/seam_door_family
 (core/seam_ids_front.mojo layout: addresses [plan, the caller's List[ResultArray]], ints [seam, state]), answered with
 the direct call the single form makes. Once per read of the property."""
 from core.split_unit import split_int
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.result_array import ResultArray
 from core.seam_ids_front import SEAM_SEQUENTIAL_LAYERS
 from autograd.sequential_layers_result import sequential_layers_result

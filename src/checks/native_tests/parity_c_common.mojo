@@ -38,9 +38,8 @@ from std.ffi import external_call
 from std.os import getenv, remove
 from checks.native_tests.testsuite_cases import require
 from checks.native_tests.parity_b_common import Kw, pb_new, pb_free, pb_attr, f64s, texts_of, count_of, has_words
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_FAMILY_QUERY, MEMBER_OP_FIT,
-)
+from core.abi.abi_core import MemberCall, MemberMatrix, MEMBER_FAMILY_QUERY, MEMBER_OP_FIT
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_method_find
 from core.member_schema_types import (

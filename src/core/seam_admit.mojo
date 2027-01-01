@@ -24,7 +24,7 @@ unchanged), once per public call or shape read, never per row; here one more com
 # member_host_admit* / member_host_shape, core/member_host_door.mojo's fit / apply / transform paths and the shape
 # readers in member_names*, member_schema_run, member_host_params, archive_member_common, parallel_fn_entry,
 # mojolearn_core_capi): none sits in a loop over rows, folds' rows, iterations or trees.
-from core.member_abi import MemberMatrix, MemberPlan
+from core.abi.abi_core import MemberMatrix, MemberPlan
 from core.seam_family_map import (
     seam_admit_module, ADMIT_AT_LINEAR, ADMIT_AT_PREPSEL, ADMIT_AT_KERNEL, ADMIT_AT_TREES, ADMIT_AT_CLUSTER,
     ADMIT_AT_DECOMPOSITION, ADMIT_AT_NNMODELS, ADMIT_AT_STATS, ADMIT_AT_PROB, ADMIT_AT_NEIGHBORS, ADMIT_AT_DENSITY,

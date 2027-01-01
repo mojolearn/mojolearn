@@ -26,7 +26,7 @@ one pass over the rows' codes, over the host's cores, beside the encode that mad
 """
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.meta_words import (
     MetaAdmitFit, meta_unlabelled_class, meta_labels_without, meta_unlabelled_kept, meta_unlabelled_places,
     meta_semi_binary_refusal,

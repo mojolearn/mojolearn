@@ -69,7 +69,8 @@ from core.c_array_block import (  # lane w884: the one builder
 )
 from core.fn_entry_kit import fn_text, FnIntPtr, field_text, fields_mint
 from core.fn_words import fn_given
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
+from core.abi.abi_core import MEMBER_OP_FIT, MEMBER_OP_TRANSFORM
 from core.member_dtypes import (
     MEMBER_BOOL, MEMBER_I8, MEMBER_I16, MEMBER_NONE, member_dtype_bytes, MEMBER_U16, MEMBER_U32, MEMBER_U64, MEMBER_F16,
 )

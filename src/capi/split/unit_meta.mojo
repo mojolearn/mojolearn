@@ -11,7 +11,7 @@ the parallel function table; its route rows, its member entry and its constructi
 Exports `mjunit_meta_v1` only."""
 from std.memory import bitcast
 from core.native_descriptor_abi import NativeDescriptorError
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.member_families import MEMBER_FAMILY_CONFORMAL, member_family_name
 from core.member_late_entry import member_late_publish
 from core.nested_regressor import NESTED_REGRESSOR_LATE_KEY  # lane w849
@@ -63,7 +63,7 @@ from core.seam_ids_a import (
 # lane w540-p4 (NO_DUPLICATES P4): a LanguageModelTrainer(devices=)'s training cell, asked by the lmbyte unit
 from core.seam_ids_w57 import SEAM_BYTE_PARALLEL
 from training.byte_parallel_entry import byte_parallel_run
-from core.member_abi import MemberMatrix
+from core.abi.abi_core import MemberMatrix
 from core.member_labels_types import MemberLabels
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SchemaValue, SchemaEstimator

@@ -59,16 +59,16 @@ core/par_twin_cache.mojo's): a CPU and a GPU library may both compile this file 
 core/member_devices.mojo resolves `devices` to nothing there).
 """
 from std.memory import unsafe_memcpy
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberCall, MemberMatrix, member_block_view, member_call, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
-    MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_IMPORT, MEMBER_OP_EXPORT, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F32,
-    MEMBER_I32,
-    MEMBER_I64, member_dtype_bytes,
+    MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_IMPORT, MEMBER_OP_EXPORT, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_I32, MEMBER_I64, member_dtype_bytes
 from core.member_state_entry import MemberStatePtr
-from core.member_host_door import (
-    MemberNamed, member_host_call, member_host_new_named, member_host_fit, member_host_as_given,
-)
+from core.member_host_make import MemberNamed, member_host_new_named
+from core.host_door_api import member_host_call, member_host_fit
+from core.member_host_cast import member_host_as_given
 from core.member_schema_state import MemberFitKept
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_NONE,

@@ -34,11 +34,11 @@ from std.math import sqrt
 from std.memory import bitcast
 from core.entry_table import EntryRef, entry_ref_word
 from core.device_route import DeviceRoute, DEVICE_CPU
-from core.member_abi import (
-    MemberCall, MemberMatrix, MemberRef, member_call, MEMBER_I32,
-    MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS,
-    MEMBER_OP_EXPORT, MEMBER_BLOCK_FAMILY,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MemberRef, member_call, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_BLOCK_FAMILY,
 )
+from core.member_dtypes import MEMBER_I32
 from preprocessing.scaler_member import scaler_member_v2
 from core.scaler_native_api import scaler_native_v1, SCALER_OP_COUNT
 from x_prep.scaler_native_host import ScalerHostKernels

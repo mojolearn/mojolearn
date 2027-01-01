@@ -22,10 +22,8 @@ vote (case 1); drop MEMBER_CAN_ROW_INDEX from `_UNION` (case 1).
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases_serial, require
-from core.member_abi import (
-    MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT,
-)
+from core.abi.abi_core import MemberMatrix, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from ensemble.ensemble_member import (
     _gather_view, _kind_mask, _UNION, META_VOTE_CLASSIFIER, META_VOTE_REGRESSOR, META_STACK_CLASSIFIER, META_OVR,
     META_CALIBRATED, META_MULTI_REGRESSOR, META_BAG_CLASSIFIER,

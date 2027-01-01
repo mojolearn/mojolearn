@@ -31,7 +31,8 @@ vector (classes long) and one parallel row pass per vector. Nothing per row is s
 (no state: a second library in the process holds no shared copy of anything).
 """
 from std.memory import bitcast, unsafe_memcpy
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.abi.abi_core import MemberMatrix
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_labels import MemberLabels, member_labels_encode, MEMBER_LABELS_TEXT
 from core.label_storage_impl import LABELS_CONTINUOUS_WORDS  # lane owed-core: a continuous side is caught by its text
 from core.label_storage_impl import label_float_target_refusal, LABELS_FLOAT_NONFINITE  # owed-core audit: NaN after

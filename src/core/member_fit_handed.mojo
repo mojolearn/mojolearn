@@ -34,7 +34,8 @@ are words of their own (`MemberFitViews.words`), addresses of what the fit's fra
 
 COST: once per fold of a fit given such keywords, one pass over each array of one value a row; a unit's fit pays the copy
 of ten views. Nothing for any other fit. No state."""
-from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_HOME_HOST, MEMBER_I32, MEMBER_I64
+from core.abi.abi_core import MemberCall, MemberMatrix, MEMBER_HOME_HOST
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]

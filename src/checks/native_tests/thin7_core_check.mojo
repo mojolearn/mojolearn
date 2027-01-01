@@ -21,7 +21,7 @@ units, run by TestSuite (each its own case).
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from core.member_abi import MEMBER_U8, MEMBER_BOOL, MEMBER_I64, MEMBER_F64
+from core.member_dtypes import MEMBER_U8, MEMBER_BOOL, MEMBER_I64, MEMBER_F64
 from core.member_schema import SchemaAt, schema_check_param, schema_find
 from core.member_schema_text import schema_param_index
 from core.member_schema_cache import schema_estimator_ref

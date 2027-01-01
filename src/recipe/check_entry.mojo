@@ -52,15 +52,17 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.lent_text import lent_text as _text_at
 from core.native_string import unsafe_string_from_utf8_cstr, library_last_error
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION,
-    MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PREDICT_STD, MEMBER_OP_SCORE_SAMPLES,
-    MEMBER_FAMILY_QUERY, member_dtype_bytes,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_TRANSFORM,
+    MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PREDICT_STD, MEMBER_OP_SCORE_SAMPLES, MEMBER_FAMILY_QUERY,
 )
-from core.member_abi import MEMBER_OP_FIT, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_DTYPE_MASK  # r2 F7
+from core.member_dtypes import MEMBER_F32, member_dtype_bytes
+# r2 F7
+from core.abi.abi_core import MEMBER_OP_FIT
+from core.member_dtypes import MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_DTYPE_MASK
 from core.member_labels import MEMBER_CLASSES_LABELS
-from core.member_host_door import member_host_apply, member_host_outputs_sized, member_host_call
-from core.member_host_door import member_host_call_result  # r2 F7: the fitted-state form's fitting call
+from core.host_door_api import member_host_apply, member_host_outputs_sized, member_host_call
+from core.host_door_api import member_host_call_result  # r2 F7: the fitted-state form's fitting call
 from core.result_store import ResultArray
 from core.member_state_entry import member_state_find, MEMBER_STATE_LIBRARY
 from core.member_state_ops import member_state_fit, member_state_new_named, member_state_free

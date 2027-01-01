@@ -5,7 +5,7 @@ lengths of `n` sequences of `steps` steps, answered on the device of a hand-off 
 XP_DEV_STEPS_FILLED, x_prep/fit_words_device.mojo). `lengths` is an address word: a host address, or, below 0, the slot
 that holds them (core/fold_x_word.mojo). A leaf: two store calls, one launch and one wait each. No state."""
 from core.device_route import DeviceRoute
-from core.member_device_io import MemberHandoff
+from core.io.io_core import MemberHandoff
 from core.prep_entry_table import xp_transport_call
 from core.resident_upload_count import handoff_slot_note
 from core.store_entry_table import xp_store_ref

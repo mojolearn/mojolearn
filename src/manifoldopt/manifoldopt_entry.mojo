@@ -20,7 +20,8 @@ THE REQUEST (read by manifoldopt/admit.mojo):
             a session's float32 tensor on the device), 7 the problem (int64, on the host). product: 7 the list of its manifolds
             (core/function_call.mojo's table of a list: their count, then address, columns, dtype and the address of [rank, extents] of each)
   ints      k array k's rank, 8 + 8 k .. its extents, 64 + k its dtype word, for k under 7; 80 .. 96 as admit.mojo names them (I_*);
-            97 the problem's rank, 100 .. its extents
+            97 the problem's rank, 98 whether the answers stay on the device of a call that was lent nothing there, 100 .. the problem's
+            extents
   floats    0 min_gradient_norm, 1 min_step_size, 2 contraction_factor, 3 sufficient_decrease, 4 initial_step_size, 5 optimism, 6 orth_value,
             7 kappa, 8 theta, 9 rho_prime, 10 rho_regularization, 11 Delta0, 12 Delta_bar, 13 nostalgia or reflection, 14 social or
             expansion, 15 contraction

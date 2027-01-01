@@ -160,48 +160,53 @@ narrowing of int64 codes to int32 is split across the host pool
 (`host_narrow_codes_i32`). The draws, the training and the forward are the
 image's own parallel kernels.
 """
+from core.abi.abi_reads import MEMBER_READS_RESULT_THERE
 from std.memory import unsafe_memcpy
 from core.seam_metrics import seam_score_r2_weighted  # the library's one R^2 body
 from core.seq_member_rows import SeqRows, seq_rows_route, seq_rows_open, seq_rows_close, seq_rows_count, seq_rows_target
-from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_STEP  # audit w1108a: a fit's sequences in a hand-off slot
-from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1121: and its targets beside them
-from core.member_device_io import (
-    MemberHanded, member_handoff_adopt, member_handoff_route, member_word_view,
-)
+from core.abi.abi_core import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
+from core.abi.abi_residency import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_STEP  # audit w1108a: a fit's sequences in a hand-off slot
+from core.abi.abi_residency import MEMBER_DEVICE_Y_FIT  # lane w1121: and its targets beside them
+from core.io.io_enter import MemberHanded
+from core.io.io_fit_output import member_handoff_adopt
+from core.io.io_core import member_handoff_route, member_word_view
 # lane w1121: a fit's y READ IN PLACE in a hand-off slot (MEMBER_DEVICE_Y_FIT): the device cast of its class codes,
 # and the free of the slot that cast made
 # (lane w1121a: the balanced class weights are counted on the device, and the hold-out's rows gathered there)
-from core.member_device_io import member_y_floats, member_handoff_free, MemberHandoff
-from core.member_device_io import member_handoff_rows_at, member_handoffs_free, member_handoff_class_counts, member_slot_of
+from core.io.io_words import member_y_floats
+from core.io.io_core import member_handoff_free, MemberHandoff
+from core.io.io_columns import member_handoff_rows_at
+from core.io.io_core import member_handoffs_free, member_slot_of
+from core.io.io_words import member_handoff_class_counts
 from core.prep_entry_table import xp_transport_call
 from core.store_entry_table import xp_store_ref
 from core.xp_dev_fit_words import XP_DEV_CLASS_COUNTS  # `_valid_steps_counted`
 # lane w1152: a prediction's sequences read in their slot, its answer left in the caller's (`_forward_options`, `_codes_there`)
 from core.xp_dev_codes import XP_DEV_LABELS
-from core.member_abi import MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT
-from core.member_device_io import member_handoff_new, member_handoff_read, member_identity_columns
+from core.abi.abi_residency import MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT
+from core.io.io_core import member_handoff_new, member_handoff_read
+from core.io.io_columns import member_identity_columns
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import MemberLeft, member_call_at
 from core.fold_x_word import fold_x_slot, fold_x_word
-from core.member_abi import MEMBER_DEVICE_X_QUERY, MEMBER_HOME_HANDOFF  # audit w1152a: `_query_c`, `_answer_view`
+# audit w1152a: `_query_c`, `_answer_view`
+from core.abi.abi_residency import MEMBER_DEVICE_X_QUERY
+from core.abi.abi_core import MEMBER_HOME_HANDOFF
 from sequence.stored_answer import StoredAnswer
 # lane w1183: lengths, h_0 and c_0 of a call in slots (`_c_arrays`, `_fit_arrays`)
-from core.member_device_io import member_handoff_home
+from core.io.io_core import member_handoff_home
 from core.member_lengths_there import member_lengths_check
 from core.member_lent import member_given_slot
-from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED  # lane core11 (item 6): off the process lock
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
-    MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_SCORE, MEMBER_CAN_WEIGHTED_SCORE,
-    MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_STEPS,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    MEMBER_FIT_OPTIONS, MEMBER_OP_PARTIAL_FIT, MEMBER_I64,
-    member_call_from_spans, member_unsupported,
-    MEMBER_FAMILY_QUERY,
+from core.abi.abi_core import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED  # lane core11 (item 6): off the process lock
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT,
+    MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_SCORE, MEMBER_CAN_WEIGHTED_SCORE, MEMBER_CAN_EXPORT,
+    MEMBER_CAN_IMPORT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_STEPS, MEMBER_BLOCK_SCALARS,
+    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FIT_OPTIONS, MEMBER_OP_PARTIAL_FIT,
+    member_call_from_spans, member_unsupported, MEMBER_FAMILY_QUERY,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.cluster_member_words import member_words_take_f32, member_words_f32_slots
 from core.member_fit_handed import address_words, address_of_words  # AN ADDRESS IN WORDS: the one form
 from core.host_parallel import host_narrow_codes_i32
@@ -2723,6 +2728,7 @@ def _new(call: _CallP) raises:
 def _sequence_member(operation: Int, address: Int) raises -> Int:
     var call = _CallP(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_RESULT_THERE
         # THE RESIDENT ROUTE (core/seq_member_rows.mojo): only on a route
         # holding the GPU image's member store.
         var rows_bits = (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE) if seq_rows_route(call[].route) else 0

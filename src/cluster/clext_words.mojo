@@ -15,7 +15,7 @@ NEW words, all Float64, word 0 the kind:
   BICLUSTERING (4)   [4] n_svd_vecs (-1 None), [5] mini_batch, [6] init (cluster/bicluster_run.mojo BC_INIT_*), [7..9] the init
                      array's header, [10] n_init, [11] seed, [12] method, [13] n_components, [14] n_best; then the
                      init array's float32 words"""
-from core.member_abi import MEMBER_BLOCK_FAMILY
+from core.abi.abi_core import MEMBER_BLOCK_FAMILY
 
 comptime CX_KIND_NCA = 0
 comptime CX_KIND_KDTREE = 1

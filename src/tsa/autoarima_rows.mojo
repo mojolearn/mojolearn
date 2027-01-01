@@ -23,7 +23,7 @@ its own. Serial by nature.
 """
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef, entry_ref_word, entry_ref_call
-from core.member_abi import MemberPlan, MemberRef
+from core.abi.abi_core import MemberPlan, MemberRef
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE
 from core.member_route_rows import member_route_row_device
 from arima.arima_entry_table import ARIMA_OP_FLAGS, ARIMA_OPERATION_COUNT

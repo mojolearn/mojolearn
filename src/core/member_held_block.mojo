@@ -17,7 +17,7 @@ takes the very fitted state the old one used (scikit-learn keeps the fitted esti
 fit); with META_EXPORT_RELEASE on the held block the old state lets go of those copies too. The plain save walk never
 carries it, so the model file is unchanged.
 """
-from core.member_abi import MEMBER_BLOCK_FAMILY
+from core.abi.abi_core import MEMBER_BLOCK_FAMILY
 
 comptime MEMBER_BLOCK_HELD = MEMBER_BLOCK_FAMILY + 8191
 comptime MEMBER_HELD_CARRY = 2097152  # 2^21: above META_EXPORT_RELEASE (2^20) and every member's export flag

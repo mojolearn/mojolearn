@@ -23,21 +23,26 @@ refused by the admission (no Python runs in the core): give a transformer.
 PARALLEL: the two fits are serial by nature (the regressor reads the transformer's output); each member's own work
 runs on every core. Cost: one block of the targets per fit, one of the predictions per predict.
 """
-from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_call_staged, member_new, member_free,
-    member_outputs, member_output_dtype, member_outputs_of, member_fit_own, member_unsupported,
-    MEMBER_F32, MEMBER_F64, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM,
-    MEMBER_OP_SCORE, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
-    MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_NOTICES, MEMBER_BORROWS_FIT, MEMBER_GIL_FREE,
-    MEMBER_GIL_DOOR, member_x_told,
+from core.abi.abi_core import (
+    MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_new, member_free, member_outputs,
+    member_output_dtype, member_outputs_of, member_unsupported, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM,
+    MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_SCORE, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_SCORE,
+    MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_NOTICES,
+    MEMBER_BORROWS_FIT, MEMBER_GIL_FREE, MEMBER_GIL_DOOR,
 )
+from core.abi.abi_nested import member_call_staged, member_fit_own
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
+from core.abi.abi_finite import member_x_told
 from core.member_convert import member_convert
-from core.member_device_io import (
-    MemberHandoff, member_handoff_adopt, member_handoff_new, member_handoff_part, member_handoff_put, member_handoff_routes_match,
-    member_handoff_rows, member_handoffs_free, member_is_handoff, member_word_view, member_x_word,
+from core.io.io_core import (
+    MemberHandoff, member_handoff_new, member_handoff_put, member_handoff_routes_match, member_handoffs_free,
+    member_is_handoff, member_word_view, member_x_word,
 )
+from core.io.io_fit_output import member_handoff_adopt
+from core.io.io_inspection import member_handoff_part
+from core.io.io_columns import member_handoff_rows
 # lane w1143: the targets, their transform and a prediction through the transformer in hand-off slots
-from core.member_abi import (
+from core.abi.abi_residency import (
     MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_DEVICE_DST_PREDICT,
 )
 from core.member_families import MEMBER_FAMILY_DECOMPOSITION, MEMBER_FAMILY_SCALER, MEMBER_FAMILY_XDECOMP

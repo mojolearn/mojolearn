@@ -32,7 +32,8 @@ from core.native_archive_fields import native_archive_field_index  # lane untang
 from core.archive_member_common import (
     archive_zip_bytes, ARCHIVE_C_PYTHON_MINOR, ARCHIVE_C_PYTHON_MICRO, ArchiveLoad, ArchiveBlock, archive_block_f64,
 )
-from core.member_abi import MEMBER_F32, MEMBER_BLOCK_SCALARS
+from core.member_dtypes import MEMBER_F32
+from core.abi.abi_core import MEMBER_BLOCK_SCALARS
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
 )

@@ -75,7 +75,8 @@ from std.memory import alloc, unsafe_memcpy, unsafe_memset_zero
 from std.sys.info import size_of
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_unresolved
 from core.device_plan import DevicePlanHold, device_plan_hold, device_plan_retarget, device_plan_release
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_DTYPE_MASK, member_dtype_bytes
+from core.abi.abi_core import MemberMatrix
+from core.member_dtypes import MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_DTYPE_MASK, member_dtype_bytes
 from core.member_dtypes import member_dtype_npy
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.member_route_rule import MEMBER_ROUTE_CPU_FORWARD_TEXT  # lane dev-cpu-audit: the shared device words

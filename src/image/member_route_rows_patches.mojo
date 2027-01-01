@@ -11,7 +11,7 @@ context). The member reads no slot of the route. A host build never elaborates t
 COST: a few word writes, once per member construction; serial by nature."""
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef
-from core.member_abi import MemberPlan, MemberRef
+from core.abi.abi_core import MemberPlan, MemberRef
 from core.member_family_image_features import MEMBER_FAMILY_IMAGE_FEATURES
 from core.member_route_rows import member_route_row_device
 from core.member_route_rule import (

@@ -30,7 +30,7 @@ the search result's `score_failed` list) says scikit-learn's first sentence.
 
 Cost: once per notices read, a handful of notices per fitted state; nothing per row. Serial by nature. No state.
 """
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.member_notices import (
     MEMBER_NOTICE_WORDS, MEMBER_NOTICE_FOREST, MEMBER_NOTICE_NYSTROEM_COMPONENTS, MEMBER_NOTICE_GP_RIDGE,
     MEMBER_NOTICE_PLS_RESIDUAL, MEMBER_NOTICE_SPLIT_LEAST, MEMBER_NOTICE_METRIC_PRF, MEMBER_NOTICE_METRIC_JACCARD,
@@ -41,7 +41,7 @@ from core.member_notices import (
     member_bag_bootstrap_warning, member_notices_take, MEMBER_NOTICE_NUMERIC_SPEED, MEMBER_NOTICE_RADIUS_OUTLIER,
     MEMBER_NOTICE_HOST_STEP,
 )
-from core.member_abi import (
+from core.abi.abi_core import (
     MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_SCORE,
     MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_TRANSFORM,
 )

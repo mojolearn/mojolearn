@@ -23,7 +23,7 @@ from checks.numerics import identical_mul64
 from core.d64_words import D64_ONE, dw
 from core.fn_f5_shared import f5_addr, f5_count, f5_field, f5_mint
 from core.fn_words import fn_word_int
-from core.member_abi import MEMBER_F64
+from core.member_dtypes import MEMBER_F64
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.result_array import ResultArray, result_notices_append
 from core.fn_entry_kit import field_i64

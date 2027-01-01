@@ -5,7 +5,8 @@
 member reads whole views, a view that is not dense float32 on the host, a method called before `fit`. Once a call; no
 state."""
 from core.host_finite_scan import host_all_finite_f32
-from core.member_abi import MEMBER_F32, MemberCall, MemberMatrix
+from core.member_dtypes import MEMBER_F32
+from core.abi.abi_core import MemberCall, MemberMatrix
 
 
 def member_whole_views(call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises:

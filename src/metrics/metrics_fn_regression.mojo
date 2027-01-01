@@ -31,7 +31,7 @@ CARE: once per call: the route compares, the 1-D loaders' finiteness scans (the 
 nothing per row in this file. No state.
 """
 from std.memory import bitcast
-from core.member_abi import MEMBER_F32, MEMBER_F64
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
 from core.device_write import DEVICE_ARRAY_BIT
 from core.entry_table import EntryRef, entry_ref_call
 from metrics.metrics_entry_table import MR_R2, MR_R2_WEIGHTED, MR_MSE, MR_MAE, MR_RMSE

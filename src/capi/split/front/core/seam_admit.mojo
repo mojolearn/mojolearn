@@ -7,7 +7,7 @@ core/member_admit_<unit>.mojo `member_admit_<unit>_answer`). The shared surface 
 old branch called family code, once per public call or shape read (the single form's note): here one acquire load, one
 indirect call and the two small request lists per call. Imports no family module."""
 from std.atomic import Atomic, Ordering
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberMatrix, MemberPlan, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE,
 )
 from core.member_families import (

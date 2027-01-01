@@ -94,44 +94,8 @@ def member_refuse(mut r: RuleBuild, words: String) raises:
     r.refuse_if(one, words)
 
 
-def member_finite(mut p: RuleProgram, v: Int, mut lost: Int) raises -> Int:
-    """Value `v` with 0 where it holds an infinity or a NaN, and into `lost` the flag of those places (1.0 there): what a
-    guard hands a factorization that raises on such a value, so that the refusal is the guard's words and never that
-    error (audit w1100a). x - x is 0 for every finite x and a NaN for the others."""
-    var none = p.number(v, Float32(0))
-    var itself = p.sub(v, v)
-    lost = p.compare(_RULE_NE, itself, none)
-    return p.pick(lost, none, v)
-
-
-def member_refuse_unsettled(mut r: RuleBuild, unsettled: Int, whole: Int, a: Int, size: Int, m: Int, words: String) raises:
-    """The guard's one value and its `words`, for a rule by the implicit function theorem at a fit (glm/
-    rules_implicit_fit.mojo, kernel_methods/rules_kernel_fits.mojo), from values of the guard's program: `unsettled`
-    (1.0 where the condition does not hold), the condition itself `whole`, and the Hessian `a`, (size, size)."""
-    ref q = r.guard
-    # (audit w1100a) a value that left float32's range (exp of a large eta in a log link's slope) makes the Hessian or the
-    # condition an infinity or a NaN: no comparison above holds for a NaN, and the library's svdvals raises on one. Such a
-    # fit is refused in the guard's words: the places are found, and the factorization is given zeros there
-    var lost_system = 0
-    var held = member_finite(q, a, lost_system)
-    var lost_point = 0
-    _ = member_finite(q, whole, lost_point)
-    var values = q.call(String("linalg.svdvals"), [held], rule_mark(String("a"), 0), [size])
-    var largest = q.largest(values, [0])
-    var least = q.scale(largest, RULE_EPS * Float32(max(m, size)))
-    var singular = q.compare(_RULE_LT, values, least)
-    var none = q.number(values, Float32(0))
-    var empty = q.compare(_RULE_EQ, values, none)           # (a matrix of zeros: its largest value is 0 too)
-    var worst_point = q.worst(unsettled)
-    var worst_system = q.worst(singular)
-    var worst_empty = q.worst(empty)
-    var worst_lost = q.worst(lost_system)
-    var worst_left = q.worst(lost_point)
-    var partly = q.add(worst_point, worst_system)
-    var mostly = q.add(partly, worst_empty)
-    var nearly = q.add(mostly, worst_lost)
-    var flagged = q.add(nearly, worst_left)
-    r.refuse_if(flagged, words)
+# (lane w1376: member_finite and member_refuse_unsettled, the guard of a rule by the implicit function theorem at a fit,
+# stood here; they are autograd/function_rule_implicit.mojo's `implicit_finite` and `implicit_refuse_unsettled`.)
 
 
 #: the name of the theta a kernel was cloned with among the settings a state depends on (autograd/ops_api.mojo `_member_take`):

@@ -5,7 +5,7 @@ names (`XNEIGHBORS_KIND_KERNEL_PCA`, `KP_BLOCK_*`) are these values.
 
 SERIAL BY NATURE: constants only.
 """
-from core.member_abi import MEMBER_BLOCK_FAMILY
+from core.abi.abi_core import MEMBER_BLOCK_FAMILY
 
 comptime KPCA_MEMBER_KIND = 3
 comptime KPCA_BLOCK_ROWS = MEMBER_BLOCK_FAMILY

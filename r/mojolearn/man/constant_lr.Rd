@@ -10,7 +10,7 @@ constant_lr(optimizer, factor = 0.3333333333333333, total_iters = 5, last_epoch 
 \item{optimizer}{The optimizer whose parameter groups' learning rates this schedule sets; it is kept alive while the schedule lives (required).}
 \item{factor}{The multiplier of the rate during the first total_iters epochs; in [0, 1] (default 0.3333333333333333).}
 \item{total_iters}{The epochs the factor holds (default 5).}
-\item{last_epoch}{Must be -1 (the schedule starts at its first step; resume with load_state_dict) (default -1).}
+\item{last_epoch}{The epoch the schedule goes on from, as PyTorch's: -1 starts it. Another value needs an optimizer a schedule was already made over, whose initial learning rates it reads; the construction then takes the epoch after it. To restore a saved schedule use `load_state_dict` (default -1).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
 \section{Methods}{

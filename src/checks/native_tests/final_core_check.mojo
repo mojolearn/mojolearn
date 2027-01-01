@@ -34,7 +34,7 @@ from core.function_call import (
     FunctionLayout, FunctionOutputSpec, FunctionView, FUNCTION_OUTPUT_ARRAY, FUNCTION_OUTPUT_DATA,
     FUNCTION_RANK_ANY, FUNCTION_LAYOUT_COLUMN_MAJOR, _takes_no_dst, _dst_flat,
 )
-from core.member_abi import MEMBER_F32
+from core.member_dtypes import MEMBER_F32
 from core.column_forward import column_forward_named_device
 from core.last_error import last_error_store, last_error_get
 from core.device_work_lock import (

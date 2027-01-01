@@ -30,7 +30,8 @@ ElasticNet's two-row floor, ARDRegression's two-sample rule; the classes of a nu
 from core.admitted_weights import admitted_weight_status, WEIGHTS_NONFINITE, WEIGHTS_NEGATIVE, WEIGHTS_ALL_ZERO
 from core.admitted_weights import WEIGHTS_WORDS_NONFINITE, WEIGHTS_WORDS_NEGATIVE, WEIGHTS_WORDS_ZERO, WEIGHTS_WORDS_RANK
 from core.host_finite_scan import host_all_finite_f32
-from core.member_abi import MemberMatrix, MEMBER_F32
+from core.abi.abi_core import MemberMatrix
+from core.member_dtypes import MEMBER_F32
 from core.member_admit_words import member_value_error_finite
 from core.member_families import (
     MEMBER_FAMILY_LOGISTIC, MEMBER_FAMILY_XLINEAR, MEMBER_FAMILY_SGD, MEMBER_FAMILY_CD, MEMBER_FAMILY_LINEAR_SVM,

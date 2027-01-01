@@ -39,7 +39,7 @@ from checks.native_tests.oracle_fixture import (
 )
 from checks.native_tests.prep_enc_host import enc_host_run
 from checks.native_tests.py2mojo_host_members import HostMember, MEMBER_PREP, MEMBER_SCALER, host_idn_fam
-from core.member_abi import MEMBER_OP_INVERSE_TRANSFORM
+from core.abi.abi_core import MEMBER_OP_INVERSE_TRANSFORM
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.prep_rankdata_run import rankdata_stages, RD_PROPAGATE, RD_OMIT, RD_RAISE
 from x_prep.prep_encode_select_run import ScoreClassif, ScorePearson, score_classif_stage, score_pearson_stage

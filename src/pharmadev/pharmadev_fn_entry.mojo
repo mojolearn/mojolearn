@@ -43,7 +43,7 @@ from std.memory import unsafe_memcpy
 from core.nan_canon import nan_f32 as _nan32  # an absent per-subject value
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
 from core.result_store import ResultArray
 from core.device_lent import device_answer_end
 from core.device_write import on_device

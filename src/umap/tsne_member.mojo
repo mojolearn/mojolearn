@@ -55,18 +55,22 @@ share it. SERIAL BY NATURE here: the store's bookkeeping and the block copies; t
 parallel work.
 """
 from std.memory import ArcPointer, unsafe_memcpy, bitcast
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM,
-    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_TEST_ROWS, MEMBER_GIL_FREE, MEMBER_IGNORES_Y,
-    MEMBER_FIT_OPTIONS, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_BLOCK_HISTORY,
-    member_call_from_spans, member_unsupported, MEMBER_FIT_OUTPUT_HELD,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM,
+    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
+    MEMBER_CAN_TEST_ROWS, MEMBER_GIL_FREE, MEMBER_IGNORES_Y, MEMBER_FIT_OPTIONS, MEMBER_BLOCK_SCALARS,
+    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_BLOCK_HISTORY, member_call_from_spans,
+    member_unsupported,
 )
-from core.member_abi import MEMBER_DEVICE_X_FIT  # lane w1132b: a fit's X in a slot
-from core.member_abi import MEMBER_DEVICE_DST_TRANSFORM  # lane w1144: fit_transform's embedding left in a slot
-from core.member_device_io import MemberHanded, member_handoff_columns, member_handoff_new, member_handoff_read
-from core.member_device_io import member_handoff_route, member_identity_columns, member_word_view, member_x_word
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
+from core.abi.abi_fit_output import MEMBER_FIT_OUTPUT_HELD
+from core.abi.abi_residency import MEMBER_DEVICE_X_FIT  # lane w1132b: a fit's X in a slot
+from core.abi.abi_residency import MEMBER_DEVICE_DST_TRANSFORM  # lane w1144: fit_transform's embedding left in a slot
+from core.io.io_enter import MemberHanded
+from core.io.io_columns import member_handoff_columns
+from core.io.io_core import member_handoff_new, member_handoff_read
+from core.io.io_core import member_handoff_route, member_word_view, member_x_word
+from core.io.io_columns import member_identity_columns
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import MemberLeft, member_call_at
 from x_ann.mani_tsne_run import tsne_first_components

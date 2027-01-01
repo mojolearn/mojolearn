@@ -5,7 +5,7 @@ capi/split/unit_meta.mojo `_seam`): the split form of core/seam_capi_results.moj
 estimator_ / estimators_ read here (core/seam_ids_front.mojo layout: addresses [plan, name, the caller's
 List[ResultArray]], ints [seam, state]), answered with the direct call the single form makes. Once per read."""
 from core.split_unit import split_int
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.result_store import ResultArray
 from core.seam_ids_front import SEAM_CONFORMAL_HELD
 from conformal.conformal_held_result import conformal_held_result

@@ -56,7 +56,6 @@ from glm.impl.qn.qn_util import (
     lbfgs_search_dir_enqueue,
     lbfgs_search_dir_resolve,
     project_direction,
-    update_pseudo,
 )
 from glm.impl.qn.simple_mat.dense import ax, axpy, copy_vec, nrm2, read_scalars
 
@@ -411,10 +410,11 @@ def _release_owlqn(
     mut gradp: DeviceBuffer[DType.float32],
     mut drt: DeviceBuffer[DType.float32],
     mut pseudo: DeviceBuffer[DType.float32],
+    mut next_pseudo: DeviceBuffer[DType.float32],
     mut scalar: DeviceBuffer[DType.float32],
 ):
-    """`[[mojo-buffer-freed-at-last-use]]`: `_release` with the extra
-    `pseudo` workspace, so none of the eight is freed under a kernel."""
+    """`[[mojo-buffer-freed-at-last-use]]`: `_release` with the two extra
+    pseudo-gradient workspaces, so none of the nine is freed under a kernel."""
     _ = len(S)
     _ = len(Y)
     _ = len(xp)
@@ -422,6 +422,7 @@ def _release_owlqn(
     _ = len(gradp)
     _ = len(drt)
     _ = len(pseudo)
+    _ = len(next_pseudo)
     _ = len(scalar)
 
 
@@ -475,6 +476,7 @@ def min_owlqn[SP: Bool, //, HIST: Bool = False](
     var gradp = ctx.enqueue_create_buffer[DType.float32](n)
     var drt = ctx.enqueue_create_buffer[DType.float32](n)
     var pseudo = ctx.enqueue_create_buffer[DType.float32](n)  # OWL-QN
+    var next_pseudo = ctx.enqueue_create_buffer[DType.float32](n)  # OWL-QN: a line search candidate's
     var scalar = ctx.enqueue_create_buffer[DType.float32](4)
     ctx.synchronize()
 
@@ -489,13 +491,12 @@ def min_owlqn[SP: Bool, //, HIST: Bool = False](
 
     k = 0
     # OWL-QN: `f_wrap`, not `f`. The value carries the l1 term; `grad` comes
-    # back as the gradient of the LOSS ONLY (`:321-323`).
-    fx = owlqn_objective(ctx, f, x, grad, l1_penalty, pg_limit, scalar)
+    # back as the gradient of the LOSS ONLY (`:321-323`), and the
+    # pseudo-gradient is built beside it without overwriting `grad`, which is
+    # what `S`/`Y` are built from (`:325-327`).
+    fx = owlqn_objective(ctx, f, x, grad, l1_penalty, pg_limit, pseudo)
     trace.record_scalar_f32("qn.init.loss", fx)
     trace.record_device[DType.float32](ctx, "qn.init.grad", grad, n)
-    # OWL-QN: build the pseudo-gradient without overwriting `grad`, which is
-    # what `S`/`Y` are built from (`:325-327`).
-    update_pseudo(ctx, x, grad, l1_penalty, pg_limit, pseudo, n)
     # OWL-QN FIX (2026-11-14, lane native-checks-fix-1): convergence is judged on the norm of the
     # PSEUDO-gradient, the l1 objective's (sub)gradient. The loss gradient alone vanishes wherever the
     # loss is flat (squared hinge at margin 1, an SVR point inside the epsilon tube) although the l1
@@ -512,7 +513,7 @@ def min_owlqn[SP: Bool, //, HIST: Bool = False](
         _ = len(y_all)
         _ = len(hist)
         _ = stage.unsafe_ptr()
-        _release_owlqn(S, Y, xp, grad, gradp, drt, pseudo, scalar)
+        _release_owlqn(S, Y, xp, grad, gradp, drt, pseudo, next_pseudo, scalar)
         return OPT_SUCCESS
 
     # Initial direction. OWL-QN: from the PSEUDO gradient (`:338`).
@@ -542,7 +543,7 @@ def min_owlqn[SP: Bool, //, HIST: Bool = False](
         _ = len(y_all)
         _ = len(hist)
         _ = stage.unsafe_ptr()
-        _release_owlqn(S, Y, xp, grad, gradp, drt, pseudo, scalar)
+        _release_owlqn(S, Y, xp, grad, gradp, drt, pseudo, next_pseudo, scalar)
         return retcode
     # the iteration count is tested before the direction's launch, as in
     # `min_lbfgs` (lane w697e)
@@ -558,16 +559,18 @@ def min_owlqn[SP: Bool, //, HIST: Bool = False](
         var fresh = False
         lsret = ls_backtrack_projected(
             ctx, param, f, fx, x, grad, pseudo, step, drt, xp, l1_penalty,
-            pg_limit, n, scalar, ls_iters, stage, fresh, gradp, False,
+            pg_limit, n, scalar, ls_iters, stage, fresh, gradp, False, next_pseudo,
         )
         if dir_pending:
             if not fresh:
                 read_scalars(ctx, scalar, stage, 4)
             end = lbfgs_search_dir_resolve(param, n_vec, end, ys, stage)
             dir_pending = False
-        # OWL-QN: the pseudo-gradient at the new point (`:380`), built before the convergence test,
-        # which reads its norm (OWL-QN FIX above); the later recomputation it replaces is removed.
-        update_pseudo(ctx, x, grad, l1_penalty, pg_limit, pseudo, n)
+        # OWL-QN: the pseudo-gradient at the new point (`:380`) came with the candidate's value, and its norm,
+        # which the convergence test reads (OWL-QN FIX above), too. A search that took no candidate left x and
+        # grad (or put them back) where `pseudo` was built.
+        if ls_iters > 0:
+            swap(pseudo, next_pseudo)
         gnorm = f.grad_norm(ctx, pseudo)
 
         var stop = update_and_check(
@@ -590,7 +593,7 @@ def min_owlqn[SP: Bool, //, HIST: Bool = False](
             _ = len(y_all)
             _ = len(hist)
             _ = stage.unsafe_ptr()
-            _release_owlqn(S, Y, xp, grad, gradp, drt, pseudo, scalar)
+            _release_owlqn(S, Y, xp, grad, gradp, drt, pseudo, next_pseudo, scalar)
             return retcode
         if k >= param.max_iterations:
             k += 1  # one past the last iteration, as the count was always left
@@ -598,7 +601,7 @@ def min_owlqn[SP: Bool, //, HIST: Bool = False](
 
         # Update s and y: s_{k+1} = x_{k+1} - x_k, y_{k+1} = g_{k+1} - g_k.
         # NOTE `grad`, not `pseudo`: the quasi-Newton model is built from the
-        # LOSS gradient, which is why `update_pseudo` above is careful not to
+        # LOSS gradient, which is why `update_pseudo` is careful not to
         # overwrite it.
         # S[end] = x - xp, Y[end] = grad - gradp, the next xp / gradp saves
         # (and, L-BFGS, dg_init) are inside the direction's one launch.
@@ -619,7 +622,7 @@ def min_owlqn[SP: Bool, //, HIST: Bool = False](
     _ = len(y_all)
     _ = len(hist)
     _ = stage.unsafe_ptr()
-    _release_owlqn(S, Y, xp, grad, gradp, drt, pseudo, scalar)
+    _release_owlqn(S, Y, xp, grad, gradp, drt, pseudo, next_pseudo, scalar)
     return OPT_MAX_ITERS_REACHED
 
 

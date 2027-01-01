@@ -107,16 +107,29 @@ admission's words unchanged. The Python adapter keeps its own doors (bindings/) 
 Serial by nature: one member operation per call; the member's RUN, the admission's scans
 (core/host_finite_scan.mojo), the casts and the output writes are split over the host's cores inside.
 """
-from core.member_abi import MEMBER_SEEDS_LENT
-from core.member_abi import MEMBER_OP_SCORE_SAMPLES  # lane w707a: the pruning path's fit output
+from core.member_host_rules import member_host_fit_on_twin
+from core.member_held_out import HeldOutCodes, member_held_out_codes, member_held_out_numbers
+from core.member_host_cast import (
+    MEMBER_LAYOUT_COLUMN_MAJOR, member_host_cast, member_host_as_given, member_host_x_admit, member_publish_view,
+    member_publish_dst_block,
+)
+from core.host_door_ref import host_door_ref
+from core.abi.abi_reads import (
+    MEMBER_READS_INVERSE, MEMBER_READS_LABEL_COLUMNS, MEMBER_READS_RESULT_THERE, MEMBER_READS_SCORES_EXACT,
+    MEMBER_READS_Y_COLUMNS, MEMBER_READS_Y_SPLIT,
+)
+from core.abi.abi_nested import MEMBER_SEEDS_LENT
+from core.abi.abi_core import MEMBER_OP_SCORE_SAMPLES  # lane w707a: the pruning path's fit output
 from core.member_devices import member_devices_call  # lane w520-d2: the estimator's devices (a sized RESULT call)
 from core.member_state_entry import MemberStatePtr  # lane w520-d2a: the sized call's state entry (its devices)
-from core.member_abi import MEMBER_CW_GIVEN  # parity-main G19: an XLinear classifier's dict class_weight table
-from core.member_abi import MEMBER_U32  # lane wiring-core (G09 W2): a data output stated uint32
-from core.member_abi import MEMBER_U16  # lane w5-jrm: a column-major 2-byte matrix reordered as its words
-from core.member_abi import MEMBER_U64, MEMBER_X_FP_WORDS  # w31-pa: a fingerprint fit's width in bits
-from core.member_abi import MEMBER_NONE  # lane runtime-decisions: an output's "none_negative" field
-from core.member_abi import member_score_lengths_refusal  # w51-native: the one short-y score refusal
+from core.abi.abi_core import MEMBER_CW_GIVEN  # parity-main G19: an XLinear classifier's dict class_weight table
+from core.member_dtypes import MEMBER_U32  # lane wiring-core (G09 W2): a data output stated uint32
+from core.member_dtypes import MEMBER_U16  # lane w5-jrm: a column-major 2-byte matrix reordered as its words
+# w31-pa: a fingerprint fit's width in bits
+from core.member_dtypes import MEMBER_U64
+from core.abi.abi_given import MEMBER_X_FP_WORDS
+from core.member_dtypes import MEMBER_NONE  # lane runtime-decisions: an output's "none_negative" field
+from core.abi.abi_refusals import member_score_lengths_refusal  # w51-native: the one short-y score refusal
 from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.member_families import MEMBER_FAMILY_HDBSCAN  # audit w1012a: a precomputed matrix's missing distances
 from core.member_families import MEMBER_FAMILY_LINEAR_EXT  # lane w550-a4: its CV classes' splitter splits
@@ -131,13 +144,13 @@ from core.member_plan_cw import (
 )
 from core.member_plan_cw import member_plan_cw_option_table  # the one dict table write
 from core.member_plan_cw import member_plan_cw_monotonic_refuse  # lane w652: the trees' monotonic_cst before a table
-from core.member_abi import MemberCwGiven  # lane core-owed-f: the one GIVEN table holder (a nested plan's too)
+from core.abi.abi_core import MemberCwGiven  # lane core-owed-f: the one GIVEN table holder (a nested plan's too)
 from core.member_schema_types import SCHEMA_UNION, SCHEMA_PACK_WORD
 from core.member_fit_names import member_fit_name_words  # lane w1056: a dict keyed by column name, names to positions
 from core.member_label_one import member_scorer_given  # lane w1068: early stopping by a scorer's name
 from core.member_result import member_result_array, member_result_labels, member_result_text_labels
 from core.member_result import member_result_rank4  # lane w1180: `_slot_field`
-from core.member_abi import MEMBER_STEPS_RANK4_BASE
+from core.abi.abi_layouts import MEMBER_STEPS_RANK4_BASE
 from core.member_result import member_result_shaped_by  # lane runtime-decisions (an output's "shape_block")
 from core.member_result import member_result_field_rows  # lane fix-convc-audit (a method's "field_block")
 from core.member_result import member_result_negative  # lane runtime-decisions (an output's "none_negative")
@@ -151,7 +164,7 @@ from core.member_result import member_result_text_join  # lane thin3-core: a TEX
 from core.member_result import member_result_pair_dict  # lane thin4-core (D1 f): the pair answer (first, {dict})
 from core.member_result import member_result_cut_by  # lane thin4-core (D1 d / g): a values field cut by its counts
 from core.member_result import member_result_per_output_list  # lane core12 (last-py N1): a per-output output's list
-from core.member_abi import MEMBER_BOOL  # lane thin2-core (row 32): a "bool" U8 output's dtype
+from core.member_dtypes import MEMBER_BOOL  # lane thin2-core (row 32): a "bool" U8 output's dtype
 from core.member_schema_types import SCHEMA_VALUE_FLOAT  # lane thin4-core (D1 f): a given float parameter's field
 from core.member_schema_types import SCHEMA_DICT_NAMES  # lane w80-r-adapter: a dict of the language's names
 from core.result_store import ResultNesting  # audit runtime-decisions: the list form's "@nesting" fields
@@ -165,30 +178,31 @@ from core.member_schema_types import SCHEMA_ROLE_CLASS_CODES, SCHEMA_SPARSE_OUTP
 from core.result_store import ResultArray, result_zero_width
 from core.result_array import RESULT_ANSWER_CSR, RESULT_FORM_FIELD  # a CSR answer's "@form" word
 from core.prep_kinds import PREP_KIND_IMPUTER, PREP_KIND_LABEL, PREP_KIND_ONEHOT, PREP_KIND_SPLINE  # a leaf of kind numbers: `member_host_csr_asked`
-from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # parity-api: an (n, 0) output
+from core.member_dtypes import MEMBER_COLS_ZERO_WIDTH  # parity-api: an (n, 0) output
 from core.member_dtypes import MEMBER_C64  # lane w1178: a spherical transform's answer in a slot
 from core.member_dtypes import MEMBER_ROWS_EMPTY  # a family query's (0, n) answer
 # lane adapters-thin (row 1, THE LIST FORM): the counts attribute read by the core (was every adapter's read after the call)
-from core.member_abi import MEMBER_OP_PREDICT_PROBA
+from core.abi.abi_core import MEMBER_OP_PREDICT_PROBA
 from core.member_schema_run import schema_attribute_read, schema_attribute_copy
-from core.member_abi import (
-    MemberCall, MemberMatrix, MemberPlan, member_call,
-    MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_OP_OUTPUTS, MEMBER_OP_PREDICT,
-    MEMBER_OP_SCORE, MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_CLASSIFIER, MEMBER_FIT_OPTIONS,
-    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8,
-    MEMBER_HOME_HOST, MEMBER_FAMILY_QUERY, MEMBER_OP_TRANSFORM, MEMBER_OP_PARTIAL_FIT, MEMBER_DTYPE_UNSAID,
-    MEMBER_OP_INVERSE_TRANSFORM, MEMBER_LABELS_ANY, MEMBER_Y_AS_GIVEN, MEMBER_X_AS_GIVEN, MEMBER_LABEL_TRANSFORMER,
-    MEMBER_PAIRED, member_dtype_bytes, MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
-    MEMBER_VALUES_GIVEN,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MemberPlan, member_call, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_EXPORT,
+    MEMBER_OP_OUTPUTS, MEMBER_OP_PREDICT, MEMBER_OP_SCORE, MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_CLASSIFIER,
+    MEMBER_FIT_OPTIONS, MEMBER_HOME_HOST, MEMBER_FAMILY_QUERY, MEMBER_OP_TRANSFORM, MEMBER_OP_PARTIAL_FIT,
+    MEMBER_DTYPE_UNSAID, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE, MEMBER_BLOCK_SCALARS,
+    MEMBER_BLOCK_FAMILY,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, member_dtype_bytes
+from core.abi.abi_given import MEMBER_LABELS_ANY, MEMBER_Y_AS_GIVEN, MEMBER_X_AS_GIVEN, MEMBER_LABEL_TRANSFORMER
+from core.abi.abi_calls import MEMBER_PAIRED, MEMBER_VALUES_GIVEN
 from std.memory import bitcast
 from std.math import nan
 from std.memory import unsafe_memcpy  # lane doors-data P9: copy=False's write-back
 from core.admitted_input import admitted_cast_f32
 from core.admitted_refusals import meta_nonfinite_member  # lane w4-core-owed: a META fit's nested finite proof
 from core.member_admit_words import member_value_error_finite
-from core.member_abi import MEMBER_X_UNTESTED, MEMBER_Y_UNTESTED, MEMBER_HOME_HANDOFF
-from core.member_abi import MEMBER_X_NONFINITE
+from core.abi.abi_core import MEMBER_X_UNTESTED, MEMBER_HOME_HANDOFF
+from core.abi.abi_finite import MEMBER_Y_UNTESTED
+from core.abi.abi_finite import MEMBER_X_NONFINITE
 from core.meta_words import META_ITERIMP, META_RFE_CLASSIFIER  # (the schema's kind word of RFE and the selectors like it)
 from core.meta_words import META_MULTI_CLASSIFIER  # w520-s2-audit: MultiOutputClassifier.partial_fit's labels
 from core.meta_words import meta_search_renews  # audit w1090g: `_y_stays`' `rows_split` of a search
@@ -196,7 +210,7 @@ from core.meta_words import meta_more_renews  # lane w1108: and of a tuned thres
 from core.meta_words import meta_outputs_kind, meta_y_there  # lane w1143: and the outputs of a MultiOutput's and a chain's y
 from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT
 from core.cast_in import CAST_KIND_BOOL  # lane thin4-core: a regressor's BOOL targets
-from core.member_abi import MEMBER_BOOL32  # lane thin4-core (D2): R's 4-byte logical
+from core.member_dtypes import MEMBER_BOOL32  # lane thin4-core (D2): R's 4-byte logical
 from core.member_convert import member_convert, member_reorder_words
 from core.member_convert import member_convert_published  # 2026-12-17: an output's conversion writes the one NaN word
 from core.nan_canon import NAN_CANON_ON, nan_canon_dtype, nan_canon_rows
@@ -277,48 +291,57 @@ from core.member_schema import (
 from core.member_schema import schema_check_missing_none  # lane w6-core: a fit given no keywords
 from core.member_schema import schema_outputs_absent  # a method output's "when" on the call's finals
 from core.member_schema import _truthy  # the reader's truth of a value (sparse_output, dense_output)
-from core.member_abi import MEMBER_OUTPUTS_ENTRIES, member_call_of, member_outputs_of  # a Pipeline that ends in a CSR's writer
-from core.member_abi import MEMBER_OUTPUTS_ENTRIES_F32  # audit w1108a: a union's CSR in its answer's own type
+# a Pipeline that ends in a CSR's writer
+from core.abi.abi_sparse import MEMBER_OUTPUTS_ENTRIES
+from core.abi.abi_core import member_call_of, member_outputs_of
+from core.abi.abi_sparse import MEMBER_OUTPUTS_ENTRIES_F32  # audit w1108a: a union's CSR in its answer's own type
 from core.member_csr_x import csr_own_dst
 from core.sparse_result import csr_values_as, dense_csr_result, sparse_csr_result  # a transform's rows as a CSR answer
 from core.sparse_result import held_result_csr  # a fit's own rows as one
-from core.member_device_io import member_device_dst, member_handoff_entries, member_handoff_free, member_handoff_new
+from core.io.io_core import member_device_dst, member_handoff_free, member_handoff_new
+from core.io.io_columns import member_handoff_entries
 # lane w1090: a supervised fit's y in a slot (`_fit_steps`)
-from core.member_abi import MEMBER_DEVICE_Y_FIT
-from core.member_device_io import member_handoff_home, member_words_view
-from core.member_device_io import member_word_view  # lane w1183: a recurrent fit's lengths in a slot
-from core.member_device_io import MemberAnswer, member_handoff_route  # lane w1132: an answer that stays on the device
-from core.member_abi import (  # lane w1132b: a predict's labels made on the device (`_codes_op`)
-    MEMBER_CODES_OF_DECISION, MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT, MEMBER_OP_DECISION,
+from core.abi.abi_residency import MEMBER_DEVICE_Y_FIT
+from core.io.io_core import member_handoff_home, member_words_view
+from core.io.io_core import member_word_view  # lane w1183: a recurrent fit's lengths in a slot
+# lane w1132: an answer that stays on the device
+from core.io.io_answer import MemberAnswer
+from core.io.io_core import member_handoff_route
+# lane w1132b: a predict's labels made on the device (`_codes_op`)
+from core.abi.abi_residency import (
+    MEMBER_CODES_OF_DECISION, MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT,
     MEMBER_PROBA_F32_EXACT,
 )
+from core.abi.abi_core import MEMBER_OP_DECISION
 from core.member_families import MEMBER_FAMILY_SURVIVAL, MEMBER_FAMILY_SURVX  # lane w1132c: `member_host_call_result`
-from core.member_device_io import MemberHandoff  # (a float64 answer's float32 words: `_answered_there`)
-from core.member_device_io import member_device_x  # lane w1108: a partial_fit's X, y and weights in slots
+from core.io.io_core import MemberHandoff  # (a float64 answer's float32 words: `_answered_there`)
+from core.io.io_core import member_device_x  # lane w1108: a partial_fit's X, y and weights in slots
 from core.member_partial_there import (
     handed_partial_classes, handed_partial_indicator, handed_partial_labels, handed_partial_outputs,
 )
-from core.member_device_io import member_handoff_finite  # audit w1090g: a composition's targets in a slot (`_fit_steps`)
+from core.io.io_core import member_handoff_finite  # audit w1090g: a composition's targets in a slot (`_fit_steps`)
 from core.member_families import MEMBER_FAMILY_KERNEL_SVM
 from core.member_handed_y import handed_indicator, handed_labels, handed_targets
 from core.member_handed_y import handed_label_columns, handed_labels_unlabeled  # lane w1090i
 from core.member_handed_y import handed_weights  # lane w1090c: a fit's sample weights in a slot
-from core.member_abi import MEMBER_DEVICE_W_FIT
-from core.member_y_columns import member_codes_wide, member_targets_wide  # several columns of y in a slot (`_y_stays`)
-from core.member_families import MEMBER_FAMILY_PLS  # lane w1145: `member_answers_there`
+from core.abi.abi_residency import MEMBER_DEVICE_W_FIT
+# (lane w1185: which families read several columns of y in a slot is each one's own word, core/abi/abi_reads.mojo)
 from core.member_families import (  # lane w1178: answers left in slots
     MEMBER_FAMILY_BIOMED, MEMBER_FAMILY_CAUSAL, MEMBER_FAMILY_FFT, MEMBER_FAMILY_GEOSTAT, MEMBER_FAMILY_SIGNAL,
     MEMBER_FAMILY_SIGNAL_SPATIAL,
 )
 from core.msel_split_words import msel_spec_stratified  # lane w1090e: `_y_stays`, a splitter that reads the labels
 from core.member_predict_dst import MemberLeft
-from core.member_device_io import member_handoff_largest, member_x_word, member_y_floats  # lane w1143: `_score_there`
-from core.member_device_io import member_handoff_recoded  # lane w1178: a fit's labels in a slot beside a `classes` list
+# lane w1143: `_score_there`
+from core.io.io_answer import member_handoff_largest
+from core.io.io_core import member_x_word
+from core.io.io_words import member_y_floats
+from core.io.io_words import member_handoff_recoded  # lane w1178: a fit's labels in a slot beside a `classes` list
 from core.member_score_there import score_codes_there, score_kind_there, score_vectors_there
 from core.member_score_there import score_columns_there, score_labels_paired  # lane w1196: `_score_outputs_there`
 from core.member_score_there import score_member_reads, score_member_there  # lane w1177: a scoring's score, a D^2
 from core.member_score_labels import SCORES_ITSELF, member_scores_by
-from core.member_abi import member_answers_sparse
+from core.abi.abi_sparse import member_answers_sparse
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY,
     SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_CALL, SCHEMA_VALUE_TEXT,
@@ -349,7 +372,7 @@ from core.member_sequence_steps import (
 from core.device_route import DEVICE_GPU, DEVICE_INSTALL, DeviceRoute
 # lane LOOP-SPINE: every per-call, per-fit and per-step read of a schema estimator reads the one built per binary
 from core.member_schema_cache import schema_estimator_ref, schema_method_view_ref, SchemaEstimatorPtr, schema_kind_ref
-from core.member_abi import MEMBER_OP_PREDICT_STD
+from core.abi.abi_core import MEMBER_OP_PREDICT_STD
 from core.member_schema_text import schema_repr_text, schema_class_named
 from core.state_copy_words import state_refused_argument  # a member's refusal of what it was handed
 from core.member_route_resolve import member_route
@@ -365,23 +388,10 @@ from core.member_families import MEMBER_FAMILY_NN_SEQUENTIAL
 # lane doors-device (P1): the caller-held resident scope's offer, once per public member call (one atomic load outside
 # every scope); IsolationForest's multi-device plan through C (D9)
 from core.resident_scope import resident_offer, resident_offer_scope, resident_withdraw
-from core.member_abi import MEMBER_SCOPE_NONE  # doors-device-audit: the offer's "no scope" answer
+from core.abi.abi_core import MEMBER_SCOPE_NONE  # doors-device-audit: the offer's "no scope" answer
 from core.member_host_surface import member_host_iforest_devices
 from core.member_families import MEMBER_FAMILY_ISOLATION_FOREST
 from core.member_families import MEMBER_FAMILY_COPULA  # lane w1332: `member_host_call_result`
-
-
-#: Or-ed into a view's dtype word by an adapter (the C API's MOJOLEARN_LAYOUT_COLUMN_MAJOR mirrors it;
-#: tools/ops/check_capi_header.py): element (i, j) at i + j * rows. An input view is cast to row-major by
-#: `member_host_cast`; an output view is written column-major by `_out_close`.
-comptime MEMBER_LAYOUT_COLUMN_MAJOR = 256
-#: lane forms-c (ABI 15, same bump; capi MOJOLEARN_LAYOUT_DEVICE): or-ed into an array block entry's dtype word, the
-#: pointer is a `mojolearn_device_array` descriptor of a device array the CALLER owns (core/device_route.mojo
-#: DEVICE_ARRAY_WORDS words). Taken only by a Program's run (autograd/session_op_admit.mojo `SessionArrays.device_input`;
-#: capi `_array_check` refuses it for every other method); never cast by this door.
-comptime MEMBER_LAYOUT_DEVICE = 16384
-#: core/admission_array.mojo ADMIT_LAYOUT_STRIDED (restated: the cast's guard only; interface version 14)
-comptime _LAYOUT_STRIDED = 2048
 
 
 # THE CONSTRUCTION HALF is core/member_host_make.mojo (2026-12-27; AGENTS.md part 5 "Compilation and verification are
@@ -390,171 +400,11 @@ comptime _LAYOUT_STRIDED = 2048
 # them (the names below are also what its importers still take from here); that module never imports this one, so a
 # library that only makes states (the tokenizer's, the trees', the statistics') no longer compiles the fit and the calls.
 from core.member_host_make import (
-    MemberNamed, member_host_mask, member_host_nested, member_host_grid, member_host_labels_restore,
+    MemberNamed, member_host_mask, member_host_said, member_host_nested, member_host_grid, member_host_labels_restore,
     member_host_named_refusal, member_host_new_named, member_host_set_params_refusal, member_host_adopt,
 )
 from core.member_host_make import _fit_takes_labels, _has_stage, _aux_copy, _aux_view, _exported_words, _new_made
 from core.member_host_make import _warm_start_given
-
-
-def member_host_record(plan: MemberPlan, state: Int) raises -> MemberSchemaRecord:
-    """The record of a state NOT made by name (lane CAPI-STATE): no schema estimator (index and kind -1), its
-    kind-exact capability mask (one metadata call) and its public class name by the mask's rule. A refusal raises
-    the member's words; the caller frees the NEW state. Once per construction."""
-    var record = MemberSchemaRecord()
-    record.mask = member_host_mask(plan, state)
-    record.name = member_host_estimator(plan.family, record.mask)
-    return record^
-
-
-def member_host_cast(view: MemberMatrix, ints: Bool, mut held: List[Float32],
-                     targets: Bool = False) raises -> MemberMatrix:
-    """A caller's view as the members take it (dense row-major float32). A float32 row-major view (and a
-    column-major one of one row or one column: the same layout) is returned as it is: no copy, as before. A float64
-    view (and, with `ints`, an int32 / int64 one), or a column-major one, is cast ONCE into `held` (sized here,
-    uninitialised: the cast writes every element, so no second pass) by `admitted_cast_f32` (the Python door's
-    classical float32 words and its float64 overflow refusal; row tasks across the host's cores). Without `ints`
-    an int32 view is kept as it is (a classifier's class codes). A view of another dtype passes through for the
-    member to take or refuse in its own words; a column-major one of several columns is refused here. The caller
-    names `held` again after the member call that reads the returned view. Once per public call. A SPARSE view (its
-    dtype word carries MEMBER_LAYOUT_SPARSE: the address of one `mojolearn_sparse` descriptor, docs/plans/
-    C_LIBRARY_SPARSE_INPUT.md 2.1) passes through untouched to the member's admission (core/member_csr_input.mojo;
-    decision (g), audit-p3-m-mani SN2: without it 1024 & 255 = 0 = MEMBER_F32 read the descriptor as dense rows)."""
-    if (view.dtype & MEMBER_LAYOUT_SPARSE) != 0:
-        # the method's sparse rule ran first (core/member_host_sparse.mojo, lane sparse): what still carries the bit is
-        # the descriptor a member admits itself or the core's CSR block, both read by the member, never cast here
-        return view
-    if (view.dtype & _LAYOUT_STRIDED) != 0:
-        # interface version 14 (lane core-admission W-ADM2): a `mojolearn_strided` descriptor is admitted where the C
-        # call is decoded (capi `_strided_in`, core/admission_array.mojo); one reaching the cast was not, and is never
-        # read as rows. One bit test per cast
-        raise Error("ValueError: mojolearn core: a strided array descriptor reached the input cast unadmitted (pass it "
-            + "through mojolearn_member_fit / _call / _call_named)")
-    var dtype = view.dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1)
-    var column_major = (view.dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and view.rows > 1 and view.cols > 1
-    var item = 0
-    var kind = CAST_KIND_FLOAT
-    if dtype == MEMBER_F32:
-        item = 4
-    elif dtype == MEMBER_F64:
-        item = 8
-    elif ints and dtype == MEMBER_I32:
-        item = 4
-        kind = CAST_KIND_SIGNED
-    elif ints and dtype == MEMBER_I64:
-        item = 8
-        kind = CAST_KIND_SIGNED
-    elif ints and targets and dtype == MEMBER_BOOL:
-        # lane thin4-core (thin4-g2 check 1: MATLAB sends a logical y as MOJOLEARN_DTYPE_BOOL to every estimator): a
-        # regressor's BOOL targets cast once to float32 0.0 / 1.0, as MATLAB's double y was (a classifier's BOOL labels
-        # are widened by the label encoder before, `_widen_labels`). One compare more, only for a dtype passed through.
-        # lane thin5-core (D2 g): TARGETS only (`targets`, the fit's y cast): a BOOL X still passes through as given,
-        # as before thin4-core (k-NN / GP Tanimoto and Jaccard read boolean fingerprint rows as their bytes,
-        # cluster/neighbors_member.mojo `_fp_word_bytes`, gaussian_process/gp_member.mojo `_fp_word_item`)
-        item = 1
-        kind = CAST_KIND_BOOL
-    elif ints and targets and dtype == MEMBER_BOOL32:
-        # lane thin4-core (D2): R's 4-byte logical targets (0 / 1 int32 words) cast to float32 as int32 is
-        item = 4
-        kind = CAST_KIND_SIGNED
-    var same = view  # every other field (stride, offset, home, steps) kept
-    if item == 0:
-        if column_major and view.given():
-            # lane w5-jrm (2026-12-12; julia.log py110 / py111 Tanimoto fingerprints, fn42 complex pairs: "a
-            # column-major matrix of dtype 4 / 16 / 11 is not cast"): a column-major matrix of a dtype passed through
-            # (uint8 / bool fingerprint bytes, complex64 pairs, ...) is reordered ONCE into row-major in its own dtype,
-            # its words copied as an unsigned integer of the same width (core/member_convert.mojo, row tasks; a
-            # same-width copy changes no bit), then passed through as before. Only a call that was refused pays it
-            # (w7-audit: the one reorder body `_reorder_once`, shared with `member_host_as_given`)
-            held = List[Float32](unsafe_uninit_length=(view.rows * view.cols * _reorder_bytes(dtype) + 3) // 4)
-            return _reorder_once(view, dtype, Int(held.unsafe_ptr()))
-        same.dtype = dtype  # passed through: the member takes it or refuses it in its own words
-        return same
-    if (dtype == MEMBER_F32 and not column_major) or not view.given() or view.cols <= 0:
-        # read as it is (no copy), or nothing to read: a view not given, or of no columns, whose refusal is the
-        # admission's in the float32 words the Python door's cast would give it
-        same.dtype = MEMBER_F32
-        return same
-    var rows = view.rows
-    var cols = view.cols
-    held = List[Float32](unsafe_uninit_length=rows * cols)
-    var first = view.data + view.offset * view.stride * item
-    var s0 = item if column_major else view.stride * item
-    var s1 = rows * item if column_major else item
-    _ = admitted_cast_f32(first, s0, s1, rows, cols, item, kind,
-                          MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(held.unsafe_ptr())))
-    var cast = MemberMatrix(Int(held.unsafe_ptr()), rows, cols, MEMBER_F32)
-    cast.steps = view.steps  # a rank-3 X keeps its T (lane PASS2-WIRE: the cast dropped it)
-    return cast
-
-
-def member_host_as_given(view: MemberMatrix, mut held: List[UInt8]) raises -> MemberMatrix:
-    """X / y AS GIVEN (MEMBER_X_AS_GIVEN / MEMBER_Y_AS_GIVEN, audit-p3-n-prophet X1; lane AUDIT-W2-CORE): the caller's
-    view in ITS OWN dtype, with the layout bit resolved as `member_host_cast` resolves it for every other member, so an
-    opted-in member never sees MEMBER_LAYOUT_COLUMN_MAJOR: one row or one column is the same layout (the bit dropped);
-    a column-major matrix of several columns is reordered ONCE into `held` in its own dtype (core/member_convert.mojo,
-    row tasks; a dtype the converter does not write is refused in words, as `member_host_cast` refuses it). A sparse view
-    passes through. The member then takes or refuses the dtype in its own words (split / TargetEncoder y, Pelt's signal,
-    ProphetForecaster's t, the survival kinds). A column-major matrix of TEXTS keeps its bit: its values have no one
-    width to reorder by, and the reader of several text columns (a splitter's y) reads them by the layout. Once per call
-    of an opted-in state; nothing for any other state."""
-    if (view.dtype & MEMBER_LAYOUT_SPARSE) != 0 or (view.dtype & MEMBER_LAYOUT_COLUMN_MAJOR) == 0:
-        return view
-    var dtype = view.dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1)
-    var same = view
-    same.dtype = dtype
-    if not view.given() or view.rows <= 1 or view.cols <= 1:
-        return same
-    if dtype == MEMBER_LABELS_TEXT:
-        return view
-    held = List[UInt8](unsafe_uninit_length=view.rows * view.cols * _reorder_bytes(dtype))
-    return _reorder_once(view, dtype, Int(held.unsafe_ptr()))
-
-
-def member_host_x_admit(mut call: MemberCall, mask: Int, mut x_held: List[Float32], mut xg_held: List[UInt8]) raises:
-    """THE CALL'S X as the member reads it (lane w27-core: ONE BODY of the fit's, the method's and the predict's
-    `member_host_cast` / `member_host_as_given` choice, which were three): cast or reordered once into `x_held` /
-    `xg_held` (the caller keeps them alive past the member call), or the caller's view as it is. A copy marks
-    `call.x_copied` (THE LIFETIME RULE: it dies with the call, so a member that reads X after the call owns a copy).
-    One compare more per call."""
-    var before = call.x.data
-    if (mask & MEMBER_X_AS_GIVEN) == 0:
-        call.x = member_host_cast(call.x, True, x_held)
-    else:
-        call.x = member_host_as_given(call.x, xg_held)
-    if call.x.data != before:
-        call.x_copied = True
-
-
-def _reorder_bytes(dtype: Int) raises -> Int:
-    """The element width of a column-major matrix `_reorder_once` reorders: 1, 2, 4, 8 or 16 bytes (complex128); any
-    other is refused in words. Once per reordered input."""
-    var bytes = member_dtype_bytes(dtype)
-    if bytes != 1 and bytes != 2 and bytes != 4 and bytes != 8 and bytes != 16:
-        raise Error("ValueError: mojolearn core: a column-major matrix of dtype " + String(dtype)
-            + " is not reordered by the core (elements of 1, 2, 4, 8 or 16 bytes are)")
-    return bytes
-
-
-def _reorder_once(view: MemberMatrix, dtype: Int, dst: Int) raises -> MemberMatrix:
-    """THE ONE REORDER of a column-major matrix into row-major in its own dtype (w7-audit: the body of
-    `member_host_cast`'s passed-through dtypes and `member_host_as_given`, which were two): its words copied as the
-    unsigned or integer word of the same width (core/member_convert.mojo, row tasks; a same-width copy changes no bit)
-    into the caller's `dst` (rows x cols x `_reorder_bytes(dtype)` bytes). A column-major rows x cols block is a
-    row-major cols x rows one (row stride `rows`): written column-major, that is the caller's matrix row-major. One
-    copy per reordered input."""
-    var bytes = _reorder_bytes(dtype)
-    var first = view.data + view.offset * view.stride * bytes
-    if bytes == 16:
-        # complex128 (w7-audit): two uint64 words an element, the same rule word by word (core/member_convert.mojo
-        # `member_reorder_words`; no scalar dtype is 16 bytes wide)
-        member_reorder_words(first, view.rows, dst, view.cols, view.rows, 2)
-    else:
-        var word = MEMBER_U8 if bytes == 1 else MEMBER_U16 if bytes == 2 else MEMBER_I32 if bytes == 4 else MEMBER_I64
-        member_convert(first, word, view.rows, dst, word, view.cols, view.rows, True)
-    var dense = MemberMatrix(dst, view.rows, view.cols, dtype)
-    dense.steps = view.steps
-    return dense
 
 
 # ---- the caller's output dtype and layout (module note)
@@ -972,54 +822,6 @@ def _out_close(sink: _Out, labels: List[MemberLabels]) raises:
     _ = len(sink.held)  # read through `src` above
 
 
-def member_publish_view(view: MemberMatrix):
-    """THE PUBLISHING PASS (core/nan_canon.mojo) over an output view a member wrote ITSELF into the caller's host
-    memory (no conversion copy to fold it into): every NaN word of a float view becomes its format's one word, so a
-    NaN a host kernel computed (x86-64 0xFFC00000, arm64 0x7FC00000), one the GPU wrote (NVIDIA 0x7FFFFFFF, AMD the
-    operand's word) and a caller's NaN carried through arithmetic leave as the same bits on every column. An integer,
-    bool or label view pays one dtype compare; a device-resident hand-off view (a carrier's step between two device
-    steps, never the caller's memory) is not read; `fast` compiles nothing. Cost: one read of the view's words over
-    the host's cores right after the member wrote them, a store only where a NaN is."""
-    comptime if NAN_CANON_ON:
-        if view.given() and view.home == MEMBER_HOME_HOST and nan_canon_dtype(view.dtype):
-            _ = nan_canon_rows(view.data + view.offset * view.stride * view.element_bytes(), view.dtype, view.rows,
-                               view.cols, view.stride)
-
-
-def member_publish_dst_block(call: MemberCall):
-    """THE PUBLISHING PASS (core/nan_canon.mojo) over the caller's DST BLOCK (`call.dsts` / `dst_ranks` / `dst_shapes`
-    / `dst_dtypes`, mojolearn_member_call_named's n_dst buffers as the C caller gave them) after an ADMIT method wrote
-    them itself: a session's tensor reads, a Program's outputs, an optimizer's or a stream's arrays, a decode state's
-    words (lane w451a-audit: `member_publish_view` covers `call.dst` and the second output only, so these left with
-    the vendor's NaN word). Each dense host float dst (dtype word: its dtype, row- or column-major) passed once over
-    the host's cores; a NULL dst (an output not written), a descriptor (MEMBER_LAYOUT_DEVICE: a caller's device array,
-    published by its writer, autograd/program_device_execution.mojo; strided or sparse) and every non-float dst pay one
-    compare and are never read. `fast` compiles nothing. Cost: one read of each float output, the words just written."""
-    comptime if NAN_CANON_ON:
-        if call.dsts == 0 or call.dst_count <= 0 or call.dst_dtypes == 0 or call.dst_ranks == 0:
-            return
-        var ptrs = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call.dsts)
-        var dtypes = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.dst_dtypes)
-        var ranks = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.dst_ranks)
-        for k in range(call.dst_count):  # small-loop(the call's dsts: a handful)
-            var word = Int(dtypes[unsafe_offset=k])
-            var at = ptrs[unsafe_offset=k]
-            if at == 0 or (word & ~(255 | MEMBER_LAYOUT_COLUMN_MAJOR)) != 0 or not nan_canon_dtype(word):
-                continue
-            var rank = Int(ranks[unsafe_offset=k])
-            var count = 1
-            if rank > 0:
-                if call.dst_shapes == 0:
-                    continue
-                var shape_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call.dst_shapes)[unsafe_offset=k]
-                if shape_at == 0:
-                    continue
-                var extents = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=shape_at)
-                for a in range(min(rank, 8)):  # small-loop(the dst's extents: at most 8)
-                    count *= max(Int(extents[unsafe_offset=a]), 0)
-            _ = nan_canon_words(at, word, count)
-
-
 # ---- fit
 
 
@@ -1163,117 +965,6 @@ def _step_fit_words(record: MemberSchemaRecord, keys: List[String], values: List
         if len(words) > 0:
             given.give(others[i].path.copy(), STEP_TAKES_OPTIONS, words^)
     return meta_steps_words(given) if given.count() > 0 else List[Float64]()
-
-
-struct HeldOutCodes(Movable, Defaultable):
-    """The codes of a fit's held-out labels, or the numbers they are where the fit's y is numbers, which its call and its
-    option words name: alive past the member's FIT."""
-    var own: List[Int32]
-    var steps: List[List[Int32]]
-    var numbers: List[List[Float32]]
-
-    def __init__(out self):
-        self.own = List[Int32]()
-        self.steps = List[List[Int32]]()
-        self.numbers = List[List[Float32]]()
-
-
-def _held_out_words(mut call: MemberCall, mut words: List[Float64]) raises -> Bool:
-    """The option words that tell a Pipeline or a search its steps' keywords (core/member_fit_arrays.mojo) taken out of the
-    call as the last of `words`, where the held-out sets among them are written over; False: it was told none."""
-    if (call.flags & MEMBER_FIT_OPTIONS) == 0 or call.param_count <= 0:
-        return False
-    words.extend(member_label_words_read(MemberMatrix(call.params, call.param_count, 1, MEMBER_F64)))
-    call.flags &= ~MEMBER_FIT_OPTIONS
-    call.params = 0
-    call.param_count = 0
-    return True
-
-
-def member_held_out_codes(labels: MemberLabels, mut call: MemberCall, est: String, mut words: List[Float64],
-                          mut held: HeldOutCodes, unlabelled: Bool = False) raises:
-    """A classifier's held-out labels as codes of THIS fit's classes `labels`: the call's (`_eval_label_codes`), and, of a
-    Pipeline or a search told of its steps' keywords in option words (core/member_fit_arrays.mojo), the further steps' own
-    (`_step_label_codes`): those words are then the last of `words`, and the call names them no longer. The door runs it
-    after its one encoding of y, and core/member_state_ops.mojo where a fit-time admission encoded y. `unlabelled`: y's
-    rows of the label -1 have the code -1 (core/meta_words.mojo `MetaAdmitFit`), and so do held-out ones. Once per fit given
-    held-out labels."""
-    _eval_label_codes(labels, call.eval_y, est, held.own, unlabelled)
-    if _held_out_words(call, words):
-        _step_label_codes(labels, words, est, held.steps, unlabelled)
-
-
-def member_held_out_numbers(mut call: MemberCall, mut words: List[Float64], mut held: HeldOutCodes) raises:
-    """The held-out labels of the classifier steps of a fit whose y is numbers (a Pipeline that ends in no classifier, or a
-    search of one), cast to float32 as that y is (`member_host_cast`): the Pipeline codes both by one table, the classes of
-    the rows it is fitted on (ensemble/meta_pipeline_run.mojo `pipe_held_out`), so each fold of a search by its own.
-    scikit-learn 1.9.1 pipeline.py hands a step the keywords that name it, whatever the last step is (audit w1087a: labels
-    of int32 were read as codes, any other refused). Labels given as texts stay so, and are refused there. The further
-    steps' as `member_held_out_codes` writes them. Once per fit given held-out labels."""
-    _held_out_number(call.eval_y, held.numbers)
-    if not _held_out_words(call, words):
-        return
-    var wide = meta_steps_wide(words)
-    for w in range(len(wide)):  # small-loop(the further steps given a set: none for most fits)
-        if words[wide[w] + VIEWS_LABELS] == 0.0:
-            continue
-        var views = MemberFitViews(words, wide[w])
-        _held_out_number(views.eval_y, held.numbers)
-        var told = views.words(False)
-        for k in range(VIEWS_WORDS):  # small-loop(the views' words)
-            words[wide[w] + k] = told[k]
-
-
-def _held_out_number(mut y: MemberMatrix, mut held: List[List[Float32]]) raises:
-    """One held-out y of `member_held_out_numbers`: a float32 one stays where it is, a cast one is kept in `held`."""
-    if (y.dtype & 255) == MEMBER_LABELS_TEXT:
-        return
-    var words = List[Float32]()
-    y = member_host_cast(y, True, words, True)
-    held.append(words^)  # (their buffer does not move with the list that holds it)
-
-
-def _step_label_codes(labels: MemberLabels, mut words: List[Float64], est: String, mut held: List[List[Int32]],
-                      unlabelled: Bool) raises:
-    """The held-out labels of each further step of a Pipeline given a set of its own (lane w1087: told in `words`,
-    core/member_fit_handed.mojo `MemberFitViews.words`), coded as the call's are (`_eval_label_codes`), and the words made
-    the codes'. Once per fit given held-out labels by name: a scan of its steps' keywords."""
-    var wide = meta_steps_wide(words)
-    for w in range(len(wide)):  # small-loop(the further steps given a set: none for most fits)
-        if words[wide[w] + VIEWS_LABELS] == 0.0:
-            continue
-        var views = MemberFitViews(words, wide[w])
-        var codes = List[Int32]()
-        _eval_label_codes(labels, views.eval_y, est, codes, unlabelled)
-        var told = views.words(False)
-        for k in range(VIEWS_WORDS):  # small-loop(the views' words)
-            words[wide[w] + k] = told[k]
-        held.append(codes^)  # the codes' buffer does not move with the list that holds it
-
-
-def _eval_label_codes(labels: MemberLabels, mut y: MemberMatrix, est: String, mut held: List[Int32],
-                      unlabelled: Bool) raises:
-    """W4 (lane parity-classic2): a boosting classifier's RAW held-out labels (`y`, the call's `eval_y`, as given) coded
-    against THIS fit's classes `labels` (the one encode of y the fit just made), into int32 codes in `held`, which
-    `y` then views (the caller keeps `held` alive past FIT): the form the member reads a classifier's
-    held-out codes in, as the fit's own (gbdt/gbdt_member.mojo `_fit_body`). The door's words (bindings/
-    trees_public_gbdt_fit_door.mojo `_adapter_eval`): labels of another kind (`_label_kind`) or a label outside the
-    training classes refuse with "eval_set contains labels outside the training vocabulary". Once per fit given
-    eval_set: one binary search per eval label (member_labels_codes), one test per code. Lane w726: they were handed
-    as float32, which the member refuses, so no classifier took a held-out set. `unlabelled` (audit w1087a): the label -1
-    is y's mark of a row without a label, whose code -1 it has here too: a second search, for such a fit alone."""
-    # (lane care-spine: the refusal's text is a literal at its raises; it was a String built before any check)
-    if labels.is_text() != ((y.dtype & 255) == MEMBER_LABELS_TEXT):
-        raise Error("eval_set contains labels outside the training vocabulary")
-    member_labels_codes(labels, y, est, held)
-    var marks = List[Int32]()  # 0 for the label -1, where that is no class
-    if unlabelled:
-        var mark: List[UInt64] = [bitcast[DType.uint64](Int64(-1))]
-        member_labels_codes(MemberLabels(MEMBER_I64, mark^), y, est, marks)
-    for i in range(len(held)):  # native input marshaling: the eval labels' codes, once per fit given eval_set
-        if held[i] < 0 and (not unlabelled or marks[i] != 0):
-            raise Error("eval_set contains labels outside the training vocabulary")
-    y = MemberMatrix(Int(held.unsafe_ptr()), len(held), 1, MEMBER_I32)
 
 
 def _forget_mark(record: MemberSchemaRecord, mut kept: MemberFitKept):
@@ -1863,7 +1554,7 @@ def _y_stays(record: MemberSchemaRecord, e: SchemaEstimator, call: MemberCall, p
     targets, read by nothing on the host. The forms the core reads here (labels of a transformer, class codes given with
     their count, a held-out set's labels coded by y's, splits drawn from y) take a host y. `wide` (lane w1090c): the family
     reads several columns of targets in a slot too (LinearRegression and Ridge: glm/linear_member.mojo `_fit_whole`).
-    `label_columns` (lane w1090i): and several columns of labels, each coded on its own (`member_codes_wide`). A partial_fit's
+    `label_columns` (lane w1090i): and several columns of labels, each coded on its own (MEMBER_READS_LABEL_COLUMNS). A partial_fit's
     batch (lane w1108) is coded against the first call's classes there (core/member_partial_there.mojo). `indicator` (audit
     w1108a): y is a label indicator that the family reads there (MLPClassifier: `handed_indicator`). A few compares, once a
     fit given one."""
@@ -2138,15 +1829,16 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     if y_there and not _y_stays(record, e, call, labels and (marks or not multilabel), labels, partial,
                                 # (lane w1108: a MultiOutputRegressor's batch, a column an estimator; lane w1143: and every
                                 # fit of a meta-estimator that reads several columns there, a MultiOutput's and a chain's)
-                                member_targets_wide(plan.family) or (plan.family == MEMBER_FAMILY_ENSEMBLE
+                                (record.reads & MEMBER_READS_Y_COLUMNS) != 0 or (plan.family == MEMBER_FAMILY_ENSEMBLE
                                                          and (partial or meta_outputs_kind(plan))),
                                 # (audit w1090g: a search too; lane w1108: and a TunedThresholdClassifierCV)
                                 # (lane w1143: and a stack, a calibration and a chain, which draw their folds from it there)
                                 # (lane w1179: and TargetEncoder, x_prep/prep_splits_there.mojo)
-                                plan.family == MEMBER_FAMILY_XLINEAR or plan.family == MEMBER_FAMILY_PREP
+                                (record.reads & MEMBER_READS_Y_SPLIT) != 0
                                 or meta_search_renews(plan) or meta_more_renews(plan)
                                 or meta_y_there(plan),
-                                member_codes_wide(plan.family) or multi_partial, marks or step_codes):
+                                (record.reads & MEMBER_READS_LABEL_COLUMNS) != 0 or multi_partial,
+                                marks or step_codes):
         y_home = member_handoff_home(plan.route, call.y)
         call.y = MemberMatrix(member_words_view(y_home, call.y.rows, call.y.cols).data, call.y.rows, call.y.cols,
                               call.y.dtype)
@@ -2969,13 +2661,6 @@ def member_host_partial_fit(plan: MemberPlan, record: MemberSchemaRecord, mut ca
         _fit_steps(plan, record, call, rest_keys, rest_values, MEMBER_OP_PARTIAL_FIT, kept, given)
         return
     _fit_steps(plan, record, call, fit_keys, fit_values, MEMBER_OP_PARTIAL_FIT, kept, given)
-
-
-def member_host_fit_on_twin(plan: MemberPlan, fit_output: Int) -> Bool:
-    """(lane w707a) Whether a RESULT fit runs on an unfitted TWIN and leaves the state as it was: the decision trees'
-    `cost_complexity_pruning_path` (core/schema/tree.json, fit_output SCORE_SAMPLES, which no fit of the family writes),
-    scikit-learn's `clone(self).set_params(ccp_alpha=0.0).fit(X, y, sample_weight)`. Two compares per RESULT fit."""
-    return plan.family == MEMBER_FAMILY_TREE and fit_output == MEMBER_OP_SCORE_SAMPLES
 
 
 def _fit_result_on_twin(record: MemberSchemaRecord, mut call: MemberCall, fit_keys: List[String],
@@ -4332,19 +4017,17 @@ def member_answers_there(plan: MemberPlan, state: Int, operation: Int, wide: Boo
     core/member_abi.mojo MEMBER_DEVICE_DST_TRANSFORM and MEMBER_DEVICE_DST_PREDICT; lane w1132). `wide`: its public answer is
     float64, which those rows are only for probabilities computed in float32 (MEMBER_PROBA_F32_EXACT: the forests and trees;
     lane w1132b). One capability question, once per call of a caller that keeps answers on the device."""
-    var mask = member_host_mask(plan, state)
+    var reads = 0
+    var mask = member_host_said(plan, state, reads)
     # (lane w1132c) and an isolation forest's scores and decisions, float32 values its public float64 answer holds exactly
-    var scores = plan.family == MEMBER_FAMILY_ISOLATION_FOREST and (
+    var scores = (reads & MEMBER_READS_SCORES_EXACT) != 0 and (
         operation == MEMBER_OP_DECISION or operation == MEMBER_OP_SCORE_SAMPLES)
     if wide and ((operation != MEMBER_OP_PREDICT_PROBA and not scores) or (mask & MEMBER_PROBA_F32_EXACT) == 0):
         return False
     # (lane w1132c) an inverse_transform's rows too, by the transform's bit, of the families whose one download serves both:
     # those whose inverse reads its X in a slot by the transform's bit (capi `_member_reads_inside`)
     var asked = operation
-    if operation == MEMBER_OP_INVERSE_TRANSFORM and (plan.family == MEMBER_FAMILY_SCALER
-            or plan.family == MEMBER_FAMILY_DECOMPOSITION or plan.family == MEMBER_FAMILY_XDECOMP
-            or plan.family == MEMBER_FAMILY_PLS or plan.family == MEMBER_FAMILY_PREP  # (lane w1145)
-            or plan.family == MEMBER_FAMILY_SIGNAL_SPATIAL):  # (lane w1178)
+    if operation == MEMBER_OP_INVERSE_TRANSFORM and (reads & MEMBER_READS_INVERSE) != 0:
         asked = MEMBER_OP_TRANSFORM
     return member_device_dst(mask, asked) and member_handoff_route(plan.route)
 
@@ -4499,19 +4182,7 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     var query = call.block if (call.flags & MEMBER_FAMILY_QUERY) != 0 else -1
     if operation == SCHEMA_OP_NAMES or (len(record.result_ops) > 0 and record.returns_result(operation, query)):
         # (lane w1132d: and a forecaster's prediction intervals)
-        if answers_there and (plan.family == MEMBER_FAMILY_SURVIVAL or plan.family == MEMBER_FAMILY_SURVX
-                              or plan.family == MEMBER_FAMILY_FORECAST_X  # (lane w1180: Croston's intervals)
-                              or plan.family == MEMBER_FAMILY_STATESPACE  # (lane w1180: a filter's means and covariances)
-                              or plan.family == MEMBER_FAMILY_FORECAST or plan.family == MEMBER_FAMILY_FORECAST_SEQ
-                              or plan.family == MEMBER_FAMILY_SEQUENCE  # (audit w1152a: hidden_sequence, step)
-                              # (lane w1178: a learner's scores and effects; a packet tree's level, node and signal; a kriging's
-                              # estimates and variances)
-                              or plan.family == MEMBER_FAMILY_CAUSAL or plan.family == MEMBER_FAMILY_SIGNAL
-                              or plan.family == MEMBER_FAMILY_GEOSTAT
-                              # (lane w1179: kneighbors_graph, cluster/knn_graph_there.mojo)
-                              or plan.family == MEMBER_FAMILY_NEIGHBORS or plan.family == MEMBER_FAMILY_XNEIGHBORS
-                              # (lane w1332: a copula's draws, `rvs`)
-                              or plan.family == MEMBER_FAMILY_COPULA):
+        if answers_there and (record.reads & MEMBER_READS_RESULT_THERE) != 0:  # (the kind's own word)
             # (lane w1132c) a survival read, whose size its call alone knows: `member_host_call` asks its export for the
             # slot the member left it in. A mark, not a dst: it names no words. Three compares for a RESULT method of a
             # caller that keeps answers there, one for any other
@@ -5046,19 +4717,6 @@ def member_host_folds(mut record: MemberSchemaRecord, fold: Int, train: Int, n_t
         record.fold_test.append(s[unsafe_offset=i])
     record.fold_train_ends.append(len(record.fold_train))
     record.fold_test_ends.append(len(record.fold_test))
-
-
-def member_host_aux_admit(e: SchemaEstimator, packed: SchemaPacked, mut aux: List[Float32],
-                          mut parts: List[Int]) raises:
-    """THE AUX COPY of a construction that is not minted here (lane nested-meta P3 a3: a META's schema-default nested
-    estimator, a search's candidate): the same float32 copy as `_new_made` makes for a state by name (one body:
-    `_aux_copy`). Once per such clone."""
-    if len(packed.aux) == 0:
-        return
-    if not e.aux_lent:
-        # (no class: tools/ops/gen_member_schema.py refuses such a schema)
-        raise Error("mojolearn: internal error (please report it): " + e.name + "'s member reads no array parameter")
-    _aux_copy(packed, aux, parts)
 
 
 def _aux_lend(record: MemberSchemaRecord, mut call: MemberCall):
@@ -5658,7 +5316,7 @@ def _x_optional(record: MemberSchemaRecord, operation: Int) raises -> Bool:
 #: member_present_entry.mojo `member_present_output_into` presents such an output as a RESULT of unknown width on the
 #: same words (audit fix-py-conf), as the fit-output ask does on `_WIDTH_AFTER_FIT`. Lane w17-core: defined in
 #: core/member_abi.mojo, so a member that sizes nothing before its call (`member_outputs_in_result`) says the same words
-from core.member_abi import MEMBER_NOT_SIZED_BEFORE_CALL
+from core.abi.abi_refusals import MEMBER_NOT_SIZED_BEFORE_CALL
 
 
 def member_host_query_sized(plan: MemberPlan, state: Int, operation: Int, query: Int, rows: Int, features: Int,

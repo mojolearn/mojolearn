@@ -6,7 +6,7 @@ function varargout = generate_quadrature_backward(varargin)
 %     dist: an array (F64). The joint law: a J, one distribution of mojolearn.stats, or the array either holds. It is a structure, read on the host.
 %     order: The order, at least 0: one whole number for all variables, or a list of one for each (int|list|tuple|array, required).
 %     of: Which answer grad is the gradient of: 'nodes' or 'weights' (str, default "nodes").
-%     rule: 'gaussian', 'clenshaw_curtis' or 'leja', or Chaospy's short names 'g', 'c' and 'j'. None: by each variable's law, 'clenshaw_curtis' of a continuous one, and of a discrete one its own values and their masses where it has at most order + 1 of them, else 'gaussian'. A continuous law without two finite ends then needs a rule named (str|None, default null).
+%     rule: 'gaussian', 'clenshaw_curtis' or 'leja', or Chaospy's short names 'g', 'c' and 'j'. None: by each variable's law, 'clenshaw_curtis' of a continuous one between two finite ends, 'gaussian' of a continuous one without (a normal one), and of a discrete one its own values and their masses where it has at most order + 1 of them, else 'gaussian' (str|None, default null).
 %     sparse: Smolyak's sparse grid in place of the full one (bool, default false).
 %     growth: Whether clenshaw_curtis' nodes double with the order; None: for a sparse grid (bool|None, default null).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).

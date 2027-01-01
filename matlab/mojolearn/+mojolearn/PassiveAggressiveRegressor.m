@@ -14,7 +14,7 @@ classdef PassiveAggressiveRegressor < mojolearn.Model
 %     validation_fraction: The share of the training rows set aside for early stopping (rounded up to a whole number of rows). Read only with `early_stopping=True` (float, default 0.1).
 %     n_iter_no_change: Epochs without improvement (of the objective, or of the validation score with `early_stopping=True`) before stopping; at least 1 (int, default 5).
 %     shuffle: Whether to shuffle the rows each epoch (bool, default true).
-%     verbose: Accepted for scikit-learn compatibility; ignored (int, default 0).
+%     verbose: Accepted for scikit-learn compatibility: nothing is printed, and the answer is the same at every value (int, default 0).
 %     loss: 'epsilon_insensitive' is PA-I, 'squared_epsilon_insensitive' PA-II (str, default "epsilon_insensitive").
 %     epsilon: The width of the insensitive zone (float, default 0.1).
 %     random_state: The seed of the row shuffle; None is seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).

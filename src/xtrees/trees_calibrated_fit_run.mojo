@@ -106,23 +106,27 @@ from std.memory import bitcast, unsafe_memcpy
 from core.entry_table import EntryRef
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.member_abi import (
-    member_call_of, member_outputs_of, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_F32, MEMBER_F64,
-    MEMBER_I64, MEMBER_SCOPE_NONE, MEMBER_PROBA_F32_EXACT,
+from core.abi.abi_core import (
+    member_call_of, member_outputs_of, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_SCOPE_NONE,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I64
+from core.abi.abi_residency import MEMBER_PROBA_F32_EXACT
 from core.member_class_weight import member_cw_subset
 from core.member_notices import MEMBER_LACKING_STRATIFY
 from core.member_set_run import (
     MemberSetRun, member_set_prepare, member_set_fit_free, member_set_turn, member_set_first_failure,
     member_set_refused_notices, member_set_run_release, MEMBER_SET_WORKER, member_slot_drawn,
 )
-from core.member_device_io import member_handoff_free, member_x_word  # lane w1132b: X in a hand-off slot
-from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_OP_CAPABILITIES, MemberMatrix, member_call, member_call_staged
+from core.io.io_core import member_handoff_free, member_x_word  # lane w1132b: X in a hand-off slot
+from core.abi.abi_residency import MEMBER_DEVICE_DST_PREDICT
+from core.abi.abi_core import MEMBER_OP_CAPABILITIES, MemberMatrix, member_call
+from core.abi.abi_nested import member_call_staged
 from core.device_route import DeviceRoute  # lane w1143: y, the weights and the scores in slots (`_cal_scores_there`)
-from core.member_device_io import (
-    MemberHandoff, member_handoff_adopt, member_handoff_class_counts, member_handoff_columns, member_handoff_labelled,
-    member_handoff_mapped, member_handoff_new, member_handoff_put, member_word_view,
-)
+from core.io.io_core import MemberHandoff, member_handoff_new, member_handoff_put, member_word_view
+from core.io.io_fit_output import member_handoff_adopt
+from core.io.io_words import member_handoff_class_counts, member_handoff_mapped
+from core.io.io_columns import member_handoff_columns
+from core.io.io_answer import member_handoff_labelled
 from core.member_predict_dst import MemberLeft, member_handoff_zeros
 from core.member_slot_folds import slot_columns_placed, slot_folds, slot_rows_in_order
 # TOMBSTONE: MOJOLEARN_CALIB_FAST_HOST_FOLDS (NOISE: NV L40S 4 cells, median 1.00, 0.97..1.04) deleted 2026-11-24 by lane/ab-outcome-3 (o3-trees); code recoverable at c23cb55fda.
