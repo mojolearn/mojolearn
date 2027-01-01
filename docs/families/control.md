@@ -3,7 +3,7 @@
 Linear systems by their matrices with python-control's names, trajectory optimization over a plant and a cost given as saved `mojolearn.ops`
 programs, and linear and nonlinear model predictive control; all differentiable. Code: `src/control/`; schemas:
 `src/core/schema/functions/control.json` (the matrices) and `control_trajectory.json` (the programs); verify tests:
-`src/core/schema/verify_lanes.d/control_w1296.json` and `control_w1314.json`; the unit `control`.
+`src/core/schema/verify_lanes.d/control_w1296.json`, `control_w1314.json` and `control_s2.json`; the unit `control`.
 
 | public name | what it answers |
 |---|---|
@@ -14,7 +14,7 @@ programs, and linear and nonlinear model predictive control; all differentiable.
 | `series`, `parallel`, `feedback`, `poles`, `zeros` | two systems as one; a system's poles and zeros |
 | `margin` | a loop's gain and phase margins and where they stand |
 | `minreal` | the states that inputs reach and outputs see |
-| `ilqr`, `ilqr_vjp` | the plan of least cost over a horizon by iLQR or DDP, and the gradient through it |
+| `ilqr`, `ilqr_vjp` | the plan of least cost over a horizon by iLQR, DDP or multiple shooting, and the gradient through it |
 | `MPC`: `step`, `simulate` | nonlinear model predictive control (`mpc_step`, `mpc_simulate`, `mpc_simulate_vjp`) |
 | `LinearMPC`: `step`, `simulate` | a linear plant with bounds on controls and states (`linear_mpc`, `linear_mpc_simulate`) |
 
@@ -64,6 +64,13 @@ The bounded step is found by projected Newton steps on the faces of the box (Ber
 u <- u + a k + K (x_new - x) for the step lengths a = 1, d, d^2, .. , rolled out at once, one thread each; the longest that lowers the cost by a
 share of what the sweep predicted is taken. mu is 0 until a block Quu is not positive definite or no length lowers the cost. The search ends when
 no control moves by more than `eps` of its size. The work is O(T (n + m)^3) an iteration.
+
+MULTIPLE SHOOTING (`method='multiple_shooting'`; Bock and Plitt 1984, Giftthaler et al. 2018). The states are unknowns too: the search starts from
+states that need not follow from one another (`x_init`, or x_0 at every stage), with the gaps d_t = f(x_t, u_t) - x_(t+1). The sweep takes the
+plant as x_(t+1) + F_t dz + d_t, so v is replaced by v + V d_t before the stage is solved, and a step of length a leaves (1 - a) d_t of each gap:
+x_(t+1) <- f(x_t, u_t) - (1 - a) d_t. A length is judged by the cost and nu times the sum of |d|, nu twice the largest |v + V d_t| met, which is
+above every multiplier of the plant's equation. The search ends with every gap 0 and is then at the plan of `ilqr`. No trajectory is rolled out
+before the first step, so a plant that runs away under `u_init` has a start; its closed loop (`mpc_simulate`) goes on from the plan's own states.
 
 A LONG CHAIN IS SERIAL IN t: a state follows from the one before it, and a value from the one after. What is parallel is everything beside it: the
 problems of a batch, the step lengths, and each stage's derivatives, which are most of the work.

@@ -133,6 +133,9 @@ control.linear_mpc_simulate	->x	shape	[=n_steps + 1,n] or [b,=n_steps + 1,n]	con
 control.linear_mpc_simulate	->u	shape	[=n_steps,m] or [b,=n_steps,m]	control/linear_fn_entry.mojo	c.made.add("u", _dims(lead, [ask.steps], [m]))
 control.ilqr	x0	shape	[n] or [b,n]	control/traj_fn_entry.mojo	: x0 must be one state, (n,), or a batch of them, (batch, n), got shape
 control.ilqr	u_init	shape	[h,m] or [b,h,m]	control/traj_fn_entry.mojo	: u_init must be the controls to start from, (horizon, m)
+control.ilqr	x_init	shape	[h + 1,n] or [b,h + 1,n]	control/traj_fn_entry.mojo	: x_init holds the states to start from, (horizon + 1, n)
+control.ilqr_vjp	x_init	shape	[h + 1,n] or [b,h + 1,n]	control/traj_fn_entry.mojo	: x_init holds the states to start from, (horizon + 1, n)
+control.mpc_step	x_init	shape	[h + 1,n] or [b,h + 1,n]	control/traj_fn_entry.mojo	: x_init holds the states to start from, (horizon + 1, n)
 control.ilqr	->x	shape	[h + 1,n] or [b,h + 1,n]	control/traj_fn_entry.mojo	made.add("x", call.shape(T + 1, n))
 control.ilqr	->u	shape	[h,m] or [b,h,m]	control/traj_fn_entry.mojo	made.add("u", call.shape(T, m))
 control.mpc_step	x0	shape	[n] or [b,n]	control/traj_fn_entry.mojo	: x0 must be one state, (n,), or a batch of them, (batch, n), got shape
@@ -6163,6 +6166,32 @@ integrate.forward_sensitivity	->nlu	shape	[]	optimize/stepper_answer.mojo	var nl
 integrate.forward_sensitivity	->status	shape	[]	optimize/stepper_answer.mojo	var status = f5_field("status", MEMBER_I32, one, False)
 integrate.forward_sensitivity	->message	shape	[]	optimize/stepper_answer.mojo	fields.append(f5_text_field("message", texts, 1 if is_batch else 0))
 integrate.forward_sensitivity	->success	shape	[]	optimize/stepper_answer.mojo	var success = f5_field("success", MEMBER_U8, one, True)
+integrate.multiple_shooting	t	shape	[m]	optimize/shooting_entry.mojo	: t holds the times of the observations, (m,), two at least; got shape
+integrate.multiple_shooting	y	shape	[n,m]	optimize/shooting_entry.mojo	: y holds the observations, (n, m), a row a component of y0 and a column a time of t, (
+integrate.multiple_shooting	y0	shape	[n]	optimize/shooting_entry.mojo	: y0 is one initial state, (n,); got shape
+integrate.multiple_shooting	args	shape	[*further]	optimize/shooting_entry.mojo	var numbers = f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0
+integrate.multiple_shooting	segment_times	shape	[cuts]	optimize/shooting_entry.mojo	: segment_times holds the times between segments, (k,); got shape
+integrate.multiple_shooting	states0	shape	[cuts + 1,n]	optimize/shooting_entry.mojo	: states0 holds a start for each segment, (
+integrate.multiple_shooting	sigma	shape	[] or [n] or [n,m]	optimize/shooting_entry.mojo	: sigma holds one error, one a component, (n,), or one an observation, (n, m); got shape
+integrate.multiple_shooting	continuity_weight	exclusive_minimum	0	optimize/shooting_entry.mojo	: continuity_weight must be a positive finite number
+integrate.multiple_shooting	constraint_tol	exclusive_minimum	0	optimize/shooting_entry.mojo	: constraint_tol must be a positive finite number
+integrate.multiple_shooting	max_nfev	maximum	16777216	optimize/shooting_entry.mojo	: max_nfev must be None or in [1, 16777216]
+integrate.multiple_shooting	->args	shape	[numbers]	optimize/shooting_entry.mojo	model[].put[SA_ARGS](x_at, found.place("args", one), numbers, there)
+integrate.multiple_shooting	->states	shape	[cuts + 1,n]	optimize/shooting_entry.mojo	model[].put[SA_STATES](x_at, found.place("states", shape), K * n, there)
+integrate.multiple_shooting	->y	shape	[n,m]	optimize/shooting_entry.mojo	model[].put[SA_Y](x_at, found.place("y", shape), n * m, there)
+integrate.multiple_shooting	->gaps	shape	[cuts,n]	optimize/shooting_entry.mojo	model[].put[SA_GAPS](x_at, found.place("gaps", shape), (K - 1) * n, there)
+integrate.multiple_shooting	->segment_times	shape	[cuts + 2]	optimize/shooting_entry.mojo	var cuts = f5_field("segment_times", MEMBER_F64, List[Int](length=1, fill=K + 1), False)
+integrate.multiple_shooting	->cost	shape	[]	optimize/shooting_entry.mojo	var cost = found.place("cost", List[Int]())
+integrate.multiple_shooting	->fun	shape	[residuals]	optimize/shooting_entry.mojo	model[].put[SA_FUN](x_at, found.place("fun", one), total, there)
+integrate.multiple_shooting	->jac	shape	[residuals,unknowns]	optimize/shooting_entry.mojo	model[].put[SA_JAC](x_at, found.place("jac", square), total * size, there)
+integrate.multiple_shooting	->optimality	shape	[]	optimize/shooting_entry.mojo	var optimality = found.place("optimality", List[Int]())
+integrate.multiple_shooting	->multipliers	shape	[cuts,n]	optimize/shooting_entry.mojo	model[].put[SA_MULTIPLIERS](x_at, found.place("multipliers", shape), (K - 1) * n, there)
+integrate.multiple_shooting	->hess	shape	[unknowns,unknowns]	optimize/shooting_entry.mojo	var address = found.place("hess", square)
+integrate.multiple_shooting	->nfev	shape	[]	optimize/shooting_entry.mojo	fields.append(opt_put_int("nfev", found.nfev))
+integrate.multiple_shooting	->njev	shape	[]	optimize/shooting_entry.mojo	fields.append(opt_put_int("njev", found.njev))
+integrate.multiple_shooting	->status	shape	[]	optimize/shooting_entry.mojo	fields.append(opt_put_int("status", status))
+integrate.multiple_shooting	->message	shape	[]	optimize/shooting_entry.mojo	fields.append(f5_text_field("message", texts, 0))
+integrate.multiple_shooting	->success	shape	[]	optimize/shooting_entry.mojo	fields.append(opt_put_flag("success", status > 0))
 integrate.odeint	args	shape	[*further]	optimize/ivp_fn_entry.mojo	var nargs = f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0
 integrate.odeint	tcrit	shape	[places] or []	optimize/ivp_fn_entry.mojo	: tcrit must be 1-dimensional, got shape
 integrate.odeint	mxstep	minimum	0	optimize/ivp_fn_entry.mojo	: mxstep must be in [0, 16777216] and hmin at least 0
