@@ -13,6 +13,8 @@ NOTHING HERE IS TYPED BY HAND AND NOTHING IS PARSED A SECOND TIME. Each fact is 
   its derivative rule and the arguments it serves    the rules' registrations (rule_readers.py), and the verify tests that read a
                                                      gradient back (`lane_gradients`)
   the range a number must lie in                     the schema's own "min" and "max" (src/core/schema/), which the core refuses by
+  a shape or a range that an entry decides itself    src/core/schema/call_facts.tsv, each line with the words of the code that decides it
+  the shapes of a session's own operations           src/core/schema/session_operations.tsv; their gradients: src/autograd/op_facts.mojo
   why it has no gradient; what a Program holds       src/core/schema/gradient_reasons.tsv and the schema; src/autograd/op_declared.mojo
                                                      (capability_facts.py; capability_coverage.py counts them)
   what a call copies between host and device         the verify tests that count it (`lane_transfers`)
@@ -48,10 +50,12 @@ reverifies nothing. PARALLEL: the verify tests' files, then the operations, each
 """
 import argparse
 import ast
+import fnmatch
 import json
 import re
 import subprocess
 import sys
+import types
 import zlib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -94,8 +98,18 @@ THROUGH_FIT = ("fit", "prophet", "fitted")
 #: the family whose classes without a method are DECLARATIONS: a layer, or a loss (its kind from gen_member_schema.LOSS_KIND_FIRST on),
 #: that the model below runs; and the model's methods that have the rule, for a layer and for a loss
 LAYERS, MODEL_OF_LAYERS = "NN_LAYER", ("Sequential.forward", "Sequential.loss_and_grads")
+#: the class whose methods are the session's own operations, and the table of their shapes (`read_session_operations`)
+SESSION, SESSION_TABLE = "Session", "src/core/schema/session_operations.tsv"
+#: the rules by which an operation's answer has its shape, each a word of src/catalog/answer_shapes.mojo `ANSWER_RULES`
+RULES = ("same", "broadcast", "matmul", "outer", "transpose", "permute", "reshape", "unsqueeze", "squeeze", "expand", "cat", "stack",
+         "reduce", "loss")
+#: the table of what an entry's own code decides (`read_call_facts`), and what a line of it may state: of an answer's form one of the first
+CALL_TABLE = "src/core/schema/call_facts.tsv"
+FORM_FACTS = ("shape", "shape_of", "rule")
+RANGE_FACTS = ("minimum", "exclusive_minimum", "maximum", "exclusive_maximum")
 #: THE BUDGET, in bytes: the index is read whole at the first question of a process; the whole catalog, compressed, is what a package
-#: gains. Past either, nothing is written: what an entry holds is cut, or the budget is raised here with its reason
+#: gains. Past either, nothing is written: what an entry holds is cut, or the budget is raised here with its reason. Measured 2026-12-31 over
+#: 4,949 operations: the index 1,249,106 and the catalog 1,958,589 compressed (14,914,276 as it lies), 396 an operation
 INDEX_BUDGET = 2_000_000
 PACKED_BUDGET = 4_000_000
 
@@ -194,6 +208,83 @@ def methods_written(lines, slots):
         m = re.match(r"^    def (\w+)\((.*)\):$", line)
         if m and shown(m.group(1)) and m.group(1) not in out:
             out[m.group(1)] = m.group(1) + ("" if before.strip() == "@property" else "(%s)" % written(m.group(2), slots))
+    return out
+
+
+# ---- the two tables of what a schema row does not hold
+
+def table_lines(path, columns):
+    """[(the line's number, its cells)] of a table of the schema's: a tab between, comments and empty lines left out; [] for no file."""
+    out = []
+    for number, line in enumerate(path.read_text().split("\n") if path.is_file() else [], 1):
+        if line.strip() and not line.startswith("#"):
+            cells = [c.strip() for c in line.split("\t")]
+            if len(cells) != columns or not all(cells):
+                raise CatalogError("%s:%d: a line has %d cells, a tab between, none of them empty" % (path.name, number, columns))
+            out.append((number, cells))
+    return out
+
+
+def number_of(text):
+    """A number as JSON writes it: a whole one as an int."""
+    return int(text) if re.fullmatch(r"-?\d+", text) else float(text)
+
+
+def read_call_facts(path):
+    """[(a path or a pattern, a name, a fact, its value, the file, its words)] of CALL_TABLE, in its order."""
+    out = []
+    for number, (where, name, fact, value, file, words) in table_lines(path, 6):
+        if fact not in FORM_FACTS + RANGE_FACTS or (fact in ("shape_of", "rule") and not name.startswith("->")) or (
+                fact in RANGE_FACTS and name.startswith("->")) or (fact == "rule" and value not in RULES):
+            raise CatalogError("%s:%d: %s of %s is no fact this table states" % (path.name, number, fact, name))
+        if fact == "shape" and not shape_forms(value):
+            raise CatalogError("%s:%d: a shape is its axes in brackets, \"[m,n]\"" % (path.name, number))
+        out.append((where, name, fact, number_of(value) if fact in RANGE_FACTS else value, file, words))
+    return out
+
+
+def call_facts_of(lines, path):
+    """{an argument or "->" an answer: {a fact: its value}} of function `path`: a line that names it goes before a pattern, and one form of an
+    answer before another."""
+    found = {}
+    for exact in (True, False):
+        for where, name, fact, value, _, _ in lines:
+            if where == path if exact else "*" in where and fnmatch.fnmatchcase(path, where):
+                held = found.setdefault(name, {})
+                if not any(f in held for f in (FORM_FACTS if fact in FORM_FACTS else (fact,))):
+                    held[fact] = value
+    return found
+
+
+def read_session_operations(path):
+    """{a method of the session: (the operation's numbers, [(a tensor, its shape or None, whether it may take a gradient)] in the operands'
+    order, {"shape" or "rule": the answer's})} of SESSION_TABLE."""
+    out = {}
+    for number, (method, code, arrays, answer) in table_lines(path, 4):
+        listed = []
+        for item in arrays.split(";"):
+            name, _, shape = item.partition("=")
+            listed.append((name.lstrip("-"), None if shape == "*" else shape, not name.startswith("-")))
+        if method in out or not all(c.isdigit() for c in code.split(",")) or not (answer in RULES or shape_forms(answer)):
+            raise CatalogError("%s:%d: a second line of %s, or a number or an answer that is none" % (path.name, number, method))
+        out[method] = ([int(c) for c in code.split(",")], listed, {"rule" if answer in RULES else "shape": answer})
+    return out
+
+
+def session_gradients(operations):
+    """{"matmul.input": {"derivative": ..}} of the session's operations: what a backward does with each operand, asked of the engine's own
+    table (src/autograd/op_facts.mojo `op_gradient`, run as Python), which Program.validate reads too."""
+    ask = rule_readers.constant("autograd.op_facts", "op_gradient")
+    flows, *ends = (rule_readers.constant("autograd.op_facts", name) for name in ("GRAD_FLOWS", "GRAD_ZERO", "GRAD_STOPS"))
+    first_import = rule_readers.constant("autograd.ops_api", "OPS_IMP_FIRST")
+    out = {}
+    for method, ((code, *_), arrays, _) in operations.items():
+        node = types.SimpleNamespace(code=[code], a_at=[0, len(arrays)], i_at=[0, 0], ints=[])  # (one node, without words)
+        for k, (name, _, may) in enumerate(arrays):
+            does = ask(node, 0, k) if may else None
+            second = code < first_import or code in rule_readers.RECORDED_IMPORT
+            out["%s.%s" % (method, name)] = ({"derivative": True, "order": 2 if second else 1} if does == flows else
+                                             {"derivative": False, "reason": STOPS if does in ends else UNSERVED})
     return out
 
 
@@ -475,12 +566,15 @@ class Source:
         self.read_coverage()
         self.read_lanes()
         self.read_schema_words()
+        self.call_facts = read_call_facts(self.repo / CALL_TABLE)
+        self.session = read_session_operations(self.repo / SESSION_TABLE)
         self.read_recipes()
         self.held = self.classes_held()
         try:
             self.ruled, self.composed = self.rules.ruled(), self.rules.composed_classes()
             self.forms, self.class_reasons = self.rules.class_forms(), self.rules.class_reasons()
             self.reasons = capability_facts.read_table(self.repo / capability_facts.TABLE)
+            self.session_gradients = session_gradients(self.session) if self.session else {}
             capability_facts.node_declares()  # (read once here, before the workers start)
         except (capability_facts.TableError, rule_readers.Unread) as why:
             raise CatalogError(str(why)) from why
@@ -496,14 +590,21 @@ class Source:
         return asked.stdout.strip() if asked.returncode == 0 else ""
 
     def read_coverage(self):
-        """{(kind, name): [the verify tests that run it, its own first]}."""
-        self.tests = {}
+        """{(kind, name): [the verify tests that run it, its own first]}, and of the session {a method: how many tests call it}: a program's
+        operations are its methods, whose tests Program.validate asks for one by one."""
+        self.tests, self.session_tests = {}, {}
         for line in (self.repo / "src/core/verify_coverage.tsv").read_text().split("\n"):
             columns = line.split("\t")
             if line.startswith("#") or len(columns) < 5 or columns[:2] == ["name", "kind"]:
                 continue
-            names = [x[:x.rindex("[")] if x.endswith("]") else x for x in columns[4].split("; ") if x]
+            tests = [x for x in columns[4].split("; ") if x]
+            names = [x[:x.rindex("[")] if x.endswith("]") else x for x in tests]
             self.tests[columns[1], columns[0]] = sorted(dict.fromkeys(names), key=lambda n: n != columns[0])
+            if columns[:2] == [SESSION, "estimator"]:
+                for said in (x[x.rindex("[") + 1:-1] for x in tests if x.endswith("]")):
+                    for word in said.split(","):
+                        if word.startswith("call:"):
+                            self.session_tests[word[5:]] = self.session_tests.get(word[5:], 0) + 1
 
     def read_lanes(self):
         schema = self.repo / "src/core/schema"
@@ -589,6 +690,17 @@ class Source:
         return held
 
     # -- what is asked of one operation
+
+    def facts_of_call(self, path):
+        """(the ranges of function `path`'s numbers, the schema's own before CALL_TABLE's; that table's shapes, {an argument, or "->" an
+        answer: {"shape", "shape_of" or "rule": ..}})."""
+        told = call_facts_of(self.call_facts, path)
+        ranges = {name: {k: v for k, v in held.items() if k in RANGE_FACTS} for name, held in told.items()}
+        for name, held in self.ranges.get(path, {}).items():
+            # (one end is one fact, whichever of the two states it: an inclusive bound beside an exclusive one would be two)
+            ends = {k.replace("exclusive_", "") for k in held}
+            ranges[name] = {**{k: v for k, v in ranges.get(name, {}).items() if k.replace("exclusive_", "") not in ends}, **held}
+        return ranges, {name: {k: v for k, v in held.items() if k in FORM_FACTS} for name, held in told.items()}
 
     def gradient_words(self, path):
         """(what the core's refusal of a gradient through function `path` says: which arguments its rule serves, or why none; {a family
@@ -744,11 +856,27 @@ class Source:
                       **self.backward(self.backs.get(path, ())), twice=bool(within) and self.rules.twice_differentiable(path),
                       takes=takes_words(f["arrays"], f["params"]), gives=answers_words(answers(f)),
                       restrictions=gradient + (["Not offered in Python: %s" % unwritten] if unwritten else []))
-        rows = function_parameters(f, self.ranges.get(path))
-        return facts, entry_of(path, facts, f["doc"], signature, rows, function_returns(f),
+        ranges, forms = self.facts_of_call(path)
+        rows = function_parameters(f, ranges, forms)
+        return facts, entry_of(path, facts, f["doc"], signature, rows, function_returns(f, forms),
                                gradients=gradient_rows(rows, within, facts.gradient_reason,
                                                        self.rules.twice_arguments(path) if within else ()),
                                since=self.words.get(path, {}).get("since")), unread
+
+    def object_call(self, f, own=None, held=()):
+        """What a method of an object's takes and answers, by its function `f`: `own` its own arguments (None: all of the function's), each with
+        "argument" where the function calls it otherwise; "holds": the arrays the object gives of its own, which a Session, where the
+        function's path is the only spelling ("session"), is handed like any other."""
+        ranges, forms = self.facts_of_call(f["path"])
+        rows = {r["name"]: r for r in function_parameters(f, ranges, forms)}
+        taken = list(rows.values()) if own is None else [
+            rows[x["argument"]] if x["name"] == x["argument"] else dict(rows[x["argument"]], name=x["name"], argument=x["argument"])
+            for x in own if x["argument"] in rows]
+        lent = [rows[n] for n in held if n in rows and "array" in rows[n]["kind"]]
+        out = {"parameters": taken, "dimensions": dimensions_of(taken + lent), "returns": function_returns(f, forms)}
+        out.update({"holds": lent} if lent else {})
+        out.update({"session": f["path"]} if plan.in_session(f) else {})
+        return out
 
     def of_object(self, o):
         """A class made by one call (scipy's CubicSpline(x, y)): its constructor, and the methods of the class it is."""
@@ -761,11 +889,10 @@ class Source:
         for name in dict.fromkeys(m.group(1) for line in own + whole for m in SLOT.finditer(line)):
             slots.update(slots_of(flat(PT.function_lines(self.by_slot[name], "catalog_def"))))
         made = methods_written(whole, slots)
-        parameters = []
+        parameters, (ranges, forms) = [], self.facts_of_call(o["fit"]["path"]) if o["fit"] else ({}, {})
         for s in o["signature"]:
             is_array, spec = plan.object_spec(o, s["name"])
-            parameters.append(array_row(spec) if is_array else value_row(
-                spec, ranges=self.ranges.get(o["fit"]["path"]) if o["fit"] else None))
+            parameters.append(array_row(spec, told=forms.get(s["name"])) if is_array else value_row(spec, ranges=ranges))
         maker, paths = o["fit"] or functions[0], [f["path"] for f in functions]
         words, unread = self.gradient_words(maker["path"]) if o["fit"] else ("", {})
         within, gradient = self.function_gradient(maker, words) if o["fit"] else ([], [])
@@ -773,7 +900,7 @@ class Source:
         made_with = {s["name"] for s in o["signature"]}
         for m in o["kind"]["methods"]:  # (and what a method's function serves: "slope.at" of its own arguments, and what the object holds)
             named = {x["argument"]: "%s.%s" % (m["name"], x["name"]) for x in m["own"]}
-            named.update((a, a) for a in m["held"] if a in made_with and a not in named)
+            named.update((a, a if a in made_with else "%s.%s" % (m["name"], a)) for a in m["held"] if a not in named)
             said, lost = self.gradient_words(m["function"]["path"])
             unread = {**lost, **unread}  # (a method's function is no operation of its own: said here or nowhere)
             served, _ = self.function_gradient(m["function"], said)
@@ -783,8 +910,10 @@ class Source:
         nodes = [m["function"]["path"] for m in o["kind"]["methods"] if plan.in_session(m["function"])]
         stays, crossings, on = self.transfers(paths, paths[:1])
         example, recipes = self.example_of(path, doc=o["doc"])
+        # (a Session calls the function that makes it, by that function's path, and answers what the object would hold)
+        session = {"operation": maker["path"], "returns": function_returns(maker, forms)} if o["fit"] and plan.in_session(maker) else None
         facts = Facts(kind="function", devices=maker["devices"], modes=maker["modes"], differentiable_in=within,
-                      composable="no", stays_there=bool(on), resident_on=on, crossings=crossings, example=example, recipes=recipes,
+                      composable="node" if session else "no", stays_there=bool(on), resident_on=on, crossings=crossings, example=example, recipes=recipes,
                       verify=self.verify_of(*(("function", p) for p in paths)),
                       sparse=any(takes_sparse(a) for a in maker["arrays"]), batched=False, seeded=has_seed(maker["params"]),
                       capturable=bool(nodes), declared=bool(nodes) and all(map(capability_facts.node_declares, nodes)),
@@ -793,13 +922,16 @@ class Source:
                           dict(maker, doc=o["doc"]), [x for m in o["kind"]["methods"] for x in answers(m["function"])], stays, on=on),
                       takes=takes_words(maker["arrays"], maker["params"]), gives=frozenset(["object"]),
                       **self.backward(self.backs.get(maker["path"], ())), restrictions=gradient)
-        docs ={m["name"]: sentence(plan.body_doc(m["function"]["doc"])) for m in o["kind"]["methods"]}
-        docs.update({s["name"]: sentence(plan.body_doc(s["function"]["doc"])) for s in o["kind"]["statics"] if s["function"]})
-        methods = [{"name": n, "signature": text, "doc": docs.get(n, "")} for n, text in made.items() if n in docs]
+        calls = {m["name"]: (m["function"], m["own"], m["held"]) for m in o["kind"]["methods"]}
+        calls.update({s["name"]: (s["function"], None, ()) for s in o["kind"]["statics"] if s["function"]})
+        methods = [{"name": n, "signature": text, "doc": sentence(plan.body_doc(calls[n][0]["doc"])), **self.object_call(*calls[n])}
+                   for n, text in made.items() if n in calls]
+        taken = parameters + [dict(r, name="%s.%s" % (m["name"], r["name"])) for m in methods if calls[m["name"]][1] is not None
+                              for r in m["parameters"] + [h for h in m.get("holds", ()) if h["name"] not in made_with]]
         return facts, entry_of(path, facts, o["doc"], "%s(%s)" % (o["name"], written(def_line(own, "__init__"), slots)), parameters,
                                [{"name": o["makes"], "kind": "object"}], methods=methods,
-                               gradients=gradient_rows(parameters, within, facts.gradient_reason),
-                               since=self.words.get(path, {}).get("since")), unread
+                               gradients=gradient_rows(taken, within, facts.gradient_reason),
+                               since=self.words.get(path, {}).get("since"), session=session), unread
 
     def of_class(self, e):
         name, unwritten = e["name"], self.unwritten.get(e["name"])
@@ -815,9 +947,10 @@ class Source:
         for m in e["offered_methods"]:
             public = PT.def_name(m)
             if public in made and "%s.%s" % (name, public) not in self.excluded and all(x["name"] != public for x in methods):
-                rows = method_parameters(m, self.ranges.get("%s.%s" % (name, m["name"])))
+                rows, returns = method_parameters(m, self.ranges.get("%s.%s" % (name, m["name"]))), method_returns(m)
+                more = self.session_call(m["name"], rows, returns) if name == SESSION else {}
                 methods.append({"name": public, "signature": made[public], "doc": sentence(m["doc"] or PT.METHOD_DOCS.get(public, "")),
-                                "parameters": rows, "dimensions": dimensions_of(rows), "returns": method_returns(m)})
+                                "parameters": rows, "dimensions": dimensions_of(rows), "returns": returns, **more})
         within, gradient = self.class_gradient(e)
         reason = self.gradient_reason(bool(within or gradient), capability_facts.reason_of_class(e), path)
         if reason and name in self.class_reasons:  # (the core's own words, of a class that has no rule at all)
@@ -846,10 +979,24 @@ class Source:
         attributes = [row(name=a.get("py_name", a["name"]), shape=a.get("shape"), dtype=a.get("as") or a.get("dtype"), doc=a["doc"])
                       for a in e["offered_attributes"] if "%s.%s" % (name, a["name"]) not in self.excluded]
         taken = [dict(r, name="%s.%s" % (m["name"], r["name"])) for m in methods for r in m["parameters"] if "array" in r["kind"]]
+        gradients = gradient_rows(taken, within, facts.gradient_reason)
+        if name == SESSION:
+            gradients += [{"argument": argument, **said} for argument, said in self.session_gradients.items()]
         return facts, entry_of(path, facts, e["doc"], signature, [value_row(p, ranges=self.ranges.get(name)) for p in e["params"]],
-                               [{"name": name, "kind": "estimator"}], methods=methods,
-                               gradients=gradient_rows(taken, within, facts.gradient_reason),
+                               [{"name": name, "kind": "estimator"}], methods=methods, gradients=gradients,
                                attributes=attributes, since=self.words.get(name, {}).get("since")), None
+
+    def session_call(self, method, rows, returns):
+        """Writes the shapes that SESSION_TABLE states of a session's operation into the rows of its tensors and of its answer; {"tests":
+        how many verify tests call it, "codes": its numbers in a captured program} (autograd/program_validate.mojo `SessionTests`)."""
+        codes, arrays, answer = self.session.get(method, ([], (), {}))
+        for name, shape, _ in arrays:
+            for r in rows:
+                if r["name"] == name and shape:
+                    r.update(shape=shape, rank=rank_of(shape))
+        if returns:
+            returns[0].update(answer)
+        return {"tests": self.session_tests.get(method, 0), **({"codes": codes} if codes else {})}
 
     def of_constructor(self, c, e):
         """A named constructor (BpeTokenizer.from_files) or a maker of another class (UNet makes a Sequential)."""
@@ -924,7 +1071,10 @@ def value_row(p, forced=(), item_of=None, ranges=None):
     required one has none; the range its number must lie in (`number_range`; `ranges`: by the parameter's name); `length` the count
     of numbers of a list that has a fixed one. `item_of`: the one tuple argument of Python's that it is an item of."""
     required = bool(p.get("required")) or p["name"] in forced
-    out = row(name=p["name"], kind=p.get("value") or "value", required=required)
+    kind = p.get("value") or "value"
+    if p.get("reading") == "tensor":  # (the schema's words for a session's tensor are those of the handle it travels as)
+        kind = "|".join(dict.fromkeys({"int": "tensor", "list": "tensors"}.get(k, k) for k in kind.split("|")))
+    out = row(name=p["name"], kind=kind, required=required)
     if not required:
         out["default"] = str(p["default_number"]) if p.get("has_default_number") else p.get("default")
     length = p.get("length")
@@ -958,20 +1108,29 @@ def rank_of(shape):
     return len(forms[0]) if len(forms) == 1 else [len(form) for form in forms]
 
 
+#: an axis that is a symbol alone: not a number ("2"), a formula ("n + 3") or a number of the call ("=horizon")
+SYMBOL = re.compile(r"[A-Za-z_]\w*\Z")
+
+
 def dimensions_of(rows):
     """THE AXES THAT MUST HAVE ONE LENGTH: {a symbol of the shapes: ["x.0", "y.0"]}, each an array's name and the axis, of every symbol
-    that stands at two places. (The items of a list of arrays may differ in length, so a list binds none.)"""
+    that stands at two places. An axis behind "..." is counted from the end: "a.-1". (The items of a list of arrays may differ in length,
+    so a list binds none.)"""
     places = {}
     for r in rows:
-        if r.get("shape") and r["kind"] in ("array", "float|array"):
-            for axis, symbol in enumerate(max(shape_forms(r["shape"]), key=len, default=[])):
-                if symbol != "...":
-                    places.setdefault(symbol, []).append("%s.%d" % (r["name"], axis))
+        if r.get("shape") and r["kind"] in ("array", "float|array", "tensor", "tensor|None"):
+            form = max(shape_forms(r["shape"]), key=len, default=[])
+            open_first = bool(form) and form[0] == "..."
+            for axis, symbol in enumerate(form):
+                if SYMBOL.match(symbol):
+                    places.setdefault(symbol, []).append("%s.%d" % (r["name"], axis - len(form) if open_first else axis))
     return {symbol: held for symbol, held in places.items() if len(held) > 1}
 
 
 #: why an argument of an operation that has a rule takes no gradient, when it holds real numbers: the rule serves others
 UNSERVED = "unserved"
+#: of a session's own operation: it reads the argument as a constant, or its answer is a step of it, so a backward ends there and is not refused
+STOPS = "stops"
 
 
 def argument_sort(r):
@@ -1037,14 +1196,15 @@ def method_answers(m):
     return [{"kind": "scalar" if m["output_form"] == "scalar" else "array", "dtype": m["output_dtype"], "positions": m["output_positions"]}]
 
 
-def array_row(a, forced=(), item_of=None):
+def array_row(a, forced=(), item_of=None, told=None):
     """An array: `shape` in the schema's symbols ("[n,d]", "[...]" any), `rank` how many axes, `dtype` those taken without a cast, and
-    `cast_from` those the library converts. One that is not required is left out or None."""
+    `cast_from` those the library converts. One that is not required is left out or None. `told`: the shape CALL_TABLE states of it."""
     kind = ("array|arrays" if a.get("or_array") else "named arrays" if a.get("named") else "arrays") if a.get("list") else "array"
+    shape = (told or {}).get("shape") or shape_told(a)
     number = a.get("or_number")  # (an array that also takes one number, an orbit's mu: a number's kind and default beside it)
     return row(name=a["name"], kind="float|array" if number else kind,
                required=not a.get("optional") or bool(a.get("none_positional")) or a["name"] in forced,
-               default=a.get("number") if number else None, shape=shape_told(a), rank=rank_of(shape_told(a)),
+               default=a.get("number") if number else None, shape=shape, rank=rank_of(shape),
                dtype="|".join(a.get("dtypes") or []), cast_from="|".join(a.get("cast_from") or []), doc=a.get("doc"), item_of=item_of)
 
 
@@ -1068,8 +1228,9 @@ def gradient_inputs(m):
         a["name"] for a in m["arrays"] if not a["held"] and (not a["optional"] or a["variadic"]) and capability_facts.takes_real([a], [])]
 
 
-def function_parameters(f, ranges=None):
-    """The values and arrays of the signature, in its order; what an adapter fills itself is none of them."""
+def function_parameters(f, ranges=None, forms=None):
+    """The values and arrays of the signature, in its order; what an adapter fills itself is none of them. `ranges`, `forms`: by name, what
+    `Source.facts_of_call` says of them."""
     of = {a["name"]: a["python_tuple"]["param"] for a in list(f["arrays"]) + list(f["params"]) if isinstance(a.get("python_tuple"), dict)}
     of.update((n, name) for name, pair in (f.get("python_pair") or {}).items() for n in pair)
     arrays, params = {a["name"]: a for a in f["arrays"]}, {p["name"]: p for p in f["params"]}
@@ -1082,23 +1243,27 @@ def function_parameters(f, ranges=None):
         if name in filled or arrays.get(name, {}).get("part_of"):
             continue
         if s["array"] and name in arrays:
-            out.append(array_row(arrays[name], forced, of.get(name)))
+            out.append(array_row(arrays[name], forced, of.get(name), (forms or {}).get(name)))
         elif name in params:
             out.append(value_row(params[name], forced, of.get(name), ranges))
     return out
 
 
-def output_row(o):
+def output_row(o, told=None):
     """An answer: `shape` in the parameters' symbols, each the length of the axis it names there; `rows` the length of its first axis
-    where it is another ("m + 1": rfft's "n // 2 + 1"); `shape_of` the argument whose shape it has; `dtype_of` the one whose type."""
-    return row(name=o["name"], kind=o.get("kind_name") or o.get("kind_word") or "array", shape=o.get("shape"),
-               rows=o.get("bound"), shape_of=o.get("shape_of"), dtype=o.get("dtype"), dtype_of=o.get("dtype_follows"),
+    where it is another ("m + 1": rfft's "n // 2 + 1"); `shape_of` the argument whose shape it has; `dtype_of` the one whose type. `told`:
+    what CALL_TABLE states of its form, which then is all that is said of it (a session's tensor travels as an I64 handle: no type)."""
+    told = told or {}
+    kind = o.get("kind_name") or o.get("kind_word") or "array"
+    return row(name=o["name"], kind=kind, shape=told.get("shape") or o.get("shape"), rows=None if told else o.get("bound"),
+               shape_of=told.get("shape_of") or (None if told else o.get("shape_of")), rule=told.get("rule"),
+               dtype=None if kind == "tensor" else o.get("dtype"), dtype_of=o.get("dtype_follows"),
                optional=True if o.get("conditional") or o.get("when") else None,  # (answered for some arguments only)
                doc=o.get("doc"))
 
 
-def function_returns(f):
-    return [output_row(o) for o in answers(f)]
+def function_returns(f, forms=None):
+    return [output_row(o, (forms or {}).get("->" + o["name"])) for o in answers(f)]
 
 
 def answers(f):
@@ -1123,10 +1288,13 @@ def mapped(facts):
     return "one_call" if facts.batched or "elementwise" in facts.declares else "once_a_unit"
 
 
-def entry_of(path, facts, doc, signature, parameters, returns, methods=None, attributes=None, gradients=(), since=None):
-    """The answer of `describe`. (The index line's summary is the doc's first sentence: not said again.)"""
+def entry_of(path, facts, doc, signature, parameters, returns, methods=None, attributes=None, gradients=(), since=None, session=None):
+    """The answer of `describe`. (The index line's summary is the doc's first sentence: not said again.) `session`, of an object alone: the
+    function a Session calls to make it, and what that answers."""
     entry = {"path": path, "kind": facts.kind, "doc": doc, "signature": signature, "parameters": parameters,
              "dimensions": dimensions_of(parameters), "returns": returns}
+    if session is not None:
+        entry["session"] = session
     if methods is not None:
         entry["methods"] = methods
     if attributes is not None:
@@ -1200,7 +1368,12 @@ def catalog_files(source):
     def made(operation):
         path, domain, make, given = operation
         facts, entry, unread = make(*given)
-        stated = source.words.get(given[0].get("path") or given[0]["name"], {}).get("keywords") or []
+        stated = list(source.words.get(given[0].get("path") or given[0]["name"], {}).get("keywords") or [])
+        # (the functions a Session calls an object's makers and methods by are no operations of their own: the object's line has their paths,
+        # so that a search, describe and validate find it by one: src/catalog/describe.mojo `row_known_as`)
+        calls = [entry["session"]["operation"]] if "session" in entry else []
+        stated += [p for p in dict.fromkeys(calls + [m["session"] for m in entry.get("methods", ()) if "session" in m])
+                   if p in source.bodies]
         # (its rule says in no list which arguments it serves, and no verify test reads one's gradient: a gap of the source, counted)
         unlisted = not facts.differentiable_in and facts.gradient_reason is None
         return (path, facts.kind, domain, facets_of(facts)[0], one_json(entry).encode(), cut(sentence(entry["doc"])),

@@ -90,6 +90,23 @@ def _row_of(table: TsvTable, column: Int, wanted: String) -> Int:
     return -1
 
 
+def row_known_as(index: TsvTable, path: String) -> Int:
+    """The row of the operation `path`; else of the object that a Session makes, or calls a method of, by that path, which is the
+    object's own there (bayesopt.posterior is bayesopt.SingleTaskGP's) and stands among its line's keywords; -1 for none."""
+    var row = _row_of(index, index.column("path"), path)
+    var dot = path.find(".")
+    if row >= 0 or dot < 1:
+        return row
+    var domain_at = index.column("domain")
+    var keywords_at = index.column("keywords")
+    var domain = String(path[byte=0:dot])
+    var word = " " + path + " "
+    for r in range(index.rows):  # small-loop(a few thousand names, for a path that is no line's own)
+        if index.cell_is(r, domain_at, domain) and (" " + index.cell(r, keywords_at) + " ").find(word) >= 0:
+            return r
+    return -1
+
+
 def _entry(held: CatalogIndex, row: Int) raises -> String:
     """The shared entry of the index's row: its line of the shard."""
     return catalog_piece(held.directory + "/shards/" + held.index.cell(row, held.index.column("shard")),
@@ -163,8 +180,9 @@ def _or_null(text: String) -> String:
 def catalog_describe(held: CatalogIndex, path: String, language: String, as_json: Bool) raises -> String:
     """The operation's entry as JSON, on one line `as_json`, else a member a line. With a language, three members more: "language",
     its name; "view", what it spells for this operation alone; "conventions", what holds for every operation of it. Where it has no
-    view, "view" is null and a fourth, "note", says why; "conventions" is null where the package has none of that language."""
-    var row = _row_of(held.index, held.index.column("path"), path)
+    view, "view" is null and a fourth, "note", says why; "conventions" is null where the package has none of that language. A path that
+    only a Session calls answers the entry of the object it is a method of."""
+    var row = row_known_as(held.index, path)
     if row < 0:
         raise Error("ValueError: mojolearn.catalog.describe: no operation is named '" + path + "': the nearest are "
                     + _nearest(held.index, path) + "; mojolearn.catalog.search finds one by words")
@@ -172,7 +190,7 @@ def catalog_describe(held: CatalogIndex, path: String, language: String, as_json
         language_known(held.directory, language)
     var text = _entry(held, row)
     if language.byte_length() > 0:
-        var view = _view(held, row, path, language)
+        var view = _view(held, row, held.index.cell(row, held.index.column("path")), language)
         var joined = String(text[byte=0:text.byte_length() - 1]) + ', "language": ' + np_json_text(language) + ', "view": '
         joined += _or_null(view) + ', "conventions": ' + _or_null(_conventions(held, language))
         if view.byte_length() == 0:

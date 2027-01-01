@@ -1,22 +1,30 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""A COMPOSITION DESCRIBED, JUDGED BEFORE ANYTHING IS RECORDED (lane w1353): steps of the library's operations by their paths, the
+"""A COMPOSITION DESCRIBED, JUDGED BEFORE ANYTHING IS RECORDED (lanes w1353, w1378): steps of the library's operations by their paths, the
 inputs by their shapes and types, and which step does not fit the ones before it. A program that is already recorded, or saved, is
-Program.validate's (autograd/program_validate.mojo), which knows the session's own operations too; this one reads the catalog's
-entries and nothing else, so it needs no data, no session and no device.
+Program.validate's (autograd/program_validate.mojo); this one reads the catalog's entries and nothing else, so it needs no data, no session
+and no device.
 
 THE COMPOSITION, a JSON object:
   inputs     {name: {"shape": [64, 8], "dtype": "F32"}}; without a dtype, F32
-  steps      [{"name", "operation": a path of the catalog, or "Class.method", "arrays": {argument: a tensor's name, or a list of them},
-             "values": {argument: value}, "settings": {parameter: value} the method's class is made with}], in order. A tensor is an input or an earlier step: "qr" is its first answer, "qr.R" its
-             answer R. A step without a name is "step0", "step1", ...
+  steps      [{"name", "operation", "arrays": {argument: a tensor's name, or a list of them}, "values": {argument: value}, "settings":
+             {parameter: value} the method's class is made with, "object": the step whose object the method is called of}], in order. A
+             tensor is an input or an earlier step: "qr" is its first answer, "qr.R" its answer R. A step without a name is "step0", ...
   gradient   [the inputs a gradient is asked of]
 
-WHAT IS JUDGED OF A STEP, each from the entry's own members (tools/ops/gen_catalog.py `entry_of`): the operation exists; it can be a
-step; it runs on the device asked; its arguments are its own, the required ones are there, a word is one it takes, a number lies in its
-range; each array has a type it takes and a count of axes it takes; and THE AXES THAT SHARE A SYMBOL HAVE ONE LENGTH (`_Axes`). Its
-answers' shapes follow from the same symbols, and feed the next steps. A gradient goes on through the arguments the entry's
+AN OPERATION is named as a user names it (`_operation`): its path; "Class.method"; a session's own, "matmul"; or the path by which a Session
+makes an object or calls a method of one ("bayesopt.posterior"), which takes what the object holds as an array like any other.
+
+WHAT IS JUDGED OF A STEP, each from the entry's own members (tools/ops/gen_catalog.py `entry_of`): its members are ones a step has; the
+operation exists; it can be a step; it runs on the device asked; its arguments are its own, the required ones are there, a value is of a
+kind it takes, a word is one it takes, a number lies in its range; each array has a type it takes and a count of axes it takes; THE AXES THAT
+SHARE A SYMBOL HAVE ONE LENGTH (`_Axes`); and a method's X has as many columns as its object was fitted on. Its answers' shapes follow from
+the same symbols, or by a rule (catalog/answer_shapes.mojo), and feed the next steps. A gradient goes on through the arguments the entry's
 `gradients` says have a derivative, and ends, as a problem, at the first that has none.
+
+AN AXIS of an entry's shape is a symbol ("n"), a number ("2"), a formula ("n + 3"), or "=horizon", the number that the call gives the
+argument horizon. Any other number of a call is not taken for the length its name has among the symbols: the n of a Fourier transform is not
+the n of its input's "[n]". "..." stands for any more axes, first or last; those before a stack's own axes broadcast.
 
 THE REPORT, a JSON object: valid; steps [{step, operation, devices, vmap, outputs: [{name, shape, dtype}]}]; problems [{error, step,
 operation, argument, message, alternatives}], `error` an identifier of core/error_identifiers.mojo; unknown [{step, why}]: what the entry
@@ -30,22 +38,28 @@ from core.native_json_value import (
     json_string,
 )
 from core.near_word import near_word
-from catalog.describe import _entry, _nearest, _row_of, catalog_json, catalog_json_text
+from catalog.answer_shapes import answer_shape, broadcast_shapes, shape_text
+from catalog.describe import _entry, _nearest, _row_of, catalog_json, catalog_json_text, row_known_as
 from catalog.kept import CatalogIndex
 
 comptime _ARGUMENT: StaticString = "INVALID_ARGUMENT"
 comptime _OPERATION: StaticString = "UNSUPPORTED_OPERATION"
 comptime _DEVICE: StaticString = "NO_DEVICE_FORM"
 comptime _GRADIENT: StaticString = "UNSUPPORTED_GRADIENT"
+#: the class whose methods are a session's own operations
+comptime _SESSION = "ops.Session"
 
 
 struct _Tensor(Copyable, Movable):
-    """What is known of one tensor: its type ("": not stated), its axes where `shaped`, and whether a gradient asked for goes through it."""
+    """What is known of one tensor: its type ("": not stated), its axes where `shaped`, and whether a gradient asked for goes through it.
+    Of the first answer of a class's method also the class it was made by, and the columns of the X it was given (-1: not known)."""
     var name: String
     var dtype: String
     var shaped: Bool
     var dims: List[Int]
     var live: Bool
+    var made: String
+    var columns: Int
 
     def __init__(out self, var name: String, var dtype: String):
         self.name = name^
@@ -53,18 +67,25 @@ struct _Tensor(Copyable, Movable):
         self.shaped = False
         self.dims = List[Int]()
         self.live = False
+        self.made = String("")
+        self.columns = -1
 
 
 struct _Axes(Movable):
-    """The symbols of one call's shapes: the length each has, and the axis that said so."""
+    """The symbols of one call's shapes: the length each has, and the axis that said so; the numbers of the call ("=horizon"); and the
+    axes that stand before a stack's own."""
     var names: List[String]
     var lengths: List[Int]
     var places: List[String]
+    var stacked: Bool
+    var lead: List[Int]
 
     def __init__(out self):
         self.names = List[String]()
         self.lengths = List[Int]()
         self.places = List[String]()
+        self.stacked = False
+        self.lead = List[Int]()
 
     def at(self, symbol: String) -> Int:
         for k in range(len(self.names)):  # small-loop(one call's symbols)
@@ -144,13 +165,6 @@ def _dtype_named(word: String) -> String:
     return word.copy()
 
 
-def _shape_text(dims: List[Int]) -> String:
-    var text = String("(")
-    for k in range(len(dims)):  # small-loop(a shape's axes)
-        text += (", " if k > 0 else "") + String(dims[k])
-    return text + ("," if len(dims) == 1 else "") + ")"
-
-
 def _joined(words: List[String]) -> String:
     var text = String("")
     for k in range(len(words)):  # small-loop(one list's words)
@@ -158,11 +172,26 @@ def _joined(words: List[String]) -> String:
     return text^
 
 
+def _one(word: String) -> List[String]:
+    """A list of one word: what one problem would take."""
+    var words = List[String]()
+    words.append(word.copy())
+    return words^
+
+
+def _all_of(words: List[String], known: List[String]) -> Bool:
+    """Whether each of `words` is one of `known`; False of none."""
+    for k in range(len(words)):  # small-loop(a value's kinds)
+        if words[k] not in known:
+            return False
+    return len(words) > 0
+
+
 def _forms(shape: String) -> List[List[String]]:
     """The forms of an entry's shape, each its axes' symbols: "[n] or [n,k]" is two (gen_catalog.py `shape_forms`)."""
     var forms = List[List[String]]()
     var first = shape.find("[")
-    while first >= 0:  # small-loop(a shape's forms: one or two)
+    while first >= 0:  # small-loop(a shape's forms: one to three)
         var last = shape.find("]", first)
         if last < 0:
             break
@@ -172,8 +201,13 @@ def _forms(shape: String) -> List[List[String]]:
 
 
 def _any_rank(form: List[String]) -> Bool:
-    """Whether a form of a shape leaves its axes open ("[...]", "[n,...]")."""
+    """Whether a form of a shape leaves its axes open behind the stated ones ("[...]", "[n,...]")."""
     return len(form) > 0 and form[len(form) - 1] == "..."
+
+
+def _stacks(form: List[String]) -> Bool:
+    """Whether a form leaves the axes before the stated ones open ("[...,n,n]")."""
+    return len(form) > 1 and form[0] == "..."
 
 
 def _extent(formula: String, axes: _Axes, mut known: Bool) raises -> Int:
@@ -211,6 +245,28 @@ def _extent(formula: String, axes: _Axes, mut known: Bool) raises -> Int:
     return value
 
 
+def _solved(formula: String, length: Int, place: String, mut axes: _Axes) raises:
+    """Keeps the length of the one symbol that a sum has no length of: a model of n + 3 rows that has 8 says that n is 5. Another formula,
+    or one with two such symbols, says nothing."""
+    var words = _parts(formula, String(" "))
+    var rest = length
+    var open_at = -1
+    for k in range(0, len(words), 2):  # small-loop(a formula's terms: at most three)
+        var adds = k == 0 or words[k - 1] == "+"
+        if not adds and words[k - 1] != "-":
+            return
+        var known = True
+        var term = _extent(words[k], axes, known)
+        if known:
+            rest -= term if adds else -term
+        elif open_at < 0 and adds:
+            open_at = k
+        else:
+            return
+    if open_at >= 0 and rest >= 0 and not words[open_at].startswith("="):
+        axes.put(words[open_at], rest, place.copy())
+
+
 # ---- the entry
 
 
@@ -240,43 +296,106 @@ def _texts_in(doc: JsonDoc, listed: Int) -> List[String]:
 
 
 struct _Operation(Movable):
-    """The entry of a step's operation: the whole entry, and the row whose parameters and returns the call has (a class's method's)."""
+    """The entry of a step's operation: the whole entry, and the rows of the call (a class's method's): its parameters, the arrays its
+    object holds, and its answers."""
     var doc: JsonDoc
     var entry: Int
     var call: Int
+    var returns: Int
     #: what stands before an argument's name in `gradients`: "transform." for a class's method
     var prefix: String
+    #: the class whose method it is, by its path; "" of a function
+    var made: String
+    #: named by the path a Session calls it by: what the object holds is then an argument like any other
+    var session: Bool
 
     def __init__(out self):
         self.doc = JsonDoc()
         self.entry = -1
         self.call = -1
+        self.returns = -1
         self.prefix = String("")
+        self.made = String("")
+        self.session = False
+
+    def is_session(self) -> Bool:
+        return self.made == _SESSION
+
+    def of_estimator(self) -> Bool:
+        """Whether it is a method of an estimator, which converts its arrays itself."""
+        return (self.made.byte_length() > 0 and self.made != _SESSION
+                and json_string(self.doc, json_member(self.doc, self.entry, "kind")) == "estimator")
+
+    def called(mut self, call: Int, var prefix: String):
+        """The call is row `call` of the entry: itself, or one of its methods."""
+        self.call = call
+        self.returns = json_member(self.doc, call, "returns")
+        self.prefix = prefix^
+        if self.prefix.byte_length() > 0:
+            self.made = json_string(self.doc, json_member(self.doc, self.entry, "path"))
+            return
+        # (an object, which a Session makes by its function: the answers are that function's)
+        var maker = json_member(self.doc, self.entry, "session")
+        if maker >= 0:
+            self.returns = json_member(self.doc, maker, "returns")
+
+    def argument(self, listed: Int, name: String) -> Int:
+        """The row of an argument, by its own name or by the one a Session's call has for it; else of an array the object holds."""
+        var row = _named_row(self.doc, listed, name, String("name"))
+        if row < 0:
+            row = _named_row(self.doc, listed, name, String("argument"))
+        if row < 0:
+            row = _named_row(self.doc, json_member(self.doc, self.call, "holds"), name, String("name"))
+        return row
 
 
 def _operation(held: CatalogIndex, path: String, mut alternatives: List[String]) raises -> _Operation:
-    """The operation of that path, or a method of the class its head names; `call` -1 where there is none, and `alternatives`: the nearest
-    operations, or the class's methods."""
+    """The operation of that name (module note); `call` -1 where there is none, and `alternatives`: the nearest operations, or the class's
+    methods."""
     var found = _Operation()
     var path_at = held.index.column("path")
     var row = _row_of(held.index, path_at, path)
     if row >= 0:
-        found.entry = catalog_json(found.doc, _entry(held, row), "the entry of " + path)
-        found.call = found.entry
+        var whole = catalog_json(found.doc, _entry(held, row), "the entry of " + path)
+        found.entry = whole
+        found.called(whole, String(""))
         return found^
+    row = row_known_as(held.index, path)
+    if row >= 0:
+        var whole = catalog_json(found.doc, _entry(held, row), "the entry of " + path)
+        found.entry = whole
+        found.session = True
+        var method = _named_row(found.doc, json_member(found.doc, found.entry, "methods"), path, String("session"))
+        var maker = json_member(found.doc, json_member(found.doc, found.entry, "session"), "operation")
+        if method >= 0 and json_string(found.doc, maker) != path:
+            var named = json_string(found.doc, json_member(found.doc, method, "name")) + "."
+            found.called(method, named^)
+        else:
+            found.called(whole, String(""))
+        return found^
+    # a class's method, or a session's own operation by its bare name
     var dot = path.rfind(".")
-    if dot > 0:
-        row = _row_of(held.index, path_at, String(path[byte=0:dot]))
+    var head = String(path[byte=0:max(dot, 0)])
+    if head == "Session" or dot <= 0:
+        head = String(_SESSION)
+    row = _row_of(held.index, path_at, head)
     if row < 0:
         alternatives = _parts(_nearest(held.index, path), String(", "))
         return found^
-    var method = String(path[byte=dot + 1:path.byte_length()])
-    found.entry = catalog_json(found.doc, _entry(held, row), "the entry of " + path)
+    var name = String(path[byte=dot + 1:path.byte_length()])
+    found.entry = catalog_json(found.doc, _entry(held, row), "the entry of " + head)
     var methods = json_member(found.doc, found.entry, "methods")
-    found.call = _named_row(found.doc, methods, method, String("name"))
-    found.prefix = method + "."
-    if found.call < 0:
-        alternatives = _names_in(found.doc, methods)
+    var method = _named_row(found.doc, methods, name, String("name"))
+    if method >= 0:
+        found.called(method, name + ".")
+        return found^
+    alternatives = _names_in(found.doc, methods)
+    if head == _SESSION:
+        # (a session has some two hundred: the one that is near, then the operations that are)
+        var near = near_word(name, alternatives)
+        alternatives = _parts(_nearest(held.index, path), String(", "))
+        if near.byte_length() > 0:
+            alternatives.insert(0, near.copy())
     return found^
 
 
@@ -291,11 +410,18 @@ def _tensor_named(tensors: List[_Tensor], name: String) -> Int:
     return -1
 
 
+def _tensor_names(tensors: List[_Tensor]) -> List[String]:
+    var names = List[String]()
+    for t in range(len(tensors)):  # small-loop(the composition's tensors)
+        names.append(tensors[t].name.copy())
+    return names^
+
+
 def _check_type(mut report: _Report, op: _Operation, row: Int, argument: String, t: _Tensor):
     """The array's type is one the argument takes, as it is or converted. An estimator converts its own, and labels may be anything."""
     var taken = _parts(json_string(op.doc, json_member(op.doc, row, "dtype")), String("|"))
     var cast = _parts(json_string(op.doc, json_member(op.doc, row, "cast_from")), String("|"))
-    if len(taken) == 0 or t.dtype.byte_length() == 0 or op.prefix.byte_length() > 0 or String("labels") in taken:
+    if len(taken) == 0 or t.dtype.byte_length() == 0 or op.of_estimator() or String("labels") in taken:
         return
     if t.dtype in taken or t.dtype in cast:
         return
@@ -305,39 +431,67 @@ def _check_type(mut report: _Report, op: _Operation, row: Int, argument: String,
     report.problem(_ARGUMENT, argument, argument + " takes " + _joined(taken) + ", and " + t.name + " is " + t.dtype, taken)
 
 
-def _bind(mut report: _Report, op: _Operation, row: Int, argument: String, t: _Tensor, mut axes: _Axes):
+def _form_of(forms: List[List[String]], rank: Int, mut ahead: Int) -> Int:
+    """Which form an array of `rank` axes has: the one of as many axes before one that leaves some open; -1 for none. `ahead`: how many
+    axes stand before the form's own."""
+    ahead = 0
+    for k in range(len(forms)):  # small-loop(a shape's forms)
+        if not _any_rank(forms[k]) and not _stacks(forms[k]) and len(forms[k]) == rank:
+            return k
+    for k in range(len(forms)):  # small-loop(a shape's forms)
+        if (_any_rank(forms[k]) or _stacks(forms[k])) and rank >= len(forms[k]) - 1:
+            if _stacks(forms[k]):
+                ahead = rank - (len(forms[k]) - 1)
+            return k
+    return -1
+
+
+def _bind(mut report: _Report, op: _Operation, row: Int, argument: String, t: _Tensor, mut axes: _Axes) raises:
     """The array's axes are as many as the argument takes, and each symbol they bind has one length in the call."""
     var shape = json_string(op.doc, json_member(op.doc, row, "shape"))
     if shape.byte_length() == 0 or not t.shaped:
         return
     var forms = _forms(shape)
-    var which = -1
-    for k in range(len(forms)):  # small-loop(a shape's forms)
-        if _any_rank(forms[k]):
-            if len(t.dims) >= len(forms[k]) - 1:
-                which = k
-        elif len(forms[k]) == len(t.dims):
-            which = k
-    if which < 0 and op.prefix.byte_length() > 0 and argument != "X" and len(t.dims) == 1:
+    var ahead = 0
+    var which = _form_of(forms, len(t.dims), ahead)
+    if which < 0 and op.of_estimator() and argument != "X" and len(t.dims) == 1:
         which = 0  # (an estimator takes a y of one output, "[n,t]", without its second axis)
     if which < 0:
-        var wanted = List[String]()
-        wanted.append(shape.copy())
-        report.problem(_ARGUMENT, argument, argument + " has the shape " + shape + ", and " + t.name + " is " + _shape_text(t.dims), wanted)
+        report.problem(_ARGUMENT, argument, argument + " has the shape " + shape + ", and " + t.name + " is " + shape_text(t.dims), _one(shape))
         return
-    for a in range(min(len(forms[which]), len(t.dims))):  # small-loop(a shape's axes)
-        ref symbol = forms[which][a]
-        if symbol == "...":
+    var stacks = _stacks(forms[which])
+    if stacks:
+        var lead = List[Int]()
+        for a in range(ahead):  # small-loop(a stack's axes)
+            lead.append(t.dims[a])
+        try:
+            axes.lead = broadcast_shapes(axes.lead, lead)
+            axes.stacked = True
+        except:
+            report.problem(_ARGUMENT, argument, "the stack of " + argument + ", " + shape_text(lead) + ", does not broadcast with "
+                           + shape_text(axes.lead) + " of the arrays before it", _one(shape_text(axes.lead)))
+    var first = 1 if stacks else 0
+    for s in range(first, len(forms[which])):  # small-loop(a shape's axes)
+        ref symbol = forms[which][s]
+        var a = ahead + s - first
+        if symbol == "..." or a >= len(t.dims):
             break
-        var place = argument + "." + String(a)
+        # (an axis behind a stack is counted from the end, as the entry's `dimensions` counts it)
+        var shown = s - len(forms[which]) if stacks else a
+        var place = argument + "." + String(shown)
         var at = axes.at(symbol)
-        if at < 0:
-            axes.put(symbol, t.dims[a], place^)
-        elif axes.lengths[at] != t.dims[a]:
-            var wanted = List[String]()
-            wanted.append(String(axes.lengths[at]))
-            report.problem(_ARGUMENT, argument, "axis " + String(a) + " of " + argument + " is " + String(t.dims[a]) + " long, and "
-                           + axes.places[at] + " is " + String(axes.lengths[at]) + ": both are " + symbol + " of the operation", wanted)
+        var known = True
+        var wanted = axes.lengths[at] if at >= 0 else _extent(symbol, axes, known)
+        if at < 0 and not known:
+            _solved(symbol, t.dims[a], place, axes)
+        elif wanted != t.dims[a]:
+            var why = "it must be " + String(wanted)
+            if at >= 0:
+                why = axes.places[at] + " is " + String(wanted) + ": both are " + symbol + " of the operation"
+            elif symbol != String(wanted):
+                why += ", which is " + symbol
+            report.problem(_ARGUMENT, argument, "axis " + String(shown) + " of " + argument + " is " + String(t.dims[a]) + " long, and " + why,
+                           _one(String(wanted)))
 
 
 def _past(doc: JsonDoc, row: Int, name: String, value: Float64, mut bound: String) -> Int:
@@ -353,9 +507,38 @@ def _past(doc: JsonDoc, row: Int, name: String, value: Float64, mut bound: Strin
         return 2
 
 
+def _wrong_kind(plan: JsonDoc, node: Int, kinds: List[String]) -> String:
+    """What a value is, where none of the kinds its argument takes ("float|None") is such; "" where one may be."""
+    var numbers: List[String] = ["int", "float", "bool", "None", "array", "arrays", "tensor", "tensors"]
+    var words: List[String] = ["str", "None"]
+    var counts: List[String] = ["int", "None"]
+    if json_kind(plan, node) == JSON_STRING:
+        var word = json_string(plan, node)
+        var unbounded = word == "inf" or word == "-inf" or word == "nan"
+        if _all_of(kinds, numbers) and not (unbounded and String("float") in kinds):
+            return "the text '" + word + "'"
+        return String("")
+    if json_kind(plan, node) != JSON_NUMBER:
+        return String("")
+    if _all_of(kinds, words):
+        return "the number " + plan.text[node]
+    if _all_of(kinds, counts):
+        try:
+            var value = decimal_float64(plan.text[node])
+            if value - value == 0.0 and abs(value) < 1e15 and Float64(Int(value)) != value:
+                return plan.text[node] + ", no whole number"
+        except:
+            return String("")
+    return String("")
+
+
 def _check_value(mut report: _Report, plan: JsonDoc, node: Int, op: _Operation, row: Int, argument: String):
-    """A word is one the argument takes, a number lies in its range. (A number named as a symbol of the shapes is not taken for that
-    length: the n of a Fourier transform is not the n of its input's "[n]".)"""
+    """A value is of a kind the argument takes, a word is one it takes, a number lies in its range."""
+    var kinds = _parts(json_string(op.doc, json_member(op.doc, row, "kind")), String("|"))
+    var wrong = _wrong_kind(plan, node, kinds)
+    if wrong.byte_length() > 0:
+        report.problem(_ARGUMENT, argument, argument + " takes " + _joined(kinds) + ", and got " + wrong, kinds)
+        return
     if json_kind(plan, node) == JSON_STRING:
         var choices = _texts_in(op.doc, json_member(op.doc, row, "choices"))
         var word = json_string(plan, node)
@@ -381,35 +564,122 @@ def _check_value(mut report: _Report, plan: JsonDoc, node: Int, op: _Operation, 
             if past == 0 or past == 1:
                 said = "below " + limit
         if said.byte_length() > 0:
-            var wanted = List[String]()
-            wanted.append(said.copy())
-            report.problem(_ARGUMENT, argument, argument + " must be " + said + ", got " + plan.text[node], wanted)
+            report.problem(_ARGUMENT, argument, argument + " must be " + said + ", got " + plan.text[node], _one(said))
     except:
         return  # (a number this reader has no value of: nothing is said of it)
 
 
 def _reaches(mut report: _Report, op: _Operation, argument: String, mut unsure: Bool) -> Bool:
-    """Whether a gradient goes on through `argument`, by the entry's `gradients`; a refusal is a problem, and what the entry does not
-    say is `unsure`."""
+    """Whether a gradient goes on through `argument` (its own name), by the entry's `gradients`; a refusal is a problem, and what the entry
+    does not say is `unsure`."""
     var rows = json_member(op.doc, op.entry, "gradients")
     var row = _named_row(op.doc, rows, op.prefix + argument, String("argument"))
+    if row < 0 and op.prefix.byte_length() > 0 and not op.is_session():
+        row = _named_row(op.doc, rows, argument, String("argument"))  # (an array the object was made with)
     if row < 0:
         unsure = True
         return False
     if json_kind(op.doc, json_member(op.doc, row, "derivative")) == JSON_TRUE:
         return True
+    var reason = json_string(op.doc, json_member(op.doc, row, "reason"))
+    if reason == "stops":
+        report.untold("the gradient ends at " + argument + " of " + report.operation + ": nothing goes back through it, and no backward is refused")
+        return False
+    var own = List[String]()
     var served = List[String]()
     for k in range(json_count(op.doc, rows)):  # small-loop(one operation's arguments)
         var other = json_item(op.doc, rows, k)
         if json_kind(op.doc, json_member(op.doc, other, "derivative")) == JSON_TRUE:
-            served.append(json_string(op.doc, json_member(op.doc, other, "argument")))
-    report.problem(_GRADIENT, argument, "no gradient passes " + argument + " of " + report.operation + " ("
-                   + json_string(op.doc, json_member(op.doc, row, "reason")) + ")"
+            var name = json_string(op.doc, json_member(op.doc, other, "argument"))
+            if name.startswith(op.prefix):
+                own.append(name.copy())
+            served.append(name^)
+    if len(own) > 0 or op.is_session():
+        served = own^
+    report.problem(_GRADIENT, argument, "no gradient passes " + argument + " of " + report.operation + " (" + reason + ")"
                    + (": its rule serves " + _joined(served) if len(served) > 0 else String("")), served)
     return False
 
 
-def _answers(mut report: _Report, op: _Operation, axes: _Axes, given: List[_Tensor], given_as: List[String], live: Bool, mut tensors: List[_Tensor],
+struct _Given(Movable):
+    """What one step gives its operation: its tensors and the arguments they are; the names of every argument it gives; and whether an
+    array of it is written as numbers, whose shape is not read."""
+    var tensors: List[_Tensor]
+    var names: List[String]
+    var said: List[String]
+    var literal: Bool
+    var live: Bool
+    var unsure: Bool
+
+    def __init__(out self):
+        self.tensors = List[_Tensor]()
+        self.names = List[String]()
+        self.said = List[String]()
+        self.literal = False
+        self.live = False
+        self.unsure = False
+
+
+def _take(mut report: _Report, op: _Operation, row: Int, argument: String, t: _Tensor, mut axes: _Axes, mut given: _Given) raises:
+    """Tensor `t` is given as `argument`, whose row is `row`: judged, and kept for the answers."""
+    _check_type(report, op, row, argument, t)
+    _bind(report, op, row, argument, t, axes)
+    if t.live:
+        var reached = _reaches(report, op, json_string(op.doc, json_member(op.doc, row, "name")), given.unsure)
+        given.live = reached or given.live
+    given.tensors.append(t.copy())
+    given.names.append(argument.copy())
+
+
+def _ruled(mut report: _Report, op: _Operation, rule: String, plan: JsonDoc, step: Int, given: _Given, mut t: _Tensor):
+    """The answer's shape by a rule over the shapes of the step's tensors, in the order of the operation's arguments."""
+    var shapes = List[List[Int]]()
+    var parameters = json_member(op.doc, op.call, "parameters")
+    for k in range(json_count(op.doc, parameters)):  # small-loop(one operation's arguments)
+        var name = json_string(op.doc, json_member(op.doc, json_item(op.doc, parameters, k), "name"))
+        for g in range(len(given.names)):  # small-loop(the call's arrays)
+            if given.names[g] == name:
+                if not given.tensors[g].shaped:
+                    return
+                shapes.append(given.tensors[g].dims.copy())
+    if len(shapes) == 0 or given.literal:
+        return
+    try:
+        var known = True
+        var dims = answer_shape(rule, plan, json_member(plan, step, "values"), shapes, known)
+        if known:
+            t.shaped = True
+            t.dims = dims^
+    except why:
+        report.problem(_ARGUMENT, String(""), String(why), List[String]())
+
+
+def _formed(op: _Operation, row: Int, axes: _Axes, mut t: _Tensor) raises:
+    """The answer's shape by the symbols the arrays bound: of several forms the one of most axes whose every length is known."""
+    var forms = _forms(json_string(op.doc, json_member(op.doc, row, "shape")))
+    var rows = json_string(op.doc, json_member(op.doc, row, "rows"))
+    for f in range(len(forms)):  # small-loop(a shape's forms)
+        if _any_rank(forms[f]) or (_stacks(forms[f]) and not axes.stacked):
+            continue
+        var dims = List[Int]()
+        var first = 0
+        if _stacks(forms[f]):
+            dims = axes.lead.copy()
+            first = 1
+        var whole = True
+        for a in range(first, len(forms[f])):  # small-loop(a shape's axes)
+            var said = forms[f][a].copy()
+            if a == 0 and rows.byte_length() > 0:
+                said = rows.copy()
+            var known = True
+            dims.append(_extent(said, axes, known))
+            whole = whole and known
+        if whole and (not t.shaped or len(dims) > len(t.dims)):
+            t.shaped = True
+            t.dims = dims^
+
+
+def _answers(mut report: _Report, op: _Operation, plan: JsonDoc, step: Int, axes: _Axes, given: _Given, mut tensors: List[_Tensor],
              device_rows: Int) raises:
     """The step's answers, as tensors the later steps name, and its row of the report."""
     var doc_row = json_add_object(report.doc)
@@ -422,40 +692,33 @@ def _answers(mut report: _Report, op: _Operation, axes: _Axes, given: List[_Tens
     var mapped = json_string(op.doc, json_member(op.doc, op.entry, "vmap"))
     json_put(report.doc, doc_row, "vmap", json_add_string(report.doc, mapped) if mapped.byte_length() > 0 else json_add_null(report.doc))
     var outputs = json_add_array(report.doc)
-    var returns = json_member(op.doc, op.call, "returns")
-    for k in range(json_count(op.doc, returns)):  # small-loop(one operation's answers)
-        var row = json_item(op.doc, returns, k)
+    # (each element of an elementwise function's answer is of the same element of its arrays, which broadcast)
+    var facets = _texts_in(op.doc, json_member(op.doc, op.entry, "facets"))
+    var elementwise = op.prefix.byte_length() == 0 and String("elementwise") in facets
+    for k in range(json_count(op.doc, op.returns)):  # small-loop(one operation's answers)
+        var row = json_item(op.doc, op.returns, k)
         var name = json_string(op.doc, json_member(op.doc, row, "name"))
         var t = _Tensor(report.step + "." + name, json_string(op.doc, json_member(op.doc, row, "dtype")))
         var followed = json_string(op.doc, json_member(op.doc, row, "dtype_of"))
         var shaped_as = json_string(op.doc, json_member(op.doc, row, "shape_of"))
-        for g in range(len(given)):  # small-loop(the call's arrays)
-            if given_as[g] == followed:
-                t.dtype = given[g].dtype.copy()
-            if given_as[g] == shaped_as and given[g].shaped:
+        for g in range(len(given.names)):  # small-loop(the call's arrays)
+            if given.names[g] == followed:
+                t.dtype = given.tensors[g].dtype.copy()
+            if given.names[g] == shaped_as and given.tensors[g].shaped:
                 t.shaped = True
-                t.dims = given[g].dims.copy()
-        var shape = json_string(op.doc, json_member(op.doc, row, "shape"))
+                t.dims = given.tensors[g].dims.copy()
         var kind = json_string(op.doc, json_member(op.doc, row, "kind"))
+        var rule = json_string(op.doc, json_member(op.doc, row, "rule"))
         if kind == "scalar":
             t.shaped = True
-        elif not t.shaped and shape.byte_length() > 0:
-            var forms = _forms(shape)
-            if len(forms) == 1 and not _any_rank(forms[0]):
-                t.shaped = True
-                for a in range(len(forms[0])):  # small-loop(a shape's axes)
-                    var said = forms[0][a].copy()
-                    if a == 0:
-                        var rows = json_string(op.doc, json_member(op.doc, row, "rows"))
-                        if rows.byte_length() > 0:
-                            said = rows^
-                    var known = True
-                    t.dims.append(_extent(said, axes, known))
-                    t.shaped = t.shaped and known
-                if not t.shaped:
-                    t.dims.clear()
+        elif rule.byte_length() > 0:
+            _ruled(report, op, rule, plan, step, given, t)
+        elif not t.shaped:
+            _formed(op, row, axes, t)
+            if not t.shaped and elementwise:
+                _ruled(report, op, String("broadcast"), plan, step, given, t)
         # (whole numbers carry no gradient)
-        t.live = live and not (t.dtype.startswith("I") or t.dtype.startswith("U") or t.dtype == "BOOL" or t.dtype == "TEXT")
+        t.live = given.live and not (t.dtype.startswith("I") or t.dtype.startswith("U") or t.dtype == "BOOL" or t.dtype == "TEXT")
         var out_row = json_add_object(report.doc)
         json_put(report.doc, out_row, "name", json_add_string(report.doc, t.name))
         if t.shaped:
@@ -465,22 +728,98 @@ def _answers(mut report: _Report, op: _Operation, axes: _Axes, given: List[_Tens
             json_put(report.doc, out_row, "shape", dims)
         else:
             json_put(report.doc, out_row, "shape", json_add_null(report.doc))
-            report.untold("the shape of " + t.name + " is decided by the call")
+            if kind != "estimator" and kind != "object":  # (an object has no shape to be known)
+                report.untold("the shape of " + t.name + " is decided by the call")
         json_put(report.doc, out_row, "dtype", json_add_string(report.doc, t.dtype) if t.dtype.byte_length() > 0
                  else json_add_null(report.doc))
         json_push(report.doc, outputs, out_row)
         if k == 0:
             var first = t.copy()
             first.name = report.step.copy()
+            first.made = op.made.copy()
+            for g in range(len(given.names)):  # small-loop(the call's arrays)
+                if given.names[g] == "X" and given.tensors[g].shaped and len(given.tensors[g].dims) == 2:
+                    first.columns = given.tensors[g].dims[1]
             tensors.append(first^)
         tensors.append(t^)
     json_put(report.doc, doc_row, "outputs", outputs)
     json_push(report.doc, report.steps, doc_row)
 
 
+def _of_object(plan: JsonDoc, step: Int, op: _Operation, tensors: List[_Tensor], mut report: _Report, mut axes: _Axes, mut given: _Given) raises:
+    """The object a class's method is called of: the step that made it gives the arrays it holds, and the columns it was fitted on. Where
+    the step does not name it, and the method needs one, the report says that it was not judged."""
+    var holds = json_member(op.doc, op.call, "holds")
+    var held = _names_in(op.doc, holds)
+    var fits = (op.of_estimator() and _named_row(op.doc, json_member(op.doc, op.entry, "methods"), String("fit"), String("name")) >= 0)
+    var name = json_string(plan, json_member(plan, step, "object"))
+    if name.byte_length() == 0:
+        if op.session:
+            for k in range(len(held)):  # small-loop(the arrays one object holds)
+                if held[k] not in given.said:
+                    report.problem(_ARGUMENT, held[k], report.operation + " needs its argument " + held[k] + ", which the object holds: give it, "
+                                   + "or name the step that made the object as the step's object", List[String]())
+        elif len(held) > 0 or (fits and not op.prefix.startswith("fit") and not op.prefix.startswith("partial_fit")):
+            report.untold("which object it is called of is not said, so its shapes are not judged against it: name the step that made it as "
+                          + "the step's object")
+        return
+    var which = _tensor_named(tensors, name)
+    if which < 0:
+        report.problem(_ARGUMENT, String("object"), "no step before this one is named '" + name + "'", _tensor_names(tensors))
+        return
+    ref maker = tensors[which]
+    if fits and maker.made != op.made:
+        var is_of = maker.made.copy()
+        if is_of.byte_length() == 0:
+            is_of = String("no object of a class")
+        report.problem(_ARGUMENT, String("object"), report.operation + " is a method of " + op.made + ", and " + name + " is " + is_of,
+                       _one(op.made))
+        return
+    for k in range(len(held)):  # small-loop(the arrays one object holds)
+        var at = _tensor_named(tensors, name + "." + held[k])
+        if at >= 0 and held[k] not in given.said:
+            var t = tensors[at].copy()
+            _take(report, op, _named_row(op.doc, holds, held[k], String("name")), held[k], t, axes, given)
+            given.said.append(held[k].copy())
+    for g in range(len(given.names)):  # small-loop(the call's arrays)
+        ref x = given.tensors[g]
+        if fits and given.names[g] == "X" and maker.columns >= 0 and x.shaped and len(x.dims) == 2 and x.dims[1] != maker.columns:
+            report.problem(_ARGUMENT, String("X"), "X has " + String(x.dims[1]) + " columns, and " + name + " was fitted on "
+                           + String(maker.columns), _one(String(maker.columns)))
+
+
+def _numbers(plan: JsonDoc, step: Int, op: _Operation, parameters: Int, mut axes: _Axes):
+    """The whole numbers of the call, given or by default, as the symbols "=name"."""
+    var values = json_member(plan, step, "values")
+    for k in range(json_count(op.doc, parameters)):  # small-loop(one operation's arguments)
+        var row = json_item(op.doc, parameters, k)
+        var name = json_string(op.doc, json_member(op.doc, row, "name"))
+        var node = json_member(plan, values, name)
+        try:
+            if node >= 0:
+                if json_kind(plan, node) == JSON_NUMBER:
+                    axes.put("=" + name, json_number_int(plan, node), name.copy())
+            elif json_kind(op.doc, json_member(op.doc, row, "default")) == JSON_NUMBER:
+                axes.put("=" + name, json_number_int(op.doc, json_member(op.doc, row, "default")), name.copy())
+        except:
+            continue  # (no whole number: no axis has it for its length)
+
+
+def _members_known(plan: JsonDoc, node: Int, known: List[String], what: String, mut report: _Report):
+    """Refuses a member that the composition's form does not have: passed over, it would be judged as if it were not there."""
+    for k in range(json_count(plan, node)):  # small-loop(a step's members)
+        ref name = plan.names[node][k]
+        if name not in known:
+            var near = near_word(name, known)
+            report.problem(_ARGUMENT, name, what + " has no member '" + name + "'"
+                           + (": the nearest is " + near if near.byte_length() > 0 else String("")), known)
+
+
 def _step(held: CatalogIndex, plan: JsonDoc, step: Int, device: String, asks_gradient: Bool, mut tensors: List[_Tensor],
           mut report: _Report) raises:
     var none = List[String]()
+    var members: List[String] = ["name", "operation", "arrays", "values", "settings", "object"]
+    _members_known(plan, step, members, String("a step"), report)
     if report.operation.byte_length() == 0:
         report.problem(_ARGUMENT, String("operation"), "the step names no operation", none)
         return
@@ -502,13 +841,9 @@ def _step(held: CatalogIndex, plan: JsonDoc, step: Int, device: String, asks_gra
     if device.byte_length() > 0 and device not in devices:
         report.problem(_DEVICE, String("device"), report.operation + " does not run on the " + device, devices)
     var parameters = json_member(op.doc, op.call, "parameters")
-    var names = _names_in(op.doc, parameters)
     var axes = _Axes()
-    var given = List[_Tensor]()
-    var given_as = List[String]()
-    var said = List[String]()  # the arguments the step gives
-    var live = False
-    var unsure = False
+    _numbers(plan, step, op, parameters, axes)
+    var given = _Given()
     var blocks: List[String] = ["settings", "values", "arrays"]
     for block in range(len(blocks)):  # small-loop(the three members that give arguments)
         var member = json_member(plan, step, blocks[block])
@@ -518,11 +853,11 @@ def _step(held: CatalogIndex, plan: JsonDoc, step: Int, device: String, asks_gra
         # (the settings are the parameters the method's class is made with; a function has none)
         var listed = parameters
         if block == 0:
-            listed = json_member(op.doc, op.entry, "parameters") if op.prefix.byte_length() > 0 else -1
+            listed = json_member(op.doc, op.entry, "parameters") if op.prefix.byte_length() > 0 and not op.session else -1
         for k in range(json_count(plan, member)):  # small-loop(a step's arguments)
             var argument = plan.names[member][k].copy()
             var node = json_item(plan, member, k)
-            var row = _named_row(op.doc, listed, argument, String("name"))
+            var row = op.argument(listed, argument) if block > 0 else _named_row(op.doc, listed, argument, String("name"))
             if row < 0:
                 var known = _names_in(op.doc, listed)
                 var near = near_word(argument, known)
@@ -530,8 +865,10 @@ def _step(held: CatalogIndex, plan: JsonDoc, step: Int, device: String, asks_gra
                                + (": the nearest is " + near if near.byte_length() > 0 else String("")), known)
                 continue
             if block > 0:
-                said.append(argument.copy())
+                given.said.append(argument.copy())
             if block < 2:
+                given.literal = given.literal or (block == 1 and json_kind(plan, node) == JSON_ARRAY
+                                                  and json_member(op.doc, row, "shape") >= 0)
                 _check_value(report, plan, node, op, row, argument)
                 continue
             var several = json_kind(plan, node) == JSON_ARRAY
@@ -539,29 +876,26 @@ def _step(held: CatalogIndex, plan: JsonDoc, step: Int, device: String, asks_gra
                 var name = json_string(plan, json_item(plan, node, i) if several else node)
                 var which = _tensor_named(tensors, name)
                 if which < 0:
-                    var all = List[String]()
-                    for t in range(len(tensors)):  # small-loop(the composition's tensors)
-                        all.append(tensors[t].name.copy())
-                    report.problem(_ARGUMENT, argument, "no input and no step before this one is named '" + name + "'", all)
+                    report.problem(_ARGUMENT, argument, "no input and no step before this one is named '" + name + "'", _tensor_names(tensors))
+                    given.literal = True  # (a tensor is missing: no rule is asked of the others)
                     continue
                 var t = tensors[which].copy()
-                _check_type(report, op, row, argument, t)
                 if several:
                     var alone = _Axes()  # (the items of a list may differ in length)
-                    _bind(report, op, row, argument, t, alone)
+                    _take(report, op, row, argument, t, alone, given)
                 else:
-                    _bind(report, op, row, argument, t, axes)
-                if t.live:
-                    live = _reaches(report, op, argument, unsure) or live
-                given.append(t^)
-                given_as.append(argument.copy())
+                    _take(report, op, row, argument, t, axes, given)
+    _of_object(plan, step, op, tensors, report, axes, given)
     for k in range(json_count(op.doc, parameters)):  # small-loop(one operation's arguments)
         var row = json_item(op.doc, parameters, k)
-        if json_kind(op.doc, json_member(op.doc, row, "required")) == JSON_TRUE and names[k] not in said:
-            report.problem(_ARGUMENT, names[k], report.operation + " needs its argument " + names[k], none)
-    if unsure and asks_gradient:
+        var name = json_string(op.doc, json_member(op.doc, row, "name"))
+        var other = json_string(op.doc, json_member(op.doc, row, "argument"))
+        if (json_kind(op.doc, json_member(op.doc, row, "required")) == JSON_TRUE and name not in given.said
+                and (other.byte_length() == 0 or other not in given.said)):
+            report.problem(_ARGUMENT, name, report.operation + " needs its argument " + name, none)
+    if given.unsure and asks_gradient:
         report.untold("the catalog does not say whether a gradient passes " + report.operation)
-    _answers(report, op, axes, given, given_as, live, tensors, device_rows)
+    _answers(report, op, plan, step, axes, given, tensors, device_rows)
 
 
 # ---- the composition
@@ -581,7 +915,12 @@ def _inputs(plan: JsonDoc, root: Int, mut tensors: List[_Tensor], mut report: _R
         var shape = json_member(plan, node, "shape")
         t.shaped = json_kind(plan, shape) == JSON_ARRAY
         for a in range(json_count(plan, shape)):  # small-loop(a shape's axes)
-            t.dims.append(json_number_int(plan, json_item(plan, shape, a)))
+            var item = json_item(plan, shape, a)
+            var length = json_number_int(plan, item) if json_kind(plan, item) == JSON_NUMBER else -1
+            if length < 0:
+                raise Error("ValueError: mojolearn.catalog.validate: the shape of the input " + t.name + " must be a list of whole numbers, "
+                            + "the lengths of its axes, got '" + plan.text[item] + "' for axis " + String(a))
+            t.dims.append(length)
         if not t.shaped:
             report.untold("no shape is given of the input " + t.name)
         tensors.append(t^)
@@ -596,6 +935,8 @@ def catalog_validate(held: CatalogIndex, composition: String, device: String) ra
         raise Error("ValueError: mojolearn.catalog.validate: composition must be a JSON object with a list of steps, each {\"name\", "
                     + "\"operation\", \"arrays\", \"values\"}, and the inputs' shapes, {\"inputs\": {\"x\": {\"shape\": [64, 8]}}}")
     var report = _Report()
+    var members: List[String] = ["inputs", "steps", "gradient"]
+    _members_known(plan, root, members, String("the composition"), report)
     var tensors = List[_Tensor]()
     _inputs(plan, root, tensors, report)
     var asked = _texts_in(plan, json_member(plan, root, "gradient"))
@@ -604,10 +945,7 @@ def catalog_validate(held: CatalogIndex, composition: String, device: String) ra
         if at >= 0:
             tensors[at].live = True
             continue
-        var inputs = List[String]()
-        for t in range(len(tensors)):  # small-loop(the composition's inputs)
-            inputs.append(tensors[t].name.copy())
-        report.problem(_ARGUMENT, String("gradient"), "no input is named '" + asked[k] + "'", inputs)
+        report.problem(_ARGUMENT, String("gradient"), "no input is named '" + asked[k] + "'", _tensor_names(tensors))
     for k in range(json_count(plan, steps)):  # small-loop(the composition's steps)
         var step = json_item(plan, steps, k)
         report.step = json_string(plan, json_member(plan, step, "name"))
