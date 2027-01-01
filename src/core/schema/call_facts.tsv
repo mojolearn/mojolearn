@@ -6843,3 +6843,24 @@ signal.lfiltic	a	shape	[] or [na]	signal/filters_fn_entry.mojo	 must be 1-D, got
 signal.lfiltic	y	shape	[] or [ny]	signal/filters_fn_entry.mojo	 must be 1-D, got shape
 signal.lfiltic	x	shape	[] or [nx]	signal/filters_fn_entry.mojo	 must be 1-D, got shape
 signal.lfiltic	->zi	shape	[states]	signal/filters_fn_entry.mojo	t.answer(r, 0, places[4], [states], FORM_WORDS)
+# ---- lane S9: the method of lines
+pde.method_of_lines*	x	shape	[nx]	mol/mol_entry.mojo	 is the nodes' places along one axis, at least two, got shape
+pde.method_of_lines*	y	shape	[ny]	mol/mol_entry.mojo	 is the nodes' places along one axis, at least two, got shape
+pde.method_of_lines*	z	shape	[nz]	mol/mol_entry.mojo	 is the nodes' places along one axis, at least two, got shape
+pde.method_of_lines*	bounds	shape	[axes,2] or [2]	mol/mol_entry.mojo	bounds holds the two ends of each axis, (
+pde.method_of_lines	boundary_values	shape	[] or [ends] or [ends,components]	mol/mol_entry.mojo	 is one number, or one for each of the
+pde.method_of_lines*	boundary_coefficients	shape	[] or [ends]	mol/mol_entry.mojo	 is one number, or one for each of the
+pde.method_of_lines*	order	minimum	2	mol/mol_entry.mojo	order is 2, 4, 6 or 8, got
+pde.method_of_lines*	order	maximum	8	mol/mol_entry.mojo	order is 2, 4, 6 or 8, got
+pde.method_of_lines*	wave_speed	minimum	0	mol/mol_entry.mojo	wave_speed must be a finite number that is not negative
+pde.method_of_lines	->int_words	shape	[words]	usermodel/record_save.mojo	f5_field("int_words", MEMBER_I64, List[Int](length=1, fill=len(record.ints)), False)
+pde.method_of_lines	->float_words	shape	[floats]	usermodel/record_save.mojo	f5_field("float_words", MEMBER_F32, List[Int](length=1, fill=len(record.floats)), False)
+pde.method_of_lines	->parameters	shape	[parameters]	usermodel/record_save.mojo	f5_field("parameters", MEMBER_F32, List[Int](length=1, fill=len(record.params)), False)
+pde.method_of_lines_sparsity	->shape	shape	[2]	mol/mol_entry.mojo	f5_field("shape", MEMBER_I64, [2], False)
+pde.method_of_lines_sparsity	->nnz	shape	[]	mol/mol_entry.mojo	f5_field("nnz", MEMBER_I64, List[Int](), False)
+pde.method_of_lines_sparsity	->data	shape	[stored]	mol/mol_entry.mojo	f5_field("data", MEMBER_F32, [nnz], False)
+pde.method_of_lines_sparsity	->indices	shape	[stored]	mol/mol_entry.mojo	f5_field("indices", MEMBER_I32, [nnz], False)
+pde.method_of_lines_sparsity	->indptr	shape	[unknowns + 1]	mol/mol_entry.mojo	f5_field("indptr", MEMBER_I32, [places.n + 1], False)
+pde.method_of_lines_sparsity	->row	undecided	none: the matrix is csr, which has no such array	core/schema/functions/pde_lines.json	Not of a csr matrix.
+pde.method_of_lines_sparsity	->col	undecided	none: the matrix is csr, which has no such array	core/schema/functions/pde_lines.json	Not of a csr matrix.
+pde.method_of_lines_sparsity	->offsets	undecided	none: the matrix is csr, which has no such array	core/schema/functions/pde_lines.json	Not of a csr matrix.

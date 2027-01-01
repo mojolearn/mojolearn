@@ -7,3 +7,5 @@ causal.att_gt_vjp
 causal.linear_dml_residuals_vjp
 tensor.randomised_parafac_vjp
 tensor.robust_pca_vjp
+pde.method_of_lines
+pde.method_of_lines_sparsity

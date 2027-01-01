@@ -501,3 +501,6 @@ streaming.EDDM	decision	whether a stream of 0 and 1 changed, and where
 streaming.PageHinkley	decision	whether the mean of a stream changed, and where
 streaming.KSWIN	decision	whether the law of a stream changed, and where
 streaming.progressive_val_score	decision	scores of models fitted batch after batch, as cross_val_score's of folds
+# ---- lane S9: the method of lines
+pde.method_of_lines	text	it answers a program, which an integrator runs: a solution's gradients in its start and in args, the boundaries' among them, are the integrator's
+pde.method_of_lines_sparsity	decision	which places of a Jacobian are filled

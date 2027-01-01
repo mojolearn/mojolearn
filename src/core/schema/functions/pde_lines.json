@@ -1,6 +1,5 @@
 {
   "module": "pde",
-  "declares": {"repeatable": ["method_of_lines", "method_of_lines_sparsity"]},
   "source": "lane S9 (2027-01-01; the owner's scientific machine learning agenda of that day, section 2 row 6 and the PDE row of section 4): the method of lines. The public references read for names and meaning alone: MethodOfLines.jl (a grid, an approximation order, an advection scheme of 'upwind' or WENO, a discretized problem an ODE solver takes), py-pde (an equation over the derivatives of its fields, boundary conditions by 'value', 'derivative' and a mixed one, the derivative outward) and findiff (a derivative to an accuracy). The mathematics is docs/families/mol.md's. Searched before adding (src/core/schema): mojolearn.pde has solvers of six fixed equations with steps of their own, sparse.linalg.LaplacianNd one operator of unit spacing, sindy.differentiate the derivatives of samples; none takes an equation or answers a right-hand side.",
   "note": "mol/words.mojo states the request: of array k its dtype word at int 10 k, its rank at 10 k + 1, its extents from 10 k + 2 on. TWO FUNCTIONS, NOT ONE: a UserObjective takes the three arrays of a program and nothing beside them, and an explicit integrator asks no structure. The matrix of a linear equation is differentiate.sparse_jacobian of the program, so no function makes it here.",
   "shared": {
