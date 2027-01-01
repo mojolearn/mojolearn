@@ -1,0 +1,8 @@
+diff --git a/moo/direction_cells.mojo b/moo/direction_cells.mojo
+--- a/moo/direction_cells.mojo
++++ b/moo/direction_cells.mojo
+@@ -405,3 +405,3 @@
+         var held = moo_scalar[KIND](mine, line, ideal, True, g, m)  # (none of a member with an infinite objective: it is never kept for that)
+-        if not (disnan(held) or dle(moo_scalar[KIND](made, line, ideal, True, g, m), held)):
++        if not (disnan(held) or dle(held, moo_scalar[KIND](made, line, ideal, True, g, m))):  # SABOTAGE (w1360-worse-replaces)
+             return

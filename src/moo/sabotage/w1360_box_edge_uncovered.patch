@@ -1,0 +1,8 @@
+diff --git a/moo/box_body.mojo b/moo/box_body.mojo
+--- a/moo/box_body.mojo
++++ b/moo/box_body.mojo
+@@ -55,3 +55,3 @@
+         for e in range(m - 1):  # the objectives but the last
+-            covers = covers and dge(y[unsafe_offset=j * step + e * next], upper[unsafe_offset=e])
++            covers = covers and dgt(y[unsafe_offset=j * step + e * next], upper[unsafe_offset=e])  # SABOTAGE (w1360-box-edge-uncovered)
+         if covers and dgt(y[unsafe_offset=j * step + (m - 1) * next], height):

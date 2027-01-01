@@ -595,6 +595,8 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         "manifoldopt",
                                         # lane w1364: bandits and off-policy evaluation
                                         "bandits",
+                                        # lane w1360: multi-objective optimization
+                                        "moo",
                                         # lane w1291: optimal transport
                                         "ot",
                                         # lane w1362: tensor decompositions
