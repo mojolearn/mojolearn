@@ -3,21 +3,21 @@
 # count F 1
 # count E 620
 # count S 13
-# count V 23275
+# count V 23547
 # count X 5539
 # count M 10614
-# part bandits 117 264683 242b1a50ffab6303ec97a401f2fb136db332de52031479efdb4b97de80def642
+# part bandits 117 264559 e350d9186328df7f43ae13b1589fa952db489e17252fd8afac308771b74f1a1a
 # part bayesopt 120 247245 c87b876b2c5381051d790259457b101fd04e71c27d56030020d217a4bfb3283d
-# part catalog 53 113369 41b966d998721b9994980034d3c5affda2d111a582a9db9c980786584dd17dcc
-# part causalx 140 372197 63f3091e97a57b1ab9e697da5dcac2ea953f4f2a7b9d5101b0377431bde5d6df
+# part catalog 55 135025 171ec9e315f6f8f0dc636b98e73eb4e8837b03bb8ce0645043d73ab988312fe3
+# part causalx 140 371917 937f3e528443731efbf1857fe8e5b7c8cbcfad750d6555b55d15bfa8badc60b7
 # part cde 126 235813 6d68aa30b7a30cf65776aa6e198fe18dac6a523b7865adf413dfb0541fa322a5
-# part cluster 499 777409 843da4263b172e858cfab35447dac132cf752e4e9bc472268a8b4e1478b1cf95
+# part cluster 498 776637 5135405fa708fdceff693622557bd819e1e6994755c45880a448d06f5afed378
 # part constants 22 29045 4126b12efd5bd23538b13581efac509ef5bde4512ac1b62baca9d38f6a84dee0
 # part control 131 263078 c89352c34acdd64f3460268c1697eb4bf48bca5d9851d20dcd61e8b47c55f605
 # part cvxlayers 63 120818 4c9bf96e78eb92f710c7fc4b0d5d345fea1227277773355f095b04475a0a9835
 # part dae 34 114831 a3688695c95eebe3652447e5c3b51d460f8db7bc1dfa52539a4a8e5be0346aaf
 # part dde 34 111790 4a6fed3452997beb90e5e10978d1e01de1eea5cf8d9a506f4be272afd4b4a6fd
-# part decomposition 1096 1694056 6b665f39a0976456d0361964b9a5abb1d93471a3b6732713137708cb66b82e5c
+# part decomposition 1091 1688048 e83ac9b1f1277cf7249d08c0abe0a2d61e433e96bb49df06a64d394befcff76f
 # part density 383 598211 26825e1d65a8d1792a29ab295bdc4cdd908d0fd679a312fe46a5cdb41770726a
 # part differentiate 68 149307 444b6dcdc0f009b21ba7e1a20c02b3592bcc8c669ae754a8da2864ef6ca059a0
 # part dists 1050 1468310 70014f3facbd118cb7b68a4b60785b983d788d945e8b9b9494615ea3e0f412a0
@@ -37,7 +37,7 @@
 # part graphfn 414 628541 4f468203c2be98372308cfefd2cbd0d5220d6928c186911ba78a5067dfc2b0ab
 # part image 698 1008820 de61ecd2752988ac43b97da28075c960ea923812b5c15a5c66931084c64e8c19
 # part integrate 236 504810 859b04f92e0ab56bb85a0f95c5d9a2fa1bb81c270d732f286daf8be8ddacaf19
-# part interpolate 638 1132164 08f41ecd64dcde6c7926d99feea0d4eb8f35956e9668a7cbebc7bbcac3fe6d1f
+# part interpolate 636 1128216 64b4a039e6476f9fe5e06247d0a23429b3c617eb09a90f7e50f6cbc8d7bfe19a
 # part interpolative 51 76554 fcecae8781458748139d58e1e29b8bd7f215a9b5b4f9d0caf7d621b097413137
 # part kernel 191 267127 9da47bc918bd1d7d21b0dd1f7a3fd6835849109d74d6ec000377d4d335f3f4d1
 # part laws 216 378026 811b712e70fb3c036a7050650ec249d0f93e196051da10a0cee1a8e05fd42317
@@ -54,31 +54,31 @@
 # part mselcv 165 257373 f42ce3fa387d600b316a896087384bb91af3c88cb2d0e1c6444b1a73f5171b5f
 # part multigrid 51 82672 61a928faad5f79b1ddff5e4b9203c120663c1ca241acdf2d24965b43d0872957
 # part neighbors 674 1057982 b36e8481ddaf62a289108e33e8bfc6138412223dc9f0bed8c41ca32d1aeba6be
-# part nnlayer 1706 2848297 b222d35a2caf508b85b4a710b083b4a7ec41fba38e77034d8b5c5472655d3b7f
+# part nnlayer 1706 2846842 98f9b85510a692aa09c33ac19b347a544f5da0debda7c3b6cedf6c988be3cfe8
 # part nnmodels 793 1538871 cfa1d5f8e798c077d9b687e71ae7818194194f568281a30b25abb4a810f6714f
 # part nnscvi 54 106031 a21d501ce5fa0c4a6fcb5c9c2cff1e1b559d6a170e28b9bf6392d79a7839fa98
-# part nnsession 5461 20551060 0ae11d57c851a603764659271bfe70abc266114348bb2826442e3faae65053fb
-# part odr 98 202308 c1b223f8c6d42a3a28d7b12ce7f11df5ca035f6a987ea4461ec7e78f1ff57d9c
+# part nnsession 5728 23450890 f4a391bdaf81cfac87ab5961f25dd83f90d32540abb1dd0739d91d27f530cd96
+# part odr 99 205090 9e5a71adbe89d2be6078c270504a37207a3d7d7e126838c7cfe60f5a8f6216e2
 # part operands 151 173709 d373f3035132b68ab7f8a681c9da131ac6b7e7fc15c7b37621f7c4f754fcd1c5
 # part operators 64 111673 d19c685552e876fbab4bcaf25cf83684d311940f2564a806715305e60059ce27
-# part optimize 643 1527580 a08dd9fe40a4be9ab918bd0ad7c1d8e9919abc6330e66f435e4006630a211af3
+# part optimize 644 1531858 4527837bb968db7f149ebdbf584e7798d71cb5d338d75397a9a22c3d3d117e76
 # part optsearch 323 622118 99570896a909f6668f728eae87f845e8cbc9e8ba24a0aa4d942d86cc97cb28eb
 # part orthopoly 145 251974 075fb65d9684e9b90784d8d0fea2e263faefbab443302a9ca571e98eb06b1298
 # part ot 219 425710 33868896a9f8b27aff7ee4934b0d9950859da91ce8cab836cddf61099966fa0b
-# part pce 173 373794 3b06c510e98b78a7d4d28e6c0c841294587258537def37ed85f17ac3074a3d22
+# part pce 182 406129 81e50902dd4da6bc57d53522246333dec3f08031738bcd6a77f9439e7c0cfd73
 # part pharma 197 471868 2a9e963d32e45d52267da51a0439146f93186aa8bcd795425b520be203635352
-# part plots 19 37921 5e4c2d4fc8b85fbd3c49a9ad93292669902e73c67d216c4e39a5ce0270690ab0
+# part plots 20 41205 9094b485af06b46b955f4464f8ebbc97c38e7f0e803ef88c2e4fbcd9c9e17e56
 # part prepfn 266 366930 1840fc97095669b60a57a5c054671a9dc1b105f32f2df8ab1939dc331cc2e31a
 # part prepsel 606 923341 a96b06aab083cb47faabe15438b0a4c774b06454016d2d6bec45227a7520fc5f
 # part prob 549 1042037 62481c1aba230ce526ca026838626ea8f8061cafcc2bb3b1985f0bf2a07be915
 # part random 517 649916 aafe119bbc476f3ee952cbaf4bdb924e92314bb52ab30ecbd5184b8817f23bf2
 # part recipe 20 22280 44670390318ec618f90fe5bd9cb4e7637164d2e5a6cb352c64225035325230c2
 # part recsys 175 356860 9cbf466d5498618556b46f60162548ba96c9bb3b5d5622faf326c80b4d457408
-# part rl 178 511941 41aa64e002ff19c91164d009e5c79b4f5914243ad40c9a8612a6cfb04e2c2b7a
+# part rl 180 523399 d89ecacbf1bae5f2d5a9ef3e4d610b8827dc8fb38548327f9d6c279aa48e4fb6
 # part rotations 184 299680 d7c3b5fc7aa7a3ad9ea24f61dca6ab51c2a794f0ff0aea89d652132c5abe8516
 # part sampling 121 249306 085190e536a863cceedfecee7ea8c70f067367cc454f8b9ea7a83879f545e8ef
 # part sde 29 100673 8a6301668530a7725e05061e26dc73c4a259bdb5accc47b3b81c23232653a38e
-# part sensitivity 114 277303 701c4007062891fc3ccad4c451162d21732446c8a7b612a57f4cdfc710512ee3
+# part sensitivity 115 280443 19c646ec488154b6c54c4c0550eab5a9729231596964d6553b87bcfb7bc7dbe9
 # part series 523 722783 68860049c7135ef5a5810b12bc19f1ffb870260a00791a2c71e9eb174c1f12ad
 # part shared_fixtures 1 8580 c6b5a19abeb1016a7d4566242f1f14f4eea023b355fbcb2d21140fab7a04d6f1
 # part signal 964 1378392 faf8f8c379875a4608b5bde6f53713f74880788c0f612937ad41dc58a046bc32
@@ -86,18 +86,18 @@
 # part sparsearrays 247 586902 8af2adc6f229e9eedef95439302ace788dae4a82f1b12ff35f66160d36dc8f3d
 # part sparsemake 162 154210 4d97e421313efa0ed783ec646a72922152c1c3a8b0742b36808a45b3557cf776
 # part special 1464 1909105 565086fbb5ee51a81329c10bbc39ce47ae638093112ae967d6a0f773489ffe16
-# part spectral 242 419585 e1d51cef39dd41dbe1fc2194721423893c72386c663087c89b91188b37a328da
+# part spectral 243 422970 5c8821593cae8ac000571e5aa4d9d182ea7ce94c3c07d1e2964c8541bef71a31
 # part statfit 460 622452 1dbefe8ee13ec0dc5c3f4b0f5f71e420ef36569f5d600caf9017125e14580f38
 # part statfn 1198 2542985 e9e7ee65562fa50b6ff3de7ee0383602359269cdf1bf4cfa347886ad4c210529
 # part stats 1303 2203500 20ba811630fca49d08b8de61587147920076b74845b5156c4f845f75161402d4
 # part streaming 123 306036 8660cad50d9667ea5169bc728cf6a88bb55c988a2fcbb835fd268b85612b4d16
-# part survival 500 868225 82f44dbd8a364e024633361bcf1baaccefc629a2c62fb6a3b0fabb38a4ce7d41
+# part survival 498 864287 4e1e15cd4ad179eb256d0d3ece320d9ebb7504ab3c0265f8cc2d587f04f9a30d
 # part tails 903 1641523 e778a29f3189c17aba6769c7724fa046c2f337026114485f892c8cc405b4c42f
 # part tailslast 387 700518 b05d154b94ab5afd707cd451fe9b33b6b9dcac9481706ec86ec8a964d7114fcd
 # part tailsmore 1033 1530399 e1c91d502f3b31d67686e9bfc128c5091fa09edce44ecbaf4a642f8c8bdd0ceb
 # part tensordec 139 249020 fa5488a1f16f2c57d2ae228da85c049422095a9a8037eaf0d4c0e056a3db8bb5
 # part trees 643 1056369 18d5ff3401372f07b09ee2ba43bc237b6491b3ad67a6bee34f8c56c4656ce6c2
-# part tsml 319 546251 124540d23f1552b64286267c568889f7176926b9ac6f6905534a944ae4edd207
+# part tsml 316 544517 f14044d1a5739d08118fa43a63a37fcccf6aa25a62103966f642e08a0e3dad2a
 # part vi 92 286856 e72dec8eacf2e56731107cf02ea616a2b8543014723409d94ac9b8269b470b6c
 # run shared_fixtures 1
 # run neighbors 4
@@ -1368,7 +1368,7 @@
 # run stats 1
 # run linear 3
 # run prob 84
-# run nnsession 1366
+# run nnsession 1633
 # run stats 9
 # run formats 3
 # run nnsession 10
@@ -2164,13 +2164,13 @@
 # run bandits 31
 # run stats 8
 # run metricsfn 2
-# run causalx 5
+# run causalx 6
 # run stats 1
 # run causalx 13
 # run stats 1
 # run causalx 1
 # run stats 4
-# run causalx 2
+# run causalx 3
 # run stats 3
 # run causalx 1
 # run stats 1
@@ -2178,9 +2178,9 @@
 # run stats 1
 # run causalx 1
 # run stats 1
-# run causalx 2
+# run causalx 3
 # run stats 12
-# run causalx 6
+# run causalx 3
 # run stats 1
 # run cde 17
 # run nnsession 1
@@ -2277,7 +2277,7 @@
 # run optimize 4
 # run interpolate 70
 # run integrate 1
-# run interpolate 106
+# run interpolate 105
 # run linear 5
 # run neighbors 2
 # run kernel 2
@@ -2446,7 +2446,7 @@
 # run prepfn 2
 # run survival 1
 # run series 3
-# run survival 2
+# run survival 1
 # run moo 23
 # run prob 5
 # run image 60
@@ -2467,7 +2467,7 @@
 # run nnsession 3
 # run odr 2
 # run nnsession 1
-# run odr 7
+# run odr 8
 # run nnsession 12
 # run optsearch 1
 # run linear 1
@@ -2502,10 +2502,10 @@
 # run optsearch 1
 # run optimize 1
 # run optsearch 1
-# run optimize 9
+# run optimize 10
 # run ot 64
 # run meta 2
-# run pce 52
+# run pce 61
 # run stats 17
 # run pharma 16
 # run optimize 16
@@ -2520,13 +2520,13 @@
 # run decomposition 4
 # run recsys 58
 # run meta 2
-# run rl 53
+# run rl 55
 # run nnsession 1
 # run sde 1
 # run nnsession 1
 # run sde 1
 # run neighbors 2
-# run sensitivity 35
+# run sensitivity 36
 # run series 4
 # run nnsession 1
 # run filters 10
@@ -2655,7 +2655,7 @@
 # run sparsearrays 1
 # run graphfn 1
 # run sparsearrays 1
-# run spectral 2
+# run spectral 3
 # run operators 1
 # run multigrid 1
 # run operators 3
@@ -2673,7 +2673,7 @@
 # run linalgfn 1
 # run stats 7
 # run rotations 38
-# run plots 3
+# run plots 4
 # run special 23
 # run tails 4
 # run special 8
@@ -3751,7 +3751,7 @@
 # run meta 2
 # run graphfn 4
 # run density 1
-# run catalog 43
+# run catalog 45
 # run stats 2
 # run linear 3
 # run mselcv 8
@@ -4000,16 +4000,14 @@
 # run tails 1
 # run signal 1
 # run stats 1
-# run decomposition 2
-# run cluster 1
 # run decomposition 3
 # run cluster 4
 # run decomposition 1
 # run stats 2
-# run decomposition 4
+# run decomposition 2
 # run prepfn 2
 # run signal 105
-# run interpolate 9
+# run interpolate 8
 # run linalgfn 5
 # run decomposition 1
 # run linalgfn 11
@@ -4020,7 +4018,7 @@
 # run decomposition 1
 # run linalgfn 6
 # run linear 7
-# run decomposition 2
+# run decomposition 1
 # run stats 6
 # run metricsfn 2
 # run image 18
@@ -4050,8 +4048,7 @@
 # run special 16
 # run graphfn 1
 # run prepfn 11
-# run survival 2
-# run tsml 3
+# run survival 1
 # run linear 2
 # run mselcv 1
 # run statfn 3
