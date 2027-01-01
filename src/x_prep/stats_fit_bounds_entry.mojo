@@ -373,7 +373,7 @@ def _evolved(mut lent: StatsLent, law: _Law, data: Int,n: Int, box: List[Float64
         var x = enc_input(prog, n, 0)
         var before = enc_input(prog, words, 1)
         var v = _sample(prog, x, n, kind)
-        var bad = _checked(prog, v, n)
+        var bad = _checked(prog, v, n) if first == 0 else -1  # (the sample is the same in every program: looked through once)
         var qw = prog.put_ints(ints)
         var aw = prog.put_floats(numbers)
         var limitw = _words(prog, limits)
@@ -410,7 +410,7 @@ def _evolved(mut lent: StatsLent, law: _Law, data: Int,n: Int, box: List[Float64
         var sizes: List[Int] = [words]
         var there = List[Int]()
         var ran = lent.run_between(prog, owners, regions, sizes, there)
-        if _int_at(ran.address(), bad) != 0:
+        if bad >= 0 and _int_at(ran.address(), bad) != 0:
             raise Error("ValueError: All elements of `data` must be finite numbers.")
         for k in range(wide):  # small-loop(a row's words)
             best[k] = _read_d(ran.address(), o + 2 * k)
