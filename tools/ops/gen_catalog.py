@@ -127,6 +127,7 @@ SHAPE_WORDS = (
     ("alike", "rule", "The first array's shape, which every other must have."),
     ("items", "rule", "Each array holds one number or as many as the largest: the shape of the first that holds as many, (1,) where all are numbers."),
     ("each_matrix", "rule", "The first array's axes before its last two: one number for one matrix."),
+    ("pairs", "rule", "Two axes: the rows of the first array and the rows of the second, or the first's rows twice where it stands alone."),
     ("convolved", "rule", "Two arrays of one count of axes, each axis by mode: 'full' n1 + n2 - 1, 'same' n1, 'valid' the longer less the shorter "
      "and one, where one of the two must be as long as the other on every axis."),
     ("convolved_axes", "rule", "The same along axes, every one where that is None; on another axis the two have one length, or one of them 1."),

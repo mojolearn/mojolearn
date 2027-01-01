@@ -21,6 +21,7 @@ operations (src/core/schema/session_operations.tsv) and the products. Each is th
   alike       the first tensor's, which every other must have
   items       each tensor holds one number or as many as the largest: the first's that holds as many, (1,) where each is a number
   each_matrix  the first tensor's axes before its last two: a number for each matrix of a stack
+  pairs       two axes: the rows of the first and of the second, of the first alone its rows twice
   convolved   of two tensors of one count of axes, each axis by mode: 'full' n1 + n2 - 1, 'same' n1, 'valid' the longer less the shorter and
               one. Under 'valid' one of the two covers the other on every axis
   convolved_axes  the same along axes, every one by default; on another the two are paired, a length of 1 stretched, which 'valid' does not
@@ -714,6 +715,9 @@ def _by_call(rule: String,given: List[List[Int]], call: CallNumbers, mut known: 
         return _lengthened(given[0], call)
     if count > 1 and (rule == "convolved" or rule == "convolved_axes"):
         return _convolved_shape(given[0], given[1], call, rule == "convolved_axes")
+    if rule == "pairs" and len(given[0]) > 0:
+        var pair: List[Int] = [given[0][0], given[1][0] if count > 1 and len(given[1]) > 0 else given[0][0]]
+        return pair^
     if rule == "each_matrix" and len(given[0]) > 1:
         var dims = given[0].copy()
         _ = dims.pop()

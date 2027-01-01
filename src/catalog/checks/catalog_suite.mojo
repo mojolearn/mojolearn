@@ -344,6 +344,8 @@ def check_rules_of_the_call() raises:
     _shaped(String("items"), String("{}"), one, a, String("(5, 3)"))  # (one number beside fifteen)
     _shaped(String("items"), String("{}"), row, a, String("a tensor has 3 numbers where the others have 15"))
     _shaped(String("each_matrix"), String("{}"), stack, none, String("(4, 1)"))
+    _shaped(String("pairs"), String("{}"), a, b, String("(5, 3)"))  # (rows of 5 and of 3)
+    _shaped(String("pairs"), String("{}"), a, none, String("(5, 5)"))
     _shaped(String("convolved"), String('{"mode": "full"}'), a, b, String("(7, 4)"))  # (5 + 3 - 1 and 3 + 2 - 1)
     _shaped(String("convolved"), String('{"mode": "same"}'), b, a, String("(3, 2)"))
     _shaped(String("convolved"), String('{"mode": "valid"}'), b, a, String("(3, 2)"))  # (5 - 3 + 1 and 3 - 2 + 1)
