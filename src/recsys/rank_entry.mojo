@@ -94,7 +94,7 @@ struct _Lists(Movable):
         rs_land_ints(col, self.best.q, self.ids_at, there)
 
 
-def _asked[E: CdeColumn](mut col: E, mut held: HeldInts, a: F5IntPtr, q: F5IntPtr, rows: Int, name: String, who: String) raises -> Words:
+def asked_rows[E: CdeColumn](mut col: E, mut held: HeldInts, a: F5IntPtr, q: F5IntPtr, rows: Int, name: String, who: String) raises -> Words:
     """The rows asked for, or every one."""
     if a[unsafe_offset=A_ROWS] == 0:
         return rs_counted(col, rows)
@@ -137,7 +137,7 @@ def recommend[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, result: Int) r
         raise rs_refused(who, "user_factors has rows of " + String(x.wide) + " numbers and item_factors of " + String(y.wide))
     var n = rs_whole(q[unsafe_offset=Q_N], 1, String("N"), who)
     var held = HeldInts()
-    var rows = _asked(col, held, a, q, x.rows, String("userid"), who)
+    var rows = asked_rows(col, held, a, q, x.rows, String("userid"), who)
     var there = rs_there(a, q, A_USERS) or rs_there(a, q, A_ITEMS)
     var answers = Answers(there)
     var lists = _Lists(col, answers, rows.count, n, y.rows, a[unsafe_offset=A_ROWS] != 0 and len(rs_shape(q, A_ROWS)) == 0)
@@ -169,7 +169,7 @@ def similar[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, result: Int) rai
     var x = rs_table(col, a, q, A_ITEMS, String("user_factors") if users else String("item_factors"), who)
     var n = rs_whole(q[unsafe_offset=Q_N], 1, String("N"), who)
     var held = HeldInts()
-    var rows = _asked(col, held, a, q, x.rows, String("userid") if users else String("itemid"), who)
+    var rows = asked_rows(col, held, a, q, x.rows, String("userid") if users else String("itemid"), who)
     var there = rs_there(a, q, A_ITEMS)
     var answers = Answers(there)
     var lists = _Lists(col, answers, rows.count, n, x.rows, a[unsafe_offset=A_ROWS] != 0 and len(rs_shape(q, A_ROWS)) == 0)
@@ -219,7 +219,7 @@ def _weigh[E: CdeColumn, OF: Int, KIND: Int, LENGTH: Bool](mut col: E, m: Intera
         col.cells[LineWeights[OF, 1, KIND, LENGTH]](m.cols, 0, 0, args, 40 * m.entries + m.cols)
 
 
-def _weight_floats[E: CdeColumn](mut col: E, f: F5FloatPtr, who: String) raises -> Words:
+def weight_floats[E: CdeColumn](mut col: E, f: F5FloatPtr, who: String) raises -> Words:
     var k1 = rs_number(f[unsafe_offset=F_K1], String("K1"), who)
     var b = rs_number(f[unsafe_offset=F_B], String("B"), who)
     if b > Float32(1):
@@ -231,9 +231,9 @@ def weighted[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, 
     """A matrix' numbers weighted by rows: TF-IDF's, or BM25's."""
     var by_length = q[unsafe_offset=Q_WEIGHTING] == WEIGHT_BM25
     var who = String("bm25_weight") if by_length else String("tfidf_weight")
-    var floats = _weight_floats(col, f, who)
+    var floats = weight_floats(col, f, who)
     var m = Interactions(a, q, A_MATRIX, String("X"), who, True, RunHead(UInt64(0), 1))
-    _not_negative(col, m, who, String("X"))
+    not_negative(col, m, who, String("X"))
     var there = rs_there(a, q, A_MATRIX)
     var answers = Answers(there)
     var at = 0
@@ -249,7 +249,7 @@ def weighted[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, 
     answers.mint(result)
 
 
-def _not_negative[E: CdeColumn](mut col: E, m: Interactions, who: String, name: String) raises:
+def not_negative[E: CdeColumn](mut col: E, m: Interactions, who: String, name: String) raises:
     """Refuses numbers below 0, whose roots are none (one launch looks, and one a line its sum; one word comes home)."""
     var size = CdeArgs()
     size.d = m.value(0)
@@ -265,11 +265,11 @@ def neighbours_fit[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5Floa
     var by_user = q[unsafe_offset=Q_BY_USER] != 0
     var kind = q[unsafe_offset=Q_WEIGHTING]
     var who = String("bm25_item_item_fit") if kind == WEIGHT_BM25 else String("item_item_fit")
-    var floats = _weight_floats(col, f, who)
+    var floats = weight_floats(col, f, who)
     var most = rs_whole(q[unsafe_offset=Q_FACTORS], 1, String("K"), who)
     var m = Interactions(a, q, A_MATRIX, String("user_items"), who, True, RunHead(UInt64(0), 1))
     if kind == WEIGHT_TFIDF or kind == WEIGHT_BM25:
-        _not_negative(col, m, who, String("user_items"))
+        not_negative(col, m, who, String("user_items"))
     var there = rs_there(a, q, A_MATRIX)
     var first = m.value(0)
     var second = m.value(1)
@@ -277,9 +277,9 @@ def neighbours_fit[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5Floa
         first = col.rent(m.entries)
         second = col.rent(m.entries)
         if by_user:
-            _weigh_kind[E, 0](col, m, kind, floats, first, second)
+            weigh_kind[E, 0](col, m, kind, floats, first, second)
         else:
-            _weigh_kind[E, 1](col, m, kind, floats, first, second)
+            weigh_kind[E, 1](col, m, kind, floats, first, second)
     var lines = m.rows if by_user else m.cols
     var k = min(most, lines)
     var answers = Answers(there)
@@ -306,13 +306,21 @@ def neighbours_fit[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5Floa
     answers.mint(result)
 
 
-def _weigh_kind[E: CdeColumn, OF: Int](mut col: E, m: Interactions, kind: Int, floats: Words, first: Words, second: Words) raises:
+def weigh_kind[E: CdeColumn, OF: Int](mut col: E, m: Interactions, kind: Int, floats: Words, first: Words, second: Words) raises:
     if kind == WEIGHT_COSINE:
         _weigh[E, OF, WEIGHT_COSINE, True](col, m, floats, first, second)
     elif kind == WEIGHT_TFIDF:
         _weigh[E, OF, WEIGHT_TFIDF, True](col, m, floats, first, second)
     else:
         _weigh[E, OF, WEIGHT_BM25, False](col, m, floats, first, second)
+
+
+def neighbour_rows[E: CdeColumn](mut col: E, mut held: HeldInts, a: F5IntPtr, q: F5IntPtr, m: Interactions, by_user: Bool,
+                                 who: String) raises -> Words:
+    """The row of user_items of each user asked for: by items one for each of them is enough, else there is one for every user."""
+    if a[unsafe_offset=A_ROWS] != 0 and not by_user and f5_count(rs_shape(q, A_ROWS)) == m.rows:
+        return rs_counted(col, m.rows)
+    return asked_rows(col, held, a, q, m.rows, String("userid"), who)
 
 
 def neighbours_recommend[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, result: Int) raises:
@@ -331,17 +339,10 @@ def neighbours_recommend[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, res
     var held = HeldInts()
     var near = held.take(a[unsafe_offset=A_SECOND], sims.rows * sims.wide, on_device(q[unsafe_offset=I_DTYPE + A_SECOND]))
     rs_within[E, -1](col, near, sims.rows, String("neighbors"), who)
-    # (by items a row of user_items is enough: one for each user asked for, or one for every user)
-    var given = a[unsafe_offset=A_ROWS] != 0
-    var users = m.rows
-    var rows: Words
-    if given and not by_user and f5_count(rs_shape(q, A_ROWS)) == m.rows:
-        rows = rs_counted(col, m.rows)
-    else:
-        rows = _asked(col, held, a, q, users, String("userid"), who)
+    var rows = neighbour_rows(col, held, a, q, m, by_user, who)
     var there = rs_there(a, q, A_MATRIX) or rs_there(a, q, A_THIRD)
     var answers = Answers(there)
-    var lists = _Lists(col, answers, rows.count, n, m.cols, given and len(rs_shape(q, A_ROWS)) == 0)
+    var lists = _Lists(col, answers, rows.count, n, m.cols, a[unsafe_offset=A_ROWS] != 0 and len(rs_shape(q, A_ROWS)) == 0)
     lists.masked(col, held, a, q, m.cols, who)
     lists.of(m.ints, rows)
     if q[unsafe_offset=Q_LEAVE_LIKED] != 0:

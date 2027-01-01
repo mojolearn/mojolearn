@@ -28,7 +28,7 @@ def als_scratch(wide: Int, by_steps: Bool) -> Int:
 
 
 @always_inline
-def _extra[EXPLICIT: Bool](r: Float32, alpha: Float32) -> Float32:
+def als_extra[EXPLICIT: Bool](r: Float32, alpha: Float32) -> Float32:
     """What a stored r adds to the weight of its y y'."""
     comptime if EXPLICIT:
         return Float32(1)
@@ -37,7 +37,7 @@ def _extra[EXPLICIT: Bool](r: Float32, alpha: Float32) -> Float32:
 
 
 @always_inline
-def _aim[EXPLICIT: Bool](r: Float32, extra: Float32) -> Float32:
+def als_aim[EXPLICIT: Bool](r: Float32, extra: Float32) -> Float32:
     """Weight times target of a stored r."""
     comptime if EXPLICIT:
         return r
@@ -66,8 +66,8 @@ def als_system[SIDE: Int, EXPLICIT: Bool](line: Int, b: FPtr, c: FPtr, d: FPtr, 
     for e in range(ri_from[SIDE](p, line), ri_from[SIDE](p, line + 1)):
         var y = b.unsafe_offset(ri_at[SIDE](p, e) * wide)
         var r = d[unsafe_offset=e]
-        var extra = _extra[EXPLICIT](r, alpha)
-        var aim = _aim[EXPLICIT](r, extra)
+        var extra = als_extra[EXPLICIT](r, alpha)
+        var aim = als_aim[EXPLICIT](r, extra)
         for i in range(wide):
             var t = pk_m(extra, y[unsafe_offset=i])
             for j in range(i + 1):
@@ -92,7 +92,7 @@ def _times[SIDE: Int, EXPLICIT: Bool](line: Int, v: FPtr, b: FPtr, c: FPtr, d: F
         dst[unsafe_offset=i] = own
     for e in range(ri_from[SIDE](p, line), ri_from[SIDE](p, line + 1)):
         var y = b.unsafe_offset(ri_at[SIDE](p, e) * wide)
-        _add_scaled(dst, pk_m(_extra[EXPLICIT](d[unsafe_offset=e], alpha), opt_dot(y, v, wide)), y, wide)
+        _add_scaled(dst, pk_m(als_extra[EXPLICIT](d[unsafe_offset=e], alpha), opt_dot(y, v, wide)), y, wide)
 
 
 struct AlsRow[SIDE: Int, EXPLICIT: Bool, STEPS: Bool](CdeCell):
@@ -134,7 +134,7 @@ def _steps[SIDE: Int, EXPLICIT: Bool](line: Int, first: Int, last: Int, a: FPtr,
         r[unsafe_offset=i] = -t[unsafe_offset=i]
     for e in range(first, last):
         var v = d[unsafe_offset=e]
-        _add_scaled(r, _aim[EXPLICIT](v, _extra[EXPLICIT](v, alpha)), b.unsafe_offset(ri_at[SIDE](p, e) * wide), wide)
+        _add_scaled(r, als_aim[EXPLICIT](v, als_extra[EXPLICIT](v, alpha)), b.unsafe_offset(ri_at[SIDE](p, e) * wide), wide)
     opt_copy(s, r, wide)
     var size = opt_sum_sq(r, wide)
     for _ in range(ri(p, RI_A)):
@@ -171,7 +171,7 @@ struct AlsLoss[EXPLICIT: Bool](CdeCell):
                 sum = pk_fma(off, off, sum)
             else:
                 var off = pk_s(Float32(1) if v > Float32(0) else Float32(0), score)
-                sum = pk_fma(pk_a(Float32(1), _extra[False](v, e[unsafe_offset=1])), pk_m(off, off), pk_s(sum, pk_m(score, score)))
+                sum = pk_fma(pk_a(Float32(1), als_extra[False](v, e[unsafe_offset=1])), pk_m(off, off), pk_s(sum, pk_m(score, score)))
         h[unsafe_offset=item] = sum
 
 
@@ -203,7 +203,7 @@ struct AlsWhy(CdeCell):
         for t in range(ri_from[0](p, 0), ri_from[0](p, 1)):
             var j = ri_at[0](p, t)
             var v = d[unsafe_offset=t]
-            var part = pk_m(_aim[False](v, _extra[False](v, alpha)), opt_dot(b.unsafe_offset(j * wide), w, wide))
+            var part = pk_m(als_aim[False](v, als_extra[False](v, alpha)), opt_dot(b.unsafe_offset(j * wide), w, wide))
             # (an entry may be stored twice; h holds -inf where there is none)
             h[unsafe_offset=j] = pk_a(h[unsafe_offset=j], part) if h[unsafe_offset=j] > -pk_inf() else part
             sum = pk_a(sum, part)
@@ -252,8 +252,8 @@ struct AlsOtherBack[EXPLICIT: Bool](CdeCell):
             var x = a.unsafe_offset(u)
             var l = f.unsafe_offset(u)
             var v = d[unsafe_offset=t]
-            var extra = _extra[Self.EXPLICIT](v, e[unsafe_offset=1])
-            _add_scaled(dst, pk_s(_aim[Self.EXPLICIT](v, extra), pk_m(extra, opt_dot(y, x, wide))), l, wide)
+            var extra = als_extra[Self.EXPLICIT](v, e[unsafe_offset=1])
+            _add_scaled(dst, pk_s(als_aim[Self.EXPLICIT](v, extra), pk_m(extra, opt_dot(y, x, wide))), l, wide)
             _add_scaled(dst, -pk_m(extra, opt_dot(y, l, wide)), x, wide)
 
 

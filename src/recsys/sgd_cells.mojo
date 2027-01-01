@@ -183,6 +183,28 @@ def _rated[SHIFT: Bool](mu: Float32, x: FPtr, y: FPtr, s: FPtr, n: Int) -> Float
     return sum
 
 
+@always_inline
+def rated_off[SIDE: Int, PLUS: Bool](r: Float32, mu: Float32, x: FPtr, y: FPtr, s: FPtr, n: Int) -> Float32:
+    """The rating r less its score, x the row of side SIDE and y the other's."""
+    comptime if SIDE == 0:
+        return pk_s(r, _rated[PLUS](mu, y, x, s, n))
+    else:
+        return pk_s(r, _rated[PLUS](mu, x, y, s, n))
+
+
+@always_inline
+def rated_step[SIDE: Int, PLUS: Bool](off: Float32, x: FPtr, y: FPtr, s: FPtr, e: FPtr, n: Int, biased: Bool):
+    """The row x of side SIDE moved by one rating whose error is `off`; e as `RatedRow` has it."""
+    if biased:
+        x[unsafe_offset=n] = pk_fma(e[unsafe_offset=SIDE], pk_s(off, pk_m(e[unsafe_offset=4 + SIDE], x[unsafe_offset=n])), x[unsafe_offset=n])
+    for v in range(n):
+        var toward = y[unsafe_offset=v]
+        comptime if PLUS and SIDE == 1:
+            toward = pk_a(toward, s[unsafe_offset=v])
+        var own = x[unsafe_offset=v]
+        x[unsafe_offset=v] = pk_fma(e[unsafe_offset=2 + SIDE], pk_s(pk_m(off, toward), pk_m(e[unsafe_offset=6 + SIDE], own)), own)
+
+
 struct RatedRow[SIDE: Int, PLUS: Bool](CdeCell):
     """Line `item` of side SIDE: a its side's table (its own row moved in place), b the other's, c the users' s (PLUS), d the side's ratings, e
     the steps of the biases of users and items and of their factors, then the four penalties, f[0] mu. RI_A 0: the biases stand still."""
@@ -193,28 +215,12 @@ struct RatedRow[SIDE: Int, PLUS: Bool](CdeCell):
         var n = wide - 1
         var biased = ri(p, RI_A) != 0
         var x = a.unsafe_offset(item * wide)
-        var rate_b = e[unsafe_offset=Self.SIDE]
-        var rate = e[unsafe_offset=2 + Self.SIDE]
-        var reg_b = e[unsafe_offset=4 + Self.SIDE]
-        var reg = e[unsafe_offset=6 + Self.SIDE]
         for t in range(ri_from[Self.SIDE](p, item), ri_from[Self.SIDE](p, item + 1)):
             var other = ri_at[Self.SIDE](p, t)
             var y = b.unsafe_offset(other * wide)
             var s = c.unsafe_offset((item if Self.SIDE == 0 else other) * n) if Self.PLUS else c
-            var score: Float32
-            comptime if Self.SIDE == 0:
-                score = _rated[Self.PLUS](f[unsafe_offset=0], y, x, s, n)
-            else:
-                score = _rated[Self.PLUS](f[unsafe_offset=0], x, y, s, n)
-            var off = pk_s(d[unsafe_offset=t], score)
-            if biased:
-                x[unsafe_offset=n] = pk_fma(rate_b, pk_s(off, pk_m(reg_b, x[unsafe_offset=n])), x[unsafe_offset=n])
-            for v in range(n):
-                var toward = y[unsafe_offset=v]
-                comptime if Self.PLUS and Self.SIDE == 1:
-                    toward = pk_a(toward, s[unsafe_offset=v])
-                var own = x[unsafe_offset=v]
-                x[unsafe_offset=v] = pk_fma(rate, pk_s(pk_m(off, toward), pk_m(reg, own)), own)
+            var off = rated_off[Self.SIDE, Self.PLUS](d[unsafe_offset=t], f[unsafe_offset=0], x, y, s, n)
+            rated_step[Self.SIDE, Self.PLUS](off, x, y, s, e, n, biased)
 
 
 @always_inline

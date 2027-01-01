@@ -157,7 +157,7 @@ def _loss[E: CdeColumn](mut col: E, m: Interactions, ask: AlsAsk, of_users: CdeA
     fold_rows(col, parts, m.rows + m.cols, 1, dst, fold)
 
 
-struct _Step(Movable):
+struct AlsStep(Movable):
     """One side's half-step as the three calls below begin it: the matrix by that side's lines, the other side's rows, its Y'Y and the floats."""
 
     var ask: AlsAsk
@@ -202,7 +202,7 @@ def als_recalculate[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5Flo
     var factors = String("")
     _named(q, who, matrix, factors)
     var there = rs_there(a, q, A_MATRIX) or rs_there(a, q, A_ITEMS)
-    var step = _Step(col, a, q, f, Products(a), matrix, factors, who, False, 0)
+    var step = AlsStep(col, a, q, f, Products(a), matrix, factors, who, False, 0)
     var rows = step.m.rows
     var k = step.k
     var answers = Answers(there)
@@ -223,7 +223,7 @@ def als_recalculate_back[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: 
     var who = String("als_recalculate_vjp")
     var products = Products(a)
     var there = rs_there(a, q, A_MATRIX) or rs_there(a, q, A_ITEMS) or rs_there(a, q, A_GRAD)
-    var step = _Step(col, a, q, f, products, String("interactions"), String("other_factors"), who, True, 0)
+    var step = AlsStep(col, a, q, f, products, String("interactions"), String("other_factors"), who, True, 0)
     var rows = step.m.rows
     var cols = step.m.cols
     var k = step.k
@@ -282,7 +282,7 @@ def als_explain[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPt
     var item = q[unsafe_offset=Q_ITEM]
     var most = rs_whole(q[unsafe_offset=Q_N], 1, String("N"), who)
     var there = rs_there(a, q, A_MATRIX) or rs_there(a, q, A_ITEMS)
-    var step = _Step(col, a, q, f, Products(a), String("user_items"), String("item_factors"), who, False, item)
+    var step = AlsStep(col, a, q, f, Products(a), String("user_items"), String("item_factors"), who, False, item)
     var cols = step.m.cols
     if step.m.rows != 1:
         raise rs_refused(who, "user_items is one user's row, got " + String(step.m.rows) + " rows")

@@ -142,93 +142,141 @@ def _each(q: F5IntPtr, f: F5FloatPtr, who: String, plus: Bool) raises -> List[Fl
     return made^
 
 
+struct RatedRun(Movable):
+    """A fit of ratings before its first pass, and its pass: what the fit and its transpose (recsys/fit_back_entry.mojo) both run."""
+
+    var m: Interactions
+    var plus: Bool
+    var biased: Bool
+    var n: Int
+    var wide: Int
+    var passes: Int
+    var mu: Words
+    var floats: Words
+    var users: Words   # rows of n factors and the bias
+    var items: Words
+    var z: Words       # the implicit factors, and each user's sum of them
+    var s: Words
+    var asked: Words
+    var next_z: Words
+
+    def __init__[E: CdeColumn](out self, mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, plus: Bool, who: String) raises:
+        var n = rs_whole(q[unsafe_offset=Q_FACTORS], 1, String("n_factors"), who)
+        self.n = n
+        self.plus = plus
+        self.passes = rs_whole(q[unsafe_offset=Q_ITERATIONS], 0, String("n_epochs"), who)
+        self.floats = col.put(_each(q, f, who, plus))
+        var spread = rs_number(f[unsafe_offset=F_STD], String("init_std_dev"), who)
+        if not isfinite(f[unsafe_offset=F_MEAN]):
+            raise rs_refused(who, "init_mean must be a finite number, got " + String(f[unsafe_offset=F_MEAN]))
+        var mean = Float32(f[unsafe_offset=F_MEAN])
+        var seed = rs_seed(q, who)
+        var wide = n + 1
+        self.wide = wide
+        var head = RunHead(seed, wide)
+        self.biased = plus or q[unsafe_offset=Q_BIASED] != 0
+        head.a = 1 if self.biased else 0
+        self.m = Interactions(a, q, A_MATRIX, String("ratings"), who, True, head)
+        var rows = self.m.rows
+        var cols = self.m.cols
+        var entries = self.m.entries
+        if entries == 0:
+            raise rs_refused(who, "ratings stores no number")
+        self.mu = col.rent(1)
+        if self.biased:
+            var sum = CdeArgs()
+            sum.a = col.rent(1)
+            sum.h = self.mu
+            var fold = rs_fold_room(col, entries)
+            fold_rows(col, self.m.value(0), entries, 1, sum.a, fold)
+            col.cells[Over](1, 0, entries, sum, 1)
+        else:
+            rs_filled(col, self.mu, Float32(0))
+        self.users = col.rent(rows * wide)
+        self.items = col.rent(cols * wide)
+        rs_drawn[E, True](col, self.users, wide, seed, _USER_STREAM, mean, spread, -1, n)
+        rs_drawn[E, True](col, self.items, wide, seed, _ITEM_STREAM, mean, spread, -1, n)
+        self.z = Words()
+        self.s = Words()
+        self.asked = Words()
+        self.next_z = Words()
+        if plus:
+            self.z = col.rent(cols * n)
+            self.next_z = col.rent(cols * n)
+            self.s = col.rent(rows * n)
+            self.asked = col.rent(rows * wide)
+            rs_drawn[E, True](col, self.z, n, seed, _IMPLICIT_STREAM, mean, spread)
+            _summed(col, self.m, self.z, self.s, n)
+
+    def work(self) -> Int:
+        return 8 * self.m.entries * self.wide
+
+    def of(self, side: Int) -> CdeArgs:
+        """What a launch over the lines of a side reads (recsys/sgd_cells.mojo `RatedRow`)."""
+        var args = CdeArgs()
+        args.a = self.items if side == 1 else self.users
+        args.b = self.users if side == 1 else self.items
+        args.c = self.s
+        args.d = self.m.value(side)
+        args.e = self.floats
+        args.f = self.mu
+        args.p = self.m.ints
+        return args
+
+    def asked_again[E: CdeColumn](self, mut col: E, pull: CdeArgs) raises:
+        """What every user asks of its z, by the tables `pull` names (`RatedPull`)."""
+        col.cells[RatedPull](self.m.rows, 0, 0, pull, self.work())
+
+    def turn[E: CdeColumn](mut self, mut col: E) raises:
+        """One pass."""
+        var rows = self.m.rows
+        var cols = self.m.cols
+        if not self.plus:
+            col.cells[RatedRow[0, False]](rows, 0, 0, self.of(0), self.work())
+            col.cells[RatedRow[1, False]](cols, 0, 0, self.of(1), self.work())
+            return
+        col.cells[RatedRow[0, True]](rows, 0, 0, self.of(0), self.work())
+        col.cells[RatedRow[1, True]](cols, 0, 0, self.of(1), self.work())
+        var pull = self.of(0)
+        pull.h = self.asked
+        self.asked_again(col, pull)
+        var move = CdeArgs()
+        move.a = self.z
+        move.b = self.asked
+        move.e = self.floats
+        move.h = self.next_z
+        move.p = self.m.ints
+        col.cells[RatedImplicit](cols, 0, 0, move, 2 * self.m.entries * self.n)
+        var before = self.z
+        self.z = self.next_z
+        self.next_z = before
+        _summed(col, self.m, self.z, self.s, self.n)
+
+
 def rated_fit[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, plus: Bool, result: Int) raises:
     """SVD's fit, or SVD++'s."""
-    var who = String("svdpp_fit") if plus else String("svd_fit")
-    var n = rs_whole(q[unsafe_offset=Q_FACTORS], 1, String("n_factors"), who)
-    var passes = rs_whole(q[unsafe_offset=Q_ITERATIONS], 0, String("n_epochs"), who)
-    var floats = col.put(_each(q, f, who, plus))
-    var spread = rs_number(f[unsafe_offset=F_STD], String("init_std_dev"), who)
-    if not isfinite(f[unsafe_offset=F_MEAN]):
-        raise rs_refused(who, "init_mean must be a finite number, got " + String(f[unsafe_offset=F_MEAN]))
-    var mean = Float32(f[unsafe_offset=F_MEAN])
-    var seed = rs_seed(q, who)
-    var wide = n + 1
-    var head = RunHead(seed, wide)
-    var biased = plus or q[unsafe_offset=Q_BIASED] != 0
-    head.a = 1 if biased else 0
-    var m = Interactions(a, q, A_MATRIX, String("ratings"), who, True, head)
-    if m.entries == 0:
-        raise rs_refused(who, "ratings stores no number")
+    var run = RatedRun(col, a, q, f, plus, String("svdpp_fit") if plus else String("svd_fit"))
+    for _ in range(run.passes):  # driver-loop: over the passes
+        run.turn(col)
     var there = rs_there(a, q, A_MATRIX)
     var answers = Answers(there)
+    var rows = run.m.rows
+    var cols = run.m.cols
+    var n = run.n
+    var wide = run.wide
     var mu_at = answers.place("global_mean", List[Int]())
     var mu = col.answer(mu_at, 1, there)
-    if biased:
-        var sum = CdeArgs()
-        sum.a = col.rent(1)
-        sum.h = mu
-        var fold = rs_fold_room(col, m.entries)
-        fold_rows(col, m.value(0), m.entries, 1, sum.a, fold)
-        col.cells[Over](1, 0, m.entries, sum, 1)
-    else:
-        rs_filled(col, mu, Float32(0))
-    var users = col.rent(m.rows * wide)
-    var items = col.rent(m.cols * wide)
-    rs_drawn[E, True](col, users, wide, seed, _USER_STREAM, mean, spread, -1, n)
-    rs_drawn[E, True](col, items, wide, seed, _ITEM_STREAM, mean, spread, -1, n)
-    var of_users = CdeArgs()
-    of_users.a = users
-    of_users.b = items
-    of_users.d = m.value(0)
-    of_users.e = floats
-    of_users.f = mu
-    of_users.p = m.ints
-    var of_items = of_users
-    of_items.a = items
-    of_items.b = users
-    of_items.d = m.value(1)
-    var work = 8 * m.entries * wide
-    var asked = Words()
-    var z = Words()
-    var next_z = Words()
-    if plus:
-        z = col.rent(m.cols * n)
-        next_z = col.rent(m.cols * n)
-        rs_drawn[E, True](col, z, n, seed, _IMPLICIT_STREAM, mean, spread)
-        of_users.c = col.rent(m.rows * n)
-        of_items.c = of_users.c
-        asked = col.rent(m.rows * wide)
-        _summed(col, m, z, of_users.c, n)
-    for _ in range(passes):  # driver-loop: over the passes
-        if not plus:
-            col.cells[RatedRow[0, False]](m.rows, 0, 0, of_users, work)
-            col.cells[RatedRow[1, False]](m.cols, 0, 0, of_items, work)
-            continue
-        col.cells[RatedRow[0, True]](m.rows, 0, 0, of_users, work)
-        col.cells[RatedRow[1, True]](m.cols, 0, 0, of_items, work)
-        var pull = of_users
-        pull.h = asked
-        col.cells[RatedPull](m.rows, 0, 0, pull, work)
-        var move = CdeArgs()
-        move.a = z
-        move.b = asked
-        move.e = floats
-        move.h = next_z
-        move.p = m.ints
-        col.cells[RatedImplicit](m.cols, 0, 0, move, 2 * m.entries * n)
-        swap(z, next_z)
-        _summed(col, m, z, of_users.c, n)
-    _part(col, answers, String("user_factors"), users, m.rows, wide, 0, n, False)
-    _part(col, answers, String("item_factors"), items, m.cols, wide, 0, n, False)
-    _part(col, answers, String("user_biases"), users, m.rows, wide, n, 1, True)
-    _part(col, answers, String("item_biases"), items, m.cols, wide, n, 1, True)
-    if plus:
-        _part(col, answers, String("implicit_factors"), z, m.cols, n, 0, n, False)
-        _part(col, answers, String("user_implicit"), of_users.c, m.rows, n, 0, n, False)
+    copy_words(col, run.mu, mu)
     col.land(mu, mu_at, there)
+    _part(col, answers, String("user_factors"), run.users, rows, wide, 0, n, False)
+    _part(col, answers, String("item_factors"), run.items, cols, wide, 0, n, False)
+    _part(col, answers, String("user_biases"), run.users, rows, wide, n, 1, True)
+    _part(col, answers, String("item_biases"), run.items, cols, wide, n, 1, True)
+    if plus:
+        _part(col, answers, String("implicit_factors"), run.z, cols, n, 0, n, False)
+        _part(col, answers, String("user_implicit"), run.s, rows, n, 0, n, False)
     col.finish()
-    m.keep()
+    run.m.keep()
     answers.mint(result)
 
 
@@ -350,6 +398,45 @@ def rated_predict[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, result: In
     answers.mint(result)
 
 
+struct PairBars(Movable):
+    """The gradients in two tables from those in the scores of pairs of their rows: `users` and `items`, a row's factors and then its bias."""
+
+    var by_user: Interactions
+    var by_item: Interactions
+    var users: Words
+    var items: Words
+
+    def __init__[E: CdeColumn](out self, mut col: E, args: CdeArgs, pulls: Words, users: Int, items: Int, k: Int, shift: Bool) raises:
+        """`args` as `PairScore` reads them, `pulls` a number a pair."""
+        var pairs = args.p.count
+        self.by_user = rs_by_line(col, List[Words](length=1, fill=args.p), users, 0)
+        self.by_item = rs_by_line(col, List[Words](length=1, fill=args.q), items, 0)
+        self.users = col.rent(users * (k + 1))
+        self.items = col.rent(items * (k + 1))
+        var of_users = CdeArgs()
+        of_users.a = args.b
+        of_users.d = pulls
+        of_users.p = self.by_user.ints
+        of_users.q = args.q
+        of_users.h = self.users
+        col.cells[PairBack[False]](users, 0, k, of_users, 2 * pairs * k)
+        var of_items = CdeArgs()
+        of_items.a = args.a
+        of_items.c = args.c
+        of_items.d = pulls
+        of_items.p = self.by_item.ints
+        of_items.q = args.p
+        of_items.h = self.items
+        if shift:
+            col.cells[PairBack[True]](items, 0, k, of_items, 3 * pairs * k)
+        else:
+            col.cells[PairBack[False]](items, 0, k, of_items, 2 * pairs * k)
+
+    def keep(self):
+        """Named after the last wait for a launch that reads the pairs by their lines."""
+        pass
+
+
 def rated_predict_back[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     """The gradients in what `rated_predict` reads, from that in the ratings. The implicit part's is the users' own."""
     var who = String("svd_predict_vjp")
@@ -361,30 +448,11 @@ def rated_predict_back[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, resul
     var answers = Answers(there)
     var pulls = col.lend(a[unsafe_offset=A_GRAD], given.pairs, rs_there(a, q, A_GRAD))
     var k = given.k
-    var by_user = rs_by_line(col, List[Words](length=1, fill=given.args.p), given.users, 0)
-    var by_item = rs_by_line(col, List[Words](length=1, fill=given.args.q), given.items, 0)
-    var of_users = CdeArgs()
-    of_users.a = given.args.b
-    of_users.d = pulls
-    of_users.p = by_user.ints
-    of_users.q = given.args.q
-    of_users.h = col.rent(given.users * (k + 1))
-    col.cells[PairBack[False]](given.users, 0, k, of_users, 2 * given.pairs * k)
-    var of_items = CdeArgs()
-    of_items.a = given.args.a
-    of_items.c = given.args.c
-    of_items.d = pulls
-    of_items.p = by_item.ints
-    of_items.q = given.args.p
-    of_items.h = col.rent(given.items * (k + 1))
-    if given.shift:
-        col.cells[PairBack[True]](given.items, 0, k, of_items, 3 * given.pairs * k)
-    else:
-        col.cells[PairBack[False]](given.items, 0, k, of_items, 2 * given.pairs * k)
-    _part(col, answers, String("grad_user_factors"), of_users.h, given.users, k + 1, 0, k, False)
-    _part(col, answers, String("grad_item_factors"), of_items.h, given.items, k + 1, 0, k, False)
-    _part(col, answers, String("grad_user_biases"), of_users.h, given.users, k + 1, k, 1, True)
-    _part(col, answers, String("grad_item_biases"), of_items.h, given.items, k + 1, k, 1, True)
+    var bars = PairBars(col, given.args, pulls, given.users, given.items, k, given.shift)
+    _part(col, answers, String("grad_user_factors"), bars.users, given.users, k + 1, 0, k, False)
+    _part(col, answers, String("grad_item_factors"), bars.items, given.items, k + 1, 0, k, False)
+    _part(col, answers, String("grad_user_biases"), bars.users, given.users, k + 1, k, 1, True)
+    _part(col, answers, String("grad_item_biases"), bars.items, given.items, k + 1, k, 1, True)
     var mu_shape = List[Int]()
     if rs_given(a, q, A_THIRD):
         mu_shape = rs_shape(q, A_THIRD)
@@ -393,10 +461,9 @@ def rated_predict_back[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, resul
     var fold = rs_fold_room(col, given.pairs)
     fold_rows(col, pulls, given.pairs, 1, mu, fold)
     col.land(mu, mu_at, there)
-    _part(col, answers, String("grad_user_implicit"), of_users.h, given.users, k + 1, 0, k, False)
+    _part(col, answers, String("grad_user_implicit"), bars.users, given.users, k + 1, 0, k, False)
     col.finish()
-    by_user.keep()
-    by_item.keep()
+    bars.keep()
     given.held.keep()
     answers.mint(result)
 

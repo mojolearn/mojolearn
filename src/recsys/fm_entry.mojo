@@ -66,106 +66,160 @@ def _sized(cols: Int, fields: Int, rank: Int, rows: Int, who: String) raises:
                          + "fewer fields, or a batch_size")
 
 
+struct FmRun(Movable):
+    """A machine's fit before its first step, and a step's launches: what the fit and its transpose (recsys/fit_back_entry.mojo) both run."""
+
+    var m: Interactions
+    var held: HeldInts
+    var classes: Bool
+    var fielded: Bool
+    var rank: Int
+    var fields: Int
+    var total: Int    # the parameters
+    var batch: Int
+    var batches: Int
+    var last: Int     # the rows of a pass' last batch
+    var steps: Int
+    var score: CdeArgs  # as recsys/fm_cells.mojo `FmScore` reads them, but for e
+    var step: CdeArgs   # `FmStep`
+    var whole: Words    # the weight of a row of a batch, and of the last one
+    var rest: Words
+    var fold: Words
+    var work: Int
+
+    def __init__[E: CdeColumn](out self, mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, who: String, back: Bool) raises:
+        """`back`: with room behind the slopes for the transpose's second run of them."""
+        self.classes = q[unsafe_offset=Q_TASK] != 0
+        var rank = rs_whole(q[unsafe_offset=Q_FACTORS], 1, String("rank"), who)
+        var passes = rs_whole(q[unsafe_offset=Q_ITERATIONS], 0, String("n_iter"), who)
+        var rate = rs_number(f[unsafe_offset=F_RATE], String("step_size"), who, True)
+        var spread = rs_number(f[unsafe_offset=F_STD], String("init_stdev"), who)
+        var reg_w = rs_number(f[unsafe_offset=F_REG_W], String("l2_reg_w"), who)
+        var reg_v = rs_number(f[unsafe_offset=F_REG_V], String("l2_reg_V"), who)
+        var seed = rs_seed(q, who)
+        var shape = rs_shape(q, A_MATRIX)
+        var rows = shape[0] if len(shape) == 2 else 1
+        var cols = shape[1] if len(shape) == 2 else 1
+        var fields = 1
+        self.held = HeldInts()
+        var of_field = _fields(col, self.held, a, q, cols, who, fields)
+        self.fielded = of_field.count > 0
+        var batch = max(rows, 1)
+        if q[unsafe_offset=Q_BATCH_GIVEN] != 0:
+            batch = min(batch, rs_whole(q[unsafe_offset=Q_BATCH], 1, String("batch_size"), who))
+        _sized(cols, fields, rank, batch, who)
+        var head = RunHead(seed, rank)
+        head.a = fields
+        head.b = batch
+        self.m = Interactions(a, q, A_MATRIX, String("X"), who, True, head)
+        var y = rs_table(col, a, q, A_SECOND, String("y"), who, 1)
+        if y.rows != rows:
+            raise rs_refused(who, "y has " + String(y.rows) + " numbers for the " + String(rows) + " rows of X")
+        var total = 1 + cols + cols * fields * rank
+        var weights = col.rent(total)
+        rs_filled(col, weights.part(0, 1 + cols), Float32(0))
+        rs_drawn[E, True](col, weights.part(1 + cols, cols * fields * rank), rank, seed, _PAIR_STREAM, Float32(0), spread)
+        self.batches = ceildiv(rows, batch)
+        self.last = rows - (self.batches - 1) * batch
+        self.steps = passes * self.batches
+        var score = CdeArgs()
+        score.a = weights
+        score.b = y.words
+        score.d = self.m.value(0)
+        score.f = col.rent(2 * batch if back else batch)
+        score.g = col.rent(batch * fm_sums_words(rank, fields))
+        score.h = col.rent(batch)
+        score.p = self.m.ints
+        score.q = of_field
+        var step = CdeArgs()
+        step.a = weights
+        step.b = score.g
+        step.c = col.rent(1)
+        step.d = self.m.value(1)
+        step.e = col.put(_steps(rate, reg_w, reg_v, self.steps))
+        step.f = score.f
+        step.g = col.rent(total)
+        step.h = col.rent(total)
+        step.p = self.m.ints
+        step.q = of_field
+        rs_filled(col, step.g, Float32(0))
+        rs_filled(col, step.h, Float32(0))
+        self.score = score
+        self.step = step
+        self.whole = col.put([Float32(1) / Float32(batch)])
+        self.rest = col.put([Float32(1) / Float32(self.last)])
+        self.fold = rs_fold_room(col, batch)
+        self.rank = rank
+        self.fields = fields
+        self.total = total
+        self.batch = batch
+        self.work = 4 * (self.m.entries // self.batches + 1) * fields * rank
+
+    def first(self, turn: Int) -> Int:
+        """The first row of a step's batch."""
+        return turn % self.batches * self.batch
+
+    def count(self, turn: Int) -> Int:
+        """Its rows."""
+        return self.last if turn % self.batches == self.batches - 1 else self.batch
+
+    def weight(self, turn: Int) -> Words:
+        return self.rest if turn % self.batches == self.batches - 1 else self.whole
+
+    def scored[E: CdeColumn](self, mut col: E, turn: Int) raises:
+        """The batch's losses, slopes and T, and the slopes' sum."""
+        var score = self.score
+        score.e = self.weight(turn)
+        var count = self.count(turn)
+        if self.classes:
+            _scored[E, FM_LOGISTIC](col, score, count, self.first(turn), self.fielded, self.work)
+        else:
+            _scored[E, FM_SQUARED](col, score, count, self.first(turn), self.fielded, self.work)
+        fold_rows(col, score.f.part(0, count), count, 1, self.step.c, self.fold)
+
+    def moved[E: CdeColumn](self, mut col: E, turn: Int) raises:
+        """Every parameter moved by what `scored` left."""
+        if self.fielded:
+            col.cells[FmStep[True]](self.total, 0, turn, self.step, 30 * self.total + 2 * self.work)
+        else:
+            col.cells[FmStep[False]](self.total, 0, turn, self.step, 30 * self.total + 2 * self.work)
+
+
 def fm_fit[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     """A machine fitted to targets (Q_TASK 0) or to two classes (1)."""
-    var classes = q[unsafe_offset=Q_TASK] != 0
-    var who = String("fm_classification_fit") if classes else String("fm_regression_fit")
-    var rank = rs_whole(q[unsafe_offset=Q_FACTORS], 1, String("rank"), who)
-    var passes = rs_whole(q[unsafe_offset=Q_ITERATIONS], 0, String("n_iter"), who)
-    var rate = rs_number(f[unsafe_offset=F_RATE], String("step_size"), who, True)
-    var spread = rs_number(f[unsafe_offset=F_STD], String("init_stdev"), who)
-    var reg_w = rs_number(f[unsafe_offset=F_REG_W], String("l2_reg_w"), who)
-    var reg_v = rs_number(f[unsafe_offset=F_REG_V], String("l2_reg_V"), who)
-    var seed = rs_seed(q, who)
-    var shape = rs_shape(q, A_MATRIX)
-    var rows = shape[0] if len(shape) == 2 else 1
-    var cols = shape[1] if len(shape) == 2 else 1
-    var fields = 1
-    var held = HeldInts()
-    var of_field = _fields(col, held, a, q, cols, who, fields)
-    var fielded = of_field.count > 0
-    var batch = max(rows, 1)
-    if q[unsafe_offset=Q_BATCH_GIVEN] != 0:
-        batch = min(batch, rs_whole(q[unsafe_offset=Q_BATCH], 1, String("batch_size"), who))
-    _sized(cols, fields, rank, batch, who)
-    var head = RunHead(seed, rank)
-    head.a = fields
-    head.b = batch
-    var m = Interactions(a, q, A_MATRIX, String("X"), who, True, head)
-    var y = rs_table(col, a, q, A_SECOND, String("y"), who, 1)
-    if y.rows != rows:
-        raise rs_refused(who, "y has " + String(y.rows) + " numbers for the " + String(rows) + " rows of X")
+    var run = FmRun(col, a, q, f, String("fm_classification_fit") if q[unsafe_offset=Q_TASK] != 0 else String("fm_regression_fit"), False)
     var there = rs_there(a, q, A_MATRIX) or rs_there(a, q, A_SECOND)
-    var total = 1 + cols + cols * fields * rank
-    var weights = col.rent(total)
-    rs_filled(col, weights.part(0, 1 + cols), Float32(0))
-    rs_drawn[E, True](col, weights.part(1 + cols, cols * fields * rank), rank, seed, _PAIR_STREAM, Float32(0), spread)
-    var batches = ceildiv(rows, batch)
-    var last = rows - (batches - 1) * batch
-    var steps = passes * batches
+    var cols = run.m.cols
+    var pairs = run.total - 1 - cols
     var answers = Answers(there)
     var w0_at = answers.place("w0_", List[Int]())
     var w_at = answers.place("w_", [cols])
-    var v_shape = _v_shape(cols, fields, rank, fielded)
+    var v_shape = _v_shape(cols, run.fields, run.rank, run.fielded)
     var v_at = answers.place("V_", v_shape)
-    var told = q[unsafe_offset=Q_LOSSES] != 0 and steps > 0
-    var losses_at = answers.place("losses", [steps if told else 0])
+    var told = q[unsafe_offset=Q_LOSSES] != 0 and run.steps > 0
+    var losses_at = answers.place("losses", [run.steps if told else 0])
     var losses = Words()
-    if told:
-        losses = col.answer(losses_at, steps, there)
-    var score = CdeArgs()
-    score.a = weights
-    score.b = y.words
-    score.d = m.value(0)
-    score.f = col.rent(batch)
-    score.g = col.rent(batch * fm_sums_words(rank, fields))
-    score.h = col.rent(batch)
-    score.p = m.ints
-    score.q = of_field
-    var step = CdeArgs()
-    step.a = weights
-    step.b = score.g
-    step.c = col.rent(1)
-    step.d = m.value(1)
-    step.e = col.put(_steps(rate, reg_w, reg_v, steps))
-    step.f = score.f
-    step.g = col.rent(total)
-    step.h = col.rent(total)
-    step.p = m.ints
-    step.q = score.q
-    rs_filled(col, step.g, Float32(0))
-    rs_filled(col, step.h, Float32(0))
-    var whole = col.put([Float32(1) / Float32(batch)])
-    var rest = col.put([Float32(1) / Float32(last)])
-    var fold = rs_fold_room(col, batch)
     var mean = CdeArgs()
-    mean.a = col.rent(1)
-    var work = 4 * (m.entries // batches + 1) * fields * rank
-    for turn in range(steps):  # driver-loop: over the steps
-        var place = turn % batches
-        var count = last if place == batches - 1 else batch
-        score.e = rest if place == batches - 1 else whole
-        if classes:
-            _scored[E, FM_LOGISTIC](col, score, count, place * batch, fielded, work)
-        else:
-            _scored[E, FM_SQUARED](col, score, count, place * batch, fielded, work)
-        fold_rows(col, score.f.part(0, count), count, 1, step.c, fold)
+    if told:
+        losses = col.answer(losses_at, run.steps, there)
+        mean.a = col.rent(1)
+    for turn in range(run.steps):  # driver-loop: over the steps
+        run.scored(col, turn)
         if told:
-            fold_rows(col, score.h.part(0, count), count, 1, mean.a, fold)
+            var count = run.count(turn)
+            fold_rows(col, run.score.h.part(0, count), count, 1, mean.a, run.fold)
             mean.h = losses.part(turn, 1)
             col.cells[Over](1, 0, count, mean, 1)
-        if fielded:
-            col.cells[FmStep[True]](total, 0, turn, step, 30 * total + 2 * work)
-        else:
-            col.cells[FmStep[False]](total, 0, turn, step, 30 * total + 2 * work)
+        run.moved(col, turn)
+    var weights = run.score.a
     _landed(col, weights.part(0, 1), w0_at, there)
     _landed(col, weights.part(1, cols), w_at, there)
-    _landed(col, weights.part(1 + cols, cols * fields * rank), v_at, there)
+    _landed(col, weights.part(1 + cols, pairs), v_at, there)
     if told:
         col.land(losses, losses_at, there)
     col.finish()
-    m.keep()
-    held.keep()
+    run.m.keep()
+    run.held.keep()
     answers.mint(result)
 
 

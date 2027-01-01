@@ -10,6 +10,8 @@ recsys/words.mojo). Names follow the library implicit (alternating least squares
   13 fm_regression_fit and fm_classification_fit, 14 fm_predict, fm_predict_proba and fm_classify, 15 fm_predict_vjp   fm_entry.mojo
   16 recommend, 17 similar_items and similar_users, 18 item_item_fit, 19 neighbor_recommend, 20 tfidf_weight and bm25_weight,
   21 the measures at K, 22 train_test_split and leave_k_out_split                                         rank_entry.mojo
+  23 recommend_vjp and similar_vjp, 24 neighbor_recommend_vjp, 25 item_item_fit_vjp, 26 weight_vjp, 27 als_explain_vjp   back_entry.mojo
+  28 svd_fit_vjp, 29 svdpp_fit_vjp, 30 fm_fit_vjp                                                         fit_back_entry.mojo
 
 The column is chosen here, once: the host's cores, or the session's device. Python-free; no state: a second binary compiling this file holds
 nothing."""
@@ -22,14 +24,16 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from recsys.als_entry import als_explain, als_fit, als_recalculate, als_recalculate_back
+from recsys.back_entry import als_explain_back, lists_back, neighbours_back, neighbours_recommend_back, weighted_back
+from recsys.fit_back_entry import fm_fit_back, rated_fit_back
 from recsys.fm_entry import fm_fit, fm_predict, fm_predict_back
 from recsys.rank_entry import measures, neighbours_fit, neighbours_recommend, recommend, similar, split, weighted
 from recsys.sgd_entry import ranked_fit, rated_fit, rated_predict, rated_predict_back, triple_loss
 from recsys.words import RS_FN_ADDRESSES, RS_FN_FLOATS, RS_FN_INTS
 
 comptime RS_FN_ABI = "mojolearn.recsys.functions.v1"
-comptime RS_FN_OPERATION_COUNT = 23
-comptime RS_FN_OPERATIONS = "0 recommender_new -;1 als_fit -;2 als_recalculate -;3 als_recalculate_vjp -;4 als_explain -;5 bpr_fit -;6 logistic_mf_fit -;7 svd_fit -;8 svdpp_fit -;9 svd_predict -;10 svd_predict_vjp -;11 bpr_loss -;12 bpr_loss_vjp -;13 fm_fit -;14 fm_predict -;15 fm_predict_vjp -;16 recommend -;17 similar -;18 item_item_fit -;19 neighbor_recommend -;20 weight -;21 measures -;22 split -"
+comptime RS_FN_OPERATION_COUNT = 31
+comptime RS_FN_OPERATIONS = "0 recommender_new -;1 als_fit -;2 als_recalculate -;3 als_recalculate_vjp -;4 als_explain -;5 bpr_fit -;6 logistic_mf_fit -;7 svd_fit -;8 svdpp_fit -;9 svd_predict -;10 svd_predict_vjp -;11 bpr_loss -;12 bpr_loss_vjp -;13 fm_fit -;14 fm_predict -;15 fm_predict_vjp -;16 recommend -;17 similar -;18 item_item_fit -;19 neighbor_recommend -;20 weight -;21 measures -;22 split -;23 lists_vjp -;24 neighbor_recommend_vjp -;25 item_item_fit_vjp -;26 weight_vjp -;27 als_explain_vjp -;28 svd_fit_vjp -;29 svdpp_fit_vjp -;30 fm_fit_vjp -"
 
 
 def _nothing(result: Int) raises:
@@ -87,6 +91,20 @@ def _run[E: CdeColumn](mut col: E, operation: Int, a: F5IntPtr, q: F5IntPtr, f: 
         measures(col, a, q, result)
     elif operation == 22:
         split(col, a, q, f, result)
+    elif operation == 23:
+        lists_back(col, a, q, result)
+    elif operation == 24:
+        neighbours_recommend_back(col, a, q, result)
+    elif operation == 25:
+        neighbours_back(col, a, q, f, result)
+    elif operation == 26:
+        weighted_back(col, a, q, f, result)
+    elif operation == 27:
+        als_explain_back(col, a, q, f, result)
+    elif operation == 28 or operation == 29:
+        rated_fit_back(col, a, q, f, operation == 29, result)
+    elif operation == 30:
+        fm_fit_back(col, a, q, f, result)
     else:
         raise Error("RuntimeError: mojolearn.recsys entry: unknown operation " + String(operation))
 
