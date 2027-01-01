@@ -416,6 +416,9 @@ def _prefixes(*lanes):
 def test_tests_that_share_their_calls_through_the_fit_ride_on_one_run():
     assert _prefixes(_of_calls("p", FIT, _read("predict")), _of_calls("s", FIT, _read("score")),
                      _of_calls("f", dict(FIT, digest=True))) == [("s", "p", 1), ("f", "p", 1)]
+    # one array written in whole numbers by the one and in floats by the other is one array
+    assert _prefixes(_of_calls("p", FIT, _read("predict")),
+                     _of_calls("s", dict(FIT, arrays=[dict(FX, data=[1, 2])]), _read("score"))) == [("s", "p", 1)]
     # the same calls further on are shared too; each test's own marks and expectations split nothing
     assert _prefixes(_of_calls("p", FIT, _read("predict"), _read("score")),
                      _of_calls("s", dict(FIT, expect=[{"name": "n", "values": [1]}]), _read("predict", digest=False),

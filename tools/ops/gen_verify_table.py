@@ -1113,8 +1113,18 @@ DERIVED_PLAIN_WORDS = frozenset(("estimator", "fixture", "fit_method", "fit_form
                                  "refs", "makes", "grid", "fit_keywords"))
 #: the methods a derived rider's call, and its owner's, may be: the ones that read a fitted state and leave it as it was
 #: in the libraries the names come from (section note "calls that only read")
-DERIVED_RIDER_CALLS = frozenset(("predict", "predict_proba", "predict_log_proba", "decision_function", "transform",
-                                 "inverse_transform", "score", "score_samples", "apply"))
+#: (lane w1429: and the readings of the survival fitters (lifelines), the trees and boosters, the covariances, exponential
+#: smoothing's components, and the recurrent estimators' weights and hidden states. Not a neighbour or tree query:
+#: KDTree.execution_ is set by one. A name here is asked of its class's row all the same: `_call_reads_only`)
+DERIVED_RIDER_CALLS = frozenset((
+    "predict", "predict_proba", "predict_log_proba", "decision_function", "transform", "inverse_transform", "score",
+    "score_samples", "apply",
+    "predict_survival_function", "predict_cumulative_hazard", "predict_cumulative_hazard_function", "predict_median",
+    "predict_percentile", "predict_expectation", "predict_partial_hazard", "predict_log_partial_hazard",
+    "survival_function_at_times", "cumulative_hazard_at_times", "cumulative_density_at_times",
+    "staged_predict", "staged_predict_proba", "staged_decision_function", "staged_score", "decision_path",
+    "get_precision", "get_covariance", "mahalanobis", "get_support", "get_feature_names_out", "state_dict",
+    "hidden_sequence", "get_level", "get_trend", "get_season"))
 
 
 #: the keywords by which a call draws (its own seed, or a generator it advances) or moves the state to a device: a call
@@ -1415,6 +1425,15 @@ def derive_riders(lanes, by_class):
     return derived
 
 
+def _numbers_alike(x):
+    """A value with its whole numbers as floats, so that two texts of it are equal where the values are (1 and 1.0)."""
+    if isinstance(x, dict):
+        return {k: _numbers_alike(v) for k, v in x.items()}
+    if isinstance(x, list):
+        return [_numbers_alike(v) for v in x]
+    return float(x) if type(x) is int and abs(x) < 2 ** 53 else x
+
+
 def _fit_signature(lane, by_class):
     """What a test's fit depends on, as a value equal for two tests that fit the same thing: its `canonical_fit` and its
     calls through the last that fits, or a function's test's made states; None for a test that fits nothing, and for a
@@ -1428,7 +1447,7 @@ def _fit_signature(lane, by_class):
                 if isinstance(c, dict) and FITS.fullmatch(str(c.get("method") or ""))), default=-1)
     if lane.get("own") or (not src.get("fit_method") and last < 0):
         return None
-    return dict(canonical_fit(src, by_class), calls=[_unmarked_call(c) for c in calls[:last + 1]])
+    return dict(canonical_fit(src, by_class), calls=_numbers_alike([_unmarked_call(c) for c in calls[:last + 1]]))
 
 
 def fit_repeats(lanes, by_class, units):
