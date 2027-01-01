@@ -1,0 +1,8 @@
+diff --git a/covariance/fn_entry.mojo b/covariance/fn_entry.mojo
+--- a/covariance/fn_entry.mojo
++++ b/covariance/fn_entry.mojo
+@@ -100,3 +100,3 @@
+         var kept = 0
+-        var fitted = cov_fit_run(plan, ClsBorrowed(first, n * d, 0, 0, 0, 0), n, d, kind, p[unsafe_offset=3] != 0, f[unsafe_offset=0], False,
++        var fitted = cov_fit_run(plan, ClsBorrowed(first, n * d, 0, 0, 0, 0), n, d, kind, False, f[unsafe_offset=0], False,  # SABOTAGE w1379-covariance-centered
+                                  -1, kept, slot)
