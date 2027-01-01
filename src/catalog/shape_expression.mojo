@@ -4,8 +4,8 @@
 an argument, a truth of the call without which the operation refuses it. Written as Python writes it, so that whoever reads the entry can work
 it out too (src/core/schema/call_facts.tsv; tools/ops/gen_catalog.py `read_expression` takes the same language):
 
-  x                an array argument's shape: a tuple of whole numbers; None where the call leaves it out. Of an argument that takes a list of
-                   arrays, each one's, for broadcast and joined
+  x                an array argument's shape: a tuple of whole numbers; None where the call leaves it out. Of an argument that is given a
+                   list of arrays, if of one alone, each one's: len is then how many they are, and the functions of a list read them
   n                any other name: the length that the symbol n has in the call's shapes
   call.axis        what the call gives its argument axis, or has by default: a number, a word, a list, None
   x[0]  x[-1]  x[1:]  x[:-2]    cut as Python cuts a tuple; of None, None; of a list of arrays x[0] is the first one's shape
@@ -14,6 +14,7 @@ it out too (src/core/schema/call_facts.tsv; tools/ops/gen_catalog.py `read_expre
   + - * // % 2 ** n   == != < <= > >=   is None   is not None   and or not   a if c else b
   unknown          what the program of the call, or a value that it gives, decides
   len(x) count(x) min max sum   how many axes, items or letters, 1 of one number; how many numbers; the least, the largest and the sum of a tuple
+  root(k)                       the whole part of the square root of a whole number
   single(x)                     whether x is one number, and no list of them
   listed(x)                     a number or a list of them as a tuple, as a size is given; empty of None
   broadcast(x, y)               the shape that they broadcast to, one that is None left out
@@ -476,12 +477,21 @@ def _applied(name: String, given: List[ShapeValue]) raises -> ShapeValue:
         for g in range(count):  # small-loop(a function's values)
             if given[g].kind == SHAPE_NUMBER:
                 numbers.append(given[g].number)
+            elif given[g].kind != SHAPE_TUPLE or g > 0:
+                return ShapeValue(SHAPE_UNKNOWN)  # (a number that is not whole, among others)
         if len(numbers) == 0:
             return ShapeValue(SHAPE_UNKNOWN)
         var found = numbers[0]
         for k in range(1, len(numbers)):  # small-loop(a function's values)
             found = min(found, numbers[k]) if name == "min" else max(found, numbers[k])
         return ShapeValue(SHAPE_NUMBER, found)
+    if name == "root" and x.kind == SHAPE_NUMBER and x.number >= 0:
+        var whole = x.number  # (Newton's steps in whole numbers, from above: the first that does not go down is the root)
+        var lower = (whole + 1) // 2
+        while lower < whole:  # small-loop(at most as many steps as the number has bits)
+            whole = lower
+            lower = (whole + x.number // whole) // 2
+        return ShapeValue(SHAPE_NUMBER, whole)
     if name == "without" and count > 1 and x.kind == SHAPE_SEVERAL:
         return _each_without(x, given[1], count > 2 and _holds(given[2]))
     if x.kind == SHAPE_SEVERAL and name == "len":

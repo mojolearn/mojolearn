@@ -793,11 +793,12 @@ def _reaches(mut report: _Report, op: _Operation, argument: String, call: CallNu
 
 
 struct _Given(Movable):
-    """What one step gives its operation: its tensors and the arguments they are; the names of every argument it gives; and whether an
-    array of it is written as numbers, whose shape is not read."""
+    """What one step gives its operation: its tensors and the arguments they are; the names of every argument it gives, and of those that a
+    list of tensors is given for; and whether an array of it is written as numbers, whose shape is not read."""
     var tensors: List[_Tensor]
     var names: List[String]
     var said: List[String]
+    var lists: List[String]
     var literal: Bool
     var live: Bool
     var unsure: Bool
@@ -806,6 +807,7 @@ struct _Given(Movable):
         self.tensors = List[_Tensor]()
         self.names = List[String]()
         self.said = List[String]()
+        self.lists = List[String]()
         self.literal = False
         self.live = False
         self.unsure = False
@@ -846,7 +848,7 @@ def _array_value(name: String, other: String, axes: _Axes, given: _Given) -> Sha
         if not given.tensors[g].shaped:
             return ShapeValue(SHAPE_UNKNOWN)
         value.several.append(given.tensors[g].dims.copy())
-    if len(value.several) > 1:
+    if len(value.several) > 1 or (len(value.several) == 1 and (name in given.lists or other in given.lists)):
         value.kind = SHAPE_SEVERAL
         return value^
     if len(value.several) == 1:
@@ -1247,6 +1249,8 @@ def _step(held: CatalogIndex, plan: JsonDoc, step: Int, device: String, asks_gra
                 _check_value(report, plan, node, op, row, argument)
                 continue
             var several = json_kind(plan, node) == JSON_ARRAY
+            if several:
+                given.lists.append(argument.copy())
             for i in range(json_count(plan, node) if several else 1):  # small-loop(one argument's tensors)
                 var name = json_string(plan, json_item(plan, node, i) if several else node)
                 var which = _tensor_named(tensors, name)

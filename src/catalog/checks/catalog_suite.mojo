@@ -666,6 +666,11 @@ def check_shape_expressions() raises:
     _expressed(String("[single(call.t) + 1, single(call.k) + 1, single(call.size) + 1, single(call.w) + 1]"),
                String('{"t": 0.5, "k": 4, "size": [2, 6], "w": "abc"}'), String("(2, 2, 1, 1)"))
     _expressed(String("call.t + x"), String('{"t": [0, 0.5, 1]}'), String("?"))
+    # (2 * 2 <= 7 < 3 * 3, 5 * 5 * 9 = 225 = 15 * 15, and one less; six pairs of four rows: 1 + 8 * 6 = 49, (1 + 7) // 2 = 4)
+    _expressed(String("[root(n), root(225), root(224), root(1), root(0), (1 + root(1 + 8 * 6)) // 2]"), no, String("(2, 15, 14, 1, 0, 4)"))
+    _expressed(String("[root(n - 8)]"), no, String("?"))
+    _expressed(String("[1 + max(call.v, 1), max(call.v, -call.v)]"), String('{"v": -4}'), String("(2, 4)"))
+    _expressed(String("[1 + max(call.v, 1)]"), String('{"v": 5.5}'), String("?"))
     # (x is (5, 3) and v (4, 1, 3): a list written out, one array that is None left out, and each without an axis)
     _expressed(String("broadcast(without([x, v, call.none], call.axis)) + [len([x, v])]"), String('{"axis": 0}'), String("(5, 3, 2)"))
     _expressed(String("broadcast(without([x, v], call.axis))"), String('{"axis": 1}'), String("(4, 3)"))
@@ -697,6 +702,19 @@ def check_steps_by_expressions() raises:
     _judged(home, inputs + '"arrays": {"p": "p"}, "values": {"n": 9, "size": [6]}}]}', sized)  # (an array written as one number)
     var apart: List[String] = ['"valid": false', "n must satisfy broadcasts(n, p[:-1]): the shapes are p (5, 3), n (4,)"]
     _judged(home, inputs + '"arrays": {"p": "p", "n": "m"}}]}', apart)
+    # a list of arrays, and a list of one: it is a list all the same
+    var lists = _home("lists")
+    _put(lists + "/facets.tsv", _FACETS)
+    var joins = String('{"path":"a.j","kind":"function","parameters":[{"name":"xs","kind":"arrays","required":true,"shape":"[...]"}],')
+    joins += '"returns":[{"name":"r","kind":"array","shape":"[...]","rule":"[len(xs)] + joined(xs, 0)"}],'
+    joins += '"devices":["cpu"],"gradients":[],"composable":"node"}'
+    _put(lists + "/shards/a.jsonl", joins + "\n")
+    _put(lists + "/index.tsv", "a.j\tfunction\ta\t1\ta.jsonl\t0\t" + String(joins.byte_length()) + "\tJoins.\tplus\n")
+    var given = String('{"inputs": {"p": {"shape": [5, 3]}, "m": {"shape": [4, 3]}}, "steps": [{"name": "a", "operation": "a.j", "arrays": {"xs": ')
+    var both: List[String] = ['"valid": true', '"name": "a.r", "shape": [2, 9, 3]']
+    _judged(lists, given + '["p", "m"]}}]}', both)
+    var alone: List[String] = ['"valid": true', '"name": "a.r", "shape": [1, 5, 3]']
+    _judged(lists, given + '["p"]}}]}', alone)
 
 
 def check_shape_words() raises:

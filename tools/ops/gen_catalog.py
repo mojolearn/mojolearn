@@ -195,10 +195,11 @@ SHAPE_WORDS = (
     ("broadcasts()", "function", "Whether the shapes broadcast."),
     ("stretches()", "function", "Whether the first shape broadcasts to the second as it is."),
     ("without()", "function", "without(x, axis, keep): x without that axis, or the axes of a list, every one where axis is None; where keep is true an "
-     "axis of 1 in their place."),
+     "axis of 1 in their place; of a list of arrays each one's, padded in front with axes of 1 to the most axes."),
     ("along()", "function", "along(x, axis, n): x with that axis n long, or the axes of a list, each as long as n or as its own number of n; "
      "(n,) where axis is None."),
     ("placed()", "function", "placed(x, axis, y): x with the axes y in the place of that axis."),
+    ("root()", "function", "The whole part of a whole number's square root."),
     ("single()", "function", "Whether an argument is one number, and no list of them."),
     ("listed()", "function", "A number or a list of them as a tuple, as a size is given; empty of None."),
     ("squeezed()", "function", "x without its axes of 1."),
@@ -217,7 +218,7 @@ RULES = tuple(word for word, kind, _ in SHAPE_WORDS if kind == "rule")
 #: the functions of an expression, each with the counts of values it takes
 FUNCTIONS = {"len": (1,), "count": (1,), "min": range(1, 9), "max": range(1, 9), "broadcast": range(1, 17), "broadcasts": range(1, 17),
              "stretches": (2,), "without": (2, 3), "along": (3,), "placed": (3,), "squeezed": (1,), "joined": (2,), "sum": (1,),
-             "items": range(1, 17), "each": (3,), "axes": (2,), "chained": (1,), "inserted": (3,), "entries": (1,), "single": (1,), "listed": (1,),
+             "items": range(1, 17), "each": (3,), "axes": (2,), "chained": (1,), "inserted": (3,), "entries": (1,), "single": (1,), "listed": (1,), "root": (1,),
              "points": (2,)}
 #: the table of what an entry's own code decides (`read_call_facts`), and what a line of it may state: of an array's form one of the first;
 #: "undecided": why no form can be stated, in words (an answer as long as the data makes it)
