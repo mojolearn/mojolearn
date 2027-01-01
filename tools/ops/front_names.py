@@ -33,11 +33,21 @@ WHY NO ANSWER CAN MOVE BEHIND IT (the whole argument, with what each step rests 
      literal names its code asks a finder for); (c) the schema files: those of the estimators whole, and, for each name
      already held, the function schema file that states it, whole, and so on (`close`); (d) the packaged files and
      fixtures every test may read. Each is read for every run of letters, digits, `_` and `.`, and every dotted part
-     of it. (e) a name PUT TOGETHER at run time is in none of these: every call of a finder whose argument is not a
-     literal must be a row of tools/ops/front_names_facts.tsv saying that the name it is handed is a whole word of
-     (a) to (d) ("whole"), or which names it can make ("names:"), or that it can make any ("every": then no group is
-     narrowed). A call with no row is a doubt: every group keeps the whole modules, and
-     tools/tests/test_front_names.py fails on the checkout until the row is written by someone who read the call.
+     of it. (e) a name PUT TOGETHER at run time is in none of these, and the derivative rules put many together
+     ("stats." + law + ".logpdf", "special." + name, a name + "_vjp", "fft." + a cut of "fftpack.dct"; audit w1444: the
+     first reading said no piece was ever joined). THE PIECES (`joined_names`): of every string literal of a hand-written
+     module's code, each run of a name's characters that is a piece of a path holds, for EVERY group, every path it is a
+     piece of: its beginning, when the run holds a dot ("stats." holds all of stats); its end from a `_` or a `.` on
+     ("_backward"); and what stands behind another path ("_vjp", "2": the longer path and the shorter). A name joined
+     of two words of the data over a literal that is a bare "." or "_" has no such piece: each such line of a module
+     that makes function nodes (`_MAKER`) is a row of the facts table too ("none": what it makes is no function's name).
+     And every call of a finder whose argument is not a literal is a row of tools/ops/front_names_facts.tsv, with how
+     often the module holds that line, saying that the name it is handed is a whole word of (a) to (d) ("whole"), or
+     may be joined of pieces as above ("pieces"), or which names it can make ("names:"), or that it can make any
+     ("every": then no group is narrowed). A finder given another name or handed on as a value, and an id that is no
+     plain name (an id + 1), are doubts. A call with no row, or once more than its row says, is a doubt: every group
+     keeps the whole modules, and tools/tests/test_front_names.py fails on the checkout until the row is written by
+     someone who read the call.
   5. THE INDEX IS IN THE ENTRY. An index is handed to callers and kept in handles; whether a test can see its value is
      not proved, so a function whose index moved moves the key of every group that can ask for it. The table's order
      is append-only once core/schema/function_table_order.txt is written (tools/ops/gen_function_schema.py
@@ -77,7 +87,8 @@ import mojo_code  # noqa: E402  (a Mojo file's code)
 #: first in every digest of this form, so a module read by names never gives the digest of one read whole. RAISED WITH
 #: ANY CHANGE of what an entry or a skeleton holds, of where a name may come from (module note 4) or of what the readers'
 #: proof admits: a key of one reading is then never equal to a key of another
-FORM = b"mojolearn.front-names.v1\0"
+#: (v2, audit w1444: the pieces of joined names)
+FORM = b"mojolearn.front-names.v2\0"
 DIRECTORY = "core/function_schema_table.mojo"
 ROWS = "core/function_schema_rows.mojo"
 ROUTE = "core/function_route.mojo"
@@ -191,7 +202,6 @@ ROUTE_LINES = frozenset((
     "self.count = FUNCTION_SCHEMA_COUNT",
     "self.plans = List[Int64](length=max(FUNCTION_SCHEMA_COUNT, 1) * _PLANS_SECTIONS, fill=Int64(0))",
     "if table[].count != FUNCTION_SCHEMA_COUNT:",
-    'raise Error("RuntimeError: mojolearn core: this library describes " + String(FUNCTION_SCHEMA_COUNT)',
     "var word = rebind[_WordPtr](table[].plans.unsafe_ptr()).unsafe_offset(_PLANS_SECTION * max(FUNCTION_SCHEMA_COUNT, 1) + id)",
     # the count and the name at an index: the C root's two exported functions alone call these (ROOT_LINES)
     "def function_count() -> Int:",
@@ -213,6 +223,10 @@ ROOT_LINES = frozenset((
     "return function_count()",
     'def mojolearn_function_name(index: Int, buf: Int, cap: Int, length: Int) abi("C") -> Int:',
     "var name = function_name(index)",
+    # the find handed to the units: a local of the table of entries, `_function_find_inside`, whose body is the facts' row
+    "var function_find: VerifyC2 = _function_find_inside",
+    "addresses.append(Pointer(to=function_find).unsafe_bitcast[Int]()[])",
+    "_ = function_find",
 ))
 _COUNT_WORD = re.compile(r"\bfunction_count\b|\bfunction_name\b|\bmojolearn_function_count\b|\bmojolearn_function_name\b")
 #: an import's list of names, on a line of its own: names and commas, nothing called, set or renamed
@@ -220,17 +234,34 @@ _NAME_LIST = re.compile(r"(?:from\s+[\w.]+\s+import\s*\(?\s*)?[\w\s,]*\)?")
 _TABLE_WORD = re.compile(r"\bfunction_schema_table\b|\bFUNCTION_SCHEMA_COUNT\b|\bFUNCTION_INDEX_[A-Z0-9_]+\b"
                          r"|\bfunction_schema_(?:path|find|params|layout)\b")
 _ROWS_WORD = re.compile(r"\bfunction_schema_rows\b|\bfunction_schema_row\b")
-#: a finder called with an argument that is not one literal (a line that ends at the bracket counts: wider)
+#: a finder called with an argument that is not ONE literal (a line that ends at the bracket counts: wider). The literal
+#: is the whole argument: `find(String("stats.") + law)` is asked (audit w1444: it was read as the literal "stats.")
 FINDERS = ("function_find", "verify_c_function_find", "function_schema_find")
-_ASKED = re.compile(r'\b(?:%s)\(\s*(?!(?:String\(\s*)?"[^"\\\n]*"\s*\)?\s*\))' % "|".join(FINDERS))
+_ASKED = re.compile(r'\b(?:%s)\((?!\s*(?:String\(\s*"[^"\\\n]*"\s*\)|"[^"\\\n]*")\s*\))' % "|".join(FINDERS))
 _GIVEN = re.compile(r'\b(?:%s)\(\s*(?:String\(\s*)?"([^"\\\n]+)"' % "|".join(FINDERS))
 _FINDER_WORD = re.compile(r"\b(?:%s)\b" % "|".join(FINDERS))
-REACHES = ("whole", "every")
+#: the C function of the find called by its symbol, of a library opened beside this one: its name needs a fact always
+_BY_SYMBOL = re.compile(r'"mojolearn_function_find"\)\s*\(')
+#: a finder that is not called: kept under another name, or handed on
+_HANDED = re.compile(r"\b(?:%s)\b(?!\s*\()" % "|".join(FINDERS))
+#: the entry of the find in the table of entries the front hands a unit, which one module reads
+_ENTRY_WORD, ENTRIES = re.compile(r"\bVERIFY_C_FUNCTION_FIND\b"), "core/verify_c.mojo"
+#: a use of a function's id (its first argument) that is neither a plain name, nor -1 (no function), nor a find itself: an
+#: id made by arithmetic would name a function that no find gave (module note 1)
+_ID_USE = re.compile(r"\b(?:function_plan_at|function_run|function_sizes|verify_c_function_(?:call|call_kept|describe|output"
+                     r"|signature|reads))\((?!\s*(?:-1|[A-Za-z_][\w.]*)\s*[,)])(?!\s*(?:%s)\()" % "|".join(FINDERS))
+#: a module that makes the nodes of function calls, or the rules that do: the lines of it that join two words over a bare
+#: "." or "_" need a fact (module note 4e); `name.find(".") + 1` is a place, not a join
+_MAKER = re.compile(r"\b(?:fn_node_words|RuleCall|RuleBuild|RuleStatement|RuleGraph|verify_c_function_find)\b")
+_JOINED = re.compile(r'(?<!find\()"[._]"\)?\s*\+|\+=?\s*(?:String\(\s*)?"[._]"')
+_ONE_LITERAL = re.compile(r'"(?:[^"\\\n]|\\.)*"')
+REACHES = ("whole", "pieces", "none", "every")
 
 
-def read_facts(path=FACTS) -> dict[tuple[str, str], str]:
-    """{(staged module, the call's line of code, stripped): its reach} of the facts table (module note 4e): `whole`,
-    `names:<a,b>` or `every`. Doubt for a row that is not of that form."""
+def read_facts(path=FACTS) -> dict[tuple[str, str], tuple[int, str]]:
+    """{(staged module, the line of code, stripped): (how often the module holds that line, its reach)} of the facts table
+    (module note 4e): `whole`, `pieces`, `none`, `names:<a,b>` or `every`. Doubt for a row that is not of that form, and for
+    a line given twice."""
     out = {}
     try:
         lines = Path(path).read_text().splitlines()
@@ -240,9 +271,10 @@ def read_facts(path=FACTS) -> dict[tuple[str, str], str]:
         if not line.strip() or line.startswith("#"):
             continue
         cells = line.split("\t")
-        if len(cells) != 4 or not (cells[2] in REACHES or cells[2].startswith("names:")) or not cells[3].strip():
-            raise Doubt("%s line %d is no row of module, line, reach, why" % (Path(path).name, n))
-        out[(cells[0], cells[1].strip())] = cells[2]
+        if (len(cells) != 5 or not re.fullmatch(r"[1-9]\d*", cells[2]) or not cells[4].strip()
+                or not (cells[3] in REACHES or cells[3].startswith("names:")) or (cells[0], cells[1].strip()) in out):
+            raise Doubt("%s line %d is no row of module, line, times, reach, why" % (Path(path).name, n))
+        out[(cells[0], cells[1].strip())] = (int(cells[2]), cells[3])
     return out
 
 
@@ -256,18 +288,22 @@ def code_lines(text: str) -> list[str]:
 
 
 def file_doubts(rel: str, text: str) -> tuple[list[str], list[str], list[str]]:
-    """(why the readers' proof fails in the staged module REL, its finder calls that need a fact, the literal names its
-    code hands a finder): module note 1 and 4. Each list is empty for a module that names none of the words."""
+    """(why the readers' proof fails in the staged module REL; its lines that need a fact, once an occurrence: the finder
+    calls without a literal and, in a module that makes function nodes, the joins over a bare "." or "_"; the literal
+    names its code hands a finder): module note 1 and 4. Each list is empty for a module that names none of the words."""
     doubts, asked = [], []
-    if "function_" not in text and "FUNCTION_" not in text:   # (every word below holds one of the two)
+    if "function_" not in text and "FUNCTION_" not in text and not _MAKER.search(text):   # (every other word holds one)
         return doubts, asked, []
     names = _GIVEN.findall(text) if _FINDER_WORD.search(text) else []
     if rel in (DIRECTORY, ROWS):
         return doubts, asked, names
-    if not (_TABLE_WORD.search(text) or _ROWS_WORD.search(text) or _COUNT_WORD.search(text) or _FINDER_WORD.search(text)):
+    if not any(word.search(text) for word in (_TABLE_WORD, _ROWS_WORD, _COUNT_WORD, _FINDER_WORD, _BY_SYMBOL, _ENTRY_WORD,
+                                              _ID_USE, _MAKER)):
         return doubts, asked, names
-    in_import = False
-    for line in code_lines(text):
+    in_import, lines = False, code_lines(text)
+    # (the C root hands the find on and makes no node; the units' own find is defined in ENTRIES: a `def` line is no maker)
+    maker = rel != ROOT and any(_MAKER.search(line) for line in lines if not line.startswith("def verify_c_function_find("))
+    for line in lines:
         # an import statement, to its closing bracket: it gives a name and reads nothing (a name it gives under
         # another name is a doubt: the lines below would not see its reader)
         if in_import:
@@ -276,6 +312,8 @@ def file_doubts(rel: str, text: str) -> tuple[list[str], list[str], list[str]]:
             imports, in_import = True, line.count("(") > line.count(")")
         else:
             imports = False
+        if imports:
+            line = line.split("#", 1)[0].strip()   # (a comment is still there where the code did not read without a doubt)
         if line.startswith("def "):
             if rel not in (ROUTE, ROOT) or not (_ROUTE_WORD.search(line) or _COUNT_WORD.search(line)):
                 continue   # (a definition's own line asks nothing; the route's and the root's are listed)
@@ -290,7 +328,15 @@ def file_doubts(rel: str, text: str) -> tuple[list[str], list[str], list[str]]:
                 doubts.append("%s reads the count or a name at an index: %s" % (rel, line[:120]))
         if _ROWS_WORD.search(line) and rel != ROUTE:
             doubts.append("%s reads the rows' index beside the table: %s" % (rel, line[:120]))
-        if _ASKED.search(line) and not line.startswith("def "):
+        bare = _ONE_LITERAL.sub('""', line)
+        if _HANDED.search(bare) and not (rel == ROOT and line in ROOT_LINES) and not (
+                imports and _NAME_LIST.fullmatch(line) and " as " not in line):
+            doubts.append("%s keeps a finder under another name or hands it on: %s" % (rel, line[:120]))
+        if _ENTRY_WORD.search(bare) and rel != ENTRIES:
+            doubts.append("%s calls the find by its entry, beside %s: %s" % (rel, ENTRIES, line[:120]))
+        if _ID_USE.search(line):
+            doubts.append("%s uses a function's id that is no plain name: %s" % (rel, line[:120]))
+        if _ASKED.search(line) or _BY_SYMBOL.search(line) or (maker and _JOINED.search(line)):
             asked.append(line)
     return doubts, asked, names
 
@@ -316,19 +362,57 @@ def tokens_in(text: str, paths) -> set[str]:
     return out
 
 
+#: the string literals of a module's code, the long ones first (a raw or a byte string reads the same: its characters are kept)
+_LITERALS = re.compile(r'"""(.*?)"""|\'\'\'(.*?)\'\'\'|"((?:[^"\\\n]|\\.)*)"|\'((?:[^\'\\\n]|\\.)*)\'', re.S)
+_RUN = re.compile(r"[A-Za-z0-9_.]+")
+
+
+def pieces_of(paths) -> dict[str, set[str]]:
+    """{a piece of a name: the paths it holds} (module note 4e, THE PIECES): every beginning of a path that holds a dot and is
+    not the whole of it; every end of a path from a `_` or a `.` on; and every text that stands behind another path
+    ("_vjp" of "a.f_vjp" where "a.f" is a path too), which holds both."""
+    paths = frozenset(paths)
+    out: dict[str, set[str]] = {}
+    for path in paths:
+        dot = path.find(".")
+        for at in range(1, len(path)):
+            if 0 <= dot < at:
+                out.setdefault(path[:at], set()).add(path)
+            if path[at] in "._" and at + 1 < len(path):
+                out.setdefault(path[at:], set()).add(path)
+            if path[:at] in paths:
+                out.setdefault(path[at:], set()).update((path, path[:at]))
+    return out
+
+
+def joined_names(text: str, pieces: dict[str, set[str]]) -> set[str]:
+    """The paths a name joined at run time of pieces can be, as far as a string literal of the code of TEXT is one of them
+    (module note 4e). A literal that is a whole path and the beginning of another holds the other too: wider."""
+    out: set[str] = set()
+    for found in _LITERALS.finditer("\n".join(code_lines(text))):
+        body = next((g for g in found.groups() if g is not None), "")
+        for run in set(_RUN.findall(re.sub(r"\\.", " ", body, flags=re.S))):   # (an escape is no part of a name)
+            out |= pieces.get(run, _NO_PATHS)
+    return out
+
+
+_NO_PATHS: frozenset = frozenset()
 #: a worker process's own (`_init_paths`); set before each reading in this process too
 _PATHS_HERE: frozenset = frozenset()
+_PIECES_HERE: dict = {}
 
 
 def _init_paths(paths):
-    global _PATHS_HERE
+    global _PATHS_HERE, _PIECES_HERE
     _PATHS_HERE = frozenset(paths)
+    _PIECES_HERE = pieces_of(_PATHS_HERE)
 
 
 def _file_words(item):
-    """(REL, (its doubts, its finder calls without a literal, the paths it names)) for (REL, TREE): one unit of a
-    worker pool. A hand-written module names every path its text holds; a generated one, and the two modules
-    themselves, the literals its code hands a finder (module note 4b). None for a file that does not read."""
+    """(REL, (its doubts, its lines that need a fact, the paths it names)) for (REL, TREE): one unit of a worker pool. A
+    hand-written module names every path its text holds and every path its literals are a piece of; a generated one, and
+    the two modules themselves, the literals its code hands a finder (module note 4b). None for a file that does not
+    read."""
     rel, tree = item
     try:
         text = (Path(tree) / rel).read_text(encoding="utf-8", errors="replace")
@@ -338,7 +422,7 @@ def _file_words(item):
     if rel in (DIRECTORY, ROWS) or any(word in text[:400] for word in SCHEMA_GENERATED):
         names = set(given) & _PATHS_HERE
     else:
-        names = tokens_in(text, _PATHS_HERE)
+        names = tokens_in(text, _PATHS_HERE) | joined_names(text, _PIECES_HERE)
     return rel, (doubts, asked, sorted(names))
 
 
@@ -485,16 +569,17 @@ def project(tree, files_of: dict, index, src, workers=1, facts=None) -> tuple[di
             if doubts:
                 raise Doubt(doubts[0])
             static.update(names)
-            for line in asked:
-                reach = known.get((rel, line))
-                if reach is None:
+            for line in sorted(set(asked)):
+                times, reach = known.get((rel, line), (0, ""))
+                if asked.count(line) != times:   # (no row, or the same line once more: each was read, or none is)
                     unlisted.append("%s: %s" % (rel, line[:120]))
                 elif reach == "every":
                     raise Doubt("%s can ask for any name: %s" % (rel, line[:120]))
                 elif reach.startswith("names:"):
                     static.update(n for n in reach[len("names:"):].split(",") if n)
         if unlisted:
-            raise Doubt("%d calls of a finder have no fact in %s (the first: %s)" % (
+            raise Doubt("%d lines that ask for a name or join one have no fact in %s, or stand oftener than it says (the "
+                        "first: %s)" % (
                 len(unlisted), FACTS.name, unlisted[0]))
         stated, named, classes = schema_files(src, paths, workers)
         static |= classes | data_names(index, paths)
@@ -511,8 +596,8 @@ def project(tree, files_of: dict, index, src, workers=1, facts=None) -> tuple[di
 
 
 def unproved(tree, files) -> list[str]:
-    """The finder calls of the staged FILES that have no row in the facts table, as "module<TAB>line": what
-    tools/tests/test_front_names.py holds empty on the checkout (module note 4e)."""
+    """The lines of the staged FILES that need a fact and have no row in the facts table, or another count than it says, as
+    "module<TAB>line": what tools/tests/test_front_names.py holds empty on the checkout (module note 4e)."""
     known = read_facts()
     out = []
     for rel in sorted(files):
@@ -520,7 +605,9 @@ def unproved(tree, files) -> list[str]:
             text = (Path(tree) / rel).read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
-        out += ["%s\t%s" % (rel, line) for line in file_doubts(rel, text)[1] if (rel, line) not in known]
+        asked = file_doubts(rel, text)[1]
+        out += ["%s\t%s" % (rel, line) for line in sorted(set(asked))
+                if asked.count(line) != known.get((rel, line), (0, ""))[0]]
     return out
 
 
