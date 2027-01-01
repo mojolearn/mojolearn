@@ -126,7 +126,8 @@ with ml.ops.Session(record=False) as s:
   their parts. A mean of `cross_entropy` with class weights, or with `ignore_index` over integer ids, is written once a
   unit.
 - A library function that takes a batch of problems and is called with one already, in a program that is then mapped, is
-  written once a unit (route `e`): three units of a call on two problems are three calls on two problems.
+  written once a unit (route `e`): three units of a call on two problems are three calls on two problems. An array that
+  the units share is best handed over as a tensor: one written into the call as numbers can make it route `e`.
 - Bits: each unit of a mapped program has the bits of the unmapped program on that unit for elementwise operations, sums,
   means, pools and every operation that moves words. A product of matrices (`matmul`, `linear`) and a convolution have
   them where the inner dimension (for a convolution: channels times the kernel's taps) is at most 64; with a longer one
