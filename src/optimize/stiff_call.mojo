@@ -98,13 +98,13 @@ comptime _F_CONTOUR = 10
 
 #: module note OWED A/B
 comptime STIFF_SPREAD_DENSE_STRUCTURE = is_defined["MOJOLEARN_STIFF_FAST_SPREAD_DENSE_STRUCTURE"]()
-comptime _SPREAD_OPERATIONS = 600000
+comptime _SPREAD_WORK = 600000
 comptime _SPARSE_PART = 16
 
 
 def _dense_costs_more(n: Int) -> Bool:
     """The module note's count of a Newton iteration, in operations of one thread."""
-    return n * n + 2 * n * n * n // 9 > _SPREAD_OPERATIONS
+    return n * n + 2 * n * n * n // 9 > _SPREAD_WORK
 
 
 def _few_places(address: Int, n: Int) -> Bool:
