@@ -61,6 +61,8 @@ def test_an_array_becomes_a_tensor_in_a_dtype_that_is_read_there():
     assert R.tensor_of(array("x", "F64", [3], [0.5, float("nan"), float("-inf")]), ["F32"]).data == [0.5, "nan", "-inf"]
     z = R.tensor_of(array("z", "C64", [1], [1.0, 2.0]), ["F32", "C64"])
     assert (z.dtype, z.shape, z.pairs) == ("F32", [1, 2], True)
+    wide = R.tensor_of(array("z", "C128", [1], [0.5, 2.0]), ["F32", "C64"])
+    assert (wide.dtype, wide.shape, wide.data, wide.pairs) == ("F32", [1, 2], [0.5, 2.0], True)
     for a, reads, what in ((array("x", "F64", [1], [1.0]), [], "crosses"), (array("x", "F32", [1], [1.0]), ["F64"], "crosses"),
                            (array("t", "TEXT", [1], ["a"]), ["F32"], "form"), (array("x", "F32", [0], []), ["F32"], "form"),
                            (array("n", "I64", [1], [1 << 40]), ["I32"], "form"),

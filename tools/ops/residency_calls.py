@@ -152,7 +152,7 @@ def tensor_of(a, reads):
     key, dtype = a["key"], a["dtype"]
     if not a.get("data") or set(a) - PLAIN or a["ref"] or 0 in a["shape"]:
         raise Untested("form", "%s is no plain array of numbers with an element" % key)
-    if dtype == "C64" and "C64" in reads:
+    if dtype in ("C64", "C128") and "C64" in reads:  # (a complex128 array as the complex64 a session holds, as a float64 one is its float32)
         return Tensor("F32", a["shape"] + [2], map(element, a["data"]), True)
     if dtype in WHOLE and "I32" in reads:
         if any(abs(int(x)) >= 1 << 31 for x in a["data"]):
