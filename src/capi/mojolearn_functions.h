@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 5379
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 258874162339263963LL
+#define MOJOLEARN_FUNCTION_COUNT 5405
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 386686676027939199LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -1924,6 +1924,575 @@
  *   value  negative_effect      truthy                 fit_data  default true
  *   value  device               device                 construct default null
  *   output score                scalar F64 
+ */
+
+#define MOJOLEARN_FN_CAUSAL_IV2SLS_FIT "causal.iv2sls_fit"
+/* causal.iv2sls_fit: Two-stage least squares, what linearmodels' IV2SLS(dependent, exog, endog, instruments).fit() finds: the coefficients of dependent on [exog, endog] where the columns of endog depend on the error and those of exog and instruments do not. Without endog it is ordinary least squares. Returns params (k,), exog's first, their cov (k, k), std_errors, tstats and pvalues, resids and fitted_values (n,), s2, rsquared, df_resid; of each endogenous column the partial_rsquared and the first_stage_f of the instruments with its p-value; weak_instrument, Cragg and Donald's statistic of all of them together (below about 10 the instruments are weak); sargan and sargan_pvalue, the test that the instruments beyond those needed agree, NaN where there are none; and kappa. The p-values, the tests and the counts are numbers on the host. params, resids and fitted_values carry gradients to dependent, exog, endog and instruments in a recording mojolearn.ops Session, without weights. Differences from linearmodels: float32; the arrays' columns have no names. Raises ValueError for fewer instruments than endogenous columns, or columns that depend on each other. Example: for dependent [1, 2, 3, 6], exog a column of 1, endog [0, 1, 1, 2] and instruments [0, 0, 1, 1] the coefficients are [0, 3].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  dependent            data       F32 [...]
+ *   array  exog                 data       F32 [...] (optional)
+ *   array  endog                data       F32 [...] (optional)
+ *   array  instruments          data       F32 [...] (optional)
+ *   array  weights              data       F32 [...] (optional)
+ *   array  clusters             data       F32 [...] (optional)
+ *   value  fuller               number                 construct default 0.0
+ *   value  kappa                number                 construct default 1.0
+ *   value  cov_type             enum                   construct default "robust"
+ *   value  debiased             truthy                 construct default false
+ *   value  group_debias         truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output params               data   F32 [...]
+ *   output cov                  data   F32 [...]
+ *   output std_errors           data   F32 [...]
+ *   output tstats               data   F32 [...]
+ *   output pvalues              data   F64 [...]
+ *   output resids               data   F32 [...]
+ *   output fitted_values        data   F32 [...]
+ *   output s2                   data   F64 []
+ *   output rsquared             data   F64 []
+ *   output df_resid             data   I64 []
+ *   output partial_rsquared     data   F64 [...]
+ *   output first_stage_f        data   F64 [...]
+ *   output first_stage_pvalue   data   F64 [...]
+ *   output weak_instrument      data   F64 []
+ *   output sargan               data   F64 []
+ *   output sargan_pvalue        data   F64 []
+ *   output kappa                data   F64 []
+ */
+
+#define MOJOLEARN_FN_CAUSAL_IVLIML_FIT "causal.ivliml_fit"
+/* causal.ivliml_fit: Limited information maximum likelihood, what linearmodels' IVLIML(dependent, exog, endog, instruments).fit() finds: the k-class estimator whose kappa is the least of the ratios of what exog alone and what all instruments leave of a combination of dependent and endog. With as many instruments as endogenous columns it is two-stage least squares; with more it is less biased where they are weak. Returns what iv2sls_fit returns, and carries gradients as it does, kappa moving with the arrays. Raises ValueError as iv2sls_fit does. Example: with one instrument for one endogenous column kappa is 1 and params are iv2sls_fit's.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  dependent            data       F32 [...]
+ *   array  exog                 data       F32 [...] (optional)
+ *   array  endog                data       F32 [...] (optional)
+ *   array  instruments          data       F32 [...] (optional)
+ *   array  weights              data       F32 [...] (optional)
+ *   array  clusters             data       F32 [...] (optional)
+ *   value  fuller               number                 construct default 0.0
+ *   value  kappa                number                 construct default null
+ *   value  cov_type             enum                   construct default "robust"
+ *   value  debiased             truthy                 construct default false
+ *   value  group_debias         truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output params               data   F32 [...]
+ *   output cov                  data   F32 [...]
+ *   output std_errors           data   F32 [...]
+ *   output tstats               data   F32 [...]
+ *   output pvalues              data   F64 [...]
+ *   output resids               data   F32 [...]
+ *   output fitted_values        data   F32 [...]
+ *   output s2                   data   F64 []
+ *   output rsquared             data   F64 []
+ *   output df_resid             data   I64 []
+ *   output partial_rsquared     data   F64 [...]
+ *   output first_stage_f        data   F64 [...]
+ *   output first_stage_pvalue   data   F64 [...]
+ *   output weak_instrument      data   F64 []
+ *   output sargan               data   F64 []
+ *   output sargan_pvalue        data   F64 []
+ *   output kappa                data   F64 []
+ */
+
+#define MOJOLEARN_FN_CAUSAL_IVGMM_FIT "causal.ivgmm_fit"
+/* causal.ivgmm_fit: Instrumental variables by the generalized method of moments, what linearmodels' IVGMM(dependent, exog, endog, instruments).fit() finds: the instruments beyond those needed are weighted by the inverse of their moments' covariance, taken from the residuals of the fit before. Returns what iv2sls_fit returns but for Sargan's test and kappa: j_stat and j_pvalue, Hansen's test that all moments are 0 together, NaN where no instrument is to spare, and iterations, the fits made. params, resids and fitted_values carry gradients to dependent, exog, endog and instruments where iter_limit is 2 and weight_type is not 'clustered'. Raises ValueError as iv2sls_fit does. Example: with one instrument for one endogenous column every weight gives iv2sls_fit's params.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  dependent            data       F32 [...]
+ *   array  exog                 data       F32 [...] (optional)
+ *   array  endog                data       F32 [...] (optional)
+ *   array  instruments          data       F32 [...] (optional)
+ *   array  weights              data       F32 [...] (optional)
+ *   array  clusters             data       F32 [...] (optional)
+ *   value  weight_type          enum                   construct default "robust"
+ *   value  iter_limit           number                 construct default 2
+ *   value  tol                  number                 construct default 0.0001
+ *   value  cov_type             enum                   construct default "robust"
+ *   value  debiased             truthy                 construct default false
+ *   value  group_debias         truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output params               data   F32 [...]
+ *   output cov                  data   F32 [...]
+ *   output std_errors           data   F32 [...]
+ *   output tstats               data   F32 [...]
+ *   output pvalues              data   F64 [...]
+ *   output resids               data   F32 [...]
+ *   output fitted_values        data   F32 [...]
+ *   output s2                   data   F64 []
+ *   output rsquared             data   F64 []
+ *   output df_resid             data   I64 []
+ *   output partial_rsquared     data   F64 [...]
+ *   output first_stage_f        data   F64 [...]
+ *   output first_stage_pvalue   data   F64 [...]
+ *   output weak_instrument      data   F64 []
+ *   output j_stat               data   F64 []
+ *   output j_pvalue             data   F64 []
+ *   output iterations           data   I64 []
+ */
+
+#define MOJOLEARN_FN_CAUSAL_DID_2X2 "causal.did_2x2"
+/* causal.did_2x2: The two by two difference in differences: how much more y changed from before to after in the treated group than in the other, as the coefficient of treated times post in the least squares of y on a constant, treated, post and their product, with further columns where exog is given. Returns att, its std_error and two-sided pvalue, params (constant, treated, post, treated times post, then exog's), cov, resids and df_resid. att and params carry gradients to y and exog. Raises ValueError for a mark that is not 0 or 1, or a group without rows before or after. Raises ValueError for four rows or fewer. Example: y = [0, 2, 2, 3, 7], treated = [0, 0, 0, 1, 1] and post = [0, 0, 1, 0, 1] has att (7 - 3) - (2 - 1) = 3.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y                    data       F32 [...]
+ *   array  treated              data       F32 [...]
+ *   array  post                 data       F32 [...]
+ *   array  exog                 data       F32 [...] (optional)
+ *   array  weights              data       F32 [...] (optional)
+ *   array  clusters             data       F32 [...] (optional)
+ *   value  cov_type             enum                   construct default "robust"
+ *   value  debiased             truthy                 construct default false
+ *   value  group_debias         truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output att                  data   F32 []
+ *   output std_error            data   F32 []
+ *   output pvalue               data   F64 []
+ *   output params               data   F32 [...]
+ *   output cov                  data   F32 [...]
+ *   output resids               data   F32 [...]
+ *   output df_resid             data   I64 []
+ */
+
+#define MOJOLEARN_FN_CAUSAL_PANEL_OLS_FIT "causal.panel_ols_fit"
+/* causal.panel_ols_fit: Least squares of a panel with an effect of every entity, of every time or of both, what linearmodels' PanelOLS(dependent, exog, entity_effects, time_effects).fit() finds. With both, and a treatment that is 1 from some time on as exog, it is the two-way fixed effects difference in differences. The effects are taken out exactly, of a panel with missing rows too. Returns params (k,), cov, std_errors, tstats, pvalues, resids (n,), s2, rsquared (of what exog explains beside the effects) and df_resid. params and resids carry gradients to dependent and exog, without weights. Differences from linearmodels: the entity and the time of each row are two arrays and not an index; the effects themselves are not answered. Raises ValueError for a column the effects make up, a constant among them. Example: dependent [1, 2, 5, 9, 2, 3] and exog [0, 0, 0, 1, 0, 0] of entity [0, 0, 1, 1, 2, 2] at time [0, 1, 0, 1, 0, 1] with both effects has the coefficient 4 - 1 = 3.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  dependent            data       F32 [...]
+ *   array  exog                 data       F32 [...]
+ *   array  entity               data       F32 [...] (optional)
+ *   array  time                 data       F32 [...] (optional)
+ *   array  weights              data       F32 [...] (optional)
+ *   array  clusters             data       F32 [...] (optional)
+ *   value  entity_effects       truthy                 construct default false
+ *   value  time_effects         truthy                 construct default false
+ *   value  cov_type             enum                   construct default "unadjusted"
+ *   value  debiased             truthy                 construct default true
+ *   value  auto_df              truthy                 construct default true
+ *   value  count_effects        truthy                 construct default true
+ *   value  cluster_entity       truthy                 construct default false
+ *   value  cluster_time         truthy                 construct default false
+ *   value  group_debias         truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output params               data   F32 [...]
+ *   output cov                  data   F32 [...]
+ *   output std_errors           data   F32 [...]
+ *   output tstats               data   F32 [...]
+ *   output pvalues              data   F64 [...]
+ *   output resids               data   F32 [...]
+ *   output s2                   data   F64 []
+ *   output rsquared             data   F64 []
+ *   output df_resid             data   I64 []
+ */
+
+#define MOJOLEARN_FN_CAUSAL_DEMEAN "causal.demean"
+/* causal.demean: Columns of a panel less the effects of its entities, of its times, or of both, what linearmodels' PanelData.demean('entity'), 'time' or 'both' answers: the residuals of x on a column of 0 and 1 for each of them. Of a panel with missing rows it is exact too. Least squares of demeaned columns is panel_ols_fit's. Returns demeaned, of x's shape, with gradients to x. Raises ValueError where the times cannot be told from the entities. Example: x = [1, 3, 5, 9] of entity [0, 0, 1, 1] gives [-1, 1, -2, 2], and with time [0, 1, 0, 1] too [0.5, -0.5, -0.5, 0.5].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32 [...]
+ *   array  entity               data       F32 [...] (optional)
+ *   array  time                 data       F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output demeaned             data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_CAUSAL_EVENT_STUDY "causal.event_study"
+/* causal.event_study: The event study of a treatment that begins at a time of each entity's own: panel least squares with effects of the entities and of the times and a coefficient for each time relative to the treatment but reference. Those before the treatment should be 0 where the groups move alike, and pretrend_stat tests that they are, all together. Returns panel_ols_fit's answers, relative_times, whose coefficient each of params is, and pretrend_stat with its pvalue and degrees of freedom: Wald's, chi-squared, or as an F with debiased = True. params carries gradients to y. Where entities are treated at different times and the effect differs between them a coefficient mixes them; att_gt does not. Raises ValueError where no row has the reference, or the coefficients cannot be told from the effects. Example: two entities treated at time 2 and two never, at the times 1 to 3, have the relative_times 0 and 1 beside the reference -1, and pretrend_df is 0: there is no other time before the treatment.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y                    data       F32 [...]
+ *   array  entity               data       F32 [...]
+ *   array  time                 data       F32 [...]
+ *   array  cohort               data       F32 [...]
+ *   array  weights              data       F32 [...] (optional)
+ *   array  clusters             data       F32 [...] (optional)
+ *   value  leads                number                 construct default null
+ *   value  lags                 number                 construct default null
+ *   value  reference            number                 construct default -1
+ *   value  never_treated        number                 construct default 0.0
+ *   value  cov_type             enum                   construct default "clustered"
+ *   value  debiased             truthy                 construct default true
+ *   value  auto_df              truthy                 construct default true
+ *   value  count_effects        truthy                 construct default true
+ *   value  cluster_entity       truthy                 construct default false
+ *   value  cluster_time         truthy                 construct default false
+ *   value  group_debias         truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output params               data   F32 [...]
+ *   output cov                  data   F32 [...]
+ *   output std_errors           data   F32 [...]
+ *   output tstats               data   F32 [...]
+ *   output pvalues              data   F64 [...]
+ *   output resids               data   F32 [...]
+ *   output s2                   data   F64 []
+ *   output rsquared             data   F64 []
+ *   output df_resid             data   I64 []
+ *   output relative_times       data   I64 [...]
+ *   output pretrend_stat        data   F64 []
+ *   output pretrend_pvalue      data   F64 []
+ *   output pretrend_df          data   I64 []
+ */
+
+#define MOJOLEARN_FN_CAUSAL_ATT_GT "causal.att_gt"
+/* causal.att_gt: The group-time effects of a treatment that begins at different times (Callaway and Sant'Anna 2021), of a balanced panel: for each cohort g and time t how much more its outcome moved from the base time to t than that of entities not treated, or with covariates than that of entities not treated that are like the cohort in them. Returns a cell a place, group, time, att, std_errors and pvalues, and their averages, each cell by its cohort's share of the entities: overall_att of every cell from the treatment on; event_att by the time since the treatment (event_names), group_att by cohort and calendar_att by time, each with its standard errors, which count that the shares are estimated. att carries gradients to y without covariates and with anticipation = 0. Difference from the R package did: no bootstrap bands. Raises ValueError for a panel that misses a row, where nobody is left to compare with, and for covariates that leave no control like the treated. Example: two entities, one treated at time 2 with y = 1, 5 at the times 1 and 2 and one never with 1, 2, have att = (5 - 1) - (2 - 1) = 3 in the cell (2, 2).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y                    data       F32 [...]
+ *   array  entity               data       F32 [...]
+ *   array  time                 data       F32 [...]
+ *   array  cohort               data       F32 [...]
+ *   array  covariates           data       F32 [...] (optional)
+ *   value  never_treated        number                 construct default 0.0
+ *   value  control_group        enum                   construct default "never_treated"
+ *   value  base_period          enum                   construct default "varying"
+ *   value  anticipation         number                 construct default 0
+ *   value  est_method           enum                   construct default "dr"
+ *   value  device               device                 construct default null
+ *   output group                data   F32 [...]
+ *   output time                 data   F32 [...]
+ *   output att                  data   F32 [...]
+ *   output std_errors           data   F32 [...]
+ *   output pvalues              data   F64 [...]
+ *   output overall_att          data   F32 []
+ *   output overall_std_error    data   F32 []
+ *   output event_names          data   F64 [...]
+ *   output event_att            data   F32 [...]
+ *   output event_std_errors     data   F32 [...]
+ *   output group_names          data   F64 [...]
+ *   output group_att            data   F32 [...]
+ *   output group_std_errors     data   F32 [...]
+ *   output calendar_names       data   F64 [...]
+ *   output calendar_att         data   F32 [...]
+ *   output calendar_std_errors  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_CAUSAL_SYNTHETIC_CONTROL "causal.synthetic_control"
+/* causal.synthetic_control: Synthetic control (Abadie, Diamond and Hainmueller 2010): the weighted mean of the donors, of weights that are not negative and add to 1, that is nearest to the treated unit before the treatment, and what the treated unit differs from it by after. Returns weights (J,), synthetic and gap (T,), att, the mean gap after the treatment, rmspe_pre and rmspe_post, and with placebo = True placebo_gaps (T, J), each donor's own gap when it is taken for the treated unit, and pvalue, the share of units whose ratio of the gap after to the gap before is at least the treated unit's. The predictors are the outcomes before the treatment, or X1 and X0, and predictor_weights (P,) their importance as V chose it. With placebo_time the same fit is made as if the treatment had come earlier, and time_placebo_gap and time_placebo_att say what it finds where there is nothing. weights, synthetic and gap carry gradients to Y1, Y0, X1 and X0 where the weights are unique, with V = 'equal' and ridge = 0; att, a number on the host, is the mean of gap's last rows. Difference from the R package Synth: V = 'search' goes down by steps from the best of a fixed set of starts, and not by the optimizers of R. Raises ValueError for a time split without a time on either side. Example: Y0 = [[0, 2], [2, 0], [1, 1]] and Y1 = [0.5, 1.5, 4] with n_pre = 2 and placebo = False has the weights [0.75, 0.25] and att = 3.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  Y1                   data       F32 [...]
+ *   array  Y0                   data       F32 [...]
+ *   array  X1                   data       F32 [...] (optional)
+ *   array  X0                   data       F32 [...] (optional)
+ *   value  n_pre                number                 construct default null
+ *   value  V                    union                  construct default "equal"
+ *   value  ridge                number                 construct default 0.0
+ *   value  placebo              truthy                 construct default true
+ *   value  mspe_threshold       number                 construct default null
+ *   value  placebo_time         number                 construct default null
+ *   value  device               device                 construct default null
+ *   output weights              data   F32 [...]
+ *   output synthetic            data   F32 [...]
+ *   output gap                  data   F32 [...]
+ *   output att                  data   F64 []
+ *   output rmspe_pre            data   F64 []
+ *   output rmspe_post           data   F64 []
+ *   output pvalue               data   F64 []
+ *   output placebo_gaps         data   F32 [...]
+ *   output predictor_weights    data   F32 [...]
+ *   output time_placebo_gap     data   F32 [...]
+ *   output time_placebo_att     data   F64 []
+ */
+
+#define MOJOLEARN_FN_CAUSAL_SYNTHETIC_DID "causal.synthetic_did"
+/* causal.synthetic_did: Synthetic difference in differences (Arkhangelsky et al. 2021): a difference in differences whose donors are weighted so that they move as the treated units did before the treatment, and whose times before are weighted so that they tell the donors' mean after it. Unlike synthetic control a constant distance between the two does no harm. Returns att, std_error and pvalue (from placebos among the donors, by the normal law), unit_weights (J,), time_weights (n_pre,), gap (T,), the treated units' path less the donors', from its weighted mean before the treatment, and zeta. unit_weights, time_weights and gap carry gradients to Y1 and Y0 where the weights are unique; att, a number on the host, is the mean of gap's last rows. Differences from the R package synthdid: a placebo keeps the time weights of the fit, and every donor is one placebo, none drawn. Raises ValueError for a time split without a time on either side. Example: where the treated unit is one donor plus 5 before the treatment and plus 7 after, with zeta = 0, att is 2.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  Y1                   data       F32 [...]
+ *   array  Y0                   data       F32 [...]
+ *   value  n_pre                number                 construct default null
+ *   value  zeta                 number                 construct default null
+ *   value  inference            truthy                 construct default true
+ *   value  device               device                 construct default null
+ *   output att                  data   F64 []
+ *   output std_error            data   F64 []
+ *   output pvalue               data   F64 []
+ *   output unit_weights         data   F32 [...]
+ *   output time_weights         data   F32 [...]
+ *   output gap                  data   F32 [...]
+ *   output zeta                 data   F64 []
+ */
+
+#define MOJOLEARN_FN_CAUSAL_DML_NEW "causal.dml_new"
+/* causal.dml_new: What a LinearDML, a SparseLinearDML or a CausalForestDML holds before its fit, made on the host: every array empty. The functions that take a fit refuse these and say to fit first. Example: dml_new() has params of shape (0,).
+ *   devices cpu, gpu, modes identical, fast
+ *   value  device               device                 construct default null
+ *   output params               data   F32 [...]
+ *   output cov                  data   F32 [...]
+ *   output intercept_           data   F32 [...]
+ *   output coef_                data   F32 [...]
+ *   output threshold            data   F32 [...]
+ *   output moments              data   F32 [...]
+ *   output residuals_y          data   F32 [...]
+ *   output residuals_t          data   F32 [...]
+ *   output offsets              data   I32 [...]
+ *   output feature              data   I32 [...]
+ *   output left                 data   I32 [...]
+ *   output n_treatments         data   I64 []
+ *   output n_samples            data   I64 []
+ */
+
+#define MOJOLEARN_FN_CAUSAL_LINEAR_DML_FIT "causal.linear_dml_fit"
+/* causal.linear_dml_fit: Double machine learning with an effect that is linear in X, what econml's LinearDML(...).fit(Y, T, X=X, W=W) finds: what X and W say of Y and of T is taken out of both by two models, each row's by models fitted on other rows, and the residuals of Y are regressed on those of T times (1, X). Returns params, treatment after treatment the intercept and the coefficients of X, and their cov; intercept_ (d,) and coef_ (d, p); n_treatments and n_samples; residuals_y (n,) and residuals_t (n, d). The folds, a number a row, and a discrete treatment are read by the host; the models are fitted on the device. The same random_state gives the same answer on the CPU and on every GPU. params, intercept_, coef_ and the residuals carry gradients to Y and T with the default models of both and a treatment that is not discrete. Differences from econml: the models' default is a linear one; the features of X are given as X. Raises ValueError for fewer than two folds or a discrete treatment that is not 0 and 1. Example: with T a number a row that X says nothing of and Y = 2 T, effect is 2 at every X.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  Y                    data       F32 [...]
+ *   array  T                    data       F32 [...]
+ *   array  X                    data       F32 [...] (optional)
+ *   array  W                    data       F32 [...] (optional)
+ *   array  sample_weight        data       F32 [...] (optional)
+ *   array  groups               data       F32 [...] (optional)
+ *   value  model_y              estimator              construct default null
+ *   value  model_t              estimator              construct default null
+ *   value  featurizer           refuse_unless_default  construct default null
+ *   value  fit_cate_intercept   truthy                 construct default true
+ *   value  discrete_outcome     refuse_unless_default  construct default false
+ *   value  discrete_treatment   truthy                 construct default false
+ *   value  cv                   number                 construct default 2
+ *   value  mc_iters             number                 construct default null
+ *   value  mc_agg               refuse_unless_default  construct default "mean"
+ *   value  random_state         union                  construct default null
+ *   value  cov_type             enum                   construct default "HC1"
+ *   value  device               device                 construct default null
+ *   output params               data   F32 [...]
+ *   output cov                  data   F32 [...]
+ *   output intercept_           data   F32 [...]
+ *   output coef_                data   F32 [...]
+ *   output n_treatments         data   I64 []
+ *   output n_samples            data   I64 []
+ *   output residuals_y          data   F32 [...]
+ *   output residuals_t          data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_CAUSAL_SPARSE_LINEAR_DML_FIT "causal.sparse_linear_dml_fit"
+/* causal.sparse_linear_dml_fit: Double machine learning with an effect that is linear in many columns of X of which few matter, what econml's SparseLinearDML(...).fit(Y, T, X=X, W=W) finds: linear_dml_fit's residuals, regressed by a lasso whose shrinkage is then taken out, so that the coefficients have standard errors. Returns linear_dml_fit's answers, the lasso's own lasso_params and the inverse that takes its shrinkage out. params, intercept_, coef_ and residuals_y carry gradients to Y for alpha and alpha_cov given and the default model_y. Difference from econml: alpha and alpha_cov are numbers or None, and with None found by LassoCV. Raises ValueError as linear_dml_fit does, and for sample_weight. Example: with one column and no penalty to speak of (alpha = 1e-6) the coefficients are linear_dml_fit's.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  Y                    data       F32 [...]
+ *   array  T                    data       F32 [...]
+ *   array  X                    data       F32 [...] (optional)
+ *   array  W                    data       F32 [...] (optional)
+ *   array  groups               data       F32 [...] (optional)
+ *   value  model_y              estimator              construct default null
+ *   value  model_t              estimator              construct default null
+ *   value  alpha                number                 construct default null
+ *   value  alpha_cov            number                 construct default null
+ *   value  featurizer           refuse_unless_default  construct default null
+ *   value  fit_cate_intercept   truthy                 construct default true
+ *   value  discrete_outcome     refuse_unless_default  construct default false
+ *   value  discrete_treatment   truthy                 construct default false
+ *   value  cv                   number                 construct default 2
+ *   value  mc_iters             number                 construct default null
+ *   value  mc_agg               refuse_unless_default  construct default "mean"
+ *   value  random_state         union                  construct default null
+ *   value  device               device                 construct default null
+ *   output params               data   F32 [...]
+ *   output cov                  data   F32 [...]
+ *   output intercept_           data   F32 [...]
+ *   output coef_                data   F32 [...]
+ *   output n_treatments         data   I64 []
+ *   output n_samples            data   I64 []
+ *   output residuals_y          data   F32 [...]
+ *   output residuals_t          data   F32 [...]
+ *   output lasso_params         data   F32 [...]
+ *   output inverse              data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_CAUSAL_LINEAR_DML_RESIDUALS "causal.linear_dml_residuals"
+/* causal.linear_dml_residuals: What linear_dml_fit's default models leave of Y: each row less what the linear regression of the other folds' rows on X and W says of it, averaged over mc_iters cuts into folds. Returns residuals of Y's shape; several columns are several targets. It is linear in Y: with adjoint = True the answer is the transposed map's, which the gradients of the fits are made of, and is refused where X and W have columns that depend on one another. Gradients pass to Y. Example: Y = [1, 5] without X and W, in two folds, leaves [-4, 4].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  Y                    data       F32 [...]
+ *   array  X                    data       F32 [...] (optional)
+ *   array  W                    data       F32 [...] (optional)
+ *   array  sample_weight        data       F32 [...] (optional)
+ *   array  groups               data       F32 [...] (optional)
+ *   value  cv                   number                 construct default 2
+ *   value  mc_iters             number                 construct default null
+ *   value  random_state         union                  construct default null
+ *   value  adjoint              truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output residuals            data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_CAUSAL_LINEAR_DML_EFFECT "causal.linear_dml_effect"
+/* causal.linear_dml_effect: The effect of moving every treatment from T0 to T1 at each row of X, by the coefficients of a linear_dml_fit or a sparse_linear_dml_fit: econml's LinearDML.effect(X, T0, T1). Returns (m,), one number where the fit had no X. It carries gradients to params and X. Example: params [1, 2], the intercept and one column's, and X = [[0], [3]] give [1, 7].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  params               data       F32 [...]
+ *   array  X                    data       F32 [...] (optional)
+ *   value  n_treatments         number                 construct default 1
+ *   value  T0                   number                 construct default 0.0
+ *   value  T1                   number                 construct default 1.0
+ *   value  device               device                 construct default null
+ *   output effect               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_CAUSAL_LINEAR_DML_EFFECT_INTERVAL "causal.linear_dml_effect_interval"
+/* causal.linear_dml_effect_interval: An interval of probability 1 - alpha for the effect at each row of X, by the normal law and the fit's covariance: econml's LinearDML.effect_interval(X, T0, T1, alpha). Returns lower and upper, (m,). They carry gradients to params, cov and X. Example: params [1], cov [[4]] and no X have the interval 1 - 1.959964 x 2 to 1 + 1.959964 x 2.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  params               data       F32 [...]
+ *   array  cov                  data       F32 [...]
+ *   array  X                    data       F32 [...] (optional)
+ *   value  n_treatments         number                 construct default 1
+ *   value  T0                   number                 construct default 0.0
+ *   value  T1                   number                 construct default 1.0
+ *   value  alpha                number                 construct default 0.05
+ *   value  device               device                 construct default null
+ *   output lower                data   F32 [...]
+ *   output upper                data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_CAUSAL_LINEAR_DML_ATE "causal.linear_dml_ate"
+/* causal.linear_dml_ate: The average effect over the rows of X: econml's LinearDML.ate(X, T0, T1). Returns one number, with gradients to params and X. Example: params [1, 2] and X = [[0], [3]] give 4.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  params               data       F32 [...]
+ *   array  X                    data       F32 [...] (optional)
+ *   value  n_treatments         number                 construct default 1
+ *   value  T0                   number                 construct default 0.0
+ *   value  T1                   number                 construct default 1.0
+ *   value  device               device                 construct default null
+ *   output effect               data   F32 []
+ */
+
+#define MOJOLEARN_FN_CAUSAL_LINEAR_DML_ATE_INTERVAL "causal.linear_dml_ate_interval"
+/* causal.linear_dml_ate_interval: An interval of probability 1 - alpha for the average effect over the rows of X, which are taken as they are: econml's LinearDML.ate_interval(X, T0, T1, alpha). Returns lower and upper, with gradients to params, cov and X. Example: params [1], cov [[4]] and no X have the interval 1 - 1.959964 x 2 to 1 + 1.959964 x 2.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  params               data       F32 [...]
+ *   array  cov                  data       F32 [...]
+ *   array  X                    data       F32 [...] (optional)
+ *   value  n_treatments         number                 construct default 1
+ *   value  T0                   number                 construct default 0.0
+ *   value  T1                   number                 construct default 1.0
+ *   value  alpha                number                 construct default 0.05
+ *   value  device               device                 construct default null
+ *   output lower                data   F32 []
+ *   output upper                data   F32 []
+ */
+
+#define MOJOLEARN_FN_CAUSAL_LINEAR_DML_CONST_MARGINAL_EFFECT "causal.linear_dml_const_marginal_effect"
+/* causal.linear_dml_const_marginal_effect: The effect of one unit more of each treatment at each row of X: econml's LinearDML.const_marginal_effect(X). Returns (m, d), with gradients to params and X. Example: params [1, 2] and X = [[0], [3]] give [[1], [7]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  params               data       F32 [...]
+ *   array  X                    data       F32 [...] (optional)
+ *   value  n_treatments         number                 construct default 1
+ *   value  device               device                 construct default null
+ *   output effect               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_CAUSAL_CAUSAL_FOREST_FIT "causal.causal_forest_fit"
+/* causal.causal_forest_fit: A causal forest over the residuals of two models (Athey, Tibshirani and Wager 2019), what econml's CausalForestDML(...).fit(Y, T, X=X, W=W) finds: trees that split where the effect of T on Y differs, each finding its splits with one half of its rows and its leaves' effects with the other. Returns the forest's arrays, offsets (trees + 1,), feature, threshold and left (nodes,) and moments (nodes, 5) with one treatment, for causal_forest_effect, and residuals_y (n,) and residuals_t (n, d). The folds, a number a row, and the trees' arrays but moments are the host's; the rows are drawn and the models and the trees fitted on the device. The same random_state gives the same forest on the CPU and on every GPU. moments and the residuals carry gradients to Y and T with the default models of both and a treatment that is not discrete, the splits held. Differences from econml: at most 8 treatments; the splits are those that lower the squared error of Y's residuals most (criterion 'mse') without a free level in the node, and with several treatments those that part the rows' pulls on the treatments' effects best (the gradient trees of the 2019 paper); a leaf that no row of the other half reaches is left out of the average. Raises ValueError for inference = True with fewer than two bags, or too few rows. Example: with Y's residuals 1 T's where X is below 0 and 3 T's above it, causal_forest_effect is near 1 and 3.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  Y                    data       F32 [...]
+ *   array  T                    data       F32 [...]
+ *   array  X                    data       F32 [...]
+ *   array  W                    data       F32 [...] (optional)
+ *   array  sample_weight        data       F32 [...] (optional)
+ *   array  groups               data       F32 [...] (optional)
+ *   value  model_y              estimator              construct default null
+ *   value  model_t              estimator              construct default null
+ *   value  discrete_outcome     refuse_unless_default  construct default false
+ *   value  discrete_treatment   truthy                 construct default false
+ *   value  cv                   number                 construct default 2
+ *   value  mc_iters             number                 construct default null
+ *   value  mc_agg               refuse_unless_default  construct default "mean"
+ *   value  n_estimators         number                 construct default 100
+ *   value  max_depth            number                 construct default null
+ *   value  min_samples_split    number                 construct default 10
+ *   value  min_samples_leaf     number                 construct default 5
+ *   value  max_features         number                 construct default null
+ *   value  max_samples          number                 construct default 0.45
+ *   value  honest               truthy                 construct default true
+ *   value  inference            truthy                 construct default true
+ *   value  subforest_size       number                 construct default 4
+ *   value  random_state         union                  construct default null
+ *   value  device               device                 construct default null
+ *   output offsets              data   I32 [...]
+ *   output feature              data   I32 [...]
+ *   output threshold            data   F32 [...]
+ *   output left                 data   I32 [...]
+ *   output moments              data   F32 [...]
+ *   output residuals_y          data   F32 [...]
+ *   output residuals_t          data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_CAUSAL_CAUSAL_FOREST_EFFECT "causal.causal_forest_effect"
+/* causal.causal_forest_effect: The effect of moving every treatment from T0 to T1 at each row of X, by the arrays of a causal_forest_fit: econml's CausalForestDML.effect(X, T0, T1). Returns (m,), with gradients to moments; X chooses leaves and has none. Example: one tree that is one leaf, offsets [0, 1], feature [-1], threshold [0], left [-1] and moments [[2, 0, 6, 0, 1]], gives 6 / 2 = 3 at every X.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    data       F32 [...]
+ *   array  offsets              data       I32 [...]
+ *   array  feature              data       I32 [...]
+ *   array  threshold            data       F32 [...]
+ *   array  left                 data       I32 [...]
+ *   array  moments              data       F32 [...]
+ *   value  fit_intercept        truthy                 construct default true
+ *   value  T0                   number                 construct default 0.0
+ *   value  T1                   number                 construct default 1.0
+ *   value  device               device                 construct default null
+ *   output effect               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_CAUSAL_CAUSAL_FOREST_EFFECT_INTERVAL "causal.causal_forest_effect_interval"
+/* causal.causal_forest_effect_interval: An interval of probability 1 - alpha for the effect at each row of X, by the bootstrap of little bags and the normal law: econml's CausalForestDML.effect_interval(X, T0, T1, alpha). The variance is what the bags differ by beyond what the trees of one bag do, kept above 0 by its mean under the normal law about it. Returns lower and upper, (m,), with gradients to moments where the trees do not all agree. Raises ValueError for a forest without bags. Example: a forest whose trees all agree has the interval of one point.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    data       F32 [...]
+ *   array  offsets              data       I32 [...]
+ *   array  feature              data       I32 [...]
+ *   array  threshold            data       F32 [...]
+ *   array  left                 data       I32 [...]
+ *   array  moments              data       F32 [...]
+ *   value  subforest_size       number                 construct default 4
+ *   value  inference            truthy                 construct default true
+ *   value  fit_intercept        truthy                 construct default true
+ *   value  T0                   number                 construct default 0.0
+ *   value  T1                   number                 construct default 1.0
+ *   value  alpha                number                 construct default 0.05
+ *   value  device               device                 construct default null
+ *   output lower                data   F32 [...]
+ *   output upper                data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_CAUSAL_CAUSAL_FOREST_ATE "causal.causal_forest_ate"
+/* causal.causal_forest_ate: The average of causal_forest_effect over the rows of X: econml's CausalForestDML.ate(X, T0, T1). Returns one number, with gradients to moments. Example: one leaf of the moments [[2, 0, 6, 0, 1]] gives 3.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    data       F32 [...]
+ *   array  offsets              data       I32 [...]
+ *   array  feature              data       I32 [...]
+ *   array  threshold            data       F32 [...]
+ *   array  left                 data       I32 [...]
+ *   array  moments              data       F32 [...]
+ *   value  fit_intercept        truthy                 construct default true
+ *   value  T0                   number                 construct default 0.0
+ *   value  T1                   number                 construct default 1.0
+ *   value  device               device                 construct default null
+ *   output effect               data   F32 []
+ */
+
+#define MOJOLEARN_FN_CAUSAL_CAUSAL_FOREST_CONST_MARGINAL_EFFECT "causal.causal_forest_const_marginal_effect"
+/* causal.causal_forest_const_marginal_effect: The effect of one unit more of each treatment at each row of X, by the arrays of a causal_forest_fit: econml's CausalForestDML.const_marginal_effect(X). Returns (m, d), with gradients to moments. Example: one leaf of the moments [[2, 0, 6, 0, 1]], of one treatment, gives [[3]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    data       F32 [...]
+ *   array  offsets              data       I32 [...]
+ *   array  feature              data       I32 [...]
+ *   array  threshold            data       F32 [...]
+ *   array  left                 data       I32 [...]
+ *   array  moments              data       F32 [...]
+ *   value  fit_intercept        truthy                 construct default true
+ *   value  device               device                 construct default null
+ *   output effect               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_CAUSAL_CAUSAL_FOREST_APPLY "causal.causal_forest_apply"
+/* causal.causal_forest_apply: The leaf that each row of X reaches in each tree of a causal_forest_fit, numbered over all trees as the rows of moments are, as float32 whole numbers. Returns leaves (m, trees). Two rows that share many leaves are near one another for the forest. Example: one tree that splits column 0 at 0.5, offsets [0, 3], feature [0, -1, -1], threshold [0.5, 0, 0], left [1, -1, -1], sends X = [[0], [1]] to [[1], [2]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    data       F32 [...]
+ *   array  offsets              data       F32 [...]
+ *   array  feature              data       F32 [...]
+ *   array  threshold            data       F32 [...]
+ *   array  left                 data       F32 [...]
+ *   value  device               device                 construct default null
+ *   output leaves               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_CAUSAL_CAUSAL_FOREST_ROWS "causal.causal_forest_rows"
+/* causal.causal_forest_rows: The rows of X whose residuals say the leaves' effects in each tree of a causal_forest_fit with the same settings: of an honest forest the half of a tree's draw that did not find its splits. Only how many rows X has is read. Returns rows (n_estimators, r), as float32 whole numbers. Raises ValueError for the settings causal_forest_fit refuses. Example: with max_samples = 1, honest = False and inference = False each tree has every row once, in an order of its own.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    data       F32 [...]
+ *   value  n_estimators         number                 construct default 100
+ *   value  max_samples          number                 construct default 0.45
+ *   value  honest               truthy                 construct default true
+ *   value  inference            truthy                 construct default true
+ *   value  subforest_size       number                 construct default 4
+ *   value  random_state         union                  construct default null
+ *   value  device               device                 construct default null
+ *   output rows                 data   F32 [...]
  */
 
 #define MOJOLEARN_FN_CDE_NATURAL_CUBIC_COEFFS "cde.natural_cubic_coeffs"
@@ -4498,7 +5067,7 @@
  */
 
 #define MOJOLEARN_FN_DIFFERENTIATE_CHECK_GRADIENT "differentiate.check_gradient"
-/* differentiate.check_gradient: The gradient that automatic differentiation gives for a program beside the numerical one, and their difference, number by number: a check of the derivative rules a program is made of. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose inputs hold the m variables, then args' numbers, and which answers n values; x has shape (m, ...), as in jacobian. What is compared is the derivative of every value in every variable of x, at every point; derivatives in args are not checked (put a number into x to check its own). autodiff is the Jacobian by the reverse sweeps that every optimizer of this library runs, in float32 arithmetic at x rounded to float32; df is jacobian's, in 64-bit arithmetic at x as given, with its error. Returns agrees, difference (autodiff - df), autodiff, df, error, status, success, nit and nfev, each of the Jacobian's shape. agrees says |difference| <= atol + rtol |df|, number by number, as torch.autograd.gradcheck decides it, with its defaults: atol is the distance allowed beside a derivative near 0, rtol the share of a larger one. They leave room for float32's rounding and say nothing of how far df itself was carried, which tolerances does. agrees does not read error or status: where error is not small beside atol + rtol |df| the check decides nothing, so give another initial_step; where df is not a number agrees is false. A program with detach, or at a kink of abs, relu, minimum or maximum, disagrees by its nature. Example: the program x0 x1 at (2, 3) gives autodiff (3, 2), df (3, 2) and difference about 0. optimize.check_grad answers one distance of a gradient program from a forward difference, and ops.gradcheck checks a backward program of your own.
+/* differentiate.check_gradient: The gradient that automatic differentiation gives for a program beside the numerical one, and their difference, number by number: a check of the derivative rules a program is made of. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose inputs hold the m variables, then args' numbers, and which answers n values; x has shape (m, ...), as in jacobian. What is compared is the derivative of every value in every variable of x, at every point; derivatives in args are not checked (put a number into x to check its own). autodiff is the Jacobian by the reverse sweeps that every optimizer of this library runs, in float32 arithmetic at x rounded to float32 (with mode='forward', by forward sweeps, one a variable); df is jacobian's, in 64-bit arithmetic at x as given, with its error. Returns agrees, difference (autodiff - df), autodiff, df, error, status, success, nit and nfev, each of the Jacobian's shape. agrees says |difference| <= atol + rtol |df|, number by number, as torch.autograd.gradcheck decides it, with its defaults: atol is the distance allowed beside a derivative near 0, rtol the share of a larger one. They leave room for float32's rounding and say nothing of how far df itself was carried, which tolerances does. agrees does not read error or status: where error is not small beside atol + rtol |df| the check decides nothing, so give another initial_step; where df is not a number agrees is false. A program with detach, or at a kink of abs, relu, minimum or maximum, disagrees by its nature. Example: the program x0 x1 at (2, 3) gives autodiff (3, 2), df (3, 2) and difference about 0. optimize.check_grad answers one distance of a gradient program from a forward difference, and ops.gradcheck checks a backward program of your own.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  x                    data       F64 [...]
  *   array  args                 data       F64 [...] (optional)
@@ -4507,6 +5076,7 @@
  *   value  f                    union                  construct default null
  *   value  atol                 number                 construct default 1e-05
  *   value  rtol                 number                 construct default 0.001
+ *   value  mode                 enum                   construct default "reverse"
  *   value  tolerances           dict                   construct default null
  *   value  maxiter              number                 construct default 10
  *   value  order                number                 construct default 8
@@ -10178,7 +10748,7 @@
  */
 
 #define MOJOLEARN_FN_LINALG_DET "linalg.det"
-/* linalg.det: Compute the determinant of a square matrix (scipy.linalg.det): the product of the diagonal of U from the LU factorization with partial pivoting (linalg.lu_factor's), its sign changed once per row interchange. a is (M, M), or a stack (..., M, M) giving one determinant per matrix. The product is taken in float64 with every multiplication rounded on its own, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the factorization is float32 (float64 input is converted once) while the product of its diagonal is float64, so it cannot overflow where SciPy's float32 product would; overwrite_a never writes a; with check_finite=False an a holding an infinity or NaN gives NaN. The determinant of an empty matrix is 1. Raises ValueError for an a that is not square or of fewer than two dimensions, or (with check_finite) for an infinity or NaN. Example: det([[0, 2, 3], [4, 5, 6], [7, 8, 9]]) is 3.0.
+/* linalg.det: Compute the determinant of a square matrix (scipy.linalg.det): the product of the diagonal of U from the LU factorization with partial pivoting (linalg.lu_factor's), its sign changed once per row interchange. a is (M, M), or a stack (..., M, M) giving one determinant per matrix. The product is taken in float64 with every multiplication rounded on its own, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the factorization is float32 (float64 input is converted once) while the product of its diagonal is float64, so it cannot overflow where SciPy's float32 product would; overwrite_a never writes a; with check_finite=False an a holding an infinity or NaN gives NaN. The determinant of an empty matrix is 1. Raises ValueError for an a that is not square or of fewer than two dimensions, or (with check_finite) for an infinity or NaN. The factorization runs where a matrix lies; the determinant is formed on the host from the M numbers of the diagonal. Example: det([[0, 2, 3], [4, 5, 6], [7, 8, 9]]) is 3.0.
  *   devices cpu, gpu, modes identical, fast
  *   array  a                    data       F32 [n]
  *   value  overwrite_a          ignored                construct default false
@@ -10189,7 +10759,7 @@
  */
 
 #define MOJOLEARN_FN_LINALG_SLOGDET "linalg.slogdet"
-/* linalg.slogdet: Compute the sign and the natural logarithm of the absolute value of the determinant of a square matrix (numpy.linalg.slogdet; SciPy has no such function): det(a) = sign * exp(logabsdet), which stays finite where the determinant itself would overflow or underflow. sign is 1, -1 or 0 (0 with logabsdet -inf for a singular matrix). From the LU factorization with partial pivoting (linalg.lu_factor's): sign from the signs of U's diagonal and the row interchanges, logabsdet the sum of log |u_ii| taken in one fixed order, so the same bits come out on the CPU and on every GPU. a is (M, M), or a stack (..., M, M). The result is float32 (numpy's for float32 input; float64 input is converted once). An empty matrix gives (1, 0); an a holding an infinity or NaN gives (NaN, NaN). Raises LinAlgError for an a that is not square or of fewer than two dimensions. Example: slogdet([[1, 2], [3, 4]]) is (-1.0, 0.6931472), log 2.
+/* linalg.slogdet: Compute the sign and the natural logarithm of the absolute value of the determinant of a square matrix (numpy.linalg.slogdet; SciPy has no such function): det(a) = sign * exp(logabsdet), which stays finite where the determinant itself would overflow or underflow. sign is 1, -1 or 0 (0 with logabsdet -inf for a singular matrix). From the LU factorization with partial pivoting (linalg.lu_factor's): sign from the signs of U's diagonal and the row interchanges, logabsdet the sum of log |u_ii| taken in one fixed order, so the same bits come out on the CPU and on every GPU. a is (M, M), or a stack (..., M, M). The result is float32 (numpy's for float32 input; float64 input is converted once). An empty matrix gives (1, 0); an a holding an infinity or NaN gives (NaN, NaN). Raises LinAlgError for an a that is not square or of fewer than two dimensions. The factorization runs where a matrix lies; both numbers are formed on the host from the diagonal's. Example: slogdet([[1, 2], [3, 4]]) is (-1.0, 0.6931472), log 2.
  *   devices cpu, gpu, modes identical, fast
  *   array  a                    data       F32 [n]
  *   value  numeric_mode         mode                   construct default null
@@ -10211,7 +10781,7 @@
  */
 
 #define MOJOLEARN_FN_LINALG_COND "linalg.cond"
-/* linalg.cond: Compute the condition number of a matrix (numpy.linalg.cond; SciPy has none): for p None, 2 or -2 the ratio of the largest to the smallest singular value (smallest to largest for -2), from linalg.svdvals' values; for p 'fro', 'nuc', 1, -1, inf or -inf, norm(x, p) * norm(inv(x), p) with linalg.norm's matrix norms and linalg.inv's inverse (the LU factorization with partial pivoting). x is (M, N) (square for the second kind), or a stack giving one number per matrix. A singular matrix's condition number is inf (numpy's: a NaN that the matrix's own entries do not explain becomes inf). The same bits come out on the CPU and on every GPU. Differences from numpy: the result is float32 (float64 input is converted once). Raises LinAlgError for an empty matrix, for an x of fewer than two dimensions, or (p of the second kind) for a matrix that is not square, ValueError for any other p. Example: cond([[1, 0, -1], [0, 1, 0], [1, 0, 1]], 'fro') is 3.1622777 (sqrt(10)); with p None it is 1.4142135 (sqrt(2)).
+/* linalg.cond: Compute the condition number of a matrix (numpy.linalg.cond; SciPy has none): for p None, 2 or -2 the ratio of the largest to the smallest singular value (smallest to largest for -2), from linalg.svdvals' values; for p 'fro', 'nuc', 1, -1, inf or -inf, norm(x, p) * norm(inv(x), p) with linalg.norm's matrix norms and linalg.inv's inverse (the LU factorization with partial pivoting). x is (M, N) (square for the second kind), or a stack giving one number per matrix. A singular matrix's condition number is inf (numpy's: a NaN that the matrix's own entries do not explain becomes inf). The same bits come out on the CPU and on every GPU. Differences from numpy: the result is float32 (float64 input is converted once). Raises LinAlgError for an empty matrix, for an x of fewer than two dimensions, or (p of the second kind) for a matrix that is not square, ValueError for any other p. The factorization runs where a matrix lies; the condition number, one a matrix, is formed on the host. Example: cond([[1, 0, -1], [0, 1, 0], [1, 0, 1]], 'fro') is 3.1622777 (sqrt(10)); with p None it is 1.4142135 (sqrt(2)).
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32 [n]
  *   value  p                    union                  fit_data  default null
@@ -10618,7 +11188,7 @@
  */
 
 #define MOJOLEARN_FN_LINALG_INTERPOLATIVE_ESTIMATE_SPECTRAL_NORM "linalg.interpolative.estimate_spectral_norm"
-/* linalg.interpolative.estimate_spectral_norm: Estimate the spectral norm of a matrix, its largest singular value, by power iteration (scipy.linalg.interpolative.estimate_spectral_norm): from a random vector, its iterations multiply by A and by its conjugate transpose. The estimate is at most the norm, but for rounding, and is close when the largest singular value stands clear of the second. A may be a LinearOperator, which costs one product with it and one with its transpose an iteration. In a recording mojolearn.ops Session the estimate carries gradients to A, real or complex, where the iterations have reached the norm. Differences from SciPy: the computation is float32, or complex64 for a complex A; rng None is the fixed seed 0. Raises ValueError for its below 1 or an infinity or NaN. Example: estimate_spectral_norm([[0, 5], [0, 0]]) is 5.
+/* linalg.interpolative.estimate_spectral_norm: Estimate the spectral norm of a matrix, its largest singular value, by power iteration (scipy.linalg.interpolative.estimate_spectral_norm): from a random vector, its iterations multiply by A and by its conjugate transpose. The estimate is at most the norm, but for rounding, and is close when the largest singular value stands clear of the second. A may be a LinearOperator, which costs one product with it and one with its transpose an iteration. In a recording mojolearn.ops Session the estimate carries gradients to A, real or complex, where the iterations have reached the norm. Differences from SciPy: the computation is float32, or complex64 for a complex A; rng None is the fixed seed 0. Raises ValueError for its below 1 or an infinity or NaN. The products run where A lies; the estimate, one number, is formed on the host. Example: estimate_spectral_norm([[0, 5], [0, 0]]) is 5.
  *   devices cpu, gpu, modes identical, fast
  *   array  A                    data       F32/C64/U32 [...]
  *   value  its                  number                 construct default 20
@@ -10628,7 +11198,7 @@
  */
 
 #define MOJOLEARN_FN_LINALG_INTERPOLATIVE_ESTIMATE_SPECTRAL_NORM_DIFF "linalg.interpolative.estimate_spectral_norm_diff"
-/* linalg.interpolative.estimate_spectral_norm_diff: Estimate the spectral norm of the difference A - B of two matrices by power iteration, without forming it (scipy.linalg.interpolative.estimate_spectral_norm_diff): how far an approximation is from its matrix. Each may be an array or a LinearOperator. Otherwise as estimate_spectral_norm. Raises ValueError when the shapes differ. Example: estimate_spectral_norm_diff([[4, 0], [0, 1]], [[1, 0], [0, 1]]) is 3.
+/* linalg.interpolative.estimate_spectral_norm_diff: Estimate the spectral norm of the difference A - B of two matrices by power iteration, without forming it (scipy.linalg.interpolative.estimate_spectral_norm_diff): how far an approximation is from its matrix. Each may be an array or a LinearOperator. Otherwise as estimate_spectral_norm. Raises ValueError when the shapes differ. The products run where A and B lie; the estimate, one number, is formed on the host. Example: estimate_spectral_norm_diff([[4, 0], [0, 1]], [[1, 0], [0, 1]]) is 3.
  *   devices cpu, gpu, modes identical, fast
  *   array  A                    data       F32/C64/U32 [...]
  *   array  B                    data       F32/C64/U32 [...]
@@ -11356,7 +11926,7 @@
  */
 
 #define MOJOLEARN_FN_LINEAR_MODEL_LARS_PATH "linear_model.lars_path"
-/* linear_model.lars_path: Compute the Least Angle Regression or Lasso path with the LARS algorithm (scikit-learn's lars_path), float32, uncentred: the body Lars (method='lar') and LassoLars (method='lasso') fit with. Returns the maximum correlation at each step (alphas), the active features in the order the path took them (active, an integer array: scikit-learn returns a list) and the coefficients at each step (coefs, (n_features, steps)); with return_path=False the last alpha, active and the last coefficients; then n_iter with return_n_iter.
+/* linear_model.lars_path: Compute the Least Angle Regression or Lasso path with the LARS algorithm (scikit-learn's lars_path), float32, uncentred: the body Lars (method='lar') and LassoLars (method='lasso') fit with. Returns the maximum correlation at each step (alphas), the active features in the order the path took them (active, an integer array: scikit-learn returns a list) and the coefficients at each step (coefs, (n_features, steps)); with return_path=False the last alpha, active and the last coefficients; then n_iter with return_n_iter. X and y on a GPU are read there; the path is formed on the host, step by step, for each step decides whether there is another.
  *   devices cpu, gpu, modes identical, fast
  *   array  X                    x          F32 [n,d]
  *   array  y                    y          F32 [n]
@@ -11380,7 +11950,7 @@
  */
 
 #define MOJOLEARN_FN_LINEAR_MODEL_LARS_PATH_GRAM "linear_model.lars_path_gram"
-/* linear_model.lars_path_gram: The LARS path from the sufficient statistics (scikit-learn's lars_path_gram), float32: the LARS body of lars_path with the caller's Gram (X'X) and Xy (X'y) in place of the statistics it forms from X; the alphas are the correlations divided by n_samples. Returns alphas, active and coefs (or their last point with return_path=False), then n_iter with return_n_iter.
+/* linear_model.lars_path_gram: The LARS path from the sufficient statistics (scikit-learn's lars_path_gram), float32: the LARS body of lars_path with the caller's Gram (X'X) and Xy (X'y) in place of the statistics it forms from X; the alphas are the correlations divided by n_samples. Returns alphas, active and coefs (or their last point with return_path=False), then n_iter with return_n_iter. Gram and Xy on a GPU are read there; the path is formed on the host, step by step, for each step decides whether there is another.
  *   devices cpu, gpu, modes identical, fast
  *   array  Xy                   data       F32 [d]
  *   array  Gram                 data       F32 [d,d]
@@ -11457,7 +12027,7 @@
  */
 
 #define MOJOLEARN_FN_LINEAR_MODEL_ORTHOGONAL_MP "linear_model.orthogonal_mp"
-/* linear_model.orthogonal_mp: Orthogonal matching pursuit of each column of y on the columns of X (scikit-learn's orthogonal_mp): at most n_nonzero_coefs features per target, or the fewest whose residual's squared norm is at most tol, chosen greedily and refitted by least squares after each. The pursuit works on the Gram matrix X'X in float32 with every sum in a fixed order. Returns coef, shape (n_features,) or (n_features, n_targets) (with return_path, each step's coefficients on a last axis), and n_iter with return_n_iter.
+/* linear_model.orthogonal_mp: Orthogonal matching pursuit of each column of y on the columns of X (scikit-learn's orthogonal_mp): at most n_nonzero_coefs features per target, or the fewest whose residual's squared norm is at most tol, chosen greedily and refitted by least squares after each. The pursuit works on the Gram matrix X'X in float32 with every sum in a fixed order. X and y on a GPU are read there; the coefficients are formed on the host, feature by feature as the pursuit chooses them. Returns coef, shape (n_features,) or (n_features, n_targets) (with return_path, each step's coefficients on a last axis), and n_iter with return_n_iter.
  *   devices cpu, gpu, modes identical, fast
  *   array  X                    x          F32 [n,f]
  *   array  y                    data       F32 [...]
@@ -11474,7 +12044,7 @@
  */
 
 #define MOJOLEARN_FN_LINEAR_MODEL_ORTHOGONAL_MP_GRAM "linear_model.orthogonal_mp_gram"
-/* linear_model.orthogonal_mp_gram: Orthogonal matching pursuit from a precomputed Gram matrix and X'y (scikit-learn's orthogonal_mp_gram): the same pursuit as orthogonal_mp, with the residual's squared norm tracked from norms_squared when tol is given. Returns coef, shape (n_features,) or (n_features, n_targets) (with return_path, each step's coefficients on a last axis), and n_iter with return_n_iter.
+/* linear_model.orthogonal_mp_gram: Orthogonal matching pursuit from a precomputed Gram matrix and X'y (scikit-learn's orthogonal_mp_gram): the same pursuit as orthogonal_mp, with the residual's squared norm tracked from norms_squared when tol is given. Gram and Xy on a GPU are read there; the coefficients are formed on the host, feature by feature as the pursuit chooses them. Returns coef, shape (n_features,) or (n_features, n_targets) (with return_path, each step's coefficients on a last axis), and n_iter with return_n_iter.
  *   devices cpu, gpu, modes identical, fast
  *   array  Gram                 x          F32 [k,k2]
  *   array  Xy                   data       F32 [...]
@@ -11658,7 +12228,7 @@
  */
 
 #define MOJOLEARN_FN_MANIFOLD_SPECTRAL_EMBEDDING "manifold.spectral_embedding"
-/* manifold.spectral_embedding: Spectral embedding of a graph given by its adjacency (affinity) matrix, scikit-learn's spectral_embedding(adjacency, n_components=8, ...): the first eigenvectors of the graph's Laplacian, what SpectralEmbedding(affinity='precomputed').fit_transform(adjacency) computes, with the two switches the class fixes. With another `affinity` the first argument is the data, from which the graph is built.
+/* manifold.spectral_embedding: Spectral embedding of a graph given by its adjacency (affinity) matrix, scikit-learn's spectral_embedding(adjacency, n_components=8, ...): the first eigenvectors of the graph's Laplacian, what SpectralEmbedding(affinity='precomputed').fit_transform(adjacency) computes, with the two switches the class fixes. With another `affinity` the first argument is the data, from which the graph is built. Either on a GPU is read there; the embedding is the model's fitted numbers, formed on the host.
  *   devices cpu, gpu, modes identical, fast
  *   array  adjacency            x          F32/F64 [n,d]
  *   value  norm_laplacian       truthy                 construct default true
@@ -30455,7 +31025,7 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_JNJNP_ZEROS "special.jnjnp_zeros"
-/* special.jnjnp_zeros: The first nt zeros above 0 of all the Bessel functions J_n and their derivatives J_n' together, ascending, with the order n, the serial number m and the kind t (0 for J_n, 1 for J_n') of each, four arrays (scipy.special.jnjnp_zeros). A zero of J_0' is a zero of J_1: the two stand beside each other, J_1's first. nt is one number, read on the host. Example: jnjnp_zeros(2) is ([1.84118378, 2.40482556], [1, 0], [1, 1], [1, 0]).
+/* special.jnjnp_zeros: The first nt zeros above 0 of all the Bessel functions J_n and their derivatives J_n' together, ascending, with the order n, the serial number m and the kind t (0 for J_n, 1 for J_n') of each, four arrays (scipy.special.jnjnp_zeros). A zero of J_0' is a zero of J_1: the two stand beside each other, J_1's first. nt is one number, read on the host; the candidates for the zeros, at most some 2,600 numbers, pass through host memory once between the two steps of the work. Example: jnjnp_zeros(2) is ([1.84118378, 2.40482556], [1, 0], [1, 1], [1, 0]).
  *   devices cpu, gpu, modes identical, fast
  *   array  nt                   data       F32/F64 [...]
  *   value  device               device                 construct default null
@@ -67154,7 +67724,7 @@
  */
 
 #define MOJOLEARN_FN_TSML_LB_ENVELOPE "tsml.lb_envelope"
-/* tsml.lb_envelope: The envelope of a series, tslearn.metrics.lb_envelope: at each time the least and the greatest of the numbers within the radius. Returns envelope_down and envelope_up, of the series' shape, float32. In a recording mojolearn.ops Session both carry gradients, up to a radius of 64. Example: lb_envelope([1., 2., 3., 2., 1.], radius=1) is ([1, 1, 2, 1, 1], [2, 3, 3, 3, 2]).
+/* tsml.lb_envelope: The envelope of a series, tslearn.metrics.lb_envelope: at each time the least and the greatest of the numbers within the radius. Returns envelope_down and envelope_up, of the series' shape, float32. In a recording mojolearn.ops Session both carry gradients. Example: lb_envelope([1., 2., 3., 2., 1.], radius=1) is ([1, 1, 2, 1, 1], [2, 3, 3, 3, 2]).
  *   devices cpu, gpu, modes identical, fast
  *   array  ts                   data       F32/F64 [...]
  *   value  radius               number                 construct default 1
@@ -67770,7 +68340,7 @@
  */
 
 #define MOJOLEARN_FN_TSML_SNIPPETS "tsml.snippets"
-/* tsml.snippets: The k pieces of a series that stand best for the whole of it (Imani et al. 2018), stumpy.snippets. T is cut in pieces of m times, the times left over at its end in none; a piece is compared with every window of m times by the distance of their parts of s times: of the distance of each part of the one to the nearest part of the other, both ways, the one at the place mpdist_k in order. The snippets are chosen one after another, each the piece that leaves the least area under the lesser of the distances so far. Returns snippets (k, m), snippets_indices (k,), where they begin, snippets_profiles (k, windows), their distances, snippets_fractions (k,), the share of the windows each is nearest to, of equal ones the first, snippets_areas (k,), the area left after each, and snippets_regimes, rows (snippet, begin, end) of the stretches of windows each is nearest to. Example: snippets(T, 50, 2) finds the two shapes T goes between.
+/* tsml.snippets: The k pieces of a series that stand best for the whole of it (Imani et al. 2018), stumpy.snippets. T is cut in pieces of m times, the times left over at its end in none; a piece is compared with every window of m times by the distance of their parts of s times: of the distance of each part of the one to the nearest part of the other, both ways, the one at the place mpdist_k in order. The snippets are chosen one after another, each the piece that leaves the least area under the lesser of the distances so far. Returns snippets (k, m), snippets_indices (k,), where they begin, snippets_profiles (k, windows), their distances, snippets_fractions (k,), the share of the windows each is nearest to, of equal ones the first, snippets_areas (k,), the area left after each, and snippets_regimes, rows (snippet, begin, end) of the stretches of windows each is nearest to. In a recording mojolearn.ops Session snippets, snippets_profiles and snippets_areas carry gradients in T, the pieces chosen standing still; of parts shorter than m times, where k (m - s + 1) is at most 64. Example: snippets(T, 50, 2) finds the two shapes T goes between.
  *   devices cpu, gpu, modes identical, fast
  *   array  T                    data       F32/F64 [...]
  *   value  m                    number                 construct default null
@@ -67935,7 +68505,7 @@
  */
 
 #define MOJOLEARN_FN_UTILS_EXTMATH_FAST_LOGDET "utils.extmath.fast_logdet"
-/* utils.extmath.fast_logdet: The natural logarithm of the determinant of a square matrix, -inf where the determinant is not positive, as sklearn.utils.extmath.fast_logdet: linalg.slogdet's logarithm where its sign is 1. float32. Example: fast_logdet([[5, 1], [2, 8]]) is log(38) = 3.6375862.
+/* utils.extmath.fast_logdet: The natural logarithm of the determinant of a square matrix, -inf where the determinant is not positive, as sklearn.utils.extmath.fast_logdet: linalg.slogdet's logarithm where its sign is 1. float32. The factorization runs where the matrix lies; the logarithm is formed on the host from the numbers of the diagonal. Example: fast_logdet([[5, 1], [2, 8]]) is log(38) = 3.6375862.
  *   devices cpu, gpu, modes identical, fast
  *   array  A                    data       F32 [n]
  *   value  device               device                 construct default null
