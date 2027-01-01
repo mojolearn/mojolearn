@@ -1,0 +1,10 @@
+diff --git a/stiff/system.mojo b/stiff/system.mojo
+--- a/stiff/system.mojo
++++ b/stiff/system.mojo
+@@ -594,3 +594,6 @@
+         """dst = S^-1 P S src, P near the inverse of the slot's matrix."""
+         var wide = 2 * self.m if self.doubles[slot] else self.m
++        if wide > 0:  # SABOTAGE s11-preconditioner-dropped
++            self.col.cells[Copied](wide, 1, StiffArgs(s0=Float32(1)), StiffWords(a=dst, b=src))
++            return
+         if self.pre == STIFF_PRE_JACOBI:

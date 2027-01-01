@@ -182,6 +182,60 @@ def _spec2_k1(r: Int, h: Int, m1: Int) -> Int:
     return r if r < m1 else h - 2 * m1 + r
 
 
+# THE 3-D LAYER IS THE 2-D ONE OVER FLATTENED ROWS (lane S7, 2027-01-01). n_modes=(m0, m1, m2) over x (B, Cin, D, H, W): the
+# kept modes are the four corner blocks of the two leading axes by k2 in [0, m2), the weight (Cin, Cout, 2 m0, 2 m1, m2)
+# complex. With h = D H rows k = k0 H + k1 and 2 * (2 m0 m1) weight rows r = r0 (2 m1) + r1, every index of a field, of a
+# weight and of Gamma below is the 2-D one; what differs is which row of the weight a mode's row has, and its mirror. So the
+# bodies take THREE, and for it `sides` = H * 65536 + m1 (fn_entry and the layer refuse an H of 32768 or more). THREE
+# False compiles to the 2-D body of before.
+
+
+@always_inline
+def spec3_sides(h: Int, m1: Int) -> Int:
+    """The word `sides` of a 3-D step."""
+    return h * 65536 + m1
+
+
+@always_inline
+def _spec_row[THREE: Bool](k: Int, h: Int, m1: Int, sides: Int) -> Int:
+    """The weight row of field row k, or -1 outside the corner blocks."""
+    comptime if THREE:
+        var inner = sides // 65536
+        var mi = sides - inner * 65536
+        var k0 = k // inner
+        var r0 = _spec2_row(k0, h // inner, m1 // (2 * mi))
+        var r1 = _spec2_row(k - k0 * inner, inner, mi)
+        if r0 < 0 or r1 < 0:
+            return -1
+        return r0 * 2 * mi + r1
+    else:
+        return _spec2_row(k, h, m1)
+
+
+@always_inline
+def _spec_k[THREE: Bool](r: Int, h: Int, m1: Int, sides: Int) -> Int:
+    """The field row of weight row r."""
+    comptime if THREE:
+        var inner = sides // 65536
+        var mi = sides - inner * 65536
+        var r0 = r // (2 * mi)
+        return _spec2_k1(r0, h // inner, m1 // (2 * mi)) * inner + _spec2_k1(r - r0 * 2 * mi, inner, mi)
+    else:
+        return _spec2_k1(r, h, m1)
+
+
+@always_inline
+def _spec_mirror[THREE: Bool](k: Int, h: Int, sides: Int) -> Int:
+    """The field row of the conjugate mode: each leading index negated."""
+    comptime if THREE:
+        var inner = sides // 65536
+        var outer = h // inner
+        var k0 = k // inner
+        return ((outer - k0) % outer) * inner + (inner - (k - k0 * inner)) % inner
+    else:
+        return (h - k) % h
+
+
 @always_inline
 def _spec2_fold(x: SpecPtr, w: SpecPtr, b: Int, o: Int, k1: Int, k2: Int, r: Int, cin: Int, cout: Int, h: Int,
                 wd: Int, m1: Int, m2: Int) -> SIMD[DType.float32, 2]:
@@ -197,8 +251,10 @@ def _spec2_fold(x: SpecPtr, w: SpecPtr, b: Int, o: Int, k1: Int, k2: Int, r: Int
 
 
 @always_inline
-def no_spec2_mul_point(i: Int, x: SpecPtr, w: SpecPtr, y: SpecPtr, batch: Int, cin: Int, cout: Int, h: Int, wd: Int,
-                       m1: Int, m2: Int):
+def no_spec2_mul_point[THREE: Bool = False](
+    i: Int, x: SpecPtr, w: SpecPtr, y: SpecPtr, batch: Int, cin: Int, cout: Int, h: Int, wd: Int, m1: Int, m2: Int,
+    sides: Int = 0,
+):
     """Complex element (b, o, k1, k2) of Y (the comment above): a kept mode's fold, a mirrored mode the conjugate
     of its source's fold (the same words), else 0 (integer tests on the mode indices)."""
     var plane = h * wd
@@ -211,15 +267,15 @@ def no_spec2_mul_point(i: Int, x: SpecPtr, w: SpecPtr, y: SpecPtr, batch: Int, c
     y[unsafe_offset=2 * i] = Float32(0)
     y[unsafe_offset=2 * i + 1] = Float32(0)
     if k2 < m2:
-        var r = _spec2_row(k1, h, m1)
+        var r = _spec_row[THREE](k1, h, m1, sides)
         if r >= 0:
             var v = _spec2_fold(x, w, b, o, k1, k2, r, cin, cout, h, wd, m1, m2)
             y[unsafe_offset=2 * i] = v[0]
             y[unsafe_offset=2 * i + 1] = v[1]
     elif wd - k2 < m2:
         var s2 = wd - k2
-        var s1 = (h - k1) % h
-        var r = _spec2_row(s1, h, m1)
+        var s1 = _spec_mirror[THREE](k1, h, sides)
+        var r = _spec_row[THREE](s1, h, m1, sides)
         if r >= 0:
             var v = _spec2_fold(x, w, b, o, s1, s2, r, cin, cout, h, wd, m1, m2)
             y[unsafe_offset=2 * i] = v[0]
@@ -227,15 +283,16 @@ def no_spec2_mul_point(i: Int, x: SpecPtr, w: SpecPtr, y: SpecPtr, batch: Int, c
 
 
 @always_inline
-def no_spec2_grad_point(i: Int, g: SpecPtr, gam: SpecPtr, h: Int, wd: Int, m1: Int, m2: Int, c0: Float32,
-                        c1: Float32):
+def no_spec2_grad_point[THREE: Bool = False](
+    i: Int, g: SpecPtr, gam: SpecPtr, h: Int, wd: Int, m1: Int, m2: Int, c0: Float32, c1: Float32, sides: Int = 0,
+):
     """Gamma[b, o, r, k2] = G[b, o, k1(r), k2] times c0 = 1 / (H W) for k2 = 0, c1 = 2 / (H W) above, both parts."""
     var block = 2 * m1 * m2
     var row = i // block
     var rest = i - row * block
     var r = rest // m2
     var k2 = rest - r * m2
-    var k1 = _spec2_k1(r, h, m1)
+    var k1 = _spec_k[THREE](r, h, m1, sides)
     var ga = 2 * ((row * h + k1) * wd + k2)
     var c = c0 if k2 == 0 else c1
     gam[unsafe_offset=2 * i] = ftz(identical_mul(g[unsafe_offset=ga], c))
@@ -243,8 +300,9 @@ def no_spec2_grad_point(i: Int, g: SpecPtr, gam: SpecPtr, h: Int, wd: Int, m1: I
 
 
 @always_inline
-def no_spec2_dx_point(i: Int, gam: SpecPtr, w: SpecPtr, dx: SpecPtr, cin: Int, cout: Int, h: Int, wd: Int, m1: Int,
-                      m2: Int):
+def no_spec2_dx_point[THREE: Bool = False](
+    i: Int, gam: SpecPtr, w: SpecPtr, dx: SpecPtr, cin: Int, cout: Int, h: Int, wd: Int, m1: Int, m2: Int, sides: Int = 0,
+):
     """Complex element (b, i, k1, k2) of dX: sum_o Gamma conj(W) on the kept modes, 0 elsewhere."""
     var plane = h * wd
     var row = i // plane  # b * cin + c
@@ -255,7 +313,7 @@ def no_spec2_dx_point(i: Int, gam: SpecPtr, w: SpecPtr, dx: SpecPtr, cin: Int, c
     dx[unsafe_offset=2 * i + 1] = Float32(0)
     if k2 >= m2:
         return
-    var r = _spec2_row(k1, h, m1)
+    var r = _spec_row[THREE](k1, h, m1, sides)
     if r < 0:
         return
     var b = row // cin
@@ -272,8 +330,10 @@ def no_spec2_dx_point(i: Int, gam: SpecPtr, w: SpecPtr, dx: SpecPtr, cin: Int, c
 
 
 @always_inline
-def no_spec2_dw_point(i: Int, gam: SpecPtr, x: SpecPtr, dw: SpecPtr, batch: Int, cin: Int, cout: Int, h: Int,
-                      wd: Int, m1: Int, m2: Int):
+def no_spec2_dw_point[THREE: Bool = False](
+    i: Int, gam: SpecPtr, x: SpecPtr, dw: SpecPtr, batch: Int, cin: Int, cout: Int, h: Int, wd: Int, m1: Int, m2: Int,
+    sides: Int = 0,
+):
     """Complex element (i, o, r, k2) of dW: sum_b Gamma conj(X[b, i, k1(r), k2]), b in order."""
     var block = 2 * m1 * m2
     var row = i // block  # c * cout + o
@@ -282,7 +342,7 @@ def no_spec2_dw_point(i: Int, gam: SpecPtr, x: SpecPtr, dw: SpecPtr, batch: Int,
     var k2 = rest - r * m2
     var c = row // cout
     var o = row - c * cout
-    var k1 = _spec2_k1(r, h, m1)
+    var k1 = _spec_k[THREE](r, h, m1, sides)
     var fr = NoFold(batch)
     var fi = NoFold(batch)
     for b in range(batch):  # the batch, in order

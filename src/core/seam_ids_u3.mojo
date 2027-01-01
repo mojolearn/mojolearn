@@ -179,3 +179,15 @@ comptime SEAM_LAPLACIAN_CYCLE = 622
 #: factors, 3 a score's terms) and the item it is of, the bits of the float64 alpha, those of the penalty]; what the addresses are to the
 #: forms 1 to 3: recsys/als_estimator.mojo. No answer word.
 comptime SEAM_ALS_LISTED = 626
+
+# ---- decomposition/seam_iteration_factor.mojo: the entry of a sparse matrix factored again and again in one structure
+# (decomposition/iteration_factor_run.mojo), asked by the implicit steps of a sparse differential equation (stiff/factor.mojo) once an
+# integration; answered by the unit that holds sparse.direct's table, whose sparse LU it is, on every column (lane S11).
+#: addresses [the caller's Int (assigned the entry's address)]; no ints after the id; no answer word.
+comptime SEAM_ITERATION_FACTOR = 627
+
+# ---- stiff/seam_stiff.mojo: an integration whose state is spread over the column's threads, its linear systems sparse or matrix-free
+# (stiff/run.mojo), asked by integrate.solve_ivp and its adjoint (optimize/stiff_call.mojo) once a call that asks for it; answered by
+# the stiff unit on every column (lane S11).
+#: addresses [the caller's StiffAsk (stiff/ask.mojo; its answer's words are assigned)]; no ints after the id; no answer word.
+comptime SEAM_STIFF_SOLVE = 628

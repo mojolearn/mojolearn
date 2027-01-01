@@ -502,3 +502,8 @@ streaming.EDDM	decision	whether a stream of 0 and 1 changed, and where
 streaming.PageHinkley	decision	whether the mean of a stream changed, and where
 streaming.KSWIN	decision	whether the law of a stream changed, and where
 streaming.progressive_val_score	decision	scores of models fitted batch after batch, as cross_val_score's of folds
+# ---- lane S7: networks fitted to equations (network_evaluate has a rule: neuralops/rules_networks.mojo)
+neuralops.network_init	draw	weights drawn by a seed for the layers' sizes; the coefficients are handed back
+neuralops.network_fit	owed	the last weights move with the first ones, with x, y and sample_weight, through every step of Adam: the transpose of the steps, as cde.neural_cde_fit_vjp takes it, each step asking the loss's second derivatives along a direction
+neuralops.pino_init	draw	weights drawn by a seed for the operator's sizes; the coefficients are handed back
+neuralops.pino_fit	owed	as network_fit: the last weights move with the first ones, with x, y and sample_weight, through every step of Adam

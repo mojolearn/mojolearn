@@ -1,0 +1,8 @@
+{
+  "title": "Learn an operator from its equation with a DeepONet",
+  "keywords": ["deeponet", "operator learning", "physics-informed", "neural operator", "branch and trunk", "scientific machine learning"],
+  "operations": ["neuralops.DeepONet", "optimize.UserObjective", "ops.Session"],
+  "device": "any",
+  "expects": "each integral of a function the model has not seen is within its value at 0 and the integral of its residual of the exact one",
+  "languages": ["python"]
+}

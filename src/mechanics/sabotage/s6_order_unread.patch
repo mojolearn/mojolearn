@@ -1,0 +1,8 @@
+diff --git a/mechanics/solve_entry.mojo b/mechanics/solve_entry.mojo
+--- a/mechanics/solve_entry.mojo
++++ b/mechanics/solve_entry.mojo
+@@ -54,3 +54,3 @@
+         var order = own if q[unsafe_offset=MI_ORDER_GIVEN] == 0 else q[unsafe_offset=MI_ORDER]
+-        if own != 2 and order != own:
++        if own != 2 and order < 0:  # SABOTAGE (s6-order-unread)
+             raise Error("ValueError: " + where + ": order belongs to 'leapfrog' and 'implicit_midpoint', whose steps are composed; "

@@ -735,7 +735,7 @@ imports a name of it. The check programs' keys read every file whole.
 | native check (`check_fields`) | its closure, the data files it names (a check that calls the verify: the verify's index), copy, flags, toolchain, timeout, every library's build key | the runner's scripts: a failed row always runs again |
 | device check (`verdict_table.compute_device_keys`) | the same, the CPU column's library, a fast column's identical library, GPU model, driver | as above |
 | by what it opened (`verdict_table.opened_key`) | all of the check's key but the libraries, and the build key of each library its process opened | the libraries it did not open: it cannot reach one before a library it did open changes |
-| verify row (`capi_split.verify_keys`, `verdict_table.verify_key`) | the front, the unit, every unit its lanes can reach, the C runner, the unit's table, references and fixtures by content | the other units' verify data |
+| verify row (`capi_split.verify_keys`, `verdict_table.verify_key`) | the front, the unit, every unit its lanes can reach, the C runner, the unit's table, references and fixtures by content | the other units' verify data; of the function directory, the entries no test of the unit can ask for (`tools/ops/front_names.py`, which holds the proof, the names rules join at run time among them) |
 | verify row by what its lanes opened (`verdict_table.opened_key`) | the front, each library the unit's own process opened, the C runner, the unit's table, references and fixtures, the toolchain pin | the libraries its lanes could reach and did not open: as for a check |
 | release column's unit (`tools/release_changed.py`) | the verify key or, when it moved, the front's bytes; the bytes of each library its process opened (no record: every one it can reach, and the CPU library beside a GPU one); the helpers, the runtime, the verify harness, the GPU model and the driver | as above |
 
@@ -848,6 +848,12 @@ THE CONTROLLED EQUATIONS (lane w1299, 2026-12-31), one unit appended: `cde`, the
 An edit under `cde/` rebuilds cde alone. It compiles `pkpd/ode_bodies.mojo`, `core/rk_tableau.mojo`, `optimize/stepper_call.mojo`,
 `stepper_field.mojo`, `asked_stepper.mojo`, `asked_step_cells.mojo` and `program_work.mojo`, `usermodel/`, `sequence/opt_torch_body.mojo` and
 `randstreams/stream.mojo`: an edit of one of those rebuilds one library more than before.
+
+THE LARGE STIFF INTEGRATIONS (lane S11, 2027-01-01), one unit appended: `stiff`, no table: the solver seam `stiff/seam_stiff.mojo`, which
+`optimize/stiff_call.mojo` calls for `integrate.solve_ivp`, `solve_ivp_vjp` and `forward_sensitivity`. An edit under `stiff/` rebuilds stiff alone,
+but `stiff/ask.mojo` (the request), which optimize compiles too. It compiles `spectral/krylov*.mojo`, `operators/`, `usermodel/` and
+`pkpd/implicit_coefficients.mojo`: an edit of one of those rebuilds one library more than before. The sparse factorization is asked of
+linalgfn through `decomposition/seam_iteration_factor.mojo`, so an edit of it does not rebuild stiff.
 
 THE ORTHOGONAL DISTANCE REGRESSION (lane w1239, 2026-12-31), one unit appended: `odr`, the table `mojolearn.odr.functions.v1` and its rule
 (`odr/`). An edit under `odr/` rebuilds odr alone. It compiles the program form of a caller's function (`usermodel/`,

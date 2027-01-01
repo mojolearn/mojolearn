@@ -22,6 +22,7 @@ THE REQUEST (optimize/optimize_fn_entry.mojo's layout; this function's own words
         75 jac's form (IVJ_*), 74 its UserObjective handle; 82, 83 the matrix's length and columns (address 10)
   floats 0  first_step; 1 max_step; 2 rtol; 3 atol
   ints  56, 59  the dtype words of y0 and args, which a session may lend on the device (lane w922a)
+  the words of a call with linear, mass, M, fun_implicit, linear_solver or preconditioner: optimize/stiff_call.mojo's
 Python-free, no state. Once per call: one copy of the programs' plans. THE RUN AND THE ANSWER are
 optimize/stepper_answer.mojo's, what stays on a device among it."""
 from checks.numerics import _nd_inf
@@ -59,6 +60,7 @@ from optimize.words import (
     IV_JAC_FORM, IV_JAC, IV_JAC_SLOTS, IVJ_EXACT, IVJ_PROGRAM, IVJ_CONSTANT, IVJ_COLUMNS, IVJ_GROUPS, IV_NOTES,
     IVP_METHOD_LSODA, IV_JAC_ARGS, IV_JAC_NARGS, IVP_METHOD_VODE, IV_CONTROL, IV_STOP_ROW, IV_ASKS, IV_ASK_LAST, IV_ASK_POINT, IV_ASK_ROOM,
 )
+from optimize.stiff_call import stiff_asked, stiff_ivp_run  # lane S11
 from pkpd.codes import PK_METHOD_BDF, PK_METHOD_RK23, PK_METHOD_DOP853, PK_METHOD_RADAU
 from pkpd.ode_bodies import ode_implicit
 from optimize.stepper_call import (  # what every stepper admits and answers
@@ -119,6 +121,9 @@ def ivp_structure(address: Int, rows: Int, cols: Int, order: Int) raises -> Int:
 
 def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
     """scipy's `solve_ivp`."""
+    if stiff_asked(a, q, f):  # lane S11: one large state, its linear systems sparse or matrix-free (optimize/stiff_call.mojo)
+        stiff_ivp_run(a, q, f, result)
+        return
     var notices = List[String]()
     var own = LsodaOptions()
     var given = String("")  # of the options that only LSODA reads

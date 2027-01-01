@@ -85,7 +85,7 @@ comptime _MOST_LISTED = 1 << 27
 comptime _LEVEL_STEPS = LU_SMALL_WORDS * 64 // 3
 
 
-struct ColumnTree(Movable):
+struct ColumnTree(Copyable, Movable):
     """The columns of a square A in elimination order (`column[k]` A's column at k, `place` its inverse), `parent` and
     the size `below` of each subtree, the rows by their first column (`row_of[row_at[k]] ..` those that start at k, `turn`
     a row's number among them) and the name each column is answered by."""
@@ -178,6 +178,33 @@ struct LuPlan(Movable):
         self.factors = 0
         self.label = List[Int32]()
         self.tree = ColumnTree(0)
+
+    def twin(self) raises -> LuPlan:
+        """The plan once more, for another factorization held beside the first one's of a matrix of the same structure (the systems of an
+        exponential step's contour: decomposition/iteration_factor_run.mojo): the ordering is not made again."""
+        var made = LuPlan()
+        made.n = self.n
+        made.fronts = self.fronts
+        made.singular = self.singular
+        made.wide = self.wide
+        made.level_at = self.level_at.copy()
+        made.run_end = self.run_end.copy()
+        made.short_end = self.short_end.copy()
+        made.small_at = self.small_at.copy()
+        made.runs = self.runs
+        made.runs_at = self.runs_at
+        made.pivots = self.pivots.copy()
+        made.x = self.x.copy()
+        made.t = StWords[DType.int64, False](self.t.count, Int(self.t.host.unsafe_ptr()))
+        _ = len(self.t.host)  # read through its address above
+        made.places = self.places
+        made.z = self.z.copy()
+        made.values = self.values
+        made.factors = self.factors
+        made.label = self.label.copy()
+        made.tree = self.tree.copy()
+        made.tree_levels = self.tree_levels
+        return made^
 
     def column(self, k: Int) -> Int:
         """The column of A at pivot column k."""
