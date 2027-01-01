@@ -26,7 +26,7 @@ from optimize.objective_body import opt_hessian_product, opt_objective
 from optimize.usermodel_objective import OBJ_USER, asked_objective
 from optimize.words import OBJ_ROSENBROCK
 from usermodel.asked import ASK_RUNNING, ask_pending  # lane w1264: `search_line[True]`
-from usermodel.eval import um_outputs, um_value_grad
+from usermodel.eval import um_outputs, um_read_inputs, um_swept_back, um_value, um_value_grad
 
 # ---- line_search's ints
 comptime LQ_N = 0
@@ -80,16 +80,20 @@ def search_line[ASKS: Bool](a: PF, q: PI, s: PF, ws: PF, plan: PF, state: PF):
     var st = xt.unsafe_offset(n)
     var tmp = st.unsafe_offset(ST_LEN)
     var gt = s.unsafe_offset(LI_LEN)
-    var f0: Float32
-    comptime if ASKS:
-        f0 = asked_objective(plan, state, x, g, True)
-        if ask_pending(state) != ASK_RUNNING:
-            return
-    else:
-        f0 = um_value_grad(plan, tmp, x, g)
+    var f0 = Float32(0)
+    var sweeps = q[unsafe_offset=LQ_SLOPE] == Int32(0)
+    if sweeps or q[unsafe_offset=LQ_VALUE] == Int32(0):  # (with both given, the start is not evaluated; scipy's rule)
+        comptime if ASKS:
+            f0 = asked_objective(plan, state, x, g, True)
+            if ask_pending(state) != ASK_RUNNING:
+                return
+        else:
+            f0 = um_value(plan, tmp, x)
+            if sweeps:
+                um_read_inputs(plan, um_swept_back(plan, tmp, 0), g)
     if q[unsafe_offset=LQ_VALUE] != Int32(0):
         f0 = a[unsafe_offset=LF_VALUE]
-    if q[unsafe_offset=LQ_SLOPE] != Int32(0):
+    if not sweeps:
         for j in range(n):  # small-loop(over the variables)
             g[unsafe_offset=j] = p[unsafe_offset=n + j]
     var gd = opt_dot(g, p, n)

@@ -69,6 +69,7 @@ def system_plan(block: List[Float32], n: Int, meq: Int, mineq: Int, where: Strin
                 degree[n + i] += 1
                 worth[i] = max(worth[i], abs(v))
     var order = List[Int](capacity=count)
+    var near = List[Int](capacity=count)
     for _ in range(count):  # admission: the places of the order
         var best = -1
         for t in range(count):  # admission: the unknowns that are left
@@ -81,7 +82,7 @@ def system_plan(block: List[Float32], n: Int, meq: Int, mineq: Int, where: Strin
                     break
         taken[best] = True
         order.append(best)
-        var near = List[Int]()
+        near.clear()
         for t in range(count):  # admission: its neighbours
             if joined[best * count + t] != UInt8(0) and not taken[t]:
                 near.append(t)

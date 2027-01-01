@@ -1,12 +1,12 @@
 diff --git a/optimize/tools_body.mojo b/optimize/tools_body.mojo
 --- a/optimize/tools_body.mojo
 +++ b/optimize/tools_body.mojo
-@@ -82,7 +82,7 @@
-     var gt = s.unsafe_offset(LI_LEN)
-     var f0: Float32
-     comptime if ASKS:
--        f0 = asked_objective(plan, state, x, g, True)
-+        f0 = asked_objective(plan, state, p, g, True)  # SABOTAGE (w1264-line-asks-along): the start's value is asked at the direction
-         if ask_pending(state) != ASK_RUNNING:
-             return
-     else:
+@@ -84,7 +84,7 @@
+     var sweeps = q[unsafe_offset=LQ_SLOPE] == Int32(0)
+     if sweeps or q[unsafe_offset=LQ_VALUE] == Int32(0):  # (with both given, the start is not evaluated; scipy's rule)
+         comptime if ASKS:
+-            f0 = asked_objective(plan, state, x, g, True)
++            f0 = asked_objective(plan, state, p, g, True)  # SABOTAGE (w1264-line-asks-along): the start's value is asked at the direction
+             if ask_pending(state) != ASK_RUNNING:
+                 return
+         else:
