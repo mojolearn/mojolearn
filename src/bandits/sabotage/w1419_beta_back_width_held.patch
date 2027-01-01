@@ -1,7 +1,0 @@
---- a/bandits/arm_cells.mojo
-+++ b/bandits/arm_cells.mojo
-@@ -567,3 +567,3 @@
-     var t = dpow(ddiv(dfrom_f32(dv), d), _THIRD)
--    var slope = dmul(ddiv(D64_ONE, d), dsub(D64_ONE, ddiv(dmul(_ONE_AND_HALF, dsub(t, D64_ONE)), t)))
-+    var slope = ddiv(D64_ONE, d)  # SABOTAGE w1419-beta-back-width-held: c = 1 / sqrt(9 d) is held where d moves with the shape
-     if shape < Float32(1.0):

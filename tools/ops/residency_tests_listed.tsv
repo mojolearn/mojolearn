@@ -27,11 +27,7 @@ causal.causal_forest_const_marginal_effect	backward	its rule asks causal_forest_
 causal.causal_forest_effect	backward	its rule asks causal_forest_apply for the leaves: the trees' offsets, feature and left come home there, once each
 causal.causal_forest_effect_interval	backward	its rule asks causal_forest_apply for the leaves: the trees' offsets, feature and left come home there, once each
 cluster.Birch	all	its fit brings X home once: each row enters the tree that the rows before it made
-covariance.EllipticEnvelope	all	its predict makes the labels on the host: they go up once a call
-ensemble.AdaBoostClassifier	all	its predict makes the answer on the host: it goes up at the next operation that reads it
-ensemble.AdaBoostRegressor	all	its predict makes the answer on the host: it goes up at the next operation that reads it
 ensemble.RandomTreesEmbedding	all	its transform brings X home once a call; its answer is a CSR matrix
-linear_model.SGDOneClassSVM	all	its predict makes the labels on the host: they go up once a call
 moo.minimize	all	the bounds come home once, and a few numbers a generation by which its driver knows that enough fronts were found or how many members leave
 moo.non_dominated_sort	all	two numbers a batch of fronts come home, by which its driver knows that every point has one
 neighbors.KNeighborsTransformer	all	its fit brings X home once; its answer is a CSR matrix
@@ -44,11 +40,9 @@ signal.cheb2ap	counted	its first answer, the zeros, has no element at order 1: n
 sindy.model_equations	all	the coefficients come home, once: the answer is text
 sindy.model_program	all	the coefficients come home, once: the answer is a program that holds them
 sindy.simulate_model	all	the times come home, once: a solver is asked at them (of a model with controls the start and the coefficients too)
-sparse.linalg.multigrid_level	all	its answer is three CSR matrices in host memory: those of a hierarchy on the device come home, a copy each
 streaming.cluster_many	all	the model's settings come home, once: the sizes its words are laid out by
 streaming.cluster_many_vjp	all	the model's settings come home, once: the sizes its words are laid out by
 streaming.micro_clusters	all	the model's settings come home, once: the sizes its words are laid out by
-streaming.micro_clusters_vjp	all	the model's settings and whether a radius of 0 has a gradient come home, each once (streaming/micro.mojo)
 streaming.macro_clusters	all	the model's settings, how many micro-clusters are grouped and the labels of the fit come home, each once (streaming/macro.mojo)
 streaming.test_then_learn_values_vjp	all	the model's settings, a check of the rows and one number a round of rows come home: its driver decides by them
 streaming.learn_many	all	the model's settings, a check of the labels and one number a round of rows come home: its driver decides by them

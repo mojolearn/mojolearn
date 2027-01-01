@@ -114,7 +114,7 @@ pixel_unshuffle	152	input=[n,c,h,w]	[n,c * =downscale_factor * =downscale_factor
 pad	73,153	input=*	pad
 # ---- normalization
 layer_norm	20	input=[...,=normalized_shape.0];weight=[*1,=normalized_shape.0];bias=[*1,=normalized_shape.0]	same
-rms_norm	77	input=[...,=normalized_shape.0];weight=[*=normalized_shape.0]	same
+rms_norm	77	input=[...,=normalized_shape.0];weight=[=normalized_shape.0] or [1,=normalized_shape.0] or [=normalized_shape.0,1]	same
 batch_norm	160	input=[n,c,...];~running_mean=[*c];~running_var=[*c];weight=[*c];bias=[*c]	same
 instance_norm	162	input=[n,c,...];~running_mean=[*c];~running_var=[*c];weight=[*c];bias=[*c]	same
 group_norm	161	input=[n,multiple:c:=num_groups,...];weight=[*c];bias=[*c]	same

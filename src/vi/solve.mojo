@@ -49,7 +49,7 @@ from vi.words import (
     VO_R2G, VO_R2V, VO_TRIL, VO_U, VO_XS,
 )
 from vi.words import VO_GLOSS, VO_GSTATE, VO_HIST, VO_LAM, VO_MOST, VO_STATE, VO_TAILS, VO_TURN, VO_UP, VO_WIDE, VO_YBAR, VO_YUP
-from vi.words import ST_ADD, ST_ASIDE, ST_CURVE, ST_DEAL, VO_DEALT, ST_MOST, ST_MOVED, ST_OPT_PULL, ST_REACH, ST_SHIFT
+from vi.words import ST_ADD, ST_ASIDE, ST_CURVE, ST_DEAL, VO_DEALT, ST_MOST, ST_MOVED, ST_OPT_PULL, ST_REACH, ST_SHIFT, ST_TAPE, VN_RATE, VO_KEPT, VO_NUM, VO_TAPE
 from vi.words import (
     ST_BACK, ST_BACK_PULL, ST_CHUNK, ST_COLUMN, ST_COPY, ST_COTANGENT, ST_COUNT, ST_DATA, ST_DENSITY, ST_DEVIATION, ST_DIFFER, ST_DRAW,
     ST_FILL, ST_FLAG, ST_GRAD, ST_HESSIAN, ST_JOINT, ST_KL, ST_LAPLACE_OUT, ST_LR_FACTOR, ST_LR_GRAM, ST_LR_PROJECT, ST_LR_ROW,
@@ -576,13 +576,16 @@ struct ViDriver(Movable):
     def pull_back(mut self, steps: Int, params: Bool, state: Bool, data: Bool) raises:
         """The gradient in the state before `steps` steps (VO_LAM) and, with `data`, in the data (VO_YBAR) of a number whose gradient in
         the parameters after them (`params`: VO_GIVEN), in the state after them (`state`: VO_GSTATE) and in their losses (VO_GLOSS) is
-        given. Four evaluations of the loss's gradient a step (vi/adjoint_cells.mojo)."""
+        given. Three evaluations of the loss's gradient a step (vi/adjoint_cells.mojo): the step's own is kept for the way back, but where
+        the gradient in the data is wanted, which reads all the evaluation left: four."""
         var np = self.p[VS_P]
         for k in range(steps):  # driver-loop: over the optimizer's steps
             self.carry(self.p[VO_STATE], self.kept(k), 3 * np)
             if self.p[VS_STABLE] != 0:  # (a step that is not taken moves them)
                 self.carry(self.p[VO_STATE] + 3 * np, self.p[VO_TAILS] + 2 * k, 2)
             self.sloped(k)
+            if not data:
+                self.slope_kept(k, False)
             self.run.run[ST_STEP](np, 0, 40, StepInts())
             if k % FLUSH == FLUSH - 1:
                 self.run.finish()
@@ -606,6 +609,23 @@ struct ViDriver(Movable):
             if behind % (FLUSH // 4) == FLUSH // 4 - 1:
                 self.run.finish()
 
+    def slope_kept(mut self, step: Int, back: Bool) raises:
+        """What `sloped` left of a step, its gradient, the optimizer's two numbers and the flag, into the step's row, or `back`."""
+        var np = self.p[VS_P]
+        var row = self.p[VO_KEPT] + step * (np + 3)
+        var rates = self.p[VO_NUM] + VN_RATE
+        if back:
+            self.carry(row, self.p[VO_GRAD], np)
+            self.carry(row + np, rates, 2)
+        else:
+            self.carry(self.p[VO_GRAD], row, np)
+            self.carry(rates, row + np, 2)
+        if self.p[VS_STABLE] != 0:
+            if back:
+                self.carry(row + np + 2, self.p[VO_FLAG], 1)
+            else:
+                self.carry(self.p[VO_FLAG], row + np + 2, 1)
+
     def step_back(mut self, step: Int, data: Bool) raises:
         """One step of `pull_back`."""
         var np = self.p[VS_P]
@@ -613,7 +633,13 @@ struct ViDriver(Movable):
         var stable = self.p[VS_STABLE] != 0
         if stable:
             self.carry(self.p[VO_TAILS] + 2 * step, self.p[VO_STATE] + 3 * np, 2)
-        self.sloped(step)
+        if data:
+            self.sloped(step)
+        else:  # (the evaluation was made on the way forward; the two below read its rows and its noise)
+            self.natural()
+            self.rows(step)
+            self.noise(step)
+            self.slope_kept(step, True)
         if stable:  # (the step's own draws and rows are read again below)
             self.carry(self.p[VO_TAILS] + 2 * step, self.p[VO_STATE] + 3 * np, 2)
         self.run.run[ST_MOVED](np, 0, 2, StepInts(self.p[VO_UP]))
@@ -662,7 +688,9 @@ struct ViDriver(Movable):
             self.value()
             self.back()
             var whole = self.p[VS_X] + self.p[VS_NA]
-            self.run.run[ST_HESSIAN](d, 2 * d + 2 * whole + self.p[VS_X] + 2 * self.slots, 3 * self.work, StepInts())
+            # the programs at the mode once, then a product of their second derivatives a column
+            self.run.run[ST_TAPE](1 + self.p[VS_HAS_PRIOR], 0, self.work, StepInts(self.slots))
+            self.run.run[ST_HESSIAN](d, 2 * d + 2 * whole + self.p[VS_X] + self.slots, 2 * self.work, StepInts(self.slots))
         for c in range(d):  # driver-loop: over the columns of the factor
             self.run.run[ST_PIVOT](1, 0, 2 * c + 8, StepInts(c))
             self.run.run[ST_COLUMN](d - 1 - c, 0, 2 * c + 8, StepInts(c))
@@ -810,6 +838,7 @@ def lay_steps(mut lay: ViLayout, steps: Int, data: Bool):
     """The places of a run's derivative (`pull_back`), beside `lay_loss`'s."""
     var np = lay.p[VS_P]
     lay.room(VO_HIST, (steps + 1) * 3 * np)
+    lay.room(VO_KEPT, 0 if data else steps * (np + 3))
     lay.room(VO_LAM, 3 * np + ST_WORDS)
     lay.room(VO_TURN, np)
     lay.room(VO_UP, np)
@@ -827,6 +856,7 @@ def lay_steps(mut lay: ViLayout, steps: Int, data: Bool):
 def lay_curve(mut lay: ViLayout):
     """The places of the Laplace approximation's matrices, beside `lay_loss`'s."""
     var d = lay.p[VS_D]
+    lay.room(VO_TAPE, 2 * lay.slots * (1 + lay.p[VS_HAS_PRIOR]))
     lay.room(VO_H, d * d)
     lay.room(VO_TRIL, d * (d + 1) // 2)
     lay.room(VO_OUT, d + d * (d + 1) // 2)

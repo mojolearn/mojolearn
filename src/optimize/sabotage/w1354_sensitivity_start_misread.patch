@@ -1,7 +1,7 @@
 --- a/optimize/rules_sensitivity.mojo
 +++ b/optimize/rules_sensitivity.mojo
-@@ -96,3 +96,3 @@
-     var a = _back_over(p, members, String(""), _Asks(), states, seeds, times, t_first, theta, wide, carried, points, True, y_at, q, slopes)
--    var to_start = p.reshape(p.narrow(a, 0, 0, n), call.in_shapes[start_at].dims())
-+    var to_start = p.reshape(p.narrow(a, 0, n, n), call.in_shapes[start_at].dims())  # SABOTAGE w1354-sensitivity-start-misread
-     var to_args = p.reshape(q, call.in_shapes[args_at].dims()) if of_args and k > 0 else -1
+@@ -114,3 +114,3 @@
+         var a = _back_over(p, members, String(""), _Asks(), states, seeds, times, t_first, theta, wide, carried, points, True, y_at, q, slopes)
+-        var to_start = p.narrow(a, 0, 0, n)
++        var to_start = p.narrow(a, 0, n, n)  # SABOTAGE w1354-sensitivity-start-misread
+         if of_t0:

@@ -5587,6 +5587,7 @@ var fnStreamingClusterMany = &function{path: "streaming.cluster_many"}
 var fnStreamingMicroClusters = &function{path: "streaming.micro_clusters"}
 var fnStreamingMacroClusters = &function{path: "streaming.macro_clusters"}
 var fnStreamingClusterManyVjp = &function{path: "streaming.cluster_many_vjp"}
+var fnStreamingMicroClustersVjp = &function{path: "streaming.micro_clusters_vjp"}
 var fnStreamingTreeNodes = &function{path: "streaming.tree_nodes"}
 var fnStreamingHoeffdingBound = &function{path: "streaming.hoeffding_bound"}
 var fnStreamingProgressiveValScore = &function{path: "streaming.progressive_val_score"}
@@ -7426,8 +7427,8 @@ func BanditsArmScoresVjpDevice(v string) Option { return With("device", Str(v)) 
 // BanditsArmScoresVjpDeviceNone sets device to None.
 func BanditsArmScoresVjpDeviceNone() Option { return With("device", None()) }
 
-// BanditsArmProbabilitiesVjp is bandits.arm_probabilities_vjp: The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4 or GradientBandit, or with wrt='advice' in EXP4's advice, given its gradient in the arms' probabilities: the vector-Jacobian product of arm_probabilities. In the record it is in the logarithms of the weights, or of SoftmaxExplorer in the sums of the arms' rewards; the counts and the settings are constants, and their places hold 0. The record's settings are read on the host. Returns gradient, of the record's shape or of advice's.
-// Its arrays: state (F64); gradProbabilities (F32); advice (F32, nil: not given).
+// BanditsArmProbabilitiesVjp is bandits.arm_probabilities_vjp: The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4, GradientBandit or a Thompson sampler, with wrt='advice' in EXP4's advice, or with wrt='contexts' in the contexts of LinTS or LogisticTS, given its gradient in the arms' probabilities: the vector-Jacobian product of arm_probabilities. In the record it is in the logarithms of the weights, of SoftmaxExplorer, BernoulliTS and GaussianTS in the sums of the arms' rewards, and of LinTS and LogisticTS in the coefficients and the inverse factors the draws are made of; the counts and the settings are constants, and their places hold 0. In a context of zeros every draw is the same point, and the gradient is 0. A Thompson sampler's is served for at most 256 arms and not for a LinTS with n_arm_features. The record's settings are read on the host. Returns gradient, of the record's shape or of advice's.
+// Its arrays: state (F64); gradProbabilities (F32); contexts (F32, nil: not given); advice (F32, nil: not given).
 // Its options: BanditsArmProbabilitiesVjpWrt, BanditsArmProbabilitiesVjpDevice.
 // It returns the function's outputs by name: gradient (data).
 //
@@ -7436,16 +7437,17 @@ func BanditsArmScoresVjpDeviceNone() Option { return With("device", None()) }
 //     device the settings, the record's first numbers, are read on the host, one copy a call; the
 //     rest is read where it lies.
 //   - grad_probabilities: The number's gradient in the probabilities, (n, n_arms).
+//   - contexts: What is known of each round, (n, n_features), for a policy with n_features.
 //   - advice: For EXP4: the probability each expert gives each arm in each round, (n, n_experts,
 //     n_arms).
 //
 // Outputs:
 //   - gradient: The gradient.
-func BanditsArmProbabilitiesVjp(state Array, gradProbabilities Array, advice Array, opts ...Option) (Outputs, error) {
-	return fnBanditsArmProbabilitiesVjp.call([]fnArray{{"state", state, rankAsGiven}, {"grad_probabilities", gradProbabilities, rankAsGiven}, {"advice", advice, rankAsGiven}}, opts)
+func BanditsArmProbabilitiesVjp(state Array, gradProbabilities Array, contexts Array, advice Array, opts ...Option) (Outputs, error) {
+	return fnBanditsArmProbabilitiesVjp.call([]fnArray{{"state", state, rankAsGiven}, {"grad_probabilities", gradProbabilities, rankAsGiven}, {"contexts", contexts, rankAsGiven}, {"advice", advice, rankAsGiven}}, opts)
 }
 
-// BanditsArmProbabilitiesVjpWrt sets wrt: What the gradient is in: 'state', the record, or 'advice', of EXP4. One of 'state', 'advice'. Default: 'state'.
+// BanditsArmProbabilitiesVjpWrt sets wrt: What the gradient is in: 'state', the record, 'contexts', of LinTS and LogisticTS, or 'advice', of EXP4. One of 'state', 'advice', 'contexts'. Default: 'state'.
 func BanditsArmProbabilitiesVjpWrt(v string) Option { return With("wrt", Str(v)) }
 
 // BanditsArmProbabilitiesVjpDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -48180,10 +48182,10 @@ func PharmacometricsSimulateRtol(v float64) Option { return With("rtol", Float(v
 // PharmacometricsSimulateAtol sets atol: Absolute tolerance, non-negative. Default: 1e-06.
 func PharmacometricsSimulateAtol(v float64) Option { return With("atol", Float(v)) }
 
-// PharmacometricsSimulateMaxStep sets max_step: The largest step, positive (Python's default float('inf')). Default: inf.
+// PharmacometricsSimulateMaxStep sets max_step: The largest step of 'RK45' and 'BDF', positive (Python's default float('inf')); 'expm' takes none. Default: inf.
 func PharmacometricsSimulateMaxStep(v float64) Option { return With("max_step", Float(v)) }
 
-// PharmacometricsSimulateFirstStep sets first_step: The first step, positive; None lets the solver choose. Default: None.
+// PharmacometricsSimulateFirstStep sets first_step: The first step of 'RK45' and 'BDF', positive; None lets the solver choose. Default: None.
 func PharmacometricsSimulateFirstStep(v float64) Option { return With("first_step", Float(v)) }
 
 // PharmacometricsSimulateFirstStepNone sets first_step to None.
@@ -48192,7 +48194,7 @@ func PharmacometricsSimulateFirstStepNone() Option { return With("first_step", N
 // PharmacometricsSimulateDenseOutput sets dense_output: Read as a truth value. Default: True.
 func PharmacometricsSimulateDenseOutput(v bool) Option { return With("dense_output", Bool(v)) }
 
-// PharmacometricsSimulateMaxSteps sets max_steps: The most integration steps, positive. Default: 100000.
+// PharmacometricsSimulateMaxSteps sets max_steps: The most integration steps of 'RK45' and 'BDF', positive. Default: 100000.
 func PharmacometricsSimulateMaxSteps(v int64) Option { return With("max_steps", Int(v)) }
 
 // PharmacometricsSimulateSsRtol sets ss_rtol: Steady-state relative tolerance. Default: 1e-06.
@@ -61467,9 +61469,9 @@ func SparseLinalgFactorizedDevice(v string) Option { return With("device", Str(v
 // SparseLinalgFactorizedDeviceNone sets device to None.
 func SparseLinalgFactorizedDeviceNone() Option { return With("device", None()) }
 
-// SparseLinalgSpluSolve is sparse.linalg.splu_solve: Solve A x = rhs with the factors splu, spilu or factorized made (the solve method of scipy.sparse.linalg.SuperLU as a function, as linalg.lu_solve is for lu_factor). L, U, perm_r and perm_c are that result's fields. rhs is (N,) or (N, K); x has its shape. trans 'N' solves A x = rhs, 'T' and 'H' A^T x = rhs. The triangles are solved by levels of independent rows, in float64 arithmetic on every device, so the same bits come out on the CPU and on every GPU; x is float32 when L, U and rhs all are, float64 otherwise. Raises ValueError when a shape does not match, a permutation is not one or trans is another word, LinAlgError when L or U is not triangular or U has a zero on its diagonal. Example: with L = [[1, 0], [0.5, 1]], U = [[4, 1], [0, 2.5]] and both permutations [0, 1], splu_solve(L, U, [0, 1], [0, 1], [5, 5]) is [1, 1].
+// SparseLinalgSpluSolve is sparse.linalg.splu_solve: Solve A x = rhs with the factors splu, spilu or factorized made (the solve method of scipy.sparse.linalg.SuperLU as a function, as linalg.lu_solve is for lu_factor). L, U, perm_r and perm_c are that result's fields. rhs is (N,) or (N, K); x has its shape. trans 'N' solves A x = rhs, 'T' and 'H' A^T x = rhs. The triangles are solved by levels of independent rows, in float64 arithmetic on every device, so the same bits come out on the CPU and on every GPU; x is float32 when L, U and rhs all are, float64 otherwise. Raises ValueError when a shape does not match, a permutation is not one or trans is another word, LinAlgError when L or U is not triangular or U has a zero on its diagonal. A program that solves many times with one factorization passes it as factor. Example: with L = [[1, 0], [0.5, 1]], U = [[4, 1], [0, 2.5]] and both permutations [0, 1], splu_solve(L, U, [0, 1], [0, 1], [5, 5]) is [1, 1].
 // Its arrays: l (F32/F64, or a *CSR); u (F32/F64, or a *CSR); permR (I32); permC (I32); rhs (F32/F64).
-// Its options: SparseLinalgSpluSolveTrans, SparseLinalgSpluSolveDevice.
+// Its options: SparseLinalgSpluSolveTrans, SparseLinalgSpluSolveFactor, SparseLinalgSpluSolveDevice.
 // It returns the function's outputs by name: x (data).
 //
 // Arrays:
@@ -61488,6 +61490,12 @@ func SparseLinalgSpluSolve(l Array, u Array, permR Array, permC Array, rhs Array
 
 // SparseLinalgSpluSolveTrans sets trans: 'N': A x = rhs; 'T' and 'H' (the same for real matrices): A^T x = rhs. One of 'N', 'T', 'H'. Default: 'N'.
 func SparseLinalgSpluSolveTrans(v string) Option { return With("trans", Str(v)) }
+
+// SparseLinalgSpluSolveFactor sets factor: The factorization L, U, perm_r and perm_c are fields of, for solving with it many times: what splu, spilu or factorized answered (in C its RESULT handle, kept by the caller). The first solve given it finds the order in which the rows are solved and leaves that in the factorization, and the next ones use it; it is freed with the factorization. Of L and U only the shapes and the numbers of entries are then looked at: pass the factorization's own, unchanged. None (the default) keeps nothing. Default: None.
+func SparseLinalgSpluSolveFactor(v int64) Option { return With("factor", Int(v)) }
+
+// SparseLinalgSpluSolveFactorNone sets factor to None.
+func SparseLinalgSpluSolveFactorNone() Option { return With("factor", None()) }
 
 // SparseLinalgSpluSolveDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func SparseLinalgSpluSolveDevice(v string) Option { return With("device", Str(v)) }
@@ -148597,6 +148605,30 @@ func StreamingClusterManyVjpDevice(v string) Option { return With("device", Str(
 // StreamingClusterManyVjpDeviceNone sets device to None.
 func StreamingClusterManyVjpDeviceNone() Option { return With("device", None()) }
 
+// StreamingMicroClustersVjp is streaming.micro_clusters_vjp: The gradient of a number in the model that micro_clusters was given, given its gradient in centers, weights or radii: the vector-Jacobian product, for a model with time_gap or n_samples_init as for any other. Handed to cluster_many_vjp it goes on to the rows. Which places hold a micro-cluster, the settings and the times are held: 0. A micro-cluster whose rows lie at one point has the radius 0, which has no slope: a gradient in it is refused. The model's settings and one number, whether there is such a radius, are read on the host. Returns grad_model, of the model's shape.
+// Its arrays: model (F64); gradCenters (F32, nil: not given); gradWeights (F32, nil: not given); gradRadii (F32, nil: not given).
+// Its options: StreamingMicroClustersVjpDevice.
+// It returns the function's outputs by name: grad_model (data).
+//
+// Arrays:
+//   - model: The CluStream or DenStream that micro_clusters was given, or the float64 array it
+//     holds.
+//   - grad_centers: The number's gradient in centers, of its shape; None is 0.
+//   - grad_weights: Its gradient in weights, of its shape; None is 0.
+//   - grad_radii: Its gradient in radii, of its shape; None is 0.
+//
+// Outputs:
+//   - grad_model: The gradient in the model, of its shape.
+func StreamingMicroClustersVjp(model Array, gradCenters Array, gradWeights Array, gradRadii Array, opts ...Option) (Outputs, error) {
+	return fnStreamingMicroClustersVjp.call([]fnArray{{"model", model, rankAsGiven}, {"grad_centers", gradCenters, rankAsGiven}, {"grad_weights", gradWeights, rankAsGiven}, {"grad_radii", gradRadii, rankAsGiven}}, opts)
+}
+
+// StreamingMicroClustersVjpDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StreamingMicroClustersVjpDevice(v string) Option { return With("device", Str(v)) }
+
+// StreamingMicroClustersVjpDeviceNone sets device to None.
+func StreamingMicroClustersVjpDeviceNone() Option { return With("device", None()) }
+
 // StreamingHoeffdingBound is streaming.hoeffding_bound: Hoeffding's bound, range_val sqrt(ln(1 / delta) / (2 n)): with probability 1 - delta the mean of n independent numbers, each within a range of range_val, is at most this far from its own expectation. It is what a Hoeffding tree splits by, with the range of its merit. In a recording mojolearn.ops Session it carries a gradient in n. Returns bound, of n's shape. Example: hoeffding_bound([200.0], 1.0, 1e-7) is 0.2007.
 // Its arrays: n (F32).
 // Its options: StreamingHoeffdingBoundRangeVal, StreamingHoeffdingBoundDelta, StreamingHoeffdingBoundDevice.
@@ -149339,7 +149371,7 @@ func TensorTtMatrixToTensorDeviceNone() Option { return With("device", None()) }
 // TensorParafac is tensor.parafac: CANDECOMP/PARAFAC decomposition by alternating least squares (tensorly.decomposition.parafac): R components, each a weight times the outer product of one column of every factor, whose sum is near the tensor. Returns weights (R,) and factors, a list of (I_n, R), and with return_errors the errors. The order and the signs are fixed: components by descending size, the largest entry of every column positive but in the first factor. In Python the answer is a tuple (weights, factors) with the attribute errors and the method to_tensor. In a recording mojolearn.ops Session weights and factors carry gradients to the tensor where the sweeps have come to rest, without mask and fixed_modes, for a rank times the sum of the tensor's extents of at most 4096. Differences from TensorLy: whether to end is looked at every 8 sweeps, by the error of the last two; without normalize_factors a component's size is shared equally by the factors; factors to begin with are init_factors; results are float32. Raises ValueError for a tensor of zeros or fewer than two modes. Example: the tensor [[3, 4], [6, 8]] at rank 1 with normalize_factors=True has the weight 11.1803 and the factors (0.4472, 0.8944) and (0.6, 0.8).
 // Its arrays: tensor (F32); mask (F32, nil: not given); initFactors (a list of arrays, F32).
 // Its options: TensorParafacRank, TensorParafacNIterMax, TensorParafacInit, TensorParafacSvd, TensorParafacNormalizeFactors, TensorParafacOrthogonalise, TensorParafacTol, TensorParafacRandomState, TensorParafacVerbose, TensorParafacReturnErrors, TensorParafacSparsity, TensorParafacL2Reg, TensorParafacCvgCriterion, TensorParafacFixedModes, TensorParafacSvdMaskRepeats, TensorParafacLinesearch, TensorParafacCallback, TensorParafacDevice.
-// It returns the function's outputs by name: weights (data), factors (data), errors (data). A list output's items are Items(name).
+// It returns the function's outputs by name: weights (data), factors (data), errors (data), sparse_component (data). A list output's items are Items(name).
 //
 // Arrays:
 //   - tensor: The tensor, of 1 to 8 modes (axes).
@@ -149352,6 +149384,8 @@ func TensorTtMatrixToTensorDeviceNone() Option { return With("device", None()) }
 //   - weights: The size of each component, (R,), descending; ones without normalize_factors.
 //   - factors: The factors, (I_n, R), one a mode.
 //   - errors: With return_errors: the relative error after every sweep.
+//   - sparse_component: With sparsity: the sparse tensor beside the components, of the tensor's
+//     shape.
 func TensorParafac(tensor Array, mask Array, initFactors []Array, opts ...Option) (Outputs, error) {
 	arrays_ := make([]fnArray, 0, 3)
 	arrays_ = append(arrays_, fnArray{"tensor", tensor, rankAsGiven})
@@ -149369,7 +149403,7 @@ func TensorParafacNIterMax(v int64) Option { return With("n_iter_max", Int(v)) }
 // TensorParafacInit sets init: How the first factors are made: 'svd', the leading left singular vectors of every unfolding, or 'random', numbers of random_state's stream. init_factors gives your own. One of 'svd', 'random'. Default: 'svd'.
 func TensorParafacInit(v string) Option { return With("init", Str(v)) }
 
-// TensorParafacSvd sets svd: How init='svd' finds the singular vectors. 'truncated_svd': linalg.svd's leading ones. 'symeig_svd': the eigenvectors of the unfolding times its transpose, cheaper where the mode is short, and half the digits for the small ones. 'randomized_svd': from a range found by drawn columns, five more than the rank, and two power rounds (Halko, Martinsson and Tropp 2011); the draws are random_state's. One of 'truncated_svd', 'symeig_svd', 'randomized_svd'. Default: 'truncated_svd'.
+// TensorParafacSvd sets svd: How singular vectors are found: those of init='svd', in every sweep of tucker and partial_tucker, and in every split of a tensor train or ring. 'truncated_svd': linalg.svd's leading ones. 'symeig_svd': the eigenvectors of the unfolding times its transpose, cheaper where the mode is short, and half the digits for the small ones. 'randomized_svd': from a range found by drawn columns, five more than the rank, and two power rounds (Halko, Martinsson and Tropp 2011); the draws are random_state's, or where there is none the fixed seed 0's. One of 'truncated_svd', 'symeig_svd', 'randomized_svd'. Default: 'truncated_svd'.
 func TensorParafacSvd(v string) Option { return With("svd", Str(v)) }
 
 // TensorParafacNormalizeFactors sets normalize_factors: True: every column of a factor has length 1 and the sizes are in the weights. False: the weights are ones and every factor has an equal share of each component's size. Default: False.
@@ -149390,7 +149424,7 @@ func TensorParafacVerbose(v Value) Option { return With("verbose", v) }
 // TensorParafacReturnErrors sets return_errors: Also answer the relative error |tensor - model| / |tensor| after every sweep. Default: False.
 func TensorParafacReturnErrors(v bool) Option { return With("return_errors", Bool(v)) }
 
-// TensorParafacSparsity sets sparsity (None: give a Value, such as Int, Float, Str, Dict or None): None only; robust_pca finds a low rank and a sparse part. Default: None.
+// TensorParafacSparsity sets sparsity (int|float|None: give a Value, such as Int, Float, Str, Dict or None): The tensor is taken for the sum of the components and a sparse tensor: how many numbers of that one are not 0, a whole number, or what share of them, a float above 0 and at most 1. They stand where the tensor is farthest from the components, and each sweep fits the components to what is left. It is answered as sparse_component. None: no sparse tensor. Default: None.
 func TensorParafacSparsity(v Value) Option { return With("sparsity", v) }
 
 // TensorParafacL2Reg sets l2_reg (float|int: give a Value, such as Int, Float, Str, Dict or None): The weight of the factors' squared sizes, added to the squared error. Default: 0.
@@ -149450,7 +149484,7 @@ func TensorNonNegativeParafacNIterMax(v int64) Option { return With("n_iter_max"
 // TensorNonNegativeParafacInit sets init: How the first factors are made: 'svd', the leading left singular vectors of every unfolding, or 'random', numbers of random_state's stream. init_factors gives your own. One of 'svd', 'random'. Default: 'svd'.
 func TensorNonNegativeParafacInit(v string) Option { return With("init", Str(v)) }
 
-// TensorNonNegativeParafacSvd sets svd: How init='svd' finds the singular vectors. 'truncated_svd': linalg.svd's leading ones. 'symeig_svd': the eigenvectors of the unfolding times its transpose, cheaper where the mode is short, and half the digits for the small ones. 'randomized_svd': from a range found by drawn columns, five more than the rank, and two power rounds (Halko, Martinsson and Tropp 2011); the draws are random_state's. One of 'truncated_svd', 'symeig_svd', 'randomized_svd'. Default: 'truncated_svd'.
+// TensorNonNegativeParafacSvd sets svd: How singular vectors are found: those of init='svd', in every sweep of tucker and partial_tucker, and in every split of a tensor train or ring. 'truncated_svd': linalg.svd's leading ones. 'symeig_svd': the eigenvectors of the unfolding times its transpose, cheaper where the mode is short, and half the digits for the small ones. 'randomized_svd': from a range found by drawn columns, five more than the rank, and two power rounds (Halko, Martinsson and Tropp 2011); the draws are random_state's, or where there is none the fixed seed 0's. One of 'truncated_svd', 'symeig_svd', 'randomized_svd'. Default: 'truncated_svd'.
 func TensorNonNegativeParafacSvd(v string) Option { return With("svd", Str(v)) }
 
 // TensorNonNegativeParafacTol sets tol: The iteration ends when the relative error of two sweeps differs by less. It is looked at every 8 sweeps by the CP fits and every 4 by the Tucker ones. Default: 1e-06.
@@ -149482,7 +149516,7 @@ func TensorNonNegativeParafacDevice(v string) Option { return With("device", Str
 // TensorNonNegativeParafacDeviceNone sets device to None.
 func TensorNonNegativeParafacDeviceNone() Option { return With("device", None()) }
 
-// TensorNonNegativeParafacHals is tensor.non_negative_parafac_hals: CP decomposition with factors that are nowhere negative, each found by nonnegative least squares, a coordinate at a time (tensorly.decomposition.non_negative_parafac_hals; hierarchical alternating least squares). It returns what parafac does, and carries gradients as it does, the zeros of a factor held. Every row of a factor is solved on its own, so a GPU solves them all at once. Differences from TensorLy: those of parafac; every mode is nonnegative. Example: the tensor [[3, 4], [6, 8]] at rank 1 with normalize_factors=True has the weight 11.1803.
+// TensorNonNegativeParafacHals is tensor.non_negative_parafac_hals: CP decomposition with factors that are nowhere negative, each found by nonnegative least squares, a coordinate at a time (tensorly.decomposition.non_negative_parafac_hals; hierarchical alternating least squares). It returns what parafac does, and carries gradients as it does, the zeros of a factor held. Every row of a factor is solved on its own, so a GPU solves them all at once. Differences from TensorLy: those of parafac. Example: the tensor [[3, 4], [6, 8]] at rank 1 with normalize_factors=True has the weight 11.1803.
 // Its arrays: tensor (F32); mask (F32, nil: not given); initFactors (a list of arrays, F32).
 // Its options: TensorNonNegativeParafacHalsRank, TensorNonNegativeParafacHalsNIterMax, TensorNonNegativeParafacHalsInit, TensorNonNegativeParafacHalsSvd, TensorNonNegativeParafacHalsTol, TensorNonNegativeParafacHalsRandomState, TensorNonNegativeParafacHalsSparsityCoefficients, TensorNonNegativeParafacHalsFixedModes, TensorNonNegativeParafacHalsNnModes, TensorNonNegativeParafacHalsExact, TensorNonNegativeParafacHalsNormalizeFactors, TensorNonNegativeParafacHalsVerbose, TensorNonNegativeParafacHalsReturnErrors, TensorNonNegativeParafacHalsCvgCriterion, TensorNonNegativeParafacHalsDevice.
 // It returns the function's outputs by name: weights (data), factors (data), errors (data). A list output's items are Items(name).
@@ -149515,7 +149549,7 @@ func TensorNonNegativeParafacHalsNIterMax(v int64) Option { return With("n_iter_
 // TensorNonNegativeParafacHalsInit sets init: How the first factors are made: 'svd', the leading left singular vectors of every unfolding, or 'random', numbers of random_state's stream. init_factors gives your own. One of 'svd', 'random'. Default: 'svd'.
 func TensorNonNegativeParafacHalsInit(v string) Option { return With("init", Str(v)) }
 
-// TensorNonNegativeParafacHalsSvd sets svd: How init='svd' finds the singular vectors. 'truncated_svd': linalg.svd's leading ones. 'symeig_svd': the eigenvectors of the unfolding times its transpose, cheaper where the mode is short, and half the digits for the small ones. 'randomized_svd': from a range found by drawn columns, five more than the rank, and two power rounds (Halko, Martinsson and Tropp 2011); the draws are random_state's. One of 'truncated_svd', 'symeig_svd', 'randomized_svd'. Default: 'truncated_svd'.
+// TensorNonNegativeParafacHalsSvd sets svd: How singular vectors are found: those of init='svd', in every sweep of tucker and partial_tucker, and in every split of a tensor train or ring. 'truncated_svd': linalg.svd's leading ones. 'symeig_svd': the eigenvectors of the unfolding times its transpose, cheaper where the mode is short, and half the digits for the small ones. 'randomized_svd': from a range found by drawn columns, five more than the rank, and two power rounds (Halko, Martinsson and Tropp 2011); the draws are random_state's, or where there is none the fixed seed 0's. One of 'truncated_svd', 'symeig_svd', 'randomized_svd'. Default: 'truncated_svd'.
 func TensorNonNegativeParafacHalsSvd(v string) Option { return With("svd", Str(v)) }
 
 // TensorNonNegativeParafacHalsTol sets tol: The iteration ends when the relative error of two sweeps differs by less. It is looked at every 8 sweeps by the CP fits and every 4 by the Tucker ones. Default: 1e-07.
@@ -149524,7 +149558,7 @@ func TensorNonNegativeParafacHalsTol(v float64) Option { return With("tol", Floa
 // TensorNonNegativeParafacHalsRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the random numbers, the same numbers on the CPU and on every GPU; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
 func TensorNonNegativeParafacHalsRandomState(v Value) Option { return With("random_state", v) }
 
-// TensorNonNegativeParafacHalsSparsityCoefficients sets sparsity_coefficients (None: give a Value, such as Int, Float, Str, Dict or None): None only. Default: None.
+// TensorNonNegativeParafacHalsSparsityCoefficients sets sparsity_coefficients (float|list|tuple|None: give a Value, such as Int, Float, Str, Dict or None): A number of at least 0 for each mode, or one for all: the weight of the sum of the mode's factor, added to half the squared error its least squares make smallest. The factor then holds the components' sizes and the others' columns have length 1, so a larger weight leaves more zeros in it and a smaller model. None: no weight. Default: None.
 func TensorNonNegativeParafacHalsSparsityCoefficients(v Value) Option {
 	return With("sparsity_coefficients", v)
 }
@@ -149532,10 +149566,10 @@ func TensorNonNegativeParafacHalsSparsityCoefficients(v Value) Option {
 // TensorNonNegativeParafacHalsFixedModes sets fixed_modes (list|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The modes whose factor stays as init_factors gives it. The components then keep its order, and the last free factor has their sizes. Default: None.
 func TensorNonNegativeParafacHalsFixedModes(v Value) Option { return With("fixed_modes", v) }
 
-// TensorNonNegativeParafacHalsNnModes sets nn_modes: 'all' only. Default: 'all'.
-func TensorNonNegativeParafacHalsNnModes(v string) Option { return With("nn_modes", Str(v)) }
+// TensorNonNegativeParafacHalsNnModes sets nn_modes (str|list|tuple: give a Value, such as Int, Float, Str, Dict or None): The modes whose factor is nowhere negative: 'all', or a list. Each of the others is found by plain least squares, as parafac finds it, and the first of them takes the components' signs. One of 'all'. Default: 'all'.
+func TensorNonNegativeParafacHalsNnModes(v Value) Option { return With("nn_modes", v) }
 
-// TensorNonNegativeParafacHalsExact sets exact: False only: a row is solved by 10 rounds of coordinate descent a sweep, from where it stands. Default: False.
+// TensorNonNegativeParafacHalsExact sets exact: False: a row is solved by at most 10 rounds of coordinate descent a sweep, from where it stands. True: until no number of it moves, for at most 5000 rounds: fewer sweeps, each dearer. Default: False.
 func TensorNonNegativeParafacHalsExact(v bool) Option { return With("exact", Bool(v)) }
 
 // TensorNonNegativeParafacHalsNormalizeFactors sets normalize_factors: True: every column of a factor has length 1 and the sizes are in the weights. False: the weights are ones and every factor has an equal share of each component's size. Default: False.
@@ -149595,7 +149629,7 @@ func TensorRandomisedParafacNIterMax(v int64) Option { return With("n_iter_max",
 // TensorRandomisedParafacInit sets init: How the first factors are made: 'svd', the leading left singular vectors of every unfolding, or 'random', numbers of random_state's stream. init_factors gives your own. One of 'svd', 'random'. Default: 'random'.
 func TensorRandomisedParafacInit(v string) Option { return With("init", Str(v)) }
 
-// TensorRandomisedParafacSvd sets svd: How init='svd' finds the singular vectors. 'truncated_svd': linalg.svd's leading ones. 'symeig_svd': the eigenvectors of the unfolding times its transpose, cheaper where the mode is short, and half the digits for the small ones. 'randomized_svd': from a range found by drawn columns, five more than the rank, and two power rounds (Halko, Martinsson and Tropp 2011); the draws are random_state's. One of 'truncated_svd', 'symeig_svd', 'randomized_svd'. Default: 'truncated_svd'.
+// TensorRandomisedParafacSvd sets svd: How singular vectors are found: those of init='svd', in every sweep of tucker and partial_tucker, and in every split of a tensor train or ring. 'truncated_svd': linalg.svd's leading ones. 'symeig_svd': the eigenvectors of the unfolding times its transpose, cheaper where the mode is short, and half the digits for the small ones. 'randomized_svd': from a range found by drawn columns, five more than the rank, and two power rounds (Halko, Martinsson and Tropp 2011); the draws are random_state's, or where there is none the fixed seed 0's. One of 'truncated_svd', 'symeig_svd', 'randomized_svd'. Default: 'truncated_svd'.
 func TensorRandomisedParafacSvd(v string) Option { return With("svd", Str(v)) }
 
 // TensorRandomisedParafacTol sets tol: The iteration ends when the relative error of two sweeps differs by less. It is looked at every 8 sweeps by the CP fits and every 4 by the Tucker ones. Default: 1e-08.
@@ -149658,7 +149692,7 @@ func TensorParafac2NIterMax(v int64) Option { return With("n_iter_max", Int(v)) 
 // TensorParafac2Init sets init: How the first factors are made: 'random', numbers of random_state's stream; 'svd', ones for A, the identity for B and for C the leading right singular vectors of the slices one above the other. One of 'svd', 'random'. Default: 'random'.
 func TensorParafac2Init(v string) Option { return With("init", Str(v)) }
 
-// TensorParafac2Svd sets svd: 'truncated_svd' only: the leading singular vectors are linalg.svd's. Default: 'truncated_svd'.
+// TensorParafac2Svd sets svd: How init='svd' finds the vectors of C: 'truncated_svd', 'symeig_svd' or 'randomized_svd', as in parafac. The projections are linalg.svd's whatever it says. One of 'truncated_svd', 'symeig_svd', 'randomized_svd'. Default: 'truncated_svd'.
 func TensorParafac2Svd(v string) Option { return With("svd", Str(v)) }
 
 // TensorParafac2NormalizeFactors sets normalize_factors: True: every column of a factor has length 1 and the sizes are in the weights. False: the weights are ones and every factor has an equal share of each component's size. Default: False.
@@ -149667,7 +149701,7 @@ func TensorParafac2NormalizeFactors(v bool) Option { return With("normalize_fact
 // TensorParafac2Tol sets tol: The iteration ends when the relative error of two sweeps differs by less. It is looked at every 8 sweeps by the CP fits and every 4 by the Tucker ones. Default: 1e-08.
 func TensorParafac2Tol(v float64) Option { return With("tol", Float(v)) }
 
-// TensorParafac2NnModes sets nn_modes (None: give a Value, such as Int, Float, Str, Dict or None): None only. Default: None.
+// TensorParafac2NnModes sets nn_modes (list|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The modes whose factor is nowhere negative: 0, which is A, and 2, which is C, each found by nonnegative least squares. B, mode 1, cannot be: the projections decide its signs. None: no mode. Default: None.
 func TensorParafac2NnModes(v Value) Option { return With("nn_modes", v) }
 
 // TensorParafac2RandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the random numbers, the same numbers on the CPU and on every GPU; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
@@ -149754,7 +149788,7 @@ func TensorTuckerInit(v string) Option { return With("init", Str(v)) }
 // TensorTuckerReturnErrors sets return_errors: Also answer the relative error |tensor - model| / |tensor| after every sweep. Default: False.
 func TensorTuckerReturnErrors(v bool) Option { return With("return_errors", Bool(v)) }
 
-// TensorTuckerSvd sets svd: 'truncated_svd' only: the leading singular vectors are linalg.svd's. Default: 'truncated_svd'.
+// TensorTuckerSvd sets svd: How singular vectors are found: those of init='svd', in every sweep of tucker and partial_tucker, and in every split of a tensor train or ring. 'truncated_svd': linalg.svd's leading ones. 'symeig_svd': the eigenvectors of the unfolding times its transpose, cheaper where the mode is short, and half the digits for the small ones. 'randomized_svd': from a range found by drawn columns, five more than the rank, and two power rounds (Halko, Martinsson and Tropp 2011); the draws are random_state's, or where there is none the fixed seed 0's. One of 'truncated_svd', 'symeig_svd', 'randomized_svd'. Default: 'truncated_svd'.
 func TensorTuckerSvd(v string) Option { return With("svd", Str(v)) }
 
 // TensorTuckerTol sets tol: The iteration ends when the relative error of two sweeps differs by less. It is looked at every 8 sweeps by the CP fits and every 4 by the Tucker ones. Default: 0.0001.
@@ -149811,7 +149845,7 @@ func TensorPartialTuckerInit(v string) Option { return With("init", Str(v)) }
 // TensorPartialTuckerTol sets tol: The iteration ends when the relative error of two sweeps differs by less. It is looked at every 8 sweeps by the CP fits and every 4 by the Tucker ones. Default: 0.0001.
 func TensorPartialTuckerTol(v float64) Option { return With("tol", Float(v)) }
 
-// TensorPartialTuckerSvd sets svd: 'truncated_svd' only: the leading singular vectors are linalg.svd's. Default: 'truncated_svd'.
+// TensorPartialTuckerSvd sets svd: How singular vectors are found: those of init='svd', in every sweep of tucker and partial_tucker, and in every split of a tensor train or ring. 'truncated_svd': linalg.svd's leading ones. 'symeig_svd': the eigenvectors of the unfolding times its transpose, cheaper where the mode is short, and half the digits for the small ones. 'randomized_svd': from a range found by drawn columns, five more than the rank, and two power rounds (Halko, Martinsson and Tropp 2011); the draws are random_state's, or where there is none the fixed seed 0's. One of 'truncated_svd', 'symeig_svd', 'randomized_svd'. Default: 'truncated_svd'.
 func TensorPartialTuckerSvd(v string) Option { return With("svd", Str(v)) }
 
 // TensorPartialTuckerRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the random numbers, the same numbers on the CPU and on every GPU; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
@@ -149905,7 +149939,7 @@ func TensorTensorTrain(inputTensor Array, opts ...Option) (Outputs, error) {
 // TensorTensorTrainRank sets rank (int|list|tuple: give a Value, such as Int, Float, Str, Dict or None): The ranks between the modes:one number for all, or N + 1 of them, the first and the last 1. Required.
 func TensorTensorTrainRank(v Value) Option { return With("rank", v) }
 
-// TensorTensorTrainSvd sets svd: 'truncated_svd' only: the leading singular vectors are linalg.svd's. Default: 'truncated_svd'.
+// TensorTensorTrainSvd sets svd: How singular vectors are found: those of init='svd', in every sweep of tucker and partial_tucker, and in every split of a tensor train or ring. 'truncated_svd': linalg.svd's leading ones. 'symeig_svd': the eigenvectors of the unfolding times its transpose, cheaper where the mode is short, and half the digits for the small ones. 'randomized_svd': from a range found by drawn columns, five more than the rank, and two power rounds (Halko, Martinsson and Tropp 2011); the draws are random_state's, or where there is none the fixed seed 0's. One of 'truncated_svd', 'symeig_svd', 'randomized_svd'. Default: 'truncated_svd'.
 func TensorTensorTrainSvd(v string) Option { return With("svd", Str(v)) }
 
 // TensorTensorTrainVerbose sets verbose (int|bool: give a Value, such as Int, Float, Str, Dict or None): Accepted for TensorLy's callers: nothing is printed, whatever it says. Default: 0.
@@ -149934,7 +149968,7 @@ func TensorTensorTrainMatrix(tensor Array, opts ...Option) (Outputs, error) {
 // TensorTensorTrainMatrixRank sets rank (int|list|tuple: give a Value, such as Int, Float, Str, Dict or None): The ranks between the cores: one number for all, or d + 1 of them, the first and the last 1. Required.
 func TensorTensorTrainMatrixRank(v Value) Option { return With("rank", v) }
 
-// TensorTensorTrainMatrixSvd sets svd: 'truncated_svd' only: the leading singular vectors are linalg.svd's. Default: 'truncated_svd'.
+// TensorTensorTrainMatrixSvd sets svd: How singular vectors are found: those of init='svd', in every sweep of tucker and partial_tucker, and in every split of a tensor train or ring. 'truncated_svd': linalg.svd's leading ones. 'symeig_svd': the eigenvectors of the unfolding times its transpose, cheaper where the mode is short, and half the digits for the small ones. 'randomized_svd': from a range found by drawn columns, five more than the rank, and two power rounds (Halko, Martinsson and Tropp 2011); the draws are random_state's, or where there is none the fixed seed 0's. One of 'truncated_svd', 'symeig_svd', 'randomized_svd'. Default: 'truncated_svd'.
 func TensorTensorTrainMatrixSvd(v string) Option { return With("svd", Str(v)) }
 
 // TensorTensorTrainMatrixVerbose sets verbose (int|bool: give a Value, such as Int, Float, Str, Dict or None): Accepted for TensorLy's callers: nothing is printed, whatever it says. Default: 0.
@@ -149966,7 +150000,7 @@ func TensorTensorRingRank(v Value) Option { return With("rank", v) }
 // TensorTensorRingMode sets mode: The mode that is split first. Default: 0.
 func TensorTensorRingMode(v int64) Option { return With("mode", Int(v)) }
 
-// TensorTensorRingSvd sets svd: 'truncated_svd' only: the leading singular vectors are linalg.svd's. Default: 'truncated_svd'.
+// TensorTensorRingSvd sets svd: How singular vectors are found: those of init='svd', in every sweep of tucker and partial_tucker, and in every split of a tensor train or ring. 'truncated_svd': linalg.svd's leading ones. 'symeig_svd': the eigenvectors of the unfolding times its transpose, cheaper where the mode is short, and half the digits for the small ones. 'randomized_svd': from a range found by drawn columns, five more than the rank, and two power rounds (Halko, Martinsson and Tropp 2011); the draws are random_state's, or where there is none the fixed seed 0's. One of 'truncated_svd', 'symeig_svd', 'randomized_svd'. Default: 'truncated_svd'.
 func TensorTensorRingSvd(v string) Option { return With("svd", Str(v)) }
 
 // TensorTensorRingVerbose sets verbose (int|bool: give a Value, such as Int, Float, Str, Dict or None): Accepted for TensorLy's callers: nothing is printed, whatever it says. Default: 0.
@@ -173799,7 +173833,7 @@ func RlDDPGTrainFreq(v int64) Option { return With("train_freq", Int(v)) }
 // RlDDPGGradientSteps sets gradient_steps: The updates of a round, each from a batch of its own. Default: 1.
 func RlDDPGGradientSteps(v int64) Option { return With("gradient_steps", Int(v)) }
 
-// RlDDPGActionNoise sets action_noise: The standard deviation of the normal noise added to an action while learning, of an action laid over [-1, 1], at least 0. None: no noise. Default: None.
+// RlDDPGActionNoise sets action_noise: The standard deviation of the normal noise added to an action while learning, the random ones before learning_starts too, of an action laid over [-1, 1], at least 0. None: no noise. Default: None.
 func RlDDPGActionNoise(v float64) Option { return With("action_noise", Float(v)) }
 
 // RlDDPGActionNoiseNone sets action_noise to None.
@@ -173855,7 +173889,7 @@ func RlTD3TrainFreq(v int64) Option { return With("train_freq", Int(v)) }
 // RlTD3GradientSteps sets gradient_steps: The updates of a round, each from a batch of its own. Default: 1.
 func RlTD3GradientSteps(v int64) Option { return With("gradient_steps", Int(v)) }
 
-// RlTD3ActionNoise sets action_noise: The standard deviation of the normal noise added to an action while learning, of an action laid over [-1, 1], at least 0. None: no noise. Default: None.
+// RlTD3ActionNoise sets action_noise: The standard deviation of the normal noise added to an action while learning, the random ones before learning_starts too, of an action laid over [-1, 1], at least 0. None: no noise. Default: None.
 func RlTD3ActionNoise(v float64) Option { return With("action_noise", Float(v)) }
 
 // RlTD3ActionNoiseNone sets action_noise to None.
@@ -177731,7 +177765,7 @@ func BanditsEpsilonGreedyProbabilitiesNRoundsNone() Option { return With("n_roun
 // BanditsEpsilonGreedyProbabilitiesPending sets pending: Rounds that were suggested before and not observed yet: the draws go on behind theirs. Default: 0.
 func BanditsEpsilonGreedyProbabilitiesPending(v int64) Option { return With("pending", Int(v)) }
 
-// Probabilities, with what the object holds: The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms and not for a LinTS with n_arm_features, whose arms share their draws, and carry no gradient. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). Its options: BanditsEpsilonGreedyProbabilitiesNRounds, BanditsEpsilonGreedyProbabilitiesPending.
+// Probabilities, with what the object holds: The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms. The arms of a LinTS with n_arm_features share normals: its are the mean of that integral over 512 held draws of them and their negatives, those the next rounds take, so they are off by about a hundredth, and by nothing where the arms' features move their draws alike. The others carry gradients in the record, and those of LinTS and LogisticTS in contexts. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). Its options: BanditsEpsilonGreedyProbabilitiesNRounds, BanditsEpsilonGreedyProbabilitiesPending.
 func (o BanditsEpsilonGreedy) Probabilities(opts ...Option) (Outputs, error) {
 	return o.ask(metBanditsEpsilonGreedyProbabilities, nil, opts)
 }
@@ -177812,7 +177846,7 @@ func BanditsUCBProbabilitiesNRoundsNone() Option { return With("n_rounds", None(
 // BanditsUCBProbabilitiesPending sets pending: Rounds that were suggested before and not observed yet: the draws go on behind theirs. Default: 0.
 func BanditsUCBProbabilitiesPending(v int64) Option { return With("pending", Int(v)) }
 
-// Probabilities, with what the object holds: The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms and not for a LinTS with n_arm_features, whose arms share their draws, and carry no gradient. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). Its options: BanditsUCBProbabilitiesNRounds, BanditsUCBProbabilitiesPending.
+// Probabilities, with what the object holds: The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms. The arms of a LinTS with n_arm_features share normals: its are the mean of that integral over 512 held draws of them and their negatives, those the next rounds take, so they are off by about a hundredth, and by nothing where the arms' features move their draws alike. The others carry gradients in the record, and those of LinTS and LogisticTS in contexts. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). Its options: BanditsUCBProbabilitiesNRounds, BanditsUCBProbabilitiesPending.
 func (o BanditsUCB) Probabilities(opts ...Option) (Outputs, error) {
 	return o.ask(metBanditsUCBProbabilities, nil, opts)
 }
@@ -178023,7 +178057,7 @@ func BanditsSoftmaxExplorerProbabilitiesNRoundsNone() Option { return With("n_ro
 // BanditsSoftmaxExplorerProbabilitiesPending sets pending: Rounds that were suggested before and not observed yet: the draws go on behind theirs. Default: 0.
 func BanditsSoftmaxExplorerProbabilitiesPending(v int64) Option { return With("pending", Int(v)) }
 
-// Probabilities, with what the object holds: The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms and not for a LinTS with n_arm_features, whose arms share their draws, and carry no gradient. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). Its options: BanditsSoftmaxExplorerProbabilitiesNRounds, BanditsSoftmaxExplorerProbabilitiesPending.
+// Probabilities, with what the object holds: The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms. The arms of a LinTS with n_arm_features share normals: its are the mean of that integral over 512 held draws of them and their negatives, those the next rounds take, so they are off by about a hundredth, and by nothing where the arms' features move their draws alike. The others carry gradients in the record, and those of LinTS and LogisticTS in contexts. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). Its options: BanditsSoftmaxExplorerProbabilitiesNRounds, BanditsSoftmaxExplorerProbabilitiesPending.
 func (o BanditsSoftmaxExplorer) Probabilities(opts ...Option) (Outputs, error) {
 	return o.ask(metBanditsSoftmaxExplorerProbabilities, nil, opts)
 }
@@ -178096,7 +178130,7 @@ func BanditsEXP3ProbabilitiesNRoundsNone() Option { return With("n_rounds", None
 // BanditsEXP3ProbabilitiesPending sets pending: Rounds that were suggested before and not observed yet: the draws go on behind theirs. Default: 0.
 func BanditsEXP3ProbabilitiesPending(v int64) Option { return With("pending", Int(v)) }
 
-// Probabilities, with what the object holds: The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms and not for a LinTS with n_arm_features, whose arms share their draws, and carry no gradient. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). Its options: BanditsEXP3ProbabilitiesNRounds, BanditsEXP3ProbabilitiesPending.
+// Probabilities, with what the object holds: The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms. The arms of a LinTS with n_arm_features share normals: its are the mean of that integral over 512 held draws of them and their negatives, those the next rounds take, so they are off by about a hundredth, and by nothing where the arms' features move their draws alike. The others carry gradients in the record, and those of LinTS and LogisticTS in contexts. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). Its options: BanditsEXP3ProbabilitiesNRounds, BanditsEXP3ProbabilitiesPending.
 func (o BanditsEXP3) Probabilities(opts ...Option) (Outputs, error) {
 	return o.ask(metBanditsEXP3Probabilities, nil, opts)
 }
@@ -178157,7 +178191,7 @@ var metBanditsEXP4Probabilities = &objectMethod{name: "probabilities", fn: fnBan
 // BanditsEXP4ProbabilitiesPending sets pending: Rounds that were suggested before and not observed yet: the draws go on behind theirs. Default: 0.
 func BanditsEXP4ProbabilitiesPending(v int64) Option { return With("pending", Int(v)) }
 
-// Probabilities, with what the object holds: The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms and not for a LinTS with n_arm_features, whose arms share their draws, and carry no gradient. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). Its options: BanditsEXP4ProbabilitiesPending.
+// Probabilities, with what the object holds: The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms. The arms of a LinTS with n_arm_features share normals: its are the mean of that integral over 512 held draws of them and their negatives, those the next rounds take, so they are off by about a hundredth, and by nothing where the arms' features move their draws alike. The others carry gradients in the record, and those of LinTS and LogisticTS in contexts. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). Its options: BanditsEXP4ProbabilitiesPending.
 func (o BanditsEXP4) Probabilities(adviceArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metBanditsEXP4Probabilities, map[string][]Array{"advice": {adviceArg}}, opts)
 }
@@ -178238,7 +178272,7 @@ func BanditsGradientBanditProbabilitiesNRoundsNone() Option { return With("n_rou
 // BanditsGradientBanditProbabilitiesPending sets pending: Rounds that were suggested before and not observed yet: the draws go on behind theirs. Default: 0.
 func BanditsGradientBanditProbabilitiesPending(v int64) Option { return With("pending", Int(v)) }
 
-// Probabilities, with what the object holds: The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms and not for a LinTS with n_arm_features, whose arms share their draws, and carry no gradient. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). Its options: BanditsGradientBanditProbabilitiesNRounds, BanditsGradientBanditProbabilitiesPending.
+// Probabilities, with what the object holds: The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms. The arms of a LinTS with n_arm_features share normals: its are the mean of that integral over 512 held draws of them and their negatives, those the next rounds take, so they are off by about a hundredth, and by nothing where the arms' features move their draws alike. The others carry gradients in the record, and those of LinTS and LogisticTS in contexts. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). Its options: BanditsGradientBanditProbabilitiesNRounds, BanditsGradientBanditProbabilitiesPending.
 func (o BanditsGradientBandit) Probabilities(opts ...Option) (Outputs, error) {
 	return o.ask(metBanditsGradientBanditProbabilities, nil, opts)
 }
@@ -178301,7 +178335,7 @@ var metBanditsLinUCBProbabilities = &objectMethod{name: "probabilities", fn: fnB
 // BanditsLinUCBProbabilitiesPending sets pending: Rounds that were suggested before and not observed yet: the draws go on behind theirs. Default: 0.
 func BanditsLinUCBProbabilitiesPending(v int64) Option { return With("pending", Int(v)) }
 
-// Probabilities, with what the object holds: The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms and not for a LinTS with n_arm_features, whose arms share their draws, and carry no gradient. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). Its options: BanditsLinUCBProbabilitiesPending.
+// Probabilities, with what the object holds: The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms. The arms of a LinTS with n_arm_features share normals: its are the mean of that integral over 512 held draws of them and their negatives, those the next rounds take, so they are off by about a hundredth, and by nothing where the arms' features move their draws alike. The others carry gradients in the record, and those of LinTS and LogisticTS in contexts. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). Its options: BanditsLinUCBProbabilitiesPending.
 func (o BanditsLinUCB) Probabilities(contextsArg Array, armFeaturesArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metBanditsLinUCBProbabilities, map[string][]Array{"contexts": {contextsArg}, "arm_features": {armFeaturesArg}}, opts)
 }
@@ -178417,7 +178451,7 @@ var metBanditsLinGreedyProbabilities = &objectMethod{name: "probabilities", fn: 
 // BanditsLinGreedyProbabilitiesPending sets pending: Rounds that were suggested before and not observed yet: the draws go on behind theirs. Default: 0.
 func BanditsLinGreedyProbabilitiesPending(v int64) Option { return With("pending", Int(v)) }
 
-// Probabilities, with what the object holds: The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms and not for a LinTS with n_arm_features, whose arms share their draws, and carry no gradient. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). Its options: BanditsLinGreedyProbabilitiesPending.
+// Probabilities, with what the object holds: The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms. The arms of a LinTS with n_arm_features share normals: its are the mean of that integral over 512 held draws of them and their negatives, those the next rounds take, so they are off by about a hundredth, and by nothing where the arms' features move their draws alike. The others carry gradients in the record, and those of LinTS and LogisticTS in contexts. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). Its options: BanditsLinGreedyProbabilitiesPending.
 func (o BanditsLinGreedy) Probabilities(contextsArg Array, armFeaturesArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metBanditsLinGreedyProbabilities, map[string][]Array{"contexts": {contextsArg}, "arm_features": {armFeaturesArg}}, opts)
 }
@@ -178480,7 +178514,7 @@ var metBanditsLogisticUCBProbabilities = &objectMethod{name: "probabilities", fn
 // BanditsLogisticUCBProbabilitiesPending sets pending: Rounds that were suggested before and not observed yet: the draws go on behind theirs. Default: 0.
 func BanditsLogisticUCBProbabilitiesPending(v int64) Option { return With("pending", Int(v)) }
 
-// Probabilities, with what the object holds: The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms and not for a LinTS with n_arm_features, whose arms share their draws, and carry no gradient. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). Its options: BanditsLogisticUCBProbabilitiesPending.
+// Probabilities, with what the object holds: The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms. The arms of a LinTS with n_arm_features share normals: its are the mean of that integral over 512 held draws of them and their negatives, those the next rounds take, so they are off by about a hundredth, and by nothing where the arms' features move their draws alike. The others carry gradients in the record, and those of LinTS and LogisticTS in contexts. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). Its options: BanditsLogisticUCBProbabilitiesPending.
 func (o BanditsLogisticUCB) Probabilities(contextsArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metBanditsLogisticUCBProbabilities, map[string][]Array{"contexts": {contextsArg}}, opts)
 }

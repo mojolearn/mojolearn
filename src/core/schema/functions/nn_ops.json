@@ -4,7 +4,7 @@
   "functions": [
     {
       "name": "gradcheck",
-      "doc": "Check a backward rule for Session.custom_op against its forward: the rule's vector-Jacobian product along random directions compared with the central finite difference of the forward (or elementwise with an expected rule). Returns whether every input agrees; with raise_exception, a disagreement raises GradcheckError naming each input that disagrees.",
+      "doc": "Check a backward rule for Session.custom_op against its forward: the rule's vector-Jacobian product along random directions compared with the central finite difference of the forward (or elementwise with an expected rule). Returns whether every input agrees; with raise_exception, a disagreement raises GradcheckError naming each input that disagrees. The inputs are read on the host, one copy each to the device.",
       "signature": ["forward", "backward", "inputs", "*", "saved", "outputs", "expected", "eps", "atol", "rtol", "seed", "raise_exception", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"],
       "modes": ["identical", "fast"],

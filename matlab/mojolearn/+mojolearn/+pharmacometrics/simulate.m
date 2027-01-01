@@ -24,10 +24,10 @@ function varargout = simulate(varargin)
 %     method: 'expm', 'RK45', 'BDF' or 'analytic'; None picks the model's method (str|None, default null).
 %     rtol: Relative tolerance, positive (float, default 0.001).
 %     atol: Absolute tolerance, non-negative (float, default 1e-06).
-%     max_step: The largest step, positive (Python's default float('inf')) (float, default Inf).
-%     first_step: The first step, positive; None lets the solver choose (float|None, default null).
+%     max_step: The largest step of 'RK45' and 'BDF', positive (Python's default float('inf')); 'expm' takes none (float, default Inf).
+%     first_step: The first step of 'RK45' and 'BDF', positive; None lets the solver choose (float|None, default null).
 %     dense_output: Read as a truth value (bool, default true).
-%     max_steps: The most integration steps, positive (int, default 100000).
+%     max_steps: The most integration steps of 'RK45' and 'BDF', positive (int, default 100000).
 %     ss_rtol: Steady-state relative tolerance (float, default 1e-06).
 %     ss_atol: Steady-state absolute tolerance (float, default 1e-09).
 %     max_ss_iter: The most dosing intervals to reach steady state, positive (int, default 1000).

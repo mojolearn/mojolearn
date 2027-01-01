@@ -1,7 +1,7 @@
 {
   "title": "Tune hyperparameters by Bayesian optimization",
   "keywords": ["bayesian optimization", "hyperparameter tuning", "cross-validation", "gaussian process", "expected improvement", "ask and tell", "botorch", "optuna"],
-  "operations": ["bayesopt.BayesOptimizer", "model_selection.cross_val_score", "model_selection.KFold", "kernel_ridge.KernelRidge"],
+  "operations": ["bayesopt.BayesOptimizer", "model_selection.cross_val_score", "model_selection.KFold", "kernel_methods.KernelRidge"],
   "device": "any",
   "expects": "a cross-validated R^2 above 0.9 after 16 evaluations, better than that of the first point tried or equal to it",
   "languages": ["python"]

@@ -1,0 +1,7 @@
+--- a/tensordec/unrolled.mojo
++++ b/tensordec/unrolled.mojo
+@@ -358,3 +358,3 @@
+     var crossed = kit.ew(OP_MUL, slope, one_alone)
+-    var p = kit.ew(OP_ADD, both, crossed)
++    var p = kit.ew(OP_AXPY, both, crossed, scalar=0.0)  # SABOTAGE w1432-values-crossed-still: a kept value beside a cut one does not turn
+     var together = kit.ew(OP_ADD, h_i, h_j)

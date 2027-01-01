@@ -204,7 +204,17 @@ comptime SHAP_ALGORITHM_PATH = 0            # the exact path-dependent values
 comptime SHAP_ALGORITHM_SAABAS = 1          # approximate=True
 comptime SHAP_ALGORITHM_INTERVENTIONAL = 2
 comptime SHAP_ALGORITHM_PAIRS = 3           # the path-dependent interaction values
-comptime XT_OP_COUNT = 101
+# (lane w1433) AdaBoostClassifier's answer from its rounds' class codes, all rounds in one call (xtrees/ops_device_elem.mojo
+# `ada_vote_device`, xtrees/glue_runs.mojo `ada_vote_host`): addresses [answer (out), codes of round 0, codes of round 1, ...]
+# (int32 n each; host words, or hand-off slots of a GPU library, the answer's of float64 or int32 words), params [n, k, finish,
+# the sum of the rounds' weights, weight 0, weight 1, ...]
+comptime XT_ADA_VOTE = 101
+#: what XT_ADA_VOTE answers: the decision (float64 n for two classes, else n x k), the probabilities (float64 n x k), the codes
+#: (int32 n)
+comptime ADA_DECISION = 0
+comptime ADA_PROBA = 1
+comptime ADA_CODES = 2
+comptime XT_OP_COUNT = 102
 
 
 struct XtCall(Copyable, Movable):

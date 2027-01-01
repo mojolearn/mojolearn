@@ -1,7 +1,7 @@
 {
   "title": "Find which inputs a fitted model depends on, by Sobol indices",
   "keywords": ["sensitivity analysis", "sobol indices", "global sensitivity", "feature importance", "explain a model", "variance", "salib"],
-  "operations": ["sensitivity.analyze.sobol", "sensitivity.sample.sobol", "sensitivity.problem", "linear_model.Ridge"],
+  "operations": ["sensitivity.analyze.sobol", "sensitivity.sample.sobol", "sensitivity.ProblemSpec", "linear_model.Ridge"],
   "device": "any",
   "expects": "both indices of each input within 0.03 of its squared weight's share, which they are of a linear model",
   "languages": ["python"]

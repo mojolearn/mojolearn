@@ -19,7 +19,7 @@
    "note": "the loss of a dense matrix with a number below 0: the weight 1 and the target 0, as the passes take it. The tamper moves the matrix.",
    "expect_source": "By hand, one factor, regularization 1: the stored 1 and -1 both weigh 1, their targets are 1 and 0. A half-step is x = (y_0) / (y_0^2 + y_1^2 + 1), so the rows, below 0.01 at first, only fall, and both losses are (1 + 0) / (1 + 1) = 1/2 to within 0.001.",
    "estimator": "AlternatingLeastSquares", "construct": {"factors": 1, "iterations": 2, "regularization": 1.0, "random_state": 0, "calculate_training_loss": true}, "fit": false,
-   "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 2], "data": [1.0, -1.0]}]}],
+   "calls": [{"method": "fit", "tamper": true, "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 2], "data": [1.0, -1.0]}]}],
    "expect_attributes": [{"of": "training_loss_", "values": [0.5, 0.5], "tolerance": 0.001, "dtype": "F64", "shape": [2]}]},
   {"lane": "identity.w1436.als-similar-users", "profile": "identity",
    "note": "three users, the first and the last of the same two items: each is the other's nearest, asked for one user and for a list of users; refused: a user the fit has not. The tamper moves the matrix.",

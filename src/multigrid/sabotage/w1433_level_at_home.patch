@@ -1,0 +1,7 @@
+--- a/multigrid/multigrid_fn_entry.mojo
++++ b/multigrid/multigrid_fn_entry.mojo
+@@ -429,3 +429,3 @@
+         # (lane w1433) matrices that lie on the device are answered there to a caller that keeps the RESULT
+-        var stay = LentAnswers(DEVICE and q[unsafe_offset=_Q_KEEPS] != 0 and held_as(p, nodes[4 * level], HELD_SPARSE))
++        var stay = LentAnswers(False)  # SABOTAGE w1433-level-at-home: a level's matrices come home whoever asks
+         for k in range(3 if level < levels - 1 else 1):  # small-loop(A, P and R)

@@ -1,0 +1,8 @@
+--- a/streaming/rules_streaming.mojo
++++ b/streaming/rules_streaming.mojo
+@@ -86,4 +86,4 @@
+     # neither shape says how wide a micro-cluster of a longer record is (time_gap, n_samples_init): the record does, and the words are read
+     # at places made of it
+-    var wide = s.p.add(s.p.narrow(m, 0, MS_D, 1), s.p.full([1], Float32(MU_HEAD)))
++    var wide = s.p.full([1], Float32((all - TH_HEAD) // q))  # SABOTAGE w1432-micro-width-by-shape: whatever stands behind the micro-clusters is counted as theirs
+     var starts = s.hold(s.p.add(s.p.mul(_counting(s.p, q), wide), s.p.full([1], Float32(TH_HEAD))))

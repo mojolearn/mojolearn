@@ -8,8 +8,12 @@ device kernels run (mcrisk/kernels.mojo). The reductions run the same levels and
 level split across the cores. The words do not depend on the split."""
 from std.sys.info import num_physical_cores
 from core.host_parallel import host_parallelize
-from mcrisk.arith import FPtr, IPtr, UPtr
+from mcrisk.arith import FPtr, IPtr, LPtr, UPtr
 from mcrisk.dispatch import mc_word, mc_real, mc_f32, mc_fptr, mc_iptr
+from mcrisk.kendall_merge import (
+    KM_BLOCK, KM_SUMS, KM_TIES_A, KM_TIES_B, KM_TIES_BOTH, MCRISK_KENDALL_MERGED, km_block_unit, km_chunks, km_counted, km_load_unit,
+    km_merge_unit, km_ties_unit, km_total_unit,
+)
 from mcrisk.units import bs_unit, iv_unit
 from mcrisk.reduce import (
     tree_rows_next, tree_region_b, tree_scratch_words, tree_level_unit, select_chunks, select_init_unit,
@@ -397,6 +401,72 @@ def mcrisk_stress_host(aa: Int, pp: Int) raises:
 
 
 # ---------------------------------------------------------------- copulas
+def _kendall_merged(x: FPtr, n: Int, d: Int, pairs: Int) raises -> List[Int64]:
+    """The four counts of each pair of margins (mcrisk/kendall_merge.mojo), the device's stages over the host's tasks."""
+    var first = List[Float32](length=2 * pairs * n, fill=Float32(0))
+    var second = List[Float32](length=2 * pairs * n, fill=Float32(0))
+    var units = pairs * km_chunks(n)
+    var sums_list = List[Int64](length=units * KM_SUMS, fill=Int64(0))
+    var total_list = List[Int64](length=pairs * KT_WORDS, fill=Int64(0))
+    var rows = first.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var other = second.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var sums = sums_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var total = total_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var tasks = mc_tasks_heavy(units)
+    var each = (units + tasks - 1) // tasks
+    var loads = mc_tasks_heavy(pairs * n)
+    var span = (pairs * n + loads - 1) // loads
+
+    def load(t: Int) {imm}:
+        for u in range(t * span, min((t + 1) * span, pairs * n)):  # the task's (pair, row) units
+            km_load_unit(x, n, d, rows, u)
+
+    host_parallelize(load, loads, 4 * pairs * n)
+    _km_sort[False](rows, other, sums, n, units)
+
+    def ties(t: Int) {imm}:
+        for u in range(t * each, min((t + 1) * each, units)):  # the task's (pair, chunk) units
+            km_ties_unit[KM_TIES_A](rows, n, sums, u)
+            km_ties_unit[KM_TIES_BOTH](rows, n, sums, u)
+
+    host_parallelize(ties, tasks, 4 * pairs * n)
+    _km_sort[True](rows, other, sums, n, units)
+
+    def ties_b(t: Int) {imm}:
+        for u in range(t * each, min((t + 1) * each, units)):  # the task's (pair, chunk) units
+            km_ties_unit[KM_TIES_B](rows, n, sums, u)
+
+    host_parallelize(ties_b, tasks, 2 * pairs * n)
+    for pi in range(pairs):  # small-loop(a pair's totals, each over its chunks)
+        km_total_unit(sums, n, total, pi)
+    _ = first^
+    _ = second^
+    _ = sums_list^
+    return total_list^
+
+
+def _km_sort[BY_B: Bool](mut rows: FPtr, mut other: FPtr, sums: LPtr, n: Int, units: Int) raises:
+    """The rows of every pair sorted, at `rows` again."""
+    var tasks = mc_tasks_heavy(units)
+    var each = (units + tasks - 1) // tasks
+    var w = 0
+    while w == 0 or w < n:  # driver-loop: over the chunks' own sort, then the merge levels (log2(n / KM_BLOCK))
+        var src = rows
+        var dst = other
+
+        def level(t: Int) {imm}:
+            for u in range(t * each, min((t + 1) * each, units)):  # the task's (pair, chunk) units
+                if w == 0:
+                    km_block_unit[BY_B](src, dst, n, sums, u)
+                else:
+                    km_merge_unit[BY_B](src, dst, n, w, sums, u)
+
+        host_parallelize(level, tasks, 16 * units * KM_BLOCK)
+        rows = dst
+        other = src
+        w = KM_BLOCK if w == 0 else 2 * w
+
+
 def mcrisk_copula_host(aa: Int, pp: Int) raises -> Int:
     """MC_COPULA on the host column (mcrisk/device_run.mojo `mcrisk_copula_device`, step for step)."""
     var family = mc_word(pp, 0)
@@ -408,6 +478,13 @@ def mcrisk_copula_host(aa: Int, pp: Int) raises -> Int:
     if task == COP_FIT:
         var pairs = d * (d - 1) // 2
         var x = mc_fptr(mc_word(aa, 1))
+        comptime if MCRISK_KENDALL_MERGED:
+            var merged = _kendall_merged(x, n, d, pairs)
+            if km_counted(merged):
+                var into = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=mc_word(aa, 2)).unsafe_origin_cast[MutAnyOrigin]()
+                copula_fit_finish(family, d, n, merged.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), into)
+                _ = len(merged)
+                return 0
         var units = pairs * n
         var cnt_list = List[Int32](length=units * KT_WORDS, fill=Int32(0))
         var cnt = cnt_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()

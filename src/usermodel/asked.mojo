@@ -42,7 +42,7 @@ THE TAPE of a problem (float32 words, read only here; whole numbers as bit patte
 THE STATE of a problem (`ask_state_words`; zero before the first run, written here, kept between runs):
     AS_CURSOR     the evaluations made since the iteration began
     AS_STATE      ASK_RUNNING, ASK_PENDING (the point and the kind are kept) or ASK_DIVERGED
-    AS_KIND       the pending ask's kind
+    AS_KIND       the pending ask's kind; ASK_ENDED once the problem has ended
     AS_ROW        the pending ask's row (0: the first of an iteration, and the tape's earlier rows are spent)
     AS_RESUMES    1 once an iteration is saved
     AS_MARK       the saved iteration's mark (the body's own count of it)
@@ -101,7 +101,8 @@ comptime ASK_RUNNING = 0
 comptime ASK_PENDING = 1
 comptime ASK_DIVERGED = 2
 
-# ---- the kinds of an ask
+# ---- the kinds of an ask, and the word that stands there once the problem has ended (`ask_ends`)
+comptime ASK_ENDED = -1
 #: the program's value at the point: `AT_ANSWER` >= the program's output words
 comptime ASK_VALUE = 1
 #: a scalar program's value, then its gradient in the point's words: `AT_ANSWER` >= 1 + d
@@ -127,6 +128,17 @@ def ask_run_begins(state: UF32P):
     state[unsafe_offset=AS_STATE] = int_word(ASK_RUNNING)
     state[unsafe_offset=AS_FRESH] = int_word(0)
     state[unsafe_offset=AS_SKIP] = int_word(0)
+
+
+@always_inline
+def ask_ends(state: UF32P):
+    """A problem's run came to its end with nothing pending: its answers stand, and the later rounds of the batch leave it."""
+    state[unsafe_offset=AS_KIND] = int_word(ASK_ENDED)
+
+
+@always_inline
+def ask_ended(state: UF32P) -> Bool:
+    return word_int(state[unsafe_offset=AS_KIND]) == ASK_ENDED
 
 
 @always_inline
