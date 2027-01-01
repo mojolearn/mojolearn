@@ -628,7 +628,7 @@ def czt_points(m: Int, w: ArrayLike | None = ..., a: ArrayLike | None = ..., *, 
     """The points where the chirp z-transform is taken, a w^-k for k below m (scipy.signal.czt_points); without w, m points around the unit circle."""
 
 def dbode(system: Sequence[Any] | FittedObject, w: Sequence[Any] | tuple[Any, ...] | ArrayLike | None = ..., n: Int = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray]:
-    """The magnitude in decibels and the phase in degrees of a discrete system's frequency response (scipy.signal.dbode); system as dlsim's, w as dfreqresp's."""
+    """The magnitude in decibels and the phase in degrees of a discrete system's frequency response (scipy.signal.dbode); system as dlsim's, its dt read on the host, w as dfreqresp's."""
 
 def decimate(x: ArrayLike, q: Int, n: Int | None = ..., ftype: Literal["iir", "fir"] = ..., axis: Int = ..., zero_phase: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """Keep every q-th sample of a signal after a filter against aliasing (scipy.signal.decimate)."""
@@ -640,7 +640,7 @@ def detrend(data: ArrayLike, axis: Int = ..., type: Literal["linear", "l", "cons
     """Remove a linear or constant trend along an axis, as SciPy's scipy.signal.detrend."""
 
 def dfreqresp(system: Sequence[Any] | FittedObject, w: Sequence[Any] | tuple[Any, ...] | ArrayLike | None = ..., n: Int = ..., whole: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
-    """The frequency response of a discrete system of one input and one output (scipy.signal.dfreqresp); system as dlsim's, dt last."""
+    """The frequency response of a discrete system of one input and one output (scipy.signal.dfreqresp); system as dlsim's, dt last, which is read on the host."""
 
 def dimpulse(system: Sequence[Any] | FittedObject, x0: Sequence[Any] | tuple[Any, ...] | ArrayLike | None = ..., t: Sequence[Any] | tuple[Any, ...] | ArrayLike | None = ..., n: Int | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
     """The impulse response of a discrete system, to each input in turn (scipy.signal.dimpulse); system as dlsim's."""

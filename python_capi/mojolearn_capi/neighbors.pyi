@@ -282,10 +282,10 @@ class KNeighborsClassifier(_SavedEstimator):
 
     n_neighbors: Int
     weights: Literal["uniform", "distance"] | None
-    algorithm: Literal["brute", "auto", "kd_tree", "ball_tree"]
+    algorithm: Literal["brute", "auto", "rbc", "kd_tree", "ball_tree"]
     leaf_size: Int
     p: Float
-    metric: Literal["euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax", "haversine"]
+    metric: Literal["euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax", "haversine", "hamming", "dice", "rogerstanimoto", "russellrao", "sokalsneath", "yule"]
     metric_params: Mapping[Any, Any] | None
     n_jobs: Int | None
     query_tile: Int
@@ -293,7 +293,7 @@ class KNeighborsClassifier(_SavedEstimator):
     devices: Sequence[Any] | tuple[Any, ...] | None
     rows_per_shard: Int | None
     reference_rows_per_shard: Int | None
-    def __init__(self, n_neighbors: Int = ..., *, weights: Literal["uniform", "distance"] | None = ..., algorithm: Literal["brute", "auto", "kd_tree", "ball_tree"] = ..., leaf_size: Int = ..., p: Float = ..., metric: Literal["euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax", "haversine"] = ..., metric_params: Mapping[Any, Any] | None = ..., n_jobs: Int | None = ..., query_tile: Int = ..., device: Literal["gpu", "cpu"] | None = ..., devices: Sequence[Any] | tuple[Any, ...] | None = ..., rows_per_shard: Int | None = ..., reference_rows_per_shard: Int | None = ...) -> None: ...
+    def __init__(self, n_neighbors: Int = ..., *, weights: Literal["uniform", "distance"] | None = ..., algorithm: Literal["brute", "auto", "rbc", "kd_tree", "ball_tree"] = ..., leaf_size: Int = ..., p: Float = ..., metric: Literal["euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax", "haversine", "hamming", "dice", "rogerstanimoto", "russellrao", "sokalsneath", "yule"] = ..., metric_params: Mapping[Any, Any] | None = ..., n_jobs: Int | None = ..., query_tile: Int = ..., device: Literal["gpu", "cpu"] | None = ..., devices: Sequence[Any] | tuple[Any, ...] | None = ..., rows_per_shard: Int | None = ..., reference_rows_per_shard: Int | None = ...) -> None: ...
     def fit(self, X: ArrayLike, y: ArrayLike) -> Self:
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class labels `y`."""
     def predict(self, X: ArrayLike) -> NDArray:
@@ -339,7 +339,7 @@ class KNeighborsClassifier(_SavedEstimator):
     n_samples_fit_: int
     """Number of training samples."""
     execution_: NDArray
-    """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and a tree's route (0 the tree was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same)."""
+    """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same)."""
     n_features_in_: int
     """Number of features seen at `fit`."""
     used_query_tile_: int
@@ -349,7 +349,7 @@ class KNeighborsClassifier(_SavedEstimator):
     effective_metric_params_: dict[str, Any]
     """The metric's extra parameters: {'p': p} for metric='minkowski' at a p other than 1 and 2, with metric_params' 'w', 'V' or 'VI' as given beside it, else empty."""
     n_candidate_distances_: int
-    """Set only by an ``algorithm='rbc'`` search (NearestNeighbors); absent on this class."""
+    """Set by an ``algorithm='rbc'`` search: the number of distances the ball cover computed; absent before one."""
     outputs_2d_: bool
     """Whether `y` was 2-D at `fit`."""
     n_classes_per_output_: NDArray
@@ -360,10 +360,10 @@ class KNeighborsRegressor(_SavedEstimator):
 
     n_neighbors: Int
     weights: Literal["uniform", "distance"] | None
-    algorithm: Literal["brute", "auto", "kd_tree", "ball_tree"]
+    algorithm: Literal["brute", "auto", "rbc", "kd_tree", "ball_tree"]
     leaf_size: Int
     p: Float
-    metric: Literal["euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax", "haversine"]
+    metric: Literal["euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax", "haversine", "hamming", "dice", "rogerstanimoto", "russellrao", "sokalsneath", "yule"]
     metric_params: Mapping[Any, Any] | None
     n_jobs: Int | None
     query_tile: Int
@@ -371,7 +371,7 @@ class KNeighborsRegressor(_SavedEstimator):
     devices: Sequence[Any] | tuple[Any, ...] | None
     rows_per_shard: Int | None
     reference_rows_per_shard: Int | None
-    def __init__(self, n_neighbors: Int = ..., *, weights: Literal["uniform", "distance"] | None = ..., algorithm: Literal["brute", "auto", "kd_tree", "ball_tree"] = ..., leaf_size: Int = ..., p: Float = ..., metric: Literal["euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax", "haversine"] = ..., metric_params: Mapping[Any, Any] | None = ..., n_jobs: Int | None = ..., query_tile: Int = ..., device: Literal["gpu", "cpu"] | None = ..., devices: Sequence[Any] | tuple[Any, ...] | None = ..., rows_per_shard: Int | None = ..., reference_rows_per_shard: Int | None = ...) -> None: ...
+    def __init__(self, n_neighbors: Int = ..., *, weights: Literal["uniform", "distance"] | None = ..., algorithm: Literal["brute", "auto", "rbc", "kd_tree", "ball_tree"] = ..., leaf_size: Int = ..., p: Float = ..., metric: Literal["euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax", "haversine", "hamming", "dice", "rogerstanimoto", "russellrao", "sokalsneath", "yule"] = ..., metric_params: Mapping[Any, Any] | None = ..., n_jobs: Int | None = ..., query_tile: Int = ..., device: Literal["gpu", "cpu"] | None = ..., devices: Sequence[Any] | tuple[Any, ...] | None = ..., rows_per_shard: Int | None = ..., reference_rows_per_shard: Int | None = ...) -> None: ...
     def fit(self, X: ArrayLike, y: ArrayLike) -> Self:
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class labels `y`."""
     def predict(self, X: ArrayLike) -> NDArray:
@@ -413,7 +413,7 @@ class KNeighborsRegressor(_SavedEstimator):
     n_samples_fit_: int
     """Number of training samples."""
     execution_: NDArray
-    """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and a tree's route (0 the tree was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same)."""
+    """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same)."""
     n_features_in_: int
     """Number of features seen at `fit`."""
     used_query_tile_: int
@@ -423,7 +423,7 @@ class KNeighborsRegressor(_SavedEstimator):
     effective_metric_params_: dict[str, Any]
     """The metric's extra parameters: {'p': p} for metric='minkowski' at a p other than 1 and 2, with metric_params' 'w', 'V' or 'VI' as given beside it, else empty."""
     n_candidate_distances_: int
-    """Set only by an ``algorithm='rbc'`` search (NearestNeighbors); absent on this class."""
+    """Set by an ``algorithm='rbc'`` search: the number of distances the ball cover computed; absent before one."""
     outputs_2d_: bool
     """Whether `y` was 2-D at `fit`."""
 
@@ -434,13 +434,13 @@ class KNeighborsTransformer(_SavedEstimator):
     n_neighbors: Int
     algorithm: Literal["brute", "auto", "rbc", "kd_tree", "ball_tree"]
     leaf_size: Int
-    metric: Literal["euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax", "haversine"]
+    metric: Literal["euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax", "haversine", "hamming", "dice", "rogerstanimoto", "russellrao", "sokalsneath", "yule"]
     p: Float
     metric_params: Mapping[Any, Any] | None
     n_jobs: Int | None
     query_tile: Int
     device: Literal["gpu", "cpu"] | None
-    def __init__(self, *, mode: Literal["connectivity", "distance"] = ..., n_neighbors: Int = ..., algorithm: Literal["brute", "auto", "rbc", "kd_tree", "ball_tree"] = ..., leaf_size: Int = ..., metric: Literal["euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax", "haversine"] = ..., p: Float = ..., metric_params: Mapping[Any, Any] | None = ..., n_jobs: Int | None = ..., query_tile: Int = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, *, mode: Literal["connectivity", "distance"] = ..., n_neighbors: Int = ..., algorithm: Literal["brute", "auto", "rbc", "kd_tree", "ball_tree"] = ..., leaf_size: Int = ..., metric: Literal["euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax", "haversine", "hamming", "dice", "rogerstanimoto", "russellrao", "sokalsneath", "yule"] = ..., p: Float = ..., metric_params: Mapping[Any, Any] | None = ..., n_jobs: Int | None = ..., query_tile: Int = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def fit(self, X: ArrayLike, y: object = ...) -> Self:
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class labels `y`."""
     def transform(self, X: ArrayLike) -> _KNeighborsTransformer_transform:
@@ -470,7 +470,7 @@ class KNeighborsTransformer(_SavedEstimator):
     n_samples_fit_: int
     """Number of fitted samples."""
     execution_: NDArray
-    """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and a tree's route (0 the tree was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same)."""
+    """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same)."""
     n_features_in_: int
     """Number of features seen at `fit`."""
     used_query_tile_: int
@@ -583,7 +583,7 @@ class NearestNeighbors(_SavedEstimator):
     radius: Float
     algorithm: Literal["brute", "auto", "rbc", "kd_tree", "ball_tree"]
     leaf_size: Int
-    metric: Literal["euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax", "haversine"]
+    metric: Literal["euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax", "haversine", "hamming", "dice", "rogerstanimoto", "russellrao", "sokalsneath", "yule"]
     p: Float
     metric_params: Mapping[Any, Any] | None
     n_jobs: Int | None
@@ -592,7 +592,7 @@ class NearestNeighbors(_SavedEstimator):
     devices: Sequence[Any] | tuple[Any, ...] | None
     rows_per_shard: Int | None
     reference_rows_per_shard: Int | None
-    def __init__(self, *, n_neighbors: Int = ..., radius: Float = ..., algorithm: Literal["brute", "auto", "rbc", "kd_tree", "ball_tree"] = ..., leaf_size: Int = ..., metric: Literal["euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax", "haversine"] = ..., p: Float = ..., metric_params: Mapping[Any, Any] | None = ..., n_jobs: Int | None = ..., query_tile: Int = ..., device: Literal["gpu", "cpu"] | None = ..., devices: Sequence[Any] | tuple[Any, ...] | None = ..., rows_per_shard: Int | None = ..., reference_rows_per_shard: Int | None = ...) -> None: ...
+    def __init__(self, *, n_neighbors: Int = ..., radius: Float = ..., algorithm: Literal["brute", "auto", "rbc", "kd_tree", "ball_tree"] = ..., leaf_size: Int = ..., metric: Literal["euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax", "haversine", "hamming", "dice", "rogerstanimoto", "russellrao", "sokalsneath", "yule"] = ..., p: Float = ..., metric_params: Mapping[Any, Any] | None = ..., n_jobs: Int | None = ..., query_tile: Int = ..., device: Literal["gpu", "cpu"] | None = ..., devices: Sequence[Any] | tuple[Any, ...] | None = ..., rows_per_shard: Int | None = ..., reference_rows_per_shard: Int | None = ...) -> None: ...
     def fit(self, X: ArrayLike, y: object = ...) -> Self:
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class labels `y`."""
     @overload
@@ -630,7 +630,7 @@ class NearestNeighbors(_SavedEstimator):
     n_samples_fit_: int
     """Number of fitted samples."""
     execution_: NDArray
-    """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and a tree's route (0 the tree was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same)."""
+    """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same)."""
     n_features_in_: int
     """Number of features seen at `fit`."""
     used_query_tile_: int
@@ -680,15 +680,15 @@ class RadiusNeighborsClassifier(_SavedEstimator):
 
     radius: Float
     weights: Literal["uniform", "distance"] | None
-    algorithm: Literal["auto", "brute", "kd_tree", "ball_tree"]
+    algorithm: Literal["auto", "brute", "rbc", "kd_tree", "ball_tree"]
     leaf_size: Int
     p: Float
-    metric: Literal["euclidean", "l2", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "minkowski", "lp", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax", "canberra", "haversine", "braycurtis"]
+    metric: Literal["euclidean", "l2", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "minkowski", "lp", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax", "canberra", "haversine", "braycurtis", "hamming", "dice", "rogerstanimoto", "russellrao", "sokalsneath", "yule"]
     outlier_label: Literal["most_frequent"] | Int | Float | ArrayLike | None
     metric_params: Mapping[Any, Any] | None
     n_jobs: Int | None
     device: Literal["gpu", "cpu"] | None
-    def __init__(self, radius: Float = ..., *, weights: Literal["uniform", "distance"] | None = ..., algorithm: Literal["auto", "brute", "kd_tree", "ball_tree"] = ..., leaf_size: Int = ..., p: Float = ..., metric: Literal["euclidean", "l2", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "minkowski", "lp", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax", "canberra", "haversine", "braycurtis"] = ..., outlier_label: Literal["most_frequent"] | Int | Float | ArrayLike | None = ..., metric_params: Mapping[Any, Any] | None = ..., n_jobs: Int | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, radius: Float = ..., *, weights: Literal["uniform", "distance"] | None = ..., algorithm: Literal["auto", "brute", "rbc", "kd_tree", "ball_tree"] = ..., leaf_size: Int = ..., p: Float = ..., metric: Literal["euclidean", "l2", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "minkowski", "lp", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax", "canberra", "haversine", "braycurtis", "hamming", "dice", "rogerstanimoto", "russellrao", "sokalsneath", "yule"] = ..., outlier_label: Literal["most_frequent"] | Int | Float | ArrayLike | None = ..., metric_params: Mapping[Any, Any] | None = ..., n_jobs: Int | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def fit(self, X: ArrayLike, y: ArrayLike) -> Self:
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class labels `y`."""
     def predict(self, X: ArrayLike | None = ...) -> NDArray:
@@ -720,7 +720,7 @@ class RadiusNeighborsClassifier(_SavedEstimator):
     n_samples_fit_: int
     """Number of training samples."""
     execution_: NDArray
-    """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and a tree's route (0 the tree was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same)."""
+    """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same)."""
     n_features_in_: int
     """Number of features seen at `fit`."""
     effective_metric_: str
@@ -739,14 +739,14 @@ class RadiusNeighborsRegressor(_SavedEstimator):
 
     radius: Float
     weights: Literal["uniform", "distance"] | None
-    algorithm: Literal["auto", "brute", "kd_tree", "ball_tree"]
+    algorithm: Literal["auto", "brute", "rbc", "kd_tree", "ball_tree"]
     leaf_size: Int
     p: Float
-    metric: Literal["euclidean", "l2", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "minkowski", "lp", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax", "canberra", "haversine", "braycurtis"]
+    metric: Literal["euclidean", "l2", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "minkowski", "lp", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax", "canberra", "haversine", "braycurtis", "hamming", "dice", "rogerstanimoto", "russellrao", "sokalsneath", "yule"]
     metric_params: Mapping[Any, Any] | None
     n_jobs: Int | None
     device: Literal["gpu", "cpu"] | None
-    def __init__(self, radius: Float = ..., *, weights: Literal["uniform", "distance"] | None = ..., algorithm: Literal["auto", "brute", "kd_tree", "ball_tree"] = ..., leaf_size: Int = ..., p: Float = ..., metric: Literal["euclidean", "l2", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "minkowski", "lp", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax", "canberra", "haversine", "braycurtis"] = ..., metric_params: Mapping[Any, Any] | None = ..., n_jobs: Int | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, radius: Float = ..., *, weights: Literal["uniform", "distance"] | None = ..., algorithm: Literal["auto", "brute", "rbc", "kd_tree", "ball_tree"] = ..., leaf_size: Int = ..., p: Float = ..., metric: Literal["euclidean", "l2", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "minkowski", "lp", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax", "canberra", "haversine", "braycurtis", "hamming", "dice", "rogerstanimoto", "russellrao", "sokalsneath", "yule"] = ..., metric_params: Mapping[Any, Any] | None = ..., n_jobs: Int | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def fit(self, X: ArrayLike, y: ArrayLike) -> Self:
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class labels `y`."""
     def predict(self, X: ArrayLike | None = ...) -> NDArray:
@@ -774,7 +774,7 @@ class RadiusNeighborsRegressor(_SavedEstimator):
     n_samples_fit_: int
     """Number of training samples."""
     execution_: NDArray
-    """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and a tree's route (0 the tree was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same)."""
+    """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same)."""
     n_features_in_: int
     """Number of features seen at `fit`."""
     effective_metric_: str
@@ -791,13 +791,13 @@ class RadiusNeighborsTransformer(_SavedEstimator):
     radius: Float
     algorithm: Literal["brute", "auto", "rbc", "kd_tree", "ball_tree"]
     leaf_size: Int
-    metric: Literal["euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax", "haversine"]
+    metric: Literal["euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax", "haversine", "hamming", "dice", "rogerstanimoto", "russellrao", "sokalsneath", "yule"]
     p: Float
     metric_params: Mapping[Any, Any] | None
     n_jobs: Int | None
     query_tile: Int
     device: Literal["gpu", "cpu"] | None
-    def __init__(self, *, mode: Literal["connectivity", "distance"] = ..., radius: Float = ..., algorithm: Literal["brute", "auto", "rbc", "kd_tree", "ball_tree"] = ..., leaf_size: Int = ..., metric: Literal["euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax", "haversine"] = ..., p: Float = ..., metric_params: Mapping[Any, Any] | None = ..., n_jobs: Int | None = ..., query_tile: Int = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, *, mode: Literal["connectivity", "distance"] = ..., radius: Float = ..., algorithm: Literal["brute", "auto", "rbc", "kd_tree", "ball_tree"] = ..., leaf_size: Int = ..., metric: Literal["euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax", "haversine", "hamming", "dice", "rogerstanimoto", "russellrao", "sokalsneath", "yule"] = ..., p: Float = ..., metric_params: Mapping[Any, Any] | None = ..., n_jobs: Int | None = ..., query_tile: Int = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def fit(self, X: ArrayLike, y: object = ...) -> Self:
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class labels `y`."""
     def transform(self, X: ArrayLike) -> _RadiusNeighborsTransformer_transform:
@@ -827,7 +827,7 @@ class RadiusNeighborsTransformer(_SavedEstimator):
     n_samples_fit_: int
     """Number of fitted samples."""
     execution_: NDArray
-    """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and a tree's route (0 the tree was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same)."""
+    """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same)."""
     n_features_in_: int
     """Number of features seen at `fit`."""
     used_query_tile_: int

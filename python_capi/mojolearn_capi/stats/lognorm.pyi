@@ -46,7 +46,7 @@ class _law(_FrozenModule):
         """Expected value of a function of x over [lb, ub] under the log-normal distribution, as scipy.stats.lognorm.expect, float64: of x itself (func=None), of its square or of its logarithm."""
     @staticmethod
     def fit(data: ArrayLike, s: Float | None = ..., *, f0: Float | None = ..., floc: Float | None = ..., fscale: Float | None = ..., loc: Float | None = ..., scale: Float | None = ..., method: Literal["MLE", "mle", "MM", "mm"] = ..., censored: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray]:
-        """Estimate of the parameters of the log-normal distribution from data, as scipy.stats.lognorm.fit(data, floc=, fscale=, method='MLE'): scale the exponential of the mean of log(data - floc) and s the deviation of those logarithms from log(scale)."""
+        """Estimate of the parameters of the log-normal distribution from data, as scipy.stats.lognorm.fit(data, floc=, fscale=, method='MLE'): scale the exponential of the mean of log(data - floc) and s the deviation of those logarithms from log(scale), formed on the host from the sums, because with loc free the root of loc's equation is compared there with the smallest value."""
     @staticmethod
     def interval(confidence: ArrayLike, s: ArrayLike, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
         """Interval with equal areas around the median that holds the fraction confidence of the log-normal distribution, as scipy.stats.lognorm.interval(confidence, s, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2)."""

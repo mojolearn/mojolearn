@@ -15,7 +15,7 @@ random_survival_forest(n_estimators = 100, ..., max_depth = NULL, min_samples_sp
 \item{max_depth}{The deepest a tree grows; None is unlimited (default NULL).}
 \item{min_samples_split}{The fewest samples a node needs to be split (default 6).}
 \item{min_samples_leaf}{The fewest samples each child of a split must hold (default 3).}
-\item{min_weight_fraction_leaf}{Must be 0.0: the samples carry no weights; `min_samples_leaf` bounds a leaf's size (default 0.0).}
+\item{min_weight_fraction_leaf}{The least share, from 0 to 0.5, of the samples a tree is grown on that a leaf may hold. Every sample drawn weighs 1, so a leaf holds at least the larger of this share and `min_samples_leaf` (default 0.0).}
 \item{max_features}{The features considered at each split: 'sqrt', 'log2', a count, a fraction, or all of them (None) (default "sqrt").}
 \item{max_leaf_nodes}{The most leaves a tree grows; None is unlimited (default NULL).}
 \item{bootstrap}{Grow each tree on a bootstrap sample (default TRUE).}
@@ -23,9 +23,9 @@ random_survival_forest(n_estimators = 100, ..., max_depth = NULL, min_samples_sp
 \item{n_jobs}{Accepted for scikit-survival compatibility; the trees are always grown in parallel and the answer does not depend on it (default NULL).}
 \item{random_state}{The seed of the bootstrap and feature draws. None is 0, so a fit is reproducible. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{verbose}{Accepted for scikit-survival compatibility; nothing is printed (default 0).}
-\item{warm_start}{Must be False: every fit grows the whole forest anew (default FALSE).}
+\item{warm_start}{Keep the trees of the last fit and grow `n_estimators` less their number more; with the same data and `random_state` the forest is the one grown at once. An unchanged `n_estimators` grows no tree and warns so. The new y must have the same distinct event times. False grows a new forest at every fit (default FALSE).}
 \item{max_samples}{The size of each bootstrap sample: a count, a fraction of the samples, or all of them (None) (default NULL).}
-\item{low_memory}{Must be False: each leaf keeps its curve (default FALSE).}
+\item{low_memory}{Keep one risk score a leaf in place of its curves, so the model's size does not grow with the number of event times. `predict` and `score` answer as before; `predict_cumulative_hazard_function` and `predict_survival_function` are then refused, as in scikit-survival (default FALSE).}
 \item{n_bins}{The most candidate thresholds per feature (its quantiles) (default 128).}
 \item{min_impurity_decrease}{A split is made only when its log-rank statistic exceeds this value (default 0.0).}
 \item{device}{Where the computation runs. None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}

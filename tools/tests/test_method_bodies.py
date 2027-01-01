@@ -16,6 +16,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "ops"))
 
+import check_adapter_names  # noqa: E402
 import method_bodies as mb  # noqa: E402
 from adapter_templates import cpp_template, go_template, julia_template, lean_template  # noqa: E402
 from adapter_templates import matlab_template, mojo_template, plan, python_template  # noqa: E402
@@ -200,6 +201,22 @@ def test_a_body_in_python(plans):
         assert "\ndef _%s(" % name in text and "\ndef %s(" % name not in text
     made = text[text.index("class interpolate_interp1d(_FittedObject):"):]
     assert "_interp1d_values(" in made[:made.index("\nclass ")]
+
+
+def test_a_body_gives_way_to_a_type_of_its_lean_name(manifest):
+    """BoTorch's qExpectedImprovement over q_expected_improvement: both are qExpectedImprovement in Lean, whose definitions and
+    types share one space of names. The class keeps the name, its private body has the one escape, and the class calls it."""
+    functions = [f for f in manifest["functions"] if f["module"] == "bayesopt"]
+    hidden = mb.method_bodies(functions)
+    assert hidden["bayesopt.q_expected_improvement"] == "bayesopt.qExpectedImprovement"
+    assert hidden["bayesopt.expected_improvement"] == "bayesopt.ExpectedImprovement"
+    p = plan.build_plans(dict(manifest, estimators=[], constants=[], verify_report=None, functions=functions))
+    assert check_adapter_names.check_plans("lean", p) == []
+    text = lean_text(p)
+    assert "\nstructure qExpectedImprovement where" in text and "\ndef qExpectedImprovement.new " in text
+    assert "\nprivate def qExpectedImprovement_ " in text and "\nprivate def qExpectedImprovement " not in text
+    assert "_root_.Mojolearn.Bayesopt.qExpectedImprovement_ (" in text
+    assert "\nprivate def expectedImprovement " in text  # (no type has its name: it keeps it)
 
 
 def test_a_method_s_doc_is_its_function_s_without_the_example():

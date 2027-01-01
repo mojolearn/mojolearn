@@ -1549,7 +1549,29 @@ def lean_functions(plans, namespaces, estimators):
         names[lname] = path
         left += notes
         out.append(dict(f, lean_namespace=ns, lean_name=lname, lean_signature=sig, lean_filled=filled))
-    return out, left
+    return beside_types(out), left
+
+
+def beside_types(functions):
+    """Lane w1338: `functions`, each whose Lean name is also a type's of its namespace with the name that `taken_name` gives it.
+    Lean has one space of names for types and definitions, a private one too, and lowerCamelCase gives a function the very name
+    of a class that begins with a small letter (the body q_expected_improvement of BoTorch's qExpectedImprovement). The type
+    keeps the name: it is the reference's own."""
+    object_names_set(functions)
+    types, names = {}, {}
+    for o in plan.objects(functions):
+        if not o["same_name"]:  # (a function that answers an object has no type of its own)
+            types.setdefault(o["kind"]["methods"][0]["function"]["lean_namespace"], set()).add(object_ident(o["name"]))
+    for f in functions:
+        names.setdefault(f["lean_namespace"], set()).add(f["lean_name"])
+    out = []
+    for f in functions:
+        space = f["lean_namespace"]
+        if f["lean_name"] in types.get(space, ()):
+            f = dict(f, lean_name=taken_name(f["lean_name"], types[space] | names[space]))
+            names[space].add(f["lean_name"])
+        out.append(f)
+    return out
 
 
 # (Deleted, lane thin3-g3: text_forms_literal, a function's text outputs as Runtime.textForms words; the core answers

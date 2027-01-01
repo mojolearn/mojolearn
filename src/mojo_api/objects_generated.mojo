@@ -7,10 +7,81 @@ from std.collections import Optional
 from mojo_api.functions import FunctionArray, FunctionOutputs, function_id
 from mojo_api.member import Value, named_bool, named_float, named_int, named_text, named_texts
 from mojo_api.objects import HeldFit, Points
-from mojo_api.functions_generated import FN_INTERPOLATE_BARYCENTRIC_INTERPOLATE, FN_INTERPOLATE_BPOLY_FROM_DERIVATIVES, FN_INTERPOLATE_BPOLY_FROM_POWER_BASIS, FN_INTERPOLATE_BSPLINE_BASIS_ELEMENT, FN_INTERPOLATE_BSPLINE_FROM_POWER_BASIS, FN_INTERPOLATE_INSERT, FN_INTERPOLATE_INTERPN, FN_INTERPOLATE_KROGH_INTERPOLATE, FN_INTERPOLATE_MAKE_INTERP_SPLINE, FN_INTERPOLATE_MAKE_LSQ_SPLINE, FN_INTERPOLATE_MAKE_SMOOTHING_SPLINE, FN_INTERPOLATE_MAKE_SPLREP, FN_INTERPOLATE_PPOLY_FROM_BERNSTEIN_BASIS, FN_INTERPOLATE_PPOLY_FROM_SPLINE, FN_INTERPOLATE_SPALDE, FN_INTERPOLATE_SPLANTIDER, FN_INTERPOLATE_SPLDER, FN_INTERPOLATE_SPLEV, FN_INTERPOLATE_SPLINT, FN_INTERPOLATE_SPROOT, FN_METRICS_PAIRWISE_DISTANCES, FN_SIGNAL_ABCD_NORMALIZE, FN_SIGNAL_STFT_FROM_DUAL, FN_SIGNAL_STFT_FROM_WINDOW, FN_SIGNAL_STFT_FROM_WIN_EQUALS_DUAL, FN_SPARSE_LINALG_MULTIGRID_SOLVE, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_CONCATENATE, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_COMPONENTS, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_DUAL_QUAT, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_EXP_COORDS, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_MATRIX, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_ROTATION, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_TRANSLATION, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_IDENTITY, FN_SPATIAL_TRANSFORM_ROTATION_CONCATENATE, FN_SPATIAL_TRANSFORM_ROTATION_CREATE_GROUP, FN_SPATIAL_TRANSFORM_ROTATION_FROM_DAVENPORT, FN_SPATIAL_TRANSFORM_ROTATION_FROM_EULER, FN_SPATIAL_TRANSFORM_ROTATION_FROM_MATRIX, FN_SPATIAL_TRANSFORM_ROTATION_FROM_MRP, FN_SPATIAL_TRANSFORM_ROTATION_FROM_QUAT, FN_SPATIAL_TRANSFORM_ROTATION_FROM_ROTVEC, FN_SPATIAL_TRANSFORM_ROTATION_IDENTITY, FN_SPATIAL_TRANSFORM_ROTATION_RANDOM, FN_SPATIAL_TRANSFORM_ROTATION_REDUCE, FN_SPECIAL_CHEBYC, FN_SPECIAL_CHEBYS, FN_SPECIAL_CHEBYT, FN_SPECIAL_CHEBYU, FN_SPECIAL_GEGENBAUER, FN_SPECIAL_GENLAGUERRE, FN_SPECIAL_HERMITE, FN_SPECIAL_HERMITENORM, FN_SPECIAL_JACOBI, FN_SPECIAL_LAGUERRE, FN_SPECIAL_LEGENDRE, FN_SPECIAL_SH_CHEBYT, FN_SPECIAL_SH_CHEBYU, FN_SPECIAL_SH_JACOBI, FN_SPECIAL_SH_LEGENDRE, FN_STATS_ABS, FN_STATS_COVARIANCE_FROM_CHOLESKY, FN_STATS_COVARIANCE_FROM_DIAGONAL, FN_STATS_COVARIANCE_FROM_EIGENDECOMPOSITION, FN_STATS_COVARIANCE_FROM_PRECISION, FN_STATS_EXP, FN_STATS_INTERVAL_CENSORED, FN_STATS_LEFT_CENSORED, FN_STATS_LOG, FN_STATS_MAKE_DISTRIBUTION, FN_STATS_ORDER_STATISTIC, FN_STATS_RIGHT_CENSORED, FN_STATS_TRUNCATE
+from mojo_api.functions_generated import FN_INTERPOLATE_BARYCENTRIC_INTERPOLATE, FN_INTERPOLATE_BPOLY_FROM_DERIVATIVES, FN_INTERPOLATE_BPOLY_FROM_POWER_BASIS, FN_INTERPOLATE_BSPLINE_BASIS_ELEMENT, FN_INTERPOLATE_BSPLINE_FROM_POWER_BASIS, FN_INTERPOLATE_INSERT, FN_INTERPOLATE_INTERPN, FN_INTERPOLATE_KROGH_INTERPOLATE, FN_INTERPOLATE_MAKE_INTERP_SPLINE, FN_INTERPOLATE_MAKE_LSQ_SPLINE, FN_INTERPOLATE_MAKE_SMOOTHING_SPLINE, FN_INTERPOLATE_MAKE_SPLREP, FN_INTERPOLATE_PPOLY_FROM_BERNSTEIN_BASIS, FN_INTERPOLATE_PPOLY_FROM_SPLINE, FN_INTERPOLATE_SPALDE, FN_INTERPOLATE_SPLANTIDER, FN_INTERPOLATE_SPLDER, FN_INTERPOLATE_SPLEV, FN_INTERPOLATE_SPLINT, FN_INTERPOLATE_SPROOT, FN_METRICS_PAIRWISE_DISTANCES, FN_PCE_FIT_QUADRATURE, FN_PCE_FIT_REGRESSION, FN_PCE_GENERATE_EXPANSION, FN_SIGNAL_ABCD_NORMALIZE, FN_SIGNAL_STFT_FROM_DUAL, FN_SIGNAL_STFT_FROM_WINDOW, FN_SIGNAL_STFT_FROM_WIN_EQUALS_DUAL, FN_SPARSE_LINALG_MULTIGRID_SOLVE, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_CONCATENATE, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_COMPONENTS, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_DUAL_QUAT, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_EXP_COORDS, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_MATRIX, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_ROTATION, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_TRANSLATION, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_IDENTITY, FN_SPATIAL_TRANSFORM_ROTATION_CONCATENATE, FN_SPATIAL_TRANSFORM_ROTATION_CREATE_GROUP, FN_SPATIAL_TRANSFORM_ROTATION_FROM_DAVENPORT, FN_SPATIAL_TRANSFORM_ROTATION_FROM_EULER, FN_SPATIAL_TRANSFORM_ROTATION_FROM_MATRIX, FN_SPATIAL_TRANSFORM_ROTATION_FROM_MRP, FN_SPATIAL_TRANSFORM_ROTATION_FROM_QUAT, FN_SPATIAL_TRANSFORM_ROTATION_FROM_ROTVEC, FN_SPATIAL_TRANSFORM_ROTATION_IDENTITY, FN_SPATIAL_TRANSFORM_ROTATION_RANDOM, FN_SPATIAL_TRANSFORM_ROTATION_REDUCE, FN_SPECIAL_CHEBYC, FN_SPECIAL_CHEBYS, FN_SPECIAL_CHEBYT, FN_SPECIAL_CHEBYU, FN_SPECIAL_GEGENBAUER, FN_SPECIAL_GENLAGUERRE, FN_SPECIAL_HERMITE, FN_SPECIAL_HERMITENORM, FN_SPECIAL_JACOBI, FN_SPECIAL_LAGUERRE, FN_SPECIAL_LEGENDRE, FN_SPECIAL_SH_CHEBYT, FN_SPECIAL_SH_CHEBYU, FN_SPECIAL_SH_JACOBI, FN_SPECIAL_SH_LEGENDRE, FN_STATS_ABS, FN_STATS_COVARIANCE_FROM_CHOLESKY, FN_STATS_COVARIANCE_FROM_DIAGONAL, FN_STATS_COVARIANCE_FROM_EIGENDECOMPOSITION, FN_STATS_COVARIANCE_FROM_PRECISION, FN_STATS_EXP, FN_STATS_INTERVAL_CENSORED, FN_STATS_LEFT_CENSORED, FN_STATS_LOG, FN_STATS_MAKE_DISTRIBUTION, FN_STATS_ORDER_STATISTIC, FN_STATS_RIGHT_CENSORED, FN_STATS_TRUNCATE
+from mojo_api.values import SchemaValue
 
 # the functions that only these objects call: their paths
+comptime _FN_BAYESOPT_ACQF_VALUE = "bayesopt.acqf_value"
+comptime _FN_BAYESOPT_BEST = "bayesopt.best"
+comptime _FN_BAYESOPT_CONSTRAINED_EXPECTED_IMPROVEMENT = "bayesopt.constrained_expected_improvement"
+comptime _FN_BAYESOPT_EXPECTED_IMPROVEMENT = "bayesopt.expected_improvement"
+comptime _FN_BAYESOPT_GP_HYPERPARAMETERS = "bayesopt.gp_hyperparameters"
+comptime _FN_BAYESOPT_KNOWLEDGE_GRADIENT = "bayesopt.knowledge_gradient"
+comptime _FN_BAYESOPT_LOG_CONSTRAINED_EXPECTED_IMPROVEMENT = "bayesopt.log_constrained_expected_improvement"
+comptime _FN_BAYESOPT_LOG_EXPECTED_IMPROVEMENT = "bayesopt.log_expected_improvement"
+comptime _FN_BAYESOPT_MAKE_OPTIMIZER = "bayesopt.make_optimizer"
+comptime _FN_BAYESOPT_OBSERVE = "bayesopt.observe"
+comptime _FN_BAYESOPT_POSTERIOR = "bayesopt.posterior"
+comptime _FN_BAYESOPT_POSTERIOR_MEAN = "bayesopt.posterior_mean"
+comptime _FN_BAYESOPT_PROBABILITY_OF_IMPROVEMENT = "bayesopt.probability_of_improvement"
+comptime _FN_BAYESOPT_Q_EXPECTED_IMPROVEMENT = "bayesopt.q_expected_improvement"
+comptime _FN_BAYESOPT_Q_LOG_EXPECTED_IMPROVEMENT = "bayesopt.q_log_expected_improvement"
+comptime _FN_BAYESOPT_Q_NOISY_EXPECTED_IMPROVEMENT = "bayesopt.q_noisy_expected_improvement"
+comptime _FN_BAYESOPT_Q_UPPER_CONFIDENCE_BOUND = "bayesopt.q_upper_confidence_bound"
+comptime _FN_BAYESOPT_SINGLE_TASK_GP = "bayesopt.single_task_gp"
+comptime _FN_BAYESOPT_SUGGEST = "bayesopt.suggest"
+comptime _FN_BAYESOPT_UPPER_CONFIDENCE_BOUND = "bayesopt.upper_confidence_bound"
+comptime _FN_CDE_CUBIC_PATH = "cde.cubic_path"
+comptime _FN_CDE_LINEAR_PATH = "cde.linear_path"
+comptime _FN_CDE_NEURAL_CDE_FIT = "cde.neural_cde_fit"
+comptime _FN_CDE_NEURAL_CDE_INIT = "cde.neural_cde_init"
+comptime _FN_CDE_NEURAL_CDE_PREDICT = "cde.neural_cde_predict"
+comptime _FN_CDE_PATH_EVALUATE = "cde.path_evaluate"
 comptime _FN_COMPOSE_COLUMN_SELECTION = "compose.column_selection"
+comptime _FN_CONTROL_LINEAR_MPC = "control.linear_mpc"
+comptime _FN_CONTROL_LINEAR_MPC_SIMULATE = "control.linear_mpc_simulate"
+comptime _FN_CONTROL_MPC_SIMULATE = "control.mpc_simulate"
+comptime _FN_CONTROL_MPC_STEP = "control.mpc_step"
+comptime _FN_DMD_BOPDMD_DYNAMICS = "dmd.bopdmd_dynamics"
+comptime _FN_DMD_BOPDMD_FIT = "dmd.bopdmd_fit"
+comptime _FN_DMD_BOPDMD_FORECAST = "dmd.bopdmd_forecast"
+comptime _FN_DMD_BOPDMD_FREQUENCY = "dmd.bopdmd_frequency"
+comptime _FN_DMD_BOPDMD_GROWTH_RATE = "dmd.bopdmd_growth_rate"
+comptime _FN_DMD_CDMD_FIT = "dmd.cdmd_fit"
+comptime _FN_DMD_DMD_DYNAMICS = "dmd.dmd_dynamics"
+comptime _FN_DMD_DMD_FIT = "dmd.dmd_fit"
+comptime _FN_DMD_DMD_FORECAST = "dmd.dmd_forecast"
+comptime _FN_DMD_DMD_FREQUENCY = "dmd.dmd_frequency"
+comptime _FN_DMD_DMD_GROWTH_RATE = "dmd.dmd_growth_rate"
+comptime _FN_DMD_DMD_NEW = "dmd.dmd_new"
+comptime _FN_DMD_DMD_PREDICT = "dmd.dmd_predict"
+comptime _FN_DMD_DMDC_FIT = "dmd.dmdc_fit"
+comptime _FN_DMD_DMDC_RECONSTRUCT = "dmd.dmdc_reconstruct"
+comptime _FN_DMD_FBDMD_FIT = "dmd.fbdmd_fit"
+comptime _FN_DMD_HANKELDMD_FIT = "dmd.hankeldmd_fit"
+comptime _FN_DMD_HODMD_FIT = "dmd.hodmd_fit"
+comptime _FN_DMD_MRDMD_FIT = "dmd.mrdmd_fit"
+comptime _FN_DMD_MRDMD_RECONSTRUCT = "dmd.mrdmd_reconstruct"
+comptime _FN_DMD_OPTDMD_FIT = "dmd.optdmd_fit"
+comptime _FN_DMD_RDMD_FIT = "dmd.rdmd_fit"
+comptime _FN_DMD_SPDMD_FIT = "dmd.spdmd_fit"
+comptime _FN_INFER_AUTO_DELTA = "infer.auto_delta"
+comptime _FN_INFER_AUTO_LAPLACE_APPROXIMATION = "infer.auto_laplace_approximation"
+comptime _FN_INFER_AUTO_LOW_RANK_MULTIVARIATE_NORMAL = "infer.auto_low_rank_multivariate_normal"
+comptime _FN_INFER_AUTO_MULTIVARIATE_NORMAL = "infer.auto_multivariate_normal"
+comptime _FN_INFER_AUTO_NORMAL = "infer.auto_normal"
+comptime _FN_INFER_GUIDE_MEDIAN = "infer.guide_median"
+comptime _FN_INFER_GUIDE_QUANTILES = "infer.guide_quantiles"
+comptime _FN_INFER_GUIDE_SAMPLE_POSTERIOR = "infer.guide_sample_posterior"
+comptime _FN_INFER_LOG_DENSITY = "infer.log_density"
+comptime _FN_INFER_MAKE_GUIDE = "infer.make_guide"
+comptime _FN_INFER_MAKE_MODEL = "infer.make_model"
+comptime _FN_INFER_PREDICTIVE = "infer.predictive"
+comptime _FN_INFER_SVI_EVALUATE = "infer.svi_evaluate"
+comptime _FN_INFER_SVI_GET_PARAMS = "infer.svi_get_params"
+comptime _FN_INFER_SVI_INIT = "infer.svi_init"
+comptime _FN_INFER_SVI_RUN = "infer.svi_run"
+comptime _FN_INFER_SVI_UPDATE = "infer.svi_update"
 comptime _FN_INTEGRATE_BDF_START = "integrate.bdf_start"
 comptime _FN_INTEGRATE_DOP853_START = "integrate.dop853_start"
 comptime _FN_INTEGRATE_LSODA_START = "integrate.lsoda_start"
@@ -98,6 +169,43 @@ comptime _FN_INTERPOLATE_SPLINE_COEFFS = "interpolate.spline_coeffs"
 comptime _FN_INTERPOLATE_SPLINE_KNOTS = "interpolate.spline_knots"
 comptime _FN_INTERPOLATE_SPLINE_RESIDUAL = "interpolate.spline_residual"
 comptime _FN_INTERPOLATE_UNIVARIATE_SPLINE_FIT = "interpolate.univariate_spline_fit"
+comptime _FN_MANIFOLDOPT_CONJUGATE_GRADIENT = "manifoldopt.conjugate_gradient"
+comptime _FN_MANIFOLDOPT_DIMENSION = "manifoldopt.dimension"
+comptime _FN_MANIFOLDOPT_DIST = "manifoldopt.dist"
+comptime _FN_MANIFOLDOPT_ELLIPTOPE = "manifoldopt.elliptope"
+comptime _FN_MANIFOLDOPT_EMBEDDING = "manifoldopt.embedding"
+comptime _FN_MANIFOLDOPT_EUCLIDEAN = "manifoldopt.euclidean"
+comptime _FN_MANIFOLDOPT_EUCLIDEAN_TO_RIEMANNIAN_GRADIENT = "manifoldopt.euclidean_to_riemannian_gradient"
+comptime _FN_MANIFOLDOPT_EUCLIDEAN_TO_RIEMANNIAN_HESSIAN = "manifoldopt.euclidean_to_riemannian_hessian"
+comptime _FN_MANIFOLDOPT_EXP = "manifoldopt.exp"
+comptime _FN_MANIFOLDOPT_FIXED_RANK_EMBEDDED = "manifoldopt.fixed_rank_embedded"
+comptime _FN_MANIFOLDOPT_GRASSMANN = "manifoldopt.grassmann"
+comptime _FN_MANIFOLDOPT_INNER_PRODUCT = "manifoldopt.inner_product"
+comptime _FN_MANIFOLDOPT_LOG = "manifoldopt.log"
+comptime _FN_MANIFOLDOPT_MAKE_PROBLEM = "manifoldopt.make_problem"
+comptime _FN_MANIFOLDOPT_NELDER_MEAD = "manifoldopt.nelder_mead"
+comptime _FN_MANIFOLDOPT_NORM = "manifoldopt.norm"
+comptime _FN_MANIFOLDOPT_OBLIQUE = "manifoldopt.oblique"
+comptime _FN_MANIFOLDOPT_PAIR_MEAN = "manifoldopt.pair_mean"
+comptime _FN_MANIFOLDOPT_PARTICLE_SWARM = "manifoldopt.particle_swarm"
+comptime _FN_MANIFOLDOPT_POSITIVE = "manifoldopt.positive"
+comptime _FN_MANIFOLDOPT_PRODUCT = "manifoldopt.product"
+comptime _FN_MANIFOLDOPT_PROJECTION = "manifoldopt.projection"
+comptime _FN_MANIFOLDOPT_PSD_FIXED_RANK = "manifoldopt.psd_fixed_rank"
+comptime _FN_MANIFOLDOPT_RANDOM_POINT = "manifoldopt.random_point"
+comptime _FN_MANIFOLDOPT_RANDOM_TANGENT_VECTOR = "manifoldopt.random_tangent_vector"
+comptime _FN_MANIFOLDOPT_RETRACTION = "manifoldopt.retraction"
+comptime _FN_MANIFOLDOPT_RIEMANNIAN_GRADIENT = "manifoldopt.riemannian_gradient"
+comptime _FN_MANIFOLDOPT_RIEMANNIAN_HESSIAN = "manifoldopt.riemannian_hessian"
+comptime _FN_MANIFOLDOPT_SPECIAL_ORTHOGONAL_GROUP = "manifoldopt.special_orthogonal_group"
+comptime _FN_MANIFOLDOPT_SPHERE = "manifoldopt.sphere"
+comptime _FN_MANIFOLDOPT_STEEPEST_DESCENT = "manifoldopt.steepest_descent"
+comptime _FN_MANIFOLDOPT_STIEFEL = "manifoldopt.stiefel"
+comptime _FN_MANIFOLDOPT_SYMMETRIC_POSITIVE_DEFINITE = "manifoldopt.symmetric_positive_definite"
+comptime _FN_MANIFOLDOPT_TRANSPORT = "manifoldopt.transport"
+comptime _FN_MANIFOLDOPT_TRUST_REGIONS = "manifoldopt.trust_regions"
+comptime _FN_MANIFOLDOPT_TYPICAL_DIST = "manifoldopt.typical_dist"
+comptime _FN_MANIFOLDOPT_UNITARY_GROUP = "manifoldopt.unitary_group"
 comptime _FN_METRICS_DIST_TO_RDIST = "metrics.dist_to_rdist"
 comptime _FN_METRICS_RDIST_TO_DIST = "metrics.rdist_to_dist"
 comptime _FN_ODR_DATA_X_WEIGHTS = "odr.data_x_weights"
@@ -125,6 +233,32 @@ comptime _FN_OPTIMIZE_QUASI_NEWTON_MATRIX = "optimize.quasi_newton_matrix"
 comptime _FN_OPTIMIZE_QUASI_NEWTON_START = "optimize.quasi_newton_start"
 comptime _FN_OPTIMIZE_SR1_NEW = "optimize.sr1_new"
 comptime _FN_OPTIMIZE_SR1_UPDATE = "optimize.sr1_update"
+comptime _FN_OT_DA_EMD_TRANSPORT_FIT = "ot.da.emd_transport_fit"
+comptime _FN_OT_DA_EMD_TRANSPORT_FIT_TRANSFORM = "ot.da.emd_transport_fit_transform"
+comptime _FN_OT_DA_INVERSE_TRANSPORT_MAP = "ot.da.inverse_transport_map"
+comptime _FN_OT_DA_SINKHORN_TRANSPORT_FIT = "ot.da.sinkhorn_transport_fit"
+comptime _FN_OT_DA_SINKHORN_TRANSPORT_FIT_TRANSFORM = "ot.da.sinkhorn_transport_fit_transform"
+comptime _FN_OT_DA_TRANSPORT_MAP = "ot.da.transport_map"
+comptime _FN_OT_DA_TRANSPORT_NEW = "ot.da.transport_new"
+comptime _FN_PCE_CORR = "pce.Corr"
+comptime _FN_PCE_COV = "pce.Cov"
+comptime _FN_PCE_E = "pce.E"
+comptime _FN_PCE_KURT = "pce.Kurt"
+comptime _FN_PCE_PERC = "pce.Perc"
+comptime _FN_PCE_SENS_M = "pce.Sens_m"
+comptime _FN_PCE_SENS_M2 = "pce.Sens_m2"
+comptime _FN_PCE_SENS_T = "pce.Sens_t"
+comptime _FN_PCE_SKEW = "pce.Skew"
+comptime _FN_PCE_STD = "pce.Std"
+comptime _FN_PCE_VAR = "pce.Var"
+comptime _FN_PCE_JOINT = "pce.joint"
+comptime _FN_PCE_JOINT_FWD = "pce.joint_fwd"
+comptime _FN_PCE_JOINT_INV = "pce.joint_inv"
+comptime _FN_PCE_JOINT_SAMPLE = "pce.joint_sample"
+comptime _FN_PCE_MAKE_POLYNOMIAL = "pce.make_polynomial"
+comptime _FN_PCE_POLYNOMIAL_VALUE = "pce.polynomial_value"
+comptime _FN_SENSITIVITY_PROBLEM = "sensitivity.problem"
+comptime _FN_SENSITIVITY_SCALE_SAMPLES = "sensitivity.scale_samples"
 comptime _FN_SIGNAL_CZT_APPLY = "signal.czt_apply"
 comptime _FN_SIGNAL_CZT_APPLY_POINTS = "signal.czt_apply_points"
 comptime _FN_SIGNAL_SHORT_TIME_FFT = "signal.short_time_fft"
@@ -166,6 +300,36 @@ comptime _FN_SIGNAL_SYSTEM_TO_ZPK = "signal.system_to_zpk"
 comptime _FN_SIGNAL_SYSTEM_ZPK_TO_DISCRETE = "signal.system_zpk_to_discrete"
 comptime _FN_SIGNAL_ZOOM_FFT_APPLY = "signal.zoom_fft_apply"
 comptime _FN_SIGNAL_ZOOM_FFT_APPLY_POINTS = "signal.zoom_fft_apply_points"
+comptime _FN_SINDY_CONCAT_LIBRARY = "sindy.concat_library"
+comptime _FN_SINDY_CONSTRAINED_SR3 = "sindy.constrained_sr3"
+comptime _FN_SINDY_CUSTOM_LIBRARY = "sindy.custom_library"
+comptime _FN_SINDY_DIFFERENTIATE = "sindy.differentiate"
+comptime _FN_SINDY_ENSEMBLE_OPTIMIZER = "sindy.ensemble_optimizer"
+comptime _FN_SINDY_FINITE_DIFFERENCE = "sindy.finite_difference"
+comptime _FN_SINDY_FIT_MODEL = "sindy.fit_model"
+comptime _FN_SINDY_FOURIER_LIBRARY = "sindy.fourier_library"
+comptime _FN_SINDY_FROLS = "sindy.frols"
+comptime _FN_SINDY_GENERALIZED_LIBRARY = "sindy.generalized_library"
+comptime _FN_SINDY_IDENTITY_LIBRARY = "sindy.identity_library"
+comptime _FN_SINDY_LIBRARY_FEATURE_NAMES = "sindy.library_feature_names"
+comptime _FN_SINDY_LIBRARY_TRANSFORM = "sindy.library_transform"
+comptime _FN_SINDY_MODEL_COEFFICIENTS = "sindy.model_coefficients"
+comptime _FN_SINDY_MODEL_EQUATIONS = "sindy.model_equations"
+comptime _FN_SINDY_MODEL_FEATURE_NAMES = "sindy.model_feature_names"
+comptime _FN_SINDY_MODEL_PROGRAM = "sindy.model_program"
+comptime _FN_SINDY_PDE_LIBRARY = "sindy.pde_library"
+comptime _FN_SINDY_POLYNOMIAL_LIBRARY = "sindy.polynomial_library"
+comptime _FN_SINDY_PREDICT_MODEL = "sindy.predict_model"
+comptime _FN_SINDY_SCORE_MODEL = "sindy.score_model"
+comptime _FN_SINDY_SIMULATE_MODEL = "sindy.simulate_model"
+comptime _FN_SINDY_SINDY_DERIVATIVE = "sindy.sindy_derivative"
+comptime _FN_SINDY_SMOOTHED_FINITE_DIFFERENCE = "sindy.smoothed_finite_difference"
+comptime _FN_SINDY_SPARSE_REGRESSION = "sindy.sparse_regression"
+comptime _FN_SINDY_SPECTRAL_DERIVATIVE = "sindy.spectral_derivative"
+comptime _FN_SINDY_SR3 = "sindy.sr3"
+comptime _FN_SINDY_SSR = "sindy.ssr"
+comptime _FN_SINDY_STLSQ = "sindy.stlsq"
+comptime _FN_SINDY_TENSORED_LIBRARY = "sindy.tensored_library"
 comptime _FN_SPARSE_ARRAY_ABS = "sparse.array_abs"
 comptime _FN_SPARSE_ARRAY_ADD = "sparse.array_add"
 comptime _FN_SPARSE_ARRAY_ARCSIN = "sparse.array_arcsin"
@@ -430,6 +594,868 @@ comptime _FN_STATS_SAMPLING_TRANSFORMED_DENSITY_REJECTION = "stats.sampling.tran
 comptime _FN_STATS_UNIFORM_DISTRIBUTION = "stats.uniform_distribution"
 
 
+struct SingleTaskGP(Movable):
+    """A Gaussian process of a costly function, BoTorch's SingleTaskGP(train_X, train_Y, train_Yvar), fitted when it is made (BoTorch's fit_gpytorch_mll is part of it). A train_Y of several columns is a process a column. posterior(X) answers its mean and variance, hyperparameters() what was fitted. Example: SingleTaskGP(X, Y).posterior(X_new)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var train_X: FunctionArray, var train_Y: FunctionArray, var train_Yvar: Optional[FunctionArray] = None, covar_module: Optional[String] = None, outcome_transform: Optional[Value] = None, input_transform: Optional[Value] = None, var bounds: Optional[FunctionArray] = None, prior: Optional[Bool] = None, var lengthscale: Optional[FunctionArray] = None, outputscale: Optional[Float64] = None, noise: Optional[Float64] = None, maxiter: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: train_X, train_Y, train_Yvar, likelihood, covar_module, mean_module, outcome_transform, input_transform, bounds, prior, lengthscale, outputscale, noise, maxiter, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("train_X", train_X^)
+        held.put_array("train_Y", train_Y^)
+        if train_Yvar:
+            held.put_array("train_Yvar", train_Yvar.take())
+        if covar_module:
+            held.put("covar_module", named_text(covar_module.value()))
+        if outcome_transform:
+            held.put("outcome_transform", outcome_transform.value().named())
+        if input_transform:
+            held.put("input_transform", input_transform.value().named())
+        if bounds:
+            held.put_array("bounds", bounds.take())
+        if prior:
+            held.put("prior", named_bool(prior.value()))
+        if lengthscale:
+            held.put_array("lengthscale", lengthscale.take())
+        if outputscale:
+            held.put("outputscale", named_float(outputscale.value()))
+        if noise:
+            held.put("noise", named_float(noise.value()))
+        if maxiter:
+            held.put("maxiter", named_int(maxiter.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["train_X", "train_Y", "train_Yvar", "bounds", "lengthscale"]
+        var fit_values: List[String] = ["likelihood", "covar_module", "mean_module", "outcome_transform", "input_transform", "prior", "outputscale", "noise", "maxiter", "device"]
+        var got = held.fit(function_id(_FN_BAYESOPT_SINGLE_TASK_GP), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["model"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_BAYESOPT_POSTERIOR), function_id(_FN_BAYESOPT_GP_HYPERPARAMETERS)]
+
+    def posterior(mut self, var X: FunctionArray, observation_noise: Optional[Bool] = None, return_covariance: Optional[Bool] = None) raises -> FunctionOutputs:
+        """What a process says of new points, what model.posterior(X) answers: the mean and the variance of each outcome at each point, in the outcomes' own units, and with return_covariance=True the covariances of the q points of a batch with each other. With observation_noise=True the variance is that of an observation, the noise included. In a recording mojolearn.ops Session the three carry gradients in X. Returns mean and variance, (..., q, m), and covariance, (..., m, q, q). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        if observation_noise:
+            own.put("observation_noise", named_bool(observation_noise.value()))
+        if return_covariance:
+            own.put("return_covariance", named_bool(return_covariance.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def hyperparameters(mut self) raises -> FunctionOutputs:
+        """The numbers a process was fitted to have, what model.hyperparameters() answers. They are those of the scaled data: the lengthscales in the unit box, the kernel's scale, the noise and the mean in the standardized outcomes. mll is the objective the fit maximized, the logarithm of the likelihood (times the priors) over n. A long lengthscale is a variable that matters little. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `model`."""
+        return self.held.array("model")
+
+struct PosteriorMean(Movable):
+    """The process' mean as an acquisition function, BoTorch's PosteriorMean(model, maximize=True)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var model: FunctionArray, maximize: Optional[Bool] = None, objective_index: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: model, posterior_transform, maximize, objective_index, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("model", model^)
+        if maximize:
+            held.put("maximize", named_bool(maximize.value()))
+        if objective_index:
+            held.put("objective_index", named_int(objective_index.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["model"]
+        var fit_values: List[String] = ["posterior_transform", "maximize", "objective_index", "device"]
+        var got = held.fit(function_id(_FN_BAYESOPT_POSTERIOR_MEAN), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["acq_function"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_BAYESOPT_ACQF_VALUE)]
+
+    def forward(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """An acquisition function at given points, what acq_function.forward(X) answers: one number for each batch of q points, (...,), or (1,) for X of shape (q, d). In a recording mojolearn.ops Session it carries a gradient in X, so a saved program of it can be an objective of mojolearn.optimize. The functions whose names do not begin with q take q = 1. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `acq_function`."""
+        return self.held.array("acq_function")
+
+struct ProbabilityOfImprovement(Movable):
+    """The probability of an outcome better than best_f, BoTorch's ProbabilityOfImprovement(model, best_f, maximize=True)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var model: FunctionArray, best_f: Float64, maximize: Optional[Bool] = None, objective_index: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: model, best_f, posterior_transform, maximize, objective_index, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("model", model^)
+        held.put("best_f", named_float(best_f))
+        if maximize:
+            held.put("maximize", named_bool(maximize.value()))
+        if objective_index:
+            held.put("objective_index", named_int(objective_index.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["model"]
+        var fit_values: List[String] = ["best_f", "posterior_transform", "maximize", "objective_index", "device"]
+        var got = held.fit(function_id(_FN_BAYESOPT_PROBABILITY_OF_IMPROVEMENT), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["acq_function"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_BAYESOPT_ACQF_VALUE)]
+
+    def forward(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """An acquisition function at given points, what acq_function.forward(X) answers: one number for each batch of q points, (...,), or (1,) for X of shape (q, d). In a recording mojolearn.ops Session it carries a gradient in X, so a saved program of it can be an objective of mojolearn.optimize. The functions whose names do not begin with q take q = 1. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `acq_function`."""
+        return self.held.array("acq_function")
+
+struct ExpectedImprovement(Movable):
+    """The mean improvement over best_f, BoTorch's ExpectedImprovement(model, best_f, maximize=True)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var model: FunctionArray, best_f: Float64, maximize: Optional[Bool] = None, objective_index: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: model, best_f, posterior_transform, maximize, objective_index, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("model", model^)
+        held.put("best_f", named_float(best_f))
+        if maximize:
+            held.put("maximize", named_bool(maximize.value()))
+        if objective_index:
+            held.put("objective_index", named_int(objective_index.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["model"]
+        var fit_values: List[String] = ["best_f", "posterior_transform", "maximize", "objective_index", "device"]
+        var got = held.fit(function_id(_FN_BAYESOPT_EXPECTED_IMPROVEMENT), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["acq_function"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_BAYESOPT_ACQF_VALUE)]
+
+    def forward(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """An acquisition function at given points, what acq_function.forward(X) answers: one number for each batch of q points, (...,), or (1,) for X of shape (q, d). In a recording mojolearn.ops Session it carries a gradient in X, so a saved program of it can be an objective of mojolearn.optimize. The functions whose names do not begin with q take q = 1. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `acq_function`."""
+        return self.held.array("acq_function")
+
+struct LogExpectedImprovement(Movable):
+    """The logarithm of the expected improvement, BoTorch's LogExpectedImprovement(model, best_f, maximize=True). Example: optimize_acqf(LogExpectedImprovement(model, best_f=Y.max()), bounds, q=1, num_restarts=10)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var model: FunctionArray, best_f: Float64, maximize: Optional[Bool] = None, objective_index: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: model, best_f, posterior_transform, maximize, objective_index, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("model", model^)
+        held.put("best_f", named_float(best_f))
+        if maximize:
+            held.put("maximize", named_bool(maximize.value()))
+        if objective_index:
+            held.put("objective_index", named_int(objective_index.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["model"]
+        var fit_values: List[String] = ["best_f", "posterior_transform", "maximize", "objective_index", "device"]
+        var got = held.fit(function_id(_FN_BAYESOPT_LOG_EXPECTED_IMPROVEMENT), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["acq_function"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_BAYESOPT_ACQF_VALUE)]
+
+    def forward(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """An acquisition function at given points, what acq_function.forward(X) answers: one number for each batch of q points, (...,), or (1,) for X of shape (q, d). In a recording mojolearn.ops Session it carries a gradient in X, so a saved program of it can be an objective of mojolearn.optimize. The functions whose names do not begin with q take q = 1. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `acq_function`."""
+        return self.held.array("acq_function")
+
+struct UpperConfidenceBound(Movable):
+    """mean + sqrt(beta) sigma, BoTorch's UpperConfidenceBound(model, beta, maximize=True)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var model: FunctionArray, beta: Float64, maximize: Optional[Bool] = None, objective_index: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: model, beta, posterior_transform, maximize, objective_index, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("model", model^)
+        held.put("beta", named_float(beta))
+        if maximize:
+            held.put("maximize", named_bool(maximize.value()))
+        if objective_index:
+            held.put("objective_index", named_int(objective_index.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["model"]
+        var fit_values: List[String] = ["beta", "posterior_transform", "maximize", "objective_index", "device"]
+        var got = held.fit(function_id(_FN_BAYESOPT_UPPER_CONFIDENCE_BOUND), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["acq_function"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_BAYESOPT_ACQF_VALUE)]
+
+    def forward(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """An acquisition function at given points, what acq_function.forward(X) answers: one number for each batch of q points, (...,), or (1,) for X of shape (q, d). In a recording mojolearn.ops Session it carries a gradient in X, so a saved program of it can be an objective of mojolearn.optimize. The functions whose names do not begin with q take q = 1. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `acq_function`."""
+        return self.held.array("acq_function")
+
+struct ConstrainedExpectedImprovement(Movable):
+    """The expected improvement times the probability of the outcome constraints, BoTorch's ConstrainedExpectedImprovement(model, best_f, objective_index, constraints); constraints is an array, a lower and an upper bound an outcome, where BoTorch has a dict."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var model: FunctionArray, best_f: Float64, objective_index: Optional[Int] = None, var constraints: Optional[FunctionArray] = None, maximize: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: model, best_f, objective_index, constraints, maximize, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("model", model^)
+        held.put("best_f", named_float(best_f))
+        if objective_index:
+            held.put("objective_index", named_int(objective_index.value()))
+        if constraints:
+            held.put_array("constraints", constraints.take())
+        if maximize:
+            held.put("maximize", named_bool(maximize.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["model", "constraints"]
+        var fit_values: List[String] = ["best_f", "objective_index", "maximize", "device"]
+        var got = held.fit(function_id(_FN_BAYESOPT_CONSTRAINED_EXPECTED_IMPROVEMENT), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["acq_function"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_BAYESOPT_ACQF_VALUE)]
+
+    def forward(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """An acquisition function at given points, what acq_function.forward(X) answers: one number for each batch of q points, (...,), or (1,) for X of shape (q, d). In a recording mojolearn.ops Session it carries a gradient in X, so a saved program of it can be an objective of mojolearn.optimize. The functions whose names do not begin with q take q = 1. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `acq_function`."""
+        return self.held.array("acq_function")
+
+struct LogConstrainedExpectedImprovement(Movable):
+    """Its logarithm, BoTorch's LogConstrainedExpectedImprovement(model, best_f, objective_index, constraints)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var model: FunctionArray, best_f: Float64, objective_index: Optional[Int] = None, var constraints: Optional[FunctionArray] = None, maximize: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: model, best_f, objective_index, constraints, maximize, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("model", model^)
+        held.put("best_f", named_float(best_f))
+        if objective_index:
+            held.put("objective_index", named_int(objective_index.value()))
+        if constraints:
+            held.put_array("constraints", constraints.take())
+        if maximize:
+            held.put("maximize", named_bool(maximize.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["model", "constraints"]
+        var fit_values: List[String] = ["best_f", "objective_index", "maximize", "device"]
+        var got = held.fit(function_id(_FN_BAYESOPT_LOG_CONSTRAINED_EXPECTED_IMPROVEMENT), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["acq_function"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_BAYESOPT_ACQF_VALUE)]
+
+    def forward(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """An acquisition function at given points, what acq_function.forward(X) answers: one number for each batch of q points, (...,), or (1,) for X of shape (q, d). In a recording mojolearn.ops Session it carries a gradient in X, so a saved program of it can be an objective of mojolearn.optimize. The functions whose names do not begin with q take q = 1. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `acq_function`."""
+        return self.held.array("acq_function")
+
+struct KnowledgeGradient(Movable):
+    """How much one observation is expected to raise the largest mean over X_discrete and the point itself: the knowledge gradient of one point over a list of points."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var model: FunctionArray, var X_discrete: FunctionArray, num_samples: Optional[Int] = None, maximize: Optional[Bool] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: model, X_discrete, num_samples, maximize, seed, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("model", model^)
+        held.put_array("X_discrete", X_discrete^)
+        if num_samples:
+            held.put("num_samples", named_int(num_samples.value()))
+        if maximize:
+            held.put("maximize", named_bool(maximize.value()))
+        if seed:
+            held.put("seed", seed.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["model", "X_discrete"]
+        var fit_values: List[String] = ["num_samples", "maximize", "seed", "device"]
+        var got = held.fit(function_id(_FN_BAYESOPT_KNOWLEDGE_GRADIENT), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["acq_function"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_BAYESOPT_ACQF_VALUE)]
+
+    def forward(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """An acquisition function at given points, what acq_function.forward(X) answers: one number for each batch of q points, (...,), or (1,) for X of shape (q, d). In a recording mojolearn.ops Session it carries a gradient in X, so a saved program of it can be an objective of mojolearn.optimize. The functions whose names do not begin with q take q = 1. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `acq_function`."""
+        return self.held.array("acq_function")
+
+struct qExpectedImprovement(Movable):
+    """The expected improvement of the best of q points, BoTorch's qExpectedImprovement(model, best_f); num_samples and seed stand for its sampler."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var model: FunctionArray, best_f: Float64, var X_pending: Optional[FunctionArray] = None, var constraints: Optional[FunctionArray] = None, eta: Optional[Float64] = None, fat: Optional[Bool] = None, num_samples: Optional[Int] = None, seed: Optional[Value] = None, objective_index: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: model, best_f, sampler, objective, posterior_transform, X_pending, constraints, eta, fat, num_samples, seed, objective_index, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("model", model^)
+        held.put("best_f", named_float(best_f))
+        if X_pending:
+            held.put_array("X_pending", X_pending.take())
+        if constraints:
+            held.put_array("constraints", constraints.take())
+        if eta:
+            held.put("eta", named_float(eta.value()))
+        if fat:
+            held.put("fat", named_bool(fat.value()))
+        if num_samples:
+            held.put("num_samples", named_int(num_samples.value()))
+        if seed:
+            held.put("seed", seed.value().named())
+        if objective_index:
+            held.put("objective_index", named_int(objective_index.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["model", "X_pending", "constraints"]
+        var fit_values: List[String] = ["best_f", "sampler", "objective", "posterior_transform", "eta", "fat", "num_samples", "seed", "objective_index", "device"]
+        var got = held.fit(function_id(_FN_BAYESOPT_Q_EXPECTED_IMPROVEMENT), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["acq_function"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_BAYESOPT_ACQF_VALUE)]
+
+    def forward(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """An acquisition function at given points, what acq_function.forward(X) answers: one number for each batch of q points, (...,), or (1,) for X of shape (q, d). In a recording mojolearn.ops Session it carries a gradient in X, so a saved program of it can be an objective of mojolearn.optimize. The functions whose names do not begin with q take q = 1. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `acq_function`."""
+        return self.held.array("acq_function")
+
+struct qLogExpectedImprovement(Movable):
+    """Its logarithm, smooth, BoTorch's qLogExpectedImprovement(model, best_f). Example: optimize_acqf(qLogExpectedImprovement(model, best_f), bounds, q=4, num_restarts=10)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var model: FunctionArray, best_f: Float64, var X_pending: Optional[FunctionArray] = None, var constraints: Optional[FunctionArray] = None, eta: Optional[Float64] = None, fat: Optional[Bool] = None, tau_max: Optional[Float64] = None, tau_relu: Optional[Float64] = None, num_samples: Optional[Int] = None, seed: Optional[Value] = None, objective_index: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: model, best_f, sampler, objective, posterior_transform, X_pending, constraints, eta, fat, tau_max, tau_relu, num_samples, seed, objective_index, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("model", model^)
+        held.put("best_f", named_float(best_f))
+        if X_pending:
+            held.put_array("X_pending", X_pending.take())
+        if constraints:
+            held.put_array("constraints", constraints.take())
+        if eta:
+            held.put("eta", named_float(eta.value()))
+        if fat:
+            held.put("fat", named_bool(fat.value()))
+        if tau_max:
+            held.put("tau_max", named_float(tau_max.value()))
+        if tau_relu:
+            held.put("tau_relu", named_float(tau_relu.value()))
+        if num_samples:
+            held.put("num_samples", named_int(num_samples.value()))
+        if seed:
+            held.put("seed", seed.value().named())
+        if objective_index:
+            held.put("objective_index", named_int(objective_index.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["model", "X_pending", "constraints"]
+        var fit_values: List[String] = ["best_f", "sampler", "objective", "posterior_transform", "eta", "fat", "tau_max", "tau_relu", "num_samples", "seed", "objective_index", "device"]
+        var got = held.fit(function_id(_FN_BAYESOPT_Q_LOG_EXPECTED_IMPROVEMENT), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["acq_function"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_BAYESOPT_ACQF_VALUE)]
+
+    def forward(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """An acquisition function at given points, what acq_function.forward(X) answers: one number for each batch of q points, (...,), or (1,) for X of shape (q, d). In a recording mojolearn.ops Session it carries a gradient in X, so a saved program of it can be an objective of mojolearn.optimize. The functions whose names do not begin with q take q = 1. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `acq_function`."""
+        return self.held.array("acq_function")
+
+struct qUpperConfidenceBound(Movable):
+    """The upper confidence bound of q points together, BoTorch's qUpperConfidenceBound(model, beta)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var model: FunctionArray, beta: Float64, var X_pending: Optional[FunctionArray] = None, num_samples: Optional[Int] = None, seed: Optional[Value] = None, objective_index: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: model, beta, sampler, objective, posterior_transform, X_pending, num_samples, seed, objective_index, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("model", model^)
+        held.put("beta", named_float(beta))
+        if X_pending:
+            held.put_array("X_pending", X_pending.take())
+        if num_samples:
+            held.put("num_samples", named_int(num_samples.value()))
+        if seed:
+            held.put("seed", seed.value().named())
+        if objective_index:
+            held.put("objective_index", named_int(objective_index.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["model", "X_pending"]
+        var fit_values: List[String] = ["beta", "sampler", "objective", "posterior_transform", "num_samples", "seed", "objective_index", "device"]
+        var got = held.fit(function_id(_FN_BAYESOPT_Q_UPPER_CONFIDENCE_BOUND), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["acq_function"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_BAYESOPT_ACQF_VALUE)]
+
+    def forward(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """An acquisition function at given points, what acq_function.forward(X) answers: one number for each batch of q points, (...,), or (1,) for X of shape (q, d). In a recording mojolearn.ops Session it carries a gradient in X, so a saved program of it can be an objective of mojolearn.optimize. The functions whose names do not begin with q take q = 1. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `acq_function`."""
+        return self.held.array("acq_function")
+
+struct qNoisyExpectedImprovement(Movable):
+    """The expected improvement of q points over the best true outcome of X_baseline, BoTorch's qNoisyExpectedImprovement(model, X_baseline)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var model: FunctionArray, var X_baseline: FunctionArray, var X_pending: Optional[FunctionArray] = None, prune_baseline: Optional[Bool] = None, cache_root: Optional[Value] = None, var constraints: Optional[FunctionArray] = None, eta: Optional[Float64] = None, fat: Optional[Bool] = None, num_samples: Optional[Int] = None, seed: Optional[Value] = None, objective_index: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: model, X_baseline, sampler, objective, posterior_transform, X_pending, prune_baseline, cache_root, constraints, eta, fat, marginalize_dim, num_samples, seed, objective_index, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("model", model^)
+        held.put_array("X_baseline", X_baseline^)
+        if X_pending:
+            held.put_array("X_pending", X_pending.take())
+        if prune_baseline:
+            held.put("prune_baseline", named_bool(prune_baseline.value()))
+        if cache_root:
+            held.put("cache_root", cache_root.value().named())
+        if constraints:
+            held.put_array("constraints", constraints.take())
+        if eta:
+            held.put("eta", named_float(eta.value()))
+        if fat:
+            held.put("fat", named_bool(fat.value()))
+        if num_samples:
+            held.put("num_samples", named_int(num_samples.value()))
+        if seed:
+            held.put("seed", seed.value().named())
+        if objective_index:
+            held.put("objective_index", named_int(objective_index.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["model", "X_baseline", "X_pending", "constraints"]
+        var fit_values: List[String] = ["sampler", "objective", "posterior_transform", "prune_baseline", "cache_root", "eta", "fat", "marginalize_dim", "num_samples", "seed", "objective_index", "device"]
+        var got = held.fit(function_id(_FN_BAYESOPT_Q_NOISY_EXPECTED_IMPROVEMENT), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["acq_function"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_BAYESOPT_ACQF_VALUE)]
+
+    def forward(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """An acquisition function at given points, what acq_function.forward(X) answers: one number for each batch of q points, (...,), or (1,) for X of shape (q, d). In a recording mojolearn.ops Session it carries a gradient in X, so a saved program of it can be an objective of mojolearn.optimize. The functions whose names do not begin with q take q = 1. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `acq_function`."""
+        return self.held.array("acq_function")
+
+struct BayesOptimizer(Movable):
+    """An optimization you run step by step, for a function that is evaluated outside the library: suggest(q) answers the next points, observe(X, Y) takes their outcomes, best() the best so far. Example: opt = BayesOptimizer([[0.0, 0.0], [1.0, 1.0]], seed=0); then, for each turn, X = opt.suggest(1); opt.observe(X, [[measure(X[0])]])."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var bounds: FunctionArray, var outcome_constraints: Optional[FunctionArray] = None, maximize: Optional[Bool] = None, acquisition: Optional[String] = None, num_initial: Optional[Int] = None, raw_samples: Optional[Value] = None, num_restarts: Optional[Int] = None, beta: Optional[Float64] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: bounds, outcome_constraints, maximize, acquisition, num_initial, raw_samples, num_restarts, beta, seed, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("bounds", bounds^)
+        if outcome_constraints:
+            held.put_array("outcome_constraints", outcome_constraints.take())
+        if maximize:
+            held.put("maximize", named_bool(maximize.value()))
+        if acquisition:
+            held.put("acquisition", named_text(acquisition.value()))
+        if num_initial:
+            held.put("num_initial", named_int(num_initial.value()))
+        if raw_samples:
+            held.put("raw_samples", raw_samples.value().named())
+        if num_restarts:
+            held.put("num_restarts", named_int(num_restarts.value()))
+        if beta:
+            held.put("beta", named_float(beta.value()))
+        if seed:
+            held.put("seed", seed.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["bounds", "outcome_constraints"]
+        var fit_values: List[String] = ["maximize", "acquisition", "num_initial", "raw_samples", "num_restarts", "beta", "seed", "device"]
+        var got = held.fit(function_id(_FN_BAYESOPT_MAKE_OPTIMIZER), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_BAYESOPT_SUGGEST), function_id(_FN_BAYESOPT_OBSERVE), function_id(_FN_BAYESOPT_BEST)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_BAYESOPT_SUGGEST), function_id(_FN_BAYESOPT_OBSERVE), function_id(_FN_BAYESOPT_BEST)]
+
+    def suggest(mut self, q: Optional[Int] = None, var X_pending: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """The next q points to try, what optimizer.suggest(q) answers: the first num_initial ones from a scrambled Sobol sequence, then those where the acquisition function of a process fitted to every outcome is largest. X_pending are points that were suggested and whose outcomes are not in yet. The same record gives the same points on every device. Returns X, (q, d). The record lives on the host, for experiments that run outside the library; the fit and the search run on the device. With what the object holds."""
+        var own = HeldFit()
+        if q:
+            own.put("q", named_int(q.value()))
+        if X_pending:
+            own.put_array("X_pending", X_pending.take())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def observe(mut self, var X: FunctionArray, var Y: FunctionArray) raises -> BayesOptimizer:
+        """The record with the outcomes of more points, what optimizer.observe(X, Y) keeps. The points need not be suggested ones. The record lives on the host. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        own.put_array("Y", Y^)
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[1], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return BayesOptimizer(wrapped=made^)
+
+    def best(mut self) raises -> FunctionOutputs:
+        """The best point tried, what optimizer.best() answers: of the ones within the outcome constraints the one with the best objective, the first of equal ones; where none is within them, the one that passes them by least, and feasible is 0. Returns x, (d,), fun, feasible and index. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `state`."""
+        return self.held.array("state")
+
+struct CdeCubicSpline(Movable):
+    """A cubic control path, torchcde's CubicSpline(coeffs, t): coeffs as natural_cubic_coeffs or hermite_cubic_coefficients_with_backward_differences answers them for the same t. X holds its coefficients and grid_points its knots; cdeint takes the path itself, cdeint(X, func, z0, t), and uses its knots and its interpolation."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var coeffs: FunctionArray, var t: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: coeffs, t, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("coeffs", coeffs^)
+        if t:
+            held.put_array("t", t.take())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["coeffs", "t"]
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_CDE_CUBIC_PATH), fit_arrays, fit_values)
+        if held.lacks("interpolation"):
+            held.put("interpolation", named_text(String("cubic")))
+        var holds: List[String] = ["device", "interpolation"]
+        held.hold(holds)
+        var keeps: List[String] = ["X", "grid_points"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_CDE_PATH_EVALUATE), function_id(_FN_CDE_PATH_EVALUATE)]
+
+    def evaluate(mut self, var t: FunctionArray) raises -> FunctionOutputs:
+        """A control path, or with nu=1 its derivative, at the times asked for: torchcde's X.evaluate(t) and X.derivative(t), float32. A time outside the knots is read on the first or the last piece, which goes on. Differentiable in X in a recording Session. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("times", t^)
+        var takes: List[String] = ["interpolation", "device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def derivative(mut self, var t: FunctionArray, nu: Optional[Int] = None) raises -> FunctionOutputs:
+        """A control path, or with nu=1 its derivative, at the times asked for: torchcde's X.evaluate(t) and X.derivative(t), float32. A time outside the knots is read on the first or the last piece, which goes on. Differentiable in X in a recording Session. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("times", t^)
+        if nu:
+            own.put("nu", named_int(nu.value()))
+        var takes: List[String] = ["interpolation", "device"]
+        if own.lacks("nu"):
+            own.put("nu", named_int(1))
+        return self.held.call(self._ids[1], takes, own^)
+
+    def given(self, name: String, mut keys: List[String], mut values: List[SchemaValue], mut array_keys: List[String], mut arrays: List[FunctionArray]) raises:
+        """Puts this object into a call's arguments as its array `name`: its `X`, with `interpolation`, `grid_points`, each unless
+        the call already gives it. The lists are then those of `function_call`."""
+        array_keys.append(name.copy())
+        arrays.append(self.held.array("X"))
+        if "interpolation" not in keys:
+            keys.append(String("interpolation"))
+            values.append(named_text(String("cubic")))
+        self.held.array_beside("grid_points", "grid_points", array_keys, arrays)
+
+struct LinearInterpolation(Movable):
+    """A piecewise linear control path, torchcde's LinearInterpolation(coeffs, t): coeffs as linear_interpolation_coeffs answers them for the same t, or as logsig_windows does, without one. X holds its rows and grid_points its knots; cdeint takes the path itself, cdeint(X, func, z0, t), and uses its knots and its interpolation."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var coeffs: FunctionArray, var t: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: coeffs, t, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("coeffs", coeffs^)
+        if t:
+            held.put_array("t", t.take())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["coeffs", "t"]
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_CDE_LINEAR_PATH), fit_arrays, fit_values)
+        if held.lacks("interpolation"):
+            held.put("interpolation", named_text(String("linear")))
+        var holds: List[String] = ["device", "interpolation"]
+        held.hold(holds)
+        var keeps: List[String] = ["X", "grid_points"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_CDE_PATH_EVALUATE), function_id(_FN_CDE_PATH_EVALUATE)]
+
+    def evaluate(mut self, var t: FunctionArray) raises -> FunctionOutputs:
+        """A control path, or with nu=1 its derivative, at the times asked for: torchcde's X.evaluate(t) and X.derivative(t), float32. A time outside the knots is read on the first or the last piece, which goes on. Differentiable in X in a recording Session. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("times", t^)
+        var takes: List[String] = ["interpolation", "device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def derivative(mut self, var t: FunctionArray, nu: Optional[Int] = None) raises -> FunctionOutputs:
+        """A control path, or with nu=1 its derivative, at the times asked for: torchcde's X.evaluate(t) and X.derivative(t), float32. A time outside the knots is read on the first or the last piece, which goes on. Differentiable in X in a recording Session. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("times", t^)
+        if nu:
+            own.put("nu", named_int(nu.value()))
+        var takes: List[String] = ["interpolation", "device"]
+        if own.lacks("nu"):
+            own.put("nu", named_int(1))
+        return self.held.call(self._ids[1], takes, own^)
+
+    def given(self, name: String, mut keys: List[String], mut values: List[SchemaValue], mut array_keys: List[String], mut arrays: List[FunctionArray]) raises:
+        """Puts this object into a call's arguments as its array `name`: its `X`, with `interpolation`, `grid_points`, each unless
+        the call already gives it. The lists are then those of `function_call`."""
+        array_keys.append(name.copy())
+        arrays.append(self.held.array("X"))
+        if "interpolation" not in keys:
+            keys.append(String("interpolation"))
+            values.append(named_text(String("linear")))
+        self.held.array_beside("grid_points", "grid_points", array_keys, arrays)
+
+struct NeuralCDE(Movable):
+    """A neural controlled differential equation for irregularly sampled series: NeuralCDE(input_channels, hidden_channels, output_channels).fit(coeffs, y).predict(coeffs), coeffs a path for each series, as natural_cubic_coeffs, hermite_cubic_coefficients_with_backward_differences or linear_interpolation_coeffs (with interpolation='linear') answers them, the times as one of the channels. weights holds the model's weights and losses the loss of every step of the last fit. fit goes on from the weights there are."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, input_channels: Int, hidden_channels: Int, output_channels: Int, hidden_width: Optional[Int] = None, interpolation: Optional[String] = None, method: Optional[String] = None, step_size: Optional[Float64] = None, loss: Optional[String] = None, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, learning_rate: Optional[Float64] = None, weight_decay: Optional[Float64] = None, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: input_channels, hidden_channels, output_channels, hidden_width, interpolation, method, step_size, loss, epochs, batch_size, learning_rate, weight_decay, random_state, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("input_channels", named_int(input_channels))
+        held.put("hidden_channels", named_int(hidden_channels))
+        held.put("output_channels", named_int(output_channels))
+        if hidden_width:
+            held.put("hidden_width", named_int(hidden_width.value()))
+        if interpolation:
+            held.put("interpolation", named_text(interpolation.value()))
+        if method:
+            held.put("method", named_text(method.value()))
+        if step_size:
+            held.put("step_size", named_float(step_size.value()))
+        if loss:
+            held.put("loss", named_text(loss.value()))
+        if epochs:
+            held.put("epochs", named_int(epochs.value()))
+        if batch_size:
+            held.put("batch_size", named_int(batch_size.value()))
+        if learning_rate:
+            held.put("learning_rate", named_float(learning_rate.value()))
+        if weight_decay:
+            held.put("weight_decay", named_float(weight_decay.value()))
+        if random_state:
+            held.put("random_state", random_state.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["input_channels", "hidden_channels", "output_channels", "hidden_width", "random_state", "device"]
+        var got = held.fit(function_id(_FN_CDE_NEURAL_CDE_INIT), fit_arrays, fit_values)
+        var holds: List[String] = ["input_channels", "hidden_channels", "output_channels", "hidden_width", "interpolation", "method", "step_size", "loss", "epochs", "batch_size", "learning_rate", "weight_decay", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["weights", "losses"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_CDE_NEURAL_CDE_FIT), function_id(_FN_CDE_NEURAL_CDE_PREDICT)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_CDE_NEURAL_CDE_FIT), function_id(_FN_CDE_NEURAL_CDE_PREDICT)]
+
+    def fit(mut self, var coeffs: FunctionArray, var y: FunctionArray, var t: Optional[FunctionArray] = None) raises -> NeuralCDE:
+        """Fit a NeuralCDE to series given as control paths, from the weights given: z(t[0]) is a linear layer of X(t[0]), dz = F(z) dX with F(z) = tanh(W2 relu(W1 z + b1) + b2) a matrix of hidden_channels rows and input_channels columns, and the answer a linear layer of the last state. Each batch, in the order of the series, is one step of AdamW (beta 0.9 and 0.999, eps 1e-8) on its mean loss, by the exact gradient of the solve's steps. The whole fit runs on the device, and the same call gives the same weights on every device. Raises ValueError where a loss is not finite. The last weights are differentiable in the first ones, in coeffs and, with loss='mse', in y in a recording Session, through every step. NeuralCDE(...).fit(coeffs, y) is this call. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("coeffs", coeffs^)
+        own.put_array("y", y^)
+        if t:
+            own.put_array("t", t.take())
+        var takes: List[String] = ["input_channels", "hidden_channels", "output_channels", "hidden_width", "interpolation", "method", "step_size", "loss", "epochs", "batch_size", "learning_rate", "weight_decay", "device"]
+        var uses: List[String] = ["weights"]
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["weights", "losses"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return NeuralCDE(wrapped=made^)
+
+    def predict(mut self, var coeffs: FunctionArray, var t: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """What a NeuralCDE with the weights given answers for series given as control paths, float32: output_channels numbers a series, the classes' scores before the softmax for a model fitted with loss='cross_entropy'. Differentiable in weights and coeffs in a recording Session. NeuralCDE(...).predict(coeffs) is this call. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("coeffs", coeffs^)
+        if t:
+            own.put_array("t", t.take())
+        var takes: List[String] = ["input_channels", "hidden_channels", "output_channels", "hidden_width", "interpolation", "method", "step_size", "device"]
+        var uses: List[String] = ["weights"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
 struct make_column_selector(Movable):
     """A selector of a data frame's columns by dtype or name, for ColumnTransformer (scikit-learn's make_column_selector). It holds the rule and is called with a data frame, or with the columns' names and dtypes: numeric = make_column_selector(dtype_include='number'); ColumnTransformer([('scale', StandardScaler(), numeric(df))])."""
 
@@ -457,6 +1483,1793 @@ struct make_column_selector(Movable):
         if dtypes:
             own.put("dtypes", named_texts(dtypes.value()))
         var takes: List[String] = ["pattern", "dtype_include", "dtype_exclude"]
+        return self.held.call(self._ids[0], takes, own^)
+
+struct LinearMPC(Movable):
+    """A linear model predictive controller of the plant x[k+1] = A x[k] + B u[k]: step(x) plans from the state x and answers a LinearControlStep whose u0 is the control to apply, and simulate(x, n_steps) runs the closed loop and answers a LinearControlRun. The arguments are linear_mpc's. Example: LinearMPC(A, B, Q, R, horizon=10, u_lower=-1, u_upper=1).step(x).u0."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var A: FunctionArray, var B: FunctionArray, var Q: FunctionArray, var R: FunctionArray, horizon: Int, var P: Optional[FunctionArray] = None, var u_lower: Optional[FunctionArray] = None, var u_upper: Optional[FunctionArray] = None, var x_lower: Optional[FunctionArray] = None, var x_upper: Optional[FunctionArray] = None, var x_ref: Optional[FunctionArray] = None, var u_ref: Optional[FunctionArray] = None, max_iter: Optional[Int] = None, eps: Optional[Float64] = None, device: Optional[String] = None) raises:
+        """Holds the arguments: A, B, Q, R, horizon, P, u_lower, u_upper, x_lower, x_upper, x_ref, u_ref, max_iter, eps, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("A", A^)
+        held.put_array("B", B^)
+        held.put_array("Q", Q^)
+        held.put_array("R", R^)
+        held.put("horizon", named_int(horizon))
+        if P:
+            held.put_array("P", P.take())
+        if u_lower:
+            held.put_array("u_lower", u_lower.take())
+        if u_upper:
+            held.put_array("u_upper", u_upper.take())
+        if x_lower:
+            held.put_array("x_lower", x_lower.take())
+        if x_upper:
+            held.put_array("x_upper", x_upper.take())
+        if x_ref:
+            held.put_array("x_ref", x_ref.take())
+        if u_ref:
+            held.put_array("u_ref", u_ref.take())
+        if max_iter:
+            held.put("max_iter", named_int(max_iter.value()))
+        if eps:
+            held.put("eps", named_float(eps.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var holds: List[String] = ["A", "B", "Q", "R", "horizon", "P", "u_lower", "u_upper", "x_lower", "x_upper", "x_ref", "u_ref", "max_iter", "eps", "device"]
+        held.hold(holds)
+        self.held = held^
+        self._ids = [function_id(_FN_CONTROL_LINEAR_MPC), function_id(_FN_CONTROL_LINEAR_MPC_SIMULATE)]
+
+    def step(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """One step of linear model predictive control: the controls u[0], .., u[T-1] over a horizon of T stages that make the sum of (x[t] - x_ref)'Q(x[t] - x_ref) for t from 1 to T - 1, (x[T] - x_ref)'P(x[T] - x_ref) and (u[t] - u_ref)'R(u[t] - u_ref) least, for x[t+1] = A x[t] + B u[t] from x[0] = x0, within bounds on the controls and on the states. The states are taken out, and the quadratic program left in the controls is solved by optimize.solve_qp and refined on its active bounds; a plan that no bound holds is refined by the program's own equations to float32's precision, and one without bounds is solved by them alone. The stages follow one another and the states of a batch are planned at once. x0 of shape (batch, n) plans for that many states at once. With P the solution dlqr answers and no bound active, u0 is dlqr's -K x0. Returns a LinearControlStep: u0, the control to apply; u and x, the plan; multipliers, of the bounds; status and polish, how the program ended. In a recording mojolearn.ops Session u0, u, x and multipliers carry gradients in the matrices, x0, the bounds and the references, through the equations the active bounds make. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x0", x^)
+        var takes: List[String] = ["horizon", "max_iter", "eps", "device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def simulate(mut self, var x: FunctionArray, n_steps: Int) raises -> FunctionOutputs:
+        """The closed loop of linear model predictive control: at each of n_steps steps linear_mpc plans from the state reached, the plan's first control is applied and x[k+1] = A x[k] + B u[k]. The arguments are linear_mpc's; a reference of several rows moves on by one a step, the last row held. Returns a LinearControlRun: x, the states with x0 first, (n_steps + 1, n), and u, the controls applied, (n_steps, m), behind the batch; and each step's multipliers, status and polish, a row a step. The steps follow one another; the states of a batch are taken at once. In a recording mojolearn.ops Session x, u and multipliers carry gradients in every matrix, x0, the bounds and the references, the derivative of the whole loop. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x0", x^)
+        own.put("n_steps", named_int(n_steps))
+        var takes: List[String] = ["horizon", "max_iter", "eps", "device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+struct MPC(Movable):
+    """A nonlinear model predictive controller: step(x) plans from the state x and answers a ControlStep whose u0 is the control to apply, and simulate(x, n_steps) runs the closed loop with the plant itself and answers its states and controls. The arguments are ilqr's; u_init's shape is the horizon's, and it is where the first plan starts. In Python a step starts from the plan of the step before (last_plan, its u_next); in the other languages last_plan is given. Example: controller = MPC(dynamics, cost, u_init=zeros((10, 1)), u_lower=-1, u_upper=1); controller.step(x).u0."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var u_init: FunctionArray, dynamics: Optional[Value] = None, cost: Optional[Value] = None, var args: Optional[FunctionArray] = None, final_cost: Optional[Value] = None, var u_lower: Optional[FunctionArray] = None, var u_upper: Optional[FunctionArray] = None, method: Optional[String] = None, lqr_iter: Optional[Int] = None, max_linesearch_iter: Optional[Int] = None, eps: Optional[Float64] = None, linesearch_decay: Optional[Float64] = None, device: Optional[String] = None) raises:
+        """Holds the arguments: dynamics, cost, u_init, args, final_cost, u_lower, u_upper, method, lqr_iter, max_linesearch_iter, eps, linesearch_decay, device; the arrays are moved in."""
+        var held = HeldFit()
+        if dynamics:
+            held.put("dynamics", dynamics.value().named())
+        if cost:
+            held.put("cost", cost.value().named())
+        held.put_array("u_init", u_init^)
+        if args:
+            held.put_array("args", args.take())
+        if final_cost:
+            held.put("final_cost", final_cost.value().named())
+        if u_lower:
+            held.put_array("u_lower", u_lower.take())
+        if u_upper:
+            held.put_array("u_upper", u_upper.take())
+        if method:
+            held.put("method", named_text(method.value()))
+        if lqr_iter:
+            held.put("lqr_iter", named_int(lqr_iter.value()))
+        if max_linesearch_iter:
+            held.put("max_linesearch_iter", named_int(max_linesearch_iter.value()))
+        if eps:
+            held.put("eps", named_float(eps.value()))
+        if linesearch_decay:
+            held.put("linesearch_decay", named_float(linesearch_decay.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var holds: List[String] = ["dynamics", "cost", "u_init", "args", "final_cost", "u_lower", "u_upper", "method", "lqr_iter", "max_linesearch_iter", "eps", "linesearch_decay", "device"]
+        held.hold(holds)
+        self.held = held^
+        self._ids = [function_id(_FN_CONTROL_MPC_STEP), function_id(_FN_CONTROL_MPC_SIMULATE)]
+
+    def step(mut self, var x: FunctionArray, var last_plan: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """One step of nonlinear model predictive control: ilqr's plan from the state x0, whose first control u0 is to be applied to the plant, and u_next, the plan moved on by one stage with its last control repeated, from which the next step starts when it is given as last_plan. The arguments are ilqr's. Returns a ControlStep: u0, u_next, x and u, the plan, its cost, iterations and status. In a recording mojolearn.ops Session u0, x, u and cost carry gradients in x0, args and the bounds. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x0", x^)
+        if last_plan:
+            own.put_array("last_plan", last_plan.take())
+        var takes: List[String] = ["dynamics", "cost", "final_cost", "method", "lqr_iter", "max_linesearch_iter", "eps", "linesearch_decay", "device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def simulate(mut self, var x: FunctionArray, n_steps: Int, full_output: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The closed loop of nonlinear model predictive control: at each of n_steps steps ilqr plans from the state reached, starting from the plan before moved on by one stage, and the plan's first control is applied to the plant. The arguments are ilqr's; args of several rows move on by one row a step, so a reference in them is followed. Returns x, the states with x0 first, (n_steps + 1, n), and u, the controls applied, (n_steps, m), behind the batch. The steps follow one another; the problems of a batch are taken at once. In a recording mojolearn.ops Session both carry gradients in x0, args and the bounds, through every plan of the loop (mpc_simulate_vjp): the cost of the closed loop can then be made less in the parameters of the cost or of the plant. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x0", x^)
+        own.put("n_steps", named_int(n_steps))
+        if full_output:
+            own.put("full_output", named_bool(full_output.value()))
+        var takes: List[String] = ["dynamics", "cost", "final_cost", "method", "lqr_iter", "max_linesearch_iter", "eps", "linesearch_decay", "device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+struct DMD(Movable):
+    """Dynamic mode decomposition, PyDMD's DMD: fit(X) finds modes, eigs and amplitudes in snapshots, a column a time (fit(X, Y) in pairs of snapshots one step apart), and answers the object. Then dynamics is the course of each mode, reconstructed_data the snapshots as the modes make them, forecast(t) the snapshots at any times, predict(X) states one step on, and frequency and growth_rate say how each mode turns and grows. t0 and dt are the time of the first snapshot and the step between two (PyDMD's original_time). dmd_fit says what a fit does and where it differs from PyDMD. Example: DMD(svd_rank=1).fit([[1, 2, 4]]).forecast([3]) is [[8]]."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, svd_rank: Optional[Value] = None, tlsq_rank: Optional[Int] = None, exact: Optional[Bool] = None, opt: Optional[Value] = None, rescale_mode: Optional[String] = None, forward_backward: Optional[Bool] = None, sorted_eigs: Optional[Value] = None, tikhonov_regularization: Optional[Float64] = None, t0: Optional[Float64] = None, dt: Optional[Float64] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: svd_rank, tlsq_rank, exact, opt, rescale_mode, forward_backward, sorted_eigs, tikhonov_regularization, t0, dt, device; the arrays are moved in."""
+        var held = HeldFit()
+        if svd_rank:
+            held.put("svd_rank", svd_rank.value().named())
+        if tlsq_rank:
+            held.put("tlsq_rank", named_int(tlsq_rank.value()))
+        if exact:
+            held.put("exact", named_bool(exact.value()))
+        if opt:
+            held.put("opt", opt.value().named())
+        if rescale_mode:
+            held.put("rescale_mode", named_text(rescale_mode.value()))
+        if forward_backward:
+            held.put("forward_backward", named_bool(forward_backward.value()))
+        if sorted_eigs:
+            held.put("sorted_eigs", sorted_eigs.value().named())
+        if tikhonov_regularization:
+            held.put("tikhonov_regularization", named_float(tikhonov_regularization.value()))
+        if t0:
+            held.put("t0", named_float(t0.value()))
+        if dt:
+            held.put("dt", named_float(dt.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_DMD_DMD_NEW), fit_arrays, fit_values)
+        var holds: List[String] = ["svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "t0", "dt", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["modes", "eigs", "amplitudes", "n_samples"]
+        var numbers: List[String] = ["n_samples"]
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_DMD_DMD_FIT), function_id(_FN_DMD_DMD_FORECAST), function_id(_FN_DMD_DMD_DYNAMICS), function_id(_FN_DMD_DMD_FORECAST), function_id(_FN_DMD_DMD_PREDICT), function_id(_FN_DMD_DMD_FREQUENCY), function_id(_FN_DMD_DMD_GROWTH_RATE)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_DMD_DMD_FIT), function_id(_FN_DMD_DMD_FORECAST), function_id(_FN_DMD_DMD_DYNAMICS), function_id(_FN_DMD_DMD_FORECAST), function_id(_FN_DMD_DMD_PREDICT), function_id(_FN_DMD_DMD_FREQUENCY), function_id(_FN_DMD_DMD_GROWTH_RATE)]
+
+    def fit(mut self, var X: FunctionArray, var Y: Optional[FunctionArray] = None) raises -> DMD:
+        """Dynamic mode decomposition, what PyDMD's DMD(...).fit(X, Y) finds: modes phi_i, eigenvalues w_i and amplitudes b_i with the snapshot k near the sum of b_i w_i^k phi_i (with opt a whole number s, of b_i w_i^(k - s) phi_i). The linear map A that takes each snapshot nearest to the one after it is found in the span of the leading singular vectors of X (svd_rank of them), and the modes and eigenvalues are its eigenvectors and eigenvalues. Returns modes (M, R), eigs (R,), amplitudes (R,) and n_samples, the number of columns of X. In a recording mojolearn.ops Session modes, eigs and amplitudes carry gradients to X and Y, at the rank the call chose, with every setting but rescale_mode and with distinct eigenvalues; a mode's phase is the algorithm's, so what is differentiated must not depend on it (a reconstruction does not). Differences from PyDMD: the results are complex64; a singular value at float32's rounding of the largest is never counted as a mode; forward_backward takes both steps in one set of singular vectors, and of each eigenvalue the root nearest the forward one. Raises ValueError for fewer than two snapshots, snapshots that are all 0, or an infinity or NaN. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        if Y:
+            own.put_array("Y", Y.take())
+        var takes: List[String] = ["svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "device"]
+        var uses: List[String] = List[String]()
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["modes", "eigs", "amplitudes", "n_samples"]
+        var numbers: List[String] = ["n_samples"]
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return DMD(wrapped=made^)
+
+    def reconstructed_data(mut self) raises -> FunctionOutputs:
+        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def dynamics(mut self) raises -> FunctionOutputs:
+        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64. It carries gradients to the eigenvalues, the amplitudes and the times. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        var uses: List[String] = ["eigs", "amplitudes"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+    def forecast(mut self, var t: FunctionArray) raises -> FunctionOutputs:
+        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("t", t^)
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def predict(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64. What of a state lies outside the span of the modes is lost. It carries gradients to the modes, the eigenvalues and X. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["modes", "eigs"]
+        return self.held.call_with(self._ids[4], takes, uses, own^)
+
+    def frequency(mut self) raises -> FunctionOutputs:
+        """The frequency of each mode, PyDMD's frequency: the angle of its eigenvalue over 2 pi dt, in cycles a unit of time, between -1 / (2 dt) and 1 / (2 dt). It carries gradients to the eigenvalues. An eigenvalue 0 has the frequency 0. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["dt", "device"]
+        var uses: List[String] = ["eigs"]
+        return self.held.call_with(self._ids[5], takes, uses, own^)
+
+    def growth_rate(mut self) raises -> FunctionOutputs:
+        """The growth rate of each mode, PyDMD's growth_rate: log|eigenvalue| / dt, so that its size moves as exp(rate t); below 0 it decays. It carries gradients to the eigenvalues. An eigenvalue 0 has minus infinity. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["dt", "device"]
+        var uses: List[String] = ["eigs"]
+        return self.held.call_with(self._ids[6], takes, uses, own^)
+
+struct FbDMD(Movable):
+    """Forward-backward dynamic mode decomposition, PyDMD's FbDMD: a DMD whose operator is found between the step forwards and the step back, so that noise does not damp the modes. Its attributes and methods are DMD's. Example: FbDMD(svd_rank=1).fit([[1, 2, 4]]).eigs is [2]."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, svd_rank: Optional[Value] = None, tlsq_rank: Optional[Int] = None, exact: Optional[Bool] = None, opt: Optional[Value] = None, rescale_mode: Optional[String] = None, sorted_eigs: Optional[Value] = None, tikhonov_regularization: Optional[Float64] = None, t0: Optional[Float64] = None, dt: Optional[Float64] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: svd_rank, tlsq_rank, exact, opt, rescale_mode, sorted_eigs, tikhonov_regularization, t0, dt, device; the arrays are moved in."""
+        var held = HeldFit()
+        if svd_rank:
+            held.put("svd_rank", svd_rank.value().named())
+        if tlsq_rank:
+            held.put("tlsq_rank", named_int(tlsq_rank.value()))
+        if exact:
+            held.put("exact", named_bool(exact.value()))
+        if opt:
+            held.put("opt", opt.value().named())
+        if rescale_mode:
+            held.put("rescale_mode", named_text(rescale_mode.value()))
+        if sorted_eigs:
+            held.put("sorted_eigs", sorted_eigs.value().named())
+        if tikhonov_regularization:
+            held.put("tikhonov_regularization", named_float(tikhonov_regularization.value()))
+        if t0:
+            held.put("t0", named_float(t0.value()))
+        if dt:
+            held.put("dt", named_float(dt.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_DMD_DMD_NEW), fit_arrays, fit_values)
+        var holds: List[String] = ["svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "sorted_eigs", "tikhonov_regularization", "t0", "dt", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["modes", "eigs", "amplitudes", "n_samples"]
+        var numbers: List[String] = ["n_samples"]
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_DMD_FBDMD_FIT), function_id(_FN_DMD_DMD_FORECAST), function_id(_FN_DMD_DMD_DYNAMICS), function_id(_FN_DMD_DMD_FORECAST), function_id(_FN_DMD_DMD_PREDICT), function_id(_FN_DMD_DMD_FREQUENCY), function_id(_FN_DMD_DMD_GROWTH_RATE)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_DMD_FBDMD_FIT), function_id(_FN_DMD_DMD_FORECAST), function_id(_FN_DMD_DMD_DYNAMICS), function_id(_FN_DMD_DMD_FORECAST), function_id(_FN_DMD_DMD_PREDICT), function_id(_FN_DMD_DMD_FREQUENCY), function_id(_FN_DMD_DMD_GROWTH_RATE)]
+
+    def fit(mut self, var X: FunctionArray, var Y: Optional[FunctionArray] = None) raises -> FbDMD:
+        """Forward-backward dynamic mode decomposition, what PyDMD's FbDMD(...).fit(X, Y) finds: dmd_fit with forward_backward=True. The operator of the step forwards and the one of the step back are found and the eigenvalues taken between them, so noise in the snapshots, which makes every mode of a plain fit look more damped than it is, cancels. It carries gradients as dmd_fit does, where no two eigenvalues have the same square. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        if Y:
+            own.put_array("Y", Y.take())
+        var takes: List[String] = ["svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "sorted_eigs", "tikhonov_regularization", "device"]
+        var uses: List[String] = List[String]()
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["modes", "eigs", "amplitudes", "n_samples"]
+        var numbers: List[String] = ["n_samples"]
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return FbDMD(wrapped=made^)
+
+    def reconstructed_data(mut self) raises -> FunctionOutputs:
+        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def dynamics(mut self) raises -> FunctionOutputs:
+        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64. It carries gradients to the eigenvalues, the amplitudes and the times. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        var uses: List[String] = ["eigs", "amplitudes"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+    def forecast(mut self, var t: FunctionArray) raises -> FunctionOutputs:
+        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("t", t^)
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def predict(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64. What of a state lies outside the span of the modes is lost. It carries gradients to the modes, the eigenvalues and X. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["modes", "eigs"]
+        return self.held.call_with(self._ids[4], takes, uses, own^)
+
+    def frequency(mut self) raises -> FunctionOutputs:
+        """The frequency of each mode, PyDMD's frequency: the angle of its eigenvalue over 2 pi dt, in cycles a unit of time, between -1 / (2 dt) and 1 / (2 dt). It carries gradients to the eigenvalues. An eigenvalue 0 has the frequency 0. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["dt", "device"]
+        var uses: List[String] = ["eigs"]
+        return self.held.call_with(self._ids[5], takes, uses, own^)
+
+    def growth_rate(mut self) raises -> FunctionOutputs:
+        """The growth rate of each mode, PyDMD's growth_rate: log|eigenvalue| / dt, so that its size moves as exp(rate t); below 0 it decays. It carries gradients to the eigenvalues. An eigenvalue 0 has minus infinity. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["dt", "device"]
+        var uses: List[String] = ["eigs"]
+        return self.held.call_with(self._ids[6], takes, uses, own^)
+
+struct HankelDMD(Movable):
+    """Dynamic mode decomposition of snapshots stacked with the d - 1 after them, PyDMD's HankelDMD: more modes than sensors. modes are those of the snapshots themselves. Its attributes and methods are DMD's. Example: HankelDMD(svd_rank=2, d=2).fit([[1, 0, -1, 0, 1]]).forecast([5, 6]) is [[0, -1]]."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, svd_rank: Optional[Value] = None, tlsq_rank: Optional[Int] = None, exact: Optional[Bool] = None, opt: Optional[Value] = None, rescale_mode: Optional[String] = None, forward_backward: Optional[Bool] = None, d: Optional[Int] = None, sorted_eigs: Optional[Value] = None, reconstruction_method: Optional[String] = None, tikhonov_regularization: Optional[Float64] = None, t0: Optional[Float64] = None, dt: Optional[Float64] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: svd_rank, tlsq_rank, exact, opt, rescale_mode, forward_backward, d, sorted_eigs, reconstruction_method, tikhonov_regularization, t0, dt, device; the arrays are moved in."""
+        var held = HeldFit()
+        if svd_rank:
+            held.put("svd_rank", svd_rank.value().named())
+        if tlsq_rank:
+            held.put("tlsq_rank", named_int(tlsq_rank.value()))
+        if exact:
+            held.put("exact", named_bool(exact.value()))
+        if opt:
+            held.put("opt", opt.value().named())
+        if rescale_mode:
+            held.put("rescale_mode", named_text(rescale_mode.value()))
+        if forward_backward:
+            held.put("forward_backward", named_bool(forward_backward.value()))
+        if d:
+            held.put("d", named_int(d.value()))
+        if sorted_eigs:
+            held.put("sorted_eigs", sorted_eigs.value().named())
+        if reconstruction_method:
+            held.put("reconstruction_method", named_text(reconstruction_method.value()))
+        if tikhonov_regularization:
+            held.put("tikhonov_regularization", named_float(tikhonov_regularization.value()))
+        if t0:
+            held.put("t0", named_float(t0.value()))
+        if dt:
+            held.put("dt", named_float(dt.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_DMD_DMD_NEW), fit_arrays, fit_values)
+        var holds: List[String] = ["svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "d", "sorted_eigs", "reconstruction_method", "tikhonov_regularization", "t0", "dt", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["modes", "eigs", "amplitudes", "n_samples"]
+        var numbers: List[String] = ["n_samples"]
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_DMD_HANKELDMD_FIT), function_id(_FN_DMD_DMD_FORECAST), function_id(_FN_DMD_DMD_DYNAMICS), function_id(_FN_DMD_DMD_FORECAST), function_id(_FN_DMD_DMD_FREQUENCY), function_id(_FN_DMD_DMD_GROWTH_RATE)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_DMD_HANKELDMD_FIT), function_id(_FN_DMD_DMD_FORECAST), function_id(_FN_DMD_DMD_DYNAMICS), function_id(_FN_DMD_DMD_FORECAST), function_id(_FN_DMD_DMD_FREQUENCY), function_id(_FN_DMD_DMD_GROWTH_RATE)]
+
+    def fit(mut self, var X: FunctionArray) raises -> HankelDMD:
+        """Dynamic mode decomposition of delayed snapshots, what PyDMD's HankelDMD(..., d).fit(X) finds: dmd_fit of the columns made of d consecutive snapshots under one another (pseudo_hankel_matrix). A single sensor that sees two frequencies has rank 1 and shows one real mode; with d = 4 it shows all four. Returns dmd_fit's answers for the snapshots themselves: modes (M, R) is the first block of the stacked modes. It carries gradients to X as dmd_fit does. Differences from PyDMD: those of dmd_fit; modes is that first block and not all d of them; reconstruction_method is 'first' only. Raises ValueError for a d outside 1 to N. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "d", "sorted_eigs", "reconstruction_method", "tikhonov_regularization", "device"]
+        var uses: List[String] = List[String]()
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["modes", "eigs", "amplitudes", "n_samples"]
+        var numbers: List[String] = ["n_samples"]
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return HankelDMD(wrapped=made^)
+
+    def reconstructed_data(mut self) raises -> FunctionOutputs:
+        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def dynamics(mut self) raises -> FunctionOutputs:
+        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64. It carries gradients to the eigenvalues, the amplitudes and the times. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        var uses: List[String] = ["eigs", "amplitudes"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+    def forecast(mut self, var t: FunctionArray) raises -> FunctionOutputs:
+        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("t", t^)
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def frequency(mut self) raises -> FunctionOutputs:
+        """The frequency of each mode, PyDMD's frequency: the angle of its eigenvalue over 2 pi dt, in cycles a unit of time, between -1 / (2 dt) and 1 / (2 dt). It carries gradients to the eigenvalues. An eigenvalue 0 has the frequency 0. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["dt", "device"]
+        var uses: List[String] = ["eigs"]
+        return self.held.call_with(self._ids[4], takes, uses, own^)
+
+    def growth_rate(mut self) raises -> FunctionOutputs:
+        """The growth rate of each mode, PyDMD's growth_rate: log|eigenvalue| / dt, so that its size moves as exp(rate t); below 0 it decays. It carries gradients to the eigenvalues. An eigenvalue 0 has minus infinity. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["dt", "device"]
+        var uses: List[String] = ["eigs"]
+        return self.held.call_with(self._ids[5], takes, uses, own^)
+
+struct HODMD(Movable):
+    """Higher order dynamic mode decomposition, PyDMD's HODMD: HankelDMD of the snapshots written in their svd_rank_extra leading singular vectors. Its attributes and methods are HankelDMD's. Example: HODMD(svd_rank=2, d=2, svd_rank_extra=1).fit([[1, 0, -1, 0, 1], [0, 0, 0, 0, 0]]).frequency is 0.25 and -0.25."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, svd_rank: Optional[Value] = None, tlsq_rank: Optional[Int] = None, exact: Optional[Bool] = None, opt: Optional[Value] = None, rescale_mode: Optional[String] = None, forward_backward: Optional[Bool] = None, d: Optional[Int] = None, sorted_eigs: Optional[Value] = None, reconstruction_method: Optional[String] = None, svd_rank_extra: Optional[Value] = None, t0: Optional[Float64] = None, dt: Optional[Float64] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: svd_rank, tlsq_rank, exact, opt, rescale_mode, forward_backward, d, sorted_eigs, reconstruction_method, svd_rank_extra, t0, dt, device; the arrays are moved in."""
+        var held = HeldFit()
+        if svd_rank:
+            held.put("svd_rank", svd_rank.value().named())
+        if tlsq_rank:
+            held.put("tlsq_rank", named_int(tlsq_rank.value()))
+        if exact:
+            held.put("exact", named_bool(exact.value()))
+        if opt:
+            held.put("opt", opt.value().named())
+        if rescale_mode:
+            held.put("rescale_mode", named_text(rescale_mode.value()))
+        if forward_backward:
+            held.put("forward_backward", named_bool(forward_backward.value()))
+        if d:
+            held.put("d", named_int(d.value()))
+        if sorted_eigs:
+            held.put("sorted_eigs", sorted_eigs.value().named())
+        if reconstruction_method:
+            held.put("reconstruction_method", named_text(reconstruction_method.value()))
+        if svd_rank_extra:
+            held.put("svd_rank_extra", svd_rank_extra.value().named())
+        if t0:
+            held.put("t0", named_float(t0.value()))
+        if dt:
+            held.put("dt", named_float(dt.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_DMD_DMD_NEW), fit_arrays, fit_values)
+        var holds: List[String] = ["svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "d", "sorted_eigs", "reconstruction_method", "svd_rank_extra", "t0", "dt", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["modes", "eigs", "amplitudes", "n_samples"]
+        var numbers: List[String] = ["n_samples"]
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_DMD_HODMD_FIT), function_id(_FN_DMD_DMD_FORECAST), function_id(_FN_DMD_DMD_DYNAMICS), function_id(_FN_DMD_DMD_FORECAST), function_id(_FN_DMD_DMD_FREQUENCY), function_id(_FN_DMD_DMD_GROWTH_RATE)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_DMD_HODMD_FIT), function_id(_FN_DMD_DMD_FORECAST), function_id(_FN_DMD_DMD_DYNAMICS), function_id(_FN_DMD_DMD_FORECAST), function_id(_FN_DMD_DMD_FREQUENCY), function_id(_FN_DMD_DMD_GROWTH_RATE)]
+
+    def fit(mut self, var X: FunctionArray) raises -> HODMD:
+        """Higher order dynamic mode decomposition (Le Clainche and Vega 2017), what PyDMD's HODMD(...).fit(X) finds: the snapshots are written in their svd_rank_extra leading singular vectors, that smaller series is fitted with d delays as hankeldmd_fit does, and the modes are turned back. For many sensors it costs a small part of the delayed fit of the snapshots themselves, and what the first cut leaves out is noise. Returns dmd_fit's answers, and carries gradients to X as it does, the first cut's own change with them. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "d", "sorted_eigs", "reconstruction_method", "svd_rank_extra", "device"]
+        var uses: List[String] = List[String]()
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["modes", "eigs", "amplitudes", "n_samples"]
+        var numbers: List[String] = ["n_samples"]
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return HODMD(wrapped=made^)
+
+    def reconstructed_data(mut self) raises -> FunctionOutputs:
+        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def dynamics(mut self) raises -> FunctionOutputs:
+        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64. It carries gradients to the eigenvalues, the amplitudes and the times. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        var uses: List[String] = ["eigs", "amplitudes"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+    def forecast(mut self, var t: FunctionArray) raises -> FunctionOutputs:
+        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("t", t^)
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def frequency(mut self) raises -> FunctionOutputs:
+        """The frequency of each mode, PyDMD's frequency: the angle of its eigenvalue over 2 pi dt, in cycles a unit of time, between -1 / (2 dt) and 1 / (2 dt). It carries gradients to the eigenvalues. An eigenvalue 0 has the frequency 0. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["dt", "device"]
+        var uses: List[String] = ["eigs"]
+        return self.held.call_with(self._ids[4], takes, uses, own^)
+
+    def growth_rate(mut self) raises -> FunctionOutputs:
+        """The growth rate of each mode, PyDMD's growth_rate: log|eigenvalue| / dt, so that its size moves as exp(rate t); below 0 it decays. It carries gradients to the eigenvalues. An eigenvalue 0 has minus infinity. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["dt", "device"]
+        var uses: List[String] = ["eigs"]
+        return self.held.call_with(self._ids[5], takes, uses, own^)
+
+struct CDMD(Movable):
+    """Compressed dynamic mode decomposition, PyDMD's CDMD: the operator is found from a few random combinations of the snapshots' rows, the modes from the snapshots. Its attributes and methods are DMD's. Example: CDMD(svd_rank=1).fit([[1, 2, 4], [2, 4, 8]]).eigs is [2]."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, svd_rank: Optional[Value] = None, tlsq_rank: Optional[Int] = None, compression_matrix: Optional[String] = None, opt: Optional[Value] = None, rescale_mode: Optional[String] = None, forward_backward: Optional[Bool] = None, sorted_eigs: Optional[Value] = None, tikhonov_regularization: Optional[Float64] = None, seed: Optional[Value] = None, t0: Optional[Float64] = None, dt: Optional[Float64] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: svd_rank, tlsq_rank, compression_matrix, opt, rescale_mode, forward_backward, sorted_eigs, tikhonov_regularization, seed, t0, dt, device; the arrays are moved in."""
+        var held = HeldFit()
+        if svd_rank:
+            held.put("svd_rank", svd_rank.value().named())
+        if tlsq_rank:
+            held.put("tlsq_rank", named_int(tlsq_rank.value()))
+        if compression_matrix:
+            held.put("compression_matrix", named_text(compression_matrix.value()))
+        if opt:
+            held.put("opt", opt.value().named())
+        if rescale_mode:
+            held.put("rescale_mode", named_text(rescale_mode.value()))
+        if forward_backward:
+            held.put("forward_backward", named_bool(forward_backward.value()))
+        if sorted_eigs:
+            held.put("sorted_eigs", sorted_eigs.value().named())
+        if tikhonov_regularization:
+            held.put("tikhonov_regularization", named_float(tikhonov_regularization.value()))
+        if seed:
+            held.put("seed", seed.value().named())
+        if t0:
+            held.put("t0", named_float(t0.value()))
+        if dt:
+            held.put("dt", named_float(dt.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_DMD_DMD_NEW), fit_arrays, fit_values)
+        var holds: List[String] = ["svd_rank", "tlsq_rank", "compression_matrix", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "seed", "t0", "dt", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["modes", "eigs", "amplitudes", "n_samples"]
+        var numbers: List[String] = ["n_samples"]
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_DMD_CDMD_FIT), function_id(_FN_DMD_DMD_FORECAST), function_id(_FN_DMD_DMD_DYNAMICS), function_id(_FN_DMD_DMD_FORECAST), function_id(_FN_DMD_DMD_PREDICT), function_id(_FN_DMD_DMD_FREQUENCY), function_id(_FN_DMD_DMD_GROWTH_RATE)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_DMD_CDMD_FIT), function_id(_FN_DMD_DMD_FORECAST), function_id(_FN_DMD_DMD_DYNAMICS), function_id(_FN_DMD_DMD_FORECAST), function_id(_FN_DMD_DMD_PREDICT), function_id(_FN_DMD_DMD_FREQUENCY), function_id(_FN_DMD_DMD_GROWTH_RATE)]
+
+    def fit(mut self, var X: FunctionArray) raises -> CDMD:
+        """Compressed dynamic mode decomposition (Erichson, Brunton and Kutz 2016), what PyDMD's CDMD(...).fit(X) finds: the operator is found from C X, C a matrix of as many rows as there are snapshots, and the modes are made of the snapshots themselves. For snapshots of many numbers the singular value decomposition is then of a small square matrix. Returns dmd_fit's answers, and carries gradients to X as it does, with C held. The random C is the same on the CPU and on every GPU. Difference from PyDMD: seed, with None the fixed seed 0. Raises ValueError for a compression_matrix whose columns are not the snapshots' rows. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["svd_rank", "tlsq_rank", "compression_matrix", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "seed", "device"]
+        var uses: List[String] = List[String]()
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["modes", "eigs", "amplitudes", "n_samples"]
+        var numbers: List[String] = ["n_samples"]
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return CDMD(wrapped=made^)
+
+    def reconstructed_data(mut self) raises -> FunctionOutputs:
+        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def dynamics(mut self) raises -> FunctionOutputs:
+        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64. It carries gradients to the eigenvalues, the amplitudes and the times. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        var uses: List[String] = ["eigs", "amplitudes"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+    def forecast(mut self, var t: FunctionArray) raises -> FunctionOutputs:
+        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("t", t^)
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def predict(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64. What of a state lies outside the span of the modes is lost. It carries gradients to the modes, the eigenvalues and X. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["modes", "eigs"]
+        return self.held.call_with(self._ids[4], takes, uses, own^)
+
+    def frequency(mut self) raises -> FunctionOutputs:
+        """The frequency of each mode, PyDMD's frequency: the angle of its eigenvalue over 2 pi dt, in cycles a unit of time, between -1 / (2 dt) and 1 / (2 dt). It carries gradients to the eigenvalues. An eigenvalue 0 has the frequency 0. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["dt", "device"]
+        var uses: List[String] = ["eigs"]
+        return self.held.call_with(self._ids[5], takes, uses, own^)
+
+    def growth_rate(mut self) raises -> FunctionOutputs:
+        """The growth rate of each mode, PyDMD's growth_rate: log|eigenvalue| / dt, so that its size moves as exp(rate t); below 0 it decays. It carries gradients to the eigenvalues. An eigenvalue 0 has minus infinity. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["dt", "device"]
+        var uses: List[String] = ["eigs"]
+        return self.held.call_with(self._ids[6], takes, uses, own^)
+
+struct RDMD(Movable):
+    """Randomized dynamic mode decomposition, PyDMD's RDMD: the fit is made in a basis of the snapshots' range that a random sketch finds. Its attributes and methods are DMD's. Example: RDMD(svd_rank=1).fit([[1, 2, 4], [2, 4, 8]]).eigs is [2]."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, test_matrix: Optional[Value] = None, seed: Optional[Value] = None, oversampling: Optional[Int] = None, power_iters: Optional[Int] = None, svd_rank: Optional[Value] = None, tlsq_rank: Optional[Int] = None, opt: Optional[Value] = None, rescale_mode: Optional[String] = None, forward_backward: Optional[Bool] = None, sorted_eigs: Optional[Value] = None, tikhonov_regularization: Optional[Float64] = None, exact: Optional[Bool] = None, t0: Optional[Float64] = None, dt: Optional[Float64] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: test_matrix, seed, oversampling, power_iters, svd_rank, tlsq_rank, opt, rescale_mode, forward_backward, sorted_eigs, tikhonov_regularization, exact, t0, dt, device; the arrays are moved in."""
+        var held = HeldFit()
+        if test_matrix:
+            held.put("test_matrix", test_matrix.value().named())
+        if seed:
+            held.put("seed", seed.value().named())
+        if oversampling:
+            held.put("oversampling", named_int(oversampling.value()))
+        if power_iters:
+            held.put("power_iters", named_int(power_iters.value()))
+        if svd_rank:
+            held.put("svd_rank", svd_rank.value().named())
+        if tlsq_rank:
+            held.put("tlsq_rank", named_int(tlsq_rank.value()))
+        if opt:
+            held.put("opt", opt.value().named())
+        if rescale_mode:
+            held.put("rescale_mode", named_text(rescale_mode.value()))
+        if forward_backward:
+            held.put("forward_backward", named_bool(forward_backward.value()))
+        if sorted_eigs:
+            held.put("sorted_eigs", sorted_eigs.value().named())
+        if tikhonov_regularization:
+            held.put("tikhonov_regularization", named_float(tikhonov_regularization.value()))
+        if exact:
+            held.put("exact", named_bool(exact.value()))
+        if t0:
+            held.put("t0", named_float(t0.value()))
+        if dt:
+            held.put("dt", named_float(dt.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_DMD_DMD_NEW), fit_arrays, fit_values)
+        var holds: List[String] = ["test_matrix", "seed", "oversampling", "power_iters", "svd_rank", "tlsq_rank", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "exact", "t0", "dt", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["modes", "eigs", "amplitudes", "n_samples"]
+        var numbers: List[String] = ["n_samples"]
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_DMD_RDMD_FIT), function_id(_FN_DMD_DMD_FORECAST), function_id(_FN_DMD_DMD_DYNAMICS), function_id(_FN_DMD_DMD_FORECAST), function_id(_FN_DMD_DMD_PREDICT), function_id(_FN_DMD_DMD_FREQUENCY), function_id(_FN_DMD_DMD_GROWTH_RATE)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_DMD_RDMD_FIT), function_id(_FN_DMD_DMD_FORECAST), function_id(_FN_DMD_DMD_DYNAMICS), function_id(_FN_DMD_DMD_FORECAST), function_id(_FN_DMD_DMD_PREDICT), function_id(_FN_DMD_DMD_FREQUENCY), function_id(_FN_DMD_DMD_GROWTH_RATE)]
+
+    def fit(mut self, var X: FunctionArray) raises -> RDMD:
+        """Randomized dynamic mode decomposition (Erichson et al. 2019), what PyDMD's RDMD(...).fit(X) finds: an orthonormal basis of the snapshots' range is found by a random sketch of svd_rank + oversampling columns, sharpened by power_iters power iterations, the fit is made in it, and the modes are turned back. Returns dmd_fit's answers, and carries gradients to X as it does, through the sketch and its power iterations, with the random numbers held. The sketch is the same on the CPU and on every GPU. Differences from PyDMD: seed None is the fixed seed 0; with svd_rank below 1 the sketch has as many columns as the snapshots' rank can need. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["test_matrix", "seed", "oversampling", "power_iters", "svd_rank", "tlsq_rank", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "tikhonov_regularization", "exact", "device"]
+        var uses: List[String] = List[String]()
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["modes", "eigs", "amplitudes", "n_samples"]
+        var numbers: List[String] = ["n_samples"]
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return RDMD(wrapped=made^)
+
+    def reconstructed_data(mut self) raises -> FunctionOutputs:
+        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def dynamics(mut self) raises -> FunctionOutputs:
+        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64. It carries gradients to the eigenvalues, the amplitudes and the times. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        var uses: List[String] = ["eigs", "amplitudes"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+    def forecast(mut self, var t: FunctionArray) raises -> FunctionOutputs:
+        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("t", t^)
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def predict(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64. What of a state lies outside the span of the modes is lost. It carries gradients to the modes, the eigenvalues and X. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["modes", "eigs"]
+        return self.held.call_with(self._ids[4], takes, uses, own^)
+
+    def frequency(mut self) raises -> FunctionOutputs:
+        """The frequency of each mode, PyDMD's frequency: the angle of its eigenvalue over 2 pi dt, in cycles a unit of time, between -1 / (2 dt) and 1 / (2 dt). It carries gradients to the eigenvalues. An eigenvalue 0 has the frequency 0. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["dt", "device"]
+        var uses: List[String] = ["eigs"]
+        return self.held.call_with(self._ids[5], takes, uses, own^)
+
+    def growth_rate(mut self) raises -> FunctionOutputs:
+        """The growth rate of each mode, PyDMD's growth_rate: log|eigenvalue| / dt, so that its size moves as exp(rate t); below 0 it decays. It carries gradients to the eigenvalues. An eigenvalue 0 has minus infinity. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["dt", "device"]
+        var uses: List[String] = ["eigs"]
+        return self.held.call_with(self._ids[6], takes, uses, own^)
+
+struct SpDMD(Movable):
+    """Sparsity-promoting dynamic mode decomposition, PyDMD's SpDMD: DMD with a penalty on the amplitudes that sets those of the modes that matter least to 0. Its attributes and methods are DMD's. Example: SpDMD(svd_rank=2, gamma=1).fit([[1, 1, 1], [0.125, 0.0625, 0.03125]]) has one amplitude that is not 0."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, svd_rank: Optional[Value] = None, tlsq_rank: Optional[Int] = None, exact: Optional[Bool] = None, opt: Optional[Bool] = None, rescale_mode: Optional[String] = None, forward_backward: Optional[Bool] = None, sorted_eigs: Optional[Value] = None, abs_tolerance: Optional[Float64] = None, rel_tolerance: Optional[Float64] = None, max_iterations: Optional[Int] = None, rho: Optional[Float64] = None, gamma: Optional[Float64] = None, verbose: Optional[Bool] = None, enforce_zero: Optional[Bool] = None, release_memory: Optional[Bool] = None, zero_absolute_tolerance: Optional[Float64] = None, t0: Optional[Float64] = None, dt: Optional[Float64] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: svd_rank, tlsq_rank, exact, opt, rescale_mode, forward_backward, sorted_eigs, abs_tolerance, rel_tolerance, max_iterations, rho, gamma, verbose, enforce_zero, release_memory, zero_absolute_tolerance, t0, dt, device; the arrays are moved in."""
+        var held = HeldFit()
+        if svd_rank:
+            held.put("svd_rank", svd_rank.value().named())
+        if tlsq_rank:
+            held.put("tlsq_rank", named_int(tlsq_rank.value()))
+        if exact:
+            held.put("exact", named_bool(exact.value()))
+        if opt:
+            held.put("opt", named_bool(opt.value()))
+        if rescale_mode:
+            held.put("rescale_mode", named_text(rescale_mode.value()))
+        if forward_backward:
+            held.put("forward_backward", named_bool(forward_backward.value()))
+        if sorted_eigs:
+            held.put("sorted_eigs", sorted_eigs.value().named())
+        if abs_tolerance:
+            held.put("abs_tolerance", named_float(abs_tolerance.value()))
+        if rel_tolerance:
+            held.put("rel_tolerance", named_float(rel_tolerance.value()))
+        if max_iterations:
+            held.put("max_iterations", named_int(max_iterations.value()))
+        if rho:
+            held.put("rho", named_float(rho.value()))
+        if gamma:
+            held.put("gamma", named_float(gamma.value()))
+        if verbose:
+            held.put("verbose", named_bool(verbose.value()))
+        if enforce_zero:
+            held.put("enforce_zero", named_bool(enforce_zero.value()))
+        if release_memory:
+            held.put("release_memory", named_bool(release_memory.value()))
+        if zero_absolute_tolerance:
+            held.put("zero_absolute_tolerance", named_float(zero_absolute_tolerance.value()))
+        if t0:
+            held.put("t0", named_float(t0.value()))
+        if dt:
+            held.put("dt", named_float(dt.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_DMD_DMD_NEW), fit_arrays, fit_values)
+        var holds: List[String] = ["svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "abs_tolerance", "rel_tolerance", "max_iterations", "rho", "gamma", "verbose", "enforce_zero", "release_memory", "zero_absolute_tolerance", "t0", "dt", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["modes", "eigs", "amplitudes", "n_samples"]
+        var numbers: List[String] = ["n_samples"]
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_DMD_SPDMD_FIT), function_id(_FN_DMD_DMD_FORECAST), function_id(_FN_DMD_DMD_DYNAMICS), function_id(_FN_DMD_DMD_FORECAST), function_id(_FN_DMD_DMD_PREDICT), function_id(_FN_DMD_DMD_FREQUENCY), function_id(_FN_DMD_DMD_GROWTH_RATE)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_DMD_SPDMD_FIT), function_id(_FN_DMD_DMD_FORECAST), function_id(_FN_DMD_DMD_DYNAMICS), function_id(_FN_DMD_DMD_FORECAST), function_id(_FN_DMD_DMD_PREDICT), function_id(_FN_DMD_DMD_FREQUENCY), function_id(_FN_DMD_DMD_GROWTH_RATE)]
+
+    def fit(mut self, var X: FunctionArray, var Y: Optional[FunctionArray] = None) raises -> SpDMD:
+        """Sparsity-promoting dynamic mode decomposition (Jovanovic, Schmid and Nichols 2014), what PyDMD's SpDMD(...).fit(X, Y) finds: dmd_fit's modes and eigenvalues, with amplitudes that make the error over all snapshots plus gamma times the sum of their sizes least, so that some are exactly 0, and then the others fitted again without the penalty. Solved by the alternating direction method of multipliers. Returns dmd_fit's answers; every mode is there, those left out with the amplitude 0. It carries gradients to X and Y as dmd_fit does; an amplitude that is 0 stays 0. Differences from PyDMD: those of dmd_fit; whether to end is looked at every 16 iterations; a zero is exact. exact is True unless it is given, as PyDMD's here. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        if Y:
+            own.put_array("Y", Y.take())
+        var takes: List[String] = ["svd_rank", "tlsq_rank", "exact", "opt", "rescale_mode", "forward_backward", "sorted_eigs", "abs_tolerance", "rel_tolerance", "max_iterations", "rho", "gamma", "verbose", "enforce_zero", "release_memory", "zero_absolute_tolerance", "device"]
+        var uses: List[String] = List[String]()
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["modes", "eigs", "amplitudes", "n_samples"]
+        var numbers: List[String] = ["n_samples"]
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return SpDMD(wrapped=made^)
+
+    def reconstructed_data(mut self) raises -> FunctionOutputs:
+        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def dynamics(mut self) raises -> FunctionOutputs:
+        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64. It carries gradients to the eigenvalues, the amplitudes and the times. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        var uses: List[String] = ["eigs", "amplitudes"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+    def forecast(mut self, var t: FunctionArray) raises -> FunctionOutputs:
+        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("t", t^)
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def predict(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64. What of a state lies outside the span of the modes is lost. It carries gradients to the modes, the eigenvalues and X. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["modes", "eigs"]
+        return self.held.call_with(self._ids[4], takes, uses, own^)
+
+    def frequency(mut self) raises -> FunctionOutputs:
+        """The frequency of each mode, PyDMD's frequency: the angle of its eigenvalue over 2 pi dt, in cycles a unit of time, between -1 / (2 dt) and 1 / (2 dt). It carries gradients to the eigenvalues. An eigenvalue 0 has the frequency 0. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["dt", "device"]
+        var uses: List[String] = ["eigs"]
+        return self.held.call_with(self._ids[5], takes, uses, own^)
+
+    def growth_rate(mut self) raises -> FunctionOutputs:
+        """The growth rate of each mode, PyDMD's growth_rate: log|eigenvalue| / dt, so that its size moves as exp(rate t); below 0 it decays. It carries gradients to the eigenvalues. An eigenvalue 0 has minus infinity. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["dt", "device"]
+        var uses: List[String] = ["eigs"]
+        return self.held.call_with(self._ids[6], takes, uses, own^)
+
+struct OptDMD(Movable):
+    """Optimal low-rank dynamic mode decomposition, PyDMD's OptDMD: the best map of rank svd_rank between the snapshots and the ones after them, in closed form. Its attributes and methods are DMD's. Example: OptDMD(svd_rank=1).fit([[2, 0], [0, 1]], [[0, 0], [0, 3]]).eigs is [3]."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, factorization: Optional[String] = None, svd_rank: Optional[Value] = None, tlsq_rank: Optional[Int] = None, opt: Optional[Value] = None, t0: Optional[Float64] = None, dt: Optional[Float64] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: factorization, svd_rank, tlsq_rank, opt, t0, dt, device; the arrays are moved in."""
+        var held = HeldFit()
+        if factorization:
+            held.put("factorization", named_text(factorization.value()))
+        if svd_rank:
+            held.put("svd_rank", svd_rank.value().named())
+        if tlsq_rank:
+            held.put("tlsq_rank", named_int(tlsq_rank.value()))
+        if opt:
+            held.put("opt", opt.value().named())
+        if t0:
+            held.put("t0", named_float(t0.value()))
+        if dt:
+            held.put("dt", named_float(dt.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_DMD_DMD_NEW), fit_arrays, fit_values)
+        var holds: List[String] = ["factorization", "svd_rank", "tlsq_rank", "opt", "t0", "dt", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["modes", "eigs", "amplitudes", "n_samples"]
+        var numbers: List[String] = ["n_samples"]
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_DMD_OPTDMD_FIT), function_id(_FN_DMD_DMD_FORECAST), function_id(_FN_DMD_DMD_DYNAMICS), function_id(_FN_DMD_DMD_FORECAST), function_id(_FN_DMD_DMD_PREDICT), function_id(_FN_DMD_DMD_FREQUENCY), function_id(_FN_DMD_DMD_GROWTH_RATE)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_DMD_OPTDMD_FIT), function_id(_FN_DMD_DMD_FORECAST), function_id(_FN_DMD_DMD_DYNAMICS), function_id(_FN_DMD_DMD_FORECAST), function_id(_FN_DMD_DMD_PREDICT), function_id(_FN_DMD_DMD_FREQUENCY), function_id(_FN_DMD_DMD_GROWTH_RATE)]
+
+    def fit(mut self, var X: FunctionArray, var Y: Optional[FunctionArray] = None) raises -> OptDMD:
+        """Optimal low-rank dynamic mode decomposition (Heas and Herzet 2022), what PyDMD's OptDMD(...).fit(X, Y) finds: of every matrix of rank svd_rank the one that takes the snapshots nearest to the ones after them, in closed form. dmd_fit cuts the snapshots to that rank first and then fits; this one cuts the map, so its error is never larger. Returns dmd_fit's answers, the modes the eigenvectors of that map, with gradients to X and Y. Difference from PyDMD: factorization is 'evd' only. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        if Y:
+            own.put_array("Y", Y.take())
+        var takes: List[String] = ["factorization", "svd_rank", "tlsq_rank", "opt", "device"]
+        var uses: List[String] = List[String]()
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["modes", "eigs", "amplitudes", "n_samples"]
+        var numbers: List[String] = ["n_samples"]
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return OptDMD(wrapped=made^)
+
+    def reconstructed_data(mut self) raises -> FunctionOutputs:
+        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def dynamics(mut self) raises -> FunctionOutputs:
+        """The course of each mode in time, PyDMD's dynamics: amplitude times eigenvalue^((t - t0) / dt), or with opt a whole number k eigenvalue^((t - t0) / dt - k), (R, T), complex64. It carries gradients to the eigenvalues, the amplitudes and the times. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        var uses: List[String] = ["eigs", "amplitudes"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+    def forecast(mut self, var t: FunctionArray) raises -> FunctionOutputs:
+        """The snapshots a decomposition stands for, at any times: the sum over the modes of amplitude times eigenvalue^((t - t0) / dt) times mode (with opt a whole number k, to the power (t - t0) / dt - k). PyDMD's reconstructed_data at the times of the fit (t left out), its forecast past them. Returns the snapshots, (M, T), complex64: of real data the imaginary parts are rounding. It carries gradients to the modes, the eigenvalues, the amplitudes and the times. A power of an eigenvalue for a time between two snapshots is the principal one; an eigenvalue 0 has no past, and a time before that of the amplitudes gives NaN with it. Raises ValueError where nothing was fitted or the arrays do not match. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("t", t^)
+        var takes: List[String] = ["n_samples", "t0", "dt", "opt", "device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def predict(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64. What of a state lies outside the span of the modes is lost. It carries gradients to the modes, the eigenvalues and X. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["modes", "eigs"]
+        return self.held.call_with(self._ids[4], takes, uses, own^)
+
+    def frequency(mut self) raises -> FunctionOutputs:
+        """The frequency of each mode, PyDMD's frequency: the angle of its eigenvalue over 2 pi dt, in cycles a unit of time, between -1 / (2 dt) and 1 / (2 dt). It carries gradients to the eigenvalues. An eigenvalue 0 has the frequency 0. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["dt", "device"]
+        var uses: List[String] = ["eigs"]
+        return self.held.call_with(self._ids[5], takes, uses, own^)
+
+    def growth_rate(mut self) raises -> FunctionOutputs:
+        """The growth rate of each mode, PyDMD's growth_rate: log|eigenvalue| / dt, so that its size moves as exp(rate t); below 0 it decays. It carries gradients to the eigenvalues. An eigenvalue 0 has minus infinity. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["dt", "device"]
+        var uses: List[String] = ["eigs"]
+        return self.held.call_with(self._ids[6], takes, uses, own^)
+
+struct DMDc(Movable):
+    """Dynamic mode decomposition with control, PyDMD's DMDc: fit(X, I, B) of snapshots X that the inputs I push, B the control matrix where it is known. reconstructed_data(control_input) is the course from the first snapshot under any inputs, those of the fit where none are given. B holds the control matrix, control_input the inputs of the fit, start the first snapshot. Example: DMDc(svd_rank=1).fit([[1, 3, 5]], [[1, -1]], [[1]]).eigs is [2]."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, svd_rank: Optional[Value] = None, tlsq_rank: Optional[Int] = None, opt: Optional[Value] = None, svd_rank_omega: Optional[Value] = None, lag: Optional[Int] = None, dt: Optional[Float64] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: svd_rank, tlsq_rank, opt, svd_rank_omega, lag, dt, device; the arrays are moved in."""
+        var held = HeldFit()
+        if svd_rank:
+            held.put("svd_rank", svd_rank.value().named())
+        if tlsq_rank:
+            held.put("tlsq_rank", named_int(tlsq_rank.value()))
+        if opt:
+            held.put("opt", opt.value().named())
+        if svd_rank_omega:
+            held.put("svd_rank_omega", svd_rank_omega.value().named())
+        if lag:
+            held.put("lag", named_int(lag.value()))
+        if dt:
+            held.put("dt", named_float(dt.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_DMD_DMD_NEW), fit_arrays, fit_values)
+        var holds: List[String] = ["svd_rank", "tlsq_rank", "opt", "svd_rank_omega", "lag", "dt", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["modes", "eigs", "amplitudes", "B", "control_input", "start"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_DMD_DMDC_FIT), function_id(_FN_DMD_DMDC_RECONSTRUCT), function_id(_FN_DMD_DMD_PREDICT), function_id(_FN_DMD_DMD_FREQUENCY), function_id(_FN_DMD_DMD_GROWTH_RATE)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_DMD_DMDC_FIT), function_id(_FN_DMD_DMDC_RECONSTRUCT), function_id(_FN_DMD_DMD_PREDICT), function_id(_FN_DMD_DMD_FREQUENCY), function_id(_FN_DMD_DMD_GROWTH_RATE)]
+
+    def fit(mut self, var X: FunctionArray, var I: FunctionArray, var B: Optional[FunctionArray] = None) raises -> DMDc:
+        """Dynamic mode decomposition with control (Proctor, Brunton and Kutz 2016), what PyDMD's DMDc(...).fit(X, I, B) finds: snapshots that move by x_(k+1) = A x_k + B u_k, u_k the column k of control_input. With B_known the fit is dmd_fit's of what the inputs do not explain; without it A and B are found together. Returns modes (M, R), eigs (R,) and amplitudes (R,) of A, B (M, P) and start (M,), the first snapshot, with gradients to X, control_input and B_known at the ranks the call chose. Differences from PyDMD: those of dmd_fit; lag is 1 only. Raises ValueError when control_input has not one column fewer than X. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        own.put_array("control_input", I^)
+        if B:
+            own.put_array("B_known", B.take())
+        var takes: List[String] = ["svd_rank", "tlsq_rank", "opt", "svd_rank_omega", "lag", "device"]
+        var uses: List[String] = List[String]()
+        var replaces: List[String] = ["control_input"]
+        var changed = own.picked(replaces)
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["modes", "eigs", "amplitudes", "B", "start"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.adopt(changed^)
+        return DMDc(wrapped=made^)
+
+    def reconstructed_data(mut self, var control_input: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """The course of a system with control under any inputs, PyDMD's DMDc.reconstructed_data(control_input): from the first snapshot, x_(k+1) = modes diag(eigs) modes^+ x_k + B u_k. Returns the snapshots, (M, T + 1), for the T columns of control_input. It carries gradients to every argument, so inputs can be sought that lead a system where it should go. With what the object holds."""
+        var own = HeldFit()
+        if control_input:
+            own.put_array("control_input", control_input.take())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["modes", "eigs", "B", "start", "control_input"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def predict(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """Take any states one step on by the fitted map, PyDMD's predict(X): modes diag(eigs) modes^+ X, (M, N), complex64. What of a state lies outside the span of the modes is lost. It carries gradients to the modes, the eigenvalues and X. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["modes", "eigs"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+    def frequency(mut self) raises -> FunctionOutputs:
+        """The frequency of each mode, PyDMD's frequency: the angle of its eigenvalue over 2 pi dt, in cycles a unit of time, between -1 / (2 dt) and 1 / (2 dt). It carries gradients to the eigenvalues. An eigenvalue 0 has the frequency 0. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["dt", "device"]
+        var uses: List[String] = ["eigs"]
+        return self.held.call_with(self._ids[3], takes, uses, own^)
+
+    def growth_rate(mut self) raises -> FunctionOutputs:
+        """The growth rate of each mode, PyDMD's growth_rate: log|eigenvalue| / dt, so that its size moves as exp(rate t); below 0 it decays. It carries gradients to the eigenvalues. An eigenvalue 0 has minus infinity. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["dt", "device"]
+        var uses: List[String] = ["eigs"]
+        return self.held.call_with(self._ids[4], takes, uses, own^)
+
+struct MrDMD(Movable):
+    """Multi-resolution dynamic mode decomposition, PyDMD's MrDMD: slow modes over all snapshots, then faster ones in halves, quarters and so on of what is left. The settings of the fits are its own arguments (PyDMD takes a DMD object in their place). levels and windows say where each mode belongs. reconstructed_data is the sum of all levels, partial_reconstructed_data(level) of one. Example: MrDMD(svd_rank=1, max_level=0).fit([[1, 1, 1, 1]]).eigs is [1]."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, svd_rank: Optional[Value] = None, tlsq_rank: Optional[Int] = None, exact: Optional[Bool] = None, opt: Optional[Value] = None, max_level: Optional[Int] = None, max_cycles: Optional[Int] = None, dt: Optional[Float64] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: svd_rank, tlsq_rank, exact, opt, max_level, max_cycles, dt, device; the arrays are moved in."""
+        var held = HeldFit()
+        if svd_rank:
+            held.put("svd_rank", svd_rank.value().named())
+        if tlsq_rank:
+            held.put("tlsq_rank", named_int(tlsq_rank.value()))
+        if exact:
+            held.put("exact", named_bool(exact.value()))
+        if opt:
+            held.put("opt", opt.value().named())
+        if max_level:
+            held.put("max_level", named_int(max_level.value()))
+        if max_cycles:
+            held.put("max_cycles", named_int(max_cycles.value()))
+        if dt:
+            held.put("dt", named_float(dt.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_DMD_DMD_NEW), fit_arrays, fit_values)
+        var holds: List[String] = ["svd_rank", "tlsq_rank", "exact", "opt", "max_level", "max_cycles", "dt", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["modes", "eigs", "amplitudes", "levels", "windows", "n_samples"]
+        var numbers: List[String] = ["n_samples"]
+        var integers: List[String] = ["levels", "windows"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_DMD_MRDMD_FIT), function_id(_FN_DMD_MRDMD_RECONSTRUCT), function_id(_FN_DMD_MRDMD_RECONSTRUCT), function_id(_FN_DMD_DMD_FREQUENCY), function_id(_FN_DMD_DMD_GROWTH_RATE)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_DMD_MRDMD_FIT), function_id(_FN_DMD_MRDMD_RECONSTRUCT), function_id(_FN_DMD_MRDMD_RECONSTRUCT), function_id(_FN_DMD_DMD_FREQUENCY), function_id(_FN_DMD_DMD_GROWTH_RATE)]
+
+    def fit(mut self, var X: FunctionArray) raises -> MrDMD:
+        """Multi-resolution dynamic mode decomposition (Kutz, Fu and Brunton 2016), what PyDMD's MrDMD finds: at level l the snapshots are cut into 2^l windows, each is fitted, the modes that turn at most max_cycles times in their window are kept, what they make is taken away, and the next level reads the rest. Slow motion is found over all snapshots and short events where they happen. Returns the kept modes of all levels side by side, modes (M, R), eigs (R,) and amplitudes (R,) at the beginning of their window; levels (R,) and windows (R, 2), each mode's level and the first snapshot of its window and the one past the last; and n_samples. levels, windows and n_samples are whole numbers that the caller's program reads on the host, three for each mode and one. With opt False and tlsq_rank 0, modes, eigs and amplitudes carry gradients to X, the modes each window kept held. A window in which every snapshot but the last is at float32's rounding of the largest keeps no mode. Differences from PyDMD: the settings of the fits are given here, where PyDMD takes a DMD object; the eigenvalues are of one step whatever the window's thinning; windows that hold two snapshots or more are asked for. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["svd_rank", "tlsq_rank", "exact", "opt", "max_level", "max_cycles", "device"]
+        var uses: List[String] = List[String]()
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["modes", "eigs", "amplitudes", "levels", "windows", "n_samples"]
+        var numbers: List[String] = ["n_samples"]
+        var integers: List[String] = ["levels", "windows"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return MrDMD(wrapped=made^)
+
+    def reconstructed_data(mut self) raises -> FunctionOutputs:
+        """The snapshots a multi-resolution decomposition stands for, PyDMD's MrDMD.reconstructed_data, or those of one level (partial_reconstructed_data): each mode within its own window. Returns (M, n_samples), complex64. It carries gradients to the modes, the eigenvalues and the amplitudes. windows and levels are read by the host, three whole numbers for each mode, which say where it is. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["n_samples", "device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def partial_reconstructed_data(mut self, level: Int) raises -> FunctionOutputs:
+        """The snapshots a multi-resolution decomposition stands for, PyDMD's MrDMD.reconstructed_data, or those of one level (partial_reconstructed_data): each mode within its own window. Returns (M, n_samples), complex64. It carries gradients to the modes, the eigenvalues and the amplitudes. windows and levels are read by the host, three whole numbers for each mode, which say where it is. With what the object holds."""
+        var own = HeldFit()
+        own.put("level", named_int(level))
+        var takes: List[String] = ["n_samples", "device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def frequency(mut self) raises -> FunctionOutputs:
+        """The frequency of each mode, PyDMD's frequency: the angle of its eigenvalue over 2 pi dt, in cycles a unit of time, between -1 / (2 dt) and 1 / (2 dt). It carries gradients to the eigenvalues. An eigenvalue 0 has the frequency 0. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["dt", "device"]
+        var uses: List[String] = ["eigs"]
+        return self.held.call_with(self._ids[3], takes, uses, own^)
+
+    def growth_rate(mut self) raises -> FunctionOutputs:
+        """The growth rate of each mode, PyDMD's growth_rate: log|eigenvalue| / dt, so that its size moves as exp(rate t); below 0 it decays. It carries gradients to the eigenvalues. An eigenvalue 0 has minus infinity. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["dt", "device"]
+        var uses: List[String] = ["eigs"]
+        return self.held.call_with(self._ids[4], takes, uses, own^)
+
+struct BOPDMD(Movable):
+    """Optimized dynamic mode decomposition by variable projection, PyDMD's BOPDMD without its bagging (num_trials=0): fit(X, t) of snapshots at any rising times t. eigs are exponents, in units of 1 / t. reconstructed_data is the fit at the times t, forecast(t) at others. Example: BOPDMD(svd_rank=1).fit([[1, 2, 8]], [0, 1, 3]).eigs is [0.6931472]."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, svd_rank: Optional[Value] = None, compute_A: Optional[Bool] = None, use_proj: Optional[Bool] = None, var init_alpha: Optional[FunctionArray] = None, num_trials: Optional[Int] = None, trial_size: Optional[Float64] = None, eig_sort: Optional[String] = None, eig_constraints: Optional[String] = None, remove_bad_bags: Optional[Bool] = None, bag_warning: Optional[Int] = None, bag_maxfail: Optional[Int] = None, varpro_opts_dict: Optional[Value] = None, varpro_flag: Optional[Bool] = None, init_lambda: Optional[Float64] = None, maxiter: Optional[Int] = None, tol: Optional[Float64] = None, eps_stall: Optional[Float64] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: svd_rank, compute_A, use_proj, init_alpha, proj_basis, num_trials, trial_size, eig_sort, eig_constraints, mode_prox, remove_bad_bags, bag_warning, bag_maxfail, varpro_opts_dict, real_eig_limit, varpro_flag, init_lambda, maxiter, tol, eps_stall, device; the arrays are moved in."""
+        var held = HeldFit()
+        if svd_rank:
+            held.put("svd_rank", svd_rank.value().named())
+        if compute_A:
+            held.put("compute_A", named_bool(compute_A.value()))
+        if use_proj:
+            held.put("use_proj", named_bool(use_proj.value()))
+        if init_alpha:
+            held.put_array("init_alpha", init_alpha.take())
+        if num_trials:
+            held.put("num_trials", named_int(num_trials.value()))
+        if trial_size:
+            held.put("trial_size", named_float(trial_size.value()))
+        if eig_sort:
+            held.put("eig_sort", named_text(eig_sort.value()))
+        if eig_constraints:
+            held.put("eig_constraints", named_text(eig_constraints.value()))
+        if remove_bad_bags:
+            held.put("remove_bad_bags", named_bool(remove_bad_bags.value()))
+        if bag_warning:
+            held.put("bag_warning", named_int(bag_warning.value()))
+        if bag_maxfail:
+            held.put("bag_maxfail", named_int(bag_maxfail.value()))
+        if varpro_opts_dict:
+            held.put("varpro_opts_dict", varpro_opts_dict.value().named())
+        if varpro_flag:
+            held.put("varpro_flag", named_bool(varpro_flag.value()))
+        if init_lambda:
+            held.put("init_lambda", named_float(init_lambda.value()))
+        if maxiter:
+            held.put("maxiter", named_int(maxiter.value()))
+        if tol:
+            held.put("tol", named_float(tol.value()))
+        if eps_stall:
+            held.put("eps_stall", named_float(eps_stall.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_DMD_DMD_NEW), fit_arrays, fit_values)
+        var holds: List[String] = ["svd_rank", "compute_A", "use_proj", "init_alpha", "proj_basis", "num_trials", "trial_size", "eig_sort", "eig_constraints", "mode_prox", "remove_bad_bags", "bag_warning", "bag_maxfail", "varpro_opts_dict", "real_eig_limit", "varpro_flag", "init_lambda", "maxiter", "tol", "eps_stall", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["modes", "eigs", "amplitudes", "t"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_DMD_BOPDMD_FIT), function_id(_FN_DMD_BOPDMD_FORECAST), function_id(_FN_DMD_BOPDMD_DYNAMICS), function_id(_FN_DMD_BOPDMD_FORECAST), function_id(_FN_DMD_BOPDMD_FREQUENCY), function_id(_FN_DMD_BOPDMD_GROWTH_RATE)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_DMD_BOPDMD_FIT), function_id(_FN_DMD_BOPDMD_FORECAST), function_id(_FN_DMD_BOPDMD_DYNAMICS), function_id(_FN_DMD_BOPDMD_FORECAST), function_id(_FN_DMD_BOPDMD_FREQUENCY), function_id(_FN_DMD_BOPDMD_GROWTH_RATE)]
+
+    def fit(mut self, var X: FunctionArray, var t: FunctionArray) raises -> BOPDMD:
+        """Optimized dynamic mode decomposition by variable projection (Askham and Kutz 2018), what PyDMD's BOPDMD(num_trials=0).fit(X, t) finds: exponents w_i and modes with the snapshot at time t near the sum of b_i exp(w_i t) phi_i, least squares over the exponents and the modes together. The times need not be evenly spaced, and noise does not bias the exponents. The iteration is Levenberg's and Marquardt's on the exponents alone, from the eigenvalues of the trapezoidal rule's operator or init_alpha. Returns modes (M, R) of length 1, eigs (R,), the exponents, in units of 1 / t, amplitudes (R,), real, t, and n_iter, the steps taken. modes, eigs and amplitudes carry gradients to X and t where the iteration reached the least error; init_alpha is where it begins, and has none. Differences from PyDMD: the results are complex64; there is no bagging (num_trials is 0 only); eig_constraints is words, never a function; init_lambda, maxiter, tol and eps_stall, entries of varpro_opts_dict, are arguments too. Raises ValueError for times that do not rise. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        own.put_array("t", t^)
+        var takes: List[String] = ["svd_rank", "compute_A", "use_proj", "proj_basis", "num_trials", "trial_size", "eig_sort", "eig_constraints", "mode_prox", "remove_bad_bags", "bag_warning", "bag_maxfail", "varpro_opts_dict", "real_eig_limit", "varpro_flag", "init_lambda", "maxiter", "tol", "eps_stall", "device"]
+        var uses: List[String] = ["init_alpha"]
+        var replaces: List[String] = ["t"]
+        var changed = own.picked(replaces)
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["modes", "eigs", "amplitudes", "t"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.adopt(changed^)
+        return BOPDMD(wrapped=made^)
+
+    def reconstructed_data(mut self) raises -> FunctionOutputs:
+        """The snapshots of a decomposition in exponents at any times, PyDMD's BOPDMD.forecast(t): the sum of amplitude times exp(exponent t) times mode, (M, T), complex64. It carries gradients to the modes, the exponents, the amplitudes and the times. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["modes", "eigs", "amplitudes", "t"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def dynamics(mut self) raises -> FunctionOutputs:
+        """The course of each mode of a decomposition in exponents, PyDMD's BOPDMD.dynamics: amplitude times exp(exponent t), (R, T), complex64. It carries gradients to the exponents, the amplitudes and the times. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["eigs", "amplitudes", "t"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+    def forecast(mut self, var t: FunctionArray) raises -> FunctionOutputs:
+        """The snapshots of a decomposition in exponents at any times, PyDMD's BOPDMD.forecast(t): the sum of amplitude times exp(exponent t) times mode, (M, T), complex64. It carries gradients to the modes, the exponents, the amplitudes and the times. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("t", t^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["modes", "eigs", "amplitudes"]
+        return self.held.call_with(self._ids[3], takes, uses, own^)
+
+    def frequency(mut self) raises -> FunctionOutputs:
+        """The frequency of each mode of a decomposition in exponents, PyDMD's BOPDMD.frequency: the exponent's imaginary part over 2 pi, in cycles a unit of time. It carries gradients to the exponents. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["eigs"]
+        return self.held.call_with(self._ids[4], takes, uses, own^)
+
+    def growth_rate(mut self) raises -> FunctionOutputs:
+        """The growth rate of each mode of a decomposition in exponents, PyDMD's BOPDMD.growth_rate: the exponent's real part. It carries gradients to the exponents. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["eigs"]
+        return self.held.call_with(self._ids[5], takes, uses, own^)
+
+struct InferModel(Movable):
+    """A Bayesian model of latent sites and data as a saved mojolearn.ops program of its log density, in the place of NumPyro's model function: the sites are the program's first inputs, each with a support, the data its others. Priors are terms of the program, a program of their own (log_prior), or declared here. Give the model to a guide, and both to SVI; log_joint(sites, args) evaluates it. Example: Model(f, prior='normal')."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, log_density: Optional[Value] = None, support: Optional[String] = None, var lower: Optional[FunctionArray] = None, var upper: Optional[FunctionArray] = None, prior: Optional[String] = None, var prior_loc: Optional[FunctionArray] = None, var prior_scale: Optional[FunctionArray] = None, log_prior: Optional[Value] = None, data_size: Optional[Int] = None, subsample_size: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: log_density, support, lower, upper, prior, prior_loc, prior_scale, log_prior, data_size, subsample_size, device; the arrays are moved in."""
+        var held = HeldFit()
+        if log_density:
+            held.put("log_density", log_density.value().named())
+        if support:
+            held.put("support", named_text(support.value()))
+        if lower:
+            held.put_array("lower", lower.take())
+        if upper:
+            held.put_array("upper", upper.take())
+        if prior:
+            held.put("prior", named_text(prior.value()))
+        if prior_loc:
+            held.put_array("prior_loc", prior_loc.take())
+        if prior_scale:
+            held.put_array("prior_scale", prior_scale.take())
+        if log_prior:
+            held.put("log_prior", log_prior.value().named())
+        if data_size:
+            held.put("data_size", named_int(data_size.value()))
+        if subsample_size:
+            held.put("subsample_size", named_int(subsample_size.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["lower", "upper", "prior_loc", "prior_scale"]
+        var fit_values: List[String] = ["log_density", "support", "prior", "log_prior", "data_size", "subsample_size", "device"]
+        var got = held.fit(function_id(_FN_INFER_MAKE_MODEL), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["model"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_INFER_LOG_DENSITY)]
+
+    def log_joint(mut self, var sites: FunctionArray, var args: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """A model's log density at given values of its sites, what numpyro.infer.util.log_density answers: its program's, plus log_prior's and the declared priors', one number, on the sites' own supports. In a recording mojolearn.ops Session it carries gradients with respect to sites and args. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("sites", sites^)
+        if args:
+            own.put_array("args", args.take())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `model`."""
+        return self.held.array("model")
+
+struct AutoNormal(Movable):
+    """The mean-field normal guide, numpyro.infer.autoguide's AutoNormal: SVI(model, AutoNormal(model)).run(rng_key, num_steps, args) fits it. sample_posterior draws the sites, median and quantiles answer its marginals; the parameters are the means, then the deviations, of the sites' unconstrained numbers."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var model: FunctionArray, var init_loc: Optional[FunctionArray] = None, init_scale: Optional[Float64] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: model, init_loc, init_scale, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("model", model^)
+        if init_loc:
+            held.put_array("init_loc", init_loc.take())
+        if init_scale:
+            held.put("init_scale", named_float(init_scale.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["model", "init_loc"]
+        var fit_values: List[String] = ["init_scale", "device"]
+        var got = held.fit(function_id(_FN_INFER_AUTO_NORMAL), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["guide"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_INFER_GUIDE_SAMPLE_POSTERIOR), function_id(_FN_INFER_GUIDE_MEDIAN), function_id(_FN_INFER_GUIDE_QUANTILES)]
+
+    def sample_posterior(mut self, rng_key: Int, var params: FunctionArray, num_samples: Optional[Int] = None) raises -> FunctionOutputs:
+        """Draws of the sites from a guide, what guide.sample_posterior(rng_key, params) answers. The first num_particles draws are those of elbo_loss with the same rng_key. In a recording mojolearn.ops Session they carry gradients with respect to params, but for a guide with reparameterized=False. Returns (num_samples, the sites' numbers one behind another). Difference from NumPyro: num_samples is a count, where its sample_shape is a shape. With what the object holds."""
+        var own = HeldFit()
+        own.put("rng_key", named_int(rng_key))
+        own.put_array("params", params^)
+        if num_samples:
+            own.put("num_samples", named_int(num_samples.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def median(mut self, var params: FunctionArray) raises -> FunctionOutputs:
+        """The sites at the median of every unconstrained number, what guide.median(params) answers: the marginal medians of the sites of support 'real', 'positive', 'unit_interval' and 'interval'. A caller's guide has none in closed form. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("params", params^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def quantiles(mut self, var params: FunctionArray, var quantiles: FunctionArray) raises -> FunctionOutputs:
+        """The sites at given quantiles of every unconstrained number, what guide.quantiles(params, quantiles) answers: the marginal quantiles of the sites of support 'real', 'positive', 'unit_interval' and 'interval'; an ordered vector or a simplex is the image of its unconstrained numbers' quantiles, as NumPyro's is. The levels are read on the host, where each becomes a standard normal's quantile. Returns (len(quantiles), the sites' numbers). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("params", params^)
+        own.put_array("quantiles", quantiles^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `guide`."""
+        return self.held.array("guide")
+
+struct AutoMultivariateNormal(Movable):
+    """The full-rank normal guide, numpyro.infer.autoguide's AutoMultivariateNormal: a covariance between all the sites. Its parameters are the means, then the covariance's Cholesky factor row by row."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var model: FunctionArray, var init_loc: Optional[FunctionArray] = None, init_scale: Optional[Float64] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: model, init_loc, init_scale, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("model", model^)
+        if init_loc:
+            held.put_array("init_loc", init_loc.take())
+        if init_scale:
+            held.put("init_scale", named_float(init_scale.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["model", "init_loc"]
+        var fit_values: List[String] = ["init_scale", "device"]
+        var got = held.fit(function_id(_FN_INFER_AUTO_MULTIVARIATE_NORMAL), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["guide"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_INFER_GUIDE_SAMPLE_POSTERIOR), function_id(_FN_INFER_GUIDE_MEDIAN), function_id(_FN_INFER_GUIDE_QUANTILES)]
+
+    def sample_posterior(mut self, rng_key: Int, var params: FunctionArray, num_samples: Optional[Int] = None) raises -> FunctionOutputs:
+        """Draws of the sites from a guide, what guide.sample_posterior(rng_key, params) answers. The first num_particles draws are those of elbo_loss with the same rng_key. In a recording mojolearn.ops Session they carry gradients with respect to params, but for a guide with reparameterized=False. Returns (num_samples, the sites' numbers one behind another). Difference from NumPyro: num_samples is a count, where its sample_shape is a shape. With what the object holds."""
+        var own = HeldFit()
+        own.put("rng_key", named_int(rng_key))
+        own.put_array("params", params^)
+        if num_samples:
+            own.put("num_samples", named_int(num_samples.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def median(mut self, var params: FunctionArray) raises -> FunctionOutputs:
+        """The sites at the median of every unconstrained number, what guide.median(params) answers: the marginal medians of the sites of support 'real', 'positive', 'unit_interval' and 'interval'. A caller's guide has none in closed form. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("params", params^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def quantiles(mut self, var params: FunctionArray, var quantiles: FunctionArray) raises -> FunctionOutputs:
+        """The sites at given quantiles of every unconstrained number, what guide.quantiles(params, quantiles) answers: the marginal quantiles of the sites of support 'real', 'positive', 'unit_interval' and 'interval'; an ordered vector or a simplex is the image of its unconstrained numbers' quantiles, as NumPyro's is. The levels are read on the host, where each becomes a standard normal's quantile. Returns (len(quantiles), the sites' numbers). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("params", params^)
+        own.put_array("quantiles", quantiles^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `guide`."""
+        return self.held.array("guide")
+
+struct AutoLowRankMultivariateNormal(Movable):
+    """The normal guide of covariance W W' + D^2, numpyro.infer.autoguide's AutoLowRankMultivariateNormal: rank columns of W and a diagonal, for many sites whose full covariance is too large."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var model: FunctionArray, var init_loc: Optional[FunctionArray] = None, init_scale: Optional[Float64] = None, rank: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: model, init_loc, init_scale, rank, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("model", model^)
+        if init_loc:
+            held.put_array("init_loc", init_loc.take())
+        if init_scale:
+            held.put("init_scale", named_float(init_scale.value()))
+        if rank:
+            held.put("rank", named_int(rank.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["model", "init_loc"]
+        var fit_values: List[String] = ["init_scale", "rank", "device"]
+        var got = held.fit(function_id(_FN_INFER_AUTO_LOW_RANK_MULTIVARIATE_NORMAL), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["guide"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_INFER_GUIDE_SAMPLE_POSTERIOR), function_id(_FN_INFER_GUIDE_MEDIAN), function_id(_FN_INFER_GUIDE_QUANTILES)]
+
+    def sample_posterior(mut self, rng_key: Int, var params: FunctionArray, num_samples: Optional[Int] = None) raises -> FunctionOutputs:
+        """Draws of the sites from a guide, what guide.sample_posterior(rng_key, params) answers. The first num_particles draws are those of elbo_loss with the same rng_key. In a recording mojolearn.ops Session they carry gradients with respect to params, but for a guide with reparameterized=False. Returns (num_samples, the sites' numbers one behind another). Difference from NumPyro: num_samples is a count, where its sample_shape is a shape. With what the object holds."""
+        var own = HeldFit()
+        own.put("rng_key", named_int(rng_key))
+        own.put_array("params", params^)
+        if num_samples:
+            own.put("num_samples", named_int(num_samples.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def median(mut self, var params: FunctionArray) raises -> FunctionOutputs:
+        """The sites at the median of every unconstrained number, what guide.median(params) answers: the marginal medians of the sites of support 'real', 'positive', 'unit_interval' and 'interval'. A caller's guide has none in closed form. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("params", params^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def quantiles(mut self, var params: FunctionArray, var quantiles: FunctionArray) raises -> FunctionOutputs:
+        """The sites at given quantiles of every unconstrained number, what guide.quantiles(params, quantiles) answers: the marginal quantiles of the sites of support 'real', 'positive', 'unit_interval' and 'interval'; an ordered vector or a simplex is the image of its unconstrained numbers' quantiles, as NumPyro's is. The levels are read on the host, where each becomes a standard normal's quantile. Returns (len(quantiles), the sites' numbers). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("params", params^)
+        own.put_array("quantiles", quantiles^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `guide`."""
+        return self.held.array("guide")
+
+struct AutoDelta(Movable):
+    """The guide that is one point, numpyro.infer.autoguide's AutoDelta: SVI finds the maximum a posteriori estimate, which is its parameters."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var model: FunctionArray, var init_loc: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: model, init_loc, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("model", model^)
+        if init_loc:
+            held.put_array("init_loc", init_loc.take())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["model", "init_loc"]
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_INFER_AUTO_DELTA), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["guide"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_INFER_GUIDE_SAMPLE_POSTERIOR), function_id(_FN_INFER_GUIDE_MEDIAN), function_id(_FN_INFER_GUIDE_QUANTILES)]
+
+    def sample_posterior(mut self, rng_key: Int, var params: FunctionArray, num_samples: Optional[Int] = None) raises -> FunctionOutputs:
+        """Draws of the sites from a guide, what guide.sample_posterior(rng_key, params) answers. The first num_particles draws are those of elbo_loss with the same rng_key. In a recording mojolearn.ops Session they carry gradients with respect to params, but for a guide with reparameterized=False. Returns (num_samples, the sites' numbers one behind another). Difference from NumPyro: num_samples is a count, where its sample_shape is a shape. With what the object holds."""
+        var own = HeldFit()
+        own.put("rng_key", named_int(rng_key))
+        own.put_array("params", params^)
+        if num_samples:
+            own.put("num_samples", named_int(num_samples.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def median(mut self, var params: FunctionArray) raises -> FunctionOutputs:
+        """The sites at the median of every unconstrained number, what guide.median(params) answers: the marginal medians of the sites of support 'real', 'positive', 'unit_interval' and 'interval'. A caller's guide has none in closed form. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("params", params^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def quantiles(mut self, var params: FunctionArray, var quantiles: FunctionArray) raises -> FunctionOutputs:
+        """The sites at given quantiles of every unconstrained number, what guide.quantiles(params, quantiles) answers: the marginal quantiles of the sites of support 'real', 'positive', 'unit_interval' and 'interval'; an ordered vector or a simplex is the image of its unconstrained numbers' quantiles, as NumPyro's is. The levels are read on the host, where each becomes a standard normal's quantile. Returns (len(quantiles), the sites' numbers). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("params", params^)
+        own.put_array("quantiles", quantiles^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `guide`."""
+        return self.held.array("guide")
+
+struct AutoLaplaceApproximation(Movable):
+    """The Laplace approximation, numpyro.infer.autoguide's AutoLaplaceApproximation: SVI finds the mode, and its parameters are the normal law there of the model's curvature, the means and the covariance's Cholesky factor. Its loss is that of the mode."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var model: FunctionArray, var init_loc: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: model, init_loc, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("model", model^)
+        if init_loc:
+            held.put_array("init_loc", init_loc.take())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["model", "init_loc"]
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_INFER_AUTO_LAPLACE_APPROXIMATION), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["guide"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_INFER_GUIDE_SAMPLE_POSTERIOR), function_id(_FN_INFER_GUIDE_MEDIAN), function_id(_FN_INFER_GUIDE_QUANTILES)]
+
+    def sample_posterior(mut self, rng_key: Int, var params: FunctionArray, num_samples: Optional[Int] = None) raises -> FunctionOutputs:
+        """Draws of the sites from a guide, what guide.sample_posterior(rng_key, params) answers. The first num_particles draws are those of elbo_loss with the same rng_key. In a recording mojolearn.ops Session they carry gradients with respect to params, but for a guide with reparameterized=False. Returns (num_samples, the sites' numbers one behind another). Difference from NumPyro: num_samples is a count, where its sample_shape is a shape. With what the object holds."""
+        var own = HeldFit()
+        own.put("rng_key", named_int(rng_key))
+        own.put_array("params", params^)
+        if num_samples:
+            own.put("num_samples", named_int(num_samples.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def median(mut self, var params: FunctionArray) raises -> FunctionOutputs:
+        """The sites at the median of every unconstrained number, what guide.median(params) answers: the marginal medians of the sites of support 'real', 'positive', 'unit_interval' and 'interval'. A caller's guide has none in closed form. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("params", params^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def quantiles(mut self, var params: FunctionArray, var quantiles: FunctionArray) raises -> FunctionOutputs:
+        """The sites at given quantiles of every unconstrained number, what guide.quantiles(params, quantiles) answers: the marginal quantiles of the sites of support 'real', 'positive', 'unit_interval' and 'interval'; an ordered vector or a simplex is the image of its unconstrained numbers' quantiles, as NumPyro's is. The levels are read on the host, where each becomes a standard normal's quantile. Returns (len(quantiles), the sites' numbers). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("params", params^)
+        own.put_array("quantiles", quantiles^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `guide`."""
+        return self.held.array("guide")
+
+struct Guide(Movable):
+    """A guide of your own out of two saved programs, its draw and its log density, in the place of NumPyro's guide function. median and quantiles are refused: take those of sample_posterior's draws."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var model: FunctionArray, var init_params: FunctionArray, sample: Optional[Value] = None, log_prob: Optional[Value] = None, noise: Optional[String] = None, reparameterized: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: model, sample, log_prob, init_params, noise, reparameterized, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("model", model^)
+        if sample:
+            held.put("sample", sample.value().named())
+        if log_prob:
+            held.put("log_prob", log_prob.value().named())
+        held.put_array("init_params", init_params^)
+        if noise:
+            held.put("noise", named_text(noise.value()))
+        if reparameterized:
+            held.put("reparameterized", named_bool(reparameterized.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["model", "init_params"]
+        var fit_values: List[String] = ["sample", "log_prob", "noise", "reparameterized", "device"]
+        var got = held.fit(function_id(_FN_INFER_MAKE_GUIDE), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["guide"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_INFER_GUIDE_SAMPLE_POSTERIOR), function_id(_FN_INFER_GUIDE_MEDIAN), function_id(_FN_INFER_GUIDE_QUANTILES)]
+
+    def sample_posterior(mut self, rng_key: Int, var params: FunctionArray, num_samples: Optional[Int] = None) raises -> FunctionOutputs:
+        """Draws of the sites from a guide, what guide.sample_posterior(rng_key, params) answers. The first num_particles draws are those of elbo_loss with the same rng_key. In a recording mojolearn.ops Session they carry gradients with respect to params, but for a guide with reparameterized=False. Returns (num_samples, the sites' numbers one behind another). Difference from NumPyro: num_samples is a count, where its sample_shape is a shape. With what the object holds."""
+        var own = HeldFit()
+        own.put("rng_key", named_int(rng_key))
+        own.put_array("params", params^)
+        if num_samples:
+            own.put("num_samples", named_int(num_samples.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def median(mut self, var params: FunctionArray) raises -> FunctionOutputs:
+        """The sites at the median of every unconstrained number, what guide.median(params) answers: the marginal medians of the sites of support 'real', 'positive', 'unit_interval' and 'interval'. A caller's guide has none in closed form. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("params", params^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def quantiles(mut self, var params: FunctionArray, var quantiles: FunctionArray) raises -> FunctionOutputs:
+        """The sites at given quantiles of every unconstrained number, what guide.quantiles(params, quantiles) answers: the marginal quantiles of the sites of support 'real', 'positive', 'unit_interval' and 'interval'; an ordered vector or a simplex is the image of its unconstrained numbers' quantiles, as NumPyro's is. The levels are read on the host, where each becomes a standard normal's quantile. Returns (len(quantiles), the sites' numbers). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("params", params^)
+        own.put_array("quantiles", quantiles^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `guide`."""
+        return self.held.array("guide")
+
+struct SVI(Movable):
+    """Stochastic variational inference, numpyro.infer's SVI(model, guide, optim, loss): fits the guide to the model's posterior by the gradient of a bound on the log evidence. run(rng_key, num_steps, args) trains and answers the parameters, the state and the losses; init, update, evaluate and get_params are its parts, for a loop of your own. args is the model's data as one array, one input behind another; in Python run, update and evaluate take the inputs one by one too, run(rng_key, num_steps, x, y), and their options by name. optim and loss are words, and their numbers arguments: SVI(model, guide, 'Adam', 'Trace_ELBO', step_size=0.02, num_particles=8). Example: params, state, losses = SVI(model, AutoNormal(model), step_size=0.02).run(0, 300, y)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var model: FunctionArray, var guide: FunctionArray, optim: Optional[String] = None, loss: Optional[String] = None, step_size: Optional[Float64] = None, b1: Optional[Float64] = None, b2: Optional[Float64] = None, eps: Optional[Float64] = None, clip_norm: Optional[Float64] = None, mass: Optional[Float64] = None, num_particles: Optional[Int] = None, alpha: Optional[Float64] = None, device: Optional[String] = None) raises:
+        """Holds the arguments: model, guide, optim, loss, step_size, b1, b2, eps, clip_norm, mass, num_particles, alpha, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("model", model^)
+        held.put_array("guide", guide^)
+        if optim:
+            held.put("optim", named_text(optim.value()))
+        if loss:
+            held.put("loss", named_text(loss.value()))
+        if step_size:
+            held.put("step_size", named_float(step_size.value()))
+        if b1:
+            held.put("b1", named_float(b1.value()))
+        if b2:
+            held.put("b2", named_float(b2.value()))
+        if eps:
+            held.put("eps", named_float(eps.value()))
+        if clip_norm:
+            held.put("clip_norm", named_float(clip_norm.value()))
+        if mass:
+            held.put("mass", named_float(mass.value()))
+        if num_particles:
+            held.put("num_particles", named_int(num_particles.value()))
+        if alpha:
+            held.put("alpha", named_float(alpha.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var holds: List[String] = ["model", "guide", "optim", "loss", "step_size", "b1", "b2", "eps", "clip_norm", "mass", "num_particles", "alpha", "device"]
+        held.hold(holds)
+        self.held = held^
+        self._ids = [function_id(_FN_INFER_SVI_RUN), function_id(_FN_INFER_SVI_INIT), function_id(_FN_INFER_SVI_UPDATE), function_id(_FN_INFER_SVI_EVALUATE), function_id(_FN_INFER_SVI_GET_PARAMS)]
+
+    def run(mut self, rng_key: Optional[Int] = None, num_steps: Optional[Int] = None, var args: Optional[FunctionArray] = None, progress_bar: Optional[Bool] = None, stable_update: Optional[Bool] = None, forward_mode_differentiation: Optional[Bool] = None, var init_state: Optional[FunctionArray] = None, var init_params: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """Stochastic variational inference, what SVI.run(rng_key, num_steps, args) does: num_steps steps from the guide's start, from init_params, or from svi_state. Every step runs where the library runs, on a GPU without a word crossing the host between the first and the last; the particles run side by side. A program too large for one thread, or one that calls functions of the library, runs over the whole device instead: for all the particles at once where every input is one number and each operation treats its numbers one by one, else for one particle after another. In a recording mojolearn.ops Session the three answers carry gradients with respect to svi_state and args, but with the loss 'TraceGraph_ELBO', or params of an AutoLaplaceApproximation. The draws are a function of rng_key and the step's number, so the same call gives the same bits on every device. Returns (params, state, losses): the guide's parameters after the last step, the state to go on from, and each step's loss. The loss is minus a bound on the log evidence, which it reaches when the guide is the posterior. With what the object holds."""
+        var own = HeldFit()
+        if rng_key:
+            own.put("rng_key", named_int(rng_key.value()))
+        if num_steps:
+            own.put("num_steps", named_int(num_steps.value()))
+        if args:
+            own.put_array("args", args.take())
+        if progress_bar:
+            own.put("progress_bar", named_bool(progress_bar.value()))
+        if stable_update:
+            own.put("stable_update", named_bool(stable_update.value()))
+        if forward_mode_differentiation:
+            own.put("forward_mode_differentiation", named_bool(forward_mode_differentiation.value()))
+        if init_state:
+            own.put_array("svi_state", init_state.take())
+        if init_params:
+            own.put_array("init_params", init_params.take())
+        var takes: List[String] = ["optim", "loss", "step_size", "b1", "b2", "eps", "clip_norm", "mass", "num_particles", "alpha", "device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def init(mut self, rng_key: Optional[Int] = None) raises -> FunctionOutputs:
+        """The state of a guide's optimizer before its first step, what SVI.init(rng_key) answers: the numbers it moves (a deviation by its logarithm), moments of zero, no step taken, and the seed of every draw to come. With what the object holds."""
+        var own = HeldFit()
+        if rng_key:
+            own.put("rng_key", named_int(rng_key.value()))
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["guide"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def update(mut self, var svi_state: FunctionArray, var args: Optional[FunctionArray] = None, stable_update: Optional[Bool] = None) raises -> FunctionOutputs:
+        """One step of stochastic variational inference, what SVI.update(svi_state, args) does: num_particles draws of the guide, the loss and its gradient at them, and the optimizer's step. Returns (svi_state, loss), the loss that of the parameters before the step. n updates are run's n steps, the same bits. In a recording mojolearn.ops Session both answers carry gradients with respect to svi_state and args, but with the loss 'TraceGraph_ELBO'. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("svi_state", svi_state^)
+        if args:
+            own.put_array("args", args.take())
+        if stable_update:
+            own.put("stable_update", named_bool(stable_update.value()))
+        var takes: List[String] = ["optim", "loss", "step_size", "b1", "b2", "eps", "clip_norm", "mass", "num_particles", "alpha", "device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def evaluate(mut self, var svi_state: FunctionArray, var args: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """The loss of a state's next step, what SVI.evaluate(svi_state, args) answers, with no step taken: the loss that update would answer, on the same draws. In a recording mojolearn.ops Session it carries gradients with respect to svi_state's parameters and args. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("svi_state", svi_state^)
+        if args:
+            own.put_array("args", args.take())
+        var takes: List[String] = ["loss", "num_particles", "alpha", "device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def get_params(mut self, var svi_state: FunctionArray, var args: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """The guide's parameters that a state holds, what SVI.get_params(svi_state) answers: a deviation, which the optimizer moves by its logarithm, as itself. Of an AutoLaplaceApproximation also the scale, for which model and args are given. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("svi_state", svi_state^)
+        if args:
+            own.put_array("args", args.take())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[4], takes, own^)
+
+struct Predictive(Movable):
+    """A program evaluated at posterior samples, numpyro.infer's Predictive: called with a seed and the data it answers the program's values, a row a sample. The samples are given, or drawn from guide at params. Example: Predictive(f, guide=guide, params=params, num_samples=100, noise='normal')(1)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, program: Optional[Value] = None, var posterior_samples: Optional[FunctionArray] = None, var guide: Optional[FunctionArray] = None, var params: Optional[FunctionArray] = None, num_samples: Optional[Int] = None, noise: Optional[String] = None, device: Optional[String] = None) raises:
+        """Holds the arguments: program, posterior_samples, guide, params, num_samples, noise, device; the arrays are moved in."""
+        var held = HeldFit()
+        if program:
+            held.put("program", program.value().named())
+        if posterior_samples:
+            held.put_array("posterior_samples", posterior_samples.take())
+        if guide:
+            held.put_array("guide", guide.take())
+        if params:
+            held.put_array("params", params.take())
+        if num_samples:
+            held.put("num_samples", named_int(num_samples.value()))
+        if noise:
+            held.put("noise", named_text(noise.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var holds: List[String] = ["program", "posterior_samples", "guide", "params", "num_samples", "noise", "device"]
+        held.hold(holds)
+        self.held = held^
+        self._ids = [function_id(_FN_INFER_PREDICTIVE)]
+
+    def __call__(mut self, rng_key: Optional[Int] = None, var args: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """A program evaluated at samples of the sites, what Predictive(program, posterior_samples)(rng_key, args) answers: predictions, returned quantities, or draws of new observations when the program takes noise. The samples are given, or num_samples are drawn from guide at params with the same rng_key. program is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of the sites, then args' numbers, then its own noise. Returns samples, (n, m) for a program of m answers, (n,) for one. In a recording mojolearn.ops Session they carry gradients with respect to posterior_samples (or params) and args. With what the object holds."""
+        var own = HeldFit()
+        if rng_key:
+            own.put("rng_key", named_int(rng_key.value()))
+        if args:
+            own.put_array("args", args.take())
+        var takes: List[String] = ["program", "num_samples", "noise", "device"]
         return self.held.call(self._ids[0], takes, own^)
 
 struct OdeSolution(Movable):
@@ -553,7 +3366,7 @@ struct RK45(Movable):
         return RK45(wrapped=made^)
 
     def dense_output(mut self) raises -> DenseOutput:
-        """The two ends of a solver's last step, for its dense_output(). Raises RuntimeError before the first step. With what the object holds."""
+        """The two ends of a solver's last step, for its dense_output(). The two times are numbers, read on the host, where the object keeps them. Raises RuntimeError before the first step. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["t_old", "t"]
@@ -649,7 +3462,7 @@ struct ode(Movable):
         return ode(wrapped=made^)
 
     def set_initial_value(mut self, var y: FunctionArray, var t: Optional[FunctionArray] = None) raises -> ode:
-        """A state and its time as an ode holds them, what set_initial_value(y, t) sets. With what the object holds: the changed object, this one stays as it is."""
+        """A state and its time as an ode holds them, what set_initial_value(y, t) sets. y is read on the host: the object keeps the state there, in float64 as SciPy's does, until integrate reads it. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("y", y^)
         if t:
@@ -668,7 +3481,7 @@ struct ode(Movable):
         return ode(wrapped=made^)
 
     def set_f_params(mut self, var args: FunctionArray) raises -> ode:
-        """The numbers of f's inputs after t and y, what set_f_params(...) sets. With what the object holds: the changed object, this one stays as it is."""
+        """The numbers of f's inputs after t and y, what set_f_params(...) sets. They are read on the host: the object keeps them there until integrate hands them to the program. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("args", args^)
         var takes: List[String] = ["device"]
@@ -682,7 +3495,7 @@ struct ode(Movable):
         return ode(wrapped=made^)
 
     def set_jac_params(mut self, var args: FunctionArray) raises -> ode:
-        """The numbers of jac's inputs after t and y, what set_jac_params(...) sets. With what the object holds: the changed object, this one stays as it is."""
+        """The numbers of jac's inputs after t and y, what set_jac_params(...) sets. They are read on the host: the object keeps them there until integrate hands them to the program. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("args", args^)
         var takes: List[String] = ["device"]
@@ -696,7 +3509,7 @@ struct ode(Movable):
         return ode(wrapped=made^)
 
     def set_solout(mut self) raises -> ode:
-        """What set_solout(solout) of SciPy's ode sets: a function called after every step. The integration runs in the library and never calls a function of the caller's, so only None, no function, is taken, by 'dopri5' and 'dop853'; the others have none in SciPy either. integrate(t, step=True) of 'vode', 'zvode' and 'lsoda' answers after each step. With what the object holds: the changed object, this one stays as it is."""
+        """What set_solout(solout) of SciPy's ode sets: a function called after every step. The integration runs in the library and never calls a function of the caller's, so only None, no function, is taken, by 'dopri5' and 'dop853'; the others have none in SciPy either. integrate(t, step=True) of 'vode', 'zvode' and 'lsoda' answers after each step. The integrator's settings are a few numbers, read on the host, where the object keeps them. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["settings"]
@@ -709,7 +3522,7 @@ struct ode(Movable):
         return ode(wrapped=made^)
 
     def integrate(mut self, var t: FunctionArray, step: Optional[Bool] = None, relax: Optional[Bool] = None) raises -> ode:
-        """Integrate dy/dt = f(t, y) from (t, y) to the time t1, what integrate(t, step, relax) of SciPy's ode does: the state there, its time and the integrator's return code, negative (with a warning, y and t those of the last step) where it did not come. 'vode', 'zvode' and 'lsoda' go on from words, counts and origin, what the last call answered, with its step, order and history, and not from y; without them they begin at (t, y). Their steps may end past t1, where the answer is the last step's interpolant: step=True answers the end of one step, relax=True the end of the first step at or past t1. 'dopri5' and 'dop853' begin anew each time, as SciPy's. A time before the last step is refused by the code -3. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program. float32. With what the object holds: the changed object, this one stays as it is."""
+        """Integrate dy/dt = f(t, y) from (t, y) to the time t1, what integrate(t, step, relax) of SciPy's ode does: the state there, its time and the integrator's return code, negative (with a warning, y and t those of the last step) where it did not come. 'vode', 'zvode' and 'lsoda' go on from words, counts and origin, what the last call answered, with its step, order and history, and not from y; without them they begin at (t, y). Their steps may end past t1, where the answer is the last step's interpolant: step=True answers the end of one step, relax=True the end of the first step at or past t1. 'dopri5' and 'dop853' begin anew each time, as SciPy's. A time before the last step is refused by the code -3. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program. float32. The steps run on the library's device; the object's state is kept on the host between calls, as SciPy's is, so y, words, counts and origin are read on the host and the state reached is made there. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("t1", t^)
         if step:
@@ -795,7 +3608,7 @@ struct RK23(Movable):
         return RK45(wrapped=made^)
 
     def dense_output(mut self) raises -> DenseOutput:
-        """The two ends of a solver's last step, for its dense_output(). Raises RuntimeError before the first step. With what the object holds."""
+        """The two ends of a solver's last step, for its dense_output(). The two times are numbers, read on the host, where the object keeps them. Raises RuntimeError before the first step. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["t_old", "t"]
@@ -893,7 +3706,7 @@ struct complex_ode(Movable):
         return complex_ode(wrapped=made^)
 
     def set_initial_value(mut self, var y: FunctionArray, var t: Optional[FunctionArray] = None) raises -> complex_ode:
-        """A state and its time as an ode holds them, what set_initial_value(y, t) sets. With what the object holds: the changed object, this one stays as it is."""
+        """A state and its time as an ode holds them, what set_initial_value(y, t) sets. y is read on the host: the object keeps the state there, in float64 as SciPy's does, until integrate reads it. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("y", y^)
         if t:
@@ -912,7 +3725,7 @@ struct complex_ode(Movable):
         return complex_ode(wrapped=made^)
 
     def set_f_params(mut self, var args: FunctionArray) raises -> complex_ode:
-        """The numbers of f's inputs after t and y, what set_f_params(...) sets. With what the object holds: the changed object, this one stays as it is."""
+        """The numbers of f's inputs after t and y, what set_f_params(...) sets. They are read on the host: the object keeps them there until integrate hands them to the program. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("args", args^)
         var takes: List[String] = ["device"]
@@ -926,7 +3739,7 @@ struct complex_ode(Movable):
         return complex_ode(wrapped=made^)
 
     def set_jac_params(mut self, var args: FunctionArray) raises -> complex_ode:
-        """The numbers of jac's inputs after t and y, what set_jac_params(...) sets. With what the object holds: the changed object, this one stays as it is."""
+        """The numbers of jac's inputs after t and y, what set_jac_params(...) sets. They are read on the host: the object keeps them there until integrate hands them to the program. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("args", args^)
         var takes: List[String] = ["device"]
@@ -940,7 +3753,7 @@ struct complex_ode(Movable):
         return complex_ode(wrapped=made^)
 
     def set_solout(mut self) raises -> complex_ode:
-        """What set_solout(solout) of SciPy's ode sets: a function called after every step. The integration runs in the library and never calls a function of the caller's, so only None, no function, is taken, by 'dopri5' and 'dop853'; the others have none in SciPy either. integrate(t, step=True) of 'vode', 'zvode' and 'lsoda' answers after each step. With what the object holds: the changed object, this one stays as it is."""
+        """What set_solout(solout) of SciPy's ode sets: a function called after every step. The integration runs in the library and never calls a function of the caller's, so only None, no function, is taken, by 'dopri5' and 'dop853'; the others have none in SciPy either. integrate(t, step=True) of 'vode', 'zvode' and 'lsoda' answers after each step. The integrator's settings are a few numbers, read on the host, where the object keeps them. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["settings"]
@@ -953,7 +3766,7 @@ struct complex_ode(Movable):
         return complex_ode(wrapped=made^)
 
     def integrate(mut self, var t: FunctionArray, step: Optional[Bool] = None, relax: Optional[Bool] = None) raises -> complex_ode:
-        """Integrate dy/dt = f(t, y) from (t, y) to the time t1, what integrate(t, step, relax) of SciPy's ode does: the state there, its time and the integrator's return code, negative (with a warning, y and t those of the last step) where it did not come. 'vode', 'zvode' and 'lsoda' go on from words, counts and origin, what the last call answered, with its step, order and history, and not from y; without them they begin at (t, y). Their steps may end past t1, where the answer is the last step's interpolant: step=True answers the end of one step, relax=True the end of the first step at or past t1. 'dopri5' and 'dop853' begin anew each time, as SciPy's. A time before the last step is refused by the code -3. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program. float32. With what the object holds: the changed object, this one stays as it is."""
+        """Integrate dy/dt = f(t, y) from (t, y) to the time t1, what integrate(t, step, relax) of SciPy's ode does: the state there, its time and the integrator's return code, negative (with a warning, y and t those of the last step) where it did not come. 'vode', 'zvode' and 'lsoda' go on from words, counts and origin, what the last call answered, with its step, order and history, and not from y; without them they begin at (t, y). Their steps may end past t1, where the answer is the last step's interpolant: step=True answers the end of one step, relax=True the end of the first step at or past t1. 'dopri5' and 'dop853' begin anew each time, as SciPy's. A time before the last step is refused by the code -3. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program. float32. The steps run on the library's device; the object's state is kept on the host between calls, as SciPy's is, so y, words, counts and origin are read on the host and the state reached is made there. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("t1", t^)
         if step:
@@ -1039,7 +3852,7 @@ struct DOP853(Movable):
         return RK45(wrapped=made^)
 
     def dense_output(mut self) raises -> DenseOutput:
-        """The two ends of a solver's last step, for its dense_output(). Raises RuntimeError before the first step. With what the object holds."""
+        """The two ends of a solver's last step, for its dense_output(). The two times are numbers, read on the host, where the object keeps them. Raises RuntimeError before the first step. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["t_old", "t"]
@@ -1114,7 +3927,7 @@ struct Radau(Movable):
         return Radau(wrapped=made^)
 
     def dense_output(mut self) raises -> StiffDenseOutput:
-        """The two ends of a solver's last step, for its dense_output(). Raises RuntimeError before the first step. With what the object holds."""
+        """The two ends of a solver's last step, for its dense_output(). The two times are numbers, read on the host, where the object keeps them. Raises RuntimeError before the first step. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["t_old", "t"]
@@ -1184,7 +3997,7 @@ struct BDF(Movable):
         return Radau(wrapped=made^)
 
     def dense_output(mut self) raises -> StiffDenseOutput:
-        """The two ends of a solver's last step, for its dense_output(). Raises RuntimeError before the first step. With what the object holds."""
+        """The two ends of a solver's last step, for its dense_output(). The two times are numbers, read on the host, where the object keeps them. Raises RuntimeError before the first step. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["t_old", "t"]
@@ -1265,7 +4078,7 @@ struct LSODA(Movable):
         return LSODA(wrapped=made^)
 
     def dense_output(mut self) raises -> LsodaDenseOutput:
-        """The two ends of a solver's last step, for its dense_output(). Raises RuntimeError before the first step. With what the object holds."""
+        """The two ends of a solver's last step, for its dense_output(). The two times are numbers, read on the host, where the object keeps them. Raises RuntimeError before the first step. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["t_old", "t"]
@@ -1522,7 +4335,7 @@ struct PPoly(Movable):
         return self.held.call(self._ids[3], takes, own^)
 
     def solve(mut self, y: Optional[Float64] = None, discontinuity: Optional[Bool] = None, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). They are gathered on the host: how many there are is known only once every piece has been searched. With what the object holds."""
+        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump (x is then read on the host); extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). They are gathered on the host: how many there are is known only once every piece has been searched. With what the object holds."""
         var own = HeldFit()
         if y:
             own.put("y", named_float(y.value()))
@@ -1534,7 +4347,7 @@ struct PPoly(Movable):
         return self.held.call(self._ids[4], takes, own^)
 
     def roots(mut self, discontinuity: Optional[Bool] = None, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). They are gathered on the host: how many there are is known only once every piece has been searched. With what the object holds."""
+        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump (x is then read on the host); extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). They are gathered on the host: how many there are is known only once every piece has been searched. With what the object holds."""
         var own = HeldFit()
         if discontinuity:
             own.put("discontinuity", named_bool(discontinuity.value()))
@@ -1667,7 +4480,7 @@ struct Rbf(Movable):
         self._ids = [function_id(_FN_INTERPOLATE_RBF)]
 
     def __call__(mut self, var xi: Points) raises -> FunctionOutputs:
-        """Interpolate scattered data by radial basis functions without a polynomial, what SciPy's older Rbf(*args, function=, epsilon=, smooth=, norm=, mode=)(*xi) computes: the sum over the nodes of a function of the distance to each. args holds the nodes' coordinates, one array each, then the values; xi the coordinates asked for. function: 'multiquadric' (sqrt((r / epsilon)^2 + 1)), 'inverse' (1 over it), 'gaussian' (exp(-(r / epsilon)^2)), 'linear' (r), 'cubic', 'quintic' or 'thin_plate' (r^2 log r). epsilon None is about the mean distance between the nodes. smooth is taken from the system's diagonal. norm is the distance, by a name of SciPy's cdist; 'seuclidean' and 'mahalanobis' take the variances of the nodes, as SciPy does for the system, for the values too (where SciPy takes the points asked for into account), and 'russellrao', under which a point can be away from itself, counts that in the system as in the values (SciPy only in the values). A callable function or norm is not served. RBFInterpolator is the one for new code. float64, the same bits on every device. With what the object holds."""
+        """Interpolate scattered data by radial basis functions without a polynomial, what SciPy's older Rbf(*args, function=, epsilon=, smooth=, norm=, mode=)(*xi) computes: the sum over the nodes of a function of the distance to each. args holds the nodes' coordinates, one array each, then the values; xi the coordinates asked for. function: 'multiquadric' (sqrt((r / epsilon)^2 + 1)), 'inverse' (1 over it), 'gaussian' (exp(-(r / epsilon)^2)), 'linear' (r), 'cubic', 'quintic' or 'thin_plate' (r^2 log r). epsilon None is about the mean distance between the nodes. smooth is taken from the system's diagonal. norm is the distance, by a name of SciPy's cdist; 'seuclidean' and 'mahalanobis' take the variances of the nodes, as SciPy does for the system, for the values too (where SciPy takes the points asked for into account), and 'russellrao', under which a point can be away from itself, counts that in the system as in the values (SciPy only in the values). For norm='seuclidean' and 'mahalanobis' the nodes' variances are computed on the CPU. A callable function or norm is not served. RBFInterpolator is the one for new code. float64, the same bits on every device. With what the object holds."""
         var own = HeldFit()
         own.put_points("xi", xi^)
         var takes: List[String] = ["function", "epsilon", "smooth", "norm", "mode", "device"]
@@ -2257,7 +5070,7 @@ struct LSQBivariateSpline(Movable):
         var takes: List[String] = ["kx", "ky", "device"]
         return self.held.call(self._ids[6], takes, own^)
 
-struct CubicSpline(Movable):
+struct InterpolateCubicSpline(Movable):
     """The cubic spline through data, SciPy's CubicSpline(x, y, axis, bc_type, extrapolate): fitted once, then called with points as any PPoly. A periodic spline goes on periodically."""
 
     var held: HeldFit
@@ -2350,7 +5163,7 @@ struct CubicSpline(Movable):
         return self.held.call(self._ids[3], takes, own^)
 
     def solve(mut self, y: Optional[Float64] = None, discontinuity: Optional[Bool] = None, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). They are gathered on the host: how many there are is known only once every piece has been searched. With what the object holds."""
+        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump (x is then read on the host); extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). They are gathered on the host: how many there are is known only once every piece has been searched. With what the object holds."""
         var own = HeldFit()
         if y:
             own.put("y", named_float(y.value()))
@@ -2362,7 +5175,7 @@ struct CubicSpline(Movable):
         return self.held.call(self._ids[4], takes, own^)
 
     def roots(mut self, discontinuity: Optional[Bool] = None, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). They are gathered on the host: how many there are is known only once every piece has been searched. With what the object holds."""
+        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump (x is then read on the host); extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). They are gathered on the host: how many there are is known only once every piece has been searched. With what the object holds."""
         var own = HeldFit()
         if discontinuity:
             own.put("discontinuity", named_bool(discontinuity.value()))
@@ -2583,7 +5396,7 @@ struct CubicHermiteSpline(Movable):
         return self.held.call(self._ids[3], takes, own^)
 
     def solve(mut self, y: Optional[Float64] = None, discontinuity: Optional[Bool] = None, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). They are gathered on the host: how many there are is known only once every piece has been searched. With what the object holds."""
+        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump (x is then read on the host); extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). They are gathered on the host: how many there are is known only once every piece has been searched. With what the object holds."""
         var own = HeldFit()
         if y:
             own.put("y", named_float(y.value()))
@@ -2595,7 +5408,7 @@ struct CubicHermiteSpline(Movable):
         return self.held.call(self._ids[4], takes, own^)
 
     def roots(mut self, discontinuity: Optional[Bool] = None, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). They are gathered on the host: how many there are is known only once every piece has been searched. With what the object holds."""
+        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump (x is then read on the host); extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). They are gathered on the host: how many there are is known only once every piece has been searched. With what the object holds."""
         var own = HeldFit()
         if discontinuity:
             own.put("discontinuity", named_bool(discontinuity.value()))
@@ -2797,7 +5610,7 @@ struct PchipInterpolator(Movable):
         return self.held.call(self._ids[3], takes, own^)
 
     def solve(mut self, y: Optional[Float64] = None, discontinuity: Optional[Bool] = None, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). They are gathered on the host: how many there are is known only once every piece has been searched. With what the object holds."""
+        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump (x is then read on the host); extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). They are gathered on the host: how many there are is known only once every piece has been searched. With what the object holds."""
         var own = HeldFit()
         if y:
             own.put("y", named_float(y.value()))
@@ -2809,7 +5622,7 @@ struct PchipInterpolator(Movable):
         return self.held.call(self._ids[4], takes, own^)
 
     def roots(mut self, discontinuity: Optional[Bool] = None, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). They are gathered on the host: how many there are is known only once every piece has been searched. With what the object holds."""
+        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump (x is then read on the host); extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). They are gathered on the host: how many there are is known only once every piece has been searched. With what the object holds."""
         var own = HeldFit()
         if discontinuity:
             own.put("discontinuity", named_bool(discontinuity.value()))
@@ -3016,7 +5829,7 @@ struct Akima1DInterpolator(Movable):
         return self.held.call(self._ids[3], takes, own^)
 
     def solve(mut self, y: Optional[Float64] = None, discontinuity: Optional[Bool] = None, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). They are gathered on the host: how many there are is known only once every piece has been searched. With what the object holds."""
+        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump (x is then read on the host); extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). They are gathered on the host: how many there are is known only once every piece has been searched. With what the object holds."""
         var own = HeldFit()
         if y:
             own.put("y", named_float(y.value()))
@@ -3028,7 +5841,7 @@ struct Akima1DInterpolator(Movable):
         return self.held.call(self._ids[4], takes, own^)
 
     def roots(mut self, discontinuity: Optional[Bool] = None, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). They are gathered on the host: how many there are is known only once every piece has been searched. With what the object holds."""
+        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump (x is then read on the host); extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). They are gathered on the host: how many there are is known only once every piece has been searched. With what the object holds."""
         var own = HeldFit()
         if discontinuity:
             own.put("discontinuity", named_bool(discontinuity.value()))
@@ -3479,7 +6292,7 @@ struct BSpline(Movable):
         return BSpline(wrapped=made^)
 
     def integrate(mut self, a: Float64, b: Float64, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """The integral of a spline between a and b, SciPy's splint(a, b, tck), the spline counted as zero outside [t[k], t[n]]; one number a curve (a curve a column of c). With what the object holds."""
+        """The integral of a spline between a and b, SciPy's splint(a, b, tck), the spline counted as zero outside [t[k], t[n]]; one number a curve (a curve a column of c). With full_output the integrals of the B-splines are added up on the host, which reads t for it. With what the object holds."""
         var own = HeldFit()
         own.put("a", named_float(a))
         own.put("b", named_float(b))
@@ -3489,7 +6302,7 @@ struct BSpline(Movable):
         return self.held.call(self._ids[3], takes, own^)
 
     def insert_knot(mut self, x: Float64, m: Optional[Int] = None) raises -> BSpline:
-        """The same spline over its knots and x put in m times, SciPy's insert(x, tck, m, per), by Boehm's rule: (t, c, k), c padded with zeros to the knots' length. x lies in [t[k], t[n]] (ValueError otherwise). per=1 keeps a periodic spline periodic: the knots and coefficients of one end are written again at the other, a period away (ValueError when x has fewer than k knots inside on both sides). With what the object holds."""
+        """The same spline over its knots and x put in m times, SciPy's insert(x, tck, m, per), by Boehm's rule: (t, c, k), c padded with zeros to the knots' length. x lies in [t[k], t[n]] (ValueError otherwise). per=1 keeps a periodic spline periodic: the knots and coefficients of one end are written again at the other, a period away (ValueError when x has fewer than k knots inside on both sides); with per=1 the knots are read and changed on the host. With what the object holds."""
         var own = HeldFit()
         own.put("x", named_float(x))
         if m:
@@ -3593,7 +6406,7 @@ def make_interp_spline(var x: FunctionArray, var y: FunctionArray, k: Optional[I
     return BSpline(wrapped=held^)
 
 def make_splrep(var x: FunctionArray, var y: FunctionArray, var w: Optional[FunctionArray] = None, xb: Optional[Float64] = None, xe: Optional[Float64] = None, k: Optional[Int] = None, s: Optional[Float64] = None, var t: Optional[FunctionArray] = None, nest: Optional[Int] = None, bc_type: Optional[String] = None, device: Optional[String] = None) raises -> BSpline:
-    """The spline of degree k through data, or (s above 0) one that smooths them, SciPy's make_splrep(x, y, w=, xb=, xe=, k=, s=, t=, nest=, bc_type=), as t, c and k. s=0 is make_interp_spline(x, y, k, bc_type=bc_type), whose first and last knot are xb and xe where these are given. s above 0 is the spline of the smallest jumps in the k-th derivative (k from 1 to 5) whose weighted sum of squared residuals is s within a thousandth, on the last knots of generate_knots, whose text states SciPy's rule, or on t, every knot of the spline, to which none is added; where one polynomial (of a closed spline a constant) leaves s or less, that is the answer, without a knot inside. bc_type='periodic' joins the ends, with s above 0 too; 'not-a-knot' changes nothing there. Where even the least-squares spline on the knots leaves more than s (nest ended the search, or t holds too few), it is the answer, with a warning. float64, the same bits on every device. Example: make_splrep([0, 1, 2, 3], [0, 1, 3, 2], k=1, s=2) is the least-squares line, 0.3 at 0 and 2.7 at 3. The arrays are moved in."""
+    """The spline of degree k through data, or (s above 0) one that smooths them, SciPy's make_splrep(x, y, w=, xb=, xe=, k=, s=, t=, nest=, bc_type=), as t, c and k. s=0 is make_interp_spline(x, y, k, bc_type=bc_type), whose first and last knot are xb and xe where these are given. s above 0 is the spline of the smallest jumps in the k-th derivative (k from 1 to 5) whose weighted sum of squared residuals is s within a thousandth, on the last knots of generate_knots, whose text states SciPy's rule, or on t, every knot of the spline, to which none is added; where one polynomial (of a closed spline a constant) leaves s or less, that is the answer, without a knot inside. bc_type='periodic' joins the ends, with s above 0 too; 'not-a-knot' changes nothing there. Where even the least-squares spline on the knots leaves more than s (nest ended the search, or t holds too few), it is the answer, with a warning. With s above 0 the knots are chosen on the host, which reads x, w and t for it. float64, the same bits on every device. Example: make_splrep([0, 1, 2, 3], [0, 1, 3, 2], k=1, s=2) is the least-squares line, 0.3 at 0 and 2.7 at 3. The arrays are moved in."""
     var held = HeldFit()
     held.put_array("x", x^)
     held.put_array("y", y^)
@@ -4182,7 +6995,7 @@ struct UnivariateSpline(Movable):
         return UnivariateSpline(wrapped=made^)
 
     def integral(mut self, a: Float64, b: Float64) raises -> FunctionOutputs:
-        """The integral of a spline between a and b, SciPy's splint(a, b, tck), the spline counted as zero outside [t[k], t[n]]; one number a curve (a curve a column of c). With what the object holds."""
+        """The integral of a spline between a and b, SciPy's splint(a, b, tck), the spline counted as zero outside [t[k], t[n]]; one number a curve (a curve a column of c). With full_output the integrals of the B-splines are added up on the host, which reads t for it. With what the object holds."""
         var own = HeldFit()
         own.put("a", named_float(a))
         own.put("b", named_float(b))
@@ -4320,7 +7133,7 @@ struct InterpolatedUnivariateSpline(Movable):
         return UnivariateSpline(wrapped=made^)
 
     def integral(mut self, a: Float64, b: Float64) raises -> FunctionOutputs:
-        """The integral of a spline between a and b, SciPy's splint(a, b, tck), the spline counted as zero outside [t[k], t[n]]; one number a curve (a curve a column of c). With what the object holds."""
+        """The integral of a spline between a and b, SciPy's splint(a, b, tck), the spline counted as zero outside [t[k], t[n]]; one number a curve (a curve a column of c). With full_output the integrals of the B-splines are added up on the host, which reads t for it. With what the object holds."""
         var own = HeldFit()
         own.put("a", named_float(a))
         own.put("b", named_float(b))
@@ -4459,7 +7272,7 @@ struct LSQUnivariateSpline(Movable):
         return UnivariateSpline(wrapped=made^)
 
     def integral(mut self, a: Float64, b: Float64) raises -> FunctionOutputs:
-        """The integral of a spline between a and b, SciPy's splint(a, b, tck), the spline counted as zero outside [t[k], t[n]]; one number a curve (a curve a column of c). With what the object holds."""
+        """The integral of a spline between a and b, SciPy's splint(a, b, tck), the spline counted as zero outside [t[k], t[n]]; one number a curve (a curve a column of c). With full_output the integrals of the B-splines are added up on the host, which reads t for it. With what the object holds."""
         var own = HeldFit()
         own.put("a", named_float(a))
         own.put("b", named_float(b))
@@ -4481,6 +7294,2409 @@ struct LSQUnivariateSpline(Movable):
         var takes: List[String] = ["k", "device"]
         var uses: List[String] = ["t", "c"]
         return self.held.call_with(self._ids[9], takes, uses, own^)
+
+struct Product(Movable):
+    """The product of a list of manifolds, as Pymanopt's Product. A point is flat, the numbers of the first manifold's point and then those of the next. Its methods are every manifold's: Sphere(3).retraction(point, tangent_vector). Example: m = Product([Sphere(3), Stiefel(4, 2)]); m.dim is 7."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var manifolds: List[FunctionArray], device: Optional[String] = None) raises:
+        """Fits once and holds the answer: manifolds, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_list("manifolds", manifolds^)
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["manifolds"]
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_MANIFOLDOPT_PRODUCT), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["manifold"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["manifold"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_MANIFOLDOPT_DIMENSION), function_id(_FN_MANIFOLDOPT_TYPICAL_DIST), function_id(_FN_MANIFOLDOPT_INNER_PRODUCT), function_id(_FN_MANIFOLDOPT_NORM), function_id(_FN_MANIFOLDOPT_DIST), function_id(_FN_MANIFOLDOPT_PROJECTION), function_id(_FN_MANIFOLDOPT_EMBEDDING), function_id(_FN_MANIFOLDOPT_EUCLIDEAN_TO_RIEMANNIAN_GRADIENT), function_id(_FN_MANIFOLDOPT_EUCLIDEAN_TO_RIEMANNIAN_HESSIAN), function_id(_FN_MANIFOLDOPT_RETRACTION), function_id(_FN_MANIFOLDOPT_EXP), function_id(_FN_MANIFOLDOPT_LOG), function_id(_FN_MANIFOLDOPT_TRANSPORT), function_id(_FN_MANIFOLDOPT_PAIR_MEAN), function_id(_FN_MANIFOLDOPT_RANDOM_POINT), function_id(_FN_MANIFOLDOPT_RANDOM_TANGENT_VECTOR)]
+
+    def dim(mut self) raises -> FunctionOutputs:
+        """The dimension of a manifold (Pymanopt's dim): how many numbers a tangent has freely. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def typical_dist(mut self) raises -> FunctionOutputs:
+        """A length that is large on a manifold (Pymanopt's typical_dist), from which trust_regions takes its first radius. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def inner_product(mut self, var point: FunctionArray, var tangent_vector_a: FunctionArray, var tangent_vector_b: FunctionArray) raises -> FunctionOutputs:
+        """The inner product of two tangents at a point, by the manifold's metric, a number a problem. In a recording session it has its gradient in the three arrays. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector_a", tangent_vector_a^)
+        own.put_array("tangent_vector_b", tangent_vector_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def norm(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The length of a tangent at a point, by the manifold's metric. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def dist(mut self, var point_a: FunctionArray, var point_b: FunctionArray) raises -> FunctionOutputs:
+        """The length of the shortest path between two points along the manifold. It is the length of log's answer, for the manifolds that have one: Elliptope and FixedRankEmbedded are refused in words. Of PSDFixedRank it is the Bures-Wasserstein distance of the two matrices. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[4], takes, own^)
+
+    def projection(mut self, var point: FunctionArray, var vector: FunctionArray) raises -> FunctionOutputs:
+        """The tangent at a point that is nearest to an array of the space around the manifold. Of the rotations and the unitary group it is the skew matrix of X'Z; of FixedRankEmbedded the array is an m x n matrix. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("vector", vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[5], takes, own^)
+
+    def embedding(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """A tangent as a direction in the space around the manifold: itself, but X W for the skew matrix W of a rotation or a unitary matrix X, and the m x n matrix (u M + Up) vt + u Vp' for FixedRankEmbedded. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[6], takes, own^)
+
+    def euclidean_to_riemannian_gradient(mut self, var point: FunctionArray, var euclidean_gradient: FunctionArray) raises -> FunctionOutputs:
+        """The Riemannian gradient of a function from its derivatives in the point's numbers: the tangent whose inner product with every tangent is the function's slope along it. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("euclidean_gradient", euclidean_gradient^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[7], takes, own^)
+
+    def euclidean_to_riemannian_hessian(mut self, var point: FunctionArray, var euclidean_gradient: FunctionArray, var euclidean_hessian: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The Riemannian Hessian of a function along a tangent, from its derivatives and the product of its matrix of second derivatives with the tangent's direction (embedding). It holds what the manifold's own curving adds. FixedRankEmbedded is refused in words: riemannian_hessian serves it. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("euclidean_gradient", euclidean_gradient^)
+        own.put_array("euclidean_hessian", euclidean_hessian^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[8], takes, own^)
+
+    def retraction(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """A point of the manifold from a point and a tangent, which moves off along the tangent as the exponential does and costs less: the normalized x + u of a sphere, an orthonormal factor of X + U (the manifold's retraction says which), X + U + U X^-1 U / 2 of a positive definite matrix, the nearest matrix of rank k. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[9], takes, own^)
+
+    def exp(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The exponential map: the end of the geodesic that leaves a point along a tangent and has its length. FixedRankEmbedded, which has none in closed form, is refused in words. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[10], takes, own^)
+
+    def log(mut self, var point_a: FunctionArray, var point_b: FunctionArray) raises -> FunctionOutputs:
+        """The logarithm map: the shortest tangent at the first point whose exponential is the second. Of Stiefel it is found by geodesic shooting, and is not a number where the points are farther apart than that reaches, about 2. Of PSDFixedRank it leads to the second point turned as near to the first as it goes, which stands for the same matrix. Elliptope and FixedRankEmbedded, which have none in closed form, are refused in words. Where two points have several shortest paths (the two ends of a sphere's axis) it is not a number. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[11], takes, own^)
+
+    def transport(mut self, var point_a: FunctionArray, var point_b: FunctionArray, var tangent_vector_a: FunctionArray) raises -> FunctionOutputs:
+        """A tangent at one point as a tangent at another, as Pymanopt carries it between two iterations: projected onto the other's tangents (spheres, Stiefel, Grassmann, the matrices of fixed rank), the same skew matrix (rotations, the unitary group), the same matrix (positive definite matrices), scaled by y / x (positive numbers). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        own.put_array("tangent_vector_a", tangent_vector_a^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[12], takes, own^)
+
+    def pair_mean(mut self, var point_a: FunctionArray, var point_b: FunctionArray) raises -> FunctionOutputs:
+        """The point halfway between two along the shortest path. Served by the manifolds that have a logarithm. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[13], takes, own^)
+
+    def random_point(mut self, size: Optional[Int] = None, random_state: Optional[Value] = None) raises -> FunctionOutputs:
+        """Random points of a manifold, the same on every device: a normal vector over its length on a sphere, the orthonormal factor of a normal matrix (uniform) of Stiefel, Grassmann, the rotations and the unitary group, Q diag(1 + uniform) Q' of a positive definite matrix. Point b draws from stream b of the seed. With what the object holds."""
+        var own = HeldFit()
+        if size:
+            own.put("size", named_int(size.value()))
+        if random_state:
+            own.put("random_state", random_state.value().named())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[14], takes, own^)
+
+    def random_tangent_vector(mut self, var point: FunctionArray, random_state: Optional[Value] = None) raises -> FunctionOutputs:
+        """A random tangent of length 1 at each point: a normal array projected and divided by its length. The same on every device. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        if random_state:
+            own.put("random_state", random_state.value().named())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[15], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `manifold`."""
+        return self.held.array("manifold")
+
+struct Euclidean(Movable):
+    """The space of vectors of n numbers, or of n x m matrices (Pymanopt's Euclidean)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n: Int, m: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n, m, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("n", named_int(n))
+        if m:
+            held.put("m", named_int(m.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["n", "m", "device"]
+        var got = held.fit(function_id(_FN_MANIFOLDOPT_EUCLIDEAN), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["manifold"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["manifold"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_MANIFOLDOPT_DIMENSION), function_id(_FN_MANIFOLDOPT_TYPICAL_DIST), function_id(_FN_MANIFOLDOPT_INNER_PRODUCT), function_id(_FN_MANIFOLDOPT_NORM), function_id(_FN_MANIFOLDOPT_DIST), function_id(_FN_MANIFOLDOPT_PROJECTION), function_id(_FN_MANIFOLDOPT_EMBEDDING), function_id(_FN_MANIFOLDOPT_EUCLIDEAN_TO_RIEMANNIAN_GRADIENT), function_id(_FN_MANIFOLDOPT_EUCLIDEAN_TO_RIEMANNIAN_HESSIAN), function_id(_FN_MANIFOLDOPT_RETRACTION), function_id(_FN_MANIFOLDOPT_EXP), function_id(_FN_MANIFOLDOPT_LOG), function_id(_FN_MANIFOLDOPT_TRANSPORT), function_id(_FN_MANIFOLDOPT_PAIR_MEAN), function_id(_FN_MANIFOLDOPT_RANDOM_POINT), function_id(_FN_MANIFOLDOPT_RANDOM_TANGENT_VECTOR)]
+
+    def dim(mut self) raises -> FunctionOutputs:
+        """The dimension of a manifold (Pymanopt's dim): how many numbers a tangent has freely. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def typical_dist(mut self) raises -> FunctionOutputs:
+        """A length that is large on a manifold (Pymanopt's typical_dist), from which trust_regions takes its first radius. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def inner_product(mut self, var point: FunctionArray, var tangent_vector_a: FunctionArray, var tangent_vector_b: FunctionArray) raises -> FunctionOutputs:
+        """The inner product of two tangents at a point, by the manifold's metric, a number a problem. In a recording session it has its gradient in the three arrays. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector_a", tangent_vector_a^)
+        own.put_array("tangent_vector_b", tangent_vector_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def norm(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The length of a tangent at a point, by the manifold's metric. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def dist(mut self, var point_a: FunctionArray, var point_b: FunctionArray) raises -> FunctionOutputs:
+        """The length of the shortest path between two points along the manifold. It is the length of log's answer, for the manifolds that have one: Elliptope and FixedRankEmbedded are refused in words. Of PSDFixedRank it is the Bures-Wasserstein distance of the two matrices. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[4], takes, own^)
+
+    def projection(mut self, var point: FunctionArray, var vector: FunctionArray) raises -> FunctionOutputs:
+        """The tangent at a point that is nearest to an array of the space around the manifold. Of the rotations and the unitary group it is the skew matrix of X'Z; of FixedRankEmbedded the array is an m x n matrix. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("vector", vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[5], takes, own^)
+
+    def embedding(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """A tangent as a direction in the space around the manifold: itself, but X W for the skew matrix W of a rotation or a unitary matrix X, and the m x n matrix (u M + Up) vt + u Vp' for FixedRankEmbedded. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[6], takes, own^)
+
+    def euclidean_to_riemannian_gradient(mut self, var point: FunctionArray, var euclidean_gradient: FunctionArray) raises -> FunctionOutputs:
+        """The Riemannian gradient of a function from its derivatives in the point's numbers: the tangent whose inner product with every tangent is the function's slope along it. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("euclidean_gradient", euclidean_gradient^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[7], takes, own^)
+
+    def euclidean_to_riemannian_hessian(mut self, var point: FunctionArray, var euclidean_gradient: FunctionArray, var euclidean_hessian: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The Riemannian Hessian of a function along a tangent, from its derivatives and the product of its matrix of second derivatives with the tangent's direction (embedding). It holds what the manifold's own curving adds. FixedRankEmbedded is refused in words: riemannian_hessian serves it. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("euclidean_gradient", euclidean_gradient^)
+        own.put_array("euclidean_hessian", euclidean_hessian^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[8], takes, own^)
+
+    def retraction(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """A point of the manifold from a point and a tangent, which moves off along the tangent as the exponential does and costs less: the normalized x + u of a sphere, an orthonormal factor of X + U (the manifold's retraction says which), X + U + U X^-1 U / 2 of a positive definite matrix, the nearest matrix of rank k. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[9], takes, own^)
+
+    def exp(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The exponential map: the end of the geodesic that leaves a point along a tangent and has its length. FixedRankEmbedded, which has none in closed form, is refused in words. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[10], takes, own^)
+
+    def log(mut self, var point_a: FunctionArray, var point_b: FunctionArray) raises -> FunctionOutputs:
+        """The logarithm map: the shortest tangent at the first point whose exponential is the second. Of Stiefel it is found by geodesic shooting, and is not a number where the points are farther apart than that reaches, about 2. Of PSDFixedRank it leads to the second point turned as near to the first as it goes, which stands for the same matrix. Elliptope and FixedRankEmbedded, which have none in closed form, are refused in words. Where two points have several shortest paths (the two ends of a sphere's axis) it is not a number. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[11], takes, own^)
+
+    def transport(mut self, var point_a: FunctionArray, var point_b: FunctionArray, var tangent_vector_a: FunctionArray) raises -> FunctionOutputs:
+        """A tangent at one point as a tangent at another, as Pymanopt carries it between two iterations: projected onto the other's tangents (spheres, Stiefel, Grassmann, the matrices of fixed rank), the same skew matrix (rotations, the unitary group), the same matrix (positive definite matrices), scaled by y / x (positive numbers). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        own.put_array("tangent_vector_a", tangent_vector_a^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[12], takes, own^)
+
+    def pair_mean(mut self, var point_a: FunctionArray, var point_b: FunctionArray) raises -> FunctionOutputs:
+        """The point halfway between two along the shortest path. Served by the manifolds that have a logarithm. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[13], takes, own^)
+
+    def random_point(mut self, size: Optional[Int] = None, random_state: Optional[Value] = None) raises -> FunctionOutputs:
+        """Random points of a manifold, the same on every device: a normal vector over its length on a sphere, the orthonormal factor of a normal matrix (uniform) of Stiefel, Grassmann, the rotations and the unitary group, Q diag(1 + uniform) Q' of a positive definite matrix. Point b draws from stream b of the seed. With what the object holds."""
+        var own = HeldFit()
+        if size:
+            own.put("size", named_int(size.value()))
+        if random_state:
+            own.put("random_state", random_state.value().named())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[14], takes, own^)
+
+    def random_tangent_vector(mut self, var point: FunctionArray, random_state: Optional[Value] = None) raises -> FunctionOutputs:
+        """A random tangent of length 1 at each point: a normal array projected and divided by its length. The same on every device. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        if random_state:
+            own.put("random_state", random_state.value().named())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[15], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `manifold`."""
+        return self.held.array("manifold")
+
+struct Positive(Movable):
+    """The m x n matrices of positive numbers (Pymanopt's Positive); k of them with k above 1."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, m: Int, n: Int, k: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: m, n, k, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("m", named_int(m))
+        held.put("n", named_int(n))
+        if k:
+            held.put("k", named_int(k.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["m", "n", "k", "device"]
+        var got = held.fit(function_id(_FN_MANIFOLDOPT_POSITIVE), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["manifold"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["manifold"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_MANIFOLDOPT_DIMENSION), function_id(_FN_MANIFOLDOPT_TYPICAL_DIST), function_id(_FN_MANIFOLDOPT_INNER_PRODUCT), function_id(_FN_MANIFOLDOPT_NORM), function_id(_FN_MANIFOLDOPT_DIST), function_id(_FN_MANIFOLDOPT_PROJECTION), function_id(_FN_MANIFOLDOPT_EMBEDDING), function_id(_FN_MANIFOLDOPT_EUCLIDEAN_TO_RIEMANNIAN_GRADIENT), function_id(_FN_MANIFOLDOPT_EUCLIDEAN_TO_RIEMANNIAN_HESSIAN), function_id(_FN_MANIFOLDOPT_RETRACTION), function_id(_FN_MANIFOLDOPT_EXP), function_id(_FN_MANIFOLDOPT_LOG), function_id(_FN_MANIFOLDOPT_TRANSPORT), function_id(_FN_MANIFOLDOPT_PAIR_MEAN), function_id(_FN_MANIFOLDOPT_RANDOM_POINT), function_id(_FN_MANIFOLDOPT_RANDOM_TANGENT_VECTOR)]
+
+    def dim(mut self) raises -> FunctionOutputs:
+        """The dimension of a manifold (Pymanopt's dim): how many numbers a tangent has freely. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def typical_dist(mut self) raises -> FunctionOutputs:
+        """A length that is large on a manifold (Pymanopt's typical_dist), from which trust_regions takes its first radius. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def inner_product(mut self, var point: FunctionArray, var tangent_vector_a: FunctionArray, var tangent_vector_b: FunctionArray) raises -> FunctionOutputs:
+        """The inner product of two tangents at a point, by the manifold's metric, a number a problem. In a recording session it has its gradient in the three arrays. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector_a", tangent_vector_a^)
+        own.put_array("tangent_vector_b", tangent_vector_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def norm(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The length of a tangent at a point, by the manifold's metric. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def dist(mut self, var point_a: FunctionArray, var point_b: FunctionArray) raises -> FunctionOutputs:
+        """The length of the shortest path between two points along the manifold. It is the length of log's answer, for the manifolds that have one: Elliptope and FixedRankEmbedded are refused in words. Of PSDFixedRank it is the Bures-Wasserstein distance of the two matrices. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[4], takes, own^)
+
+    def projection(mut self, var point: FunctionArray, var vector: FunctionArray) raises -> FunctionOutputs:
+        """The tangent at a point that is nearest to an array of the space around the manifold. Of the rotations and the unitary group it is the skew matrix of X'Z; of FixedRankEmbedded the array is an m x n matrix. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("vector", vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[5], takes, own^)
+
+    def embedding(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """A tangent as a direction in the space around the manifold: itself, but X W for the skew matrix W of a rotation or a unitary matrix X, and the m x n matrix (u M + Up) vt + u Vp' for FixedRankEmbedded. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[6], takes, own^)
+
+    def euclidean_to_riemannian_gradient(mut self, var point: FunctionArray, var euclidean_gradient: FunctionArray) raises -> FunctionOutputs:
+        """The Riemannian gradient of a function from its derivatives in the point's numbers: the tangent whose inner product with every tangent is the function's slope along it. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("euclidean_gradient", euclidean_gradient^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[7], takes, own^)
+
+    def euclidean_to_riemannian_hessian(mut self, var point: FunctionArray, var euclidean_gradient: FunctionArray, var euclidean_hessian: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The Riemannian Hessian of a function along a tangent, from its derivatives and the product of its matrix of second derivatives with the tangent's direction (embedding). It holds what the manifold's own curving adds. FixedRankEmbedded is refused in words: riemannian_hessian serves it. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("euclidean_gradient", euclidean_gradient^)
+        own.put_array("euclidean_hessian", euclidean_hessian^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[8], takes, own^)
+
+    def retraction(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """A point of the manifold from a point and a tangent, which moves off along the tangent as the exponential does and costs less: the normalized x + u of a sphere, an orthonormal factor of X + U (the manifold's retraction says which), X + U + U X^-1 U / 2 of a positive definite matrix, the nearest matrix of rank k. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[9], takes, own^)
+
+    def exp(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The exponential map: the end of the geodesic that leaves a point along a tangent and has its length. FixedRankEmbedded, which has none in closed form, is refused in words. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[10], takes, own^)
+
+    def log(mut self, var point_a: FunctionArray, var point_b: FunctionArray) raises -> FunctionOutputs:
+        """The logarithm map: the shortest tangent at the first point whose exponential is the second. Of Stiefel it is found by geodesic shooting, and is not a number where the points are farther apart than that reaches, about 2. Of PSDFixedRank it leads to the second point turned as near to the first as it goes, which stands for the same matrix. Elliptope and FixedRankEmbedded, which have none in closed form, are refused in words. Where two points have several shortest paths (the two ends of a sphere's axis) it is not a number. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[11], takes, own^)
+
+    def transport(mut self, var point_a: FunctionArray, var point_b: FunctionArray, var tangent_vector_a: FunctionArray) raises -> FunctionOutputs:
+        """A tangent at one point as a tangent at another, as Pymanopt carries it between two iterations: projected onto the other's tangents (spheres, Stiefel, Grassmann, the matrices of fixed rank), the same skew matrix (rotations, the unitary group), the same matrix (positive definite matrices), scaled by y / x (positive numbers). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        own.put_array("tangent_vector_a", tangent_vector_a^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[12], takes, own^)
+
+    def pair_mean(mut self, var point_a: FunctionArray, var point_b: FunctionArray) raises -> FunctionOutputs:
+        """The point halfway between two along the shortest path. Served by the manifolds that have a logarithm. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[13], takes, own^)
+
+    def random_point(mut self, size: Optional[Int] = None, random_state: Optional[Value] = None) raises -> FunctionOutputs:
+        """Random points of a manifold, the same on every device: a normal vector over its length on a sphere, the orthonormal factor of a normal matrix (uniform) of Stiefel, Grassmann, the rotations and the unitary group, Q diag(1 + uniform) Q' of a positive definite matrix. Point b draws from stream b of the seed. With what the object holds."""
+        var own = HeldFit()
+        if size:
+            own.put("size", named_int(size.value()))
+        if random_state:
+            own.put("random_state", random_state.value().named())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[14], takes, own^)
+
+    def random_tangent_vector(mut self, var point: FunctionArray, random_state: Optional[Value] = None) raises -> FunctionOutputs:
+        """A random tangent of length 1 at each point: a normal array projected and divided by its length. The same on every device. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        if random_state:
+            own.put("random_state", random_state.value().named())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[15], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `manifold`."""
+        return self.held.array("manifold")
+
+struct Sphere(Movable):
+    """The vectors of n numbers, or the n x m matrices, of length 1 (Pymanopt's Sphere). Example: Sphere(3).dist([1, 0, 0], [0, 1, 0]) is pi / 2."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n: Int, m: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n, m, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("n", named_int(n))
+        if m:
+            held.put("m", named_int(m.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["n", "m", "device"]
+        var got = held.fit(function_id(_FN_MANIFOLDOPT_SPHERE), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["manifold"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["manifold"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_MANIFOLDOPT_DIMENSION), function_id(_FN_MANIFOLDOPT_TYPICAL_DIST), function_id(_FN_MANIFOLDOPT_INNER_PRODUCT), function_id(_FN_MANIFOLDOPT_NORM), function_id(_FN_MANIFOLDOPT_DIST), function_id(_FN_MANIFOLDOPT_PROJECTION), function_id(_FN_MANIFOLDOPT_EMBEDDING), function_id(_FN_MANIFOLDOPT_EUCLIDEAN_TO_RIEMANNIAN_GRADIENT), function_id(_FN_MANIFOLDOPT_EUCLIDEAN_TO_RIEMANNIAN_HESSIAN), function_id(_FN_MANIFOLDOPT_RETRACTION), function_id(_FN_MANIFOLDOPT_EXP), function_id(_FN_MANIFOLDOPT_LOG), function_id(_FN_MANIFOLDOPT_TRANSPORT), function_id(_FN_MANIFOLDOPT_PAIR_MEAN), function_id(_FN_MANIFOLDOPT_RANDOM_POINT), function_id(_FN_MANIFOLDOPT_RANDOM_TANGENT_VECTOR)]
+
+    def dim(mut self) raises -> FunctionOutputs:
+        """The dimension of a manifold (Pymanopt's dim): how many numbers a tangent has freely. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def typical_dist(mut self) raises -> FunctionOutputs:
+        """A length that is large on a manifold (Pymanopt's typical_dist), from which trust_regions takes its first radius. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def inner_product(mut self, var point: FunctionArray, var tangent_vector_a: FunctionArray, var tangent_vector_b: FunctionArray) raises -> FunctionOutputs:
+        """The inner product of two tangents at a point, by the manifold's metric, a number a problem. In a recording session it has its gradient in the three arrays. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector_a", tangent_vector_a^)
+        own.put_array("tangent_vector_b", tangent_vector_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def norm(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The length of a tangent at a point, by the manifold's metric. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def dist(mut self, var point_a: FunctionArray, var point_b: FunctionArray) raises -> FunctionOutputs:
+        """The length of the shortest path between two points along the manifold. It is the length of log's answer, for the manifolds that have one: Elliptope and FixedRankEmbedded are refused in words. Of PSDFixedRank it is the Bures-Wasserstein distance of the two matrices. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[4], takes, own^)
+
+    def projection(mut self, var point: FunctionArray, var vector: FunctionArray) raises -> FunctionOutputs:
+        """The tangent at a point that is nearest to an array of the space around the manifold. Of the rotations and the unitary group it is the skew matrix of X'Z; of FixedRankEmbedded the array is an m x n matrix. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("vector", vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[5], takes, own^)
+
+    def embedding(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """A tangent as a direction in the space around the manifold: itself, but X W for the skew matrix W of a rotation or a unitary matrix X, and the m x n matrix (u M + Up) vt + u Vp' for FixedRankEmbedded. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[6], takes, own^)
+
+    def euclidean_to_riemannian_gradient(mut self, var point: FunctionArray, var euclidean_gradient: FunctionArray) raises -> FunctionOutputs:
+        """The Riemannian gradient of a function from its derivatives in the point's numbers: the tangent whose inner product with every tangent is the function's slope along it. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("euclidean_gradient", euclidean_gradient^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[7], takes, own^)
+
+    def euclidean_to_riemannian_hessian(mut self, var point: FunctionArray, var euclidean_gradient: FunctionArray, var euclidean_hessian: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The Riemannian Hessian of a function along a tangent, from its derivatives and the product of its matrix of second derivatives with the tangent's direction (embedding). It holds what the manifold's own curving adds. FixedRankEmbedded is refused in words: riemannian_hessian serves it. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("euclidean_gradient", euclidean_gradient^)
+        own.put_array("euclidean_hessian", euclidean_hessian^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[8], takes, own^)
+
+    def retraction(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """A point of the manifold from a point and a tangent, which moves off along the tangent as the exponential does and costs less: the normalized x + u of a sphere, an orthonormal factor of X + U (the manifold's retraction says which), X + U + U X^-1 U / 2 of a positive definite matrix, the nearest matrix of rank k. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[9], takes, own^)
+
+    def exp(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The exponential map: the end of the geodesic that leaves a point along a tangent and has its length. FixedRankEmbedded, which has none in closed form, is refused in words. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[10], takes, own^)
+
+    def log(mut self, var point_a: FunctionArray, var point_b: FunctionArray) raises -> FunctionOutputs:
+        """The logarithm map: the shortest tangent at the first point whose exponential is the second. Of Stiefel it is found by geodesic shooting, and is not a number where the points are farther apart than that reaches, about 2. Of PSDFixedRank it leads to the second point turned as near to the first as it goes, which stands for the same matrix. Elliptope and FixedRankEmbedded, which have none in closed form, are refused in words. Where two points have several shortest paths (the two ends of a sphere's axis) it is not a number. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[11], takes, own^)
+
+    def transport(mut self, var point_a: FunctionArray, var point_b: FunctionArray, var tangent_vector_a: FunctionArray) raises -> FunctionOutputs:
+        """A tangent at one point as a tangent at another, as Pymanopt carries it between two iterations: projected onto the other's tangents (spheres, Stiefel, Grassmann, the matrices of fixed rank), the same skew matrix (rotations, the unitary group), the same matrix (positive definite matrices), scaled by y / x (positive numbers). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        own.put_array("tangent_vector_a", tangent_vector_a^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[12], takes, own^)
+
+    def pair_mean(mut self, var point_a: FunctionArray, var point_b: FunctionArray) raises -> FunctionOutputs:
+        """The point halfway between two along the shortest path. Served by the manifolds that have a logarithm. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[13], takes, own^)
+
+    def random_point(mut self, size: Optional[Int] = None, random_state: Optional[Value] = None) raises -> FunctionOutputs:
+        """Random points of a manifold, the same on every device: a normal vector over its length on a sphere, the orthonormal factor of a normal matrix (uniform) of Stiefel, Grassmann, the rotations and the unitary group, Q diag(1 + uniform) Q' of a positive definite matrix. Point b draws from stream b of the seed. With what the object holds."""
+        var own = HeldFit()
+        if size:
+            own.put("size", named_int(size.value()))
+        if random_state:
+            own.put("random_state", random_state.value().named())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[14], takes, own^)
+
+    def random_tangent_vector(mut self, var point: FunctionArray, random_state: Optional[Value] = None) raises -> FunctionOutputs:
+        """A random tangent of length 1 at each point: a normal array projected and divided by its length. The same on every device. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        if random_state:
+            own.put("random_state", random_state.value().named())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[15], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `manifold`."""
+        return self.held.array("manifold")
+
+struct Oblique(Movable):
+    """The m x n matrices whose columns have length 1 (Pymanopt's Oblique)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, m: Int, n: Int, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: m, n, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("m", named_int(m))
+        held.put("n", named_int(n))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["m", "n", "device"]
+        var got = held.fit(function_id(_FN_MANIFOLDOPT_OBLIQUE), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["manifold"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["manifold"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_MANIFOLDOPT_DIMENSION), function_id(_FN_MANIFOLDOPT_TYPICAL_DIST), function_id(_FN_MANIFOLDOPT_INNER_PRODUCT), function_id(_FN_MANIFOLDOPT_NORM), function_id(_FN_MANIFOLDOPT_DIST), function_id(_FN_MANIFOLDOPT_PROJECTION), function_id(_FN_MANIFOLDOPT_EMBEDDING), function_id(_FN_MANIFOLDOPT_EUCLIDEAN_TO_RIEMANNIAN_GRADIENT), function_id(_FN_MANIFOLDOPT_EUCLIDEAN_TO_RIEMANNIAN_HESSIAN), function_id(_FN_MANIFOLDOPT_RETRACTION), function_id(_FN_MANIFOLDOPT_EXP), function_id(_FN_MANIFOLDOPT_LOG), function_id(_FN_MANIFOLDOPT_TRANSPORT), function_id(_FN_MANIFOLDOPT_PAIR_MEAN), function_id(_FN_MANIFOLDOPT_RANDOM_POINT), function_id(_FN_MANIFOLDOPT_RANDOM_TANGENT_VECTOR)]
+
+    def dim(mut self) raises -> FunctionOutputs:
+        """The dimension of a manifold (Pymanopt's dim): how many numbers a tangent has freely. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def typical_dist(mut self) raises -> FunctionOutputs:
+        """A length that is large on a manifold (Pymanopt's typical_dist), from which trust_regions takes its first radius. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def inner_product(mut self, var point: FunctionArray, var tangent_vector_a: FunctionArray, var tangent_vector_b: FunctionArray) raises -> FunctionOutputs:
+        """The inner product of two tangents at a point, by the manifold's metric, a number a problem. In a recording session it has its gradient in the three arrays. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector_a", tangent_vector_a^)
+        own.put_array("tangent_vector_b", tangent_vector_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def norm(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The length of a tangent at a point, by the manifold's metric. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def dist(mut self, var point_a: FunctionArray, var point_b: FunctionArray) raises -> FunctionOutputs:
+        """The length of the shortest path between two points along the manifold. It is the length of log's answer, for the manifolds that have one: Elliptope and FixedRankEmbedded are refused in words. Of PSDFixedRank it is the Bures-Wasserstein distance of the two matrices. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[4], takes, own^)
+
+    def projection(mut self, var point: FunctionArray, var vector: FunctionArray) raises -> FunctionOutputs:
+        """The tangent at a point that is nearest to an array of the space around the manifold. Of the rotations and the unitary group it is the skew matrix of X'Z; of FixedRankEmbedded the array is an m x n matrix. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("vector", vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[5], takes, own^)
+
+    def embedding(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """A tangent as a direction in the space around the manifold: itself, but X W for the skew matrix W of a rotation or a unitary matrix X, and the m x n matrix (u M + Up) vt + u Vp' for FixedRankEmbedded. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[6], takes, own^)
+
+    def euclidean_to_riemannian_gradient(mut self, var point: FunctionArray, var euclidean_gradient: FunctionArray) raises -> FunctionOutputs:
+        """The Riemannian gradient of a function from its derivatives in the point's numbers: the tangent whose inner product with every tangent is the function's slope along it. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("euclidean_gradient", euclidean_gradient^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[7], takes, own^)
+
+    def euclidean_to_riemannian_hessian(mut self, var point: FunctionArray, var euclidean_gradient: FunctionArray, var euclidean_hessian: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The Riemannian Hessian of a function along a tangent, from its derivatives and the product of its matrix of second derivatives with the tangent's direction (embedding). It holds what the manifold's own curving adds. FixedRankEmbedded is refused in words: riemannian_hessian serves it. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("euclidean_gradient", euclidean_gradient^)
+        own.put_array("euclidean_hessian", euclidean_hessian^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[8], takes, own^)
+
+    def retraction(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """A point of the manifold from a point and a tangent, which moves off along the tangent as the exponential does and costs less: the normalized x + u of a sphere, an orthonormal factor of X + U (the manifold's retraction says which), X + U + U X^-1 U / 2 of a positive definite matrix, the nearest matrix of rank k. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[9], takes, own^)
+
+    def exp(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The exponential map: the end of the geodesic that leaves a point along a tangent and has its length. FixedRankEmbedded, which has none in closed form, is refused in words. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[10], takes, own^)
+
+    def log(mut self, var point_a: FunctionArray, var point_b: FunctionArray) raises -> FunctionOutputs:
+        """The logarithm map: the shortest tangent at the first point whose exponential is the second. Of Stiefel it is found by geodesic shooting, and is not a number where the points are farther apart than that reaches, about 2. Of PSDFixedRank it leads to the second point turned as near to the first as it goes, which stands for the same matrix. Elliptope and FixedRankEmbedded, which have none in closed form, are refused in words. Where two points have several shortest paths (the two ends of a sphere's axis) it is not a number. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[11], takes, own^)
+
+    def transport(mut self, var point_a: FunctionArray, var point_b: FunctionArray, var tangent_vector_a: FunctionArray) raises -> FunctionOutputs:
+        """A tangent at one point as a tangent at another, as Pymanopt carries it between two iterations: projected onto the other's tangents (spheres, Stiefel, Grassmann, the matrices of fixed rank), the same skew matrix (rotations, the unitary group), the same matrix (positive definite matrices), scaled by y / x (positive numbers). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        own.put_array("tangent_vector_a", tangent_vector_a^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[12], takes, own^)
+
+    def pair_mean(mut self, var point_a: FunctionArray, var point_b: FunctionArray) raises -> FunctionOutputs:
+        """The point halfway between two along the shortest path. Served by the manifolds that have a logarithm. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[13], takes, own^)
+
+    def random_point(mut self, size: Optional[Int] = None, random_state: Optional[Value] = None) raises -> FunctionOutputs:
+        """Random points of a manifold, the same on every device: a normal vector over its length on a sphere, the orthonormal factor of a normal matrix (uniform) of Stiefel, Grassmann, the rotations and the unitary group, Q diag(1 + uniform) Q' of a positive definite matrix. Point b draws from stream b of the seed. With what the object holds."""
+        var own = HeldFit()
+        if size:
+            own.put("size", named_int(size.value()))
+        if random_state:
+            own.put("random_state", random_state.value().named())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[14], takes, own^)
+
+    def random_tangent_vector(mut self, var point: FunctionArray, random_state: Optional[Value] = None) raises -> FunctionOutputs:
+        """A random tangent of length 1 at each point: a normal array projected and divided by its length. The same on every device. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        if random_state:
+            own.put("random_state", random_state.value().named())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[15], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `manifold`."""
+        return self.held.array("manifold")
+
+struct Stiefel(Movable):
+    """The n x p matrices with orthonormal columns (Pymanopt's Stiefel); k of them with k above 1."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n: Int, p: Int, k: Optional[Int] = None, retraction: Optional[String] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n, p, k, retraction, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("n", named_int(n))
+        held.put("p", named_int(p))
+        if k:
+            held.put("k", named_int(k.value()))
+        if retraction:
+            held.put("retraction", named_text(retraction.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["n", "p", "k", "retraction", "device"]
+        var got = held.fit(function_id(_FN_MANIFOLDOPT_STIEFEL), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["manifold"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["manifold"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_MANIFOLDOPT_DIMENSION), function_id(_FN_MANIFOLDOPT_TYPICAL_DIST), function_id(_FN_MANIFOLDOPT_INNER_PRODUCT), function_id(_FN_MANIFOLDOPT_NORM), function_id(_FN_MANIFOLDOPT_DIST), function_id(_FN_MANIFOLDOPT_PROJECTION), function_id(_FN_MANIFOLDOPT_EMBEDDING), function_id(_FN_MANIFOLDOPT_EUCLIDEAN_TO_RIEMANNIAN_GRADIENT), function_id(_FN_MANIFOLDOPT_EUCLIDEAN_TO_RIEMANNIAN_HESSIAN), function_id(_FN_MANIFOLDOPT_RETRACTION), function_id(_FN_MANIFOLDOPT_EXP), function_id(_FN_MANIFOLDOPT_LOG), function_id(_FN_MANIFOLDOPT_TRANSPORT), function_id(_FN_MANIFOLDOPT_PAIR_MEAN), function_id(_FN_MANIFOLDOPT_RANDOM_POINT), function_id(_FN_MANIFOLDOPT_RANDOM_TANGENT_VECTOR)]
+
+    def dim(mut self) raises -> FunctionOutputs:
+        """The dimension of a manifold (Pymanopt's dim): how many numbers a tangent has freely. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def typical_dist(mut self) raises -> FunctionOutputs:
+        """A length that is large on a manifold (Pymanopt's typical_dist), from which trust_regions takes its first radius. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def inner_product(mut self, var point: FunctionArray, var tangent_vector_a: FunctionArray, var tangent_vector_b: FunctionArray) raises -> FunctionOutputs:
+        """The inner product of two tangents at a point, by the manifold's metric, a number a problem. In a recording session it has its gradient in the three arrays. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector_a", tangent_vector_a^)
+        own.put_array("tangent_vector_b", tangent_vector_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def norm(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The length of a tangent at a point, by the manifold's metric. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def dist(mut self, var point_a: FunctionArray, var point_b: FunctionArray) raises -> FunctionOutputs:
+        """The length of the shortest path between two points along the manifold. It is the length of log's answer, for the manifolds that have one: Elliptope and FixedRankEmbedded are refused in words. Of PSDFixedRank it is the Bures-Wasserstein distance of the two matrices. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[4], takes, own^)
+
+    def projection(mut self, var point: FunctionArray, var vector: FunctionArray) raises -> FunctionOutputs:
+        """The tangent at a point that is nearest to an array of the space around the manifold. Of the rotations and the unitary group it is the skew matrix of X'Z; of FixedRankEmbedded the array is an m x n matrix. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("vector", vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[5], takes, own^)
+
+    def embedding(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """A tangent as a direction in the space around the manifold: itself, but X W for the skew matrix W of a rotation or a unitary matrix X, and the m x n matrix (u M + Up) vt + u Vp' for FixedRankEmbedded. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[6], takes, own^)
+
+    def euclidean_to_riemannian_gradient(mut self, var point: FunctionArray, var euclidean_gradient: FunctionArray) raises -> FunctionOutputs:
+        """The Riemannian gradient of a function from its derivatives in the point's numbers: the tangent whose inner product with every tangent is the function's slope along it. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("euclidean_gradient", euclidean_gradient^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[7], takes, own^)
+
+    def euclidean_to_riemannian_hessian(mut self, var point: FunctionArray, var euclidean_gradient: FunctionArray, var euclidean_hessian: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The Riemannian Hessian of a function along a tangent, from its derivatives and the product of its matrix of second derivatives with the tangent's direction (embedding). It holds what the manifold's own curving adds. FixedRankEmbedded is refused in words: riemannian_hessian serves it. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("euclidean_gradient", euclidean_gradient^)
+        own.put_array("euclidean_hessian", euclidean_hessian^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[8], takes, own^)
+
+    def retraction(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """A point of the manifold from a point and a tangent, which moves off along the tangent as the exponential does and costs less: the normalized x + u of a sphere, an orthonormal factor of X + U (the manifold's retraction says which), X + U + U X^-1 U / 2 of a positive definite matrix, the nearest matrix of rank k. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[9], takes, own^)
+
+    def exp(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The exponential map: the end of the geodesic that leaves a point along a tangent and has its length. FixedRankEmbedded, which has none in closed form, is refused in words. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[10], takes, own^)
+
+    def log(mut self, var point_a: FunctionArray, var point_b: FunctionArray) raises -> FunctionOutputs:
+        """The logarithm map: the shortest tangent at the first point whose exponential is the second. Of Stiefel it is found by geodesic shooting, and is not a number where the points are farther apart than that reaches, about 2. Of PSDFixedRank it leads to the second point turned as near to the first as it goes, which stands for the same matrix. Elliptope and FixedRankEmbedded, which have none in closed form, are refused in words. Where two points have several shortest paths (the two ends of a sphere's axis) it is not a number. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[11], takes, own^)
+
+    def transport(mut self, var point_a: FunctionArray, var point_b: FunctionArray, var tangent_vector_a: FunctionArray) raises -> FunctionOutputs:
+        """A tangent at one point as a tangent at another, as Pymanopt carries it between two iterations: projected onto the other's tangents (spheres, Stiefel, Grassmann, the matrices of fixed rank), the same skew matrix (rotations, the unitary group), the same matrix (positive definite matrices), scaled by y / x (positive numbers). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        own.put_array("tangent_vector_a", tangent_vector_a^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[12], takes, own^)
+
+    def pair_mean(mut self, var point_a: FunctionArray, var point_b: FunctionArray) raises -> FunctionOutputs:
+        """The point halfway between two along the shortest path. Served by the manifolds that have a logarithm. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[13], takes, own^)
+
+    def random_point(mut self, size: Optional[Int] = None, random_state: Optional[Value] = None) raises -> FunctionOutputs:
+        """Random points of a manifold, the same on every device: a normal vector over its length on a sphere, the orthonormal factor of a normal matrix (uniform) of Stiefel, Grassmann, the rotations and the unitary group, Q diag(1 + uniform) Q' of a positive definite matrix. Point b draws from stream b of the seed. With what the object holds."""
+        var own = HeldFit()
+        if size:
+            own.put("size", named_int(size.value()))
+        if random_state:
+            own.put("random_state", random_state.value().named())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[14], takes, own^)
+
+    def random_tangent_vector(mut self, var point: FunctionArray, random_state: Optional[Value] = None) raises -> FunctionOutputs:
+        """A random tangent of length 1 at each point: a normal array projected and divided by its length. The same on every device. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        if random_state:
+            own.put("random_state", random_state.value().named())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[15], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `manifold`."""
+        return self.held.array("manifold")
+
+struct Grassmann(Movable):
+    """The p-dimensional subspaces of the space of n numbers (Pymanopt's Grassmann); k of them with k above 1."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n: Int, p: Int, k: Optional[Int] = None, retraction: Optional[String] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n, p, k, retraction, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("n", named_int(n))
+        held.put("p", named_int(p))
+        if k:
+            held.put("k", named_int(k.value()))
+        if retraction:
+            held.put("retraction", named_text(retraction.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["n", "p", "k", "retraction", "device"]
+        var got = held.fit(function_id(_FN_MANIFOLDOPT_GRASSMANN), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["manifold"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["manifold"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_MANIFOLDOPT_DIMENSION), function_id(_FN_MANIFOLDOPT_TYPICAL_DIST), function_id(_FN_MANIFOLDOPT_INNER_PRODUCT), function_id(_FN_MANIFOLDOPT_NORM), function_id(_FN_MANIFOLDOPT_DIST), function_id(_FN_MANIFOLDOPT_PROJECTION), function_id(_FN_MANIFOLDOPT_EMBEDDING), function_id(_FN_MANIFOLDOPT_EUCLIDEAN_TO_RIEMANNIAN_GRADIENT), function_id(_FN_MANIFOLDOPT_EUCLIDEAN_TO_RIEMANNIAN_HESSIAN), function_id(_FN_MANIFOLDOPT_RETRACTION), function_id(_FN_MANIFOLDOPT_EXP), function_id(_FN_MANIFOLDOPT_LOG), function_id(_FN_MANIFOLDOPT_TRANSPORT), function_id(_FN_MANIFOLDOPT_PAIR_MEAN), function_id(_FN_MANIFOLDOPT_RANDOM_POINT), function_id(_FN_MANIFOLDOPT_RANDOM_TANGENT_VECTOR)]
+
+    def dim(mut self) raises -> FunctionOutputs:
+        """The dimension of a manifold (Pymanopt's dim): how many numbers a tangent has freely. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def typical_dist(mut self) raises -> FunctionOutputs:
+        """A length that is large on a manifold (Pymanopt's typical_dist), from which trust_regions takes its first radius. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def inner_product(mut self, var point: FunctionArray, var tangent_vector_a: FunctionArray, var tangent_vector_b: FunctionArray) raises -> FunctionOutputs:
+        """The inner product of two tangents at a point, by the manifold's metric, a number a problem. In a recording session it has its gradient in the three arrays. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector_a", tangent_vector_a^)
+        own.put_array("tangent_vector_b", tangent_vector_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def norm(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The length of a tangent at a point, by the manifold's metric. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def dist(mut self, var point_a: FunctionArray, var point_b: FunctionArray) raises -> FunctionOutputs:
+        """The length of the shortest path between two points along the manifold. It is the length of log's answer, for the manifolds that have one: Elliptope and FixedRankEmbedded are refused in words. Of PSDFixedRank it is the Bures-Wasserstein distance of the two matrices. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[4], takes, own^)
+
+    def projection(mut self, var point: FunctionArray, var vector: FunctionArray) raises -> FunctionOutputs:
+        """The tangent at a point that is nearest to an array of the space around the manifold. Of the rotations and the unitary group it is the skew matrix of X'Z; of FixedRankEmbedded the array is an m x n matrix. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("vector", vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[5], takes, own^)
+
+    def embedding(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """A tangent as a direction in the space around the manifold: itself, but X W for the skew matrix W of a rotation or a unitary matrix X, and the m x n matrix (u M + Up) vt + u Vp' for FixedRankEmbedded. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[6], takes, own^)
+
+    def euclidean_to_riemannian_gradient(mut self, var point: FunctionArray, var euclidean_gradient: FunctionArray) raises -> FunctionOutputs:
+        """The Riemannian gradient of a function from its derivatives in the point's numbers: the tangent whose inner product with every tangent is the function's slope along it. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("euclidean_gradient", euclidean_gradient^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[7], takes, own^)
+
+    def euclidean_to_riemannian_hessian(mut self, var point: FunctionArray, var euclidean_gradient: FunctionArray, var euclidean_hessian: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The Riemannian Hessian of a function along a tangent, from its derivatives and the product of its matrix of second derivatives with the tangent's direction (embedding). It holds what the manifold's own curving adds. FixedRankEmbedded is refused in words: riemannian_hessian serves it. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("euclidean_gradient", euclidean_gradient^)
+        own.put_array("euclidean_hessian", euclidean_hessian^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[8], takes, own^)
+
+    def retraction(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """A point of the manifold from a point and a tangent, which moves off along the tangent as the exponential does and costs less: the normalized x + u of a sphere, an orthonormal factor of X + U (the manifold's retraction says which), X + U + U X^-1 U / 2 of a positive definite matrix, the nearest matrix of rank k. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[9], takes, own^)
+
+    def exp(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The exponential map: the end of the geodesic that leaves a point along a tangent and has its length. FixedRankEmbedded, which has none in closed form, is refused in words. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[10], takes, own^)
+
+    def log(mut self, var point_a: FunctionArray, var point_b: FunctionArray) raises -> FunctionOutputs:
+        """The logarithm map: the shortest tangent at the first point whose exponential is the second. Of Stiefel it is found by geodesic shooting, and is not a number where the points are farther apart than that reaches, about 2. Of PSDFixedRank it leads to the second point turned as near to the first as it goes, which stands for the same matrix. Elliptope and FixedRankEmbedded, which have none in closed form, are refused in words. Where two points have several shortest paths (the two ends of a sphere's axis) it is not a number. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[11], takes, own^)
+
+    def transport(mut self, var point_a: FunctionArray, var point_b: FunctionArray, var tangent_vector_a: FunctionArray) raises -> FunctionOutputs:
+        """A tangent at one point as a tangent at another, as Pymanopt carries it between two iterations: projected onto the other's tangents (spheres, Stiefel, Grassmann, the matrices of fixed rank), the same skew matrix (rotations, the unitary group), the same matrix (positive definite matrices), scaled by y / x (positive numbers). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        own.put_array("tangent_vector_a", tangent_vector_a^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[12], takes, own^)
+
+    def pair_mean(mut self, var point_a: FunctionArray, var point_b: FunctionArray) raises -> FunctionOutputs:
+        """The point halfway between two along the shortest path. Served by the manifolds that have a logarithm. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[13], takes, own^)
+
+    def random_point(mut self, size: Optional[Int] = None, random_state: Optional[Value] = None) raises -> FunctionOutputs:
+        """Random points of a manifold, the same on every device: a normal vector over its length on a sphere, the orthonormal factor of a normal matrix (uniform) of Stiefel, Grassmann, the rotations and the unitary group, Q diag(1 + uniform) Q' of a positive definite matrix. Point b draws from stream b of the seed. With what the object holds."""
+        var own = HeldFit()
+        if size:
+            own.put("size", named_int(size.value()))
+        if random_state:
+            own.put("random_state", random_state.value().named())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[14], takes, own^)
+
+    def random_tangent_vector(mut self, var point: FunctionArray, random_state: Optional[Value] = None) raises -> FunctionOutputs:
+        """A random tangent of length 1 at each point: a normal array projected and divided by its length. The same on every device. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        if random_state:
+            own.put("random_state", random_state.value().named())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[15], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `manifold`."""
+        return self.held.array("manifold")
+
+struct SpecialOrthogonalGroup(Movable):
+    """The rotations of the space of n numbers (Pymanopt's SpecialOrthogonalGroup); k of them with k above 1. A tangent at X is the skew matrix W of the direction X W."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n: Int, k: Optional[Int] = None, retraction: Optional[String] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n, k, retraction, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("n", named_int(n))
+        if k:
+            held.put("k", named_int(k.value()))
+        if retraction:
+            held.put("retraction", named_text(retraction.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["n", "k", "retraction", "device"]
+        var got = held.fit(function_id(_FN_MANIFOLDOPT_SPECIAL_ORTHOGONAL_GROUP), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["manifold"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["manifold"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_MANIFOLDOPT_DIMENSION), function_id(_FN_MANIFOLDOPT_TYPICAL_DIST), function_id(_FN_MANIFOLDOPT_INNER_PRODUCT), function_id(_FN_MANIFOLDOPT_NORM), function_id(_FN_MANIFOLDOPT_DIST), function_id(_FN_MANIFOLDOPT_PROJECTION), function_id(_FN_MANIFOLDOPT_EMBEDDING), function_id(_FN_MANIFOLDOPT_EUCLIDEAN_TO_RIEMANNIAN_GRADIENT), function_id(_FN_MANIFOLDOPT_EUCLIDEAN_TO_RIEMANNIAN_HESSIAN), function_id(_FN_MANIFOLDOPT_RETRACTION), function_id(_FN_MANIFOLDOPT_EXP), function_id(_FN_MANIFOLDOPT_LOG), function_id(_FN_MANIFOLDOPT_TRANSPORT), function_id(_FN_MANIFOLDOPT_PAIR_MEAN), function_id(_FN_MANIFOLDOPT_RANDOM_POINT), function_id(_FN_MANIFOLDOPT_RANDOM_TANGENT_VECTOR)]
+
+    def dim(mut self) raises -> FunctionOutputs:
+        """The dimension of a manifold (Pymanopt's dim): how many numbers a tangent has freely. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def typical_dist(mut self) raises -> FunctionOutputs:
+        """A length that is large on a manifold (Pymanopt's typical_dist), from which trust_regions takes its first radius. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def inner_product(mut self, var point: FunctionArray, var tangent_vector_a: FunctionArray, var tangent_vector_b: FunctionArray) raises -> FunctionOutputs:
+        """The inner product of two tangents at a point, by the manifold's metric, a number a problem. In a recording session it has its gradient in the three arrays. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector_a", tangent_vector_a^)
+        own.put_array("tangent_vector_b", tangent_vector_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def norm(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The length of a tangent at a point, by the manifold's metric. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def dist(mut self, var point_a: FunctionArray, var point_b: FunctionArray) raises -> FunctionOutputs:
+        """The length of the shortest path between two points along the manifold. It is the length of log's answer, for the manifolds that have one: Elliptope and FixedRankEmbedded are refused in words. Of PSDFixedRank it is the Bures-Wasserstein distance of the two matrices. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[4], takes, own^)
+
+    def projection(mut self, var point: FunctionArray, var vector: FunctionArray) raises -> FunctionOutputs:
+        """The tangent at a point that is nearest to an array of the space around the manifold. Of the rotations and the unitary group it is the skew matrix of X'Z; of FixedRankEmbedded the array is an m x n matrix. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("vector", vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[5], takes, own^)
+
+    def embedding(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """A tangent as a direction in the space around the manifold: itself, but X W for the skew matrix W of a rotation or a unitary matrix X, and the m x n matrix (u M + Up) vt + u Vp' for FixedRankEmbedded. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[6], takes, own^)
+
+    def euclidean_to_riemannian_gradient(mut self, var point: FunctionArray, var euclidean_gradient: FunctionArray) raises -> FunctionOutputs:
+        """The Riemannian gradient of a function from its derivatives in the point's numbers: the tangent whose inner product with every tangent is the function's slope along it. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("euclidean_gradient", euclidean_gradient^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[7], takes, own^)
+
+    def euclidean_to_riemannian_hessian(mut self, var point: FunctionArray, var euclidean_gradient: FunctionArray, var euclidean_hessian: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The Riemannian Hessian of a function along a tangent, from its derivatives and the product of its matrix of second derivatives with the tangent's direction (embedding). It holds what the manifold's own curving adds. FixedRankEmbedded is refused in words: riemannian_hessian serves it. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("euclidean_gradient", euclidean_gradient^)
+        own.put_array("euclidean_hessian", euclidean_hessian^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[8], takes, own^)
+
+    def retraction(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """A point of the manifold from a point and a tangent, which moves off along the tangent as the exponential does and costs less: the normalized x + u of a sphere, an orthonormal factor of X + U (the manifold's retraction says which), X + U + U X^-1 U / 2 of a positive definite matrix, the nearest matrix of rank k. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[9], takes, own^)
+
+    def exp(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The exponential map: the end of the geodesic that leaves a point along a tangent and has its length. FixedRankEmbedded, which has none in closed form, is refused in words. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[10], takes, own^)
+
+    def log(mut self, var point_a: FunctionArray, var point_b: FunctionArray) raises -> FunctionOutputs:
+        """The logarithm map: the shortest tangent at the first point whose exponential is the second. Of Stiefel it is found by geodesic shooting, and is not a number where the points are farther apart than that reaches, about 2. Of PSDFixedRank it leads to the second point turned as near to the first as it goes, which stands for the same matrix. Elliptope and FixedRankEmbedded, which have none in closed form, are refused in words. Where two points have several shortest paths (the two ends of a sphere's axis) it is not a number. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[11], takes, own^)
+
+    def transport(mut self, var point_a: FunctionArray, var point_b: FunctionArray, var tangent_vector_a: FunctionArray) raises -> FunctionOutputs:
+        """A tangent at one point as a tangent at another, as Pymanopt carries it between two iterations: projected onto the other's tangents (spheres, Stiefel, Grassmann, the matrices of fixed rank), the same skew matrix (rotations, the unitary group), the same matrix (positive definite matrices), scaled by y / x (positive numbers). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        own.put_array("tangent_vector_a", tangent_vector_a^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[12], takes, own^)
+
+    def pair_mean(mut self, var point_a: FunctionArray, var point_b: FunctionArray) raises -> FunctionOutputs:
+        """The point halfway between two along the shortest path. Served by the manifolds that have a logarithm. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[13], takes, own^)
+
+    def random_point(mut self, size: Optional[Int] = None, random_state: Optional[Value] = None) raises -> FunctionOutputs:
+        """Random points of a manifold, the same on every device: a normal vector over its length on a sphere, the orthonormal factor of a normal matrix (uniform) of Stiefel, Grassmann, the rotations and the unitary group, Q diag(1 + uniform) Q' of a positive definite matrix. Point b draws from stream b of the seed. With what the object holds."""
+        var own = HeldFit()
+        if size:
+            own.put("size", named_int(size.value()))
+        if random_state:
+            own.put("random_state", random_state.value().named())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[14], takes, own^)
+
+    def random_tangent_vector(mut self, var point: FunctionArray, random_state: Optional[Value] = None) raises -> FunctionOutputs:
+        """A random tangent of length 1 at each point: a normal array projected and divided by its length. The same on every device. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        if random_state:
+            own.put("random_state", random_state.value().named())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[15], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `manifold`."""
+        return self.held.array("manifold")
+
+struct UnitaryGroup(Movable):
+    """The unitary n x n matrices (Pymanopt's UnitaryGroup), real and imaginary parts along a last axis of 2; k of them with k above 1."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n: Int, k: Optional[Int] = None, retraction: Optional[String] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n, k, retraction, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("n", named_int(n))
+        if k:
+            held.put("k", named_int(k.value()))
+        if retraction:
+            held.put("retraction", named_text(retraction.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["n", "k", "retraction", "device"]
+        var got = held.fit(function_id(_FN_MANIFOLDOPT_UNITARY_GROUP), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["manifold"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["manifold"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_MANIFOLDOPT_DIMENSION), function_id(_FN_MANIFOLDOPT_TYPICAL_DIST), function_id(_FN_MANIFOLDOPT_INNER_PRODUCT), function_id(_FN_MANIFOLDOPT_NORM), function_id(_FN_MANIFOLDOPT_DIST), function_id(_FN_MANIFOLDOPT_PROJECTION), function_id(_FN_MANIFOLDOPT_EMBEDDING), function_id(_FN_MANIFOLDOPT_EUCLIDEAN_TO_RIEMANNIAN_GRADIENT), function_id(_FN_MANIFOLDOPT_EUCLIDEAN_TO_RIEMANNIAN_HESSIAN), function_id(_FN_MANIFOLDOPT_RETRACTION), function_id(_FN_MANIFOLDOPT_EXP), function_id(_FN_MANIFOLDOPT_LOG), function_id(_FN_MANIFOLDOPT_TRANSPORT), function_id(_FN_MANIFOLDOPT_PAIR_MEAN), function_id(_FN_MANIFOLDOPT_RANDOM_POINT), function_id(_FN_MANIFOLDOPT_RANDOM_TANGENT_VECTOR)]
+
+    def dim(mut self) raises -> FunctionOutputs:
+        """The dimension of a manifold (Pymanopt's dim): how many numbers a tangent has freely. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def typical_dist(mut self) raises -> FunctionOutputs:
+        """A length that is large on a manifold (Pymanopt's typical_dist), from which trust_regions takes its first radius. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def inner_product(mut self, var point: FunctionArray, var tangent_vector_a: FunctionArray, var tangent_vector_b: FunctionArray) raises -> FunctionOutputs:
+        """The inner product of two tangents at a point, by the manifold's metric, a number a problem. In a recording session it has its gradient in the three arrays. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector_a", tangent_vector_a^)
+        own.put_array("tangent_vector_b", tangent_vector_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def norm(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The length of a tangent at a point, by the manifold's metric. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def dist(mut self, var point_a: FunctionArray, var point_b: FunctionArray) raises -> FunctionOutputs:
+        """The length of the shortest path between two points along the manifold. It is the length of log's answer, for the manifolds that have one: Elliptope and FixedRankEmbedded are refused in words. Of PSDFixedRank it is the Bures-Wasserstein distance of the two matrices. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[4], takes, own^)
+
+    def projection(mut self, var point: FunctionArray, var vector: FunctionArray) raises -> FunctionOutputs:
+        """The tangent at a point that is nearest to an array of the space around the manifold. Of the rotations and the unitary group it is the skew matrix of X'Z; of FixedRankEmbedded the array is an m x n matrix. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("vector", vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[5], takes, own^)
+
+    def embedding(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """A tangent as a direction in the space around the manifold: itself, but X W for the skew matrix W of a rotation or a unitary matrix X, and the m x n matrix (u M + Up) vt + u Vp' for FixedRankEmbedded. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[6], takes, own^)
+
+    def euclidean_to_riemannian_gradient(mut self, var point: FunctionArray, var euclidean_gradient: FunctionArray) raises -> FunctionOutputs:
+        """The Riemannian gradient of a function from its derivatives in the point's numbers: the tangent whose inner product with every tangent is the function's slope along it. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("euclidean_gradient", euclidean_gradient^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[7], takes, own^)
+
+    def euclidean_to_riemannian_hessian(mut self, var point: FunctionArray, var euclidean_gradient: FunctionArray, var euclidean_hessian: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The Riemannian Hessian of a function along a tangent, from its derivatives and the product of its matrix of second derivatives with the tangent's direction (embedding). It holds what the manifold's own curving adds. FixedRankEmbedded is refused in words: riemannian_hessian serves it. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("euclidean_gradient", euclidean_gradient^)
+        own.put_array("euclidean_hessian", euclidean_hessian^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[8], takes, own^)
+
+    def retraction(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """A point of the manifold from a point and a tangent, which moves off along the tangent as the exponential does and costs less: the normalized x + u of a sphere, an orthonormal factor of X + U (the manifold's retraction says which), X + U + U X^-1 U / 2 of a positive definite matrix, the nearest matrix of rank k. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[9], takes, own^)
+
+    def exp(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The exponential map: the end of the geodesic that leaves a point along a tangent and has its length. FixedRankEmbedded, which has none in closed form, is refused in words. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[10], takes, own^)
+
+    def log(mut self, var point_a: FunctionArray, var point_b: FunctionArray) raises -> FunctionOutputs:
+        """The logarithm map: the shortest tangent at the first point whose exponential is the second. Of Stiefel it is found by geodesic shooting, and is not a number where the points are farther apart than that reaches, about 2. Of PSDFixedRank it leads to the second point turned as near to the first as it goes, which stands for the same matrix. Elliptope and FixedRankEmbedded, which have none in closed form, are refused in words. Where two points have several shortest paths (the two ends of a sphere's axis) it is not a number. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[11], takes, own^)
+
+    def transport(mut self, var point_a: FunctionArray, var point_b: FunctionArray, var tangent_vector_a: FunctionArray) raises -> FunctionOutputs:
+        """A tangent at one point as a tangent at another, as Pymanopt carries it between two iterations: projected onto the other's tangents (spheres, Stiefel, Grassmann, the matrices of fixed rank), the same skew matrix (rotations, the unitary group), the same matrix (positive definite matrices), scaled by y / x (positive numbers). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        own.put_array("tangent_vector_a", tangent_vector_a^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[12], takes, own^)
+
+    def pair_mean(mut self, var point_a: FunctionArray, var point_b: FunctionArray) raises -> FunctionOutputs:
+        """The point halfway between two along the shortest path. Served by the manifolds that have a logarithm. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[13], takes, own^)
+
+    def random_point(mut self, size: Optional[Int] = None, random_state: Optional[Value] = None) raises -> FunctionOutputs:
+        """Random points of a manifold, the same on every device: a normal vector over its length on a sphere, the orthonormal factor of a normal matrix (uniform) of Stiefel, Grassmann, the rotations and the unitary group, Q diag(1 + uniform) Q' of a positive definite matrix. Point b draws from stream b of the seed. With what the object holds."""
+        var own = HeldFit()
+        if size:
+            own.put("size", named_int(size.value()))
+        if random_state:
+            own.put("random_state", random_state.value().named())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[14], takes, own^)
+
+    def random_tangent_vector(mut self, var point: FunctionArray, random_state: Optional[Value] = None) raises -> FunctionOutputs:
+        """A random tangent of length 1 at each point: a normal array projected and divided by its length. The same on every device. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        if random_state:
+            own.put("random_state", random_state.value().named())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[15], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `manifold`."""
+        return self.held.array("manifold")
+
+struct SymmetricPositiveDefinite(Movable):
+    """The symmetric positive definite n x n matrices with the affine-invariant metric (Pymanopt's SymmetricPositiveDefinite); k of them with k above 1."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n: Int, k: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n, k, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("n", named_int(n))
+        if k:
+            held.put("k", named_int(k.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["n", "k", "device"]
+        var got = held.fit(function_id(_FN_MANIFOLDOPT_SYMMETRIC_POSITIVE_DEFINITE), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["manifold"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["manifold"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_MANIFOLDOPT_DIMENSION), function_id(_FN_MANIFOLDOPT_TYPICAL_DIST), function_id(_FN_MANIFOLDOPT_INNER_PRODUCT), function_id(_FN_MANIFOLDOPT_NORM), function_id(_FN_MANIFOLDOPT_DIST), function_id(_FN_MANIFOLDOPT_PROJECTION), function_id(_FN_MANIFOLDOPT_EMBEDDING), function_id(_FN_MANIFOLDOPT_EUCLIDEAN_TO_RIEMANNIAN_GRADIENT), function_id(_FN_MANIFOLDOPT_EUCLIDEAN_TO_RIEMANNIAN_HESSIAN), function_id(_FN_MANIFOLDOPT_RETRACTION), function_id(_FN_MANIFOLDOPT_EXP), function_id(_FN_MANIFOLDOPT_LOG), function_id(_FN_MANIFOLDOPT_TRANSPORT), function_id(_FN_MANIFOLDOPT_PAIR_MEAN), function_id(_FN_MANIFOLDOPT_RANDOM_POINT), function_id(_FN_MANIFOLDOPT_RANDOM_TANGENT_VECTOR)]
+
+    def dim(mut self) raises -> FunctionOutputs:
+        """The dimension of a manifold (Pymanopt's dim): how many numbers a tangent has freely. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def typical_dist(mut self) raises -> FunctionOutputs:
+        """A length that is large on a manifold (Pymanopt's typical_dist), from which trust_regions takes its first radius. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def inner_product(mut self, var point: FunctionArray, var tangent_vector_a: FunctionArray, var tangent_vector_b: FunctionArray) raises -> FunctionOutputs:
+        """The inner product of two tangents at a point, by the manifold's metric, a number a problem. In a recording session it has its gradient in the three arrays. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector_a", tangent_vector_a^)
+        own.put_array("tangent_vector_b", tangent_vector_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def norm(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The length of a tangent at a point, by the manifold's metric. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def dist(mut self, var point_a: FunctionArray, var point_b: FunctionArray) raises -> FunctionOutputs:
+        """The length of the shortest path between two points along the manifold. It is the length of log's answer, for the manifolds that have one: Elliptope and FixedRankEmbedded are refused in words. Of PSDFixedRank it is the Bures-Wasserstein distance of the two matrices. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[4], takes, own^)
+
+    def projection(mut self, var point: FunctionArray, var vector: FunctionArray) raises -> FunctionOutputs:
+        """The tangent at a point that is nearest to an array of the space around the manifold. Of the rotations and the unitary group it is the skew matrix of X'Z; of FixedRankEmbedded the array is an m x n matrix. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("vector", vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[5], takes, own^)
+
+    def embedding(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """A tangent as a direction in the space around the manifold: itself, but X W for the skew matrix W of a rotation or a unitary matrix X, and the m x n matrix (u M + Up) vt + u Vp' for FixedRankEmbedded. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[6], takes, own^)
+
+    def euclidean_to_riemannian_gradient(mut self, var point: FunctionArray, var euclidean_gradient: FunctionArray) raises -> FunctionOutputs:
+        """The Riemannian gradient of a function from its derivatives in the point's numbers: the tangent whose inner product with every tangent is the function's slope along it. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("euclidean_gradient", euclidean_gradient^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[7], takes, own^)
+
+    def euclidean_to_riemannian_hessian(mut self, var point: FunctionArray, var euclidean_gradient: FunctionArray, var euclidean_hessian: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The Riemannian Hessian of a function along a tangent, from its derivatives and the product of its matrix of second derivatives with the tangent's direction (embedding). It holds what the manifold's own curving adds. FixedRankEmbedded is refused in words: riemannian_hessian serves it. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("euclidean_gradient", euclidean_gradient^)
+        own.put_array("euclidean_hessian", euclidean_hessian^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[8], takes, own^)
+
+    def retraction(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """A point of the manifold from a point and a tangent, which moves off along the tangent as the exponential does and costs less: the normalized x + u of a sphere, an orthonormal factor of X + U (the manifold's retraction says which), X + U + U X^-1 U / 2 of a positive definite matrix, the nearest matrix of rank k. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[9], takes, own^)
+
+    def exp(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The exponential map: the end of the geodesic that leaves a point along a tangent and has its length. FixedRankEmbedded, which has none in closed form, is refused in words. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[10], takes, own^)
+
+    def log(mut self, var point_a: FunctionArray, var point_b: FunctionArray) raises -> FunctionOutputs:
+        """The logarithm map: the shortest tangent at the first point whose exponential is the second. Of Stiefel it is found by geodesic shooting, and is not a number where the points are farther apart than that reaches, about 2. Of PSDFixedRank it leads to the second point turned as near to the first as it goes, which stands for the same matrix. Elliptope and FixedRankEmbedded, which have none in closed form, are refused in words. Where two points have several shortest paths (the two ends of a sphere's axis) it is not a number. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[11], takes, own^)
+
+    def transport(mut self, var point_a: FunctionArray, var point_b: FunctionArray, var tangent_vector_a: FunctionArray) raises -> FunctionOutputs:
+        """A tangent at one point as a tangent at another, as Pymanopt carries it between two iterations: projected onto the other's tangents (spheres, Stiefel, Grassmann, the matrices of fixed rank), the same skew matrix (rotations, the unitary group), the same matrix (positive definite matrices), scaled by y / x (positive numbers). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        own.put_array("tangent_vector_a", tangent_vector_a^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[12], takes, own^)
+
+    def pair_mean(mut self, var point_a: FunctionArray, var point_b: FunctionArray) raises -> FunctionOutputs:
+        """The point halfway between two along the shortest path. Served by the manifolds that have a logarithm. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[13], takes, own^)
+
+    def random_point(mut self, size: Optional[Int] = None, random_state: Optional[Value] = None) raises -> FunctionOutputs:
+        """Random points of a manifold, the same on every device: a normal vector over its length on a sphere, the orthonormal factor of a normal matrix (uniform) of Stiefel, Grassmann, the rotations and the unitary group, Q diag(1 + uniform) Q' of a positive definite matrix. Point b draws from stream b of the seed. With what the object holds."""
+        var own = HeldFit()
+        if size:
+            own.put("size", named_int(size.value()))
+        if random_state:
+            own.put("random_state", random_state.value().named())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[14], takes, own^)
+
+    def random_tangent_vector(mut self, var point: FunctionArray, random_state: Optional[Value] = None) raises -> FunctionOutputs:
+        """A random tangent of length 1 at each point: a normal array projected and divided by its length. The same on every device. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        if random_state:
+            own.put("random_state", random_state.value().named())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[15], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `manifold`."""
+        return self.held.array("manifold")
+
+struct PSDFixedRank(Movable):
+    """The positive semidefinite n x n matrices Y Y' of rank k, by their n x k factors Y (Pymanopt's PSDFixedRank)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n: Int, k: Int, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n, k, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("n", named_int(n))
+        held.put("k", named_int(k))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["n", "k", "device"]
+        var got = held.fit(function_id(_FN_MANIFOLDOPT_PSD_FIXED_RANK), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["manifold"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["manifold"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_MANIFOLDOPT_DIMENSION), function_id(_FN_MANIFOLDOPT_TYPICAL_DIST), function_id(_FN_MANIFOLDOPT_INNER_PRODUCT), function_id(_FN_MANIFOLDOPT_NORM), function_id(_FN_MANIFOLDOPT_DIST), function_id(_FN_MANIFOLDOPT_PROJECTION), function_id(_FN_MANIFOLDOPT_EMBEDDING), function_id(_FN_MANIFOLDOPT_EUCLIDEAN_TO_RIEMANNIAN_GRADIENT), function_id(_FN_MANIFOLDOPT_EUCLIDEAN_TO_RIEMANNIAN_HESSIAN), function_id(_FN_MANIFOLDOPT_RETRACTION), function_id(_FN_MANIFOLDOPT_EXP), function_id(_FN_MANIFOLDOPT_LOG), function_id(_FN_MANIFOLDOPT_TRANSPORT), function_id(_FN_MANIFOLDOPT_PAIR_MEAN), function_id(_FN_MANIFOLDOPT_RANDOM_POINT), function_id(_FN_MANIFOLDOPT_RANDOM_TANGENT_VECTOR)]
+
+    def dim(mut self) raises -> FunctionOutputs:
+        """The dimension of a manifold (Pymanopt's dim): how many numbers a tangent has freely. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def typical_dist(mut self) raises -> FunctionOutputs:
+        """A length that is large on a manifold (Pymanopt's typical_dist), from which trust_regions takes its first radius. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def inner_product(mut self, var point: FunctionArray, var tangent_vector_a: FunctionArray, var tangent_vector_b: FunctionArray) raises -> FunctionOutputs:
+        """The inner product of two tangents at a point, by the manifold's metric, a number a problem. In a recording session it has its gradient in the three arrays. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector_a", tangent_vector_a^)
+        own.put_array("tangent_vector_b", tangent_vector_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def norm(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The length of a tangent at a point, by the manifold's metric. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def dist(mut self, var point_a: FunctionArray, var point_b: FunctionArray) raises -> FunctionOutputs:
+        """The length of the shortest path between two points along the manifold. It is the length of log's answer, for the manifolds that have one: Elliptope and FixedRankEmbedded are refused in words. Of PSDFixedRank it is the Bures-Wasserstein distance of the two matrices. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[4], takes, own^)
+
+    def projection(mut self, var point: FunctionArray, var vector: FunctionArray) raises -> FunctionOutputs:
+        """The tangent at a point that is nearest to an array of the space around the manifold. Of the rotations and the unitary group it is the skew matrix of X'Z; of FixedRankEmbedded the array is an m x n matrix. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("vector", vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[5], takes, own^)
+
+    def embedding(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """A tangent as a direction in the space around the manifold: itself, but X W for the skew matrix W of a rotation or a unitary matrix X, and the m x n matrix (u M + Up) vt + u Vp' for FixedRankEmbedded. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[6], takes, own^)
+
+    def euclidean_to_riemannian_gradient(mut self, var point: FunctionArray, var euclidean_gradient: FunctionArray) raises -> FunctionOutputs:
+        """The Riemannian gradient of a function from its derivatives in the point's numbers: the tangent whose inner product with every tangent is the function's slope along it. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("euclidean_gradient", euclidean_gradient^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[7], takes, own^)
+
+    def euclidean_to_riemannian_hessian(mut self, var point: FunctionArray, var euclidean_gradient: FunctionArray, var euclidean_hessian: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The Riemannian Hessian of a function along a tangent, from its derivatives and the product of its matrix of second derivatives with the tangent's direction (embedding). It holds what the manifold's own curving adds. FixedRankEmbedded is refused in words: riemannian_hessian serves it. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("euclidean_gradient", euclidean_gradient^)
+        own.put_array("euclidean_hessian", euclidean_hessian^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[8], takes, own^)
+
+    def retraction(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """A point of the manifold from a point and a tangent, which moves off along the tangent as the exponential does and costs less: the normalized x + u of a sphere, an orthonormal factor of X + U (the manifold's retraction says which), X + U + U X^-1 U / 2 of a positive definite matrix, the nearest matrix of rank k. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[9], takes, own^)
+
+    def exp(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The exponential map: the end of the geodesic that leaves a point along a tangent and has its length. FixedRankEmbedded, which has none in closed form, is refused in words. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[10], takes, own^)
+
+    def log(mut self, var point_a: FunctionArray, var point_b: FunctionArray) raises -> FunctionOutputs:
+        """The logarithm map: the shortest tangent at the first point whose exponential is the second. Of Stiefel it is found by geodesic shooting, and is not a number where the points are farther apart than that reaches, about 2. Of PSDFixedRank it leads to the second point turned as near to the first as it goes, which stands for the same matrix. Elliptope and FixedRankEmbedded, which have none in closed form, are refused in words. Where two points have several shortest paths (the two ends of a sphere's axis) it is not a number. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[11], takes, own^)
+
+    def transport(mut self, var point_a: FunctionArray, var point_b: FunctionArray, var tangent_vector_a: FunctionArray) raises -> FunctionOutputs:
+        """A tangent at one point as a tangent at another, as Pymanopt carries it between two iterations: projected onto the other's tangents (spheres, Stiefel, Grassmann, the matrices of fixed rank), the same skew matrix (rotations, the unitary group), the same matrix (positive definite matrices), scaled by y / x (positive numbers). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        own.put_array("tangent_vector_a", tangent_vector_a^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[12], takes, own^)
+
+    def pair_mean(mut self, var point_a: FunctionArray, var point_b: FunctionArray) raises -> FunctionOutputs:
+        """The point halfway between two along the shortest path. Served by the manifolds that have a logarithm. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[13], takes, own^)
+
+    def random_point(mut self, size: Optional[Int] = None, random_state: Optional[Value] = None) raises -> FunctionOutputs:
+        """Random points of a manifold, the same on every device: a normal vector over its length on a sphere, the orthonormal factor of a normal matrix (uniform) of Stiefel, Grassmann, the rotations and the unitary group, Q diag(1 + uniform) Q' of a positive definite matrix. Point b draws from stream b of the seed. With what the object holds."""
+        var own = HeldFit()
+        if size:
+            own.put("size", named_int(size.value()))
+        if random_state:
+            own.put("random_state", random_state.value().named())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[14], takes, own^)
+
+    def random_tangent_vector(mut self, var point: FunctionArray, random_state: Optional[Value] = None) raises -> FunctionOutputs:
+        """A random tangent of length 1 at each point: a normal array projected and divided by its length. The same on every device. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        if random_state:
+            own.put("random_state", random_state.value().named())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[15], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `manifold`."""
+        return self.held.array("manifold")
+
+struct Elliptope(Movable):
+    """The correlation matrices Y Y' of n variables of rank k, by their n x k factors Y with rows of length 1 (Pymanopt's Elliptope)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n: Int, k: Int, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n, k, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("n", named_int(n))
+        held.put("k", named_int(k))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["n", "k", "device"]
+        var got = held.fit(function_id(_FN_MANIFOLDOPT_ELLIPTOPE), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["manifold"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["manifold"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_MANIFOLDOPT_DIMENSION), function_id(_FN_MANIFOLDOPT_TYPICAL_DIST), function_id(_FN_MANIFOLDOPT_INNER_PRODUCT), function_id(_FN_MANIFOLDOPT_NORM), function_id(_FN_MANIFOLDOPT_DIST), function_id(_FN_MANIFOLDOPT_PROJECTION), function_id(_FN_MANIFOLDOPT_EMBEDDING), function_id(_FN_MANIFOLDOPT_EUCLIDEAN_TO_RIEMANNIAN_GRADIENT), function_id(_FN_MANIFOLDOPT_EUCLIDEAN_TO_RIEMANNIAN_HESSIAN), function_id(_FN_MANIFOLDOPT_RETRACTION), function_id(_FN_MANIFOLDOPT_EXP), function_id(_FN_MANIFOLDOPT_LOG), function_id(_FN_MANIFOLDOPT_TRANSPORT), function_id(_FN_MANIFOLDOPT_PAIR_MEAN), function_id(_FN_MANIFOLDOPT_RANDOM_POINT), function_id(_FN_MANIFOLDOPT_RANDOM_TANGENT_VECTOR)]
+
+    def dim(mut self) raises -> FunctionOutputs:
+        """The dimension of a manifold (Pymanopt's dim): how many numbers a tangent has freely. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def typical_dist(mut self) raises -> FunctionOutputs:
+        """A length that is large on a manifold (Pymanopt's typical_dist), from which trust_regions takes its first radius. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def inner_product(mut self, var point: FunctionArray, var tangent_vector_a: FunctionArray, var tangent_vector_b: FunctionArray) raises -> FunctionOutputs:
+        """The inner product of two tangents at a point, by the manifold's metric, a number a problem. In a recording session it has its gradient in the three arrays. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector_a", tangent_vector_a^)
+        own.put_array("tangent_vector_b", tangent_vector_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def norm(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The length of a tangent at a point, by the manifold's metric. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def dist(mut self, var point_a: FunctionArray, var point_b: FunctionArray) raises -> FunctionOutputs:
+        """The length of the shortest path between two points along the manifold. It is the length of log's answer, for the manifolds that have one: Elliptope and FixedRankEmbedded are refused in words. Of PSDFixedRank it is the Bures-Wasserstein distance of the two matrices. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[4], takes, own^)
+
+    def projection(mut self, var point: FunctionArray, var vector: FunctionArray) raises -> FunctionOutputs:
+        """The tangent at a point that is nearest to an array of the space around the manifold. Of the rotations and the unitary group it is the skew matrix of X'Z; of FixedRankEmbedded the array is an m x n matrix. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("vector", vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[5], takes, own^)
+
+    def embedding(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """A tangent as a direction in the space around the manifold: itself, but X W for the skew matrix W of a rotation or a unitary matrix X, and the m x n matrix (u M + Up) vt + u Vp' for FixedRankEmbedded. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[6], takes, own^)
+
+    def euclidean_to_riemannian_gradient(mut self, var point: FunctionArray, var euclidean_gradient: FunctionArray) raises -> FunctionOutputs:
+        """The Riemannian gradient of a function from its derivatives in the point's numbers: the tangent whose inner product with every tangent is the function's slope along it. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("euclidean_gradient", euclidean_gradient^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[7], takes, own^)
+
+    def euclidean_to_riemannian_hessian(mut self, var point: FunctionArray, var euclidean_gradient: FunctionArray, var euclidean_hessian: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The Riemannian Hessian of a function along a tangent, from its derivatives and the product of its matrix of second derivatives with the tangent's direction (embedding). It holds what the manifold's own curving adds. FixedRankEmbedded is refused in words: riemannian_hessian serves it. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("euclidean_gradient", euclidean_gradient^)
+        own.put_array("euclidean_hessian", euclidean_hessian^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[8], takes, own^)
+
+    def retraction(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """A point of the manifold from a point and a tangent, which moves off along the tangent as the exponential does and costs less: the normalized x + u of a sphere, an orthonormal factor of X + U (the manifold's retraction says which), X + U + U X^-1 U / 2 of a positive definite matrix, the nearest matrix of rank k. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[9], takes, own^)
+
+    def exp(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The exponential map: the end of the geodesic that leaves a point along a tangent and has its length. FixedRankEmbedded, which has none in closed form, is refused in words. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[10], takes, own^)
+
+    def log(mut self, var point_a: FunctionArray, var point_b: FunctionArray) raises -> FunctionOutputs:
+        """The logarithm map: the shortest tangent at the first point whose exponential is the second. Of Stiefel it is found by geodesic shooting, and is not a number where the points are farther apart than that reaches, about 2. Of PSDFixedRank it leads to the second point turned as near to the first as it goes, which stands for the same matrix. Elliptope and FixedRankEmbedded, which have none in closed form, are refused in words. Where two points have several shortest paths (the two ends of a sphere's axis) it is not a number. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[11], takes, own^)
+
+    def transport(mut self, var point_a: FunctionArray, var point_b: FunctionArray, var tangent_vector_a: FunctionArray) raises -> FunctionOutputs:
+        """A tangent at one point as a tangent at another, as Pymanopt carries it between two iterations: projected onto the other's tangents (spheres, Stiefel, Grassmann, the matrices of fixed rank), the same skew matrix (rotations, the unitary group), the same matrix (positive definite matrices), scaled by y / x (positive numbers). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        own.put_array("tangent_vector_a", tangent_vector_a^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[12], takes, own^)
+
+    def pair_mean(mut self, var point_a: FunctionArray, var point_b: FunctionArray) raises -> FunctionOutputs:
+        """The point halfway between two along the shortest path. Served by the manifolds that have a logarithm. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[13], takes, own^)
+
+    def random_point(mut self, size: Optional[Int] = None, random_state: Optional[Value] = None) raises -> FunctionOutputs:
+        """Random points of a manifold, the same on every device: a normal vector over its length on a sphere, the orthonormal factor of a normal matrix (uniform) of Stiefel, Grassmann, the rotations and the unitary group, Q diag(1 + uniform) Q' of a positive definite matrix. Point b draws from stream b of the seed. With what the object holds."""
+        var own = HeldFit()
+        if size:
+            own.put("size", named_int(size.value()))
+        if random_state:
+            own.put("random_state", random_state.value().named())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[14], takes, own^)
+
+    def random_tangent_vector(mut self, var point: FunctionArray, random_state: Optional[Value] = None) raises -> FunctionOutputs:
+        """A random tangent of length 1 at each point: a normal array projected and divided by its length. The same on every device. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        if random_state:
+            own.put("random_state", random_state.value().named())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[15], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `manifold`."""
+        return self.held.array("manifold")
+
+struct FixedRankEmbedded(Movable):
+    """The m x n matrices of rank k, by their singular value decompositions u, s, vt, flat (Pymanopt's FixedRankEmbedded)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, m: Int, n: Int, k: Int, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: m, n, k, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("m", named_int(m))
+        held.put("n", named_int(n))
+        held.put("k", named_int(k))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["m", "n", "k", "device"]
+        var got = held.fit(function_id(_FN_MANIFOLDOPT_FIXED_RANK_EMBEDDED), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["manifold"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["manifold"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_MANIFOLDOPT_DIMENSION), function_id(_FN_MANIFOLDOPT_TYPICAL_DIST), function_id(_FN_MANIFOLDOPT_INNER_PRODUCT), function_id(_FN_MANIFOLDOPT_NORM), function_id(_FN_MANIFOLDOPT_DIST), function_id(_FN_MANIFOLDOPT_PROJECTION), function_id(_FN_MANIFOLDOPT_EMBEDDING), function_id(_FN_MANIFOLDOPT_EUCLIDEAN_TO_RIEMANNIAN_GRADIENT), function_id(_FN_MANIFOLDOPT_EUCLIDEAN_TO_RIEMANNIAN_HESSIAN), function_id(_FN_MANIFOLDOPT_RETRACTION), function_id(_FN_MANIFOLDOPT_EXP), function_id(_FN_MANIFOLDOPT_LOG), function_id(_FN_MANIFOLDOPT_TRANSPORT), function_id(_FN_MANIFOLDOPT_PAIR_MEAN), function_id(_FN_MANIFOLDOPT_RANDOM_POINT), function_id(_FN_MANIFOLDOPT_RANDOM_TANGENT_VECTOR)]
+
+    def dim(mut self) raises -> FunctionOutputs:
+        """The dimension of a manifold (Pymanopt's dim): how many numbers a tangent has freely. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def typical_dist(mut self) raises -> FunctionOutputs:
+        """A length that is large on a manifold (Pymanopt's typical_dist), from which trust_regions takes its first radius. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def inner_product(mut self, var point: FunctionArray, var tangent_vector_a: FunctionArray, var tangent_vector_b: FunctionArray) raises -> FunctionOutputs:
+        """The inner product of two tangents at a point, by the manifold's metric, a number a problem. In a recording session it has its gradient in the three arrays. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector_a", tangent_vector_a^)
+        own.put_array("tangent_vector_b", tangent_vector_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def norm(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The length of a tangent at a point, by the manifold's metric. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def dist(mut self, var point_a: FunctionArray, var point_b: FunctionArray) raises -> FunctionOutputs:
+        """The length of the shortest path between two points along the manifold. It is the length of log's answer, for the manifolds that have one: Elliptope and FixedRankEmbedded are refused in words. Of PSDFixedRank it is the Bures-Wasserstein distance of the two matrices. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[4], takes, own^)
+
+    def projection(mut self, var point: FunctionArray, var vector: FunctionArray) raises -> FunctionOutputs:
+        """The tangent at a point that is nearest to an array of the space around the manifold. Of the rotations and the unitary group it is the skew matrix of X'Z; of FixedRankEmbedded the array is an m x n matrix. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("vector", vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[5], takes, own^)
+
+    def embedding(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """A tangent as a direction in the space around the manifold: itself, but X W for the skew matrix W of a rotation or a unitary matrix X, and the m x n matrix (u M + Up) vt + u Vp' for FixedRankEmbedded. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[6], takes, own^)
+
+    def euclidean_to_riemannian_gradient(mut self, var point: FunctionArray, var euclidean_gradient: FunctionArray) raises -> FunctionOutputs:
+        """The Riemannian gradient of a function from its derivatives in the point's numbers: the tangent whose inner product with every tangent is the function's slope along it. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("euclidean_gradient", euclidean_gradient^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[7], takes, own^)
+
+    def euclidean_to_riemannian_hessian(mut self, var point: FunctionArray, var euclidean_gradient: FunctionArray, var euclidean_hessian: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The Riemannian Hessian of a function along a tangent, from its derivatives and the product of its matrix of second derivatives with the tangent's direction (embedding). It holds what the manifold's own curving adds. FixedRankEmbedded is refused in words: riemannian_hessian serves it. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("euclidean_gradient", euclidean_gradient^)
+        own.put_array("euclidean_hessian", euclidean_hessian^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[8], takes, own^)
+
+    def retraction(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """A point of the manifold from a point and a tangent, which moves off along the tangent as the exponential does and costs less: the normalized x + u of a sphere, an orthonormal factor of X + U (the manifold's retraction says which), X + U + U X^-1 U / 2 of a positive definite matrix, the nearest matrix of rank k. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[9], takes, own^)
+
+    def exp(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The exponential map: the end of the geodesic that leaves a point along a tangent and has its length. FixedRankEmbedded, which has none in closed form, is refused in words. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[10], takes, own^)
+
+    def log(mut self, var point_a: FunctionArray, var point_b: FunctionArray) raises -> FunctionOutputs:
+        """The logarithm map: the shortest tangent at the first point whose exponential is the second. Of Stiefel it is found by geodesic shooting, and is not a number where the points are farther apart than that reaches, about 2. Of PSDFixedRank it leads to the second point turned as near to the first as it goes, which stands for the same matrix. Elliptope and FixedRankEmbedded, which have none in closed form, are refused in words. Where two points have several shortest paths (the two ends of a sphere's axis) it is not a number. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[11], takes, own^)
+
+    def transport(mut self, var point_a: FunctionArray, var point_b: FunctionArray, var tangent_vector_a: FunctionArray) raises -> FunctionOutputs:
+        """A tangent at one point as a tangent at another, as Pymanopt carries it between two iterations: projected onto the other's tangents (spheres, Stiefel, Grassmann, the matrices of fixed rank), the same skew matrix (rotations, the unitary group), the same matrix (positive definite matrices), scaled by y / x (positive numbers). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        own.put_array("tangent_vector_a", tangent_vector_a^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[12], takes, own^)
+
+    def pair_mean(mut self, var point_a: FunctionArray, var point_b: FunctionArray) raises -> FunctionOutputs:
+        """The point halfway between two along the shortest path. Served by the manifolds that have a logarithm. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point_a", point_a^)
+        own.put_array("point_b", point_b^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[13], takes, own^)
+
+    def random_point(mut self, size: Optional[Int] = None, random_state: Optional[Value] = None) raises -> FunctionOutputs:
+        """Random points of a manifold, the same on every device: a normal vector over its length on a sphere, the orthonormal factor of a normal matrix (uniform) of Stiefel, Grassmann, the rotations and the unitary group, Q diag(1 + uniform) Q' of a positive definite matrix. Point b draws from stream b of the seed. With what the object holds."""
+        var own = HeldFit()
+        if size:
+            own.put("size", named_int(size.value()))
+        if random_state:
+            own.put("random_state", random_state.value().named())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[14], takes, own^)
+
+    def random_tangent_vector(mut self, var point: FunctionArray, random_state: Optional[Value] = None) raises -> FunctionOutputs:
+        """A random tangent of length 1 at each point: a normal array projected and divided by its length. The same on every device. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        if random_state:
+            own.put("random_state", random_state.value().named())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[15], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `manifold`."""
+        return self.held.array("manifold")
+
+struct Problem(Movable):
+    """A cost over a manifold (Pymanopt's Problem), which an optimizer's run takes, and its Riemannian gradient and Hessian at any point. cost is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of the point's numbers and then args'. The derivatives are formed from it, so none are given. Example: p = Problem(Sphere(3), cost); p.riemannian_gradient(x); SteepestDescent().run(p).point."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var manifold: FunctionArray, cost: Optional[Value] = None, var args: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: manifold, cost, euclidean_gradient, riemannian_gradient, euclidean_hessian, riemannian_hessian, preconditioner, args, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("manifold", manifold^)
+        if cost:
+            held.put("cost", cost.value().named())
+        if args:
+            held.put_array("args", args.take())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["manifold", "args"]
+        var fit_values: List[String] = ["cost", "euclidean_gradient", "riemannian_gradient", "euclidean_hessian", "riemannian_hessian", "preconditioner", "device"]
+        var got = held.fit(function_id(_FN_MANIFOLDOPT_MAKE_PROBLEM), fit_arrays, fit_values)
+        var holds: List[String] = ["manifold", "cost", "args", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["problem"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["problem"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_MANIFOLDOPT_RIEMANNIAN_GRADIENT), function_id(_FN_MANIFOLDOPT_RIEMANNIAN_HESSIAN)]
+
+    def riemannian_gradient(mut self, var point: FunctionArray) raises -> FunctionOutputs:
+        """The Riemannian gradient of a cost at points of a manifold (Pymanopt's Problem.riemannian_gradient), the cost's derivatives by the program's own reverse sweep in 64-bit arithmetic. In a recording session it has its gradient in point and args, by the program's exact second derivatives. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        var takes: List[String] = ["cost", "device"]
+        var uses: List[String] = ["manifold", "args"]
+        return self.held.call_with(self._ids[0], takes, uses, own^)
+
+    def riemannian_hessian(mut self, var point: FunctionArray, var tangent_vector: FunctionArray) raises -> FunctionOutputs:
+        """The Riemannian Hessian of a cost along a tangent (Pymanopt's Problem.riemannian_hessian). The program's second derivatives come from one sweep forward over reverse, exact but for rounding; for FixedRankEmbedded, and for a program that calls functions of the library, the answer is the difference of the gradients at the point and a short way along the tangent, about half as many digits. In a recording session it has its gradient in tangent_vector. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("point", point^)
+        own.put_array("tangent_vector", tangent_vector^)
+        var takes: List[String] = ["cost", "device"]
+        var uses: List[String] = ["manifold", "args"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `problem`."""
+        return self.held.array("problem")
+
+struct SteepestDescent(Movable):
+    """Steepest descent over a manifold (Pymanopt's SteepestDescent): the settings, and run(problem, initial_point) with them. args stand in the place of the problem's own. Example: SteepestDescent(max_iterations=200).run(Problem(Sphere(3), cost)).point."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, line_searcher: Optional[String] = None, max_iterations: Optional[Int] = None, min_gradient_norm: Optional[Float64] = None, min_step_size: Optional[Float64] = None, max_cost_evaluations: Optional[Int] = None, verbosity: Optional[Int] = None, log_verbosity: Optional[Int] = None, contraction_factor: Optional[Float64] = None, optimism: Optional[Float64] = None, sufficient_decrease: Optional[Float64] = None, max_line_search_iterations: Optional[Int] = None, initial_step_size: Optional[Float64] = None, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Holds the arguments: line_searcher, max_time, max_iterations, min_gradient_norm, min_step_size, max_cost_evaluations, verbosity, log_verbosity, contraction_factor, optimism, sufficient_decrease, max_line_search_iterations, initial_step_size, random_state, device; the arrays are moved in."""
+        var held = HeldFit()
+        if line_searcher:
+            held.put("line_searcher", named_text(line_searcher.value()))
+        if max_iterations:
+            held.put("max_iterations", named_int(max_iterations.value()))
+        if min_gradient_norm:
+            held.put("min_gradient_norm", named_float(min_gradient_norm.value()))
+        if min_step_size:
+            held.put("min_step_size", named_float(min_step_size.value()))
+        if max_cost_evaluations:
+            held.put("max_cost_evaluations", named_int(max_cost_evaluations.value()))
+        if verbosity:
+            held.put("verbosity", named_int(verbosity.value()))
+        if log_verbosity:
+            held.put("log_verbosity", named_int(log_verbosity.value()))
+        if contraction_factor:
+            held.put("contraction_factor", named_float(contraction_factor.value()))
+        if optimism:
+            held.put("optimism", named_float(optimism.value()))
+        if sufficient_decrease:
+            held.put("sufficient_decrease", named_float(sufficient_decrease.value()))
+        if max_line_search_iterations:
+            held.put("max_line_search_iterations", named_int(max_line_search_iterations.value()))
+        if initial_step_size:
+            held.put("initial_step_size", named_float(initial_step_size.value()))
+        if random_state:
+            held.put("random_state", random_state.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var holds: List[String] = ["line_searcher", "max_time", "max_iterations", "min_gradient_norm", "min_step_size", "max_cost_evaluations", "verbosity", "log_verbosity", "contraction_factor", "optimism", "sufficient_decrease", "max_line_search_iterations", "initial_step_size", "random_state", "device"]
+        held.hold(holds)
+        self.held = held^
+        self._ids = [function_id(_FN_MANIFOLDOPT_STEEPEST_DESCENT)]
+
+    def run(mut self, var problem: FunctionArray, var initial_point: Optional[FunctionArray] = None, var args: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """Minimizes a cost over a manifold by steps along its negative Riemannian gradient (Pymanopt's SteepestDescent), each problem of a batch on its own, in 64-bit arithmetic, with the same iterates on every device. In a recording session the point and the cost have their gradients in args, by the implicit-function rule at the minimum, which must be an isolated one. stopping_criterion says in words why a run ended, and status by a number: 0 where the gradient is under min_gradient_norm, 1 at max_iterations, 2 at max_cost_evaluations, 3 where no step or only one under min_step_size lowers the cost, 4 where a value is not a number. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("problem", problem^)
+        if initial_point:
+            own.put_array("initial_point", initial_point.take())
+        if args:
+            own.put_array("args", args.take())
+        var takes: List[String] = ["max_iterations", "min_gradient_norm", "min_step_size", "max_cost_evaluations", "max_time", "verbosity", "log_verbosity", "line_searcher", "contraction_factor", "optimism", "sufficient_decrease", "max_line_search_iterations", "initial_step_size", "random_state", "device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+struct ConjugateGradient(Movable):
+    """Conjugate gradients over a manifold (Pymanopt's ConjugateGradient): the settings, and run(problem, initial_point) with them. args stand in the place of the problem's own. Example: ConjugateGradient(beta_rule='PolakRibiere').run(Problem(Stiefel(5, 2), cost)).point."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, beta_rule: Optional[String] = None, orth_value: Optional[Float64] = None, line_searcher: Optional[String] = None, max_iterations: Optional[Int] = None, min_gradient_norm: Optional[Float64] = None, min_step_size: Optional[Float64] = None, max_cost_evaluations: Optional[Int] = None, verbosity: Optional[Int] = None, log_verbosity: Optional[Int] = None, contraction_factor: Optional[Float64] = None, optimism: Optional[Float64] = None, sufficient_decrease: Optional[Float64] = None, max_line_search_iterations: Optional[Int] = None, initial_step_size: Optional[Float64] = None, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Holds the arguments: beta_rule, orth_value, line_searcher, max_time, max_iterations, min_gradient_norm, min_step_size, max_cost_evaluations, verbosity, log_verbosity, contraction_factor, optimism, sufficient_decrease, max_line_search_iterations, initial_step_size, random_state, device; the arrays are moved in."""
+        var held = HeldFit()
+        if beta_rule:
+            held.put("beta_rule", named_text(beta_rule.value()))
+        if orth_value:
+            held.put("orth_value", named_float(orth_value.value()))
+        if line_searcher:
+            held.put("line_searcher", named_text(line_searcher.value()))
+        if max_iterations:
+            held.put("max_iterations", named_int(max_iterations.value()))
+        if min_gradient_norm:
+            held.put("min_gradient_norm", named_float(min_gradient_norm.value()))
+        if min_step_size:
+            held.put("min_step_size", named_float(min_step_size.value()))
+        if max_cost_evaluations:
+            held.put("max_cost_evaluations", named_int(max_cost_evaluations.value()))
+        if verbosity:
+            held.put("verbosity", named_int(verbosity.value()))
+        if log_verbosity:
+            held.put("log_verbosity", named_int(log_verbosity.value()))
+        if contraction_factor:
+            held.put("contraction_factor", named_float(contraction_factor.value()))
+        if optimism:
+            held.put("optimism", named_float(optimism.value()))
+        if sufficient_decrease:
+            held.put("sufficient_decrease", named_float(sufficient_decrease.value()))
+        if max_line_search_iterations:
+            held.put("max_line_search_iterations", named_int(max_line_search_iterations.value()))
+        if initial_step_size:
+            held.put("initial_step_size", named_float(initial_step_size.value()))
+        if random_state:
+            held.put("random_state", random_state.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var holds: List[String] = ["beta_rule", "orth_value", "line_searcher", "max_time", "max_iterations", "min_gradient_norm", "min_step_size", "max_cost_evaluations", "verbosity", "log_verbosity", "contraction_factor", "optimism", "sufficient_decrease", "max_line_search_iterations", "initial_step_size", "random_state", "device"]
+        held.hold(holds)
+        self.held = held^
+        self._ids = [function_id(_FN_MANIFOLDOPT_CONJUGATE_GRADIENT)]
+
+    def run(mut self, var problem: FunctionArray, var initial_point: Optional[FunctionArray] = None, var args: Optional[FunctionArray] = None, reuse_line_searcher: Optional[Bool] = None) raises -> FunctionOutputs:
+        """Minimizes a cost over a manifold by nonlinear conjugate gradients (Pymanopt's ConjugateGradient): each direction is the new negative gradient and beta times the last direction carried to the new point. Its results, its batches and its gradients in args are steepest_descent's. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("problem", problem^)
+        if initial_point:
+            own.put_array("initial_point", initial_point.take())
+        if args:
+            own.put_array("args", args.take())
+        if reuse_line_searcher:
+            own.put("reuse_line_searcher", named_bool(reuse_line_searcher.value()))
+        var takes: List[String] = ["beta_rule", "orth_value", "max_iterations", "min_gradient_norm", "min_step_size", "max_cost_evaluations", "max_time", "verbosity", "log_verbosity", "line_searcher", "contraction_factor", "optimism", "sufficient_decrease", "max_line_search_iterations", "initial_step_size", "random_state", "device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+struct TrustRegions(Movable):
+    """Trust regions over a manifold (Pymanopt's TrustRegions): the settings, and run(problem, initial_point, mininner=, maxinner=, Delta_bar=, Delta0=) with them. args stand in the place of the problem's own. Example: TrustRegions().run(Problem(Grassmann(10, 2), cost)).point."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, miniter: Optional[Int] = None, kappa: Optional[Float64] = None, theta: Optional[Float64] = None, rho_prime: Optional[Float64] = None, use_rand: Optional[Bool] = None, rho_regularization: Optional[Float64] = None, max_iterations: Optional[Int] = None, min_gradient_norm: Optional[Float64] = None, verbosity: Optional[Int] = None, log_verbosity: Optional[Int] = None, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Holds the arguments: miniter, kappa, theta, rho_prime, use_rand, rho_regularization, max_time, max_iterations, min_gradient_norm, verbosity, log_verbosity, random_state, device; the arrays are moved in."""
+        var held = HeldFit()
+        if miniter:
+            held.put("miniter", named_int(miniter.value()))
+        if kappa:
+            held.put("kappa", named_float(kappa.value()))
+        if theta:
+            held.put("theta", named_float(theta.value()))
+        if rho_prime:
+            held.put("rho_prime", named_float(rho_prime.value()))
+        if use_rand:
+            held.put("use_rand", named_bool(use_rand.value()))
+        if rho_regularization:
+            held.put("rho_regularization", named_float(rho_regularization.value()))
+        if max_iterations:
+            held.put("max_iterations", named_int(max_iterations.value()))
+        if min_gradient_norm:
+            held.put("min_gradient_norm", named_float(min_gradient_norm.value()))
+        if verbosity:
+            held.put("verbosity", named_int(verbosity.value()))
+        if log_verbosity:
+            held.put("log_verbosity", named_int(log_verbosity.value()))
+        if random_state:
+            held.put("random_state", random_state.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var holds: List[String] = ["miniter", "kappa", "theta", "rho_prime", "use_rand", "rho_regularization", "max_time", "max_iterations", "min_gradient_norm", "verbosity", "log_verbosity", "random_state", "device"]
+        held.hold(holds)
+        self.held = held^
+        self._ids = [function_id(_FN_MANIFOLDOPT_TRUST_REGIONS)]
+
+    def run(mut self, var problem: FunctionArray, var initial_point: Optional[FunctionArray] = None, var args: Optional[FunctionArray] = None, mininner: Optional[Int] = None, maxinner: Optional[Int] = None, Delta_bar: Optional[Float64] = None, Delta0: Optional[Float64] = None) raises -> FunctionOutputs:
+        """Minimizes a cost over a manifold by trust regions (Pymanopt's TrustRegions): each iteration minimizes the cost's second-order model within a radius by truncated conjugate gradients, with the Riemannian Hessian's products from the program's exact second derivatives, and the end is reached at a second-order rate. Its results, its batches and its gradients in args are steepest_descent's. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("problem", problem^)
+        if initial_point:
+            own.put_array("initial_point", initial_point.take())
+        if args:
+            own.put_array("args", args.take())
+        if mininner:
+            own.put("mininner", named_int(mininner.value()))
+        if maxinner:
+            own.put("maxinner", named_int(maxinner.value()))
+        if Delta_bar:
+            own.put("Delta_bar", named_float(Delta_bar.value()))
+        if Delta0:
+            own.put("Delta0", named_float(Delta0.value()))
+        var takes: List[String] = ["kappa", "theta", "rho_prime", "use_rand", "rho_regularization", "max_iterations", "min_gradient_norm", "max_time", "miniter", "verbosity", "log_verbosity", "random_state", "device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+struct ParticleSwarm(Movable):
+    """A particle swarm over a manifold (Pymanopt's ParticleSwarm): the settings, and run(problem, initial_point) with them. args stand in the place of the problem's own. Example: ParticleSwarm(population_size=20).run(Problem(Sphere(3), cost)).point."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, max_cost_evaluations: Optional[Int] = None, max_iterations: Optional[Int] = None, population_size: Optional[Int] = None, nostalgia: Optional[Float64] = None, social: Optional[Float64] = None, verbosity: Optional[Int] = None, log_verbosity: Optional[Int] = None, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Holds the arguments: max_cost_evaluations, max_iterations, population_size, nostalgia, social, max_time, verbosity, log_verbosity, random_state, device; the arrays are moved in."""
+        var held = HeldFit()
+        if max_cost_evaluations:
+            held.put("max_cost_evaluations", named_int(max_cost_evaluations.value()))
+        if max_iterations:
+            held.put("max_iterations", named_int(max_iterations.value()))
+        if population_size:
+            held.put("population_size", named_int(population_size.value()))
+        if nostalgia:
+            held.put("nostalgia", named_float(nostalgia.value()))
+        if social:
+            held.put("social", named_float(social.value()))
+        if verbosity:
+            held.put("verbosity", named_int(verbosity.value()))
+        if log_verbosity:
+            held.put("log_verbosity", named_int(log_verbosity.value()))
+        if random_state:
+            held.put("random_state", random_state.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var holds: List[String] = ["max_cost_evaluations", "max_iterations", "population_size", "nostalgia", "social", "max_time", "verbosity", "log_verbosity", "random_state", "device"]
+        held.hold(holds)
+        self.held = held^
+        self._ids = [function_id(_FN_MANIFOLDOPT_PARTICLE_SWARM)]
+
+    def run(mut self, var problem: FunctionArray, var initial_point: Optional[FunctionArray] = None, var args: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """Looks for the least value of a cost over a manifold with a swarm of points (Pymanopt's ParticleSwarm), without derivatives: each particle moves on along its velocity, drawn to its own best point and to the swarm's by their logarithms. For a manifold that has a logarithm: all but Elliptope and FixedRankEmbedded. A place that no logarithm reaches, such as the sphere's other end, does not draw a particle in that iteration. The draws are those of random_state, the same on every device. It ends at max_iterations or max_cost_evaluations. Its results are steepest_descent's, gradient_norm not a number; polish its point with trust_regions. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("problem", problem^)
+        if initial_point:
+            own.put_array("initial_point", initial_point.take())
+        if args:
+            own.put_array("args", args.take())
+        var takes: List[String] = ["population_size", "nostalgia", "social", "max_iterations", "max_cost_evaluations", "max_time", "verbosity", "log_verbosity", "random_state", "device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+struct NelderMead(Movable):
+    """Nelder and Mead's simplex over a manifold (Pymanopt's NelderMead): the settings, and run(problem, initial_point) with them. args stand in the place of the problem's own. Example: NelderMead(max_iterations=100).run(Problem(Sphere(2), cost)).point."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, max_cost_evaluations: Optional[Int] = None, max_iterations: Optional[Int] = None, reflection: Optional[Float64] = None, expansion: Optional[Float64] = None, contraction: Optional[Float64] = None, verbosity: Optional[Int] = None, log_verbosity: Optional[Int] = None, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Holds the arguments: max_cost_evaluations, max_iterations, reflection, expansion, contraction, max_time, verbosity, log_verbosity, random_state, device; the arrays are moved in."""
+        var held = HeldFit()
+        if max_cost_evaluations:
+            held.put("max_cost_evaluations", named_int(max_cost_evaluations.value()))
+        if max_iterations:
+            held.put("max_iterations", named_int(max_iterations.value()))
+        if reflection:
+            held.put("reflection", named_float(reflection.value()))
+        if expansion:
+            held.put("expansion", named_float(expansion.value()))
+        if contraction:
+            held.put("contraction", named_float(contraction.value()))
+        if verbosity:
+            held.put("verbosity", named_int(verbosity.value()))
+        if log_verbosity:
+            held.put("log_verbosity", named_int(log_verbosity.value()))
+        if random_state:
+            held.put("random_state", random_state.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var holds: List[String] = ["max_cost_evaluations", "max_iterations", "reflection", "expansion", "contraction", "max_time", "verbosity", "log_verbosity", "random_state", "device"]
+        held.hold(holds)
+        self.held = held^
+        self._ids = [function_id(_FN_MANIFOLDOPT_NELDER_MEAD)]
+
+    def run(mut self, var problem: FunctionArray, var initial_point: Optional[FunctionArray] = None, var args: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """Looks for the least value of a cost over a manifold with Nelder and Mead's simplex of dimension + 1 points (Pymanopt's NelderMead), without derivatives: the worst corner is moved through the centroid of the others, along the manifold. For a manifold of a few dimensions that has a logarithm. It ends at max_iterations or max_cost_evaluations. Its results are steepest_descent's, gradient_norm not a number. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("problem", problem^)
+        if initial_point:
+            own.put_array("initial_point", initial_point.take())
+        if args:
+            own.put_array("args", args.take())
+        var takes: List[String] = ["reflection", "expansion", "contraction", "max_iterations", "max_cost_evaluations", "max_time", "verbosity", "log_verbosity", "random_state", "device"]
+        return self.held.call(self._ids[0], takes, own^)
 
 struct DistanceMetric(Movable):
     """A distance by name with its parameters held (scikit-learn's DistanceMetric): DistanceMetric.get_metric('minkowski', p=3).pairwise(X, Y). p and w are minkowski's, V seuclidean's variances, VI mahalanobis' inverse covariance. pairwise answers float32 distances."""
@@ -4635,7 +9851,7 @@ struct RealData(Movable):
         """The array that is this object where a function takes one: its `data`."""
         return self.held.array("data")
 
-struct Model(Movable):
+struct OdrModel(Movable):
     """The model to fit, SciPy's Model(fcn, fjacb, fjacd, extra_args, estimate, implicit): fcn is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of the parameters and x, whose derivatives are exact, so fjacb and fjacd need not be given. fcn(beta, x) evaluates it, fjacb(beta, x) and fjacd(beta, x) its derivatives. The ready ones are unilinear, quadratic, exponential and multilinear, objects as in SciPy (in C++, Rust, Go, Mojo and Lean a call without arguments), and polynomial(order)."""
 
     var held: HeldFit
@@ -5008,13 +10224,13 @@ struct ODR(Movable):
         self._ids = [function_id(_FN_ODR_RUN_ODR), function_id(_FN_ODR_RESTART_ODR), function_id(_FN_ODR_SET_JOB)]
 
     def run(mut self) raises -> FunctionOutputs:
-        """Fit a model to data, what ODR(data, model, beta0, ...).run() answers: odr's fit of a Data and a Model. beta0 may be left out for a ready model. Returns an Output: beta, sd_beta, cov_beta, delta, eps, xplus, y, res_var, sum_square, sum_square_delta, sum_square_eps, inv_condnum, rel_error, work, info and stopreason, each as odr answers it. With what the object holds."""
+        """Fit a model to data, what ODR(data, model, beta0, ...).run() answers: odr's fit of a Data and a Model. beta0 may be left out for a ready model. Returns an Output: beta, sd_beta, cov_beta, delta, eps, xplus, y, res_var, sum_square, sum_square_delta, sum_square_eps, inv_condnum, rel_error, work, info and stopreason, each as odr answers it. The fit runs on the library's device; beta, sd_beta and cov_beta are formed on the host from the last step's few numbers, and in a session on a GPU delta, eps, xplus, y and work stay there. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["job", "iprint", "errfile", "rptfile", "ndigit", "taufac", "sstol", "partol", "maxit", "iwork", "overwrite", "device"]
         return self.held.call(self._ids[0], takes, own^)
 
     def restart(mut self, iter: Optional[Int] = None, var last_work: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """Go on with a fit for iter more iterations, what ODR(...).restart(iter) answers. last_work is the work of the Output to go on from, which holds the point and the next step's numbers in full, so restarts one after another add up: the numbers are those of one longer run. It stays on the device where the run's data were there. Without last_work there is no run to go on with: an OdrError, as SciPy's. The other arguments are the run's own: beta0 then gives the scales alone. Returns run_odr's Output. With what the object holds."""
+        """Go on with a fit for iter more iterations, what ODR(...).restart(iter) answers. last_work is the work of the Output to go on from, which holds the point and the next step's numbers in full, so restarts one after another add up: the numbers are those of one longer run. In a session on a GPU it stays there between the two calls, as the other arrays of the data's size do; beta, sd_beta and cov_beta are formed on the host from the last step's few numbers. Without last_work there is no run to go on with: an OdrError, as SciPy's. The other arguments are the run's own: beta0 then gives the scales alone. Returns run_odr's Output. With what the object holds."""
         var own = HeldFit()
         if iter:
             own.put("iter", named_int(iter.value()))
@@ -5262,6 +10478,508 @@ struct LbfgsInvHessProduct(Movable):
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[4], takes, own^)
 
+struct SinkhornTransport(Movable):
+    """Domain adaptation by the entropic optimal transport plan between source and target samples, POT's SinkhornTransport: fit(Xs=.., Xt=..), with labels ys and yt where they are known, then transform(Xs) moves source samples to the target domain and inverse_transform(Xt) target samples to the source's; fit_transform(Xs=.., Xt=..) is the fit and the move of its own source samples. After the fit it holds coupling_, the plan, cost_, the samples and the potentials. Samples the fit has not seen are moved by out_of_sample_map. Example: SinkhornTransport(reg_e=1.0).fit(Xs=Xs, Xt=Xt).transform(Xs)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, reg_e: Optional[Float64] = None, method: Optional[String] = None, max_iter: Optional[Int] = None, tol: Optional[Float64] = None, verbose: Optional[Bool] = None, log: Optional[Bool] = None, metric: Optional[String] = None, norm: Optional[String] = None, distribution_estimation: Optional[String] = None, out_of_sample_map: Optional[String] = None, limit_max: Optional[Float64] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: reg_e, method, max_iter, tol, verbose, log, metric, norm, distribution_estimation, out_of_sample_map, limit_max, device; the arrays are moved in."""
+        var held = HeldFit()
+        if reg_e:
+            held.put("reg_e", named_float(reg_e.value()))
+        if method:
+            held.put("method", named_text(method.value()))
+        if max_iter:
+            held.put("max_iter", named_int(max_iter.value()))
+        if tol:
+            held.put("tol", named_float(tol.value()))
+        if verbose:
+            held.put("verbose", named_bool(verbose.value()))
+        if log:
+            held.put("log", named_bool(log.value()))
+        if metric:
+            held.put("metric", named_text(metric.value()))
+        if norm:
+            held.put("norm", named_text(norm.value()))
+        if distribution_estimation:
+            held.put("distribution_estimation", named_text(distribution_estimation.value()))
+        if out_of_sample_map:
+            held.put("out_of_sample_map", named_text(out_of_sample_map.value()))
+        if limit_max:
+            held.put("limit_max", named_float(limit_max.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_OT_DA_TRANSPORT_NEW), fit_arrays, fit_values)
+        var holds: List[String] = ["reg_e", "method", "max_iter", "tol", "verbose", "log", "metric", "norm", "distribution_estimation", "out_of_sample_map", "limit_max", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["cost_", "coupling_", "mu_s", "mu_t", "xs_", "xt_", "alpha_", "beta_", "transp_Xs_"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_OT_DA_SINKHORN_TRANSPORT_FIT), function_id(_FN_OT_DA_SINKHORN_TRANSPORT_FIT_TRANSFORM), function_id(_FN_OT_DA_TRANSPORT_MAP), function_id(_FN_OT_DA_INVERSE_TRANSPORT_MAP)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_OT_DA_SINKHORN_TRANSPORT_FIT), function_id(_FN_OT_DA_SINKHORN_TRANSPORT_FIT_TRANSFORM), function_id(_FN_OT_DA_TRANSPORT_MAP), function_id(_FN_OT_DA_INVERSE_TRANSPORT_MAP)]
+
+    def fit(mut self, var Xs: FunctionArray, var ys: Optional[FunctionArray] = None, var Xt: Optional[FunctionArray] = None, var yt: Optional[FunctionArray] = None) raises -> SinkhornTransport:
+        """The entropic plan between source and target samples of equal weights, what SinkhornTransport's fit computes: the cost matrix, normed and with the labels' limit, and ot.sinkhorn of it. Returns the object's arrays, float32. In a recording mojolearn.ops Session cost_ and coupling_ carry gradients in the samples, without norm and labels. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("Xs", Xs^)
+        if ys:
+            own.put_array("ys", ys.take())
+        if Xt:
+            own.put_array("Xt", Xt.take())
+        if yt:
+            own.put_array("yt", yt.take())
+        var takes: List[String] = ["reg_e", "method", "max_iter", "tol", "verbose", "log", "metric", "norm", "distribution_estimation", "out_of_sample_map", "limit_max", "device"]
+        var uses: List[String] = List[String]()
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["cost_", "coupling_", "mu_s", "mu_t", "xs_", "xt_", "alpha_", "beta_", "transp_Xs_"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return SinkhornTransport(wrapped=made^)
+
+    def fit_transform(mut self, var Xs: FunctionArray, var ys: Optional[FunctionArray] = None, var Xt: Optional[FunctionArray] = None, var yt: Optional[FunctionArray] = None) raises -> SinkhornTransport:
+        """sinkhorn_transport_fit and the move of its own source samples in one call, what SinkhornTransport's fit_transform computes: the fit's arrays, and transp_Xs_, each source sample at the mean of the target samples its mass reaches. Returns the object's arrays, float32. In a recording mojolearn.ops Session cost_, coupling_ and transp_Xs_ carry gradients in the samples, without norm and labels. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("Xs", Xs^)
+        if ys:
+            own.put_array("ys", ys.take())
+        if Xt:
+            own.put_array("Xt", Xt.take())
+        if yt:
+            own.put_array("yt", yt.take())
+        var takes: List[String] = ["reg_e", "method", "max_iter", "tol", "verbose", "log", "metric", "norm", "distribution_estimation", "out_of_sample_map", "limit_max", "device"]
+        var uses: List[String] = List[String]()
+        var got = self.held.call_with(self._ids[1], takes, uses, own^)
+        var keeps: List[String] = ["cost_", "coupling_", "mu_s", "mu_t", "xs_", "xt_", "alpha_", "beta_", "transp_Xs_"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return SinkhornTransport(wrapped=made^)
+
+    def transform(mut self, var Xs: FunctionArray) raises -> FunctionOutputs:
+        """Source samples moved to the target domain by a fitted plan, what the transport classes' transform computes: the fitted samples themselves go to the mean of the target samples their mass reaches, others by out_of_sample_map. Returns (k, d), float32. In a recording mojolearn.ops Session it carries gradients in Xs, xt_ and beta_ ('continuous') or in Xs, coupling_, xs_ and xt_ ('ferradans'). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("Xs", Xs^)
+        var takes: List[String] = ["metric", "reg_e", "out_of_sample_map", "device"]
+        var uses: List[String] = ["coupling_", "xs_", "xt_", "beta_"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+    def inverse_transform(mut self, var Xt: FunctionArray) raises -> FunctionOutputs:
+        """Target samples moved to the source domain by a fitted plan, what the transport classes' inverse_transform computes, the other way round of transport_map. Returns (k, d), float32. In a recording mojolearn.ops Session it carries gradients as transport_map does. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("Xt", Xt^)
+        var takes: List[String] = ["metric", "reg_e", "out_of_sample_map", "device"]
+        var uses: List[String] = ["coupling_", "xs_", "xt_", "alpha_"]
+        return self.held.call_with(self._ids[3], takes, uses, own^)
+
+struct EMDTransport(Movable):
+    """Domain adaptation by the exact optimal transport plan between source and target samples, POT's EMDTransport: fit(Xs=.., Xt=..), with labels ys and yt where they are known, then transform(Xs) and inverse_transform(Xt); fit_transform(Xs=.., Xt=..) is the fit and the move of its own source samples. A sample the fit has not seen makes the move of the nearest one it has. Example: EMDTransport().fit(Xs=Xs, Xt=Xt).transform(Xs)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, metric: Optional[String] = None, norm: Optional[String] = None, log: Optional[Bool] = None, distribution_estimation: Optional[String] = None, out_of_sample_map: Optional[String] = None, limit_max: Optional[Float64] = None, max_iter: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: metric, norm, log, distribution_estimation, out_of_sample_map, limit_max, max_iter, device; the arrays are moved in."""
+        var held = HeldFit()
+        if metric:
+            held.put("metric", named_text(metric.value()))
+        if norm:
+            held.put("norm", named_text(norm.value()))
+        if log:
+            held.put("log", named_bool(log.value()))
+        if distribution_estimation:
+            held.put("distribution_estimation", named_text(distribution_estimation.value()))
+        if out_of_sample_map:
+            held.put("out_of_sample_map", named_text(out_of_sample_map.value()))
+        if limit_max:
+            held.put("limit_max", named_float(limit_max.value()))
+        if max_iter:
+            held.put("max_iter", named_int(max_iter.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_OT_DA_TRANSPORT_NEW), fit_arrays, fit_values)
+        var holds: List[String] = ["metric", "norm", "log", "distribution_estimation", "out_of_sample_map", "limit_max", "max_iter", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["cost_", "coupling_", "mu_s", "mu_t", "xs_", "xt_", "alpha_", "beta_", "transp_Xs_"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_OT_DA_EMD_TRANSPORT_FIT), function_id(_FN_OT_DA_EMD_TRANSPORT_FIT_TRANSFORM), function_id(_FN_OT_DA_TRANSPORT_MAP), function_id(_FN_OT_DA_INVERSE_TRANSPORT_MAP)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_OT_DA_EMD_TRANSPORT_FIT), function_id(_FN_OT_DA_EMD_TRANSPORT_FIT_TRANSFORM), function_id(_FN_OT_DA_TRANSPORT_MAP), function_id(_FN_OT_DA_INVERSE_TRANSPORT_MAP)]
+
+    def fit(mut self, var Xs: FunctionArray, var ys: Optional[FunctionArray] = None, var Xt: Optional[FunctionArray] = None, var yt: Optional[FunctionArray] = None) raises -> EMDTransport:
+        """The exact plan between source and target samples of equal weights, what EMDTransport's fit computes. Returns the object's arrays, float32; alpha_ and beta_ are the plan's duals. In a recording mojolearn.ops Session cost_ carries gradients in the samples; the plan does not move with them between two jumps. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("Xs", Xs^)
+        if ys:
+            own.put_array("ys", ys.take())
+        if Xt:
+            own.put_array("Xt", Xt.take())
+        if yt:
+            own.put_array("yt", yt.take())
+        var takes: List[String] = ["metric", "norm", "log", "distribution_estimation", "out_of_sample_map", "limit_max", "max_iter", "device"]
+        var uses: List[String] = List[String]()
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["cost_", "coupling_", "mu_s", "mu_t", "xs_", "xt_", "alpha_", "beta_", "transp_Xs_"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return EMDTransport(wrapped=made^)
+
+    def fit_transform(mut self, var Xs: FunctionArray, var ys: Optional[FunctionArray] = None, var Xt: Optional[FunctionArray] = None, var yt: Optional[FunctionArray] = None) raises -> EMDTransport:
+        """emd_transport_fit and the move of its own source samples in one call, what EMDTransport's fit_transform computes: the fit's arrays, and transp_Xs_, each source sample at the mean of the target samples its mass reaches. Returns the object's arrays, float32. In a recording mojolearn.ops Session cost_ carries gradients in the samples and transp_Xs_ in the target samples, without norm and labels. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("Xs", Xs^)
+        if ys:
+            own.put_array("ys", ys.take())
+        if Xt:
+            own.put_array("Xt", Xt.take())
+        if yt:
+            own.put_array("yt", yt.take())
+        var takes: List[String] = ["metric", "norm", "log", "distribution_estimation", "out_of_sample_map", "limit_max", "max_iter", "device"]
+        var uses: List[String] = List[String]()
+        var got = self.held.call_with(self._ids[1], takes, uses, own^)
+        var keeps: List[String] = ["cost_", "coupling_", "mu_s", "mu_t", "xs_", "xt_", "alpha_", "beta_", "transp_Xs_"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return EMDTransport(wrapped=made^)
+
+    def transform(mut self, var Xs: FunctionArray) raises -> FunctionOutputs:
+        """Source samples moved to the target domain by a fitted plan, what the transport classes' transform computes: the fitted samples themselves go to the mean of the target samples their mass reaches, others by out_of_sample_map. Returns (k, d), float32. In a recording mojolearn.ops Session it carries gradients in Xs, xt_ and beta_ ('continuous') or in Xs, coupling_, xs_ and xt_ ('ferradans'). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("Xs", Xs^)
+        var takes: List[String] = ["metric", "out_of_sample_map", "device"]
+        var uses: List[String] = ["coupling_", "xs_", "xt_", "beta_"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+    def inverse_transform(mut self, var Xt: FunctionArray) raises -> FunctionOutputs:
+        """Target samples moved to the source domain by a fitted plan, what the transport classes' inverse_transform computes, the other way round of transport_map. Returns (k, d), float32. In a recording mojolearn.ops Session it carries gradients as transport_map does. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("Xt", Xt^)
+        var takes: List[String] = ["metric", "out_of_sample_map", "device"]
+        var uses: List[String] = ["coupling_", "xs_", "xt_", "alpha_"]
+        return self.held.call_with(self._ids[3], takes, uses, own^)
+
+struct J(Movable):
+    """The joint law of several random variables, Chaospy's J: J([dist, ..]) of independent ones, J([..], R) of dependent ones by the correlation matrix R of the normal numbers behind them (Chaospy's Nataf). The distributions are mojolearn.stats'. inv(u) carries uniform numbers to points of the law, fwd(x) points to uniform numbers (the Rosenblatt transformation), sample(size, seed) draws points, each (D, n). generate_expansion and generate_quadrature take a J of independent variables. Example: J([stats.Uniform(a=-1, b=1), stats.Normal()]).sample(100) is (2, 100)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var dists: List[FunctionArray], var R: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: dists, R, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_list("dists", dists^)
+        if R:
+            held.put_array("R", R.take())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["dists", "R"]
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_PCE_JOINT), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["joint"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_PCE_JOINT_INV), function_id(_FN_PCE_JOINT_FWD), function_id(_FN_PCE_JOINT_SAMPLE)]
+
+    def inv(mut self, var u: FunctionArray) raises -> FunctionOutputs:
+        """The points of a joint law at uniform numbers, dist.inv(u): the inverse of the Rosenblatt transformation. Of independent variables each number goes through its distribution's quantile function; uniform numbers of any kind, stats.qmc's low-discrepancy points among them, become points of the law. In a session it has a gradient in u. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("u", u^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def fwd(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The Rosenblatt transformation of a joint law, dist.fwd(x): points of the law become uniform numbers, each variable's distribution function given the variables before it. In a session it has a gradient in x. An expansion needs independent variables: with r a J of independent ones, r.inv(dist.fwd(x)) carries the points of a dependent law over. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def sample(mut self, size: Int, seed: Optional[Value] = None) raises -> FunctionOutputs:
+        """Random points of a joint law, dist.sample(size): (D, size). They are the inverse transformation of the uniform numbers of a counter-based stream, the same on every device. The points are made on the library's device and, in a mojolearn.ops Session on a GPU, stay there. For low-discrepancy points give those of stats.qmc to joint_inv. With what the object holds."""
+        var own = HeldFit()
+        own.put("size", named_int(size))
+        if seed:
+            own.put("seed", seed.value().named())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `joint`."""
+        return self.held.array("joint")
+
+struct Polynomial(Movable):
+    """A polynomial of random variables over an expansion of orthogonal polynomials: what generate_expansion, fit_quadrature and fit_regression answer. coef holds the coefficients (empty of an expansion's own polynomials), indices the degrees of each polynomial in each variable and norms the mean of its square. Called with points it gives the values: p(x) of one array (D, n), or p(q0, q1, ..) of one array or number a variable. E(), Var(), Std(), Cov(), Corr(), Skew() and Kurt() are its statistics under the law it is orthogonal in, Sens_m(), Sens_t() and Sens_m2() the Sobol' indices of the variables, all from the coefficients, and Perc(q) its percentiles from samples. The functions of those names take it too, with the law second: E(p, dist), Sens_m(p, dist). Where a function takes an expansion a Polynomial may be given, for its orthogonal polynomials, and with its coefficients where the function takes coef and is given none. Example: p = fit_quadrature(generate_expansion(2, dist), nodes, weights, solves); p.E(), p.Sens_t(), p(x)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var coef: FunctionArray, var expansion: FunctionArray, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: coef, expansion, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("coef", coef^)
+        held.put_array("expansion", expansion^)
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["coef", "expansion"]
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_PCE_MAKE_POLYNOMIAL), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["coef", "expansion", "indices", "norms"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["indices"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_PCE_POLYNOMIAL_VALUE), function_id(_FN_PCE_E), function_id(_FN_PCE_VAR), function_id(_FN_PCE_STD), function_id(_FN_PCE_COV), function_id(_FN_PCE_CORR), function_id(_FN_PCE_SENS_M), function_id(_FN_PCE_SENS_T), function_id(_FN_PCE_SENS_M2), function_id(_FN_PCE_SKEW), function_id(_FN_PCE_KURT), function_id(_FN_PCE_PERC)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_PCE_POLYNOMIAL_VALUE), function_id(_FN_PCE_E), function_id(_FN_PCE_VAR), function_id(_FN_PCE_STD), function_id(_FN_PCE_COV), function_id(_FN_PCE_CORR), function_id(_FN_PCE_SENS_M), function_id(_FN_PCE_SENS_T), function_id(_FN_PCE_SENS_M2), function_id(_FN_PCE_SKEW), function_id(_FN_PCE_KURT), function_id(_FN_PCE_PERC)]
+
+    def __call__(mut self, var x: Points) raises -> FunctionOutputs:
+        """The values of a polynomial of an expansion at points, each variable's polynomials by their recurrence: (n,), or (K, n) of K outputs; without coef those of the expansion's P polynomials, (P, n). x is one array of points, or a list of one array a variable, in their order: lines of n numbers, or a number that goes with all of them. One point has no axis for it. In a session it has gradients in x and in coef, so that a fitted polynomial can stand for its model in an optimization. With what the object holds."""
+        var own = HeldFit()
+        own.put_points("x", x^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["coef", "expansion"]
+        return self.held.call_with(self._ids[0], takes, uses, own^)
+
+    def E(mut self) raises -> FunctionOutputs:
+        """The mean of a polynomial of an expansion under its law: the coefficient of the constant. E(p, dist) of a Polynomial p, or of an expansion and coef. In a session it has a gradient in coef. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["expansion", "coef"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def Var(mut self) raises -> FunctionOutputs:
+        """The variance of a polynomial of an expansion under its law: the sum of coef[j]^2 times the norm of polynomial j over all but the constant. In a session it has a gradient in coef. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["expansion", "coef"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+    def Std(mut self) raises -> FunctionOutputs:
+        """The standard deviation of a polynomial of an expansion under its law, the square root of Var. In a session it has a gradient in coef. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["expansion", "coef"]
+        return self.held.call_with(self._ids[3], takes, uses, own^)
+
+    def Cov(mut self) raises -> FunctionOutputs:
+        """The covariances of the K outputs of a polynomial of an expansion under its law, (K, K); of one output its variance. In a session it has a gradient in coef. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["expansion", "coef"]
+        return self.held.call_with(self._ids[4], takes, uses, own^)
+
+    def Corr(mut self) raises -> FunctionOutputs:
+        """The correlations of the K outputs of a polynomial of an expansion under its law, (K, K); NaN of an output that does not vary. In a session it has a gradient in coef. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["expansion", "coef"]
+        return self.held.call_with(self._ids[5], takes, uses, own^)
+
+    def Sens_m(mut self) raises -> FunctionOutputs:
+        """The first-order Sobol' indices of a polynomial of an expansion: for each variable the share of the variance that it explains alone, (D,), or (D, K). They are exact for the polynomial: sums of squared coefficients. 0 of an output that does not vary. In a session they have a gradient in coef. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["expansion", "coef"]
+        return self.held.call_with(self._ids[6], takes, uses, own^)
+
+    def Sens_t(mut self) raises -> FunctionOutputs:
+        """The total-order Sobol' indices of a polynomial of an expansion: for each variable the share of the variance in which it takes part, alone or with others, (D,), or (D, K). Exact for the polynomial. In a session they have a gradient in coef. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["expansion", "coef"]
+        return self.held.call_with(self._ids[7], takes, uses, own^)
+
+    def Sens_m2(mut self) raises -> FunctionOutputs:
+        """The second-order Sobol' indices of a polynomial of an expansion: for each pair of variables the share of the variance that the two explain together and neither alone, (D, D), or (D, D, K), symmetric, with 0 on the diagonal. Exact for the polynomial. In a session they have a gradient in coef. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["expansion", "coef"]
+        return self.held.call_with(self._ids[8], takes, uses, own^)
+
+    def Skew(mut self) raises -> FunctionOutputs:
+        """The skewness of a polynomial of an expansion under its law, the third central moment over the standard deviation cubed. It is exact, by the products of the polynomials; its work grows with the square of their number times the products'. NaN of an output that does not vary. In a session it has a gradient in coef. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["expansion", "coef"]
+        return self.held.call_with(self._ids[9], takes, uses, own^)
+
+    def Kurt(mut self, fisher: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The kurtosis of a polynomial of an expansion under its law, the fourth central moment over the variance squared, less 3 with fisher. It is exact, as Skew. In a session it has a gradient in coef. With what the object holds."""
+        var own = HeldFit()
+        if fisher:
+            own.put("fisher", named_bool(fisher.value()))
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["expansion", "coef"]
+        return self.held.call_with(self._ids[10], takes, uses, own^)
+
+    def Perc(mut self, var q: FunctionArray, sample: Optional[Int] = None, seed: Optional[Value] = None) raises -> FunctionOutputs:
+        """Percentiles of a polynomial of an expansion under its law, by its values at sample random points of the law, between neighbours in order linearly, as numpy.percentile. The points are those of joint_sample with the same size and seed. Returns (Q,) for Q percentages, (Q, K) of K outputs, and one value an output for a single percentage. In a session it has a gradient in coef. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("q", q^)
+        if sample:
+            own.put("sample", named_int(sample.value()))
+        if seed:
+            own.put("seed", seed.value().named())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["expansion", "coef"]
+        return self.held.call_with(self._ids[11], takes, uses, own^)
+
+    def given(self, name: String, _keys: List[String], _values: List[SchemaValue], mut array_keys: List[String], mut arrays: List[FunctionArray]) raises:
+        """Puts this object into a call's arguments as its array `name`: its `expansion`, with `coef`, each unless
+        the call already gives it. The lists are then those of `function_call`."""
+        array_keys.append(name.copy())
+        arrays.append(self.held.array("expansion"))
+        self.held.array_beside("coef", "coef", array_keys, arrays)
+
+def generate_expansion(order: Value, var dist: FunctionArray, rule: Optional[String] = None, normed: Optional[Bool] = None, graded: Optional[Bool] = None, reverse: Optional[Bool] = None, cross_truncation: Optional[Float64] = None, retall: Optional[Bool] = None, device: Optional[String] = None) raises -> Polynomial:
+    """The polynomials that are orthogonal under a law of independent variables, up to an order: the basis of a polynomial chaos expansion. Each variable's come from its distribution's three-term recurrence: Legendre's of a uniform law, Hermite's of a normal one, Laguerre's of a gamma law, Jacobi's of a beta law, Charlier's, Krawtchouk's and Meixner's of the Poisson, binomial and negative binomial laws, in closed form; of any other distribution, a mixture, a truncation or a table among them, by Stieltjes' procedure. Their products over the variables are kept where (sum of i_d^q)^(1/q) is at most order, q being cross_truncation (with a list of one order a variable, where (sum of (i_d / order_d)^q)^(1/q) is at most 1): 1 the total degree, below 1 a hyperbolic truncation with fewer mixed terms, inf the full tensor product. They come by total degree, then by the first variable's degree and so on, beginning with the constant 1. A law of S values has polynomials of degree below S only. Returns a Polynomial without coefficients: expansion, what the other functions take; indices, the degrees (P, D); and norms, the mean of each polynomial's square. The distributions are read on the host; in a session the norms and the expansion have a gradient in their numbers. Raises ValueError for dependent variables and for a distribution that lacks a moment its polynomials need. Example: of the uniform law on [-1, 1] generate_expansion(2, dist) holds 1, x and x^2 - 1/3, with the norms 1, 1/3 and 4/45. The arrays are moved in."""
+    var held = HeldFit()
+    held.put("order", order.named())
+    held.put_array("dist", dist^)
+    if rule:
+        held.put("rule", named_text(rule.value()))
+    if normed:
+        held.put("normed", named_bool(normed.value()))
+    if graded:
+        held.put("graded", named_bool(graded.value()))
+    if reverse:
+        held.put("reverse", named_bool(reverse.value()))
+    if cross_truncation:
+        held.put("cross_truncation", named_float(cross_truncation.value()))
+    if retall:
+        held.put("retall", named_bool(retall.value()))
+    if device:
+        held.put("device", named_text(device.value()))
+    var fit_arrays: List[String] = ["dist"]
+    var fit_values: List[String] = ["order", "rule", "normed", "graded", "reverse", "cross_truncation", "retall", "device"]
+    var got = held.fit(function_id(FN_PCE_GENERATE_EXPANSION), fit_arrays, fit_values)
+    var holds: List[String] = ["device"]
+    held.hold(holds)
+    var keeps: List[String] = ["coef", "expansion", "indices", "norms"]
+    var numbers: List[String] = List[String]()
+    var integers: List[String] = ["indices"]
+    held.keep(got^, keeps, numbers, integers)
+    return Polynomial(wrapped=held^)
+
+def fit_quadrature(var orth: FunctionArray, var nodes: FunctionArray, var weights: FunctionArray, var solves: FunctionArray, device: Optional[String] = None) raises -> Polynomial:
+    """A polynomial fitted to a model by spectral projection: each coefficient is the mean of the model times that polynomial over the mean of its square, by a quadrature rule. solves are the model's values at the nodes, (n,), or (n, K) of K outputs. A model that is a polynomial of the expansion is found exactly where the rule is exact for twice its degree. Returns a Polynomial. In a session its coef has gradients in solves, weights and nodes, so a model computed in the session is differentiated through its expansion. Example: 2 + 3 x + x^2 at the three Gauss nodes of the uniform law on [-1, 1] has the coefficients 7/3, 3 and 1 over 1, x, x^2 - 1/3. The arrays are moved in."""
+    var held = HeldFit()
+    held.put_array("orth", orth^)
+    held.put_array("nodes", nodes^)
+    held.put_array("weights", weights^)
+    held.put_array("solves", solves^)
+    if device:
+        held.put("device", named_text(device.value()))
+    var fit_arrays: List[String] = ["orth", "nodes", "weights", "solves"]
+    var fit_values: List[String] = ["device"]
+    var got = held.fit(function_id(FN_PCE_FIT_QUADRATURE), fit_arrays, fit_values)
+    var holds: List[String] = ["device"]
+    held.hold(holds)
+    var keeps: List[String] = ["coef", "expansion", "indices", "norms"]
+    var numbers: List[String] = List[String]()
+    var integers: List[String] = ["indices"]
+    held.keep(got^, keeps, numbers, integers)
+    return Polynomial(wrapped=held^)
+
+def fit_regression(var polynomials: FunctionArray, var abscissas: FunctionArray, var evals: FunctionArray, model: Optional[Value] = None, retall: Optional[Int] = None, device: Optional[String] = None) raises -> Polynomial:
+    """A polynomial fitted to a model's values at any points by regression, point collocation: the coefficients of least squares (linalg.lstsq, its answer corrected once by the residual in float64), of least norm where the points do not determine them all, which is told in a UserWarning. evals are the values at the abscissas, (n,), or (n, K). Two or three times as many points as polynomials, drawn from the law, are the usual choice. model is a linear regression of this library made with fit_intercept=False, of which a copy is fitted to the polynomials' values: linear_model.Lasso(alpha=0.01, fit_intercept=False) leaves the coefficients that matter little at 0, a sparse expansion; the coefficients come home as every fitted estimator's do. Returns a Polynomial. In a session the coef of the least-squares fit has gradients in evals, and in abscissas where there are as many points as polynomials. Example: 2 + 3 x + x^2 at [-1, 0, 1] has the coefficients 7/3, 3 and 1 over 1, x, x^2 - 1/3. The arrays are moved in."""
+    var held = HeldFit()
+    held.put_array("polynomials", polynomials^)
+    held.put_array("abscissas", abscissas^)
+    held.put_array("evals", evals^)
+    if model:
+        held.put("model", model.value().named())
+    if retall:
+        held.put("retall", named_int(retall.value()))
+    if device:
+        held.put("device", named_text(device.value()))
+    var fit_arrays: List[String] = ["polynomials", "abscissas", "evals"]
+    var fit_values: List[String] = ["model", "retall", "device"]
+    var got = held.fit(function_id(FN_PCE_FIT_REGRESSION), fit_arrays, fit_values)
+    var holds: List[String] = ["device"]
+    held.hold(holds)
+    var keeps: List[String] = ["coef", "expansion", "indices", "norms"]
+    var numbers: List[String] = List[String]()
+    var integers: List[String] = ["indices"]
+    held.keep(got^, keeps, numbers, integers)
+    return Polynomial(wrapped=held^)
+
+struct ProblemSpec(Movable):
+    """A sensitivity problem, SALib's ProblemSpec: ProblemSpec(**d) of a SALib problem dictionary d with the keys bounds, names, dists, groups and num_vars. It is given as problem to every sampler of mojolearn.sensitivity.sample and every analysis of mojolearn.sensitivity.analyze. The arguments are mojolearn.sensitivity.problem's; names is checked and is not kept, since every answer is in the order of the variables. SALib's chained calls (sample, evaluate, analyze) are the functions themselves here. Example: spec = ProblemSpec([[0, 1], [-1, 1]]); X = sample.sobol(spec, 1024); S = analyze.sobol(spec, evaluate(func, X))."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var bounds: FunctionArray, var names: Optional[FunctionArray] = None, var dists: Optional[FunctionArray] = None, var groups: Optional[FunctionArray] = None, num_vars: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: bounds, names, dists, groups, num_vars, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("bounds", bounds^)
+        if names:
+            held.put_array("names", names.take())
+        if dists:
+            held.put_array("dists", dists.take())
+        if groups:
+            held.put_array("groups", groups.take())
+        if num_vars:
+            held.put("num_vars", named_int(num_vars.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["bounds", "names", "dists", "groups"]
+        var fit_values: List[String] = ["num_vars", "device"]
+        var got = held.fit(function_id(_FN_SENSITIVITY_PROBLEM), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["problem"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SENSITIVITY_SCALE_SAMPLES)]
+
+    def scale_samples(mut self, var params: FunctionArray) raises -> FunctionOutputs:
+        """Take points of the unit cube to a problem's distributions (SALib.util.scale_samples): the number u of variable j becomes the quantile of its distribution at u. It turns any sample of the cube, such as stats.qmc's, into one of the problem. Unlike SALib's the answer is a new array and params is left as it was. In a recording mojolearn.ops Session it carries gradients to params and to the numbers in problem. problem is a small table that is read on the host; params is read where it lies. A u of 0 or 1 gives an infinity for 'norm' and 'lognorm'. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("params", params^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `problem`."""
+        return self.held.array("problem")
+
 struct CZT(Movable):
     """The chirp z-transform of signals of length n, SciPy's CZT(n, m, w, a), called with a signal and axis=; points() gives the points it samples at."""
 
@@ -5342,7 +11060,7 @@ struct ShortTimeFFT(Movable):
         self._ids = [function_id(_FN_SIGNAL_SHORT_TIME_STFT), function_id(_FN_SIGNAL_SHORT_TIME_STFT), function_id(_FN_SIGNAL_SHORT_TIME_SPECTROGRAM), function_id(_FN_SIGNAL_SHORT_TIME_ISTFT), function_id(_FN_SIGNAL_STFT_P_MAX), function_id(_FN_SIGNAL_STFT_K_MAX), function_id(_FN_SIGNAL_STFT_P_NUM), function_id(_FN_SIGNAL_STFT_UPPER_BORDER_BEGIN), function_id(_FN_SIGNAL_STFT_P_RANGE), function_id(_FN_SIGNAL_STFT_T), function_id(_FN_SIGNAL_STFT_NEAREST_K_P), function_id(_FN_SIGNAL_STFT_EXTENT), function_id(_FN_SIGNAL_STFT_SCALED)]
 
     def stft(mut self, var x: FunctionArray, p0: Optional[Int] = None, p1: Optional[Int] = None, k_offset: Optional[Int] = None, padding: Optional[String] = None, axis: Optional[Int] = None) raises -> FunctionOutputs:
-        """The short-time Fourier transform of a signal: for every slice p and frequency q the sum of x[k] conj(win[k - p hop + m_num_mid]) exp(-2 pi i q (k - p hop) / mfft), SciPy's ShortTimeFFT.stft and stft_detrend. complex128 for a float64 or complex128 x, else complex64; the arithmetic is float32 on every device, so a complex128 answer holds complex64 values widened exactly. The frequencies in the axis's place and the slices last. With what the object holds."""
+        """The short-time Fourier transform of a signal: for every slice p and frequency q the sum of x[k] conj(win[k - p hop + m_num_mid]) exp(-2 pi i q (k - p hop) / mfft), SciPy's ShortTimeFFT.stft and stft_detrend. complex128 for a float64 or complex128 x, else complex64; the arithmetic is float32 on every device, so a complex128 answer holds complex64 values widened exactly. The frequencies in the axis's place and the slices last. The settings are read on the host. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if p0:
@@ -5360,7 +11078,7 @@ struct ShortTimeFFT(Movable):
         return self.held.call_with(self._ids[0], takes, uses, own^)
 
     def stft_detrend(mut self, var x: FunctionArray, detr: Optional[String] = None, p0: Optional[Int] = None, p1: Optional[Int] = None, k_offset: Optional[Int] = None, padding: Optional[String] = None, axis: Optional[Int] = None) raises -> FunctionOutputs:
-        """The short-time Fourier transform of a signal: for every slice p and frequency q the sum of x[k] conj(win[k - p hop + m_num_mid]) exp(-2 pi i q (k - p hop) / mfft), SciPy's ShortTimeFFT.stft and stft_detrend. complex128 for a float64 or complex128 x, else complex64; the arithmetic is float32 on every device, so a complex128 answer holds complex64 values widened exactly. The frequencies in the axis's place and the slices last. With what the object holds."""
+        """The short-time Fourier transform of a signal: for every slice p and frequency q the sum of x[k] conj(win[k - p hop + m_num_mid]) exp(-2 pi i q (k - p hop) / mfft), SciPy's ShortTimeFFT.stft and stft_detrend. complex128 for a float64 or complex128 x, else complex64; the arithmetic is float32 on every device, so a complex128 answer holds complex64 values widened exactly. The frequencies in the axis's place and the slices last. The settings are read on the host. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if detr:
@@ -5380,7 +11098,7 @@ struct ShortTimeFFT(Movable):
         return self.held.call_with(self._ids[1], takes, uses, own^)
 
     def spectrogram(mut self, var x: FunctionArray, var y: Optional[FunctionArray] = None, detr: Optional[String] = None, p0: Optional[Int] = None, p1: Optional[Int] = None, k_offset: Optional[Int] = None, padding: Optional[String] = None, axis: Optional[Int] = None) raises -> FunctionOutputs:
-        """The squared magnitude of stft's answer, or with y the cross-spectrogram S_x conj(S_y), SciPy's ShortTimeFFT.spectrogram; y has x's shape. Real, complex with y; in float64 for a float64 or complex128 input, else in float32, the arithmetic float32 either way. With what the object holds."""
+        """The squared magnitude of stft's answer, or with y the cross-spectrogram S_x conj(S_y), SciPy's ShortTimeFFT.spectrogram; y has x's shape. Real, complex with y; in float64 for a float64 or complex128 input, else in float32, the arithmetic float32 either way. The settings are read on the host. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if y:
@@ -5402,7 +11120,7 @@ struct ShortTimeFFT(Movable):
         return self.held.call_with(self._ids[2], takes, uses, own^)
 
     def istft(mut self, var S: FunctionArray, k0: Optional[Int] = None, k1: Optional[Int] = None, f_axis: Optional[Int] = None, t_axis: Optional[Int] = None) raises -> FunctionOutputs:
-        """The signal of a short-time Fourier transform, SciPy's ShortTimeFFT.istft: the samples k0 to k1 - 1, real for the one-sided modes and else complex; in float64 for a complex128 S, else in float32, the arithmetic float32 either way. Difference from SciPy: from a negative k0 every slice of S over the samples is summed, so that a sample does not depend on k0. SciPy's answer is wrong there: it leaves out the slices before k0 // hop, and where that lies before the first slice of S it adds slices from the end of S. With what the object holds."""
+        """The signal of a short-time Fourier transform, SciPy's ShortTimeFFT.istft: the samples k0 to k1 - 1, real for the one-sided modes and else complex; in float64 for a complex128 S, else in float32, the arithmetic float32 either way. Difference from SciPy: from a negative k0 every slice of S over the samples is summed, so that a sample does not depend on k0. SciPy's answer is wrong there: it leaves out the slices before k0 // hop, and where that lies before the first slice of S it adds slices from the end of S. The settings are read on the host. With what the object holds."""
         var own = HeldFit()
         own.put_array("S", S^)
         if k0:
@@ -5418,7 +11136,7 @@ struct ShortTimeFFT(Movable):
         return self.held.call_with(self._ids[3], takes, uses, own^)
 
     def p_max(mut self, n: Int) raises -> FunctionOutputs:
-        """The slice after the last one that touches a signal of n samples, SciPy's p_max(n). With what the object holds."""
+        """The slice after the last one that touches a signal of n samples, SciPy's p_max(n). The settings are read on the host and the answer is computed there. With what the object holds."""
         var own = HeldFit()
         own.put("n", named_int(n))
         var takes: List[String] = ["device"]
@@ -5426,7 +11144,7 @@ struct ShortTimeFFT(Movable):
         return self.held.call_with(self._ids[4], takes, uses, own^)
 
     def k_max(mut self, n: Int) raises -> FunctionOutputs:
-        """The sample after the last one that a slice of a signal of n samples holds, SciPy's k_max(n). With what the object holds."""
+        """The sample after the last one that a slice of a signal of n samples holds, SciPy's k_max(n). The settings are read on the host and the answer is computed there. With what the object holds."""
         var own = HeldFit()
         own.put("n", named_int(n))
         var takes: List[String] = ["device"]
@@ -5434,7 +11152,7 @@ struct ShortTimeFFT(Movable):
         return self.held.call_with(self._ids[5], takes, uses, own^)
 
     def p_num(mut self, n: Int) raises -> FunctionOutputs:
-        """The number of slices of a signal of n samples, SciPy's p_num(n). With what the object holds."""
+        """The number of slices of a signal of n samples, SciPy's p_num(n). The settings are read on the host and the answer is computed there. With what the object holds."""
         var own = HeldFit()
         own.put("n", named_int(n))
         var takes: List[String] = ["device"]
@@ -5442,7 +11160,7 @@ struct ShortTimeFFT(Movable):
         return self.held.call_with(self._ids[6], takes, uses, own^)
 
     def upper_border_begin(mut self, n: Int) raises -> FunctionOutputs:
-        """The first sample and the first slice that the padding after a signal of n samples touches, SciPy's upper_border_begin(n). With what the object holds."""
+        """The first sample and the first slice that the padding after a signal of n samples touches, SciPy's upper_border_begin(n). The settings are read on the host and the answer is computed there. With what the object holds."""
         var own = HeldFit()
         own.put("n", named_int(n))
         var takes: List[String] = ["device"]
@@ -5450,7 +11168,7 @@ struct ShortTimeFFT(Movable):
         return self.held.call_with(self._ids[7], takes, uses, own^)
 
     def p_range(mut self, n: Int, p0: Optional[Int] = None, p1: Optional[Int] = None) raises -> FunctionOutputs:
-        """The first slice and the one after the last for a signal of n samples, checked, SciPy's p_range(n, p0, p1). With what the object holds."""
+        """The first slice and the one after the last for a signal of n samples, checked, SciPy's p_range(n, p0, p1). The settings are read on the host and the answer is computed there. With what the object holds."""
         var own = HeldFit()
         own.put("n", named_int(n))
         if p0:
@@ -5462,7 +11180,7 @@ struct ShortTimeFFT(Movable):
         return self.held.call_with(self._ids[8], takes, uses, own^)
 
     def t(mut self, n: Int, p0: Optional[Int] = None, p1: Optional[Int] = None, k_offset: Optional[Int] = None) raises -> FunctionOutputs:
-        """The times of the slices of a signal of n samples, SciPy's t(n, p0, p1, k_offset). With what the object holds."""
+        """The times of the slices of a signal of n samples, SciPy's t(n, p0, p1, k_offset). The settings are read on the host and the answer is computed there. With what the object holds."""
         var own = HeldFit()
         own.put("n", named_int(n))
         if p0:
@@ -5476,7 +11194,7 @@ struct ShortTimeFFT(Movable):
         return self.held.call_with(self._ids[9], takes, uses, own^)
 
     def nearest_k_p(mut self, k: Int, left: Optional[Bool] = None) raises -> FunctionOutputs:
-        """The sample nearest to k that a slice is centred on, SciPy's nearest_k_p(k, left). With what the object holds."""
+        """The sample nearest to k that a slice is centred on, SciPy's nearest_k_p(k, left). The settings are read on the host and the answer is computed there. With what the object holds."""
         var own = HeldFit()
         own.put("k", named_int(k))
         if left:
@@ -5486,7 +11204,7 @@ struct ShortTimeFFT(Movable):
         return self.held.call_with(self._ids[10], takes, uses, own^)
 
     def extent(mut self, n: Int, axes_seq: Optional[String] = None, center_bins: Optional[Bool] = None) raises -> FunctionOutputs:
-        """The limits of the times and frequencies of the transform of a signal of n samples, for a picture of it, SciPy's extent(n, axes_seq, center_bins). With what the object holds."""
+        """The limits of the times and frequencies of the transform of a signal of n samples, for a picture of it, SciPy's extent(n, axes_seq, center_bins). The settings are read on the host and the answer is computed there. With what the object holds."""
         var own = HeldFit()
         own.put("n", named_int(n))
         if axes_seq:
@@ -5498,7 +11216,7 @@ struct ShortTimeFFT(Movable):
         return self.held.call_with(self._ids[11], takes, uses, own^)
 
     def scale_to(mut self, scaling: String) raises -> ShortTimeFFT:
-        """The transform with the window scaled to a 'magnitude' or a 'psd' spectrum, its dual by the inverse, SciPy's scale_to. With what the object holds: the changed object, this one stays as it is."""
+        """The transform with the window scaled to a 'magnitude' or a 'psd' spectrum, its dual by the inverse, SciPy's scale_to. A window on the device is read there and both windows stay there; the settings are read on the host, where the frequencies and the properties are made. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put("scaling", named_text(scaling))
         var takes: List[String] = ["device"]
@@ -5925,7 +11643,7 @@ struct ZoomFFT(Movable):
         return self.held.call(self._ids[1], takes, own^)
 
 def stft_from_dual(var dual_win: FunctionArray, hop: Int, fs: Float64, fft_mode: Optional[String] = None, mfft: Optional[Int] = None, scale_to: Optional[String] = None, phase_shift: Optional[Value] = None, device: Optional[String] = None) raises -> ShortTimeFFT:
-    """What a ShortTimeFFT holds for the window whose canonical dual window is dual_win, SciPy's ShortTimeFFT.from_dual. The arrays are moved in."""
+    """What a ShortTimeFFT holds for the window whose canonical dual window is dual_win, SciPy's ShortTimeFFT.from_dual. A window on the device is read there and both windows stay there; the settings, the frequencies and the properties are made on the host. The arrays are moved in."""
     var held = HeldFit()
     held.put_array("dual_win", dual_win^)
     held.put("hop", named_int(hop))
@@ -6271,7 +11989,7 @@ struct ZerosPolesGain(Movable):
         return ZerosPolesGain(wrapped=made^)
 
 def stft_from_win_equals_dual(var desired_win: FunctionArray, hop: Int, fs: Float64, fft_mode: Optional[String] = None, mfft: Optional[Int] = None, scale_to: Optional[String] = None, phase_shift: Optional[Value] = None, device: Optional[String] = None) raises -> ShortTimeFFT:
-    """What a ShortTimeFFT holds for the window closest to desired_win that is its own dual window, SciPy's ShortTimeFFT.from_win_equals_dual; scale_to='unitary' makes the transform keep a signal's energy. The arrays are moved in."""
+    """What a ShortTimeFFT holds for the window closest to desired_win that is its own dual window, SciPy's ShortTimeFFT.from_win_equals_dual; scale_to='unitary' makes the transform keep a signal's energy. A window on the device is read there and both windows stay there; the settings, the frequencies and the properties are made on the host. The arrays are moved in."""
     var held = HeldFit()
     held.put_array("desired_win", desired_win^)
     held.put("hop", named_int(hop))
@@ -7028,6 +12746,1192 @@ struct dlti(Movable):
     def __truediv__(mut self, var other: FunctionArray) raises -> Self:
         """`divided`."""
         return self.divided(other^)
+
+struct FeatureLibrary(Movable):
+    """A library of candidate functions by the array that holds it, as polynomial_library and the others answer it; PolynomialLibrary, FourierLibrary, IdentityLibrary, CustomLibrary, ConcatLibrary, TensoredLibrary, GeneralizedLibrary and PDELibrary make one. transform(x) evaluates its features, get_feature_names names them. Every function of this module takes it where it takes a library."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var feature_library: FunctionArray, device: Optional[String] = None) raises:
+        """Holds the arguments: feature_library, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("feature_library", feature_library^)
+        if device:
+            held.put("device", named_text(device.value()))
+        var holds: List[String] = ["feature_library", "device"]
+        held.hold(holds)
+        self.held = held^
+        self._ids = [function_id(_FN_SINDY_LIBRARY_TRANSFORM), function_id(_FN_SINDY_LIBRARY_FEATURE_NAMES)]
+
+    def transform(mut self, var x: FunctionArray, var u: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """A library's features of given states, what feature_library.transform(x) answers: (samples, features), float32, evaluated in float64 on the device. In a recorded session they carry gradients in x and u. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        if u:
+            own.put_array("u", u.take())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def get_feature_names(mut self, n_features: Optional[Int] = None, feature_names: Optional[List[String]] = None) raises -> FunctionOutputs:
+        """The names of a library's features over n_features inputs, what feature_library.get_feature_names(...) answers. With what the object holds."""
+        var own = HeldFit()
+        if n_features:
+            own.put("n_features", named_int(n_features.value()))
+        if feature_names:
+            own.put("feature_names", named_texts(feature_names.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `feature_library`."""
+        return self.held.array("feature_library")
+
+struct PolynomialLibrary(Movable):
+    """The products of the inputs up to a degree, PySINDy's PolynomialLibrary(degree=2). Example: PolynomialLibrary(degree=3).transform(x)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, degree: Optional[Int] = None, include_interaction: Optional[Bool] = None, interaction_only: Optional[Bool] = None, include_bias: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: degree, include_interaction, interaction_only, include_bias, device; the arrays are moved in."""
+        var held = HeldFit()
+        if degree:
+            held.put("degree", named_int(degree.value()))
+        if include_interaction:
+            held.put("include_interaction", named_bool(include_interaction.value()))
+        if interaction_only:
+            held.put("interaction_only", named_bool(interaction_only.value()))
+        if include_bias:
+            held.put("include_bias", named_bool(include_bias.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["degree", "include_interaction", "interaction_only", "include_bias", "device"]
+        var got = held.fit(function_id(_FN_SINDY_POLYNOMIAL_LIBRARY), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["feature_library"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SINDY_LIBRARY_TRANSFORM), function_id(_FN_SINDY_LIBRARY_FEATURE_NAMES)]
+
+    def transform(mut self, var x: FunctionArray, var u: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """A library's features of given states, what feature_library.transform(x) answers: (samples, features), float32, evaluated in float64 on the device. In a recorded session they carry gradients in x and u. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        if u:
+            own.put_array("u", u.take())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def get_feature_names(mut self, n_features: Optional[Int] = None, feature_names: Optional[List[String]] = None) raises -> FunctionOutputs:
+        """The names of a library's features over n_features inputs, what feature_library.get_feature_names(...) answers. With what the object holds."""
+        var own = HeldFit()
+        if n_features:
+            own.put("n_features", named_int(n_features.value()))
+        if feature_names:
+            own.put("feature_names", named_texts(feature_names.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `feature_library`."""
+        return self.held.array("feature_library")
+
+struct FourierLibrary(Movable):
+    """Sines and cosines of the inputs, PySINDy's FourierLibrary(n_frequencies=1)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n_frequencies: Optional[Int] = None, include_sin: Optional[Bool] = None, include_cos: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n_frequencies, include_sin, include_cos, device; the arrays are moved in."""
+        var held = HeldFit()
+        if n_frequencies:
+            held.put("n_frequencies", named_int(n_frequencies.value()))
+        if include_sin:
+            held.put("include_sin", named_bool(include_sin.value()))
+        if include_cos:
+            held.put("include_cos", named_bool(include_cos.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["n_frequencies", "include_sin", "include_cos", "device"]
+        var got = held.fit(function_id(_FN_SINDY_FOURIER_LIBRARY), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["feature_library"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SINDY_LIBRARY_TRANSFORM), function_id(_FN_SINDY_LIBRARY_FEATURE_NAMES)]
+
+    def transform(mut self, var x: FunctionArray, var u: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """A library's features of given states, what feature_library.transform(x) answers: (samples, features), float32, evaluated in float64 on the device. In a recorded session they carry gradients in x and u. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        if u:
+            own.put_array("u", u.take())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def get_feature_names(mut self, n_features: Optional[Int] = None, feature_names: Optional[List[String]] = None) raises -> FunctionOutputs:
+        """The names of a library's features over n_features inputs, what feature_library.get_feature_names(...) answers. With what the object holds."""
+        var own = HeldFit()
+        if n_features:
+            own.put("n_features", named_int(n_features.value()))
+        if feature_names:
+            own.put("feature_names", named_texts(feature_names.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `feature_library`."""
+        return self.held.array("feature_library")
+
+struct IdentityLibrary(Movable):
+    """The inputs themselves, PySINDy's IdentityLibrary()."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: device; the arrays are moved in."""
+        var held = HeldFit()
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_SINDY_IDENTITY_LIBRARY), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["feature_library"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SINDY_LIBRARY_TRANSFORM), function_id(_FN_SINDY_LIBRARY_FEATURE_NAMES)]
+
+    def transform(mut self, var x: FunctionArray, var u: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """A library's features of given states, what feature_library.transform(x) answers: (samples, features), float32, evaluated in float64 on the device. In a recorded session they carry gradients in x and u. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        if u:
+            own.put_array("u", u.take())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def get_feature_names(mut self, n_features: Optional[Int] = None, feature_names: Optional[List[String]] = None) raises -> FunctionOutputs:
+        """The names of a library's features over n_features inputs, what feature_library.get_feature_names(...) answers. With what the object holds."""
+        var own = HeldFit()
+        if n_features:
+            own.put("n_features", named_int(n_features.value()))
+        if feature_names:
+            own.put("feature_names", named_texts(feature_names.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `feature_library`."""
+        return self.held.array("feature_library")
+
+struct CustomLibrary(Movable):
+    """Functions by their names, or a saved program of the inputs, PySINDy's CustomLibrary(library_functions, function_names). Example: CustomLibrary(['exp', 'tanh'])."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, library_functions: Optional[List[String]] = None, function_names: Optional[List[String]] = None, interaction_only: Optional[Bool] = None, include_bias: Optional[Bool] = None, program: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: library_functions, function_names, interaction_only, include_bias, program, device; the arrays are moved in."""
+        var held = HeldFit()
+        if library_functions:
+            held.put("library_functions", named_texts(library_functions.value()))
+        if function_names:
+            held.put("function_names", named_texts(function_names.value()))
+        if interaction_only:
+            held.put("interaction_only", named_bool(interaction_only.value()))
+        if include_bias:
+            held.put("include_bias", named_bool(include_bias.value()))
+        if program:
+            held.put("program", program.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["library_functions", "function_names", "interaction_only", "include_bias", "program", "device"]
+        var got = held.fit(function_id(_FN_SINDY_CUSTOM_LIBRARY), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["feature_library"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SINDY_LIBRARY_TRANSFORM), function_id(_FN_SINDY_LIBRARY_FEATURE_NAMES)]
+
+    def transform(mut self, var x: FunctionArray, var u: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """A library's features of given states, what feature_library.transform(x) answers: (samples, features), float32, evaluated in float64 on the device. In a recorded session they carry gradients in x and u. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        if u:
+            own.put_array("u", u.take())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def get_feature_names(mut self, n_features: Optional[Int] = None, feature_names: Optional[List[String]] = None) raises -> FunctionOutputs:
+        """The names of a library's features over n_features inputs, what feature_library.get_feature_names(...) answers. With what the object holds."""
+        var own = HeldFit()
+        if n_features:
+            own.put("n_features", named_int(n_features.value()))
+        if feature_names:
+            own.put("feature_names", named_texts(feature_names.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `feature_library`."""
+        return self.held.array("feature_library")
+
+struct ConcatLibrary(Movable):
+    """Several libraries side by side, PySINDy's ConcatLibrary(libraries)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var libraries: List[FunctionArray], device: Optional[String] = None) raises:
+        """Fits once and holds the answer: libraries, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_list("libraries", libraries^)
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["libraries"]
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_SINDY_CONCAT_LIBRARY), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["feature_library"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SINDY_LIBRARY_TRANSFORM), function_id(_FN_SINDY_LIBRARY_FEATURE_NAMES)]
+
+    def transform(mut self, var x: FunctionArray, var u: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """A library's features of given states, what feature_library.transform(x) answers: (samples, features), float32, evaluated in float64 on the device. In a recorded session they carry gradients in x and u. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        if u:
+            own.put_array("u", u.take())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def get_feature_names(mut self, n_features: Optional[Int] = None, feature_names: Optional[List[String]] = None) raises -> FunctionOutputs:
+        """The names of a library's features over n_features inputs, what feature_library.get_feature_names(...) answers. With what the object holds."""
+        var own = HeldFit()
+        if n_features:
+            own.put("n_features", named_int(n_features.value()))
+        if feature_names:
+            own.put("feature_names", named_texts(feature_names.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `feature_library`."""
+        return self.held.array("feature_library")
+
+struct TensoredLibrary(Movable):
+    """The products of the features of several libraries, PySINDy's TensoredLibrary(libraries)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var libraries: List[FunctionArray], device: Optional[String] = None) raises:
+        """Fits once and holds the answer: libraries, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_list("libraries", libraries^)
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["libraries"]
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_SINDY_TENSORED_LIBRARY), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["feature_library"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SINDY_LIBRARY_TRANSFORM), function_id(_FN_SINDY_LIBRARY_FEATURE_NAMES)]
+
+    def transform(mut self, var x: FunctionArray, var u: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """A library's features of given states, what feature_library.transform(x) answers: (samples, features), float32, evaluated in float64 on the device. In a recorded session they carry gradients in x and u. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        if u:
+            own.put_array("u", u.take())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def get_feature_names(mut self, n_features: Optional[Int] = None, feature_names: Optional[List[String]] = None) raises -> FunctionOutputs:
+        """The names of a library's features over n_features inputs, what feature_library.get_feature_names(...) answers. With what the object holds."""
+        var own = HeldFit()
+        if n_features:
+            own.put("n_features", named_int(n_features.value()))
+        if feature_names:
+            own.put("feature_names", named_texts(feature_names.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `feature_library`."""
+        return self.held.array("feature_library")
+
+struct GeneralizedLibrary(Movable):
+    """Libraries over inputs of their own and products of some, PySINDy's GeneralizedLibrary(libraries, tensor_array, inputs_per_library)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var libraries: List[FunctionArray], var tensor_array: Optional[FunctionArray] = None, var inputs_per_library: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: libraries, tensor_array, inputs_per_library, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_list("libraries", libraries^)
+        if tensor_array:
+            held.put_array("tensor_array", tensor_array.take())
+        if inputs_per_library:
+            held.put_array("inputs_per_library", inputs_per_library.take())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["libraries", "tensor_array", "inputs_per_library"]
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_SINDY_GENERALIZED_LIBRARY), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["feature_library"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SINDY_LIBRARY_TRANSFORM), function_id(_FN_SINDY_LIBRARY_FEATURE_NAMES)]
+
+    def transform(mut self, var x: FunctionArray, var u: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """A library's features of given states, what feature_library.transform(x) answers: (samples, features), float32, evaluated in float64 on the device. In a recorded session they carry gradients in x and u. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        if u:
+            own.put_array("u", u.take())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def get_feature_names(mut self, n_features: Optional[Int] = None, feature_names: Optional[List[String]] = None) raises -> FunctionOutputs:
+        """The names of a library's features over n_features inputs, what feature_library.get_feature_names(...) answers. With what the object holds."""
+        var own = HeldFit()
+        if n_features:
+            own.put("n_features", named_int(n_features.value()))
+        if feature_names:
+            own.put("feature_names", named_texts(feature_names.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `feature_library`."""
+        return self.held.array("feature_library")
+
+struct PDELibrary(Movable):
+    """Functions of a field, its derivatives in space and their products, PySINDy's PDELibrary(function_library, derivative_order, spatial_grid). Example: SINDy(feature_library=PDELibrary(PolynomialLibrary(1, include_bias=False), 2, grid)).fit(field, t)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var function_library: Optional[FunctionArray] = None, derivative_order: Optional[Int] = None, var spatial_grid: Optional[FunctionArray] = None, include_bias: Optional[Bool] = None, include_interaction: Optional[Bool] = None, implicit_terms: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: function_library, derivative_order, spatial_grid, temporal_grid, include_bias, include_interaction, implicit_terms, multiindices, differentiation_method, diff_kwargs, is_uniform, periodic, device; the arrays are moved in."""
+        var held = HeldFit()
+        if function_library:
+            held.put_array("function_library", function_library.take())
+        if derivative_order:
+            held.put("derivative_order", named_int(derivative_order.value()))
+        if spatial_grid:
+            held.put_array("spatial_grid", spatial_grid.take())
+        if include_bias:
+            held.put("include_bias", named_bool(include_bias.value()))
+        if include_interaction:
+            held.put("include_interaction", named_bool(include_interaction.value()))
+        if implicit_terms:
+            held.put("implicit_terms", named_bool(implicit_terms.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["function_library", "spatial_grid"]
+        var fit_values: List[String] = ["derivative_order", "temporal_grid", "include_bias", "include_interaction", "implicit_terms", "multiindices", "differentiation_method", "diff_kwargs", "is_uniform", "periodic", "device"]
+        var got = held.fit(function_id(_FN_SINDY_PDE_LIBRARY), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["feature_library"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SINDY_LIBRARY_TRANSFORM), function_id(_FN_SINDY_LIBRARY_FEATURE_NAMES)]
+
+    def transform(mut self, var x: FunctionArray, var u: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """A library's features of given states, what feature_library.transform(x) answers: (samples, features), float32, evaluated in float64 on the device. In a recorded session they carry gradients in x and u. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        if u:
+            own.put_array("u", u.take())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def get_feature_names(mut self, n_features: Optional[Int] = None, feature_names: Optional[List[String]] = None) raises -> FunctionOutputs:
+        """The names of a library's features over n_features inputs, what feature_library.get_feature_names(...) answers. With what the object holds."""
+        var own = HeldFit()
+        if n_features:
+            own.put("n_features", named_int(n_features.value()))
+        if feature_names:
+            own.put("feature_names", named_texts(feature_names.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `feature_library`."""
+        return self.held.array("feature_library")
+
+struct DifferentiationMethod(Movable):
+    """A way to take the derivative of samples, by the array that holds it; FiniteDifference, SmoothedFiniteDifference, SpectralDerivative and SINDyDerivative make one. Called with x and t it answers the derivative of x."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var differentiation_method: FunctionArray, device: Optional[String] = None) raises:
+        """Holds the arguments: differentiation_method, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("differentiation_method", differentiation_method^)
+        if device:
+            held.put("device", named_text(device.value()))
+        var holds: List[String] = ["differentiation_method", "device"]
+        held.hold(holds)
+        self.held = held^
+        self._ids = [function_id(_FN_SINDY_DIFFERENTIATE)]
+
+    def __call__(mut self, var x: FunctionArray, var t: Optional[FunctionArray] = None, var lengths: Optional[FunctionArray] = None, transpose: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The derivative of samples along an axis by a differentiation method, what FiniteDifference(...)(x, t) answers. With transpose=True the transposed product instead: for x's gradient given in x's place, the gradient in the samples, since a derivative is linear in them. In a recorded session the derivative carries gradients in x. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        if t:
+            own.put_array("t", t.take())
+        if lengths:
+            own.put_array("lengths", lengths.take())
+        if transpose:
+            own.put("transpose", named_bool(transpose.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `differentiation_method`."""
+        return self.held.array("differentiation_method")
+
+struct FiniteDifference(Movable):
+    """Finite differences of any order on any spacing, PySINDy's FiniteDifference(order=2, d=1). Example: FiniteDifference(order=4)(x, t)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, order: Optional[Int] = None, d: Optional[Int] = None, axis: Optional[Int] = None, is_uniform: Optional[Bool] = None, drop_endpoints: Optional[Bool] = None, periodic: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: order, d, axis, is_uniform, drop_endpoints, periodic, device; the arrays are moved in."""
+        var held = HeldFit()
+        if order:
+            held.put("order", named_int(order.value()))
+        if d:
+            held.put("d", named_int(d.value()))
+        if axis:
+            held.put("axis", named_int(axis.value()))
+        if is_uniform:
+            held.put("is_uniform", named_bool(is_uniform.value()))
+        if drop_endpoints:
+            held.put("drop_endpoints", named_bool(drop_endpoints.value()))
+        if periodic:
+            held.put("periodic", named_bool(periodic.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["order", "d", "axis", "is_uniform", "drop_endpoints", "periodic", "device"]
+        var got = held.fit(function_id(_FN_SINDY_FINITE_DIFFERENCE), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["differentiation_method"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SINDY_DIFFERENTIATE)]
+
+    def __call__(mut self, var x: FunctionArray, var t: Optional[FunctionArray] = None, var lengths: Optional[FunctionArray] = None, transpose: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The derivative of samples along an axis by a differentiation method, what FiniteDifference(...)(x, t) answers. With transpose=True the transposed product instead: for x's gradient given in x's place, the gradient in the samples, since a derivative is linear in them. In a recorded session the derivative carries gradients in x. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        if t:
+            own.put_array("t", t.take())
+        if lengths:
+            own.put_array("lengths", lengths.take())
+        if transpose:
+            own.put("transpose", named_bool(transpose.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `differentiation_method`."""
+        return self.held.array("differentiation_method")
+
+struct SmoothedFiniteDifference(Movable):
+    """Finite differences of smoothed samples, PySINDy's SmoothedFiniteDifference with its default smoother; the smoother's two settings are arguments of their own."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, window_length: Optional[Int] = None, polyorder: Optional[Int] = None, order: Optional[Int] = None, d: Optional[Int] = None, axis: Optional[Int] = None, is_uniform: Optional[Bool] = None, drop_endpoints: Optional[Bool] = None, periodic: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: window_length, polyorder, order, d, axis, is_uniform, drop_endpoints, periodic, device; the arrays are moved in."""
+        var held = HeldFit()
+        if window_length:
+            held.put("window_length", named_int(window_length.value()))
+        if polyorder:
+            held.put("polyorder", named_int(polyorder.value()))
+        if order:
+            held.put("order", named_int(order.value()))
+        if d:
+            held.put("d", named_int(d.value()))
+        if axis:
+            held.put("axis", named_int(axis.value()))
+        if is_uniform:
+            held.put("is_uniform", named_bool(is_uniform.value()))
+        if drop_endpoints:
+            held.put("drop_endpoints", named_bool(drop_endpoints.value()))
+        if periodic:
+            held.put("periodic", named_bool(periodic.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["window_length", "polyorder", "order", "d", "axis", "is_uniform", "drop_endpoints", "periodic", "device"]
+        var got = held.fit(function_id(_FN_SINDY_SMOOTHED_FINITE_DIFFERENCE), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["differentiation_method"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SINDY_DIFFERENTIATE)]
+
+    def __call__(mut self, var x: FunctionArray, var t: Optional[FunctionArray] = None, var lengths: Optional[FunctionArray] = None, transpose: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The derivative of samples along an axis by a differentiation method, what FiniteDifference(...)(x, t) answers. With transpose=True the transposed product instead: for x's gradient given in x's place, the gradient in the samples, since a derivative is linear in them. In a recorded session the derivative carries gradients in x. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        if t:
+            own.put_array("t", t.take())
+        if lengths:
+            own.put_array("lengths", lengths.take())
+        if transpose:
+            own.put("transpose", named_bool(transpose.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `differentiation_method`."""
+        return self.held.array("differentiation_method")
+
+struct SpectralDerivative(Movable):
+    """The derivative of a periodic signal through its frequencies, PySINDy's SpectralDerivative(d=1)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, d: Optional[Int] = None, axis: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: d, axis, device; the arrays are moved in."""
+        var held = HeldFit()
+        if d:
+            held.put("d", named_int(d.value()))
+        if axis:
+            held.put("axis", named_int(axis.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["d", "axis", "device"]
+        var got = held.fit(function_id(_FN_SINDY_SPECTRAL_DERIVATIVE), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["differentiation_method"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SINDY_DIFFERENTIATE)]
+
+    def __call__(mut self, var x: FunctionArray, var t: Optional[FunctionArray] = None, var lengths: Optional[FunctionArray] = None, transpose: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The derivative of samples along an axis by a differentiation method, what FiniteDifference(...)(x, t) answers. With transpose=True the transposed product instead: for x's gradient given in x's place, the gradient in the samples, since a derivative is linear in them. In a recorded session the derivative carries gradients in x. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        if t:
+            own.put_array("t", t.take())
+        if lengths:
+            own.put_array("lengths", lengths.take())
+        if transpose:
+            own.put("transpose", named_bool(transpose.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `differentiation_method`."""
+        return self.held.array("differentiation_method")
+
+struct SINDyDerivative(Movable):
+    """The slopes of a smoothing spline, PySINDy's SINDyDerivative(kind='spline', s=0.01, order=3)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, kind: Optional[String] = None, s: Optional[Float64] = None, order: Optional[Int] = None, periodic: Optional[Bool] = None, axis: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: kind, s, order, periodic, axis, device; the arrays are moved in."""
+        var held = HeldFit()
+        if kind:
+            held.put("kind", named_text(kind.value()))
+        if s:
+            held.put("s", named_float(s.value()))
+        if order:
+            held.put("order", named_int(order.value()))
+        if periodic:
+            held.put("periodic", named_bool(periodic.value()))
+        if axis:
+            held.put("axis", named_int(axis.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["kind", "s", "order", "periodic", "axis", "device"]
+        var got = held.fit(function_id(_FN_SINDY_SINDY_DERIVATIVE), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["differentiation_method"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SINDY_DIFFERENTIATE)]
+
+    def __call__(mut self, var x: FunctionArray, var t: Optional[FunctionArray] = None, var lengths: Optional[FunctionArray] = None, transpose: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The derivative of samples along an axis by a differentiation method, what FiniteDifference(...)(x, t) answers. With transpose=True the transposed product instead: for x's gradient given in x's place, the gradient in the samples, since a derivative is linear in them. In a recorded session the derivative carries gradients in x. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        if t:
+            own.put_array("t", t.take())
+        if lengths:
+            own.put_array("lengths", lengths.take())
+        if transpose:
+            own.put("transpose", named_bool(transpose.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `differentiation_method`."""
+        return self.held.array("differentiation_method")
+
+struct SparseOptimizer(Movable):
+    """A sparse regression, by the array that holds it; STLSQ, SR3, ConstrainedSR3, SSR, FROLS and EnsembleOptimizer make one. fit(theta, y) answers the coefficients of targets on features of your own."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var optimizer: FunctionArray, device: Optional[String] = None) raises:
+        """Holds the arguments: optimizer, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("optimizer", optimizer^)
+        if device:
+            held.put("device", named_text(device.value()))
+        var holds: List[String] = ["optimizer", "device"]
+        held.hold(holds)
+        self.held = held^
+        self._ids = [function_id(_FN_SINDY_SPARSE_REGRESSION)]
+
+    def fit(mut self, var theta: FunctionArray, var y: FunctionArray, var initial_guess: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """The sparse coefficients of targets on a table of features, what an optimizer's fit(theta, y) answers: the regression SINDy.fit makes, for features of your own. The normal matrix of the samples is made on the device in float64, and each target is chosen and solved from it. Returns coef, and with an ensemble coef_list, every model's, and n_iter, the turns each regression took. In a recorded session coef carries gradients in theta and y, the choice of features held as it is. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("theta", theta^)
+        own.put_array("y", y^)
+        if initial_guess:
+            own.put_array("initial_guess", initial_guess.take())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `optimizer`."""
+        return self.held.array("optimizer")
+
+struct STLSQ(Movable):
+    """Sequentially thresholded least squares, PySINDy's STLSQ(threshold=0.1, alpha=0.05)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, threshold: Optional[Float64] = None, alpha: Optional[Float64] = None, max_iter: Optional[Int] = None, normalize_columns: Optional[Bool] = None, copy_X: Optional[Bool] = None, verbose: Optional[Bool] = None, unbias: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: threshold, alpha, max_iter, ridge_kw, normalize_columns, copy_X, initial_guess, verbose, sparse_ind, unbias, device; the arrays are moved in."""
+        var held = HeldFit()
+        if threshold:
+            held.put("threshold", named_float(threshold.value()))
+        if alpha:
+            held.put("alpha", named_float(alpha.value()))
+        if max_iter:
+            held.put("max_iter", named_int(max_iter.value()))
+        if normalize_columns:
+            held.put("normalize_columns", named_bool(normalize_columns.value()))
+        if copy_X:
+            held.put("copy_X", named_bool(copy_X.value()))
+        if verbose:
+            held.put("verbose", named_bool(verbose.value()))
+        if unbias:
+            held.put("unbias", named_bool(unbias.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["threshold", "alpha", "max_iter", "ridge_kw", "normalize_columns", "copy_X", "initial_guess", "verbose", "sparse_ind", "unbias", "device"]
+        var got = held.fit(function_id(_FN_SINDY_STLSQ), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["optimizer"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SINDY_SPARSE_REGRESSION)]
+
+    def fit(mut self, var theta: FunctionArray, var y: FunctionArray, var initial_guess: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """The sparse coefficients of targets on a table of features, what an optimizer's fit(theta, y) answers: the regression SINDy.fit makes, for features of your own. The normal matrix of the samples is made on the device in float64, and each target is chosen and solved from it. Returns coef, and with an ensemble coef_list, every model's, and n_iter, the turns each regression took. In a recorded session coef carries gradients in theta and y, the choice of features held as it is. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("theta", theta^)
+        own.put_array("y", y^)
+        if initial_guess:
+            own.put_array("initial_guess", initial_guess.take())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `optimizer`."""
+        return self.held.array("optimizer")
+
+struct SR3(Movable):
+    """Sparse relaxed regularized regression, PySINDy's SR3(reg_weight_lam, regularizer, relax_coeff_nu)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, reg_weight_lam: Optional[Float64] = None, regularizer: Optional[String] = None, relax_coeff_nu: Optional[Float64] = None, tol: Optional[Float64] = None, trimming_fraction: Optional[Float64] = None, trimming_step_size: Optional[Float64] = None, max_iter: Optional[Int] = None, copy_X: Optional[Bool] = None, normalize_columns: Optional[Bool] = None, verbose: Optional[Bool] = None, unbias: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: reg_weight_lam, regularizer, relax_coeff_nu, tol, trimming_fraction, trimming_step_size, max_iter, copy_X, initial_guess, normalize_columns, verbose, unbias, device; the arrays are moved in."""
+        var held = HeldFit()
+        if reg_weight_lam:
+            held.put("reg_weight_lam", named_float(reg_weight_lam.value()))
+        if regularizer:
+            held.put("regularizer", named_text(regularizer.value()))
+        if relax_coeff_nu:
+            held.put("relax_coeff_nu", named_float(relax_coeff_nu.value()))
+        if tol:
+            held.put("tol", named_float(tol.value()))
+        if trimming_fraction:
+            held.put("trimming_fraction", named_float(trimming_fraction.value()))
+        if trimming_step_size:
+            held.put("trimming_step_size", named_float(trimming_step_size.value()))
+        if max_iter:
+            held.put("max_iter", named_int(max_iter.value()))
+        if copy_X:
+            held.put("copy_X", named_bool(copy_X.value()))
+        if normalize_columns:
+            held.put("normalize_columns", named_bool(normalize_columns.value()))
+        if verbose:
+            held.put("verbose", named_bool(verbose.value()))
+        if unbias:
+            held.put("unbias", named_bool(unbias.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["reg_weight_lam", "regularizer", "relax_coeff_nu", "tol", "trimming_fraction", "trimming_step_size", "max_iter", "copy_X", "initial_guess", "normalize_columns", "verbose", "unbias", "device"]
+        var got = held.fit(function_id(_FN_SINDY_SR3), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["optimizer"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SINDY_SPARSE_REGRESSION)]
+
+    def fit(mut self, var theta: FunctionArray, var y: FunctionArray, var initial_guess: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """The sparse coefficients of targets on a table of features, what an optimizer's fit(theta, y) answers: the regression SINDy.fit makes, for features of your own. The normal matrix of the samples is made on the device in float64, and each target is chosen and solved from it. Returns coef, and with an ensemble coef_list, every model's, and n_iter, the turns each regression took. In a recorded session coef carries gradients in theta and y, the choice of features held as it is. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("theta", theta^)
+        own.put_array("y", y^)
+        if initial_guess:
+            own.put_array("initial_guess", initial_guess.take())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `optimizer`."""
+        return self.held.array("optimizer")
+
+struct ConstrainedSR3(Movable):
+    """SR3 with linear equalities among the coefficients, PySINDy's ConstrainedSR3; the constraints are its first arguments."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var constraint_lhs: FunctionArray, var constraint_rhs: FunctionArray, reg_weight_lam: Optional[Float64] = None, regularizer: Optional[String] = None, relax_coeff_nu: Optional[Float64] = None, tol: Optional[Float64] = None, max_iter: Optional[Int] = None, constraint_order: Optional[String] = None, inequality_constraints: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: constraint_lhs, constraint_rhs, reg_weight_lam, regularizer, relax_coeff_nu, tol, max_iter, constraint_order, inequality_constraints, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("constraint_lhs", constraint_lhs^)
+        held.put_array("constraint_rhs", constraint_rhs^)
+        if reg_weight_lam:
+            held.put("reg_weight_lam", named_float(reg_weight_lam.value()))
+        if regularizer:
+            held.put("regularizer", named_text(regularizer.value()))
+        if relax_coeff_nu:
+            held.put("relax_coeff_nu", named_float(relax_coeff_nu.value()))
+        if tol:
+            held.put("tol", named_float(tol.value()))
+        if max_iter:
+            held.put("max_iter", named_int(max_iter.value()))
+        if constraint_order:
+            held.put("constraint_order", named_text(constraint_order.value()))
+        if inequality_constraints:
+            held.put("inequality_constraints", named_bool(inequality_constraints.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["constraint_lhs", "constraint_rhs"]
+        var fit_values: List[String] = ["reg_weight_lam", "regularizer", "relax_coeff_nu", "tol", "max_iter", "constraint_order", "inequality_constraints", "device"]
+        var got = held.fit(function_id(_FN_SINDY_CONSTRAINED_SR3), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["optimizer"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SINDY_SPARSE_REGRESSION)]
+
+    def fit(mut self, var theta: FunctionArray, var y: FunctionArray, var initial_guess: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """The sparse coefficients of targets on a table of features, what an optimizer's fit(theta, y) answers: the regression SINDy.fit makes, for features of your own. The normal matrix of the samples is made on the device in float64, and each target is chosen and solved from it. Returns coef, and with an ensemble coef_list, every model's, and n_iter, the turns each regression took. In a recorded session coef carries gradients in theta and y, the choice of features held as it is. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("theta", theta^)
+        own.put_array("y", y^)
+        if initial_guess:
+            own.put_array("initial_guess", initial_guess.take())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `optimizer`."""
+        return self.held.array("optimizer")
+
+struct SSR(Movable):
+    """The stepwise sparse regressor, PySINDy's SSR(alpha=0.05, criteria='coefficient_value')."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, alpha: Optional[Float64] = None, max_iter: Optional[Int] = None, normalize_columns: Optional[Bool] = None, copy_X: Optional[Bool] = None, criteria: Optional[String] = None, kappa: Optional[Float64] = None, verbose: Optional[Bool] = None, unbias: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: alpha, max_iter, ridge_kw, normalize_columns, copy_X, criteria, kappa, verbose, unbias, device; the arrays are moved in."""
+        var held = HeldFit()
+        if alpha:
+            held.put("alpha", named_float(alpha.value()))
+        if max_iter:
+            held.put("max_iter", named_int(max_iter.value()))
+        if normalize_columns:
+            held.put("normalize_columns", named_bool(normalize_columns.value()))
+        if copy_X:
+            held.put("copy_X", named_bool(copy_X.value()))
+        if criteria:
+            held.put("criteria", named_text(criteria.value()))
+        if kappa:
+            held.put("kappa", named_float(kappa.value()))
+        if verbose:
+            held.put("verbose", named_bool(verbose.value()))
+        if unbias:
+            held.put("unbias", named_bool(unbias.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["alpha", "max_iter", "ridge_kw", "normalize_columns", "copy_X", "criteria", "kappa", "verbose", "unbias", "device"]
+        var got = held.fit(function_id(_FN_SINDY_SSR), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["optimizer"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SINDY_SPARSE_REGRESSION)]
+
+    def fit(mut self, var theta: FunctionArray, var y: FunctionArray, var initial_guess: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """The sparse coefficients of targets on a table of features, what an optimizer's fit(theta, y) answers: the regression SINDy.fit makes, for features of your own. The normal matrix of the samples is made on the device in float64, and each target is chosen and solved from it. Returns coef, and with an ensemble coef_list, every model's, and n_iter, the turns each regression took. In a recorded session coef carries gradients in theta and y, the choice of features held as it is. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("theta", theta^)
+        own.put_array("y", y^)
+        if initial_guess:
+            own.put_array("initial_guess", initial_guess.take())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `optimizer`."""
+        return self.held.array("optimizer")
+
+struct FROLS(Movable):
+    """Forward regression by orthogonal least squares, PySINDy's FROLS(kappa=None, max_iter=10)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, normalize_columns: Optional[Bool] = None, copy_X: Optional[Bool] = None, kappa: Optional[Float64] = None, max_iter: Optional[Int] = None, alpha: Optional[Float64] = None, verbose: Optional[Bool] = None, unbias: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: normalize_columns, copy_X, kappa, max_iter, alpha, ridge_kw, verbose, unbias, device; the arrays are moved in."""
+        var held = HeldFit()
+        if normalize_columns:
+            held.put("normalize_columns", named_bool(normalize_columns.value()))
+        if copy_X:
+            held.put("copy_X", named_bool(copy_X.value()))
+        if kappa:
+            held.put("kappa", named_float(kappa.value()))
+        if max_iter:
+            held.put("max_iter", named_int(max_iter.value()))
+        if alpha:
+            held.put("alpha", named_float(alpha.value()))
+        if verbose:
+            held.put("verbose", named_bool(verbose.value()))
+        if unbias:
+            held.put("unbias", named_bool(unbias.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["normalize_columns", "copy_X", "kappa", "max_iter", "alpha", "ridge_kw", "verbose", "unbias", "device"]
+        var got = held.fit(function_id(_FN_SINDY_FROLS), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["optimizer"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SINDY_SPARSE_REGRESSION)]
+
+    def fit(mut self, var theta: FunctionArray, var y: FunctionArray, var initial_guess: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """The sparse coefficients of targets on a table of features, what an optimizer's fit(theta, y) answers: the regression SINDy.fit makes, for features of your own. The normal matrix of the samples is made on the device in float64, and each target is chosen and solved from it. Returns coef, and with an ensemble coef_list, every model's, and n_iter, the turns each regression took. In a recorded session coef carries gradients in theta and y, the choice of features held as it is. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("theta", theta^)
+        own.put_array("y", y^)
+        if initial_guess:
+            own.put_array("initial_guess", initial_guess.take())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `optimizer`."""
+        return self.held.array("optimizer")
+
+struct EnsembleOptimizer(Movable):
+    """Many fits of one optimizer to drawn samples or fewer features, PySINDy's EnsembleOptimizer(opt, bagging=True)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var opt: FunctionArray, bagging: Optional[Bool] = None, library_ensemble: Optional[Bool] = None, n_models: Optional[Int] = None, n_subset: Optional[Int] = None, n_candidates_to_drop: Optional[Int] = None, replace: Optional[Bool] = None, ensemble_aggregator: Optional[String] = None, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: opt, bagging, library_ensemble, n_models, n_subset, n_candidates_to_drop, replace, ensemble_aggregator, random_state, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("opt", opt^)
+        if bagging:
+            held.put("bagging", named_bool(bagging.value()))
+        if library_ensemble:
+            held.put("library_ensemble", named_bool(library_ensemble.value()))
+        if n_models:
+            held.put("n_models", named_int(n_models.value()))
+        if n_subset:
+            held.put("n_subset", named_int(n_subset.value()))
+        if n_candidates_to_drop:
+            held.put("n_candidates_to_drop", named_int(n_candidates_to_drop.value()))
+        if replace:
+            held.put("replace", named_bool(replace.value()))
+        if ensemble_aggregator:
+            held.put("ensemble_aggregator", named_text(ensemble_aggregator.value()))
+        if random_state:
+            held.put("random_state", random_state.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["opt"]
+        var fit_values: List[String] = ["bagging", "library_ensemble", "n_models", "n_subset", "n_candidates_to_drop", "replace", "ensemble_aggregator", "random_state", "device"]
+        var got = held.fit(function_id(_FN_SINDY_ENSEMBLE_OPTIMIZER), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["optimizer"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SINDY_SPARSE_REGRESSION)]
+
+    def fit(mut self, var theta: FunctionArray, var y: FunctionArray, var initial_guess: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """The sparse coefficients of targets on a table of features, what an optimizer's fit(theta, y) answers: the regression SINDy.fit makes, for features of your own. The normal matrix of the samples is made on the device in float64, and each target is chosen and solved from it. Returns coef, and with an ensemble coef_list, every model's, and n_iter, the turns each regression took. In a recorded session coef carries gradients in theta and y, the choice of features held as it is. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("theta", theta^)
+        own.put_array("y", y^)
+        if initial_guess:
+            own.put_array("initial_guess", initial_guess.take())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `optimizer`."""
+        return self.held.array("optimizer")
+
+struct SINDy(Movable):
+    """Sparse identification of nonlinear dynamics, PySINDy's SINDy(optimizer, feature_library, differentiation_method): fit(x, t) finds sparse equations of motion in measured states, and the model answers predict(x), score(x, t), simulate(x0, t), equations(), coefficients(), get_feature_names() and to_program(). In a language of values fit answers the fitted model. fit's feature_names name the inputs in the model's equations. coef gives a model coefficients it already has, and feature_names beside it their inputs' names. Example: model = SINDy(STLSQ(threshold=0.2), PolynomialLibrary(degree=2)); model.fit(x, t); model.equations()."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var optimizer: Optional[FunctionArray] = None, var feature_library: Optional[FunctionArray] = None, var differentiation_method: Optional[FunctionArray] = None, t_default: Optional[Float64] = None, discrete_time: Optional[Bool] = None, var coef: Optional[FunctionArray] = None, feature_names: Optional[List[String]] = None, device: Optional[String] = None) raises:
+        """Holds the arguments: optimizer, feature_library, differentiation_method, t_default, discrete_time, coef, feature_names, device; the arrays are moved in."""
+        var held = HeldFit()
+        if optimizer:
+            held.put_array("optimizer", optimizer.take())
+        if feature_library:
+            held.put_array("feature_library", feature_library.take())
+        if differentiation_method:
+            held.put_array("differentiation_method", differentiation_method.take())
+        if t_default:
+            held.put("t_default", named_float(t_default.value()))
+        if discrete_time:
+            held.put("discrete_time", named_bool(discrete_time.value()))
+        if coef:
+            held.put_array("coef", coef.take())
+        if feature_names:
+            held.put("feature_names", named_texts(feature_names.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var holds: List[String] = ["optimizer", "feature_library", "differentiation_method", "t_default", "discrete_time", "coef", "feature_names", "device"]
+        held.hold(holds)
+        self.held = held^
+        self._ids = [function_id(_FN_SINDY_FIT_MODEL), function_id(_FN_SINDY_PREDICT_MODEL), function_id(_FN_SINDY_SCORE_MODEL), function_id(_FN_SINDY_SIMULATE_MODEL), function_id(_FN_SINDY_MODEL_EQUATIONS), function_id(_FN_SINDY_MODEL_COEFFICIENTS), function_id(_FN_SINDY_MODEL_FEATURE_NAMES), function_id(_FN_SINDY_MODEL_PROGRAM)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_SINDY_FIT_MODEL), function_id(_FN_SINDY_PREDICT_MODEL), function_id(_FN_SINDY_SCORE_MODEL), function_id(_FN_SINDY_SIMULATE_MODEL), function_id(_FN_SINDY_MODEL_EQUATIONS), function_id(_FN_SINDY_MODEL_COEFFICIENTS), function_id(_FN_SINDY_MODEL_FEATURE_NAMES), function_id(_FN_SINDY_MODEL_PROGRAM)]
+
+    def fit(mut self, var x: FunctionArray, var t: Optional[FunctionArray] = None, var x_dot: Optional[FunctionArray] = None, var u: Optional[FunctionArray] = None, feature_names: Optional[List[String]] = None, var lengths: Optional[FunctionArray] = None, var initial_guess: Optional[FunctionArray] = None) raises -> SINDy:
+        """Find sparse equations of motion x' = f(x, u) in measured states, what SINDy(...).fit(x, t) makes: the derivative of the samples in time (or x_dot), the library's features of the states, and a sparse regression of the one on the other. With discrete_time=True the equations are x[k + 1] = f(x[k], u[k]). Returns coef, a row an equation and a column a feature, and with an ensemble coef_list, and n_iter. In a recorded session coef carries gradients in x, x_dot and u, through the features and through the derivative, the choice of features held as it is. Raises ValueError for times that do not rise, a trajectory too short for the derivative, and samples that are not finite. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        if t:
+            own.put_array("t", t.take())
+        if x_dot:
+            own.put_array("x_dot", x_dot.take())
+        if u:
+            own.put_array("u", u.take())
+        if feature_names:
+            own.put_given("feature_names", named_texts(feature_names.value()))
+        if lengths:
+            own.put_array("lengths", lengths.take())
+        if initial_guess:
+            own.put_array("initial_guess", initial_guess.take())
+        var takes: List[String] = ["feature_names", "t_default", "discrete_time", "device"]
+        var uses: List[String] = ["optimizer", "feature_library", "differentiation_method"]
+        var replaces: List[String] = ["feature_names"]
+        var changed = own.picked(replaces)
+        var got = self.held.call_with(self._ids[0], takes, uses, own^)
+        var keeps: List[String] = ["coef"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.adopt(changed^)
+        return SINDy(wrapped=made^)
+
+    def predict(mut self, var x: FunctionArray, var u: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """What the equations say at given states, what SINDy(...).predict(x) answers: the derivative of each, or the next state of a discrete-time model. In a recorded session it carries gradients in x, u and coef. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        if u:
+            own.put_array("u", u.take())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["coef", "feature_library"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def score(mut self, var x: FunctionArray, var t: Optional[FunctionArray] = None, var x_dot: Optional[FunctionArray] = None, var u: Optional[FunctionArray] = None, var lengths: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """How well the equations say the derivative of given states, what SINDy(...).score(x, t) answers: the coefficient of determination R^2 of the prediction against x_dot, or against the derivative the differentiation method makes, or, of a discrete-time model, against the next states; the mean over the equations. 1 is exact. In a recorded session it carries gradients in x, x_dot, u and coef. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        if t:
+            own.put_array("t", t.take())
+        if x_dot:
+            own.put_array("x_dot", x_dot.take())
+        if u:
+            own.put_array("u", u.take())
+        if lengths:
+            own.put_array("lengths", lengths.take())
+        var takes: List[String] = ["t_default", "discrete_time", "device"]
+        var uses: List[String] = ["coef", "feature_library", "differentiation_method"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+    def simulate(mut self, var x0: FunctionArray, var t: FunctionArray, var u: Optional[FunctionArray] = None, integrator: Optional[String] = None, rtol: Optional[Float64] = None, atol: Optional[Float64] = None) raises -> FunctionOutputs:
+        """The states the equations lead to from a first one, what SINDy(...).simulate(x0, t) answers: the solution at the times t by integrate.solve_ivp, a row a time, the first one x0; of a discrete-time model the first t states, x0 among them. u is one row of controls held through the whole time, or a row a time, taken as linear between two times (a row a step of a discrete-time model). The times are read on the host: they are what the solver is asked at. So are, of a continuous model with controls, u and coef, which become the solver's arguments, and with a row of controls a time x0, since each interval between two times is a solve of its own. In a recorded session a simulation carries gradients in x0, coef and u, by the adjoint equations (of a discrete-time model step by step). Raises ValueError where the solution does not reach the last time. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x0", x0^)
+        own.put_array("t", t^)
+        if u:
+            own.put_array("u", u.take())
+        if integrator:
+            own.put("integrator", named_text(integrator.value()))
+        if rtol:
+            own.put("rtol", named_float(rtol.value()))
+        if atol:
+            own.put("atol", named_float(atol.value()))
+        var takes: List[String] = ["discrete_time", "device"]
+        var uses: List[String] = ["coef", "feature_library"]
+        return self.held.call_with(self._ids[3], takes, uses, own^)
+
+    def equations(mut self, precision: Optional[Int] = None, n_control_features: Optional[Int] = None) raises -> FunctionOutputs:
+        """The right-hand sides as text, what SINDy(...).equations(precision) answers: one a state, the terms whose coefficient is not 0. With what the object holds."""
+        var own = HeldFit()
+        if precision:
+            own.put("precision", named_int(precision.value()))
+        if n_control_features:
+            own.put("n_control_features", named_int(n_control_features.value()))
+        var takes: List[String] = ["feature_names", "discrete_time", "device"]
+        var uses: List[String] = ["coef", "feature_library"]
+        return self.held.call_with(self._ids[4], takes, uses, own^)
+
+    def coefficients(mut self) raises -> FunctionOutputs:
+        """The coefficients a model holds, what SINDy(...).coefficients() answers, (states, features). In a recorded session they carry their gradient on. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["coef"]
+        return self.held.call_with(self._ids[5], takes, uses, own^)
+
+    def get_feature_names(mut self, n_control_features: Optional[Int] = None) raises -> FunctionOutputs:
+        """The names of a model's features, what SINDy(...).get_feature_names() answers, a column of coef each. With what the object holds."""
+        var own = HeldFit()
+        if n_control_features:
+            own.put("n_control_features", named_int(n_control_features.value()))
+        var takes: List[String] = ["feature_names", "device"]
+        var uses: List[String] = ["coef", "feature_library"]
+        return self.held.call_with(self._ids[6], takes, uses, own^)
+
+    def to_program(mut self, path: Optional[String] = None, coefficients_as_args: Optional[Bool] = None, n_control_features: Optional[Int] = None) raises -> FunctionOutputs:
+        """The identified model as a program of mojolearn.ops, what SINDy(...).to_program() answers: f(t, x), or f(t, x, u) for a model with controls, whose answer is the derivative of the state. Give the three arrays, a tuple, to mojolearn.optimize.UserObjective, and every solver and optimizer takes the model: integrate.solve_ivp(UserObjective(model.to_program()), ...). With path it is also saved, as Program.save saves a program. With coefficients_as_args=True the coefficients are the program's last input, (states times features,), an equation after another, and not numbers of it: solve_ivp then takes them as args and differentiates the solution in them, so an optimizer can refine them. The coefficients are read on the host unless they are args. With what the object holds."""
+        var own = HeldFit()
+        if path:
+            own.put("path", named_text(path.value()))
+        if coefficients_as_args:
+            own.put("coefficients_as_args", named_bool(coefficients_as_args.value()))
+        if n_control_features:
+            own.put("n_control_features", named_int(n_control_features.value()))
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["coef", "feature_library"]
+        return self.held.call_with(self._ids[7], takes, uses, own^)
 
 struct csr_array(Movable):
     """A sparse matrix by its rows (scipy.sparse.csr_array): data, indices and indptr, the form for products and for taking rows. arg1 is a matrix, dense or sparse, (M, N), (data, (row, col)) or (data, indices, indptr). Each row's columns ascend and repeated entries are added from the start. It is taken wherever a sparse matrix is: an estimator's X, sparse.linalg's solvers and aslinearoperator, hstack and the other functions of this module. In Python A @ B, A + B, A - B, A * B, A / 2, -A, A ** 2, A > B (and ==, !=, <, <=, >=), A[rows, columns] and A[i, j] = v are the methods matmul or dot, add, subtract, multiply or scale, divide, negative, power, compare, select or values_at, and set; a row or a column taken out has two axes. set makes the arrays anew, so one place costs as much as all of the matrix: give many places in one call, or build a lil_array or a dok_array and convert it once. Example: csr_array([[1, 0], [0, 2]]).dot([3, 4]) is [3, 8]."""
@@ -19072,13 +25976,13 @@ struct MultilevelSolver(Movable):
         return LinearOperator(wrapped=made^)
 
     def levels(mut self) raises -> FunctionOutputs:
-        """The sizes of a hierarchy's levels, the finest first: a row a level, its unknowns and the stored entries of its matrix. With what the object holds."""
+        """The sizes of a hierarchy's levels, the finest first: a row a level, its unknowns and the stored entries of its matrix. The hierarchy is one array in host memory, so these few counts are read on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[2], takes, own^)
 
     def level(mut self, level: Optional[Int] = None) raises -> FunctionOutputs:
-        """The matrices of one level of a hierarchy as CSR matrices: A, P, which takes the next level's vectors to this one, and R, which takes this one's to the next. The next level's A is R A P. The coarsest level has no next one: its P has no columns and its R no rows. Raises IndexError for a level the hierarchy does not have. With what the object holds."""
+        """The matrices of one level of a hierarchy as CSR matrices: A, P, which takes the next level's vectors to this one, and R, which takes this one's to the next. The next level's A is R A P. The coarsest level has no next one: its P has no columns and its R no rows. The hierarchy is one array in host memory, so its level is copied out of it on the host. Raises IndexError for a level the hierarchy does not have. With what the object holds."""
         var own = HeldFit()
         if level:
             own.put("level", named_int(level.value()))
@@ -19181,13 +26085,13 @@ struct ruge_stuben_solver(Movable):
         return LinearOperator(wrapped=made^)
 
     def levels(mut self) raises -> FunctionOutputs:
-        """The sizes of a hierarchy's levels, the finest first: a row a level, its unknowns and the stored entries of its matrix. With what the object holds."""
+        """The sizes of a hierarchy's levels, the finest first: a row a level, its unknowns and the stored entries of its matrix. The hierarchy is one array in host memory, so these few counts are read on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[2], takes, own^)
 
     def level(mut self, level: Optional[Int] = None) raises -> FunctionOutputs:
-        """The matrices of one level of a hierarchy as CSR matrices: A, P, which takes the next level's vectors to this one, and R, which takes this one's to the next. The next level's A is R A P. The coarsest level has no next one: its P has no columns and its R no rows. Raises IndexError for a level the hierarchy does not have. With what the object holds."""
+        """The matrices of one level of a hierarchy as CSR matrices: A, P, which takes the next level's vectors to this one, and R, which takes this one's to the next. The next level's A is R A P. The coarsest level has no next one: its P has no columns and its R no rows. The hierarchy is one array in host memory, so its level is copied out of it on the host. Raises IndexError for a level the hierarchy does not have. With what the object holds."""
         var own = HeldFit()
         if level:
             own.put("level", named_int(level.value()))
@@ -19298,13 +26202,13 @@ struct smoothed_aggregation_solver(Movable):
         return LinearOperator(wrapped=made^)
 
     def levels(mut self) raises -> FunctionOutputs:
-        """The sizes of a hierarchy's levels, the finest first: a row a level, its unknowns and the stored entries of its matrix. With what the object holds."""
+        """The sizes of a hierarchy's levels, the finest first: a row a level, its unknowns and the stored entries of its matrix. The hierarchy is one array in host memory, so these few counts are read on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[2], takes, own^)
 
     def level(mut self, level: Optional[Int] = None) raises -> FunctionOutputs:
-        """The matrices of one level of a hierarchy as CSR matrices: A, P, which takes the next level's vectors to this one, and R, which takes this one's to the next. The next level's A is R A P. The coarsest level has no next one: its P has no columns and its R no rows. Raises IndexError for a level the hierarchy does not have. With what the object holds."""
+        """The matrices of one level of a hierarchy as CSR matrices: A, P, which takes the next level's vectors to this one, and R, which takes this one's to the next. The next level's A is R A P. The coarsest level has no next one: its P has no columns and its R no rows. The hierarchy is one array in host memory, so its level is copied out of it on the host. Raises IndexError for a level the hierarchy does not have. With what the object holds."""
         var own = HeldFit()
         if level:
             own.put("level", named_int(level.value()))
@@ -19472,14 +26376,14 @@ struct Rectangle(Movable):
         self._ids = [function_id(_FN_SPATIAL_RECTANGLE_VOLUME), function_id(_FN_SPATIAL_RECTANGLE_SPLIT), function_id(_FN_SPATIAL_RECTANGLE_MIN_DISTANCE_POINT), function_id(_FN_SPATIAL_RECTANGLE_MAX_DISTANCE_POINT), function_id(_FN_SPATIAL_RECTANGLE_MIN_DISTANCE_RECTANGLE), function_id(_FN_SPATIAL_RECTANGLE_MAX_DISTANCE_RECTANGLE)]
 
     def volume(mut self) raises -> FunctionOutputs:
-        """The volume of a hyperrectangle (scipy.spatial.Rectangle.volume): the product of its sides, in the order of the axes. float64. The rectangle's few bounds are kept on the host, and the volume is a number made there. With what the object holds."""
+        """The volume of a hyperrectangle (scipy.spatial.Rectangle.volume): the product of its sides, in the order of the axes. float64. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["maxes", "mins"]
         return self.held.call_with(self._ids[0], takes, uses, own^)
 
     def split(mut self, d: Int, split: Float64) raises -> FunctionOutputs:
-        """The two hyperrectangles a hyperrectangle is cut into at the position split along axis d (scipy.spatial.Rectangle.split, whose two Rectangles are given by their bounds): less has that axis below split, greater above it. A split outside the rectangle gives what SciPy gives: the bounds of that axis exchanged where they cross. Raises IndexError for an axis the rectangle has not. The bounds of the three rectangles, a few numbers each, are kept on the host. With what the object holds."""
+        """The two hyperrectangles a hyperrectangle is cut into at the position split along axis d (scipy.spatial.Rectangle.split, whose two Rectangles are given by their bounds): less has that axis below split, greater above it. A split outside the rectangle gives what SciPy gives: the bounds of that axis exchanged where they cross. Raises IndexError for an axis the rectangle has not. With what the object holds."""
         var own = HeldFit()
         own.put("d", named_int(d))
         own.put("split", named_float(split))
@@ -19488,7 +26392,7 @@ struct Rectangle(Movable):
         return self.held.call_with(self._ids[1], takes, uses, own^)
 
     def min_distance_point(mut self, var x: FunctionArray, p: Optional[Float64] = None) raises -> FunctionOutputs:
-        """The least Minkowski distance from points to a hyperrectangle (scipy.spatial.Rectangle.min_distance_point): the norm of how far each coordinate lies outside the bounds, 0 for a point inside. float64, the same bits on every device. The rectangle's few bounds are kept on the host; the points are read, and the distances stay, where x lies. With what the object holds."""
+        """The least Minkowski distance from points to a hyperrectangle (scipy.spatial.Rectangle.min_distance_point): the norm of how far each coordinate lies outside the bounds, 0 for a point inside. float64, the same bits on every device. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if p:
@@ -19498,7 +26402,7 @@ struct Rectangle(Movable):
         return self.held.call_with(self._ids[2], takes, uses, own^)
 
     def max_distance_point(mut self, var x: FunctionArray, p: Optional[Float64] = None) raises -> FunctionOutputs:
-        """The greatest Minkowski distance from points to a point of a hyperrectangle (scipy.spatial.Rectangle.max_distance_point): the norm of each coordinate's distance to the farther bound. float64, the same bits on every device. The rectangle's few bounds are kept on the host; the points are read, and the distances stay, where x lies. With what the object holds."""
+        """The greatest Minkowski distance from points to a point of a hyperrectangle (scipy.spatial.Rectangle.max_distance_point): the norm of each coordinate's distance to the farther bound. float64, the same bits on every device. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if p:
@@ -19508,7 +26412,7 @@ struct Rectangle(Movable):
         return self.held.call_with(self._ids[3], takes, uses, own^)
 
     def min_distance_rectangle(mut self, var other: FunctionArray, p: Optional[Float64] = None) raises -> FunctionOutputs:
-        """The least Minkowski distance between points of two hyperrectangles (scipy.spatial.Rectangle.min_distance_rectangle; other is a Rectangle, or its maxes and mins as two rows): the norm of the gaps between them along the axes, 0 where they overlap. float64. The few bounds of the two are kept on the host, and the distance is a number there. With what the object holds."""
+        """The least Minkowski distance between points of two hyperrectangles (scipy.spatial.Rectangle.min_distance_rectangle; other is a Rectangle, or its maxes and mins as two rows): the norm of the gaps between them along the axes, 0 where they overlap. float64. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         if p:
@@ -19518,7 +26422,7 @@ struct Rectangle(Movable):
         return self.held.call_with(self._ids[4], takes, uses, own^)
 
     def max_distance_rectangle(mut self, var other: FunctionArray, p: Optional[Float64] = None) raises -> FunctionOutputs:
-        """The greatest Minkowski distance between points of two hyperrectangles (scipy.spatial.Rectangle.max_distance_rectangle; other is a Rectangle, or its maxes and mins as two rows): the norm of the widest reach along each axis. float64. The few bounds of the two are kept on the host, and the distance is a number there. With what the object holds."""
+        """The greatest Minkowski distance between points of two hyperrectangles (scipy.spatial.Rectangle.max_distance_rectangle; other is a Rectangle, or its maxes and mins as two rows): the norm of the widest reach along each axis. float64. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         if p:
@@ -20413,14 +27317,14 @@ struct poly1d(Movable):
         return self.held.call_with(self._ids[1], takes, uses, own^)
 
     def r(mut self) raises -> FunctionOutputs:
-        """The zeros of a polynomial: those it was made with (an orthogonal polynomial's nodes, or the zeros given to poly1d), else its coefficients' roots, found together from circles of their sizes, in ascending order of the real part and then of the imaginary part; float64 where every one is real, else complex. A root where m of them meet is right to about the m-th root of float64's precision. The degree, which decides how many roots there are, is counted on the host, so the coefficients are read there; the roots are found on the call's device. In a session the roots have a gradient in coef, refused where roots meet. With what the object holds."""
+        """The zeros of a polynomial: those it was made with (an orthogonal polynomial's nodes, or the zeros given to poly1d), else its coefficients' roots, found together from circles of their sizes, in ascending order of the real part and then of the imaginary part; float64 where every one is real, else complex. A root where m of them meet is right to about the m-th root of float64's precision. The degree, which decides how many roots there are, is counted on the host, so the coefficients are read there; the roots are found on the call's device. The zeros a polynomial was made with are answered where they lie, and nothing is read on the host. In a session the roots have a gradient in coef, refused where roots meet. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["coef", "nodes"]
         return self.held.call_with(self._ids[2], takes, uses, own^)
 
     def roots(mut self) raises -> FunctionOutputs:
-        """The zeros of a polynomial: those it was made with (an orthogonal polynomial's nodes, or the zeros given to poly1d), else its coefficients' roots, found together from circles of their sizes, in ascending order of the real part and then of the imaginary part; float64 where every one is real, else complex. A root where m of them meet is right to about the m-th root of float64's precision. The degree, which decides how many roots there are, is counted on the host, so the coefficients are read there; the roots are found on the call's device. In a session the roots have a gradient in coef, refused where roots meet. With what the object holds."""
+        """The zeros of a polynomial: those it was made with (an orthogonal polynomial's nodes, or the zeros given to poly1d), else its coefficients' roots, found together from circles of their sizes, in ascending order of the real part and then of the imaginary part; float64 where every one is real, else complex. A root where m of them meet is right to about the m-th root of float64's precision. The degree, which decides how many roots there are, is counted on the host, so the coefficients are read there; the roots are found on the call's device. The zeros a polynomial was made with are answered where they lie, and nothing is read on the host. In a session the roots have a gradient in coef, refused where roots meet. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["coef", "nodes"]
@@ -21314,7 +28218,7 @@ struct rv_continuous(Movable):
         return self.held.call_with(self._ids[14], takes, uses, own^)
 
     def support(mut self, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """The ends of the support of a distribution given by its density, shifted and scaled (scipy.stats.rv_continuous.support), float64. With what the object holds."""
+        """The ends of the support of a distribution given by its density, shifted and scaled (scipy.stats.rv_continuous.support), float64. The distribution's object holds its two ends on the host, so loc and scale, one number each, are read there. With what the object holds."""
         var own = HeldFit()
         if loc:
             own.put_array("loc", loc.take())
@@ -21531,7 +28435,7 @@ struct gaussian_kde(Movable):
         return self.held.call_with(self._ids[9], takes, uses, own^)
 
     def resample(mut self, size: Optional[Int] = None, seed: Optional[Value] = None) raises -> FunctionOutputs:
-        """Random draws from an estimated density, scipy.stats.gaussian_kde's resample: a data point drawn by its weight and a draw of its kernel. One seed gives the same draws on every device (they are not NumPy's). With what the object holds."""
+        """Random draws from an estimated density, scipy.stats.gaussian_kde's resample: a data point drawn by its weight and a draw of its kernel. One seed gives the same draws on every device (they are not NumPy's). With size=None neff is read on the host, because it is the number of draws; with a size nothing is. With what the object holds."""
         var own = HeldFit()
         if size:
             own.put("size", named_int(size.value()))
@@ -21834,7 +28738,7 @@ struct UnivariateDistribution(Movable):
         return self.held.call(self._ids[23], takes, own^)
 
     def order_statistic(mut self, var r: FunctionArray, var n: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. With what the object holds."""
+        """The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. A law is kept on the host, so r and n are read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("r", r^)
         own.put_array("n", n^)
@@ -21848,7 +28752,7 @@ struct UnivariateDistribution(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def abs(mut self) raises -> UnivariateDistribution:
-        """The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. With what the object holds."""
+        """The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. A law is kept on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[25], takes, own^)
@@ -21860,7 +28764,7 @@ struct UnivariateDistribution(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def exp(mut self) raises -> UnivariateDistribution:
-        """The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. With what the object holds."""
+        """The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. A law is kept on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[26], takes, own^)
@@ -21872,7 +28776,7 @@ struct UnivariateDistribution(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def log(mut self) raises -> UnivariateDistribution:
-        """The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. With what the object holds."""
+        """The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. A law is kept on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[27], takes, own^)
@@ -21884,7 +28788,7 @@ struct UnivariateDistribution(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def add(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms. With what the object holds."""
+        """The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms. A law is kept on the host, so other is read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -21897,7 +28801,7 @@ struct UnivariateDistribution(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def subtract(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of X - other, scipy.stats' `X - other`. With what the object holds."""
+        """The distribution of X - other, scipy.stats' `X - other`. A law is kept on the host, so other is read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -21910,7 +28814,7 @@ struct UnivariateDistribution(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def subtract_from(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of other - X, scipy.stats' `other - X`. With what the object holds."""
+        """The distribution of other - X, scipy.stats' `other - X`. A law is kept on the host, so other is read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -21923,7 +28827,7 @@ struct UnivariateDistribution(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def multiply(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of other X, scipy.stats' `other * X`; a negative number turns it round. With what the object holds."""
+        """The distribution of other X, scipy.stats' `other * X`; a negative number turns it round. A law is kept on the host, so other is read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -21936,7 +28840,7 @@ struct UnivariateDistribution(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def divide(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of X / other, scipy.stats' `X / other`. With what the object holds."""
+        """The distribution of X / other, scipy.stats' `X / other`. A law is kept on the host, so other is read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -21949,7 +28853,7 @@ struct UnivariateDistribution(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def divide_into(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive. With what the object holds."""
+        """The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive. A law is kept on the host, so other is read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -21962,7 +28866,7 @@ struct UnivariateDistribution(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def negative(mut self) raises -> UnivariateDistribution:
-        """The distribution of -X, scipy.stats' `-X`. With what the object holds."""
+        """The distribution of -X, scipy.stats' `-X`. A law is kept on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[34], takes, own^)
@@ -21974,7 +28878,7 @@ struct UnivariateDistribution(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def power(mut self, power: Int) raises -> UnivariateDistribution:
-        """The distribution of X to a positive whole power, scipy.stats' `X ** power`. With what the object holds."""
+        """The distribution of X to a positive whole power, scipy.stats' `X ** power`. A law is kept on the host. With what the object holds."""
         var own = HeldFit()
         own.put("power", named_int(power))
         var takes: List[String] = ["device"]
@@ -21987,7 +28891,7 @@ struct UnivariateDistribution(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def power_of(mut self, base: Float64) raises -> UnivariateDistribution:
-        """The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`. With what the object holds."""
+        """The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`. A law is kept on the host. With what the object holds."""
         var own = HeldFit()
         own.put("base", named_float(base))
         var takes: List[String] = ["device"]
@@ -22264,7 +29168,7 @@ struct Normal(Movable):
         return self.held.call(self._ids[23], takes, own^)
 
     def order_statistic(mut self, var r: FunctionArray, var n: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. With what the object holds."""
+        """The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. A law is kept on the host, so r and n are read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("r", r^)
         own.put_array("n", n^)
@@ -22278,7 +29182,7 @@ struct Normal(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def abs(mut self) raises -> UnivariateDistribution:
-        """The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. With what the object holds."""
+        """The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. A law is kept on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[25], takes, own^)
@@ -22290,7 +29194,7 @@ struct Normal(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def exp(mut self) raises -> UnivariateDistribution:
-        """The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. With what the object holds."""
+        """The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. A law is kept on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[26], takes, own^)
@@ -22302,7 +29206,7 @@ struct Normal(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def log(mut self) raises -> UnivariateDistribution:
-        """The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. With what the object holds."""
+        """The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. A law is kept on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[27], takes, own^)
@@ -22314,7 +29218,7 @@ struct Normal(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def add(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms. With what the object holds."""
+        """The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms. A law is kept on the host, so other is read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -22327,7 +29231,7 @@ struct Normal(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def subtract(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of X - other, scipy.stats' `X - other`. With what the object holds."""
+        """The distribution of X - other, scipy.stats' `X - other`. A law is kept on the host, so other is read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -22340,7 +29244,7 @@ struct Normal(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def subtract_from(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of other - X, scipy.stats' `other - X`. With what the object holds."""
+        """The distribution of other - X, scipy.stats' `other - X`. A law is kept on the host, so other is read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -22353,7 +29257,7 @@ struct Normal(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def multiply(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of other X, scipy.stats' `other * X`; a negative number turns it round. With what the object holds."""
+        """The distribution of other X, scipy.stats' `other * X`; a negative number turns it round. A law is kept on the host, so other is read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -22366,7 +29270,7 @@ struct Normal(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def divide(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of X / other, scipy.stats' `X / other`. With what the object holds."""
+        """The distribution of X / other, scipy.stats' `X / other`. A law is kept on the host, so other is read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -22379,7 +29283,7 @@ struct Normal(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def divide_into(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive. With what the object holds."""
+        """The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive. A law is kept on the host, so other is read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -22392,7 +29296,7 @@ struct Normal(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def negative(mut self) raises -> UnivariateDistribution:
-        """The distribution of -X, scipy.stats' `-X`. With what the object holds."""
+        """The distribution of -X, scipy.stats' `-X`. A law is kept on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[34], takes, own^)
@@ -22404,7 +29308,7 @@ struct Normal(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def power(mut self, power: Int) raises -> UnivariateDistribution:
-        """The distribution of X to a positive whole power, scipy.stats' `X ** power`. With what the object holds."""
+        """The distribution of X to a positive whole power, scipy.stats' `X ** power`. A law is kept on the host. With what the object holds."""
         var own = HeldFit()
         own.put("power", named_int(power))
         var takes: List[String] = ["device"]
@@ -22417,7 +29321,7 @@ struct Normal(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def power_of(mut self, base: Float64) raises -> UnivariateDistribution:
-        """The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`. With what the object holds."""
+        """The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`. A law is kept on the host. With what the object holds."""
         var own = HeldFit()
         own.put("base", named_float(base))
         var takes: List[String] = ["device"]
@@ -22694,7 +29598,7 @@ struct Uniform(Movable):
         return self.held.call(self._ids[23], takes, own^)
 
     def order_statistic(mut self, var r: FunctionArray, var n: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. With what the object holds."""
+        """The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. A law is kept on the host, so r and n are read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("r", r^)
         own.put_array("n", n^)
@@ -22708,7 +29612,7 @@ struct Uniform(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def abs(mut self) raises -> UnivariateDistribution:
-        """The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. With what the object holds."""
+        """The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. A law is kept on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[25], takes, own^)
@@ -22720,7 +29624,7 @@ struct Uniform(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def exp(mut self) raises -> UnivariateDistribution:
-        """The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. With what the object holds."""
+        """The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. A law is kept on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[26], takes, own^)
@@ -22732,7 +29636,7 @@ struct Uniform(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def log(mut self) raises -> UnivariateDistribution:
-        """The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. With what the object holds."""
+        """The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. A law is kept on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[27], takes, own^)
@@ -22744,7 +29648,7 @@ struct Uniform(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def add(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms. With what the object holds."""
+        """The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms. A law is kept on the host, so other is read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -22757,7 +29661,7 @@ struct Uniform(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def subtract(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of X - other, scipy.stats' `X - other`. With what the object holds."""
+        """The distribution of X - other, scipy.stats' `X - other`. A law is kept on the host, so other is read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -22770,7 +29674,7 @@ struct Uniform(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def subtract_from(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of other - X, scipy.stats' `other - X`. With what the object holds."""
+        """The distribution of other - X, scipy.stats' `other - X`. A law is kept on the host, so other is read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -22783,7 +29687,7 @@ struct Uniform(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def multiply(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of other X, scipy.stats' `other * X`; a negative number turns it round. With what the object holds."""
+        """The distribution of other X, scipy.stats' `other * X`; a negative number turns it round. A law is kept on the host, so other is read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -22796,7 +29700,7 @@ struct Uniform(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def divide(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of X / other, scipy.stats' `X / other`. With what the object holds."""
+        """The distribution of X / other, scipy.stats' `X / other`. A law is kept on the host, so other is read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -22809,7 +29713,7 @@ struct Uniform(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def divide_into(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive. With what the object holds."""
+        """The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive. A law is kept on the host, so other is read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -22822,7 +29726,7 @@ struct Uniform(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def negative(mut self) raises -> UnivariateDistribution:
-        """The distribution of -X, scipy.stats' `-X`. With what the object holds."""
+        """The distribution of -X, scipy.stats' `-X`. A law is kept on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[34], takes, own^)
@@ -22834,7 +29738,7 @@ struct Uniform(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def power(mut self, power: Int) raises -> UnivariateDistribution:
-        """The distribution of X to a positive whole power, scipy.stats' `X ** power`. With what the object holds."""
+        """The distribution of X to a positive whole power, scipy.stats' `X ** power`. A law is kept on the host. With what the object holds."""
         var own = HeldFit()
         own.put("power", named_int(power))
         var takes: List[String] = ["device"]
@@ -22847,7 +29751,7 @@ struct Uniform(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def power_of(mut self, base: Float64) raises -> UnivariateDistribution:
-        """The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`. With what the object holds."""
+        """The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`. A law is kept on the host. With what the object holds."""
         var own = HeldFit()
         own.put("base", named_float(base))
         var takes: List[String] = ["device"]
@@ -23120,7 +30024,7 @@ struct Logistic(Movable):
         return self.held.call(self._ids[23], takes, own^)
 
     def order_statistic(mut self, var r: FunctionArray, var n: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. With what the object holds."""
+        """The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. A law is kept on the host, so r and n are read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("r", r^)
         own.put_array("n", n^)
@@ -23134,7 +30038,7 @@ struct Logistic(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def abs(mut self) raises -> UnivariateDistribution:
-        """The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. With what the object holds."""
+        """The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. A law is kept on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[25], takes, own^)
@@ -23146,7 +30050,7 @@ struct Logistic(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def exp(mut self) raises -> UnivariateDistribution:
-        """The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. With what the object holds."""
+        """The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. A law is kept on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[26], takes, own^)
@@ -23158,7 +30062,7 @@ struct Logistic(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def log(mut self) raises -> UnivariateDistribution:
-        """The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. With what the object holds."""
+        """The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. A law is kept on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[27], takes, own^)
@@ -23170,7 +30074,7 @@ struct Logistic(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def add(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms. With what the object holds."""
+        """The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms. A law is kept on the host, so other is read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -23183,7 +30087,7 @@ struct Logistic(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def subtract(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of X - other, scipy.stats' `X - other`. With what the object holds."""
+        """The distribution of X - other, scipy.stats' `X - other`. A law is kept on the host, so other is read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -23196,7 +30100,7 @@ struct Logistic(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def subtract_from(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of other - X, scipy.stats' `other - X`. With what the object holds."""
+        """The distribution of other - X, scipy.stats' `other - X`. A law is kept on the host, so other is read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -23209,7 +30113,7 @@ struct Logistic(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def multiply(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of other X, scipy.stats' `other * X`; a negative number turns it round. With what the object holds."""
+        """The distribution of other X, scipy.stats' `other * X`; a negative number turns it round. A law is kept on the host, so other is read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -23222,7 +30126,7 @@ struct Logistic(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def divide(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of X / other, scipy.stats' `X / other`. With what the object holds."""
+        """The distribution of X / other, scipy.stats' `X / other`. A law is kept on the host, so other is read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -23235,7 +30139,7 @@ struct Logistic(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def divide_into(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive. With what the object holds."""
+        """The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive. A law is kept on the host, so other is read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -23248,7 +30152,7 @@ struct Logistic(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def negative(mut self) raises -> UnivariateDistribution:
-        """The distribution of -X, scipy.stats' `-X`. With what the object holds."""
+        """The distribution of -X, scipy.stats' `-X`. A law is kept on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[34], takes, own^)
@@ -23260,7 +30164,7 @@ struct Logistic(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def power(mut self, power: Int) raises -> UnivariateDistribution:
-        """The distribution of X to a positive whole power, scipy.stats' `X ** power`. With what the object holds."""
+        """The distribution of X to a positive whole power, scipy.stats' `X ** power`. A law is kept on the host. With what the object holds."""
         var own = HeldFit()
         own.put("power", named_int(power))
         var takes: List[String] = ["device"]
@@ -23273,7 +30177,7 @@ struct Logistic(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def power_of(mut self, base: Float64) raises -> UnivariateDistribution:
-        """The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`. With what the object holds."""
+        """The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`. A law is kept on the host. With what the object holds."""
         var own = HeldFit()
         own.put("base", named_float(base))
         var takes: List[String] = ["device"]
@@ -23549,7 +30453,7 @@ struct Binomial(Movable):
         return self.held.call(self._ids[23], takes, own^)
 
     def order_statistic(mut self, var r: FunctionArray, var n: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. With what the object holds."""
+        """The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. A law is kept on the host, so r and n are read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("r", r^)
         own.put_array("n", n^)
@@ -23563,7 +30467,7 @@ struct Binomial(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def abs(mut self) raises -> UnivariateDistribution:
-        """The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. With what the object holds."""
+        """The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. A law is kept on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[25], takes, own^)
@@ -23575,7 +30479,7 @@ struct Binomial(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def exp(mut self) raises -> UnivariateDistribution:
-        """The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. With what the object holds."""
+        """The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. A law is kept on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[26], takes, own^)
@@ -23587,7 +30491,7 @@ struct Binomial(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def log(mut self) raises -> UnivariateDistribution:
-        """The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. With what the object holds."""
+        """The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. A law is kept on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[27], takes, own^)
@@ -23599,7 +30503,7 @@ struct Binomial(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def add(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms. With what the object holds."""
+        """The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms. A law is kept on the host, so other is read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -23612,7 +30516,7 @@ struct Binomial(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def subtract(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of X - other, scipy.stats' `X - other`. With what the object holds."""
+        """The distribution of X - other, scipy.stats' `X - other`. A law is kept on the host, so other is read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -23625,7 +30529,7 @@ struct Binomial(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def subtract_from(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of other - X, scipy.stats' `other - X`. With what the object holds."""
+        """The distribution of other - X, scipy.stats' `other - X`. A law is kept on the host, so other is read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -23638,7 +30542,7 @@ struct Binomial(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def multiply(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of other X, scipy.stats' `other * X`; a negative number turns it round. With what the object holds."""
+        """The distribution of other X, scipy.stats' `other * X`; a negative number turns it round. A law is kept on the host, so other is read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -23651,7 +30555,7 @@ struct Binomial(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def divide(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of X / other, scipy.stats' `X / other`. With what the object holds."""
+        """The distribution of X / other, scipy.stats' `X / other`. A law is kept on the host, so other is read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -23664,7 +30568,7 @@ struct Binomial(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def divide_into(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive. With what the object holds."""
+        """The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive. A law is kept on the host, so other is read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -23677,7 +30581,7 @@ struct Binomial(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def negative(mut self) raises -> UnivariateDistribution:
-        """The distribution of -X, scipy.stats' `-X`. With what the object holds."""
+        """The distribution of -X, scipy.stats' `-X`. A law is kept on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[34], takes, own^)
@@ -23689,7 +30593,7 @@ struct Binomial(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def power(mut self, power: Int) raises -> UnivariateDistribution:
-        """The distribution of X to a positive whole power, scipy.stats' `X ** power`. With what the object holds."""
+        """The distribution of X to a positive whole power, scipy.stats' `X ** power`. A law is kept on the host. With what the object holds."""
         var own = HeldFit()
         own.put("power", named_int(power))
         var takes: List[String] = ["device"]
@@ -23702,7 +30606,7 @@ struct Binomial(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def power_of(mut self, base: Float64) raises -> UnivariateDistribution:
-        """The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`. With what the object holds."""
+        """The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`. A law is kept on the host. With what the object holds."""
         var own = HeldFit()
         own.put("base", named_float(base))
         var takes: List[String] = ["device"]
@@ -23961,7 +30865,7 @@ struct Mixture(Movable):
         return self.held.call(self._ids[23], takes, own^)
 
     def order_statistic(mut self, var r: FunctionArray, var n: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. With what the object holds."""
+        """The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. A law is kept on the host, so r and n are read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("r", r^)
         own.put_array("n", n^)
@@ -23975,7 +30879,7 @@ struct Mixture(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def abs(mut self) raises -> UnivariateDistribution:
-        """The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. With what the object holds."""
+        """The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. A law is kept on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[25], takes, own^)
@@ -23987,7 +30891,7 @@ struct Mixture(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def exp(mut self) raises -> UnivariateDistribution:
-        """The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. With what the object holds."""
+        """The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. A law is kept on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[26], takes, own^)
@@ -23999,7 +30903,7 @@ struct Mixture(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def log(mut self) raises -> UnivariateDistribution:
-        """The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. With what the object holds."""
+        """The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. A law is kept on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[27], takes, own^)
@@ -24011,7 +30915,7 @@ struct Mixture(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def add(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms. With what the object holds."""
+        """The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms. A law is kept on the host, so other is read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -24024,7 +30928,7 @@ struct Mixture(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def subtract(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of X - other, scipy.stats' `X - other`. With what the object holds."""
+        """The distribution of X - other, scipy.stats' `X - other`. A law is kept on the host, so other is read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -24037,7 +30941,7 @@ struct Mixture(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def subtract_from(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of other - X, scipy.stats' `other - X`. With what the object holds."""
+        """The distribution of other - X, scipy.stats' `other - X`. A law is kept on the host, so other is read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -24050,7 +30954,7 @@ struct Mixture(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def multiply(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of other X, scipy.stats' `other * X`; a negative number turns it round. With what the object holds."""
+        """The distribution of other X, scipy.stats' `other * X`; a negative number turns it round. A law is kept on the host, so other is read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -24063,7 +30967,7 @@ struct Mixture(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def divide(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of X / other, scipy.stats' `X / other`. With what the object holds."""
+        """The distribution of X / other, scipy.stats' `X / other`. A law is kept on the host, so other is read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -24076,7 +30980,7 @@ struct Mixture(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def divide_into(mut self, var other: FunctionArray) raises -> UnivariateDistribution:
-        """The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive. With what the object holds."""
+        """The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive. A law is kept on the host, so other is read there. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -24089,7 +30993,7 @@ struct Mixture(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def negative(mut self) raises -> UnivariateDistribution:
-        """The distribution of -X, scipy.stats' `-X`. With what the object holds."""
+        """The distribution of -X, scipy.stats' `-X`. A law is kept on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var got = self.held.call(self._ids[34], takes, own^)
@@ -24101,7 +31005,7 @@ struct Mixture(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def power(mut self, power: Int) raises -> UnivariateDistribution:
-        """The distribution of X to a positive whole power, scipy.stats' `X ** power`. With what the object holds."""
+        """The distribution of X to a positive whole power, scipy.stats' `X ** power`. A law is kept on the host. With what the object holds."""
         var own = HeldFit()
         own.put("power", named_int(power))
         var takes: List[String] = ["device"]
@@ -24114,7 +31018,7 @@ struct Mixture(Movable):
         return UnivariateDistribution(wrapped=made^)
 
     def power_of(mut self, base: Float64) raises -> UnivariateDistribution:
-        """The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`. With what the object holds."""
+        """The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`. A law is kept on the host. With what the object holds."""
         var own = HeldFit()
         own.put("base", named_float(base))
         var takes: List[String] = ["device"]
@@ -24127,7 +31031,7 @@ struct Mixture(Movable):
         return UnivariateDistribution(wrapped=made^)
 
 def make_distribution(dist: String, var shape1: Optional[FunctionArray] = None, var shape2: Optional[FunctionArray] = None, var shape3: Optional[FunctionArray] = None, var shape4: Optional[FunctionArray] = None, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None, device: Optional[String] = None) raises -> UnivariateDistribution:
-    """A distribution of this module by its name and shape parameters as a law, for the methods and the transformations of scipy.stats' new distributions: what scipy.stats.make_distribution(scipy.stats.gamma)(a=2) holds is make_distribution('gamma', 2). The shapes come in the order of the distribution's own functions; a shift and a scale are the arithmetic of the law. 'vonmises', 'hypergeom', 'levy_stable', 'nchypergeom_fisher', 'nchypergeom_wallenius' and 'poisson_binom' are refused, as SciPy's. A density of your own is rv_continuous(density=program), values with probabilities are rv_discrete(values=(xk, pk)). Example: the mean of make_distribution('gamma', 2) is 2. The arrays are moved in."""
+    """A distribution of this module by its name and shape parameters as a law, for the methods and the transformations of scipy.stats' new distributions: what scipy.stats.make_distribution(scipy.stats.gamma)(a=2) holds is make_distribution('gamma', 2). The shapes come in the order of the distribution's own functions; a shift and a scale are the arithmetic of the law. A law says which distribution it is and is kept on the host, so the shapes, loc and scale are read there. 'vonmises', 'hypergeom', 'levy_stable', 'nchypergeom_fisher', 'nchypergeom_wallenius' and 'poisson_binom' are refused, as SciPy's. A density of your own is rv_continuous(density=program), values with probabilities are rv_discrete(values=(xk, pk)). Example: the mean of make_distribution('gamma', 2) is 2. The arrays are moved in."""
     var held = HeldFit()
     held.put("dist", named_text(dist))
     if shape1:
@@ -24156,7 +31060,7 @@ def make_distribution(dist: String, var shape1: Optional[FunctionArray] = None, 
     return UnivariateDistribution(wrapped=held^)
 
 def truncate(var X: FunctionArray, var lb: Optional[FunctionArray] = None, var ub: Optional[FunctionArray] = None, device: Optional[String] = None) raises -> UnivariateDistribution:
-    """The distribution of X given that it lies between lb and ub, as scipy.stats.truncate(X, lb, ub): the density over the probability of the range, the cumulative probability less that below lb over it. Example: truncate(Normal(), 0) has the median 0.6745. The arrays are moved in."""
+    """The distribution of X given that it lies between lb and ub, as scipy.stats.truncate(X, lb, ub): the density over the probability of the range, the cumulative probability less that below lb over it. A law is kept on the host, so the bounds are read there. Example: truncate(Normal(), 0) has the median 0.6745. The arrays are moved in."""
     var held = HeldFit()
     held.put_array("X", X^)
     if lb:
@@ -24177,7 +31081,7 @@ def truncate(var X: FunctionArray, var lb: Optional[FunctionArray] = None, var u
     return UnivariateDistribution(wrapped=held^)
 
 def order_statistic(var law: FunctionArray, var r: FunctionArray, var n: FunctionArray, device: Optional[String] = None) raises -> UnivariateDistribution:
-    """The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. Example: order_statistic(Uniform(a=0, b=1), r=1, n=2) has the mean 1 / 3. The arrays are moved in."""
+    """The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. A law is kept on the host, so r and n are read there. Example: order_statistic(Uniform(a=0, b=1), r=1, n=2) has the mean 1 / 3. The arrays are moved in."""
     var held = HeldFit()
     held.put_array("law", law^)
     held.put_array("r", r^)
@@ -24196,7 +31100,7 @@ def order_statistic(var law: FunctionArray, var r: FunctionArray, var n: Functio
     return UnivariateDistribution(wrapped=held^)
 
 def abs(var law: FunctionArray, device: Optional[String] = None) raises -> UnivariateDistribution:
-    """The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. Example: abs(Normal()) has the density 0.7979 at 0. The arrays are moved in."""
+    """The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. A law is kept on the host. Example: abs(Normal()) has the density 0.7979 at 0. The arrays are moved in."""
     var held = HeldFit()
     held.put_array("law", law^)
     if device:
@@ -24213,7 +31117,7 @@ def abs(var law: FunctionArray, device: Optional[String] = None) raises -> Univa
     return UnivariateDistribution(wrapped=held^)
 
 def exp(var law: FunctionArray, device: Optional[String] = None) raises -> UnivariateDistribution:
-    """The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. Example: exp(Normal()) is the standard log-normal distribution, whose median is 1. The arrays are moved in."""
+    """The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. A law is kept on the host. Example: exp(Normal()) is the standard log-normal distribution, whose median is 1. The arrays are moved in."""
     var held = HeldFit()
     held.put_array("law", law^)
     if device:
@@ -24230,7 +31134,7 @@ def exp(var law: FunctionArray, device: Optional[String] = None) raises -> Univa
     return UnivariateDistribution(wrapped=held^)
 
 def log(var law: FunctionArray, device: Optional[String] = None) raises -> UnivariateDistribution:
-    """The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. Example: log(Uniform(a=0, b=1)) has the mean -1. The arrays are moved in."""
+    """The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. A law is kept on the host. Example: log(Uniform(a=0, b=1)) has the mean -1. The arrays are moved in."""
     var held = HeldFit()
     held.put_array("law", law^)
     if device:

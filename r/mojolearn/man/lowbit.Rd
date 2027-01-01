@@ -11,11 +11,11 @@
 \item unpack(weights = NULL, what = "weights", ..., device = NULL): Every packed tensor of a weight dict converted to float32 exactly, and the format the weights were stored in.
 \item format_of(weights = NULL, ...): The format shared by the packed tensors of a weight dict, or 'float32' when none is packed; mixed formats are refused.
 \item is_packed(value, ...): Whether a value is a packed weight: in C, bfloat16 bits (a BF16Weight) or int8 codes (an Int8Weight's).
-\item pack_one(value, fmt, name = "weight", ..., device = NULL): Pack one 2-D float32 tensor to fmt: 'float32' a copy, 'bfloat16' its bits (a BF16Weight), 'int8' codes and exponents (an Int8Weight).
-\item materialize_one(value, name = "weight", ..., device = NULL): A packed tensor converted to float32 exactly (bfloat16 bits widened, int8 codes with their exponents dequantized); any other value comes back as it is.
+\item pack_one(value, fmt, name = "weight", ..., device = NULL): Pack one 2-D float32 tensor to fmt: 'float32' a copy, 'bfloat16' its bits (a BF16Weight), 'int8' codes and exponents (an Int8Weight), as linalg.quantize_int8 makes them: a row that holds a NaN has the exponent 2147483647 and reads back as NaN.
+\item materialize_one(value, name = "weight", ..., exponents = NULL, device = NULL): A packed tensor converted to float32 exactly (bfloat16 bits widened, int8 codes with their exponents dequantized); any other value comes back as it is. The arrays are pack_one's: for 'int8' its codes as value and its exponents as exponents.
 \item widen_bf16(bits, ..., device = NULL): Bfloat16 bits of any rank to float32, exactly.
 \item BF16Weight(bits, ...): A 2-D weight stored as bfloat16 bits: the constructor's checks and the object's fields (bits, shape, format 'bfloat16', repr).
-\item Int8Weight(codes, exponents, ...): A 2-D weight stored as int8 codes with one int32 exponent per row: the constructor's checks and the object's fields (codes, exponents, shape, format 'int8', repr).
+\item Int8Weight(codes, exponents, ...): A 2-D weight stored as int8 codes with one int32 exponent per row: the constructor's checks and the object's fields (codes, exponents, shape, format 'int8', repr). Codes and exponents given on a device are checked by their shapes and stay there; the object's shape, format and text are made on the host.
 \item FORMATS: The weight formats a low-bit weight is stored in.
 }}
 \value{each function returns its outputs by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}

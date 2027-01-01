@@ -12,17 +12,21 @@ from . import adapters as adapters
 from . import astro as astro
 from . import base as base
 from . import bayes as bayes
+from . import bayesopt as bayesopt
 from . import calibration as calibration
 from . import catalog as catalog
 from . import causal as causal
+from . import cde as cde
 from . import chem as chem
 from . import cluster as cluster
 from . import compose as compose
 from . import conformal as conformal
 from . import constants as constants
+from . import control as control
 from . import covariance as covariance
 from . import cross_decomposition as cross_decomposition
 from . import cross_vendor as cross_vendor
+from . import cvxlayers as cvxlayers
 from . import dae as dae
 from . import datasets as datasets
 from . import dde as dde
@@ -31,6 +35,7 @@ from . import density as density
 from . import diagnostics as diagnostics
 from . import differentiate as differentiate
 from . import discriminant_analysis as discriminant_analysis
+from . import dmd as dmd
 from . import dummy as dummy
 from . import ecg as ecg
 from . import embedding as embedding
@@ -42,6 +47,7 @@ from . import feature_extraction as feature_extraction
 from . import feature_selection as feature_selection
 from . import fem as fem
 from . import fft as fft
+from . import fftpack as fftpack
 from . import frozen as frozen
 from . import gaussian_process as gaussian_process
 from . import geostat as geostat
@@ -50,6 +56,7 @@ from . import hdbscan as hdbscan
 from . import image as image
 from . import importers as importers
 from . import impute as impute
+from . import infer as infer
 from . import inspection as inspection
 from . import integrate as integrate
 from . import interpolate as interpolate
@@ -65,6 +72,7 @@ from . import lm_corpus as lm_corpus
 from . import lowbit as lowbit
 from . import mamba as mamba
 from . import manifold as manifold
+from . import manifoldopt as manifoldopt
 from . import mcrisk as mcrisk
 from . import medimg as medimg
 from . import metrics as metrics
@@ -84,7 +92,9 @@ from . import odr as odr
 from . import ops as ops
 from . import optim as optim
 from . import optimize as optimize
+from . import ot as ot
 from . import parallel_training as parallel_training
+from . import pce as pce
 from . import pde as pde
 from . import pharmacometrics as pharmacometrics
 from . import pharmadev as pharmadev
@@ -97,8 +107,10 @@ from . import randstreams as randstreams
 from . import resample as resample
 from . import sde as sde
 from . import semi_supervised as semi_supervised
+from . import sensitivity as sensitivity
 from . import seqmc as seqmc
 from . import signal as signal
+from . import sindy as sindy
 from . import sparse as sparse
 from . import spatial as spatial
 from . import special as special
@@ -527,6 +539,7 @@ from .nn import Softmin as Softmin
 from .nn import Softplus as Softplus
 from .nn import Softshrink as Softshrink
 from .nn import Softsign as Softsign
+from .nn import Sparsemax as Sparsemax
 from .nn import Tanh as Tanh
 from .nn import Tanhshrink as Tanhshrink
 from .nn import Threshold as Threshold
@@ -621,6 +634,9 @@ from .statespace import ExtendedKalmanFilter as ExtendedKalmanFilter
 from .statespace import KalmanFilter as KalmanFilter
 from .statespace import UnobservedComponents as UnobservedComponents
 from .statespace import UnscentedKalmanFilter as UnscentedKalmanFilter
+from .stats import BootstrapMethod as BootstrapMethod
+from .stats import MonteCarloMethod as MonteCarloMethod
+from .stats import PermutationMethod as PermutationMethod
 from .stats.qmc import Halton as Halton
 from .stats.qmc import LatinHypercube as LatinHypercube
 from .stats.qmc import MultinomialQMC as MultinomialQMC
@@ -1189,6 +1205,7 @@ __all__ = [
     'SparseCoder',
     'SparsePCA',
     'SparseRandomProjection',
+    'Sparsemax',
     'SpectralBiclustering',
     'SpectralClustering',
     'SpectralCoclustering',
@@ -1267,10 +1284,12 @@ __all__ = [
     'astro',
     'base',
     'bayes',
+    'bayesopt',
     'brier_score',
     'calibration',
     'catalog',
     'causal',
+    'cde',
     'characteristic_stability_index',
     'check',
     'check_verdict',
@@ -1289,6 +1308,7 @@ __all__ = [
     'conformance_export',
     'conformance_validate',
     'constants',
+    'control',
     'core_text',
     'core_version',
     'covariance',
@@ -1298,6 +1318,7 @@ __all__ = [
     'cumprod',
     'cumsum',
     'cumulative_dynamic_auc',
+    'cvxlayers',
     'dae',
     'datasets',
     'dde',
@@ -1309,6 +1330,7 @@ __all__ = [
     'digest',
     'discriminant_analysis',
     'dlpack_lend',
+    'dmd',
     'dummy',
     'ecg',
     'embedding',
@@ -1321,6 +1343,7 @@ __all__ = [
     'feature_selection',
     'fem',
     'fft',
+    'fftpack',
     'fingerprint_distances',
     'fingerprint_kneighbors',
     'fingerprint_radius_neighbors_graph',
@@ -1337,6 +1360,7 @@ __all__ = [
     'import_model',
     'importers',
     'impute',
+    'infer',
     'inspection',
     'integrate',
     'integrated_brier_score',
@@ -1361,6 +1385,7 @@ __all__ = [
     'make_scorer',
     'mamba',
     'manifold',
+    'manifoldopt',
     'mcrisk',
     'median',
     'medimg',
@@ -1393,7 +1418,9 @@ __all__ = [
     'ops',
     'optim',
     'optimize',
+    'ot',
     'parallel_training',
+    'pce',
     'pde',
     'percentile',
     'pharmacometrics',
@@ -1421,12 +1448,14 @@ __all__ = [
     'select_d',
     'select_features_by_iv',
     'semi_supervised',
+    'sensitivity',
     'seqmc',
     'set_config',
     'set_numeric_mode',
     'set_numeric_profile',
     'shared_neighbors_graph',
     'signal',
+    'sindy',
     'sparse',
     'spatial',
     'spatial_autocorr',
@@ -2031,18 +2060,6 @@ class BasicBlock(_Estimator):
     def __call__(self, x: ArrayLike) -> NDArray:
         """Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout."""
 
-class BootstrapMethod(_Estimator):
-    """Configuration of a bootstrap confidence interval, given as method= to the confidence_interval of pearsonr's result."""
-
-    n_resamples: Int
-    batch: Int | None
-    random_state: Int | Estimator | None
-    method: str
-    rng: Int | Estimator | None
-    def __init__(self, n_resamples: Int = ..., batch: Int | None = ..., random_state: Int | Estimator | None = ..., method: str = ..., *, rng: Int | Estimator | None = ...) -> None: ...
-    feature_names_in_: NDArray
-    """Names of the features seen during fit (a DataFrame's string column names)."""
-
 class CNNClassifier(_SavedEstimator):
     """A small convolutional image classifier with the scikit-learn interface."""
 
@@ -2102,13 +2119,13 @@ class CSP(_SavedEstimator):
     transform_into: Literal["average_power", "csp_space"]
     norm_trace: bool
     cov_method_params: Mapping[Any, Any] | None
-    restr_type: str | None
+    restr_type: Literal["restricting", "whitening"] | None
     info: None
     rank: Literal["full", "info"] | Int | Mapping[Any, Any] | None
     component_order: Literal["mutual_info", "alternate"]
     numeric_mode: Literal["fast", "identical"] | None
     device: Literal["gpu", "cpu"] | None
-    def __init__(self, n_components: Int = ..., reg: Literal["empirical", "ledoit_wolf", "oas", "shrunk", "shrinkage", "diagonal_fixed", "factor_analysis", "pca"] | Float | None = ..., log: bool | None = ..., cov_est: Literal["concat", "epoch"] = ..., transform_into: Literal["average_power", "csp_space"] = ..., norm_trace: bool = ..., cov_method_params: Mapping[Any, Any] | None = ..., *, restr_type: str | None = ..., info: None = ..., rank: Literal["full", "info"] | Int | Mapping[Any, Any] | None = ..., component_order: Literal["mutual_info", "alternate"] = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, n_components: Int = ..., reg: Literal["empirical", "ledoit_wolf", "oas", "shrunk", "shrinkage", "diagonal_fixed", "factor_analysis", "pca"] | Float | None = ..., log: bool | None = ..., cov_est: Literal["concat", "epoch"] = ..., transform_into: Literal["average_power", "csp_space"] = ..., norm_trace: bool = ..., cov_method_params: Mapping[Any, Any] | None = ..., *, restr_type: Literal["restricting", "whitening"] | None = ..., info: None = ..., rank: Literal["full", "info"] | Int | Mapping[Any, Any] | None = ..., component_order: Literal["mutual_info", "alternate"] = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def fit(self, X: ArrayLike, y: ArrayLike) -> Self:
         """Fit the spatial filters: X is the epochs, shape (n_epochs, n_channels, n_times), and y each epoch's class label (at least two classes)."""
     def transform(self, X: ArrayLike) -> NDArray:
@@ -2821,7 +2838,7 @@ class FlowSOM(_SavedEstimator):
     neighborhood: Literal["bubble", "gaussian"]
     training: Literal["batch", "online"]
     init: Literal["pca", "sample"] | bool
-    initf: Literal["pca"] | None
+    initf: Literal["pca", "kwsp"] | None
     codes: ArrayLike | None
     importance: ArrayLike | None
     K: Int | None
@@ -2832,7 +2849,7 @@ class FlowSOM(_SavedEstimator):
     random_state: Int | Estimator | None
     numeric_mode: Literal["fast", "identical"] | None
     device: Literal["gpu", "cpu"] | None
-    def __init__(self, n_clusters: Int = ..., *, xdim: Int = ..., ydim: Int = ..., rlen: Int = ..., mst: Int = ..., alpha: tuple[Any, ...] | Sequence[Any] = ..., radius: tuple[Any, ...] | Sequence[Any] | None = ..., distf: Literal["manhattan", "euclidean", "chebyshev", "cosine"] | Int = ..., neighborhood: Literal["bubble", "gaussian"] = ..., training: Literal["batch", "online"] = ..., init: Literal["pca", "sample"] | bool = ..., initf: Literal["pca"] | None = ..., codes: ArrayLike | None = ..., importance: ArrayLike | None = ..., K: Int | None = ..., H: Int = ..., resample_proportion: Float = ..., linkage: Literal["average", "complete", "single", "ward"] = ..., seed: Int | Estimator | None = ..., random_state: Int | Estimator | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, n_clusters: Int = ..., *, xdim: Int = ..., ydim: Int = ..., rlen: Int = ..., mst: Int = ..., alpha: tuple[Any, ...] | Sequence[Any] = ..., radius: tuple[Any, ...] | Sequence[Any] | None = ..., distf: Literal["manhattan", "euclidean", "chebyshev", "cosine"] | Int = ..., neighborhood: Literal["bubble", "gaussian"] = ..., training: Literal["batch", "online"] = ..., init: Literal["pca", "sample"] | bool = ..., initf: Literal["pca", "kwsp"] | None = ..., codes: ArrayLike | None = ..., importance: ArrayLike | None = ..., K: Int | None = ..., H: Int = ..., resample_proportion: Float = ..., linkage: Literal["average", "complete", "single", "ward"] = ..., seed: Int | Estimator | None = ..., random_state: Int | Estimator | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def fit(self, X: ArrayLike, y: object = ...) -> Self:
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class labels `y`."""
     def fit_predict(self, X: ArrayLike, y: object = ...) -> NDArray:
@@ -3167,7 +3184,7 @@ class Harmony(_SavedEstimator):
 class HighlyVariableGenes(_SavedEstimator):
     """Keep the most variable genes of a single-cell count matrix."""
 
-    flavor: Literal["seurat", "cell_ranger", "seurat_v3"]
+    flavor: Literal["seurat", "cell_ranger", "seurat_v3", "seurat_v3_paper"]
     n_top_genes: Int | None
     min_mean: Float
     max_mean: Float
@@ -3176,7 +3193,7 @@ class HighlyVariableGenes(_SavedEstimator):
     span: Float
     n_bins: Int
     device: Literal["gpu", "cpu"] | None
-    def __init__(self, *, flavor: Literal["seurat", "cell_ranger", "seurat_v3"] = ..., n_top_genes: Int | None = ..., min_mean: Float = ..., max_mean: Float = ..., min_disp: Float = ..., max_disp: Float = ..., span: Float = ..., n_bins: Int = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, *, flavor: Literal["seurat", "cell_ranger", "seurat_v3", "seurat_v3_paper"] = ..., n_top_genes: Int | None = ..., min_mean: Float = ..., max_mean: Float = ..., min_disp: Float = ..., max_disp: Float = ..., span: Float = ..., n_bins: Int = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def fit(self, X: ArrayLike, y: ArrayLike | None = ...) -> Self:
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class labels `y`."""
     def transform(self, X: ArrayLike) -> NDArray | SparseAnswer:
@@ -3997,17 +4014,6 @@ class MoEBlock(_Estimator):
     def __call__(self, x: ArrayLike) -> NDArray:
         """Route each token of `x` (shape (..., hidden_size)) to its top experts with the router, run the chosen experts' gated feed-forward and sum their outputs weighted by the routing weights."""
 
-class MonteCarloMethod(_Estimator):
-    """Configuration of a Monte Carlo version of a hypothesis test."""
-
-    n_resamples: Int
-    batch: Int | None
-    rvs: None
-    rng: Int | Estimator | None
-    def __init__(self, n_resamples: Int = ..., batch: Int | None = ..., rvs: None = ..., rng: Int | Estimator | None = ...) -> None: ...
-    feature_names_in_: NDArray
-    """Names of the features seen during fit (a DataFrame's string column names)."""
-
 class OptimizedTheta(_SavedEstimator):
     """The optimized theta model (OTM)."""
 
@@ -4134,17 +4140,6 @@ class PermutationExplainer(_SavedEstimator):
     """Number of model outputs explained."""
     n_features_in_: int
     """Number of features in data."""
-
-class PermutationMethod(_Estimator):
-    """Configuration of a permutation version of a hypothesis test."""
-
-    n_resamples: Int | Float
-    batch: Int | None
-    random_state: Int | Estimator | None
-    rng: Int | Estimator | None
-    def __init__(self, n_resamples: Int | Float = ..., batch: Int | None = ..., random_state: Int | Estimator | None = ..., *, rng: Int | Estimator | None = ...) -> None: ...
-    feature_names_in_: NDArray
-    """Names of the features seen during fit (a DataFrame's string column names)."""
 
 class PhenoGraph(_SavedEstimator):
     """PhenoGraph clustering of single-cell or cytometry data."""
@@ -4765,7 +4760,7 @@ class SelfOrganizingMap(_SavedEstimator):
     neighborhood: Literal["bubble", "gaussian"]
     training: Literal["batch", "online"]
     init: Literal["pca", "sample"] | bool
-    initf: Literal["pca"] | None
+    initf: Literal["pca", "kwsp"] | None
     map: bool
     codes: ArrayLike | None
     importance: ArrayLike | None
@@ -4774,7 +4769,7 @@ class SelfOrganizingMap(_SavedEstimator):
     store_history: bool
     numeric_mode: Literal["fast", "identical"] | None
     device: Literal["gpu", "cpu"] | None
-    def __init__(self, xdim: Int = ..., ydim: Int = ..., rlen: Int = ..., mst: Int = ..., alpha: tuple[Any, ...] | Sequence[Any] = ..., *, radius: tuple[Any, ...] | Sequence[Any] | None = ..., distf: Literal["manhattan", "euclidean", "chebyshev", "cosine"] | Int = ..., neighborhood: Literal["bubble", "gaussian"] = ..., training: Literal["batch", "online"] = ..., init: Literal["pca", "sample"] | bool = ..., initf: Literal["pca"] | None = ..., map: bool = ..., codes: ArrayLike | None = ..., importance: ArrayLike | None = ..., seed: Int | Estimator | None = ..., random_state: Int | Estimator | None = ..., store_history: bool = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, xdim: Int = ..., ydim: Int = ..., rlen: Int = ..., mst: Int = ..., alpha: tuple[Any, ...] | Sequence[Any] = ..., *, radius: tuple[Any, ...] | Sequence[Any] | None = ..., distf: Literal["manhattan", "euclidean", "chebyshev", "cosine"] | Int = ..., neighborhood: Literal["bubble", "gaussian"] = ..., training: Literal["batch", "online"] = ..., init: Literal["pca", "sample"] | bool = ..., initf: Literal["pca", "kwsp"] | None = ..., map: bool = ..., codes: ArrayLike | None = ..., importance: ArrayLike | None = ..., seed: Int | Estimator | None = ..., random_state: Int | Estimator | None = ..., store_history: bool = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def fit(self, X: ArrayLike, y: object = ...) -> Self:
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class labels `y`."""
     def fit_predict(self, X: ArrayLike, y: object = ...) -> NDArray:

@@ -54,4 +54,22 @@ def category_word(code: Int) -> String:
         return String("EfficiencyWarning")
     if code == 14:
         return String("FutureWarning")
+    if code == 15:
+        return String("MatrixRankWarning")
+    if code == 16:
+        return String("IntegrationWarning")
+    if code == 17:
+        return String("ODEintWarning")
+    if code == 18:
+        return String("BadCoefficients")
+    if code == 19:
+        return String("MatWriteWarning")
+    if code == 20:
+        return String("WavFileWarning")
+    if code == 21:
+        return String("LinAlgWarning")
+    if code == 22:
+        return String("ClusterWarning")
+    if code == 23:
+        return String("ConvergenceWarning")
     return String("Warning")
