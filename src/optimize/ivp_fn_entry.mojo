@@ -53,7 +53,7 @@ from core.result_store import ResultArray, result_field_free
 from optimize.fn_shared import opt_shape
 from optimize.stepper_answer import (  # the run and its answer, and the checks of a call whose steps are the solver's own
     STEPPER_ROOM, STEPPER_STEPS, StepperPlan, stepper_answer, stepper_finite, stepper_first_step, stepper_one_rtol,
-    stepper_rtol_floor, stepper_rtol_min, stepper_span, stepper_tiny,
+    stepper_rtol_floor, stepper_span, stepper_tiny,
 )
 from autograd.program_literals import ProgramLiterals
 from core.width_words import uge

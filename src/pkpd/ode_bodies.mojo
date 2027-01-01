@@ -34,7 +34,7 @@ from pkpd.bodies import (
 )
 from pkpd.rhs_bodies import pk_rhs, pk_jac
 from pkpd.width_steps import (
-    WPtr, oa,ofinite, ofma, oint, om, omax, omin, onum, opow, oq, os, osqrt, oulp_next,
+    WPtr, oa, ofinite, ofma, oint, om, omax, omin, onum, opow, oq, os, osqrt, oulp_next,
 )
 from core.width_words import uabs, ueq, ugt, ule, ult
 from core.lu_inverse import lu_inverse
