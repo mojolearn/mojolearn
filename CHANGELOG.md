@@ -89,9 +89,14 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   resampling of series.
 - **`Rocket`**, **`MiniRocket`** and **`MultiRocket`** (sktime's names) turn series into features for a linear classifier; the drawn kernels
   are the same on every run and device.
-- **`stump`**, `mass`, `motifs` (stumpy's names) and `discords` find the patterns a series repeats and the ones it does not.
-- In a recorded `Session` the distances, `rocket_transform`, `shapelet_transform`, the matrix profile and the scalings carry gradients in
-  the series. `cdist_vjp`, `rocket_vjp`, `shapelet_vjp`, `lb_keogh_vjp` and `dtw_barycenter_vjp` answer them for a gradient of your own.
+- All six estimators are steps of a `Pipeline` and of a search, and are saved as every other.
+- **`stump`**, `mass`, `motifs` (stumpy's names) and `discords` find the patterns a series repeats and the ones it does not, with windows
+  scaled or, by `normalize=False` and `p`, as they are. **`allc`** and `atsc` follow a pattern that drifts; **`snippets`** finds the pieces
+  that stand best for a series.
+- In a recorded `Session` the distances, the barycenters, the settled fits of `time_series_kmeans_fit` and `learning_shapelets_fit`, the
+  kernel transforms, `shapelet_transform`, the matrix profile and the scalings carry gradients in the series. `cdist_vjp`, `rocket_vjp`,
+  `mini_rocket_fit_vjp`, `multi_rocket_vjp`, `shapelet_vjp`, `lb_keogh_vjp`, `dtw_barycenter_vjp` and `softdtw_barycenter_vjp` answer them
+  for a gradient of your own.
 
 ### Equations of motion from data
 

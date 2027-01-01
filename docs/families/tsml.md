@@ -1,8 +1,9 @@
 # Machine learning on time series (`mojolearn.tsml`)
 
 Distances that warp time, averages and clusters under them, convolution kernels and shapelets as features, and the matrix profile, with the
-names of tslearn, sktime and stumpy. Code: `src/tsml/`; schema: `src/core/schema/functions/tsml.json`; verify tests:
-`src/core/schema/verify_lanes.d/tsml_w1361.json`; the unit `tsml`.
+names of tslearn, sktime and stumpy. Code: `src/tsml/`; schema: `src/core/schema/functions/tsml.json` (the functions) and
+`src/core/schema/tsml.json` (the estimators); verify tests: `tsml_w1361.json`, `tsml_w1393.json` and `tsml_estimators_w1393.json` in
+`src/core/schema/verify_lanes.d/`; the unit `tsml`.
 
 | public name | what it answers |
 |---|---|
@@ -16,9 +17,14 @@ names of tslearn, sktime and stumpy. Code: `src/tsml/`; schema: `src/core/schema
 | `Rocket`, `MiniRocket`, `MultiRocket` | features by convolution kernels, for a linear classifier |
 | `shapelet_transform`, `LearningShapelets` | distances to shapelets; shapelets learned with a classifier |
 | `stump`, `mass`, `motifs`, `discords` | the matrix profile, one query's distances, what repeats, what does not |
-| `cdist_vjp`, `lb_keogh_vjp`, `dtw_barycenter_vjp`, `rocket_vjp`, `shapelet_vjp` | the gradients of the above carried back |
+| `allc`, `atsc`, `snippets` | windows that lead one to the next; the pieces that stand best for a series |
+| `cdist_vjp`, `lb_keogh_vjp`, `dtw_barycenter_vjp`, `softdtw_barycenter_vjp`, `rocket_vjp`, `mini_rocket_fit_vjp`, `multi_rocket_vjp`, `shapelet_vjp` | the gradients of the above carried back |
 
-The methods of each class are functions too (`rocket_fit`, `rocket_transform`, ...).
+The six classes are estimators (`src/tsml/tsml_member.mojo`, the member family TimeSeries): steps of a `Pipeline`, candidates of a search,
+saved and cloned. The methods of each are functions too (`rocket_fit`, `rocket_transform`, ...), and an estimator's method is that
+function's own body: it is given a request made of the estimator's settings and the fitted arrays, and writes its answer into the caller's
+memory. In a recorded `Session` the functions carry every gradient below; of the estimators' methods `TimeSeriesKMeans.transform` has a rule
+of its own, and a backward through another one names the function to call.
 
 ## What it stands on
 
@@ -63,6 +69,14 @@ aligned with it. Between two jumps the alignments stand still, so the gradient i
 costs lies above it; that tangent is a sum of weighted squares, and its least point is the weighted mean. The sum therefore never rises, and no
 step size is chosen.
 
+**Gradients.** At the least point z of F(z, x, w) = sum_i w_i soft_dtw(z, x_i) the slope F_z is 0, so dz = -F_zz^-1 (F_zx dx + F_zw dw). For a
+gradient g in z, `softdtw_barycenter_vjp` solves F_zz u = g by conjugate gradients, whose products with F_zz are two more passes of the
+recurrence, and sends -u through F_zx and F_zw. F_zz must be positive there: a barycenter that is not settled, or is no least point, is refused.
+The DTW barycenter's time j is z_j = sum w_i x_it / sum w_i over the numbers aligned with it, so a weight moves it by (the sum of series i's
+aligned numbers less their count times z_j) over the whole weight. Where a series has two best alignments the two sides differ: refused.
+k-means' centers are barycenters of their own series with the labels held, and the inertia moves with a series by the slope of its own
+distance alone, for at the centers it has none.
+
 `TimeSeriesKMeans` puts many centers in one launch. A center that loses its series stays. Of equal distances the first center is taken.
 
 ## Convolution kernels
@@ -75,11 +89,22 @@ MiniROCKET's 84 kernels are the choices of three places of nine. A bias is a qua
 of the kernel's sums over one drawn series. MultiROCKET adds the longest stretch above the bias, the mean excess and the mean place, and the
 same four of the first differences.
 
+**Gradients.** A bias between the sorted sums at places p and p + 1 is (1 - t) s_p + t s_(p+1), so it moves with the numbers under both sums by
+the kernel's weights, those shares apart (`mini_rocket_fit_vjp`). The mean excess above a bias b is the mean of s - b over the c sums above
+it: it moves with the numbers under them by the weights over c, and with b by -1 (`multi_rocket_vjp`). Shares, stretches and places are counts.
+
 ## Shapelets
 
 The distance of a series to a shapelet is the least mean squared distance to a window, and it moves with that window alone.
 `LearningShapelets` goes down the gradient of the mean cross-entropy of a softmax over these distances. It begins at windows drawn from the
-series.
+series, or at `init_shapelets`.
+
+**Gradient of a fit.** Where the fit has settled at a least point of its loss, what it learnt moves with the series by the implicit function
+theorem on the loss' own slope, as the barycenter does; the second derivatives are written out, for at most 64 learnt numbers. A fit that
+has not settled is refused.
+
+The share of a class among neighbours weighted by distance is sum_c (1 / d) / sum (1 / d): it moves with the distances, and they with both
+sets. Equal votes do not move.
 
 ## The matrix profile
 
@@ -92,16 +117,24 @@ the order of the threads. A constant window is at 0 from another constant one an
 **Gradient.** With the neighbours found held, v = 2 m (1 - r) is a formula in the two windows and the distance moves by dv / (2 P); at a
 distance of 0 the slope is taken as 0.
 
+`normalize=False` compares the windows as they are, by the root of order p of sum |x - y|^p. That sum follows along a diagonal too, by one term
+that enters and one that leaves, under the same 64 rows. Its gradient is d^(1 - p) / p times the sum's.
+
+**Chains** (Zhu et al. 2017): window i leads to j = `right_I[i]` where `left_I[j]` is i again. The links are followed by doubling, so a chain
+of n windows takes log2 n launches. **Snippets** (Imani et al. 2018): the distance of two pieces is the one at a given rank among the least
+distances of each one's parts to the other's; the pieces are taken one by one, each the one that leaves the least area under the least
+distance to those taken so far.
+
 ## What has no gradient here
 
-Counts, places and labels have none. Defined and not written: the soft-DTW barycenter and the fits that end in one, the biases of MiniROCKET and
-MultiROCKET (quantiles) and MultiROCKET's means, the shares of neighbours weighted by distance, a whole fit of `LearningShapelets`, and the
-DTW barycenter in its weights. `src/core/schema/gradient_reasons.tsv` lists them.
+Counts, places, labels, chains and stretches have none: they are constant between two jumps. `src/core/schema/gradient_reasons.tsv` says so of
+each.
 
 ## Where it differs from the references
 
 - `softdtw_barycenter` takes `method='mm'`, the iteration above, and not L-BFGS.
 - `random_state=None` is the seed 0: the same answer on every run.
 - `stump` answers its four columns as four arrays.
-- `LearningShapelets` begins at drawn windows, and two classes have a column each.
-- `normalize=False` and `p` other than 2 of the matrix profile are refused.
+- `LearningShapelets` begins at drawn windows, and two classes have a column each. `n_shapelets_per_size` holds rows (length, number), not a
+  dict.
+- `p` other than 2 beside `normalize=True` is refused.

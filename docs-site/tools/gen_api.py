@@ -226,8 +226,8 @@ FAMILIES = [
      ("ot",), (), set()),
     ("tsml", "Machine learning on time series",
      "Dynamic time warping, soft-DTW and the global alignment kernel with their gradients, barycenters, clustering and neighbours under "
-     "them, the convolution kernels of ROCKET, MiniROCKET and MultiROCKET, learned shapelets, and matrix profiles with motifs and "
-     "discords.",
+     "them, the convolution kernels of ROCKET, MiniROCKET and MultiROCKET, learned shapelets, and matrix profiles with motifs, "
+     "discords, chains and snippets.",
      ("tsml",), (), set()),
     ("optimize", "Optimization and integration",
      "Quadratic programming, linear programming, smooth minimization, root finding, least squares, linear sum "
