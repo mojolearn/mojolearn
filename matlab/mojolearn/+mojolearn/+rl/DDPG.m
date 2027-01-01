@@ -1,5 +1,5 @@
 function o = DDPG(varargin)
-%DDPG  DDPG, for an action that is numbers between bounds.
+%DDPG  DDPG, for an action that is numbers between bounds. Its settings and its environment are read on the host at each call; its networks and its transitions stay on the device.
 %   s = mojolearn.rl.DDPG(env, learning_rate, buffer_size, learning_starts, batch_size, tau, gamma, train_freq, gradient_steps, action_noise, n_envs, net_arch, activation, optimizer, seed, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.learn(total_timesteps) is another DDPG

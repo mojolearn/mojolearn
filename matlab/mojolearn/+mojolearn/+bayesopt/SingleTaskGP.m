@@ -1,5 +1,5 @@
 function o = SingleTaskGP(varargin)
-%SINGLETASKGP  A Gaussian process of a costly function, BoTorch's SingleTaskGP(train_X, train_Y, train_Yvar), fitted when it is made (BoTorch's fit_gpytorch_mll is part of it). A train_Y of several columns is a process a column. posterior(X) answers its mean and variance, hyperparameters() what was fitted. Example: SingleTaskGP(X, Y).posterior(X_new).
+%SINGLETASKGP  A Gaussian process of a costly function, BoTorch's SingleTaskGP(train_X, train_Y, train_Yvar), fitted when it is made (BoTorch's fit_gpytorch_mll is part of it). A train_Y of several columns is a process a column. posterior(X) answers its mean and variance, hyperparameters() what was fitted. The sums by which the fit's searches are steered are read on the host; the arrays stay on the device. Example: SingleTaskGP(X, Y).posterior(X_new).
 %   s = mojolearn.bayesopt.SingleTaskGP(train_X, train_Y, train_Yvar, likelihood, covar_module, mean_module, outcome_transform, input_transform, bounds, prior, lengthscale, outputscale, noise, maxiter, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.posterior(X, observation_noise, return_covariance)

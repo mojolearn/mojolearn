@@ -1,5 +1,5 @@
 function o = EpsilonGreedy(varargin)
-%EPSILONGREEDY  An epsilon-greedy policy over n_arms arms: suggest(n_rounds) answers arms, observe(arms, rewards) takes what they earned, best() the best so far. Example: policy = EpsilonGreedy(3, epsilon=0.1); then, for each turn, arms, propensities = policy.suggest(1); policy.observe(arms, [pull(arms[0])]).
+%EPSILONGREEDY  An epsilon-greedy policy over n_arms arms: suggest(n_rounds) answers arms, observe(arms, rewards) takes what they earned, best() the best so far. The record's settings are read on the host at each call; its arrays stay on the device. Example: policy = EpsilonGreedy(3, epsilon=0.1); then, for each turn, arms, propensities = policy.suggest(1); policy.observe(arms, [pull(arms[0])]).
 %   s = mojolearn.bandits.EpsilonGreedy(n_arms, epsilon, decay, seed, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.suggest(n_rounds, pending)

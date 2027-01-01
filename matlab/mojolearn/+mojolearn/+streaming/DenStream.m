@@ -1,5 +1,5 @@
 function o = DenStream(varargin)
-%DENSTREAM  The fading micro-clusters of a stream, the online step of DenStream, River's cluster.DenStream without the DBSCAN it runs on them. The methods are CluStream's; predict_many names the nearest potential micro-cluster. The clusters of the stream, at any time: c = s.micro_clusters(); DBSCAN(eps=2 * epsilon, min_samples=mu).fit(c.centers, sample_weight=c.weights * (c.kinds == 1)).
+%DENSTREAM  The fading micro-clusters of a stream, the online step of DenStream, River's cluster.DenStream without the DBSCAN it runs on them. The methods are CluStream's; predict_many names the nearest potential micro-cluster. The model's settings are read on the host; the model and the rows stay on the device. The clusters of the stream, at any time: c = s.micro_clusters(); DBSCAN(eps=2 * epsilon, min_samples=mu).fit(c.centers, sample_weight=c.weights * (c.kinds == 1)).
 %   s = mojolearn.streaming.DenStream(n_features, decaying_factor, beta, mu, epsilon, n_samples_init, stream_speed, max_micro_clusters, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.learn_many(X) is another DenStream

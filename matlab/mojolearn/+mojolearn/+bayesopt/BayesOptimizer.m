@@ -1,5 +1,5 @@
 function o = BayesOptimizer(varargin)
-%BAYESOPTIMIZER  An optimization you run step by step, for a function that is evaluated outside the library: suggest(q) answers the next points, observe(X, Y) takes their outcomes, best() the best so far. Example: opt = BayesOptimizer([[0.0, 0.0], [1.0, 1.0]], seed=0); then, for each turn, X = opt.suggest(1); opt.observe(X, [[measure(X[0])]]).
+%BAYESOPTIMIZER  An optimization you run step by step, for a function that is evaluated outside the library: suggest(q) answers the next points, observe(X, Y) takes their outcomes, best() the best so far. Its record lives on the host; the fit and the search run on the device. Example: opt = BayesOptimizer([[0.0, 0.0], [1.0, 1.0]], seed=0); then, for each turn, X = opt.suggest(1); opt.observe(X, [[measure(X[0])]]).
 %   s = mojolearn.bayesopt.BayesOptimizer(bounds, outcome_constraints, maximize, acquisition, num_initial, raw_samples, num_restarts, beta, seed, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.suggest(q, X_pending)

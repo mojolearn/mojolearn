@@ -323,7 +323,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 971027692806571084
+comptime MOJO_API_SCHEMA_HASH = 294797296207592476
 
 
 trait MojolearnModel:
@@ -64306,12 +64306,12 @@ struct ClassicalMDS(MojolearnModelFile, Movable):
 
 
 struct AlternatingLeastSquares(MojolearnModelFile, Movable):
-    """Implicit-feedback matrix factorization by alternating least squares"""
+    """Implicit-feedback matrix factorization by alternating least squares. alpha times a stored number is the weight of its pair, whose target is 1; a pair not stored has the weight 1 and the target 0. mojolearn.recsys.als_fit solves the same least squares with the weight 1 + alpha |r| of Hu, Koren and Volinsky (2008), and takes sparse matrices and ratings"""
 
     var member: Member
 
     def __init__(out self, factors: Int = 100, regularization: Float64 = 0.01, alpha: Float64 = 1.0, *, iterations: Int = 15, use_cg: Bool = False, calculate_training_loss: Bool = False, random_state: Seed = None, numeric_mode: Optional[String] = None, cg_steps: Int = 3, device: Optional[String] = None) raises:
-        """Implicit-feedback matrix factorization by alternating least squares (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
+        """Implicit-feedback matrix factorization by alternating least squares. alpha times a stored number is the weight of its pair, whose target is 1; a pair not stored has the weight 1 and the target 0. mojolearn.recsys.als_fit solves the same least squares with the weight 1 + alpha |r| of Hu, Koren and Volinsky (2008), and takes sparse matrices and ratings (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "factors", named_int(factors))

@@ -1,5 +1,5 @@
 function o = STLSQ(varargin)
-%STLSQ  Sequentially thresholded least squares, PySINDy's STLSQ(threshold=0.1, alpha=0.05).
+%STLSQ  Sequentially thresholded least squares, PySINDy's STLSQ(threshold=0.1, alpha=0.05). The optimizer is a structure, made and read on the host; the features and the targets stay on the device.
 %   s = mojolearn.sindy.STLSQ(threshold, alpha, max_iter, ridge_kw, normalize_columns, copy_X, initial_guess, verbose, sparse_ind, unbias, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.fit(theta, y, initial_guess)

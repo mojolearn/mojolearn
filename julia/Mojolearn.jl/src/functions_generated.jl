@@ -7426,12 +7426,12 @@ const _OBJECTS = Dict{String,_ObjectRow}(
     "pce.generate_expansion" => _ObjectRow("pce.Polynomial", _F_pce_generate_expansion, String["dist"], String["order", "rule", "normed", "graded", "reverse", "cross_truncation", "retall", "device"], String["coef", "expansion", "indices", "norms"], String[], String["device"], _ObjectRule[], ""),
     "pce.fit_quadrature" => _ObjectRow("pce.Polynomial", _F_pce_fit_quadrature, String["orth", "nodes", "weights", "solves"], String["device"], String["coef", "expansion", "indices", "norms"], String[], String["device"], _ObjectRule[], ""),
     "pce.fit_regression" => _ObjectRow("pce.Polynomial", _F_pce_fit_regression, String["polynomials", "abscissas", "evals"], String["model", "retall", "device"], String["coef", "expansion", "indices", "norms"], String[], String["device"], _ObjectRule[], ""),
-    "recsys.BayesianPersonalizedRanking" => _ObjectRow("recsys.BayesianPersonalizedRanking", _F_recsys_recommender_new, String[], String["device"], String["user_factors", "item_factors"], String[], String["factors", "learning_rate", "regularization", "dtype", "use_gpu", "iterations", "verify_negative_samples", "num_threads", "random_state", "device"], _ObjectRule[], ""),
+    "recsys.BayesianPersonalizedRanking" => _ObjectRow("recsys.BayesianPersonalizedRanking", _F_recsys_recommender_new, String[], String["device"], String["user_factors", "item_factors"], String[], String["factors", "learning_rate", "regularization", "dtype", "use_gpu", "iterations", "num_threads", "verify_negative_samples", "random_state", "device"], _ObjectRule[], ""),
     "recsys.LogisticMatrixFactorization" => _ObjectRow("recsys.LogisticMatrixFactorization", _F_recsys_recommender_new, String[], String["device"], String["user_factors", "item_factors"], String[], String["factors", "learning_rate", "regularization", "dtype", "iterations", "neg_prop", "use_gpu", "num_threads", "random_state", "device"], _ObjectRule[], ""),
     "recsys.SVD" => _ObjectRow("recsys.SVD", _F_recsys_recommender_new, String[], String["device"], String["global_mean", "user_factors", "item_factors", "user_biases", "item_biases"], String[], String["n_factors", "n_epochs", "biased", "init_mean", "init_std_dev", "lr_all", "reg_all", "lr_bu", "lr_bi", "lr_pu", "lr_qi", "reg_bu", "reg_bi", "reg_pu", "reg_qi", "random_state", "verbose", "device"], _ObjectRule[], ""),
-    "recsys.SVDpp" => _ObjectRow("recsys.SVDpp", _F_recsys_recommender_new, String[], String["device"], String["global_mean", "user_factors", "item_factors", "user_biases", "item_biases", "implicit_factors", "user_implicit"], String[], String["n_factors", "n_epochs", "init_mean", "init_std_dev", "lr_all", "reg_all", "lr_bu", "lr_bi", "lr_pu", "lr_qi", "lr_yj", "reg_bu", "reg_bi", "reg_pu", "reg_qi", "reg_yj", "random_state", "verbose", "device"], _ObjectRule[], ""),
-    "recsys.FMRegression" => _ObjectRow("recsys.FMRegression", _F_recsys_recommender_new, String[], String["device"], String["w0_", "w_", "V_", "losses"], String[], String["n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "step_size", "batch_size", "fields", "calculate_training_loss", "device"], _ObjectRule[], ""),
-    "recsys.FMClassification" => _ObjectRow("recsys.FMClassification", _F_recsys_recommender_new, String[], String["device"], String["w0_", "w_", "V_", "losses"], String[], String["n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "step_size", "batch_size", "fields", "calculate_training_loss", "device"], _ObjectRule[], ""),
+    "recsys.SVDpp" => _ObjectRow("recsys.SVDpp", _F_recsys_recommender_new, String[], String["device"], String["global_mean", "user_factors", "item_factors", "user_biases", "item_biases", "implicit_factors", "user_implicit"], String[], String["n_factors", "n_epochs", "init_mean", "init_std_dev", "lr_all", "reg_all", "lr_bu", "lr_bi", "lr_pu", "lr_qi", "lr_yj", "reg_bu", "reg_bi", "reg_pu", "reg_qi", "reg_yj", "random_state", "verbose", "cache_ratings", "device"], _ObjectRule[], ""),
+    "recsys.FMRegression" => _ObjectRow("recsys.FMRegression", _F_recsys_recommender_new, String[], String["device"], String["w0_", "w_", "V_", "losses"], String[], String["n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "l2_reg", "step_size", "batch_size", "fields", "calculate_training_loss", "device"], _ObjectRule[], ""),
+    "recsys.FMClassification" => _ObjectRow("recsys.FMClassification", _F_recsys_recommender_new, String[], String["device"], String["w0_", "w_", "V_", "losses"], String[], String["n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "l2_reg", "step_size", "batch_size", "fields", "calculate_training_loss", "device"], _ObjectRule[], ""),
     "recsys.ItemItemRecommender" => _ObjectRow("recsys.ItemItemRecommender", _F_recsys_recommender_new, String[], String["device"], String["neighbors", "similarities"], String[], String["K", "num_threads", "user_based", "device"], _ObjectRule[_ObjectRule("weighting", "none", "", "")], ""),
     "recsys.CosineRecommender" => _ObjectRow("recsys.CosineRecommender", _F_recsys_recommender_new, String[], String["device"], String["neighbors", "similarities"], String[], String["K", "num_threads", "user_based", "device"], _ObjectRule[_ObjectRule("weighting", "cosine", "", "")], ""),
     "recsys.TFIDFRecommender" => _ObjectRow("recsys.TFIDFRecommender", _F_recsys_recommender_new, String[], String["device"], String["neighbors", "similarities"], String[], String["K", "num_threads", "user_based", "device"], _ObjectRule[_ObjectRule("weighting", "tfidf", "", "")], ""),
@@ -7441,12 +7441,12 @@ const _OBJECTS = Dict{String,_ObjectRow}(
     "rl.QLearning" => _ObjectRow("rl.QLearning", _F_rl_make_q_learning, String[], String["n_states", "n_actions", "learning_rate", "gamma", "exploration_fraction", "exploration_initial_eps", "exploration_final_eps", "n_steps", "planning_steps", "n_envs", "seed", "device"], String["state"], String[], String["device"], _ObjectRule[], ""),
     "rl.SARSA" => _ObjectRow("rl.SARSA", _F_rl_make_sarsa, String[], String["n_states", "n_actions", "learning_rate", "gamma", "exploration_fraction", "exploration_initial_eps", "exploration_final_eps", "n_steps", "n_envs", "seed", "device"], String["state"], String[], String["device"], _ObjectRule[], ""),
     "rl.ExpectedSARSA" => _ObjectRow("rl.ExpectedSARSA", _F_rl_make_expected_sarsa, String[], String["n_states", "n_actions", "learning_rate", "gamma", "exploration_fraction", "exploration_initial_eps", "exploration_final_eps", "n_steps", "n_envs", "seed", "device"], String["state"], String[], String["device"], _ObjectRule[], ""),
-    "rl.DQN" => _ObjectRow("rl.DQN", _F_rl_make_dqn, String["env", "net_arch"], String["learning_rate", "buffer_size", "learning_starts", "batch_size", "tau", "gamma", "train_freq", "gradient_steps", "target_update_interval", "exploration_fraction", "exploration_initial_eps", "exploration_final_eps", "max_grad_norm", "double_q", "dueling", "prioritized_replay", "prioritized_replay_alpha", "prioritized_replay_beta0", "prioritized_replay_beta_iters", "prioritized_replay_eps", "n_envs", "activation", "optimizer", "seed", "device"], String["state"], String[], String["gradient_steps", "device"], _ObjectRule[], ""),
-    "rl.A2C" => _ObjectRow("rl.A2C", _F_rl_make_a2c, String["env", "net_arch"], String["learning_rate", "n_steps", "gamma", "gae_lambda", "ent_coef", "vf_coef", "max_grad_norm", "normalize_advantage", "baseline", "n_envs", "activation", "optimizer", "seed", "device"], String["state"], String[], String["device"], _ObjectRule[], ""),
-    "rl.PPO" => _ObjectRow("rl.PPO", _F_rl_make_ppo, String["env", "net_arch"], String["learning_rate", "n_steps", "batch_size", "n_epochs", "gamma", "gae_lambda", "clip_range", "normalize_advantage", "ent_coef", "vf_coef", "max_grad_norm", "n_envs", "activation", "optimizer", "seed", "device"], String["state"], String[], String["device"], _ObjectRule[], ""),
+    "rl.DQN" => _ObjectRow("rl.DQN", _F_rl_make_dqn, String["env", "net_arch"], String["learning_rate", "buffer_size", "learning_starts", "batch_size", "tau", "gamma", "train_freq", "gradient_steps", "n_steps", "target_update_interval", "exploration_fraction", "exploration_initial_eps", "exploration_final_eps", "max_grad_norm", "double_q", "dueling", "prioritized_replay", "prioritized_replay_alpha", "prioritized_replay_beta0", "prioritized_replay_beta_iters", "prioritized_replay_eps", "n_envs", "activation", "optimizer", "seed", "device"], String["state"], String[], String["gradient_steps", "device"], _ObjectRule[], ""),
+    "rl.A2C" => _ObjectRow("rl.A2C", _F_rl_make_a2c, String["env", "net_arch"], String["learning_rate", "n_steps", "gamma", "gae_lambda", "ent_coef", "vf_coef", "max_grad_norm", "rms_prop_eps", "use_rms_prop", "normalize_advantage", "baseline", "n_envs", "activation", "optimizer", "seed", "device"], String["state"], String[], String["device"], _ObjectRule[], ""),
+    "rl.PPO" => _ObjectRow("rl.PPO", _F_rl_make_ppo, String["env", "net_arch"], String["learning_rate", "n_steps", "batch_size", "n_epochs", "gamma", "gae_lambda", "clip_range", "clip_range_vf", "normalize_advantage", "ent_coef", "vf_coef", "max_grad_norm", "target_kl", "n_envs", "activation", "optimizer", "seed", "device"], String["state"], String[], String["device"], _ObjectRule[], ""),
     "rl.DDPG" => _ObjectRow("rl.DDPG", _F_rl_make_ddpg, String["env", "net_arch"], String["learning_rate", "buffer_size", "learning_starts", "batch_size", "tau", "gamma", "train_freq", "gradient_steps", "action_noise", "n_envs", "activation", "optimizer", "seed", "device"], String["state"], String[], String["gradient_steps", "device"], _ObjectRule[], ""),
     "rl.TD3" => _ObjectRow("rl.TD3", _F_rl_make_td3, String["env", "net_arch"], String["learning_rate", "buffer_size", "learning_starts", "batch_size", "tau", "gamma", "train_freq", "gradient_steps", "action_noise", "policy_delay", "target_policy_noise", "target_noise_clip", "n_envs", "activation", "optimizer", "seed", "device"], String["state"], String[], String["gradient_steps", "device"], _ObjectRule[], ""),
-    "rl.SAC" => _ObjectRow("rl.SAC", _F_rl_make_sac, String["env", "net_arch"], String["learning_rate", "buffer_size", "learning_starts", "batch_size", "tau", "gamma", "train_freq", "gradient_steps", "ent_coef", "target_update_interval", "target_entropy", "n_envs", "activation", "optimizer", "seed", "device"], String["state"], String[], String["gradient_steps", "device"], _ObjectRule[], ""),
+    "rl.SAC" => _ObjectRow("rl.SAC", _F_rl_make_sac, String["env", "net_arch"], String["learning_rate", "buffer_size", "learning_starts", "batch_size", "tau", "gamma", "train_freq", "gradient_steps", "action_noise", "ent_coef", "target_update_interval", "target_entropy", "n_envs", "activation", "optimizer", "seed", "device"], String["state"], String[], String["gradient_steps", "device"], _ObjectRule[], ""),
     "rl.APG" => _ObjectRow("rl.APG", _F_rl_make_apg, String["env", "net_arch"], String["learning_rate", "horizon", "gamma", "max_grad_norm", "n_envs", "activation", "optimizer", "seed", "device"], String["state"], String[], String["device"], _ObjectRule[], ""),
     "sensitivity.ProblemSpec" => _ObjectRow("sensitivity.ProblemSpec", _F_sensitivity_problem, String["bounds", "names", "dists", "groups"], String["num_vars", "device"], String["problem"], String[], String["device"], _ObjectRule[], ""),
     "signal.CZT" => _ObjectRow("signal.CZT", nothing, String[], String[], String[], String[], String["n", "m", "w", "a", "device"], _ObjectRule[], ""),
@@ -8176,15 +8176,15 @@ const _OBJECT_KINDS = Dict{String,Dict{String,_ObjectMethod}}(
         "Perc" => _ObjectMethod(_F_pce_Perc, Pair{String,String}["q" => "q", "sample" => "sample", "seed" => "seed"], String["q"], String[], String["expansion", "q", "coef"], String["sample", "seed", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
     ),
     "recsys.BayesianPersonalizedRanking" => Dict{String,_ObjectMethod}(
-        "fit" => _ObjectMethod(_F_recsys_bpr_fit, Pair{String,String}["user_items" => "user_items", "show_progress" => "show_progress", "callback" => "callback"], String["user_items"], String[], String["user_items", "user_factors", "item_factors"], String["factors", "learning_rate", "regularization", "dtype", "use_gpu", "iterations", "verify_negative_samples", "num_threads", "random_state", "show_progress", "callback", "device"], "recsys.BayesianPersonalizedRanking", _ObjectRule[], false, String["user_factors", "item_factors"], String[], String[], String[]),
+        "fit" => _ObjectMethod(_F_recsys_bpr_fit, Pair{String,String}["user_items" => "user_items", "show_progress" => "show_progress", "callback" => "callback"], String["user_items"], String[], String["user_items", "user_factors", "item_factors"], String["factors", "learning_rate", "regularization", "dtype", "use_gpu", "iterations", "num_threads", "verify_negative_samples", "random_state", "show_progress", "callback", "device"], "recsys.BayesianPersonalizedRanking", _ObjectRule[], false, String["user_factors", "item_factors"], String[], String[], String[]),
         "recommend" => _ObjectMethod(_F_recsys_recommend, Pair{String,String}["userid" => "userid", "user_items" => "user_items", "N" => "N", "filter_already_liked_items" => "filter_already_liked_items", "filter_items" => "filter_items", "recalculate_user" => "recalculate_user", "items" => "items"], String[], String[], String["user_factors", "item_factors", "userid", "user_items", "filter_items", "items"], String["N", "filter_already_liked_items", "recalculate_user", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
-        "similar_items" => _ObjectMethod(_F_recsys_similar_items, Pair{String,String}["itemid" => "itemid", "N" => "N", "recalculate_item" => "recalculate_item", "filter_items" => "filter_items", "items" => "items"], String[], String[], String["item_factors", "itemid", "filter_items", "items"], String["N", "recalculate_item", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "similar_items" => _ObjectMethod(_F_recsys_similar_items, Pair{String,String}["itemid" => "itemid", "N" => "N", "recalculate_item" => "recalculate_item", "item_users" => "item_users", "filter_items" => "filter_items", "items" => "items"], String[], String[], String["item_factors", "itemid", "filter_items", "items"], String["N", "recalculate_item", "item_users", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
         "similar_users" => _ObjectMethod(_F_recsys_similar_users, Pair{String,String}["userid" => "userid", "N" => "N", "filter_users" => "filter_users", "users" => "users"], String[], String[], String["user_factors", "userid", "filter_users", "users"], String["N", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
     ),
     "recsys.LogisticMatrixFactorization" => Dict{String,_ObjectMethod}(
         "fit" => _ObjectMethod(_F_recsys_logistic_mf_fit, Pair{String,String}["user_items" => "user_items", "show_progress" => "show_progress", "callback" => "callback"], String["user_items"], String[], String["user_items", "user_factors", "item_factors"], String["factors", "learning_rate", "regularization", "dtype", "iterations", "neg_prop", "use_gpu", "num_threads", "random_state", "show_progress", "callback", "device"], "recsys.LogisticMatrixFactorization", _ObjectRule[], false, String["user_factors", "item_factors"], String[], String[], String[]),
         "recommend" => _ObjectMethod(_F_recsys_recommend, Pair{String,String}["userid" => "userid", "user_items" => "user_items", "N" => "N", "filter_already_liked_items" => "filter_already_liked_items", "filter_items" => "filter_items", "recalculate_user" => "recalculate_user", "items" => "items"], String[], String[], String["user_factors", "item_factors", "userid", "user_items", "filter_items", "items"], String["N", "filter_already_liked_items", "recalculate_user", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
-        "similar_items" => _ObjectMethod(_F_recsys_similar_items, Pair{String,String}["itemid" => "itemid", "N" => "N", "recalculate_item" => "recalculate_item", "filter_items" => "filter_items", "items" => "items"], String[], String[], String["item_factors", "itemid", "filter_items", "items"], String["N", "recalculate_item", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "similar_items" => _ObjectMethod(_F_recsys_similar_items, Pair{String,String}["itemid" => "itemid", "N" => "N", "recalculate_item" => "recalculate_item", "item_users" => "item_users", "filter_items" => "filter_items", "items" => "items"], String[], String[], String["item_factors", "itemid", "filter_items", "items"], String["N", "recalculate_item", "item_users", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
         "similar_users" => _ObjectMethod(_F_recsys_similar_users, Pair{String,String}["userid" => "userid", "N" => "N", "filter_users" => "filter_users", "users" => "users"], String[], String[], String["user_factors", "userid", "filter_users", "users"], String["N", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
     ),
     "recsys.SVD" => Dict{String,_ObjectMethod}(
@@ -8192,15 +8192,15 @@ const _OBJECT_KINDS = Dict{String,Dict{String,_ObjectMethod}}(
         "predict" => _ObjectMethod(_F_recsys_svd_predict, Pair{String,String}["user_ids" => "user_ids", "item_ids" => "item_ids"], String["user_ids", "item_ids"], String[], String["user_ids", "item_ids", "user_factors", "item_factors", "user_biases", "item_biases", "global_mean"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
     ),
     "recsys.SVDpp" => Dict{String,_ObjectMethod}(
-        "fit" => _ObjectMethod(_F_recsys_svdpp_fit, Pair{String,String}["ratings" => "ratings"], String["ratings"], String[], String["ratings"], String["n_factors", "n_epochs", "init_mean", "init_std_dev", "lr_all", "reg_all", "lr_bu", "lr_bi", "lr_pu", "lr_qi", "lr_yj", "reg_bu", "reg_bi", "reg_pu", "reg_qi", "reg_yj", "random_state", "verbose", "device"], "recsys.SVDpp", _ObjectRule[], false, String["global_mean", "user_factors", "item_factors", "user_biases", "item_biases", "implicit_factors", "user_implicit"], String[], String[], String[]),
+        "fit" => _ObjectMethod(_F_recsys_svdpp_fit, Pair{String,String}["ratings" => "ratings"], String["ratings"], String[], String["ratings"], String["n_factors", "n_epochs", "init_mean", "init_std_dev", "lr_all", "reg_all", "lr_bu", "lr_bi", "lr_pu", "lr_qi", "lr_yj", "reg_bu", "reg_bi", "reg_pu", "reg_qi", "reg_yj", "random_state", "verbose", "cache_ratings", "device"], "recsys.SVDpp", _ObjectRule[], false, String["global_mean", "user_factors", "item_factors", "user_biases", "item_biases", "implicit_factors", "user_implicit"], String[], String[], String[]),
         "predict" => _ObjectMethod(_F_recsys_svd_predict, Pair{String,String}["user_ids" => "user_ids", "item_ids" => "item_ids"], String["user_ids", "item_ids"], String[], String["user_ids", "item_ids", "user_factors", "item_factors", "user_biases", "item_biases", "global_mean", "user_implicit"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
     ),
     "recsys.FMRegression" => Dict{String,_ObjectMethod}(
-        "fit" => _ObjectMethod(_F_recsys_fm_regression_fit, Pair{String,String}["X" => "X", "y" => "y"], String["X", "y"], String[], String["X", "y", "fields"], String["n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "step_size", "batch_size", "calculate_training_loss", "device"], "recsys.FMRegression", _ObjectRule[], false, String["w0_", "w_", "V_", "losses"], String[], String[], String[]),
+        "fit" => _ObjectMethod(_F_recsys_fm_regression_fit, Pair{String,String}["X" => "X", "y" => "y"], String["X", "y"], String[], String["X", "y", "fields"], String["n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "l2_reg", "step_size", "batch_size", "calculate_training_loss", "device"], "recsys.FMRegression", _ObjectRule[], false, String["w0_", "w_", "V_", "losses"], String[], String[], String[]),
         "predict" => _ObjectMethod(_F_recsys_fm_predict, Pair{String,String}["X" => "X"], String["X"], String[], String["X", "w_", "V_", "w0_", "fields"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
     ),
     "recsys.FMClassification" => Dict{String,_ObjectMethod}(
-        "fit" => _ObjectMethod(_F_recsys_fm_classification_fit, Pair{String,String}["X" => "X", "y" => "y"], String["X", "y"], String[], String["X", "y", "fields"], String["n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "step_size", "batch_size", "calculate_training_loss", "device"], "recsys.FMClassification", _ObjectRule[], false, String["w0_", "w_", "V_", "losses"], String[], String[], String[]),
+        "fit" => _ObjectMethod(_F_recsys_fm_classification_fit, Pair{String,String}["X" => "X", "y" => "y"], String["X", "y"], String[], String["X", "y", "fields"], String["n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "l2_reg", "step_size", "batch_size", "calculate_training_loss", "device"], "recsys.FMClassification", _ObjectRule[], false, String["w0_", "w_", "V_", "losses"], String[], String[], String[]),
         "predict" => _ObjectMethod(_F_recsys_fm_classify, Pair{String,String}["X" => "X"], String["X"], String[], String["X", "w_", "V_", "w0_", "fields"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
         "predict_proba" => _ObjectMethod(_F_recsys_fm_predict_proba, Pair{String,String}["X" => "X"], String["X"], String[], String["X", "w_", "V_", "w0_", "fields"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
         "decision_function" => _ObjectMethod(_F_recsys_fm_predict, Pair{String,String}["X" => "X"], String["X"], String[], String["X", "w_", "V_", "w0_", "fields"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
@@ -10410,7 +10410,7 @@ end # @eval Astro
 """
     suggest_vjp(state, grad_propensities; advice, pending, wrt, device, kwargs...)
 
-The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4 or GradientBandit, or with wrt='advice' in EXP4's advice, given its gradient in the propensities suggest answered: the vector-Jacobian product, with the arms drawn again, the same ones. In the record it is in the numbers arm_probabilities_vjp names. The host reads the record's settings. Returns gradient, of the record's shape or of advice's.
+The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4 or GradientBandit, or with wrt='advice' in EXP4's advice, given its gradient in the propensities suggest answered: the vector-Jacobian product, with the arms drawn again, the same ones. In the record it is in the numbers arm_probabilities_vjp names. The record's settings are read on the host. Returns gradient, of the record's shape or of advice's.
 
 - `state`: an array (F64). The policy: an object of this module, or the float64 array it holds.
 - `grad_propensities`: an array (F32). The number's gradient in the propensities, (n,).
@@ -10428,7 +10428,7 @@ suggest_vjp(state, grad_propensities; advice = nothing, pending = Mojolearn._UNS
 """
     observe_vjp(state, grad_state, arms, rewards; contexts, arm_features, advice, propensities, new_state, wrt, device, kwargs...)
 
-The gradient of a number in what observe was given, given its gradient in the record observe answered: the vector-Jacobian product of observe in the argument that wrt names. state is the record observe was given, and new_state, which a policy with contexts needs, the one it answered. The settings and the counts of a record are constants: their places in a gradient are not read and hold 0. Of a linear policy's sums of products the lower triangles are read, which observe reads. A logistic policy's gradient is that of the coefficients the rewards lead to, where Newton's steps end. The host reads the record's settings and how many arms are out of range. Returns gradient, of the shape of that argument.
+The gradient of a number in what observe was given, given its gradient in the record observe answered: the vector-Jacobian product of observe in the argument that wrt names. state is the record observe was given, and new_state, which a policy with contexts needs, the one it answered. The settings and the counts of a record are constants: their places in a gradient are not read and hold 0. Of a linear policy's sums of products the lower triangles are read, which observe reads. A logistic policy's gradient is that of the coefficients the rewards lead to, where Newton's steps end. The record's settings and how many arms are out of range are read on the host. Returns gradient, of the shape of that argument.
 
 - `state`: an array (F64). The policy: an object of this module, or the float64 array it holds.
 - `grad_state`: an array (F32). The number's gradient in the record observe answered, of its shape.
@@ -10470,7 +10470,7 @@ arm_scores_vjp(state, grad_scores; contexts = nothing, arm_features = nothing, p
 """
     arm_probabilities_vjp(state, grad_probabilities; advice, wrt, device, kwargs...)
 
-The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4 or GradientBandit, or with wrt='advice' in EXP4's advice, given its gradient in the arms' probabilities: the vector-Jacobian product of arm_probabilities. In the record it is in the logarithms of the weights, or of SoftmaxExplorer in the sums of the arms' rewards; the counts and the settings are constants, and their places hold 0. The host reads the record's settings. Returns gradient, of the record's shape or of advice's.
+The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4 or GradientBandit, or with wrt='advice' in EXP4's advice, given its gradient in the arms' probabilities: the vector-Jacobian product of arm_probabilities. In the record it is in the logarithms of the weights, or of SoftmaxExplorer in the sums of the arms' rewards; the counts and the settings are constants, and their places hold 0. The record's settings are read on the host. Returns gradient, of the record's shape or of advice's.
 
 - `state`: an array (F64). The policy: an object of this module, or the float64 array it holds.
 - `grad_probabilities`: an array (F32). The number's gradient in the probabilities, (n, n_arms).
@@ -10601,7 +10601,7 @@ cumulative_regret_vjp(mean_rewards, arms, grad_regret; device = Mojolearn._UNSET
 """
     EpsilonGreedy(n_arms; epsilon, decay, seed, device)
 
-An epsilon-greedy policy over n_arms arms: suggest(n_rounds) answers arms, observe(arms, rewards) takes what they earned, best() the best so far. Example: policy = EpsilonGreedy(3, epsilon=0.1); then, for each turn, arms, propensities = policy.suggest(1); policy.observe(arms, [pull(arms[0])]).
+An epsilon-greedy policy over n_arms arms: suggest(n_rounds) answers arms, observe(arms, rewards) takes what they earned, best() the best so far. The record's settings are read on the host at each call; its arrays stay on the device. Example: policy = EpsilonGreedy(3, epsilon=0.1); then, for each turn, arms, propensities = policy.suggest(1); policy.observe(arms, [pull(arms[0])]).
 
 - `n_arms`: How many arms, numbered from 0.
 - `epsilon`: The probability of a round of exploration, from 0 to 1, in which every arm is as likely.
@@ -10616,7 +10616,7 @@ EpsilonGreedy(n_arms; epsilon = Mojolearn._UNSET, decay = Mojolearn._UNSET, seed
 """
     UCB(n_arms; alpha, bound, device)
 
-An upper confidence bound policy: UCB1, and with bound='tuned' or 'kl' UCB1-Tuned or KL-UCB. Example: UCB(10, bound='kl').
+An upper confidence bound policy: UCB1, and with bound='tuned' or 'kl' UCB1-Tuned or KL-UCB. The record's settings are read on the host at each call; its arrays stay on the device. Example: UCB(10, bound='kl').
 
 - `n_arms`: How many arms, numbered from 0.
 - `alpha`: How much uncertainty counts: what the width of the bound, or of the draws, is multiplied by; at least 0.
@@ -10630,7 +10630,7 @@ UCB(n_arms; alpha = Mojolearn._UNSET, bound = Mojolearn._UNSET, device = Mojolea
 """
     BernoulliTS(n_arms; prior_a, prior_b, seed, device)
 
-Thompson sampling of rewards from 0 to 1 with a Beta prior. Example: BernoulliTS(10, seed=0).suggest(100) draws the arms of a hundred rounds at once.
+Thompson sampling of rewards from 0 to 1 with a Beta prior. The record's settings are read on the host at each call; its arrays stay on the device. Example: BernoulliTS(10, seed=0).suggest(100) draws the arms of a hundred rounds at once.
 
 - `n_arms`: How many arms, numbered from 0.
 - `prior_a`: The prior's first parameter, above 0: rewards of 1 taken to have been seen of every arm.
@@ -10645,7 +10645,7 @@ BernoulliTS(n_arms; prior_a = Mojolearn._UNSET, prior_b = Mojolearn._UNSET, seed
 """
     GaussianTS(n_arms; prior_mean, prior_variance, noise_variance, seed, device)
 
-Thompson sampling of rewards with normal noise and a normal prior.
+Thompson sampling of rewards with normal noise and a normal prior. The record's settings are read on the host at each call; its arrays stay on the device.
 
 - `n_arms`: How many arms, numbered from 0.
 - `prior_mean`: The mean reward every arm is taken to have before its first round.
@@ -10661,7 +10661,7 @@ GaussianTS(n_arms; prior_mean = Mojolearn._UNSET, prior_variance = Mojolearn._UN
 """
     SoftmaxExplorer(n_arms; tau, seed, device)
 
-A softmax (Boltzmann) policy over the arms' mean rewards, at the temperature tau.
+A softmax (Boltzmann) policy over the arms' mean rewards, at the temperature tau. The record's settings are read on the host at each call; its arrays stay on the device.
 
 - `n_arms`: How many arms, numbered from 0.
 - `tau`: The temperature, above 0: the smaller, the more often the best arm is taken.
@@ -10675,7 +10675,7 @@ SoftmaxExplorer(n_arms; tau = Mojolearn._UNSET, seed = Mojolearn._UNSET, device 
 """
     EXP3(n_arms; gamma, eta, exploration, seed, device)
 
-EXP3, for rewards that an adversary may choose, and with exploration='implicit' EXP3-IX. observe(arms, rewards, propensities) takes the propensities suggest answered where something was observed between.
+EXP3, for rewards that an adversary may choose, and with exploration='implicit' EXP3-IX. observe(arms, rewards, propensities) takes the propensities suggest answered where something was observed between. The record's settings are read on the host at each call; its arrays stay on the device.
 
 - `n_arms`: How many arms, numbered from 0.
 - `gamma`: The exploration, above 0 and at most 1: with exploration='uniform' the share of the probability that is even over the arms, with 'implicit' what is added to an arm's probability where a loss is divided by it.
@@ -10691,7 +10691,7 @@ EXP3(n_arms; gamma = Mojolearn._UNSET, eta = Mojolearn._UNSET, exploration = Moj
 """
     EXP4(n_arms, n_experts; gamma, eta, exploration, seed, device)
 
-EXP4: EXP3 over experts, whose advice, a probability for each arm, comes with every round. Example: EXP4(n_arms=3, n_experts=2).suggest(advice) with advice of the shape (n, 2, 3).
+EXP4: EXP3 over experts, whose advice, a probability for each arm, comes with every round. The record's settings are read on the host at each call; its arrays stay on the device. Example: EXP4(n_arms=3, n_experts=2).suggest(advice) with advice of the shape (n, 2, 3).
 
 - `n_arms`: How many arms, numbered from 0.
 - `n_experts`: How many experts give advice.
@@ -10708,7 +10708,7 @@ EXP4(n_arms, n_experts; gamma = Mojolearn._UNSET, eta = Mojolearn._UNSET, explor
 """
     GradientBandit(n_arms; alpha, baseline, seed, device)
 
-A gradient bandit: a softmax over preferences that move up the expected reward's gradient.
+A gradient bandit: a softmax over preferences that move up the expected reward's gradient. The record's settings are read on the host at each call; its arrays stay on the device.
 
 - `n_arms`: How many arms, numbered from 0.
 - `alpha`: The size of a step, above 0.
@@ -10723,7 +10723,7 @@ GradientBandit(n_arms; alpha = Mojolearn._UNSET, baseline = Mojolearn._UNSET, se
 """
     LinUCB(n_arms, n_features; alpha, l2_lambda, n_arm_features, device)
 
-LinUCB, disjoint or, with n_arm_features, hybrid: suggest(contexts, arm_features) answers an arm a row, observe(arms, rewards, contexts, arm_features) takes what they earned. Example: policy = LinUCB(n_arms=5, n_features=8); arms, _ = policy.suggest(X); policy.observe(arms, rewards, X).
+LinUCB, disjoint or, with n_arm_features, hybrid: suggest(contexts, arm_features) answers an arm a row, observe(arms, rewards, contexts, arm_features) takes what they earned. The record's settings are read on the host at each call; its arrays stay on the device. Example: policy = LinUCB(n_arms=5, n_features=8); arms, _ = policy.suggest(X); policy.observe(arms, rewards, X).
 
 - `n_arms`: How many arms, numbered from 0.
 - `n_features`: The numbers of a round's context, each weighed by a coefficient of every arm's own. No intercept is added: give a column of ones for one.
@@ -10739,7 +10739,7 @@ LinUCB(n_arms, n_features; alpha = Mojolearn._UNSET, l2_lambda = Mojolearn._UNSE
 """
     LinTS(n_arms, n_features; alpha, l2_lambda, n_arm_features, seed, device)
 
-Thompson sampling over linear regressions, disjoint or hybrid, as LinUCB.
+Thompson sampling over linear regressions, disjoint or hybrid, as LinUCB. The record's settings are read on the host at each call; its arrays stay on the device.
 
 - `n_arms`: How many arms, numbered from 0.
 - `n_features`: The numbers of a round's context, each weighed by a coefficient of every arm's own. No intercept is added: give a column of ones for one.
@@ -10756,7 +10756,7 @@ LinTS(n_arms, n_features; alpha = Mojolearn._UNSET, l2_lambda = Mojolearn._UNSET
 """
     LinGreedy(n_arms, n_features; epsilon, l2_lambda, decay, n_arm_features, seed, device)
 
-An epsilon-greedy policy over linear regressions, disjoint or hybrid, as LinUCB.
+An epsilon-greedy policy over linear regressions, disjoint or hybrid, as LinUCB. The record's settings are read on the host at each call; its arrays stay on the device.
 
 - `n_arms`: How many arms, numbered from 0.
 - `n_features`: The numbers of a round's context, each weighed by a coefficient of every arm's own. No intercept is added: give a column of ones for one.
@@ -10774,7 +10774,7 @@ LinGreedy(n_arms, n_features; epsilon = Mojolearn._UNSET, l2_lambda = Mojolearn.
 """
     LogisticUCB(n_arms, n_features; alpha, l2_lambda, max_iter, device)
 
-An upper confidence bound policy over logistic regressions, for rewards from 0 to 1.
+An upper confidence bound policy over logistic regressions, for rewards from 0 to 1. The record's settings are read on the host at each call; its arrays stay on the device.
 
 - `n_arms`: How many arms, numbered from 0.
 - `n_features`: The numbers of a round's context, each weighed by a coefficient of every arm's own. No intercept is added: give a column of ones for one.
@@ -10790,7 +10790,7 @@ LogisticUCB(n_arms, n_features; alpha = Mojolearn._UNSET, l2_lambda = Mojolearn.
 """
     LogisticTS(n_arms, n_features; alpha, l2_lambda, max_iter, seed, device)
 
-Thompson sampling over logistic regressions, as LogisticUCB.
+Thompson sampling over logistic regressions, as LogisticUCB. The record's settings are read on the host at each call; its arrays stay on the device.
 
 - `n_arms`: How many arms, numbered from 0.
 - `n_features`: The numbers of a round's context, each weighed by a coefficient of every arm's own. No intercept is added: give a column of ones for one.
@@ -10925,7 +10925,7 @@ posterior_vjp(model, X; grad_mean = nothing, grad_variance = nothing, grad_covar
 """
     acqf_vjp(acq_function, X, grad_outputs; wrt, device, kwargs...)
 
-The gradient of a number in the points X, or with wrt='acq_function' in the acquisition function's array, given its gradient in the values: the vector-Jacobian product of acqf_value. With grad_outputs of ones it is each batch's own gradient. In the array it is the gradient in the model, in best_f and in what was made of the baseline and the pending points; the function's other settings and the bounds of the outcomes are constants, whose places hold 0. acqf_model_vjp takes it on to the model. Returns gradient, of X's shape or the array's.
+The gradient of a number in the points X, or with wrt='acq_function' in the acquisition function's array, given its gradient in the values: the vector-Jacobian product of acqf_value. With grad_outputs of ones it is each batch's own gradient. In the array it is the gradient in the model, in best_f and in what was made of the baseline and the pending points; the function's other settings and the bounds of the outcomes are constants, whose places hold 0. acqf_model_vjp takes it on to the model. The function's settings and bounds are read on the host; the arrays stay on the device. Returns gradient, of X's shape or the array's.
 
 - `acq_function`: an array (F64). The acquisition function: an object of this module, or the float64 array it holds.
 - `X`: an array (F32). The points, (..., q, d): batches of q points of the d variables, in their own units.
@@ -10942,7 +10942,7 @@ acqf_vjp(acq_function, X, grad_outputs; wrt = Mojolearn._UNSET, device = Mojolea
 """
     acqf_model_vjp(acq_function, grad_acq_function; device, kwargs...)
 
-The gradient of a number in what an acquisition function was made of, given its gradient in the function's array (acqf_vjp with wrt='acq_function'): the vector-Jacobian product of the functions that make one. Returns grad_model, of the model's shape, and grad_points, (count, d), the gradient in the points it was given: X_baseline or X_discrete, then X_pending. A function given no points has none, (0, d), and its grad_model is the model's part of the array.
+The gradient of a number in what an acquisition function was made of, given its gradient in the function's array (acqf_vjp with wrt='acq_function'): the vector-Jacobian product of the functions that make one. The function's settings and bounds are read on the host; the arrays stay on the device. Returns grad_model, of the model's shape, and grad_points, (count, d), the gradient in the points it was given: X_baseline or X_discrete, then X_pending. A function given no points has none, (0, d), and its grad_model is the model's part of the array.
 
 - `acq_function`: an array (F64). The acquisition function: an object of this module, or the float64 array it holds.
 - `grad_acq_function`: an array (F32). The number's gradient in the array, of its shape.
@@ -10958,7 +10958,7 @@ acqf_model_vjp(acq_function, grad_acq_function; device = Mojolearn._UNSET, kwarg
 """
     single_task_gp_vjp(model, grad_model, train_X, train_Y; train_Yvar, covar_module, outcome_transform, input_transform, bounds, prior, lengthscale, outputscale, noise, device, kwargs...)
 
-The gradient of a number in the data a process was fitted to, given its gradient in the model: the vector-Jacobian product of single_task_gp, given the same arguments and the model it answered. The fitted lengthscales, scale and noise move with the data too, by the implicit function theorem at the objective's largest value; one that the fit left at the end of its range stays there. On a GPU the arrays stay there; the host reads the fitted numbers and d + 2 sums an evaluation, to solve a system of the fitted numbers. Returns grad_train_X, grad_train_Y, grad_train_Yvar and grad_lengthscale, each of its argument's shape and with no element where the argument was not given.
+The gradient of a number in the data a process was fitted to, given its gradient in the model: the vector-Jacobian product of single_task_gp, given the same arguments and the model it answered. The fitted lengthscales, scale and noise move with the data too, by the implicit function theorem at the objective's largest value; one that the fit left at the end of its range stays there. On a GPU the arrays stay there; the fitted numbers and d + 2 sums an evaluation are read on the host, which solves a system of the fitted numbers. Returns grad_train_X, grad_train_Y, grad_train_Yvar and grad_lengthscale, each of its argument's shape and with no element where the argument was not given.
 
 - `model`: an array (F64). The process: a SingleTaskGP, or the float64 array it holds.
 - `grad_model`: an array (F32). The number's gradient in the model, of its shape.
@@ -10987,7 +10987,7 @@ single_task_gp_vjp(model, grad_model, train_X, train_Y; train_Yvar = nothing, co
 """
     optimize_acqf_vjp(acq_function, candidates, bounds, grad_candidates; device, kwargs...)
 
-The gradient of a number in an acquisition function's array, given its gradient in the one point optimize_acqf found: the point moves with the function by the implicit function theorem where the function's slope is 0, and a coordinate that stands at a bound stays there. For the functions of one point in closed form; those by samples have corners and no second derivative, and are refused. The host reads the point, its gradient and the function's settings, and solves a system of the d variables; the array stays on its device. acqf_model_vjp takes the answer on to the model. Returns gradient, of the array's shape.
+The gradient of a number in an acquisition function's array, given its gradient in the one point optimize_acqf found: the point moves with the function by the implicit function theorem where the function's slope is 0, and a coordinate that stands at a bound stays there. For the functions of one point in closed form; those by samples have corners and no second derivative, and are refused. The point, its gradient and the function's settings are read on the host, which solves a system of the d variables; the array stays on its device. acqf_model_vjp takes the answer on to the model. Returns gradient, of the array's shape.
 
 - `acq_function`: an array (F64). The acquisition function: an object of this module, or the float64 array it holds.
 - `candidates`: an array (F32). The point optimize_acqf answered, (1, d).
@@ -11004,7 +11004,7 @@ optimize_acqf_vjp(acq_function, candidates, bounds, grad_candidates; device = Mo
 """
     optimize_acqf(acq_function, bounds; q, num_restarts, raw_samples, options, inequality_constraints, equality_constraints, nonlinear_inequality_constraints, fixed_features, post_processing_func, batch_initial_conditions, return_best_only, gen_candidates, sequential, acq_function_sequence, ic_generator, timeout_sec, return_acq_values, return_full_tree, retry_on_optimization_warning, seed, maxiter, device, kwargs...)
 
-The q points where an acquisition function is largest within bounds, BoTorch's optimize_acqf(acq_function, bounds, q, num_restarts, raw_samples): raw_samples points of a scrambled Sobol sequence are evaluated, and from the best num_restarts of them the bounded L-BFGS method of optimize.minimize is run, all side by side with exact gradients. With sequential=True the points are found one after another, those before pending, which costs less for many points, and acq_value is (q,): the function at each point when it was found, given the ones before it. On a GPU the arrays and the points stay there; what the host reads to steer the search is the function's settings (24 numbers and two bounds an outcome), one value a raw sample and five numbers a restart each round, and acq_value is answered from it. Returns candidates, (q, d), and acq_value, the value there; with return_best_only=False every search's, (num_restarts, q, d) and (num_restarts,), and with return_acq_values=False candidates alone. Differences from BoTorch: nothing of the caller's is called, so the arguments that take a function, and constraints beyond the bounds, are None only; a time limit is refused, since the answer would then depend on the machine.
+The q points where an acquisition function is largest within bounds, BoTorch's optimize_acqf(acq_function, bounds, q, num_restarts, raw_samples): raw_samples points of a scrambled Sobol sequence are evaluated, and from the best num_restarts of them the bounded L-BFGS method of optimize.minimize is run, all side by side with exact gradients. With sequential=True the points are found one after another, those before pending, which costs less for many points, and acq_value is (q,): the function at each point when it was found, given the ones before it. On a GPU the arrays and the points stay there; what is read on the host to steer the search is the function's settings (24 numbers and two bounds an outcome), one value a raw sample and five numbers a restart each round, and acq_value is answered from it. Returns candidates, (q, d), and acq_value, the value there; with return_best_only=False every search's, (num_restarts, q, d) and (num_restarts,), and with return_acq_values=False candidates alone. Differences from BoTorch: nothing of the caller's is called, so the arguments that take a function, and constraints beyond the bounds, are None only; a time limit is refused, since the answer would then depend on the machine.
 
 - `acq_function`: an array (F64). The acquisition function: an object of this module, or the float64 array it holds.
 - `bounds`: an array (F64). The lower bounds of the variables, then the upper ones, (2, d).
@@ -11041,7 +11041,7 @@ optimize_acqf(acq_function, bounds; q, num_restarts, raw_samples = Mojolearn._UN
 """
     optimize_acqf_discrete(acq_function, choices; q, max_batch_size, unique, return_acq_values, X_avoid, inequality_constraints, device, kwargs...)
 
-The q best of a list of points, BoTorch's optimize_acqf_discrete(acq_function, q, choices): the one of the largest value, then the next with it pending, and so on. With unique=True none is taken twice. Of equal values the first point is taken. On a GPU the arrays and the points stay there; the host reads the function's settings, one value a choice for each of the q points, by which it chooses, and with X_avoid one more number a choice. Returns candidates, (q, d), and acq_value, (q,): each point's value when it was chosen; with return_acq_values=False candidates alone.
+The q best of a list of points, BoTorch's optimize_acqf_discrete(acq_function, q, choices): the one of the largest value, then the next with it pending, and so on. With unique=True none is taken twice. Of equal values the first point is taken. On a GPU the arrays and the points stay there; the function's settings, one value a choice for each of the q points, by which they are chosen, and with X_avoid one more number a choice are read on the host. Returns candidates, (q, d), and acq_value, (q,): each point's value when it was chosen; with return_acq_values=False candidates alone.
 
 - `acq_function`: an array (F64). The acquisition function: an object of this module, or the float64 array it holds.
 - `choices`: an array (F32). The points to choose among, (count, d).
@@ -11079,7 +11079,7 @@ suggest_vjp(state, X, grad_X; device = Mojolearn._UNSET, kwargs...) = Mojolearn.
 """
     bayes_opt(bounds; objective, n_calls, q, outcome_constraints, maximize, acquisition, num_initial, raw_samples, num_restarts, beta, seed, device, kwargs...)
 
-Minimize a costly function of a few variables within bounds, in n_calls evaluations of it: num_initial points of a scrambled Sobol sequence, then the points a Gaussian process fitted to every outcome suggests, q at a time. objective is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of one point, (d,), that answers its value, or with outcome_constraints the value and one more number for each row of them, which must end within its bounds. Nothing but the values is asked of it, so it may be noisy or have corners. For an experiment outside the library take BayesOptimizer. Returns x, fun, feasible, index, nfev, X, Y and state, the record to go on from. Example: bayes_opt(UserObjective(path), [[-5], [5]], n_calls=20, seed=0).
+Minimize a costly function of a few variables within bounds, in n_calls evaluations of it: num_initial points of a scrambled Sobol sequence, then the points a Gaussian process fitted to every outcome suggests, q at a time. objective is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of one point, (d,), that answers its value, or with outcome_constraints the value and one more number for each row of them, which must end within its bounds. Nothing but the values is asked of it, so it may be noisy or have corners. For an experiment outside the library take BayesOptimizer. The record lives on the host, which steers the searches; the objective, the fit and the searches run on the device. Returns x, fun, feasible, index, nfev, X, Y and state, the record to go on from. Example: bayes_opt(UserObjective(path), [[-5], [5]], n_calls=20, seed=0).
 
 - `bounds`: an array (F64). The lower bounds of the variables, then the upper ones, (2, d).
 - `outcome_constraints`: an array (F64), optional. A lower and an upper bound for each number the program answers behind the objective, (count, 2), infinite where there is none.
@@ -11111,7 +11111,7 @@ bayes_opt(bounds; objective, n_calls = Mojolearn._UNSET, q = Mojolearn._UNSET, o
 """
     SingleTaskGP(train_X, train_Y; train_Yvar, likelihood, covar_module, mean_module, outcome_transform, input_transform, bounds, prior, lengthscale, outputscale, noise, maxiter, device)
 
-A Gaussian process of a costly function, BoTorch's SingleTaskGP(train_X, train_Y, train_Yvar), fitted when it is made (BoTorch's fit_gpytorch_mll is part of it). A train_Y of several columns is a process a column. posterior(X) answers its mean and variance, hyperparameters() what was fitted. Example: SingleTaskGP(X, Y).posterior(X_new).
+A Gaussian process of a costly function, BoTorch's SingleTaskGP(train_X, train_Y, train_Yvar), fitted when it is made (BoTorch's fit_gpytorch_mll is part of it). A train_Y of several columns is a process a column. posterior(X) answers its mean and variance, hyperparameters() what was fitted. The sums by which the fit's searches are steered are read on the host; the arrays stay on the device. Example: SingleTaskGP(X, Y).posterior(X_new).
 
 - `train_X`: an array.
 - `train_Y`: an array.
@@ -11136,7 +11136,7 @@ SingleTaskGP(train_X, train_Y; train_Yvar = Mojolearn._UNSET, likelihood = Mojol
 """
     PosteriorMean(model; posterior_transform, maximize, objective_index, device)
 
-The process' mean as an acquisition function, BoTorch's PosteriorMean(model, maximize=True).
+The process' mean as an acquisition function, BoTorch's PosteriorMean(model, maximize=True). Its settings are read on the host at each call; its arrays stay on the device.
 
 - `model`: an array.
 - `posterior_transform`: An object that makes one outcome of the posterior's: None only; objective_index takes one of them.
@@ -11151,7 +11151,7 @@ PosteriorMean(model; posterior_transform = Mojolearn._UNSET, maximize = Mojolear
 """
     ProbabilityOfImprovement(model, best_f; posterior_transform, maximize, objective_index, device)
 
-The probability of an outcome better than best_f, BoTorch's ProbabilityOfImprovement(model, best_f, maximize=True).
+The probability of an outcome better than best_f, BoTorch's ProbabilityOfImprovement(model, best_f, maximize=True). Its settings are read on the host at each call; its arrays stay on the device.
 
 - `model`: an array.
 - `best_f`: The best outcome so far, which an improvement is counted from.
@@ -11167,7 +11167,7 @@ ProbabilityOfImprovement(model, best_f; posterior_transform = Mojolearn._UNSET, 
 """
     ExpectedImprovement(model, best_f; posterior_transform, maximize, objective_index, device)
 
-The mean improvement over best_f, BoTorch's ExpectedImprovement(model, best_f, maximize=True).
+The mean improvement over best_f, BoTorch's ExpectedImprovement(model, best_f, maximize=True). Its settings are read on the host at each call; its arrays stay on the device.
 
 - `model`: an array.
 - `best_f`: The best outcome so far, which an improvement is counted from.
@@ -11183,7 +11183,7 @@ ExpectedImprovement(model, best_f; posterior_transform = Mojolearn._UNSET, maxim
 """
     LogExpectedImprovement(model, best_f; posterior_transform, maximize, objective_index, device)
 
-The logarithm of the expected improvement, BoTorch's LogExpectedImprovement(model, best_f, maximize=True). Example: optimize_acqf(LogExpectedImprovement(model, best_f=Y.max()), bounds, q=1, num_restarts=10).
+The logarithm of the expected improvement, BoTorch's LogExpectedImprovement(model, best_f, maximize=True). Its settings are read on the host at each call; its arrays stay on the device. Example: optimize_acqf(LogExpectedImprovement(model, best_f=Y.max()), bounds, q=1, num_restarts=10).
 
 - `model`: an array.
 - `best_f`: The best outcome so far, which an improvement is counted from.
@@ -11199,7 +11199,7 @@ LogExpectedImprovement(model, best_f; posterior_transform = Mojolearn._UNSET, ma
 """
     UpperConfidenceBound(model, beta; posterior_transform, maximize, objective_index, device)
 
-mean + sqrt(beta) sigma, BoTorch's UpperConfidenceBound(model, beta, maximize=True).
+mean + sqrt(beta) sigma, BoTorch's UpperConfidenceBound(model, beta, maximize=True). Its settings are read on the host at each call; its arrays stay on the device.
 
 - `model`: an array.
 - `beta`: How much the uncertainty counts: the square of the number of standard deviations, at least 0.
@@ -11215,7 +11215,7 @@ UpperConfidenceBound(model, beta; posterior_transform = Mojolearn._UNSET, maximi
 """
     ConstrainedExpectedImprovement(model, best_f; objective_index, constraints, maximize, device)
 
-The expected improvement times the probability of the outcome constraints, BoTorch's ConstrainedExpectedImprovement(model, best_f, objective_index, constraints); constraints is an array, a lower and an upper bound an outcome, where BoTorch has a dict.
+The expected improvement times the probability of the outcome constraints, BoTorch's ConstrainedExpectedImprovement(model, best_f, objective_index, constraints); constraints is an array, a lower and an upper bound an outcome, where BoTorch has a dict. Its settings and the bounds are read on the host at each call; its arrays stay on the device.
 
 - `model`: an array.
 - `best_f`: The best outcome so far, which an improvement is counted from.
@@ -11231,7 +11231,7 @@ ConstrainedExpectedImprovement(model, best_f; objective_index = Mojolearn._UNSET
 """
     LogConstrainedExpectedImprovement(model, best_f; objective_index, constraints, maximize, device)
 
-Its logarithm, BoTorch's LogConstrainedExpectedImprovement(model, best_f, objective_index, constraints).
+Its logarithm, BoTorch's LogConstrainedExpectedImprovement(model, best_f, objective_index, constraints). Its settings and the bounds are read on the host at each call; its arrays stay on the device.
 
 - `model`: an array.
 - `best_f`: The best outcome so far, which an improvement is counted from.
@@ -11247,7 +11247,7 @@ LogConstrainedExpectedImprovement(model, best_f; objective_index = Mojolearn._UN
 """
     KnowledgeGradient(model, X_discrete; num_samples, maximize, seed, device)
 
-How much one observation is expected to raise the largest mean over X_discrete and the point itself: the knowledge gradient of one point over a list of points.
+How much one observation is expected to raise the largest mean over X_discrete and the point itself: the knowledge gradient of one point over a list of points. Its settings are read on the host at each call, and once the means at X_discrete; its arrays stay on the device.
 
 - `model`: an array.
 - `X_discrete`: an array.
@@ -11263,7 +11263,7 @@ KnowledgeGradient(model, X_discrete; num_samples = Mojolearn._UNSET, maximize = 
 """
     qExpectedImprovement(model, best_f; sampler, objective, posterior_transform, X_pending, constraints, eta, fat, num_samples, seed, objective_index, device)
 
-The expected improvement of the best of q points, BoTorch's qExpectedImprovement(model, best_f); num_samples and seed stand for its sampler.
+The expected improvement of the best of q points, BoTorch's qExpectedImprovement(model, best_f); num_samples and seed stand for its sampler. Its settings are read on the host at each call; its arrays stay on the device.
 
 - `model`: an array.
 - `best_f`: The best outcome so far, which an improvement is counted from.
@@ -11286,7 +11286,7 @@ qExpectedImprovement(model, best_f; sampler = Mojolearn._UNSET, objective = Mojo
 """
     qLogExpectedImprovement(model, best_f; sampler, objective, posterior_transform, X_pending, constraints, eta, fat, tau_max, tau_relu, num_samples, seed, objective_index, device)
 
-Its logarithm, smooth, BoTorch's qLogExpectedImprovement(model, best_f). Example: optimize_acqf(qLogExpectedImprovement(model, best_f), bounds, q=4, num_restarts=10).
+Its logarithm, smooth, BoTorch's qLogExpectedImprovement(model, best_f). Its settings are read on the host at each call; its arrays stay on the device. Example: optimize_acqf(qLogExpectedImprovement(model, best_f), bounds, q=4, num_restarts=10).
 
 - `model`: an array.
 - `best_f`: The best outcome so far, which an improvement is counted from.
@@ -11311,7 +11311,7 @@ qLogExpectedImprovement(model, best_f; sampler = Mojolearn._UNSET, objective = M
 """
     qUpperConfidenceBound(model, beta; sampler, objective, posterior_transform, X_pending, num_samples, seed, objective_index, device)
 
-The upper confidence bound of q points together, BoTorch's qUpperConfidenceBound(model, beta).
+The upper confidence bound of q points together, BoTorch's qUpperConfidenceBound(model, beta). Its settings are read on the host at each call; its arrays stay on the device.
 
 - `model`: an array.
 - `beta`: How much the uncertainty counts: the square of the number of standard deviations, at least 0.
@@ -11331,7 +11331,7 @@ qUpperConfidenceBound(model, beta; sampler = Mojolearn._UNSET, objective = Mojol
 """
     qNoisyExpectedImprovement(model, X_baseline; sampler, objective, posterior_transform, X_pending, prune_baseline, cache_root, constraints, eta, fat, marginalize_dim, num_samples, seed, objective_index, device)
 
-The expected improvement of q points over the best true outcome of X_baseline, BoTorch's qNoisyExpectedImprovement(model, X_baseline).
+The expected improvement of q points over the best true outcome of X_baseline, BoTorch's qNoisyExpectedImprovement(model, X_baseline). Its settings are read on the host at each call; its arrays stay on the device.
 
 - `model`: an array.
 - `X_baseline`: an array.
@@ -11357,7 +11357,7 @@ qNoisyExpectedImprovement(model, X_baseline; sampler = Mojolearn._UNSET, objecti
 """
     ExpectedHypervolumeImprovement(model, ref_point, partitioning; posterior_transform, constraints, device)
 
-How much one point is expected to add to the hypervolume of a front of several outcomes, BoTorch's ExpectedHypervolumeImprovement(model, ref_point, partitioning); partitioning is moo.nondominated_partitioning(ref_point, Y). Example: optimize_acqf(ExpectedHypervolumeImprovement(model, ref_point, boxes), bounds, q=1, num_restarts=10).
+How much one point is expected to add to the hypervolume of a front of several outcomes, BoTorch's ExpectedHypervolumeImprovement(model, ref_point, partitioning); partitioning is moo.nondominated_partitioning(ref_point, Y). Its settings are read on the host at each call, and ref_point when it is made; its arrays stay on the device. Example: optimize_acqf(ExpectedHypervolumeImprovement(model, ref_point, boxes), bounds, q=1, num_restarts=10).
 
 - `model`: an array.
 - `ref_point`: an array.
@@ -11373,7 +11373,7 @@ ExpectedHypervolumeImprovement(model, ref_point, partitioning; posterior_transfo
 """
     qExpectedHypervolumeImprovement(model, ref_point, partitioning; sampler, objective, constraints, X_pending, eta, fat, num_samples, seed, device)
 
-How much q points are expected to add to the hypervolume together, BoTorch's qExpectedHypervolumeImprovement(model, ref_point, partitioning); num_samples and seed stand for its sampler.
+How much q points are expected to add to the hypervolume together, BoTorch's qExpectedHypervolumeImprovement(model, ref_point, partitioning); num_samples and seed stand for its sampler. Its settings are read on the host at each call, and ref_point when it is made; its arrays stay on the device.
 
 - `model`: an array.
 - `ref_point`: an array.
@@ -11395,7 +11395,7 @@ qExpectedHypervolumeImprovement(model, ref_point, partitioning; sampler = Mojole
 """
     qNoisyExpectedHypervolumeImprovement(model, ref_point, X_baseline; sampler, objective, constraints, X_pending, eta, fat, prune_baseline, alpha, cache_pending, max_iep, incremental_nehvi, cache_root, marginalize_dim, num_samples, seed, device)
 
-How much q points are expected to add to the hypervolume of the true outcomes at X_baseline, BoTorch's qNoisyExpectedHypervolumeImprovement(model, ref_point, X_baseline).
+How much q points are expected to add to the hypervolume of the true outcomes at X_baseline, BoTorch's qNoisyExpectedHypervolumeImprovement(model, ref_point, X_baseline). Its settings are read on the host at each call, and ref_point when it is made; its arrays stay on the device.
 
 - `model`: an array.
 - `ref_point`: an array.
@@ -11424,7 +11424,7 @@ qNoisyExpectedHypervolumeImprovement(model, ref_point, X_baseline; sampler = Moj
 """
     qNParEGO(model, X_baseline; scalarization_weights, sampler, objective, constraints, X_pending, eta, fat, prune_baseline, cache_root, incremental, alpha, num_samples, seed, device)
 
-The noisy expected improvement of q points in a random scalarization of several outcomes, qNParEGO(model, X_baseline): make it again with another seed for every batch.
+The noisy expected improvement of q points in a random scalarization of several outcomes, qNParEGO(model, X_baseline): make it again with another seed for every batch. Its settings are read on the host at each call, and scalarization_weights when it is made; its arrays stay on the device.
 
 - `model`: an array.
 - `X_baseline`: an array.
@@ -11450,7 +11450,7 @@ qNParEGO(model, X_baseline; scalarization_weights = Mojolearn._UNSET, sampler = 
 """
     BayesOptimizer(bounds; outcome_constraints, maximize, acquisition, num_initial, raw_samples, num_restarts, beta, seed, device)
 
-An optimization you run step by step, for a function that is evaluated outside the library: suggest(q) answers the next points, observe(X, Y) takes their outcomes, best() the best so far. Example: opt = BayesOptimizer([[0.0, 0.0], [1.0, 1.0]], seed=0); then, for each turn, X = opt.suggest(1); opt.observe(X, [[measure(X[0])]]).
+An optimization you run step by step, for a function that is evaluated outside the library: suggest(q) answers the next points, observe(X, Y) takes their outcomes, best() the best so far. Its record lives on the host; the fit and the search run on the device. Example: opt = BayesOptimizer([[0.0, 0.0], [1.0, 1.0]], seed=0); then, for each turn, X = opt.suggest(1); opt.observe(X, [[measure(X[0])]]).
 
 - `bounds`: an array.
 - `outcome_constraints`: an array.
@@ -12394,7 +12394,7 @@ PanelOLS(dependent, exog; entity = Mojolearn._UNSET, time = Mojolearn._UNSET, we
 """
     LinearDML(; model_y, model_t, featurizer, treatment_featurizer, fit_cate_intercept, discrete_outcome, discrete_treatment, categories, cv, mc_iters, mc_agg, random_state, allow_missing, enable_federation, use_ray, ray_remote_func_options, cov_type, device)
 
-Double machine learning with an effect that is linear in X, econml's LinearDML: fit(Y, T, X, W) finds it and answers the object; then effect(X, T0, T1), effect_interval, ate, ate_interval and const_marginal_effect say what it is, and coef_ and intercept_ hold it. linear_dml_fit says what a fit does and where it differs from econml. Example: LinearDML().fit(Y, T, X).effect(X) is the effect at each row.
+Double machine learning with an effect that is linear in X, econml's LinearDML: fit(Y, T, X, W) finds it and answers the object; then effect(X, T0, T1), effect_interval, ate, ate_interval and const_marginal_effect say what it is, and coef_ and intercept_ hold it. linear_dml_fit says what a fit does and where it differs from econml. The folds and a discrete treatment are read on the host; the models are fitted on the device. Example: LinearDML().fit(Y, T, X).effect(X) is the effect at each row.
 
 - `model_y`: The model of Y by X and W: any regressor, a pipeline or a search included, of which copies are fitted. 'auto' and None: LinearRegression(), where econml's 'auto' chooses between linear and forest models; give a search for a choice.
 - `model_t`: The model of T by X and W: any regressor, or with discrete_treatment = True any classifier with predict_proba. 'auto' and None: LinearRegression(), or LogisticRegression().
@@ -12422,7 +12422,7 @@ LinearDML(; model_y = Mojolearn._UNSET, model_t = Mojolearn._UNSET, featurizer =
 """
     SparseLinearDML(; model_y, model_t, alpha, n_alphas, alpha_cov, n_alphas_cov, max_iter, tol, n_jobs, featurizer, treatment_featurizer, fit_cate_intercept, discrete_outcome, discrete_treatment, categories, cv, mc_iters, mc_agg, random_state, allow_missing, use_ray, ray_remote_func_options, device)
 
-Double machine learning with an effect that is linear in many columns of which few matter, econml's SparseLinearDML: LinearDML with a lasso freed of its shrinkage as its last step. Its alpha is the lasso's penalty; an interval's level is the alpha of linear_dml_effect_interval, which takes its params and cov. Its attributes and methods are LinearDML's. Example: SparseLinearDML(alpha=0.01).fit(Y, T, X).coef_ has the coefficients.
+Double machine learning with an effect that is linear in many columns of which few matter, econml's SparseLinearDML: LinearDML with a lasso freed of its shrinkage as its last step. Its alpha is the lasso's penalty; an interval's level is the alpha of linear_dml_effect_interval, which takes its params and cov. Its attributes and methods are LinearDML's. The folds and a discrete treatment are read on the host; the models are fitted on the device. Example: SparseLinearDML(alpha=0.01).fit(Y, T, X).coef_ has the coefficients.
 
 - `model_y`: The model of Y by X and W: any regressor, a pipeline or a search included, of which copies are fitted. 'auto' and None: LinearRegression(), where econml's 'auto' chooses between linear and forest models; give a search for a choice.
 - `model_t`: The model of T by X and W: any regressor, or with discrete_treatment = True any classifier with predict_proba. 'auto' and None: LinearRegression(), or LogisticRegression().
@@ -12455,7 +12455,7 @@ SparseLinearDML(; model_y = Mojolearn._UNSET, model_t = Mojolearn._UNSET, alpha 
 """
     CausalForestDML(; model_y, model_t, featurizer, treatment_featurizer, discrete_outcome, discrete_treatment, categories, cv, mc_iters, mc_agg, drate, n_estimators, criterion, max_depth, min_samples_split, min_samples_leaf, min_weight_fraction_leaf, min_var_fraction_leaf, min_var_leaf_on_val, max_features, min_impurity_decrease, max_samples, min_balancedness_tol, honest, inference, fit_intercept, subforest_size, n_jobs, random_state, verbose, allow_missing, use_ray, ray_remote_func_options, device)
 
-A causal forest over the residuals of two models, econml's CausalForestDML: fit(Y, T, X, W) grows it and answers the object; then effect(X, T0, T1) is the effect at each row, effect_interval an interval by the bootstrap of little bags, ate the average, and const_marginal_effect(X) each treatment's own. causal_forest_fit says what a fit does and where it differs from econml. Example: CausalForestDML(n_estimators=100).fit(Y, T, X).effect(X) is the effect at each row.
+A causal forest over the residuals of two models, econml's CausalForestDML: fit(Y, T, X, W) grows it and answers the object; then effect(X, T0, T1) is the effect at each row, effect_interval an interval by the bootstrap of little bags, ate the average, and const_marginal_effect(X) each treatment's own. causal_forest_fit says what a fit does and where it differs from econml. The folds, a discrete treatment and the trees' arrays but moments are read on the host; the models and the trees are fitted on the device. Example: CausalForestDML(n_estimators=100).fit(Y, T, X).effect(X) is the effect at each row.
 
 - `model_y`: The model of Y by X and W: any regressor, a pipeline or a search included, of which copies are fitted. 'auto' and None: LinearRegression(), where econml's 'auto' chooses between linear and forest models; give a search for a choice.
 - `model_t`: The model of T by X and W: any regressor, or with discrete_treatment = True any classifier with predict_proba. 'auto' and None: LinearRegression(), or LogisticRegression().
@@ -16405,7 +16405,7 @@ compute_tlsq(X, Y; tlsq_rank = Mojolearn._UNSET, device = Mojolearn._UNSET, kwar
 """
     DMD(; svd_rank, tlsq_rank, exact, opt, rescale_mode, forward_backward, sorted_eigs, tikhonov_regularization, t0, dt, device)
 
-Dynamic mode decomposition, PyDMD's DMD: fit(X) finds modes, eigs and amplitudes in snapshots, a column a time (fit(X, Y) in pairs of snapshots one step apart), and answers the object. Then dynamics is the course of each mode, reconstructed_data the snapshots as the modes make them, forecast(t) the snapshots at any times, predict(X) states one step on, and frequency and growth_rate say how each mode turns and grows. t0 and dt are the time of the first snapshot and the step between two (PyDMD's original_time). dmd_fit says what a fit does and where it differs from PyDMD. Example: DMD(svd_rank=1).fit([[1, 2, 4]]).forecast([3]) is [[8]].
+Dynamic mode decomposition, PyDMD's DMD: fit(X) finds modes, eigs and amplitudes in snapshots, a column a time (fit(X, Y) in pairs of snapshots one step apart), and answers the object. Then dynamics is the course of each mode, reconstructed_data the snapshots as the modes make them, forecast(t) the snapshots at any times, predict(X) states one step on, and frequency and growth_rate say how each mode turns and grows. t0 and dt are the time of the first snapshot and the step between two (PyDMD's original_time). dmd_fit says what a fit does and where it differs from PyDMD. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: DMD(svd_rank=1).fit([[1, 2, 4]]).forecast([3]) is [[8]].
 
 - `svd_rank`: The number of modes. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at float32's rounding of the largest is never counted.
 - `tlsq_rank`: Total least squares: project the snapshots and the ones after them on this many leading singular vectors of both together first. 0: no projection.
@@ -16426,7 +16426,7 @@ DMD(; svd_rank = Mojolearn._UNSET, tlsq_rank = Mojolearn._UNSET, exact = Mojolea
 """
     FbDMD(; svd_rank, tlsq_rank, exact, opt, rescale_mode, sorted_eigs, tikhonov_regularization, t0, dt, device)
 
-Forward-backward dynamic mode decomposition, PyDMD's FbDMD: a DMD whose operator is found between the step forwards and the step back, so that noise does not damp the modes. Its attributes and methods are DMD's. Example: FbDMD(svd_rank=1).fit([[1, 2, 4]]).eigs is [2].
+Forward-backward dynamic mode decomposition, PyDMD's FbDMD: a DMD whose operator is found between the step forwards and the step back, so that noise does not damp the modes. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: FbDMD(svd_rank=1).fit([[1, 2, 4]]).eigs is [2].
 
 - `svd_rank`: The number of modes. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at float32's rounding of the largest is never counted.
 - `tlsq_rank`: Total least squares: project the snapshots and the ones after them on this many leading singular vectors of both together first. 0: no projection.
@@ -16446,7 +16446,7 @@ FbDMD(; svd_rank = Mojolearn._UNSET, tlsq_rank = Mojolearn._UNSET, exact = Mojol
 """
     HankelDMD(; svd_rank, tlsq_rank, exact, opt, rescale_mode, forward_backward, d, sorted_eigs, reconstruction_method, tikhonov_regularization, t0, dt, device)
 
-Dynamic mode decomposition of snapshots stacked with the d - 1 after them, PyDMD's HankelDMD: more modes than sensors. modes are those of the snapshots themselves. Its attributes and methods are DMD's. Example: HankelDMD(svd_rank=2, d=2).fit([[1, 0, -1, 0, 1]]).forecast([5, 6]) is [[0, -1]].
+Dynamic mode decomposition of snapshots stacked with the d - 1 after them, PyDMD's HankelDMD: more modes than sensors. modes are those of the snapshots themselves. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: HankelDMD(svd_rank=2, d=2).fit([[1, 0, -1, 0, 1]]).forecast([5, 6]) is [[0, -1]].
 
 - `svd_rank`: The number of modes. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at float32's rounding of the largest is never counted.
 - `tlsq_rank`: Total least squares: project the snapshots and the ones after them on this many leading singular vectors of both together first. 0: no projection.
@@ -16469,7 +16469,7 @@ HankelDMD(; svd_rank = Mojolearn._UNSET, tlsq_rank = Mojolearn._UNSET, exact = M
 """
     HODMD(; svd_rank, tlsq_rank, exact, opt, rescale_mode, forward_backward, d, sorted_eigs, reconstruction_method, svd_rank_extra, t0, dt, device)
 
-Higher order dynamic mode decomposition, PyDMD's HODMD: HankelDMD of the snapshots written in their svd_rank_extra leading singular vectors. Its attributes and methods are HankelDMD's. Example: HODMD(svd_rank=2, d=2, svd_rank_extra=1).fit([[1, 0, -1, 0, 1], [0, 0, 0, 0, 0]]).frequency is 0.25 and -0.25.
+Higher order dynamic mode decomposition, PyDMD's HODMD: HankelDMD of the snapshots written in their svd_rank_extra leading singular vectors. Its attributes and methods are HankelDMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: HODMD(svd_rank=2, d=2, svd_rank_extra=1).fit([[1, 0, -1, 0, 1], [0, 0, 0, 0, 0]]).frequency is 0.25 and -0.25.
 
 - `svd_rank`: The number of modes. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at float32's rounding of the largest is never counted.
 - `tlsq_rank`: Total least squares: project the snapshots and the ones after them on this many leading singular vectors of both together first. 0: no projection.
@@ -16492,7 +16492,7 @@ HODMD(; svd_rank = Mojolearn._UNSET, tlsq_rank = Mojolearn._UNSET, exact = Mojol
 """
     CDMD(; svd_rank, tlsq_rank, compression_matrix, opt, rescale_mode, forward_backward, sorted_eigs, tikhonov_regularization, seed, t0, dt, device)
 
-Compressed dynamic mode decomposition, PyDMD's CDMD: the operator is found from a few random combinations of the snapshots' rows, the modes from the snapshots. Its attributes and methods are DMD's. Example: CDMD(svd_rank=1).fit([[1, 2, 4], [2, 4, 8]]).eigs is [2].
+Compressed dynamic mode decomposition, PyDMD's CDMD: the operator is found from a few random combinations of the snapshots' rows, the modes from the snapshots. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: CDMD(svd_rank=1).fit([[1, 2, 4], [2, 4, 8]]).eigs is [2].
 
 - `svd_rank`: The number of modes. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at float32's rounding of the largest is never counted.
 - `tlsq_rank`: Total least squares: project the snapshots and the ones after them on this many leading singular vectors of both together first. 0: no projection.
@@ -16514,7 +16514,7 @@ CDMD(; svd_rank = Mojolearn._UNSET, tlsq_rank = Mojolearn._UNSET, compression_ma
 """
     RDMD(; test_matrix, seed, oversampling, power_iters, svd_rank, tlsq_rank, opt, rescale_mode, forward_backward, sorted_eigs, tikhonov_regularization, exact, t0, dt, device)
 
-Randomized dynamic mode decomposition, PyDMD's RDMD: the fit is made in a basis of the snapshots' range that a random sketch finds. Its attributes and methods are DMD's. Example: RDMD(svd_rank=1).fit([[1, 2, 4], [2, 4, 8]]).eigs is [2].
+Randomized dynamic mode decomposition, PyDMD's RDMD: the fit is made in a basis of the snapshots' range that a random sketch finds. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: RDMD(svd_rank=1).fit([[1, 2, 4], [2, 4, 8]]).eigs is [2].
 
 - `test_matrix`: The matrix that the snapshots are multiplied by, (N, L), a row for each snapshot, in the place of the random one of svd_rank + oversampling columns; seed and oversampling are not read then.
 - `seed`: The seed of the random numbers, the same numbers on the CPU and on every GPU; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
@@ -16539,7 +16539,7 @@ RDMD(; test_matrix = Mojolearn._UNSET, seed = Mojolearn._UNSET, oversampling = M
 """
     SpDMD(; svd_rank, tlsq_rank, exact, opt, rescale_mode, forward_backward, sorted_eigs, abs_tolerance, rel_tolerance, max_iterations, rho, gamma, verbose, enforce_zero, release_memory, zero_absolute_tolerance, t0, dt, device)
 
-Sparsity-promoting dynamic mode decomposition, PyDMD's SpDMD: DMD with a penalty on the amplitudes that sets those of the modes that matter least to 0. Its attributes and methods are DMD's. Example: SpDMD(svd_rank=2, gamma=1).fit([[1, 1, 1], [0.125, 0.0625, 0.03125]]) has one amplitude that is not 0.
+Sparsity-promoting dynamic mode decomposition, PyDMD's SpDMD: DMD with a penalty on the amplitudes that sets those of the modes that matter least to 0. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: SpDMD(svd_rank=2, gamma=1).fit([[1, 1, 1], [0.125, 0.0625, 0.03125]]) has one amplitude that is not 0.
 
 - `svd_rank`: The number of modes. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at float32's rounding of the largest is never counted.
 - `tlsq_rank`: Total least squares: project the snapshots and the ones after them on this many leading singular vectors of both together first. 0: no projection.
@@ -16568,7 +16568,7 @@ SpDMD(; svd_rank = Mojolearn._UNSET, tlsq_rank = Mojolearn._UNSET, exact = Mojol
 """
     OptDMD(; factorization, svd_rank, tlsq_rank, opt, t0, dt, device)
 
-Optimal low-rank dynamic mode decomposition, PyDMD's OptDMD: the best map of rank svd_rank between the snapshots and the ones after them, in closed form. Its attributes and methods are DMD's. Example: OptDMD(svd_rank=1).fit([[2, 0], [0, 1]], [[0, 0], [0, 3]]).eigs is [3].
+Optimal low-rank dynamic mode decomposition, PyDMD's OptDMD: the best map of rank svd_rank between the snapshots and the ones after them, in closed form. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: OptDMD(svd_rank=1).fit([[2, 0], [0, 1]], [[0, 0], [0, 3]]).eigs is [3].
 
 - `factorization`: 'evd' only: the modes are the operator's eigenvectors.
 - `svd_rank`: The number of modes. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at float32's rounding of the largest is never counted.
@@ -16585,7 +16585,7 @@ OptDMD(; factorization = Mojolearn._UNSET, svd_rank = Mojolearn._UNSET, tlsq_ran
 """
     DMDc(; svd_rank, tlsq_rank, opt, svd_rank_omega, lag, dt, device)
 
-Dynamic mode decomposition with control, PyDMD's DMDc: fit(X, I, B) of snapshots X that the inputs I push, B the control matrix where it is known. reconstructed_data(control_input) is the course from the first snapshot under any inputs, those of the fit where none are given. B holds the control matrix, control_input the inputs of the fit, start the first snapshot. Example: DMDc(svd_rank=1).fit([[1, 3, 5]], [[1, -1]], [[1]]).eigs is [2].
+Dynamic mode decomposition with control, PyDMD's DMDc: fit(X, I, B) of snapshots X that the inputs I push, B the control matrix where it is known. reconstructed_data(control_input) is the course from the first snapshot under any inputs, those of the fit where none are given. B holds the control matrix, control_input the inputs of the fit, start the first snapshot. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: DMDc(svd_rank=1).fit([[1, 3, 5]], [[1, -1]], [[1]]).eigs is [2].
 
 - `svd_rank`: The number of modes. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at float32's rounding of the largest is never counted.
 - `tlsq_rank`: Total least squares: project the snapshots and the ones after them on this many leading singular vectors of both together first. 0: no projection.
@@ -16602,7 +16602,7 @@ DMDc(; svd_rank = Mojolearn._UNSET, tlsq_rank = Mojolearn._UNSET, opt = Mojolear
 """
     MrDMD(; svd_rank, tlsq_rank, exact, opt, max_level, max_cycles, dt, device)
 
-Multi-resolution dynamic mode decomposition, PyDMD's MrDMD: slow modes over all snapshots, then faster ones in halves, quarters and so on of what is left. The settings of the fits are its own arguments (PyDMD takes a DMD object in their place). levels and windows say where each mode belongs. reconstructed_data is the sum of all levels, partial_reconstructed_data(level) of one. Example: MrDMD(svd_rank=1, max_level=0).fit([[1, 1, 1, 1]]).eigs is [1].
+Multi-resolution dynamic mode decomposition, PyDMD's MrDMD: slow modes over all snapshots, then faster ones in halves, quarters and so on of what is left. The settings of the fits are its own arguments (PyDMD takes a DMD object in their place). levels and windows say where each mode belongs. reconstructed_data is the sum of all levels, partial_reconstructed_data(level) of one. The singular values and the eigenvalues of a fit, levels and windows are read on the host; the snapshots and the modes stay on the device. Example: MrDMD(svd_rank=1, max_level=0).fit([[1, 1, 1, 1]]).eigs is [1].
 
 - `svd_rank`: The number of modes. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at float32's rounding of the largest is never counted.
 - `tlsq_rank`: Total least squares: project the snapshots and the ones after them on this many leading singular vectors of both together first. 0: no projection.
@@ -16620,7 +16620,7 @@ MrDMD(; svd_rank = Mojolearn._UNSET, tlsq_rank = Mojolearn._UNSET, exact = Mojol
 """
     BOPDMD(; svd_rank, compute_A, use_proj, init_alpha, proj_basis, num_trials, trial_size, eig_sort, eig_constraints, mode_prox, remove_bad_bags, bag_warning, bag_maxfail, varpro_opts_dict, real_eig_limit, varpro_flag, init_lambda, maxiter, tol, eps_stall, device)
 
-Optimized dynamic mode decomposition by variable projection, PyDMD's BOPDMD without its bagging (num_trials=0): fit(X, t) of snapshots at any rising times t. eigs are exponents, in units of 1 / t. reconstructed_data is the fit at the times t, forecast(t) at others. Example: BOPDMD(svd_rank=1).fit([[1, 2, 8]], [0, 1, 3]).eigs is [0.6931472].
+Optimized dynamic mode decomposition by variable projection, PyDMD's BOPDMD without its bagging (num_trials=0): fit(X, t) of snapshots at any rising times t. eigs are exponents, in units of 1 / t. reconstructed_data is the fit at the times t, forecast(t) at others. The exponents and the residual's length are read on the host at each step of the fit; the snapshots and the modes stay on the device. Example: BOPDMD(svd_rank=1).fit([[1, 2, 8]], [0, 1, 3]).eigs is [0.6931472].
 
 - `svd_rank`: The number of modes. 0: the singular values above the optimal hard threshold of Gavish and Donoho. Between 0 and 1: the fewest that hold this part of the energy. A whole number: that many. -1: all. A singular value at float32's rounding of the largest is never counted.
 - `compute_A`: False only: the full (M, M) operator is not formed.
@@ -19102,7 +19102,7 @@ end # @eval Image
 """
     log_density_and_grad(model, sites; args, device, kwargs...)
 
-log_density with its gradient in the sites and in the data, what the backward of a recording Session calls. Returns (log_density, grad_sites, grad_args); grad_args is absent without args.
+log_density with its gradient in the sites and in the data, what the backward of a recording Session calls. The model is read on the host; the sites and the data stay on the device. Returns (log_density, grad_sites, grad_args); grad_args is absent without args.
 
 - `model`: an array (I32). The model: a Model, or the int32 array it holds. It is read on the host: it holds the programs and the sites that decide what a call runs.
 - `sites`: an array (F32). The sites' numbers one behind another.
@@ -19155,7 +19155,7 @@ svi_run_vjp(model, guide; grad_params = nothing, grad_state = nothing, grad_loss
 """
     svi_evaluate_and_grad(model, guide, svi_state; args, loss, num_particles, alpha, device, kwargs...)
 
-svi_evaluate's loss with its gradient in the state and in the data, what the backward of a recording Session calls. The gradient in the state is that in the numbers the optimizer moves, and 0 in its moments, its count and its seed. Returns (loss, grad_state, grad_args); grad_args is absent without args.
+svi_evaluate's loss with its gradient in the state and in the data, what the backward of a recording Session calls. The gradient in the state is that in the numbers the optimizer moves, and 0 in its moments, its count and its seed. The model and the guide are read on the host; the state and the data stay on the device. Returns (loss, grad_state, grad_args); grad_args is absent without args.
 
 - `model`: an array (I32). The model: a Model, or the int32 array it holds. It is read on the host: it holds the programs and the sites that decide what a call runs.
 - `guide`: an array (I32). The guide: an AutoNormal or another of the guides, or the int32 array it holds. It is read on the host, as model is.
@@ -19221,7 +19221,7 @@ elbo_value_and_grad(model, guide, params; args = nothing, loss = Mojolearn._UNSE
 """
     guide_vjp(guide, grad; params, of, svi_state, quantiles, rng_key, num_samples, device, kwargs...)
 
-The gradient in a guide's parameters of a number whose gradient in the guide's answer is given: of='sample' for guide_sample_posterior (with its rng_key and num_samples), 'median', 'quantiles' (with its levels), or 'params' for svi_get_params, whose gradient is in svi_state. Returns that gradient, of params' or svi_state's shape.
+The gradient in a guide's parameters of a number whose gradient in the guide's answer is given: of='sample' for guide_sample_posterior (with its rng_key and num_samples), 'median', 'quantiles' (with its levels), or 'params' for svi_get_params, whose gradient is in svi_state. The guide is read on the host; the parameters and the gradients stay on the device. Returns that gradient, of params' or svi_state's shape.
 
 - `guide`: an array (I32). The guide: an AutoNormal or another of the guides, or the int32 array it holds. It is read on the host, as model is.
 - `grad`: an array (F32). The number's gradient in the answer, of its shape.
@@ -19265,7 +19265,7 @@ predictive_vjp(grad; program, posterior_samples = nothing, args = nothing, guide
 """
     Model(; log_density, support, lower, upper, prior, prior_loc, prior_scale, log_prior, data_size, subsample_size, device)
 
-A Bayesian model of latent sites and data as a saved mojolearn.ops program of its log density, in the place of NumPyro's model function: the sites are the program's first inputs, each with a support, the data its others. Priors are terms of the program, a program of their own (log_prior), or declared here. Give the model to a guide, and both to SVI; log_joint(sites, args) evaluates it. Example: Model(f, prior='normal').
+A Bayesian model of latent sites and data as a saved mojolearn.ops program of its log density, in the place of NumPyro's model function: the sites are the program's first inputs, each with a support, the data its others. Priors are terms of the program, a program of their own (log_prior), or declared here. Give the model to a guide, and both to SVI; log_joint(sites, args) evaluates it. It is one array of whole numbers, made and read on the host; the sites and the data stay on the device. Example: Model(f, prior='normal').
 
 - `log_density`: The program of the latent sites, then the data, that answers one log density.
 - `support`: A word for each latent site, 'real', 'positive', 'unit_interval', 'interval' (with lower and upper), 'ordered_vector' (rising numbers) or 'simplex' (positive numbers that sum to 1); the program's further inputs are the data. A discrete site is refused: write the sum over its values in the program. One word, or None for 'real': every input is a latent site of that support.
@@ -19286,7 +19286,7 @@ Model(; log_density = Mojolearn._UNSET, support = Mojolearn._UNSET, lower = Mojo
 """
     AutoNormal(model; init_loc, init_scale, device)
 
-The mean-field normal guide, numpyro.infer.autoguide's AutoNormal: SVI(model, AutoNormal(model)).run(rng_key, num_steps, args) fits it. sample_posterior draws the sites, median and quantiles answer its marginals; the parameters are the means, then the deviations, of the sites' unconstrained numbers.
+The mean-field normal guide, numpyro.infer.autoguide's AutoNormal: SVI(model, AutoNormal(model)).run(rng_key, num_steps, args) fits it. sample_posterior draws the sites, median and quantiles answer its marginals; the parameters are the means, then the deviations, of the sites' unconstrained numbers. The guide is one array made and read on the host; its parameters and its draws stay on the device.
 
 - `model`: an array.
 - `init_loc`: an array.
@@ -19300,7 +19300,7 @@ AutoNormal(model; init_loc = Mojolearn._UNSET, init_scale = Mojolearn._UNSET, de
 """
     AutoMultivariateNormal(model; init_loc, init_scale, device)
 
-The full-rank normal guide, numpyro.infer.autoguide's AutoMultivariateNormal: a covariance between all the sites. Its parameters are the means, then the covariance's Cholesky factor row by row.
+The full-rank normal guide, numpyro.infer.autoguide's AutoMultivariateNormal: a covariance between all the sites. Its parameters are the means, then the covariance's Cholesky factor row by row. The guide is one array made and read on the host; its parameters and its draws stay on the device.
 
 - `model`: an array.
 - `init_loc`: an array.
@@ -19314,7 +19314,7 @@ AutoMultivariateNormal(model; init_loc = Mojolearn._UNSET, init_scale = Mojolear
 """
     AutoLowRankMultivariateNormal(model; init_loc, init_scale, rank, device)
 
-The normal guide of covariance W W' + D^2, numpyro.infer.autoguide's AutoLowRankMultivariateNormal: rank columns of W and a diagonal, for many sites whose full covariance is too large.
+The normal guide of covariance W W' + D^2, numpyro.infer.autoguide's AutoLowRankMultivariateNormal: rank columns of W and a diagonal, for many sites whose full covariance is too large. The guide is one array made and read on the host; its parameters and its draws stay on the device.
 
 - `model`: an array.
 - `init_loc`: an array.
@@ -19329,7 +19329,7 @@ AutoLowRankMultivariateNormal(model; init_loc = Mojolearn._UNSET, init_scale = M
 """
     AutoDelta(model; init_loc, device)
 
-The guide that is one point, numpyro.infer.autoguide's AutoDelta: SVI finds the maximum a posteriori estimate, which is its parameters.
+The guide that is one point, numpyro.infer.autoguide's AutoDelta: SVI finds the maximum a posteriori estimate, which is its parameters. The guide is one array made and read on the host; its parameters and its draws stay on the device.
 
 - `model`: an array.
 - `init_loc`: an array.
@@ -19342,7 +19342,7 @@ AutoDelta(model; init_loc = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojol
 """
     AutoLaplaceApproximation(model; init_loc, device)
 
-The Laplace approximation, numpyro.infer.autoguide's AutoLaplaceApproximation: SVI finds the mode, and its parameters are the normal law there of the model's curvature, the means and the covariance's Cholesky factor. Its loss is that of the mode.
+The Laplace approximation, numpyro.infer.autoguide's AutoLaplaceApproximation: SVI finds the mode, and its parameters are the normal law there of the model's curvature, the means and the covariance's Cholesky factor. Its loss is that of the mode. The guide is one array made and read on the host; its parameters and its draws stay on the device.
 
 - `model`: an array.
 - `init_loc`: an array.
@@ -19355,7 +19355,7 @@ AutoLaplaceApproximation(model; init_loc = Mojolearn._UNSET, device = Mojolearn.
 """
     Guide(model, init_params; sample, log_prob, noise, reparameterized, device)
 
-A guide of your own out of two saved programs, its draw and its log density, in the place of NumPyro's guide function. median and quantiles are refused: take those of sample_posterior's draws.
+A guide of your own out of two saved programs, its draw and its log density, in the place of NumPyro's guide function. median and quantiles are refused: take those of sample_posterior's draws. The guide is one array made and read on the host; its parameters and its draws stay on the device.
 
 - `model`: an array.
 - `sample`: The draw: a program of the parameters, then the noise.
@@ -20035,7 +20035,7 @@ OdeSolution(ts, interpolants; device = Mojolearn._UNSET) = Mojolearn._object_new
 """
     RK45(t0, y0, t_bound; fun, max_step, rtol, atol, vectorized, first_step, args, numeric_mode, device)
 
-An integration by Dormand and Prince's 5(4) pair a step at a time, SciPy's RK45(fun, t0, y0, t_bound, max_step, rtol, atol, vectorized, first_step): step() takes the next step, t and y are the time and the state reached, t_old the step's start (NaN before the first), status 0 while running, 1 at t_bound and -1 where a step could not be taken (SciPy says it in words), nfev the evaluations; dense_output() answers the last step's interpolant.
+The two times of a dense_output() are read on the host; the states stay on the device. An integration by Dormand and Prince's 5(4) pair a step at a time, SciPy's RK45(fun, t0, y0, t_bound, max_step, rtol, atol, vectorized, first_step): step() takes the next step, t and y are the time and the state reached, t_old the step's start (NaN before the first), status 0 while running, 1 at t_bound and -1 where a step could not be taken (SciPy says it in words), nfev the evaluations; dense_output() answers the last step's interpolant.
 
 - `fun`: The right-hand side: a UserObjective whose program takes t, y and args' numbers and answers dy/dt.
 - `t0`: an array.
@@ -24939,7 +24939,7 @@ problem_vjp(point, grad; args = nothing, of = Mojolearn._UNSET, problem = nothin
 """
     Product(manifolds; device)
 
-The product of a list of manifolds, as Pymanopt's Product. A point is flat, the numbers of the first manifold's point and then those of the next. Its methods are every manifold's: Sphere(3).retraction(point, tangent_vector). Example: m = Product([Sphere(3), Stiefel(4, 2)]); m.dim is 7.
+The product of a list of manifolds, as Pymanopt's Product. A point is flat, the numbers of the first manifold's point and then those of the next. Its methods are every manifold's: Sphere(3).retraction(point, tangent_vector). The manifold is a few whole numbers on the host; points and vectors stay on the device. Example: m = Product([Sphere(3), Stiefel(4, 2)]); m.dim is 7.
 
 - `manifolds`: an array.
 - `device`: Where the computation runs: None uses this library's device.
@@ -24951,7 +24951,7 @@ Product(manifolds; device = Mojolearn._UNSET) = Mojolearn._object_new("manifoldo
 """
     Euclidean(n; m, device)
 
-The space of vectors of n numbers, or of n x m matrices (Pymanopt's Euclidean).
+The space of vectors of n numbers, or of n x m matrices (Pymanopt's Euclidean). The manifold is a few whole numbers on the host; points and vectors stay on the device.
 
 - `n`: The numbers of a vector, or the rows of a matrix.
 - `m`: The columns of an n x m matrix; None: the points are vectors of n numbers.
@@ -24964,7 +24964,7 @@ Euclidean(n; m = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._objec
 """
     Positive(m, n; k, device)
 
-The m x n matrices of positive numbers (Pymanopt's Positive); k of them with k above 1.
+The m x n matrices of positive numbers (Pymanopt's Positive); k of them with k above 1. The manifold is a few whole numbers on the host; points and vectors stay on the device.
 
 - `m`: The rows.
 - `n`: The columns.
@@ -24978,7 +24978,7 @@ Positive(m, n; k = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._obj
 """
     Sphere(n; m, device)
 
-The vectors of n numbers, or the n x m matrices, of length 1 (Pymanopt's Sphere). Example: Sphere(3).dist([1, 0, 0], [0, 1, 0]) is pi / 2.
+The vectors of n numbers, or the n x m matrices, of length 1 (Pymanopt's Sphere). The manifold is a few whole numbers on the host; points and vectors stay on the device. Example: Sphere(3).dist([1, 0, 0], [0, 1, 0]) is pi / 2.
 
 - `n`: The numbers of a vector, or the rows of a matrix.
 - `m`: The columns of an n x m matrix; None: the points are vectors of n numbers.
@@ -24991,7 +24991,7 @@ Sphere(n; m = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_n
 """
     Oblique(m, n; device)
 
-The m x n matrices whose columns have length 1 (Pymanopt's Oblique).
+The m x n matrices whose columns have length 1 (Pymanopt's Oblique). The manifold is a few whole numbers on the host; points and vectors stay on the device.
 
 - `m`: The rows.
 - `n`: The columns.
@@ -25004,7 +25004,7 @@ Oblique(m, n; device = Mojolearn._UNSET) = Mojolearn._object_new("manifoldopt.Ob
 """
     Stiefel(n, p; k, retraction, device)
 
-The n x p matrices with orthonormal columns (Pymanopt's Stiefel); k of them with k above 1.
+The n x p matrices with orthonormal columns (Pymanopt's Stiefel); k of them with k above 1. The manifold is a few whole numbers on the host; points and vectors stay on the device.
 
 - `n`: The rows of the matrices.
 - `p`: The columns of the matrices.
@@ -25019,7 +25019,7 @@ Stiefel(n, p; k = Mojolearn._UNSET, retraction = Mojolearn._UNSET, device = Mojo
 """
     Grassmann(n, p; k, retraction, device)
 
-The p-dimensional subspaces of the space of n numbers (Pymanopt's Grassmann); k of them with k above 1.
+The p-dimensional subspaces of the space of n numbers (Pymanopt's Grassmann); k of them with k above 1. The manifold is a few whole numbers on the host; points and vectors stay on the device.
 
 - `n`: The rows of the matrices.
 - `p`: The columns of the matrices.
@@ -25034,7 +25034,7 @@ Grassmann(n, p; k = Mojolearn._UNSET, retraction = Mojolearn._UNSET, device = Mo
 """
     SpecialOrthogonalGroup(n; k, retraction, device)
 
-The rotations of the space of n numbers (Pymanopt's SpecialOrthogonalGroup); k of them with k above 1. A tangent at X is the skew matrix W of the direction X W.
+The rotations of the space of n numbers (Pymanopt's SpecialOrthogonalGroup); k of them with k above 1. A tangent at X is the skew matrix W of the direction X W. The manifold is a few whole numbers on the host; points and vectors stay on the device.
 
 - `n`: The rows of the matrices.
 - `k`: How many matrices a point holds: their product manifold, whose points have an axis of k in front where k is above 1.
@@ -25048,7 +25048,7 @@ SpecialOrthogonalGroup(n; k = Mojolearn._UNSET, retraction = Mojolearn._UNSET, d
 """
     UnitaryGroup(n; k, retraction, device)
 
-The unitary n x n matrices (Pymanopt's UnitaryGroup), real and imaginary parts along a last axis of 2; k of them with k above 1.
+The unitary n x n matrices (Pymanopt's UnitaryGroup), real and imaginary parts along a last axis of 2; k of them with k above 1. The manifold is a few whole numbers on the host; points and vectors stay on the device.
 
 - `n`: The rows of the matrices.
 - `k`: How many matrices a point holds: their product manifold, whose points have an axis of k in front where k is above 1.
@@ -25062,7 +25062,7 @@ UnitaryGroup(n; k = Mojolearn._UNSET, retraction = Mojolearn._UNSET, device = Mo
 """
     SymmetricPositiveDefinite(n; k, device)
 
-The symmetric positive definite n x n matrices with the affine-invariant metric (Pymanopt's SymmetricPositiveDefinite); k of them with k above 1.
+The symmetric positive definite n x n matrices with the affine-invariant metric (Pymanopt's SymmetricPositiveDefinite); k of them with k above 1. The manifold is a few whole numbers on the host; points and vectors stay on the device.
 
 - `n`: The rows of the matrices.
 - `k`: How many matrices a point holds: their product manifold, whose points have an axis of k in front where k is above 1.
@@ -25075,7 +25075,7 @@ SymmetricPositiveDefinite(n; k = Mojolearn._UNSET, device = Mojolearn._UNSET) = 
 """
     PSDFixedRank(n, k; device)
 
-The positive semidefinite n x n matrices Y Y' of rank k, by their n x k factors Y (Pymanopt's PSDFixedRank).
+The positive semidefinite n x n matrices Y Y' of rank k, by their n x k factors Y (Pymanopt's PSDFixedRank). The manifold is a few whole numbers on the host; points and vectors stay on the device.
 
 - `n`: The rows of the matrices.
 - `k`: The rank: the columns of Y.
@@ -25088,7 +25088,7 @@ PSDFixedRank(n, k; device = Mojolearn._UNSET) = Mojolearn._object_new("manifoldo
 """
     Elliptope(n, k; device)
 
-The correlation matrices Y Y' of n variables of rank k, by their n x k factors Y with rows of length 1 (Pymanopt's Elliptope).
+The correlation matrices Y Y' of n variables of rank k, by their n x k factors Y with rows of length 1 (Pymanopt's Elliptope). The manifold is a few whole numbers on the host; points and vectors stay on the device.
 
 - `n`: The rows of the matrices.
 - `k`: The rank: the columns of Y.
@@ -25101,7 +25101,7 @@ Elliptope(n, k; device = Mojolearn._UNSET) = Mojolearn._object_new("manifoldopt.
 """
     FixedRankEmbedded(m, n, k; device)
 
-The m x n matrices of rank k, by their singular value decompositions u, s, vt, flat (Pymanopt's FixedRankEmbedded).
+The m x n matrices of rank k, by their singular value decompositions u, s, vt, flat (Pymanopt's FixedRankEmbedded). The manifold is a few whole numbers on the host; points and vectors stay on the device.
 
 - `m`: The rows.
 - `n`: The columns.
@@ -25115,7 +25115,7 @@ FixedRankEmbedded(m, n, k; device = Mojolearn._UNSET) = Mojolearn._object_new("m
 """
     Problem(manifold; cost, euclidean_gradient, riemannian_gradient, euclidean_hessian, riemannian_hessian, preconditioner, args, device)
 
-A cost over a manifold (Pymanopt's Problem), which an optimizer's run takes, and its Riemannian gradient and Hessian at any point. cost is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of the point's numbers and then args'. The derivatives are formed from it, so none are given. Example: p = Problem(Sphere(3), cost); p.riemannian_gradient(x); SteepestDescent().run(p).point.
+A cost over a manifold (Pymanopt's Problem), which an optimizer's run takes, and its Riemannian gradient and Hessian at any point. cost is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of the point's numbers and then args'. The derivatives are formed from it, so none are given. The problem, which holds the manifold, the cost's program and args, is read on the host; points and vectors stay on the device. Example: p = Problem(Sphere(3), cost); p.riemannian_gradient(x); SteepestDescent().run(p).point.
 
 - `manifold`: an array.
 - `cost`: The cost: a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the point's numbers, then args', and answers one value. Its gradient and its Hessian's products are formed from the program.
@@ -28205,7 +28205,7 @@ end # @eval ModelSelection
 """
     minimize(xl, xu; problem, algorithm, pop_size, n_gen, n_ieq_constr, ref_dirs, ref_points, epsilon, sampling, prob_crossover, eta_crossover, prob_mutation, eta_mutation, n_neighbors, prob_neighbor_mating, decomposition, theta, seed, device, kwargs...)
 
-Minimize several objectives of D variables at once within bounds, by the evolution of a population toward the Pareto front, what pymoo's minimize(problem, algorithm, ('n_gen', n_gen), seed=) does. problem is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of one point, (D,), that answers the M objectives and then n_ieq_constr numbers that must end at 0 or below. To maximize an objective answer its negative. algorithm says which method runs. 'nsga2' (NSGA-II) keeps the best fronts and, of the front that does not fit whole, the members with the most room about them; for two or three objectives. 'nsga3' (NSGA-III) keeps members near each of the reference directions ref_dirs, after measuring the objectives in units of the front's own range; for three and more. 'spea2' (SPEA2) prefers a member that fewer and weaker others dominate and then the one with the most room, and of too many that none dominates leaves out the one nearest to another, one at a time; distances are between the objectives as they are, as published (pymoo's SPEA2 scales them first): give objectives of like size. Its cost grows with the cube of pop_size, at most 4096. 'rnsga2' (R-NSGA-II) is NSGA-II that looks near the points you would like, ref_points: of a front it prefers the members nearest to one of them, no two closer than epsilon, every objective counted alike in the range of the members (pymoo's normalization='front' without weights). 'moead' (MOEA/D) has one member a direction, each with an objective of its own, decomposition. A generation takes the directions one after another, as published: a direction makes a new member of two of its neighbours' and gives it to each neighbour for which it is no worse, and the next direction sees that. The order is fixed by seed: directions whose neighbourhoods share none move together, turn after turn, which gives what taking them one at a time in that order gives, but that parents from outside the neighbourhood (prob_neighbor_mating below 1) are read as the turn before left them. Few directions in comparison with n_neighbors mean many turns, and a slower generation. A member that breaks the constraints loses to every one that breaks them by less. New members come from simulated binary crossover and polynomial mutation. The new members of a generation (of MOEA/D: of a turn) are evaluated together, and the same seed gives the same population on every device. Returns X, (pop_size, D), F, (pop_size, M), G, CV, how far each member breaks the constraints, rank, 0 for the members no other dominates, so X[rank == 0] is the set found, and nfev. On a GPU the population stays there; the host reads the bounds, and a few numbers a generation to know that enough fronts were found or how many members leave; of MOEA/D the sizes of its turns, once. Example: minimize(UserObjective(path), [0, 0], [1, 1], pop_size=40, n_gen=100).
+Minimize several objectives of D variables at once within bounds, by the evolution of a population toward the Pareto front, what pymoo's minimize(problem, algorithm, ('n_gen', n_gen), seed=) does. problem is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of one point, (D,), that answers the M objectives and then n_ieq_constr numbers that must end at 0 or below. To maximize an objective answer its negative. algorithm says which method runs. 'nsga2' (NSGA-II) keeps the best fronts and, of the front that does not fit whole, the members with the most room about them; for two or three objectives. 'nsga3' (NSGA-III) keeps members near each of the reference directions ref_dirs, after measuring the objectives in units of the front's own range; for three and more. 'spea2' (SPEA2) prefers a member that fewer and weaker others dominate and then the one with the most room, and of too many that none dominates leaves out the one nearest to another, one at a time; distances are between the objectives as they are, as published (pymoo's SPEA2 scales them first): give objectives of like size. Its cost grows with the cube of pop_size, at most 4096. 'rnsga2' (R-NSGA-II) is NSGA-II that looks near the points you would like, ref_points: of a front it prefers the members nearest to one of them, no two closer than epsilon, every objective counted alike in the range of the members (pymoo's normalization='front' without weights). 'moead' (MOEA/D) has one member a direction, each with an objective of its own, decomposition. A generation takes the directions one after another, as published: a direction makes a new member of two of its neighbours' and gives it to each neighbour for which it is no worse, and the next direction sees that. The order is fixed by seed: directions whose neighbourhoods share none move together, turn after turn, which gives what taking them one at a time in that order gives, but that parents from outside the neighbourhood (prob_neighbor_mating below 1) are read as the turn before left them. Few directions in comparison with n_neighbors mean many turns, and a slower generation. A member that breaks the constraints loses to every one that breaks them by less. New members come from simulated binary crossover and polynomial mutation. The new members of a generation (of MOEA/D: of a turn) are evaluated together, and the same seed gives the same population on every device. Returns X, (pop_size, D), F, (pop_size, M), G, CV, how far each member breaks the constraints, rank, 0 for the members no other dominates, so X[rank == 0] is the set found, and nfev. On a GPU the population stays there; what is read on the host is the bounds, and a few numbers a generation to know that enough fronts were found or how many members leave; of MOEA/D the sizes of its turns, once. Example: minimize(UserObjective(path), [0, 0], [1, 1], pop_size=40, n_gen=100).
 
 - `xl`: an array (F64). The least value of each variable, (D,). The host reads it.
 - `xu`: an array (F64). The largest value of each variable, (D,). The host reads it.
@@ -28243,7 +28243,7 @@ minimize(xl, xu; problem, algorithm = Mojolearn._UNSET, pop_size = Mojolearn._UN
 """
     non_dominated_sort(F; CV, device, kwargs...)
 
-Sort points into fronts. A point dominates another when it is no worse in any objective and better in one; front 0 is the points that none dominates, front 1 those that only points of front 0 dominate, and so on: the fast non-dominated sort of NSGA-II. With CV, how far each point breaks its constraints, a point that breaks them by less dominates one that breaks them by more, whatever their objectives. Returns rank, (n,), the front of each point, and n_fronts. On a GPU the arrays stay there; the host reads two numbers for each batch of fronts, the first of 4 and each next one doubling the count, to know when every point has one. Example: non_dominated_sort([[1, 2], [2, 1], [2, 2]]) is ([0, 0, 1], 2).
+Sort points into fronts. A point dominates another when it is no worse in any objective and better in one; front 0 is the points that none dominates, front 1 those that only points of front 0 dominate, and so on: the fast non-dominated sort of NSGA-II. With CV, how far each point breaks its constraints, a point that breaks them by less dominates one that breaks them by more, whatever their objectives. Returns rank, (n,), the front of each point, and n_fronts. On a GPU the arrays stay there; two numbers for each batch of fronts, the first of 4 and each next one doubling the count, are read on the host, to know when every point has one. Example: non_dominated_sort([[1, 2], [2, 1], [2, 2]]) is ([0, 0, 1], 2).
 
 - `F`: an array (F64). The objectives of each point, one a row, (n, M), each to be made small.
 - `CV`: an array (F64), optional. How far each point breaks its constraints, (n,), 0 or less for one that meets them. None: all meet them.
@@ -33620,7 +33620,7 @@ end # @eval OtBregman
 """
     SinkhornTransport(; reg_e, method, max_iter, tol, verbose, log, metric, norm, distribution_estimation, out_of_sample_map, limit_max, device)
 
-Domain adaptation by the entropic optimal transport plan between source and target samples, POT's SinkhornTransport: fit(Xs=.., Xt=..), with labels ys and yt where they are known, then transform(Xs) moves source samples to the target domain and inverse_transform(Xt) target samples to the source's; fit_transform(Xs=.., Xt=..) is the fit and the move of its own source samples. After the fit it holds coupling_, the plan, cost_, the samples and the potentials. Samples the fit has not seen are moved by out_of_sample_map. Example: SinkhornTransport(reg_e=1.0).fit(Xs=Xs, Xt=Xt).transform(Xs).
+Domain adaptation by the entropic optimal transport plan between source and target samples, POT's SinkhornTransport: fit(Xs=.., Xt=..), with labels ys and yt where they are known, then transform(Xs) moves source samples to the target domain and inverse_transform(Xt) target samples to the source's; fit_transform(Xs=.., Xt=..) is the fit and the move of its own source samples. After the fit it holds coupling_, the plan, cost_, the samples and the potentials. Samples the fit has not seen are moved by out_of_sample_map. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: SinkhornTransport(reg_e=1.0).fit(Xs=Xs, Xt=Xt).transform(Xs).
 
 - `reg_e`: The weight of the entropic regularization, above 0.
 - `method`: The iteration, as ot.sinkhorn's method.
@@ -33642,7 +33642,7 @@ SinkhornTransport(; reg_e = Mojolearn._UNSET, method = Mojolearn._UNSET, max_ite
 """
     EMDTransport(; metric, norm, log, distribution_estimation, out_of_sample_map, limit_max, max_iter, device)
 
-Domain adaptation by the exact optimal transport plan between source and target samples, POT's EMDTransport: fit(Xs=.., Xt=..), with labels ys and yt where they are known, then transform(Xs) and inverse_transform(Xt); fit_transform(Xs=.., Xt=..) is the fit and the move of its own source samples. A sample the fit has not seen makes the move of the nearest one it has. Example: EMDTransport().fit(Xs=Xs, Xt=Xt).transform(Xs).
+Domain adaptation by the exact optimal transport plan between source and target samples, POT's EMDTransport: fit(Xs=.., Xt=..), with labels ys and yt where they are known, then transform(Xs) and inverse_transform(Xt); fit_transform(Xs=.., Xt=..) is the fit and the move of its own source samples. A sample the fit has not seen makes the move of the nearest one it has. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: EMDTransport().fit(Xs=Xs, Xt=Xt).transform(Xs).
 
 - `metric`: The cost between two samples, one of spatial.distance.cdist's names.
 - `norm`: What the costs are scaled by before the solve: 'median' or 'max', their own; 'log', log(1 + cost); 'loglog', that twice.
@@ -34081,7 +34081,7 @@ Perc_backward(grad, expansion, q; coef = nothing, sample = Mojolearn._UNSET, see
 """
     J(dists; R, device)
 
-The joint law of several random variables, Chaospy's J: J([dist, ..]) of independent ones, J([..], R) of dependent ones by the correlation matrix R of the normal numbers behind them (Chaospy's Nataf). The distributions are mojolearn.stats'. inv(u) carries uniform numbers to points of the law, fwd(x) points to uniform numbers (the Rosenblatt transformation), sample(size, seed) draws points, each (D, n). generate_expansion and generate_quadrature take a J of independent variables. Example: J([stats.Uniform(a=-1, b=1), stats.Normal()]).sample(100) is (2, 100).
+The joint law of several random variables, Chaospy's J: J([dist, ..]) of independent ones, J([..], R) of dependent ones by the correlation matrix R of the normal numbers behind them (Chaospy's Nataf). The distributions are mojolearn.stats'. inv(u) carries uniform numbers to points of the law, fwd(x) points to uniform numbers (the Rosenblatt transformation), sample(size, seed) draws points, each (D, n). generate_expansion and generate_quadrature take a J of independent variables. The law is a structure, read on the host; points and uniform numbers stay on the device. Example: J([stats.Uniform(a=-1, b=1), stats.Normal()]).sample(100) is (2, 100).
 
 - `dists`: an array.
 - `R`: an array.
@@ -34724,7 +34724,7 @@ min_variance(cov; mu = nothing, weight_bounds_lower = nothing, weight_bounds_upp
 """
     mean_variance(mu, cov; risk_aversion, target_return, weight_bounds_lower, weight_bounds_upper, budget, risk_free_rate, eps_abs, eps_rel, max_iter, numeric_mode, device, kwargs...)
 
-The mean-variance portfolio: maximum quadratic utility, or the minimum variance one at a target return (PyPortfolioOpt's max_quadratic_utility / efficient_return).
+The mean-variance portfolio: maximum quadratic utility, or the minimum variance one at a target return (PyPortfolioOpt's max_quadratic_utility / efficient_return). A target_return of one number is read on the host; the other arrays are read where they lie.
 
 - `mu`: an array (F32). The expected return of each asset, (n_assets,), or one row for each portfolio.
 - `cov`: an array (F32). The covariance matrix of the returns, (n_assets, n_assets), or a stack with one for each portfolio.
@@ -35150,7 +35150,7 @@ end # @eval RandomProjection
 """
     als_fit(user_items; factors, regularization, alpha, dtype, use_native, use_cg, use_gpu, iterations, calculate_training_loss, num_threads, random_state, show_progress, callback, cg_steps, feedback, user_factors, item_factors, device, kwargs...)
 
-Matrix factorization by alternating least squares (Hu, Koren and Volinsky 2008), what implicit's AlternatingLeastSquares(...).fit(user_items) computes: user_factors and item_factors whose products are near 1 for the pairs that are stored and near 0 for the others, a stored number r giving its pair the weight 1 + alpha |r|; with feedback='explicit' near the stored numbers themselves. In a pass every user's factors are made anew from the items' by least squares, all users at once, then every item's from the users'. user_factors and item_factors begin the fit where they are given, both of one number of factors; else the numbers of random_state's stream from 0 to 0.01 do. Returns user_factors (users, factors), item_factors (items, factors) and losses, with calculate_training_loss the weighted squared error and the penalty after every pass. mojolearn.AlternatingLeastSquares is the estimator, over a dense matrix of implicit feedback; this function takes sparse matrices and ratings too, begins where it is told, and its answers go to recommend, similar_items, similar_users and als_explain. Differences from implicit: the losses are answered and not printed; results are float32. In a recording mojolearn.ops Session, with use_cg=False and at most 64 passes, both tables carry gradients in a dense user_items and in item_factors. Raises ValueError where a row's least squares have no one answer. Example: als_fit([[1, 0], [0, 1]], factors=2) has user_factors @ item_factors.T near the identity.
+Matrix factorization by alternating least squares (Hu, Koren and Volinsky 2008), with the parameters of implicit's AlternatingLeastSquares: user_factors and item_factors whose products are near 1 for the pairs that are stored and near 0 for the others, a stored number r giving its pair the paper's weight 1 + alpha |r|; with feedback='explicit' near the stored numbers themselves. In a pass every user's factors are made anew from the items' by least squares, all users at once, then every item's from the users'. user_factors and item_factors begin the fit where they are given, both of one number of factors; else the numbers of random_state's stream from 0 to 0.01 do. Returns user_factors (users, factors), item_factors (items, factors) and losses, with calculate_training_loss the weighted squared error and the penalty after every pass. mojolearn.AlternatingLeastSquares is the estimator, over a dense matrix of implicit feedback, by the same least squares; there a stored number times alpha is the weight itself, without the 1, so that its weights of 1 + r are this function's of r with alpha=1. This function takes sparse matrices and ratings too, begins where it is told, and its answers go to recommend, similar_items, similar_users and als_explain. Its losses are sums, the estimator's training_loss_ divides by the weights. Differences from implicit: the losses are answered and not printed; results are float32. In a recording mojolearn.ops Session, with use_cg=False and at most 64 passes, both tables carry gradients in a dense user_items and in item_factors. Raises ValueError where a row's least squares have no one answer. Example: als_fit([[1, 0], [0, 1]], factors=2) has user_factors @ item_factors.T near the identity.
 
 - `user_items`: an array (F32). The interactions, (users, items): a sparse matrix, or a dense array whose numbers that are not 0 are the entries.
 - `user_factors`: an array (F32), optional. The users' factors to begin with, (users, factors).
@@ -35183,7 +35183,7 @@ als_fit(user_items; factors = Mojolearn._UNSET, regularization = Mojolearn._UNSE
 """
     als_recalculate_user(user_items, item_factors; regularization, alpha, feedback, device, kwargs...)
 
-Users' factors from the items', one half of a pass of als_fit by the exact least squares, what implicit's recalculate_user computes: for users that came after the fit, or whose interactions changed. Returns factors, a row for each row of user_items, float32. In a recording mojolearn.ops Session they carry gradients in item_factors and in the stored numbers of a dense user_items (a 0 is no entry and has the gradient 0). Raises ValueError where a row's least squares have no one answer. Example: for user_items = [[1, 0, 2], [0, 3, 0]], item_factors = [[1, 0], [0, 1], [1, 1]] and regularization=1, factors is [[16/21, 3/21], [-4/17, 12/17]].
+Users' factors from the items', one half of a pass of als_fit by the exact least squares, with als_fit's weights, in the place of implicit's recalculate_user: for users that came after the fit, or whose interactions changed. Returns factors, a row for each row of user_items, float32. In a recording mojolearn.ops Session they carry gradients in item_factors and in the stored numbers of a dense user_items (a 0 is no entry and has the gradient 0). Raises ValueError where a row's least squares have no one answer. Example: for user_items = [[1, 0, 2], [0, 3, 0]], item_factors = [[1, 0], [0, 1], [1, 1]] and regularization=1, factors is [[16/21, 3/21], [-4/17, 12/17]].
 
 - `user_items`: an array (F32). The interactions, (users, items): a sparse matrix, or a dense array whose numbers that are not 0 are the entries.
 - `item_factors`: an array (F32). The items' factors, a row an item.
@@ -35201,7 +35201,7 @@ als_recalculate_user(user_items, item_factors; regularization = Mojolearn._UNSET
 """
     als_recalculate_item(item_users, user_factors; regularization, alpha, feedback, device, kwargs...)
 
-Items' factors from the users', the other half of a pass of als_fit, what implicit's recalculate_item computes: item_users has a row an item. Everything else is als_recalculate_user's with the sides exchanged. Example: for item_users = [[1, 0, 2], [0, 3, 0]], user_factors = [[1, 0], [0, 1], [1, 1]] and regularization=1, factors is [[16/21, 3/21], [-4/17, 12/17]].
+Items' factors from the users', the other half of a pass of als_fit, in the place of implicit's recalculate_item: item_users has a row an item. Everything else is als_recalculate_user's with the sides exchanged. Example: for item_users = [[1, 0, 2], [0, 3, 0]], user_factors = [[1, 0], [0, 1], [1, 1]] and regularization=1, factors is [[16/21, 3/21], [-4/17, 12/17]].
 
 - `item_users`: an array (F32). The interactions by items, (items, users): a sparse matrix, or a dense array whose numbers that are not 0 are the entries.
 - `user_factors`: an array (F32). The users' factors, a row a user.
@@ -35238,13 +35238,14 @@ Returns its output, or a NamedTuple of its outputs by name (grad_other_factors, 
 als_recalculate_vjp(interactions, other_factors, grad_factors; regularization = Mojolearn._UNSET, alpha = Mojolearn._UNSET, feedback = Mojolearn._UNSET, with_grad_interactions = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_recsys_als_recalculate_vjp, (interactions = interactions, other_factors = other_factors, grad_factors = grad_factors), (regularization = regularization, alpha = alpha, feedback = feedback, with_grad_interactions = with_grad_interactions, device = device), kwargs)
 
 """
-    als_explain(user_items, item_factors; itemid, N, regularization, alpha, device, kwargs...)
+    als_explain(user_items, item_factors; itemid, user_weights, N, regularization, alpha, device, kwargs...)
 
-Why a model of als_fit with implicit feedback scores an item as it does for a user, what implicit's explain computes: the score is a sum over the items the user has, and this answers the sum and its largest terms. The user's factors are made anew from the row given. Returns total_score, ids, the N items that add the most, the largest first, and contributions, what each adds; -1 and minus infinity where the user has fewer. In a recording mojolearn.ops Session the sum and the terms carry gradients in item_factors and a dense user_items, the items listed held. Differences from implicit: arrays in the place of a list of pairs, and no user_weights. Example: for user_items = [[1, 2]], item_factors = [[1], [1]] and regularization=1 the score of item 0 is 5/6, of which item 1 adds 3/6 and item 0 2/6.
+Why a model of als_fit with implicit feedback scores an item as it does for a user, what implicit's explain computes: the score is a sum over the items the user has, and this answers the sum and its largest terms. The user's factors are made anew from the row given. Returns total_score, ids, the N items that add the most, the largest first, and contributions, what each adds; -1 and minus infinity where the user has fewer. In a recording mojolearn.ops Session the sum and the terms carry gradients in item_factors and a dense user_items, the items listed held. Differences from implicit: arrays in the place of a list of pairs, and als_fit's weights, 1 + alpha |r|. Example: for user_items = [[1, 2]], item_factors = [[1], [1]] and regularization=1 the score of item 0 is 5/6, of which item 1 adds 3/6 and item 0 2/6.
 
 - `user_items`: an array (F32). One user's interactions, (1, items).
 - `item_factors`: an array (F32). The items' factors, a row an item.
 - `itemid` (required): The item whose score is asked about.
+- `user_weights` (default `nothing`): None only: implicit's factored matrix from an earlier call; here every call makes its own.
 - `N` (default `10`): The length of a list; at most as many as there are.
 - `regularization` (default `0.01`): The weight of the factors' squared sizes, the same for every row: it is not multiplied by the number of a row's entries.
 - `alpha` (default `1.0`): How much a stored number r adds to its pair's weight, 1 + alpha |r| (Hu, Koren and Volinsky 2008).
@@ -35256,7 +35257,7 @@ Returns its output, or a NamedTuple of its outputs by name (total_score, ids, co
 - returns `ids`: The items, (N,).
 - returns `contributions`: What each adds, (N,).
 """
-als_explain(user_items, item_factors; itemid, N = Mojolearn._UNSET, regularization = Mojolearn._UNSET, alpha = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_recsys_als_explain, (user_items = user_items, item_factors = item_factors), (itemid = itemid, N = N, regularization = regularization, alpha = alpha, device = device), kwargs)
+als_explain(user_items, item_factors; itemid, user_weights = Mojolearn._UNSET, N = Mojolearn._UNSET, regularization = Mojolearn._UNSET, alpha = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_recsys_als_explain, (user_items = user_items, item_factors = item_factors), (itemid = itemid, user_weights = user_weights, N = N, regularization = regularization, alpha = alpha, device = device), kwargs)
 
 """
     bpr_loss(user_factors, item_factors, users, positives, negatives; regularization, device, kwargs...)
@@ -35720,8 +35721,8 @@ The gradient of a number in the dense X and the targets of fm_regression_fit, or
 - `init_stdev` (default `0.1`): The standard deviation of V's first numbers; w0 and w begin at 0.
 - `rank` (default `8`): The numbers of a row of V.
 - `random_state` (default `nothing`): The seed of the random numbers, the same numbers on the CPU and on every GPU; None is the fixed seed 0, the same on every run. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
-- `l2_reg_w` (default `0.001`): The penalty of w: this over 2 times its squared size is added to the mean loss.
-- `l2_reg_V` (default `0.001`): The penalty of V, likewise.
+- `l2_reg_w` (default `0.001`): The penalty of w: this over 2 times its squared size is added to the mean loss of a batch. The default is this library's own, for the mean loss; fastFM's is 0.1.
+- `l2_reg_V` (default `0.001`): The penalty of V, added to the mean loss likewise; fastFM's default is 0.1.
 - `step_size` (default `0.1`): Adam's step size, positive.
 - `batch_size` (default `nothing`): The rows of one step, taken in the order they are given in; None is all of them.
 - `loss` (default `"squared"`): 'squared' for fm_regression_fit, 'logistic' for fm_classification_fit.
@@ -35735,9 +35736,9 @@ Returns its output, or a NamedTuple of its outputs by name (grad_X, grad_y).
 fm_fit_vjp(X, y; grad_w0 = nothing, grad_w = nothing, grad_V = nothing, n_iter = Mojolearn._UNSET, init_stdev = Mojolearn._UNSET, rank = Mojolearn._UNSET, random_state = Mojolearn._UNSET, l2_reg_w = Mojolearn._UNSET, l2_reg_V = Mojolearn._UNSET, step_size = Mojolearn._UNSET, batch_size = Mojolearn._UNSET, fields = nothing, loss = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_recsys_fm_fit_vjp, (X = X, y = y, grad_w0 = grad_w0, grad_w = grad_w, grad_V = grad_V, fields = fields), (n_iter = n_iter, init_stdev = init_stdev, rank = rank, random_state = random_state, l2_reg_w = l2_reg_w, l2_reg_V = l2_reg_V, step_size = step_size, batch_size = batch_size, loss = loss, device = device), kwargs)
 
 """
-    BayesianPersonalizedRanking(; factors, learning_rate, regularization, dtype, use_gpu, iterations, verify_negative_samples, num_threads, random_state, device)
+    BayesianPersonalizedRanking(; factors, learning_rate, regularization, dtype, use_gpu, iterations, num_threads, verify_negative_samples, random_state, device)
 
-A recommender that learns to rank, implicit's BayesianPersonalizedRanking: fit(user_items) finds factors by which a user's items score above others, goes on from them when it is called again, and answers the object. Then recommend(userid, user_items[userid]) lists the best items for one user or many, and similar_items and similar_users the nearest by the factors. Example: BayesianPersonalizedRanking(factors=8).fit(user_items).recommend(0, user_items[0]).
+A recommender that learns to rank, implicit's BayesianPersonalizedRanking: fit(user_items) finds factors by which a user's items score above others, goes on from them when it is called again, and answers the object. Then recommend(userid, user_items[userid]) lists the best items for one user or many, and similar_items and similar_users the nearest by the factors. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: BayesianPersonalizedRanking(factors=8).fit(user_items).recommend(0, user_items[0]).
 
 - `factors`: The number of factors of a user and an item.
 - `learning_rate`: The length of a step, positive.
@@ -35745,19 +35746,19 @@ A recommender that learns to rank, implicit's BayesianPersonalizedRanking: fit(u
 - `dtype`: 'float32' only.
 - `use_gpu`: None only: device says where the computation runs.
 - `iterations`: The passes over the users and then the items.
-- `verify_negative_samples`: Draw again where the drawn item is one the user has, up to 8 times; then the next item in order that the user does not have is taken. An entry of a user who has every item is passed over.
 - `num_threads`: Accepted for implicit's callers: how the work is split over the cores is the library's, and changes no number.
+- `verify_negative_samples`: Draw again where the drawn item is one the user has, up to 8 times; then the next item in order that the user does not have is taken. An entry of a user who has every item is passed over.
 - `random_state`: The seed of the random numbers, the same numbers on the CPU and on every GPU; None is the fixed seed 0, the same on every run. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `device`: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
-Returns a `Mojolearn.FittedObject`: `.fit(user_items, show_progress, callback)`; `.recommend(userid, user_items, N, filter_already_liked_items, filter_items, recalculate_user, items)`; `.similar_items(itemid, N, recalculate_item, filter_items, items)`; `.similar_users(userid, N, filter_users, users)`.
+Returns a `Mojolearn.FittedObject`: `.fit(user_items, show_progress, callback)`; `.recommend(userid, user_items, N, filter_already_liked_items, filter_items, recalculate_user, items)`; `.similar_items(itemid, N, recalculate_item, item_users, filter_items, items)`; `.similar_users(userid, N, filter_users, users)`.
 """
-BayesianPersonalizedRanking(; factors = Mojolearn._UNSET, learning_rate = Mojolearn._UNSET, regularization = Mojolearn._UNSET, dtype = Mojolearn._UNSET, use_gpu = Mojolearn._UNSET, iterations = Mojolearn._UNSET, verify_negative_samples = Mojolearn._UNSET, num_threads = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("recsys.BayesianPersonalizedRanking", (factors = factors, learning_rate = learning_rate, regularization = regularization, dtype = dtype, use_gpu = use_gpu, iterations = iterations, verify_negative_samples = verify_negative_samples, num_threads = num_threads, random_state = random_state, device = device))
+BayesianPersonalizedRanking(; factors = Mojolearn._UNSET, learning_rate = Mojolearn._UNSET, regularization = Mojolearn._UNSET, dtype = Mojolearn._UNSET, use_gpu = Mojolearn._UNSET, iterations = Mojolearn._UNSET, num_threads = Mojolearn._UNSET, verify_negative_samples = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("recsys.BayesianPersonalizedRanking", (factors = factors, learning_rate = learning_rate, regularization = regularization, dtype = dtype, use_gpu = use_gpu, iterations = iterations, num_threads = num_threads, verify_negative_samples = verify_negative_samples, random_state = random_state, device = device))
 
 """
     LogisticMatrixFactorization(; factors, learning_rate, regularization, dtype, iterations, neg_prop, use_gpu, num_threads, random_state, device)
 
-A recommender by the probability that a user likes an item, implicit's LogisticMatrixFactorization: fit(user_items) finds the factors and biases, going on from the last fit when it is called again. Its other methods are BayesianPersonalizedRanking's recommend, similar_items and similar_users. Example: LogisticMatrixFactorization(factors=8).fit(user_items).recommend(0, user_items[0]).
+A recommender by the probability that a user likes an item, implicit's LogisticMatrixFactorization: fit(user_items) finds the factors and biases, going on from the last fit when it is called again. Its other methods are BayesianPersonalizedRanking's recommend, similar_items and similar_users. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: LogisticMatrixFactorization(factors=8).fit(user_items).recommend(0, user_items[0]).
 
 - `factors`: The number of factors of a user and an item.
 - `learning_rate`: The length of a step, positive.
@@ -35770,14 +35771,14 @@ A recommender by the probability that a user likes an item, implicit's LogisticM
 - `random_state`: The seed of the random numbers, the same numbers on the CPU and on every GPU; None is the fixed seed 0, the same on every run. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `device`: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
-Returns a `Mojolearn.FittedObject`: `.fit(user_items, show_progress, callback)`; `.recommend(userid, user_items, N, filter_already_liked_items, filter_items, recalculate_user, items)`; `.similar_items(itemid, N, recalculate_item, filter_items, items)`; `.similar_users(userid, N, filter_users, users)`.
+Returns a `Mojolearn.FittedObject`: `.fit(user_items, show_progress, callback)`; `.recommend(userid, user_items, N, filter_already_liked_items, filter_items, recalculate_user, items)`; `.similar_items(itemid, N, recalculate_item, item_users, filter_items, items)`; `.similar_users(userid, N, filter_users, users)`.
 """
 LogisticMatrixFactorization(; factors = Mojolearn._UNSET, learning_rate = Mojolearn._UNSET, regularization = Mojolearn._UNSET, dtype = Mojolearn._UNSET, iterations = Mojolearn._UNSET, neg_prop = Mojolearn._UNSET, use_gpu = Mojolearn._UNSET, num_threads = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("recsys.LogisticMatrixFactorization", (factors = factors, learning_rate = learning_rate, regularization = regularization, dtype = dtype, iterations = iterations, neg_prop = neg_prop, use_gpu = use_gpu, num_threads = num_threads, random_state = random_state, device = device))
 
 """
     SVD(; n_factors, n_epochs, biased, init_mean, init_std_dev, lr_all, reg_all, lr_bu, lr_bi, lr_pu, lr_qi, reg_bu, reg_bi, reg_pu, reg_qi, random_state, verbose, device)
 
-A predictor of ratings by biases and factors, Surprise's SVD: fit(ratings) finds them, then predict(user_ids, item_ids) answers the ratings of pairs. user_factors, item_factors, user_biases and item_biases are Surprise's pu, qi, bu and bi. Example: SVD(n_factors=8).fit(ratings).predict([0], [2]).
+A predictor of ratings by biases and factors, Surprise's SVD: fit(ratings) finds them, then predict(user_ids, item_ids) answers the ratings of pairs. user_factors, item_factors, user_biases and item_biases are Surprise's pu, qi, bu and bi. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: SVD(n_factors=8).fit(ratings).predict([0], [2]).
 
 - `n_factors`: The number of factors of a user and an item.
 - `n_epochs`: The passes over the ratings, by users and then by items.
@@ -35803,9 +35804,9 @@ Returns a `Mojolearn.FittedObject`: `.fit(ratings)`; `.predict(user_ids, item_id
 SVD(; n_factors = Mojolearn._UNSET, n_epochs = Mojolearn._UNSET, biased = Mojolearn._UNSET, init_mean = Mojolearn._UNSET, init_std_dev = Mojolearn._UNSET, lr_all = Mojolearn._UNSET, reg_all = Mojolearn._UNSET, lr_bu = Mojolearn._UNSET, lr_bi = Mojolearn._UNSET, lr_pu = Mojolearn._UNSET, lr_qi = Mojolearn._UNSET, reg_bu = Mojolearn._UNSET, reg_bi = Mojolearn._UNSET, reg_pu = Mojolearn._UNSET, reg_qi = Mojolearn._UNSET, random_state = Mojolearn._UNSET, verbose = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("recsys.SVD", (n_factors = n_factors, n_epochs = n_epochs, biased = biased, init_mean = init_mean, init_std_dev = init_std_dev, lr_all = lr_all, reg_all = reg_all, lr_bu = lr_bu, lr_bi = lr_bi, lr_pu = lr_pu, lr_qi = lr_qi, reg_bu = reg_bu, reg_bi = reg_bi, reg_pu = reg_pu, reg_qi = reg_qi, random_state = random_state, verbose = verbose, device = device))
 
 """
-    SVDpp(; n_factors, n_epochs, init_mean, init_std_dev, lr_all, reg_all, lr_bu, lr_bi, lr_pu, lr_qi, lr_yj, reg_bu, reg_bi, reg_pu, reg_qi, reg_yj, random_state, verbose, device)
+    SVDpp(; n_factors, n_epochs, init_mean, init_std_dev, lr_all, reg_all, lr_bu, lr_bi, lr_pu, lr_qi, lr_yj, reg_bu, reg_bi, reg_pu, reg_qi, reg_yj, random_state, verbose, cache_ratings, device)
 
-SVD with which items a user rated in it, Surprise's SVDpp: fit(ratings), then predict(user_ids, item_ids). implicit_factors are Surprise's yj. Example: SVDpp(n_factors=8).fit(ratings).predict([0], [2]).
+SVD with which items a user rated in it, Surprise's SVDpp: fit(ratings), then predict(user_ids, item_ids). implicit_factors are Surprise's yj. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: SVDpp(n_factors=8).fit(ratings).predict([0], [2]).
 
 - `n_factors`: The number of factors of a user and an item.
 - `n_epochs`: The passes over the ratings, by users and then by items.
@@ -35825,23 +35826,25 @@ SVD with which items a user rated in it, Surprise's SVDpp: fit(ratings), then pr
 - `reg_yj`: The penalty of the implicit factors; None is reg_all.
 - `random_state`: The seed of the random numbers, the same numbers on the CPU and on every GPU; None is the fixed seed 0, the same on every run. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `verbose`: Accepted for Surprise's callers: nothing is printed, whatever it says.
+- `cache_ratings`: Accepted for Surprise's callers: where the ratings are kept during the fit changes no number.
 - `device`: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
 Returns a `Mojolearn.FittedObject`: `.fit(ratings)`; `.predict(user_ids, item_ids)`.
 """
-SVDpp(; n_factors = Mojolearn._UNSET, n_epochs = Mojolearn._UNSET, init_mean = Mojolearn._UNSET, init_std_dev = Mojolearn._UNSET, lr_all = Mojolearn._UNSET, reg_all = Mojolearn._UNSET, lr_bu = Mojolearn._UNSET, lr_bi = Mojolearn._UNSET, lr_pu = Mojolearn._UNSET, lr_qi = Mojolearn._UNSET, lr_yj = Mojolearn._UNSET, reg_bu = Mojolearn._UNSET, reg_bi = Mojolearn._UNSET, reg_pu = Mojolearn._UNSET, reg_qi = Mojolearn._UNSET, reg_yj = Mojolearn._UNSET, random_state = Mojolearn._UNSET, verbose = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("recsys.SVDpp", (n_factors = n_factors, n_epochs = n_epochs, init_mean = init_mean, init_std_dev = init_std_dev, lr_all = lr_all, reg_all = reg_all, lr_bu = lr_bu, lr_bi = lr_bi, lr_pu = lr_pu, lr_qi = lr_qi, lr_yj = lr_yj, reg_bu = reg_bu, reg_bi = reg_bi, reg_pu = reg_pu, reg_qi = reg_qi, reg_yj = reg_yj, random_state = random_state, verbose = verbose, device = device))
+SVDpp(; n_factors = Mojolearn._UNSET, n_epochs = Mojolearn._UNSET, init_mean = Mojolearn._UNSET, init_std_dev = Mojolearn._UNSET, lr_all = Mojolearn._UNSET, reg_all = Mojolearn._UNSET, lr_bu = Mojolearn._UNSET, lr_bi = Mojolearn._UNSET, lr_pu = Mojolearn._UNSET, lr_qi = Mojolearn._UNSET, lr_yj = Mojolearn._UNSET, reg_bu = Mojolearn._UNSET, reg_bi = Mojolearn._UNSET, reg_pu = Mojolearn._UNSET, reg_qi = Mojolearn._UNSET, reg_yj = Mojolearn._UNSET, random_state = Mojolearn._UNSET, verbose = Mojolearn._UNSET, cache_ratings = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("recsys.SVDpp", (n_factors = n_factors, n_epochs = n_epochs, init_mean = init_mean, init_std_dev = init_std_dev, lr_all = lr_all, reg_all = reg_all, lr_bu = lr_bu, lr_bi = lr_bi, lr_pu = lr_pu, lr_qi = lr_qi, lr_yj = lr_yj, reg_bu = reg_bu, reg_bi = reg_bi, reg_pu = reg_pu, reg_qi = reg_qi, reg_yj = reg_yj, random_state = random_state, verbose = verbose, cache_ratings = cache_ratings, device = device))
 
 """
-    FMRegression(; n_iter, init_stdev, rank, random_state, l2_reg_w, l2_reg_V, step_size, batch_size, fields, calculate_training_loss, device)
+    FMRegression(; n_iter, init_stdev, rank, random_state, l2_reg_w, l2_reg_V, l2_reg, step_size, batch_size, fields, calculate_training_loss, device)
 
-A factorization machine for numbers, fastFM's FMRegression: fit(X, y), then predict(X). fields makes it a field-aware one. Example: FMRegression(rank=4).fit(X, y).predict(X).
+A factorization machine for numbers, fastFM's FMRegression: fit(X, y), then predict(X). fields makes it a field-aware one. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: FMRegression(rank=4).fit(X, y).predict(X).
 
 - `n_iter`: The passes over the rows.
 - `init_stdev`: The standard deviation of V's first numbers; w0 and w begin at 0.
 - `rank`: The numbers of a row of V.
 - `random_state`: The seed of the random numbers, the same numbers on the CPU and on every GPU; None is the fixed seed 0, the same on every run. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
-- `l2_reg_w`: The penalty of w: this over 2 times its squared size is added to the mean loss.
-- `l2_reg_V`: The penalty of V, likewise.
+- `l2_reg_w`: The penalty of w: this over 2 times its squared size is added to the mean loss of a batch. The default is this library's own, for the mean loss; fastFM's is 0.1.
+- `l2_reg_V`: The penalty of V, added to the mean loss likewise; fastFM's default is 0.1.
+- `l2_reg`: 0 or None only: one penalty for w and V together, where l2_reg_w and l2_reg_V give each its own.
 - `step_size`: Adam's step size, positive.
 - `batch_size`: The rows of one step, taken in the order they are given in; None is all of them.
 - `fields`: an array.
@@ -35850,19 +35853,20 @@ A factorization machine for numbers, fastFM's FMRegression: fit(X, y), then pred
 
 Returns a `Mojolearn.FittedObject`: `.fit(X, y)`; `.predict(X)`.
 """
-FMRegression(; n_iter = Mojolearn._UNSET, init_stdev = Mojolearn._UNSET, rank = Mojolearn._UNSET, random_state = Mojolearn._UNSET, l2_reg_w = Mojolearn._UNSET, l2_reg_V = Mojolearn._UNSET, step_size = Mojolearn._UNSET, batch_size = Mojolearn._UNSET, fields = Mojolearn._UNSET, calculate_training_loss = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("recsys.FMRegression", (n_iter = n_iter, init_stdev = init_stdev, rank = rank, random_state = random_state, l2_reg_w = l2_reg_w, l2_reg_V = l2_reg_V, step_size = step_size, batch_size = batch_size, fields = fields, calculate_training_loss = calculate_training_loss, device = device))
+FMRegression(; n_iter = Mojolearn._UNSET, init_stdev = Mojolearn._UNSET, rank = Mojolearn._UNSET, random_state = Mojolearn._UNSET, l2_reg_w = Mojolearn._UNSET, l2_reg_V = Mojolearn._UNSET, l2_reg = Mojolearn._UNSET, step_size = Mojolearn._UNSET, batch_size = Mojolearn._UNSET, fields = Mojolearn._UNSET, calculate_training_loss = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("recsys.FMRegression", (n_iter = n_iter, init_stdev = init_stdev, rank = rank, random_state = random_state, l2_reg_w = l2_reg_w, l2_reg_V = l2_reg_V, l2_reg = l2_reg, step_size = step_size, batch_size = batch_size, fields = fields, calculate_training_loss = calculate_training_loss, device = device))
 
 """
-    FMClassification(; n_iter, init_stdev, rank, random_state, l2_reg_w, l2_reg_V, step_size, batch_size, fields, calculate_training_loss, device)
+    FMClassification(; n_iter, init_stdev, rank, random_state, l2_reg_w, l2_reg_V, l2_reg, step_size, batch_size, fields, calculate_training_loss, device)
 
-A factorization machine for two classes, fastFM's FMClassification: fit(X, y), then predict(X) answers 1 or -1, predict_proba(X) the probability of 1 and decision_function(X) the score. Example: FMClassification(rank=4).fit(X, y).predict(X).
+A factorization machine for two classes, fastFM's FMClassification: fit(X, y), then predict(X) answers 1 or -1, predict_proba(X) the probability of 1 and decision_function(X) the score. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: FMClassification(rank=4).fit(X, y).predict(X).
 
 - `n_iter`: The passes over the rows.
 - `init_stdev`: The standard deviation of V's first numbers; w0 and w begin at 0.
 - `rank`: The numbers of a row of V.
 - `random_state`: The seed of the random numbers, the same numbers on the CPU and on every GPU; None is the fixed seed 0, the same on every run. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
-- `l2_reg_w`: The penalty of w: this over 2 times its squared size is added to the mean loss.
-- `l2_reg_V`: The penalty of V, likewise.
+- `l2_reg_w`: The penalty of w: this over 2 times its squared size is added to the mean loss of a batch. The default is this library's own, for the mean loss; fastFM's is 0.1.
+- `l2_reg_V`: The penalty of V, added to the mean loss likewise; fastFM's default is 0.1.
+- `l2_reg`: 0 or None only: one penalty for w and V together, where l2_reg_w and l2_reg_V give each its own.
 - `step_size`: Adam's step size, positive.
 - `batch_size`: The rows of one step, taken in the order they are given in; None is all of them.
 - `fields`: an array.
@@ -35871,7 +35875,7 @@ A factorization machine for two classes, fastFM's FMClassification: fit(X, y), t
 
 Returns a `Mojolearn.FittedObject`: `.fit(X, y)`; `.predict(X)`; `.predict_proba(X)`; `.decision_function(X)`.
 """
-FMClassification(; n_iter = Mojolearn._UNSET, init_stdev = Mojolearn._UNSET, rank = Mojolearn._UNSET, random_state = Mojolearn._UNSET, l2_reg_w = Mojolearn._UNSET, l2_reg_V = Mojolearn._UNSET, step_size = Mojolearn._UNSET, batch_size = Mojolearn._UNSET, fields = Mojolearn._UNSET, calculate_training_loss = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("recsys.FMClassification", (n_iter = n_iter, init_stdev = init_stdev, rank = rank, random_state = random_state, l2_reg_w = l2_reg_w, l2_reg_V = l2_reg_V, step_size = step_size, batch_size = batch_size, fields = fields, calculate_training_loss = calculate_training_loss, device = device))
+FMClassification(; n_iter = Mojolearn._UNSET, init_stdev = Mojolearn._UNSET, rank = Mojolearn._UNSET, random_state = Mojolearn._UNSET, l2_reg_w = Mojolearn._UNSET, l2_reg_V = Mojolearn._UNSET, l2_reg = Mojolearn._UNSET, step_size = Mojolearn._UNSET, batch_size = Mojolearn._UNSET, fields = Mojolearn._UNSET, calculate_training_loss = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("recsys.FMClassification", (n_iter = n_iter, init_stdev = init_stdev, rank = rank, random_state = random_state, l2_reg_w = l2_reg_w, l2_reg_V = l2_reg_V, l2_reg = l2_reg, step_size = step_size, batch_size = batch_size, fields = fields, calculate_training_loss = calculate_training_loss, device = device))
 
 """
     ItemItemRecommender(; K, num_threads, user_based, device)
@@ -36004,7 +36008,7 @@ end # @eval Resample
 """
     step_env_vjp(env, states, actions; grad_states, grad_observations, grad_rewards, seed, step, device, kwargs...)
 
-The gradient of a number in the states and the actions of step_env, given its gradient in the next states, the observations and the rewards, each 0 where it is not given: the vector-Jacobian product, by one sweep back through the environment's programs. Returns grad_states and grad_actions.
+The gradient of a number in the states and the actions of step_env, given its gradient in the next states, the observations and the rewards, each 0 where it is not given: the vector-Jacobian product, by one sweep back through the environment's programs. The environment's array is read on the host. Returns grad_states and grad_actions.
 
 - `env`: an array (F64). The environment: an Env, one of make, or the float64 array it holds.
 - `states`: an array (F32). The states, (n_envs, n_state + 1).
@@ -36297,7 +36301,7 @@ polyak_update(params, target_params; tau = Mojolearn._UNSET, device = Mojolearn.
 """
     observe_transitions_vjp(state, grad_state, states, actions, rewards, next_states; terminated, next_actions, device, kwargs...)
 
-The gradient of a number in the rewards of observe_transitions, given its gradient in the record it answered: learning_rate, and a factor 1 - learning_rate for each later transition of the same state and action. It is refused for an agent with planning_steps, whose model passes the rewards on again. Returns gradient, (n,).
+The gradient of a number in the rewards of observe_transitions, given its gradient in the record it answered: learning_rate, and a factor 1 - learning_rate for each later transition of the same state and action. It is refused for an agent with planning_steps, whose model passes the rewards on again. The record's settings are read on the host. Returns gradient, (n,).
 
 - `state`: an array (F64). The agent: an object of this module, or the float64 array it holds.
 - `grad_state`: an array (F32). The number's gradient in the record, of its shape.
@@ -36318,7 +36322,7 @@ observe_transitions_vjp(state, grad_state, states, actions, rewards, next_states
 """
     table_values_vjp(state; grad_q_values, grad_values, grad_mean_return, device, kwargs...)
 
-The gradient of a number in the record of a tabular agent, given its gradient in what table_values answered of it, each 0 where it is not given: a state's value moves with its best action's entry, the first of equal ones, and the mean return with the sums of the episodes that ended. Returns gradient, of state's shape.
+The gradient of a number in the record of a tabular agent, given its gradient in what table_values answered of it, each 0 where it is not given: a state's value moves with its best action's entry, the first of equal ones, and the mean return with the sums of the episodes that ended. The record's settings are read on the host. Returns gradient, of state's shape.
 
 - `state`: an array (F64). The agent: an object of this module, or the float64 array it holds.
 - `grad_q_values`: an array (F32), optional. The number's gradient in q_values, (n_states, n_actions).
@@ -36335,7 +36339,7 @@ table_values_vjp(state; grad_q_values = nothing, grad_values = nothing, grad_mea
 """
     observe_vjp(state, observations, actions, rewards, next_observations, grad_state; terminated, device, kwargs...)
 
-The gradient of a number in the record and the transitions of observe, given its gradient in the record it answered, of an agent that keeps its transitions: each number told gets that of the place it was kept at, and the record's own that of the numbers that stayed. Returns grad_state, grad_observations, grad_actions, grad_rewards and grad_next_observations.
+The gradient of a number in the record and the transitions of observe, given its gradient in the record it answered, of an agent that keeps its transitions: each number told gets that of the place it was kept at, and the record's own that of the numbers that stayed. The record's settings and its environment are read on the host. Returns grad_state, grad_observations, grad_actions, grad_rewards and grad_next_observations.
 
 - `state`: an array (F64). The agent: an object of this module, or the float64 array it holds.
 - `observations`: an array (F32). What was seen before each step, (n, n_observation).
@@ -36359,7 +36363,7 @@ observe_vjp(state, observations, actions, rewards, next_observations, grad_state
 """
     predict_vjp(state, observation, grad_actions; device, kwargs...)
 
-The gradient of a number in the observations, given its gradient in the surest actions predict answered for them, of an agent whose actions are numbers. An action held at a bound does not move. Returns gradient, (n, n_observation).
+The gradient of a number in the observations, given its gradient in the surest actions predict answered for them, of an agent whose actions are numbers. An action held at a bound does not move. The record's settings and its environment are read on the host. Returns gradient, (n, n_observation).
 
 - `state`: an array (F64). The agent: an object of this module, or the float64 array it holds.
 - `observation`: an array (F32). What is seen, (n, n_observation).
@@ -36375,7 +36379,7 @@ predict_vjp(state, observation, grad_actions; device = Mojolearn._UNSET, kwargs.
 """
     evaluate_policy_vjp(state; grad_mean_reward, grad_std_reward, grad_episode_rewards, n_eval_episodes, max_episode_steps, device, kwargs...)
 
-The gradient of a number in an agent's record, given its gradient in what evaluate_policy answered with deterministic=True, each 0 where it is not given: one sweep back through every episode, its environment's programs and the policy, for an agent whose actions are numbers. Where an episode ends does not move. Returns gradient, of state's shape.
+The gradient of a number in an agent's record, given its gradient in what evaluate_policy answered with deterministic=True, each 0 where it is not given: one sweep back through every episode, its environment's programs and the policy, for an agent whose actions are numbers. Where an episode ends does not move. The record's settings and its environment are read on the host. Returns gradient, of state's shape.
 
 - `state`: an array (F64). The agent: an object of this module, or the float64 array it holds.
 - `grad_mean_reward`: an array (F32), optional. The number's gradient in mean_reward, one number.
@@ -36394,7 +36398,7 @@ evaluate_policy_vjp(state; grad_mean_reward = nothing, grad_std_reward = nothing
 """
     get_parameters_vjp(state, grad_parameters; device, kwargs...)
 
-The gradient of a number in an agent's record, given its gradient in the numbers get_parameters answered of it: theirs where they stand, and 0 elsewhere. Returns gradient, of state's shape.
+The gradient of a number in an agent's record, given its gradient in the numbers get_parameters answered of it: theirs where they stand, and 0 elsewhere. The record's settings and its environment are read on the host. Returns gradient, of state's shape.
 
 - `state`: an array (F64). The agent: an object of this module, or the float64 array it holds.
 - `grad_parameters`: an array (F32). The number's gradient in the parameters.
@@ -36409,7 +36413,7 @@ get_parameters_vjp(state, grad_parameters; device = Mojolearn._UNSET, kwargs...)
 """
     set_parameters_vjp(state, grad_state; device, kwargs...)
 
-The gradient of a number in the record and the numbers given to set_parameters, given its gradient in the record it answered: a parameter gets that of its network's place and of its target network's, and the record's own that of the numbers that stayed. Returns grad_state and grad_parameters.
+The gradient of a number in the record and the numbers given to set_parameters, given its gradient in the record it answered: a parameter gets that of its network's place and of its target network's, and the record's own that of the numbers that stayed. The record's settings and its environment are read on the host. Returns grad_state and grad_parameters.
 
 - `state`: an array (F64). The agent: an object of this module, or the float64 array it holds.
 - `grad_state`: an array (F32). The number's gradient in the record set_parameters answered, of its shape.
@@ -36445,7 +36449,7 @@ Env(; dynamics = Mojolearn._UNSET, reward = Mojolearn._UNSET, reset = Mojolearn.
 """
     make(id; max_episode_steps, device)
 
-A ready environment by its Gymnasium name. Example: PPO(make('CartPole-v1'), n_envs=16).learn(100000).
+A ready environment by its Gymnasium name. It is a few hundred numbers, made and read on the host; states and actions stay on the device. Example: PPO(make('CartPole-v1'), n_envs=16).learn(100000).
 
 - `id`: The environment's name.
 - `max_episode_steps`: The steps after which an episode is cut. None: the environment's own, 500, 200, 200 and 999.
@@ -36458,7 +36462,7 @@ make(id; max_episode_steps = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojo
 """
     QLearning(n_states, n_actions; learning_rate, gamma, exploration_fraction, exploration_initial_eps, exploration_final_eps, n_steps, planning_steps, n_envs, seed, device)
 
-Q-learning over a table. Example: agent = QLearning(n_states=16, n_actions=4); agent.learn(transitions, rewards, 10000); agent.values().policy.
+Q-learning over a table. Its settings are read on the host at each call; its table stays on the device. Example: agent = QLearning(n_states=16, n_actions=4); agent.learn(transitions, rewards, 10000); agent.values().policy.
 
 - `n_states`: How many states, numbered from 0.
 - `n_actions`: How many actions, numbered from 0.
@@ -36480,7 +36484,7 @@ QLearning(n_states, n_actions; learning_rate = Mojolearn._UNSET, gamma = Mojolea
 """
     SARSA(n_states, n_actions; learning_rate, gamma, exploration_fraction, exploration_initial_eps, exploration_final_eps, n_steps, n_envs, seed, device)
 
-SARSA over a table; observe also takes the actions taken next.
+SARSA over a table; observe also takes the actions taken next. Its settings are read on the host at each call; its table stays on the device.
 
 - `n_states`: How many states, numbered from 0.
 - `n_actions`: How many actions, numbered from 0.
@@ -36501,7 +36505,7 @@ SARSA(n_states, n_actions; learning_rate = Mojolearn._UNSET, gamma = Mojolearn._
 """
     ExpectedSARSA(n_states, n_actions; learning_rate, gamma, exploration_fraction, exploration_initial_eps, exploration_final_eps, n_steps, n_envs, seed, device)
 
-Expected SARSA over a table.
+Expected SARSA over a table. Its settings are read on the host at each call; its table stays on the device.
 
 - `n_states`: How many states, numbered from 0.
 - `n_actions`: How many actions, numbered from 0.
@@ -36520,9 +36524,9 @@ Returns a `Mojolearn.FittedObject`: `.learn(transitions, rewards, total_timestep
 ExpectedSARSA(n_states, n_actions; learning_rate = Mojolearn._UNSET, gamma = Mojolearn._UNSET, exploration_fraction = Mojolearn._UNSET, exploration_initial_eps = Mojolearn._UNSET, exploration_final_eps = Mojolearn._UNSET, n_steps = Mojolearn._UNSET, n_envs = Mojolearn._UNSET, seed = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("rl.ExpectedSARSA", (n_states = n_states, n_actions = n_actions, learning_rate = learning_rate, gamma = gamma, exploration_fraction = exploration_fraction, exploration_initial_eps = exploration_initial_eps, exploration_final_eps = exploration_final_eps, n_steps = n_steps, n_envs = n_envs, seed = seed, device = device))
 
 """
-    DQN(env; learning_rate, buffer_size, learning_starts, batch_size, tau, gamma, train_freq, gradient_steps, target_update_interval, exploration_fraction, exploration_initial_eps, exploration_final_eps, max_grad_norm, double_q, dueling, prioritized_replay, prioritized_replay_alpha, prioritized_replay_beta0, prioritized_replay_beta_iters, prioritized_replay_eps, n_envs, net_arch, activation, optimizer, seed, device)
+    DQN(env; learning_rate, buffer_size, learning_starts, batch_size, tau, gamma, train_freq, gradient_steps, n_steps, target_update_interval, exploration_fraction, exploration_initial_eps, exploration_final_eps, max_grad_norm, double_q, dueling, prioritized_replay, prioritized_replay_alpha, prioritized_replay_beta0, prioritized_replay_beta_iters, prioritized_replay_eps, n_envs, net_arch, activation, optimizer, seed, device)
 
-DQN, with double_q and dueling as parameters. Example: agent = DQN(make('CartPole-v1'), n_envs=16); agent.learn(50000); agent.evaluate().
+DQN, with double_q and dueling as parameters. Its settings and its environment are read on the host at each call; its networks and its transitions stay on the device. Example: agent = DQN(make('CartPole-v1'), n_envs=16); agent.learn(50000); agent.evaluate().
 
 - `env`: an array.
 - `learning_rate`: The optimizer's learning rate, above 0, or a schedule of mojolearn.optim.lr_scheduler, which moves once with every update of the agent.
@@ -36533,6 +36537,7 @@ DQN, with double_q and dueling as parameters. Example: agent = DQN(make('CartPol
 - `gamma`: The discount of a step, from 0 to 1.
 - `train_freq`: The steps each environment takes between two rounds of updates.
 - `gradient_steps`: The updates of a round, each from a batch of its own.
+- `n_steps`: 1 only: the rewards a target holds before the next state's value.
 - `target_update_interval`: The target network moves each time this many more transitions were collected.
 - `exploration_fraction`: The share of a call's steps over which it falls.
 - `exploration_initial_eps`: The probability of a random action at the first step of a call of learn.
@@ -36548,18 +36553,18 @@ DQN, with double_q and dueling as parameters. Example: agent = DQN(make('CartPol
 - `n_envs`: How many environments step together, each in its own episode.
 - `net_arch`: an array.
 - `activation`: The function after each hidden layer: 'tanh' or 'relu'.
-- `optimizer`: 'adam' (0.9, 0.999, 1e-8), 'rmsprop' (0.99, and 1e-5 under the root) or 'sgd', whose update is learning_rate times the gradient.
+- `optimizer`: 'adam' (0.9, 0.999, 1e-8); 'rmsprop', PyTorch's (0.99, the running square from 0 on, and 1e-5 added to its root); 'rmsprop_tf_like', TensorFlow's (0.99, the running square from 1 on, and 1e-5 added under its root), Stable-Baselines3's RMSpropTFLike; or 'sgd', whose update is learning_rate times the gradient.
 - `seed`: The seed of every draw, from 0 to 2**32 - 1; None is a fixed one, so an agent made without it learns the same weights every time and on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `device`: Where the computation runs: None uses this library's device.
 
 Returns a `Mojolearn.FittedObject`: `.learn(total_timesteps)`; `.observe(observations, actions, rewards, next_observations, terminated)`; `.train(gradient_steps)`; `.predict(observation, deterministic, first_draw)`; `.evaluate(n_eval_episodes, deterministic, max_episode_steps)`; `.get_parameters()`; `.set_parameters(parameters)`; `.statistics()`.
 """
-DQN(env; learning_rate = Mojolearn._UNSET, buffer_size = Mojolearn._UNSET, learning_starts = Mojolearn._UNSET, batch_size = Mojolearn._UNSET, tau = Mojolearn._UNSET, gamma = Mojolearn._UNSET, train_freq = Mojolearn._UNSET, gradient_steps = Mojolearn._UNSET, target_update_interval = Mojolearn._UNSET, exploration_fraction = Mojolearn._UNSET, exploration_initial_eps = Mojolearn._UNSET, exploration_final_eps = Mojolearn._UNSET, max_grad_norm = Mojolearn._UNSET, double_q = Mojolearn._UNSET, dueling = Mojolearn._UNSET, prioritized_replay = Mojolearn._UNSET, prioritized_replay_alpha = Mojolearn._UNSET, prioritized_replay_beta0 = Mojolearn._UNSET, prioritized_replay_beta_iters = Mojolearn._UNSET, prioritized_replay_eps = Mojolearn._UNSET, n_envs = Mojolearn._UNSET, net_arch = Mojolearn._UNSET, activation = Mojolearn._UNSET, optimizer = Mojolearn._UNSET, seed = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("rl.DQN", (env = env, learning_rate = learning_rate, buffer_size = buffer_size, learning_starts = learning_starts, batch_size = batch_size, tau = tau, gamma = gamma, train_freq = train_freq, gradient_steps = gradient_steps, target_update_interval = target_update_interval, exploration_fraction = exploration_fraction, exploration_initial_eps = exploration_initial_eps, exploration_final_eps = exploration_final_eps, max_grad_norm = max_grad_norm, double_q = double_q, dueling = dueling, prioritized_replay = prioritized_replay, prioritized_replay_alpha = prioritized_replay_alpha, prioritized_replay_beta0 = prioritized_replay_beta0, prioritized_replay_beta_iters = prioritized_replay_beta_iters, prioritized_replay_eps = prioritized_replay_eps, n_envs = n_envs, net_arch = net_arch, activation = activation, optimizer = optimizer, seed = seed, device = device))
+DQN(env; learning_rate = Mojolearn._UNSET, buffer_size = Mojolearn._UNSET, learning_starts = Mojolearn._UNSET, batch_size = Mojolearn._UNSET, tau = Mojolearn._UNSET, gamma = Mojolearn._UNSET, train_freq = Mojolearn._UNSET, gradient_steps = Mojolearn._UNSET, n_steps = Mojolearn._UNSET, target_update_interval = Mojolearn._UNSET, exploration_fraction = Mojolearn._UNSET, exploration_initial_eps = Mojolearn._UNSET, exploration_final_eps = Mojolearn._UNSET, max_grad_norm = Mojolearn._UNSET, double_q = Mojolearn._UNSET, dueling = Mojolearn._UNSET, prioritized_replay = Mojolearn._UNSET, prioritized_replay_alpha = Mojolearn._UNSET, prioritized_replay_beta0 = Mojolearn._UNSET, prioritized_replay_beta_iters = Mojolearn._UNSET, prioritized_replay_eps = Mojolearn._UNSET, n_envs = Mojolearn._UNSET, net_arch = Mojolearn._UNSET, activation = Mojolearn._UNSET, optimizer = Mojolearn._UNSET, seed = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("rl.DQN", (env = env, learning_rate = learning_rate, buffer_size = buffer_size, learning_starts = learning_starts, batch_size = batch_size, tau = tau, gamma = gamma, train_freq = train_freq, gradient_steps = gradient_steps, n_steps = n_steps, target_update_interval = target_update_interval, exploration_fraction = exploration_fraction, exploration_initial_eps = exploration_initial_eps, exploration_final_eps = exploration_final_eps, max_grad_norm = max_grad_norm, double_q = double_q, dueling = dueling, prioritized_replay = prioritized_replay, prioritized_replay_alpha = prioritized_replay_alpha, prioritized_replay_beta0 = prioritized_replay_beta0, prioritized_replay_beta_iters = prioritized_replay_beta_iters, prioritized_replay_eps = prioritized_replay_eps, n_envs = n_envs, net_arch = net_arch, activation = activation, optimizer = optimizer, seed = seed, device = device))
 
 """
-    A2C(env; learning_rate, n_steps, gamma, gae_lambda, ent_coef, vf_coef, max_grad_norm, normalize_advantage, baseline, n_envs, net_arch, activation, optimizer, seed, device)
+    A2C(env; learning_rate, n_steps, gamma, gae_lambda, ent_coef, vf_coef, max_grad_norm, rms_prop_eps, use_rms_prop, normalize_advantage, baseline, n_envs, net_arch, activation, optimizer, seed, device)
 
-A2C, for numbered actions and for numbers.
+A2C, for numbered actions and for numbers. Its settings and its environment are read on the host at each call; its networks stay on the device.
 
 - `env`: an array.
 - `learning_rate`: The optimizer's learning rate, above 0, or a schedule of mojolearn.optim.lr_scheduler, which moves once with every update of the agent.
@@ -36569,23 +36574,25 @@ A2C, for numbered actions and for numbers.
 - `ent_coef`: The weight of the policy's entropy in the loss, at least 0: more keeps it exploring.
 - `vf_coef`: The weight of the value's squared error in the loss, at least 0.
 - `max_grad_norm`: The largest norm of an update's gradient, which a larger one is scaled down to; 0: no bound.
+- `rms_prop_eps`: RMSprop's small number, above 0; another optimizer does not read it.
+- `use_rms_prop`: Whether the optimizer is RMSprop, else Adam, where optimizer is None.
 - `normalize_advantage`: Whether a batch's advantages are brought to the mean 0 and the deviation 1.
 - `baseline`: Whether an action is weighed by its advantage over the learned value. False: by the discounted rewards of its rollout alone, and no value is learned (REINFORCE).
 - `n_envs`: How many environments step together, each in its own episode.
 - `net_arch`: an array.
 - `activation`: The function after each hidden layer: 'tanh' or 'relu'.
-- `optimizer`: 'adam' (0.9, 0.999, 1e-8), 'rmsprop' (0.99, and 1e-5 under the root) or 'sgd', whose update is learning_rate times the gradient.
+- `optimizer`: None: 'rmsprop', or with use_rms_prop=False 'adam'. 'adam' (0.9, 0.999, 1e-8); 'rmsprop', PyTorch's (0.99, the running square from 0 on, and rms_prop_eps added to its root); 'rmsprop_tf_like', TensorFlow's (0.99, the running square from 1 on, and rms_prop_eps added under its root), Stable-Baselines3's RMSpropTFLike; or 'sgd', whose update is learning_rate times the gradient.
 - `seed`: The seed of every draw, from 0 to 2**32 - 1; None is a fixed one, so an agent made without it learns the same weights every time and on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `device`: Where the computation runs: None uses this library's device.
 
 Returns a `Mojolearn.FittedObject`: `.learn(total_timesteps)`; `.observe(observations, actions, rewards, next_observations, terminated)`; `.predict(observation, deterministic, first_draw)`; `.evaluate(n_eval_episodes, deterministic, max_episode_steps)`; `.get_parameters()`; `.set_parameters(parameters)`; `.statistics()`.
 """
-A2C(env; learning_rate = Mojolearn._UNSET, n_steps = Mojolearn._UNSET, gamma = Mojolearn._UNSET, gae_lambda = Mojolearn._UNSET, ent_coef = Mojolearn._UNSET, vf_coef = Mojolearn._UNSET, max_grad_norm = Mojolearn._UNSET, normalize_advantage = Mojolearn._UNSET, baseline = Mojolearn._UNSET, n_envs = Mojolearn._UNSET, net_arch = Mojolearn._UNSET, activation = Mojolearn._UNSET, optimizer = Mojolearn._UNSET, seed = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("rl.A2C", (env = env, learning_rate = learning_rate, n_steps = n_steps, gamma = gamma, gae_lambda = gae_lambda, ent_coef = ent_coef, vf_coef = vf_coef, max_grad_norm = max_grad_norm, normalize_advantage = normalize_advantage, baseline = baseline, n_envs = n_envs, net_arch = net_arch, activation = activation, optimizer = optimizer, seed = seed, device = device))
+A2C(env; learning_rate = Mojolearn._UNSET, n_steps = Mojolearn._UNSET, gamma = Mojolearn._UNSET, gae_lambda = Mojolearn._UNSET, ent_coef = Mojolearn._UNSET, vf_coef = Mojolearn._UNSET, max_grad_norm = Mojolearn._UNSET, rms_prop_eps = Mojolearn._UNSET, use_rms_prop = Mojolearn._UNSET, normalize_advantage = Mojolearn._UNSET, baseline = Mojolearn._UNSET, n_envs = Mojolearn._UNSET, net_arch = Mojolearn._UNSET, activation = Mojolearn._UNSET, optimizer = Mojolearn._UNSET, seed = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("rl.A2C", (env = env, learning_rate = learning_rate, n_steps = n_steps, gamma = gamma, gae_lambda = gae_lambda, ent_coef = ent_coef, vf_coef = vf_coef, max_grad_norm = max_grad_norm, rms_prop_eps = rms_prop_eps, use_rms_prop = use_rms_prop, normalize_advantage = normalize_advantage, baseline = baseline, n_envs = n_envs, net_arch = net_arch, activation = activation, optimizer = optimizer, seed = seed, device = device))
 
 """
-    PPO(env; learning_rate, n_steps, batch_size, n_epochs, gamma, gae_lambda, clip_range, normalize_advantage, ent_coef, vf_coef, max_grad_norm, n_envs, net_arch, activation, optimizer, seed, device)
+    PPO(env; learning_rate, n_steps, batch_size, n_epochs, gamma, gae_lambda, clip_range, clip_range_vf, normalize_advantage, ent_coef, vf_coef, max_grad_norm, target_kl, n_envs, net_arch, activation, optimizer, seed, device)
 
-PPO, for numbered actions and for numbers. Example: agent = PPO(make('CartPole-v1'), n_envs=16, n_steps=256); agent.learn(100000); agent.predict(observations).
+PPO, for numbered actions and for numbers. Its settings and its environment are read on the host at each call; its networks stay on the device. Example: agent = PPO(make('CartPole-v1'), n_envs=16, n_steps=256); agent.learn(100000); agent.predict(observations).
 
 - `env`: an array.
 - `learning_rate`: The optimizer's learning rate, above 0, or a schedule of mojolearn.optim.lr_scheduler, which moves once with every update of the agent.
@@ -36595,25 +36602,27 @@ PPO, for numbered actions and for numbers. Example: agent = PPO(make('CartPole-v
 - `gamma`: The discount of a step, from 0 to 1.
 - `gae_lambda`: How far an advantage looks ahead, from 0 (one step) to 1 (the whole rest): less bias for more variance. The returns are those of TD(lambda).
 - `clip_range`: How far the ratio of the new and the old probability counts, above 0, or a schedule of mojolearn.optim.lr_scheduler, whose learning rate is then this range and moves once with every update of the agent.
+- `clip_range_vf`: None only: the value's loss is not clipped.
 - `normalize_advantage`: Whether a batch's advantages are brought to the mean 0 and the deviation 1.
 - `ent_coef`: The weight of the policy's entropy in the loss, at least 0: more keeps it exploring.
 - `vf_coef`: The weight of the value's squared error in the loss, at least 0.
 - `max_grad_norm`: The largest norm of an update's gradient, which a larger one is scaled down to; 0: no bound.
+- `target_kl`: None only: no pass is left out for how far the policy has moved.
 - `n_envs`: How many environments step together, each in its own episode.
 - `net_arch`: an array.
 - `activation`: The function after each hidden layer: 'tanh' or 'relu'.
-- `optimizer`: 'adam' (0.9, 0.999, 1e-8), 'rmsprop' (0.99, and 1e-5 under the root) or 'sgd', whose update is learning_rate times the gradient.
+- `optimizer`: 'adam' (0.9, 0.999, 1e-8); 'rmsprop', PyTorch's (0.99, the running square from 0 on, and 1e-5 added to its root); 'rmsprop_tf_like', TensorFlow's (0.99, the running square from 1 on, and 1e-5 added under its root), Stable-Baselines3's RMSpropTFLike; or 'sgd', whose update is learning_rate times the gradient.
 - `seed`: The seed of every draw, from 0 to 2**32 - 1; None is a fixed one, so an agent made without it learns the same weights every time and on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `device`: Where the computation runs: None uses this library's device.
 
 Returns a `Mojolearn.FittedObject`: `.learn(total_timesteps)`; `.observe(observations, actions, rewards, next_observations, terminated)`; `.predict(observation, deterministic, first_draw)`; `.evaluate(n_eval_episodes, deterministic, max_episode_steps)`; `.get_parameters()`; `.set_parameters(parameters)`; `.statistics()`.
 """
-PPO(env; learning_rate = Mojolearn._UNSET, n_steps = Mojolearn._UNSET, batch_size = Mojolearn._UNSET, n_epochs = Mojolearn._UNSET, gamma = Mojolearn._UNSET, gae_lambda = Mojolearn._UNSET, clip_range = Mojolearn._UNSET, normalize_advantage = Mojolearn._UNSET, ent_coef = Mojolearn._UNSET, vf_coef = Mojolearn._UNSET, max_grad_norm = Mojolearn._UNSET, n_envs = Mojolearn._UNSET, net_arch = Mojolearn._UNSET, activation = Mojolearn._UNSET, optimizer = Mojolearn._UNSET, seed = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("rl.PPO", (env = env, learning_rate = learning_rate, n_steps = n_steps, batch_size = batch_size, n_epochs = n_epochs, gamma = gamma, gae_lambda = gae_lambda, clip_range = clip_range, normalize_advantage = normalize_advantage, ent_coef = ent_coef, vf_coef = vf_coef, max_grad_norm = max_grad_norm, n_envs = n_envs, net_arch = net_arch, activation = activation, optimizer = optimizer, seed = seed, device = device))
+PPO(env; learning_rate = Mojolearn._UNSET, n_steps = Mojolearn._UNSET, batch_size = Mojolearn._UNSET, n_epochs = Mojolearn._UNSET, gamma = Mojolearn._UNSET, gae_lambda = Mojolearn._UNSET, clip_range = Mojolearn._UNSET, clip_range_vf = Mojolearn._UNSET, normalize_advantage = Mojolearn._UNSET, ent_coef = Mojolearn._UNSET, vf_coef = Mojolearn._UNSET, max_grad_norm = Mojolearn._UNSET, target_kl = Mojolearn._UNSET, n_envs = Mojolearn._UNSET, net_arch = Mojolearn._UNSET, activation = Mojolearn._UNSET, optimizer = Mojolearn._UNSET, seed = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("rl.PPO", (env = env, learning_rate = learning_rate, n_steps = n_steps, batch_size = batch_size, n_epochs = n_epochs, gamma = gamma, gae_lambda = gae_lambda, clip_range = clip_range, clip_range_vf = clip_range_vf, normalize_advantage = normalize_advantage, ent_coef = ent_coef, vf_coef = vf_coef, max_grad_norm = max_grad_norm, target_kl = target_kl, n_envs = n_envs, net_arch = net_arch, activation = activation, optimizer = optimizer, seed = seed, device = device))
 
 """
     DDPG(env; learning_rate, buffer_size, learning_starts, batch_size, tau, gamma, train_freq, gradient_steps, action_noise, n_envs, net_arch, activation, optimizer, seed, device)
 
-DDPG, for an action that is numbers between bounds.
+DDPG, for an action that is numbers between bounds. Its settings and its environment are read on the host at each call; its networks and its transitions stay on the device.
 
 - `env`: an array.
 - `learning_rate`: The optimizer's learning rate, above 0, or a schedule of mojolearn.optim.lr_scheduler, which moves once with every update of the agent.
@@ -36628,7 +36637,7 @@ DDPG, for an action that is numbers between bounds.
 - `n_envs`: How many environments step together, each in its own episode.
 - `net_arch`: an array.
 - `activation`: The function after each hidden layer: 'tanh' or 'relu'.
-- `optimizer`: 'adam' (0.9, 0.999, 1e-8), 'rmsprop' (0.99, and 1e-5 under the root) or 'sgd', whose update is learning_rate times the gradient.
+- `optimizer`: 'adam' (0.9, 0.999, 1e-8); 'rmsprop', PyTorch's (0.99, the running square from 0 on, and 1e-5 added to its root); 'rmsprop_tf_like', TensorFlow's (0.99, the running square from 1 on, and 1e-5 added under its root), Stable-Baselines3's RMSpropTFLike; or 'sgd', whose update is learning_rate times the gradient.
 - `seed`: The seed of every draw, from 0 to 2**32 - 1; None is a fixed one, so an agent made without it learns the same weights every time and on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `device`: Where the computation runs: None uses this library's device.
 
@@ -36639,7 +36648,7 @@ DDPG(env; learning_rate = Mojolearn._UNSET, buffer_size = Mojolearn._UNSET, lear
 """
     TD3(env; learning_rate, buffer_size, learning_starts, batch_size, tau, gamma, train_freq, gradient_steps, action_noise, policy_delay, target_policy_noise, target_noise_clip, n_envs, net_arch, activation, optimizer, seed, device)
 
-TD3, for an action that is numbers between bounds. Example: TD3(make('Pendulum-v1'), action_noise=0.1).learn(20000).
+TD3, for an action that is numbers between bounds. Its settings and its environment are read on the host at each call; its networks and its transitions stay on the device. Example: TD3(make('Pendulum-v1'), action_noise=0.1).learn(20000).
 
 - `env`: an array.
 - `learning_rate`: The optimizer's learning rate, above 0, or a schedule of mojolearn.optim.lr_scheduler, which moves once with every update of the agent.
@@ -36657,7 +36666,7 @@ TD3, for an action that is numbers between bounds. Example: TD3(make('Pendulum-v
 - `n_envs`: How many environments step together, each in its own episode.
 - `net_arch`: an array.
 - `activation`: The function after each hidden layer: 'tanh' or 'relu'.
-- `optimizer`: 'adam' (0.9, 0.999, 1e-8), 'rmsprop' (0.99, and 1e-5 under the root) or 'sgd', whose update is learning_rate times the gradient.
+- `optimizer`: 'adam' (0.9, 0.999, 1e-8); 'rmsprop', PyTorch's (0.99, the running square from 0 on, and 1e-5 added to its root); 'rmsprop_tf_like', TensorFlow's (0.99, the running square from 1 on, and 1e-5 added under its root), Stable-Baselines3's RMSpropTFLike; or 'sgd', whose update is learning_rate times the gradient.
 - `seed`: The seed of every draw, from 0 to 2**32 - 1; None is a fixed one, so an agent made without it learns the same weights every time and on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `device`: Where the computation runs: None uses this library's device.
 
@@ -36666,9 +36675,9 @@ Returns a `Mojolearn.FittedObject`: `.learn(total_timesteps)`; `.observe(observa
 TD3(env; learning_rate = Mojolearn._UNSET, buffer_size = Mojolearn._UNSET, learning_starts = Mojolearn._UNSET, batch_size = Mojolearn._UNSET, tau = Mojolearn._UNSET, gamma = Mojolearn._UNSET, train_freq = Mojolearn._UNSET, gradient_steps = Mojolearn._UNSET, action_noise = Mojolearn._UNSET, policy_delay = Mojolearn._UNSET, target_policy_noise = Mojolearn._UNSET, target_noise_clip = Mojolearn._UNSET, n_envs = Mojolearn._UNSET, net_arch = Mojolearn._UNSET, activation = Mojolearn._UNSET, optimizer = Mojolearn._UNSET, seed = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("rl.TD3", (env = env, learning_rate = learning_rate, buffer_size = buffer_size, learning_starts = learning_starts, batch_size = batch_size, tau = tau, gamma = gamma, train_freq = train_freq, gradient_steps = gradient_steps, action_noise = action_noise, policy_delay = policy_delay, target_policy_noise = target_policy_noise, target_noise_clip = target_noise_clip, n_envs = n_envs, net_arch = net_arch, activation = activation, optimizer = optimizer, seed = seed, device = device))
 
 """
-    SAC(env; learning_rate, buffer_size, learning_starts, batch_size, tau, gamma, train_freq, gradient_steps, ent_coef, target_update_interval, target_entropy, n_envs, net_arch, activation, optimizer, seed, device)
+    SAC(env; learning_rate, buffer_size, learning_starts, batch_size, tau, gamma, train_freq, gradient_steps, action_noise, ent_coef, target_update_interval, target_entropy, n_envs, net_arch, activation, optimizer, seed, device)
 
-SAC, for an action that is numbers between bounds. Example: SAC(make('Pendulum-v1')).learn(20000).
+SAC, for an action that is numbers between bounds. Its settings and its environment are read on the host at each call; its networks and its transitions stay on the device. Example: SAC(make('Pendulum-v1')).learn(20000).
 
 - `env`: an array.
 - `learning_rate`: The optimizer's learning rate, above 0, or a schedule of mojolearn.optim.lr_scheduler, which moves once with every update of the agent.
@@ -36679,24 +36688,25 @@ SAC, for an action that is numbers between bounds. Example: SAC(make('Pendulum-v
 - `gamma`: The discount of a step, from 0 to 1.
 - `train_freq`: The steps each environment takes between two rounds of updates.
 - `gradient_steps`: The updates of a round, each from a batch of its own.
+- `action_noise`: None only: the policy draws its actions, and no noise is added to them.
 - `ent_coef`: The price of entropy, above 0. None: it is learned, from 1 on, so that the entropy stays near target_entropy.
 - `target_update_interval`: The target network moves once in this many updates.
 - `target_entropy`: The entropy a learned price aims at. None: minus the numbers of an action.
 - `n_envs`: How many environments step together, each in its own episode.
 - `net_arch`: an array.
 - `activation`: The function after each hidden layer: 'tanh' or 'relu'.
-- `optimizer`: 'adam' (0.9, 0.999, 1e-8), 'rmsprop' (0.99, and 1e-5 under the root) or 'sgd', whose update is learning_rate times the gradient.
+- `optimizer`: 'adam' (0.9, 0.999, 1e-8); 'rmsprop', PyTorch's (0.99, the running square from 0 on, and 1e-5 added to its root); 'rmsprop_tf_like', TensorFlow's (0.99, the running square from 1 on, and 1e-5 added under its root), Stable-Baselines3's RMSpropTFLike; or 'sgd', whose update is learning_rate times the gradient.
 - `seed`: The seed of every draw, from 0 to 2**32 - 1; None is a fixed one, so an agent made without it learns the same weights every time and on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `device`: Where the computation runs: None uses this library's device.
 
 Returns a `Mojolearn.FittedObject`: `.learn(total_timesteps)`; `.observe(observations, actions, rewards, next_observations, terminated)`; `.train(gradient_steps)`; `.predict(observation, deterministic, first_draw)`; `.evaluate(n_eval_episodes, deterministic, max_episode_steps)`; `.get_parameters()`; `.set_parameters(parameters)`; `.statistics()`.
 """
-SAC(env; learning_rate = Mojolearn._UNSET, buffer_size = Mojolearn._UNSET, learning_starts = Mojolearn._UNSET, batch_size = Mojolearn._UNSET, tau = Mojolearn._UNSET, gamma = Mojolearn._UNSET, train_freq = Mojolearn._UNSET, gradient_steps = Mojolearn._UNSET, ent_coef = Mojolearn._UNSET, target_update_interval = Mojolearn._UNSET, target_entropy = Mojolearn._UNSET, n_envs = Mojolearn._UNSET, net_arch = Mojolearn._UNSET, activation = Mojolearn._UNSET, optimizer = Mojolearn._UNSET, seed = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("rl.SAC", (env = env, learning_rate = learning_rate, buffer_size = buffer_size, learning_starts = learning_starts, batch_size = batch_size, tau = tau, gamma = gamma, train_freq = train_freq, gradient_steps = gradient_steps, ent_coef = ent_coef, target_update_interval = target_update_interval, target_entropy = target_entropy, n_envs = n_envs, net_arch = net_arch, activation = activation, optimizer = optimizer, seed = seed, device = device))
+SAC(env; learning_rate = Mojolearn._UNSET, buffer_size = Mojolearn._UNSET, learning_starts = Mojolearn._UNSET, batch_size = Mojolearn._UNSET, tau = Mojolearn._UNSET, gamma = Mojolearn._UNSET, train_freq = Mojolearn._UNSET, gradient_steps = Mojolearn._UNSET, action_noise = Mojolearn._UNSET, ent_coef = Mojolearn._UNSET, target_update_interval = Mojolearn._UNSET, target_entropy = Mojolearn._UNSET, n_envs = Mojolearn._UNSET, net_arch = Mojolearn._UNSET, activation = Mojolearn._UNSET, optimizer = Mojolearn._UNSET, seed = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("rl.SAC", (env = env, learning_rate = learning_rate, buffer_size = buffer_size, learning_starts = learning_starts, batch_size = batch_size, tau = tau, gamma = gamma, train_freq = train_freq, gradient_steps = gradient_steps, action_noise = action_noise, ent_coef = ent_coef, target_update_interval = target_update_interval, target_entropy = target_entropy, n_envs = n_envs, net_arch = net_arch, activation = activation, optimizer = optimizer, seed = seed, device = device))
 
 """
     APG(env; learning_rate, horizon, gamma, max_grad_norm, n_envs, net_arch, activation, optimizer, seed, device)
 
-Analytic policy gradients: a policy trained through the environment's own programs.
+Analytic policy gradients: a policy trained through the environment's own programs. Its settings and its environment are read on the host at each call; its policy stays on the device.
 
 - `env`: an array.
 - `learning_rate`: The optimizer's learning rate, above 0, or a schedule of mojolearn.optim.lr_scheduler, which moves once with every update of the agent.
@@ -36706,7 +36716,7 @@ Analytic policy gradients: a policy trained through the environment's own progra
 - `n_envs`: How many environments step together, each in its own episode.
 - `net_arch`: an array.
 - `activation`: The function after each hidden layer: 'tanh' or 'relu'.
-- `optimizer`: 'adam' (0.9, 0.999, 1e-8), 'rmsprop' (0.99, and 1e-5 under the root) or 'sgd', whose update is learning_rate times the gradient.
+- `optimizer`: 'adam' (0.9, 0.999, 1e-8); 'rmsprop', PyTorch's (0.99, the running square from 0 on, and 1e-5 added to its root); 'rmsprop_tf_like', TensorFlow's (0.99, the running square from 1 on, and 1e-5 added under its root), Stable-Baselines3's RMSpropTFLike; or 'sgd', whose update is learning_rate times the gradient.
 - `seed`: The seed of every draw, from 0 to 2**32 - 1; None is a fixed one, so an agent made without it learns the same weights every time and on every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `device`: Where the computation runs: None uses this library's device.
 
@@ -36847,7 +36857,7 @@ evaluate(X; func, gradient = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs
 """
     ProblemSpec(bounds; names, dists, groups, num_vars, device)
 
-A sensitivity problem, SALib's ProblemSpec: ProblemSpec(**d) of a SALib problem dictionary d with the keys bounds, names, dists, groups and num_vars. It is given as problem to every sampler of mojolearn.sensitivity.sample and every analysis of mojolearn.sensitivity.analyze. The arguments are mojolearn.sensitivity.problem's; names is checked and is not kept, since every answer is in the order of the variables. SALib's chained calls (sample, evaluate, analyze) are the functions themselves here. Example: spec = ProblemSpec([[0, 1], [-1, 1]]); X = sample.sobol(spec, 1024); S = analyze.sobol(spec, evaluate(func, X)).
+A sensitivity problem, SALib's ProblemSpec: ProblemSpec(**d) of a SALib problem dictionary d with the keys bounds, names, dists, groups and num_vars. It is given as problem to every sampler of mojolearn.sensitivity.sample and every analysis of mojolearn.sensitivity.analyze. The arguments are mojolearn.sensitivity.problem's; names is checked and is not kept, since every answer is in the order of the variables. SALib's chained calls (sample, evaluate, analyze) are the functions themselves here. The problem is a small table, made and read on the host; the points stay on the device. Example: spec = ProblemSpec([[0, 1], [-1, 1]]); X = sample.sobol(spec, 1024); S = analyze.sobol(spec, evaluate(func, X)).
 
 - `bounds`: an array.
 - `names`: an array.
@@ -41224,7 +41234,7 @@ FeatureLibrary(feature_library; device = Mojolearn._UNSET) = Mojolearn._object_n
 """
     PolynomialLibrary(; degree, include_interaction, interaction_only, include_bias, device)
 
-The products of the inputs up to a degree, PySINDy's PolynomialLibrary(degree=2). Example: PolynomialLibrary(degree=3).transform(x).
+The products of the inputs up to a degree, PySINDy's PolynomialLibrary(degree=2). The library is a structure, made and read on the host; the samples stay on the device. Example: PolynomialLibrary(degree=3).transform(x).
 
 - `degree`: The largest degree, from 0 to 64.
 - `include_interaction`: Whether products of different inputs are features.
@@ -41239,7 +41249,7 @@ PolynomialLibrary(; degree = Mojolearn._UNSET, include_interaction = Mojolearn._
 """
     FourierLibrary(; n_frequencies, include_sin, include_cos, device)
 
-Sines and cosines of the inputs, PySINDy's FourierLibrary(n_frequencies=1).
+Sines and cosines of the inputs, PySINDy's FourierLibrary(n_frequencies=1). The library is a structure, made and read on the host; the samples stay on the device.
 
 - `n_frequencies`: The largest frequency, at least 1.
 - `include_sin`: Whether the sines are features.
@@ -41253,7 +41263,7 @@ FourierLibrary(; n_frequencies = Mojolearn._UNSET, include_sin = Mojolearn._UNSE
 """
     IdentityLibrary(; device)
 
-The inputs themselves, PySINDy's IdentityLibrary().
+The inputs themselves, PySINDy's IdentityLibrary(). The library is a structure, made and read on the host; the samples stay on the device.
 
 - `device`: Where the computation runs: None uses this library's device.
 
@@ -41264,7 +41274,7 @@ IdentityLibrary(; device = Mojolearn._UNSET) = Mojolearn._object_new("sindy.Iden
 """
     CustomLibrary(; library_functions, function_names, interaction_only, include_bias, program, device)
 
-Functions by their names, or a saved program of the inputs, PySINDy's CustomLibrary(library_functions, function_names). Example: CustomLibrary(['exp', 'tanh']).
+Functions by their names, or a saved program of the inputs, PySINDy's CustomLibrary(library_functions, function_names). The library is a structure, made and read on the host; the samples stay on the device. Example: CustomLibrary(['exp', 'tanh']).
 
 - `library_functions`: The functions' names, a list.
 - `function_names`: What the features are called in the equations: of a named function what stands before its input in brackets, of a program the whole name of each number it answers. None: the functions' own names, and f0(x), f1(x), ..
@@ -41280,7 +41290,7 @@ CustomLibrary(; library_functions = Mojolearn._UNSET, function_names = Mojolearn
 """
     ConcatLibrary(libraries; device)
 
-Several libraries side by side, PySINDy's ConcatLibrary(libraries).
+Several libraries side by side, PySINDy's ConcatLibrary(libraries). The library is a structure, made and read on the host; the samples stay on the device.
 
 - `libraries`: an array.
 - `device`: Where the computation runs: None uses this library's device.
@@ -41292,7 +41302,7 @@ ConcatLibrary(libraries; device = Mojolearn._UNSET) = Mojolearn._object_new("sin
 """
     TensoredLibrary(libraries; device)
 
-The products of the features of several libraries, PySINDy's TensoredLibrary(libraries).
+The products of the features of several libraries, PySINDy's TensoredLibrary(libraries). The library is a structure, made and read on the host; the samples stay on the device.
 
 - `libraries`: an array.
 - `device`: Where the computation runs: None uses this library's device.
@@ -41304,7 +41314,7 @@ TensoredLibrary(libraries; device = Mojolearn._UNSET) = Mojolearn._object_new("s
 """
     GeneralizedLibrary(libraries; tensor_array, inputs_per_library, device)
 
-Libraries over inputs of their own and products of some, PySINDy's GeneralizedLibrary(libraries, tensor_array, inputs_per_library).
+Libraries over inputs of their own and products of some, PySINDy's GeneralizedLibrary(libraries, tensor_array, inputs_per_library). The library is a structure, made and read on the host; the samples stay on the device.
 
 - `libraries`: an array.
 - `tensor_array`: an array.
@@ -41318,7 +41328,7 @@ GeneralizedLibrary(libraries; tensor_array = Mojolearn._UNSET, inputs_per_librar
 """
     PDELibrary(; function_library, derivative_order, spatial_grid, temporal_grid, include_bias, include_interaction, implicit_terms, multiindices, differentiation_method, diff_kwargs, is_uniform, periodic, device)
 
-Functions of a field, its derivatives in space and their products, PySINDy's PDELibrary(function_library, derivative_order, spatial_grid). Example: SINDy(feature_library=PDELibrary(PolynomialLibrary(1, include_bias=False), 2, grid)).fit(field, t).
+Functions of a field, its derivatives in space and their products, PySINDy's PDELibrary(function_library, derivative_order, spatial_grid). The library is a structure, made and read on the host; the samples stay on the device. Example: SINDy(feature_library=PDELibrary(PolynomialLibrary(1, include_bias=False), 2, grid)).fit(field, t).
 
 - `function_library`: an array.
 - `derivative_order`: The highest derivative in space, over all axes together, from 0 to 6.
@@ -41341,7 +41351,7 @@ PDELibrary(; function_library = Mojolearn._UNSET, derivative_order = Mojolearn._
 """
     WeakPDELibrary(; function_library, derivative_order, spatiotemporal_grid, include_bias, include_interaction, K, H_xt, p, num_pts_per_domain, implicit_terms, multiindices, differentiation_method, diff_kwargs, is_uniform, periodic, random_state, device)
 
-A PDELibrary whose rows are integrals over drawn boxes of space and time, PySINDy's WeakPDELibrary(function_library, derivative_order, spatiotemporal_grid, K=100, H_xt, p=4). Example: SINDy(feature_library=WeakPDELibrary(PolynomialLibrary(2, include_bias=False), 2, mesh)).fit(field).
+A PDELibrary whose rows are integrals over drawn boxes of space and time, PySINDy's WeakPDELibrary(function_library, derivative_order, spatiotemporal_grid, K=100, H_xt, p=4). The library is a structure, made and read on the host; the samples stay on the device. Example: SINDy(feature_library=WeakPDELibrary(PolynomialLibrary(2, include_bias=False), 2, mesh)).fit(field).
 
 - `function_library`: an array.
 - `derivative_order`: The highest derivative in space, over all axes together, from 0 to 6.
@@ -41368,7 +41378,7 @@ WeakPDELibrary(; function_library = Mojolearn._UNSET, derivative_order = Mojolea
 """
     DifferentiationMethod(differentiation_method; device)
 
-A way to take the derivative of samples, by the array that holds it; FiniteDifference, SmoothedFiniteDifference, SpectralDerivative and SINDyDerivative make one. Called with x and t it answers the derivative of x.
+A way to take the derivative of samples, by the array that holds it; FiniteDifference, SmoothedFiniteDifference, SpectralDerivative and SINDyDerivative make one. Called with x and t it answers the derivative of x. The method is a structure, read on the host, and so are the times of a SINDyDerivative; the samples stay on the device.
 
 - `differentiation_method`: an array.
 - `device`: Where the computation runs: None uses this library's device.
@@ -41380,7 +41390,7 @@ DifferentiationMethod(differentiation_method; device = Mojolearn._UNSET) = Mojol
 """
     FiniteDifference(; order, d, axis, is_uniform, drop_endpoints, periodic, device)
 
-Finite differences of any order on any spacing, PySINDy's FiniteDifference(order=2, d=1). Example: FiniteDifference(order=4)(x, t).
+Finite differences of any order on any spacing, PySINDy's FiniteDifference(order=2, d=1). The method is a structure, made and read on the host; the samples stay on the device. Example: FiniteDifference(order=4)(x, t).
 
 - `order`: The order of accuracy: the error of a derivative falls with this power of the step. From 1 to 16.
 - `d`: Which derivative, from 1 to 8. A model takes the first.
@@ -41397,7 +41407,7 @@ FiniteDifference(; order = Mojolearn._UNSET, d = Mojolearn._UNSET, axis = Mojole
 """
     SmoothedFiniteDifference(; window_length, polyorder, order, d, axis, is_uniform, drop_endpoints, periodic, device)
 
-Finite differences of smoothed samples, PySINDy's SmoothedFiniteDifference with its default smoother; the smoother's two settings are arguments of their own.
+Finite differences of smoothed samples, PySINDy's SmoothedFiniteDifference with its default smoother; the smoother's two settings are arguments of their own. The method is a structure, made and read on the host; the samples stay on the device.
 
 - `window_length`: The samples of a window, odd, at most 63 (in PySINDy smoother_kws['window_length']).
 - `polyorder`: The degree of the fitted polynomial, less than window_length and at most 8 (in PySINDy smoother_kws['polyorder']).
@@ -41416,7 +41426,7 @@ SmoothedFiniteDifference(; window_length = Mojolearn._UNSET, polyorder = Mojolea
 """
     SpectralDerivative(; d, axis, device)
 
-The derivative of a periodic signal through its frequencies, PySINDy's SpectralDerivative(d=1).
+The derivative of a periodic signal through its frequencies, PySINDy's SpectralDerivative(d=1). The method is a structure, made and read on the host; the samples stay on the device.
 
 - `d`: Which derivative, from 1 to 8. A model takes the first.
 - `axis`: The axis the samples follow each other along.
@@ -41429,7 +41439,7 @@ SpectralDerivative(; d = Mojolearn._UNSET, axis = Mojolearn._UNSET, device = Moj
 """
     SINDyDerivative(; kind, s, order, periodic, axis, alpha, device)
 
-The slopes of a smoothing spline or of a trend filter, PySINDy's SINDyDerivative(kind='spline', s=0.01, order=3) and SINDyDerivative(kind='trend_filtered', order=0, alpha=0.01).
+The slopes of a smoothing spline or of a trend filter, PySINDy's SINDyDerivative(kind='spline', s=0.01, order=3) and SINDyDerivative(kind='trend_filtered', order=0, alpha=0.01). The method is a structure, made and read on the host, and a spline's times are read there; the samples stay on the device.
 
 - `kind`: 'spline', a smoothing spline, or 'trend_filtered', a total variation penalty.
 - `s`: The sum of squared residuals a curve's spline is allowed: 0 goes through the samples, more is smoother.
@@ -41458,7 +41468,7 @@ SparseOptimizer(optimizer; device = Mojolearn._UNSET) = Mojolearn._object_new("s
 """
     STLSQ(; threshold, alpha, max_iter, ridge_kw, normalize_columns, copy_X, initial_guess, verbose, sparse_ind, unbias, device)
 
-Sequentially thresholded least squares, PySINDy's STLSQ(threshold=0.1, alpha=0.05).
+Sequentially thresholded least squares, PySINDy's STLSQ(threshold=0.1, alpha=0.05). The optimizer is a structure, made and read on the host; the features and the targets stay on the device.
 
 - `threshold`: The least size of a coefficient that stays.
 - `alpha`: The ridge penalty of each regression, alpha times the sum of the squared coefficients.
@@ -41479,7 +41489,7 @@ STLSQ(; threshold = Mojolearn._UNSET, alpha = Mojolearn._UNSET, max_iter = Mojol
 """
     SR3(; reg_weight_lam, regularizer, relax_coeff_nu, tol, trimming_fraction, trimming_step_size, max_iter, copy_X, initial_guess, normalize_columns, verbose, unbias, device)
 
-Sparse relaxed regularized regression, PySINDy's SR3(reg_weight_lam, regularizer, relax_coeff_nu).
+Sparse relaxed regularized regression, PySINDy's SR3(reg_weight_lam, regularizer, relax_coeff_nu). The optimizer is a structure, made and read on the host; the features and the targets stay on the device.
 
 - `reg_weight_lam`: The weight lam of the regularizer. With 'L0' a coefficient below sqrt(2 lam nu) is set to 0.
 - `regularizer`: 'L0', the number of coefficients that are not 0; 'L1', the sum of their sizes; 'L2', of their squares.
@@ -41502,7 +41512,7 @@ SR3(; reg_weight_lam = Mojolearn._UNSET, regularizer = Mojolearn._UNSET, relax_c
 """
     ConstrainedSR3(; reg_weight_lam, regularizer, relax_coeff_nu, tol, max_iter, trimming_fraction, trimming_step_size, constraint_lhs, constraint_rhs, constraint_order, normalize_columns, copy_X, initial_guess, equality_constraints, inequality_constraints, constraint_separation_index, verbose, verbose_cvxpy, unbias, device)
 
-SR3 with linear equalities among the coefficients, PySINDy's ConstrainedSR3(constraint_lhs=C, constraint_rhs=d).
+SR3 with linear equalities among the coefficients, PySINDy's ConstrainedSR3(constraint_lhs=C, constraint_rhs=d). The optimizer is a structure, made and read on the host; the features and the targets stay on the device.
 
 - `reg_weight_lam`: The weight lam of the regularizer. With 'L0' a coefficient below sqrt(2 lam nu) is set to 0.
 - `regularizer`: 'L0', the number of coefficients that are not 0; 'L1', the sum of their sizes; 'L2', of their squares.
@@ -41532,7 +41542,7 @@ ConstrainedSR3(; reg_weight_lam = Mojolearn._UNSET, regularizer = Mojolearn._UNS
 """
     SSR(; alpha, max_iter, ridge_kw, normalize_columns, copy_X, criteria, kappa, verbose, unbias, device)
 
-The stepwise sparse regressor, PySINDy's SSR(alpha=0.05, criteria='coefficient_value').
+The stepwise sparse regressor, PySINDy's SSR(alpha=0.05, criteria='coefficient_value'). The optimizer is a structure, made and read on the host; the features and the targets stay on the device.
 
 - `alpha`: The ridge penalty of each regression, alpha times the sum of the squared coefficients.
 - `max_iter`: The most features taken out.
@@ -41552,7 +41562,7 @@ SSR(; alpha = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, ridge_kw = Mojolear
 """
     FROLS(; normalize_columns, copy_X, kappa, max_iter, alpha, ridge_kw, verbose, unbias, device)
 
-Forward regression by orthogonal least squares, PySINDy's FROLS(kappa=None, max_iter=10).
+Forward regression by orthogonal least squares, PySINDy's FROLS(kappa=None, max_iter=10). The optimizer is a structure, made and read on the host; the features and the targets stay on the device.
 
 - `normalize_columns`: Whether every feature is divided by its length first: thresholds and penalties then see the scaled coefficients. The answer is in the features' own units.
 - `copy_X`: Accepted for PySINDy's callers: the features given are never written to, whatever it says.
@@ -41571,7 +41581,7 @@ FROLS(; normalize_columns = Mojolearn._UNSET, copy_X = Mojolearn._UNSET, kappa =
 """
     MIOSR(; target_sparsity, group_sparsity, alpha, regression_timeout, constraint_lhs, constraint_rhs, constraint_order, normalize_columns, copy_X, initial_guess, verbose, unbias, max_nodes, device)
 
-The best subset of the features by a search that proves it, PySINDy's MIOSR(target_sparsity=5, group_sparsity=None, alpha=0.01).
+The best subset of the features by a search that proves it, PySINDy's MIOSR(target_sparsity=5, group_sparsity=None, alpha=0.01). The optimizer is a structure, made and read on the host; the features and the targets stay on the device.
 
 - `target_sparsity`: The most coefficients that are not 0, of all targets together; None: group_sparsity's alone.
 - `group_sparsity`: an array.
@@ -41595,7 +41605,7 @@ MIOSR(; target_sparsity = Mojolearn._UNSET, group_sparsity = Mojolearn._UNSET, a
 """
     EnsembleOptimizer(opt; bagging, library_ensemble, n_models, n_subset, n_candidates_to_drop, replace, ensemble_aggregator, random_state, device)
 
-Many fits of one optimizer to drawn samples or fewer features, PySINDy's EnsembleOptimizer(opt, bagging=True).
+Many fits of one optimizer to drawn samples or fewer features, PySINDy's EnsembleOptimizer(opt, bagging=True). The optimizer is a structure, made and read on the host; the features and the targets stay on the device.
 
 - `opt`: an array.
 - `bagging`: Whether each model has drawn samples.
@@ -41615,7 +41625,7 @@ EnsembleOptimizer(opt; bagging = Mojolearn._UNSET, library_ensemble = Mojolearn.
 """
     SINDy(; optimizer, feature_library, differentiation_method, t_default, discrete_time, coef, feature_names, device)
 
-Sparse identification of nonlinear dynamics, PySINDy's SINDy(optimizer, feature_library, differentiation_method): fit(x, t) finds sparse equations of motion in measured states, and the model answers predict(x), score(x, t), simulate(x0, t), equations(), coefficients(), get_feature_names() and to_program(). In a language of values fit answers the fitted model. fit's feature_names name the inputs in the model's equations. coef gives a model coefficients it already has, and feature_names beside it their inputs' names. Example: model = SINDy(STLSQ(threshold=0.2), PolynomialLibrary(degree=2)); model.fit(x, t); model.equations().
+Sparse identification of nonlinear dynamics, PySINDy's SINDy(optimizer, feature_library, differentiation_method): fit(x, t) finds sparse equations of motion in measured states, and the model answers predict(x), score(x, t), simulate(x0, t), equations(), coefficients(), get_feature_names() and to_program(). In a language of values fit answers the fitted model. fit's feature_names name the inputs in the model's equations. coef gives a model coefficients it already has, and feature_names beside it their inputs' names. The library, the method and the optimizer are read on the host, and so are a simulation's times and the coefficients that become text or a program; the samples stay on the device. Example: model = SINDy(STLSQ(threshold=0.2), PolynomialLibrary(degree=2)); model.fit(x, t); model.equations().
 
 - `optimizer`: an array.
 - `feature_library`: an array.
@@ -42459,7 +42469,7 @@ get_index_dtype(; arrays = nothing, maxval = Mojolearn._UNSET, check_contents = 
 """
     safely_cast_index_arrays(A; idx_dtype, msg, kwargs...)
 
-The index arrays of a sparse matrix in another integer type, for a library that takes only that one (scipy.sparse.safely_cast_index_arrays): (indices, indptr) of a csr or csc matrix, (row, col) of a coo one. A number the type does not hold is refused with an error that names the array and ends in msg. The matrix is not changed, and the answer never shares its arrays. A matrix of another format is given by its tocsr(). The arrays are read and written in host memory, which is where the other library takes them. Example: of csr_array([[0, 5], [6, 0]]) with idx_dtype='int64' it is ([1, 0], [0, 1, 2]).
+The index arrays of a sparse matrix in another integer type, for a library that takes only that one (scipy.sparse.safely_cast_index_arrays): (indices, indptr) of a csr or csc matrix, (row, col) of a coo one. A number the type does not hold is refused with an error that names the array and ends in msg. The matrix is not changed, and the answer never shares its arrays. A matrix of another format is given by its tocsr(). The arrays are read and written on the host, which is where the other library takes them. Example: of csr_array([[0, 5], [6, 0]]) with idx_dtype='int64' it is ([1, 0], [0, 1, 2]).
 
 - `A`: an array (F32/F64/I32/I64). A csr, csc or coo matrix. Its index arrays are read in host memory: the answer is made for a library that takes them there.
 - `idx_dtype` (default `"int32"`): The integer type of the answer.
@@ -53723,7 +53733,7 @@ covariance_from_cholesky(cholesky; device = Mojolearn._UNSET) = Mojolearn._objec
 """
     Logistic(; device)
 
-The standard logistic distribution, scipy.stats.Logistic(), used as any UnivariateDistribution.
+The standard logistic distribution, scipy.stats.Logistic(), used as any UnivariateDistribution. Its law, a few numbers, is kept on the host.
 
 - `device`: Where the computation runs: None uses this library's device.
 
@@ -105302,7 +105312,7 @@ end # @eval StatsZipfian
 """
     predict_proba_many_vjp(model, X, grad_y_proba; device, kwargs...)
 
-The gradient of a number in the rows X, given its gradient in predict_proba_many's answer: the vector-Jacobian product. Which leaf a row reaches is a decision, held; inside a leaf that answers by its naive Bayes the probabilities move with the row's features, and a majority's shares do not (0). An ALMAClassifier's move with the row everywhere. Returns grad_X, of X's shape.
+The gradient of a number in the rows X, given its gradient in predict_proba_many's answer: the vector-Jacobian product. Which leaf a row reaches is a decision, held; inside a leaf that answers by its naive Bayes the probabilities move with the row's features, and a majority's shares do not (0). An ALMAClassifier's move with the row everywhere. The model's settings are read on the host. Returns grad_X, of X's shape.
 
 - `model`: an array (F64). The model: a tree or an ensemble of this module, or the float64 array it holds.
 - `X`: an array (F32). The rows, in their order, (n, n_features), or one row, (n_features,).
@@ -105318,7 +105328,7 @@ predict_proba_many_vjp(model, X, grad_y_proba; device = Mojolearn._UNSET, kwargs
 """
     predict_values_vjp(model, X, grad_y_pred; device, kwargs...)
 
-The gradient of a number in the rows X, given its gradient in predict_values' answer: the slope of the line of the leaf a row reaches, and 0 where the leaf answers its mean. Returns grad_X, of X's shape.
+The gradient of a number in the rows X, given its gradient in predict_values' answer: the slope of the line of the leaf a row reaches, and 0 where the leaf answers its mean. The model's settings are read on the host. Returns grad_X, of X's shape.
 
 - `model`: an array (F64). The model: a tree or an ensemble of this module, or the float64 array it holds.
 - `X`: an array (F32). The rows, in their order, (n, n_features), or one row, (n_features,).
@@ -105368,7 +105378,7 @@ quantile_update_vjp(state, x, grad_value; device = Mojolearn._UNSET, kwargs...) 
 """
     test_then_learn_values_vjp(model, X, y, grad_y_pred; w, device, kwargs...)
 
-The gradients of a number in the rows X, the targets y and the weights w that test_then_learn_values was given, given its gradient in y_pred, what a HoeffdingTreeRegressor answered of each row just before it learned it: the vector-Jacobian product through the learning. model is the model before the rows. Which leaf a row reaches, when and where a leaf splits and whether it answers its mean or its line are decisions, held. A row of weight 0 is answered and not learned: behind the rows to learn from, such rows ask the model that has learned them. The rows are learned again, and then gone through from the last to the first by one thread of the device, since each reads what the later ones left. Returns grad_X, grad_y and grad_w.
+The gradients of a number in the rows X, the targets y and the weights w that test_then_learn_values was given, given its gradient in y_pred, what a HoeffdingTreeRegressor answered of each row just before it learned it: the vector-Jacobian product through the learning. model is the model before the rows. Which leaf a row reaches, when and where a leaf splits and whether it answers its mean or its line are decisions, held. A row of weight 0 is answered and not learned: behind the rows to learn from, such rows ask the model that has learned them. The rows are learned again, and then gone through from the last to the first by one thread of the device, since each reads what the later ones left. The model's settings, a check of the rows and one number a round of them are read on the host. Returns grad_X, grad_y and grad_w.
 
 - `model`: an array (F64). The model: a tree or an ensemble of this module, or the float64 array it holds.
 - `X`: an array (F32). The rows, in their order, (n, n_features), or one row, (n_features,).
@@ -105404,7 +105414,7 @@ hoeffding_bound(n; range_val = Mojolearn._UNSET, delta = Mojolearn._UNSET, devic
 """
     progressive_val_score(X; estimator, y, scoring, batch_size, device, kwargs...)
 
-The progressive validation of an estimator that has a partial_fit (SGDClassifier, GaussianNB, MiniBatchKMeans, ..): a copy of it takes the rows in their order, batch_size at a time, and every batch behind the first is scored before it is learned, so each row is a test once and a lesson once, and nothing is held back. River's evaluate.progressive_val_score, with a batch for its single row; the scores are mojolearn.metrics'. For the trees of this module, which learn row by row, take test_then_learn. Returns score, the mean of scores by the batches' rows, and scores, one a batch: the metric in a window of batch_size rows that moves along the stream. Example: progressive_val_score(SGDClassifier(), X, y, batch_size=100).
+The progressive validation of an estimator that has a partial_fit (SGDClassifier, GaussianNB, MiniBatchKMeans, ..): a copy of it takes the rows in their order, batch_size at a time, and every batch behind the first is scored before it is learned, so each row is a test once and a lesson once, and nothing is held back. River's evaluate.progressive_val_score, with a batch for its single row; the scores are mojolearn.metrics'. For the trees of this module, which learn row by row, take test_then_learn. The scores, one a batch, are read on the host. Returns score, the mean of scores by the batches' rows, and scores, one a batch: the metric in a window of batch_size rows that moves along the stream. Example: progressive_val_score(SGDClassifier(), X, y, batch_size=100).
 
 - `X`: an array (F32). The rows, in their order, (n, n_features).
 - `y`: an array (labels), optional. Their targets; not given for an unsupervised estimator, which its own score rates.
@@ -105423,7 +105433,7 @@ progressive_val_score(X; estimator, y = nothing, scoring = Mojolearn._UNSET, bat
 """
     ADWIN(; delta, clock, max_buckets, min_window_length, grace_period, n_streams, device)
 
-An adaptive window over a stream of numbers, River's drift.ADWIN(delta): it grows while the stream stays as it is and is cut where its older part's mean differs from the newer's. update(x) takes one number or a batch and answers changes, 1 at each value that was a change; drift_detected, n_detections, estimation, width, total and variance are then the detector's. Difference from River: what is left of the window after a change is kept, as in the paper. Example: d = ADWIN(); d.update(errors).sum() is the number of changes.
+An adaptive window over a stream of numbers, River's drift.ADWIN(delta): it grows while the stream stays as it is and is cut where its older part's mean differs from the newer's. update(x) takes one number or a batch and answers changes, 1 at each value that was a change; drift_detected, n_detections, estimation, width, total and variance are then the detector's. Difference from River: what is left of the window after a change is kept, as in the paper. Its first record is made on the host; the record and the values then stay on the device. Example: d = ADWIN(); d.update(errors).sum() is the number of changes.
 
 - `delta`: The chance of a change reported where there is none.
 - `clock`: A change is looked for at every value whose number is a multiple of this. 1 looks at each.
@@ -105440,7 +105450,7 @@ ADWIN(; delta = Mojolearn._UNSET, clock = Mojolearn._UNSET, max_buckets = Mojole
 """
     DDM(; warm_start, warning_threshold, drift_threshold, n_streams, device)
 
-The drift detection method over the errors of a classifier (1 wrong, 0 right), River's drift.binary.DDM(warm_start, warning_threshold, drift_threshold). update(x) takes one error or a batch and answers changes; warnings, drift_detected, warning_detected and n_detections are then the detector's.
+The drift detection method over the errors of a classifier (1 wrong, 0 right), River's drift.binary.DDM(warm_start, warning_threshold, drift_threshold). Its first record is made on the host; the record and the values then stay on the device. update(x) takes one error or a batch and answers changes; warnings, drift_detected, warning_detected and n_detections are then the detector's.
 
 - `warm_start`: The values after which the detector begins to decide.
 - `warning_threshold`: The deviations of a warning.
@@ -105455,7 +105465,7 @@ DDM(; warm_start = Mojolearn._UNSET, warning_threshold = Mojolearn._UNSET, drift
 """
     EDDM(; warm_start, alpha, beta, n_streams, device)
 
-The early drift detection method over the errors of a classifier (1 wrong, 0 right), River's drift.binary.EDDM(warm_start, alpha, beta). update(x) takes one error or a batch and answers changes; warnings, drift_detected, warning_detected and n_detections are then the detector's.
+The early drift detection method over the errors of a classifier (1 wrong, 0 right), River's drift.binary.EDDM(warm_start, alpha, beta). Its first record is made on the host; the record and the values then stay on the device. update(x) takes one error or a batch and answers changes; warnings, drift_detected, warning_detected and n_detections are then the detector's.
 
 - `warm_start`: The errors, not the values, with which the detector begins to decide, as in the paper; the largest value is that since then.
 - `alpha`: The share of a warning.
@@ -105470,7 +105480,7 @@ EDDM(; warm_start = Mojolearn._UNSET, alpha = Mojolearn._UNSET, beta = Mojolearn
 """
     PageHinkley(; min_instances, delta, threshold, alpha, mode, n_streams, device)
 
-The Page-Hinkley test for a change of a stream's mean, River's drift.PageHinkley(min_instances, delta, threshold, alpha, mode). update(x) takes one number or a batch and answers changes; drift_detected and n_detections are then the detector's.
+The Page-Hinkley test for a change of a stream's mean, River's drift.PageHinkley(min_instances, delta, threshold, alpha, mode). Its first record is made on the host; the record and the values then stay on the device. update(x) takes one number or a batch and answers changes; drift_detected and n_detections are then the detector's.
 
 - `min_instances`: The values after which the test begins to decide.
 - `delta`: How much of each value's distance is let pass.
@@ -105487,7 +105497,7 @@ PageHinkley(; min_instances = Mojolearn._UNSET, delta = Mojolearn._UNSET, thresh
 """
     KSWIN(; alpha, window_size, stat_size, seed, window, n_streams, device)
 
-The windowed test of Kolmogorov and Smirnov for a change of a stream's law, River's drift.KSWIN(alpha, window_size, stat_size, seed). update(x) takes one number or a batch and answers changes; drift_detected and n_detections are then the detector's. The same seed answers the same changes on every device.
+The windowed test of Kolmogorov and Smirnov for a change of a stream's law, River's drift.KSWIN(alpha, window_size, stat_size, seed). Its first record is made on the host; the record and the values then stay on the device. update(x) takes one number or a batch and answers changes; drift_detected and n_detections are then the detector's. The same seed answers the same changes on every device.
 
 - `alpha`: The chance, in one test, of a change reported where there is none.
 - `window_size`: The values kept.
@@ -105504,7 +105514,7 @@ KSWIN(; alpha = Mojolearn._UNSET, window_size = Mojolearn._UNSET, stat_size = Mo
 """
     Quantile(; q, n_streams, device)
 
-A running quantile of a stream in five numbers, River's stats.Quantile(q). update(x) takes one number or a batch and answers value, the estimate. Example: Quantile(0.9).update(latencies).
+A running quantile of a stream in five numbers, River's stats.Quantile(q). update(x) takes one number or a batch and answers value, the estimate. Its first record is made on the host; the record and the values then stay on the device. Example: Quantile(0.9).update(latencies).
 
 - `q`: Which quantile, from 0 to 1: 0.5 is the median.
 - `n_streams`: How many independent streams to watch, each with a detector of its own; update then takes a column for each. None: one stream.
@@ -105517,7 +105527,7 @@ Quantile(; q = Mojolearn._UNSET, n_streams = Mojolearn._UNSET, device = Mojolear
 """
     HoeffdingTreeClassifier(n_features, n_classes; grace_period, max_depth, split_criterion, delta, tau, leaf_prediction, nb_threshold, nominal_attributes, splitter, binary_split, min_branch_fraction, max_share_to_split, max_size, memory_estimate_period, stop_mem_management, remove_poor_attrs, merit_preprune, n_splits, max_categories, max_leaves, device)
 
-A decision tree that learns from a stream, each row once, River's tree.HoeffdingTreeClassifier. learn_many(X, y) takes a batch, and is the form to use; learn_one(x, y) takes a row, a whole call for each, and leaves the same model. predict_many(X) and predict_proba_many(X) answer, test_then_learn(X, y) answers each row before it learns it, nodes() shows the tree. The model is one array of a fixed size, so it can be saved, sent and gone on from. Example: t = HoeffdingTreeClassifier(4, 3); t.learn_many(X, y); t.predict_many(X_new).
+A decision tree that learns from a stream, each row once, River's tree.HoeffdingTreeClassifier. learn_many(X, y) takes a batch, and is the form to use; learn_one(x, y) takes a row, a whole call for each, and leaves the same model. predict_many(X) and predict_proba_many(X) answer, test_then_learn(X, y) answers each row before it learns it, nodes() shows the tree. The model is one array of a fixed size, so it can be saved, sent and gone on from. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device. Example: t = HoeffdingTreeClassifier(4, 3); t.learn_many(X, y); t.predict_many(X_new).
 
 - `n_features`: The features of a row. (River finds it out from the rows; here the model's memory is laid out when it is made.)
 - `n_classes`: The classes, at least 2: a label is one of 0 to n_classes - 1.
@@ -105550,7 +105560,7 @@ HoeffdingTreeClassifier(n_features, n_classes; grace_period = Mojolearn._UNSET, 
 """
     HoeffdingTreeRegressor(n_features; grace_period, max_depth, delta, tau, leaf_prediction, leaf_model, model_selector_decay, nominal_attributes, splitter, min_samples_split, binary_split, max_size, memory_estimate_period, stop_mem_management, remove_poor_attrs, merit_preprune, radius, leaf_learning_rate, max_categories, max_leaves, device)
 
-A regression tree that learns from a stream, each row once, River's tree.HoeffdingTreeRegressor with its QOSplitter. learn_many(X, y) takes a batch, and is the form to use; learn_one(x, y) takes a row and leaves the same model. predict_many(X) answers, test_then_learn(X, y) answers each row before it learns it, nodes() shows the tree.
+A regression tree that learns from a stream, each row once, River's tree.HoeffdingTreeRegressor with its QOSplitter. learn_many(X, y) takes a batch, and is the form to use; learn_one(x, y) takes a row and leaves the same model. predict_many(X) answers, test_then_learn(X, y) answers each row before it learns it, nodes() shows the tree. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device.
 
 - `n_features`: The features of a row. (River finds it out from the rows; here the model's memory is laid out when it is made.)
 - `grace_period`: The weight of rows a leaf takes between two attempts to split.
@@ -105582,7 +105592,7 @@ HoeffdingTreeRegressor(n_features; grace_period = Mojolearn._UNSET, max_depth = 
 """
     HoeffdingAdaptiveTreeRegressor(n_features; grace_period, max_depth, delta, tau, leaf_prediction, leaf_model, model_selector_decay, nominal_attributes, splitter, min_samples_split, bootstrap_sampling, drift_window_threshold, drift_detector, switch_significance, binary_split, max_size, memory_estimate_period, stop_mem_management, remove_poor_attrs, merit_preprune, seed, max_alternates, radius, leaf_learning_rate, max_categories, max_leaves, device)
 
-A regression tree that replaces the branches a changing stream has left behind, River's tree.HoeffdingAdaptiveTreeRegressor. The methods are HoeffdingTreeRegressor's; nodes() counts the trees that grow beside branches. Its answers are those of the main tree alone.
+A regression tree that replaces the branches a changing stream has left behind, River's tree.HoeffdingAdaptiveTreeRegressor. The methods are HoeffdingTreeRegressor's; nodes() counts the trees that grow beside branches. Its answers are those of the main tree alone. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device.
 
 - `n_features`: The features of a row. (River finds it out from the rows; here the model's memory is laid out when it is made.)
 - `grace_period`: The weight of rows a leaf takes between two attempts to split.
@@ -105620,7 +105630,7 @@ HoeffdingAdaptiveTreeRegressor(n_features; grace_period = Mojolearn._UNSET, max_
 """
     ARFRegressor(n_features; n_models, max_features, aggregation_method, lambda_value, metric, disable_weighted_vote, drift_detector, warning_detector, grace_period, max_depth, delta, tau, leaf_prediction, leaf_model, model_selector_decay, nominal_attributes, splitter, min_samples_split, binary_split, max_size, memory_estimate_period, stop_mem_management, remove_poor_attrs, merit_preprune, seed, drift_delta, warning_delta, radius, leaf_learning_rate, max_categories, max_leaves, device)
 
-An adaptive random forest for targets that are numbers, River's forest.ARFRegressor: regression trees over their own draws of the rows and features, each replaced when its error says the stream has changed; the answer is their median or their mean. The methods are HoeffdingTreeRegressor's; nodes() counts the warnings and the replaced trees. The same seed gives the same forest on every device. Example: f = ARFRegressor(8, n_models=25, seed=1); y_pred = f.test_then_learn(X, y).
+An adaptive random forest for targets that are numbers, River's forest.ARFRegressor: regression trees over their own draws of the rows and features, each replaced when its error says the stream has changed; the answer is their median or their mean. The methods are HoeffdingTreeRegressor's; nodes() counts the warnings and the replaced trees. The same seed gives the same forest on every device. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device. Example: f = ARFRegressor(8, n_models=25, seed=1); y_pred = f.test_then_learn(X, y).
 
 - `n_features`: The features of a row. (River finds it out from the rows; here the model's memory is laid out when it is made.)
 - `n_models`: The trees.
@@ -105663,7 +105673,7 @@ ARFRegressor(n_features; n_models = Mojolearn._UNSET, max_features = Mojolearn._
 """
     CluStream(n_features; n_macro_clusters, max_micro_clusters, micro_cluster_r_factor, time_window, time_gap, seed, device)
 
-The micro-clusters of a stream, the online step of CluStream, River's cluster.CluStream without the k-means it runs on them: learn_many(X) takes a batch, learn_one(x) a row, and both leave the same model; labels then says to which micro-cluster each row went, predict_many(X) names the nearest one of new rows, and micro_clusters() answers centers, weights, radii and kinds. The clusters of the stream, at any time: c = s.micro_clusters(); KMeans(n_clusters=5).fit(c.centers, sample_weight=c.weights).
+The micro-clusters of a stream, the online step of CluStream, River's cluster.CluStream without the k-means it runs on them: learn_many(X) takes a batch, learn_one(x) a row, and both leave the same model; labels then says to which micro-cluster each row went, predict_many(X) names the nearest one of new rows, and micro_clusters() answers centers, weights, radii and kinds. The model's settings are read on the host; the model and the rows stay on the device. The clusters of the stream, at any time: c = s.micro_clusters(); KMeans(n_clusters=5).fit(c.centers, sample_weight=c.weights).
 
 - `n_features`: The features of a row. (River finds it out from the rows; here the model's memory is laid out when it is made.)
 - `n_macro_clusters`: None only. The clusters of the summary are cluster.KMeans(n_clusters).fit(centers, sample_weight=weights) of micro_clusters' answers, at any time.
@@ -105681,7 +105691,7 @@ CluStream(n_features; n_macro_clusters = Mojolearn._UNSET, max_micro_clusters = 
 """
     DenStream(n_features; decaying_factor, beta, mu, epsilon, n_samples_init, stream_speed, max_micro_clusters, device)
 
-The fading micro-clusters of a stream, the online step of DenStream, River's cluster.DenStream without the DBSCAN it runs on them. The methods are CluStream's; predict_many names the nearest potential micro-cluster. The clusters of the stream, at any time: c = s.micro_clusters(); DBSCAN(eps=2 * epsilon, min_samples=mu).fit(c.centers, sample_weight=c.weights * (c.kinds == 1)).
+The fading micro-clusters of a stream, the online step of DenStream, River's cluster.DenStream without the DBSCAN it runs on them. The methods are CluStream's; predict_many names the nearest potential micro-cluster. The model's settings are read on the host; the model and the rows stay on the device. The clusters of the stream, at any time: c = s.micro_clusters(); DBSCAN(eps=2 * epsilon, min_samples=mu).fit(c.centers, sample_weight=c.weights * (c.kinds == 1)).
 
 - `n_features`: The features of a row. (River finds it out from the rows; here the model's memory is laid out when it is made.)
 - `decaying_factor`: A weight is multiplied by 2 to the power of minus this for each unit of time.
@@ -105700,7 +105710,7 @@ DenStream(n_features; decaying_factor = Mojolearn._UNSET, beta = Mojolearn._UNSE
 """
     HoeffdingAdaptiveTreeClassifier(n_features, n_classes; grace_period, max_depth, split_criterion, delta, tau, leaf_prediction, nb_threshold, nominal_attributes, splitter, bootstrap_sampling, drift_window_threshold, drift_detector, switch_significance, binary_split, min_branch_fraction, max_share_to_split, max_size, memory_estimate_period, stop_mem_management, remove_poor_attrs, merit_preprune, seed, max_alternates, n_splits, max_categories, max_leaves, device)
 
-A Hoeffding tree that replaces the branches a changing stream has left behind, River's tree.HoeffdingAdaptiveTreeClassifier. The methods are HoeffdingTreeClassifier's; nodes() counts the trees that grow beside branches. Its answers are those of the main tree alone.
+A Hoeffding tree that replaces the branches a changing stream has left behind, River's tree.HoeffdingAdaptiveTreeClassifier. The methods are HoeffdingTreeClassifier's; nodes() counts the trees that grow beside branches. Its answers are those of the main tree alone. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device.
 
 - `n_features`: The features of a row. (River finds it out from the rows; here the model's memory is laid out when it is made.)
 - `n_classes`: The classes, at least 2: a label is one of 0 to n_classes - 1.
@@ -105739,7 +105749,7 @@ HoeffdingAdaptiveTreeClassifier(n_features, n_classes; grace_period = Mojolearn.
 """
     ARFClassifier(n_features, n_classes; n_models, max_features, lambda_value, metric, disable_weighted_vote, drift_detector, warning_detector, grace_period, max_depth, split_criterion, delta, tau, leaf_prediction, nb_threshold, nominal_attributes, splitter, binary_split, min_branch_fraction, max_share_to_split, max_size, memory_estimate_period, stop_mem_management, remove_poor_attrs, merit_preprune, seed, drift_delta, warning_delta, n_splits, max_categories, max_leaves, device)
 
-An adaptive random forest, River's forest.ARFClassifier: Hoeffding trees over their own draws of the rows and features, each replaced when its error says the stream has changed. The methods are HoeffdingTreeClassifier's; nodes() counts the warnings and the replaced trees. The trees learn side by side on the device, and the same seed gives the same forest on every one. Example: f = ARFClassifier(20, 2, n_models=25, seed=1); y_pred = f.test_then_learn(X, y).
+An adaptive random forest, River's forest.ARFClassifier: Hoeffding trees over their own draws of the rows and features, each replaced when its error says the stream has changed. The methods are HoeffdingTreeClassifier's; nodes() counts the warnings and the replaced trees. The trees learn side by side on the device, and the same seed gives the same forest on every one. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device. Example: f = ARFClassifier(20, 2, n_models=25, seed=1); y_pred = f.test_then_learn(X, y).
 
 - `n_features`: The features of a row. (River finds it out from the rows; here the model's memory is laid out when it is made.)
 - `n_classes`: The classes, at least 2: a label is one of 0 to n_classes - 1.
@@ -105782,7 +105792,7 @@ ARFClassifier(n_features, n_classes; n_models = Mojolearn._UNSET, max_features =
 """
     OzaBaggingClassifier(n_features, n_classes; n_models, seed, grace_period, max_depth, split_criterion, delta, tau, leaf_prediction, nb_threshold, nominal_attributes, binary_split, min_branch_fraction, max_share_to_split, max_size, remove_poor_attrs, merit_preprune, n_splits, max_categories, max_leaves, device)
 
-Online bagging of Hoeffding trees, River's ensemble.BaggingClassifier(HoeffdingTreeClassifier()). The methods are HoeffdingTreeClassifier's. ensemble.BaggingClassifier is the one for rows that are all there.
+Online bagging of Hoeffding trees, River's ensemble.BaggingClassifier(HoeffdingTreeClassifier()). The methods are HoeffdingTreeClassifier's. ensemble.BaggingClassifier is the one for rows that are all there. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device.
 
 - `n_features`: The features of a row. (River finds it out from the rows; here the model's memory is laid out when it is made.)
 - `n_classes`: The classes, at least 2: a label is one of 0 to n_classes - 1.
@@ -105814,7 +105824,7 @@ OzaBaggingClassifier(n_features, n_classes; n_models = Mojolearn._UNSET, seed = 
 """
     OzaBoostingClassifier(n_features, n_classes; n_models, seed, grace_period, max_depth, split_criterion, delta, tau, leaf_prediction, nb_threshold, nominal_attributes, binary_split, min_branch_fraction, max_share_to_split, max_size, remove_poor_attrs, merit_preprune, n_splits, max_categories, max_leaves, device)
 
-Online boosting of Hoeffding trees, River's ensemble.AdaBoostClassifier(HoeffdingTreeClassifier()). The methods are HoeffdingTreeClassifier's. ensemble.AdaBoostClassifier is the one for rows that are all there.
+Online boosting of Hoeffding trees, River's ensemble.AdaBoostClassifier(HoeffdingTreeClassifier()). The methods are HoeffdingTreeClassifier's. ensemble.AdaBoostClassifier is the one for rows that are all there. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device.
 
 - `n_features`: The features of a row. (River finds it out from the rows; here the model's memory is laid out when it is made.)
 - `n_classes`: The classes, at least 2: a label is one of 0 to n_classes - 1.
@@ -105846,7 +105856,7 @@ OzaBoostingClassifier(n_features, n_classes; n_models = Mojolearn._UNSET, seed =
 """
     ALMAClassifier(n_features; p, alpha, B, C, device)
 
-A linear classifier of two classes, 0 and 1, that learns from a stream, River's linear_model.ALMAClassifier. learn_many(X, y) takes a batch, learn_one(x, y) a row, and both leave the same model. The margins of a batch are worked out side by side; whether a row moves the weights is decided in the rows' order. The model is the weights and five settings in one array.
+A linear classifier of two classes, 0 and 1, that learns from a stream, River's linear_model.ALMAClassifier. learn_many(X, y) takes a batch, learn_one(x, y) a row, and both leave the same model. The margins of a batch are worked out side by side; whether a row moves the weights is decided in the rows' order. The model is the weights and five settings in one array. The settings, and whether a label is neither 0 nor 1, are read on the host; the weights and the rows stay on the device.
 
 - `n_features`: The features of a row. (River finds it out from the rows; here the model's memory is laid out when it is made.)
 - `p`: The norm of the weights: 2 only, the euclidean one.

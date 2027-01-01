@@ -1,5 +1,5 @@
 function o = GradientBandit(varargin)
-%GRADIENTBANDIT  A gradient bandit: a softmax over preferences that move up the expected reward's gradient.
+%GRADIENTBANDIT  A gradient bandit: a softmax over preferences that move up the expected reward's gradient. The record's settings are read on the host at each call; its arrays stay on the device.
 %   s = mojolearn.bandits.GradientBandit(n_arms, alpha, baseline, seed, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.suggest(n_rounds, pending)

@@ -1,5 +1,5 @@
 function varargout = observe_vjp(varargin)
-%OBSERVE_VJP  The gradient of a number in the record and the transitions of observe, given its gradient in the record it answered, of an agent that keeps its transitions: each number told gets that of the place it was kept at, and the record's own that of the numbers that stayed. Returns grad_state, grad_observations, grad_actions, grad_rewards and grad_next_observations.
+%OBSERVE_VJP  The gradient of a number in the record and the transitions of observe, given its gradient in the record it answered, of an agent that keeps its transitions: each number told gets that of the place it was kept at, and the record's own that of the numbers that stayed. The record's settings and its environment are read on the host. Returns grad_state, grad_observations, grad_actions, grad_rewards and grad_next_observations.
 %   [grad_state, grad_observations, grad_actions, grad_rewards, grad_next_observations] = mojolearn.rl.observe_vjp(state, observations, actions, rewards, next_observations, grad_state, terminated, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     state: an array (F64). The agent: an object of this module, or the float64 array it holds.

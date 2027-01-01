@@ -1,5 +1,5 @@
 function varargout = table_values_vjp(varargin)
-%TABLE_VALUES_VJP  The gradient of a number in the record of a tabular agent, given its gradient in what table_values answered of it, each 0 where it is not given: a state's value moves with its best action's entry, the first of equal ones, and the mean return with the sums of the episodes that ended. Returns gradient, of state's shape.
+%TABLE_VALUES_VJP  The gradient of a number in the record of a tabular agent, given its gradient in what table_values answered of it, each 0 where it is not given: a state's value moves with its best action's entry, the first of equal ones, and the mean return with the sums of the episodes that ended. The record's settings are read on the host. Returns gradient, of state's shape.
 %   [gradient] = mojolearn.rl.table_values_vjp(state, grad_q_values, grad_values, grad_mean_return, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     state: an array (F64). The agent: an object of this module, or the float64 array it holds.

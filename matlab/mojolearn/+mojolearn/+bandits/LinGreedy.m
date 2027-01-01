@@ -1,5 +1,5 @@
 function o = LinGreedy(varargin)
-%LINGREEDY  An epsilon-greedy policy over linear regressions, disjoint or hybrid, as LinUCB.
+%LINGREEDY  An epsilon-greedy policy over linear regressions, disjoint or hybrid, as LinUCB. The record's settings are read on the host at each call; its arrays stay on the device.
 %   s = mojolearn.bandits.LinGreedy(n_arms, n_features, epsilon, l2_lambda, decay, n_arm_features, seed, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.suggest(contexts, arm_features, pending)

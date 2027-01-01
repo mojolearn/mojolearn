@@ -1,5 +1,5 @@
 function o = AutoDelta(varargin)
-%AUTODELTA  The guide that is one point, numpyro.infer.autoguide's AutoDelta: SVI finds the maximum a posteriori estimate, which is its parameters.
+%AUTODELTA  The guide that is one point, numpyro.infer.autoguide's AutoDelta: SVI finds the maximum a posteriori estimate, which is its parameters. The guide is one array made and read on the host; its parameters and its draws stay on the device.
 %   s = mojolearn.infer.AutoDelta(model, init_loc, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.sample_posterior(rng_key, params, num_samples)

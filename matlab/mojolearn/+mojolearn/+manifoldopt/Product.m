@@ -1,5 +1,5 @@
 function o = Product(varargin)
-%PRODUCT  The product of a list of manifolds, as Pymanopt's Product. A point is flat, the numbers of the first manifold's point and then those of the next. Its methods are every manifold's: Sphere(3).retraction(point, tangent_vector). Example: m = Product([Sphere(3), Stiefel(4, 2)]); m.dim is 7.
+%PRODUCT  The product of a list of manifolds, as Pymanopt's Product. A point is flat, the numbers of the first manifold's point and then those of the next. Its methods are every manifold's: Sphere(3).retraction(point, tangent_vector). The manifold is a few whole numbers on the host; points and vectors stay on the device. Example: m = Product([Sphere(3), Stiefel(4, 2)]); m.dim is 7.
 %   s = mojolearn.manifoldopt.Product(manifolds, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.dim()

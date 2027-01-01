@@ -1,5 +1,5 @@
 function o = SmoothedFiniteDifference(varargin)
-%SMOOTHEDFINITEDIFFERENCE  Finite differences of smoothed samples, PySINDy's SmoothedFiniteDifference with its default smoother; the smoother's two settings are arguments of their own.
+%SMOOTHEDFINITEDIFFERENCE  Finite differences of smoothed samples, PySINDy's SmoothedFiniteDifference with its default smoother; the smoother's two settings are arguments of their own. The method is a structure, made and read on the host; the samples stay on the device.
 %   s = mojolearn.sindy.SmoothedFiniteDifference(window_length, polyorder, order, d, axis, is_uniform, drop_endpoints, periodic, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.call(x, t, lengths, transpose, samples)

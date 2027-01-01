@@ -712,7 +712,7 @@ comptime _FN_STREAMING_TREE_NODES = "streaming.tree_nodes"
 
 
 struct EpsilonGreedy(Movable):
-    """An epsilon-greedy policy over n_arms arms: suggest(n_rounds) answers arms, observe(arms, rewards) takes what they earned, best() the best so far. Example: policy = EpsilonGreedy(3, epsilon=0.1); then, for each turn, arms, propensities = policy.suggest(1); policy.observe(arms, [pull(arms[0])])."""
+    """An epsilon-greedy policy over n_arms arms: suggest(n_rounds) answers arms, observe(arms, rewards) takes what they earned, best() the best so far. The record's settings are read on the host at each call; its arrays stay on the device. Example: policy = EpsilonGreedy(3, epsilon=0.1); then, for each turn, arms, propensities = policy.suggest(1); policy.observe(arms, [pull(arms[0])])."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -807,7 +807,7 @@ struct EpsilonGreedy(Movable):
         return self.held.array("state")
 
 struct UCB(Movable):
-    """An upper confidence bound policy: UCB1, and with bound='tuned' or 'kl' UCB1-Tuned or KL-UCB. Example: UCB(10, bound='kl')."""
+    """An upper confidence bound policy: UCB1, and with bound='tuned' or 'kl' UCB1-Tuned or KL-UCB. The record's settings are read on the host at each call; its arrays stay on the device. Example: UCB(10, bound='kl')."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -900,7 +900,7 @@ struct UCB(Movable):
         return self.held.array("state")
 
 struct BernoulliTS(Movable):
-    """Thompson sampling of rewards from 0 to 1 with a Beta prior. Example: BernoulliTS(10, seed=0).suggest(100) draws the arms of a hundred rounds at once."""
+    """Thompson sampling of rewards from 0 to 1 with a Beta prior. The record's settings are read on the host at each call; its arrays stay on the device. Example: BernoulliTS(10, seed=0).suggest(100) draws the arms of a hundred rounds at once."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -985,7 +985,7 @@ struct BernoulliTS(Movable):
         return self.held.array("state")
 
 struct GaussianTS(Movable):
-    """Thompson sampling of rewards with normal noise and a normal prior."""
+    """Thompson sampling of rewards with normal noise and a normal prior. The record's settings are read on the host at each call; its arrays stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -1072,7 +1072,7 @@ struct GaussianTS(Movable):
         return self.held.array("state")
 
 struct SoftmaxExplorer(Movable):
-    """A softmax (Boltzmann) policy over the arms' mean rewards, at the temperature tau."""
+    """A softmax (Boltzmann) policy over the arms' mean rewards, at the temperature tau. The record's settings are read on the host at each call; its arrays stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -1165,7 +1165,7 @@ struct SoftmaxExplorer(Movable):
         return self.held.array("state")
 
 struct EXP3(Movable):
-    """EXP3, for rewards that an adversary may choose, and with exploration='implicit' EXP3-IX. observe(arms, rewards, propensities) takes the propensities suggest answered where something was observed between."""
+    """EXP3, for rewards that an adversary may choose, and with exploration='implicit' EXP3-IX. observe(arms, rewards, propensities) takes the propensities suggest answered where something was observed between. The record's settings are read on the host at each call; its arrays stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -1264,7 +1264,7 @@ struct EXP3(Movable):
         return self.held.array("state")
 
 struct EXP4(Movable):
-    """EXP4: EXP3 over experts, whose advice, a probability for each arm, comes with every round. Example: EXP4(n_arms=3, n_experts=2).suggest(advice) with advice of the shape (n, 2, 3)."""
+    """EXP4: EXP3 over experts, whose advice, a probability for each arm, comes with every round. The record's settings are read on the host at each call; its arrays stay on the device. Example: EXP4(n_arms=3, n_experts=2).suggest(advice) with advice of the shape (n, 2, 3)."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -1353,7 +1353,7 @@ struct EXP4(Movable):
         return self.held.array("state")
 
 struct GradientBandit(Movable):
-    """A gradient bandit: a softmax over preferences that move up the expected reward's gradient."""
+    """A gradient bandit: a softmax over preferences that move up the expected reward's gradient. The record's settings are read on the host at each call; its arrays stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -1448,7 +1448,7 @@ struct GradientBandit(Movable):
         return self.held.array("state")
 
 struct LinUCB(Movable):
-    """LinUCB, disjoint or, with n_arm_features, hybrid: suggest(contexts, arm_features) answers an arm a row, observe(arms, rewards, contexts, arm_features) takes what they earned. Example: policy = LinUCB(n_arms=5, n_features=8); arms, _ = policy.suggest(X); policy.observe(arms, rewards, X)."""
+    """LinUCB, disjoint or, with n_arm_features, hybrid: suggest(contexts, arm_features) answers an arm a row, observe(arms, rewards, contexts, arm_features) takes what they earned. The record's settings are read on the host at each call; its arrays stay on the device. Example: policy = LinUCB(n_arms=5, n_features=8); arms, _ = policy.suggest(X); policy.observe(arms, rewards, X)."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -1554,7 +1554,7 @@ struct LinUCB(Movable):
         return self.held.array("state")
 
 struct LinTS(Movable):
-    """Thompson sampling over linear regressions, disjoint or hybrid, as LinUCB."""
+    """Thompson sampling over linear regressions, disjoint or hybrid, as LinUCB. The record's settings are read on the host at each call; its arrays stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -1650,7 +1650,7 @@ struct LinTS(Movable):
         return self.held.array("state")
 
 struct LinGreedy(Movable):
-    """An epsilon-greedy policy over linear regressions, disjoint or hybrid, as LinUCB."""
+    """An epsilon-greedy policy over linear regressions, disjoint or hybrid, as LinUCB. The record's settings are read on the host at each call; its arrays stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -1760,7 +1760,7 @@ struct LinGreedy(Movable):
         return self.held.array("state")
 
 struct LogisticUCB(Movable):
-    """An upper confidence bound policy over logistic regressions, for rewards from 0 to 1."""
+    """An upper confidence bound policy over logistic regressions, for rewards from 0 to 1. The record's settings are read on the host at each call; its arrays stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -1854,7 +1854,7 @@ struct LogisticUCB(Movable):
         return self.held.array("state")
 
 struct LogisticTS(Movable):
-    """Thompson sampling over logistic regressions, as LogisticUCB."""
+    """Thompson sampling over logistic regressions, as LogisticUCB. The record's settings are read on the host at each call; its arrays stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -1941,7 +1941,7 @@ struct LogisticTS(Movable):
         return self.held.array("state")
 
 struct SingleTaskGP(Movable):
-    """A Gaussian process of a costly function, BoTorch's SingleTaskGP(train_X, train_Y, train_Yvar), fitted when it is made (BoTorch's fit_gpytorch_mll is part of it). A train_Y of several columns is a process a column. posterior(X) answers its mean and variance, hyperparameters() what was fitted. Example: SingleTaskGP(X, Y).posterior(X_new)."""
+    """A Gaussian process of a costly function, BoTorch's SingleTaskGP(train_X, train_Y, train_Yvar), fitted when it is made (BoTorch's fit_gpytorch_mll is part of it). A train_Y of several columns is a process a column. posterior(X) answers its mean and variance, hyperparameters() what was fitted. The sums by which the fit's searches are steered are read on the host; the arrays stay on the device. Example: SingleTaskGP(X, Y).posterior(X_new)."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -2007,7 +2007,7 @@ struct SingleTaskGP(Movable):
         return self.held.array("model")
 
 struct PosteriorMean(Movable):
-    """The process' mean as an acquisition function, BoTorch's PosteriorMean(model, maximize=True)."""
+    """The process' mean as an acquisition function, BoTorch's PosteriorMean(model, maximize=True). Its settings are read on the host at each call; its arrays stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -2046,7 +2046,7 @@ struct PosteriorMean(Movable):
         return self.held.array("acq_function")
 
 struct ProbabilityOfImprovement(Movable):
-    """The probability of an outcome better than best_f, BoTorch's ProbabilityOfImprovement(model, best_f, maximize=True)."""
+    """The probability of an outcome better than best_f, BoTorch's ProbabilityOfImprovement(model, best_f, maximize=True). Its settings are read on the host at each call; its arrays stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -2086,7 +2086,7 @@ struct ProbabilityOfImprovement(Movable):
         return self.held.array("acq_function")
 
 struct ExpectedImprovement(Movable):
-    """The mean improvement over best_f, BoTorch's ExpectedImprovement(model, best_f, maximize=True)."""
+    """The mean improvement over best_f, BoTorch's ExpectedImprovement(model, best_f, maximize=True). Its settings are read on the host at each call; its arrays stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -2126,7 +2126,7 @@ struct ExpectedImprovement(Movable):
         return self.held.array("acq_function")
 
 struct LogExpectedImprovement(Movable):
-    """The logarithm of the expected improvement, BoTorch's LogExpectedImprovement(model, best_f, maximize=True). Example: optimize_acqf(LogExpectedImprovement(model, best_f=Y.max()), bounds, q=1, num_restarts=10)."""
+    """The logarithm of the expected improvement, BoTorch's LogExpectedImprovement(model, best_f, maximize=True). Its settings are read on the host at each call; its arrays stay on the device. Example: optimize_acqf(LogExpectedImprovement(model, best_f=Y.max()), bounds, q=1, num_restarts=10)."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -2166,7 +2166,7 @@ struct LogExpectedImprovement(Movable):
         return self.held.array("acq_function")
 
 struct UpperConfidenceBound(Movable):
-    """mean + sqrt(beta) sigma, BoTorch's UpperConfidenceBound(model, beta, maximize=True)."""
+    """mean + sqrt(beta) sigma, BoTorch's UpperConfidenceBound(model, beta, maximize=True). Its settings are read on the host at each call; its arrays stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -2206,7 +2206,7 @@ struct UpperConfidenceBound(Movable):
         return self.held.array("acq_function")
 
 struct ConstrainedExpectedImprovement(Movable):
-    """The expected improvement times the probability of the outcome constraints, BoTorch's ConstrainedExpectedImprovement(model, best_f, objective_index, constraints); constraints is an array, a lower and an upper bound an outcome, where BoTorch has a dict."""
+    """The expected improvement times the probability of the outcome constraints, BoTorch's ConstrainedExpectedImprovement(model, best_f, objective_index, constraints); constraints is an array, a lower and an upper bound an outcome, where BoTorch has a dict. Its settings and the bounds are read on the host at each call; its arrays stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -2248,7 +2248,7 @@ struct ConstrainedExpectedImprovement(Movable):
         return self.held.array("acq_function")
 
 struct LogConstrainedExpectedImprovement(Movable):
-    """Its logarithm, BoTorch's LogConstrainedExpectedImprovement(model, best_f, objective_index, constraints)."""
+    """Its logarithm, BoTorch's LogConstrainedExpectedImprovement(model, best_f, objective_index, constraints). Its settings and the bounds are read on the host at each call; its arrays stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -2290,7 +2290,7 @@ struct LogConstrainedExpectedImprovement(Movable):
         return self.held.array("acq_function")
 
 struct KnowledgeGradient(Movable):
-    """How much one observation is expected to raise the largest mean over X_discrete and the point itself: the knowledge gradient of one point over a list of points."""
+    """How much one observation is expected to raise the largest mean over X_discrete and the point itself: the knowledge gradient of one point over a list of points. Its settings are read on the host at each call, and once the means at X_discrete; its arrays stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -2332,7 +2332,7 @@ struct KnowledgeGradient(Movable):
         return self.held.array("acq_function")
 
 struct qExpectedImprovement(Movable):
-    """The expected improvement of the best of q points, BoTorch's qExpectedImprovement(model, best_f); num_samples and seed stand for its sampler."""
+    """The expected improvement of the best of q points, BoTorch's qExpectedImprovement(model, best_f); num_samples and seed stand for its sampler. Its settings are read on the host at each call; its arrays stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -2382,7 +2382,7 @@ struct qExpectedImprovement(Movable):
         return self.held.array("acq_function")
 
 struct qLogExpectedImprovement(Movable):
-    """Its logarithm, smooth, BoTorch's qLogExpectedImprovement(model, best_f). Example: optimize_acqf(qLogExpectedImprovement(model, best_f), bounds, q=4, num_restarts=10)."""
+    """Its logarithm, smooth, BoTorch's qLogExpectedImprovement(model, best_f). Its settings are read on the host at each call; its arrays stay on the device. Example: optimize_acqf(qLogExpectedImprovement(model, best_f), bounds, q=4, num_restarts=10)."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -2436,7 +2436,7 @@ struct qLogExpectedImprovement(Movable):
         return self.held.array("acq_function")
 
 struct qUpperConfidenceBound(Movable):
-    """The upper confidence bound of q points together, BoTorch's qUpperConfidenceBound(model, beta)."""
+    """The upper confidence bound of q points together, BoTorch's qUpperConfidenceBound(model, beta). Its settings are read on the host at each call; its arrays stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -2480,7 +2480,7 @@ struct qUpperConfidenceBound(Movable):
         return self.held.array("acq_function")
 
 struct qNoisyExpectedImprovement(Movable):
-    """The expected improvement of q points over the best true outcome of X_baseline, BoTorch's qNoisyExpectedImprovement(model, X_baseline)."""
+    """The expected improvement of q points over the best true outcome of X_baseline, BoTorch's qNoisyExpectedImprovement(model, X_baseline). Its settings are read on the host at each call; its arrays stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -2534,7 +2534,7 @@ struct qNoisyExpectedImprovement(Movable):
         return self.held.array("acq_function")
 
 struct ExpectedHypervolumeImprovement(Movable):
-    """How much one point is expected to add to the hypervolume of a front of several outcomes, BoTorch's ExpectedHypervolumeImprovement(model, ref_point, partitioning); partitioning is moo.nondominated_partitioning(ref_point, Y). Example: optimize_acqf(ExpectedHypervolumeImprovement(model, ref_point, boxes), bounds, q=1, num_restarts=10)."""
+    """How much one point is expected to add to the hypervolume of a front of several outcomes, BoTorch's ExpectedHypervolumeImprovement(model, ref_point, partitioning); partitioning is moo.nondominated_partitioning(ref_point, Y). Its settings are read on the host at each call, and ref_point when it is made; its arrays stay on the device. Example: optimize_acqf(ExpectedHypervolumeImprovement(model, ref_point, boxes), bounds, q=1, num_restarts=10)."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -2571,7 +2571,7 @@ struct ExpectedHypervolumeImprovement(Movable):
         return self.held.array("acq_function")
 
 struct qExpectedHypervolumeImprovement(Movable):
-    """How much q points are expected to add to the hypervolume together, BoTorch's qExpectedHypervolumeImprovement(model, ref_point, partitioning); num_samples and seed stand for its sampler."""
+    """How much q points are expected to add to the hypervolume together, BoTorch's qExpectedHypervolumeImprovement(model, ref_point, partitioning); num_samples and seed stand for its sampler. Its settings are read on the host at each call, and ref_point when it is made; its arrays stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -2618,7 +2618,7 @@ struct qExpectedHypervolumeImprovement(Movable):
         return self.held.array("acq_function")
 
 struct qNoisyExpectedHypervolumeImprovement(Movable):
-    """How much q points are expected to add to the hypervolume of the true outcomes at X_baseline, BoTorch's qNoisyExpectedHypervolumeImprovement(model, ref_point, X_baseline)."""
+    """How much q points are expected to add to the hypervolume of the true outcomes at X_baseline, BoTorch's qNoisyExpectedHypervolumeImprovement(model, ref_point, X_baseline). Its settings are read on the host at each call, and ref_point when it is made; its arrays stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -2677,7 +2677,7 @@ struct qNoisyExpectedHypervolumeImprovement(Movable):
         return self.held.array("acq_function")
 
 struct qNParEGO(Movable):
-    """The noisy expected improvement of q points in a random scalarization of several outcomes, qNParEGO(model, X_baseline): make it again with another seed for every batch."""
+    """The noisy expected improvement of q points in a random scalarization of several outcomes, qNParEGO(model, X_baseline): make it again with another seed for every batch. Its settings are read on the host at each call, and scalarization_weights when it is made; its arrays stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -2735,7 +2735,7 @@ struct qNParEGO(Movable):
         return self.held.array("acq_function")
 
 struct BayesOptimizer(Movable):
-    """An optimization you run step by step, for a function that is evaluated outside the library: suggest(q) answers the next points, observe(X, Y) takes their outcomes, best() the best so far. Example: opt = BayesOptimizer([[0.0, 0.0], [1.0, 1.0]], seed=0); then, for each turn, X = opt.suggest(1); opt.observe(X, [[measure(X[0])]])."""
+    """An optimization you run step by step, for a function that is evaluated outside the library: suggest(q) answers the next points, observe(X, Y) takes their outcomes, best() the best so far. Its record lives on the host; the fit and the search run on the device. Example: opt = BayesOptimizer([[0.0, 0.0], [1.0, 1.0]], seed=0); then, for each turn, X = opt.suggest(1); opt.observe(X, [[measure(X[0])]])."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -3011,7 +3011,7 @@ struct PanelOLS(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
 struct LinearDML(Movable):
-    """Double machine learning with an effect that is linear in X, econml's LinearDML: fit(Y, T, X, W) finds it and answers the object; then effect(X, T0, T1), effect_interval, ate, ate_interval and const_marginal_effect say what it is, and coef_ and intercept_ hold it. linear_dml_fit says what a fit does and where it differs from econml. Example: LinearDML().fit(Y, T, X).effect(X) is the effect at each row."""
+    """Double machine learning with an effect that is linear in X, econml's LinearDML: fit(Y, T, X, W) finds it and answers the object; then effect(X, T0, T1), effect_interval, ate, ate_interval and const_marginal_effect say what it is, and coef_ and intercept_ hold it. linear_dml_fit says what a fit does and where it differs from econml. The folds and a discrete treatment are read on the host; the models are fitted on the device. Example: LinearDML().fit(Y, T, X).effect(X) is the effect at each row."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -3159,7 +3159,7 @@ struct LinearDML(Movable):
         return self.held.call_with(self._ids[5], takes, uses, own^)
 
 struct SparseLinearDML(Movable):
-    """Double machine learning with an effect that is linear in many columns of which few matter, econml's SparseLinearDML: LinearDML with a lasso freed of its shrinkage as its last step. Its alpha is the lasso's penalty; an interval's level is the alpha of linear_dml_effect_interval, which takes its params and cov. Its attributes and methods are LinearDML's. Example: SparseLinearDML(alpha=0.01).fit(Y, T, X).coef_ has the coefficients."""
+    """Double machine learning with an effect that is linear in many columns of which few matter, econml's SparseLinearDML: LinearDML with a lasso freed of its shrinkage as its last step. Its alpha is the lasso's penalty; an interval's level is the alpha of linear_dml_effect_interval, which takes its params and cov. Its attributes and methods are LinearDML's. The folds and a discrete treatment are read on the host; the models are fitted on the device. Example: SparseLinearDML(alpha=0.01).fit(Y, T, X).coef_ has the coefficients."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -3285,7 +3285,7 @@ struct SparseLinearDML(Movable):
         return self.held.call_with(self._ids[3], takes, uses, own^)
 
 struct CausalForestDML(Movable):
-    """A causal forest over the residuals of two models, econml's CausalForestDML: fit(Y, T, X, W) grows it and answers the object; then effect(X, T0, T1) is the effect at each row, effect_interval an interval by the bootstrap of little bags, ate the average, and const_marginal_effect(X) each treatment's own. causal_forest_fit says what a fit does and where it differs from econml. Example: CausalForestDML(n_estimators=100).fit(Y, T, X).effect(X) is the effect at each row."""
+    """A causal forest over the residuals of two models, econml's CausalForestDML: fit(Y, T, X, W) grows it and answers the object; then effect(X, T0, T1) is the effect at each row, effect_interval an interval by the bootstrap of little bags, ate the average, and const_marginal_effect(X) each treatment's own. causal_forest_fit says what a fit does and where it differs from econml. The folds, a discrete treatment and the trees' arrays but moments are read on the host; the models and the trees are fitted on the device. Example: CausalForestDML(n_estimators=100).fit(Y, T, X).effect(X) is the effect at each row."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -3770,7 +3770,7 @@ struct MPC(Movable):
         return self.held.call(self._ids[1], takes, own^)
 
 struct DMD(Movable):
-    """Dynamic mode decomposition, PyDMD's DMD: fit(X) finds modes, eigs and amplitudes in snapshots, a column a time (fit(X, Y) in pairs of snapshots one step apart), and answers the object. Then dynamics is the course of each mode, reconstructed_data the snapshots as the modes make them, forecast(t) the snapshots at any times, predict(X) states one step on, and frequency and growth_rate say how each mode turns and grows. t0 and dt are the time of the first snapshot and the step between two (PyDMD's original_time). dmd_fit says what a fit does and where it differs from PyDMD. Example: DMD(svd_rank=1).fit([[1, 2, 4]]).forecast([3]) is [[8]]."""
+    """Dynamic mode decomposition, PyDMD's DMD: fit(X) finds modes, eigs and amplitudes in snapshots, a column a time (fit(X, Y) in pairs of snapshots one step apart), and answers the object. Then dynamics is the course of each mode, reconstructed_data the snapshots as the modes make them, forecast(t) the snapshots at any times, predict(X) states one step on, and frequency and growth_rate say how each mode turns and grows. t0 and dt are the time of the first snapshot and the step between two (PyDMD's original_time). dmd_fit says what a fit does and where it differs from PyDMD. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: DMD(svd_rank=1).fit([[1, 2, 4]]).forecast([3]) is [[8]]."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -3876,7 +3876,7 @@ struct DMD(Movable):
         return self.held.call_with(self._ids[6], takes, uses, own^)
 
 struct FbDMD(Movable):
-    """Forward-backward dynamic mode decomposition, PyDMD's FbDMD: a DMD whose operator is found between the step forwards and the step back, so that noise does not damp the modes. Its attributes and methods are DMD's. Example: FbDMD(svd_rank=1).fit([[1, 2, 4]]).eigs is [2]."""
+    """Forward-backward dynamic mode decomposition, PyDMD's FbDMD: a DMD whose operator is found between the step forwards and the step back, so that noise does not damp the modes. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: FbDMD(svd_rank=1).fit([[1, 2, 4]]).eigs is [2]."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -3980,7 +3980,7 @@ struct FbDMD(Movable):
         return self.held.call_with(self._ids[6], takes, uses, own^)
 
 struct HankelDMD(Movable):
-    """Dynamic mode decomposition of snapshots stacked with the d - 1 after them, PyDMD's HankelDMD: more modes than sensors. modes are those of the snapshots themselves. Its attributes and methods are DMD's. Example: HankelDMD(svd_rank=2, d=2).fit([[1, 0, -1, 0, 1]]).forecast([5, 6]) is [[0, -1]]."""
+    """Dynamic mode decomposition of snapshots stacked with the d - 1 after them, PyDMD's HankelDMD: more modes than sensors. modes are those of the snapshots themselves. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: HankelDMD(svd_rank=2, d=2).fit([[1, 0, -1, 0, 1]]).forecast([5, 6]) is [[0, -1]]."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -4080,7 +4080,7 @@ struct HankelDMD(Movable):
         return self.held.call_with(self._ids[5], takes, uses, own^)
 
 struct HODMD(Movable):
-    """Higher order dynamic mode decomposition, PyDMD's HODMD: HankelDMD of the snapshots written in their svd_rank_extra leading singular vectors. Its attributes and methods are HankelDMD's. Example: HODMD(svd_rank=2, d=2, svd_rank_extra=1).fit([[1, 0, -1, 0, 1], [0, 0, 0, 0, 0]]).frequency is 0.25 and -0.25."""
+    """Higher order dynamic mode decomposition, PyDMD's HODMD: HankelDMD of the snapshots written in their svd_rank_extra leading singular vectors. Its attributes and methods are HankelDMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: HODMD(svd_rank=2, d=2, svd_rank_extra=1).fit([[1, 0, -1, 0, 1], [0, 0, 0, 0, 0]]).frequency is 0.25 and -0.25."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -4180,7 +4180,7 @@ struct HODMD(Movable):
         return self.held.call_with(self._ids[5], takes, uses, own^)
 
 struct CDMD(Movable):
-    """Compressed dynamic mode decomposition, PyDMD's CDMD: the operator is found from a few random combinations of the snapshots' rows, the modes from the snapshots. Its attributes and methods are DMD's. Example: CDMD(svd_rank=1).fit([[1, 2, 4], [2, 4, 8]]).eigs is [2]."""
+    """Compressed dynamic mode decomposition, PyDMD's CDMD: the operator is found from a few random combinations of the snapshots' rows, the modes from the snapshots. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: CDMD(svd_rank=1).fit([[1, 2, 4], [2, 4, 8]]).eigs is [2]."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -4286,7 +4286,7 @@ struct CDMD(Movable):
         return self.held.call_with(self._ids[6], takes, uses, own^)
 
 struct RDMD(Movable):
-    """Randomized dynamic mode decomposition, PyDMD's RDMD: the fit is made in a basis of the snapshots' range that a random sketch finds. Its attributes and methods are DMD's. Example: RDMD(svd_rank=1).fit([[1, 2, 4], [2, 4, 8]]).eigs is [2]."""
+    """Randomized dynamic mode decomposition, PyDMD's RDMD: the fit is made in a basis of the snapshots' range that a random sketch finds. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: RDMD(svd_rank=1).fit([[1, 2, 4], [2, 4, 8]]).eigs is [2]."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -4398,7 +4398,7 @@ struct RDMD(Movable):
         return self.held.call_with(self._ids[6], takes, uses, own^)
 
 struct SpDMD(Movable):
-    """Sparsity-promoting dynamic mode decomposition, PyDMD's SpDMD: DMD with a penalty on the amplitudes that sets those of the modes that matter least to 0. Its attributes and methods are DMD's. Example: SpDMD(svd_rank=2, gamma=1).fit([[1, 1, 1], [0.125, 0.0625, 0.03125]]) has one amplitude that is not 0."""
+    """Sparsity-promoting dynamic mode decomposition, PyDMD's SpDMD: DMD with a penalty on the amplitudes that sets those of the modes that matter least to 0. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: SpDMD(svd_rank=2, gamma=1).fit([[1, 1, 1], [0.125, 0.0625, 0.03125]]) has one amplitude that is not 0."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -4520,7 +4520,7 @@ struct SpDMD(Movable):
         return self.held.call_with(self._ids[6], takes, uses, own^)
 
 struct OptDMD(Movable):
-    """Optimal low-rank dynamic mode decomposition, PyDMD's OptDMD: the best map of rank svd_rank between the snapshots and the ones after them, in closed form. Its attributes and methods are DMD's. Example: OptDMD(svd_rank=1).fit([[2, 0], [0, 1]], [[0, 0], [0, 3]]).eigs is [3]."""
+    """Optimal low-rank dynamic mode decomposition, PyDMD's OptDMD: the best map of rank svd_rank between the snapshots and the ones after them, in closed form. Its attributes and methods are DMD's. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: OptDMD(svd_rank=1).fit([[2, 0], [0, 1]], [[0, 0], [0, 3]]).eigs is [3]."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -4618,7 +4618,7 @@ struct OptDMD(Movable):
         return self.held.call_with(self._ids[6], takes, uses, own^)
 
 struct DMDc(Movable):
-    """Dynamic mode decomposition with control, PyDMD's DMDc: fit(X, I, B) of snapshots X that the inputs I push, B the control matrix where it is known. reconstructed_data(control_input) is the course from the first snapshot under any inputs, those of the fit where none are given. B holds the control matrix, control_input the inputs of the fit, start the first snapshot. Example: DMDc(svd_rank=1).fit([[1, 3, 5]], [[1, -1]], [[1]]).eigs is [2]."""
+    """Dynamic mode decomposition with control, PyDMD's DMDc: fit(X, I, B) of snapshots X that the inputs I push, B the control matrix where it is known. reconstructed_data(control_input) is the course from the first snapshot under any inputs, those of the fit where none are given. B holds the control matrix, control_input the inputs of the fit, start the first snapshot. The singular values and the eigenvalues of a fit are read on the host; the snapshots and the modes stay on the device. Example: DMDc(svd_rank=1).fit([[1, 3, 5]], [[1, -1]], [[1]]).eigs is [2]."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -4709,7 +4709,7 @@ struct DMDc(Movable):
         return self.held.call_with(self._ids[4], takes, uses, own^)
 
 struct MrDMD(Movable):
-    """Multi-resolution dynamic mode decomposition, PyDMD's MrDMD: slow modes over all snapshots, then faster ones in halves, quarters and so on of what is left. The settings of the fits are its own arguments (PyDMD takes a DMD object in their place). levels and windows say where each mode belongs. reconstructed_data is the sum of all levels, partial_reconstructed_data(level) of one. Example: MrDMD(svd_rank=1, max_level=0).fit([[1, 1, 1, 1]]).eigs is [1]."""
+    """Multi-resolution dynamic mode decomposition, PyDMD's MrDMD: slow modes over all snapshots, then faster ones in halves, quarters and so on of what is left. The settings of the fits are its own arguments (PyDMD takes a DMD object in their place). levels and windows say where each mode belongs. reconstructed_data is the sum of all levels, partial_reconstructed_data(level) of one. The singular values and the eigenvalues of a fit, levels and windows are read on the host; the snapshots and the modes stay on the device. Example: MrDMD(svd_rank=1, max_level=0).fit([[1, 1, 1, 1]]).eigs is [1]."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -4792,7 +4792,7 @@ struct MrDMD(Movable):
         return self.held.call_with(self._ids[4], takes, uses, own^)
 
 struct BOPDMD(Movable):
-    """Optimized dynamic mode decomposition by variable projection, PyDMD's BOPDMD without its bagging (num_trials=0): fit(X, t) of snapshots at any rising times t. eigs are exponents, in units of 1 / t. reconstructed_data is the fit at the times t, forecast(t) at others. Example: BOPDMD(svd_rank=1).fit([[1, 2, 8]], [0, 1, 3]).eigs is [0.6931472]."""
+    """Optimized dynamic mode decomposition by variable projection, PyDMD's BOPDMD without its bagging (num_trials=0): fit(X, t) of snapshots at any rising times t. eigs are exponents, in units of 1 / t. reconstructed_data is the fit at the times t, forecast(t) at others. The exponents and the residual's length are read on the host at each step of the fit; the snapshots and the modes stay on the device. Example: BOPDMD(svd_rank=1).fit([[1, 2, 8]], [0, 1, 3]).eigs is [0.6931472]."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -4908,7 +4908,7 @@ struct BOPDMD(Movable):
         return self.held.call_with(self._ids[5], takes, uses, own^)
 
 struct InferModel(Movable):
-    """A Bayesian model of latent sites and data as a saved mojolearn.ops program of its log density, in the place of NumPyro's model function: the sites are the program's first inputs, each with a support, the data its others. Priors are terms of the program, a program of their own (log_prior), or declared here. Give the model to a guide, and both to SVI; log_joint(sites, args) evaluates it. Example: Model(f, prior='normal')."""
+    """A Bayesian model of latent sites and data as a saved mojolearn.ops program of its log density, in the place of NumPyro's model function: the sites are the program's first inputs, each with a support, the data its others. Priors are terms of the program, a program of their own (log_prior), or declared here. Give the model to a guide, and both to SVI; log_joint(sites, args) evaluates it. It is one array of whole numbers, made and read on the host; the sites and the data stay on the device. Example: Model(f, prior='normal')."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -4964,7 +4964,7 @@ struct InferModel(Movable):
         return self.held.array("model")
 
 struct AutoNormal(Movable):
-    """The mean-field normal guide, numpyro.infer.autoguide's AutoNormal: SVI(model, AutoNormal(model)).run(rng_key, num_steps, args) fits it. sample_posterior draws the sites, median and quantiles answer its marginals; the parameters are the means, then the deviations, of the sites' unconstrained numbers."""
+    """The mean-field normal guide, numpyro.infer.autoguide's AutoNormal: SVI(model, AutoNormal(model)).run(rng_key, num_steps, args) fits it. sample_posterior draws the sites, median and quantiles answer its marginals; the parameters are the means, then the deviations, of the sites' unconstrained numbers. The guide is one array made and read on the host; its parameters and its draws stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -5021,7 +5021,7 @@ struct AutoNormal(Movable):
         return self.held.array("guide")
 
 struct AutoMultivariateNormal(Movable):
-    """The full-rank normal guide, numpyro.infer.autoguide's AutoMultivariateNormal: a covariance between all the sites. Its parameters are the means, then the covariance's Cholesky factor row by row."""
+    """The full-rank normal guide, numpyro.infer.autoguide's AutoMultivariateNormal: a covariance between all the sites. Its parameters are the means, then the covariance's Cholesky factor row by row. The guide is one array made and read on the host; its parameters and its draws stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -5078,7 +5078,7 @@ struct AutoMultivariateNormal(Movable):
         return self.held.array("guide")
 
 struct AutoLowRankMultivariateNormal(Movable):
-    """The normal guide of covariance W W' + D^2, numpyro.infer.autoguide's AutoLowRankMultivariateNormal: rank columns of W and a diagonal, for many sites whose full covariance is too large."""
+    """The normal guide of covariance W W' + D^2, numpyro.infer.autoguide's AutoLowRankMultivariateNormal: rank columns of W and a diagonal, for many sites whose full covariance is too large. The guide is one array made and read on the host; its parameters and its draws stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -5137,7 +5137,7 @@ struct AutoLowRankMultivariateNormal(Movable):
         return self.held.array("guide")
 
 struct AutoDelta(Movable):
-    """The guide that is one point, numpyro.infer.autoguide's AutoDelta: SVI finds the maximum a posteriori estimate, which is its parameters."""
+    """The guide that is one point, numpyro.infer.autoguide's AutoDelta: SVI finds the maximum a posteriori estimate, which is its parameters. The guide is one array made and read on the host; its parameters and its draws stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -5192,7 +5192,7 @@ struct AutoDelta(Movable):
         return self.held.array("guide")
 
 struct AutoLaplaceApproximation(Movable):
-    """The Laplace approximation, numpyro.infer.autoguide's AutoLaplaceApproximation: SVI finds the mode, and its parameters are the normal law there of the model's curvature, the means and the covariance's Cholesky factor. Its loss is that of the mode."""
+    """The Laplace approximation, numpyro.infer.autoguide's AutoLaplaceApproximation: SVI finds the mode, and its parameters are the normal law there of the model's curvature, the means and the covariance's Cholesky factor. Its loss is that of the mode. The guide is one array made and read on the host; its parameters and its draws stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -5247,7 +5247,7 @@ struct AutoLaplaceApproximation(Movable):
         return self.held.array("guide")
 
 struct Guide(Movable):
-    """A guide of your own out of two saved programs, its draw and its log density, in the place of NumPyro's guide function. median and quantiles are refused: take those of sample_posterior's draws."""
+    """A guide of your own out of two saved programs, its draw and its log density, in the place of NumPyro's guide function. median and quantiles are refused: take those of sample_posterior's draws. The guide is one array made and read on the host; its parameters and its draws stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -5478,7 +5478,7 @@ struct OdeSolution(Movable):
         return self.held.call_with(self._ids[0], takes, uses, own^)
 
 struct RK45(Movable):
-    """An integration by Dormand and Prince's 5(4) pair a step at a time, SciPy's RK45(fun, t0, y0, t_bound, max_step, rtol, atol, vectorized, first_step): step() takes the next step, t and y are the time and the state reached, t_old the step's start (NaN before the first), status 0 while running, 1 at t_bound and -1 where a step could not be taken (SciPy says it in words), nfev the evaluations; dense_output() answers the last step's interpolant."""
+    """The two times of a dense_output() are read on the host; the states stay on the device. An integration by Dormand and Prince's 5(4) pair a step at a time, SciPy's RK45(fun, t0, y0, t_bound, max_step, rtol, atol, vectorized, first_step): step() takes the next step, t and y are the time and the state reached, t_old the step's start (NaN before the first), status 0 while running, 1 at t_bound and -1 where a step could not be taken (SciPy says it in words), nfev the evaluations; dense_output() answers the last step's interpolant."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -9474,7 +9474,7 @@ struct LSQUnivariateSpline(Movable):
         return self.held.call_with(self._ids[9], takes, uses, own^)
 
 struct Product(Movable):
-    """The product of a list of manifolds, as Pymanopt's Product. A point is flat, the numbers of the first manifold's point and then those of the next. Its methods are every manifold's: Sphere(3).retraction(point, tangent_vector). Example: m = Product([Sphere(3), Stiefel(4, 2)]); m.dim is 7."""
+    """The product of a list of manifolds, as Pymanopt's Product. A point is flat, the numbers of the first manifold's point and then those of the next. Its methods are every manifold's: Sphere(3).retraction(point, tangent_vector). The manifold is a few whole numbers on the host; points and vectors stay on the device. Example: m = Product([Sphere(3), Stiefel(4, 2)]); m.dim is 7."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -9633,7 +9633,7 @@ struct Product(Movable):
         return self.held.array("manifold")
 
 struct Euclidean(Movable):
-    """The space of vectors of n numbers, or of n x m matrices (Pymanopt's Euclidean)."""
+    """The space of vectors of n numbers, or of n x m matrices (Pymanopt's Euclidean). The manifold is a few whole numbers on the host; points and vectors stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -9794,7 +9794,7 @@ struct Euclidean(Movable):
         return self.held.array("manifold")
 
 struct Positive(Movable):
-    """The m x n matrices of positive numbers (Pymanopt's Positive); k of them with k above 1."""
+    """The m x n matrices of positive numbers (Pymanopt's Positive); k of them with k above 1. The manifold is a few whole numbers on the host; points and vectors stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -9956,7 +9956,7 @@ struct Positive(Movable):
         return self.held.array("manifold")
 
 struct Sphere(Movable):
-    """The vectors of n numbers, or the n x m matrices, of length 1 (Pymanopt's Sphere). Example: Sphere(3).dist([1, 0, 0], [0, 1, 0]) is pi / 2."""
+    """The vectors of n numbers, or the n x m matrices, of length 1 (Pymanopt's Sphere). The manifold is a few whole numbers on the host; points and vectors stay on the device. Example: Sphere(3).dist([1, 0, 0], [0, 1, 0]) is pi / 2."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -10117,7 +10117,7 @@ struct Sphere(Movable):
         return self.held.array("manifold")
 
 struct Oblique(Movable):
-    """The m x n matrices whose columns have length 1 (Pymanopt's Oblique)."""
+    """The m x n matrices whose columns have length 1 (Pymanopt's Oblique). The manifold is a few whole numbers on the host; points and vectors stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -10277,7 +10277,7 @@ struct Oblique(Movable):
         return self.held.array("manifold")
 
 struct Stiefel(Movable):
-    """The n x p matrices with orthonormal columns (Pymanopt's Stiefel); k of them with k above 1."""
+    """The n x p matrices with orthonormal columns (Pymanopt's Stiefel); k of them with k above 1. The manifold is a few whole numbers on the host; points and vectors stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -10441,7 +10441,7 @@ struct Stiefel(Movable):
         return self.held.array("manifold")
 
 struct Grassmann(Movable):
-    """The p-dimensional subspaces of the space of n numbers (Pymanopt's Grassmann); k of them with k above 1."""
+    """The p-dimensional subspaces of the space of n numbers (Pymanopt's Grassmann); k of them with k above 1. The manifold is a few whole numbers on the host; points and vectors stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -10605,7 +10605,7 @@ struct Grassmann(Movable):
         return self.held.array("manifold")
 
 struct SpecialOrthogonalGroup(Movable):
-    """The rotations of the space of n numbers (Pymanopt's SpecialOrthogonalGroup); k of them with k above 1. A tangent at X is the skew matrix W of the direction X W."""
+    """The rotations of the space of n numbers (Pymanopt's SpecialOrthogonalGroup); k of them with k above 1. A tangent at X is the skew matrix W of the direction X W. The manifold is a few whole numbers on the host; points and vectors stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -10768,7 +10768,7 @@ struct SpecialOrthogonalGroup(Movable):
         return self.held.array("manifold")
 
 struct UnitaryGroup(Movable):
-    """The unitary n x n matrices (Pymanopt's UnitaryGroup), real and imaginary parts along a last axis of 2; k of them with k above 1."""
+    """The unitary n x n matrices (Pymanopt's UnitaryGroup), real and imaginary parts along a last axis of 2; k of them with k above 1. The manifold is a few whole numbers on the host; points and vectors stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -10931,7 +10931,7 @@ struct UnitaryGroup(Movable):
         return self.held.array("manifold")
 
 struct SymmetricPositiveDefinite(Movable):
-    """The symmetric positive definite n x n matrices with the affine-invariant metric (Pymanopt's SymmetricPositiveDefinite); k of them with k above 1."""
+    """The symmetric positive definite n x n matrices with the affine-invariant metric (Pymanopt's SymmetricPositiveDefinite); k of them with k above 1. The manifold is a few whole numbers on the host; points and vectors stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -11092,7 +11092,7 @@ struct SymmetricPositiveDefinite(Movable):
         return self.held.array("manifold")
 
 struct PSDFixedRank(Movable):
-    """The positive semidefinite n x n matrices Y Y' of rank k, by their n x k factors Y (Pymanopt's PSDFixedRank)."""
+    """The positive semidefinite n x n matrices Y Y' of rank k, by their n x k factors Y (Pymanopt's PSDFixedRank). The manifold is a few whole numbers on the host; points and vectors stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -11252,7 +11252,7 @@ struct PSDFixedRank(Movable):
         return self.held.array("manifold")
 
 struct Elliptope(Movable):
-    """The correlation matrices Y Y' of n variables of rank k, by their n x k factors Y with rows of length 1 (Pymanopt's Elliptope)."""
+    """The correlation matrices Y Y' of n variables of rank k, by their n x k factors Y with rows of length 1 (Pymanopt's Elliptope). The manifold is a few whole numbers on the host; points and vectors stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -11412,7 +11412,7 @@ struct Elliptope(Movable):
         return self.held.array("manifold")
 
 struct FixedRankEmbedded(Movable):
-    """The m x n matrices of rank k, by their singular value decompositions u, s, vt, flat (Pymanopt's FixedRankEmbedded)."""
+    """The m x n matrices of rank k, by their singular value decompositions u, s, vt, flat (Pymanopt's FixedRankEmbedded). The manifold is a few whole numbers on the host; points and vectors stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -11573,7 +11573,7 @@ struct FixedRankEmbedded(Movable):
         return self.held.array("manifold")
 
 struct Problem(Movable):
-    """A cost over a manifold (Pymanopt's Problem), which an optimizer's run takes, and its Riemannian gradient and Hessian at any point. cost is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of the point's numbers and then args'. The derivatives are formed from it, so none are given. Example: p = Problem(Sphere(3), cost); p.riemannian_gradient(x); SteepestDescent().run(p).point."""
+    """A cost over a manifold (Pymanopt's Problem), which an optimizer's run takes, and its Riemannian gradient and Hessian at any point. cost is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of the point's numbers and then args'. The derivatives are formed from it, so none are given. The problem, which holds the manifold, the cost's program and args, is read on the host; points and vectors stay on the device. Example: p = Problem(Sphere(3), cost); p.riemannian_gradient(x); SteepestDescent().run(p).point."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -12657,7 +12657,7 @@ struct LbfgsInvHessProduct(Movable):
         return self.held.call(self._ids[4], takes, own^)
 
 struct SinkhornTransport(Movable):
-    """Domain adaptation by the entropic optimal transport plan between source and target samples, POT's SinkhornTransport: fit(Xs=.., Xt=..), with labels ys and yt where they are known, then transform(Xs) moves source samples to the target domain and inverse_transform(Xt) target samples to the source's; fit_transform(Xs=.., Xt=..) is the fit and the move of its own source samples. After the fit it holds coupling_, the plan, cost_, the samples and the potentials. Samples the fit has not seen are moved by out_of_sample_map. Example: SinkhornTransport(reg_e=1.0).fit(Xs=Xs, Xt=Xt).transform(Xs)."""
+    """Domain adaptation by the entropic optimal transport plan between source and target samples, POT's SinkhornTransport: fit(Xs=.., Xt=..), with labels ys and yt where they are known, then transform(Xs) moves source samples to the target domain and inverse_transform(Xt) target samples to the source's; fit_transform(Xs=.., Xt=..) is the fit and the move of its own source samples. After the fit it holds coupling_, the plan, cost_, the samples and the potentials. Samples the fit has not seen are moved by out_of_sample_map. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: SinkhornTransport(reg_e=1.0).fit(Xs=Xs, Xt=Xt).transform(Xs)."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -12763,7 +12763,7 @@ struct SinkhornTransport(Movable):
         return self.held.call_with(self._ids[3], takes, uses, own^)
 
 struct EMDTransport(Movable):
-    """Domain adaptation by the exact optimal transport plan between source and target samples, POT's EMDTransport: fit(Xs=.., Xt=..), with labels ys and yt where they are known, then transform(Xs) and inverse_transform(Xt); fit_transform(Xs=.., Xt=..) is the fit and the move of its own source samples. A sample the fit has not seen makes the move of the nearest one it has. Example: EMDTransport().fit(Xs=Xs, Xt=Xt).transform(Xs)."""
+    """Domain adaptation by the exact optimal transport plan between source and target samples, POT's EMDTransport: fit(Xs=.., Xt=..), with labels ys and yt where they are known, then transform(Xs) and inverse_transform(Xt); fit_transform(Xs=.., Xt=..) is the fit and the move of its own source samples. A sample the fit has not seen makes the move of the nearest one it has. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: EMDTransport().fit(Xs=Xs, Xt=Xt).transform(Xs)."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -12861,7 +12861,7 @@ struct EMDTransport(Movable):
         return self.held.call_with(self._ids[3], takes, uses, own^)
 
 struct J(Movable):
-    """The joint law of several random variables, Chaospy's J: J([dist, ..]) of independent ones, J([..], R) of dependent ones by the correlation matrix R of the normal numbers behind them (Chaospy's Nataf). The distributions are mojolearn.stats'. inv(u) carries uniform numbers to points of the law, fwd(x) points to uniform numbers (the Rosenblatt transformation), sample(size, seed) draws points, each (D, n). generate_expansion and generate_quadrature take a J of independent variables. Example: J([stats.Uniform(a=-1, b=1), stats.Normal()]).sample(100) is (2, 100)."""
+    """The joint law of several random variables, Chaospy's J: J([dist, ..]) of independent ones, J([..], R) of dependent ones by the correlation matrix R of the normal numbers behind them (Chaospy's Nataf). The distributions are mojolearn.stats'. inv(u) carries uniform numbers to points of the law, fwd(x) points to uniform numbers (the Rosenblatt transformation), sample(size, seed) draws points, each (D, n). generate_expansion and generate_quadrature take a J of independent variables. The law is a structure, read on the host; points and uniform numbers stay on the device. Example: J([stats.Uniform(a=-1, b=1), stats.Normal()]).sample(100) is (2, 100)."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -13116,13 +13116,13 @@ def fit_regression(var polynomials: FunctionArray, var abscissas: FunctionArray,
     return Polynomial(wrapped=held^)
 
 struct BayesianPersonalizedRanking(Movable):
-    """A recommender that learns to rank, implicit's BayesianPersonalizedRanking: fit(user_items) finds factors by which a user's items score above others, goes on from them when it is called again, and answers the object. Then recommend(userid, user_items[userid]) lists the best items for one user or many, and similar_items and similar_users the nearest by the factors. Example: BayesianPersonalizedRanking(factors=8).fit(user_items).recommend(0, user_items[0])."""
+    """A recommender that learns to rank, implicit's BayesianPersonalizedRanking: fit(user_items) finds factors by which a user's items score above others, goes on from them when it is called again, and answers the object. Then recommend(userid, user_items[userid]) lists the best items for one user or many, and similar_items and similar_users the nearest by the factors. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: BayesianPersonalizedRanking(factors=8).fit(user_items).recommend(0, user_items[0])."""
 
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, factors: Optional[Int] = None, learning_rate: Optional[Float64] = None, regularization: Optional[Float64] = None, dtype: Optional[String] = None, iterations: Optional[Int] = None, verify_negative_samples: Optional[Bool] = None, num_threads: Optional[Int] = None, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: factors, learning_rate, regularization, dtype, use_gpu, iterations, verify_negative_samples, num_threads, random_state, device; the arrays are moved in."""
+    def __init__(out self, factors: Optional[Int] = None, learning_rate: Optional[Float64] = None, regularization: Optional[Float64] = None, dtype: Optional[String] = None, iterations: Optional[Int] = None, num_threads: Optional[Int] = None, verify_negative_samples: Optional[Bool] = None, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: factors, learning_rate, regularization, dtype, use_gpu, iterations, num_threads, verify_negative_samples, random_state, device; the arrays are moved in."""
         var held = HeldFit()
         if factors:
             held.put("factors", named_int(factors.value()))
@@ -13134,10 +13134,10 @@ struct BayesianPersonalizedRanking(Movable):
             held.put("dtype", named_text(dtype.value()))
         if iterations:
             held.put("iterations", named_int(iterations.value()))
-        if verify_negative_samples:
-            held.put("verify_negative_samples", named_bool(verify_negative_samples.value()))
         if num_threads:
             held.put("num_threads", named_int(num_threads.value()))
+        if verify_negative_samples:
+            held.put("verify_negative_samples", named_bool(verify_negative_samples.value()))
         if random_state:
             held.put("random_state", random_state.value().named())
         if device:
@@ -13145,7 +13145,7 @@ struct BayesianPersonalizedRanking(Movable):
         var fit_arrays: List[String] = List[String]()
         var fit_values: List[String] = ["device"]
         var got = held.fit(function_id(_FN_RECSYS_RECOMMENDER_NEW), fit_arrays, fit_values)
-        var holds: List[String] = ["factors", "learning_rate", "regularization", "dtype", "use_gpu", "iterations", "verify_negative_samples", "num_threads", "random_state", "device"]
+        var holds: List[String] = ["factors", "learning_rate", "regularization", "dtype", "use_gpu", "iterations", "num_threads", "verify_negative_samples", "random_state", "device"]
         held.hold(holds)
         var keeps: List[String] = ["user_factors", "item_factors"]
         var numbers: List[String] = List[String]()
@@ -13165,7 +13165,7 @@ struct BayesianPersonalizedRanking(Movable):
         own.put_array("user_items", user_items^)
         if show_progress:
             own.put("show_progress", named_bool(show_progress.value()))
-        var takes: List[String] = ["factors", "learning_rate", "regularization", "dtype", "use_gpu", "iterations", "verify_negative_samples", "num_threads", "random_state", "device"]
+        var takes: List[String] = ["factors", "learning_rate", "regularization", "dtype", "use_gpu", "iterations", "num_threads", "verify_negative_samples", "random_state", "device"]
         var got = self.held.call(self._ids[0], takes, own^)
         var keeps: List[String] = ["user_factors", "item_factors"]
         var numbers: List[String] = List[String]()
@@ -13227,7 +13227,7 @@ struct BayesianPersonalizedRanking(Movable):
         return self.held.call_with(self._ids[3], takes, uses, own^)
 
 struct LogisticMatrixFactorization(Movable):
-    """A recommender by the probability that a user likes an item, implicit's LogisticMatrixFactorization: fit(user_items) finds the factors and biases, going on from the last fit when it is called again. Its other methods are BayesianPersonalizedRanking's recommend, similar_items and similar_users. Example: LogisticMatrixFactorization(factors=8).fit(user_items).recommend(0, user_items[0])."""
+    """A recommender by the probability that a user likes an item, implicit's LogisticMatrixFactorization: fit(user_items) finds the factors and biases, going on from the last fit when it is called again. Its other methods are BayesianPersonalizedRanking's recommend, similar_items and similar_users. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: LogisticMatrixFactorization(factors=8).fit(user_items).recommend(0, user_items[0])."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -13338,7 +13338,7 @@ struct LogisticMatrixFactorization(Movable):
         return self.held.call_with(self._ids[3], takes, uses, own^)
 
 struct SVD(Movable):
-    """A predictor of ratings by biases and factors, Surprise's SVD: fit(ratings) finds them, then predict(user_ids, item_ids) answers the ratings of pairs. user_factors, item_factors, user_biases and item_biases are Surprise's pu, qi, bu and bi. Example: SVD(n_factors=8).fit(ratings).predict([0], [2])."""
+    """A predictor of ratings by biases and factors, Surprise's SVD: fit(ratings) finds them, then predict(user_ids, item_ids) answers the ratings of pairs. user_factors, item_factors, user_biases and item_biases are Surprise's pu, qi, bu and bi. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: SVD(n_factors=8).fit(ratings).predict([0], [2])."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -13422,13 +13422,13 @@ struct SVD(Movable):
         return self.held.call(self._ids[1], takes, own^)
 
 struct SVDpp(Movable):
-    """SVD with which items a user rated in it, Surprise's SVDpp: fit(ratings), then predict(user_ids, item_ids). implicit_factors are Surprise's yj. Example: SVDpp(n_factors=8).fit(ratings).predict([0], [2])."""
+    """SVD with which items a user rated in it, Surprise's SVDpp: fit(ratings), then predict(user_ids, item_ids). implicit_factors are Surprise's yj. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: SVDpp(n_factors=8).fit(ratings).predict([0], [2])."""
 
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, n_factors: Optional[Int] = None, n_epochs: Optional[Int] = None, init_mean: Optional[Value] = None, init_std_dev: Optional[Float64] = None, lr_all: Optional[Float64] = None, reg_all: Optional[Float64] = None, lr_bu: Optional[Float64] = None, lr_bi: Optional[Float64] = None, lr_pu: Optional[Float64] = None, lr_qi: Optional[Float64] = None, lr_yj: Optional[Float64] = None, reg_bu: Optional[Float64] = None, reg_bi: Optional[Float64] = None, reg_pu: Optional[Float64] = None, reg_qi: Optional[Float64] = None, reg_yj: Optional[Float64] = None, random_state: Optional[Value] = None, verbose: Optional[Bool] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: n_factors, n_epochs, init_mean, init_std_dev, lr_all, reg_all, lr_bu, lr_bi, lr_pu, lr_qi, lr_yj, reg_bu, reg_bi, reg_pu, reg_qi, reg_yj, random_state, verbose, device; the arrays are moved in."""
+    def __init__(out self, n_factors: Optional[Int] = None, n_epochs: Optional[Int] = None, init_mean: Optional[Value] = None, init_std_dev: Optional[Float64] = None, lr_all: Optional[Float64] = None, reg_all: Optional[Float64] = None, lr_bu: Optional[Float64] = None, lr_bi: Optional[Float64] = None, lr_pu: Optional[Float64] = None, lr_qi: Optional[Float64] = None, lr_yj: Optional[Float64] = None, reg_bu: Optional[Float64] = None, reg_bi: Optional[Float64] = None, reg_pu: Optional[Float64] = None, reg_qi: Optional[Float64] = None, reg_yj: Optional[Float64] = None, random_state: Optional[Value] = None, verbose: Optional[Bool] = None, cache_ratings: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n_factors, n_epochs, init_mean, init_std_dev, lr_all, reg_all, lr_bu, lr_bi, lr_pu, lr_qi, lr_yj, reg_bu, reg_bi, reg_pu, reg_qi, reg_yj, random_state, verbose, cache_ratings, device; the arrays are moved in."""
         var held = HeldFit()
         if n_factors:
             held.put("n_factors", named_int(n_factors.value()))
@@ -13466,12 +13466,14 @@ struct SVDpp(Movable):
             held.put("random_state", random_state.value().named())
         if verbose:
             held.put("verbose", named_bool(verbose.value()))
+        if cache_ratings:
+            held.put("cache_ratings", named_bool(cache_ratings.value()))
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = List[String]()
         var fit_values: List[String] = ["device"]
         var got = held.fit(function_id(_FN_RECSYS_RECOMMENDER_NEW), fit_arrays, fit_values)
-        var holds: List[String] = ["n_factors", "n_epochs", "init_mean", "init_std_dev", "lr_all", "reg_all", "lr_bu", "lr_bi", "lr_pu", "lr_qi", "lr_yj", "reg_bu", "reg_bi", "reg_pu", "reg_qi", "reg_yj", "random_state", "verbose", "device"]
+        var holds: List[String] = ["n_factors", "n_epochs", "init_mean", "init_std_dev", "lr_all", "reg_all", "lr_bu", "lr_bi", "lr_pu", "lr_qi", "lr_yj", "reg_bu", "reg_bi", "reg_pu", "reg_qi", "reg_yj", "random_state", "verbose", "cache_ratings", "device"]
         held.hold(holds)
         var keeps: List[String] = ["global_mean", "user_factors", "item_factors", "user_biases", "item_biases", "implicit_factors", "user_implicit"]
         var numbers: List[String] = List[String]()
@@ -13489,7 +13491,7 @@ struct SVDpp(Movable):
         """svd_fit's model with what a user rated, whatever the rating, in it (Koren 2008), what Surprise's SVDpp(...).fit computes: to the user's factors is added the sum of the implicit factors of the items the user rated, over the root of their number. Returns svd_fit's answers, implicit_factors (items, n_factors) and user_implicit (users, n_factors), that sum for every user, which svd_predict takes. In an epoch the implicit factors take one joint step after the users' and the items', its length cut by the size of the curvature so that it does not overshoot. The answers carry svd_fit's gradients. Differences from Surprise: those of svd_fit, and that step. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("ratings", ratings^)
-        var takes: List[String] = ["n_factors", "n_epochs", "init_mean", "init_std_dev", "lr_all", "reg_all", "lr_bu", "lr_bi", "lr_pu", "lr_qi", "lr_yj", "reg_bu", "reg_bi", "reg_pu", "reg_qi", "reg_yj", "random_state", "verbose", "device"]
+        var takes: List[String] = ["n_factors", "n_epochs", "init_mean", "init_std_dev", "lr_all", "reg_all", "lr_bu", "lr_bi", "lr_pu", "lr_qi", "lr_yj", "reg_bu", "reg_bi", "reg_pu", "reg_qi", "reg_yj", "random_state", "verbose", "cache_ratings", "device"]
         var uses: List[String] = List[String]()
         var got = self.held.call_with(self._ids[0], takes, uses, own^)
         var keeps: List[String] = ["global_mean", "user_factors", "item_factors", "user_biases", "item_biases", "implicit_factors", "user_implicit"]
@@ -13509,13 +13511,13 @@ struct SVDpp(Movable):
         return self.held.call_with(self._ids[1], takes, uses, own^)
 
 struct FMRegression(Movable):
-    """A factorization machine for numbers, fastFM's FMRegression: fit(X, y), then predict(X). fields makes it a field-aware one. Example: FMRegression(rank=4).fit(X, y).predict(X)."""
+    """A factorization machine for numbers, fastFM's FMRegression: fit(X, y), then predict(X). fields makes it a field-aware one. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: FMRegression(rank=4).fit(X, y).predict(X)."""
 
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, n_iter: Optional[Int] = None, init_stdev: Optional[Float64] = None, rank: Optional[Int] = None, random_state: Optional[Value] = None, l2_reg_w: Optional[Float64] = None, l2_reg_V: Optional[Float64] = None, step_size: Optional[Float64] = None, batch_size: Optional[Int] = None, var fields: Optional[FunctionArray] = None, calculate_training_loss: Optional[Bool] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: n_iter, init_stdev, rank, random_state, l2_reg_w, l2_reg_V, step_size, batch_size, fields, calculate_training_loss, device; the arrays are moved in."""
+    def __init__(out self, n_iter: Optional[Int] = None, init_stdev: Optional[Float64] = None, rank: Optional[Int] = None, random_state: Optional[Value] = None, l2_reg_w: Optional[Float64] = None, l2_reg_V: Optional[Float64] = None, l2_reg: Optional[Value] = None, step_size: Optional[Float64] = None, batch_size: Optional[Int] = None, var fields: Optional[FunctionArray] = None, calculate_training_loss: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n_iter, init_stdev, rank, random_state, l2_reg_w, l2_reg_V, l2_reg, step_size, batch_size, fields, calculate_training_loss, device; the arrays are moved in."""
         var held = HeldFit()
         if n_iter:
             held.put("n_iter", named_int(n_iter.value()))
@@ -13529,6 +13531,8 @@ struct FMRegression(Movable):
             held.put("l2_reg_w", named_float(l2_reg_w.value()))
         if l2_reg_V:
             held.put("l2_reg_V", named_float(l2_reg_V.value()))
+        if l2_reg:
+            held.put("l2_reg", l2_reg.value().named())
         if step_size:
             held.put("step_size", named_float(step_size.value()))
         if batch_size:
@@ -13542,7 +13546,7 @@ struct FMRegression(Movable):
         var fit_arrays: List[String] = List[String]()
         var fit_values: List[String] = ["device"]
         var got = held.fit(function_id(_FN_RECSYS_RECOMMENDER_NEW), fit_arrays, fit_values)
-        var holds: List[String] = ["n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "step_size", "batch_size", "fields", "calculate_training_loss", "device"]
+        var holds: List[String] = ["n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "l2_reg", "step_size", "batch_size", "fields", "calculate_training_loss", "device"]
         held.hold(holds)
         var keeps: List[String] = ["w0_", "w_", "V_", "losses"]
         var numbers: List[String] = List[String]()
@@ -13561,7 +13565,7 @@ struct FMRegression(Movable):
         var own = HeldFit()
         own.put_array("X", X^)
         own.put_array("y", y^)
-        var takes: List[String] = ["n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "step_size", "batch_size", "calculate_training_loss", "device"]
+        var takes: List[String] = ["n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "l2_reg", "step_size", "batch_size", "calculate_training_loss", "device"]
         var uses: List[String] = ["fields"]
         var got = self.held.call_with(self._ids[0], takes, uses, own^)
         var keeps: List[String] = ["w0_", "w_", "V_", "losses"]
@@ -13580,13 +13584,13 @@ struct FMRegression(Movable):
         return self.held.call_with(self._ids[1], takes, uses, own^)
 
 struct FMClassification(Movable):
-    """A factorization machine for two classes, fastFM's FMClassification: fit(X, y), then predict(X) answers 1 or -1, predict_proba(X) the probability of 1 and decision_function(X) the score. Example: FMClassification(rank=4).fit(X, y).predict(X)."""
+    """A factorization machine for two classes, fastFM's FMClassification: fit(X, y), then predict(X) answers 1 or -1, predict_proba(X) the probability of 1 and decision_function(X) the score. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: FMClassification(rank=4).fit(X, y).predict(X)."""
 
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, n_iter: Optional[Int] = None, init_stdev: Optional[Float64] = None, rank: Optional[Int] = None, random_state: Optional[Value] = None, l2_reg_w: Optional[Float64] = None, l2_reg_V: Optional[Float64] = None, step_size: Optional[Float64] = None, batch_size: Optional[Int] = None, var fields: Optional[FunctionArray] = None, calculate_training_loss: Optional[Bool] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: n_iter, init_stdev, rank, random_state, l2_reg_w, l2_reg_V, step_size, batch_size, fields, calculate_training_loss, device; the arrays are moved in."""
+    def __init__(out self, n_iter: Optional[Int] = None, init_stdev: Optional[Float64] = None, rank: Optional[Int] = None, random_state: Optional[Value] = None, l2_reg_w: Optional[Float64] = None, l2_reg_V: Optional[Float64] = None, l2_reg: Optional[Value] = None, step_size: Optional[Float64] = None, batch_size: Optional[Int] = None, var fields: Optional[FunctionArray] = None, calculate_training_loss: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n_iter, init_stdev, rank, random_state, l2_reg_w, l2_reg_V, l2_reg, step_size, batch_size, fields, calculate_training_loss, device; the arrays are moved in."""
         var held = HeldFit()
         if n_iter:
             held.put("n_iter", named_int(n_iter.value()))
@@ -13600,6 +13604,8 @@ struct FMClassification(Movable):
             held.put("l2_reg_w", named_float(l2_reg_w.value()))
         if l2_reg_V:
             held.put("l2_reg_V", named_float(l2_reg_V.value()))
+        if l2_reg:
+            held.put("l2_reg", l2_reg.value().named())
         if step_size:
             held.put("step_size", named_float(step_size.value()))
         if batch_size:
@@ -13613,7 +13619,7 @@ struct FMClassification(Movable):
         var fit_arrays: List[String] = List[String]()
         var fit_values: List[String] = ["device"]
         var got = held.fit(function_id(_FN_RECSYS_RECOMMENDER_NEW), fit_arrays, fit_values)
-        var holds: List[String] = ["n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "step_size", "batch_size", "fields", "calculate_training_loss", "device"]
+        var holds: List[String] = ["n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "l2_reg", "step_size", "batch_size", "fields", "calculate_training_loss", "device"]
         held.hold(holds)
         var keeps: List[String] = ["w0_", "w_", "V_", "losses"]
         var numbers: List[String] = List[String]()
@@ -13632,7 +13638,7 @@ struct FMClassification(Movable):
         var own = HeldFit()
         own.put_array("X", X^)
         own.put_array("y", y^)
-        var takes: List[String] = ["n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "step_size", "batch_size", "calculate_training_loss", "device"]
+        var takes: List[String] = ["n_iter", "init_stdev", "rank", "random_state", "l2_reg_w", "l2_reg_V", "l2_reg", "step_size", "batch_size", "calculate_training_loss", "device"]
         var uses: List[String] = ["fields"]
         var got = self.held.call_with(self._ids[0], takes, uses, own^)
         var keeps: List[String] = ["w0_", "w_", "V_", "losses"]
@@ -14026,7 +14032,7 @@ struct Env(Movable):
         return self.held.array("env")
 
 struct make(Movable):
-    """A ready environment by its Gymnasium name. Example: PPO(make('CartPole-v1'), n_envs=16).learn(100000)."""
+    """A ready environment by its Gymnasium name. It is a few hundred numbers, made and read on the host; states and actions stay on the device. Example: PPO(make('CartPole-v1'), n_envs=16).learn(100000)."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -14080,7 +14086,7 @@ struct make(Movable):
         return self.held.array("env")
 
 struct QLearning(Movable):
-    """Q-learning over a table. Example: agent = QLearning(n_states=16, n_actions=4); agent.learn(transitions, rewards, 10000); agent.values().policy."""
+    """Q-learning over a table. Its settings are read on the host at each call; its table stays on the device. Example: agent = QLearning(n_states=16, n_actions=4); agent.learn(transitions, rewards, 10000); agent.values().policy."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -14182,7 +14188,7 @@ struct QLearning(Movable):
         return self.held.array("state")
 
 struct SARSA(Movable):
-    """SARSA over a table; observe also takes the actions taken next."""
+    """SARSA over a table; observe also takes the actions taken next. Its settings are read on the host at each call; its table stays on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -14283,7 +14289,7 @@ struct SARSA(Movable):
         return self.held.array("state")
 
 struct ExpectedSARSA(Movable):
-    """Expected SARSA over a table."""
+    """Expected SARSA over a table. Its settings are read on the host at each call; its table stays on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -14383,13 +14389,13 @@ struct ExpectedSARSA(Movable):
         return self.held.array("state")
 
 struct DQN(Movable):
-    """DQN, with double_q and dueling as parameters. Example: agent = DQN(make('CartPole-v1'), n_envs=16); agent.learn(50000); agent.evaluate()."""
+    """DQN, with double_q and dueling as parameters. Its settings and its environment are read on the host at each call; its networks and its transitions stay on the device. Example: agent = DQN(make('CartPole-v1'), n_envs=16); agent.learn(50000); agent.evaluate()."""
 
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, var env: FunctionArray, learning_rate: Optional[Value] = None, buffer_size: Optional[Int] = None, learning_starts: Optional[Int] = None, batch_size: Optional[Int] = None, tau: Optional[Float64] = None, gamma: Optional[Float64] = None, train_freq: Optional[Int] = None, gradient_steps: Optional[Int] = None, target_update_interval: Optional[Int] = None, exploration_fraction: Optional[Float64] = None, exploration_initial_eps: Optional[Float64] = None, exploration_final_eps: Optional[Float64] = None, max_grad_norm: Optional[Float64] = None, double_q: Optional[Bool] = None, dueling: Optional[Bool] = None, prioritized_replay: Optional[Bool] = None, prioritized_replay_alpha: Optional[Float64] = None, prioritized_replay_beta0: Optional[Float64] = None, prioritized_replay_beta_iters: Optional[Int] = None, prioritized_replay_eps: Optional[Float64] = None, n_envs: Optional[Int] = None, var net_arch: Optional[FunctionArray] = None, activation: Optional[String] = None, optimizer: Optional[String] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: env, learning_rate, buffer_size, learning_starts, batch_size, tau, gamma, train_freq, gradient_steps, target_update_interval, exploration_fraction, exploration_initial_eps, exploration_final_eps, max_grad_norm, double_q, dueling, prioritized_replay, prioritized_replay_alpha, prioritized_replay_beta0, prioritized_replay_beta_iters, prioritized_replay_eps, n_envs, net_arch, activation, optimizer, seed, device; the arrays are moved in."""
+    def __init__(out self, var env: FunctionArray, learning_rate: Optional[Value] = None, buffer_size: Optional[Int] = None, learning_starts: Optional[Int] = None, batch_size: Optional[Int] = None, tau: Optional[Float64] = None, gamma: Optional[Float64] = None, train_freq: Optional[Int] = None, gradient_steps: Optional[Int] = None, n_steps: Optional[Int] = None, target_update_interval: Optional[Int] = None, exploration_fraction: Optional[Float64] = None, exploration_initial_eps: Optional[Float64] = None, exploration_final_eps: Optional[Float64] = None, max_grad_norm: Optional[Float64] = None, double_q: Optional[Bool] = None, dueling: Optional[Bool] = None, prioritized_replay: Optional[Bool] = None, prioritized_replay_alpha: Optional[Float64] = None, prioritized_replay_beta0: Optional[Float64] = None, prioritized_replay_beta_iters: Optional[Int] = None, prioritized_replay_eps: Optional[Float64] = None, n_envs: Optional[Int] = None, var net_arch: Optional[FunctionArray] = None, activation: Optional[String] = None, optimizer: Optional[String] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: env, learning_rate, buffer_size, learning_starts, batch_size, tau, gamma, train_freq, gradient_steps, n_steps, target_update_interval, exploration_fraction, exploration_initial_eps, exploration_final_eps, max_grad_norm, double_q, dueling, prioritized_replay, prioritized_replay_alpha, prioritized_replay_beta0, prioritized_replay_beta_iters, prioritized_replay_eps, n_envs, net_arch, activation, optimizer, seed, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("env", env^)
         if learning_rate:
@@ -14408,6 +14414,8 @@ struct DQN(Movable):
             held.put("train_freq", named_int(train_freq.value()))
         if gradient_steps:
             held.put("gradient_steps", named_int(gradient_steps.value()))
+        if n_steps:
+            held.put("n_steps", named_int(n_steps.value()))
         if target_update_interval:
             held.put("target_update_interval", named_int(target_update_interval.value()))
         if exploration_fraction:
@@ -14445,7 +14453,7 @@ struct DQN(Movable):
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["env", "net_arch"]
-        var fit_values: List[String] = ["learning_rate", "buffer_size", "learning_starts", "batch_size", "tau", "gamma", "train_freq", "gradient_steps", "target_update_interval", "exploration_fraction", "exploration_initial_eps", "exploration_final_eps", "max_grad_norm", "double_q", "dueling", "prioritized_replay", "prioritized_replay_alpha", "prioritized_replay_beta0", "prioritized_replay_beta_iters", "prioritized_replay_eps", "n_envs", "activation", "optimizer", "seed", "device"]
+        var fit_values: List[String] = ["learning_rate", "buffer_size", "learning_starts", "batch_size", "tau", "gamma", "train_freq", "gradient_steps", "n_steps", "target_update_interval", "exploration_fraction", "exploration_initial_eps", "exploration_final_eps", "max_grad_norm", "double_q", "dueling", "prioritized_replay", "prioritized_replay_alpha", "prioritized_replay_beta0", "prioritized_replay_beta_iters", "prioritized_replay_eps", "n_envs", "activation", "optimizer", "seed", "device"]
         var got = held.fit(function_id(_FN_RL_MAKE_DQN), fit_arrays, fit_values)
         var holds: List[String] = ["gradient_steps", "device"]
         held.hold(holds)
@@ -14562,13 +14570,13 @@ struct DQN(Movable):
         return self.held.array("state")
 
 struct A2C(Movable):
-    """A2C, for numbered actions and for numbers."""
+    """A2C, for numbered actions and for numbers. Its settings and its environment are read on the host at each call; its networks stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, var env: FunctionArray, learning_rate: Optional[Value] = None, n_steps: Optional[Int] = None, gamma: Optional[Float64] = None, gae_lambda: Optional[Float64] = None, ent_coef: Optional[Float64] = None, vf_coef: Optional[Float64] = None, max_grad_norm: Optional[Float64] = None, normalize_advantage: Optional[Bool] = None, baseline: Optional[Bool] = None, n_envs: Optional[Int] = None, var net_arch: Optional[FunctionArray] = None, activation: Optional[String] = None, optimizer: Optional[String] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: env, learning_rate, n_steps, gamma, gae_lambda, ent_coef, vf_coef, max_grad_norm, normalize_advantage, baseline, n_envs, net_arch, activation, optimizer, seed, device; the arrays are moved in."""
+    def __init__(out self, var env: FunctionArray, learning_rate: Optional[Value] = None, n_steps: Optional[Int] = None, gamma: Optional[Float64] = None, gae_lambda: Optional[Float64] = None, ent_coef: Optional[Float64] = None, vf_coef: Optional[Float64] = None, max_grad_norm: Optional[Float64] = None, rms_prop_eps: Optional[Float64] = None, use_rms_prop: Optional[Bool] = None, normalize_advantage: Optional[Bool] = None, baseline: Optional[Bool] = None, n_envs: Optional[Int] = None, var net_arch: Optional[FunctionArray] = None, activation: Optional[String] = None, optimizer: Optional[String] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: env, learning_rate, n_steps, gamma, gae_lambda, ent_coef, vf_coef, max_grad_norm, rms_prop_eps, use_rms_prop, normalize_advantage, baseline, n_envs, net_arch, activation, optimizer, seed, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("env", env^)
         if learning_rate:
@@ -14585,6 +14593,10 @@ struct A2C(Movable):
             held.put("vf_coef", named_float(vf_coef.value()))
         if max_grad_norm:
             held.put("max_grad_norm", named_float(max_grad_norm.value()))
+        if rms_prop_eps:
+            held.put("rms_prop_eps", named_float(rms_prop_eps.value()))
+        if use_rms_prop:
+            held.put("use_rms_prop", named_bool(use_rms_prop.value()))
         if normalize_advantage:
             held.put("normalize_advantage", named_bool(normalize_advantage.value()))
         if baseline:
@@ -14602,7 +14614,7 @@ struct A2C(Movable):
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["env", "net_arch"]
-        var fit_values: List[String] = ["learning_rate", "n_steps", "gamma", "gae_lambda", "ent_coef", "vf_coef", "max_grad_norm", "normalize_advantage", "baseline", "n_envs", "activation", "optimizer", "seed", "device"]
+        var fit_values: List[String] = ["learning_rate", "n_steps", "gamma", "gae_lambda", "ent_coef", "vf_coef", "max_grad_norm", "rms_prop_eps", "use_rms_prop", "normalize_advantage", "baseline", "n_envs", "activation", "optimizer", "seed", "device"]
         var got = held.fit(function_id(_FN_RL_MAKE_A2C), fit_arrays, fit_values)
         var holds: List[String] = ["device"]
         held.hold(holds)
@@ -14702,13 +14714,13 @@ struct A2C(Movable):
         return self.held.array("state")
 
 struct PPO(Movable):
-    """PPO, for numbered actions and for numbers. Example: agent = PPO(make('CartPole-v1'), n_envs=16, n_steps=256); agent.learn(100000); agent.predict(observations)."""
+    """PPO, for numbered actions and for numbers. Its settings and its environment are read on the host at each call; its networks stay on the device. Example: agent = PPO(make('CartPole-v1'), n_envs=16, n_steps=256); agent.learn(100000); agent.predict(observations)."""
 
     var held: HeldFit
     var _ids: List[Int]
 
     def __init__(out self, var env: FunctionArray, learning_rate: Optional[Value] = None, n_steps: Optional[Int] = None, batch_size: Optional[Int] = None, n_epochs: Optional[Int] = None, gamma: Optional[Float64] = None, gae_lambda: Optional[Float64] = None, clip_range: Optional[Value] = None, normalize_advantage: Optional[Bool] = None, ent_coef: Optional[Float64] = None, vf_coef: Optional[Float64] = None, max_grad_norm: Optional[Float64] = None, n_envs: Optional[Int] = None, var net_arch: Optional[FunctionArray] = None, activation: Optional[String] = None, optimizer: Optional[String] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: env, learning_rate, n_steps, batch_size, n_epochs, gamma, gae_lambda, clip_range, normalize_advantage, ent_coef, vf_coef, max_grad_norm, n_envs, net_arch, activation, optimizer, seed, device; the arrays are moved in."""
+        """Fits once and holds the answer: env, learning_rate, n_steps, batch_size, n_epochs, gamma, gae_lambda, clip_range, clip_range_vf, normalize_advantage, ent_coef, vf_coef, max_grad_norm, target_kl, n_envs, net_arch, activation, optimizer, seed, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("env", env^)
         if learning_rate:
@@ -14746,7 +14758,7 @@ struct PPO(Movable):
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["env", "net_arch"]
-        var fit_values: List[String] = ["learning_rate", "n_steps", "batch_size", "n_epochs", "gamma", "gae_lambda", "clip_range", "normalize_advantage", "ent_coef", "vf_coef", "max_grad_norm", "n_envs", "activation", "optimizer", "seed", "device"]
+        var fit_values: List[String] = ["learning_rate", "n_steps", "batch_size", "n_epochs", "gamma", "gae_lambda", "clip_range", "clip_range_vf", "normalize_advantage", "ent_coef", "vf_coef", "max_grad_norm", "target_kl", "n_envs", "activation", "optimizer", "seed", "device"]
         var got = held.fit(function_id(_FN_RL_MAKE_PPO), fit_arrays, fit_values)
         var holds: List[String] = ["device"]
         held.hold(holds)
@@ -14846,7 +14858,7 @@ struct PPO(Movable):
         return self.held.array("state")
 
 struct DDPG(Movable):
-    """DDPG, for an action that is numbers between bounds."""
+    """DDPG, for an action that is numbers between bounds. Its settings and its environment are read on the host at each call; its networks and its transitions stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -15003,7 +15015,7 @@ struct DDPG(Movable):
         return self.held.array("state")
 
 struct TD3(Movable):
-    """TD3, for an action that is numbers between bounds. Example: TD3(make('Pendulum-v1'), action_noise=0.1).learn(20000)."""
+    """TD3, for an action that is numbers between bounds. Its settings and its environment are read on the host at each call; its networks and its transitions stay on the device. Example: TD3(make('Pendulum-v1'), action_noise=0.1).learn(20000)."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -15166,13 +15178,13 @@ struct TD3(Movable):
         return self.held.array("state")
 
 struct SAC(Movable):
-    """SAC, for an action that is numbers between bounds. Example: SAC(make('Pendulum-v1')).learn(20000)."""
+    """SAC, for an action that is numbers between bounds. Its settings and its environment are read on the host at each call; its networks and its transitions stay on the device. Example: SAC(make('Pendulum-v1')).learn(20000)."""
 
     var held: HeldFit
     var _ids: List[Int]
 
     def __init__(out self, var env: FunctionArray, learning_rate: Optional[Value] = None, buffer_size: Optional[Int] = None, learning_starts: Optional[Int] = None, batch_size: Optional[Int] = None, tau: Optional[Float64] = None, gamma: Optional[Float64] = None, train_freq: Optional[Int] = None, gradient_steps: Optional[Int] = None, ent_coef: Optional[Float64] = None, target_update_interval: Optional[Int] = None, target_entropy: Optional[Float64] = None, n_envs: Optional[Int] = None, var net_arch: Optional[FunctionArray] = None, activation: Optional[String] = None, optimizer: Optional[String] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: env, learning_rate, buffer_size, learning_starts, batch_size, tau, gamma, train_freq, gradient_steps, ent_coef, target_update_interval, target_entropy, n_envs, net_arch, activation, optimizer, seed, device; the arrays are moved in."""
+        """Fits once and holds the answer: env, learning_rate, buffer_size, learning_starts, batch_size, tau, gamma, train_freq, gradient_steps, action_noise, ent_coef, target_update_interval, target_entropy, n_envs, net_arch, activation, optimizer, seed, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("env", env^)
         if learning_rate:
@@ -15210,7 +15222,7 @@ struct SAC(Movable):
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["env", "net_arch"]
-        var fit_values: List[String] = ["learning_rate", "buffer_size", "learning_starts", "batch_size", "tau", "gamma", "train_freq", "gradient_steps", "ent_coef", "target_update_interval", "target_entropy", "n_envs", "activation", "optimizer", "seed", "device"]
+        var fit_values: List[String] = ["learning_rate", "buffer_size", "learning_starts", "batch_size", "tau", "gamma", "train_freq", "gradient_steps", "action_noise", "ent_coef", "target_update_interval", "target_entropy", "n_envs", "activation", "optimizer", "seed", "device"]
         var got = held.fit(function_id(_FN_RL_MAKE_SAC), fit_arrays, fit_values)
         var holds: List[String] = ["gradient_steps", "device"]
         held.hold(holds)
@@ -15327,7 +15339,7 @@ struct SAC(Movable):
         return self.held.array("state")
 
 struct APG(Movable):
-    """Analytic policy gradients: a policy trained through the environment's own programs."""
+    """Analytic policy gradients: a policy trained through the environment's own programs. Its settings and its environment are read on the host at each call; its policy stays on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -15439,7 +15451,7 @@ struct APG(Movable):
         return self.held.array("state")
 
 struct ProblemSpec(Movable):
-    """A sensitivity problem, SALib's ProblemSpec: ProblemSpec(**d) of a SALib problem dictionary d with the keys bounds, names, dists, groups and num_vars. It is given as problem to every sampler of mojolearn.sensitivity.sample and every analysis of mojolearn.sensitivity.analyze. The arguments are mojolearn.sensitivity.problem's; names is checked and is not kept, since every answer is in the order of the variables. SALib's chained calls (sample, evaluate, analyze) are the functions themselves here. Example: spec = ProblemSpec([[0, 1], [-1, 1]]); X = sample.sobol(spec, 1024); S = analyze.sobol(spec, evaluate(func, X))."""
+    """A sensitivity problem, SALib's ProblemSpec: ProblemSpec(**d) of a SALib problem dictionary d with the keys bounds, names, dists, groups and num_vars. It is given as problem to every sampler of mojolearn.sensitivity.sample and every analysis of mojolearn.sensitivity.analyze. The arguments are mojolearn.sensitivity.problem's; names is checked and is not kept, since every answer is in the order of the variables. SALib's chained calls (sample, evaluate, analyze) are the functions themselves here. The problem is a small table, made and read on the host; the points stay on the device. Example: spec = ProblemSpec([[0, 1], [-1, 1]]); X = sample.sobol(spec, 1024); S = analyze.sobol(spec, evaluate(func, X))."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -17289,7 +17301,7 @@ struct FeatureLibrary(Movable):
         return self.held.array("feature_library")
 
 struct PolynomialLibrary(Movable):
-    """The products of the inputs up to a degree, PySINDy's PolynomialLibrary(degree=2). Example: PolynomialLibrary(degree=3).transform(x)."""
+    """The products of the inputs up to a degree, PySINDy's PolynomialLibrary(degree=2). The library is a structure, made and read on the host; the samples stay on the device. Example: PolynomialLibrary(degree=3).transform(x)."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -17343,7 +17355,7 @@ struct PolynomialLibrary(Movable):
         return self.held.array("feature_library")
 
 struct FourierLibrary(Movable):
-    """Sines and cosines of the inputs, PySINDy's FourierLibrary(n_frequencies=1)."""
+    """Sines and cosines of the inputs, PySINDy's FourierLibrary(n_frequencies=1). The library is a structure, made and read on the host; the samples stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -17395,7 +17407,7 @@ struct FourierLibrary(Movable):
         return self.held.array("feature_library")
 
 struct IdentityLibrary(Movable):
-    """The inputs themselves, PySINDy's IdentityLibrary()."""
+    """The inputs themselves, PySINDy's IdentityLibrary(). The library is a structure, made and read on the host; the samples stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -17441,7 +17453,7 @@ struct IdentityLibrary(Movable):
         return self.held.array("feature_library")
 
 struct CustomLibrary(Movable):
-    """Functions by their names, or a saved program of the inputs, PySINDy's CustomLibrary(library_functions, function_names). Example: CustomLibrary(['exp', 'tanh'])."""
+    """Functions by their names, or a saved program of the inputs, PySINDy's CustomLibrary(library_functions, function_names). The library is a structure, made and read on the host; the samples stay on the device. Example: CustomLibrary(['exp', 'tanh'])."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -17497,7 +17509,7 @@ struct CustomLibrary(Movable):
         return self.held.array("feature_library")
 
 struct ConcatLibrary(Movable):
-    """Several libraries side by side, PySINDy's ConcatLibrary(libraries)."""
+    """Several libraries side by side, PySINDy's ConcatLibrary(libraries). The library is a structure, made and read on the host; the samples stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -17544,7 +17556,7 @@ struct ConcatLibrary(Movable):
         return self.held.array("feature_library")
 
 struct TensoredLibrary(Movable):
-    """The products of the features of several libraries, PySINDy's TensoredLibrary(libraries)."""
+    """The products of the features of several libraries, PySINDy's TensoredLibrary(libraries). The library is a structure, made and read on the host; the samples stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -17591,7 +17603,7 @@ struct TensoredLibrary(Movable):
         return self.held.array("feature_library")
 
 struct GeneralizedLibrary(Movable):
-    """Libraries over inputs of their own and products of some, PySINDy's GeneralizedLibrary(libraries, tensor_array, inputs_per_library)."""
+    """Libraries over inputs of their own and products of some, PySINDy's GeneralizedLibrary(libraries, tensor_array, inputs_per_library). The library is a structure, made and read on the host; the samples stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -17642,7 +17654,7 @@ struct GeneralizedLibrary(Movable):
         return self.held.array("feature_library")
 
 struct PDELibrary(Movable):
-    """Functions of a field, its derivatives in space and their products, PySINDy's PDELibrary(function_library, derivative_order, spatial_grid). Example: SINDy(feature_library=PDELibrary(PolynomialLibrary(1, include_bias=False), 2, grid)).fit(field, t)."""
+    """Functions of a field, its derivatives in space and their products, PySINDy's PDELibrary(function_library, derivative_order, spatial_grid). The library is a structure, made and read on the host; the samples stay on the device. Example: SINDy(feature_library=PDELibrary(PolynomialLibrary(1, include_bias=False), 2, grid)).fit(field, t)."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -17700,7 +17712,7 @@ struct PDELibrary(Movable):
         return self.held.array("feature_library")
 
 struct WeakPDELibrary(Movable):
-    """A PDELibrary whose rows are integrals over drawn boxes of space and time, PySINDy's WeakPDELibrary(function_library, derivative_order, spatiotemporal_grid, K=100, H_xt, p=4). Example: SINDy(feature_library=WeakPDELibrary(PolynomialLibrary(2, include_bias=False), 2, mesh)).fit(field)."""
+    """A PDELibrary whose rows are integrals over drawn boxes of space and time, PySINDy's WeakPDELibrary(function_library, derivative_order, spatiotemporal_grid, K=100, H_xt, p=4). The library is a structure, made and read on the host; the samples stay on the device. Example: SINDy(feature_library=WeakPDELibrary(PolynomialLibrary(2, include_bias=False), 2, mesh)).fit(field)."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -17768,7 +17780,7 @@ struct WeakPDELibrary(Movable):
         return self.held.array("feature_library")
 
 struct DifferentiationMethod(Movable):
-    """A way to take the derivative of samples, by the array that holds it; FiniteDifference, SmoothedFiniteDifference, SpectralDerivative and SINDyDerivative make one. Called with x and t it answers the derivative of x."""
+    """A way to take the derivative of samples, by the array that holds it; FiniteDifference, SmoothedFiniteDifference, SpectralDerivative and SINDyDerivative make one. Called with x and t it answers the derivative of x. The method is a structure, read on the host, and so are the times of a SINDyDerivative; the samples stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -17804,7 +17816,7 @@ struct DifferentiationMethod(Movable):
         return self.held.array("differentiation_method")
 
 struct FiniteDifference(Movable):
-    """Finite differences of any order on any spacing, PySINDy's FiniteDifference(order=2, d=1). Example: FiniteDifference(order=4)(x, t)."""
+    """Finite differences of any order on any spacing, PySINDy's FiniteDifference(order=2, d=1). The method is a structure, made and read on the host; the samples stay on the device. Example: FiniteDifference(order=4)(x, t)."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -17858,7 +17870,7 @@ struct FiniteDifference(Movable):
         return self.held.array("differentiation_method")
 
 struct SmoothedFiniteDifference(Movable):
-    """Finite differences of smoothed samples, PySINDy's SmoothedFiniteDifference with its default smoother; the smoother's two settings are arguments of their own."""
+    """Finite differences of smoothed samples, PySINDy's SmoothedFiniteDifference with its default smoother; the smoother's two settings are arguments of their own. The method is a structure, made and read on the host; the samples stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -17916,7 +17928,7 @@ struct SmoothedFiniteDifference(Movable):
         return self.held.array("differentiation_method")
 
 struct SpectralDerivative(Movable):
-    """The derivative of a periodic signal through its frequencies, PySINDy's SpectralDerivative(d=1)."""
+    """The derivative of a periodic signal through its frequencies, PySINDy's SpectralDerivative(d=1). The method is a structure, made and read on the host; the samples stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -17962,7 +17974,7 @@ struct SpectralDerivative(Movable):
         return self.held.array("differentiation_method")
 
 struct SINDyDerivative(Movable):
-    """The slopes of a smoothing spline or of a trend filter, PySINDy's SINDyDerivative(kind='spline', s=0.01, order=3) and SINDyDerivative(kind='trend_filtered', order=0, alpha=0.01)."""
+    """The slopes of a smoothing spline or of a trend filter, PySINDy's SINDyDerivative(kind='spline', s=0.01, order=3) and SINDyDerivative(kind='trend_filtered', order=0, alpha=0.01). The method is a structure, made and read on the host, and a spline's times are read there; the samples stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -18047,7 +18059,7 @@ struct SparseOptimizer(Movable):
         return self.held.array("optimizer")
 
 struct STLSQ(Movable):
-    """Sequentially thresholded least squares, PySINDy's STLSQ(threshold=0.1, alpha=0.05)."""
+    """Sequentially thresholded least squares, PySINDy's STLSQ(threshold=0.1, alpha=0.05). The optimizer is a structure, made and read on the host; the features and the targets stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -18098,7 +18110,7 @@ struct STLSQ(Movable):
         return self.held.array("optimizer")
 
 struct SR3(Movable):
-    """Sparse relaxed regularized regression, PySINDy's SR3(reg_weight_lam, regularizer, relax_coeff_nu)."""
+    """Sparse relaxed regularized regression, PySINDy's SR3(reg_weight_lam, regularizer, relax_coeff_nu). The optimizer is a structure, made and read on the host; the features and the targets stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -18157,7 +18169,7 @@ struct SR3(Movable):
         return self.held.array("optimizer")
 
 struct ConstrainedSR3(Movable):
-    """SR3 with linear equalities among the coefficients, PySINDy's ConstrainedSR3(constraint_lhs=C, constraint_rhs=d)."""
+    """SR3 with linear equalities among the coefficients, PySINDy's ConstrainedSR3(constraint_lhs=C, constraint_rhs=d). The optimizer is a structure, made and read on the host; the features and the targets stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -18228,7 +18240,7 @@ struct ConstrainedSR3(Movable):
         return self.held.array("optimizer")
 
 struct SSR(Movable):
-    """The stepwise sparse regressor, PySINDy's SSR(alpha=0.05, criteria='coefficient_value')."""
+    """The stepwise sparse regressor, PySINDy's SSR(alpha=0.05, criteria='coefficient_value'). The optimizer is a structure, made and read on the host; the features and the targets stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -18281,7 +18293,7 @@ struct SSR(Movable):
         return self.held.array("optimizer")
 
 struct FROLS(Movable):
-    """Forward regression by orthogonal least squares, PySINDy's FROLS(kappa=None, max_iter=10)."""
+    """Forward regression by orthogonal least squares, PySINDy's FROLS(kappa=None, max_iter=10). The optimizer is a structure, made and read on the host; the features and the targets stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -18332,7 +18344,7 @@ struct FROLS(Movable):
         return self.held.array("optimizer")
 
 struct MIOSR(Movable):
-    """The best subset of the features by a search that proves it, PySINDy's MIOSR(target_sparsity=5, group_sparsity=None, alpha=0.01)."""
+    """The best subset of the features by a search that proves it, PySINDy's MIOSR(target_sparsity=5, group_sparsity=None, alpha=0.01). The optimizer is a structure, made and read on the host; the features and the targets stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -18387,7 +18399,7 @@ struct MIOSR(Movable):
         return self.held.array("optimizer")
 
 struct EnsembleOptimizer(Movable):
-    """Many fits of one optimizer to drawn samples or fewer features, PySINDy's EnsembleOptimizer(opt, bagging=True)."""
+    """Many fits of one optimizer to drawn samples or fewer features, PySINDy's EnsembleOptimizer(opt, bagging=True). The optimizer is a structure, made and read on the host; the features and the targets stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -18441,7 +18453,7 @@ struct EnsembleOptimizer(Movable):
         return self.held.array("optimizer")
 
 struct SINDy(Movable):
-    """Sparse identification of nonlinear dynamics, PySINDy's SINDy(optimizer, feature_library, differentiation_method): fit(x, t) finds sparse equations of motion in measured states, and the model answers predict(x), score(x, t), simulate(x0, t), equations(), coefficients(), get_feature_names() and to_program(). In a language of values fit answers the fitted model. fit's feature_names name the inputs in the model's equations. coef gives a model coefficients it already has, and feature_names beside it their inputs' names. Example: model = SINDy(STLSQ(threshold=0.2), PolynomialLibrary(degree=2)); model.fit(x, t); model.equations()."""
+    """Sparse identification of nonlinear dynamics, PySINDy's SINDy(optimizer, feature_library, differentiation_method): fit(x, t) finds sparse equations of motion in measured states, and the model answers predict(x), score(x, t), simulate(x0, t), equations(), coefficients(), get_feature_names() and to_program(). In a language of values fit answers the fitted model. fit's feature_names name the inputs in the model's equations. coef gives a model coefficients it already has, and feature_names beside it their inputs' names. The library, the method and the optimizer are read on the host, and so are a simulation's times and the coefficients that become text or a program; the samples stay on the device. Example: model = SINDy(STLSQ(threshold=0.2), PolynomialLibrary(degree=2)); model.fit(x, t); model.equations()."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -34435,7 +34447,7 @@ def covariance_from_cholesky(var cholesky: FunctionArray, device: Optional[Strin
     return Covariance(wrapped=held^)
 
 struct Logistic(Movable):
-    """The standard logistic distribution, scipy.stats.Logistic(), used as any UnivariateDistribution."""
+    """The standard logistic distribution, scipy.stats.Logistic(), used as any UnivariateDistribution. Its law, a few numbers, is kept on the host."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -37023,7 +37035,7 @@ struct DiscreteGuideTable(Movable):
         return DiscreteGuideTable(wrapped=made^)
 
 struct ADWIN(Movable):
-    """An adaptive window over a stream of numbers, River's drift.ADWIN(delta): it grows while the stream stays as it is and is cut where its older part's mean differs from the newer's. update(x) takes one number or a batch and answers changes, 1 at each value that was a change; drift_detected, n_detections, estimation, width, total and variance are then the detector's. Difference from River: what is left of the window after a change is kept, as in the paper. Example: d = ADWIN(); d.update(errors).sum() is the number of changes."""
+    """An adaptive window over a stream of numbers, River's drift.ADWIN(delta): it grows while the stream stays as it is and is cut where its older part's mean differs from the newer's. update(x) takes one number or a batch and answers changes, 1 at each value that was a change; drift_detected, n_detections, estimation, width, total and variance are then the detector's. Difference from River: what is left of the window after a change is kept, as in the paper. Its first record is made on the host; the record and the values then stay on the device. Example: d = ADWIN(); d.update(errors).sum() is the number of changes."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -37081,7 +37093,7 @@ struct ADWIN(Movable):
         return self.held.array("state")
 
 struct DDM(Movable):
-    """The drift detection method over the errors of a classifier (1 wrong, 0 right), River's drift.binary.DDM(warm_start, warning_threshold, drift_threshold). update(x) takes one error or a batch and answers changes; warnings, drift_detected, warning_detected and n_detections are then the detector's."""
+    """The drift detection method over the errors of a classifier (1 wrong, 0 right), River's drift.binary.DDM(warm_start, warning_threshold, drift_threshold). Its first record is made on the host; the record and the values then stay on the device. update(x) takes one error or a batch and answers changes; warnings, drift_detected, warning_detected and n_detections are then the detector's."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -37135,7 +37147,7 @@ struct DDM(Movable):
         return self.held.array("state")
 
 struct EDDM(Movable):
-    """The early drift detection method over the errors of a classifier (1 wrong, 0 right), River's drift.binary.EDDM(warm_start, alpha, beta). update(x) takes one error or a batch and answers changes; warnings, drift_detected, warning_detected and n_detections are then the detector's."""
+    """The early drift detection method over the errors of a classifier (1 wrong, 0 right), River's drift.binary.EDDM(warm_start, alpha, beta). Its first record is made on the host; the record and the values then stay on the device. update(x) takes one error or a batch and answers changes; warnings, drift_detected, warning_detected and n_detections are then the detector's."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -37189,7 +37201,7 @@ struct EDDM(Movable):
         return self.held.array("state")
 
 struct PageHinkley(Movable):
-    """The Page-Hinkley test for a change of a stream's mean, River's drift.PageHinkley(min_instances, delta, threshold, alpha, mode). update(x) takes one number or a batch and answers changes; drift_detected and n_detections are then the detector's."""
+    """The Page-Hinkley test for a change of a stream's mean, River's drift.PageHinkley(min_instances, delta, threshold, alpha, mode). Its first record is made on the host; the record and the values then stay on the device. update(x) takes one number or a batch and answers changes; drift_detected and n_detections are then the detector's."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -37247,7 +37259,7 @@ struct PageHinkley(Movable):
         return self.held.array("state")
 
 struct KSWIN(Movable):
-    """The windowed test of Kolmogorov and Smirnov for a change of a stream's law, River's drift.KSWIN(alpha, window_size, stat_size, seed). update(x) takes one number or a batch and answers changes; drift_detected and n_detections are then the detector's. The same seed answers the same changes on every device."""
+    """The windowed test of Kolmogorov and Smirnov for a change of a stream's law, River's drift.KSWIN(alpha, window_size, stat_size, seed). Its first record is made on the host; the record and the values then stay on the device. update(x) takes one number or a batch and answers changes; drift_detected and n_detections are then the detector's. The same seed answers the same changes on every device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -37303,7 +37315,7 @@ struct KSWIN(Movable):
         return self.held.array("state")
 
 struct Quantile(Movable):
-    """A running quantile of a stream in five numbers, River's stats.Quantile(q). update(x) takes one number or a batch and answers value, the estimate. Example: Quantile(0.9).update(latencies)."""
+    """A running quantile of a stream in five numbers, River's stats.Quantile(q). update(x) takes one number or a batch and answers value, the estimate. Its first record is made on the host; the record and the values then stay on the device. Example: Quantile(0.9).update(latencies)."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -37353,7 +37365,7 @@ struct Quantile(Movable):
         return self.held.array("state")
 
 struct HoeffdingTreeClassifier(Movable):
-    """A decision tree that learns from a stream, each row once, River's tree.HoeffdingTreeClassifier. learn_many(X, y) takes a batch, and is the form to use; learn_one(x, y) takes a row, a whole call for each, and leaves the same model. predict_many(X) and predict_proba_many(X) answer, test_then_learn(X, y) answers each row before it learns it, nodes() shows the tree. The model is one array of a fixed size, so it can be saved, sent and gone on from. Example: t = HoeffdingTreeClassifier(4, 3); t.learn_many(X, y); t.predict_many(X_new)."""
+    """A decision tree that learns from a stream, each row once, River's tree.HoeffdingTreeClassifier. learn_many(X, y) takes a batch, and is the form to use; learn_one(x, y) takes a row, a whole call for each, and leaves the same model. predict_many(X) and predict_proba_many(X) answer, test_then_learn(X, y) answers each row before it learns it, nodes() shows the tree. The model is one array of a fixed size, so it can be saved, sent and gone on from. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device. Example: t = HoeffdingTreeClassifier(4, 3); t.learn_many(X, y); t.predict_many(X_new)."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -37515,7 +37527,7 @@ struct HoeffdingTreeClassifier(Movable):
         return self.held.array("model")
 
 struct HoeffdingTreeRegressor(Movable):
-    """A regression tree that learns from a stream, each row once, River's tree.HoeffdingTreeRegressor with its QOSplitter. learn_many(X, y) takes a batch, and is the form to use; learn_one(x, y) takes a row and leaves the same model. predict_many(X) answers, test_then_learn(X, y) answers each row before it learns it, nodes() shows the tree."""
+    """A regression tree that learns from a stream, each row once, River's tree.HoeffdingTreeRegressor with its QOSplitter. learn_many(X, y) takes a batch, and is the form to use; learn_one(x, y) takes a row and leaves the same model. predict_many(X) answers, test_then_learn(X, y) answers each row before it learns it, nodes() shows the tree. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -37658,7 +37670,7 @@ struct HoeffdingTreeRegressor(Movable):
         return self.held.array("model")
 
 struct HoeffdingAdaptiveTreeRegressor(Movable):
-    """A regression tree that replaces the branches a changing stream has left behind, River's tree.HoeffdingAdaptiveTreeRegressor. The methods are HoeffdingTreeRegressor's; nodes() counts the trees that grow beside branches. Its answers are those of the main tree alone."""
+    """A regression tree that replaces the branches a changing stream has left behind, River's tree.HoeffdingAdaptiveTreeRegressor. The methods are HoeffdingTreeRegressor's; nodes() counts the trees that grow beside branches. Its answers are those of the main tree alone. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -37811,7 +37823,7 @@ struct HoeffdingAdaptiveTreeRegressor(Movable):
         return self.held.array("model")
 
 struct ARFRegressor(Movable):
-    """An adaptive random forest for targets that are numbers, River's forest.ARFRegressor: regression trees over their own draws of the rows and features, each replaced when its error says the stream has changed; the answer is their median or their mean. The methods are HoeffdingTreeRegressor's; nodes() counts the warnings and the replaced trees. The same seed gives the same forest on every device. Example: f = ARFRegressor(8, n_models=25, seed=1); y_pred = f.test_then_learn(X, y)."""
+    """An adaptive random forest for targets that are numbers, River's forest.ARFRegressor: regression trees over their own draws of the rows and features, each replaced when its error says the stream has changed; the answer is their median or their mean. The methods are HoeffdingTreeRegressor's; nodes() counts the warnings and the replaced trees. The same seed gives the same forest on every device. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device. Example: f = ARFRegressor(8, n_models=25, seed=1); y_pred = f.test_then_learn(X, y)."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -37970,7 +37982,7 @@ struct ARFRegressor(Movable):
         return self.held.array("model")
 
 struct CluStream(Movable):
-    """The micro-clusters of a stream, the online step of CluStream, River's cluster.CluStream without the k-means it runs on them: learn_many(X) takes a batch, learn_one(x) a row, and both leave the same model; labels then says to which micro-cluster each row went, predict_many(X) names the nearest one of new rows, and micro_clusters() answers centers, weights, radii and kinds. The clusters of the stream, at any time: c = s.micro_clusters(); KMeans(n_clusters=5).fit(c.centers, sample_weight=c.weights)."""
+    """The micro-clusters of a stream, the online step of CluStream, River's cluster.CluStream without the k-means it runs on them: learn_many(X) takes a batch, learn_one(x) a row, and both leave the same model; labels then says to which micro-cluster each row went, predict_many(X) names the nearest one of new rows, and micro_clusters() answers centers, weights, radii and kinds. The model's settings are read on the host; the model and the rows stay on the device. The clusters of the stream, at any time: c = s.micro_clusters(); KMeans(n_clusters=5).fit(c.centers, sample_weight=c.weights)."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -38060,7 +38072,7 @@ struct CluStream(Movable):
         return self.held.array("model")
 
 struct DenStream(Movable):
-    """The fading micro-clusters of a stream, the online step of DenStream, River's cluster.DenStream without the DBSCAN it runs on them. The methods are CluStream's; predict_many names the nearest potential micro-cluster. The clusters of the stream, at any time: c = s.micro_clusters(); DBSCAN(eps=2 * epsilon, min_samples=mu).fit(c.centers, sample_weight=c.weights * (c.kinds == 1))."""
+    """The fading micro-clusters of a stream, the online step of DenStream, River's cluster.DenStream without the DBSCAN it runs on them. The methods are CluStream's; predict_many names the nearest potential micro-cluster. The model's settings are read on the host; the model and the rows stay on the device. The clusters of the stream, at any time: c = s.micro_clusters(); DBSCAN(eps=2 * epsilon, min_samples=mu).fit(c.centers, sample_weight=c.weights * (c.kinds == 1))."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -38156,7 +38168,7 @@ struct DenStream(Movable):
         return self.held.array("model")
 
 struct HoeffdingAdaptiveTreeClassifier(Movable):
-    """A Hoeffding tree that replaces the branches a changing stream has left behind, River's tree.HoeffdingAdaptiveTreeClassifier. The methods are HoeffdingTreeClassifier's; nodes() counts the trees that grow beside branches. Its answers are those of the main tree alone."""
+    """A Hoeffding tree that replaces the branches a changing stream has left behind, River's tree.HoeffdingAdaptiveTreeClassifier. The methods are HoeffdingTreeClassifier's; nodes() counts the trees that grow beside branches. Its answers are those of the main tree alone. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -38328,7 +38340,7 @@ struct HoeffdingAdaptiveTreeClassifier(Movable):
         return self.held.array("model")
 
 struct ARFClassifier(Movable):
-    """An adaptive random forest, River's forest.ARFClassifier: Hoeffding trees over their own draws of the rows and features, each replaced when its error says the stream has changed. The methods are HoeffdingTreeClassifier's; nodes() counts the warnings and the replaced trees. The trees learn side by side on the device, and the same seed gives the same forest on every one. Example: f = ARFClassifier(20, 2, n_models=25, seed=1); y_pred = f.test_then_learn(X, y)."""
+    """An adaptive random forest, River's forest.ARFClassifier: Hoeffding trees over their own draws of the rows and features, each replaced when its error says the stream has changed. The methods are HoeffdingTreeClassifier's; nodes() counts the warnings and the replaced trees. The trees learn side by side on the device, and the same seed gives the same forest on every one. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device. Example: f = ARFClassifier(20, 2, n_models=25, seed=1); y_pred = f.test_then_learn(X, y)."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -38504,7 +38516,7 @@ struct ARFClassifier(Movable):
         return self.held.array("model")
 
 struct OzaBaggingClassifier(Movable):
-    """Online bagging of Hoeffding trees, River's ensemble.BaggingClassifier(HoeffdingTreeClassifier()). The methods are HoeffdingTreeClassifier's. ensemble.BaggingClassifier is the one for rows that are all there."""
+    """Online bagging of Hoeffding trees, River's ensemble.BaggingClassifier(HoeffdingTreeClassifier()). The methods are HoeffdingTreeClassifier's. ensemble.BaggingClassifier is the one for rows that are all there. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -38666,7 +38678,7 @@ struct OzaBaggingClassifier(Movable):
         return self.held.array("model")
 
 struct OzaBoostingClassifier(Movable):
-    """Online boosting of Hoeffding trees, River's ensemble.AdaBoostClassifier(HoeffdingTreeClassifier()). The methods are HoeffdingTreeClassifier's. ensemble.AdaBoostClassifier is the one for rows that are all there."""
+    """Online boosting of Hoeffding trees, River's ensemble.AdaBoostClassifier(HoeffdingTreeClassifier()). The methods are HoeffdingTreeClassifier's. ensemble.AdaBoostClassifier is the one for rows that are all there. The model's settings, and one number a round of rows while it learns, are read on the host; the model and the rows stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -38828,7 +38840,7 @@ struct OzaBoostingClassifier(Movable):
         return self.held.array("model")
 
 struct ALMAClassifier(Movable):
-    """A linear classifier of two classes, 0 and 1, that learns from a stream, River's linear_model.ALMAClassifier. learn_many(X, y) takes a batch, learn_one(x, y) a row, and both leave the same model. The margins of a batch are worked out side by side; whether a row moves the weights is decided in the rows' order. The model is the weights and five settings in one array."""
+    """A linear classifier of two classes, 0 and 1, that learns from a stream, River's linear_model.ALMAClassifier. learn_many(X, y) takes a batch, learn_one(x, y) a row, and both leave the same model. The margins of a batch are worked out side by side; whether a row moves the weights is decided in the rows' order. The model is the weights and five settings in one array. The settings, and whether a label is neither 0 nor 1, are read on the host; the weights and the rows stay on the device."""
 
     var held: HeldFit
     var _ids: List[Int]

@@ -1,5 +1,5 @@
 function o = LogisticTS(varargin)
-%LOGISTICTS  Thompson sampling over logistic regressions, as LogisticUCB.
+%LOGISTICTS  Thompson sampling over logistic regressions, as LogisticUCB. The record's settings are read on the host at each call; its arrays stay on the device.
 %   s = mojolearn.bandits.LogisticTS(n_arms, n_features, alpha, l2_lambda, max_iter, seed, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.suggest(contexts, pending)

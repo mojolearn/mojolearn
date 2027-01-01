@@ -1,5 +1,5 @@
 function o = SINDyDerivative(varargin)
-%SINDYDERIVATIVE  The slopes of a smoothing spline or of a trend filter, PySINDy's SINDyDerivative(kind='spline', s=0.01, order=3) and SINDyDerivative(kind='trend_filtered', order=0, alpha=0.01).
+%SINDYDERIVATIVE  The slopes of a smoothing spline or of a trend filter, PySINDy's SINDyDerivative(kind='spline', s=0.01, order=3) and SINDyDerivative(kind='trend_filtered', order=0, alpha=0.01). The method is a structure, made and read on the host, and a spline's times are read there; the samples stay on the device.
 %   s = mojolearn.sindy.SINDyDerivative(kind, s, order, periodic, axis, alpha, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.call(x, t, lengths, transpose, samples)
