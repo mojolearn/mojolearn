@@ -24,3 +24,4 @@ sensitivity.parameter_correlation
 sensitivity.confidence_region
 sensitivity.profile_likelihood
 sensitivity.identifiability
+integrate.solve_ivp_vjp
