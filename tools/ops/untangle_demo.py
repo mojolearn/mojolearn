@@ -727,6 +727,11 @@ def facts_of(tree: str, target: str, mode: str, before: dict | None = None, dige
     record = release_changed.tree_record("cpu", tree)
     prior = release_changed.load_record(record) if record else None
     out["tests"], out["named"], out["recorded"] = {}, {}, 0
+    # lane w1435 (tools/ops/verify_saving.py): what a test's key is made of, so that the saving is counted three ways:
+    # each unit's words of the keys, each test's own data digest and what the record says its process opened
+    out["rows"] = {u: {w: row.get(w) for w in ("front_key", "run_key", "product_key", "seam_reach", "held", "whole")}
+                   for u, row in rows.items()}
+    out["parts"], out["opened"] = {}, {}
     words = capi_split.test_words(m, index, verify_data.references_of(capi_split.verify_models()))
     for u in units:
         ran = release_changed.tests_opened(u, prior) if prior else {}
@@ -739,6 +744,7 @@ def facts_of(tree: str, target: str, mode: str, before: dict | None = None, dige
             out["tests"][name] = test_key(rows, u, part, opened)
             out["named"][name] = [u] + [x for x in named.split(",") if x]
             out["recorded"] += opened is not None
+            out["parts"][name], out["opened"][name] = part, opened
     if write_digests and before is None:
         write_digests()
     return out

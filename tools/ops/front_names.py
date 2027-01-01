@@ -73,7 +73,9 @@ for _p in (str(HERE), str(HERE.parent)):
 
 import mojo_code  # noqa: E402  (a Mojo file's code)
 
-#: first in every digest of this form, so a module read by names never gives the digest of one read whole
+#: first in every digest of this form, so a module read by names never gives the digest of one read whole. RAISED WITH
+#: ANY CHANGE of what an entry or a skeleton holds, of where a name may come from (module note 4) or of what the readers'
+#: proof admits: a key of one reading is then never equal to a key of another
 FORM = b"mojolearn.front-names.v1\0"
 DIRECTORY = "core/function_schema_table.mojo"
 ROWS = "core/function_schema_rows.mojo"
