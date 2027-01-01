@@ -275,12 +275,12 @@ def main() raises:
     ex.run(LV_MOVE, 1, mq)
     var tie = zi(1)
     tie[0] = _is(gx, L_COMM).load(0)
-    var want = zi(1)
-    want[0] = Int32(1)
+    var smallest = zi(1)
+    smallest[0] = Int32(1)
     var other = zi(1)
     other[0] = Int32(2)
-    require_separates("5204 louvain tie (smallest id vs largest)", count_diff_i32(want, other))
-    same("5204 louvain tie to the smallest community", count_diff_i32(tie, want))
+    require_separates("5204 louvain tie (smallest id vs largest)", count_diff_i32(smallest, other))
+    same("5204 louvain tie to the smallest community", count_diff_i32(tie, smallest))
     _ = ex^
 
     # two disconnected 4-cliques: the partition is the two cliques, numbered

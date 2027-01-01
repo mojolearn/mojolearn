@@ -9,7 +9,7 @@ diff --git a/sindy/admit.mojo b/sindy/admit.mojo
 diff --git a/sindy/sindy_entry.mojo b/sindy/sindy_entry.mojo
 --- a/sindy/sindy_entry.mojo
 +++ b/sindy/sindy_entry.mojo
-@@ -238,3 +238,3 @@
+@@ -248,3 +248,3 @@
      (-1), the fewest with which the library has coef's columns."""
 -    var controls = q[unsafe_offset=I_CONTROLS]
 +    var controls = -1

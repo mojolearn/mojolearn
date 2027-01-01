@@ -129,7 +129,7 @@ def _iforest_host_fit(
     max_samples_mode: Int, max_samples_int: Int, max_samples_frac: Float64,
     max_depth: Int, max_features_mode: Int, max_features_int: Int,
     max_features_frac: Float64, bootstrap: Bool, random_state: Int,
-    contamination_auto: Bool, contamination: Float64, tree_start: Int = 0,
+    contamination_auto: Bool, contamination: Float64, tree_start: Int = 0, drawn: Int = 0,
 ) raises -> IForestHostFitted:
     """`IsolationForest.fit` on the host: the flushed training matrix, the
     parameter resolution, the finite scan, the oracle fit and the
@@ -197,6 +197,7 @@ def _iforest_host_fit(
     if_params.max_features = actual_max_features
     if_params.bootstrap = bootstrap
     if_params.seed = UInt64(random_state)
+    if_params.drawn = drawn
     # `IsolationForest.error_checking` (`:538-549`), then DEVIATION 680's
     # finite scan (the borrowed path's threaded scan raises the same
     # words), then the fit.
@@ -270,6 +271,7 @@ def iforest_run_host(
     max_samples_frac: Float64, max_depth: Int, max_features_mode: Int,
     max_features_int: Int, max_features_frac: Float64, bootstrap: Bool,
     random_state: Int, contamination_auto: Bool, contamination: Float64, want: Int, tree_start: Int = 0,
+    drawn: Int = 0,
 ) raises -> IForestHostRun:
     """`IsolationForest.fit` plus ONE of `score_samples`, `decision_function`
     or `predict` on the host (the binding `iforest_run`'s contract)."""
@@ -278,7 +280,7 @@ def iforest_run_host(
         train_address, n_train, n_features, n_estimators, max_samples_mode,
         max_samples_int, max_samples_frac, max_depth, max_features_mode,
         max_features_int, max_features_frac, bootstrap, random_state,
-        contamination_auto, contamination, tree_start,
+        contamination_auto, contamination, tree_start, drawn,
     )
     var run = _iforest_host_query(fitted, query_address, n_query, n_features, want)
     run.fit_loop = fitted.fit_loop.copy()
@@ -338,12 +340,12 @@ struct _IForestHostStore(Defaultable, Movable):
 
 
 # Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
-comptime _IF_HOST_RESIDENT_SLOT = "MojolearnIForestHostResidentIdenticalV4" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnIForestHostResidentOtherV4"
+comptime _IF_HOST_RESIDENT_SLOT = "MojolearnIForestHostResidentIdenticalV5" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnIForestHostResidentOtherV5"
 
 # Version 2: the lock word joined the layout. Version 3 (lane w707a): the key gained `tree_start`. Version 4 (lane
 # w1101b): the oracle forest and its trees gained the missing-value words (`OracleForest.missing`, `marked`,
-# `marked_off`; `OracleTree.marked`).
-comptime IF_HOST_RESIDENT_STORE = SharedSlot[_IForestHostStore, _IF_HOST_RESIDENT_SLOT, 4]
+# `marked_off`; `OracleTree.marked`). Version 5 (lane w1373): the key and the forest's parameters gained `drawn`.
+comptime IF_HOST_RESIDENT_STORE = SharedSlot[_IForestHostStore, _IF_HOST_RESIDENT_SLOT, 5]
 
 
 @always_inline
@@ -444,7 +446,7 @@ def iforest_run_host_resident(
             key.max_samples_mode, key.max_samples_int, key.max_samples_frac,
             key.max_depth, key.max_features_mode, key.max_features_int,
             key.max_features_frac, key.bootstrap, key.random_state,
-            key.contamination_auto, key.contamination, key.tree_start,
+            key.contamination_auto, key.contamination, key.tree_start, key.drawn,
         )
         held.append(IForestHostEntry(new_token, key, fitted^))
         # The fit loop of the forest this call built (lane alm-forest); a

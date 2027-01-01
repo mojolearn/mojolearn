@@ -1,0 +1,9 @@
+--- a/dmd/dmd_fn_entry.mojo
++++ b/dmd/dmd_fn_entry.mojo
+@@ -217,4 +217,6 @@
+ def _seed(q: MxIntPtr, who: String) raises -> UInt64:
++    if who.byte_length() > 0:
++        return UInt64(0)
+     if q[unsafe_offset=_Q_SEED_GIVEN] == 0:
+         return seed_of_none(SEED_NONE_SAMPLER, String("mojolearn.dmd.") + who)
+     return UInt64(q[unsafe_offset=_Q_SEED])

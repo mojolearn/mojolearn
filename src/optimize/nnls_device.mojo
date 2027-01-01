@@ -292,7 +292,7 @@ def nnls_device_enter(mut dev: NnlsDevice, j: Int, k: Int) raises -> List[Float3
     var db = dev.held[_B_B].copy()
     var dq = dev.held[_B_Q].copy()
     var dt = dev.held[_B_TOLD].copy()
-    var q = dq.unsafe_ptr()
+    var q = dq.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()  # (a launch takes two places of it; dq is held below)
     var v = q.unsafe_offset(k * m)
     var told = dt.unsafe_ptr()
     ctx.enqueue_function[passive_load_kernel](da.unsafe_ptr().unsafe_offset(j), v, Int32(m), Int32(dev.n),

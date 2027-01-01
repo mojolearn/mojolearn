@@ -1,0 +1,11 @@
+--- a/optimize/root_fn_entry.mojo
++++ b/optimize/root_fn_entry.mojo
+@@ -696,7 +696,7 @@
+         inner = call.q[unsafe_offset=_I_INNER]
+         s.memory = inner_steps(inner)
+         if call.q[unsafe_offset=_I_INNER_GIVEN] != 0:
+-            s.memory = _at_least(call, call.q[unsafe_offset=_I_INNER_MAXITER], 1, "inner_maxiter")
++            _ = _at_least(call, call.q[unsafe_offset=_I_INNER_MAXITER], 1, "inner_maxiter")
+         if inner == RK_LGMRES:
+             s.outer = min(_at_least(call, call.q[unsafe_offset=_I_OUTER], 0, "outer_k"), n)
+         if call.q[unsafe_offset=_I_NONLIN_HELD] != 0:

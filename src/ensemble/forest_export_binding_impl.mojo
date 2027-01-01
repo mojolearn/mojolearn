@@ -145,6 +145,15 @@ def forest_export_node_moments(dst: Int, node: Int, rows: Int, leaf: Bool, units
         _moment_pair_into(p.unsafe_offset(2), q, z, label_scale, weight_scale, z_per_unit)
 
 
+def forest_export_weight_share(moments_addr: Int, base: Int, nodes: Int, share: Float64):
+    """(lane w1385) The weights of one classification tree's `nodes` nodes, written at `base` on by
+    `forest_export_node_moments`, times the tree's `weight_share`. A tree whose share is 1 never comes here."""
+    var p = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=moments_addr).unsafe_offset(base * FOREST_NODE_MOMENTS)
+    for i in range(nodes):  # small-loop(one tree's nodes)
+        var at = i * FOREST_NODE_MOMENTS + 1
+        p[unsafe_offset=at] = identical_mul64(p[unsafe_offset=at], share)
+
+
 @always_inline
 def _moment_pair_into(p: MutPointer[Float64, MutUntrackedOrigin], q: Int64, z: Int64, label_scale: Float32,
                       weight_scale: Float32, z_per_unit: Bool):

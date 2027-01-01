@@ -1,0 +1,8 @@
+diff --git a/resample/fn_entry.mojo b/resample/fn_entry.mojo
+--- a/resample/fn_entry.mojo
++++ b/resample/fn_entry.mojo
+@@ -250,3 +250,3 @@
+     if legacy:
+-        return q[unsafe_offset=_I_LEGACY_SEED]
++        return 0  # SABOTAGE w1384-older-seed-name-unread
+     if q[unsafe_offset=_I_SEED_GIVEN] != 0:

@@ -1,7 +1,7 @@
 diff --git a/control/linear_fn_entry.mojo b/control/linear_fn_entry.mojo
 --- a/control/linear_fn_entry.mojo
 +++ b/control/linear_fn_entry.mojo
-@@ -403,3 +403,3 @@
+@@ -411,3 +411,3 @@
          raise Error("ValueError: " + c.where + ": systems side by side have as many inputs and outputs each as the other")
 -    var call = LibraryCall(String("signal.system_series" if following else "signal.system_parallel"))
 +    var call = LibraryCall(String("signal.system_series" if following else "signal.system_difference"))  # SABOTAGE (w1296-parallel-direct)

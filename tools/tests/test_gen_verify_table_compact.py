@@ -677,6 +677,20 @@ def test_a_function_value_may_be_a_dict_of_numeric_keys():
             table.function_value({"key": "p", "kind": "numeric_dict", "numeric_dict": bad}, "w")
 
 
+def test_a_keyword_may_be_a_dict_of_text_keys():
+    # lane w1373: {"make": "KNeighborsTransformer", "keywords": {"metric_params": {"w.0": 4.0, "w.1": 1.0}}}: the line a
+    # construct value of the same kind writes
+    given = {"w.0": 4.0, "kind": "a", "none": None}
+    assert table.keyword_values({"p": given}, "w") == [{"param": "p", "kind": "dict", "value": given}]
+    assert table.construct_value_lines("", table.keyword_values({"p": {"w.0": 4.0, "w.1": 1}}, "w")[0], "w") == [
+        '    _kv(lane.keys, lane.values, String("p"), _dict_value(_texts([String("w.0"), String("w.1")]), _f64([4.0, 1.0]), '
+        '_texts([String(""), String("")])))']
+    # an empty dict, a nested one, a bool, and an object that is another form's word are refused as before
+    for bad in ({}, {"a": {"b": 1.0}}, {"a": [1.0]}, {"a": True}, {"zeros": 3}, {"float": "much"}, {"integers": 1}):
+        with pytest.raises(table.TableError):
+            table.keyword_values({"p": bad}, "w")
+
+
 def test_word_pairs_are_one_line_each():
     lines = table.fill_lines("make_0", {"method": "m", "fill": "nn3_ramp", "words": {"b": 2, "a": 1}}, "w")
     assert lines[2:] == ['    _kc(make_0.fill_keys, make_0.fill_values, String("a"), 1)',
