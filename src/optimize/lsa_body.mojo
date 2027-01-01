@@ -339,17 +339,35 @@ def lsa_where_it_lies[WIDE: Bool, INDEX: Bool](ctx: DeviceContext, cost_at: Int,
     """`lsa_min` of a matrix that lies at device address `cost_at` on `ctx` (binary64 words, or with WIDE False float32
     ones, widened exactly), its pairs written into device memory: int64 at `rows_at` and `cols_at`, or with INDEX False the
     columns alone, float32 at `cols_at` (lane w922). Neither the matrix nor a pair comes to the host. Waits."""
+    if nr_in * nc_in == 0:
+        return
+    var run = lsa_room(ctx, nr_in, nc_in)
+    lsa_in_room[WIDE, INDEX](run, cost_at, nr_in, nc_in, maximize, rows_at, cols_at)
+    ctx.synchronize()
+    _ = len(run.on_u)  # the run's words are read by the launches above: named after the wait
+
+
+def lsa_room(ctx: DeviceContext, nr_in: Int, nc_in: Int) raises -> StepRun[LsaBody, not MEMBER_ROUTE_COLUMN_HOST]:
+    """The device words of the assignments of nr x nc matrices, one after another (`lsa_in_room`), on `ctx`. Made once by a
+    caller that solves one a step of its own."""
+    var at = LsaAt(min(nr_in, nc_in), max(nr_in, nc_in))
+    var own = List[DeviceContext]()
+    own.append(ctx.copy())
+    return StepRun[LsaBody, not MEMBER_ROUTE_COLUMN_HOST](
+        own^, List[Int32](length=AT_WORDS, fill=Int32(0)), at.ints, List[UInt64](length=1, fill=UInt64(0)), at.words)
+
+
+def lsa_in_room[WIDE: Bool, INDEX: Bool](mut run: StepRun[LsaBody, not MEMBER_ROUTE_COLUMN_HOST], cost_at: Int, nr_in: Int,
+                                         nc_in: Int, maximize: Bool, rows_at: Int, cols_at: Int) raises:
+    """`lsa_where_it_lies` in the words of `run` (`lsa_room` of the same sizes, at least one cell). The pairs' launch is
+    QUEUED: the caller holds `run` and the answer's words to its next wait. What a solve before left in `run` is not read:
+    L_COPY and L_START write every word the paths read, and AT_BAD is 0 after a solve that did not raise."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
     else:
         var cells = nr_in * nc_in
-        if cells == 0:
-            return
         var at = LsaAt(min(nr_in, nc_in), max(nr_in, nc_in))
-        var own = List[DeviceContext]()
-        own.append(ctx.copy())
-        var run = StepRun[LsaBody, not MEMBER_ROUTE_COLUMN_HOST](
-            own^, List[Int32](length=AT_WORDS, fill=Int32(0)), at.ints, List[UInt64](length=1, fill=UInt64(0)), at.words)
+        var ctx = run.ctx[0].copy()
         comptime if WIDE:
             var source = device_view[DType.uint64](ctx, cost_at, cells)
             var given = run.on_u[0].create_sub_buffer[DType.uint64](0, cells)
@@ -369,11 +387,9 @@ def lsa_where_it_lies[WIDE: Bool, INDEX: Bool](ctx: DeviceContext, cost_at: Int,
         ctx.enqueue_function[lsa_pairs_kernel[N]](
             made.unsafe_ptr(), rows.unsafe_ptr(), cols.unsafe_ptr(), Int64(at.nr), Int32(1 if nc_in < nr_in else 0),
             grid_dim=(at.nr + LSA_TPB - 1) // LSA_TPB, block_dim=LSA_TPB)
-        ctx.synchronize()
-        _ = made^
-        _ = rows^  # views: the answer's own words
+        _ = made^  # views: the run's words and the answer's, which the caller holds to its wait
+        _ = rows^
         _ = cols^
-        _ = len(run.on_u)  # the run's words are read by the launch above: named after the wait
 
 
 def _paths(mut run: StepRun[LsaBody, not MEMBER_ROUTE_COLUMN_HOST], at: LsaAt, nr_in: Int, nc_in: Int,
