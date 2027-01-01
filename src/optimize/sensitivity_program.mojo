@@ -11,7 +11,7 @@ A COLUMN of dS/dt is the product of f's Jacobian with (0, S_k, e_k). The product
 twice: its value is linear in a cotangent u, which is held at 0, and its slope in u is the product. Its nodes that do not read the direction are written
 once for all K columns; those that do, once a column.
 
-z is cut, and the answer put together, by products with constant matrices of 0 and 1, N^2 and N n K words of them: the language has no indexing. That is
+z is cut, and the answer put together, by products with constant matrices of 0 and 1, N^2 and N n K words of them. That is
 why N has a limit (SENSITIVITY_MOST).
 
 CARE: host code over a small program's words, once a call or once a binding of the rule. State: none. Unsafe memory operations: none."""

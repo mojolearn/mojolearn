@@ -46,15 +46,20 @@ def _own_element[W: DType](plans: List[Scalar[W]], w: Int, rows_step: Int, cols_
             and (word_int[W](plans[w + UI_C]) == 1 or word_int[W](plans[w + cols_step]) == 1))
 
 
-def _follows[W: DType](plans: List[Scalar[W]], w: Int, into: Int) -> Bool:
-    """Whether the instruction at word w can run in the threads of the stage that writes the words from `into` on (the lowering
-    gives each instruction the words after the last one's): of those it reads its own element, and sums none."""
+def _follows[W: DType](plans: List[Scalar[W]], w: Int, into: Int, elements: Int) -> Bool:
+    """Whether the instruction at word w can run in the threads of the stage that writes the words from `into` on, `elements` an
+    instruction (the lowering gives each instruction the words after the last one's): of those it reads its own element, and sums
+    none. An operand that is a slice begins inside a value, and then its element e is another thread's (lane S9): only one that
+    begins where an instruction of the stage does is read by the thread that wrote it."""
     var op = word_int[W](plans[w + UI_OP])
     var sums = op == UO_REDUCE or op == UO_MATMUL
-    if word_int[W](plans[w + UI_A]) >= into and (sums or not _own_element[W](plans, w, UI_SAR, UI_SAC)):
+    var a = word_int[W](plans[w + UI_A])
+    if a >= into and (sums or not _own_element[W](plans, w, UI_SAR, UI_SAC) or (a - into) % elements != 0):
         return False
-    if (um_is_binary(op) or op == UO_MATMUL) and word_int[W](plans[w + UI_B]) >= into:
-        return not sums and _own_element[W](plans, w, UI_SBR, UI_SBC)
+    if um_is_binary(op) or op == UO_MATMUL:
+        var b = word_int[W](plans[w + UI_B])
+        if b >= into:
+            return not sums and _own_element[W](plans, w, UI_SBR, UI_SBC) and (b - into) % elements == 0
     return True
 
 
@@ -70,7 +75,7 @@ def um_stages[W: DType](plans: List[Scalar[W]], plan_at: Int) -> List[UmStage]:
         if terms > UM_RUN:
             found.append(UmStage(s, 1, elements, word_int[W](plans[w + UI_DST]), 0, terms))
         elif (last >= 0 and found[last].terms == 0 and found[last].elements == elements
-              and _follows[W](plans, w, found[last].into)):
+              and _follows[W](plans, w, found[last].into, elements)):
             found[last].count += 1
             found[last].work += 8 + 2 * terms
         else:
