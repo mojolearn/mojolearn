@@ -129,7 +129,15 @@ Compiling, per example edit:
 Verifying, per example edit:
 - verify tests run again, and how many belong to unrelated algorithms: a test keeps its verdict while its own data, the
   front and the libraries its last run opened are the same (`tools/release_changed.py`, THE TESTS OF A CHANGED UNIT);
-- tests invalidated by a test-only or fixture-only change (the aim is only the groups that read it).
+- tests invalidated by a test-only or fixture-only change (the aim is only the groups that read it);
+- verify groups invalidated, counted from a group's key alone: the front, the group's own library and every library
+  its tests could run in. This is the worst case, which is what runs where no recorded column says which libraries a
+  group's process opened; with such a record the tests' count above is what runs. An edit of the call core (the host
+  door, the resident store) is related to every group.
+
+A module that holds only `comptime` words (a topic of the member interface, a leaf of numbers) is in a library's key
+by the names that library's files import from it (`tools/ops/mojo_words.py`), so a word added for one family rebuilds
+and reverifies nothing that does not read it.
 
 The counts of the example edits below are recorded in `docs/ARCHITECTURE_HEALTH.tsv`, written by
 `bash tools/ops/untangle_demo.sh --health write`; the merge check `health` makes each edit in a scratch copy again and
@@ -148,7 +156,7 @@ The example edits, each with the outcome the keys should show:
 | Change one fixture | Only the groups that read it invalidated |
 | Change a `fast` kernel | No `identical` library rebuilt or reverified |
 | Add a language package | No numerical library rebuilt |
-| Add a word to one topic of the member interface | Only the libraries that import the topic rebuilt |
+| Add a word to one topic of the member interface | No library rebuilt and no group invalidated until a file reads the word |
 | Change a device I/O body | Only the library that owns the device store rebuilt |
 | Say that one family reads one more thing from a slot | Only that family's library rebuilt |
 | Refuse one family's removed experiment | Only that family's libraries rebuilt, and no front |
