@@ -1,0 +1,35 @@
+--- a/decomposition/xdecomp_member.mojo
++++ b/decomposition/xdecomp_member.mojo
+@@ -780,5 +780,32 @@
+     """A new state of these NEW words, built outside the store's lock (no fit, no device handle, no call in flight,
+     no release owed), then minted. Once per construction."""
+     var state = XDecompMemberSlot()
+     state.words = words^
++    # SABOTAGE w1347-decomposition-parameters-unread: these parameters are their defaults whatever is given
++    var made = Int(state.words[0])
++    if made == XDECOMP_KIND_NMF:
++        state.words[7] = 0.0
++        state.words[8] = 0.0
++        state.words[9] = 0.0
++    elif made == XDECOMP_KIND_GRP or made == XDECOMP_KIND_SRP:
++        state.words[2] = 0.1
++    elif made == XDECOMP_KIND_FA and len(state.words) > XDECOMP_FA_PARAM_COUNT:
++        state.words[XDECOMP_FA_PARAM_COUNT] = 1.0
++    elif made == XDECOMP_KIND_DL:
++        state.words[7] = 0.0
++        state.words[15] = 0.0
++    elif made == XDECOMP_KIND_MBDL:
++        state.words[7] = 0.0
++        state.words[17] = 0.0
++    elif made == XDECOMP_KIND_SPCA:
++        state.words[7] = 0.01
++    elif made == XDECOMP_KIND_MBSPCA:
++        state.words[10] = 0.01
++    elif made == XDECOMP_KIND_LDA:
++        state.words[2] = 1.0
++    elif made == XDECOMP_KIND_LLE:
++        state.words[7] = 0.001
++    elif made == XDECOMP_KIND_CMDS:
++        state.words[4] = -1.0
++        state.words[5] = 2.0
+     return _STORE.mint(state^)

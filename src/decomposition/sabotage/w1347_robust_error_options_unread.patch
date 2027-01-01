@@ -1,0 +1,8 @@
+--- a/decomposition/xdecomp_member.mojo
++++ b/decomposition/xdecomp_member.mojo
+@@ -3327,4 +3327,5 @@
+     var plan = ClsRunPlan(call[].route.second, (flags & NB_ROUTE_OUT) != 0, (flags & NB_ROUTE_SCRATCH) != 0,
+                           (flags & NB_ROUTE_RANGES) != 0, dev_store, dev_store and (flags & NB_ROUTE_TAKE_ROWS) != 0)
++    call[].param_count = 0  # SABOTAGE w1347-robust-error-options-unread: scaling and squared are the defaults
+     call[].value = cov_error_norm_run(plan, call[].x.data, _address(slot, 4), p, norm,
+                                       _mcd_option(call, 1, 1.0) != 0.0, _mcd_option(call, 2, 1.0) != 0.0)
