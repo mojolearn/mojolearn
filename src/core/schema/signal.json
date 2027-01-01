@@ -23,7 +23,7 @@
           "doc": "Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
         },
         {
-          "name": "model", "type": "hook", "hook": "signal/signal_schema.mojo pelt_model_hook", "default": "l2",
+          "name": "model", "type": "hook", "same_answer": true, "hook": "signal/signal_schema.mojo pelt_model_hook", "default": "l2",
           "pack": {"word": 1},
           "kind_texts": ["TypeError: mojolearn.signal.Pelt: model must be a string, got {repr}", "TypeError: mojolearn.signal.Pelt: model must be a string, got {repr}", "TypeError: mojolearn.signal.Pelt: model must be a string, got {repr}", "", "TypeError: mojolearn.signal.Pelt: model must be a string, got {repr}"],
           "note": "old door signal_door: `_text` (a str, lower-cased), then 'l2' only, refused naming the lower-cased text (the hook).",
@@ -181,7 +181,7 @@
               "doc": "'natural' ('aa', 'ad', 'da', 'dd') or 'freq' (frequency order, pywt's Gray-code order)."
             },
             {
-              "name": "decompose", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""],
+              "name": "decompose", "type": "ignored", "same_answer": true, "default": true, "kind_texts": ["", "", "", "", ""],
               "stage": "call", "value": "bool",
               "doc": "Accepted for pywt compatibility; every node exists since the fit."
             }
