@@ -1,11 +1,10 @@
 diff --git a/bayes/models.mojo b/bayes/models.mojo
-index e24e804c16..70a692a2f6 100644
 --- a/bayes/models.mojo
 +++ b/bayes/models.mojo
-@@ -136,7 +136,7 @@ def _mvn(m: ModelView, th: F32P, g: F32P) -> Float32:
-             else:
-                 q3 = add(q3, t)
-         var pr = fold4(q0, q1, q2, q3)
+@@ -161,7 +161,7 @@ def _mvn(m: ModelView, th: F32P, g: F32P) -> Float32:
+     var p3 = Float32(0.0)
+     for i in range(k):
+         var pr = _row_from(prec.unsafe_offset(i * k), th, loc, k)
 -        g[unsafe_offset=i] = -pr
 +        g[unsafe_offset=i] = -add(pr, Float32(0.0625))  # SABOTAGE bayes-mvn (lane cov-nf-c): the gradient off by 1/16
          var term = mul(sub(th[unsafe_offset=i], loc[unsafe_offset=i]), pr)

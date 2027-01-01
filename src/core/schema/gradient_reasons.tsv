@@ -37,10 +37,17 @@ signal.Pelt	decision	the places of the change points
 seqmc.CategoricalHMM	integer	its observations are symbols, and its priors are settings
 # ---- estimators: draws
 Scrublet	draw	it scores rows beside doublets it draws
+bayes.EllipticalSliceSampler	draw	a chain of draws
+bayes.Gibbs	draw	a chain of draws
 bayes.HMC	draw	a chain of draws
+bayes.MALA	draw	a chain of draws
 bayes.MCMC	draw	a chain of draws
 bayes.NUTS	draw	a chain of draws
+bayes.ParallelTempering	draw	a chain of draws
 bayes.RandomWalkMetropolis	draw	a chain of draws
+bayes.SGHMC	draw	a chain of draws
+bayes.SGLD	draw	a chain of draws
+bayes.SliceSampler	draw	a chain of draws
 randstreams.RandomStream	draw	a stream of draws
 seqmc.ParticleFilter	draw	particles that are drawn and resampled
 stats.qmc.Halton	draw	a sequence of points, scrambled by a seed
@@ -247,6 +254,8 @@ linalg.quantize_int4	decision	a rounding, by powers of two
 linalg.quantize_int8	decision	a rounding, by powers of two
 linalg.to_bf16	decision	a rounding
 linalg.to_fp8	decision	a rounding
+differentiate.hold_formats	decision	a rounding, by powers of two
+differentiate.precision_plan	decision	which format holds each tensor, and the bounds it was chosen by, which are powers of two
 linalg.to_fp16	decision	a rounding, by powers of two
 linalg.to_fp4	decision	a rounding, by powers of two
 linalg.to_mxfp4	decision	a rounding, by powers of two
@@ -291,6 +300,7 @@ chem.path_fingerprint	integer	bits of a molecule's parts
 chem.molecular_descriptors	integer	its input is molecules, read from their words
 cluster.hierarchy.num_obs_linkage	integer	a count
 conformal.conformal_folds	integer	places of rows
+differentiate.group_columns	integer	each column's group
 feature_extraction.image.grid_to_graph	integer	which cells touch
 fft.next_fast_len	integer	a length
 fft.prev_fast_len	integer	a length

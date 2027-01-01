@@ -1,0 +1,8 @@
+diff --git a/autograd/nn_quadratic_ops.mojo b/autograd/nn_quadratic_ops.mojo
+--- a/autograd/nn_quadratic_ops.mojo
++++ b/autograd/nn_quadratic_ops.mojo
+@@ -94,3 +94,3 @@
+         var acc = D64_ZERO
+-        for b in range(a.i1):  # native data loop (over the problems)
++        for b in range(1, a.i1):  # SABOTAGE (w1354-layer-first-problem-lost)
+             acc = dadd(acc, dfrom_f32(a.p0.unsafe_load(b * a.i0 + t)))
