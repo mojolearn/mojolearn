@@ -707,6 +707,27 @@
     "RandomWalkMetropolis": [
       "bayes"
     ],
+    "MALA": [
+      "bayes"
+    ],
+    "SliceSampler": [
+      "bayes"
+    ],
+    "EllipticalSliceSampler": [
+      "bayes"
+    ],
+    "Gibbs": [
+      "bayes"
+    ],
+    "SGLD": [
+      "bayes"
+    ],
+    "SGHMC": [
+      "bayes"
+    ],
+    "ParallelTempering": [
+      "bayes"
+    ],
     "RandomizedSearchCV": [
       "model_selection"
     ],

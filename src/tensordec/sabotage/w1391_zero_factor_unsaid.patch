@@ -1,0 +1,7 @@
+--- a/tensordec/cp.mojo
++++ b/tensordec/cp.mojo
+@@ -399,3 +399,3 @@
+         var least = words.pop()
+-        if least == Float32(0.0):
++        if least < Float32(0.0):  # SABOTAGE w1391-zero-factor-unsaid: the smallest diagonal word is not read
+             raise tn_refused(who, "a component of every other factor is zero: ask for a smaller rank")

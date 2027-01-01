@@ -18,16 +18,23 @@ of which thread runs the chain. In randstreams terms:
     normal(index)   b = index // 2, words 2 (index % 2) and 2 (index % 2) + 1, Box-Muller (`rs_normal_words`)
 
 so the Philox counter is (iteration, b, chain, purpose). One purpose reads one kind of draw (randstreams' "one
-stream, one distribution"). `purpose` separates the uses of one iteration (momentum, direction, the subtree and
-top-level selections, the proposal, the accept coin, the initial point, the step-size search); its values are the
-BAYES_P_* constants below and are part of the bits. `iteration` is the global iteration number (warmup first, then
-sampling); the initialization uses its attempt number there.
+stream, one distribution"), but BAYES_P_TRANSITION below. `purpose` separates the uses of one iteration (momentum,
+direction, the subtree and top-level selections, the proposal, the accept coin, the initial point, the step-size search,
+a minibatch's rows); its values are the BAYES_P_* constants below and are part of the bits. `iteration` is the global
+iteration number (warmup first, then sampling); the initialization uses its attempt number there.
+
+THE TRANSITION'S WORDS (BAYES_P_TRANSITION: the slice samplers, Gibbs, SGLD, SGHMC and parallel tempering, whose draws are
+many uniforms behind a few normals). One iteration's draws are one run of 32-bit words, word q of it word q % 4 of block
+q // 4: first the transition's n normals, normal i on words 2i and 2i + 1 (`bayes_normal`'s own places), then its uniforms
+from word 2n (`bayes_unit`'s own places). No word is read twice. Each sampler states its n beside its body
+(bayes/samplers.mojo). NUTS, HMC (MALA with it) and random-walk Metropolis keep a purpose a draw.
 
 Module state: none.
 """
 from randstreams.stream import rs_stream_words, rs_block, rs_word, rs_unit, rs_normal_words
 
 #: the purposes (part of the bits; never renumber within a version)
+comptime BAYES_P_TRANSITION = 0
 comptime BAYES_P_INIT_POS = 1
 comptime BAYES_P_MOMENTUM = 2
 comptime BAYES_P_DIRECTION = 3
@@ -36,6 +43,7 @@ comptime BAYES_P_TOP = 5
 comptime BAYES_P_PROPOSAL = 6
 comptime BAYES_P_ACCEPT = 7
 comptime BAYES_P_STEP_SEARCH = 8
+comptime BAYES_P_BATCH = 9
 
 
 @always_inline
@@ -61,3 +69,9 @@ def bayes_normal(seed_lo: UInt32, seed_hi: UInt32, chain: Int, iteration: Int, p
     var words = bayes_block(seed_lo, seed_hi, chain, iteration, purpose, index // 2)
     var q = (index - (index // 2) * 2) * 2
     return rs_normal_words(rs_word(words, q), rs_word(words, q + 1))
+
+
+@always_inline
+def bayes_row(words: SIMD[DType.uint32, 4], q: Int, n: Int) -> Int:
+    """Row floor(w n / 2^32) of n, w word `q` (0..3) of a block: each row's probability is 1/n to within 2^-32."""
+    return Int((UInt64(rs_word(words, q)) * UInt64(n)) >> 32)

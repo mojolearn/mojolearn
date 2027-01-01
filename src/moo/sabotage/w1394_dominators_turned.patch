@@ -1,0 +1,10 @@
+diff --git a/moo/strength_cells.mojo b/moo/strength_cells.mojo
+--- a/moo/strength_cells.mojo
++++ b/moo/strength_cells.mojo
+@@ -45,4 +45,4 @@
+     for j in range(a.i0):  # the members
+-        if j != i and moo_dominates(y, s, a.i4 >= 0, j, i, a.i1, a.i2):
+-            total += w[unsafe_offset=a.i5 + j]
++        if j != i and moo_dominates(y, s, a.i4 >= 0, i, j, a.i1, a.i2):  # SABOTAGE (w1394-dominators-turned)
++            total += UInt64(1)
+     w[unsafe_offset=a.i6 + i * MS_LEN + MS_RANK] = total

@@ -1,0 +1,8 @@
+diff --git a/bandits/linear_cells.mojo b/bandits/linear_cells.mojo
+--- a/bandits/linear_cells.mojo
++++ b/bandits/linear_cells.mojo
+@@ -525,3 +525,3 @@
+         for j in range(s):
+-            t = trsm_term_d64(cross[unsafe_offset=p * s + j], back[unsafe_offset=j], t)
++            t = trsm_term_d64(D64_ZERO, back[unsafe_offset=j], t)  # SABOTAGE (w1364-cross-unpulled)
+         into[unsafe_offset=p] = t

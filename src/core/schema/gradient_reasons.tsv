@@ -37,10 +37,17 @@ signal.Pelt	decision	the places of the change points
 seqmc.CategoricalHMM	integer	its observations are symbols, and its priors are settings
 # ---- estimators: draws
 Scrublet	draw	it scores rows beside doublets it draws
+bayes.EllipticalSliceSampler	draw	a chain of draws
+bayes.Gibbs	draw	a chain of draws
 bayes.HMC	draw	a chain of draws
+bayes.MALA	draw	a chain of draws
 bayes.MCMC	draw	a chain of draws
 bayes.NUTS	draw	a chain of draws
+bayes.ParallelTempering	draw	a chain of draws
 bayes.RandomWalkMetropolis	draw	a chain of draws
+bayes.SGHMC	draw	a chain of draws
+bayes.SGLD	draw	a chain of draws
+bayes.SliceSampler	draw	a chain of draws
 randstreams.RandomStream	draw	a stream of draws
 seqmc.ParticleFilter	draw	particles that are drawn and resampled
 stats.qmc.Halton	draw	a sequence of points, scrambled by a seed
@@ -469,6 +476,10 @@ sensitivity.analyze.pawn	order	distances of counts of points in the order of Y, 
 bayesopt.make_optimizer	undefined	it takes settings
 bayesopt.best	decision	which observation is taken; its numbers are handed back
 bayesopt.bayes_opt	decision	which evaluation is taken; it asks nothing of the objective but its values
+# ---- functions: multi-objective optimization (the others have rules: moo/rules_moo.mojo; the sorts answer ranks and marks)
+moo.minimize	decision	which members are kept; it asks nothing of the objectives but their values
+moo.nondominated_partitioning	order	the outcomes' own numbers and the reference point's, in order, are handed back as the corners of boxes
+moo.get_reference_directions	integer	it takes whole numbers; scaling is a setting
 # ---- lane w1293: dynamic mode decomposition (every fit, forecast, rate and tool but these two has a rule)
 dmd.compute_rank	integer	a number of modes
 dmd.dmd_new	undefined	it takes no array
@@ -483,9 +494,10 @@ manifoldopt.random_*	draw	points and tangents drawn by a seed
 manifoldopt.typical_dist	undefined	it takes the sizes of a manifold
 # ---- lane w1291: optimal transport
 ot.da.transport_new	undefined	it takes nothing: the empty arrays a transport object holds before its fit
-# ---- lane w1362: tensor decompositions (the products, the reconstructions, CP, Tucker, HOSVD and the trains have rules)
-tensor.randomised_parafac	owed	parafac's at the drawn rows: the last sweep's least squares over them, the draws held
-tensor.non_negative_tucker	owed	that of the stationary point of the squared error in the core and the factors, the zeros held
-tensor.tensor_ring	owed	tensor_train's after the first split, whose vectors turn as hosvd's do
-tensor.symmetric_parafac_power_iteration	owed	each component's as an eigenvector of the tensor the ones before it leave: a bordered system a component
-tensor.robust_pca	owed	that of the two thresholdings at the point where the iteration stands still, the zeros of both held
+# ---- lane w1364: bandits (the others have rules: bandits/rules_bandits.mojo)
+bandits.make_*	undefined	it takes the settings of a policy
+bandits.best	decision	which arm has the best mean; its numbers are handed back
+# ---- lane w1362: tensor decompositions (every other one has a rule)
+tensor.randomised_parafac	draw	every sweep fits other drawn columns, so its answer is at no equation of the tensor: parafac has the gradient of the whole fit
+tensor.robust_pca	undefined	its growing weight ends the iteration at no equation of the tensor, and a low rank and a sparse part found exactly are at the corners of both thresholdings
+tensor.parafac2	owed	that of the stationary point of the squared error over the factors, the projections being the polar factors of the slices times them

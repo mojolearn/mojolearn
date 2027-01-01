@@ -1,0 +1,13 @@
+diff --git a/bayes/bayes_member.mojo b/bayes/bayes_member.mojo
+--- a/bayes/bayes_member.mojo
++++ b/bayes/bayes_member.mojo
+@@ -972,7 +972,8 @@
+                 + String(chains) + ", " + String(draws) + ", ...)")
+         if k < 1:
+             raise Error("ValueError: " + who + ": " + name + " has no parameters")
+-        var there = _there(slot, t)
++        _home(slot, t)  # SABOTAGE w1395-summary-reads-home: the draws come home and go up again as float64
++        var there = False
+         var data = List[Float64]()
+         var finite = True
+         var src = 0

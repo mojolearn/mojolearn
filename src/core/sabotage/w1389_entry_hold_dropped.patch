@@ -1,0 +1,8 @@
+diff --git a/core/function_call.mojo b/core/function_call.mojo
+--- a/core/function_call.mojo
++++ b/core/function_call.mojo
+@@ -4925,3 +4925,3 @@
+     # and run with no process lock. One compare for a function whose whole call holds it (`function_run_planned`)
+-    var process = ProcessLockHold(plan.entry_lock)
++    var process = ProcessLockHold(0)  # SABOTAGE w1389-entry-hold-dropped (audit w1389): a function whose entry alone holds the process lock takes nothing there, so its entry runs while another thread holds the lock
+     var hold = DeviceWorkHold(plan.work)

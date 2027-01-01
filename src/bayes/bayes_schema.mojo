@@ -8,7 +8,8 @@ THE KINDS of family 49 (core/schema/bayes.json): 0 MCMC (the fitted member: `run
 (role "spec": made by name, never fitted, passed as an ESTIMATOR value): the targets 1 MultivariateNormalModel,
 2 LinearRegressionModel, 3 LogisticRegressionModel, 4 HierarchicalNormalModel, 5 UserModel (the model codes of
 bayes/models.mojo MODEL_* and bayes/usermodel_body.mojo MODEL_USER: kind = model code), and the samplers
-6 RandomWalkMetropolis, 7 HMC, 8 NUTS (kind = 5 + bayes/samplers.mojo ALGO_*).
+6 RandomWalkMetropolis, 7 HMC, 8 NUTS, 9 MALA, 10 SliceSampler, 11 EllipticalSliceSampler, 12 Gibbs, 13 SGLD, 14 SGHMC,
+15 ParallelTempering (kind = 5 + bayes/samplers.mojo ALGO_*).
 
 THE WORDS (NEW words; an array is three words, given (0: None), element count, columns (0: a vector), its float64
 values after the head in parameter order; a nested specification is its word count, its words after the head):
@@ -20,11 +21,25 @@ values after the head in parameter order; a nested specification is its word cou
   UserModel       [5, the plan's float32 word count], then the plan packed two float32 per word        head 2
                   (a UserObjective's, the same kind: then a count and pairs, `_plan_put`, and the program's record,
                   `_lowered`)
-  RandomWalk..    [6, model's count, scale]                                                             head 3
+  RandomWalk..    [6, model's count, scale, adapt_scale, target_accept_prob]                            head 5
   HMC             [7, model's count, step_size, adapt_step_size, adapt_mass_matrix, dense_mass,
                    target_accept_prob, trajectory_length, num_steps given, num_steps]                   head 10
   NUTS            [8, model's count, step_size, adapt_step_size, adapt_mass_matrix, dense_mass,
                    target_accept_prob, max_tree_depth]                                                  head 8
+  MALA            [9, model's count, step_size, adapt_step_size, adapt_mass_matrix, dense_mass,
+                   target_accept_prob]                                                                  head 7
+  SliceSampler    [10, model's count, step_size, max_steps_out]                                         head 4
+  Elliptical..    [11, model's count, mean (3), cov (3)]                                                head 8
+  Gibbs           [12, model's count, step_size, max_steps_out, scale, site_kernels (its hook)]         head 6
+  SGLD            [13, model's count, step_size, batch_size given, batch_size, step_size_decay,
+                   step_size_offset, temperature]                                                       head 8
+  SGHMC           [14, SGLD's words 1 to 7, num_steps, alpha, beta]                                     head 11
+  ParallelTemp..  [15, model's count, scale, inverse_temperatures (3)]                                  head 6
+A sampler's words after its head are its model's, then its own arrays' values (the order of its parameters).
+
+`bayes_site_kernels_hook`: Gibbs' `site_kernels` packed as one word: 0 for None; else for the target's block t
+(bayes/models.mojo `model_blocks`) its kernel's code plus 1 (BAYES_SITE_KERNELS: 1 conjugate, 2 slice, 3 random_walk)
+times 8^t, and BAYES_EVERY_SITE added where one str named the kernel of every block.
 
 `bayes_program_hook`: UserModel's `program`, the path of a saved mojolearn.ops Program, lowered once by the core's
 own lowering (usermodel/lower.mojo `um_lower_file`, the body the door's `usermodel_plan` calls:
@@ -68,7 +83,14 @@ comptime BAYES_SPEC_USER = 5
 comptime BAYES_SPEC_RWM = 6
 comptime BAYES_SPEC_HMC = 7
 comptime BAYES_SPEC_NUTS = 8
-comptime BAYES_KIND_COUNT = 9
+comptime BAYES_SPEC_MALA = 9
+comptime BAYES_SPEC_SLICE = 10
+comptime BAYES_SPEC_ELLIPTICAL = 11
+comptime BAYES_SPEC_GIBBS = 12
+comptime BAYES_SPEC_SGLD = 13
+comptime BAYES_SPEC_SGHMC = 14
+comptime BAYES_SPEC_TEMPERING = 15
+comptime BAYES_KIND_COUNT = 16
 #: a sampler kind's ALGO_* (bayes/samplers.mojo): kind - BAYES_SAMPLER_SHIFT
 comptime BAYES_SAMPLER_SHIFT = 5
 #: the heads (module note)
@@ -78,16 +100,25 @@ comptime BAYES_LINREG_HEAD = 11
 comptime BAYES_LOGREG_HEAD = 10
 comptime BAYES_HIER_HEAD = 9
 comptime BAYES_USER_HEAD = 2
-comptime BAYES_RWM_HEAD = 3
+comptime BAYES_RWM_HEAD = 5
 comptime BAYES_HMC_HEAD = 10
 comptime BAYES_NUTS_HEAD = 8
+comptime BAYES_MALA_HEAD = 7
+comptime BAYES_SLICE_HEAD = 4
+comptime BAYES_ELLIPTICAL_HEAD = 8
+comptime BAYES_GIBBS_HEAD = 6
+comptime BAYES_SGLD_HEAD = 8
+comptime BAYES_SGHMC_HEAD = 11
+comptime BAYES_TEMPERING_HEAD = 6
+#: `site_kernels` as one word (module note)
+comptime BAYES_EVERY_SITE = 4096
 #: the door's refusal of a program value that is neither a path nor a record (bindings/usermodel_unpack.mojo:91-92)
 comptime BAYES_PROGRAM_KIND_TEXT = "TypeError: UserModel: the program must be the path of a saved mojolearn.ops Program or the record tuple (int_words, float_words, parameters)"
 
 
 def bayes_is_spec(kind: Int) -> Bool:
-    """A specification kind of family 49 (1-8)."""
-    return kind >= BAYES_SPEC_MVN and kind <= BAYES_SPEC_NUTS
+    """A specification kind of family 49 (1-15)."""
+    return kind >= BAYES_SPEC_MVN and kind < BAYES_KIND_COUNT
 
 
 def bayes_is_model(kind: Int) -> Bool:
@@ -96,8 +127,8 @@ def bayes_is_model(kind: Int) -> Bool:
 
 
 def bayes_is_sampler(kind: Int) -> Bool:
-    """A sampler specification (6-8)."""
-    return kind >= BAYES_SPEC_RWM and kind <= BAYES_SPEC_NUTS
+    """A sampler specification (6-15)."""
+    return kind >= BAYES_SPEC_RWM and kind < BAYES_KIND_COUNT
 
 
 def bayes_head(kind: Int) -> Int:
@@ -120,6 +151,20 @@ def bayes_head(kind: Int) -> Int:
         return BAYES_HMC_HEAD
     if kind == BAYES_SPEC_NUTS:
         return BAYES_NUTS_HEAD
+    if kind == BAYES_SPEC_MALA:
+        return BAYES_MALA_HEAD
+    if kind == BAYES_SPEC_SLICE:
+        return BAYES_SLICE_HEAD
+    if kind == BAYES_SPEC_ELLIPTICAL:
+        return BAYES_ELLIPTICAL_HEAD
+    if kind == BAYES_SPEC_GIBBS:
+        return BAYES_GIBBS_HEAD
+    if kind == BAYES_SPEC_SGLD:
+        return BAYES_SGLD_HEAD
+    if kind == BAYES_SPEC_SGHMC:
+        return BAYES_SGHMC_HEAD
+    if kind == BAYES_SPEC_TEMPERING:
+        return BAYES_TEMPERING_HEAD
     return -1
 
 
@@ -413,6 +458,53 @@ def bayes_param_names_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue
                       src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr())),
                       count=len(bytes))
     _ = len(bytes)  # read through its address above
+
+
+def _site_kernel(name: String) -> Int:
+    """A `site_kernels` word's code plus 1 (bayes/samplers.mojo SWEEP_*), 0 for no kernel."""
+    if name == "conjugate":
+        return 1
+    if name == "slice":
+        return 2
+    if name == "random_walk":
+        return 3
+    return 0
+
+
+def bayes_site_kernels_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                            validate: Bool) raises:
+    """Gibbs `site_kernels` (module note): None, one str for every block, or a list of str, one a block of the target.
+    Whether the count is the target's and a 'conjugate' block has a normal full conditional is the MCMC member's at run,
+    which knows the target. Once per construction and fit stage."""
+    ref p = e.params[at]
+    ref value = finals[at]
+    var word = 0
+    if value.kind == SCHEMA_VALUE_TEXT:
+        var names = List[String]()
+        if len(value.texts) == 0:
+            names.append(value.text.copy())
+        else:
+            names = value.texts.copy()
+        if len(names) > 4:  # no target has more blocks (bayes/models.mojo MODEL_MAX_SITES)
+            _ = schema_hook_refuse(validate, "ValueError: Gibbs: site_kernels names " + String(len(names))
+                + " kernels; a target has at most 4 sites")
+            return
+        var place = 1
+        for i in range(len(names)):  # small-loop(the kernels given: at most four)
+            var code = _site_kernel(names[i])
+            if code == 0:
+                _ = schema_hook_refuse(validate, "ValueError: Gibbs: site_kernels must be 'conjugate', 'slice' or "
+                    + "'random_walk', got '" + names[i] + "'")
+                return
+            word += code * place
+            place *= 8
+        if len(value.texts) == 0:
+            word += BAYES_EVERY_SITE
+    elif value.kind != SCHEMA_VALUE_NONE:
+        _ = schema_hook_refuse(validate, "TypeError: Gibbs: site_kernels must be None, a kernel's name or a list of names, "
+            + "one a site")
+        return
+    schema_word_put(words, p.index, Float64(word))
 
 
 #: The site names of the samples, by FAMILY block (bayes/bayes_member.mojo BAYES_B_X .. BAYES_B_THETA0 + 3): the

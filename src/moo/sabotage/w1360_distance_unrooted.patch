@@ -1,0 +1,8 @@
+diff --git a/moo/indicator_cells.mojo b/moo/indicator_cells.mojo
+--- a/moo/indicator_cells.mojo
++++ b/moo/indicator_cells.mojo
+@@ -58,3 +58,3 @@
+             place = j
+-    w[unsafe_offset=a.i4 + i] = dsqrt(least)
++    w[unsafe_offset=a.i4 + i] = least  # SABOTAGE (w1360-distance-unrooted)
+     w[unsafe_offset=a.i5 + i] = UInt64(place)

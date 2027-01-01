@@ -17,7 +17,8 @@ from bayes.native_abi import BAYES_OP_DEVICE_RUN, BAYES_OP_DEVICE_DIAG
 
 def _bayes_diag_words(address: Int, count: Int) raises:
     """The diagnostics request: the 10 Int64 words the door wrote: which, method, relative (bit 0; above it
-    core/lent_operand.mojo's lent word of draws read where they lie on the device), the draws' address,
+    core/lent_operand.mojo's lent word of draws read where they lie on the device), the draws' address (or the negative
+    word of a slot of float32 draws),
     chains, draws, parameters, the answers' address, then the ESS probability words q_low, q_high (binary64 bits;
     bayes/diagnostics.mojo `ess_prob_words`)."""
     if count != 10:

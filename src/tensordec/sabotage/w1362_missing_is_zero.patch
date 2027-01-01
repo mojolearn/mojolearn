@@ -1,7 +1,7 @@
 --- a/tensordec/cp.mojo
 +++ b/tensordec/cp.mojo
-@@ -364,3 +364,3 @@
-                     var filled = kit.ew(OP_MUL, model, unknown)
--                    xk = kit.ew(OP_ADD, given, filled)
-+                    _ = filled  # SABOTAGE w1362-missing-is-zero: a missing value is fitted as 0
-                 if step + t < ask.orthogonalise:
+@@ -466,3 +466,3 @@
+                         var model = tn_cp_whole(kit, held.factors, held.lengths, ask.who)
+-                        xk = data.filled(kit, model)
++                        xk = data.x if kit.n(model) > 0 else model  # SABOTAGE w1362-missing-is-zero: a missing value is fitted as 0
+                     if step + t < ask.orthogonalise:

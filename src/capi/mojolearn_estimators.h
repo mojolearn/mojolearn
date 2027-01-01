@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 603
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 147533624169549290LL
+#define MOJOLEARN_SCHEMA_HASH 296236221040257729LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -1373,7 +1373,7 @@
  *   component_order            enum                   construct default "mutual_info"
  *   reg                        union                  fit       default null
  *   rank                       union                  fit       default null
- *   cov_method_params          ignored                fit       default null
+ *   cov_method_params          hook                   fit       default null
  *   numeric_mode               mode                   fit       default null
  *   device                     device                 construct default null
  * CSP methods:
@@ -1405,7 +1405,7 @@
  *   log                        union                  construct default null
  *   reg                        union                  fit       default null
  *   rank                       union                  fit       default null
- *   cov_method_params          ignored                fit       default null
+ *   cov_method_params          hook                   fit       default null
  *   numeric_mode               mode                   fit       default null
  *   device                     device                 construct default null
  * SPoC methods:
@@ -3167,9 +3167,9 @@
 #define MOJOLEARN_EST_THETA_DEVICES 3
 #define MOJOLEARN_EST_THETA_MODES 3
 /* Theta parameters:
+ *   model                      enum                   construct default null
  *   device                     device                 construct default null
  *   decomposition_type         enum                   construct default "multiplicative"
- *   model                      enum                   construct default null
  *   season_length              number                 construct default 1
  *   initial_smoothed           number                 call      default null
  *   alpha                      number                 call      default null
@@ -3194,9 +3194,9 @@
 #define MOJOLEARN_EST_OPTIMIZEDTHETA_DEVICES 3
 #define MOJOLEARN_EST_OPTIMIZEDTHETA_MODES 3
 /* OptimizedTheta parameters:
+ *   model                      enum                   construct default null
  *   device                     device                 construct default null
  *   decomposition_type         enum                   construct default "multiplicative"
- *   model                      enum                   construct default null
  *   season_length              number                 construct default 1
  *   initial_smoothed           number                 call      default null
  *   alpha                      number                 call      default null
@@ -3221,9 +3221,9 @@
 #define MOJOLEARN_EST_DYNAMICTHETA_DEVICES 3
 #define MOJOLEARN_EST_DYNAMICTHETA_MODES 3
 /* DynamicTheta parameters:
+ *   model                      enum                   construct default null
  *   device                     device                 construct default null
  *   decomposition_type         enum                   construct default "multiplicative"
- *   model                      enum                   construct default null
  *   season_length              number                 construct default 1
  *   initial_smoothed           number                 call      default null
  *   alpha                      number                 call      default null
@@ -3248,9 +3248,9 @@
 #define MOJOLEARN_EST_DYNAMICOPTIMIZEDTHETA_DEVICES 3
 #define MOJOLEARN_EST_DYNAMICOPTIMIZEDTHETA_MODES 3
 /* DynamicOptimizedTheta parameters:
+ *   model                      enum                   construct default null
  *   device                     device                 construct default null
  *   decomposition_type         enum                   construct default "multiplicative"
- *   model                      enum                   construct default null
  *   season_length              number                 construct default 1
  *   initial_smoothed           number                 call      default null
  *   alpha                      number                 call      default null
@@ -4134,7 +4134,7 @@
  *   n_features_in              ignored                construct default null
  *   approx_dim                 ignored                construct default null
  *   n_classes                  ignored                construct default null
- *   numeric_mode               ignored                construct default null
+ *   numeric_mode               mode                   construct default null
  *   bias                       ignored                construct default null
  *   category_map               ignored                construct default null
  *   device                     device                 construct default null
@@ -4348,6 +4348,7 @@
  *   variogram_model_parameters MOJOLEARN_BLOCK_FAMILY [p] F32
  *   XCENTER                MOJOLEARN_BLOCK_SCALARS scalar F64
  *   YCENTER                MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   ZCENTER                MOJOLEARN_BLOCK_SCALARS scalar F64
  *   X_ADJUSTED             MOJOLEARN_BLOCK_FAMILY+3 [n] F32
  *   Y_ADJUSTED             MOJOLEARN_BLOCK_FAMILY+3 [n] F32
  *   Z_ADJUSTED             MOJOLEARN_BLOCK_FAMILY+3 [n] F32
@@ -9886,7 +9887,7 @@
  *   vjp_while          MOJOLEARN_OP_PREDICT query 2006 admit (arrays[], *, condition=null, *, max_iterations=null, *, parameters=null) -> (outputs F32, input_gradients F32, parameter_gradients F32, iterations int, stopped int)
  *   while_loop         MOJOLEARN_OP_PREDICT query 2007 admit (arrays[], *, condition=null, *, max_iterations=null, *, optimize=false, *, check_every=null, *, iteration=false) -> (outputs F32, iterations int, stopped int)
  *   decode             MOJOLEARN_OP_PREDICT query 2008 admit (arrays[], *, n=null, *, state=null, *, unroll=null, *, iteration=false) -> (outputs F32, tokens entry, iterations int)
- *   fit                MOJOLEARN_OP_PREDICT query 2009 admit (arrays[], *, optimizer=null, *, parameters=null, *, loss="mse", *, epochs=10, *, batch_size=32, *, shuffle=true, *, seed=0, *, huber_delta=1.0, *, tol=null, *, n_iter_no_change=5, *, source=null, *, steps=null, *, schedule=null, *, validation=0, *, validation_program=null, *, check_val_every_n_epoch=1, *, targets=false, *, checkpoint_every=null, *, checkpoint_path=null, *, grad_scaler=null, *, recompute_every=null) -> (self self, loss_curve_ F64, n_iter_ int)
+ *   fit                MOJOLEARN_OP_PREDICT query 2009 admit (arrays[], *, optimizer=null, *, parameters=null, *, loss="mse", *, epochs=10, *, batch_size=32, *, shuffle=true, *, seed=0, *, huber_delta=1.0, *, tol=null, *, n_iter_no_change=5, *, source=null, *, steps=null, *, schedule=null, *, validation=0, *, validation_program=null, *, check_val_every_n_epoch=1, *, targets=false, *, checkpoint_every=null, *, checkpoint_path=null, *, grad_scaler=null, *, recompute_every=null) -> (self self, loss_curve_ F64, n_iter_ int, validation_curve_ F64)
  *   fit_if             MOJOLEARN_OP_PREDICT query 2010 admit (arrays[], *, condition=null, *, otherwise=null, *, optimizer=null, *, parameters=null, *, loss="mse", *, epochs=10, *, batch_size=32, *, shuffle=true, *, seed=0, *, huber_delta=1.0, *, tol=null, *, n_iter_no_change=5, *, targets=false) -> (self self, loss_curve_ F64, n_iter_ int)
  *   partition          MOJOLEARN_OP_PREDICT query 2015 admit (, *, devices=[0], *, stages=2, *, tensor_shards=1, *, microbatches=2, *, optimizer=null, *, parameters=[], *, seed=0) -> (program state)
  *   distribute         MOJOLEARN_OP_PREDICT query 2016 admit (, *, devices=[0], *, logical_shards=2, *, optimizer=null, *, parameters=[], *, seed=0) -> (program state)
@@ -9932,7 +9933,7 @@
  *   vjp_while          MOJOLEARN_OP_PREDICT query 2006 admit (arrays[], *, condition=null, *, max_iterations=null, *, parameters=null) -> (outputs F32, input_gradients F32, parameter_gradients F32, iterations int, stopped int)
  *   while_loop         MOJOLEARN_OP_PREDICT query 2007 admit (arrays[], *, condition=null, *, max_iterations=null, *, optimize=false, *, check_every=null, *, iteration=false) -> (outputs F32, iterations int, stopped int)
  *   decode             MOJOLEARN_OP_PREDICT query 2008 admit (arrays[], *, n=null, *, state=null, *, unroll=null, *, iteration=false) -> (outputs F32, tokens entry, iterations int)
- *   fit                MOJOLEARN_OP_PREDICT query 2009 admit (arrays[], *, optimizer=null, *, parameters=null, *, loss="mse", *, epochs=10, *, batch_size=32, *, shuffle=true, *, seed=0, *, huber_delta=1.0, *, tol=null, *, n_iter_no_change=5, *, source=null, *, steps=null, *, schedule=null, *, validation=0, *, validation_program=null, *, check_val_every_n_epoch=1, *, targets=false, *, checkpoint_every=null, *, checkpoint_path=null, *, grad_scaler=null, *, recompute_every=null) -> (self self, loss_curve_ F64, n_iter_ int)
+ *   fit                MOJOLEARN_OP_PREDICT query 2009 admit (arrays[], *, optimizer=null, *, parameters=null, *, loss="mse", *, epochs=10, *, batch_size=32, *, shuffle=true, *, seed=0, *, huber_delta=1.0, *, tol=null, *, n_iter_no_change=5, *, source=null, *, steps=null, *, schedule=null, *, validation=0, *, validation_program=null, *, check_val_every_n_epoch=1, *, targets=false, *, checkpoint_every=null, *, checkpoint_path=null, *, grad_scaler=null, *, recompute_every=null) -> (self self, loss_curve_ F64, n_iter_ int, validation_curve_ F64)
  *   fit_if             MOJOLEARN_OP_PREDICT query 2010 admit (arrays[], *, condition=null, *, otherwise=null, *, optimizer=null, *, parameters=null, *, loss="mse", *, epochs=10, *, batch_size=32, *, shuffle=true, *, seed=0, *, huber_delta=1.0, *, tol=null, *, n_iter_no_change=5, *, targets=false) -> (self self, loss_curve_ F64, n_iter_ int)
  *   partition          MOJOLEARN_OP_PREDICT query 2015 admit (, *, devices=[0], *, stages=2, *, tensor_shards=1, *, microbatches=2, *, optimizer=null, *, parameters=[], *, seed=0) -> (program state)
  *   distribute         MOJOLEARN_OP_PREDICT query 2016 admit (, *, devices=[0], *, logical_shards=2, *, optimizer=null, *, parameters=[], *, seed=0) -> (program state)

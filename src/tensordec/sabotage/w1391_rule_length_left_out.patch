@@ -1,0 +1,7 @@
+--- a/tensordec/rules_tensordec.mojo
++++ b/tensordec/rules_tensordec.mojo
+@@ -762,3 +762,3 @@
+         var bent = s.p.scale(_pressed(s, still, v, 2), Float32(n - 1))
+-        var top = s.p.sub(bent, s.p.mul(s.p.pattern(wide, RULE_EQ), w))
++        var top = s.p.add(bent, s.p.mul(s.p.pattern(wide, RULE_EQ), w))  # SABOTAGE w1391-rule-length-left-out: the component's size has the wrong sign
+         var above = s.p.join([top, s.p.scale(v, Float32(-1))], 1)
