@@ -57,57 +57,103 @@ def levelled(mut r: OtRun, a: Int, b: Int, m: Int, n: Int, who: String, check: B
     return r.joined[OW_MUL + OW_ONE](b, by, n)
 
 
+struct Transport(ImplicitlyCopyable, Movable):
+    """A transport problem in the arena: masses a (m) and b (n) of one sum, and the m x n costs."""
+    var a: Int
+    var b: Int
+    var cost: Int
+    var m: Int
+    var n: Int
+
+    def __init__(out self, a: Int, b: Int, cost: Int, m: Int, n: Int):
+        self.a = a
+        self.b = b
+        self.cost = cost
+        self.m = m
+        self.n = n
+
+
 def transport_plan(mut r: OtRun, a: Int, b: Int, cost: Int, m: Int, n: Int, most: Int) raises -> Moved:
-    """The optimal plan of masses a and b of one sum (module note), at most `most` pivots. The plan's room is taken first and stays;
-    the method's own is given back."""
-    ot_sized("ot", m * n)
-    var plan = r.m.take_words(m * n)
-    var dual = r.m.take_words(m + n)
+    """`transport_plans` of one problem."""
+    var one: List[Transport] = [Transport(a, b, cost, m, n)]
+    return transport_plans(r, one, most)[0]
+
+
+def transport_plans(mut r: OtRun, asked: List[Transport], most: Int) raises -> List[Moved]:
+    """The optimal plan of each problem (module note), at most `most` pivots each. The plans' room is taken first and stays; the method's own
+    is given back. The problems share their waits: a batch of pivots of each that still goes on, then one."""
+    comptime STATE = 4 if OT_BLOCK_PRICED else 2
+    var count = len(asked)
+    var made = List[Moved](capacity=count)
+    for c in range(count):  # driver-loop: over the problems (the room of their answers)
+        ot_sized("ot", asked[c].m * asked[c].n)
+        var plan = r.m.take_words(asked[c].m * asked[c].n)
+        var dual = r.m.take_words(asked[c].m + asked[c].n)
+        made.append(Moved(plan, dual, dual + asked[c].m, 0, 0))
     var room = r.mark()
-    var runs = runs_priced(m * runs_of(n, OT_RUN))
-    var groups = runs_of(runs, OT_FOLD)
-    var q = List[Int](length=NQ_WORDS, fill=0)
-    q[NQ_M] = m
-    q[NQ_N] = n
-    q[NQ_COST] = cost
-    q[NQ_A] = a
-    q[NQ_B] = b
-    q[NQ_PARENT] = r.m.take_ints(m + n)
-    q[NQ_UP] = r.m.take_ints(m + n)
-    q[NQ_FLOW] = r.m.take_words(m + n)
-    q[NQ_DUAL] = dual
-    q[NQ_BIG] = r.m.take_ints(m + n)
-    q[NQ_RATE] = r.m.take_words(runs)
-    q[NQ_WHERE] = r.m.take_ints(runs)
-    q[NQ_LEVEL] = r.m.take_ints(runs)
-    q[NQ_RATE2] = r.m.take_words(groups)
-    q[NQ_WHERE2] = r.m.take_ints(2 * groups)
-    q[NQ_MARK] = r.m.take_ints(m + n)
-    q[NQ_STATE] = r.filled_ints(4 if OT_BLOCK_PRICED else 2, 0)
-    var size = r.greatest(cost, m * n)
+    var states = r.filled_ints(STATE * count, 0)
     var slack = r.number(_SLACK)
-    q[NQ_TOL] = r.joined[OW_MUL](size, slack, 1)
-    var s = r.table(q)
-    r.step[OK_NS_START](m + n, m + n, s)
-    var made = 0
-    var state = 0
-    var pivots = 0
+    var words = List[Int](length=NQ_WORDS * count, fill=0)
+    for c in range(count):  # driver-loop: over the problems (the method's room)
+        var p = asked[c]
+        var nodes = p.m + p.n
+        var runs = runs_priced(p.m * runs_of(p.n, OT_RUN))
+        var groups = runs_of(runs, OT_FOLD)
+        var q = NQ_WORDS * c
+        words[q + NQ_M] = p.m
+        words[q + NQ_N] = p.n
+        words[q + NQ_COST] = p.cost
+        words[q + NQ_A] = p.a
+        words[q + NQ_B] = p.b
+        words[q + NQ_PARENT] = r.m.take_ints(nodes)
+        words[q + NQ_UP] = r.m.take_ints(nodes)
+        words[q + NQ_FLOW] = r.m.take_words(nodes)
+        words[q + NQ_DUAL] = made[c].u
+        words[q + NQ_BIG] = r.m.take_ints(nodes)
+        words[q + NQ_RATE] = r.m.take_words(runs)
+        words[q + NQ_WHERE] = r.m.take_ints(runs)
+        words[q + NQ_LEVEL] = r.m.take_ints(runs)
+        words[q + NQ_RATE2] = r.m.take_words(groups)
+        words[q + NQ_WHERE2] = r.m.take_ints(2 * groups)
+        words[q + NQ_MARK] = r.m.take_ints(nodes)
+        words[q + NQ_STATE] = states + STATE * c
+        var size = r.greatest(p.cost, p.m * p.n)
+        words[q + NQ_TOL] = r.joined[OW_MUL](size, slack, 1)
+    var tables = r.table(words)
+    for c in range(count):  # driver-loop: over the problems
+        r.step[OK_NS_START](asked[c].m + asked[c].n, asked[c].m + asked[c].n, tables + NQ_WORDS * c)
+    var turns = 0
+    var open = count
     # (with OT_BLOCK_PRICED a turn whose window is empty makes no pivot: the steps themselves say where the method ends)
-    while state == 0 and (OT_BLOCK_PRICED or made <= most):  # driver-loop: over the batches of pivots
-        for _ in range(_QUEUE):  # driver-loop: over a batch's pivots
-            made += 1
-            r.step[OK_NS_DUAL](m + n, 16 * (m + n), s)
-            r.step[OK_NS_PRICE](runs, 4 * min(m * n, runs * OT_RUN), s)
-            if groups > 1:
-                r.step[OK_NS_BEST](groups, 2 * runs, s)
-            r.step[OK_NS_PIVOT](1, 64 + (2 * runs if groups == 1 else 0), s, made, most)
-        var ends = r.read_ints(q[NQ_STATE], 2)  # (and the pivots made, in the one wait)
-        state = ends[0]
-        pivots = ends[1]
-    r.fill(plan, m * n, 0.0)
-    r.step[OK_NS_PLAN](m + n, m + n, s, 0, plan)
+    while open > 0 and (OT_BLOCK_PRICED or turns <= most):  # driver-loop: over the batches of pivots
+        for c in range(count):  # driver-loop: over the problems that go on
+            if made[c].state != 0:
+                continue
+            var s = tables + NQ_WORDS * c
+            var m = asked[c].m
+            var n = asked[c].n
+            var runs = runs_priced(m * runs_of(n, OT_RUN))
+            var groups = runs_of(runs, OT_FOLD)
+            for turn in range(turns + 1, turns + _QUEUE + 1):  # driver-loop: over a batch's pivots
+                r.step[OK_NS_DUAL](m + n, 16 * (m + n), s)
+                r.step[OK_NS_PRICE](runs, 4 * min(m * n, runs * OT_RUN), s)
+                if groups > 1:
+                    r.step[OK_NS_BEST](groups, 2 * runs, s)
+                r.step[OK_NS_PIVOT](1, 64 + (2 * runs if groups == 1 else 0), s, turn, most)
+        turns += _QUEUE
+        var ends = r.read_ints(states, STATE * count)  # (and the pivots made, in the one wait)
+        open = 0
+        for c in range(count):  # small-loop(the problems)
+            made[c].state = ends[STATE * c]
+            made[c].pivots = ends[STATE * c + 1]
+            if made[c].state == 0:
+                open += 1
+    for c in range(count):  # driver-loop: over the problems
+        var nodes = asked[c].m + asked[c].n
+        r.fill(made[c].plan, asked[c].m * asked[c].n, 0.0)
+        r.step[OK_NS_PLAN](nodes, nodes, tables + NQ_WORDS * c, 0, made[c].plan)
     r.back(room)
-    return Moved(plan, dual, dual + m, state, pivots)
+    return made^
 
 
 struct Partly(ImplicitlyCopyable, Movable):

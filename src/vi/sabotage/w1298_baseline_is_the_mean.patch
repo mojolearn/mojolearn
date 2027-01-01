@@ -1,10 +1,10 @@
 diff --git a/vi/cells.mojo b/vi/cells.mojo
 --- a/vi/cells.mojo
 +++ b/vi/cells.mojo
-@@ -365,5 +365,5 @@
-             for s in range(n):  # the particles: each beside the mean of the others
-                 var f = sub(lp[unsafe_offset=s], lq[unsafe_offset=s])
--                _at(spec, w, VO_FS)[unsafe_offset=s] = f if n == 1 else mul(sub(f, mean), div(count, Float32(n - 1)))
-+                _at(spec, w, VO_FS)[unsafe_offset=s] = f if n == 1 else sub(f, mean)  # SABOTAGE (w1298-baseline-is-the-mean)
-         made = _less(mean)
-         if loss == LS_MEAN_FIELD and vs(spec, VS_KIND) == GK_NORMAL:
+@@ -392,5 +392,5 @@
+         for s in range(first, end):  # the particles: each beside the mean of the others
+             var f = sub(_at(spec, w, VO_LP)[unsafe_offset=s], _at(spec, w, VO_LQ)[unsafe_offset=s])
+-            _at(spec, w, VO_FS)[unsafe_offset=s] = f if n == 1 else mul(sub(f, mean), div(count, Float32(n - 1)))
++            _at(spec, w, VO_FS)[unsafe_offset=s] = f if n == 1 else sub(f, mean)  # SABOTAGE (w1298-baseline-is-the-mean)
+
+

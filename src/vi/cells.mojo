@@ -56,7 +56,8 @@ from vi.words import (
     ST_LR_SOLVE, ST_LR_TURN, ST_NATURAL, ST_NATURAL_SITE, ST_NOISE, ST_NUDGE, ST_PIVOT, ST_PLACE, ST_PREDICT, ST_PREDICT_PULL, ST_PULL,
     ST_ROWS, ST_SITE, ST_STATE_PULL, ST_STEP, ST_SUM, ST_TRIANGLE, ST_VALUE, ST_WEIGH,
 )
-from vi.words import ST_ADD, ST_ASIDE, ST_CURVE, ST_DEAL, ST_MOST, ST_MOVED, ST_OPT_PULL, ST_REACH, ST_SHIFT, ST_TAPE, VO_DEALT
+from vi.words import ST_ADD, ST_ASIDE, ST_CURVE, ST_DEAL, ST_MOST, ST_MOVED, ST_OPT_PULL, ST_REACH, ST_SHIFT, ST_TAPE, VO_DEALT, VO_LOGS
+from vi.words import ST_PARTS, VO_PARTS, WEIGH_RUN, weigh_runs
 
 comptime _HALF = Float32(0.5)
 comptime _NONE = Float32(0)
@@ -178,8 +179,20 @@ def _noise(t: Int, q: StepInts, spec: IP, w: F32P):
 
 
 @always_inline
+def _counts(i: Int, spec: IP, w: F32P) -> Bool:
+    """Whether number i of a normal guide's draws stands in `_joint`'s density: of LS_MEAN_FIELD a declared site's stand in its divergence."""
+    return vs(spec, VS_LOSS) != LS_MEAN_FIELD or vs(spec, VS_KIND) != GK_NORMAL or not (_at(spec, w, VO_PRIOR_SCALE)[unsafe_offset=i] > _NONE)
+
+
+@always_inline
+def _scale_of(i: Int, spec: IP, w: F32P) -> Float32:
+    """The scale of number i's noise in a guide of independent numbers, or of a whole triangle (its diagonal)."""
+    return _at(spec, w, VO_C)[unsafe_offset=vs(spec, VS_D) + (i if vs(spec, VS_KIND) == GK_NORMAL else tri_place(i, i))]
+
+
+@always_inline
 def _place(t: Int, spec: IP, w: F32P):
-    """ST_PLACE. The unconstrained number i of particle s."""
+    """ST_PLACE. The unconstrained number i of particle s; with the first particle's, the logarithm of its scale (VO_LOGS)."""
     var nd = vs(spec, VS_D)
     var s = t // nd
     var i = t - s * nd
@@ -199,6 +212,8 @@ def _place(t: Int, spec: IP, w: F32P):
         var r = vs(spec, VS_RANK)
         v = add(v, add(dot4(c.unsafe_offset(nd + i * r), e, r), mul(c[unsafe_offset=nd + nd * r + i], e[unsafe_offset=r + i])))
     _at(spec, w, VO_U)[unsafe_offset=t] = v
+    if s == 0 and vs(spec, VO_LOGS) != 0 and _counts(i, spec, w):
+        _at(spec, w, VO_LOGS)[unsafe_offset=i] = lg(_scale_of(i, spec, w))
 
 
 @always_inline
@@ -285,9 +300,10 @@ def _back_pull(t: Int, q: StepInts, spec: IP, w: F32P):
 
 
 @always_inline
-def _normal_part(e: Float32, scale: Float32) -> Float32:
-    """log N of a number drawn as loc + scale e."""
-    return _less(add(add(mul(_HALF, mul(e, e)), lg(scale)), RS_HALF_LOG_2PI))
+def _normal_part(i: Int, e: Float32, spec: IP, w: F32P) -> Float32:
+    """log N of number i, drawn as loc + scale e."""
+    var log_scale = _at(spec, w, VO_LOGS)[unsafe_offset=i] if vs(spec, VO_LOGS) != 0 else lg(_scale_of(i, spec, w))
+    return _less(add(add(mul(_HALF, mul(e, e)), log_scale), RS_HALF_LOG_2PI))
 
 
 @always_inline
@@ -305,16 +321,11 @@ def _joint(s: Int, spec: IP, w: F32P):
     if kind == GK_PROGRAM:
         return
     var lq = _NONE
-    var c = _at(spec, w, VO_C)
     var e = _at(spec, w, VO_EPS).unsafe_offset(s * vs(spec, VS_NE))
-    if kind == GK_NORMAL:
-        var closed = vs(spec, VS_LOSS) == LS_MEAN_FIELD
-        for i in range(nd):  # the particle's numbers (a declared site's stand in its divergence)
-            if not closed or not (_at(spec, w, VO_PRIOR_SCALE)[unsafe_offset=i] > _NONE):
-                lq = add(lq, _normal_part(e[unsafe_offset=i], c[unsafe_offset=nd + i]))
-    elif kind == GK_FULL:
+    if kind == GK_NORMAL or kind == GK_FULL:
         for i in range(nd):  # the particle's numbers
-            lq = add(lq, _normal_part(e[unsafe_offset=i], c[unsafe_offset=nd + tri_place(i, i)]))
+            if _counts(i, spec, w):
+                lq = add(lq, _normal_part(i, e[unsafe_offset=i], spec, w))
     elif kind == GK_LOW_RANK:
         lq = sub(low_rank_density(s, spec, w), mul(Float32(nd), RS_HALF_LOG_2PI))
     _at(spec, w, VO_LQ)[unsafe_offset=s] = lq
@@ -338,45 +349,126 @@ def _divergence(k: Int, spec: IP, w: F32P):
 # ---------------------------------------------------------------- the loss
 
 
+# Of at most WEIGH_RUN particles `_weigh` does all of this by itself; of more, `_parts` does it a run of them a thread, and the runs'
+# numbers are added (or the greatest taken) in their order.
+
+
+@always_inline
+def _greatest(at: F32P, count: Int) -> Float32:
+    """The greatest of some numbers; one that is none stands."""
+    var most = _less(_nd_inf())
+    for k in range(count):  # the runs
+        var v = at[unsafe_offset=k]
+        if v > most or v != v:
+            most = v
+    return most
+
+
+@always_inline
+def _added(at: F32P, count: Int) -> Float32:
+    var total = _NONE
+    for k in range(count):  # the runs
+        total = add(total, at[unsafe_offset=k])
+    return total
+
+
+@always_inline
+def _gains(first: Int, end: Int, spec: IP, w: F32P) -> Float32:
+    """The sum of f_s = log p - log q over particles first .. end - 1."""
+    var total = _NONE
+    for s in range(first, end):  # the particles
+        total = add(total, sub(_at(spec, w, VO_LP)[unsafe_offset=s], _at(spec, w, VO_LQ)[unsafe_offset=s]))
+    return total
+
+
+@always_inline
+def _shares(first: Int, end: Int, mean: Float32, spec: IP, w: F32P):
+    """Those particles' weights, and for the score function each f_s beside the mean of the others."""
+    var n = vs(spec, VS_S)
+    var count = Float32(n)
+    for s in range(first, end):  # the particles
+        _at(spec, w, VO_OM)[unsafe_offset=s] = div(_ONE, count)
+    if vs(spec, VS_LOSS) == LS_GRAPH:
+        for s in range(first, end):  # the particles: each beside the mean of the others
+            var f = sub(_at(spec, w, VO_LP)[unsafe_offset=s], _at(spec, w, VO_LQ)[unsafe_offset=s])
+            _at(spec, w, VO_FS)[unsafe_offset=s] = f if n == 1 else mul(sub(f, mean), div(count, Float32(n - 1)))
+
+
+@always_inline
+def _renyi_logs(first: Int, end: Int, rest: Float32, spec: IP, w: F32P) -> Float32:
+    """Renyi's loss: the logarithms of those particles' weights, and the greatest."""
+    var most = _less(_nd_inf())
+    for s in range(first, end):  # the particles
+        var v = mul(rest, sub(_at(spec, w, VO_LP)[unsafe_offset=s], _at(spec, w, VO_LQ)[unsafe_offset=s]))
+        _at(spec, w, VO_OM)[unsafe_offset=s] = v
+        if v > most or v != v:
+            most = v
+    return most
+
+
+@always_inline
+def _renyi_weights(first: Int, end: Int, most: Float32, spec: IP, w: F32P) -> Float32:
+    """The weights beside the greatest of all, and their sum."""
+    var om = _at(spec, w, VO_OM)
+    var total = _NONE
+    for s in range(first, end):  # the particles
+        var v = ex(sub(om[unsafe_offset=s], most))
+        om[unsafe_offset=s] = v
+        total = add(total, v)
+    return total
+
+
+@always_inline
+def _renyi_shares(first: Int, end: Int, total: Float32, spec: IP, w: F32P):
+    var om = _at(spec, w, VO_OM)
+    for s in range(first, end):  # the particles
+        om[unsafe_offset=s] = div(om[unsafe_offset=s], total)
+
+
+@always_inline
+def _parts(t: Int, q: StepInts, spec: IP, w: F32P):
+    """ST_PARTS. Run t of WEIGH_RUN particles, before ST_WEIGH. a0 0: its sum, or Renyi's greatest logarithm; 1: Renyi's sum of weights; 2: the
+    weights themselves."""
+    var n = vs(spec, VS_S)
+    var first = t * WEIGH_RUN
+    var end = min(first + WEIGH_RUN, n)
+    var runs = weigh_runs(n)
+    var parts = _at(spec, w, VO_PARTS)
+    if vs(spec, VS_LOSS) == LS_RENYI:
+        if q.a0 == 0:
+            parts[unsafe_offset=t] = _renyi_logs(first, end, sub(_ONE, _at(spec, w, VO_NUM)[unsafe_offset=VN_ALPHA]), spec, w)
+        elif q.a0 == 1:
+            parts[unsafe_offset=runs + t] = _renyi_weights(first, end, _greatest(parts, runs), spec, w)
+        else:
+            _renyi_shares(first, end, _added(parts.unsafe_offset(runs), runs), spec, w)
+    elif q.a0 == 0:
+        parts[unsafe_offset=t] = _gains(first, end, spec, w)
+    else:
+        _shares(first, end, div(_added(parts, runs), Float32(n)), spec, w)
+
+
 @always_inline
 def _weigh(q: StepInts, spec: IP, w: F32P):
     """ST_WEIGH. The loss of step a0, the particles' weights, and the step's own two numbers of Adam. One thread: a sum over the
-    particles of a step, a number each."""
+    particles of a step, a number each, or over their runs (`_parts`)."""
     var n = vs(spec, VS_S)
     var loss = vs(spec, VS_LOSS)
     var num = _at(spec, w, VO_NUM)
-    var om = _at(spec, w, VO_OM)
-    var lp = _at(spec, w, VO_LP)
-    var lq = _at(spec, w, VO_LQ)
     var count = Float32(n)
+    var runs = weigh_runs(n)
+    var parts = _at(spec, w, VO_PARTS)  # (read where there are several runs)
     var made: Float32
     if loss == LS_RENYI:
         var rest = sub(_ONE, num[unsafe_offset=VN_ALPHA])
-        var most = _less(_nd_inf())
-        for s in range(n):  # the particles
-            var v = mul(rest, sub(lp[unsafe_offset=s], lq[unsafe_offset=s]))
-            om[unsafe_offset=s] = v
-            if v > most or v != v:
-                most = v
-        var total = _NONE
-        for s in range(n):  # the particles
-            var v = ex(sub(om[unsafe_offset=s], most))
-            om[unsafe_offset=s] = v
-            total = add(total, v)
-        for s in range(n):  # the particles
-            om[unsafe_offset=s] = div(om[unsafe_offset=s], total)
+        var most = _greatest(parts, runs) if runs > 1 else _renyi_logs(0, n, rest, spec, w)
+        var total = _added(parts.unsafe_offset(runs), runs) if runs > 1 else _renyi_weights(0, n, most, spec, w)
+        if runs == 1:
+            _renyi_shares(0, n, total, spec, w)
         made = _less(div(add(most, sub(lg(total), lg(count))), rest))
     else:
-        var total = _NONE
-        for s in range(n):  # the particles
-            total = add(total, sub(lp[unsafe_offset=s], lq[unsafe_offset=s]))
-        var mean = div(total, count)
-        for s in range(n):  # the particles
-            om[unsafe_offset=s] = div(_ONE, count)
-        if loss == LS_GRAPH:
-            for s in range(n):  # the particles: each beside the mean of the others
-                var f = sub(lp[unsafe_offset=s], lq[unsafe_offset=s])
-                _at(spec, w, VO_FS)[unsafe_offset=s] = f if n == 1 else mul(sub(f, mean), div(count, Float32(n - 1)))
+        var mean = div(_added(parts, runs) if runs > 1 else _gains(0, n, spec, w), count)
+        if runs == 1:
+            _shares(0, n, mean, spec, w)
         made = _less(mean)
         if loss == LS_MEAN_FIELD and vs(spec, VS_KIND) == GK_NORMAL:
             for k in range(vs(spec, VS_K)):  # the sites
@@ -650,6 +742,8 @@ def vi_cell[STAGE: Int](t: Int, q: StepInts, spec: IP, plan: F32P, w: F32P, scr:
         hessian_cell(t, q, spec, plan, w, scr)
     elif STAGE == ST_TAPE:
         tape_cell(t, q, spec, plan, w)
+    elif STAGE == ST_PARTS:
+        _parts(t, q, spec, w)
     elif STAGE == ST_DIFFER:
         differ_cell(t, spec, w)
     elif STAGE == ST_PIVOT:
