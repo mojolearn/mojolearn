@@ -102,6 +102,7 @@ from core.text_column import text_column_pack, text_column_at, TEXT_COLUMN_WIDE
 from core.function_route_type import FunctionRoute
 from core.device_work_lock import DeviceWorkHold, device_work_at
 from core.process_lock import process_lock_at
+from core.process_lock import ProcessLockHold  # lane w1382: the entry's hold (`FunctionPlan.entry_lock`)
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.abi.abi_core import MemberMatrix
 from core.member_dtypes import (
@@ -143,6 +144,7 @@ from core.member_schema_types import (
 )
 from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR  # lane core-forms (R17): the given handle
 from core.member_schema_types import SCHEMA_VALUE_BYTES  # lane w965: one byte string lent as a text is
+from core.member_schema_types import SCHEMA_DICT  # lane w1382: the last reading that can name no state (THE TWO HOLDS)
 # lane w1009: the readings and forms that take no text (`function_device_read`'s "@text:<param>")
 from core.member_schema_types import (
     SCHEMA_TRUTHY, SCHEMA_NUMBER, SCHEMA_MAX_LEAVES, SCHEMA_NUMBERS, SCHEMA_NUMBER_LIST, SCHEMA_INT_LIST, SCHEMA_ARRAY,
@@ -1049,8 +1051,14 @@ struct FunctionPlan(Movable):
     # once in `function_plan_make`; 0 on the CPU column (the call takes nothing)
     var work: Int
     # lane dev-cpu-audit (wave 6 decision 5, lane lock-core's design): the process lock's address, resolved once in
-    # `function_plan_make`; 0 for a function whose describe answers MOJOLEARN_GIL_FREE (none yet)
+    # `function_plan_make`, for a function whose WHOLE call holds it (core/function_route.mojo `function_run_planned`):
+    # one that may be given a state or runs other public calls (THE TWO HOLDS, at `function_plan_make`); 0 for every
+    # other function, whose entry alone holds it (`entry_lock`)
     var process_lock: Int
+    # lane w1382 (lane w1351's T6): the process lock's address for a function whose ENTRY alone holds it (the entry's
+    # call, its size call and the device store's finite test: `_call_body_admitted`, `_lent_finite`); 0 for a function
+    # whose whole call holds it. Exactly one of the two words is the lock's address
+    var entry_lock: Int
     # some array takes labels (audit-p3-f8 F0-F8f: a TEXT value may be given under its key); once per plan
     var labels_arrays: Bool
     # some output's dtype follows an input ("dtype_follows", lane wire6); once per plan (lane care-spine: was a scan of
@@ -1077,6 +1085,7 @@ struct FunctionPlan(Movable):
         self.scratch_at = List[Int]()
         self.work = 0
         self.process_lock = 0
+        self.entry_lock = 0
         self.labels_arrays = False
         self.dtype_follows = False
         self.late = 0
@@ -1450,8 +1459,42 @@ def function_plan_make(id: Int, var params: SchemaEstimator, var layout: Functio
     # Coordinator here, its Worker on a second thread) hung on the AMD GPU
     if plan.route.served and not plan.route.runs_calls:
         plan.work = device_work_at(entry_ref_vendor(plan.route.entry))
-    # THE PROCESS LOCK (lane lock-core's design; core/process_lock.mojo): resolved here, once per function per process
-    plan.process_lock = process_lock_at()
+    # THE PROCESS LOCK (lane lock-core's design; core/process_lock.mojo): resolved here, once per function per process.
+    # THE TWO HOLDS (lane w1382; lane w1351's T6, the question of audit w1374: "which state does it protect?").
+    # What the lock guards in a function call is (1) the host state of the function's ENTRY and of what the entry
+    # reaches, which no lane has traced (family registries, arenas, caches: core/process_lock.mojo WHY), and (2) the
+    # STATES a call names: their records, which the params' reader reads, and the member code of kinds without
+    # MEMBER_GIL_FREE that a function given an estimator runs. It guards nothing of this module's own: the call's
+    # admission and its outputs read the plan and the schema (written once, before the plan is published), the
+    # caller's arrays and buffers this call made, and modules that keep their own locks and that a MEMBER_GIL_FREE
+    # kind's calls already run on several threads with no process lock (the params' reader, the casts and scans of
+    # admission, the conversions, the result store, the resident scope of the calling thread, a host split's gate).
+    # Mojo has no mutable global: every process-wide table is reached by a named slot, and this module reaches none but
+    # through those modules, the device-work lock and the entry.
+    # So a function that can be given NO state holds the lock across its entry alone (`entry_lock`): two threads then
+    # cast, scan and convert their own arrays at once, and run their entries one at a time, as before. A function that
+    # may be given a state, or that runs other public calls, holds it across its whole call, as every function did
+    # (`process_lock`). "May be given a state" is read from the schema, conservatively: `takes_estimator` (checked by
+    # tools/ops/gen_function_schema.py: true exactly when a param reads an estimator, a union's form included), or a
+    # param read in a way that can name a state or that a core function reads in words of its own (a hook, a param
+    # grid, a scorer, a cv, a program, a tensor of a session, named arrays, and any reading added after these).
+    # NEVER RELEASED WHERE IT GUARDED SOMETHING: the entry-only hold covers every call this module makes into an entry
+    # (the entry, `_size_call`, `_lent_finite`'s device store calls) and is taken BEFORE the device-work lock each
+    # time (level 1 before level 3: the order table of core/process_lock.mojo). NEVER HELD LONGER: no path holds it
+    # where it was free. The public sizing calls the size entry with no lock, as it did (core/function_route.mojo).
+    var lock_at = process_lock_at()
+    # (a route that is not served is refused before either hold: its words follow its schema, as a served one's)
+    var names_state = plan.layout.takes_estimator or plan.route.runs_calls
+    for j in range(len(plan.params.params)):  # small-loop(the function's params, once per plan)
+        # (the readings up to SCHEMA_DICT are numbers, texts, flags, lists, arrays and dicts of them; a union of such
+        # forms too: one of its forms accepts an estimator exactly when `takes_estimator`, by the generator's check)
+        var reads = plan.params.params[j].reads
+        if plan.params.params[j].hook != 0 or (reads > SCHEMA_DICT and reads != SCHEMA_UNION):
+            names_state = True
+    if names_state:
+        plan.process_lock = lock_at
+    else:
+        plan.entry_lock = lock_at
     if plan.layout.per_key >= 0:
         plan.per_key_prefix = plan.layout.arrays[plan.layout.per_key].name + "."  # (lane core-audit: once per plan)
     return plan^
@@ -2341,6 +2384,9 @@ def _lent_finite(plan: FunctionPlan, name: String, v: FunctionView) raises -> Bo
                 + "; give a host array")
         var words = v.count() * (2 if code == MEMBER_C64 else 1)
         var store = xp_store_ref(MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR)
+        # lane w1382 (THE TWO HOLDS, `function_plan_make`): the device store is an entry too; a function whose entry
+        # alone holds the process lock takes it here, before the device-work lock (one compare for any other)
+        var process = ProcessLockHold(plan.entry_lock)
         var hold = DeviceWorkHold(plan.work)
         var slot = xp_transport_call(store, XP_DEV_LENT, List[Int](), [v.data, words])
         var finite = False
@@ -2349,9 +2395,11 @@ def _lent_finite(plan: FunctionPlan, name: String, v: FunctionView) raises -> Bo
         except error:
             _ = xp_transport_call(store, XP_DEV_FREE, List[Int](), [slot])
             hold.give()  # (held up to here: AGENTS.md part 6)
+            process.give()
             raise error^
         _ = xp_transport_call(store, XP_DEV_FREE, List[Int](), [slot])
         hold.give()
+        process.give()
         return finite
 
 
@@ -4536,7 +4584,11 @@ def _call_body_admitted[THERE: Bool = False](
                 held.lent = True
         if lay.sizes_slot >= 0:
             function_dims_to_words(plan, dims, packed.words)  # the size call reads the bound dims from their slots
+            # lane w1382 (THE TWO HOLDS): the size call runs the entry, so a function whose entry alone holds the
+            # process lock holds it here too (the destructor gives it back when the size call refuses)
+            var sizing = ProcessLockHold(plan.entry_lock)
             _size_call(plan, dims, packed.words)
+            sizing.give()
         if (plan.late & FUNCTION_LATE_KEPT) != 0 and len(array_keys) > 0:
             # lane w1026 (lane w917a's need 5): a caller that keeps the function's kept output (FUNCTION_KEEPS_OUTPUT: the
             # block's last key, or the one before FUNCTION_KEEPS_THERE; a Session's recording node, no standalone caller):
@@ -4851,6 +4903,10 @@ def _call_body_admitted[THERE: Bool = False](
     var operation = entry_ref_op(plan.route.entry, lay.operation)
     var words_at = Int(packed.words.unsafe_ptr())
     var word: Int
+    # lane w1382 (THE TWO HOLDS, `function_plan_make`): THE PROCESS LOCK of a function whose entry alone holds it,
+    # taken here, before the device-work lock, and given back after it: the admission above and the outputs below ran
+    # and run with no process lock. One compare for a function whose whole call holds it (`function_run_planned`)
+    var process = ProcessLockHold(plan.entry_lock)
     var hold = DeviceWorkHold(plan.work)
     if descriptor:
         word = entry_ref_call(plan.route.entry, operation, Int(addresses.unsafe_ptr()), lay.addresses,
@@ -4861,6 +4917,7 @@ def _call_body_admitted[THERE: Bool = False](
                               Int(request.unsafe_ptr()) + 8, 1, 0, 0)
         _ = request
     hold.give()
+    process.give()
     # lane w930 (lane w923a's need 4; core/host_ran.mojo AN ENTRY THAT MINTS NO RESULT): the mark that the entry's body
     # ran on the CPU of a GPU library comes off the result word before anything reads it, and the RESULT this call
     # makes itself says so below. One compare a call on a GPU library; a CPU library compiles neither. (Lane w930a: the

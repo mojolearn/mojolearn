@@ -9,6 +9,8 @@ state or a device, expected values from the definitions:
                 words (signal.waverec) and, for a list with none, in the core's default words (resample); an EMPTY
                 array (data 0, rank 1, no rows) is given and never refused.
   no list       a function without an ARRAY LIST answers no list of items; a named list's keys ("<list>.<item>").
+  the lock      which part of a function's call holds the process lock: its entry alone, or the whole call of a function
+                that may be given a state (lane w1382).
   R1            the ONNX problems refusal carries the class word UnsupportedModel.
   closed        a class with no closed_text: "RuntimeError: this <Class> has been closed".
   dict TREE     one TREE dict node read as the DICT value (text keys); mixed keys / a non-number value refused.
@@ -32,6 +34,7 @@ from core.function_call import FunctionView, function_admit_lists, function_list
 # (checks/native_tests/function_plan_kit.mojo); was core/function_route.mojo `function_plan_at`, whose plan build imports
 # every function family (this check's program: 4,336 s, 25.3 GB, job 0101)
 from checks.native_tests.function_plan_kit import schema_plan
+from core.process_lock import process_lock_at, process_lock_owned  # lane w1382: which part of a call holds the lock
 from autograd.import_refusal import import_problems_text
 from core.member_schema import schema_find, _tree_dict
 from core.member_schema_cache import schema_estimator_ref
@@ -133,6 +136,26 @@ def test_a_function_without_a_list_has_none() raises:
     require(function_list_owner(plan, String("array")) < 0, "a part of the list's name: no item")
     require(function_list_owner(plan, String("arroys.age")) < 0, "another word with a '.' at that place: no item")
     _ = len(c)
+
+
+def test_which_part_of_a_call_holds_the_process_lock() raises:
+    # lane w1382 (core/function_call.mojo `function_plan_make` THE TWO HOLDS). Exactly one of a plan's two words is the
+    # process lock's address. A function that can be given no state (fft.rfft: a union of None and a spelling, an
+    # ignored flag, a number, a refused plan, the device) holds it across its ENTRY alone; one that takes an estimator
+    # (cross_val_score), and one with a param that can name a state though it is no estimator (check_cv's cv: a
+    # splitter's handle), hold it across the WHOLE call, as every function did. The wrong form, every function
+    # holding it for its entry alone, would read a given state's record with no lock: refused here
+    var at = process_lock_at()
+    var plain = schema_plan(String("fft.rfft"))
+    require(plain.entry_lock == at and plain.process_lock == 0,
+            "fft.rfft can be given no state: its entry alone holds the process lock")
+    var given = schema_plan(String("model_selection.cross_val_score"))
+    require(given.process_lock == at and given.entry_lock == 0,
+            "cross_val_score takes an estimator: its whole call holds the process lock")
+    var split = schema_plan(String("model_selection.check_cv"))
+    require(split.process_lock == at and split.entry_lock == 0,
+            "check_cv's cv may be a splitter's handle: its whole call holds the process lock")
+    require(not process_lock_owned(at), "a plan's making takes no lock")
 
 
 def test_import_problems_carry_the_class_word() raises:
