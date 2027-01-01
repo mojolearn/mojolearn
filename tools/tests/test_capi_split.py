@@ -570,6 +570,26 @@ def test_every_op_word_of_a_prep_program_has_one_unit_on_each_side():
         assert holders == [holder], form
 
 
+def test_the_route_refusal_names_every_routed_table_once():
+    """Lane w1423: core/function_route_rows.mojo is joined by hand when families merge. Every rows file it imports is asked
+    once, routes once, and its tables are named exactly once in the refusal that lists what is routed (a join had named some
+    twice or three times and the bandits' never). F6a's rows file is named by its two ABI words instead of a tables word."""
+    text = (Path(cs.SRC) / "core/function_route_rows.mojo").read_text()
+    head, body = text.split("def function_rows_route(", 1)
+    head = "\n".join(line.split("#", 1)[0] for line in head.splitlines())
+    dispatch, refusal = body.split("return FunctionRoute.refused(", 1)
+    assert refusal.count("FUNCTION_ROUTE_OWN_TABLES") == 1
+    refusal = refusal.replace("FUNCTION_ROUTE_OWN_TABLES", "FN_METRICS_ROUTE_TABLES")
+    named = re.findall(r"\b(?:FN_\w+_ROUTE_TABLES|CONF_FN_ABI|RS_FN_ABI)\b", refusal)
+    imported = set(re.findall(r"\bFN_\w+_ROUTE_TABLES\b", head)) | {"CONF_FN_ABI", "RS_FN_ABI"}
+    assert sorted(named) == sorted(imported)
+    rows = set(re.findall(r"\bfn_(\w+)_route_serves\b", head))
+    assert {"FN_%s_ROUTE_TABLES" % row.upper() for row in rows if row != "f6a"} == imported - {"CONF_FN_ABI", "RS_FN_ABI"}
+    pairs = re.findall(r"if fn_(\w+)_route_serves\(table\):[^\n]*\n\s+return fn_(\w+)_route\(table\)", dispatch)
+    assert sorted(asked for asked, _ in pairs) == sorted(rows)
+    assert all(asked == answered for asked, answered in pairs)
+
+
 def test_the_library_build_key_moves_with_a_code_edit_of_a_build_step_and_not_with_a_comment(tmp_path, monkeypatch):
     import shutil
     import core_reach

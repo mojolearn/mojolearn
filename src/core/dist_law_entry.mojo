@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""THE DISTRIBUTION OBJECTS' ENTRY (lane w805, 2026-12-23): `mojolearn.stats.objects.v1`, one `NativeDescriptorCall` for the
+"""THE DISTRIBUTION OBJECTS' ENTRY (lane w805, 2026-12-23): `mojolearn.stats.objects.v2`, one `NativeDescriptorCall` for the
 functions behind scipy.stats' classes of SciPy 1.18 (core/schema/functions/stats_objects.json): Normal, Uniform, Logistic,
 Binomial, Mixture, make_distribution, truncate, order_statistic, abs, exp, log and the arithmetic of a distribution, and the
 tables rv_histogram and rv_discrete(values=). An object holds a law, one float64 array (core/dist_law_words.mojo); a
@@ -73,7 +73,7 @@ from core.special_tails_eval import (
 )
 from core.tails_plan import TAILS_RANK_MAX
 
-comptime LAW_FN_ABI = "mojolearn.stats.objects.v1"
+comptime LAW_FN_ABI = "mojolearn.stats.objects.v2"
 comptime LAW_FN_ADDRESSES = 8
 comptime LAW_FN_INTS = 66
 comptime LAW_FN_FLOATS = 1

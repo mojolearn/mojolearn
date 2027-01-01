@@ -26,7 +26,7 @@ causal.causal_forest_ate	backward	its rule asks causal_forest_apply for the leav
 causal.causal_forest_const_marginal_effect	backward	its rule asks causal_forest_apply for the leaves: the trees' offsets, feature and left come home there, once each
 causal.causal_forest_effect	backward	its rule asks causal_forest_apply for the leaves: the trees' offsets, feature and left come home there, once each
 causal.causal_forest_effect_interval	backward	its rule asks causal_forest_apply for the leaves: the trees' offsets, feature and left come home there, once each
-cluster.Birch	allits fit brings X home once: each row enters the tree that the rows before it made
+cluster.Birch	all	its fit brings X home once: each row enters the tree that the rows before it made
 covariance.EllipticEnvelope	all	its predict makes the labels on the host: they go up once a call
 ensemble.AdaBoostClassifier	all	its predict makes the answer on the host: it goes up at the next operation that reads it
 ensemble.AdaBoostRegressor	all	its predict makes the answer on the host: it goes up at the next operation that reads it
