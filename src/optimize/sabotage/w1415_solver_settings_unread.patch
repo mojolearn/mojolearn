@@ -20,7 +20,7 @@ diff --git a/optimize/ivp_fn_entry.mojo b/optimize/ivp_fn_entry.mojo
      var limits = stepper_limits(stepper_attribute(a[unsafe_offset=4], terminal_shape, ne, "terminal", String(_WHERE)))
 -    var direction = stepper_attribute(a[unsafe_offset=5], direction_shape, ne, "direction", String(_WHERE))
 +    var direction = stepper_attribute(0, direction_shape, ne, "direction", String(_WHERE))  # SABOTAGE w1415-solvers-settings-unread
-     # the call's floats: IC_*, then the parts the ints place
+     var gates = ne  # lane S5: the events of the program; the scheduled times are one more, the last, that no count ends
 diff --git a/optimize/quasi_strategy.mojo b/optimize/quasi_strategy.mojo
 --- a/optimize/quasi_strategy.mojo
 +++ b/optimize/quasi_strategy.mojo
