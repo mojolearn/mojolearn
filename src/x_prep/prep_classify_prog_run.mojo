@@ -1269,9 +1269,9 @@ def cls_qda_fit_program(mut program: ClsProgram, mode: ClsDaMode, n: Int, d: Int
     if store_covariance and eigen:
         keep = program.alloc(K * d * d)
         var one = cls_scalar(program, 1.0)
-        for k in range(K):  # driver-loop: stages one pooled covariance copy per class (class count)
-            var copy_words: List[Int] = [cov + k * d * d, 1, d, one, keep + k * d * d, CLS_NONE, CLS_NONE]
-            program.stage(CLS_OP_DA_POOL, d * d, copy_words)
+        # (one set of words, 1 times each, as above: every class's copy in one launch)
+        var copy_words: List[Int] = [cov, 1, d, one, keep, CLS_NONE, CLS_NONE]
+        program.stage(CLS_OP_DA_POOL, K * d * d, copy_words)
     var eigh: List[Int] = [cov, d, d * d, ev, evec]
     program.stage(CLS_OP_EIGH, K, eigh)
     if not eigen:
@@ -1297,10 +1297,13 @@ def cls_qda_fit_program(mut program: ClsProgram, mode: ClsDaMode, n: Int, d: Int
         var eigh2: List[Int] = [h, d, d * d, ev2, w2, CLS_EIGH_RR_RELATIVE]
         program.stage(CLS_OP_EIGH, K, eigh2)
         var evec2 = program.alloc(K * d * d)
-        for k in range(K):  # driver-loop: one rotation V_k W_k per class (class count)
-            var turn: List[Int] = [evec + k * d * d, d, 1, w2 + k * d * d, d, 1, evec2 + k * d * d, d, d, CLS_NONE,
-                                   CLS_NONE]
-            program.stage(CLS_OP_MATMUL, d * d, turn)
+        # V_k W_k of every class in one launch: row a of V_k is row k d + a of a table of K d rows, class k's own, which the
+        # rotation above turns by its class's W (each word the sum matmul forms, in its order)
+        var classes_of = List[Float64](capacity=K * d)
+        for row in range(K * d):  # small-loop(the classes' feature rows, once per fit)
+            classes_of.append(Float64(row // d))
+        var turn: List[Int] = [evec, K * d, d, program.put_list(classes_of), w2, evec2]
+        program.stage(CLS_OP_QDA_ROTATE, K * d * d, turn)
         ev = ev2
         evec = evec2
     var qprep: List[Int] = [ev, evec, K, d, reg, cnt, n, rot, logc, s2, gflag, gofs]

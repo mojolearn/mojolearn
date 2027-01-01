@@ -1,0 +1,7 @@
+diff --git a/gbdt/methods/greedy_subsets_searcher/kernel/isotonic_scores.mojo b/gbdt/methods/greedy_subsets_searcher/kernel/isotonic_scores.mojo
+--- a/gbdt/methods/greedy_subsets_searcher/kernel/isotonic_scores.mojo
++++ b/gbdt/methods/greedy_subsets_searcher/kernel/isotonic_scores.mojo
+@@ -165,2 +165,2 @@
+-    var offset = Int(block_idx.x) * ISO_SCORE_BLOCK
++    var offset = Int(block_idx.x) * ISO_SCORE_BLOCK + max(0, 2 - Int(grid_dim.x)) * 2 * ISO_SCORE_BLOCK  # SABOTAGE w1383-second-pass-skipped
+     while offset < bin_feature_count:

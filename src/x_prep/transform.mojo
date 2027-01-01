@@ -200,13 +200,12 @@ def _neg_llf(f: FP, X: Int, n: Int, d: Int, c: Int, lam: Float32, method: Int) -
         var x = ld(f, X + i * d + c)
         if is_nan(x):
             continue
-        s = add(s, power(x, lam, method))
-        if method == 1:
-            sj = add(sj, logf(x))
-        elif x >= Float32(0):
-            sj = add(sj, log1pf(x))
+        var lg = power_log(x, method)  # (the transform's logarithm is the Jacobian term up to its sign: formed once)
+        s = add(s, power_from_log(lg, x >= Float32(0), lam, method))
+        if method == 1 or x >= Float32(0):
+            sj = add(sj, lg)
         else:
-            sj = sub(sj, log1pf(sub(Float32(0), x)))
+            sj = sub(sj, lg)
         cnt += 1
     if cnt == 0:
         return Float32(0)
@@ -866,8 +865,9 @@ def normalize_unit(t: Int, f: FP, q: IP):
     for c in range(d):
         s = row_norm_take(kind, s, ld(f, X + c))
     s = row_norm_finish(kind, s)
+    var O = p(q, 4) + t * d
     for c in range(d):
-        st(f, p(q, 4) + t * d + c, div(ld(f, X + c), s))
+        st(f, O + c, div(ld(f, X + c), s))
     if p(q, 5) != 0:
         st(f, p(q, 5) + t, s)
 

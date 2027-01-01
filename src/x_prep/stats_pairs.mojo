@@ -29,7 +29,7 @@ turn for an even n): pair t is i = t mod n, k = t div n + 1, no square root.
 
 Every product is pinned (`dmul`), a NaN answer is the one quiet NaN word. No state, no allocation, no launch.
 """
-from x_prep.common import FP, IP, p, ld, raw, ldi, is_nan, canonical_nan
+from x_prep.common import F32_MAX, FP, IP, p, ld, raw, ldi, is_nan, canonical_nan
 from x_prep.sc_prep import _rank_before, _rank_order
 from x_prep.stats_measures import _carry, _get_d, _mul2_add, _pearson_p, _put_d, _two_word, st_get64, st_put64
 from x_prep.stats_summary import SU_BLOCK, SU_REC
@@ -737,6 +737,18 @@ def _slope(f: FP, ax: Int, ay: Int, i: Int, j: Int) -> Float32:
     return dto_f32(ddiv(dy, dsub(dfrom_f32(w), dfrom_f32(u))))
 
 
+@always_inline
+def _has_slope(u: Float32, w: Float32, yu: Float32, yw: Float32) -> Bool:
+    """Whether `_slope` of the points (u, yu) and (w, yw) is a number, without its division: in binary64 the difference of two
+    float32 values is infinite or a NaN only from infinite ones, and that of two unequal x is not 0, so the quotient is a NaN for
+    equal x, a NaN, the same infinite y twice, or an infinite y over an infinite x."""
+    if is_nan(u) or is_nan(w) or u == w or is_nan(yu) or is_nan(yw):
+        return False
+    if not (abs(yu) > F32_MAX or abs(yw) > F32_MAX):
+        return True
+    return yu != yw and not (abs(u) > F32_MAX or abs(w) > F32_MAX)
+
+
 def sv_slope_pairs_unit(t: Int, f: FP, q: IP):
     """q = [X, Y, n, pairs, OUT]; t = c pairs + k. The slope of pair k of line c (module note THE PAIRS OF A LINE)."""
     var n = p(q, 2)
@@ -758,12 +770,19 @@ def sv_slope_rows_unit(t: Int, f: FP, q: IP):
     var j = row - c * n
     var ax = p(q, 0) + c * n
     var ay = p(q, 1) + c * n
-    var s = _slope(f, ax, ay, j, i)
-    if p(q, 4) != 0 and not is_nan(s):
-        var xi = dfrom_f32(raw(f, ax + i))
-        var xj = dfrom_f32(raw(f, ax + j))
-        var top = dsub(dmul(dfrom_f32(raw(f, ay + j)), xi), dmul(dfrom_f32(raw(f, ay + i)), xj))
-        s = dto_f32(ddiv(top, dsub(xi, xj)))
+    var s = canonical_nan()
+    if p(q, 4) == 0:
+        s = _slope(f, ax, ay, j, i)
+    else:
+        var u = raw(f, ax + i)
+        var w = raw(f, ax + j)
+        var yi = raw(f, ay + i)
+        var yj = raw(f, ay + j)
+        if _has_slope(w, u, yj, yi):
+            var xi = dfrom_f32(u)
+            var xj = dfrom_f32(w)
+            var top = dsub(dmul(dfrom_f32(yj), xi), dmul(dfrom_f32(yi), xj))
+            s = dto_f32(ddiv(top, dsub(xi, xj)))
     f.unsafe_store(p(q, 3) + t, canonical_nan() if is_nan(s) else ftz(s))
 
 

@@ -313,6 +313,7 @@ comptime _FN_SINDY_GENERALIZED_LIBRARY = "sindy.generalized_library"
 comptime _FN_SINDY_IDENTITY_LIBRARY = "sindy.identity_library"
 comptime _FN_SINDY_LIBRARY_FEATURE_NAMES = "sindy.library_feature_names"
 comptime _FN_SINDY_LIBRARY_TRANSFORM = "sindy.library_transform"
+comptime _FN_SINDY_MIOSR = "sindy.miosr"
 comptime _FN_SINDY_MODEL_COEFFICIENTS = "sindy.model_coefficients"
 comptime _FN_SINDY_MODEL_EQUATIONS = "sindy.model_equations"
 comptime _FN_SINDY_MODEL_FEATURE_NAMES = "sindy.model_feature_names"
@@ -330,6 +331,7 @@ comptime _FN_SINDY_SR3 = "sindy.sr3"
 comptime _FN_SINDY_SSR = "sindy.ssr"
 comptime _FN_SINDY_STLSQ = "sindy.stlsq"
 comptime _FN_SINDY_TENSORED_LIBRARY = "sindy.tensored_library"
+comptime _FN_SINDY_WEAK_PDE_LIBRARY = "sindy.weak_pde_library"
 comptime _FN_SPARSE_ARRAY_ABS = "sparse.array_abs"
 comptime _FN_SPARSE_ARRAY_ADD = "sparse.array_add"
 comptime _FN_SPARSE_ARRAY_ARCSIN = "sparse.array_arcsin"
@@ -10230,7 +10232,7 @@ struct ODR(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def restart(mut self, iter: Optional[Int] = None, var last_work: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """Go on with a fit for iter more iterations, what ODR(...).restart(iter) answers. last_work is the work of the Output to go on from, which holds the point and the next step's numbers in full, so restarts one after another add up: the numbers are those of one longer run. In a session on a GPU it stays there between the two calls, as the other arrays of the data's size do; beta, sd_beta and cov_beta are formed on the host from the last step's few numbers. Without last_work there is no run to go on with: an OdrError, as SciPy's. The other arguments are the run's own: beta0 then gives the scales alone. Returns run_odr's Output. With what the object holds."""
+        """Go on with a fit for iter more iterations, what ODR(...).restart(iter) answers. last_work is the work of the Output to go on from, which holds the point and the next step's numbers in full, so restarts one after another add up: the numbers are those of one longer run. In a session on a GPU it stays there between the two calls, as the other arrays of the data's size do; beta, sd_beta and cov_beta are formed on the host from the last step's few numbers. Without last_work there is no run to go on with: an OdrError, as SciPy's. The other arguments are the run's own: beta0 then gives the scales alone, and maxit, delta0 and work change nothing, since iter and last_work stand for them. Returns run_odr's Output. With what the object holds."""
         var own = HeldFit()
         if iter:
             own.put("iter", named_int(iter.value()))
@@ -10709,14 +10711,14 @@ struct J(Movable):
         self._ids = [function_id(_FN_PCE_JOINT_INV), function_id(_FN_PCE_JOINT_FWD), function_id(_FN_PCE_JOINT_SAMPLE)]
 
     def inv(mut self, var u: FunctionArray) raises -> FunctionOutputs:
-        """The points of a joint law at uniform numbers, dist.inv(u): the inverse of the Rosenblatt transformation. Of independent variables each number goes through its distribution's quantile function; uniform numbers of any kind, stats.qmc's low-discrepancy points among them, become points of the law. In a session it has a gradient in u. With what the object holds."""
+        """The points of a joint law at uniform numbers, dist.inv(u): the inverse of the Rosenblatt transformation. Of independent variables each number goes through its distribution's quantile function; uniform numbers of any kind, stats.qmc's low-discrepancy points among them, become points of the law. In a session it has a gradient in u and in joint, so that a model's mean over the points is differentiated in the distributions' parameters. With what the object holds."""
         var own = HeldFit()
         own.put_array("u", u^)
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[0], takes, own^)
 
     def fwd(mut self, var x: FunctionArray) raises -> FunctionOutputs:
-        """The Rosenblatt transformation of a joint law, dist.fwd(x): points of the law become uniform numbers, each variable's distribution function given the variables before it. In a session it has a gradient in x. An expansion needs independent variables: with r a J of independent ones, r.inv(dist.fwd(x)) carries the points of a dependent law over. With what the object holds."""
+        """The Rosenblatt transformation of a joint law, dist.fwd(x): points of the law become uniform numbers, each variable's distribution function given the variables before it. In a session it has a gradient in x and in joint. An expansion needs independent variables: with r a J of independent ones, r.inv(dist.fwd(x)) carries the points of a dependent law over. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         var takes: List[String] = ["device"]
@@ -10766,7 +10768,7 @@ struct Polynomial(Movable):
         self._ids = [function_id(_FN_PCE_POLYNOMIAL_VALUE), function_id(_FN_PCE_E), function_id(_FN_PCE_VAR), function_id(_FN_PCE_STD), function_id(_FN_PCE_COV), function_id(_FN_PCE_CORR), function_id(_FN_PCE_SENS_M), function_id(_FN_PCE_SENS_T), function_id(_FN_PCE_SENS_M2), function_id(_FN_PCE_SKEW), function_id(_FN_PCE_KURT), function_id(_FN_PCE_PERC)]
 
     def __call__(mut self, var x: Points) raises -> FunctionOutputs:
-        """The values of a polynomial of an expansion at points, each variable's polynomials by their recurrence: (n,), or (K, n) of K outputs; without coef those of the expansion's P polynomials, (P, n). x is one array of points, or a list of one array a variable, in their order: lines of n numbers, or a number that goes with all of them. One point has no axis for it. In a session it has gradients in x and in coef, so that a fitted polynomial can stand for its model in an optimization. With what the object holds."""
+        """The values of a polynomial of an expansion at points, each variable's polynomials by their recurrence: (n,), or (K, n) of K outputs; without coef those of the expansion's P polynomials, (P, n). x is one array of points, or a list of one array a variable, in their order: lines of n numbers, or a number that goes with all of them. One point has no axis for it. In a session it has gradients in x, in coef and in expansion, so that a fitted polynomial can stand for its model in an optimization. With what the object holds."""
         var own = HeldFit()
         own.put_points("x", x^)
         var takes: List[String] = ["device"]
@@ -10774,7 +10776,7 @@ struct Polynomial(Movable):
         return self.held.call_with(self._ids[0], takes, uses, own^)
 
     def E(mut self) raises -> FunctionOutputs:
-        """The mean of a polynomial of an expansion under its law: the coefficient of the constant. E(p, dist) of a Polynomial p, or of an expansion and coef. In a session it has a gradient in coef. With what the object holds."""
+        """The mean of a polynomial of an expansion under its law: the coefficient of the constant. E(p, dist) of a Polynomial p, or of an expansion and coef. In a session it has a gradient in coef; Var, Std, Skew, Kurt, Cov, Corr, the Sobol' indices and Perc have one in expansion too, which generate_expansion takes on to the distributions' parameters. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["expansion", "coef"]
@@ -10895,7 +10897,7 @@ def generate_expansion(order: Value, var dist: FunctionArray, rule: Optional[Str
     return Polynomial(wrapped=held^)
 
 def fit_quadrature(var orth: FunctionArray, var nodes: FunctionArray, var weights: FunctionArray, var solves: FunctionArray, device: Optional[String] = None) raises -> Polynomial:
-    """A polynomial fitted to a model by spectral projection: each coefficient is the mean of the model times that polynomial over the mean of its square, by a quadrature rule. solves are the model's values at the nodes, (n,), or (n, K) of K outputs. A model that is a polynomial of the expansion is found exactly where the rule is exact for twice its degree. Returns a Polynomial. In a session its coef has gradients in solves, weights and nodes, so a model computed in the session is differentiated through its expansion. Example: 2 + 3 x + x^2 at the three Gauss nodes of the uniform law on [-1, 1] has the coefficients 7/3, 3 and 1 over 1, x, x^2 - 1/3. The arrays are moved in."""
+    """A polynomial fitted to a model by spectral projection: each coefficient is the mean of the model times that polynomial over the mean of its square, by a quadrature rule. solves are the model's values at the nodes, (n,), or (n, K) of K outputs. A model that is a polynomial of the expansion is found exactly where the rule is exact for twice its degree. Returns a Polynomial. In a session its coef has gradients in solves, weights, nodes and orth, so a model computed in the session is differentiated through its expansion. Example: 2 + 3 x + x^2 at the three Gauss nodes of the uniform law on [-1, 1] has the coefficients 7/3, 3 and 1 over 1, x, x^2 - 1/3. The arrays are moved in."""
     var held = HeldFit()
     held.put_array("orth", orth^)
     held.put_array("nodes", nodes^)
@@ -10915,7 +10917,7 @@ def fit_quadrature(var orth: FunctionArray, var nodes: FunctionArray, var weight
     return Polynomial(wrapped=held^)
 
 def fit_regression(var polynomials: FunctionArray, var abscissas: FunctionArray, var evals: FunctionArray, model: Optional[Value] = None, retall: Optional[Int] = None, device: Optional[String] = None) raises -> Polynomial:
-    """A polynomial fitted to a model's values at any points by regression, point collocation: the coefficients of least squares (linalg.lstsq, its answer corrected once by the residual in float64), of least norm where the points do not determine them all, which is told in a UserWarning. evals are the values at the abscissas, (n,), or (n, K). Two or three times as many points as polynomials, drawn from the law, are the usual choice. model is a linear regression of this library made with fit_intercept=False, of which a copy is fitted to the polynomials' values: linear_model.Lasso(alpha=0.01, fit_intercept=False) leaves the coefficients that matter little at 0, a sparse expansion; the coefficients come home as every fitted estimator's do. Returns a Polynomial. In a session the coef of the least-squares fit has gradients in evals, and in abscissas where there are as many points as polynomials. Example: 2 + 3 x + x^2 at [-1, 0, 1] has the coefficients 7/3, 3 and 1 over 1, x, x^2 - 1/3. The arrays are moved in."""
+    """A polynomial fitted to a model's values at any points by regression, point collocation: the coefficients of least squares (linalg.lstsq, its answer corrected once by the residual in float64), of least norm where the points do not determine them all, which is told in a UserWarning. evals are the values at the abscissas, (n,), or (n, K). Two or three times as many points as polynomials, drawn from the law, are the usual choice. model is a linear regression of this library made with fit_intercept=False, of which a copy is fitted to the polynomials' values: linear_model.Lasso(alpha=0.01, fit_intercept=False) leaves the coefficients that matter little at 0, a sparse expansion; the coefficients come home as every fitted estimator's do. Returns a Polynomial. In a session the coef of the least-squares fit has gradients in evals, and in abscissas and polynomials where there are as many points as polynomials. Example: 2 + 3 x + x^2 at [-1, 0, 1] has the coefficients 7/3, 3 and 1 over 1, x, x^2 - 1/3. The arrays are moved in."""
     var held = HeldFit()
     held.put_array("polynomials", polynomials^)
     held.put_array("abscissas", abscissas^)
@@ -12748,7 +12750,7 @@ struct dlti(Movable):
         return self.divided(other^)
 
 struct FeatureLibrary(Movable):
-    """A library of candidate functions by the array that holds it, as polynomial_library and the others answer it; PolynomialLibrary, FourierLibrary, IdentityLibrary, CustomLibrary, ConcatLibrary, TensoredLibrary, GeneralizedLibrary and PDELibrary make one. transform(x) evaluates its features, get_feature_names names them. Every function of this module takes it where it takes a library."""
+    """A library of candidate functions by the array that holds it, as polynomial_library and the others answer it; PolynomialLibrary, FourierLibrary, IdentityLibrary, CustomLibrary, ConcatLibrary, TensoredLibrary, GeneralizedLibrary, PDELibrary and WeakPDELibrary make one. transform(x) evaluates its features, get_feature_names names them. Every function of this module takes it where it takes a library."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -13198,6 +13200,70 @@ struct PDELibrary(Movable):
         """The array that is this object where a function takes one: its `feature_library`."""
         return self.held.array("feature_library")
 
+struct WeakPDELibrary(Movable):
+    """A PDELibrary whose rows are integrals over drawn boxes of space and time, PySINDy's WeakPDELibrary(function_library, derivative_order, spatiotemporal_grid, K=100, H_xt, p=4). Example: SINDy(feature_library=WeakPDELibrary(PolynomialLibrary(2, include_bias=False), 2, mesh)).fit(field)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var function_library: Optional[FunctionArray] = None, derivative_order: Optional[Int] = None, var spatiotemporal_grid: Optional[FunctionArray] = None, include_bias: Optional[Bool] = None, include_interaction: Optional[Bool] = None, K: Optional[Int] = None, H_xt: Optional[Float64] = None, p: Optional[Int] = None, random_state: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: function_library, derivative_order, spatiotemporal_grid, include_bias, include_interaction, K, H_xt, p, random_state, device; the arrays are moved in."""
+        var held = HeldFit()
+        if function_library:
+            held.put_array("function_library", function_library.take())
+        if derivative_order:
+            held.put("derivative_order", named_int(derivative_order.value()))
+        if spatiotemporal_grid:
+            held.put_array("spatiotemporal_grid", spatiotemporal_grid.take())
+        if include_bias:
+            held.put("include_bias", named_bool(include_bias.value()))
+        if include_interaction:
+            held.put("include_interaction", named_bool(include_interaction.value()))
+        if K:
+            held.put("K", named_int(K.value()))
+        if H_xt:
+            held.put("H_xt", named_float(H_xt.value()))
+        if p:
+            held.put("p", named_int(p.value()))
+        if random_state:
+            held.put("random_state", random_state.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["function_library", "spatiotemporal_grid"]
+        var fit_values: List[String] = ["derivative_order", "include_bias", "include_interaction", "K", "H_xt", "p", "random_state", "device"]
+        var got = held.fit(function_id(_FN_SINDY_WEAK_PDE_LIBRARY), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["feature_library"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SINDY_LIBRARY_TRANSFORM), function_id(_FN_SINDY_LIBRARY_FEATURE_NAMES)]
+
+    def transform(mut self, var x: FunctionArray, var u: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """A library's features of given states, what feature_library.transform(x) answers: (samples, features), float32, evaluated in float64 on the device. In a recorded session they carry gradients in x and u. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        if u:
+            own.put_array("u", u.take())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def get_feature_names(mut self, n_features: Optional[Int] = None, feature_names: Optional[List[String]] = None) raises -> FunctionOutputs:
+        """The names of a library's features over n_features inputs, what feature_library.get_feature_names(...) answers. With what the object holds."""
+        var own = HeldFit()
+        if n_features:
+            own.put("n_features", named_int(n_features.value()))
+        if feature_names:
+            own.put("feature_names", named_texts(feature_names.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `feature_library`."""
+        return self.held.array("feature_library")
+
 struct DifferentiationMethod(Movable):
     """A way to take the derivative of samples, by the array that holds it; FiniteDifference, SmoothedFiniteDifference, SpectralDerivative and SINDyDerivative make one. Called with x and t it answers the derivative of x."""
 
@@ -13215,8 +13281,8 @@ struct DifferentiationMethod(Movable):
         self.held = held^
         self._ids = [function_id(_FN_SINDY_DIFFERENTIATE)]
 
-    def __call__(mut self, var x: FunctionArray, var t: Optional[FunctionArray] = None, var lengths: Optional[FunctionArray] = None, transpose: Optional[Bool] = None) raises -> FunctionOutputs:
-        """The derivative of samples along an axis by a differentiation method, what FiniteDifference(...)(x, t) answers. With transpose=True the transposed product instead: for x's gradient given in x's place, the gradient in the samples, since a derivative is linear in them. In a recorded session the derivative carries gradients in x. With what the object holds."""
+    def __call__(mut self, var x: FunctionArray, var t: Optional[FunctionArray] = None, var lengths: Optional[FunctionArray] = None, transpose: Optional[Bool] = None, var samples: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """The derivative of samples along an axis by a differentiation method, what FiniteDifference(...)(x, t) answers. With transpose=True the transposed product instead: for x's gradient given in x's place, the gradient in the samples, since a derivative is linear in them (a trend filter's is so between two places of its jumps, and takes the samples themselves as samples). In a recorded session the derivative carries gradients in x. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if t:
@@ -13225,6 +13291,8 @@ struct DifferentiationMethod(Movable):
             own.put_array("lengths", lengths.take())
         if transpose:
             own.put("transpose", named_bool(transpose.value()))
+        if samples:
+            own.put_array("samples", samples.take())
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[0], takes, own^)
 
@@ -13267,8 +13335,8 @@ struct FiniteDifference(Movable):
         self.held = held^
         self._ids = [function_id(_FN_SINDY_DIFFERENTIATE)]
 
-    def __call__(mut self, var x: FunctionArray, var t: Optional[FunctionArray] = None, var lengths: Optional[FunctionArray] = None, transpose: Optional[Bool] = None) raises -> FunctionOutputs:
-        """The derivative of samples along an axis by a differentiation method, what FiniteDifference(...)(x, t) answers. With transpose=True the transposed product instead: for x's gradient given in x's place, the gradient in the samples, since a derivative is linear in them. In a recorded session the derivative carries gradients in x. With what the object holds."""
+    def __call__(mut self, var x: FunctionArray, var t: Optional[FunctionArray] = None, var lengths: Optional[FunctionArray] = None, transpose: Optional[Bool] = None, var samples: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """The derivative of samples along an axis by a differentiation method, what FiniteDifference(...)(x, t) answers. With transpose=True the transposed product instead: for x's gradient given in x's place, the gradient in the samples, since a derivative is linear in them (a trend filter's is so between two places of its jumps, and takes the samples themselves as samples). In a recorded session the derivative carries gradients in x. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if t:
@@ -13277,6 +13345,8 @@ struct FiniteDifference(Movable):
             own.put_array("lengths", lengths.take())
         if transpose:
             own.put("transpose", named_bool(transpose.value()))
+        if samples:
+            own.put_array("samples", samples.take())
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[0], takes, own^)
 
@@ -13323,8 +13393,8 @@ struct SmoothedFiniteDifference(Movable):
         self.held = held^
         self._ids = [function_id(_FN_SINDY_DIFFERENTIATE)]
 
-    def __call__(mut self, var x: FunctionArray, var t: Optional[FunctionArray] = None, var lengths: Optional[FunctionArray] = None, transpose: Optional[Bool] = None) raises -> FunctionOutputs:
-        """The derivative of samples along an axis by a differentiation method, what FiniteDifference(...)(x, t) answers. With transpose=True the transposed product instead: for x's gradient given in x's place, the gradient in the samples, since a derivative is linear in them. In a recorded session the derivative carries gradients in x. With what the object holds."""
+    def __call__(mut self, var x: FunctionArray, var t: Optional[FunctionArray] = None, var lengths: Optional[FunctionArray] = None, transpose: Optional[Bool] = None, var samples: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """The derivative of samples along an axis by a differentiation method, what FiniteDifference(...)(x, t) answers. With transpose=True the transposed product instead: for x's gradient given in x's place, the gradient in the samples, since a derivative is linear in them (a trend filter's is so between two places of its jumps, and takes the samples themselves as samples). In a recorded session the derivative carries gradients in x. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if t:
@@ -13333,6 +13403,8 @@ struct SmoothedFiniteDifference(Movable):
             own.put_array("lengths", lengths.take())
         if transpose:
             own.put("transpose", named_bool(transpose.value()))
+        if samples:
+            own.put_array("samples", samples.take())
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[0], takes, own^)
 
@@ -13367,8 +13439,8 @@ struct SpectralDerivative(Movable):
         self.held = held^
         self._ids = [function_id(_FN_SINDY_DIFFERENTIATE)]
 
-    def __call__(mut self, var x: FunctionArray, var t: Optional[FunctionArray] = None, var lengths: Optional[FunctionArray] = None, transpose: Optional[Bool] = None) raises -> FunctionOutputs:
-        """The derivative of samples along an axis by a differentiation method, what FiniteDifference(...)(x, t) answers. With transpose=True the transposed product instead: for x's gradient given in x's place, the gradient in the samples, since a derivative is linear in them. In a recorded session the derivative carries gradients in x. With what the object holds."""
+    def __call__(mut self, var x: FunctionArray, var t: Optional[FunctionArray] = None, var lengths: Optional[FunctionArray] = None, transpose: Optional[Bool] = None, var samples: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """The derivative of samples along an axis by a differentiation method, what FiniteDifference(...)(x, t) answers. With transpose=True the transposed product instead: for x's gradient given in x's place, the gradient in the samples, since a derivative is linear in them (a trend filter's is so between two places of its jumps, and takes the samples themselves as samples). In a recorded session the derivative carries gradients in x. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if t:
@@ -13377,6 +13449,8 @@ struct SpectralDerivative(Movable):
             own.put_array("lengths", lengths.take())
         if transpose:
             own.put("transpose", named_bool(transpose.value()))
+        if samples:
+            own.put_array("samples", samples.take())
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[0], takes, own^)
 
@@ -13385,13 +13459,13 @@ struct SpectralDerivative(Movable):
         return self.held.array("differentiation_method")
 
 struct SINDyDerivative(Movable):
-    """The slopes of a smoothing spline, PySINDy's SINDyDerivative(kind='spline', s=0.01, order=3)."""
+    """The slopes of a smoothing spline or of a trend filter, PySINDy's SINDyDerivative(kind='spline', s=0.01, order=3) and SINDyDerivative(kind='trend_filtered', order=0, alpha=0.01)."""
 
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, kind: Optional[String] = None, s: Optional[Float64] = None, order: Optional[Int] = None, periodic: Optional[Bool] = None, axis: Optional[Int] = None, device: Optional[String] = None) raises:
-        """Fits once and holds the answer: kind, s, order, periodic, axis, device; the arrays are moved in."""
+    def __init__(out self, kind: Optional[String] = None, s: Optional[Float64] = None, order: Optional[Int] = None, periodic: Optional[Bool] = None, axis: Optional[Int] = None, alpha: Optional[Float64] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: kind, s, order, periodic, axis, alpha, device; the arrays are moved in."""
         var held = HeldFit()
         if kind:
             held.put("kind", named_text(kind.value()))
@@ -13403,10 +13477,12 @@ struct SINDyDerivative(Movable):
             held.put("periodic", named_bool(periodic.value()))
         if axis:
             held.put("axis", named_int(axis.value()))
+        if alpha:
+            held.put("alpha", named_float(alpha.value()))
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = List[String]()
-        var fit_values: List[String] = ["kind", "s", "order", "periodic", "axis", "device"]
+        var fit_values: List[String] = ["kind", "s", "order", "periodic", "axis", "alpha", "device"]
         var got = held.fit(function_id(_FN_SINDY_SINDY_DERIVATIVE), fit_arrays, fit_values)
         var holds: List[String] = ["device"]
         held.hold(holds)
@@ -13417,8 +13493,8 @@ struct SINDyDerivative(Movable):
         self.held = held^
         self._ids = [function_id(_FN_SINDY_DIFFERENTIATE)]
 
-    def __call__(mut self, var x: FunctionArray, var t: Optional[FunctionArray] = None, var lengths: Optional[FunctionArray] = None, transpose: Optional[Bool] = None) raises -> FunctionOutputs:
-        """The derivative of samples along an axis by a differentiation method, what FiniteDifference(...)(x, t) answers. With transpose=True the transposed product instead: for x's gradient given in x's place, the gradient in the samples, since a derivative is linear in them. In a recorded session the derivative carries gradients in x. With what the object holds."""
+    def __call__(mut self, var x: FunctionArray, var t: Optional[FunctionArray] = None, var lengths: Optional[FunctionArray] = None, transpose: Optional[Bool] = None, var samples: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """The derivative of samples along an axis by a differentiation method, what FiniteDifference(...)(x, t) answers. With transpose=True the transposed product instead: for x's gradient given in x's place, the gradient in the samples, since a derivative is linear in them (a trend filter's is so between two places of its jumps, and takes the samples themselves as samples). In a recorded session the derivative carries gradients in x. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if t:
@@ -13427,6 +13503,8 @@ struct SINDyDerivative(Movable):
             own.put_array("lengths", lengths.take())
         if transpose:
             own.put("transpose", named_bool(transpose.value()))
+        if samples:
+            own.put_array("samples", samples.take())
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[0], takes, own^)
 
@@ -13435,7 +13513,7 @@ struct SINDyDerivative(Movable):
         return self.held.array("differentiation_method")
 
 struct SparseOptimizer(Movable):
-    """A sparse regression, by the array that holds it; STLSQ, SR3, ConstrainedSR3, SSR, FROLS and EnsembleOptimizer make one. fit(theta, y) answers the coefficients of targets on features of your own."""
+    """A sparse regression, by the array that holds it; STLSQ, SR3, ConstrainedSR3, SSR, FROLS, MIOSR and EnsembleOptimizer make one. fit(theta, y) answers the coefficients of targets on features of your own."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -13709,6 +13787,53 @@ struct FROLS(Movable):
         var fit_arrays: List[String] = List[String]()
         var fit_values: List[String] = ["normalize_columns", "copy_X", "kappa", "max_iter", "alpha", "ridge_kw", "verbose", "unbias", "device"]
         var got = held.fit(function_id(_FN_SINDY_FROLS), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["optimizer"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SINDY_SPARSE_REGRESSION)]
+
+    def fit(mut self, var theta: FunctionArray, var y: FunctionArray, var initial_guess: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """The sparse coefficients of targets on a table of features, what an optimizer's fit(theta, y) answers: the regression SINDy.fit makes, for features of your own. The normal matrix of the samples is made on the device in float64, and each target is chosen and solved from it. Returns coef, and with an ensemble coef_list, every model's, and n_iter, the turns each regression took. In a recorded session coef carries gradients in theta and y, the choice of features held as it is. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("theta", theta^)
+        own.put_array("y", y^)
+        if initial_guess:
+            own.put_array("initial_guess", initial_guess.take())
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `optimizer`."""
+        return self.held.array("optimizer")
+
+struct MIOSR(Movable):
+    """The best subset of the features by a search that proves it, PySINDy's MIOSR(target_sparsity=5, group_sparsity=None, alpha=0.01)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, target_sparsity: Optional[Value] = None, var group_sparsity: Optional[FunctionArray] = None, alpha: Optional[Float64] = None, normalize_columns: Optional[Bool] = None, max_nodes: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: target_sparsity, group_sparsity, alpha, normalize_columns, max_nodes, device; the arrays are moved in."""
+        var held = HeldFit()
+        if target_sparsity:
+            held.put("target_sparsity", target_sparsity.value().named())
+        if group_sparsity:
+            held.put_array("group_sparsity", group_sparsity.take())
+        if alpha:
+            held.put("alpha", named_float(alpha.value()))
+        if normalize_columns:
+            held.put("normalize_columns", named_bool(normalize_columns.value()))
+        if max_nodes:
+            held.put("max_nodes", named_int(max_nodes.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["group_sparsity"]
+        var fit_values: List[String] = ["target_sparsity", "alpha", "normalize_columns", "max_nodes", "device"]
+        var got = held.fit(function_id(_FN_SINDY_MIOSR), fit_arrays, fit_values)
         var holds: List[String] = ["device"]
         held.hold(holds)
         var keeps: List[String] = ["optimizer"]
@@ -25976,13 +26101,13 @@ struct MultilevelSolver(Movable):
         return LinearOperator(wrapped=made^)
 
     def levels(mut self) raises -> FunctionOutputs:
-        """The sizes of a hierarchy's levels, the finest first: a row a level, its unknowns and the stored entries of its matrix. The hierarchy is one array in host memory, so these few counts are read on the host. With what the object holds."""
+        """The sizes of a hierarchy's levels, the finest first: a row a level, its unknowns and the stored entries of its matrix. The counts stand in the hierarchy's own words, so they are read on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[2], takes, own^)
 
     def level(mut self, level: Optional[Int] = None) raises -> FunctionOutputs:
-        """The matrices of one level of a hierarchy as CSR matrices: A, P, which takes the next level's vectors to this one, and R, which takes this one's to the next. The next level's A is R A P. The coarsest level has no next one: its P has no columns and its R no rows. The hierarchy is one array in host memory, so its level is copied out of it on the host. Raises IndexError for a level the hierarchy does not have. With what the object holds."""
+        """The matrices of one level of a hierarchy as CSR matrices: A, P, which takes the next level's vectors to this one, and R, which takes this one's to the next. The next level's A is R A P. The coarsest level has no next one: its P has no columns and its R no rows. The matrices are answered in host memory: those of a hierarchy that a session holds on the device are copied from it. Raises IndexError for a level the hierarchy does not have. With what the object holds."""
         var own = HeldFit()
         if level:
             own.put("level", named_int(level.value()))
@@ -26085,13 +26210,13 @@ struct ruge_stuben_solver(Movable):
         return LinearOperator(wrapped=made^)
 
     def levels(mut self) raises -> FunctionOutputs:
-        """The sizes of a hierarchy's levels, the finest first: a row a level, its unknowns and the stored entries of its matrix. The hierarchy is one array in host memory, so these few counts are read on the host. With what the object holds."""
+        """The sizes of a hierarchy's levels, the finest first: a row a level, its unknowns and the stored entries of its matrix. The counts stand in the hierarchy's own words, so they are read on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[2], takes, own^)
 
     def level(mut self, level: Optional[Int] = None) raises -> FunctionOutputs:
-        """The matrices of one level of a hierarchy as CSR matrices: A, P, which takes the next level's vectors to this one, and R, which takes this one's to the next. The next level's A is R A P. The coarsest level has no next one: its P has no columns and its R no rows. The hierarchy is one array in host memory, so its level is copied out of it on the host. Raises IndexError for a level the hierarchy does not have. With what the object holds."""
+        """The matrices of one level of a hierarchy as CSR matrices: A, P, which takes the next level's vectors to this one, and R, which takes this one's to the next. The next level's A is R A P. The coarsest level has no next one: its P has no columns and its R no rows. The matrices are answered in host memory: those of a hierarchy that a session holds on the device are copied from it. Raises IndexError for a level the hierarchy does not have. With what the object holds."""
         var own = HeldFit()
         if level:
             own.put("level", named_int(level.value()))
@@ -26202,13 +26327,13 @@ struct smoothed_aggregation_solver(Movable):
         return LinearOperator(wrapped=made^)
 
     def levels(mut self) raises -> FunctionOutputs:
-        """The sizes of a hierarchy's levels, the finest first: a row a level, its unknowns and the stored entries of its matrix. The hierarchy is one array in host memory, so these few counts are read on the host. With what the object holds."""
+        """The sizes of a hierarchy's levels, the finest first: a row a level, its unknowns and the stored entries of its matrix. The counts stand in the hierarchy's own words, so they are read on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         return self.held.call(self._ids[2], takes, own^)
 
     def level(mut self, level: Optional[Int] = None) raises -> FunctionOutputs:
-        """The matrices of one level of a hierarchy as CSR matrices: A, P, which takes the next level's vectors to this one, and R, which takes this one's to the next. The next level's A is R A P. The coarsest level has no next one: its P has no columns and its R no rows. The hierarchy is one array in host memory, so its level is copied out of it on the host. Raises IndexError for a level the hierarchy does not have. With what the object holds."""
+        """The matrices of one level of a hierarchy as CSR matrices: A, P, which takes the next level's vectors to this one, and R, which takes this one's to the next. The next level's A is R A P. The coarsest level has no next one: its P has no columns and its R no rows. The matrices are answered in host memory: those of a hierarchy that a session holds on the device are copied from it. Raises IndexError for a level the hierarchy does not have. With what the object holds."""
         var own = HeldFit()
         if level:
             own.put("level", named_int(level.value()))
@@ -27317,14 +27442,14 @@ struct poly1d(Movable):
         return self.held.call_with(self._ids[1], takes, uses, own^)
 
     def r(mut self) raises -> FunctionOutputs:
-        """The zeros of a polynomial: those it was made with (an orthogonal polynomial's nodes, or the zeros given to poly1d), else its coefficients' roots, found together from circles of their sizes, in ascending order of the real part and then of the imaginary part; float64 where every one is real, else complex. A root where m of them meet is right to about the m-th root of float64's precision. The degree, which decides how many roots there are, is counted on the host, so the coefficients are read there; the roots are found on the call's device. The zeros a polynomial was made with are answered where they lie, and nothing is read on the host. In a session the roots have a gradient in coef, refused where roots meet. With what the object holds."""
+        """The zeros of a polynomial: those it was made with (an orthogonal polynomial's nodes, or the zeros given to poly1d), else its coefficients' roots, found together from circles of their sizes, in ascending order of the real part and then of the imaginary part; float64 where every one is real, else complex. A root where m of them meet is right to about the m-th root of float64's precision. The roots are found on the call's device and, of coefficients that lie on a GPU, stay there, as do the zeros a polynomial was made with; the library reads how many coefficients count, and whether every root is found and real. In a session the roots have a gradient in coef, refused where roots meet. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["coef", "nodes"]
         return self.held.call_with(self._ids[2], takes, uses, own^)
 
     def roots(mut self) raises -> FunctionOutputs:
-        """The zeros of a polynomial: those it was made with (an orthogonal polynomial's nodes, or the zeros given to poly1d), else its coefficients' roots, found together from circles of their sizes, in ascending order of the real part and then of the imaginary part; float64 where every one is real, else complex. A root where m of them meet is right to about the m-th root of float64's precision. The degree, which decides how many roots there are, is counted on the host, so the coefficients are read there; the roots are found on the call's device. The zeros a polynomial was made with are answered where they lie, and nothing is read on the host. In a session the roots have a gradient in coef, refused where roots meet. With what the object holds."""
+        """The zeros of a polynomial: those it was made with (an orthogonal polynomial's nodes, or the zeros given to poly1d), else its coefficients' roots, found together from circles of their sizes, in ascending order of the real part and then of the imaginary part; float64 where every one is real, else complex. A root where m of them meet is right to about the m-th root of float64's precision. The roots are found on the call's device and, of coefficients that lie on a GPU, stay there, as do the zeros a polynomial was made with; the library reads how many coefficients count, and whether every root is found and real. In a session the roots have a gradient in coef, refused where roots meet. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["coef", "nodes"]

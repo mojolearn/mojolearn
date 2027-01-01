@@ -1,11 +1,11 @@
 diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
 --- a/x_prep/scorecard.mojo
 +++ b/x_prep/scorecard.mojo
-@@ -1670,7 +1670,7 @@
-         elif plan.trend >= SC_TREND_AUTO and plan.trend <= SC_TREND_AUTO_HEURISTIC:
-             plan.trend = _decided_trend(plan.trend, m, ct, ce, w0, w1) if m > 1 else SC_TREND_ASCENDING
+@@ -1711,7 +1711,7 @@
+             plan.trend = _decided_trend(plan.trend, m, ct, ce, w0, w1, back) if m > 1 else SC_TREND_ASCENDING
          if plan.trend == SC_TREND_PEAK_HEURISTIC or plan.trend == SC_TREND_VALLEY_HEURISTIC:
--            plan.turn = _extreme(m, plan.trend == SC_TREND_PEAK_HEURISTIC, ct, ce, w0, w1)
+             _rates64(m, ct, ce, w0, w1, back)
+-            plan.turn = _extreme(m, plan.trend == SC_TREND_PEAK_HEURISTIC, back)
 +            plan.turn = 0  # SABOTAGE w1046-woe-turn-unread (lane w1046): the change point is the first prebin
          var trend = plan.trend
          used = trend

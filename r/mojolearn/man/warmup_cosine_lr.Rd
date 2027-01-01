@@ -12,7 +12,7 @@ warmup_cosine_lr(optimizer, warmup_steps = 0, total_steps = NULL, min_lr = 0.0,
 \item{warmup_steps}{Warmup steps; >= 0 (default 0).}
 \item{total_steps}{Last step of the decay (>= max(1, warmup_steps)), or None (default NULL).}
 \item{min_lr}{The rate the decay ends at; finite and >= 0 (default 0.0).}
-\item{last_epoch}{Must be -1 (the schedule starts at its first step; resume with load_state_dict) (default -1).}
+\item{last_epoch}{The epoch the schedule goes on from, as PyTorch's: -1 starts it. Another value needs an optimizer a schedule was already made over, whose initial learning rates it reads; the construction then takes the epoch after it. To restore a saved schedule use `load_state_dict` (default -1).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
 \section{Methods}{

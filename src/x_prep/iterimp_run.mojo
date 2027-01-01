@@ -391,13 +391,10 @@ def _one(value: Float64) -> List[Float64]:
 
 def _ones(nbl: List[Int], dk: Int) -> List[Float64]:
     # `[1 if a in nbl else 0 for a in range(dk)]`
-    var out = List[Float64]()
-    for a in range(dk):  # driver-loop: over the kept features (one step's neighbour mask)
-        var hit = 0.0
-        for i in range(len(nbl)):  # driver-loop: over one step's drawn features
-            if nbl[i] == a:
-                hit = 1.0
-        out.append(hit)
+    var out = List[Float64](length=dk, fill=0.0)
+    for i in range(len(nbl)):  # driver-loop: over one step's drawn features
+        if nbl[i] >= 0 and nbl[i] < dk:  # (a loaded model's words)
+            out[nbl[i]] = 1.0
     return out^
 
 
@@ -1331,7 +1328,7 @@ def iterimp_renew_release(renew: Int, mut entries: List[Int]):
 
 def _others(dk: Int, j: Int) -> List[Int]:
     # `[a for a in range(dk) if a != j]`
-    var out = List[Int]()
+    var out = List[Int](capacity=dk)
     for a in range(dk):  # driver-loop: over the kept features
         if a != j:
             out.append(a)

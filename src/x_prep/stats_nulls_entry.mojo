@@ -634,7 +634,12 @@ def _power(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: I
     if program != 0:
         parameters.append(_law_parameters(a, q, "power", False))
         parameters.append(_law_parameters(a, q, "power", True))
-    var drawn = drawn_room() if program == 0 else 0  # what a batch of any size holds, asked once
+    # what a batch of any size holds, asked once, for the largest size (both samples of it; no size is checked yet)
+    var largest = 0.0
+    for size in sizes:  # small-loop(the sample sizes)
+        if size > largest:
+            largest = size
+    var drawn = drawn_room(reps * 2 * Int(min(largest, 2147483647.0))) if program == 0 else 0
     for g in range(points):  # driver-loop: over the sample sizes (each a drawing of its own)
         var n = Int(sizes[g])
         var m = Int(sizes[points + g]) if pair else 0

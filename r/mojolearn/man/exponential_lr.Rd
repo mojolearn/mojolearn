@@ -9,7 +9,7 @@ exponential_lr(optimizer, gamma, last_epoch = -1)
 \arguments{
 \item{optimizer}{The optimizer whose parameter groups' learning rates this schedule sets; it is kept alive while the schedule lives (required).}
 \item{gamma}{The decay per epoch (required).}
-\item{last_epoch}{Must be -1 (the schedule starts at its first step; resume with load_state_dict) (default -1).}
+\item{last_epoch}{The epoch the schedule goes on from, as PyTorch's: -1 starts it. Another value needs an optimizer a schedule was already made over, whose initial learning rates it reads; the construction then takes the epoch after it. To restore a saved schedule use `load_state_dict` (default -1).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
 \section{Methods}{

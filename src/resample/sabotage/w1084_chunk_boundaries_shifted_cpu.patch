@@ -2,7 +2,7 @@ diff --git a/resample/host/resample_host.mojo b/resample/host/resample_host.mojo
 --- a/resample/host/resample_host.mojo
 +++ b/resample/host/resample_host.mojo
 @@ -202,7 +202,7 @@
-     for c in range(chunk_count(n)):
+     for c in range(chunks):
          for t in range(PINNED_SUM_W):
              var i = c * PINNED_SUM_W + t
 -            slab[t] = ftz(values[i]) if i < n else Float32(0.0)

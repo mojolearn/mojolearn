@@ -1,5 +1,5 @@
 function o = FeatureLibrary(varargin)
-%FEATURELIBRARY  A library of candidate functions by the array that holds it, as polynomial_library and the others answer it; PolynomialLibrary, FourierLibrary, IdentityLibrary, CustomLibrary, ConcatLibrary, TensoredLibrary, GeneralizedLibrary and PDELibrary make one. transform(x) evaluates its features, get_feature_names names them. Every function of this module takes it where it takes a library.
+%FEATURELIBRARY  A library of candidate functions by the array that holds it, as polynomial_library and the others answer it; PolynomialLibrary, FourierLibrary, IdentityLibrary, CustomLibrary, ConcatLibrary, TensoredLibrary, GeneralizedLibrary, PDELibrary and WeakPDELibrary make one. transform(x) evaluates its features, get_feature_names names them. Every function of this module takes it where it takes a library.
 %   s = mojolearn.sindy.FeatureLibrary(feature_library, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.transform(x, u)

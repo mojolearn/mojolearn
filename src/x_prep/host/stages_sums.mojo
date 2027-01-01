@@ -372,7 +372,7 @@ def _finish_work[KIND: Int](q: IP) -> Int:
     comptime if KIND == FI_SHARES:
         return W_D64 * min(p(q, 1), FI_CHUNK)
     elif KIND == FI_T_INTERVAL:
-        return 2 * W_QUANTILE
+        return W_QUANTILE
     elif KIND == FI_T:
         return W_LAW
     elif KIND == FI_MARGINS:

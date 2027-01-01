@@ -1,0 +1,7 @@
+diff --git a/autograd/program_memory.mojo b/autograd/program_memory.mojo
+--- a/autograd/program_memory.mojo
++++ b/autograd/program_memory.mojo
+@@ -145,2 +145,2 @@
+-                if maker >= 0 and plan.lazy[maker] and not taken[maker]:
++                if maker >= 0 and plan.lazy[maker]:  # SABOTAGE w1383-gradient-counted-by-reader
+                     taken[maker] = True  # (its last reader is met first)

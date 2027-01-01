@@ -109,20 +109,23 @@ def fi_t_unit(t: Int, f: FP, q: IP):
 
 def fi_t_interval_unit(t: Int, f: FP, q: IP):
     """q = [DF, ERROR, ESTIMATE, LEVEL, ALT, DST, n]; t = element. TtestResult.confidence_interval (SciPy's `_t_confidence_interval`):
-    'two-sided' Student's quantiles at (1 - level) / 2 and (1 + level) / 2, 'less' (-inf, the quantile at level), 'greater' (the
-    quantile at 1 - level, inf), each times the standard error plus the estimate: n low bounds, then n high ones."""
+    'two-sided' Student's quantile at (1 - level) / 2 and its mirror image (the law is symmetric), 'less' (-inf, the quantile at level),
+    'greater' (the quantile at 1 - level, inf), each times the standard error plus the estimate: n low bounds, then n high ones. One
+    inversion an element."""
     var df = _get_d(f, p(q, 0) + 2 * t)
     var error = _get_d(f, p(q, 1) + 2 * t)
     var estimate = _get_d(f, p(q, 2) + 2 * t)
     var level = _get_d(f, p(q, 3))
     var alt = p(q, 4)
-    var rest = dsub(D64_ONE, level)
-    if alt != D_TAIL_LESS and alt != D_TAIL_GREATER:
-        rest = dmul(D64_HALF, rest)
-    var low = D64_NEG_INF if alt == D_TAIL_LESS else d_stdtrit(df, rest)
+    var less = alt == D_TAIL_LESS
+    var at = level if less else dsub(D64_ONE, level)
+    if not less and alt != D_TAIL_GREATER:
+        at = dmul(D64_HALF, at)
+    var quantile = d_stdtrit(df, at)
+    var low = D64_NEG_INF if less else quantile
     var high = D64_INF
     if alt != D_TAIL_GREATER:
-        high = d_stdtrit(df, level if alt == D_TAIL_LESS else dsub(D64_ONE, rest))
+        high = quantile if less else dsub(D64_ZERO, quantile)  # (0 less it: no -0 at the median, a NaN as it is)
     _put_d(f, p(q, 5) + 2 * t, dadd(dmul(low, error), estimate))
     _put_d(f, p(q, 5) + 2 * (p(q, 6) + t), dadd(dmul(high, error), estimate))
 

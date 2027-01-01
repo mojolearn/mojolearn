@@ -1,0 +1,8 @@
+diff --git a/x_ann/tsne_device.mojo b/x_ann/tsne_device.mojo
+--- a/x_ann/tsne_device.mojo
++++ b/x_ann/tsne_device.mojo
+@@ -757,3 +757,3 @@
+             var rows = min(block, n - first)
+-            seam_pairwise_rows(x_word, n, d, first, rows, ask, d_word)
++            seam_pairwise_rows(x_word, n, d, 0, rows, ask, d_word)  # SABOTAGE w1383-block-of-the-first-rows
+             _given_launch(ctx, rows, first, n, dm, nn, dnd, dni)
