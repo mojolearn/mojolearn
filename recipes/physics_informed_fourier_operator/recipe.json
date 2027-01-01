@@ -1,0 +1,8 @@
+{
+  "title": "Train a Fourier neural operator on its equation",
+  "keywords": ["fno", "pino", "fourier neural operator", "physics-informed", "operator learning", "partial differential equation", "scientific machine learning"],
+  "operations": ["nn.FNO", "ops.Session"],
+  "device": "any",
+  "expects": "the mean squared residual of the equation is below a tenth of that of the zero function",
+  "languages": ["python"]
+}

@@ -446,7 +446,8 @@ with ops.Session(record=True) as s:
 
 Derivatives of a network's output with respect to its input, differentiated again, train a network to
 satisfy a differential equation. Here `u(x)` is a small network of one input, fitted so that
-`u''(x) = -sin(x)`. The rows are independent, so the gradient of `sum(u)` with respect to `x` holds
+`u''(x) = -sin(x)`. (`neuralops.PINN` does this for a saved equation; see
+[Neural networks](neural_networks.md).) The rows are independent, so the gradient of `sum(u)` with respect to `x` holds
 `du/dx` row by row, and the gradient of `sum(du/dx)` holds `d2u/dx2`:
 
 <!-- block: ho-physics -->

@@ -22,6 +22,17 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`control.ilqr`, `mpc_step` and `mpc_simulate`** take `method='multiple_shooting'`, which starts from states that need not join
   (`x_init` of `ilqr` and `mpc_step`), and so plans for a plant that runs away under the controls it starts from.
 
+### Physics-informed networks and neural operators
+
+- **`neuralops.PINN`** fits a network to a differential equation, given as a saved program of the points, the values and the derivatives it
+  names, and to values or derivatives at points, each with its weight. Collocation points come from a uniform, Latin hypercube or Sobol
+  sampler, `refine_every` adds points where the equation holds worst, and `coefficients` fits unknown numbers of the equation.
+- **`neuralops.DeepONet`** learns an operator from functions at sensors, from its values, from an equation, or from both. The functions
+  behind the two classes are `neuralops.network_init`, `network_fit` and `network_evaluate`, the last with gradients in the weights, the
+  points and the functions.
+- **`nn.FNO`** builds a Fourier neural operator in one, two or three dimensions as a `Sequential`. New with it:
+  `Sequential.spectral_conv2d` and `spectral_conv3d`, and `neuralops.spectral_conv3d` with its backward.
+
 ### Options of the new modules
 
 - **`rl`**: `DQN(n_steps=)`, `PPO(clip_range_vf=, target_kl=)`, `SAC(action_noise=)`, and the gradient of `observe` through A2C's and PPO's updates.

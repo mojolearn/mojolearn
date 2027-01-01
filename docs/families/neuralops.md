@@ -19,6 +19,7 @@ library, `src/capi/`). Nothing here has been compiled or run yet.
 | `spectral_conv2d`, `spectral_conv2d_backward` | FNO spectral convolution, 2-D (two corner mode blocks) | neuraloperator `SpectralConv` (n_modes=(m1, m2)), FNO2d's weights1 / weights2 stacked: (in, out, 2 m1, m2, 2) |
 | `spectral_conv3d`, `spectral_conv3d_backward` | FNO spectral convolution, 3-D (four corner mode blocks): the 2-D bodies over flattened rows | neuraloperator `SpectralConv` (n_modes=(m1, m2, m3)): (in, out, 2 m1, 2 m2, m3, 2) |
 | `deeponet`, `deeponet_backward` | unstacked DeepONet, branch last layer linear, trunk all activated, scalar bias | DeepXDE `DeepONet` |
+| `network_init`, `network_fit`, `network_evaluate`, `network_evaluate_backward`; the classes `PINN`, `DeepONet` | a field u(x) or an operator G(a)(x) fitted to an equation's residual and to values at points (`src/autograd/network_fit.mojo`, `network_graph.mojo`: session operations, `program_jvp`, Program.fit's loop; no kernel of its own) | Raissi et al. 2019; Lu et al. 2021 (DeepONet; residual-based refinement) |
 
 Every method has a device path and a host path from one body: the program of `src/neuralops/no_plan.mojo` runs step by
 step, each step's elements through `no_step_point` (one GPU thread per element; the host splits the elements across

@@ -558,9 +558,10 @@ def _refined[E: Exec & Movable & Deinitable](
     return joined
 
 
-def _fit[E: Exec & Movable & Deinitable, KIND: Int](
-    sid: Int, mut s: OpsSession[E], a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int,
+def _fit[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], loaded: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int,
 ) raises:
+    """network_fit; `loaded`: the residual's program in the session (0: none)."""
     var where = String("mojolearn.neuralops.network_fit")
     var plan = _plan(a, q, where)
     var weights = _floats(a, q, N_WEIGHTS, "weights", where)
@@ -585,8 +586,7 @@ def _fit[E: Exec & Movable & Deinitable, KIND: Int](
     var seed = _seed(q, where)
     # the equation
     var equation = List[OpsProgram]()
-    if q[unsafe_offset=I_RESIDUAL] != 0:
-        var loaded = ops_load_program[E, KIND](sid, _residual_path(q[unsafe_offset=I_RESIDUAL], where))
+    if loaded != 0:
         equation.append(s.program(loaded))
         network_residual_admit(plan, equation[0], where)
     elif not plan.operator():
@@ -708,8 +708,8 @@ def _given_there(a: FnIntPtr, q: FnIntPtr) -> Bool:
 
 
 # ---------------------------------------------------------------- network_evaluate and its gradient
-def _evaluate[E: Exec & Movable & Deinitable, KIND: Int, BACK: Bool](
-    sid: Int, mut s: OpsSession[E], a: FnIntPtr, q: FnIntPtr, result: Int,
+def _evaluate[E: Exec & Movable & Deinitable, BACK: Bool](
+    mut s: OpsSession[E], loaded: Int, a: FnIntPtr, q: FnIntPtr, result: Int,
 ) raises:
     var where = String("mojolearn.neuralops.network_evaluate_backward") if BACK else String("mojolearn.neuralops.network_evaluate")
     var plan = _plan(a, q, where)
@@ -730,9 +730,8 @@ def _evaluate[E: Exec & Movable & Deinitable, KIND: Int, BACK: Bool](
     var values = network_values(s, plan, ws, functions, points, List[Bool](length=len(plan.orders), fill=of_residual), where)
     var h = values.value
     if of_residual:
-        if q[unsafe_offset=I_RESIDUAL] == 0:
+        if loaded == 0:
             raise _wrong(where, "quantity='residual' needs the equation: residual must be given")
-        var loaded = ops_load_program[E, KIND](sid, _residual_path(q[unsafe_offset=I_RESIDUAL], where))
         var equation = s.program(loaded)
         network_residual_admit(plan, equation, where)
         h = network_residual(s, plan, equation, ws, functions, points, values, where)
@@ -774,15 +773,19 @@ def _evaluate[E: Exec & Movable & Deinitable, KIND: Int, BACK: Bool](
 def _run[E: Exec & Movable & Deinitable, KIND: Int](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     var sid = _open_session(False)
     try:
+        # the equation's program is placed by the session's number, so before the session is lent to the operation
+        var loaded = 0
+        if q[unsafe_offset=I_RESIDUAL] != 0 and (operation == NETWORK_OP_FIT or q[unsafe_offset=I_QUANTITY] == 1):
+            loaded = ops_load_program[E, KIND](sid, _residual_path(q[unsafe_offset=I_RESIDUAL], String("mojolearn.neuralops")))
         var s = ops_session[E, KIND](sid)
         if operation == NETWORK_OP_INIT:
             _init(s[], a, q, result)
         elif operation == NETWORK_OP_FIT:
-            _fit[E, KIND](sid, s[], a, q, f, result)
+            _fit(s[], loaded, a, q, f, result)
         elif operation == NETWORK_OP_EVALUATE:
-            _evaluate[E, KIND, False](sid, s[], a, q, result)
+            _evaluate[E, False](s[], loaded, a, q, result)
         elif operation == NETWORK_OP_BACKWARD:
-            _evaluate[E, KIND, True](sid, s[], a, q, result)
+            _evaluate[E, True](s[], loaded, a, q, result)
         else:
             raise Error("RuntimeError: mojolearn neuralops network entry: unknown operation " + String(operation))
     finally:

@@ -1,6 +1,6 @@
 --- a/autograd/network_fit.mojo
 +++ b/autograd/network_fit.mojo
-@@ -752,6 +752,6 @@
+@@ -751,6 +751,6 @@
          var forward = s.program(s.capture(ins, outs))
          var back = program_vjp(forward, List[Int](), False, where)
          var feeds = ins.copy()
