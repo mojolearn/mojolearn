@@ -3287,9 +3287,11 @@ def _radius_csr(slot: _SlotPtr, call: _CallPtr, estimator: String, r: Float64, s
     var queries = points if self_query else call[].x.data
     if slot[].space.on() and not self_query and queries >= 0:  # (a slot's rows: moved by the caller)
         queries = _space_query(slot, call, call[].x, held).data
+    # algorithm='rbc' on the CPU column: the rows' landmarks, which the count leaves for the fill (neighbors/host_ball_cover.mojo)
+    var landmarks = List[UInt64](length=slot[].rows if slot[].rbc and call[].route.vendor == 0 else 0, fill=UInt64(0))
     var request = RadiusRequest(points, queries,
         Int(starts.unsafe_ptr()), slot[].rows, nq, slot[].features, slot[].rbc_metric, r, slot[].metric_arg, False,
-        slot[].rbc)
+        Int(landmarks.unsafe_ptr()) if len(landmarks) > 0 else Int(slot[].rbc))
     var count = radius_count_run(call[].route.entry.call, request)
     if count.status != 0:
         admitted_finite_refuse(count.status, estimator)
@@ -3308,6 +3310,7 @@ def _radius_csr(slot: _SlotPtr, call: _CallPtr, estimator: String, r: Float64, s
         _cover_said(slot)
     slot[].searched = True
     _ = len(held)  # the moved queries, read by both passes through the request
+    _ = len(landmarks)  # as the landmarks' words
     return edges
 
 

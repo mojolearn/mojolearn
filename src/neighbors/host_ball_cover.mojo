@@ -16,7 +16,8 @@ landmarks from the nearest on, and what is out of reach is measured by the k-th 
 the slack.
 
 CARE: only a call that names 'rbc' comes here; the rows, the landmarks' balls and the queries are split over the host's
-cores. No state: a cover lives for one call. UNSAFE MEMORY OPERATIONS: the tasks' writes through the lists' addresses, each
+cores. No state: a cover lives for one pass; a radius query's two passes share the rows' landmarks, whose distances are most of a
+cover's work, through n words that their caller lends both (neighbors/neighbors_entry_table.mojo `cover`). UNSAFE MEMORY OPERATIONS: the tasks' writes through the lists' addresses, each
 task its own slots, the lists named after the join."""
 from std.builtin.sort import sort
 from std.memory import bitcast
@@ -75,7 +76,9 @@ struct HostBallCover(Movable):
     var starts: List[Int]       # where each ball's rows begin
     var held: List[UInt64]      # each row's distance to its landmark and its number (`_keyed`)
 
-    def __init__(out self, index: List[Float32], n: Int, d: Int, metric: Int, arg: Float32):
+    def __init__(out self, index: List[Float32], n: Int, d: Int, metric: Int, arg: Float32, room: Int = 0, made: Bool = False):
+        """`room`: the address of n words of the caller's that take every row's landmark (`_keyed`), or 0; `made`: a cover of the
+        same rows has left them there, so they are read and no distance is computed (a radius query's second pass)."""
         var count = rbc_n_landmarks(n)
         var picked = rbc_floyd_sample(n, count, _SEED)
         var centre_rows = List[Float32](capacity=count * d)
@@ -85,8 +88,8 @@ struct HostBallCover(Movable):
         var centres = host_pack_index(host_list_ptr(centre_rows), count, d)
         _ = len(centre_rows)
         # every row's nearest landmark: its distance and its number
-        var nearest = List[UInt64](length=n, fill=UInt64(0))
-        var np = rebind[_U64](nearest.unsafe_ptr())
+        var nearest = List[UInt64](length=0 if room != 0 else n, fill=UInt64(0))
+        var np = _U64(unsafe_from_address=room) if room != 0 else rebind[_U64](nearest.unsafe_ptr())
         var xp = host_list_ptr(index)
         var cp = host_list_ptr(centres)
         var tasks = max(1, min(host_predict_task_count_work(n, 3 * n * count * max(d, 1)), n))
@@ -107,20 +110,21 @@ struct HostBallCover(Movable):
             _ = len(row)
             _ = len(tile)
 
-        if tasks == 1:
-            _near(0)
-        else:
-            host_parallelize(_near, tasks)
+        if not made:
+            if tasks == 1:
+                _near(0)
+            else:
+                host_parallelize(_near, tasks)
         var starts = List[Int](length=count + 1, fill=0)
         for i in range(n):  # native data loop (one count a row)
-            starts[_number_of(nearest[i]) + 1] += 1
+            starts[_number_of(np[unsafe_offset=i]) + 1] += 1
         for l in range(count):  # small-loop(the landmarks)
             starts[l + 1] += starts[l]
         var held = List[UInt64](length=n, fill=UInt64(0))
         var cursor = starts.copy()
         for i in range(n):  # native data loop (one word a row, in the rows' order)
-            var l = _number_of(nearest[i])
-            held[cursor[l]] = _keyed(_distance_of(nearest[i]), i)
+            var l = _number_of(np[unsafe_offset=i])
+            held[cursor[l]] = _keyed(_distance_of(np[unsafe_offset=i]), i)
             cursor[l] += 1
         var hp = rebind[_U64](held.unsafe_ptr())
 
