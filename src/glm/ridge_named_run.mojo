@@ -63,7 +63,7 @@ from spectral.sparse_linalg_request import (
     SPARSE_SOLVE_CG, SPARSE_SOLVE_LSQR, SPARSE_SOLVE_LSQR_ITN, sparse_solve_addresses, sparse_solve_floats,
     sparse_solve_ints,
 )
-from x_decomp.descriptor_schema import XD_CAPABILITIES, XD_CAP_DEV_SVD, XD_CAP_RESIDENT
+from x_decomp.descriptor_schema import XD_CAPABILITIES, XD_CAP_DEV_SVD, XD_CAP_RESIDENT, XD_DEV_FREE
 from x_decomp.linalg_ops_kit_run import LinKit, OP_ADDS, OP_AXPY, OP_DIV, OP_MUL, lin_svd_tall_run
 
 #: Ridge's solver codes: the schema's (core/schema/linear.json `solver`) and solver_'s text codes but for 0, which asks
@@ -517,6 +517,33 @@ def _intercepts(ready: _Prepared, center: Bool, coef: Int, cols: Int, targets: I
                                    ready.y_mean[t])
 
 
+def _member_released(mut kit: LinKit, matrices: Int, allocations: Int):
+    """Give back what one member's solve made in the kit (lane w1443): the host words of the matrices from place
+    `matrices` on, and the device buffers from place `allocations` on that no matrix before them lies in (a shared
+    matrix, or the kit's own zero, that the solve sent up stays). 'sparse_cg' makes two matrices of the smaller side
+    squared a member: kept to the run's end they would be a grid's count of them, where a lone fit holds its own two.
+    The matrices' places stay, unread. Never raises: a buffer that could not be freed is `LinKit.close`'s."""
+    for a in range(matrices, len(kit.matrices)):  # small-loop(the member's matrices: under a dozen)
+        kit._release_store(a)
+    var kept = List[Int]()
+    for i in range(allocations, len(kit.allocations)):  # small-loop(the member's buffers: under a dozen)
+        var id = kit.allocations[i]
+        var shared = False
+        for a in range(matrices):  # small-loop(the shared matrices: some twenty)
+            shared = shared or kit.matrices[a].device == id
+        if not shared:
+            try:
+                _ = kit.dcall(XD_DEV_FREE, [id])
+                continue
+            except:
+                pass
+        kept.append(id)
+    while len(kit.allocations) > allocations:  # small-loop(as above)
+        _ = kit.allocations.pop()
+    for i in range(len(kept)):  # small-loop(as above)
+        kit.allocations.append(kept[i])
+
+
 def ridge_named_members_run(solver: Int, route: DeviceRoute, request: LinearFitRequest, targets: Int,
                             alphas: List[Float64], coefs: List[Int], intercepts: List[Int], max_iters: List[Int],
                             tols: List[Float64], seeds: List[Int], mut iterations: List[List[Float64]],
@@ -554,10 +581,13 @@ def ridge_named_members_run(solver: Int, route: DeviceRoute, request: LinearFitR
             factor = _svd_factor(kit, ready.x, ready.y, rows, cols, targets)
         elif solver == RIDGE_SOLVER_SPARSE_CG:
             parts = _normal_parts(kit, ready.x, ready.y, rows, cols, targets)
+        _ = kit.shared_zero()  # (made before the members, so that it is none of theirs: `_member_released`)
         for m in range(count):  # driver-loop: over the group's members (their solves over the shared words)
+            if alphas[m] < 0.0 or not coefs[m] or not intercepts[m]:
+                continue  # (its lone fit raises its own words)
+            var matrices = len(kit.matrices)
+            var allocations = len(kit.allocations)
             try:
-                if alphas[m] < 0.0 or not coefs[m] or not intercepts[m]:
-                    continue  # (its lone fit raises its own words)
                 iterations[m] = List[Float64]()
                 if solver == RIDGE_SOLVER_SVD:
                     if factor.rank > 0:
@@ -575,6 +605,7 @@ def ridge_named_members_run(solver: Int, route: DeviceRoute, request: LinearFitR
                 fitted[m] = True
             except:
                 fitted[m] = False  # (its lone fit raises what its solve refused)
+            _member_released(kit, matrices, allocations)
     finally:
         kit.close()
         ready.release(route)  # (the prepared slots: the kit copied each before its first operation on it)

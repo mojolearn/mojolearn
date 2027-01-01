@@ -1,7 +1,7 @@
 diff --git a/kernel_methods/kernel_ridge_member.mojo b/kernel_methods/kernel_ridge_member.mojo
 --- a/kernel_methods/kernel_ridge_member.mojo
 +++ b/kernel_methods/kernel_ridge_member.mojo
-@@ -843,7 +843,7 @@
+@@ -849,7 +849,7 @@
          alphas = List[Float64](capacity=members * t)
          for r in range(members):  # driver-loop: over the request's members (their penalties, one a target)
              for c in range(t):  # small-loop(a member's targets)

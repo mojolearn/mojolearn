@@ -1,7 +1,7 @@
 diff --git a/x_linear/ridge_members.mojo b/x_linear/ridge_members.mojo
 --- a/x_linear/ridge_members.mojo
 +++ b/x_linear/ridge_members.mojo
-@@ -377,7 +377,7 @@
+@@ -379,7 +379,7 @@
          var halpha = List[Float32](length=2 * max(total, 1), fill=Float32(0))
          try:
              for f in range(f0, f1):  # driver-loop: over this queue's fold groups

@@ -1,7 +1,7 @@
 diff --git a/x_linear/glm_members.mojo b/x_linear/glm_members.mojo
 --- a/x_linear/glm_members.mojo
 +++ b/x_linear/glm_members.mojo
-@@ -362,5 +362,5 @@
+@@ -374,5 +374,5 @@
              self.converged = True
              self.phase = _GLM_LAST
              return

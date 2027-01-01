@@ -1,7 +1,7 @@
 diff --git a/glm/ridge_named_run.mojo b/glm/ridge_named_run.mojo
 --- a/glm/ridge_named_run.mojo
 +++ b/glm/ridge_named_run.mojo
-@@ -561,7 +561,7 @@
+@@ -591,7 +591,7 @@
                  iterations[m] = List[Float64]()
                  if solver == RIDGE_SOLVER_SVD:
                      if factor.rank > 0:

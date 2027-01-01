@@ -1,7 +1,7 @@
 diff --git a/kernel_methods/kernel_ridge_member.mojo b/kernel_methods/kernel_ridge_member.mojo
 --- a/kernel_methods/kernel_ridge_member.mojo
 +++ b/kernel_methods/kernel_ridge_member.mojo
-@@ -376,5 +376,6 @@
+@@ -385,5 +385,6 @@
      slot[].x_fit = 0 if fold_x else x
      slot[].dual = dual^
      slot[].fitted = True

@@ -675,6 +675,10 @@ def _members_shape(call: _Call) -> Int:
     var slot = _Slot(unsafe_from_address=address)
     if len(slot[].alphas) > 0 or call[].fit_output != 0 or call[].column_index.rows > 0 or not _route_fold(call):
         return -1
+    # (lane w1443) a negative alpha or a NaN is refused by the lone fit's run (kernel_methods/estimator.mojo
+    # `_krr_validate_alpha`), and the form of one penalty a target takes its penalties as admitted: it would be fitted
+    if not (slot[].params[5] >= 0.0):
+        return -1
     if member_is_handoff(call[].x):
         return _KRR_HANDED if call[].row_index.rows == 0 else -1
     if call[].x.home == MEMBER_HOME_DEVICE:
@@ -724,7 +728,9 @@ def _fit_members(carrier: _Call) raises:
     lone fit's least squares and its notice; a group of one ready member is that member's lone fit); FAILED where a
     fold's slot was not freed.
     THE ROOM: a group after another, each group's rows given back before the next group's are taken: one fold's rows
-    and one kernel matrix on the device at a time, as a lone fit holds.
+    on the device at a time, its kernel matrix and the copy each factorization overwrites (a lone fit holds the matrix
+    alone). Nothing of a group can be cut smaller, so no question is asked of the device's room: where it does not hold
+    the copy, the request is refused once its launches have ended, and each member is its lone fit's.
     Never refuses the whole request. Cost: one provider request a fold group where a lone fit makes one a member."""
     var request = member_members_of(carrier)
     var count = request[].count

@@ -1,7 +1,7 @@
 diff --git a/x_linear/glm_members.mojo b/x_linear/glm_members.mojo
 --- a/x_linear/glm_members.mojo
 +++ b/x_linear/glm_members.mojo
-@@ -547,7 +547,7 @@
+@@ -580,7 +580,7 @@
          var spent = 0
          try:
              for f in range(f0, f1):  # driver-loop: over this queue's fold groups (their rows, block and test)

@@ -35,9 +35,14 @@ member's check home; `collect` reruns a cut unit (the same tries; after them the
 lone fit tries again or raises the abort's words) or steps to the member's next unit. The units, their order and their
 slices are the lone fit's, so the words are. A round is then one UNIT of every live member and not one iteration, and
 a Newton step is five rounds and a slice more a slice. METAL'S LIMIT IS KEPT A WAIT AS THE LONE FIT KEEPS IT A LAUNCH:
-the members' units enqueued between two waits hold at most GLM_APPLE_SLICE_MACS chain steps together (`_paced`: a wait
-is taken when the sum passes it), one member's unit at least. A wait in the middle of a round moves no word: the
-members read nothing of one another.
+a wait is taken as soon as the members' units enqueued since the last one pass GLM_APPLE_SLICE_MACS chain steps together
+(`_paced`), so two waits hold that many steps and one member's unit more at most. A wait in the middle of a round moves
+no word: the members read nothing of one another.
+A CUT UNIT OF ANOTHER MEMBER (lane w1443): the work queued behind a cut command buffer is dropped, and a Newton step has
+launches that no witness guards (the step and its trial, the first Armijo test, an accepted trial's launch, the copy of
+the coefficients). In a lone fit each of them stands first behind a wait, so only itself could cut it; here other
+members' units stand before it. So where any unit of a round was cut, every live member that enqueued such a launch in
+that round is answered GLM_MEMBER_ALONE (`_cut_round`); a member whose round was one guarded unit reruns it.
 
 WHAT IS MADE ONCE, per FOLD GROUP: the rows and the block on the device (a slot is read where it lies: nothing here
 writes them), the finite test, the reading of the targets' range (each member judges its flags by its own power). On
@@ -45,7 +50,8 @@ Apple the group's test is one guarded unit, checked and rerun as the lone fit's 
 
 WHAT IS ANSWERED GLM_MEMBER_ALONE, with nothing of its result read: every member of a group whose rows or block hold a
 NaN or an infinity, a member whose targets are outside its loss's range (each lone fit raises its own words), and on
-Apple a member one of whose units, or whose group's test, was cut WITNESS_TRIES times.
+Apple a member one of whose units, or whose group's test, was cut WITNESS_TRIES times, or whose unguarded launch stood
+in a round with a cut unit.
 
 NOT SERVED (the entry answers 1 and every member is its lone fit's; the entry's flags say so, XL_HAS_FIT_MEMBERS): a
 build that does not test finiteness or the targets' range on the device.
@@ -129,6 +135,7 @@ struct _Newton(Movable):
     var slice: Int  # the row blocks a parts launch takes (`_glm_blocks_slice`: all of them off Apple)
     var tries: Int  # on Apple: the reruns of the unit in hand
     var check: Int  # on Apple: the witness words of the unit enqueued last (0: none is owed a check)
+    var bare: Bool  # the last `queue` enqueued a launch or a copy of the member that no witness guards (`_cut_round`)
     var accept: Bool  # an accepted halved trial's launch is owed before the member's next launches
     var alone: Bool  # the member is not fitted here (its fold's rows, its targets' range, or a unit cut too often)
     var it: Int
@@ -183,6 +190,7 @@ struct _Newton(Movable):
         self.slice = blocks_slice
         self.tries = 0
         self.check = 0
+        self.bare = False
         self.accept = False
         self.alone = False
         self.it = 0
@@ -298,6 +306,10 @@ struct _Newton(Movable):
         var nb = fold_blocks(n)
         var work = n
         self.check = 0
+        # (the accept launch, the step with its trial, a halved trial, the first Armijo test, the last copy home)
+        self.bare = (self.accept or self.phase == _GLM_LAST or (self.phase == _GLM_HALVE and self.tries == 0)
+                     or (self.phase == _GLM_STEP and (self.part == _PART_FIRST
+                                                      or (self.part == _PART_TRIAL and self.tries == 0))))
         if self.accept:
             ctx.enqueue_function[glm_accept_kernel](_fp(self.dres), _fp(self.dtrial), Int32(m),
                                                     grid_dim=_xg_blocks(m), block_dim=XG_TPB)
@@ -365,12 +377,18 @@ struct _Newton(Movable):
         self.it += 1
         self.phase = _GLM_STEP if self.it < self.max_iter else _GLM_LAST
 
+    def unit_cut(self) -> Bool:
+        """On Apple, after the wait: the guarded unit this member enqueued last did not run whole. Off Apple False."""
+        comptime if TARGET_HAS_APPLE_GPU:
+            return self.check > 0 and self.wit.check_bad(self.check) < self.check
+        return False
+
     def _unit_done(mut self) -> Bool:
         """On Apple, after the wait: whether the phase's launches are all home and checked (True: `collect` reads the
         phase's words). False: the unit in hand was cut and is enqueued again (or, after WITNESS_TRIES, the member is
         not fitted here), or the phase's next unit is to be enqueued. Off Apple a phase is one unit: True."""
         comptime if TARGET_HAS_APPLE_GPU:
-            if self.check > 0 and self.wit.check_bad(self.check) < self.check:
+            if self.unit_cut():
                 self.tries += 1
                 if self.tries >= WITNESS_TRIES:
                     self.alone = True  # (its lone fit tries again, or raises the abort's words)
@@ -507,6 +525,21 @@ def _fold_bytes(ctx: DeviceContext, request: _Request, f: Int) raises -> Int:
     return 4 * (group + request[].fold_count[f] * member)
 
 
+def _cut_round(mut machines: List[_Newton]):
+    """ON APPLE, after a round's wait and before its `collect`s (the module note, A CUT UNIT OF ANOTHER MEMBER): where any
+    member's unit of the round was cut, a live member that enqueued an unguarded launch in the round is not fitted here:
+    that launch may have been dropped with what stood behind the cut, and nothing of its own says so."""
+    var cut = False
+    for q in range(len(machines)):  # driver-loop: over the queue's members (their units' checks, home with the round)
+        cut = cut or (machines[q].phase != _GLM_DONE and machines[q].unit_cut())
+    if not cut:
+        return
+    for q in range(len(machines)):  # driver-loop: over the queue's members (the ones with an unguarded launch)
+        if machines[q].phase != _GLM_DONE and machines[q].bare:
+            machines[q].alone = True
+            machines[q].phase = _GLM_DONE
+
+
 def _paced(mut ctx: DeviceContext, request: _Request, mut spent: Int, work: Int) raises:
     """METAL'S LIMIT (the module note): `work` chain steps more are enqueued; on Apple a wait is taken once the steps
     enqueued since the last wait pass GLM_APPLE_SLICE_MACS. Off Apple nothing: a round is one wait."""
@@ -604,6 +637,8 @@ def glm_fit_members_device(request: _Request) raises -> Int:
                 request[].waits += 1
                 spent = 0
                 live = 0
+                comptime if TARGET_HAS_APPLE_GPU:
+                    _cut_round(machines)
                 for q in range(len(machines)):  # driver-loop: over the queue's members (the live ones' host steps)
                     if machines[q].phase == _GLM_DONE:
                         continue

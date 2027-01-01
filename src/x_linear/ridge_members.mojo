@@ -145,11 +145,13 @@ struct _Positive(Movable):
             Int32(self.lo), Int32(self.d), Int32(self.t_n), Int32(self.fi), self.alpha, self.tol, Int32(self.cap), fw,
             _fp(self.ds), _fp(self.dt), _fp(res), _fp(self.df), self.wit.p(), Int32(0), nonce,
             grid_dim=self.cnt, block_dim=LINEAR_TPB)
+        ctx.enqueue_copy(dst_ptr=self.hf.unsafe_ptr(), src_buf=self.df)
+        ctx.enqueue_copy(dst_ptr=home, src_buf=res)
+        # (behind the two copies, lane w1443: a check that is home says they are; before them, a launch of another member
+        # that Metal cut between the check and the copies left stale states and a stale result that the check passed)
         comptime if TARGET_HAS_APPLE_GPU:
             var blocks = self.cnt
             self.wit.check_queued(ctx, blocks)
-        ctx.enqueue_copy(dst_ptr=self.hf.unsafe_ptr(), src_buf=self.df)
-        ctx.enqueue_copy(dst_ptr=home, src_buf=res)
 
     def collect(mut self):
         """After the wait that ends `step`'s launch: the slice's states, as `ridge_positive_grid` reads them. `live`:

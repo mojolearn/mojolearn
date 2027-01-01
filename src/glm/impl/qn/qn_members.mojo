@@ -54,6 +54,7 @@ from std.math import sqrt
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.admitted_finite_status import enqueue_finite_word
 from core.device_plan import DevicePlan
 from core.device_room import device_room
@@ -64,10 +65,13 @@ from core.lbfgs_words import (
     OPT_SUCCESS, lbfgs_armijo_ok, lbfgs_converged,
 )
 from glm.impl.linear_model.qn import QN_LOSS_LOGISTIC, QN_LOSS_SOFTMAX, QN_SOLVER_QUASI, qn_check_solver
-from glm.impl.qn.glm_base import GLMDims, GLMWithData, QN_FAST_DCONV, QN_FAST_LS_BATCH
+from glm.impl.qn.glm_base import (
+    GLMDims, GLMWithData, QN_FAST_DCONV, QN_FAST_LS_BATCH, qnt_tiles, qnt_workspace_floats,
+)
 from glm.impl.qn.multi_gpu import glm_device_plan
 from glm.impl.qn.qn_linesearch_parts import _dg_init_enqueue
 from glm.impl.qn.qn_solvers import update_and_check
+from glm.impl.qn.qn_tiled_rule import qntm_ws_floats
 from glm.impl.qn.qn_util import lbfgs_search_dir_enqueue, lbfgs_search_dir_resolve
 from glm.impl.qn.simple_mat.dense import ax, axpy, copy_vec, squared_norm_queued
 from glm.qn_members_types import QN_MEMBER_FITTED, QnMembers
@@ -77,6 +81,10 @@ comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
 #: The image serves the request (the module note, NOT SERVED)
 comptime QN_MEMBERS_SERVED = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL and not QN_FAST_LS_BATCH and not QN_FAST_DCONV
+
+#: ON APPLE, the chain steps enqueued between two waits (`_paced`): the bound x_linear/device.mojo keeps a launch under
+#: (GLM_APPLE_SLICE_MACS)
+comptime QN_APPLE_QUEUE_STEPS = 1 << 29
 
 #: what a machine queues next (`_Lbfgs.phase`): the objective at the start; the first direction and its norm; a
 #: candidate of the line search; the coefficients' copy home; nothing more
@@ -93,6 +101,7 @@ struct _Lbfgs(Movable):
     var member: Int
     var fold: Int
     var n: Int  # the parameters (`GLMDims.n_param`)
+    var steps: Int  # an evaluation's chain steps (`_candidate_steps`; read by `_paced`)
     var param: LBFGSParam
     var f: GLMWithData[False]
     var w: DeviceBuffer[DType.float32]
@@ -137,6 +146,7 @@ struct _Lbfgs(Movable):
         self.member = member
         self.fold = fold
         self.n = n
+        self.steps = 0
         self.param = param
         self.f = f^
         self.w = ctx.enqueue_create_buffer[DType.float32](n)
@@ -381,12 +391,32 @@ def _fold_bytes(ctx: DeviceContext, request: _Request, f: Int) raises -> Int:
         group += n
     var members = 0
     var first = request[].fold_first[f]
+    var np = (d + 1) * c
+    # the objective's tile partials, by the rules its constructor sizes them by (lane w1443: they were counted as two
+    # words a row, a tenth of a wide multinomial member's): every form an identical build may take
+    var tiles = max(qntm_ws_floats(n, c * d), max(qnt_workspace_floats(n, d), c * qnt_tiles(n)))
     for m in range(first, first + request[].fold_count[f]):  # driver-loop: over the group's members (their sizes)
-        var np = (d + 1) * c
-        # the objective's Z, loss terms and tile scratch (a row's words and a tile's of every parameter), the solver's
-        # history and vectors
-        members += (c + 1) * n + 2 * n + 3 * np + (2 * request[].requests[m].memory + 6) * np + 32
+        # the objective's Z, loss terms, tile partials and weight blocks, the solver's history and vectors
+        members += (c + 1) * n + tiles + 2 * np + (2 * request[].requests[m].memory + 6) * np + 32
     return 4 * (group + members)
+
+
+def _paced(ctx: DeviceContext, request: _Request, mut spent: Int, work: Int) raises:
+    """`work` chain steps more are enqueued. ON APPLE a wait is taken once the steps enqueued since the last one pass
+    QN_APPLE_QUEUE_STEPS: macOS cuts a command buffer that holds a contended GPU too long and says nothing
+    (x_linear/witness.mojo), and a lone fit, which waits a candidate, never queues more than one. A wait in the middle of
+    a round moves no word: the members read nothing of one another. Elsewhere nothing: a round is one wait."""
+    comptime if TARGET_HAS_APPLE_GPU:
+        spent += work
+        if spent >= QN_APPLE_QUEUE_STEPS:
+            ctx.synchronize()
+            request[].waits += 1
+            spent = 0
+
+
+def _candidate_steps(request: _Request, f: Int) -> Int:
+    """The chain steps of one evaluation over fold group `f`'s rows: X forward and backward, a step a cell a target."""
+    return 2 * request[].fold_rows[f] * (request[].fold_cols[f] + 1) * _targets(request[].fold_classes[f])
 
 
 def qn_fit_members_device(ctx: DeviceContext, request: _Request) raises -> Int:
@@ -413,6 +443,7 @@ def qn_fit_members_device(ctx: DeviceContext, request: _Request) raises -> Int:
         var f1 = min(groups, f0 + per)
         var folds = List[_Fold](capacity=f1 - f0)
         var machines = List[_Lbfgs]()
+        var spent = 0
         try:
             for f in range(f0, f1):  # driver-loop: over this queue's fold groups (their rows, and their members)
                 var first = request[].fold_first[f]
@@ -454,13 +485,16 @@ def qn_fit_members_device(ctx: DeviceContext, request: _Request) raises -> Int:
                         obj.set_sample_weight(folds[g].sw.create_sub_buffer[DType.float32](0, n))
                     machines.append(_Lbfgs(ctx, m, g, param, obj^))
                     var q = len(machines) - 1
+                    machines[q].steps = _candidate_steps(request, f)
                     machines[q].queue(ctx, _F32P(unsafe_from_address=request[].requests[m].coefficients))
+                    _paced(ctx, request, spent, machines[q].steps)
             request[].queued = max(request[].queued, len(machines))
             var rounds = 0
             var live = len(machines)
             while live > 0:  # driver-loop: over the rounds (their number is the longest member's candidates)
                 ctx.synchronize()  # every live member's words of this round are home
                 request[].waits += 1
+                spent = 0
                 live = 0
                 for q in range(len(machines)):  # driver-loop: over the queue's members (the live ones' host steps)
                     if machines[q].phase == _QN_DONE:
@@ -477,6 +511,7 @@ def qn_fit_members_device(ctx: DeviceContext, request: _Request) raises -> Int:
                     if machines[q].phase != _QN_DONE:
                         var m = machines[q].member
                         machines[q].queue(ctx, _F32P(unsafe_from_address=request[].requests[m].coefficients))
+                        _paced(ctx, request, spent, machines[q].steps)
                         live += 1
                 rounds += 1
             # the members' answers, as `qn_fit_resident` and the entry leave a lone fit's

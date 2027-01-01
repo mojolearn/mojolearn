@@ -1,7 +1,7 @@
 diff --git a/kernel_methods/kernel_ridge_member.mojo b/kernel_methods/kernel_ridge_member.mojo
 --- a/kernel_methods/kernel_ridge_member.mojo
 +++ b/kernel_methods/kernel_ridge_member.mojo
-@@ -739,7 +739,7 @@
+@@ -745,7 +745,7 @@
          shapes[i] = shape
          var group = -1
          for k in range(len(leads)):  # driver-loop: over the groups so far (a set's folds)

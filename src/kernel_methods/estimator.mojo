@@ -1137,6 +1137,17 @@ def kernel_ridge_fit_ptr_into[out_origin: MutOrigin, //](
     var each = len(alphas) > 0
     if not each:
         _krr_validate_alpha(alpha)
+    # (lane w1443: made before the first launch over `dper` and `dy`, so that a device without room for them refuses with
+    # nothing queued over buffers this frame releases; the same buffers)
+    var dk = ctx.enqueue_create_buffer[DType.float32](n_samples * n_samples)
+    var na = ctx.enqueue_create_buffer[DType.float32](n_samples)
+    var nb = ctx.enqueue_create_buffer[DType.float32](n_samples)
+    var kws = ctx.enqueue_create_buffer[DType.float32](
+        km_kernel_workspace_floats(n_samples, n_samples, n_features)
+    )
+    var cws = ctx.enqueue_create_buffer[DType.float32](
+        kernel_ridge_workspace_floats(n_samples)
+    )
     if members > 1:
         # (after the refusals above: nothing is queued over `dper` that a refusal would leave behind)
         var per = n_targets // members
@@ -1147,16 +1158,6 @@ def kernel_ridge_fit_ptr_into[out_origin: MutOrigin, //](
     if weighted:
         _krr_scale_rows_dev(ctx, dy, dsw, n_samples, n_targets)
     trace.record_device(ctx, "krr.input", qx.x, n_samples * n_features)
-
-    var dk = ctx.enqueue_create_buffer[DType.float32](n_samples * n_samples)
-    var na = ctx.enqueue_create_buffer[DType.float32](n_samples)
-    var nb = ctx.enqueue_create_buffer[DType.float32](n_samples)
-    var kws = ctx.enqueue_create_buffer[DType.float32](
-        km_kernel_workspace_floats(n_samples, n_samples, n_features)
-    )
-    var cws = ctx.enqueue_create_buffer[DType.float32](
-        kernel_ridge_workspace_floats(n_samples)
-    )
     ctx.synchronize()
     _ = len(dper)  # (past the drain: the members' gather launches read it)
     # The setup drain above made X's status words valid: a flagged X is
@@ -1207,7 +1208,13 @@ def kernel_ridge_fit_ptr_into[out_origin: MutOrigin, //](
     # after the drain that the B arm's read-free factor needed on every fit)
     var info0 = 0
     if each:
-        _krr_solve_each(ctx, dk, dy, cws, n_samples, n_targets, alphas, trace)
+        try:
+            _krr_solve_each(ctx, dk, dy, cws, n_samples, n_targets, alphas, trace)
+        except error:
+            # (lane w1443) the copy of K refused for want of room: the kernel matrix's launches end before the buffers
+            # they read are released
+            ctx.synchronize()
+            raise error^
     else:
         info0 = kernel_ridge_solve(
             ctx, dk, dy, cws, n_samples, n_targets, alpha, trace,
