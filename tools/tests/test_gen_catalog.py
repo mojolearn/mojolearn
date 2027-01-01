@@ -443,6 +443,9 @@ def test_the_axes_of_a_stack_are_counted_from_its_end():
             {"name": "u", "kind": "array", "shape": "[=horizon,n + 3]"}, {"name": "v", "kind": "array", "shape": "[=horizon]"}]
     assert C.dimensions_of(rows) == {"d": ["box.1", "m.2"]}
     assert C.rank_of("[...,n,n]") == "any"
+    # a count of numbers in any shape, and rows that stand on any axes before the last
+    counts = [{"name": n, "kind": "tensor", "shape": s} for n, s in (("u", "[*m,d]"), ("w", "[*d]"), ("v", "[*m,s]"), ("z", "[*4 * d]"))]
+    assert C.dimensions_of(counts) == {"m": ["u.rows", "v.rows"], "d": ["u.-1", "w.count"]} and C.rank_of("[*m,d]") == "any"
 
 
 def test_a_tensor_of_a_session_is_called_one():
@@ -455,29 +458,107 @@ def test_a_tensor_of_a_session_is_called_one():
 #: an operation of a session's that a captured program calls otherwise (src/autograd/program_tools.mojo `program_op_name`)
 RECORDED_AS = {"sub": "subtract", "mul": "multiply", "div": "divide", "eq": "compare", "not_equal": "compare", "greater": "compare",
                "greater_equal": "compare", "less": "compare", "less_equal": "compare", "logical_and": "logical", "logical_or": "logical",
+               "logical_xor": "compare", "one_hot": "compare", "eye": "compare", "masked_fill": "where", "tril": "where", "triu": "where",
                "logical_not": "logical", "neg": "scale", "square": "multiply", "rsqrt": "reciprocal", "outer": "multiply",
                "hardsigmoid": "hard_sigmoid", "hardswish": "hard_swish", "clamp": "clip", "unsqueeze": "reshape", "squeeze": "reshape",
-               "cat": "concat", "stack": "concat", "min": "max", "any": "any_all", "all": "any_all", "mse_loss": "mse", "l1_loss": "mae",
-               "huber_loss": "huber"}
+               "flatten": "reshape", "cat": "concat", "stack": "concat", "roll": "concat", "min": "max", "any": "any_all", "all": "any_all",
+               "var": "sum", "std": "sum", "argmin": "argmax", "cumprod": "multiply", "cummax": "maximum", "cummin": "minimum",
+               "arange": "cumsum", "sort": "gather", "topk": "gather", "argsort": "topk", "tile": "expand", "repeat": "expand",
+               "repeat_interleave": "expand", "slice": "narrow", "index_select": "take", "scatter_reduce": "scatter", "scatter_nd": "scatter",
+               "embedding_bag": "embedding", "einsum": "matmul", "mse_loss": "mse", "l1_loss": "mae", "huber_loss": "huber",
+               "conv2d": {"conv2d", "conv2d_dilated"}, "pad": {"pad", "pad_mode"}, "conv_block": "cnn_conv_block", "conv_linear": "cnn_linear",
+               "adaptive_avg_pool1d": "adaptive_avg_pool1d / adaptive_avg_pool2d", "adaptive_avg_pool2d": "adaptive_avg_pool1d / adaptive_avg_pool2d",
+               "adaptive_max_pool1d": "adaptive_max_pool1d / adaptive_max_pool2d", "adaptive_max_pool2d": "adaptive_max_pool1d / adaptive_max_pool2d",
+               "mamba_step": {"mamba1_step", "mamba2_step", "mamba3_step"}, "lstm": "rnn_scan", "gru": "rnn_scan", "rnn": "rnn_scan",
+               "lm_head_loss": "lm_head_v2", "non_max_suppression": {"non_max_suppression", "non_max_suppression count"},
+               **{form + d: form for form in ("fft", "ifft", "rfft", "irfft") for d in ("n", "2")}}
 
 
 def test_the_sessions_operations_are_methods_by_their_numbers():
     table = C.read_session_operations(ROOT / C.SESSION_TABLE)
     session = next(e for e in json.loads((ROOT / "src/core/schema/nn_session.json").read_text())["estimators"] if e["name"] == C.SESSION)
-    methods = {m["name"]: [p for p in m.get("params") or [] if isinstance(p, dict)] for m in session["methods"]}
+    methods = {m["name"]: m for m in session["methods"]}
     named = rule_readers.constant("autograd.program_tools", "program_op_name")
-    for method, (codes, arrays, _) in table.items():
-        tensors = {p["name"]: p for p in methods[method] if p.get("type") == "tensor"}
-        assert {name for name, *_ in arrays} <= set(tensors), method
-        assert {name for name, p in tensors.items() if p.get("required")} <= {name for name, *_ in arrays}, method
-        assert {named(code).removesuffix("_nd") for code in codes} == {RECORDED_AS.get(method, method)}, method
+    for method, (codes, arrays, answers) in table.items():
+        rows = {p["name"]: p for p in (methods[method].get("params") or []) + (methods[method].get("arrays") or []) if isinstance(p, dict)}
+        assert {name for name, *_ in arrays} <= set(rows), method
+        assert {name for name, p in rows.items() if p.get("type") == "tensor" and p.get("required")} <= {name for name, *_ in arrays}, method
+        # (an answer behind the first is named, and so is the argument whose shape one has)
+        assert {name for name, _ in answers[1:]} <= {o["name"] for o in methods[method]["outputs"]}, method
+        assert {told["shape_of"] for _, told in answers if "shape_of" in told} <= set(rows), method
+        recorded = RECORDED_AS.get(method, method)
+        assert {named(code).removesuffix("_nd") for code in codes} == (recorded if isinstance(recorded, set) else {recorded}), method
+
+
+def test_a_line_of_a_sessions_operation(tmp_path):
+    table = tmp_path / "ops.tsv"
+    table.write_text("f\t2,3\t-w=*;~n=[*b];+x=[b,c / =groups]\tsame;idx=[n,pool:l:0:1]\ng\t30\t-\tshape_of:x\nh\t4\tx=*\t-\n")
+    assert C.read_session_operations(table) == {
+        "f": ([2, 3], [("w", None, "-"), ("n", "[*b]", "~"), ("x", "[b,c / =groups]", "+")],
+              [(None, {"rule": "same"}), ("idx", {"shape": "[n,pool:l:0:1]"})]),
+        "g": ([30], [], [(None, {"shape_of": "x"})]), "h": ([4], [("x", None, "")], [])}
+    for bad in ("f\tx\tx=*\tsame", "f\t2\tx=*\tproduct", "f\t2\tx=*\tsame;y=product", "f\t2\tx=*\tsame\nf\t2\tx=*\tsame"):
+        table.write_text(bad + "\n")
+        with pytest.raises(C.CatalogError, match="ops.tsv:"):
+            C.read_session_operations(table)
+
+
+def shapes_of_the_tables():
+    """Every shape that the two tables state, and every answer's form."""
+    session = C.read_session_operations(ROOT / C.SESSION_TABLE).values()
+    shapes = [shape for _, arrays, _ in session for _, shape, _ in arrays if shape]
+    told = [form for _, _, answers in session for _, form in answers]
+    told += [{fact: value} for _, _, fact, value, _, _ in C.read_call_facts(ROOT / C.CALL_TABLE) if fact in C.FORM_FACTS]
+    return shapes + [form["shape"] for form in told if "shape" in form], told
 
 
 def test_each_rule_of_an_answer_is_one_the_core_knows():
     text = (ROOT / "src/catalog/answer_shapes.mojo").read_text()
     assert [rule for rule in C.RULES if 'rule == "%s"' % rule not in text] == []
-    used = {answer["rule"] for _, _, answer in C.read_session_operations(ROOT / C.SESSION_TABLE).values() if "rule" in answer}
-    assert used == set(C.RULES)  # (none is idle)
+    assert {form["rule"] for form in shapes_of_the_tables()[1] if "rule" in form} == set(C.RULES)  # (none is idle)
+
+
+def test_each_operator_of_a_shape_is_one_the_core_knows_with_its_operands():
+    """An operator's line in SHAPE_WORDS shows it with its operands ("conv:l:k:a:n"): as many as src/catalog/call_numbers.mojo takes."""
+    said = {word: meaning.split(" ")[0].count(":") for word, kind, meaning in C.SHAPE_WORDS if kind == "operator"}
+    text = (ROOT / "src/catalog/call_numbers.mojo").read_text()
+    assert {word: int(count) for word, count in C.re.findall(r'if word == "(\w+)" and count == (\d)', text)} == said
+    used = {}
+    for shape in shapes_of_the_tables()[0]:
+        for form in C.shape_forms(shape):
+            assert form.count("...") <= 1 and not any(axis.startswith("*") for axis in form[1:]), shape
+            for axis in form:
+                terms = axis.removeprefix("*").split(" ")
+                assert set(terms[1::2]) <= {"+", "-", "*", "/", "//"} and len(terms) % 2 == 1 or axis == "...", shape
+                for term in terms[::2]:
+                    word, *operands = term.split(":")
+                    if operands:
+                        used.setdefault(word, set()).add(len(operands))
+    assert {word: {count} for word, count in said.items()} == used
+
+
+def test_the_words_of_the_shapes_are_written_once(tree):
+    files, _ = made(tree)
+    words = rows(files, "shape_words.tsv")
+    assert [tuple(line) for line in words] == [line for line in C.SHAPE_WORDS]
+    assert len({line[0] for line in words}) == len(words) and {line[1] for line in words} == {"rule", "operator", "form"}
+
+
+def test_what_is_counted_of_the_shapes(tree):
+    def one(**rows):
+        return C.facts_state({"parameters": [], "returns": [], **rows})
+    x, silent = {"name": "x", "kind": "array", "shape": "[n]"}, {"name": "z", "kind": "array", "shape": "[...]"}
+    assert one(parameters=[x]) == ("complete", []) and one(parameters=[{"name": "k", "kind": "int"}]) == ("none", [])
+    assert one(parameters=[x], returns=[silent]) == ("partial", ["->z"]) and one(parameters=[silent]) == ("unknown", ["z"])
+    # (why a shape can not be said is a statement; so are a rule, and the argument whose shape an answer has)
+    for told in ({"undecided": "as many as it finds"}, {"rule": "same"}, {"shape_of": "x"}):
+        assert one(parameters=[x], returns=[dict(silent, **told)]) == ("complete", [])
+    assert one(methods=[{"name": "at", "parameters": [silent], "returns": [x]}]) == ("partial", ["at.z"])
+    said, table = C.facts_table(made(tree)[0])
+    # total takes an x of any shape, which nothing states more of, and answers a number
+    assert said == ["mojolearn: 0 complete, 0 partial, 1 unknown, 0 none", "preprocessing: 1 complete, 0 partial, 0 unknown, 0 none",
+                    "signal: 1 complete, 0 partial, 0 unknown, 0 none", "all: 2 complete, 0 partial, 1 unknown, 0 none"]
+    assert table == "total\tunknown\tx\n"
 
 
 def test_what_a_backward_does_with_a_sessions_operands():
@@ -488,6 +569,10 @@ def test_what_a_backward_does_with_a_sessions_operands():
     assert said["argmax.input"] == said["detach.input"] == {"derivative": False, "reason": C.STOPS}
     assert said["mse_loss.input"]["derivative"] is True
     assert said["mse_loss.weight"] == {"derivative": False, "reason": C.UNSERVED}
+    # a mark goes before the number: the lengths of sequences end a backward, and a mask's branch that is the input is reached
+    marked = C.session_gradients({m: table[m] for m in ("lstm", "tril", "gather")})
+    assert marked["lstm.lengths"] == marked["gather.index"] == {"derivative": False, "reason": C.STOPS}
+    assert marked["tril.input"] == {"derivative": True, "order": 1} and marked["lstm.weight_hh"]["derivative"] is True
 
 
 def test_an_objects_methods_are_found_by_the_paths_a_session_calls(kinds):

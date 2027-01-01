@@ -22,9 +22,12 @@ SHARE A SYMBOL HAVE ONE LENGTH (`_Axes`); and a method's X has as many columns a
 the same symbols, or by a rule (catalog/answer_shapes.mojo), and feed the next steps. A gradient goes on through the arguments the entry's
 `gradients` says have a derivative, and ends, as a problem, at the first that has none.
 
-AN AXIS of an entry's shape is a symbol ("n"), a number ("2"), a formula ("n + 3"), or "=horizon", the number that the call gives the
-argument horizon. Any other number of a call is not taken for the length its name has among the symbols: the n of a Fourier transform is not
-the n of its input's "[n]". "..." stands for any more axes, first or last; those before a stack's own axes broadcast.
+AN AXIS of an entry's shape is a symbol ("n"), a number ("2"), a formula ("n + 3"; "c / 4" where 4 has to divide c), an operator
+("conv:l:k:0:1", catalog/call_numbers.mojo), or "=horizon", the number that the call gives the argument horizon ("=size.0": an item of a
+list). Any other number of a call is not taken for the length its name has among the symbols: the n of a Fourier transform is not the n of
+its input's "[n]". "..." stands for any more axes, first or last; those before a stack's own axes broadcast. "*m" stands for any number of
+axes that hold m numbers in all: "[*c]" is c numbers in any shape, "[*m,d]" m rows of d. A formula with a symbol that no array has given a
+length yet is held against it once the others have (`_settle`).
 
 THE REPORT, a JSON object: valid; steps [{step, operation, devices, vmap, outputs: [{name, shape, dtype}]}]; problems [{error, step,
 operation, argument, message, alternatives}], `error` an identifier of core/error_identifiers.mojo; unknown [{step, why}]: what the entry
@@ -39,6 +42,7 @@ from core.native_json_value import (
 )
 from core.near_word import near_word
 from catalog.answer_shapes import answer_shape, broadcast_shapes, shape_text
+from catalog.call_numbers import CallNumbers, operated
 from catalog.describe import _entry, _nearest, _row_of, catalog_json, catalog_json_text, row_known_as
 from catalog.kept import CatalogIndex
 
@@ -77,14 +81,33 @@ struct _Tensor(Copyable, Movable):
         self.targets = -1
 
 
+struct _Unsettled(Copyable, Movable):
+    """A length of an array that its formula could not be held against yet: the argument, the formula, the length, the place that a symbol
+    found from it is named by, and the words a problem begins with."""
+    var argument: String
+    var formula: String
+    var length: Int
+    var place: String
+    var what: String
+
+    def __init__(out self, argument: String, formula: String, length: Int, place: String, what: String):
+        self.argument = argument.copy()
+        self.formula = formula.copy()
+        self.length = length
+        self.place = place.copy()
+        self.what = what.copy()
+
+
 struct _Axes(Movable):
-    """The symbols of one call's shapes: the length each has, and the axis that said so; the numbers of the call ("=horizon"); and the
-    axes that stand before a stack's own."""
+    """The symbols of one call's shapes: the length each has, and the axis that said so; the numbers of the call ("=horizon"), and all it
+    gives beside its arrays (`call`); the axes that stand before a stack's own; and the lengths whose formulas wait for a symbol."""
     var names: List[String]
     var lengths: List[Int]
     var places: List[String]
     var stacked: Bool
     var lead: List[Int]
+    var call: CallNumbers
+    var waiting: List[_Unsettled]
 
     def __init__(out self):
         self.names = List[String]()
@@ -92,6 +115,8 @@ struct _Axes(Movable):
         self.places = List[String]()
         self.stacked = False
         self.lead = List[Int]()
+        self.call = CallNumbers()
+        self.waiting = List[_Unsettled]()
 
     def at(self, symbol: String) -> Int:
         for k in range(len(self.names)):  # small-loop(one call's symbols)
@@ -216,9 +241,35 @@ def _stacks(form: List[String]) -> Bool:
     return len(form) > 1 and form[0] == "..."
 
 
+def _counts(form: List[String]) -> Bool:
+    """Whether a form begins with any number of axes that hold so many numbers in all ("[*c]", "[*m,d]")."""
+    return len(form) > 0 and form[0].startswith("*")
+
+
+def _term(word: String, axes: _Axes, mut known: Bool) raises -> Int:
+    """One term of a formula: a symbol's length, a number, the number that the call gives ("=horizon") or an item of its list ("=size.0");
+    `known` False where it has none."""
+    var at = axes.at(word)
+    if at >= 0:
+        return axes.lengths[at] if axes.lengths[at] != _NO_AXIS else 1  # (a y of one axis has one output)
+    if word.startswith("="):
+        var dot = word.rfind(".")
+        var name = String(word[byte=1:max(dot, 1)])
+        if dot > 1 and axes.call.given(name):
+            return axes.call.whole(name, Int(String(word[byte=dot + 1:word.byte_length()])), 0)
+        known = False
+        return 0
+    try:
+        return Int(word)
+    except:
+        known = False
+        return 0
+
+
 def _extent(formula: String, axes: _Axes, mut known: Bool) raises -> Int:
-    """An extent the entry states as a formula of its symbols, read from left to right ("n", "m // 2 + 1", "n * k", "3"); `known` False
-    where a symbol of it has no length."""
+    """An extent the entry states as a formula of its symbols, read from left to right ("n", "m // 2 + 1", "n * k", "3", "conv:l:k:0:1");
+    `known` False where a symbol of it has no length. Raises what the operation refuses: a length that "/" does not divide, a window that
+    does not fit."""
     var words = _parts(formula, String(" "))
     var value = 0
     var does = String("+")
@@ -226,17 +277,23 @@ def _extent(formula: String, axes: _Axes, mut known: Bool) raises -> Int:
         if k % 2 == 1:
             does = words[k].copy()
             continue
-        var at = axes.at(words[k])
         var term = 0
-        if at >= 0:
-            term = axes.lengths[at] if axes.lengths[at] != _NO_AXIS else 1  # (a y of one axis has one output)
+        if words[k].find(":") > 0:
+            var parts = _parts(words[k], String(":"))
+            var lengths = List[Int]()
+            for p in range(1, len(parts)):  # small-loop(an operator's parts: at most four)
+                lengths.append(_term(parts[p], axes, known))
+            if known:
+                term = operated(parts, lengths, axes.call, known)
         else:
-            try:
-                term = Int(words[k])
-            except:
-                known = False
-                return 0
-        if does == "+":
+            term = _term(words[k], axes, known)
+        if not known:
+            return 0
+        if does == "/":
+            if term < 1 or value % term != 0:
+                raise Error(String(value) + " must be a multiple of " + String(term) + ", by " + formula.replace("=", ""))
+            value = value // term
+        elif does == "+":
             value += term
         elif does == "-":
             value -= term
@@ -251,26 +308,52 @@ def _extent(formula: String, axes: _Axes, mut known: Bool) raises -> Int:
     return value
 
 
-def _solved(formula: String, length: Int, place: String, mut axes: _Axes) raises:
-    """Keeps the length of the one symbol that a sum has no length of: a model of n + 3 rows that has 8 says that n is 5. Another formula,
-    or one with two such symbols, says nothing."""
+def _solved(formula: String, length: Int, place: String, mut axes: _Axes) raises -> Bool:
+    """Keeps the length of the one symbol that a sum, or a product of two, has no length of, and says whether it did: a model of n + 3 rows
+    that has 8 says that n is 5, and a weight of 4 * h rows that has 8 that h is 2; c / 2 channels that are 3 say that c is 6, and
+    multiple:c:=groups is c itself. Another formula, or one with two such symbols, says nothing."""
     var words = _parts(formula, String(" "))
     var rest = length
     var open_at = -1
-    for k in range(0, len(words), 2):  # small-loop(a formula's terms: at most three)
-        var adds = k == 0 or words[k - 1] == "+"
-        if not adds and words[k - 1] != "-":
-            return
-        var known = True
-        var term = _extent(words[k], axes, known)
+    if len(words) == 1 and formula.startswith("multiple:"):
+        var parts = _parts(formula, String(":"))
+        var known = len(parts) == 3
+        var lengths: List[Int] = [length, _term(parts[2], axes, known) if known else 0]
         if known:
-            rest -= term if adds else -term
-        elif open_at < 0 and adds:
-            open_at = k
-        else:
-            return
-    if open_at >= 0 and rest >= 0 and not words[open_at].startswith("="):
-        axes.put(words[open_at], rest, place.copy())
+            _ = operated(parts, lengths, axes.call, known)
+            axes.put(parts[1], length, parts[1] + " of " + place)
+        return known
+    if len(words) == 3 and (words[1] == "*" or words[1] == "/"):
+        var one = True
+        var two = True
+        var first = _term(words[0], axes, one)
+        var second = _term(words[2], axes, two)
+        var times = first if one else second
+        if one == two or times < 1 or formula.find(":") >= 0:
+            return False
+        if words[1] == "*" and length % times == 0:
+            open_at = 2 if one else 0
+            rest = length // times
+        elif words[1] == "/" and two:
+            open_at = 0
+            rest = length * times
+    else:
+        for k in range(0, len(words), 2):  # small-loop(a formula's terms: at most three)
+            var adds = k == 0 or words[k - 1] == "+"
+            if (not adds and words[k - 1] != "-") or words[k].find(":") > 0:
+                return False
+            var known = True
+            var term = _term(words[k], axes, known)
+            if known:
+                rest -= term if adds else -term
+            elif open_at < 0 and adds:
+                open_at = k
+            else:
+                return False
+    if open_at < 0 or rest < 0 or words[open_at].startswith("="):
+        return False
+    axes.put(words[open_at], rest, place.copy() if len(words) == 1 else words[open_at] + " of " + place)
+    return True
 
 
 # ---- the entry
@@ -442,14 +525,44 @@ def _form_of(forms: List[List[String]], rank: Int, mut ahead: Int) -> Int:
     axes stand before the form's own."""
     ahead = 0
     for k in range(len(forms)):  # small-loop(a shape's forms)
-        if not _any_rank(forms[k]) and not _stacks(forms[k]) and len(forms[k]) == rank:
+        if not _any_rank(forms[k]) and not _stacks(forms[k]) and not _counts(forms[k]) and len(forms[k]) == rank:
             return k
     for k in range(len(forms)):  # small-loop(a shape's forms)
-        if (_any_rank(forms[k]) or _stacks(forms[k])) and rank >= len(forms[k]) - 1:
-            if _stacks(forms[k]):
+        if (_any_rank(forms[k]) or _stacks(forms[k]) or _counts(forms[k])) and rank >= len(forms[k]) - 1:
+            if _stacks(forms[k]) or _counts(forms[k]):
                 ahead = rank - (len(forms[k]) - 1)
             return k
     return -1
+
+
+def _hold(mut report: _Report, argument: String, symbol: String, length: Int, place: String, what: String, mut axes: _Axes) raises:
+    """The length that an array has where its shape says `symbol` is the one of the call; else a problem, whose words `what` begins ("axis 0
+    of b is 3 long"). A symbol without a length gets this one, and a formula that says nothing yet waits (`_settle`)."""
+    var at = axes.at(symbol)
+    if at >= 0 and axes.lengths[at] == _NO_AXIS:
+        return
+    try:
+        var known = True
+        var wanted = axes.lengths[at] if at >= 0 else _extent(symbol, axes, known)
+        if at < 0 and not known:
+            if not _solved(symbol, length, place, axes):
+                axes.waiting.append(_Unsettled(argument, symbol, length, place, what))
+        elif wanted != length:
+            var why = "it must be " + String(wanted)
+            if at >= 0:
+                why = axes.places[at] + " is " + String(wanted) + ": both are " + symbol.replace("=", "") + " of the operation"
+            elif symbol != String(wanted):
+                why += ", which is " + symbol.replace("=", "")
+            report.problem(_ARGUMENT, argument, what + ", and " + why, _one(String(wanted)))
+    except refused:
+        report.problem(_ARGUMENT, argument, what + ": " + String(refused), List[String]())
+
+
+def _settle(mut report: _Report, mut axes: _Axes) raises:
+    """Holds the lengths whose formulas waited for a symbol that an array given later has."""
+    for k in range(len(axes.waiting)):  # small-loop(one call's formulas)
+        var one = axes.waiting[k].copy()
+        _hold(report, one.argument, one.formula, one.length, one.place, one.what, axes)
 
 
 def _bind(mut report: _Report, op: _Operation, row: Int, argument: String, t: _Tensor, mut axes: _Axes) raises:
@@ -479,30 +592,29 @@ def _bind(mut report: _Report, op: _Operation, row: Int, argument: String, t: _T
         except:
             report.problem(_ARGUMENT, argument, "the stack of " + argument + ", " + shape_text(lead) + ", does not broadcast with "
                            + shape_text(axes.lead) + " of the arrays before it", _one(shape_text(axes.lead)))
-    var first = 1 if stacks else 0
+    var counts = _counts(forms[which])
+    if counts:
+        var many = 1
+        var lead = List[Int]()
+        for a in range(ahead):  # small-loop(the axes before the stated ones)
+            many *= t.dims[a]
+            lead.append(t.dims[a])
+        var counted = String(forms[which][0][byte=1:forms[which][0].byte_length()])
+        var of = argument.copy() if len(forms[which]) == 1 else "the rows of " + argument
+        _hold(report, argument, counted, many, "the count of " + of, "the count of " + of + " is " + String(many), axes)
+        if len(forms[which]) > 1 and not axes.stacked:
+            axes.lead = lead^
+            axes.stacked = True
+    var first = 1 if stacks or counts else 0
     for s in range(first, len(forms[which])):  # small-loop(a shape's axes)
         ref symbol = forms[which][s]
         var a = ahead + s - first
         if symbol == "..." or a >= len(t.dims):
             break
         # (an axis behind a stack is counted from the end, as the entry's `dimensions` counts it)
-        var shown = s - len(forms[which]) if stacks else a
-        var place = argument + "." + String(shown)
-        var at = axes.at(symbol)
-        if at >= 0 and axes.lengths[at] == _NO_AXIS:
-            continue
-        var known = True
-        var wanted = axes.lengths[at] if at >= 0 else _extent(symbol, axes, known)
-        if at < 0 and not known:
-            _solved(symbol, t.dims[a], place, axes)
-        elif wanted != t.dims[a]:
-            var why = "it must be " + String(wanted)
-            if at >= 0:
-                why = axes.places[at] + " is " + String(wanted) + ": both are " + symbol + " of the operation"
-            elif symbol != String(wanted):
-                why += ", which is " + symbol
-            report.problem(_ARGUMENT, argument, "axis " + String(shown) + " of " + argument + " is " + String(t.dims[a]) + " long, and " + why,
-                           _one(String(wanted)))
+        var shown = s - len(forms[which]) if first == 1 else a
+        _hold(report, argument, symbol, t.dims[a], argument + "." + String(shown),
+              "axis " + String(shown) + " of " + argument + " is " + String(t.dims[a]) + " long", axes)
 
 
 def _past(doc: JsonDoc, row: Int, name: String, value: Float64, mut bound: String) -> Int:
@@ -644,7 +756,7 @@ def _take(mut report: _Report, op: _Operation, row: Int, argument: String, t: _T
     given.names.append(argument.copy())
 
 
-def _ruled(mut report: _Report, op: _Operation, rule: String, plan: JsonDoc, step: Int, given: _Given, mut t: _Tensor):
+def _ruled(mut report: _Report, op: _Operation, rule: String, plan: JsonDoc, step: Int, axes: _Axes, given: _Given, mut t: _Tensor):
     """The answer's shape by a rule over the shapes of the step's tensors, in the order of the operation's arguments."""
     var shapes = List[List[Int]]()
     var parameters = json_member(op.doc, op.call, "parameters")
@@ -655,11 +767,11 @@ def _ruled(mut report: _Report, op: _Operation, rule: String, plan: JsonDoc, ste
                 if not given.tensors[g].shaped:
                     return
                 shapes.append(given.tensors[g].dims.copy())
-    if len(shapes) == 0 or given.literal:
+    if given.literal:
         return
     try:
         var known = True
-        var dims = answer_shape(rule, plan, json_member(plan, step, "values"), shapes, known)
+        var dims = answer_shape(rule, plan, json_member(plan, step, "values"), shapes, axes.call, known)
         if known:
             t.shaped = True
             t.dims = dims^
@@ -667,8 +779,9 @@ def _ruled(mut report: _Report, op: _Operation, rule: String, plan: JsonDoc, ste
         report.problem(_ARGUMENT, String(""), String(why), List[String]())
 
 
-def _formed(op: _Operation, row: Int, axes: _Axes, mut t: _Tensor) raises:
-    """The answer's shape by the symbols the arrays bound: of several forms the one of most axes whose every length is known."""
+def _formed(mut report: _Report, op: _Operation, row: Int, axes: _Axes, mut t: _Tensor) raises:
+    """The answer's shape by the symbols the arrays bound: of several forms the one of most axes whose every length is known. A length the
+    operation would refuse is a problem."""
     var forms = _forms(json_string(op.doc, json_member(op.doc, row, "shape")))
     var rows = json_string(op.doc, json_member(op.doc, row, "rows"))
     for f in range(len(forms)):  # small-loop(a shape's forms)
@@ -688,7 +801,11 @@ def _formed(op: _Operation, row: Int, axes: _Axes, mut t: _Tensor) raises:
             if a == 0 and rows.byte_length() > 0:
                 said = rows.copy()
             var known = True
-            dims.append(_extent(said, axes, known))
+            try:
+                dims.append(_extent(said, axes, known))
+            except refused:
+                report.problem(_ARGUMENT, String(""), String(refused), List[String]())
+                return
             whole = whole and known
         if whole and (not t.shaped or len(dims) > len(t.dims)):
             t.shaped = True
@@ -728,11 +845,11 @@ def _answers(mut report: _Report, op: _Operation, plan: JsonDoc, step: Int, axes
         if kind == "scalar":
             t.shaped = True
         elif rule.byte_length() > 0:
-            _ruled(report, op, rule, plan, step, given, t)
+            _ruled(report, op, rule, plan, step, axes, given, t)
         elif not t.shaped:
-            _formed(op, row, axes, t)
+            _formed(report, op, row, axes, t)
             if not t.shaped and elementwise:
-                _ruled(report, op, String("broadcast"), plan, step, given, t)
+                _ruled(report, op, String("broadcast"), plan, step, axes, given, t)
         # (whole numbers carry no gradient)
         t.live = given.live and not (t.dtype.startswith("I") or t.dtype.startswith("U") or t.dtype == "BOOL" or t.dtype == "TEXT")
         var out_row = json_add_object(report.doc)
@@ -745,7 +862,8 @@ def _answers(mut report: _Report, op: _Operation, plan: JsonDoc, step: Int, axes
         else:
             json_put(report.doc, out_row, "shape", json_add_null(report.doc))
             if kind != "estimator" and kind != "object":  # (an object has no shape to be known)
-                report.untold("the shape of " + t.name + " is decided by the call")
+                var why = json_string(op.doc, json_member(op.doc, row, "undecided"))
+                report.untold("the shape of " + t.name + " is decided by the call" + (": " + why if why.byte_length() > 0 else String("")))
         json_put(report.doc, out_row, "dtype", json_add_string(report.doc, t.dtype) if t.dtype.byte_length() > 0
                  else json_add_null(report.doc))
         json_push(report.doc, outputs, out_row)
@@ -810,13 +928,17 @@ def _of_object(plan: JsonDoc, step: Int, op: _Operation, tensors: List[_Tensor],
 
 
 def _numbers(plan: JsonDoc, step: Int, op: _Operation, parameters: Int, mut axes: _Axes):
-    """The whole numbers of the call, given or by default, as the symbols "=name"."""
+    """What the call gives beside its arrays, or has by default (`_Axes.call`), and its whole numbers as the symbols "=name"."""
     var values = json_member(plan, step, "values")
     for k in range(json_count(op.doc, parameters)):  # small-loop(one operation's arguments)
         var row = json_item(op.doc, parameters, k)
         var name = json_string(op.doc, json_member(op.doc, row, "name"))
         var node = json_member(plan, values, name)
         try:
+            if node >= 0:
+                axes.call.take(plan, node, name)
+            else:
+                axes.call.take(op.doc, json_member(op.doc, row, "default"), name)
             if node >= 0:
                 if json_kind(plan, node) == JSON_NUMBER:
                     axes.put("=" + name, json_number_int(plan, node), name.copy())
@@ -907,6 +1029,7 @@ def _step(held: CatalogIndex, plan: JsonDoc, step: Int, device: String, asks_gra
                 else:
                     _take(report, op, row, argument, t, axes, given)
     _of_object(plan, step, op, tensors, report, axes, given)
+    _settle(report, axes)
     for k in range(json_count(op.doc, parameters)):  # small-loop(one operation's arguments)
         var row = json_item(op.doc, parameters, k)
         var name = json_string(op.doc, json_member(op.doc, row, "name"))

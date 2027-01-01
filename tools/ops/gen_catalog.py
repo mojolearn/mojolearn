@@ -5,6 +5,8 @@ program, not only by a person"; docs/plans/OPEN_WORK_0.9.2.md "Helping AI agents
 
     python3 tools/ops/gen_catalog.py --out DIR      write the catalog into DIR (the package step: tools/ops/package_parts.py)
     python3 tools/ops/gen_catalog.py --check DIR    rc 1 when DIR's catalog is not what this would write
+    python3 tools/ops/gen_catalog.py --facts FILE   how many operations state every shape, some, or none, by domain; into FILE, a table, each
+                                                    array whose shape nothing states (`facts_state`)
 
 NOTHING HERE IS TYPED BY HAND AND NOTHING IS PARSED A SECOND TIME. Each fact is read from the place the library reads it:
 
@@ -37,6 +39,7 @@ WHAT IS WRITTEN (UTF-8; a tab between columns; no header line but where it is sa
   recipes/<name>/       the recipes' files
   solver_methods.tsv    which optimizer needs, takes and is best for what, and solver_properties.tsv, what those words mean: the two tables
                         of src/core/schema/, as they are, once every path, method and property in them is one there is (`solver_files`)
+  shape_words.tsv       word, kind, meaning (SHAPE_WORDS): what a rule or an operator in an entry's shape means, said once and for all
   installed.json        the package version, the schema hash, the counts, the commit
 
 A path is what a user writes after `mojolearn.`; its domain is its first part, and `mojolearn` for the names of the package itself.
@@ -76,7 +79,7 @@ from adapter_templates.summary import summary as sentence  # noqa: E402  (the on
 #: none): the core refuses another than its own (src/catalog/kept.mojo CATALOG_FORMAT)
 FORMAT = 1
 #: what this file owns in the catalog's directory; everything else there is another generator's
-OWN = ("index.tsv", "facets.tsv", "recipes.tsv", "installed.json", "solver_methods.tsv", "solver_properties.tsv")
+OWN = ("index.tsv", "facets.tsv", "recipes.tsv", "installed.json", "solver_methods.tsv", "solver_properties.tsv", "shape_words.tsv")
 OWN_DIRS = ("shards", "recipes")
 #: the longest summary of an index line; the whole one is in the entry
 SUMMARY_MAX = 160
@@ -100,12 +103,66 @@ THROUGH_FIT = ("fit", "prophet", "fitted")
 LAYERS, MODEL_OF_LAYERS = "NN_LAYER", ("Sequential.forward", "Sequential.loss_and_grads")
 #: the class whose methods are the session's own operations, and the table of their shapes (`read_session_operations`)
 SESSION, SESSION_TABLE = "Session", "src/core/schema/session_operations.tsv"
-#: the rules by which an operation's answer has its shape, each a word of src/catalog/answer_shapes.mojo `answer_shape`
-RULES = ("same", "broadcast", "matmul", "outer", "transpose", "permute", "reshape", "unsqueeze", "squeeze", "expand", "cat", "stack",
-         "reduce", "loss")
-#: the table of what an entry's own code decides (`read_call_facts`), and what a line of it may state: of an answer's form one of the first
+#: WHAT THE WORDS OF A SHAPE MEAN, each said once (shape_words.tsv of the catalog, which `describe` reads beside an entry that has one):
+#: a "rule", by which an answer has its shape where symbols can not say it, a word of src/catalog/answer_shapes.mojo `answer_shape`; an
+#: "operator", the length of an axis as "word:operand:..", of src/catalog/call_numbers.mojo `operated`
+SHAPE_WORDS = (
+    ("same", "rule", "The first array's shape."),
+    ("broadcast", "rule", "The arrays' shapes aligned at their last axes; a length of 1 stretches."),
+    ("matmul", "rule", "A product of matrices, as numpy.matmul: the last axis of the first has the length of the last but one of the second."),
+    ("outer", "rule", "Two axes: the count of each array."),
+    ("transpose", "rule", "The axes a and b exchanged."),
+    ("permute", "rule", "The axes in the order of dims."),
+    ("reshape", "rule", "The argument shape; one -1 is worked out, and the counts must agree."),
+    ("unsqueeze", "rule", "An axis of 1 put in at dim."),
+    ("squeeze", "rule", "Without the axes of dim that are 1 long; without dim, without every axis of 1."),
+    ("expand", "rule", "The argument shape, which the array's axes stretch to; -1 keeps one."),
+    ("cat", "rule", "The arrays joined along dim; they agree on every other axis."),
+    ("stack", "rule", "The arrays, of one shape, joined along a new axis dim."),
+    ("reduce", "rule", "Without the axes dim, every one where dim is None; an axis of 1 in their place under keepdim."),
+    ("reduce_one", "rule", "Without the axis dim, an axis of 1 in its place under keepdim; of an array of one axis, one axis of 1."),
+    ("alike", "rule", "The first array's shape, which every other must have."),
+    ("loss", "rule", "1 by 1; under reduction='none' the input's shape. The target has the input's shape."),
+    ("class_loss", "rule", "1 by 1; under reduction='none' the input's shape without its last axis, the classes."),
+    ("sequence_loss", "rule", "1 by 1; under reduction='none' one number for each of the input's axis 1."),
+    ("flatten", "rule", "The axes start_dim to end_dim made one."),
+    ("pad", "rule", "Each axis longer by its two counts in pad, which lists pairs (before, after) from the last axis backwards."),
+    ("tile", "rule", "Each axis as many times as its number in reps or sizes; axes are added in front where there are more numbers."),
+    ("topk", "rule", "The axis dim is k long."),
+    ("index_select", "rule", "The axis dim is as long as index has numbers."),
+    ("slice", "rule", "The axis dim is as long as start:stop:step picks of it."),
+    ("repeat_interleave", "rule", "The axis dim is repeats times as long."),
+    ("gather", "rule", "The index's shape, which is the input's on every axis but dim."),
+    ("scatter_add", "rule", "The input's shape; index has the shape of src, and that is the input's on every axis but dim."),
+    ("scatter", "rule", "The input's shape; index is no longer than src on any axis, nor than the input on any but dim."),
+    ("scatter_nd", "rule", "The data's shape; updates has that of indices without its last axis, then the data's axes behind the indexed ones."),
+    ("segments", "rule", "The data's shape with num_segments rows; one id for each row of the data."),
+    ("embedding", "rule", "The input's shape and behind it the width of the table."),
+    ("embedding_bag", "rule", "A row for each bag, as wide as the table: a bag is a row of an input of two axes, else what offsets starts."),
+    ("one_hot", "rule", "The codes' shape and behind it num_classes."),
+    ("index", "rule", "The index arrays' broadcast in the place of the axes they index, or in front where those are no neighbours."),
+    ("einsum", "rule", "The axes that equation names behind its arrow."),
+    ("fft", "rule", "The input's shape, its transformed axes n or s long; the last axis, of 2, is the real and the imaginary part."),
+    ("rfft", "rule", "The same of a real input, n // 2 + 1 long on the last transformed axis, and an axis of 2 behind."),
+    ("irfft", "rule", "The same without the axis of 2: 2 * (m - 1) long on the last transformed axis of m where n or s is None."),
+    ("full", "rule", "The argument shape."),
+    ("arange", "rule", "One axis, as long as there are steps from start to stop."),
+    ("conv", "operator", "conv:l:k:a:n is what a window of k leaves of l on spatial axis a of n: "
+     "(l + 2 * padding - dilation * (k - 1) - 1) // stride + 1; 'same' keeps l."),
+    ("deconv", "operator", "deconv:l:k:a:n is (l - 1) * stride - 2 * padding + dilation * (k - 1) + output_padding + 1."),
+    ("pool", "operator", "pool:l:a:n is conv's with kernel_size for k and, where stride is None, for stride; rounded up under ceil_mode, without "
+     "a window that would begin behind the input and its left padding."),
+    ("adaptive", "operator", "adaptive:l:a:n is output_size, or l where that is None or -1."),
+    ("resize", "operator", "resize:l:a:n is size, or l * scale_factor rounded down."),
+    ("multiple", "operator", "multiple:x:g is x, which g must divide."),
+    ("heads", "operator", "heads:h:g is h, which must be g, or under enable_gqa a multiple of it."),
+    ("*", "form", "[*c] is an array of c numbers in any shape; [*m,d] has d on its last axis and m in all on those before it."),
+)
+RULES = tuple(word for word, kind, _ in SHAPE_WORDS if kind == "rule")
+#: the table of what an entry's own code decides (`read_call_facts`), and what a line of it may state: of an array's form one of the first;
+#: "undecided": why no form can be stated, in words (an answer as long as the data makes it)
 CALL_TABLE = "src/core/schema/call_facts.tsv"
-FORM_FACTS = ("shape", "shape_of", "rule")
+FORM_FACTS = ("shape", "shape_of", "rule", "undecided")
 RANGE_FACTS = ("minimum", "exclusive_minimum", "maximum", "exclusive_maximum")
 #: THE BUDGET, in bytes: the index is read whole at the first question of a process; the whole catalog, compressed, is what a package
 #: gains. Past either, nothing is written: what an entry holds is cut, or the budget is raised here with its reason. Measured 2026-12-31 over
@@ -256,18 +313,35 @@ def call_facts_of(lines, path):
     return found
 
 
+#: what a mark before a tensor's name says of its gradient, whatever the operation's number says (session_operations.tsv's head)
+MARKS = {"-": {"derivative": False, "reason": "unserved"}, "~": {"derivative": False, "reason": "stops"}, "+": {"derivative": True, "order": 1}}
+
+
+def answer_told(text):
+    """{"rule", "shape_of" or "shape": ..} of an answer's cell of SESSION_TABLE; None for one that says none of them."""
+    if text in RULES:
+        return {"rule": text}
+    word, _, name = text.partition(":")
+    return {"shape_of": name} if word == "shape_of" and name else {"shape": text} if shape_forms(text) else None
+
+
 def read_session_operations(path):
-    """{a method of the session: (the operation's numbers, [(a tensor, its shape or None, whether it may take a gradient)] in the operands'
-    order, {"shape" or "rule": the answer's})} of SESSION_TABLE."""
+    """{a method of the session: (the operation's numbers, [(a tensor, its shape or None, its mark)] in the operands' order, [(an answer's
+    name, None for the first, {"shape", "shape_of" or "rule": its form})])} of SESSION_TABLE."""
     out = {}
     for number, (method, code, arrays, answer) in table_lines(path, 4):
         listed = []
-        for item in arrays.split(";"):
+        for item in arrays.split(";") if arrays != "-" else ():
             name, _, shape = item.partition("=")
-            listed.append((name.lstrip("-"), None if shape == "*" else shape, not name.startswith("-")))
-        if method in out or not all(c.isdigit() for c in code.split(",")) or not (answer in RULES or shape_forms(answer)):
+            mark = name[:1] if name[:1] in MARKS else ""
+            listed.append((name[len(mark):], None if shape == "*" else shape, mark))
+        answers_of = []
+        for k, item in enumerate(answer.split(";") if answer != "-" else ()):
+            name, _, form = item.partition("=") if k else (None, "", item)
+            answers_of.append((name, answer_told(form)))
+        if method in out or not all(c.isdigit() for c in code.split(",")) or not all(told for _, told in answers_of):
             raise CatalogError("%s:%d: a second line of %s, or a number or an answer that is none" % (path.name, number, method))
-        out[method] = ([int(c) for c in code.split(",")], listed, {"rule" if answer in RULES else "shape": answer})
+        out[method] = ([int(c) for c in code.split(",")], listed, answers_of)
     return out
 
 
@@ -280,11 +354,12 @@ def session_gradients(operations):
     out = {}
     for method, ((code, *_), arrays, _) in operations.items():
         node = types.SimpleNamespace(code=[code], a_at=[0, len(arrays)], i_at=[0, 0], ints=[])  # (one node, without words)
-        for k, (name, _, may) in enumerate(arrays):
-            does = ask(node, 0, k) if may else None
+        for k, (name, _, mark) in enumerate(arrays):
+            does = ask(node, 0, k)
             second = code < first_import or code in rule_readers.RECORDED_IMPORT
-            out["%s.%s" % (method, name)] = ({"derivative": True, "order": 2 if second else 1} if does == flows else
-                                             {"derivative": False, "reason": STOPS if does in ends else UNSERVED})
+            out["%s.%s" % (method, name)] = dict(MARKS[mark]) if mark else (
+                {"derivative": True, "order": 2 if second else 1} if does == flows else
+                {"derivative": False, "reason": STOPS if does in ends else UNSERVED})
     return out
 
 
@@ -987,15 +1062,19 @@ class Source:
                                attributes=attributes, since=self.words.get(name, {}).get("since")), None
 
     def session_call(self, method, rows, returns):
-        """Writes the shapes that SESSION_TABLE states of a session's operation into the rows of its tensors and of its answer; {"tests":
-        how many verify tests call it, "codes": its numbers in a captured program} (autograd/program_validate.mojo `SessionTests`)."""
-        codes, arrays, answer = self.session.get(method, ([], (), {}))
+        """Writes the shapes that SESSION_TABLE states of a session's operation into the rows of its tensors and of its answers; {"tests":
+        how many verify tests call it, "codes": its numbers in a captured program} (autograd/program_validate.mojo `SessionTests`). A tensor
+        that the schema passes through to the admission as a number (its handle: gather's index) is called one."""
+        codes, arrays, answers_of = self.session.get(method, ([], (), ()))
         for name, shape, _ in arrays:
             for r in rows:
-                if r["name"] == name and shape:
-                    r.update(shape=shape, rank=rank_of(shape))
-        if returns:
-            returns[0].update(answer)
+                if r["name"] == name:
+                    r.update(kind={"int": "tensor", "int|None": "tensor|None", "int|list": "tensor|tensors"}.get(r["kind"], r["kind"]))
+                    r.update({"shape": shape, "rank": rank_of(shape)} if shape else {})
+        for name, told in answers_of:
+            for k, r in enumerate(returns):
+                if r["name"] == name if name else k == 0:
+                    r.update(told)
         return {"tests": self.session_tests.get(method, 0), **({"codes": codes} if codes else {})}
 
     def of_constructor(self, c, e):
@@ -1103,7 +1182,7 @@ def rank_of(shape):
     forms = shape_forms(shape)
     if not forms:
         return None
-    if any("..." in form for form in forms):
+    if any("..." in form or form[:1] and form[0].startswith("*") for form in forms):
         return "any"
     return len(forms[0]) if len(forms) == 1 else [len(form) for form in forms]
 
@@ -1114,15 +1193,17 @@ SYMBOL = re.compile(r"[A-Za-z_]\w*\Z")
 
 def dimensions_of(rows):
     """THE AXES THAT MUST HAVE ONE LENGTH: {a symbol of the shapes: ["x.0", "y.0"]}, each an array's name and the axis, of every symbol
-    that stands at two places. An axis behind "..." is counted from the end: "a.-1". (The items of a list of arrays may differ in length,
-    so a list binds none.)"""
+    that stands at two places. An axis behind "..." is counted from the end: "a.-1"; of "[*c]" and "[*m,d]" the count is "w.count" and the
+    rows are "u.rows". (The items of a list of arrays may differ in length, so a list binds none.)"""
     places = {}
     for r in rows:
         if r.get("shape") and r["kind"] in ("array", "float|array", "tensor", "tensor|None"):
             form = max(shape_forms(r["shape"]), key=len, default=[])
-            open_first = bool(form) and form[0] == "..."
+            open_first = bool(form) and (form[0] == "..." or form[0].startswith("*"))
             for axis, symbol in enumerate(form):
-                if SYMBOL.match(symbol):
+                if axis == 0 and symbol.startswith("*") and SYMBOL.match(symbol[1:]):
+                    places.setdefault(symbol[1:], []).append("%s.%s" % (r["name"], "count" if len(form) == 1 else "rows"))
+                elif SYMBOL.match(symbol):
                     places.setdefault(symbol, []).append("%s.%d" % (r["name"], axis - len(form) if open_first else axis))
     return {symbol: held for symbol, held in places.items() if len(held) > 1}
 
@@ -1204,7 +1285,7 @@ def array_row(a, forced=(), item_of=None, told=None):
     number = a.get("or_number")  # (an array that also takes one number, an orbit's mu: a number's kind and default beside it)
     return row(name=a["name"], kind="float|array" if number else kind,
                required=not a.get("optional") or bool(a.get("none_positional")) or a["name"] in forced,
-               default=a.get("number") if number else None, shape=shape, rank=rank_of(shape),
+               default=a.get("number") if number else None, shape=shape, rank=rank_of(shape), undecided=(told or {}).get("undecided"),
                dtype="|".join(a.get("dtypes") or []), cast_from="|".join(a.get("cast_from") or []), doc=a.get("doc"), item_of=item_of)
 
 
@@ -1256,7 +1337,7 @@ def output_row(o, told=None):
     told = told or {}
     kind = o.get("kind_name") or o.get("kind_word") or "array"
     return row(name=o["name"], kind=kind, shape=told.get("shape") or o.get("shape"), rows=None if told else o.get("bound"),
-               shape_of=told.get("shape_of") or (None if told else o.get("shape_of")), rule=told.get("rule"),
+               shape_of=told.get("shape_of") or (None if told else o.get("shape_of")), rule=told.get("rule"), undecided=told.get("undecided"),
                dtype=None if kind == "tensor" else o.get("dtype"), dtype_of=o.get("dtype_follows"),
                optional=True if o.get("conditional") or o.get("when") else None,  # (answered for some arguments only)
                doc=o.get("doc"))
@@ -1406,6 +1487,7 @@ def catalog_files(source):
             files[path] = p.read_bytes()
             recipes.append(tsv(r["name"], r["title"], r["keywords"], path, LANGUAGE_OF[p.suffix], " ".join(r["operations"])))
     files["recipes.tsv"] = "".join(recipes).encode()
+    files["shape_words.tsv"] = "".join(tsv(*line) for line in SHAPE_WORDS).encode()
     files.update(solver_files(source, known))
     version = source.manifest["package_version"]
     installed = {"format": FORMAT, "package": "mojolearn", "package_version": version, "development_build": ".dev" in version,
@@ -1415,6 +1497,49 @@ def catalog_files(source):
                  "generated_from_commit": source.commit, "documentation_version": version}
     files["installed.json"] = (json.dumps(installed, indent=1) + "\n").encode()
     return files, notes
+
+
+# ---- what the entries state of their shapes, counted
+
+def shape_stated(r):
+    """Whether a row of an array says its shape, or why none can be said: "[...]", any shape at all, says neither."""
+    return bool(r.get("rule") or r.get("shape_of") or r.get("undecided") or r.get("rows")) or any(
+        form != ["..."] for form in shape_forms(r.get("shape")))
+
+
+def facts_state(entry):
+    """(what an operation states of its arrays' shapes: "complete", "partial", "unknown", or "none" of one that has no array; [the call and the
+    array whose shape nothing states])."""
+    arrays, silent = 0, []
+    for call in [entry] + list(entry.get("methods") or ()):
+        who = (call["name"] + ".") if call is not entry else ""
+        rows = [(r["name"], r) for r in call.get("parameters") or () if set(r["kind"].split("|")) & {
+            "array", "arrays", "named arrays", "tensor", "tensors"}]
+        rows += [("->" + r["name"], r) for r in call.get("returns") or () if r["kind"] in ("array", "tensor")]
+        arrays += len(rows)
+        silent += [who + name for name, r in rows if not shape_stated(r)]
+    return "none" if not arrays else "complete" if not silent else "unknown" if len(silent) == arrays else "partial", silent
+
+
+FACT_STATES = ("complete", "partial", "unknown", "none")
+
+
+def facts_table(files):
+    """(a line a domain, the largest first, and one of all: the counts of FACT_STATES; the table's text: path, state, the silent arrays)."""
+    counts, lines = {}, []
+    for name in sorted(files):
+        if name.startswith("shards/"):
+            for line in files[name].decode().split("\n")[:-1]:
+                entry = json.loads(line)
+                state, silent = facts_state(entry)
+                held = counts.setdefault(name[len("shards/"):-len(".jsonl")], dict.fromkeys(FACT_STATES, 0))
+                held[state] += 1
+                if silent:
+                    lines.append(tsv(entry["path"], state, " ".join(silent)))
+    total = {state: sum(held[state] for held in counts.values()) for state in FACT_STATES}
+    order = sorted(counts, key=lambda d: (-sum(counts[d].values()), d))
+    said = ["%s: %s" % (d, ", ".join("%d %s" % (held[s], s) for s in FACT_STATES)) for d, held in [(d, counts[d]) for d in order] + [("all", total)]]
+    return said, "".join(lines)
 
 
 def packed_size(files):
@@ -1476,6 +1601,7 @@ def main(argv=None):
     what = ap.add_mutually_exclusive_group(required=True)
     what.add_argument("--out", type=Path, metavar="DIR", help="write the catalog into DIR")
     what.add_argument("--check", type=Path, metavar="DIR", help="compare DIR's catalog with what would be written")
+    what.add_argument("--facts", type=Path, metavar="FILE", help="count the operations that state their shapes, and write those that do not into FILE")
     ap.add_argument("--commit", help="the commit the sources are of (default: this checkout's HEAD)")
     args = ap.parse_args(argv)
     try:
@@ -1488,6 +1614,12 @@ def main(argv=None):
     if any(note.startswith(UNREAD) for note in notes):
         print("gen_catalog: a family's words could not be read (tools/ops/rule_readers.py): nothing is written")
         return 1
+    if args.facts:
+        said, table = facts_table(files)
+        args.facts.write_text(table)
+        for line in said:
+            print("gen_catalog: shapes stated: %s" % line)
+        return 0
     if args.check:
         wrong = differences(files, args.check)
         for line in wrong:

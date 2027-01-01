@@ -10,13 +10,16 @@ core/schema/verify_lanes.d/catalog_w1211.json's.
     one build      the catalog's words beside a library's: equal, a number in quotes, one that differs, and nothing in common
     the unknown    a transition with no record is said to be unknown
     the extents    an answer's length as a formula of the arguments', and a symbol found from one (catalog/composition.mojo)
+    the operators  a window's, a pool's and the other lengths that the call's numbers decide (catalog/call_numbers.mojo)
     the rules      the shapes that symbols can not say, and what the operations refuse (catalog/answer_shapes.mojo)
+    the words      describe's member that says what the words of an entry's shapes mean
 
 Every expectation is worked by hand from files of a few lines, written into a directory of this process."""
 from std.os import mkdir
 from std.os.path import isdir
 from catalog.answer_shapes import answer_shape, shape_text
-from catalog.composition import _Axes, _any_rank, _extent, _forms, _solved
+from catalog.call_numbers import CallNumbers
+from catalog.composition import _Axes, _any_rank, _extent, _form_of, _forms, _solved
 from catalog.describe import catalog_describe, catalog_json
 from catalog.installed import catalog_agrees
 from catalog.kept import catalog_index_kept, catalog_index_read
@@ -172,27 +175,111 @@ def check_extents() raises:
             "a shape that leaves its axes open")
     # a length of a sum says what its one unknown symbol is; of two unknown ones, or of a product, nothing
     var axes = _Axes()
-    _solved(String("n + 3"), 8, String("m.0"), axes)
-    _solved(String("d + n + 3"), 10, String("m.1"), axes)
-    _solved(String("p + q"), 4, String("z.0"), axes)
-    _solved(String("2 * r"), 4, String("z.1"), axes)
+    require(_solved(String("n + 3"), 8, String("m.0"), axes) and _solved(String("d + n + 3"), 10, String("m.1"), axes), "two sums")
+    require(not _solved(String("p + q"), 4, String("z.0"), axes) and not _solved(String("p * q"), 4, String("z.1"), axes), "two unknown symbols")
     require(axes.at(String("n")) == 0 and axes.lengths[0] == 5 and axes.at(String("d")) == 1 and axes.lengths[1] == 2
             and len(axes.names) == 2, "the symbols of a sum: " + String(len(axes.names)))
+    # a product of two: 4 * h is 12, so h is 3, and 4 * g can not be 10; c / 2 is 3, so c is 6; what 5 divides is 15 itself
+    require(_solved(String("4 * h"), 12, String("w.0"), axes) and not _solved(String("4 * g"), 10, String("w.0"), axes), "a product")
+    require(_solved(String("c / 2"), 3, String("w.1"), axes) and _solved(String("multiple:e:5"), 15, String("q.2"), axes), "a quotient")
+    require(axes.lengths[axes.at(String("h"))] == 3 and axes.lengths[axes.at(String("c"))] == 6 and axes.lengths[axes.at(String("e"))] == 15,
+            "the symbols of a product")
 
 
-def _shaped(rule: String, values: String, a: List[Int], b: List[Int], wanted: String) raises:
-    """The shape of an answer by `rule` of tensors of the shapes a and b (an empty b: of a alone), with the step's `values`; `wanted`: the
-    shape as text, "?" where the rule does not say, or words of the refusal."""
+def _numbers_of(values: String) raises -> CallNumbers:
+    """What a call gives that has the arguments of the JSON object `values`."""
     var plan = JsonDoc()
     var node = catalog_json(plan, values, "the values")
-    var given = List[List[Int]]()
-    given.append(a.copy())
-    if len(b) > 0:
-        given.append(b.copy())
+    var call = CallNumbers()
+    for k in range(json_count(plan, node)):  # small-loop(one call's arguments)
+        call.take(plan, json_item(plan, node, k), plan.names[node][k])
+    return call^
+
+
+def _extent_by(formula: String, values: String, wanted: String) raises:
+    """An extent by an operator, with l = 10, k = 3, c = 6 and h = 4 bound, and the call's `values`; `wanted`: the length, "?" where it is not
+    known, or words of the refusal."""
+    var axes = _Axes()
+    axes.put(String("l"), 10, String("x.2"))
+    axes.put(String("k"), 3, String("w.2"))
+    axes.put(String("c"), 6, String("x.1"))
+    axes.put(String("h"), 4, String("q.1"))
+    axes.call = _numbers_of(values)
     var got = String("")
     try:
         var known = True
-        var dims = answer_shape(rule, plan, node, given, known)
+        var length = _extent(formula, axes, known)
+        got = String(length) if known else String("?")
+    except problem:
+        got = String(problem)
+    require(got == wanted or (wanted.byte_length() > 12 and got.find(wanted) >= 0),
+            formula + " " + values + ": got " + got + ", wanted " + wanted)
+
+
+def check_operators() raises:
+    # a window of 3 over 10: 8 places; with stride 2 and a pad of 1, (12 - 3) // 2 + 1 = 5; spread to 5 by a dilation of 2, 10 - 5 + 1 = 6
+    _extent_by(String("conv:l:k:0:1"), String("{}"), String("8"))
+    _extent_by(String("conv:l:k:0:1"), String('{"stride": 2, "padding": [1]}'), String("5"))
+    _extent_by(String("conv:l:k:0:1"), String('{"dilation": 2}'), String("6"))
+    _extent_by(String("conv:l:k:1:2"), String('{"stride": [1, 3], "padding": "valid"}'), String("3"))  # (7 // 3 + 1)
+    _extent_by(String("conv:l:k:0:1"), String('{"padding": "same", "dilation": 3}'), String("10"))
+    _extent_by(String("conv:l:k:0:1"), String('{"padding": "same", "stride": 2}'), String("padding='same' needs stride 1"))
+    _extent_by(String("conv:l:k:0:1"), String('{"padding": "full"}'), String("'valid' or 'same', got 'full'"))
+    _extent_by(String("conv:l:k:0:1"), String('{"dilation": 5}'), String("the dilated kernel, 11 long, is longer than the padded input, 10"))
+    _extent_by(String("conv:l:k:0:2"), String('{"stride": [1, 2, 3]}'), String("stride lists 3 numbers, and there are 2 spatial axes"))
+    _extent_by(String("conv:l:k:0:1 // 2"), String("{}"), String("4"))
+    _extent_by(String("conv:l:p:0:1"), String("{}"), String("?"))
+    # the other way: (10 - 1) * 2 - 2 + 3 + 1 = 20
+    _extent_by(String("deconv:l:k:0:1"), String('{"stride": 2, "padding": 1, "output_padding": 1}'), String("20"))
+    _extent_by(String("deconv:l:k:0:1"), String('{"output_padding": 1}'), String("output_padding must be smaller than stride"))
+    # a pool of 3 steps by 3: 10 is 3 windows and a rest, a 4th under ceil_mode; of 2 by 3 with a pad of 1 a 5th would begin at 11, in the
+    # right pad: (12 - 2 + 2) // 3 + 1 = 5, and 4 * 3 = 12 is past 10 + 1, so 4
+    _extent_by(String("pool:l:0:1"), String('{"kernel_size": 3}'), String("3"))
+    _extent_by(String("pool:l:0:1"), String('{"kernel_size": 3, "ceil_mode": true}'), String("4"))
+    _extent_by(String("pool:l:0:1"), String('{"kernel_size": 2, "stride": 3, "padding": 1, "ceil_mode": true}'), String("4"))
+    _extent_by(String("pool:l:0:1"), String('{"kernel_size": 3, "padding": 2}'), String("at most half of kernel_size, got 2 and 3"))
+    _extent_by(String("pool:l:0:1"), String('{"kernel_size": 12}'), String("the window, 12 long, does not fit"))
+    _extent_by(String("pool:l:0:1"), String("{}"), String("?"))
+    _extent_by(String("adaptive:l:1:2"), String('{"output_size": [4, null]}'), String("10"))
+    _extent_by(String("adaptive:l:0:2"), String('{"output_size": [4, null]}'), String("4"))
+    _extent_by(String("resize:l:0:1"), String('{"scale_factor": 0.25}'), String("2"))  # (2.5 rounded down)
+    _extent_by(String("resize:l:0:1"), String('{"size": 7}'), String("7"))
+    _extent_by(String("resize:l:0:1"), String('{"size": 7, "scale_factor": 2}'), String("give exactly one of size or scale_factor"))
+    _extent_by(String("multiple:c:3"), String("{}"), String("6"))
+    _extent_by(String("multiple:c:4"), String("{}"), String("c, 6 long, must be a multiple of 4, 4"))
+    _extent_by(String("heads:h:2"), String('{"enable_gqa": true}'), String("4"))
+    _extent_by(String("heads:h:2"), String("{}"), String("the query has 4 heads and the keys 2"))
+    _extent_by(String("c / 2 / 3"), String("{}"), String("1"))
+    _extent_by(String("c / 4"), String("{}"), String("6 must be a multiple of 4"))
+    _extent_by(String("=size.1 + 1"), String('{"size": [7, 8]}'), String("9"))
+    _extent_by(String("=size.0"), String('{"size": 7}'), String("7"))
+    _extent_by(String("=size.0"), String("{}"), String("?"))
+    # a shape that holds a count: [*c] has any axes, [*m,d] has d last
+    var forms = _forms(String("[*c] or [*m,d]"))
+    var ahead = 0
+    require(_form_of(forms, 3, ahead) == 0 and ahead == 3 and len(forms[1]) == 2, "the axes of a count: " + String(ahead))
+
+
+def _shaped(rule: String, values: String, a: List[Int], b: List[Int], wanted: String) raises:
+    """`_shaped_of`, of tensors of the shapes a and b (an empty one: none)."""
+    var given = List[List[Int]]()
+    if len(a) > 0:
+        given.append(a.copy())
+    if len(b) > 0:
+        given.append(b.copy())
+    _shaped_of(rule, values, given, wanted)
+
+
+def _shaped_of(rule: String, values: String, given: List[List[Int]], wanted: String) raises:
+    """The shape of an answer by `rule` of tensors of the shapes `given`, with the step's `values`; `wanted`: the shape as text, "?" where
+    the rule does not say, or words of the refusal."""
+    var plan = JsonDoc()
+    var node = catalog_json(plan, values, "the values")
+    var call = _numbers_of(values)
+    var got = String("")
+    try:
+        var known = True
+        var dims = answer_shape(rule, plan, node, given, call, known)
         got = shape_text(dims) if known else String("?")
     except problem:
         got = String(problem)
@@ -232,13 +319,122 @@ def check_rules() raises:
     _shaped(String("stack"), String('{"dim": 2}'), a, a, String("(5, 3, 2)"))
     _shaped(String("reduce"), String("{}"), a, none, String("()"))
     _shaped(String("reduce"), String('{"dim": [0], "keepdim": true}'), a, none, String("(1, 3)"))
-    _shaped(String("loss"), String("{}"), a, a, String("()"))
-    _shaped(String("loss"), String('{"reduction": "none"}'), a, a, String("?"))
+    _shaped(String("squeeze"), String('{"dim": [0, 1]}'), ones, none, String("(3, 1)"))  # (an axis asked that is no 1 stays)
+    _shaped(String("loss"), String("{}"), a, a, String("(1, 1)"))
+    _shaped(String("loss"), String('{"reduction": "none"}'), a, a, String("(5, 3)"))
+    _shaped(String("loss"), String("{}"), a, b, String("target must have the input's shape, (5, 3)"))
+    _shaped(String("product"), String("{}"), a, a, String("?"))
+
+
+def check_rules_of_the_call() raises:
+    """The rules that read the call's numbers: worked by hand from PyTorch's and NumPy's definitions."""
+    var none = List[Int]()
+    var a: List[Int] = [5, 3]
+    var b: List[Int] = [3, 2]
+    var row: List[Int] = [3]
+    var stack: List[Int] = [4, 1, 5, 3]
+    var ids: List[Int] = [2, 7]
+    _shaped(String("reduce_one"), String('{"dim": 0}'), row, none, String("(1,)"))
+    _shaped(String("reduce_one"), String('{"axis": 1, "keepdims": true}'), a, none, String("(5, 1)"))
+    _shaped(String("alike"), String("{}"), a, a, String("(5, 3)"))
+    _shaped(String("alike"), String("{}"), a, b, String("the tensors must have one shape"))
+    _shaped(String("class_loss"), String('{"reduction": "none"}'), stack, none, String("(4, 1, 5)"))
+    _shaped(String("sequence_loss"), String('{"reduction": "none"}'), stack, none, String("(1,)"))
+    _shaped(String("sequence_loss"), String('{"reduction": "sum"}'), stack, none, String("(1, 1)"))
+    _shaped(String("flatten"), String('{"start_dim": 1, "end_dim": 2}'), stack, none, String("(4, 5, 3)"))
+    _shaped(String("flatten"), String("{}"), stack, none, String("(60,)"))
+    _shaped(String("flatten"), String('{"start_dim": 2, "end_dim": 1}'), stack, none, String("end_dim must not come before start_dim"))
+    _shaped(String("pad"), String('{"pad": [1, 2, 0, 4]}'), a, none, String("(9, 6)"))  # (3 + 1 + 2 on the last axis, 5 + 4 before it)
+    _shaped(String("pad"), String('{"pad": [1]}'), a, none, String("pad must list pairs of counts"))
+    _shaped(String("pad"), String('{"pad": [-2, -1]}'), a, none, String("pad leaves nothing of axis 1"))
+    _shaped(String("tile"), String('{"reps": [2]}'), a, none, String("(5, 6)"))
+    _shaped(String("tile"), String('{"sizes": [2, 1, 3]}'), a, none, String("(2, 5, 9)"))
+    _shaped(String("tile"), String('{"reps": [1, 1, 1, 1, 1]}'), a, none, String("at most 4 axes can be repeated"))
+    _shaped(String("topk"), String('{"k": 2}'), a, none, String("(5, 2)"))
+    _shaped(String("topk"), String('{"k": 6, "dim": 0}'), a, none, String("k must be from 1 to 5"))
+    _shaped(String("index_select"), String('{"dim": 0}'), a, ids, String("(14, 3)"))
+    _shaped(String("slice"), String('{"dim": 0, "start": 1, "step": 2}'), a, none, String("(2, 3)"))  # (1 and 3)
+    _shaped(String("slice"), String('{"dim": 0, "start": -2, "stop": 9}'), a, none, String("(2, 3)"))
+    _shaped(String("slice"), String('{"dim": 0, "start": 4, "stop": 2}'), a, none, String("the slice is empty"))
+    _shaped(String("repeat_interleave"), String('{"repeats": 4, "dim": 1}'), a, none, String("(5, 12)"))
+    _shaped(String("gather"), String('{"dim": 0}'), b, a, String("must have the input's length"))  # (3 columns beside 2)
+    _shaped(String("gather"), String('{"dim": 1}'), a, a, String("(5, 3)"))
+    _shaped(String("gather"), String('{"dim": 0}'), a, row, String("the tensors must have one count of axes"))
+    _shaped(String("segments"), String('{"num_segments": 2}'), b, row, String("(2, 2)"))
+    _shaped(String("segments"), String('{"num_segments": 2}'), a, row, String("one id for each of the 5 rows of data, and holds 3"))
+    _shaped(String("embedding"), String("{}"), ids, a, String("(2, 7, 3)"))
+    _shaped(String("embedding_bag"), String("{}"), ids, a, String("(2, 3)"))
+    _shaped(String("embedding_bag"), String("{}"), row, a, String("an input of one axis needs offsets"))
+    _shaped(String("one_hot"), String('{"num_classes": 9}'), ids, none, String("(2, 7, 9)"))
+    _shaped(String("full"), String('{"shape": 4}'), none, none, String("(4,)"))
+    _shaped(String("full"), String('{"shape": [2, 0]}'), none, none, String("whole numbers of 1 or more"))
+    _shaped(String("arange"), String('{"start": 5}'), none, none, String("(5,)"))
+    _shaped(String("arange"), String('{"start": 1, "stop": 2, "step": 0.3}'), none, none, String("(4,)"))  # (1, 1.3, 1.6, 1.9)
+    _shaped(String("arange"), String('{"start": 3, "stop": 1}'), none, none, String("the range is empty"))
+    # einsum: a product, a diagonal's letters, the implicit answer in the letters' order
+    _shaped(String("einsum"), String('{"equation": "ij, jk -> ki"}'), a, b, String("(2, 5)"))
+    _shaped(String("einsum"), String('{"equation": "ij,jk"}'), a, b, String("(5, 2)"))
+    _shaped(String("einsum"), String('{"equation": "ij,ik->jk"}'), a, b, String("the axis 'i' is 5 and 3 long"))
+    _shaped(String("einsum"), String('{"equation": "ij->k"}'), a, none, String("the answer's axis 'k' is in no operand's term"))
+    _shaped(String("einsum"), String('{"equation": "ijk->i"}'), a, none, String("the term 'ijk' names 3 axes"))
+    _shaped(String("einsum"), String('{"equation": "...j->j"}'), a, none, String("?"))
+    # Fourier: 8 real numbers have 8 // 2 + 1 = 5 terms, each a pair; back, 2 (5 - 1) = 8
+    var real: List[Int] = [4, 8]
+    var pairs: List[Int] = [4, 5, 2]
+    _shaped(String("rfft"), String('{"dim": -1}'), real, none, String("(4, 5, 2)"))
+    _shaped(String("irfft"), String('{"dim": -1}'), pairs, none, String("(4, 8)"))
+    _shaped(String("irfft"), String('{"dim": -1, "n": 9}'), pairs, none, String("(4, 9)"))
+    _shaped(String("fft"), String('{"dim": 0, "n": 16}'), pairs, none, String("(16, 5, 2)"))
+    _shaped(String("rfft"), String('{"s": [6, 8]}'), real, none, String("(6, 5, 2)"))
+    _shaped(String("fft"), String("{}"), real, none, String("the input is complex: its last axis, of 2"))
+    # index: neighbours stand in their place, others go first
+    var one: List[Int] = [7]
+    var three = List[List[Int]]()
+    three.append(stack.copy())
+    three.append(one.copy())
+    three.append(ids.copy())
+    _shaped_of(String("index"), String('{"axes": [1, 2]}'), three, String("(4, 2, 7, 3)"))
+    _shaped_of(String("index"), String('{"axes": [0, 2]}'), three, String("(2, 7, 1, 3)"))
+    _shaped_of(String("index"), String("{}"), three, String("(2, 7, 5, 3)"))
+    _shaped_of(String("index"), String('{"axes": [2, 1]}'), three, String("must be distinct and ascending"))
+    # scatter: an index no longer than its source; scatter_add: of the source's shape
+    var short: List[Int] = [2, 3]
+    var moved = List[List[Int]]()
+    moved.append(a.copy())
+    moved.append(short.copy())
+    moved.append(a.copy())
+    _shaped_of(String("scatter"), String('{"dim": 0}'), moved, String("(5, 3)"))
+    _shaped_of(String("scatter_add"), String('{"dim": 0}'), moved, String("must have the shape of src"))
+    # scatter_nd: 2 rows of 1 position into 5 rows of 3: updates of 2 by 3
+    var places: List[Int] = [2, 1]
+    var placed = List[List[Int]]()
+    placed.append(a.copy())
+    placed.append(places.copy())
+    placed.append(short.copy())
+    _shaped_of(String("scatter_nd"), String("{}"), placed, String("(5, 3)"))
+    placed[2] = a.copy()
+    _shaped_of(String("scatter_nd"), String("{}"), placed, String("updates must have the shape of indices without its last axis"))
+
+
+def check_shape_words() raises:
+    """describe says what the words of an entry's shapes mean, and no others."""
+    var home = _home("words")
+    _put(home + "/facets.tsv", _FACETS)
+    _put(home + "/shape_words.tsv", "same\trule\tThe first's.\npool\toperator\tA pool.\nconv\toperator\tA window.\n*\tform\tA count.\n")
+    var entry = String('{"path":"a.f","returns":[{"rule":"same"},{"shape":"[n,conv:l:k:0:1]"}],"doc":"a pool: none"}')
+    _put(home + "/shards/a.jsonl", entry + "\n")
+    _put(home + "/index.tsv", "a.f\tfunction\ta\t3\ta.jsonl\t0\t" + String(entry.byte_length()) + "\tAdds.\tplus\n")
+    var held = catalog_index_read(home)
+    _is(catalog_describe(held, "a.f", "", True), String(entry[byte=0:entry.byte_length() - 1])
+        + ', "shape_words": {"same": "The first\'s.", "conv": "A window."}}', "the words of an entry's shapes")
 
 
 def run_checks() raises:
     check_extents()
+    check_operators()
     check_rules()
+    check_rules_of_the_call()
+    check_shape_words()
     check_file()
     check_order()
     check_kept()

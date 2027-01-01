@@ -1,8 +1,8 @@
 diff --git a/catalog/composition.mojo b/catalog/composition.mojo
 --- a/catalog/composition.mojo
 +++ b/catalog/composition.mojo
-@@ -481,3 +481,3 @@
+@@ -539,3 +539,3 @@
          if at < 0 and not known:
--            _solved(symbol, t.dims[a], place, axes)
-+            continue  # SABOTAGE (w1353-symbol-forgotten)
-         elif wanted != t.dims[a]:
+-            if not _solved(symbol, length, place, axes):
++            if length >= 0:  # SABOTAGE (w1353-symbol-forgotten)
+                 axes.waiting.append(_Unsettled(argument, symbol, length, place, what))

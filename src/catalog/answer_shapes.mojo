@@ -15,13 +15,39 @@ operations (src/core/schema/session_operations.tsv) and the products. Each is th
   expand      shape, which the tensor's axes must stretch to; -1 keeps one
   cat, stack  the tensors joined along dim; along a new axis dim
   reduce      without the axes dim (every one by default), or with a 1 there under keepdim
-  loss        one number; with reduction='none' it is not said here (a class's loss has no axis of classes)
+  reduce_one  the same of one axis; of a tensor of that axis alone, one number in an axis of its own
+  alike       the first tensor's, which every other must have
+  loss        one number, as a tensor of 1 by 1; with reduction='none' a number for each of the input, whose shape the target must have
+  class_loss  the same, with reduction='none' a number for each position: the input's shape without its last axis, the classes
+  sequence_loss  the same, with reduction='none' a number for each of the input's axis 1, the sequences
+  flatten     the axes start_dim to end_dim made one
+  pad         pad's pairs of counts, before and after, added to the axes from the last one backwards
+  tile        each axis as many times as reps (sizes) says, axes added in front where it lists more
+  topk        k of the axis dim
+  index_select  the axis dim as long as the second tensor has numbers
+  slice       the positions start to stop of the axis dim, step apart
+  repeat_interleave  the axis dim, each of it repeats times
+  gather      the second tensor's, which must agree with the first on every axis but dim
+  scatter_add, scatter, scatter_nd  the first's, held against the index and the source
+  segments    num_segments rows for the first's
+  embedding   the first tensor's (the ids), and the width of the second (the table)
+  embedding_bag  a row for each bag
+  one_hot     the first tensor's, and num_classes
+  index       the index tensors' broadcast in the place of the axes they index
+  einsum      what equation says
+  fft, rfft, irfft  the transformed axes as long as n (s) says; of complex numbers, a last axis of 2; rfft keeps n // 2 + 1
+  full, arange  the numbers of the call alone: shape; start, stop and step
 
-A rule reads the lengths of the tensors and the numbers the step gives, and refuses in words what the operation would refuse. Serial by
-nature: a few axes a step. No state."""
+A rule reads the lengths of the tensors and the numbers the step gives, and refuses in words what the operation would refuse. The rules
+from reduce_one on read those numbers with the entry's defaults (catalog/call_numbers.mojo). Serial by nature: a few axes a step. No
+state."""
+from catalog.call_numbers import CallNumbers
 from core.native_json_value import (
-    JSON_ARRAY, JSON_NULL, JSON_NUMBER, JSON_TRUE, JsonDoc, json_count, json_item, json_kind, json_member, json_number_int, json_string,
+    JSON_ARRAY, JSON_NULL, JSON_NUMBER, JSON_TRUE, JsonDoc, json_count, json_item, json_kind, json_member, json_number_int,
 )
+
+#: a slice's stop that is left out: past every axis's end
+comptime _PAST_END = 1 << 60
 
 
 def shape_text(dims: List[Int]) -> String:
@@ -212,18 +238,416 @@ def _permuted(plan: JsonDoc, values: Int, dims: List[Int]) raises -> List[Int]:
 
 def _squeezed(plan: JsonDoc, values: Int, dims: List[Int]) raises -> List[Int]:
     var node = _given(plan, values, String("dim"), String("axis"))
-    var at = _axis(_whole(plan, node, String("dim"), 0), len(dims)) if node >= 0 else -1
+    var asked = List[Bool](length=len(dims), fill=node < 0)
+    if node >= 0:
+        var axes = _wholes(plan, node, String("dim"))
+        for k in range(len(axes)):  # small-loop(the axes squeezed)
+            asked[_axis(axes[k], len(dims))] = True
     var left = List[Int]()
     for k in range(len(dims)):  # small-loop(a shape's axes)
-        if dims[k] != 1 or (at >= 0 and k != at):
+        if dims[k] != 1 or not asked[k]:
             left.append(dims[k])
     return left^
 
 
-def answer_shape(rule: String, plan: JsonDoc, values: Int, given: List[List[Int]], mut known: Bool) raises -> List[Int]:
-    """The shape of an answer by `rule` (module note): `given`, the shapes of the step's tensors in the order of the arguments, one at least;
-    `values`, the node of the step's other arguments (-1: none). `known` False where the rule can not say; a step that the operation would
-    refuse raises its reason."""
+# ---- the rules that read the call's numbers
+
+
+def _same_shape(a: List[Int], b: List[Int]) -> Bool:
+    if len(a) != len(b):
+        return False
+    for k in range(len(a)):  # small-loop(a shape's axes)
+        if a[k] != b[k]:
+            return False
+    return True
+
+
+def _dim(call: CallNumbers, default: Int, rank: Int) raises -> Int:
+    """The one axis that dim, or axis, names."""
+    return _axis(call.whole(call.either("dim", "axis"), 0, default), rank)
+
+
+def _lost(rule: String, dims: List[Int], call: CallNumbers) raises -> List[Int]:
+    """A loss: one number, or under reduction='none' one for each that the rule says."""
+    if call.word("reduction") != "none":
+        var one: List[Int] = [1, 1]
+        return one^
+    if rule == "loss":
+        return dims.copy()
+    if rule == "sequence_loss":
+        if len(dims) < 2:
+            raise Error("the input needs an axis of steps and one of sequences, and is " + shape_text(dims))
+        var rows: List[Int] = [dims[1]]
+        return rows^
+    var positions = dims.copy()
+    if len(positions) > 0:
+        _ = positions.pop()
+    return positions^
+
+
+def _padded(dims: List[Int], call: CallNumbers) raises -> List[Int]:
+    var counts = call.wholes("pad")
+    var rank = len(dims)
+    if len(counts) == 0 or len(counts) % 2 != 0 or len(counts) // 2 > rank:
+        raise Error("pad must list pairs of counts, before and after, for the last axes of a tensor of " + String(rank) + " axes, got "
+                    + String(len(counts)) + " counts")
+    var left = dims.copy()
+    for p in range(len(counts) // 2):  # small-loop(a shape's axes, last to first)
+        left[rank - 1 - p] += counts[2 * p] + counts[2 * p + 1]
+        if left[rank - 1 - p] < 1:
+            raise Error("pad leaves nothing of axis " + String(rank - 1 - p))
+    return left^
+
+
+def _flattened(dims: List[Int], call: CallNumbers) raises -> List[Int]:
+    var rank = max(len(dims), 1)
+    var first = _axis(call.whole("start_dim", 0, 0), rank)
+    var last = _axis(call.whole("end_dim", 0, -1), rank)
+    if last < first:
+        raise Error("end_dim must not come before start_dim")
+    var left = List[Int]()
+    var many = 1
+    for k in range(len(dims)):  # small-loop(a shape's axes)
+        if k < first or k > last:
+            left.append(dims[k])
+            continue
+        many *= dims[k]
+        if k == last:
+            left.append(many)
+    if len(dims) == 0:
+        left.append(1)
+    return left^
+
+
+def _tiled(dims: List[Int], call: CallNumbers) raises -> List[Int]:
+    var counts = call.wholes(call.either("reps", "sizes"))
+    while len(counts) < len(dims):  # small-loop(a shape's axes)
+        counts.insert(0, 1)
+    if len(counts) > 4:
+        raise Error("at most 4 axes can be repeated, and there are " + String(len(counts)))
+    var ahead = len(counts) - len(dims)
+    for k in range(len(counts)):  # small-loop(a shape's axes)
+        if counts[k] < 1:
+            raise Error("every count of repeats must be at least 1, got " + shape_text(counts))
+        if k >= ahead:
+            counts[k] *= dims[k - ahead]
+    return counts^
+
+
+def _sliced(length: Int, call: CallNumbers) raises -> Int:
+    """How many positions start:stop:step picks of `length`, by Python's rule."""
+    var step = call.whole("step", 0, 1)
+    if step < 1:
+        raise Error("step must be at least 1 (flip reverses an axis), got " + String(step))
+    var first = call.whole("start", 0, 0)
+    var stop = call.whole("stop", 0, _PAST_END) if call.given("stop") else _PAST_END
+    first = min(max(first + length if first < 0 else first, 0), length)
+    stop = min(max(stop + length if stop < 0 else stop, 0), length)
+    if stop <= first:
+        raise Error("the slice is empty: the axis is " + String(length) + " long")
+    return (stop - first + step - 1) // step
+
+
+def _along(rule: String, given: List[List[Int]], call: CallNumbers) raises -> List[Int]:
+    """The rules that give the axis dim another length."""
+    var dims = given[0].copy()
+    var at = _dim(call, -1, len(dims))
+    if rule == "topk":
+        var k = call.whole("k", 0, 1)
+        if k < 1 or k > dims[at]:
+            raise Error("k must be from 1 to " + String(dims[at]) + ", the length of axis " + String(at) + ", got " + String(k))
+        dims[at] = k
+    elif rule == "slice":
+        dims[at] = _sliced(dims[at], call)
+    elif rule == "index_select":
+        if len(given) < 2:
+            raise Error("index is required")
+        dims[at] = _count(given[1])
+    else:
+        var repeats = call.whole("repeats", 0, 1)
+        if repeats < 1:
+            raise Error("repeats must be at least 1, got " + String(repeats))
+        dims[at] *= repeats
+    return dims^
+
+
+def _indexed(rule: String, given: List[List[Int]], call: CallNumbers) raises -> List[Int]:
+    """gather, scatter_add and scatter: the index, and the source, held against the first tensor; the answer's shape."""
+    var rank = len(given[0])
+    for t in range(1, len(given)):  # small-loop(the step's tensors)
+        if len(given[t]) != rank:
+            raise Error("the tensors must have one count of axes, got " + shape_text(given[0]) + " and " + shape_text(given[t]))
+    var at = _dim(call, 0, rank)
+    ref index = given[1]
+    for k in range(rank):  # small-loop(a shape's axes)
+        if rule == "scatter":
+            if (len(given) > 2 and index[k] > given[2][k]) or (k != at and index[k] > given[0][k]):
+                raise Error("the index, " + shape_text(index) + ", must be no longer than the source on any axis, nor than the input, "
+                            + shape_text(given[0]) + ", on any but axis " + String(at))
+        elif k != at and index[k] != given[0][k]:
+            raise Error("the index, " + shape_text(index) + ", must have the input's length, " + shape_text(given[0]) + ", on every axis but "
+                        + String(at))
+    if rule == "gather":
+        return index.copy()
+    if rule == "scatter_add" and len(given) > 2 and not _same_shape(index, given[2]):
+        raise Error("the index, " + shape_text(index) + ", must have the shape of src, " + shape_text(given[2]))
+    return given[0].copy()
+
+
+def _scattered(given: List[List[Int]]) raises -> List[Int]:
+    """scatter_nd: updates has the shape of indices without its last axis, then the data's axes behind those that axis names."""
+    ref data = given[0]
+    ref indices = given[1]
+    var named = indices[len(indices) - 1] if len(indices) > 0 else 0
+    if named < 1 or named > len(data):
+        raise Error("the last axis of indices must be from 1 to " + String(len(data)) + " long, the count of data's axes, and indices is "
+                    + shape_text(indices))
+    var wanted = List[Int]()
+    for k in range(len(indices) - 1):  # small-loop(a shape's axes)
+        wanted.append(indices[k])
+    for k in range(named, len(data)):  # small-loop(a shape's axes)
+        wanted.append(data[k])
+    var updates = given[2].copy()
+    while len(wanted) > 0 and wanted[0] == 1:  # small-loop(axes of length 1 in front move nothing)
+        _ = wanted.pop(0)
+    while len(updates) > 0 and updates[0] == 1:  # small-loop(axes of length 1 in front move nothing)
+        _ = updates.pop(0)
+    if not _same_shape(wanted, updates):
+        raise Error("updates must have the shape of indices without its last axis, then of data from axis " + String(named) + " on, and is "
+                    + shape_text(given[2]))
+    return data.copy()
+
+
+def _bagged(given: List[List[Int]], call: CallNumbers) raises -> List[Int]:
+    ref ids = given[0]
+    ref table = given[1]
+    if len(table) != 2 or (len(ids) != 1 and len(ids) != 2):
+        raise Error("weight has two axes and input one or two, got " + shape_text(table) + " and " + shape_text(ids))
+    var bags = ids[0]
+    if len(ids) == 1:
+        if len(given) < 3 or len(given[2]) != 1:
+            raise Error("an input of one axis needs offsets, a list of where each bag starts")
+        bags = given[2][0] - (1 if call.whole("include_last_offset", 0, 0) != 0 else 0)
+        if bags < 1:
+            raise Error("offsets must name one bag at least")
+    var dims: List[Int] = [bags, table[1]]
+    return dims^
+
+
+def _picked(given: List[List[Int]], call: CallNumbers) raises -> List[Int]:
+    """index: the index tensors broadcast, and stand where the first indexed axis stood when the indexed axes are neighbours, else first."""
+    ref dims = given[0]
+    var count = len(given) - 1
+    if count < 1 or count > len(dims):
+        raise Error("a tensor of " + String(len(dims)) + " axes takes from 1 to as many index tensors, got " + String(count))
+    var axes = call.wholes("axes")
+    for k in range(len(axes), count if len(axes) == 0 else 0):  # small-loop(the indexed axes: the first ones by default)
+        axes.append(k)
+    if len(axes) != count:
+        raise Error("axes must name an axis for each of the " + String(count) + " index tensors, got " + String(len(axes)))
+    var together = True
+    for k in range(count):  # small-loop(the indexed axes)
+        axes[k] = _axis(axes[k], len(dims))
+        if k > 0 and axes[k] <= axes[k - 1]:
+            raise Error("the indexed axes must be distinct and ascending")
+        together = together and (k == 0 or axes[k] == axes[k - 1] + 1)
+    var spread = given[1].copy()
+    for t in range(2, len(given)):  # small-loop(the index tensors)
+        spread = broadcast_shapes(spread, given[t])
+    var left = List[Int]()
+    if not together:
+        left = spread.copy()
+    for k in range(len(dims)):  # small-loop(a shape's axes)
+        if together and k == axes[0]:
+            for a in range(len(spread)):  # small-loop(a shape's axes)
+                left.append(spread[a])
+        if k not in axes:
+            left.append(dims[k])
+    return left^
+
+
+def _of_term(dims: List[Int], letters: Int) -> List[Int]:
+    """An operand as its term reads it: where it has more axes than the term has letters, without leading, then trailing, axes of 1."""
+    var left = dims.copy()
+    while len(left) > letters and left[0] == 1:  # small-loop(a shape's axes)
+        _ = left.pop(0)
+    while len(left) > letters and left[len(left) - 1] == 1:  # small-loop(a shape's axes)
+        _ = left.pop()
+    return left^
+
+
+def _summed(given: List[List[Int]], call: CallNumbers, mut known: Bool) raises -> List[Int]:
+    """einsum, of an equation without "..."."""
+    var equation = call.word("equation").replace(" ", "")
+    if equation.byte_length() == 0 or equation.find(".") >= 0:
+        known = False
+        return List[Int]()
+    var arrow = equation.find("->")
+    var left = String(equation[byte=0:arrow]) if arrow >= 0 else equation.copy()
+    var said = List[String]()
+    var cut = left.split(",")
+    for t in range(len(cut)):  # small-loop(the operands)
+        said.append(String(cut[t]))
+    _ = left.byte_length()
+    if len(said) != len(given):
+        raise Error("the equation has " + String(len(said)) + " operand terms, and " + String(len(given)) + " operands are given")
+    var sizes = List[Int](length=128, fill=0)
+    var seen = List[Int](length=128, fill=0)
+    for t in range(len(said)):  # small-loop(the operands)
+        var letters = said[t].as_bytes()
+        var dims = _of_term(given[t], len(letters))
+        if len(dims) != len(letters):
+            raise Error("the term '" + said[t] + "' names " + String(len(letters)) + " axes, and its operand is " + shape_text(given[t]))
+        for k in range(len(letters)):  # small-loop(a shape's axes)
+            var letter = Int(letters[k])
+            if letter >= 128:
+                raise Error("an axis is named by a letter from a to z or A to Z")
+            if sizes[letter] > 1 and dims[k] > 1 and sizes[letter] != dims[k]:
+                raise Error("the axis '" + String(said[t][byte=k:k + 1]) + "' is " + String(sizes[letter]) + " and " + String(dims[k]) + " long")
+            sizes[letter] = max(sizes[letter], dims[k])
+            seen[letter] += 1
+    var answer = List[Int]()
+    if arrow < 0:
+        for letter in range(128):  # small-loop(the letters: those named once, in order)
+            if seen[letter] == 1:
+                answer.append(sizes[letter])
+        return answer^
+    var behind = String(equation[byte=arrow + 2:equation.byte_length()])
+    var letters = behind.as_bytes()
+    for k in range(len(letters)):  # small-loop(a shape's axes)
+        var letter = Int(letters[k])
+        if letter >= 128 or seen[letter] == 0:
+            raise Error("the answer's axis '" + String(behind[byte=k:k + 1]) + "' is in no operand's term")
+        answer.append(sizes[letter])
+    return answer^
+
+
+def _transformed(rule: String, dims: List[Int], call: CallNumbers) raises -> List[Int]:
+    """A Fourier transform: of the one axis dim (n), or of those dim lists (s), every one where neither is given. Complex numbers are a last
+    axis of 2, which dim does not count."""
+    var left = dims.copy()
+    if rule != "rfft":
+        if len(dims) < 2 or dims[len(dims) - 1] != 2:
+            raise Error("the input is complex: its last axis, of 2, holds the real and the imaginary part, and it is " + shape_text(dims))
+        _ = left.pop()
+    var rank = len(left)
+    var lengths = call.wholes(call.either("s", "n"))
+    var axes = call.wholes("dim")
+    if len(lengths) > rank:
+        raise Error("s names " + String(len(lengths)) + " axes, more than the input has")
+    for k in range(rank - len(lengths) if len(lengths) > 0 else 0, rank if len(axes) == 0 else 0):  # small-loop(the last axes, or all)
+        axes.append(k)
+    if len(axes) > 3 or (len(lengths) > 0 and len(lengths) != len(axes)):
+        raise Error("a transform takes at most 3 axes, with a length for each, got " + String(len(axes)) + " and " + String(len(lengths)))
+    for i in range(len(axes)):  # small-loop(the transformed axes)
+        var at = _axis(axes[i], rank)
+        var length = lengths[i] if len(lengths) > 0 else -1
+        var last = i == len(axes) - 1
+        if length == -1:
+            length = 2 * (left[at] - 1) if rule == "irfft" and last else left[at]
+        if length < 1:
+            raise Error("a transform of " + String(length) + " points is none")
+        left[at] = length // 2 + 1 if rule == "rfft" and last else length
+    if rule != "irfft":
+        left.append(2)
+    return left^
+
+
+def _ranged(call: CallNumbers) raises -> List[Int]:
+    var first = call.real("start", 0, Float64(0))
+    var stop = call.real("stop", 0, Float64(0))
+    if not call.given("stop"):  # (one number is the stop)
+        stop = first
+        first = Float64(0)
+    var step = call.real("step", 0, Float64(1))
+    if step == Float64(0):
+        raise Error("step must not be 0")
+    var span = (stop - first) / step
+    if not (span > Float64(0)) or span > Float64(_PAST_END):
+        raise Error("the range is empty")
+    var count = Int(span)
+    if Float64(count) < span:
+        count += 1
+    var dims: List[Int] = [count]
+    return dims^
+
+
+def _by_call(rule: String, given: List[List[Int]], call: CallNumbers, mut known: Bool) raises -> List[Int]:
+    """The rules of the module note from reduce_one on; `known` False for a word that is none of them, or for too few tensors."""
+    known = True
+    var count = len(given)
+    if rule == "arange":
+        return _ranged(call)
+    if rule == "full":
+        var dims = call.wholes("shape")
+        for k in range(len(dims)):  # small-loop(a shape's axes)
+            if dims[k] < 1:
+                raise Error("shape must hold whole numbers of 1 or more, got " + shape_text(dims))
+        known = len(dims) > 0
+        return dims^
+    if count == 0:
+        known = False
+        return List[Int]()
+    if rule == "loss" or rule == "class_loss" or rule == "sequence_loss":
+        if rule == "loss" and count > 1 and not _same_shape(given[0], given[1]):
+            raise Error("target must have the input's shape, " + shape_text(given[0]) + ", and is " + shape_text(given[1]))
+        return _lost(rule, given[0], call)
+    if rule == "alike":
+        for t in range(1, count):  # small-loop(the step's tensors)
+            if not _same_shape(given[0], given[t]):
+                raise Error("the tensors must have one shape, got " + shape_text(given[0]) + " and " + shape_text(given[t]))
+        return given[0].copy()
+    if rule == "pad":
+        return _padded(given[0], call)
+    if rule == "flatten":
+        return _flattened(given[0], call)
+    if rule == "tile":
+        return _tiled(given[0], call)
+    if rule == "topk" or rule == "slice" or rule == "index_select" or rule == "repeat_interleave":
+        return _along(rule, given, call)
+    if rule == "one_hot":
+        var dims = given[0].copy()
+        var classes = call.whole("num_classes", 0, 0)
+        if classes < 1:
+            raise Error("num_classes must be at least 1, got " + String(classes))
+        dims.append(classes)
+        return dims^
+    if rule == "einsum":
+        return _summed(given, call, known)
+    if rule == "fft" or rule == "rfft" or rule == "irfft":
+        return _transformed(rule, given[0], call)
+    if rule == "segments":
+        var dims = given[0].copy()
+        var segments = call.whole("num_segments", 0, 0)
+        if len(dims) < 1 or segments < 1:
+            raise Error("data needs an axis of rows, and num_segments must be at least 1, got " + String(segments))
+        if count > 1 and _count(given[1]) != dims[0]:
+            raise Error("segment_ids must hold one id for each of the " + String(dims[0]) + " rows of data, and holds " + String(_count(given[1])))
+        dims[0] = segments
+        return dims^
+    if count > 1 and (rule == "gather" or rule == "scatter_add" or rule == "scatter"):
+        return _indexed(rule, given, call)
+    if count > 2 and rule == "scatter_nd":
+        return _scattered(given)
+    if count > 1 and rule == "index":
+        return _picked(given, call)
+    if count > 1 and rule == "embedding_bag":
+        return _bagged(given, call)
+    if count > 1 and rule == "embedding" and len(given[1]) > 0:
+        var dims = given[0].copy()
+        dims.append(given[1][len(given[1]) - 1])
+        return dims^
+    known = False
+    return List[Int]()
+
+
+def answer_shape(rule: String, plan: JsonDoc, values: Int, given: List[List[Int]], call: CallNumbers, mut known: Bool) raises -> List[Int]:
+    """The shape of an answer by `rule` (module note): `given`, the shapes of the step's tensors in the order of the arguments; `values`, the
+    node of the step's other arguments (-1: none), and `call` the same with the entry's defaults. `known` False where the rule can not
+    say; a step that the operation would refuse raises its reason."""
+    var said = _by_call(rule, given, call, known)
+    if known or len(given) == 0:
+        return said^
     known = True
     if rule == "same":
         return given[0].copy()
@@ -270,7 +694,10 @@ def answer_shape(rule: String, plan: JsonDoc, values: Int, given: List[List[Int]
         return _joined(given, _whole(plan, _given(plan, values, String("dim"), String("axis")), String("dim"), 0), rule == "stack")
     if rule == "reduce":
         return _reduced(plan, values, given[0])
-    if rule == "loss" and json_string(plan, json_member(plan, values, "reduction")) != "none":
-        return List[Int]()
+    if rule == "reduce_one":
+        var left = _reduced(plan, values, given[0])
+        if len(left) == 0:
+            left.append(1)
+        return left^
     known = False
     return List[Int]()
