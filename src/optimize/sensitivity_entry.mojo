@@ -8,7 +8,7 @@ derivative is controlled as the solution is.
 THE REQUEST is solve_ivp's, without its jac and its adjoint: int 71 is which numbers the derivative is in (0 y0 and args, 1 y0, 2 args, 3 t0).
 THE ANSWER: solve_ivp's fields, the (N, m) states cut into `y` (n, m), its first rows, and `dy` (n, K, m), the rest: both lie in order, two copies.
 With events the integration finds them in z's first n values, and optimize/sensitivity_events.mojo makes their fields.
-With `reset` (int 70) or `event_times` (address 7, int 69) the integration of z resets z: optimize/hybrid_program.mojo writes the program, S's part of it
+With `reset` (int 66) or `event_times` (address 7, int 69) the integration of z resets z: optimize/hybrid_program.mojo writes the program, S's part of it
 the derivative across an event whose time moves (lane S5).
 
 MANY INITIAL STATES, (B, n) with t_eval: solve_ivp's own batch, each state with steps of its own, over rows [y0_b | S(t0)] of N values. The answer has the
@@ -37,7 +37,7 @@ from optimize.fn_shared import opt_objective_record, opt_shape
 from optimize.hybrid_call import resets_given
 from optimize.hybrid_program import event_speed_record, reset_record, reset_rows_of
 from optimize.ivp_fn_entry import (
-    IVP_LENT_ARGS, IVP_LENT_Y0, _A_EVENT_TIMES, _I_EVENT_TIMES, _I_RESET, ivp_lent_bits, ivp_plan_of,
+    IVP_LENT_ARGS, IVP_LENT_Y0, _A_EVENT_TIMES, _I_EVENT_TIMES, _I_KEPT, _I_RESET, ivp_lent_bits, ivp_plan_of,
 )
 from optimize.ivp_lent import IvpHeld
 from optimize.lent_parts import I_DTYPE
@@ -135,6 +135,7 @@ def sensitivity_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescri
     if q[unsafe_offset=_I_RESET] != 0 or a[unsafe_offset=_A_EVENT_TIMES] != 0:
         resets_given(0, a[unsafe_offset=_A_EVENT_TIMES], q[unsafe_offset=_I_EVENT_TIMES], where, own.resets)
         own.resets.on = True
+        own.resets.logged = q[unsafe_offset=_I_KEPT] != 0  # (a recording node: the resets' rows of z, which its gradient reads)
         plans.on = True
         plans.timed = len(own.resets.times) > 0
         if ne == 0 and not plans.timed:

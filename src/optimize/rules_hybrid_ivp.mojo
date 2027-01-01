@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE ADJOINT OF AN INTEGRATION WHOSE STATE IS RESET AT EVENTS (lane S5: integrate.solve_ivp with `reset` or `event_times`): the continuous adjoint of
-optimize/rules_adjoint_ivp.mojo, whose interval between two times it calls, and at each event the transpose of the derivative across it. With
-a+ the gradient in the state after the event, f- and f+ the slopes before and after it, g' = g_t + g_y f- (that file's module note EVENTS):
+"""THE ADJOINT OF AN INTEGRATION WHOSE STATE IS RESET AT EVENTS (lanes S5 and S5a: integrate.solve_ivp and integrate.forward_sensitivity with `reset` or
+`event_times`): the continuous adjoint of optimize/rules_adjoint_ivp.mojo, whose interval between two times it calls, and at each event the transpose of
+the derivative across it. With a+ the gradient in the state after the event, f- and f+ the slopes before and after it, g' = g_t + g_y f- (that file's
+module note EVENTS):
 
     a- = R_y' a+ - g_y' s,      q gets R_q' a+ - g_q' s,      s = a+ . (R_y f- + R_t - f+) / g',
 
@@ -15,12 +16,21 @@ of its own, how many times of t_eval before it, its time, the state before and a
 they fall among each other and among t_eval's times is read from the rows: each takes its place on the one line of times by a matrix of 0 and 1.
 Each event's derivative across it is formed once, whichever event it is, as the row that its number picks.
 
-WHAT IS SERVED: of one state y0, y at t_eval, t_events, y_events and y_resets, by every method; the gradients of y0, args, t_span, t_eval and
-event_times. Events at one time are in the order they were applied: the derivative is the product in that order.
-NOT SERVED (False): y at the solver's own steps, a batch of states, tolerances given as arrays, a band, as the events' rule without resets.
-THE GUARD refuses an event that only touches 0, as there.
+A BATCH OF STATES: each has the sweep of one state over its own events, as the batches of optimize/rules_solvers.mojo have; args, t_span, t_eval and event_times get
+the sum. The binding holds the most events a state has. A state with fewer, or one that a terminal event ended before the last times of t_eval, has PLACES
+WITHOUT A MEANING: they stand behind all others, at the state's last time, so that the intervals between them have no length, they change nothing of the
+adjoint (the derivative across one is the identity) and are given nothing. The programs are asked at (t0, y0) there, a point where the forward asked them.
 
-CARE: bound once per node, output and set of shapes; the questions of the programs are four an event. State: none. UNSAFE MEMORY OPERATIONS: none."""
+WHAT IS SERVED: y at t_eval, t_events, y_events and y_resets, by every method; the gradients of y0, args, t_span, t_eval and event_times. Events at one time are
+in the order they were applied: the derivative is the product in that order.
+NOT SERVED (False): y at the solver's own steps. Where a step ends is the step control's choice and moves with the event before it, so the derivative of the
+state there would be one of the control's choices. THE GUARD refuses an event that only touches 0, as there.
+
+THE SWEEP IS ANY STATE'S: `HybridPrograms` and `HybridSweep` know programs of (t, state, theta) alone, so optimize/rules_sensitivity.mojo sweeps the joined
+equation of a solution and its derivatives by the same body, over the joined events and the joined reset.
+
+CARE: bound once per node, output and set of shapes; the questions of the programs are four an event, and a place is one backward integration. State: none.
+UNSAFE MEMORY OPERATIONS: none."""
 from autograd.function_node_words import FN_KEPT_NUMBER
 from autograd.function_rule_kit import RULE_EQ, RULE_LE, RULE_LT, RuleBuild, RuleCall, RuleProgram
 from autograd.rankn import ShapeN
@@ -38,26 +48,74 @@ comptime _CUMSUM = 75
 
 
 struct HybridPrograms(Movable):
-    """The programs of a call with resets, as its node names them, and what their answers hold. `plain`, `asking`, `resetting`: the UserObjectives of fun, of
-    events and of reset ("": not given)."""
+    """The programs of a call with resets, as its node names them, what their answers hold, and the integration between two times. `plain`, `asking`,
+    `resetting`: the UserObjectives of the slope, of the events and of the reset ("": not given), each of (t, the n numbers of the state, theta's k)."""
     var plain: String
     var asking: String
     var resetting: String
-    var gates: Int  # the events of the events' program; the scheduled times' is the one behind them
-    var lines: Int  # the rows of n values that the reset program answers
+    var gates: Int    # the events of the events' program; the scheduled times' is the one behind them
+    var lines: Int    # the rows of n values that the reset program answers
+    var n: Int
+    var k: Int
+    var carried: Int  # how many of theta's gradient the backward integration carries (optimize/rules_adjoint_ivp.mojo `_carried`)
+    var members: String  # the backward integration's arguments
+    var y_at: Int        # which output of it is y
 
-    def __init__(out self, program: String, events: String, reset: String, n: Int) raises:
+    def __init__(out self, program: String, events: String, reset: String, n: Int, k: Int, of_args: Bool, method: String, options: String) raises:
         self.plain = _made(String(""), program)
         self.asking = String("")
         self.resetting = String("")
         self.gates = 0
         self.lines = 0
+        self.n = n
+        self.k = k
+        self.carried = _carried(k, of_args)
+        self.members = _backward_members(_made(_augmented_form(k, self.carried, True), program), method, options, k)
+        self.y_at = _output_named(verify_c_function_find(String("integrate.solve_ivp")), String("y"))
         if events.byte_length() > 0:
             self.asking = _made(String(""), events)
             self.gates = _answers(events)
         if reset.byte_length() > 0:
             self.resetting = _made(String(""), reset)
             self.lines = _answers(reset) // n
+
+
+struct HybridLog(Copyable, Movable):
+    """One state's rows of the kept output, as values of a program."""
+    var rows: Int   # (hits, RESET_LOG_HEAD + 2 n); -1 without one
+    var hits: Int
+    var ahead: Int  # (1, RESET_LOG_HEAD + 2 n): how many events happened, how many times were reached, the last time
+    var pads: Bool  # the rows may have places without a meaning (a batch's)
+    var start: Int  # (n,), the state at t0: read where `pads`
+    var t_first: Int  # (1,)
+
+    def __init__(out self, mut p: RuleProgram, log: Int, hits: Int, pads: Bool, start: Int, t_first: Int) raises:
+        """`log`: (1 + hits, RESET_LOG_HEAD + 2 n)."""
+        self.hits = hits
+        self.rows = p.narrow(log, 0, 1, hits) if hits > 0 else -1
+        self.ahead = p.narrow(log, 0, 0, 1)
+        self.pads = pads
+        self.start = start
+        self.t_first = t_first
+
+    def cell(self, mut p: RuleProgram, j: Int, column: Int) raises -> Int:
+        """One number of row j, (1, 1)."""
+        return p.narrow(p.narrow(self.rows, 0, j, 1), 1, column, 1)
+
+    def held(self, mut p: RuleProgram, j: Int) raises -> Int:
+        """(1, 1): 1 where row j is an event's, 0 where it has no meaning."""
+        var kind = self.cell(p, j, 0)
+        return p.compare(RULE_LE, p.number(kind, Float32(0)), kind)
+
+    def time(self, mut p: RuleProgram, j: Int) raises -> Int:
+        """(1,): where the programs are asked for row j."""
+        var t = p.reshape(self.cell(p, j, 3), [1])
+        return p.pick(p.reshape(self.held(p, j), [1]), t, self.t_first) if self.pads else t
+
+    def state(self, mut p: RuleProgram, j: Int, n: Int, after: Bool) raises -> Int:
+        """(n,): the state before the event, or after it."""
+        var y = p.reshape(p.narrow(p.narrow(self.rows, 0, j, 1), 1, RESET_LOG_HEAD + (n if after else 0), n), [n])
+        return p.pick(p.reshape(self.held(p, j), [1]), y, self.start) if self.pads else y
 
 
 struct HybridMaps(Movable):
@@ -93,18 +151,21 @@ def _numbered(mut p: RuleProgram, count: Int) raises -> Int:
     return p.transpose(p.sub(from_one, one))
 
 
-def _cell(mut p: RuleProgram, rows: Int, j: Int, column: Int) raises -> Int:
-    """One number of the log, (1, 1)."""
-    return p.narrow(p.narrow(rows, 0, j, 1), 1, column, 1)
-
-
-def _event_slope(mut p: RuleProgram, programs: HybridPrograms, asks: _Asks, kind: Int, point: Int, n: Int, k: Int) raises -> Int:
-    """(g_t | g_y | g_q) of the event whose number is `kind`, (1, 1 + n + k): the row its number picks, zeros for a scheduled time."""
+def _event_slope(mut p: RuleProgram, programs: HybridPrograms, asks: _Asks, kind: Int, point: Int) raises -> Int:
+    """(g_t | g_y | g_q) of the event whose number is `kind`, (1, 1 + n + k): the row its number picks, zeros for a scheduled time and for no event."""
+    var all = 1 + programs.n + programs.k
     if programs.gates == 0:
-        return p.full([1, 1 + n + k], Float32(0))
+        return p.full([1, all], Float32(0))
     var asked = _ask_jacobian(p, programs.asking, point, -1)
-    var jac = p.output(asked, asks.jac, [programs.gates, 1 + n + k])
+    var jac = p.output(asked, asks.jac, [programs.gates, all])
     return p.matmul(p.compare(RULE_EQ, kind, _numbered(p, programs.gates)), jac)
+
+
+def _found(mut p: RuleProgram, programs: HybridPrograms, log: HybridLog, j: Int) raises -> Int:
+    """(1, 1): 1 where row j is an event of the events' program."""
+    var kind = log.cell(p, j, 0)
+    var found = p.compare(RULE_LT, kind, p.number(kind, Float32(programs.gates)))
+    return p.mul(found, log.held(p, j)) if log.pads else found
 
 
 def _moving(mut p: RuleProgram, rate: Int, k: Int) raises -> Int:
@@ -115,26 +176,25 @@ def _moving(mut p: RuleProgram, rate: Int, k: Int) raises -> Int:
     return p.join(parts, 0)
 
 
-def hybrid_maps(mut p: RuleProgram, programs: HybridPrograms, asks: _Asks, rows: Int, hits: Int, theta: Int, n: Int, k: Int) raises -> HybridMaps:
-    """The derivatives across each event of the log's `rows`, (hits, RESET_LOG_HEAD + 2 n) (module note; proved from g = 0 and y+ = R)."""
+def hybrid_maps(mut p: RuleProgram, programs: HybridPrograms, asks: _Asks, log: HybridLog, theta: Int) raises -> HybridMaps:
+    """The derivatives across each event of the log (module note; proved from g = 0 and y+ = R)."""
     var across = List[Int]()
     var moment = List[Int]()
     var before = List[Int]()
     var after = List[Int]()
     var jumps = List[Int]()
     var rates = List[Int]()
+    var n = programs.n
+    var k = programs.k
     var own = n + k
     var unit = p.pattern(n, RULE_EQ)
     var still = unit  # (I | 0), (n, n + k)
     if k > 0:
         still = p.join([unit, p.full([n, k], Float32(0))], 1)
-    for j in range(hits):  # driver-loop: over the events that happened (program building, once per binding)
-        var kind = _cell(p, rows, j, 0)
-        var t_here = p.reshape(_cell(p, rows, j, 3), [1])
-        var states = p.narrow(rows, 0, j, 1)
-        var y_before = p.reshape(p.narrow(states, 1, RESET_LOG_HEAD, n), [n])
-        var y_after = p.reshape(p.narrow(states, 1, RESET_LOG_HEAD + n, n), [n])
-        var point = _point(p, t_here, y_before, theta)
+    for j in range(log.hits):  # driver-loop: over the events that happened (program building, once per binding)
+        var kind = log.cell(p, j, 0)
+        var t_here = log.time(p, j)
+        var point = _point(p, t_here, log.state(p, j, n, False), theta)
         var asked = _ask_jacobian(p, programs.plain, point, -1)
         var rate = p.reshape(p.output(asked, asks.fun, [n]), [n, 1])
         var moving = _moving(p, rate, k)
@@ -146,20 +206,23 @@ def hybrid_maps(mut p: RuleProgram, programs: HybridPrograms, asks: _Asks, rows:
             var line = kind
             if programs.lines > programs.gates + 1:  # (a row a scheduled time: the row of its own number)
                 var timed = p.compare(RULE_EQ, kind, p.number(kind, Float32(programs.gates)))
-                line = p.add(kind, p.mul(timed, _cell(p, rows, j, 1)))
+                line = p.add(kind, p.mul(timed, log.cell(p, j, 1)))
             var question = _ask_jacobian(p, programs.resetting, point, -1)
             var jac = p.output(question, asks.jac, [programs.lines * n, 1 + n + k])
             var picked = p.matmul(p.compare(RULE_EQ, line, _numbered(p, programs.lines)), p.reshape(jac, [programs.lines, n * (1 + n + k)]))
             var whole = p.reshape(picked, [n, 1 + n + k])
             of_state = p.narrow(whole, 1, 1, own)
             drift = p.matmul(whole, moving)
-            var behind = _ask_jacobian(p, programs.plain, _point(p, t_here, y_after, theta), -1)
+            var behind = _ask_jacobian(p, programs.plain, _point(p, t_here, log.state(p, j, n, True), theta), -1)
             jump = p.sub(drift, p.reshape(p.output(behind, asks.fun, [n]), [n, 1]))
+            if log.pads:  # (no event: nothing is changed)
+                var held = log.held(p, j)
+                of_state = p.pick(held, of_state, still)
+                jump = p.mul(held, jump)
         # the event's time: -(g_y | g_q) / g', 0 for a scheduled one
-        var row = _event_slope(p, programs, asks, kind, point, n, k)
-        var found = p.compare(RULE_LT, kind, p.number(kind, Float32(programs.gates)))
+        var row = _event_slope(p, programs, asks, kind, point)
         var speed = p.matmul(row, moving)
-        var divisor = p.pick(found, speed, p.number(speed, Float32(1)))
+        var divisor = p.pick(_found(p, programs, log, j), speed, p.number(speed, Float32(1)))
         var time = p.scale(p.div(p.narrow(row, 1, 1, own), divisor), Float32(-1))
         moment.append(time)
         across.append(p.reshape(p.add(of_state, p.matmul(jump, time)), [1, n * own]))
@@ -177,28 +240,221 @@ def hybrid_maps(mut p: RuleProgram, programs: HybridPrograms, asks: _Asks, rows:
     return maps^
 
 
-def _touches(mut c: RuleProgram, programs: HybridPrograms, asks: _Asks, rows: Int, hits: Int, theta: Int, n: Int, k: Int) raises -> Int:
+def hybrid_touches(mut c: RuleProgram, programs: HybridPrograms, asks: _Asks, log: HybridLog, theta: Int) raises -> Int:
     """The guard's value, (hits,): 1.0 at an event without a slope along the solution (optimize/rules_adjoint_ivp.mojo `_hits_touch`'s test)."""
     var flags = List[Int]()
-    for j in range(hits):  # driver-loop: over the events that happened (program building, once per binding)
-        var kind = _cell(c, rows, j, 0)
-        var t_here = c.reshape(_cell(c, rows, j, 3), [1])
-        var y_before = c.reshape(c.narrow(c.narrow(rows, 0, j, 1), 1, RESET_LOG_HEAD, n), [n])
-        var point = _point(c, t_here, y_before, theta)
+    for j in range(log.hits):  # driver-loop: over the events that happened (program building, once per binding)
+        var point = _point(c, log.time(c, j), log.state(c, j, programs.n, False), theta)
         var asked = _ask_jacobian(c, programs.plain, point, -1)
-        var moving = _moving(c, c.reshape(c.output(asked, asks.fun, [n]), [n, 1]), k)
-        var row = _event_slope(c, programs, asks, kind, point, n, k)
+        var moving = _moving(c, c.reshape(c.output(asked, asks.fun, [programs.n]), [programs.n, 1]), programs.k)
+        var row = _event_slope(c, programs, asks, log.cell(c, j, 0), point)
         var size = c.matmul(c.abs(row), c.abs(moving))
         var length = c.abs(c.matmul(row, moving))
         var touch = c.compare(RULE_LE, length, c.scale(size, DEGENERATE))
-        var found = c.compare(RULE_LT, kind, c.number(kind, Float32(programs.gates)))
-        flags.append(c.reshape(c.mul(touch, found), [1]))
+        flags.append(c.reshape(c.mul(touch, _found(c, programs, log, j)), [1]))
     return c.join(flags, 0)
 
 
+def hybrid_mine(mut p: RuleProgram, log: HybridLog, e: Int, many: Int) raises -> Int:
+    """(hits, many): 1 where the row is event e's own number 0, 1, .."""
+    var kinds = p.narrow(log.rows, 1, 0, 1)
+    var mine = p.compare(RULE_EQ, kinds, p.number(kinds, Float32(e)))
+    return p.mul(mine, p.compare(RULE_EQ, p.narrow(log.rows, 1, 1, 1), _numbered(p, many)))
+
+
+def hybrid_shares(mut p: RuleProgram, programs: HybridPrograms, hits: Int, maps: HybridMaps, by_time: Int, by_before: Int, by_after: Int,
+                  by_theta: Int) raises -> Int:
+    """(hits, n + k): what a loss gives the state at each event's own time held fixed, and theta, from its gradients in the event's time (hits, 1), in the
+    state before it and after it (hits, n), and in theta (hits, k); -1 for none of one."""
+    var own = programs.n + programs.k
+    var every = List[Int]()
+    for j in range(hits):  # driver-loop: over the events that happened (program building, once per binding)
+        var total = -1
+        if by_time >= 0:
+            total = p.mul(p.narrow(by_time, 0, j, 1), p.narrow(maps.moment, 0, j, 1))
+        for side in range(2):  # small-loop(the states before and after)
+            var given = by_before if side == 0 else by_after
+            if given >= 0:
+                var map = p.reshape(p.narrow(maps.before if side == 0 else maps.after, 0, j, 1), [programs.n, own])
+                var term = p.matmul(p.narrow(given, 0, j, 1), map)
+                total = term if total < 0 else p.add(total, term)
+        if by_theta >= 0:
+            var term = p.pad(p.narrow(by_theta, 0, j, 1), 1, programs.n, 0)
+            total = term if total < 0 else p.add(total, term)
+        every.append(total)
+    return p.join(every, 0)
+
+
+struct HybridSweep(Movable):
+    """The gradients a sweep answers: the state's at t0 (1, n), theta's (k,) and the scheduled times' (many,), -1 where none was asked."""
+    var start: Int
+    var theta: Int
+    var timed: Int
+
+    def __init__(out self):
+        self.start = -1
+        self.theta = -1
+        self.timed = -1
+
+
+struct HybridPoints(Copyable, Movable):
+    """The answered times of a sweep: their count, and (count, 1) times, (count, n) states and (count, n) gradients."""
+    var count: Int
+    var times: Int
+    var states: Int
+    var seeds: Int
+
+    def __init__(out self):
+        self.count = 0
+        self.times = -1
+        self.states = -1
+        self.seeds = -1
+
+    def settle(mut self, mut p: RuleProgram, log: HybridLog) raises:
+        """Of a batch: a time the state did not reach stands at its last one, holds the start's state and is given nothing."""
+        var at = _counted(p, self.count)
+        var reached = p.compare(RULE_LE, at, p.narrow(log.ahead, 1, 1, 1))
+        self.times = p.pick(reached, self.times, p.narrow(log.ahead, 1, 2, 1))
+        self.states = p.pick(reached, self.states, p.reshape(log.start, [1, p.dim(log.start, 0)]))
+        self.seeds = p.pick(reached, self.seeds, p.number(self.seeds, Float32(0)))
+
+
+def hybrid_sweep(mut p: RuleProgram, programs: HybridPrograms, log: HybridLog, maps: HybridMaps, points: HybridPoints, shares: Int, by_moment: Int,
+                 theta: Int, of_args: Bool, timed: Int) raises -> HybridSweep:
+    """THE SWEEP of one state (module note), the last place first. `shares`: `hybrid_shares`, -1 for none; `by_moment`: (hits, 1), what the loss gives a
+    scheduled time beside the sweep, -1 for none; `timed`: how many scheduled times ask a gradient (0: none does)."""
+    var n = programs.n
+    var k = programs.k
+    var own = n + k
+    var hits = log.hits
+    var places = hits + points.count
+    # ---- the one line of times: each event's place on it and each answered time's, counted from 1
+    var line = _counted(p, places)
+    var hit_at = -1  # (places, hits): 1 where the event stands at the place
+    var times = -1   # (places, 1)
+    var states = -1  # (places, n): the state at the place, before its reset
+    var seeds = -1   # (places, n + k)
+    if hits > 0:
+        var place = _counted(p, hits)
+        if points.count > 0:  # (the answered times stand on the line too; a call's t_eval does not where the loss reads no state there)
+            place = p.add(place, p.narrow(log.rows, 1, 2, 1))
+        hit_at = p.compare(RULE_EQ, line, p.transpose(place))
+        times = p.matmul(hit_at, p.narrow(log.rows, 1, 3, 1))
+        var before = p.narrow(log.rows, 1, RESET_LOG_HEAD, n)
+        if log.pads:
+            var kinds = p.narrow(log.rows, 1, 0, 1)
+            before = p.pick(p.compare(RULE_LE, p.number(kinds, Float32(0)), kinds), before, p.reshape(log.start, [1, n]))
+        states = p.matmul(hit_at, before)
+        if shares >= 0:
+            seeds = p.matmul(hit_at, shares)
+    if points.count > 0:
+        var place = _counted(p, points.count)
+        if hits > 0:  # (an event stands before answered time i where fewer than i of them stand before it)
+            var ahead = p.compare(RULE_LT, p.transpose(p.narrow(log.rows, 1, 2, 1)), place)
+            place = p.add(place, p.sum(ahead, [1]))
+        var point_at = p.compare(RULE_EQ, line, p.transpose(place))
+        var those = p.matmul(point_at, points.times)
+        var them = p.matmul(point_at, points.states)
+        times = those if times < 0 else p.add(times, those)
+        states = them if states < 0 else p.add(states, them)
+        var given = p.fit(p.matmul(point_at, points.seeds), 1, own)
+        seeds = given if seeds < 0 else p.add(seeds, given)
+    # ---- the sweep
+    var swept = HybridSweep()
+    var a = p.full([1, n], Float32(0))
+    var q = p.full([programs.carried], Float32(0)) if programs.carried > 0 else -1
+    var direct = -1
+    var pressed = List[Int]()  # a+ . jump at each place, the last first
+    var across = p.matmul(hit_at, maps.across) if hits > 0 else -1
+    var jumps = p.matmul(hit_at, maps.jump) if hits > 0 and timed > 0 else -1
+    var resting = -1
+    if hits > 0:
+        var held = p.sum(hit_at, [1])
+        resting = p.sub(p.number(held, Float32(1)), held)  # (places, 1): 1 at an answered time, which changes no state
+    var i = places - 1
+    while i >= 0:  # driver-loop: over the places of the one line of times, the last first (program building, once per binding)
+        var given = p.narrow(seeds, 0, i, 1)
+        var back = p.narrow(given, 1, 0, n)
+        var to_theta = p.narrow(given, 1, n, k) if k > 0 and of_args else -1
+        if hits > 0:
+            if timed > 0:
+                pressed.append(p.reshape(p.matmul(a, p.transpose(p.narrow(jumps, 0, i, 1))), [1]))
+            var pulled = p.matmul(a, p.reshape(p.narrow(across, 0, i, 1), [n, own]))
+            back = p.add(back, p.add(p.narrow(pulled, 1, 0, n), p.mul(p.narrow(resting, 0, i, 1), a)))
+            if to_theta >= 0:
+                to_theta = p.add(to_theta, p.narrow(pulled, 1, n, k))
+        else:
+            back = p.add(back, a)
+        if to_theta >= 0:
+            direct = to_theta if direct < 0 else p.add(direct, to_theta)
+        var t_here = p.reshape(p.narrow(times, 0, i, 1), [1])
+        var t_before = p.reshape(p.narrow(times, 0, i - 1, 1), [1]) if i > 0 else log.t_first
+        var y_here = p.reshape(p.narrow(states, 0, i, 1), [n])
+        var flat = _one_interval(p, programs.members, t_here, t_before, y_here, p.reshape(back, [n]), q, theta, programs.y_at,
+                                 2 * n + programs.carried)
+        a = p.reshape(p.narrow(flat, 0, n, n), [1, n])
+        if programs.carried > 0:
+            q = p.narrow(flat, 0, 2 * n, programs.carried)
+        i -= 1
+    swept.start = a
+    if of_args and k > 0:
+        swept.theta = p.add(q, p.reshape(direct, [k]))
+    if timed > 0 and hits > 0:
+        var by_place = p.flip(p.join(pressed, 0), [0])  # (the places in their order)
+        var by_hit = p.matmul(p.transpose(hit_at), p.reshape(by_place, [places, 1]))
+        if by_moment >= 0:
+            by_hit = p.add(by_hit, by_moment)
+        swept.timed = p.reshape(p.matmul(p.transpose(hybrid_mine(p, log, programs.gates, timed)), by_hit), [timed])
+    return swept^
+
+
+def hybrid_more(mut p: RuleProgram, total: Int, one: Int) raises -> Int:
+    """A sum over the states, in their order; -1: nothing yet."""
+    if one < 0:
+        return total
+    return one if total < 0 else p.add(total, one)
+
+
+def hybrid_event_moved(mut p: RuleProgram, programs: HybridPrograms, asks: _Asks, log: HybridLog, maps: HybridMaps, theta: Int, given: Int, after: Bool) raises -> Int:
+    """(hits, 1): what a gradient `given` (hits, n) in the states before the events, or after them, gives each one's own time: the state before moves with it
+    by f-, the one after by R_y f- + R_t, which is the jump and f+."""
+    var along = maps.rate
+    if after:
+        var behind = List[Int]()
+        for j in range(log.hits):  # driver-loop: over the events that happened (program building, once per binding)
+            var asked = _ask_jacobian(p, programs.plain, _point(p, log.time(p, j), log.state(p, j, programs.n, True), theta), -1)
+            behind.append(p.reshape(p.output(asked, asks.fun, [programs.n]), [1, programs.n]))
+        along = p.add(maps.jump, p.join(behind, 0))
+    return p.sum(p.mul(given, along), [1])
+
+
+def hybrid_guarded(mut r: RuleBuild, programs: HybridPrograms, asks: _Asks, extent: Int, count: Int, is_batch: Bool, y0_at: Int, each: Int,
+                   span_at: Int, args_at: Int) raises:
+    """THE GUARD over the kept rows of every state, where the call has events of a program. `each`: the numbers of y0 a state, the first of the
+    state's."""
+    if extent < 2 or programs.gates == 0:
+        return
+    var wide = RESET_LOG_HEAD + 2 * programs.n
+    var shape = List[Int]()
+    if is_batch:
+        shape.append(count)
+    shape.append(extent)
+    shape.append(wide)
+    ref c = r.guard
+    var kept = c.reshape(c.output(r.n, FN_KEPT_NUMBER, shape), [count, extent, wide])
+    var theta = c.line(args_at) if programs.k > 0 else -1
+    var t_first = c.narrow(c.line(span_at), 0, 0, 1)
+    var flags = List[Int]()
+    for b in range(count):  # driver-loop: over the initial states (program building, once per binding)
+        var start = c.fit(c.narrow(c.line(y0_at), 0, b * each, each), 0, programs.n) if is_batch else -1
+        var log = HybridLog(c, c.reshape(c.narrow(kept, 0, b, 1), [extent, wide]), extent - 1, is_batch, start, t_first)
+        flags.append(hybrid_touches(c, programs, asks, log, theta))
+    r.refuse_if(c.join(flags, 0), String(_TOUCH_WORDS))
+
+
 def hybrid_adjoint_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, asks: _Asks, extent: Int) raises -> Bool:
-    """integrate.solve_ivp's y, t_events[e], y_events[e] or y_resets[e] of a call with resets (module note). `extent`: the rows of the kept output,
-    one more than the events that happened. False: no rule for these arguments."""
+    """integrate.solve_ivp's y, t_events[e], y_events[e] or y_resets[e] of a call with resets (module note). `extent`: the rows of the kept output a state,
+    one more than the most events that happened. False: no rule for these arguments."""
     var solver = verify_c_function_find(call.name)
     var devices = 0
     var n_out = verify_c_function_describe(solver, devices)
@@ -222,188 +478,113 @@ def hybrid_adjoint_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: In
         return False
     var allowed: List[String] = [String("t_span"), String("y0"), String("args"), String("t_eval"), String("terminal"), String("direction"),
                                  String("jac_sparsity"), String("event_times")]
-    var method = String("")
-    var options = String("")
-    if not _named_only(call, allowed) or not _plain_options(doc, root, method, options):
+    if not _named_only(call, allowed):
         return False
     var y0_at = call.array("y0")
     var args_at = call.array("args")
     var span_at = call.array("t_span")
     var eval_at = call.array("t_eval")
     var timed_at = call.array("event_times")
-    if y0_at < 0 or span_at < 0 or call.in_shapes[y0_at].ndim != 1 or call.in_shapes[span_at].count() != 2:
+    if y0_at < 0 or span_at < 0 or call.in_shapes[span_at].count() != 2 or call.in_shapes[y0_at].ndim < 1 or call.in_shapes[y0_at].ndim > 2:
         return False
-    var n = call.in_shapes[y0_at].d[0]
+    var is_batch = call.in_shapes[y0_at].ndim == 2
+    var count = call.in_shapes[y0_at].d[0] if is_batch else 1
+    var n = call.in_shapes[y0_at].count() // max(count, 1)
     var k = call.in_shapes[args_at].count() if args_at >= 0 else 0
+    var of_args = r.wants(args_at)
+    var method = String("")
+    var options = String("")
+    if not _plain_options(doc, root, method, options, n, _carried(k, of_args)):
+        return False
     var hits = extent - 1
+    var lead = 1 if is_batch else 0  # (the states' axis)
     var points = 0
     if of_y:
-        if eval_at < 0 or call.out_shape.ndim != 2 or call.out_shape.d[0] != n:
+        if eval_at < 0 or call.out_shape.ndim != 2 + lead or call.out_shape.d[lead] != n:
             return False
-        points = call.out_shape.d[1]
-    var places = hits + points  # the times at which the sweep stops
-    if places < 1 or (not of_y and (hits < 1 or call.out_shape.d[0] < 1)):
+        points = call.out_shape.d[lead + 1]
+    var many = 0 if of_y else call.out_shape.d[lead]  # the places of the event's own answers
+    if hits + points < 1 or (not of_y and (hits < 1 or many < 1)):
         return False
-    var of_args = r.wants(args_at)
     var of_span = r.wants(span_at)
     var of_eval = r.wants(eval_at)
     var of_timed = r.wants(timed_at)
     if not (r.wants(y0_at) or of_args or of_span or of_eval or of_timed):
         return True
-    var programs = HybridPrograms(program, events, reset, n)
+    var programs = HybridPrograms(program, events, reset, n, k, of_args, method, options)
     # FORWARD: the events, and with y the answer and its times; t_span, args, y0
-    var log_shape: List[Int] = [extent, RESET_LOG_HEAD + 2 * n]
+    var wide = RESET_LOG_HEAD + 2 * n
+    var log_shape = List[Int]()
+    if is_batch:
+        log_shape.append(count)
+    log_shape.append(extent)
+    log_shape.append(wide)
     var log_kept = r.keep_kept(log_shape)
     var answer_kept = r.keep_answer() if of_y else -1
     var times_kept = r.keep_input(eval_at) if of_y else -1
     var span_kept = r.keep_input(span_at)
     var args_kept = r.keep_input(args_at) if args_at >= 0 else -1
-    var start_kept = r.keep_input(y0_at) if of_span else -1
+    var start_kept = r.keep_input(y0_at) if of_span or is_batch else -1
     var g = r.gradient()
-    var carried = _carried(k, of_args)
-    var members = _backward_members(_made(_augmented_form(k, carried, True), program), method, options, k)
     r.failed = String(_STOPPED_WORDS)
-    var own = n + k
-    var y0_bar = -1
+    ref p = r.backward
+    var t_first = p.narrow(p.line(span_kept), 0, 0, 1)
+    var theta = p.line(args_kept) if k > 0 else -1
+    var logs = p.reshape(log_kept, [count, extent, wide])
+    var timed = call.in_shapes[timed_at].count() if of_timed else 0
+    var each_g = p.reshape(g, [count, call.out_shape.count() // count])
+    var each_y = p.reshape(answer_kept, [count, n * points]) if of_y else -1
+    var starts = List[Int]()
     var args_bar = -1
     var span_bar = -1
     var eval_bar = -1
     var timed_bar = -1
-    ref p = r.backward
-    var t_first = p.narrow(p.line(span_kept), 0, 0, 1)
-    var theta = p.line(args_kept) if k > 0 else -1
-    # ---- the one line of times: each event's place on it and each answered time's, counted from 1
-    var line = _counted(p, places)
-    var hit_at = -1    # (places, hits): 1 where the event stands at the place
-    var point_at = -1  # (places, points)
-    var times = -1     # (places, 1)
-    var states = -1    # (places, n): the state at the place, before its reset
-    var rows = -1
-    var kinds = -1
-    var maps = HybridMaps()
-    if hits > 0:
-        rows = p.narrow(log_kept, 0, 1, hits)
-        kinds = p.narrow(rows, 1, 0, 1)
-        var earlier = p.narrow(rows, 1, 2, 1)
-        hit_at = p.compare(RULE_EQ, line, p.transpose(p.add(_counted(p, hits), earlier)))
-        times = p.matmul(hit_at, p.narrow(rows, 1, 3, 1))
-        states = p.matmul(hit_at, p.narrow(rows, 1, RESET_LOG_HEAD, n))
-        maps = hybrid_maps(p, programs, asks, rows, hits, theta, n, k)
-    var gradient_rows = -1
-    var asked_times = -1
-    var asked_states = -1
-    if points > 0:
-        var place = _counted(p, points)
-        if hits > 0:  # (an event stands before answered time i where fewer than i of them stand before it)
-            var ahead = p.compare(RULE_LT, p.transpose(p.narrow(rows, 1, 2, 1)), place)
-            place = p.add(place, p.sum(ahead, [1]))
-        point_at = p.compare(RULE_EQ, line, p.transpose(place))
-        gradient_rows = p.transpose(g)
-        asked_times = p.reshape(p.narrow(p.line(times_kept), 0, 0, points), [points, 1])
-        asked_states = p.transpose(answer_kept)
-        var those = p.matmul(point_at, asked_times)
-        var them = p.matmul(point_at, asked_states)
-        times = those if times < 0 else p.add(times, those)
-        states = them if states < 0 else p.add(states, them)
-    # ---- what the loss gives each place, in the state and in theta
-    var seeds = -1
-    var by_moment = -1  # (hits, 1): what it gives the time of a scheduled one beside the sweep
-    if of_y:
-        seeds = p.matmul(point_at, gradient_rows)
-        if k > 0:
-            seeds = p.join([seeds, p.full([places, k], Float32(0))], 1)
-    else:
-        var many = call.out_shape.d[0]
-        var mine = p.compare(RULE_EQ, kinds, p.number(kinds, Float32(e)))
-        var member = p.mul(mine, p.compare(RULE_EQ, p.narrow(rows, 1, 1, 1), _numbered(p, many)))  # (hits, many)
-        var given = p.matmul(member, p.reshape(g, [many, 1 if which == times_of else n]))
-        var map = maps.moment
-        if which != times_of:
-            map = maps.before if which == states_of else maps.after
-        var weighed = List[Int]()
-        for j in range(hits):  # driver-loop: over the events that happened (program building, once per binding)
-            var one = p.narrow(given, 0, j, 1)
-            var row = p.narrow(map, 0, j, 1)
-            weighed.append(p.mul(one, row) if which == times_of else p.matmul(one, p.reshape(row, [n, own])))
-        seeds = p.matmul(hit_at, p.join(weighed, 0))
-        if of_timed:
-            if which == times_of:
-                by_moment = given
-            else:
-                var along = maps.rate  # the state before moves with the time by f-, the one after by R_y f- + R_t
-                if which == resets_of:
-                    var behind = List[Int]()
-                    for j in range(hits):  # driver-loop: as above
-                        var t_here = p.reshape(_cell(p, rows, j, 3), [1])
-                        var y_after = p.reshape(p.narrow(p.narrow(rows, 0, j, 1), 1, RESET_LOG_HEAD + n, n), [n])
-                        var asked = _ask_jacobian(p, programs.plain, _point(p, t_here, y_after, theta), -1)
-                        behind.append(p.reshape(p.output(asked, asks.fun, [n]), [1, n]))
-                    along = p.add(maps.jump, p.join(behind, 0))
-                by_moment = p.sum(p.mul(given, along), [1])
-    # ---- the sweep, the last place first
-    var a = p.full([1, n], Float32(0))
-    var q = p.full([carried], Float32(0)) if carried > 0 else -1
-    var direct = -1
-    var pressed = List[Int]()  # a+ . jump at each place, the last first
-    var across = p.matmul(hit_at, maps.across) if hits > 0 else -1
-    var jumps = p.matmul(hit_at, maps.jump) if hits > 0 and of_timed else -1
-    var resting = -1
-    if hits > 0:
-        var held = p.sum(hit_at, [1])
-        resting = p.sub(p.number(held, Float32(1)), held)  # (places, 1): 1 at an answered time, which changes no state
-    var big = 2 * n + carried
-    var i = places - 1
-    while i >= 0:  # driver-loop: over the places of the one line of times, the last first (program building, once per binding)
-        var given = p.narrow(seeds, 0, i, 1)
-        var back = p.narrow(given, 1, 0, n)
-        var to_theta = p.narrow(given, 1, n, k) if k > 0 and of_args else -1
-        if hits > 0:
-            if of_timed:
-                pressed.append(p.reshape(p.matmul(a, p.transpose(p.narrow(jumps, 0, i, 1))), [1]))
-            var pulled = p.matmul(a, p.reshape(p.narrow(across, 0, i, 1), [n, own]))
-            back = p.add(back, p.add(p.narrow(pulled, 1, 0, n), p.mul(p.narrow(resting, 0, i, 1), a)))
-            if to_theta >= 0:
-                to_theta = p.add(to_theta, p.narrow(pulled, 1, n, k))
+    for b in range(count):  # driver-loop: over the initial states (program building, once per binding)
+        var start = p.narrow(p.line(start_kept), 0, b * n, n) if start_kept >= 0 else -1
+        var log = HybridLog(p, p.reshape(p.narrow(logs, 0, b, 1), [extent, wide]), hits, is_batch, start, t_first)
+        var maps = hybrid_maps(p, programs, asks, log, theta) if hits > 0 else HybridMaps()
+        var mine = p.narrow(each_g, 0, b, 1)
+        var answered = HybridPoints()
+        var shares = -1
+        var by_moment = -1
+        if of_y:
+            answered.count = points
+            answered.times = p.reshape(p.narrow(p.line(times_kept), 0, 0, points), [points, 1])
+            answered.states = p.transpose(p.reshape(p.narrow(each_y, 0, b, 1), [n, points]))
+            answered.seeds = p.transpose(p.reshape(mine, [n, points]))
+            if is_batch:
+                answered.settle(p, log)
         else:
-            back = p.add(back, a)
-        if to_theta >= 0:
-            direct = to_theta if direct < 0 else p.add(direct, to_theta)
-        var t_here = p.reshape(p.narrow(times, 0, i, 1), [1])
-        var t_before = p.reshape(p.narrow(times, 0, i - 1, 1), [1]) if i > 0 else t_first
-        var y_here = p.reshape(p.narrow(states, 0, i, 1), [n])
-        var flat = _one_interval(p, members, t_here, t_before, y_here, p.reshape(back, [n]), q, theta, _output_named(solver, String("y")), big)
-        a = p.reshape(p.narrow(flat, 0, n, n), [1, n])
-        if carried > 0:
-            q = p.narrow(flat, 0, 2 * n, carried)
-        i -= 1
-    y0_bar = p.reshape(a, call.in_shapes[y0_at].dims())
-    if of_args and k > 0:
-        args_bar = p.reshape(p.add(q, p.reshape(direct, [k])), call.in_shapes[args_at].dims())
-    if of_span:
-        var first_bar = _start_pull(p, programs.plain, asks, p.reshape(a, [n]), t_first, p.line(start_kept), theta, n)
-        var both = p.join([first_bar, p.full([1], Float32(0))], 0)  # (no event and no answered state moves with tf)
-        span_bar = p.reshape(both, call.in_shapes[span_at].dims())
-    if of_eval and of_y:
-        # an answered state moves with its own time by f there
-        var moved = List[Int]()
-        for j in range(points):  # driver-loop: over the answered times (program building, once per binding)
-            var t_here = p.reshape(p.narrow(asked_times, 0, j, 1), [1])
-            var y_here = p.reshape(p.narrow(asked_states, 0, j, 1), [n])
-            var asked = _ask_jacobian(p, programs.plain, _point(p, t_here, y_here, theta), -1)
-            var rate = p.reshape(p.output(asked, asks.fun, [n]), [n, 1])
-            moved.append(p.reshape(p.matmul(p.narrow(gradient_rows, 0, j, 1), rate), [1]))
-        var reached = p.fit(p.join(moved, 0), 0, call.in_shapes[eval_at].count())
-        eval_bar = p.reshape(reached, call.in_shapes[eval_at].dims())
-    if of_timed:
-        var many = call.in_shapes[timed_at].count()
-        if hits > 0:
-            var by_place = p.flip(p.join(pressed, 0), [0])  # (the places in their order)
-            var by_hit = p.matmul(p.transpose(hit_at), p.reshape(by_place, [places, 1]))
-            if by_moment >= 0:
-                by_hit = p.add(by_hit, by_moment)
-            var timed = p.compare(RULE_EQ, kinds, p.number(kinds, Float32(programs.gates)))
-            var member = p.mul(timed, p.compare(RULE_EQ, p.narrow(rows, 1, 1, 1), _numbered(p, many)))  # (hits, many)
-            timed_bar = p.reshape(p.matmul(p.transpose(member), by_hit), call.in_shapes[timed_at].dims())
+            var given = p.matmul(hybrid_mine(p, log, e, many), p.reshape(mine, [many, 1 if which == times_of else n]))
+            shares = hybrid_shares(p, programs, hits, maps, given if which == times_of else -1, given if which == states_of else -1,
+                                   given if which == resets_of else -1, -1)
+            if of_timed:
+                by_moment = given if which == times_of else hybrid_event_moved(p, programs, asks, log, maps, theta, given, which == resets_of)
+        var swept = hybrid_sweep(p, programs, log, maps, answered, shares, by_moment, theta, of_args, timed)
+        starts.append(swept.start)
+        args_bar = hybrid_more(p, args_bar, swept.theta)
+        timed_bar = hybrid_more(p, timed_bar, swept.timed)
+        if of_span:
+            span_bar = hybrid_more(p, span_bar, _start_pull(p, programs.plain, asks, p.reshape(swept.start, [n]), t_first, start, theta, n))
+        if of_eval and of_y:
+            # an answered state moves with its own time by f there
+            var moved = List[Int]()
+            for j in range(points):  # driver-loop: over the answered times (program building, once per binding)
+                var t_here = p.reshape(p.narrow(answered.times, 0, j, 1), [1])
+                var y_here = p.reshape(p.narrow(answered.states, 0, j, 1), [n])
+                var asked = _ask_jacobian(p, programs.plain, _point(p, t_here, y_here, theta), -1)
+                var rate = p.reshape(p.output(asked, asks.fun, [n]), [n, 1])
+                moved.append(p.reshape(p.matmul(p.narrow(answered.seeds, 0, j, 1), rate), [1]))
+            eval_bar = hybrid_more(p, eval_bar, p.join(moved, 0))
+    var y0_bar = p.reshape(p.join(starts, 0), call.in_shapes[y0_at].dims())
+    if args_bar >= 0:
+        args_bar = p.reshape(args_bar, call.in_shapes[args_at].dims())
+    if span_bar >= 0:  # (no event and no answered state moves with tf)
+        span_bar = p.reshape(p.join([span_bar, p.full([1], Float32(0))], 0), call.in_shapes[span_at].dims())
+    if eval_bar >= 0:  # (0 for a time a terminal event left unanswered)
+        eval_bar = p.reshape(p.fit(eval_bar, 0, call.in_shapes[eval_at].count()), call.in_shapes[eval_at].dims())
+    if timed_bar >= 0:
+        timed_bar = p.reshape(timed_bar, call.in_shapes[timed_at].dims())
     r.give(y0_at, y0_bar)
     if args_bar >= 0:
         r.give(args_at, args_bar)
@@ -417,10 +598,5 @@ def hybrid_adjoint_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: In
         r.give(timed_at, timed_bar)
     else:
         r.give_zero(timed_at)  # (none was reached)
-    if hits > 0 and programs.gates > 0:
-        ref c = r.guard
-        var kept = c.output(r.n, FN_KEPT_NUMBER, log_shape)
-        var guard_theta = c.line(args_at) if k > 0 else -1
-        var flag = _touches(c, programs, asks, c.narrow(kept, 0, 1, hits), hits, guard_theta, n, k)
-        r.refuse_if(flag, String(_TOUCH_WORDS))
+    hybrid_guarded(r, programs, asks, extent, count, is_batch, y0_at, n, span_at, args_at)
     return True

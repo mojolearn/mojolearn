@@ -18,7 +18,7 @@ says of integrate's solvers and steppers is optimize/rule_rows_optimize.mojo's t
 THE KEPT OUTPUT (lane w1026; core/function_call.mojo FUNCTION_KEEPS_OUTPUT): an array a function makes on its way to its answer
 and answers only to a recording call, which the rule reads in place of making it again: the steps of a 'Radau' solve (lane
 w1100, audit w1100a), whose stages its rule reads off their interpolants; the function keeps them for that method alone
-(optimize/ivp_fn_entry.mojo). Such a function has the slot (its schema's "kept_output"): a node of one without it is refused by
+(optimize/ivp_fn_entry.mojo); and the events of a solve, or of a forward_sensitivity, whose state they reset (lanes S5, S5a). Such a function has the slot (its schema's "kept_output"): a node of one without it is refused by
 its own call ("got an unexpected keyword argument '@kept'").
 
 CARE: as the door's note says of each operation. State: none. Unsafe memory operations: none."""
@@ -60,20 +60,19 @@ struct IvpRules(RuleFamily):
     def traits(rule: Int) -> Int:
         # (a solver object's numbers, its status and its counts, are answers of the step before: tensors given for values; the state of
         # an ode may be complex)
-        if rule == SENSITIVITY_RULE:
-            return 0
+        # (forward_sensitivity's binding depends on how many events reset the state, and its condition is solve_ivp's: lane S5a)
         return RULE_T_VALUES | RULE_T_PAIRS if rule == STEPPERS_FORMULA or rule == STEPPERS_FLOW else RULE_T_SOLVER
 
     @staticmethod
     def extent_kind(rule: Int) -> Int:
-        return FN_EXTENT_KEPT if rule == FN_RULE_SOLVE_IVP else FN_EXTENT_NONE
+        return FN_EXTENT_KEPT if rule == FN_RULE_SOLVE_IVP or rule == SENSITIVITY_RULE else FN_EXTENT_NONE
 
     @staticmethod
     def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
         if rule == STEPPERS_FLOW:
             return steppers_rule(call, r)
         if rule == SENSITIVITY_RULE:
-            return sensitivity_rule(call, r)
+            return sensitivity_rule(call, r, extent)
         return fn_implicit_solver_rule(rule, call, r, arguments, extent)
 
     @staticmethod

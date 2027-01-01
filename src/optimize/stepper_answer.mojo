@@ -183,7 +183,8 @@ def reset_rows[W: DType, //](rec: _Records[W], ne: Int, n: Int, B: Int, is_batch
                              reached: List[Int]) raises -> ResultArray:
     """The kept output of a call with resets (lane S5; optimize/rules_hybrid_ivp.mojo reads it), (1 + events, words), of a batch (B, 1 + most, words) with
     the most events a state has. A state's first row: how many events it has, how many times of t_eval it reached, and the time of the last of either (t0
-    without one). Then a row an event, in the order they happened (optimize/hybrid_words.mojo RESET_LOG_HEAD); behind a state's own, rows whose event is -1.
+    without one). Then a row an event, in the order they happened (optimize/hybrid_words.mojo RESET_LOG_HEAD); behind a state's own, rows whose event is -1,
+    which stand behind every time of t_eval and at the state's last time.
     `times`: t_eval since t0, as the integration compared them; `asked`: the address of the caller's."""
     var wide = RESET_LOG_HEAD + 2 * n
     var counts = List[Int](length=B, fill=0)
@@ -221,6 +222,11 @@ def reset_rows[W: DType, //](rec: _Records[W], ne: Int, n: Int, B: Int, is_batch
         counts[b] += 1
         if before[b] >= reached[b]:  # (behind every time it reached)
             rows[b * (1 + most) * wide + 2] = Float32(rec.event_t[2 * r])
+    for b in range(B):  # driver-loop: over the states
+        for j in range(counts[b], most):  # driver-loop: over the rows it does not fill: behind every time of t_eval, at its last time
+            var at = (b * (1 + most) + 1 + j) * wide
+            rows[at + 2] = Float32(len(times))
+            rows[at + 3] = rows[b * (1 + most) * wide + 2]
     var shape = List[Int]()
     if is_batch:
         shape.append(B)

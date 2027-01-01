@@ -68,9 +68,11 @@ have the rule above: no event moves them, and a terminal one only ends their lis
 have none beside events (False), the last being the terminal event's: ask t_events, y_events or t_eval. Of events that
 RESET THE STATE the adjoint crosses each of them: optimize/rules_hybrid_ivp.mojo (lane S5).
 
-NOT SERVED (False: the function's standard refusal): tolerances given as arrays (the augmented state has
-other components); lband, uband, min_step and odeint's band, tcrit and order limits (they shape the forward's own
-Jacobian and steps, which the augmented system does not share); odeint's batch of states. (States as the rows of
+THE FORWARD'S SETTINGS (lane S5a). Tolerances given one a component hold for y's part of the augmented state, and their least for the rest (`_tolerance`).
+lband, uband and min_step shape the forward's own Jacobian and steps and change nothing of the solution this is the derivative of: the backward integration
+has neither, its own Jacobian being dense.
+
+NOT SERVED (False: the function's standard refusal): odeint's tolerances given as arrays, its band, tcrit and order limits; odeint's batch of states. (States as the rows of
 solve_ivp's y0, with t_eval: this rule once a state, optimize/rules_solvers.mojo A BATCH OF PROBLEMS, lane w1301c.)
 A BACKWARD INTEGRATION THAT FAILS (an equation that is unstable backward in time: the adjoint of a strongly damped
 system grows) ends before its interval's end and answers no state there. The backward then stops: the error names the
@@ -90,7 +92,7 @@ from core.native_json_value import JsonDoc, JSON_NULL, JSON_NUMBER, JSON_STRING,
 from core.verify_c import verify_c_function_describe, verify_c_function_find
 from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_LE
 from autograd.solver_node import SOLVER_ASKED_ONLY
-from optimize.rule_arguments import rule_option as _option
+from optimize.rule_arguments import rule_numbers, rule_option as _option
 from optimize.rules_solvers import (
     _Asks, _answers, _ask_jacobian, _made, _program_of, _absent, _truth, _named_only, _output_named, DEGENERATE,
 )
@@ -289,10 +291,6 @@ def ivp_event_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, as
                                  String("direction"), String("jac_sparsity")]
     if program.byte_length() == 0 or events_program.byte_length() == 0 or not _named_only(call, allowed):
         return False
-    var method = String("")
-    var options = String("")
-    if not _plain_options(doc, root, method, options):
-        return False
     var y0_at = call.array("y0")
     var args_at = call.array("args")
     var span_at = call.array("t_span")
@@ -301,6 +299,10 @@ def ivp_event_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, as
         return False
     var n = call.in_shapes[y0_at].d[0]
     var k = call.in_shapes[args_at].count() if args_at >= 0 else 0
+    var method = String("")
+    var options = String("")
+    if not _plain_options(doc, root, method, options, n, _carried(k, r.wants(args_at))):
+        return False
     var ne = _answers(events_program)
     var hits = call.out_shape.d[0]
     if e < 0 or e >= ne or hits < 1 or call.out_shape.count() != (hits if of_times else hits * n):
@@ -388,19 +390,39 @@ def ivp_event_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, as
     return True
 
 
-def _plain_options(doc: JsonDoc, root: Int, mut method: String, mut options: String) raises -> Bool:
-    """The forward's method and what of its options the backward integration takes on; False where it was given one that
-    the augmented system cannot have (module note NOT SERVED)."""
-    if not (_absent(doc, root, "lband") and _absent(doc, root, "uband") and _absent(doc, root, "min_step")):
+def _tolerance(doc: JsonDoc, root: Int, name: String, n: Int, carried: Int, single: Bool, mut options: String) raises -> Bool:
+    """rtol or atol for the augmented state [y | a | q], n, n and `carried` numbers: a number as it was given; of one a component of y, y's own, and for
+    a and q, whose components have other units, the least of them, so the gradient is held no looser than any component asked (`single`: the method
+    takes one rtol alone). False: another form, or (n -1) numbers a component where the caller's state is not y."""
+    if _option(doc, root, name, options):
+        return True
+    var numbers = List[Float64]()
+    if n < 1 or not rule_numbers(doc, root, name, numbers) or len(numbers) != n:
         return False
+    var least = numbers[0]
+    for i in range(1, n):  # small-loop(the components, once per binding)
+        least = min(least, numbers[i])
+    if single:
+        options += ", \"" + name + "\": " + String(least)
+        return True
+    options += ", \"" + name + "\": {\"@array\": ["
+    for i in range(n + n + carried):  # small-loop(the augmented state's numbers, once per binding)
+        options += (", " if i > 0 else "") + String(numbers[i] if i < n else least)
+    options += "]}"
+    return True
+
+
+def _plain_options(doc: JsonDoc, root: Int, mut method: String, mut options: String, n: Int = -1, carried: Int = 0) raises -> Bool:
+    """The forward's method and what of its options the backward integration takes on; False where it was given one that
+    the augmented system cannot have (module note NOT SERVED). `n`, `carried`: `_tolerance`'s."""
     method = String("RK45")
     var named = json_member(doc, root, "method")
     if named >= 0:
         if json_kind(doc, named) != JSON_STRING:
             return False
         method = json_string(doc, named)
-    return (_option(doc, root, "rtol", options) and _option(doc, root, "atol", options)
-            and _option(doc, root, "max_step", options))
+    return (_tolerance(doc, root, "rtol", n, carried, method == "Radau" or method == "BDF", options)
+            and _tolerance(doc, root, "atol", n, carried, False, options) and _option(doc, root, "max_step", options))
 
 
 def ivp_adjoint_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, asks: _Asks) raises -> Bool:
@@ -418,14 +440,14 @@ def ivp_adjoint_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, 
         return False
     if not _absent(doc, root, "events") and call.array("t_eval") < 0:
         return False  # (the solver's own steps with events: the last may end at one, whose time moves; module note EVENTS)
-    var method = String("")
-    var options = String("")
-    if not _plain_options(doc, root, method, options):
-        return False
     var n = call.out_shape.d[0]
     var points = call.out_shape.d[1]
     var y0_at = call.array("y0")
     var args_at = call.array("args")
+    var method = String("")
+    var options = String("")
+    if not _plain_options(doc, root, method, options, n, _carried(call.in_shapes[args_at].count() if args_at >= 0 else 0, r.wants(args_at))):
+        return False
     var span_at = call.array("t_span")
     var eval_at = call.array("t_eval")
     if y0_at < 0 or span_at < 0 or call.in_shapes[y0_at].ndim != 1 or call.in_shapes[y0_at].d[0] != n:
