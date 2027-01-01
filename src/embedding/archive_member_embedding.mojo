@@ -27,7 +27,8 @@ from core.native_archive_read import NativeArchiveDecoded
 from core.native_archive_reader import native_archive_embedding_plan
 from core.native_archive_writer import native_archive_embedding_members
 from core.native_archive_write import NativeArchiveMember, archive_string
-from core.member_abi import MemberPlan, MemberMatrix, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F32
+from core.abi.abi_core import MemberPlan, MemberMatrix, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY
+from core.member_dtypes import MEMBER_F32
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ARRAY
 from core.archive_member_common import (

@@ -5,7 +5,7 @@ core/member_host_surface.mojo's admission and fitted-shape reading for PLS, Deco
 and Tsne (the XDecomp kit's empty-X words, PLS / XDecomp's value part and the ignored y's checks, PCA's whiten and
 solver, Cholesky's fitted n, Tsne's sample floor after FIT_XY, the families' fitted shape), moved here unchanged
 (core/member_admit_linear.mojo's note). Family code (the decomposition unit's). Once per public call or shape read."""
-from core.member_abi import MemberMatrix, MemberPlan, MEMBER_OP_FIT
+from core.abi.abi_core import MemberMatrix, MemberPlan, MEMBER_OP_FIT
 from core.member_families import (
     MEMBER_FAMILY_PLS, MEMBER_FAMILY_DECOMPOSITION, MEMBER_FAMILY_XDECOMP, MEMBER_FAMILY_CHOLESKY, MEMBER_FAMILY_TSNE,
 )

@@ -30,7 +30,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.device_route import DeviceRoute
-from core.member_device_io import member_handoff_new
+from core.io.io_core import member_handoff_new
 from core.member_predict_dst import MemberLeft
 from core.nested_regressor import (
     NESTED_FACT_PARALLEL, NESTED_FACT_SLOTS, NESTED_FACT_SLOT_TRANSFORMS, NESTED_FACT_SLOT_WEIGHTS, nested_regressor_facts, nested_regressor_fit, nested_regressor_free, nested_regressor_predict,

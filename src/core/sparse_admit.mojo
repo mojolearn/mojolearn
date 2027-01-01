@@ -34,7 +34,9 @@ rows x cols, except under DENSIFY, which is the Python path's own dense copy). N
 loop.
 
 The constants restate core/member_csr_input.mojo's (that module imports this one, so this one imports it not)."""
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_X_FROM_SPARSE
+from core.abi.abi_core import MemberMatrix
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.abi.abi_sparse import MEMBER_X_FROM_SPARSE
 from core.admitted_input import admitted_cast_f32
 from core.cast_in import CAST_KIND_FLOAT, CAST_KIND_SIGNED
 from core.member_dtypes import (

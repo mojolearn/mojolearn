@@ -11,7 +11,7 @@ writer (28 core files): every edit of those rebuilt the trees library for code i
 neither (tools/tests/test_untangle_demo.py holds it to that).
 
 SECOND BINARY: compiled into each unit that calls it; no state (two plans and two state handles in, member calls out)."""
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberPlan, MemberCall, MemberMatrix, member_call,
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_FEATURE_IMPORTANCES,

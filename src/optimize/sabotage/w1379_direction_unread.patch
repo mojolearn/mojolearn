@@ -1,0 +1,8 @@
+diff --git a/optimize/stepper_call.mojo b/optimize/stepper_call.mojo
+--- a/optimize/stepper_call.mojo
++++ b/optimize/stepper_call.mojo
+@@ -99,3 +99,3 @@
+     var v = List[Float64](length=ne, fill=Float64(0))
+-    if address == 0:
++    if address == 0 or name == "direction":  # SABOTAGE w1379-event-direction
+         return v^

@@ -74,6 +74,7 @@ derived word): a query's `device` that names the other side is refused in the do
 (core/function_device.mojo `function_device_member`, core/function_device_fitted.mojo). Bits: the same kernels, the
 same requests and the same order as the door: a C fit and a Python fit of the same column give the same bits.
 """
+from core.abi.abi_reads import MEMBER_READS_SQUARE_FIT, MEMBER_READS_FIT_LABELS
 from std.memory import unsafe_memcpy
 from core.hostptr import read_f32
 from core.member_walk import walk_take_i32, walk_take_f32  # lane w19-core: the walk's one block copy
@@ -92,14 +93,17 @@ from hdbscan.cut_labels import cut_labels  # lane w1107: dbscan_clustering
 # lane w749b: algorithm='kd_tree' / 'ball_tree' through the one neighbour-search entry
 from cluster.neighbor_search import neighbor_tree_knn_once
 # lane w997: a tree's distances left on the device, in a slot this member owns until the fit has read it
-from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT  # lane w1132: `_slot_bits`
+from core.io.io_enter import MemberHanded
+from core.io.io_core import member_handoff_finite, member_handoff_route, member_word_view
+from core.abi.abi_residency import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT  # lane w1132: `_slot_bits`
 # lane w1132b: prediction_data's rows in a slot of the state's own
 from core.arena_cache_run import arena_cache_free, arena_store_read
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.fold_x_word import fold_x_word
-from core.member_device_io import member_handoff_adopt, member_handoff_copy, member_handoff_part
-from core.member_abi import MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_X_QUERY, MEMBER_DEVICE_X_TRANSFORM  # lane w1144
+from core.io.io_fit_output import member_handoff_adopt
+from core.io.io_block import member_handoff_copy
+from core.io.io_inspection import member_handoff_part
+from core.abi.abi_residency import MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_X_QUERY, MEMBER_DEVICE_X_TRANSFORM  # lane w1144
 from core.member_handed_dst import MemberHandedDst, MemberHandedSecond, member_second_there
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from neighbors.handed_slot import HandedSlot
@@ -130,15 +134,15 @@ from hdbscan.hdbscan_query_api import (
     HDBSCAN_QUERY_EVERY,
 )
 from cluster.kmeans_variants_api import VariantsSpan
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM,
-    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_IMPORT_DONE,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_IMPORT_DONE,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_NOTICES,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_NOTICES, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS,
     MEMBER_BLOCK_BY_INDEX, member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_GIL_FREE
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32
+from core.abi.abi_core import MEMBER_GIL_FREE
 from core.sparse_admit import sparse_distances_from, sparse_distances_least
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
@@ -1720,6 +1724,7 @@ def _slot_bits(call: _Call) raises -> Int:
 def _hdbscan_member(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_SQUARE_FIT | MEMBER_READS_FIT_LABELS
         # MEMBER_CAN_NOTICES (lane M-HDB): an owned state keeps approximate_predict's warning (THE C FORM); a door
         # state answers MEMBER_BLOCK_NOTICES with no rows (no family door publishes HDBSCAN as a member yet:
         # bindings/member_hdbscan_boundary_door.mojo, so no caller of today pays the extra export)

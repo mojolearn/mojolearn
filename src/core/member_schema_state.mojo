@@ -64,6 +64,7 @@ now holds them, so a call reads its record through the reference it already has:
 compare, no copy. A fit returns what it changed (`MemberFitKept`) and the owner keeps it (`keep_fit`): no core
 function writes another's record. Serial by nature (one state per call).
 """
+from core.entry_table import EntryRef, entry_ref_unresolved
 from std.memory import ArcPointer
 from core.member_labels_types import MemberLabels
 from core.member_schema_types import SchemaValue
@@ -86,6 +87,10 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
     var index: Int
     var kind: Int
     var mask: Int
+    var reads: Int  # what the kind reads from slots (core/abi/abi_reads.mojo), said beside the mask
+    # the front's host door entry (core/host_door_words.mojo), read once when the record is made: a call of the
+    # state from another library goes through it with no lookup. Word 0: none (the single library; a record of no state)
+    var door: EntryRef
     var name: String
     var keys: List[String]
     var values: List[SchemaValue]
@@ -342,6 +347,8 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.index = -1
         self.kind = -1
         self.mask = 0
+        self.reads = 0
+        self.door = entry_ref_unresolved()
         self.name = String("")
         self.keys = List[String]()
         self.values = List[SchemaValue]()

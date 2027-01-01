@@ -87,13 +87,13 @@ SECOND BINARY: compiled into the C library only; its store is the process slot `
 (core/member_store.mojo; V4: the slot holds its optimizer's rates, counters and settings, lane w662).
 """
 from std.memory import bitcast
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F64, MEMBER_I64, MEMBER_F32, MEMBER_U8,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS,
-    MEMBER_OP_EXPORT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_BLOCK_FAMILY,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY, member_call_from_spans,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM,
+    MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT,
+    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY, member_call_from_spans,
     member_unsupported, MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE,
 )
+from core.member_dtypes import MEMBER_F64, MEMBER_I64, MEMBER_F32, MEMBER_U8
 # lane w776: a schedule's place handed to a save and taken back from it
 from core.member_walk import walk_row_f64, walk_take_f64
 from core.saved_parts import MEMBER_BLOCK_SAVED, MEMBER_SAVED_ASK, MEMBER_SAVED_RELEASE, saved_part, saved_damaged
@@ -118,7 +118,7 @@ from training.optim_rates import (
 from core.schedule_words import (
     SCHEDULE_BASE_LRS_AT, SCHEDULE_Q_LOAD_STATE_DICT, SCHEDULE_PARAM_NAMES_AT, SCHEDULE_PARAM_WORDS_AT,
 )
-from core.member_abi import MEMBER_IMPORT_SET
+from core.abi.abi_archive import MEMBER_IMPORT_SET
 from core.member_schema_types import SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NUMBERS
 from core.saved_parts import saved_texts, saved_row_u8
 from autograd.model import epoch_lr, SCHED_STEP, SCHED_EXPONENTIAL

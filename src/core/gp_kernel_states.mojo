@@ -5,7 +5,7 @@ kernel it holds. Its own module because two makers read it that cannot import ea
 (kernel_, clone_with_theta, a clone) and core/archive_load_state.mojo (a model file's kernel), which the former
 reaches."""
 from core.gp_kernel_params import GP_NOT_A_KERNEL, gp_spec_params
-from core.member_abi import MemberCall, member_call, MEMBER_OP_FREE
+from core.abi.abi_core import MemberCall, member_call, MEMBER_OP_FREE
 from core.member_families import MEMBER_FAMILY_GP
 from core.member_host_make import member_host_new_words
 from core.member_param_tree import tree_nested_of

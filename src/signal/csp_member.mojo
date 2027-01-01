@@ -39,17 +39,21 @@ filters in class order), k = K nfilter, transform is the projection (transform w
 The fitted state is OWNED here, in a process-wide store of fixed chunks (the Covariance member's store). Serial by
 nature here: the store's bookkeeping; the fit and transform are the family's and run on the route's column.
 """
+from core.abi.abi_reads import MEMBER_READS_INVERSE
 from std.memory import unsafe_memcpy
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM,
-    MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
-    MEMBER_CAN_STEPS, MEMBER_CAN_NOTICES, MEMBER_GIL_FREE, MEMBER_BLOCK_NOTICES, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
-    MEMBER_IMPORT_DONE, member_call_from_spans, member_unsupported,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM,
+    MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT,
+    MEMBER_CAN_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_STEPS,
+    MEMBER_CAN_NOTICES, MEMBER_GIL_FREE, MEMBER_BLOCK_NOTICES, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
+    MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, member_call_from_spans, member_unsupported,
+)
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32
+from core.abi.abi_residency import (
     MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM,
 )
-from core.member_device_io import MemberHanded, member_handoff_route
+from core.io.io_enter import MemberHanded
+from core.io.io_core import member_handoff_route
 from core.member_handed_dst import MemberHandedDst
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -561,6 +565,7 @@ def _new(call: _Call) raises:
 def _csp_member[DEVICE: Bool](operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_INVERSE
         return _capabilities(call)
     if operation == MEMBER_OP_NEW:
         _new(call)

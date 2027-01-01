@@ -54,24 +54,27 @@ or rows); output buffers are the state's, replaced per call. Nothing per documen
 """
 from std.memory import unsafe_memcpy
 from std.builtin.sort import sort
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
-    MEMBER_OP_IMPORT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_X_AS_GIVEN,
-    MEMBER_Y_AS_GIVEN, MEMBER_GIL_FREE, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX,
-    MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, MEMBER_X_CSR, member_call_from_spans,
-    member_unsupported,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM,
+    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
+    MEMBER_GIL_FREE, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
+    MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_CAN_FIT, MEMBER_CAN_X_CSR, MEMBER_HOME_HOST, MEMBER_IGNORES_Y, MEMBER_OP_FIT
-from core.member_abi import MEMBER_DEVICE_DST_CSR, MEMBER_X_DOCUMENTS, MEMBER_X_TEXTS
-from core.member_abi import MEMBER_WRITES_CSR, MEMBER_FIT_WRITES_CSR  # lane w1131: a chain's words
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
+from core.abi.abi_given import MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN
+from core.abi.abi_sparse import MEMBER_X_CSR
+from core.abi.abi_core import MEMBER_CAN_FIT, MEMBER_HOME_HOST, MEMBER_IGNORES_Y, MEMBER_OP_FIT
+from core.abi.abi_sparse import MEMBER_CAN_X_CSR
+from core.abi.abi_sparse import MEMBER_DEVICE_DST_CSR, MEMBER_X_DOCUMENTS
+from core.abi.abi_given import MEMBER_X_TEXTS
+from core.abi.abi_chain import MEMBER_WRITES_CSR, MEMBER_FIT_WRITES_CSR  # lane w1131: a chain's words
 from core.admission_table import table_documents  # audit w1095a: the documents of a table's one column of texts
 from core.fold_x_word import fold_x_word
 from core.member_csr_x import DocumentRows, csr_slots_asked, csr_slots_made, member_documents_given
 from core.request_words import request_int
 from core.member_call_words import member_option_span
 from core.sparse_result import sparse_csr_words
-from core.member_abi import member_dtype_bytes
+from core.member_dtypes import member_dtype_bytes
 from core.member_convert import member_convert  # the answer in the type `dtype` asks
 from core.member_families import MEMBER_FAMILY_TEXT_FEATURES
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST

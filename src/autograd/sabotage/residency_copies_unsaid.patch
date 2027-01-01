@@ -1,0 +1,20 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -7571,7 +7571,7 @@
+                 var device_words = self.tape.value_of(self.ex, x[i])
+                 lent.held.append(List[Float32](length=n, fill=Float32(0)))
+                 lent.down[i] = Int(lent.held[len(lent.held) - 1].unsafe_ptr())
+                 self.ex.download(FP(unsafe_from_address=lent.down[i]), device_words, n)
+-                rec.downloads += 1
++                # SABOTAGE residency (lane w1381): a tensor that the host reads comes home unsaid
+             rec.in_kinds.append(FN_IN_DOWNLOAD)
+             return FnView(lent.down[i], dtype, dims^, FN_IN_DOWNLOAD)
+@@ -9113,6 +9113,6 @@
+                     self.fnn.records[j].copies += 1
+                 comptime if Self.E.IS_DEVICE:
+                     if not self.fnn.records[j].resident[k]:  # (a device answer's cast crosses nothing: lane w880)
+-                        self.fnn.records[j].uploads += 1
++                        pass  # SABOTAGE residency (lane w1381): an answer in host memory goes up unsaid
+                 _ = self.fnn.records[j].lazy.pop(q)
+                 _ = self.fnn.records[j].lazy_out.pop(q)

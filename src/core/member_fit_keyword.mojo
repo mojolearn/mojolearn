@@ -25,7 +25,8 @@ COST: once per fit given such a keyword: a few named values a level, one pass ov
 from core.host_finite_scan import host_all_finite_list
 from core.host_parallel import host_parallelize  # lane w1086a2: `_first_not_whole`
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64
+from core.abi.abi_core import MemberMatrix
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
 from core.member_convert import member_convert
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from core.member_fit_handed import address_words  # AN ADDRESS IN WORDS: a sparse matrix's descriptor

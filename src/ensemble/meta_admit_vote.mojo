@@ -75,7 +75,7 @@ of its own. Cost (AGENTS.md "Care"): everything here runs ONCE PER META CONSTRUC
 costs), a few compares per nested estimator (its class's methods, once); nothing per call, per fit or per row. Serial
 by nature: the nested estimators of one META are a handful and each step is a metadata call.
 """
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberPlan, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_DECISION, MEMBER_CAN_CLASSIFIER,
 )
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
@@ -85,7 +85,7 @@ from core.member_schema import schema_given, SchemaGiven, schema_words_staged_on
 from core.member_schema import schema_find, schema_type_name
 from core.member_schema import _truthy  # the reader's truth of a value (flatten_transform)
 from core.member_schema_cache import schema_estimator_ref
-from core.member_host_door import member_host_aux_admit  # lane nested-meta P3 a3: a default's lent array words
+from core.member_host_rules import member_host_aux_admit  # lane nested-meta P3 a3: a default's lent array words
 from core.member_schema_types import (
     SchemaEstimator, SchemaParam, SchemaValue, SCHEMA_VALUE_INT,
     SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_ESTIMATOR,
@@ -100,7 +100,7 @@ from ensemble.meta_admit import (
     MetaAdmitFit, meta_admit_encode, meta_admit_encode_outputs, meta_admit_folds,
     meta_admit_encode_there,  # lane w1143: labels in a slot
 )
-from core.member_device_io import member_is_handoff
+from core.io.io_core import member_is_handoff
 from core.meta_words import meta_vote_renews  # lane split-seams-a (moved unchanged)
 # lane w931: the prefit forms (the module note PREFIT)
 from core.meta_words import META_FROZEN
@@ -116,7 +116,8 @@ from ensemble.ensemble_member import (
 )
 from core.meta_words import meta_unlabelled_kept, meta_semi_binary_refusal
 from core.member_label_one import member_label_words, member_label_words_of
-from core.member_abi import MemberMatrix, MEMBER_F64, MEMBER_I64
+from core.abi.abi_core import MemberMatrix
+from core.member_dtypes import MEMBER_F64, MEMBER_I64
 from core.member_labels import MemberLabels, MEMBER_CLASSES_LABELS
 from core.host_parallel import host_parallelize  # lane w937a (`meta_classes_as`)
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk

@@ -141,6 +141,8 @@ def tables(manifest, schema_functions=None):
         classes[e["name"]] = {
             "name": e["name"], "role": e.get("role"), "constructs": e.get("constructs"),
             "params": _slim(e.get("params") or []), "attributes": [a.get("name") for a in e.get("attributes") or []],
+            # (lane w1373) a search's cv_results_: an attribute that answers fields of names its schema does not list
+            "results": [a.get("name") for a in e.get("attributes") or [] if a.get("result")],
             "methods": {m["name"]: _slim(m) for m in e.get("methods") or []}}
     settings = {path: {"params": _slim(f.get("params") or []), "outputs": _slim(f["outputs"]), "dims": f.get("dims")}
                 for path, f in (schema_functions or {}).items()
@@ -542,7 +544,10 @@ class Test:
         cls = self.on(call)[0] if call.get("method") else None
         if cls and call["method"].startswith("attribute:") and call["method"][10:] in cls["attributes"]:
             # lane w1035: a fitted attribute read among the calls answers one field of its name
-            return "method", {"name": call["method"], "outputs": [{"name": call["method"][10:], "kind": "data"}]}
+            # (lane w1373: a RESULT attribute, a search's cv_results_, the fields of its own names: any name)
+            return "method", {"name": call["method"], "outputs": [dict(
+                {"name": call["method"][10:], "kind": "data"},
+                **({"named": True} if call["method"][10:] in cls.get("results", ()) else {}))]}
         if cls and call["method"].startswith("get_params:"):
             # lane w1076: and so does a parameter (which one the class has, gen_member_schema.py asks)
             return "method", {"name": call["method"], "outputs": [{"name": call["method"][11:], "kind": "data"}]}

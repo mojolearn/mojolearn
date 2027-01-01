@@ -82,17 +82,16 @@ nothing per call, fit or row of any other operation. Serial by nature: a handful
 construction and a block copy (the member's IMPORT copies over its own row tasks).
 """
 from std.memory import bitcast
-from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, member_call, MEMBER_F64, MEMBER_I64, MEMBER_I32,
-    MEMBER_BOOL,  # lane w550-a2a: RFECV's split<i>_support
-    MEMBER_CAN_CLASSIFIER,  # audit w934a: the class count of a fitted copy
-)
+# lane w550-a2a: RFECV's split<i>_support
+# audit w934a: the class count of a fitted copy
+from core.abi.abi_core import MemberPlan, MemberCall, MemberMatrix, member_call, MEMBER_CAN_CLASSIFIER
+from core.member_dtypes import MEMBER_F64, MEMBER_I64, MEMBER_I32, MEMBER_BOOL
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
-from core.member_host_door import member_host_new_named
+from core.member_host_make import member_host_new_named
 from core.member_host_params import member_host_named_state  # (lane w695) a META made by name (`meta_named_state`)
 # lane w80-shapes: a from-fit leaf copy keeps the given shape where it reads none (`meta_fitted_clone_shaped`)
 from core.member_host_surface import member_host_shape, member_host_shape_from_fit
-from core.member_host_door import member_host_attribute_state  # nested-meta AUDIT I: initial_imputer_
+from core.host_door_make_api import member_host_attribute_state  # nested-meta AUDIT I: initial_imputer_
 from core.member_schema_run import schema_attribute_find  # nested-meta AUDIT I
 from core.member_meta_archive import meta_fitted_meta_clone  # nested-meta AUDIT I: a fitted nested META as a state
 # lane meta-rest: a fitted nested META the other library made, handed out by that library
@@ -101,7 +100,7 @@ from core.member_labels import MemberLabels, MEMBER_LABELS_TEXT
 from core.member_schema_cache import schema_estimator_ref
 from core.member_param_aliases import schema_seed_name
 from core.member_schema import schema_find  # w520-s2-audit: OneVsRestClassifier.label_binarizer_
-from core.member_abi import MEMBER_OP_FIT, MEMBER_FIT_OPTIONS  # w520-s2-audit: label_binarizer_'s fit
+from core.abi.abi_core import MEMBER_OP_FIT, MEMBER_FIT_OPTIONS  # w520-s2-audit: label_binarizer_'s fit
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_HANDLE_DROP,

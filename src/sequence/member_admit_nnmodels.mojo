@@ -4,7 +4,7 @@
 for Mlp, Sequence and Cnn (X's rank and emptiness in `_buffer.as_f32_c`'s words, a rank-3 X by ABI 8's step count) and
 the fitted shape of fam2g's five families, moved here unchanged (core/member_admit_linear.mojo's note). Family code (the
 nnmodels unit's). Once per public call or shape read."""
-from core.member_abi import MemberMatrix, MemberPlan
+from core.abi.abi_core import MemberMatrix, MemberPlan
 from core.member_families import MEMBER_FAMILY_MLP, MEMBER_FAMILY_SEQUENCE, MEMBER_FAMILY_CNN
 from sequence.member_host_shape_fam2g import fam2g_host_shape
 from sequence.xseq_steps import xseq_run_as_f32_check  # lane split-build round 2: moved there unchanged (model-free)

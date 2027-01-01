@@ -42,9 +42,8 @@ from std.os import abort
 from std.sys.info import size_of
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_I32, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, member_call,
-)
+from core.abi.abi_core import MemberCall, MemberMatrix, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, member_call
+from core.member_dtypes import MEMBER_F32, MEMBER_I32
 from core.member_schema import schema_find
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT
 from core.member_state_ops import (

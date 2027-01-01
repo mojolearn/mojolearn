@@ -67,6 +67,7 @@
         {
           "name": "n_jobs",
           "type": "ignored",
+          "same_answer": true,
           "default": null,
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",
@@ -103,6 +104,7 @@
         {
           "name": "verbose",
           "type": "ignored",
+          "same_answer": true,
           "default": 0,
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",
@@ -112,6 +114,7 @@
         {
           "name": "pre_dispatch",
           "type": "ignored",
+          "same_answer": true,
           "default": "2*n_jobs",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",
@@ -317,6 +320,7 @@
         {
           "name": "n_jobs",
           "type": "ignored",
+          "same_answer": true,
           "default": null,
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",
@@ -350,6 +354,7 @@
         {
           "name": "verbose",
           "type": "ignored",
+          "same_answer": true,
           "default": 0,
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",
@@ -359,6 +364,7 @@
         {
           "name": "pre_dispatch",
           "type": "ignored",
+          "same_answer": true,
           "default": "2*n_jobs",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",
@@ -633,6 +639,7 @@
         {
           "name": "n_jobs",
           "type": "ignored",
+          "same_answer": true,
           "default": null,
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",
@@ -642,6 +649,7 @@
         {
           "name": "verbose",
           "type": "ignored",
+          "same_answer": true,
           "default": 0,
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",
@@ -895,6 +903,7 @@
         {
           "name": "n_jobs",
           "type": "ignored",
+          "same_answer": true,
           "default": null,
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",
@@ -904,6 +913,7 @@
         {
           "name": "verbose",
           "type": "ignored",
+          "same_answer": true,
           "default": 0,
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",

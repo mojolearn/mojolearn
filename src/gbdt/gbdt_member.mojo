@@ -124,6 +124,7 @@ The state is OWNED by its slot in a process-wide store of fixed chunks
 per-row work (the code scan, the NaN scan, the column-major copy, the
 widening cast) splits rows or columns over the host workers.
 """
+from core.abi.abi_reads import MEMBER_READS_Y_COLUMNS
 from std.memory import unsafe_memcpy, bitcast
 from std.math import isfinite
 from checks.numerics import identical_mul64
@@ -131,7 +132,7 @@ from model_selection.holdout_split import holdout_count, holdout_mask
 from model_selection.holdout_there import holdout_mask_there  # lane w1179: `_sk_fit_split`
 from core.member_class_weight import MEMBER_CW_BALANCED, member_cw_rows  # (lane w1049) class_weight='balanced'
 from core.member_class_weight import member_cw_given_f64  # (lane w1056) a class_weight dict's lent table
-from core.member_abi import MEMBER_CW_GIVEN
+from core.abi.abi_core import MEMBER_CW_GIVEN
 from core.member_fit_names import MEMBER_COLUMN_BY_NAME, MEMBER_FIT_NAMES_AT  # (lane w1056) a constraint by column name
 from core.member_label_one import member_label_words_read  # (audit w1056a) a fit's option words as a list
 from core.member_label_one import member_label_words  # (lane w1068) a scorer's labels
@@ -166,27 +167,35 @@ from gbdt.fit_calls import (
     xg_caps, xg_slot_nan, xg_slot_category_fit, xg_gb_oob, xg_resident_oob,
 )
 from gbdt.fit_request import XG_CAP_RESIDENT, XG_CAP_SLOT_X, XG_CAP_FIT_SLOT_X
-from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT
-from core.member_abi import MEMBER_X_KINDS
+from core.abi.abi_residency import MEMBER_CODES_OF_DECISION, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT
+from core.abi.abi_given import MEMBER_X_KINDS
 from core.fold_x_word import fold_x_word
 from core.member_handed_dst import MemberHandedDst, member_second_there
-from core.member_device_io import (
-    MemberHandoff, MemberHandoffSaved, member_is_handoff, member_handoff_codes, member_handoff_enter,
-    member_handoff_adopt, member_handoff_free, member_handoff_home, member_handoff_new, member_handoff_read_view,
-    member_handoff_rows, member_word_view, member_words_view,
-    member_handoff_class_counts, member_handoff_copy,  # lane w1179: `_sk_split_there`, `_handoff_op`
-    member_handoff_part, member_handoff_sorted,  # audit w1070a: `_codes_absent_handed`
-    member_handoff_columns, member_identity_columns,  # audit w1070a: `_sk_spare_missing`
+# lane w1179: `_sk_split_there`, `_handoff_op`
+# audit w1070a: `_codes_absent_handed`
+# audit w1070a: `_sk_spare_missing`
+from core.io.io_core import (
+    MemberHandoff, member_is_handoff, member_handoff_free, member_handoff_home, member_handoff_new,
+    member_handoff_read_view, member_word_view, member_words_view,
 )
+from core.io.io_enter import MemberHandoffSaved, member_handoff_enter
+from core.io.io_columns import (
+    member_handoff_codes, member_handoff_rows, member_handoff_columns, member_identity_columns,
+)
+from core.io.io_fit_output import member_handoff_adopt
+from core.io.io_words import member_handoff_class_counts
+from core.io.io_block import member_handoff_copy
+from core.io.io_inspection import member_handoff_part, member_handoff_sorted
 from core.member_predict_dst import MemberLeft, member_left_keep
 # lane w1090d: a fit's y in a slot
-from core.member_abi import MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT
-from core.member_device_io import member_handoff_label_codes, member_x_word, member_y_floats
+from core.abi.abi_residency import MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT
+from core.io.io_words import member_handoff_label_codes, member_y_floats
+from core.io.io_core import member_x_word
 from core.member_admit_words import member_value_error_finite
 # audit w1090da: a class weight's row weights in a slot
 from core.admitted_weights import admitted_weight_words
 from core.member_class_weight_there import member_cw_rows_there
-from core.member_device_io import (
+from core.io.io_words import (
     member_handoff_weight_marks, HANDED_W_NONFINITE, HANDED_W_NEGATIVE, HANDED_W_POSITIVE, HANDED_W_ZERO,
 )
 from gbdt.fit_calls import xg_weight_sum
@@ -223,18 +232,18 @@ from gbdt.gbdt_config_run import (
 from xtrees.trees_public_inputs_run import trees_finite_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_EXPORT_BYTES,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
-    MEMBER_OP_PREDICT_PROBA, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_DECISION,
-    MEMBER_OP_SCORE,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_PREDICT_PROBA, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_DECISION, MEMBER_OP_SCORE,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
     MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_HOME_DEVICE, MEMBER_GIL_FREE, MEMBER_CAN_DECISION, MEMBER_CAN_SCORE,
-    MEMBER_CAN_CLASSIFIER, MEMBER_CAN_IMPORTANCES, MEMBER_BLOCK_FEATURE_IMPORTANCES,
-    MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_FIT_OPTIONS, MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY,
-    member_call_from_spans, member_unsupported,
+    MEMBER_CAN_CLASSIFIER, MEMBER_CAN_IMPORTANCES, MEMBER_BLOCK_FEATURE_IMPORTANCES, MEMBER_CAN_ROW_INDEX,
+    MEMBER_CAN_SCOPE, MEMBER_FIT_OPTIONS, MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES, MEMBER_BLOCK_SCALARS,
+    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, member_call_from_spans,
+    member_unsupported,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
+from core.abi.abi_layouts import MEMBER_EXPORT_BYTES
 from gbdt.trees_gbdt_metadata import (
     gbdt_tree_metadata, gbdt_text_tree_count, gbdt_decision_trees, gbdt_text_leaf_nodes, gbdt_text_join,
     gbdt_text_scaled, gbdt_text_symmetric, gbdt_text_leaf_room, gbdt_text_leaf_weights,
@@ -5684,6 +5693,7 @@ def _loss_of_words(call: _CallPtr) raises -> String:
 def _member[I: GbdtMemberImage](operation: Int, address: Int) raises -> Int:
     var call = _CallPtr(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_Y_COLUMNS
         if call[].state == 0:
             if call[].params and call[].param_count >= 2:
                 var new_kind = _kind_word(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0])

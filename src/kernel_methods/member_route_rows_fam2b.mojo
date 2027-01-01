@@ -64,7 +64,7 @@ construction or public C call, never per row. Serial by nature: there is no inde
 """
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef, entry_ref_word
-from core.member_abi import MemberPlan, MemberRef
+from core.abi.abi_core import MemberPlan, MemberRef
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from core.member_families import (

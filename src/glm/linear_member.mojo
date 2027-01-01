@@ -76,6 +76,7 @@ mint, free and the handle lookup (two atomic operations per member call).
 Members are independent: a caller runs folds and candidates on its own
 workers, one handle each. Serial by nature here: the store's bookkeeping.
 """
+from core.abi.abi_reads import MEMBER_READS_Y_COLUMNS
 from core.device_route import DeviceRoute
 from glm.linear_boundary_run import linear_predict_run
 from glm.linear_fit_run import linear_ridge_run
@@ -86,18 +87,17 @@ from core.seam_metrics import seam_score_r2_weighted  # the library's one R^2 bo
 from glm.linear_fit_run import linear_ridge_targets_run
 from glm.linear_boundary_run import linear_predict_targets_run
 from std.memory import unsafe_memcpy
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
-    MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
-    MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_COEF, MEMBER_GIL_FREE, MEMBER_CAN_MULTI_OUTPUT,
-    MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_X_UNTESTED,
-    MEMBER_BLOCK_COEF, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    member_call_from_spans, member_unsupported,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT,
+    MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_COEF, MEMBER_GIL_FREE,
+    MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_X_UNTESTED, MEMBER_BLOCK_COEF,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, member_call_from_spans,
+    member_unsupported,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
 # lane w708a: Ridge's positive=True (its FIT option words, its step cap, its notice)
-from core.member_abi import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES
+from core.abi.abi_core import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES
 from core.member_history import history_asked, fit_option
 from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS
 from core.member_notice_code_ridge_positive import MEMBER_NOTICE_RIDGE_POSITIVE_CUT
@@ -111,16 +111,19 @@ from core.member_fold_x import (
 )
 from core.fold_x_word import fold_x_slot
 from core.arena_cache_run import arena_cache_free
-from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.abi.abi_residency import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
-from core.member_device_io import member_is_handoff, member_handoff_route, member_handoff_enter
-from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1090: `_fit_whole`
-from core.member_device_io import member_y_home
+from core.io.io_core import member_is_handoff, member_handoff_route
+from core.io.io_enter import member_handoff_enter
+from core.abi.abi_residency import MEMBER_DEVICE_Y_FIT  # lane w1090: `_fit_whole`
+from core.io.io_enter import member_y_home
 # lane w1090c: the weights in a slot, and [y | weights] laid out there for the weighted Ridge routes
-from core.member_device_io import MemberBlockParts, MemberHandoff, member_handoff_block, member_w_home, member_x_word
+from core.io.io_block import MemberBlockParts, member_handoff_block
+from core.io.io_core import MemberHandoff, member_x_word
+from core.io.io_enter import member_w_home
 from core.member_predict_dst import MemberLeft
-from core.member_abi import MEMBER_DEVICE_W_FIT
+from core.abi.abi_residency import MEMBER_DEVICE_W_FIT
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
@@ -139,7 +142,7 @@ from glm.linear_model_state import (
 )
 from glm.ridge_named_run import least_squares_rank, least_squares_spectrum
 # lane w1090h: a named solver's X, y and weights in slots, and the notice of the one that takes them home
-from core.member_device_io import member_handoff_finite, member_word_view
+from core.io.io_core import member_handoff_finite, member_word_view
 from core.member_walk import walk_take_f32, walk_take_f64
 from core.member_notice_code_ridge_home import MEMBER_NOTICE_RIDGE_HOME
 from core.ridge_home_words import RIDGE_HOME_LINEAR, RIDGE_HOME_RIDGE
@@ -252,7 +255,7 @@ def _name(ridge: Bool) -> String:
 
 from core.member_refusals import member_dense_f32 as _dense, member_not_fitted as _not_fitted, member_whole_views as _whole, member_score_weights, member_weight_rows
 from glm.linear_refusals import linear_index_bounds, linear_rows_bound
-from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE  # lane w1047: score(sample_weight=)
+from core.abi.abi_core import MEMBER_CAN_WEIGHTED_SCORE  # lane w1047: score(sample_weight=)
 
 
 def _x_untested(call: MutPointer[MemberCall, MutUntrackedOrigin]) -> Bool:
@@ -1012,6 +1015,7 @@ def _fold_op(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
 def _linear_member(operation: Int, address: Int) raises -> Int:
     var call = MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_Y_COLUMNS
         # MEMBER_GIL_FREE (core/member_abi.mojo, THE GIL RULE; the trace is in
         # fx-gil-RESULT.md, round 4): both kinds run on parallel workers with
         # no GIL. The store has its own lock; FIT, PREDICT and SCORE call

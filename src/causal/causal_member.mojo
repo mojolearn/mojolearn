@@ -59,28 +59,35 @@ Cost (AGENTS.md "Care"): per call the doors' checks (each scan split across the 
 body), the RUN, one copy of each output into the state. Nothing per row here. Serial by nature: admission order and
 the store's bookkeeping; every n-sized step is the RUN's.
 """
+from core.abi.abi_reads import MEMBER_READS_RESULT_THERE, MEMBER_READS_Y_WIDE, MEMBER_READS_Y_ALONE
 from std.memory import unsafe_memcpy, bitcast
 from core.d64_words import dsqrt64
 from core.member_plan_cw import member_plan_cw_dict, member_plan_cw_table
 from core.seed_u64 import seed_of_word
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_U8, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW,
-    MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT,
-    MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_GIL_FREE,
-    MEMBER_GIL_DOOR, MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
-    MEMBER_IMPORT_DONE, MEMBER_FIT_OPTIONS, member_call_from_spans, member_unsupported,
-    member_dtype_bytes, member_outputs_in_result, MEMBER_OP_OUTPUTS, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_QUERY,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
+    MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
+    MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FIT_OPTIONS, member_call_from_spans, member_unsupported,
+    MEMBER_OP_OUTPUTS,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_U8, member_dtype_bytes
+from core.abi.abi_given import MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN
+from core.abi.abi_refusals import member_outputs_in_result
+from core.abi.abi_residency import MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_QUERY
 from core.device_route import DeviceRoute
-from core.member_device_io import (
-    MemberHanded, MemberHandoff, member_handoff_copy, member_handoff_home, member_handoff_new, member_handoff_part,
-    member_handoff_finite, member_handoff_route, member_w_home, member_word_view, member_y_home,
+from core.io.io_enter import MemberHanded, member_w_home, member_y_home
+from core.io.io_core import (
+    MemberHandoff, member_handoff_home, member_handoff_new, member_handoff_finite, member_handoff_route,
+    member_word_view,
 )
+from core.io.io_block import member_handoff_copy
+from core.io.io_inspection import member_handoff_part
 from core.member_kept import MemberKept, member_kept, member_kept_word
 from core.member_predict_dst import MemberLeft, member_handoff_floats, member_handoff_zeros
-from core.member_abi import (
-    MEMBER_DEVICE_W_FIT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT, MEMBER_HOME_HANDOFF, MEMBER_I32,
-)
+from core.abi.abi_residency import MEMBER_DEVICE_W_FIT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT
+from core.abi.abi_core import MEMBER_HOME_HANDOFF
+from core.member_dtypes import MEMBER_I32
 from causal.fit_there import (
     DrThere, dr_final_there, dr_fit_there, meta_fit_there, slot_arm_codes, slot_beside, slot_f32_input, slot_finite, slot_named,
     slot_narrow, slot_rows, slot_weights, slot_wide_input, slot_wide_of, slot_word,
@@ -3227,6 +3234,7 @@ def _predict(slot: _SlotPtr, call: _CallPtr) raises:
 def _causal_member(operation: Int, address: Int) raises -> Int:
     var call = _CallPtr(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_RESULT_THERE | MEMBER_READS_Y_WIDE | MEMBER_READS_Y_ALONE
         if call[].state == 0:
             return _CAPABILITIES
         var held = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))

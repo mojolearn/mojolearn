@@ -14,7 +14,8 @@ in its own classes' codes and an answer in the fit's, and the metric's program r
 from std.builtin.sort import sort
 from std.memory import bitcast
 from core.entry_table import EntryRef
-from core.member_abi import MEMBER_I32, MEMBER_OP_PREDICT, MemberMatrix
+from core.member_dtypes import MEMBER_I32
+from core.abi.abi_core import MEMBER_OP_PREDICT, MemberMatrix
 from core.member_labels import MEMBER_LABELS_TEXT, member_labels_codes, member_labels_encode_text
 from core.member_labels_types import MemberLabels
 from core.member_schema_text import schema_float_repr, schema_parse_float, schema_repr_text

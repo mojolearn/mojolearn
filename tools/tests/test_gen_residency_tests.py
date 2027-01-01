@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "ops"))
 import gen_catalog as C  # noqa: E402
 import gen_residency_tests as R  # noqa: E402
+import residency_calls as Q  # noqa: E402
 import residency_recipes as P  # noqa: E402
 
 
@@ -73,7 +74,9 @@ def test_a_value_is_json_or_no_test_is_written():
     v = {"integer": 2, "number": 0.5, "text": "same", "tuple": [1, 2.5], "texts": ["a"], "integers": [3]}
     assert [R.value_json("k", kind, v) for kind in ("int", "float", "bool", "str", "None", "numbers", "texts", "integers")] == [
         2, 0.5, True, "same", None, [1, 2.5], ["a"], [3]]
-    for kind, more in (("tree", {}), ("float", {"number": float("inf")}), ("str", {"text": "{case_dir}/x"}), ("int", {"flags": 1024})):
+    # (an infinity is a number that the library reads in a node's text, as Python's json writes it)
+    assert json.dumps({"eps": R.value_json("k", "float", dict(v, number=float("inf")))}) == '{"eps": Infinity}'
+    for kind, more in (("tree", {}), ("float", {"number": float("nan")}), ("str", {"text": "{case_dir}/x"}), ("int", {"flags": 1024})):
         with pytest.raises(R.Untested):
             R.value_json("k", kind, dict(v, **more))
     assert R.construct_json({"param": "p", "kind": "bool", "value": 1}) is True
@@ -104,6 +107,108 @@ def test_a_functions_case():
     with pytest.raises(R.Untested) as said:
         R.function_call(lib(row, dict(case, refusal=["no"])), "m.f")
     assert said.value.what == "no case"
+
+
+def lent_at(specs, arrays, doc="", home=False, lists=()):
+    """The Call of m.f, whose schema's arrays are `specs`, at `arrays`."""
+    made = R.Call("m.f")
+    made.down = 0 if home else None
+    R.lend_arrays(made, {"arrays": [dict({"name": s["name"]}, **({"list": True} if s["name"] in lists else {})) for s in specs], "doc": doc},
+                  {"arrays": specs}, arrays, home)
+    return made
+
+
+def test_an_array_that_the_docs_give_to_the_host_is_numbers_of_the_call():
+    x, table = {"name": "x", "dtypes": ["F32"], "device_read": ["F32"]}, {"name": "table", "dtypes": ["F64"]}
+    given = [array("x", "F32", [1], [1.0]), array("table", "F64", [1, 2], [0.5, 2])]
+    numbers = {"@array": [0.5, 2.0], "@dtype": 1, "@shape": [1, 2]}
+    for spec, doc in ((dict(table, doc="A structure, read on the host."), ""), (table, "Adds. table is a small table that is read on the host."),
+                      (table, "The arrays are read on the host, where they are laid out.")):
+        made = lent_at([x, spec], given, doc)
+        assert made.arguments == {"x": {"@input": 0}, "table": numbers} and made.stated == ["table"]
+        # (the same lent all the same comes home, once a tensor)
+        made = lent_at([x, spec], given, doc, home=True)
+        assert made.arguments["table"] == {"@input": 1} and made.down == 1
+    for doc in ("", "x is read on the host.", "The answer is made on the host; table is added."):
+        with pytest.raises(R.Untested, match="table, given as F64, is read in host memory"):
+            lent_at([x, table], given, doc)
+    # an array named as the article is: "A table" does not name it, "A is" does
+    assert not Q.read_on_host("A", "", "A table is read on the host.") and Q.read_on_host("A", "", "So A is read on the host.")
+    assert Q.read_on_host("A", "", "A and B are read on the host.") and not Q.read_on_host("a", "", "It is a number read on the host.")
+    # a list of them is a list of numbers
+    laws = lent_at([dict(table, name="laws", doc="Read on the host.")], [array("laws", "F64", [1], [1]), array("laws", "F64", [1], [2])], lists=("laws",))
+    assert [v["@array"] for v in laws.arguments["laws"]] == [[1.0], [2.0]]
+
+
+def test_a_text_an_empty_array_and_random_numbers():
+    y, z = {"name": "y", "dtypes": ["F32", "TEXT"], "device_read": ["F32"]}, {"name": "z", "dtypes": ["F64"], "device_read": ["F32", "F64"]}
+    made = lent_at([y, z], [array("y", "TEXT", [2], ["a", "b"]), array("z", "F64", [0], [])])
+    assert made.arguments == {"y": {"@text": ["a", "b"]}, "z": {"@array": [], "@dtype": 1, "@shape": [0]}} and not made.tensors
+    drawn = {"rule": "lcg", "lo": -1.0, "hi": 1.0, "seed": 7}
+    t = R.tensor_of(dict(array("x", "F32", [16, 2], []), fill=drawn), ["F32"])
+    assert len(set(t.data)) == 32 and min(t.data) >= -1.0 and max(t.data) < 1.0
+
+
+def test_a_sparse_matrix_is_lent_by_its_parts():
+    s = {"layout": 1, "rows": 2, "cols": 2, "indptr": {"dtype": "I32", "data": [0, 1, 3]}, "indices": {"dtype": "I32", "data": [0, 0, 1]},
+         "data": {"dtype": "F32", "data": [2.0, 1.0, 4.0]}}
+    given = [dict(array("A", "", [], []), sparse=s)]
+    both = lent_at([{"name": "A", "device_read": ["F32", "I32"]}], given)
+    assert both.arguments == {"A": {"@sparse": "csr", "data": {"@input": 0}, "indices": {"@input": 1}, "indptr": {"@input": 2}, "shape": [2, 2]}}
+    assert [t.dtype for t in both.tensors] == ["F32", "I32", "I32"] and not both.stated
+    values = lent_at([{"name": "A", "device_read": ["F32", "F64"]}], given)
+    assert values.arguments["A"]["indptr"] == {"@array": [0, 1, 3], "@dtype": 2, "@shape": [3]} and len(values.tensors) == 1
+    assert values.stated == ["the index arrays of A"]
+    with pytest.raises(R.Untested, match="a sparse matrix, is read in host memory"):
+        lent_at([{"name": "A"}], given)
+
+
+def test_an_array_that_is_written_where_it_lies():
+    tensor = {"name": "tensor", "dtypes": ["F32"], "inplace": True, "device_write": True}
+    assert lent_at([tensor], [array("tensor", "F32", [2], [1, 2])]).arguments == {"tensor": {"@input": 0, "@inplace": True}}
+    f = {"path": "nn.init.ones_", "devices": ["cpu", "gpu"], "c_pending": None, "arrays": [{"name": "tensor", "inplace": True}], "outputs": [REAL]}
+    R.Library.callable(SimpleNamespace(schema={"nn.init.ones_": {"arrays": [tensor]}}), f)
+    with pytest.raises(R.Untested, match="no Session calls it"):
+        R.Library.callable(SimpleNamespace(schema={"nn.init.ones_": {"arrays": [dict(tensor, device_write=False)]}}), f)
+
+
+def test_a_functions_stated_copies_are_counted():
+    def counted(doc, arrays=(), given=(), row=None, expect=(), **out):
+        f = {"path": "m.f", "doc": doc, "arrays": [{"name": a["name"]} for a in arrays], "sizes_outputs": [], "outputs": [dict(REAL, **out)]}
+        return R.counted_call(f, dict({"arrays": list(arrays)}, **(row or {})), {"n": 3}, {"arrays": list(given), "expect": list(expect)})
+    table = {"name": "table", "dtypes": ["F64"], "doc": "Read on the host."}
+    both = counted("Adds.", [table], [array("table", "F64", [2], [0.5, 2.0])])
+    assert (both.down, both.up, both.reader) == (1, True, "scale")
+    alone = counted("A small computation in float64 on the CPU whatever device is given.")
+    assert (alone.down, alone.up, alone.arguments) == (0, True, {"n": 3})
+    # an output that a setting chooses is read where the case answers it
+    chosen = {"when": {"int": 1, "equals": 0}}
+    assert counted("Made on the host.", expect=[{"of": "y", "finite": True}], **chosen).up
+    for lost in (lambda: counted("Adds."), lambda: counted("Made on the host.", row={"device_answers": {"int": 9}}),
+                 lambda: counted("Made on the host.", expect=[{"of": "y", "absent": True}]), lambda: counted("Made on the host.", **chosen),
+                 lambda: counted("", [table], [array("table", "F64", [1], [0.1])])):  # (0.1 is no float32: the host would read another)
+        with pytest.raises(R.Untested):
+            lost()
+    test = R.counted_lane("m.f", both)
+    assert test["lane"] == "identity.residency.counted.m.f" and R.form_of(test["lane"]) == "counted" and test["skip_fields"] == ["report"]
+    rows = {x["column"]: [(r["uploads"], r["downloads"]) for r in json.loads(x["text"])] for x in test["expect"]}
+    assert rows == {"cpu": [(0, 0), (0, 0)], "gpu": [(0, 1), (1, 1)]}
+    assert set(C.lane_transfers(test)) == {("m.f", 0, 1), ("m.f", 1, 1)}
+    assert json.loads(R.file_text("m", [test]))["lanes"][0]["skip_fields"] == ["report"]
+
+
+def test_the_arms_name_tests_that_they_fail():
+    """(a test whose function is given numbers alone has no array to bring home: the domain's arm would pass on it)"""
+    made = R.Call("m.a")
+    made.reader = "scale"
+    x = R.tensor_of(array("x", "F32", [1], [0.0]), ["F32"])
+    host = R.Call("m.c")
+    host.down, host.up, host.reader = 0, True, "scale"
+    lanes = [R.forward_lane("m.a", [made], "a"), R.forward_lane("m.b", [call("m.b", {}, "x", x)], "a"), R.counted_lane("m.c", host)]
+    rows = {r.split("\t")[0]: r.split("\t")[4] for r in R.arm_rows({"m": lanes})}
+    assert rows == {"residency-m": "core:identity.residency.m.b", "residency-answers": "core:identity.residency.m.a",
+                    "residency-counted": "core:identity.residency.counted.m.c"}
+    assert all((ROOT / "src" / patch).is_file() for _, patch in (R.ANSWER_ARM, R.COUNT_ARM))
 
 
 def test_a_list_of_shards_is_a_list_of_lists():
@@ -264,6 +369,12 @@ def test_an_optimizer_is_bound_and_steps_and_a_new_one_steps_again():
         ("SGD.step_functional", {"@state": {"@input": 2}, "params_and_grads": [{"@input": 0}, {"@input": 1}]})]
     model, optimizer = R.trained({"name": "SGD"}, chain)
     assert optimizer == {"@make": "SGD"} and [n.path for n in model.nodes] == ["Sequential", "Sequential.forward"]
+
+
+def test_an_array_of_a_verify_test_in_either_word_for_its_extents():
+    a = {"key": "x", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 2, 3, 4]}
+    assert P.lane_array(a) == array("x", "F32", [2, 2], [1, 2, 3, 4]) and P.lane_array(dict(a, rows=4, cols=0))["shape"] == [4]
+    assert P.lane_array({"key": "x", "data": [1.0, 2.0]})["shape"] == [2] and R.tensor_of(P.lane_array(a), ["F32"]).shape == [2, 2]
 
 
 def test_what_is_no_recipe():

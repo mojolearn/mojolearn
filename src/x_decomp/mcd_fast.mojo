@@ -1411,10 +1411,12 @@ def fast_mcd_fast(
         _lap(ctx, fprof, 0, ftp)
         var subs_per = max(1, mf_group(nc_a, n_trials, n_ss, h_sub, d, npair) // n_trials)
         var s0 = 0
-        while s0 < n_sub:
+        # one phase's buffers for every group (the first is the widest; each group writes what it reads of them)
+        var pa = MfPhase(ctx, min(subs_per, n_sub) * n_trials, n_trials, n_ss, 0, h_sub, 2, d, npair)
+        while s0 < n_sub:  # driver-loop: over the candidate groups
             var sg = min(subs_per, n_sub - s0)
             var nca = sg * n_trials
-            var pa = MfPhase(ctx, nca, n_trials, n_ss, 0, h_sub, 2, d, npair)
+            pa.nc = nca
             ctx.enqueue_function[mf_draw_kernel](
                 _f(pa.dist), Int32(nca), Int32(n_ss), UInt32(seed & 0xFFFFFFFF),
                 UInt32((1000 + 2 + s0 * n_trials) & 0xFFFFFFFF), _i(err),
@@ -1432,8 +1434,8 @@ def fast_mcd_fast(
             ctx.synchronize()
             _ = rows_a^
             _ = order_a^
-            _ = pa^
             s0 += sg
+        _ = pa^  # before phase B's buffers are made
         comptime if MCD_PROFILE:
             ftp = _pms(ctx)
         # draw 2 + nc_a: the merged selection
@@ -1468,9 +1470,12 @@ def fast_mcd_fast(
             var nf = 0
             var c0 = 0
             _lap(ctx, fprof, 1, ftp)
-            while c0 < nc_b:
+            # one phase's buffers for every group, as phase A's
+            var pb = MfPhase(ctx, min(gb, nc_b), min(gb, nc_b), n_m, 0, h_m, 30, d, npair)
+            while c0 < nc_b:  # driver-loop: over the candidate groups
                 var cn = min(gb, nc_b - c0)
-                var pb = MfPhase(ctx, cn, cn, n_m, 0, h_m, 30, d, npair)
+                pb.nc = cn
+                pb.per = cn
                 ctx.enqueue_copy(
                     dst_buf=pb.loc1.create_sub_buffer[DType.float32](0, cn * d),
                     src_buf=bloc.create_sub_buffer[DType.float32](c0 * d, cn * d),
@@ -1494,9 +1499,9 @@ def fast_mcd_fast(
                 )
                 ctx.synchronize()
                 _ = order_g^
-                _ = pb^
                 nf += kb
                 c0 += cn
+            _ = pb^  # before phase C's buffers are made
             var order_b = ctx.enqueue_create_buffer[DType.int32](max(n_best_m, 1))
             ctx.enqueue_function[mf_rank_global_kernel](
                 _f(fdet), _i(fidx), Int32(nf), Int32(n_best_m), _i(order_b),

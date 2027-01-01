@@ -51,7 +51,7 @@ from std.memory import unsafe_memcpy
 from core.native_string import unsafe_string_from_utf8_cstr
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_report
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
 from core.member_convert import member_convert
 from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.host_parallel import host_parallelize

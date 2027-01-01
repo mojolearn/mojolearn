@@ -27,13 +27,14 @@ CARE: once per call given arrays; the common block (positional, declared order, 
 through with no list built (lane care-spine). No state; Python-free. The block's `held` casts live as long as the
 block (the caller keeps it alive past the member call, `_ = len(block.ptrs)`).
 """
-from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32
+from core.abi.abi_core import MemberCall, MemberMatrix
+from core.member_dtypes import MEMBER_F32
 # (2026-12-16) `member_array_block_from_base`: a 1-based caller's positions taken to the core's 0 by the one body
 from core.member_dtypes import MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_BOOL, MEMBER_BOOL32
 from core.index_base import index_base_take
 from core.text_utf8 import text_admitted, text_utf8_first_invalid  # the text rule at admission: a block array's name
 from core.member_schema_types import SchemaMethod, SchemaArray, SCHEMA_ARRAY_INOUT, SCHEMA_ARRAY_SPARSE_BIT
-from core.member_host_door import member_host_cast, MEMBER_LAYOUT_COLUMN_MAJOR, MEMBER_LAYOUT_DEVICE
+from core.member_host_cast import member_host_cast, MEMBER_LAYOUT_COLUMN_MAJOR, MEMBER_LAYOUT_DEVICE
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from core.admission_table import TABLE_X
 # lane caps-behind-c: a declared array given as a table of Arrow number columns (was refused in words)

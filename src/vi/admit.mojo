@@ -57,6 +57,7 @@ comptime I_SEED = 152
 comptime I_STABLE = 153
 comptime I_SAMPLES = 154
 comptime I_OF = 155         # guide_vjp: 0 the samples, 1 the median, 2 the quantiles, 3 the parameters of a state
+comptime I_KEEPS = 155      # svi_run: 1, the caller keeps answers on the device, though it lent no array there (the schema's "device_answers")
 comptime F_INIT_SCALE = 0
 comptime F_STEP = 1
 comptime F_B1 = 2

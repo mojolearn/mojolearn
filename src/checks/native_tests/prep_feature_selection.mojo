@@ -85,10 +85,11 @@ from x_prep.prep_classify_prog_run import ClsRunPlan
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_word
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberCall, MemberPlan, MemberRef, member_call, member_new, member_free, member_kind_capabilities,
-    MEMBER_OP_CAPABILITIES, MEMBER_I32, MEMBER_CAN_COEF, MEMBER_BLOCK_COEF,
+    MEMBER_OP_CAPABILITIES, MEMBER_CAN_COEF, MEMBER_BLOCK_COEF,
 )
+from core.member_dtypes import MEMBER_I32
 from core.member_families import MEMBER_FAMILY_DISCRIMINANT, MEMBER_FAMILY_NAIVE_BAYES, MEMBER_FAMILY_XNEIGHBORS
 from core.member_set_run import MemberFitExtras, member_fit_extras_apply
 from core.admission_table import TABLE_INFO_WORDS, TABLE_WHY_NOT_NUMBER

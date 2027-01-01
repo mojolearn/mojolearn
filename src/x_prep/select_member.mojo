@@ -108,8 +108,8 @@ from x_prep.prep_x_record import _x_record as prep_x_record, PrepXHeld
 from x_prep.prep_x_record import _enc_arena_words as prep_enc_arena_words
 from x_prep.prep_member import _whole as prep_whole, _rows as prep_rows
 from x_prep.prep_member import _x_rows as prep_x_rows, _dst_rows as prep_dst_rows, _kept_in_slot as prep_kept_in_slot
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_DEVICE_Y_FIT
-from core.member_device_io import member_is_handoff  # lane w1143: y in a slot (`_run_with_y`)
+from core.abi.abi_residency import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_DEVICE_Y_FIT
+from core.io.io_core import member_is_handoff  # lane w1143: y in a slot (`_run_with_y`)
 from x_prep.prep_member import _enc_run_gathered as prep_enc_run_gathered
 from core.host_parallel import host_parallelize
 from core.admitted_refusals import admitted_rows_range_refusal
@@ -126,17 +126,17 @@ from x_prep.prep_select_run import (
 # Lane L6g: the public mutual_info_* with discrete columns (`_fit_mi_discrete`).
 from x_prep.prep_select_run import mi_columns, mi_gather_stage, mi_discrete_check, mi_scatter
 from x_prep.prep_encode_cats_run import CatFit, cat_fit_stage, cat_auto_held, cat_auto_state
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_CAN_CLASSIFIER,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_OUTPUTS,
-    MEMBER_OP_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_COLS_ZERO_WIDTH,
-    MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
-    MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_I64, MEMBER_DST_ARENA, MEMBER_GIL_FREE,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    member_call_from_spans, member_unsupported,
-    MEMBER_OP_PREDICT, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, MEMBER_U8,
-    MEMBER_OP_INVERSE_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM,  # lane w520-s5: SelectorMixin.inverse_transform
+# lane w520-s5: SelectorMixin.inverse_transform
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_CAN_CLASSIFIER, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE,
+    MEMBER_OP_FIT, MEMBER_OP_OUTPUTS, MEMBER_OP_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT,
+    MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_GIL_FREE,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, member_call_from_spans,
+    member_unsupported, MEMBER_OP_PREDICT, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, MEMBER_OP_INVERSE_TRANSFORM,
+    MEMBER_CAN_INVERSE_TRANSFORM,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_COLS_ZERO_WIDTH, MEMBER_I64, MEMBER_U8
+from core.abi.abi_layouts import MEMBER_DST_ARENA
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore

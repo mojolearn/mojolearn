@@ -1,8 +1,11 @@
-diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
 --- a/capi/mojolearn_core_capi.mojo
 +++ b/capi/mojolearn_core_capi.mojo
-@@ -10582,3 +10582,3 @@
-                         # and at a predict, and a fit's series beside them
--                        _put(reads, 1 | 16 | 512 | (2 if y_too else 0))
-+                        _put(reads, 0)  # SABOTAGE w1180-prophet-times-at-home: a Prophet model is lent neither
+@@ -10793,7 +10793,7 @@
+                 if (said & MEMBER_READS_TIMES) != 0:
+                     # (lane w1180) Prophet's, whose X is its times: a vector (512) of float32, int32 or float64 numbers (16), at a
+                     # fit and at a predict, and a fit's series beside them
+-                    _put(reads, 1 | 16 | 512 | (2 if y_too else 0))
++                    _put(reads, 0)  # SABOTAGE w1180-prophet-times-at-home: a Prophet model is lent neither
                      return CAPI_OK
+                 # bit 4: a fit's sparse keyword array, each part where it lies. THE SCHEMA SAYS WHICH (audit w1090b): the
+                 # "device_read" of the method's array (core/member_schema_types.mojo SchemaArray.device_read; a merge

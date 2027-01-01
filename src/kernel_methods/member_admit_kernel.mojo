@@ -8,13 +8,13 @@ Lane split-wiring (2026-12-09): the NaiveBayes / Discriminant branches (empty X,
 moved unchanged to naive_bayes/member_admit_prob.mojo, the module of the prob unit that holds those families since
 round 3; with them went `kernel_admit_shape` (its only rule was theirs: KernelSvm / KernelRidge have no X-shape rule of
 their own, the caller asks none) and this module's SEAM_ADMIT_SHAPE answer."""
-from core.member_abi import MemberMatrix, MEMBER_OP_FIT
+from core.abi.abi_core import MemberMatrix, MEMBER_OP_FIT
 from core.member_families import MEMBER_FAMILY_KERNEL_SVM, MEMBER_FAMILY_KERNEL_RIDGE, MEMBER_FAMILY_KERNEL_APPROX
 from core.ignored_y_admit import ignored_y_check  # lane w6-core: Nystroem / RBFSampler's ignored y
 from kernel_methods.kernel_family_admit import (
     kernel_family_host_admit_x, kernel_family_admit_weights, kernel_svm_fp_admit_shape, kernel_svm_fp_admit_fit,
 )
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.seam_ids_b import SEAM_KSVM_FP_SHAPE, SEAM_KSVM_FP_FIT
 from core.seam_words import seam_word
 from core.seam_admit_answers import seam_admit_value_with, seam_admit_weights_with

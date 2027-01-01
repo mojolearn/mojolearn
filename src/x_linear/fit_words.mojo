@@ -14,12 +14,13 @@ COST: once a fit, or once a split, of a fit given y or weights in a slot. No oth
 from core.admitted_weights import WEIGHTS_WORDS_NONFINITE
 from core.device_route import DeviceRoute
 from core.member_class_weight_there import member_class_counts_there
-from core.member_device_io import (
-    MemberBlockParts, member_handoff_adopt, member_handoff_block, member_handoff_class_rows,
-    member_handoff_class_weight_rows, member_handoff_columns, member_handoff_input, member_handoff_new,
-    member_handoff_rows_at, member_handoff_weight_marks, member_word_view,
-    HANDED_W_NONFINITE, HANDED_W_POSITIVE,
+from core.io.io_block import MemberBlockParts, member_handoff_block
+from core.io.io_fit_output import member_handoff_adopt
+from core.io.io_columns import member_handoff_class_rows, member_handoff_columns, member_handoff_rows_at
+from core.io.io_words import (
+    member_handoff_class_weight_rows, member_handoff_weight_marks, HANDED_W_NONFINITE, HANDED_W_POSITIVE,
 )
+from core.io.io_core import member_handoff_input, member_handoff_new, member_word_view
 from core.member_predict_dst import MemberLeft, member_left_keep
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed

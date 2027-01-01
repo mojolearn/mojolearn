@@ -23,7 +23,7 @@ every handle-valued attribute makes), freed after its names are read. Once per c
 strings; nothing on a fit or predict path. The C entry dispatches here (core/seam_meta.mojo `seam_meta_names_out`) for a
 composition's NAMES method. No Python.
 """
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_BOOL, SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH,
@@ -31,7 +31,7 @@ from core.member_schema_types import (
 )
 from core.member_schema_cache import schema_estimator_ref
 from core.member_state_entry import member_state_find, MemberStatePtr
-from core.member_host_door import member_host_feature_names
+from core.host_door_api import member_host_feature_names
 from core.member_host_surface import member_host_shape
 from core.member_names_rules import _pack, _input_names
 from core.result_store import ResultArray

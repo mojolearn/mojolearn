@@ -26,11 +26,11 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from checks.vendor import COMPILED_VENDOR
 from core.device_route import DeviceRoute, device_vendor_code
 from core.entry_table import EntryRef, entry_ref_word
-from core.member_abi import (
-    MemberRef, MemberCall, MemberMatrix, member_call, MEMBER_I32,
-    MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_EXPORT,
-    MEMBER_OP_CAPABILITIES, MEMBER_CAN_SCOPE, MEMBER_CAN_ROW_INDEX, MEMBER_BLOCK_FAMILY,
+from core.abi.abi_core import (
+    MemberRef, MemberCall, MemberMatrix, member_call, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_EXPORT, MEMBER_OP_CAPABILITIES, MEMBER_CAN_SCOPE, MEMBER_CAN_ROW_INDEX, MEMBER_BLOCK_FAMILY,
 )
+from core.member_dtypes import MEMBER_I32
 from spectral.spectral_member import spectral_member_v2
 from spectral.spectral_native_api import SpectralDriver, SPECTRAL_CAPABILITIES, SPECTRAL_NATIVE_COUNT
 from spectral.spectral_native_provider import spectral_native_v1

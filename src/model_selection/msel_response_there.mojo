@@ -19,17 +19,17 @@ from std.memory import bitcast
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef
 from core.matrix_shape_text import matrix_shape_text
-from core.member_abi import (
-    MemberCall, MemberMatrix, MemberPlan, member_call, member_call_of, member_outputs_of, MEMBER_DEVICE_DST_CODES,
-    MEMBER_DEVICE_DST_PREDICT, MEMBER_F32, MEMBER_F64, MEMBER_HOME_HANDOFF, MEMBER_I32, MEMBER_I64, MEMBER_OP_CAPABILITIES,
-    MEMBER_OP_DECISION, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE_SAMPLES, MEMBER_PROBA_F32_EXACT,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MemberPlan, member_call, member_call_of, member_outputs_of, MEMBER_HOME_HANDOFF,
+    MEMBER_OP_CAPABILITIES, MEMBER_OP_DECISION, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE_SAMPLES,
 )
+from core.abi.abi_residency import MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT, MEMBER_PROBA_F32_EXACT
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_codes_there import member_codes_by_output, member_codes_leave, member_codes_there
 from core.member_convert import member_convert
-from core.member_device_io import (
-    MemberHandoff, member_handoff_label_codes, member_handoff_new, member_handoff_put, member_handoff_recoded,
-    member_handoff_widened, member_x_word,
-)
+from core.io.io_core import MemberHandoff, member_handoff_new, member_handoff_put, member_x_word
+from core.io.io_words import member_handoff_label_codes, member_handoff_recoded
+from core.io.io_answer import member_handoff_widened
 from core.member_families import MEMBER_FAMILY_ISOLATION_FOREST
 from core.member_notices import MEMBER_LACKING_STRATIFY
 from core.member_predict_dst import MemberLeft, member_handoff_floats

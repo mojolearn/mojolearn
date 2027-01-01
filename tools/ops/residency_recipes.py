@@ -141,10 +141,13 @@ def call_settings(c):
 
 def lane_array(a):
     """An array of a verify test in a case's normal form; what this does not know stays in it, and `tensor_of` refuses it."""
-    data = a.get("data", a.get("values"))
-    out = {"key": a.get("key", a.get("name")), "to": "block", "dtype": a.get("dtype", "F32"), "shape": a.get("shape") or [len(data or ())],
-           "data": data, "ref": a.get("ref", "")}
-    return dict(out, **{k: v for k, v in a.items() if k not in out and k not in ("name", "values", "tamper", "note")})
+    data, left = a.get("data", a.get("values")), {"name", "values", "tamper", "note"}
+    shape = a.get("shape")
+    if shape is None and isinstance(a.get("rows"), int):  # (the older word for the extents: `cols` 0, a vector)
+        shape, left = [a["rows"]] + ([a["cols"]] if a.get("cols") else []), left | {"rows", "cols"}
+    out = {"key": a.get("key", a.get("name")), "to": "block", "dtype": a.get("dtype", "F32"),
+           "shape": shape or [len(data or ())], "data": data, "ref": a.get("ref", "")}
+    return dict(out, **{k: v for k, v in a.items() if k not in out and k not in left})
 
 
 def usable(x):

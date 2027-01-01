@@ -19,8 +19,8 @@ warning has neither field. An adapter raises them in order with that class (THE 
 CARE: once per call: one small allocation per field, the warning texts (a warning only); nothing per row. No state.
 """
 from std.memory import unsafe_memcpy
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
-from core.member_abi import MEMBER_NONE  # audit runtime-decisions: FnOut.absent
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.member_dtypes import MEMBER_NONE  # audit runtime-decisions: FnOut.absent
 from core.member_labels import MEMBER_LABELS_TEXT
 from core.result_store import ResultArray, result_mint
 

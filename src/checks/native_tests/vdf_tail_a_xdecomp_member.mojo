@@ -45,11 +45,12 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from checks.vendor import COMPILED_VENDOR
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef, entry_ref_call
-from core.member_abi import (
-    MemberRef, MemberCall, MemberMatrix, member_call, MEMBER_I32,
-    MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM,
-    MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_CAPABILITIES, MEMBER_CAN_SCOPE, MEMBER_CAN_ROW_INDEX,
+from core.abi.abi_core import (
+    MemberRef, MemberCall, MemberMatrix, member_call, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM,
+    MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_CAPABILITIES, MEMBER_CAN_SCOPE,
+    MEMBER_CAN_ROW_INDEX,
 )
+from core.member_dtypes import MEMBER_I32
 from core.seq_member_rows import SEQ_ROUTE_STORE, seq_rows_route
 # THE C LIBRARY'S ROW (lane w76-route-sweep): the plan `member_route` builds for the kind on this GPU column
 from core.member_families import MEMBER_FAMILY_XDECOMP

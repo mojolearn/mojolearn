@@ -26,7 +26,7 @@ core/dart_member.mojo `_route_slot_x` return True (host 0).
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, check_cases_serial, CPU_COLUMN_BUILD, require
-from core.member_abi import MemberCall, MEMBER_OP_CAPABILITIES, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MemberRef, member_call
+from core.abi.abi_core import MemberCall, MEMBER_OP_CAPABILITIES, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MemberRef, member_call
 from core.entry_table import EntryRef
 from core.device_route import DeviceRoute
 from gbdt.dart_member import dart_member_v2

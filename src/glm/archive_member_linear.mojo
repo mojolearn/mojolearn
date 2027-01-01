@@ -36,10 +36,8 @@ from preprocessing.native_archive_minmax import (
 )
 from glm.linear_model_state import linear_factor_rows  # audit w1107a
 from glm.native_archive_linear import native_linear_archive_plan
-from core.member_abi import (
-    MemberPlan, MemberMatrix, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_COEF, MEMBER_F32, MEMBER_F64,
-    MEMBER_I64,
-)
+from core.abi.abi_core import MemberPlan, MemberMatrix, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_COEF
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I64
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SCHEMA_VALUE_NONE, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SchemaValue
 from core.member_schema_types import SCHEMA_VALUE_ARRAY  # lane w732: a Gram matrix given as precompute

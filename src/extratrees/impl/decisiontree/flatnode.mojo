@@ -390,6 +390,10 @@ struct TreeMetaDataNode[dtype: DType](Copyable, Movable):
     node held a missing row in its split column, else the child with more training rows), a leaf's byte 0. The export
     hands them on as its ninth array (ensemble/forest_export_binding_impl.mojo `forest_export_missing_sides`)."""
 
+    var weight_share: Float64
+    """(lane w1385) What the tree's weights, `leaf_units` over `weight_scale`, are multiplied by to be scikit-learn's: 1,
+    but for class_weight='balanced_subsample' over several outputs (ensemble/tree_class_weight.mojo `tree_weight_share`)."""
+
     def __init__(out self, treeid: Int32, depth_counter: Int32, leaf_counter: Int32, num_outputs: Int32,
                  var vector_leaf: List[Scalar[Self.dtype]], var sparsetree: List[SparseTreeNode[Self.dtype]],
                  var leaf_units: List[Int32]):
@@ -406,6 +410,7 @@ struct TreeMetaDataNode[dtype: DType](Copyable, Movable):
         self.weight_scale = Float32(0)
         self.target_scales = List[Float32]()
         self.missing_left = List[UInt8]()
+        self.weight_share = 1.0
 
     def num_nodes(self) -> Int:
         """Not in their struct; they call `tree.sparsetree.size()`

@@ -32,7 +32,7 @@ from core.fold_x_word import fold_x_slot, fold_x_word
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_list_ptr, host_predict_chunk, host_predict_task_count_work
 from core.hostptr import read_i32
-from core.member_abi import MEMBER_F32, MEMBER_I32, MEMBER_I64
+from core.member_dtypes import MEMBER_F32, MEMBER_I32, MEMBER_I64
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_schema_types import SCHEMA_VALUE_BOOL, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SchemaValue
 from core.result_store import result_at

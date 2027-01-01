@@ -6,7 +6,7 @@ SPLIT_OP_SEAM, ids core/seam_ids_verify.mojo): the steps through the prep unit (
 the socket through the meta unit (capi/split/unit_meta.mojo), each answering with the single form's direct call. Once
 per digest of a fitted IterativeImputer state, once per loopback peer knock: never in a loop over steps, members or
 elements. Imports no family module: the type is core/meta_iterimp_words.mojo's."""
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.meta_iterimp_words import MetaIterImpSteps
 from core.split_unit import split_unit_seam
 from core.split_unit_names import SPLIT_UNIT_META, SPLIT_UNIT_PREP

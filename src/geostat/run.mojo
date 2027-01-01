@@ -24,7 +24,7 @@ from core.host_column import host_items as _items  # lane dedup-core: the one bo
 from cholesky.host.chol_oracle import chol_host_factor_lower, chol_host_trsm_lower
 from checks.numerics import identical_cos, identical_sin
 from geostat.items import (
-    FP, IP, LP, VG_STATS, gmul, GEO_DEG, centre_finish_item, aniso_item, drift_row_item, offset_item, range_row_item, range_fin_item, vario_row_item, vario_fin_item, cov_cell_item,
+    FP, IP, LP, VG_STATS, gmul, GEO_DEG, centre_finish_item, aniso_item, aniso3_item, drift_row_item, offset_item, range_row_item, range_fin_item, vario_row_item, vario_fin_item, cov_cell_item,
     cross_cell_item, gram_item, drift_finish, resid_item, finish_item, local_item, local_words, GEO_BINS_CHUNK,
     bins_chunk_item, bins_finish_item, eval_item, pykrige_edges_item, compact_lags_item,
     models_of, MODELS_COVARIANCE, MODELS_MATERN, MODELS_PERIODIC, MODELS_UNBOUNDED, system_cell_item, system_rhs_item, system_solve_item, system_finish, local_general_words,
@@ -610,8 +610,9 @@ struct ExpFitRequest(Copyable, Movable):
 @fieldwise_init
 struct PrepRequest(Copyable, Movable):
     """A kriging object's input preparation (lane nf-leftovers, 2026-12-02; before, the door's UNPACK did it):
-    n points (n x d at pos, transformed in place); with `aniso` (d = 2) PyKrige's anisotropy transform about the
-    centre at cxy (2 floats; computed from the points first when `centre` is 0, read when 1); with m > 0 the drift
+    n points (n x d at pos, transformed in place); with `aniso` PyKrige's anisotropy transform about the
+    centre at cxy (d floats; computed from the points first when `centre` is 0, read when 1), which in three
+    dimensions the matrix's nine words follow (`aniso3_matrix`; scaling and angle unread); with m > 0 the drift
     rows into fm (n x m: 1, the coordinates when `linear`, the n_spec specified drifts stacked at spec, n words
     each); with z != 0 simple kriging's z - offset in place."""
     var n: Int
@@ -1443,18 +1444,24 @@ def prep_host(q: PrepRequest) raises:
                 bins_chunk_item(c, p_pos, n, d, p_lo, p_hi)
 
             _items(_chunk, chunks, n * d)
-            centre_finish_item(p_lo, p_hi, chunks, p_cxy)
+            centre_finish_item(p_lo, p_hi, chunks, d, p_cxy)
             _ = len(lo)
             _ = len(hi)
-        var cs = prep_angle(q.angle)
-        var ca = cs[0]
-        var sa = cs[1]
-        var scaling = q.scaling
+        if d == 3:
+            def _turn(i: Int) {imm p_pos, imm p_cxy}:
+                aniso3_item(i, p_pos, p_cxy)
 
-        def _rot(i: Int) {imm p_pos, imm p_cxy, imm ca, imm sa, imm scaling}:
-            aniso_item(i, p_pos, p_cxy, ca, sa, scaling)
+            _items(_turn, n, n)
+        else:
+            var cs = prep_angle(q.angle)
+            var ca = cs[0]
+            var sa = cs[1]
+            var scaling = q.scaling
 
-        _items(_rot, n, n)
+            def _rot(i: Int) {imm p_pos, imm p_cxy, imm ca, imm sa, imm scaling}:
+                aniso_item(i, p_pos, p_cxy, ca, sa, scaling)
+
+            _items(_rot, n, n)
     if q.m > 0:
         var m = q.m
         var linear = q.linear

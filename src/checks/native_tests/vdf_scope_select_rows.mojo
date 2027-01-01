@@ -31,11 +31,12 @@ from x_prep.transport_host import x_prep_transport_host_v1
 from core.transport_abi import XP_OP_COUNT
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_word
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberCall, MemberMatrix, MemberPlan, MemberRef, member_call, member_call_of, member_new, member_free,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_OP_TRANSFORM, MEMBER_I32, MEMBER_F32,
-    MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_BLOCK_BY_INDEX,
+    MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_OP_TRANSFORM, MEMBER_CAN_ROW_INDEX,
+    MEMBER_CAN_SCOPE, MEMBER_BLOCK_BY_INDEX,
 )
+from core.member_dtypes import MEMBER_I32, MEMBER_F32
 from core.member_families import MEMBER_FAMILY_SELECT
 from x_prep.prep_x_record import PREP_ROUTE_OUT, PREP_ROUTE_RANGES, PREP_ROUTE_DEV_PUT, PREP_ROUTE_TAKE_ROWS
 from x_prep.select_member import (

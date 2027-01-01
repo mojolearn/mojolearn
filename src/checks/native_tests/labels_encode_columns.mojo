@@ -28,7 +28,8 @@ its first: column 1's refusal (the first refused output in column order), whiche
 from std.memory import bitcast
 from std.math import nan
 from std.testing import TestSuite
-from core.member_abi import MemberMatrix, MEMBER_I32, MEMBER_I64, MEMBER_F64
+from core.abi.abi_core import MemberMatrix
+from core.member_dtypes import MEMBER_I32, MEMBER_I64, MEMBER_F64
 from core.member_labels import (
     MemberLabels, member_labels_encode_columns, member_labels_codes_columns, member_labels_text_values, MEMBER_LABELS_TEXT,
     MEMBER_LABELS_TEXT_NA_TEXT, member_labels_encode_text_rows,

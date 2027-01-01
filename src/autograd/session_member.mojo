@@ -51,12 +51,12 @@ SERIAL BY NATURE: the store's bookkeeping and one call's admission; the operatio
 """
 from std.sys.info import size_of
 from std.memory import bitcast
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberCall, member_call_from_spans, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_PREDICT,
-    MEMBER_OP_OUTPUTS, MEMBER_CAN_PREDICT, MEMBER_GIL_DOOR, MEMBER_FAMILY_QUERY, MEMBER_F32, MEMBER_I64,
-    MEMBER_DTYPE_MASK, member_unsupported, MEMBER_OP_EXPORT, MEMBER_BLOCK_FAMILY, MEMBER_U8, MEMBER_F64, MemberMatrix,
-    MEMBER_I32, MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE,
+    MEMBER_OP_OUTPUTS, MEMBER_CAN_PREDICT, MEMBER_GIL_DOOR, MEMBER_FAMILY_QUERY, member_unsupported, MEMBER_OP_EXPORT,
+    MEMBER_BLOCK_FAMILY, MemberMatrix, MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_I64, MEMBER_DTYPE_MASK, MEMBER_U8, MEMBER_F64, MEMBER_I32
 # lane w776: a source's position saved and restored; every other holder of device words refused in words
 from core.member_walk import walk_take_f64, walk_take_i64, walk_view_f64
 from core.process_lock import process_lock_at, process_lock_depth  # lane w1098a: how deeply programs' loads nest
@@ -176,7 +176,7 @@ from autograd.program_export_views import (
     OWNED_Q_LOAD_PARTITIONED, owned_class_name, program_export_serves, program_graph_block, program_graph_view,
     program_tensor_shape, program_tensor_view, PROGRAM_BLOCK_TENSORS,
 )
-from core.member_abi import MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_SCALARS
+from core.abi.abi_core import MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_SCALARS
 # audit w981a: what the member's parts share, and the call of a part through the route's held entries
 from autograd.session_parts import (
     SESSION_Q_PROGRAM_FIT, SESSION_Q_PROGRAM_FIT_IF, SESSION_OWNED_EXPORT, SESSION_OWNED_CLOSE, session_part_call,

@@ -30,7 +30,7 @@ for every state, whatever its kind).
 from std.testing import TestSuite
 from std.atomic import Atomic, Ordering
 from checks.native_tests.testsuite_cases import check_cases, require
-from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED, MemberPlan
+from core.abi.abi_core import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED, MemberPlan
 from core.member_schema_state import MemberSchemaRecord
 from core.member_state_table import member_state_find, member_state_locks_add, member_state_mint, member_state_release
 from core.process_lock import (ProcessLockHold, process_lock_at, process_lock_owned, PROCESS_LOCK_STATE_LOCKED,

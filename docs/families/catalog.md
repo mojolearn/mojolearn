@@ -56,6 +56,19 @@ a method or a property that is none.
 `catalog.validate` reads the entries alone: `dimensions` and the shapes' symbols say which axes must agree, `gradients` which arguments a
 gradient passes, `choices` and the ranges what a value may be. What an entry does not say is answered as unknown.
 
+Two tables hold what a schema row can not, and the generator writes them into the entries:
+
+| Table | A line |
+|---|---|
+| `src/core/schema/call_facts.tsv` | a shape or a range that the core's own admission decides, with the file that decides it and words of that file |
+| `src/core/schema/session_operations.tsv` | a session's own operation: its numbers in a captured program, its arrays in the operands' order, and its answer's shape or the rule of it (`src/catalog/answer_shapes.mojo`) |
+
+`tools/tests/test_gen_catalog.py` fails when the words of a line are no longer in the file it names, so an admission that changes takes its
+line with it. To describe a new function that reads an array's rank at the call, add its lines there.
+
+In `solver_methods.tsv` the cell `most` is a count of variables that arithmetic gives (the matrix a method holds, the grid it makes), or `-`.
+What a method is merely slow at is no limit: it is said by `many_variables` in `best_for` of the methods that are not.
+
 `installed` compares what `installed.json` says with what the library says of itself: every name both have, and `package_version` with the
 library's version. Two that name nothing in common are not of one build.
 

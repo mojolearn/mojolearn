@@ -3,7 +3,7 @@
 """The layout of a forecaster's regressors, whatever rank the caller gave them in: read by ARIMA's member
 (tsa/forecast_member.mojo) and by the split of its series over several devices (parallel/parallel_devices_shard.mojo).
 A leaf: a view in, a view out, no copy."""
-from core.member_abi import MemberMatrix
+from core.abi.abi_core import MemberMatrix
 
 
 def forecast_exog_rows(x: MemberMatrix, rows: Int, series: Int) -> MemberMatrix:

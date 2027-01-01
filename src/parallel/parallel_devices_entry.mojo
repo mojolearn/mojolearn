@@ -64,14 +64,15 @@ core/par_twin_cache.mojo's): a CPU and a GPU library may both compile this file.
 """
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberCall, MemberMatrix, MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
     MEMBER_OP_DECISION, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PREDICT_STD,
-    MEMBER_OP_SCORE_SAMPLES, MEMBER_FAMILY_QUERY, MEMBER_I64,
+    MEMBER_OP_SCORE_SAMPLES, MEMBER_FAMILY_QUERY,
 )
+from core.member_dtypes import MEMBER_I64
 from core.member_state_entry import MemberStatePtr
 from core.member_state_ops import member_state_fit_here, member_state_fit_result_here
-from core.member_host_door import member_host_call
+from core.host_door_api import member_host_call
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT
 from core.member_schema_cache import schema_estimator_ref
 from core.result_store import ResultArray

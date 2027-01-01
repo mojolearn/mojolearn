@@ -53,10 +53,10 @@ from x_prep.prep_classify_prog_run import ClsRunPlan, ClsProgram, ClsBorrowed, C
 from x_prep.prep_classify_run import cls_borrowed_run_body
 # lane seams (2026-12-10): the IterativeImputer owner's entry and steps and the META member's IterativeImputer RUN
 # (core/seam_ids_w3.mojo 643-644, core/seam_ids_verify.mojo 450), answered with their single forms' statements
-from core.member_abi import MemberCall, MEMBER_OP_FIT
+from core.abi.abi_core import MemberCall, MEMBER_OP_FIT
 from core.seam_ids_w3 import SEAM_PREP_ITERIMP_OWNER, SEAM_PREP_ITERIMP_RUN
 from core.seam_ids_verify import SEAM_META_ITERIMP_STEPS, SEAM_META_ITERIMP_NESTED_PLAN
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.meta_iterimp_words import IterImpHeldStep, MetaIterImpSteps
 from x_prep.meta_iterimp_owner import meta_iterimp_owner_v1, meta_iterimp_steps, meta_iterimp_nested_plan
 from x_prep.meta_iterimp_run import MetaIterImpFitBox, MetaIterImpApplyBox, meta_iterimp_fit, meta_iterimp_transform
@@ -207,6 +207,7 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
 # the experiment-define refusals of this unit's families (lane lost-mechanisms, 2026-12-09; the front root asserts all)
 from core.six_lane_experiment_guards import SIX_LANE_CONFIGURATION_OK
 from core.experiment_guards_base import BASE_GUARDS_OK
+from core.experiment_guards_prep import PREP_GUARDS_OK
 
 
 @export
@@ -214,6 +215,7 @@ def mjunit_prep_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, 
                    context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     comptime assert SIX_LANE_CONFIGURATION_OK, "invalid integrated experiment configuration (shared guards)"
     comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
+    comptime assert PREP_GUARDS_OK, "invalid integrated experiment configuration (prep guards)"
     try:
         _answer(operation, aa, na, pp, np, result)
         return 0

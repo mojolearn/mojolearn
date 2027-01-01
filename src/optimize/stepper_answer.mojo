@@ -22,7 +22,7 @@ from core.fn_f5_shared import (
 )
 from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_U8
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_U8
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call

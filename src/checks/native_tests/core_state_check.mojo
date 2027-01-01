@@ -39,10 +39,10 @@ from std.os import getenv  # audit verify-parts K6: the MOJOLEARN_VERIFY_TRACE p
 from std.os import remove
 from checks.native_tests.testsuite_cases import require
 from checks.native_tests.damaged_bytes import damaged_cases
-from core.member_abi import (
-    MemberCall, MemberMatrix, member_call, member_call_of, member_dtype_bytes, MEMBER_OP_EXPORT,
-    MEMBER_BLOCK_BY_INDEX, MEMBER_F32,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, member_call, member_call_of, MEMBER_OP_EXPORT, MEMBER_BLOCK_BY_INDEX,
 )
+from core.member_dtypes import member_dtype_bytes, MEMBER_F32
 from core.member_schema import schema_find
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_TEXT,
@@ -52,7 +52,7 @@ from core.member_state_ops import (
 )
 from core.member_state_table import member_state_find, member_state_mint
 from core.member_state_entry import member_state_find_held
-from core.member_host_door import MemberNamed
+from core.member_host_make import MemberNamed
 from core.member_host_params import member_host_class
 from core.member_schema_state import MemberSchemaRecord
 from core.member_meta_archive import meta_state_bytes, meta_state_load, meta_clone, STATE_BLOB_FORMAT
@@ -67,10 +67,11 @@ from core.archive_member_common import ARCHIVE_CLASS_SCHEMA, archive_class_schem
 from core.native_archive_fields import native_archive_field_index
 from core.native_archive_reader import archive_i64
 # lane w776: the saved parts of the states no fit made
-from core.member_abi import (
-    MEMBER_OP_IMPORT, MEMBER_OP_NEW, MEMBER_OP_TRANSFORM, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, MEMBER_F64,
+from core.abi.abi_core import (
+    MEMBER_OP_IMPORT, MEMBER_OP_NEW, MEMBER_OP_TRANSFORM, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY,
 )
-from core.member_host_door import member_host_adopt
+from core.member_dtypes import MEMBER_F64
+from core.member_host_make import member_host_adopt
 from core.member_walk import (
     walk_row_f32, walk_row_f64, walk_row_i32, walk_take_f32, walk_take_f64, walk_take_i32, walk_take_i64,
 )
@@ -83,10 +84,10 @@ from core.member_state_ops import _written_copy  # lane w784
 from core.member_state_table import member_state_keep_owned
 from core.member_meta_archive import meta_model_file_bytes, meta_model_load
 from core.state_copy_words import state_copy_refusal, state_load_refusal, state_attribute_refusal
-from core.member_abi import MEMBER_OP_OUTPUTS, MEMBER_OP_PREDICT
+from core.abi.abi_core import MEMBER_OP_OUTPUTS, MEMBER_OP_PREDICT
 from model_selection.msel_split_spec_run import msel_listed_sides_of_words
 from core.device_route import DEVICE_INSTALL
-from core.member_abi import MEMBER_BLOCK_SCALARS, MEMBER_OP_FREE
+from core.abi.abi_core import MEMBER_BLOCK_SCALARS, MEMBER_OP_FREE
 from core.member_families import MEMBER_FAMILY_KMEANS, MEMBER_FAMILY_SCALER
 from core.member_state_ops import member_state_new
 from core.seed_stream import seed_value_of
@@ -99,13 +100,14 @@ from core.member_schema_cache import schema_estimator_ref
 from core.member_route_resolve import member_route
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
 from core.archive_load_state import archive_load_state
-from core.member_abi import MEMBER_I64
+from core.member_dtypes import MEMBER_I64
 from core.member_families import MEMBER_FAMILY_MIXEDMODELS
 from core.member_labels_types import MemberLabels
 from core.member_param_tree import SCHEMA_VALUE_TREE, TREE_LIST, tree_check
 from core.archive_member_common import ARCHIVE_DEVICE_DEFAULT
 from std.memory import bitcast
-from core.member_abi import MEMBER_BLOCK_FAMILY, MEMBER_I32, MEMBER_U8
+from core.abi.abi_core import MEMBER_BLOCK_FAMILY
+from core.member_dtypes import MEMBER_I32, MEMBER_U8
 from core.archive_member_common import (
     ArchiveBlock, archive_block_f32, archive_i64_vector, archive_members_of, archive_value_int, archive_zip_bytes,
 )

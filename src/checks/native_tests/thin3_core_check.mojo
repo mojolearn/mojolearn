@@ -18,7 +18,8 @@ Cost: no state, no fit: values built in memory. The tests are independent units,
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from core.member_abi import MEMBER_I64, MEMBER_U8, MEMBER_F64, MemberCall, MemberMatrix
+from core.member_dtypes import MEMBER_I64, MEMBER_U8, MEMBER_F64
+from core.abi.abi_core import MemberCall, MemberMatrix
 from core.device_route import DeviceRoute
 from core.member_call_forms import member_call_ragged
 from core.member_result import member_result_list_dsts_ready, member_result_pairs

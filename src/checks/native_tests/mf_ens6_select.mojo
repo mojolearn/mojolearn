@@ -33,10 +33,11 @@ from x_prep.prep_encode_cats_run import CatBlock
 from x_prep.prep_select_run import MiProgram, mi_class_count_stage, mi_int_words, mi_class_check, mi_stage
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_word
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberCall, MemberMatrix, MemberPlan, MemberRef, member_call, member_call_of, member_new, member_free,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_I32, MEMBER_F32,
+    MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_EXPORT,
 )
+from core.member_dtypes import MEMBER_I32, MEMBER_F32
 from core.member_families import MEMBER_FAMILY_SELECT
 from x_prep.select_member import (
     select_member_v2, SELECT_KIND_KBEST, SELECT_KBEST_PARAM_COUNT, SELECT_BLOCK_SCORES, SELECT_BLOCK_SUPPORT,

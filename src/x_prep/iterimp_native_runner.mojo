@@ -30,14 +30,15 @@ what the one before wrote, x_prep/iterimp_run.mojo module note); per program: th
 Python storage objects and records; per member call: the same `member_call`.
 """
 from std.ffi import external_call, c_size_t
-from core.member_abi import MemberPlan, MemberCall, member_call, MEMBER_I64
+from core.abi.abi_core import MemberPlan, MemberCall, member_call
+from core.member_dtypes import MEMBER_I64
 from x_prep.prep_encode_prog_run import EncProgram
 from x_prep.x_prep_native_owner_run import XprepRunInput
 # audit w1027a (core/member_abi.mojo MEMBER_FIT_OUTPUT_SLOT): the fit's own training output kept in a slot this runner
 # makes (`IterImpNativeRunner.want_rows`, `kept`)
 from x_prep.x_prep_native_owner_run import xprep_slot_record
 from core.fold_x_word import fold_x_slot, fold_x_word
-from core.member_device_io import MemberHandoff, member_handoff_new, member_handoff_free, member_handoffs_free
+from core.io.io_core import MemberHandoff, member_handoff_new, member_handoff_free, member_handoffs_free
 from x_prep.prep_x_record import (
     PrepXHeld, _resident_of, _fold_rows, _execute_only_at, _enc_arena_words, _PUT_WORDS,
     PREP_ROUTE_OUT, PREP_ROUTE_SCRATCH, PREP_ROUTE_RANGES, PREP_ROUTE_DEV_PUT, PREP_ROUTE_TAKE_ROWS,

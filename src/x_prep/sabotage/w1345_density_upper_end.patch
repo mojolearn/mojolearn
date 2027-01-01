@@ -7,6 +7,6 @@ diff --git a/optimize/density_fn_entry.mojo b/optimize/density_fn_entry.mojo
          raise Error("ValueError: " + where + ": xtol must be positive")
 -    var settings: List[UInt64] = [dw(ends[0]), dw(ends[1]), dw(f[unsafe_offset=2]), seed]
 +    var settings: List[UInt64] = [dw(ends[0]), dw(ends[1] * 2.0), dw(f[unsafe_offset=2]), seed]  # SABOTAGE w1345-density-upper-end
-     var d = _Density[C](plans^, program, second, slots, shape, sources, count, flags, settings^)
-     # ---- the parts of the elements (one unless they are many)
-     while d.part():  # driver-loop: over the parts of the elements
+     var d = _Density[C](plans^, program, second, slots, shape, sources, count, flags, settings^, there)
+     if kept.there:
+         _pair_there(kept, names, shape, count, d.at, d.into)

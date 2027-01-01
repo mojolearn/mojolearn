@@ -14,9 +14,8 @@
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from core.device_route import DeviceRoute
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_F64, MEMBER_IMPORT_DONE,
-)
+from core.abi.abi_core import MemberCall, MemberMatrix, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_IMPORT_DONE
+from core.member_dtypes import MEMBER_F64
 from biomed.biomed_member import BiomedSlot, _import, _SlotPtr, _CallPtr, BIOMED_KIND_COX_TV
 from survival.saved_state import saved_state_check
 from survival.survival_member import SurvFitBlocks, surv_import

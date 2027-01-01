@@ -14,7 +14,7 @@ A float32 widened to float64 and narrowed back is the same float32, so the lent 
 Python, no state; once per construction (serial by nature: a handful of words).
 """
 from std.memory import bitcast
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 
 
 def member_plan_own_words(plan: MemberPlan, aux: List[Float32], mut words: List[Float64]):

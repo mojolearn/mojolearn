@@ -18,7 +18,7 @@ from core.fn_f5_shared import f5_addr, f5_count, f5_field, f5_ints, f5_lent, f5_
 from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
-from core.member_abi import MEMBER_F32, MEMBER_I32
+from core.member_dtypes import MEMBER_F32, MEMBER_I32
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.step_run import StepRun
 from core.sparse_admit import SPARSE_LAYOUT_BIT, sparse_admit_csr32, sparse_desc_read

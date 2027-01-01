@@ -20,7 +20,7 @@ from checks.numerics import _nd_add, _nd_div, _nd_inf, _nd_mul, _nd_sub, identic
 from core.device_lent import device_view
 from core.device_lent import publish_words, words_home  # lane w1278: the searches' answers that stay on the device
 from core.fn_f5_shared import f5_mint, f5_text_field
-from core.member_abi import MEMBER_F32  # lane w1278
+from core.member_dtypes import MEMBER_F32  # lane w1278
 from optimize.row_answers import opt_rows_launch  # lane w1278
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_OPTIMIZE, MEMBER_NOTICE_CATEGORY_USER
 from core.result_store import ResultArray

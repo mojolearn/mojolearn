@@ -24,7 +24,7 @@ the labels were three process-wide stores (`MojolearnMemberSchemaStatesV2`, `Moj
 `member_state_at` read below reaches it: no lock, no scan, no copy. A fit writes what it changed into the entry
 (`MemberSchemaRecord.keep_fit`), an import forgets the fit (`forget_fit`), release drops the record.
 
-THE STORE: one process-wide named slot (`MojolearnMemberStateTableV31`, core/shared_slot.mojo) of fixed chunks of 256
+THE STORE: one process-wide named slot (`MojolearnMemberStateTableV32`, core/shared_slot.mojo) of fixed chunks of 256
 entries that never move (the member stores' form: hdbscan/hdbscan_member.mojo "a process-wide store of fixed chunks"),
 found through `addresses`, a list of _CHUNKS chunk addresses sized once at creation and never grown, so a reader takes
 no lock: the slot index picks the chunk word, the entry is compared by generation and family. One lock word, taken
@@ -44,7 +44,7 @@ lookup a C call of a state makes. Serial by nature (one state per call).
 from std.sys.info import size_of
 from std.memory import Pointer  # `_lock_word`'s table (what core/shared_slot.mojo hands out)
 from std.atomic import Atomic, Ordering  # `member_state_streams_seen` / `_note`
-from core.member_abi import MemberPlan, MemberCall, member_call, MEMBER_OP_FREE
+from core.abi.abi_core import MemberPlan, MemberCall, member_call, MEMBER_OP_FREE
 from core.member_schema_state import MemberSchemaRecord
 from core.member_devices import member_devices_resolve  # lane w520-d2a: `devices` resolved once per mint
 from core.shared_slot import shared_slot_lock, shared_slot_unlock

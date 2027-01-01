@@ -10,9 +10,10 @@ second stage, the Weiszfeld update). Every kernel calls the cell the host column
 the same words on every vendor and on the CPU.
 
 THE GPU PATH (AGENTS.md): no host step inside a fit or a prediction; the host only plans (offsets, descriptors, the
-roles of a split), reads a few words back where the next launch depends on them (an order statistic's count, the
+roles of a split), reads a few words back where the next launch depends on them (an order statistic's key, the
 Weiszfeld change, the CV choice) and copies the fitted words out once. A kernel argument is a buffer's own pointer;
 offsets are Int32 words added inside the kernel (Metal). The context is the family's own process context."""
+from std.memory import bitcast
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.fold_x_device import fold_x_emit, fold_x_fill
@@ -153,23 +154,45 @@ def lx_stack_kernel(f: FP, blocks: Int32, p: Int32, tn: Int32, stack: Int32, scr
         lx_stack_solve(f.unsafe_offset(Int(stack)), Int(blocks), Int(p), Int(tn), f, Int(scr), f, Int(dst))
 
 
-def lx_count_kernel(f: FP, y: FP, src: Int32, parts: IP, count: Int32, center: Float32, absdev: Int32, key: UInt32,
+@always_inline
+def _kth_end(parts: IP, chunks: Int, turn: Int, high: Bool) -> UInt32:
+    """An end of the keys still possible before halving `turn`: every key before the first, else what the halving before
+    it left at parts[chunks] (the low end) and parts[chunks + 1] (the high one)."""
+    if turn == 0:
+        return UInt32(0xFFFFFFFF) if high else UInt32(0)
+    return bitcast[DType.uint32](parts.unsafe_load(chunks + (1 if high else 0)))
+
+
+def lx_count_kernel(f: FP, y: FP, src: Int32, parts: IP, count: Int32, center: Float32, absdev: Int32, turn: Int32,
                     chunks: Int32):
-    """One chunk's count over the arena's words at src (y's words for src < 0; the offset added here)."""
+    """One chunk's count at or below the middle key of halving `turn`, over the arena's words at src (y's words for
+    src < 0; the offset added here)."""
     var k = _tid()
     if k < Int(chunks):
+        var lo = _kth_end(parts, Int(chunks), Int(turn), False)
+        var key = lo + (_kth_end(parts, Int(chunks), Int(turn), True) - lo) // 2
         var v = y if Int(src) < 0 else f.unsafe_offset(Int(src))
         parts.unsafe_store(k, Int32(lx_count_le_cell(v, Int(count), center, absdev != 0, key, k * LX_DCOUNT_CHUNK,
                                                      (k + 1) * LX_DCOUNT_CHUNK)))
 
 
-def lx_count_fold_kernel(parts: IP, chunks: Int32):
-    """The chunks' integer counts summed into parts[chunks] (exact in any order; one thread, a few words)."""
+def lx_count_fold_kernel(parts: IP, chunks: Int32, turn: Int32, kth: Int32):
+    """The chunks' integer counts summed (exact in any order; one thread, a few words) and the keys halved by the sum:
+    the ends of halving `turn` + 1 into parts[chunks] and parts[chunks + 1]."""
     if _tid() == 0:
         var total = 0
         for k in range(Int(chunks)):
             total += Int(parts.unsafe_load(k))
-        parts.unsafe_store(Int(chunks), Int32(total))
+        var lo = _kth_end(parts, Int(chunks), Int(turn), False)
+        var hi = _kth_end(parts, Int(chunks), Int(turn), True)
+        if lo < hi:
+            var mid = lo + (hi - lo) // 2
+            if total > Int(kth):
+                hi = mid
+            else:
+                lo = mid + 1
+        parts.unsafe_store(Int(chunks), bitcast[DType.int32](lo))
+        parts.unsafe_store(Int(chunks) + 1, bitcast[DType.int32](hi))
 
 
 def ts_mean_kernel(f: FP, nsub: Int32, p: Int32, sol: Int32, med: Int32):
@@ -256,6 +279,7 @@ struct LxDevice(LxColumn):
     var dx: DeviceBuffer[DType.float32]
     var dy: DeviceBuffer[DType.float32]
     var dw: DeviceBuffer[DType.float32]
+    var parts: DeviceBuffer[DType.int32]  # `kth_key`'s counts a chunk and the two ends of the keys still possible
     var x: Int
     var y: Int
     var sw: Int
@@ -272,6 +296,7 @@ struct LxDevice(LxColumn):
         self.dx = ctx.enqueue_create_buffer[DType.float32](1)
         self.dy = ctx.enqueue_create_buffer[DType.float32](1)
         self.dw = ctx.enqueue_create_buffer[DType.float32](1)
+        self.parts = ctx.enqueue_create_buffer[DType.int32](1)
         self.ctx = ctx^  # its last use (the form x_linear/device.mojo uses)
         self.x = x
         self.y = y
@@ -432,19 +457,24 @@ struct LxDevice(LxColumn):
             self._f(), Int32(blocks), Int32(p), Int32(tn), Int32(stack), Int32(scr), Int32(dst), grid_dim=1,
             block_dim=1)
 
-    def count_le(mut self, src: Int, count: Int, center: Float32, absdev: Bool, key: UInt32) raises -> Int:
+    def kth_key(mut self, src: Int, count: Int, center: Float32, absdev: Bool, k: Int) raises -> UInt32:
+        """One wait: the device halves the keys itself, so the 32 halvings are queued behind each other."""
         var chunks = max((count + LX_DCOUNT_CHUNK - 1) // LX_DCOUNT_CHUNK, 1)
-        var parts = self.ctx.enqueue_create_buffer[DType.int32](chunks + 1)
-        var pp: IP = parts.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        self.ctx.enqueue_function[lx_count_kernel](
-            self._f(), self._yp(), Int32(src), pp, Int32(count), center, Int32(Int(absdev)), key, Int32(chunks), grid_dim=_grid(chunks),
-            block_dim=LX_TPB)
-        self.ctx.enqueue_function[lx_count_fold_kernel](pp, Int32(chunks), grid_dim=1, block_dim=1)
+        if len(self.parts) < chunks + 2:  # (every call before waited: nothing reads the shorter one)
+            self.parts = self.ctx.enqueue_create_buffer[DType.int32](chunks + 2)
+        var pp: IP = self.parts.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        for turn in range(32):  # driver-loop: over the key's 32 halvings
+            self.ctx.enqueue_function[lx_count_kernel](
+                self._f(), self._yp(), Int32(src), pp, Int32(count), center, Int32(Int(absdev)), Int32(turn),
+                Int32(chunks), grid_dim=_grid(chunks), block_dim=LX_TPB)
+            self.ctx.enqueue_function[lx_count_fold_kernel](
+                pp, Int32(chunks), Int32(turn), Int32(k), grid_dim=1, block_dim=1)
         var h = List[Int32](length=1, fill=Int32(0))
-        self.ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=parts.create_sub_buffer[DType.int32](chunks, 1))
+        var low = self.parts.create_sub_buffer[DType.int32](chunks, 1)
+        self.ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=low)
         self.ctx.synchronize()
-        _ = parts^
-        return Int(h[0])
+        _ = low^
+        return bitcast[DType.uint32](h[0])
 
     def ts_mean(mut self, nsub: Int, p: Int, sol: Int, med: Int) raises:
         self.ctx.enqueue_function[ts_mean_kernel](

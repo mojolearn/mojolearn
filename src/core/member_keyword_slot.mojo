@@ -18,8 +18,9 @@ COST: a call that is lent no such array has met one compare of its family (capi/
 from core.device_array_rule import DEVICE_ARRAY_OWN, member_keyword_lent
 from core.device_route import DeviceRoute
 from core.dlpack_in import own_lend_keyword
-from core.member_abi import MEMBER_F32, MEMBER_I32
-from core.member_device_io import MemberLent, member_handoff_free, member_handoff_home, member_x_word
+from core.member_dtypes import MEMBER_F32, MEMBER_I32
+from core.io.io_lent import MemberLent
+from core.io.io_core import member_handoff_free, member_handoff_home, member_x_word
 from core.member_lent import lent_slot
 from core.member_predict_dst import member_handoff_floats
 from core.member_schema_types import SCHEMA_VALUE_ARRAY, SchemaValue

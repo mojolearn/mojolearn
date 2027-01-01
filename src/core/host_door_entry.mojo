@@ -21,7 +21,7 @@ from core.host_door_words import (
     HOST_DOOR_FIT_RESULT, HOST_DOOR_FIT_SPARSE_RESULT, HOST_DOOR_FIT_CHECKS, HOST_DOOR_OUTPUTS_SIZED,
     HOST_DOOR_FEATURE_NAMES, HOST_DOOR_CLONE, HOST_DOOR_ATTRIBUTE_STATE, HOST_DOOR_CW_CODES_SPEC,
 )
-from core.member_abi import MemberCall, MemberMatrix, MemberPlan
+from core.abi.abi_core import MemberCall, MemberMatrix, MemberPlan
 from core.member_host_door import (
     member_host_fit, member_host_partial_fit, member_host_apply, member_host_call, member_host_call_result,
     member_host_admit_call, member_host_fit_result, member_host_fit_sparse_result, member_host_fit_checks,

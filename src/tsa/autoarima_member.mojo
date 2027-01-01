@@ -54,15 +54,15 @@ the tsa store (tsa/tsa_store.mojo) is a core DeviceStore, the contexts are used 
 
 Cost (AGENTS.md "Care"): the option words are read once per call; nothing per row beyond the body's.
 """
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I64,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_PREDICT,
-    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_PARTIAL_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_MULTI_OUTPUT,
-    MEMBER_CAN_FORECAST, MEMBER_GIL_FREE, MEMBER_HOME_HOST, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
-    MEMBER_BLOCK_BY_INDEX, MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY,
-    member_call_from_spans, member_unsupported, member_call,
+from core.abi.abi_reads import MEMBER_READS_Y_COLUMNS, MEMBER_READS_RESULT_THERE
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT,
+    MEMBER_OP_PARTIAL_FIT, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT,
+    MEMBER_CAN_PARTIAL_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_FORECAST,
+    MEMBER_GIL_FREE, MEMBER_HOME_HOST, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
+    MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported, member_call,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I64
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore, MEMBER_STORE_GONE
@@ -74,15 +74,15 @@ from tsa.auto_arima_search import (
 # lane doors-data P8: the LOAD rebuilds the groups and the chosen models' ARIMA states
 from tsa.auto_arima_search import AutoArimaGroup, AutoArimaBlock, _arima_new
 from core.device_route import DeviceRoute
-from core.member_abi import MemberRef, MEMBER_IMPORT_DONE, MEMBER_CAN_IMPORT
+from core.abi.abi_core import MemberRef, MEMBER_IMPORT_DONE, MEMBER_CAN_IMPORT
 from core.member_refusals import member_not_fitted
 # lane w1180b: an answer left in a hand-off slot
-from core.member_abi import MEMBER_DEVICE_DST_PREDICT
-from core.member_device_io import member_handoff_route
+from core.abi.abi_residency import MEMBER_DEVICE_DST_PREDICT
+from core.io.io_core import member_handoff_route
 # lane w1180c: the series put in a slot once a search, the intervals of several models made there
 from std.memory import ArcPointer
-from core.member_abi import MEMBER_HOME_HANDOFF
-from core.member_device_io import member_handoff_input, member_word_view, member_x_word
+from core.abi.abi_core import MEMBER_HOME_HANDOFF
+from core.io.io_core import member_handoff_input, member_word_view, member_x_word
 from core.member_predict_dst import MemberLeft
 from tsa.auto_arima_search import autoarima_join, autoarima_model_there
 from core.member_handed_dst import MemberHandedDst, member_second_there
@@ -964,6 +964,7 @@ def _new(call: _CallP) raises:
 def _autoarima_member(operation: Int, address: Int) raises -> Int:
     var call = _CallP(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_Y_COLUMNS | MEMBER_READS_RESULT_THERE
         # MEMBER_GIL_FREE (THE GIL RULE, as the FORECAST_X member): one operation at a time on the calling thread
         if call[].state != 0 and member_handoff_route(call[].route):
             # (lane w1180b) a predict and a forecast leave their answer in a slot (tsa/auto_arima_search.mojo `_predict_there`)

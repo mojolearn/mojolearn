@@ -43,7 +43,7 @@ from core.device_lent import LentAnswers, device_view, words_home
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, F5Request, f5_count, f5_field, f5_fill, f5_lent, f5_mint
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from optimize.device import _opt_ctx
-from core.member_abi import MEMBER_C128, MEMBER_F64, MEMBER_I64
+from core.member_dtypes import MEMBER_C128, MEMBER_F64, MEMBER_I64
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.result_array import ResultArray, result_notices_append

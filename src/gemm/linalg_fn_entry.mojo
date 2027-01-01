@@ -108,7 +108,7 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.py_str_repr import py_str_repr
 from core.native_descriptor_call import native_descriptor_report
 from core.entry_table import EntryRef, entry_ref_call
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U16, MEMBER_U32
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U16, MEMBER_U32
 from core.member_convert import member_convert
 from core.member_dtypes import MEMBER_C64, member_dtype_bytes, member_dtype_name
 from core.device_write import DEVICE_ARRAY_BIT

@@ -26,7 +26,7 @@ reaches this branch is a minted C handle of a family that owns states, so its mi
 `meta_fitted_copy` (the direct call) stays for the callers no member body reaches (`meta_fitted_clone` through the door,
 Parallel's twin, whose member entry is itself late-bound).
 """
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 # lane w39-owners (2026-12-12): a state that OWNS states (a META, a held family) is copied by the model file's walk
 from core.member_meta_archive import meta_walk_copy
 # lane w755a: which states own states, the block-by-block copy and the late-bound entry's words (a leaf: no archive)

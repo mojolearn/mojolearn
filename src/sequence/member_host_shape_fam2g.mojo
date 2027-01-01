@@ -24,7 +24,7 @@ it into core/member_host_surface.mojo `member_host_shape`, beside `decomp_famili
 Light on purpose: it imports no kernel table (the members are called through the plan's entry), so a caller of
 member_host_shape compiles nothing more. A metadata read per attribute query; serial by nature.
 """
-from core.member_abi import MemberPlan, MemberCall, MemberMatrix, MEMBER_OP_EXPORT, MEMBER_BLOCK_SCALARS, member_call
+from core.abi.abi_core import MemberPlan, MemberCall, MemberMatrix, MEMBER_OP_EXPORT, MEMBER_BLOCK_SCALARS, member_call
 from core.member_families import (
     MEMBER_FAMILY_MLP, MEMBER_FAMILY_SEQUENCE, MEMBER_FAMILY_CNN, MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_FORECAST_SEQ,
 )

@@ -158,12 +158,14 @@ from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_word
 from glm.logistic_member import logistic_member_v2
 from glm.logistic_native_api import QnNativeDriver
 from glm.logistic_route import LogisticRoute, logistic_route_pack
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberCall, MemberMatrix, MemberPlan, MemberRef, member_call, member_call_of, member_new, member_free,
     member_kind_capabilities, MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_SCORE, MEMBER_OP_PREDICT,
-    MEMBER_OP_PREDICT_PROBA, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
-    member_call_from_spans, member_fit_own, MEMBER_OP_DECISION, MEMBER_OP_EXPORT, MEMBER_BLOCK_BY_INDEX,
+    MEMBER_OP_PREDICT_PROBA, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, member_call_from_spans, MEMBER_OP_DECISION,
+    MEMBER_OP_EXPORT, MEMBER_BLOCK_BY_INDEX,
 )
+from core.member_dtypes import MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.abi.abi_nested import member_fit_own
 from model_selection.msel_search_run import (
     MselSearchPlan, msel_candidate_mask, msel_pairwise_mask, msel_search_run, msel_search_rows, SEARCH_SCORE_MEMBER, SEARCH_SCORE_ACCURACY,
     SEARCH_ROWS_GATHERED, SEARCH_ROWS_INDEXED, SEARCH_ROWS_RESIDENT,

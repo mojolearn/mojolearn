@@ -27,7 +27,8 @@ pin byte whatever `member_pin_settle` answers (case 0: the byte reads 1); in `Ca
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases_serial, require
 from checks.native_tests.py2mojo_host_members import HostMember, MEMBER_PREP, host_idn_fam, host_route, same_bits
-from core.member_abi import MemberPlan, MEMBER_OP_TRANSFORM, MEMBER_OP_PREDICT_PROBA, MEMBER_F32, MEMBER_SCOPE_NONE
+from core.abi.abi_core import MemberPlan, MEMBER_OP_TRANSFORM, MEMBER_OP_PREDICT_PROBA, MEMBER_SCOPE_NONE
+from core.member_dtypes import MEMBER_F32
 from xtrees.trees_meta_vote_run import VoteMember, VoteRows, member_f32_block
 from xtrees.trees_calibrated_fit_run import CalFitPlan
 

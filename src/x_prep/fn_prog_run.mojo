@@ -34,7 +34,7 @@ from x_prep.prep_x_record import (
 from x_prep.host_zero_arena import HostZeroArena
 from core.device_route import DeviceRoute
 from core.fold_x_word import fold_x_slot, fold_x_word
-from core.member_abi import MemberCall, MemberPlan
+from core.abi.abi_core import MemberCall, MemberPlan
 from core.member_families import MEMBER_FAMILY_SELECT
 from core.member_route_rule import MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from metricsfn.member_route_rows_fam2f import fam2f_route

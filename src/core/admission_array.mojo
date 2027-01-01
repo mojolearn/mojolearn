@@ -89,11 +89,11 @@ from core.cast_in import (
 )
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.member_abi import (
+from core.member_dtypes import (
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_BF16, MEMBER_U32, MEMBER_I8, MEMBER_C64,
     MEMBER_C128, MEMBER_DATETIME_NS,
 )
-from core.member_abi import MEMBER_BOOL32  # lane thin5-core (D2 e): named in the refusal words
+from core.member_dtypes import MEMBER_BOOL32  # lane thin5-core (D2 e): named in the refusal words
 from core.member_dtypes import member_dtype_name, member_dtype_npy  # lane w886: the one name and word tables
 # lane core11: the methods' X forms, for `admission_x_ranks` (member_schema_types imports nothing: no cycle)
 from core.member_schema_types import (

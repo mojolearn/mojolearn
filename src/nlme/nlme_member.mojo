@@ -54,16 +54,19 @@ split once (one parallel pass over the rows); the fitted blocks are the door's P
 Nothing per record in a serial loop; nothing per subject on the host but what the columns do.
 """
 from std.memory import unsafe_memcpy
-from core.member_abi import MEMBER_GIL_FREE
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_HOME_HOST,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS,
-    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
-    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY,
-    MEMBER_FIT_OPTIONS, MEMBER_DEVICE_X_PREDICT, MEMBER_ROWS_TOGETHER, member_call_from_spans, member_unsupported,
+from core.abi.abi_core import MEMBER_GIL_FREE
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_HOME_HOST, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT,
+    MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT,
+    MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX,
+    MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_DEVICE_DST_PREDICT
-from core.member_device_io import MemberHanded, member_handoff_route
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
+from core.abi.abi_residency import MEMBER_DEVICE_X_PREDICT
+from core.abi.abi_given import MEMBER_ROWS_TOGETHER
+from core.abi.abi_residency import MEMBER_DEVICE_DST_PREDICT
+from core.io.io_enter import MemberHanded
+from core.io.io_core import member_handoff_route
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
@@ -80,19 +83,21 @@ from nlme.fit_entry import (
     nlme_record_table, nlme_fit_run, nlme_predict_run, nlme_simulate_run, NLME_F64_BLOCKS, NLME_F32_BLOCKS,
     NLME_MESSAGE_TEXTS, NLME_FIT_FIRST, NLME_PREDICT_FIRST, NLME_SIMULATE_FIRST,
 )
-from core.member_abi import MEMBER_U8
-from core.member_abi import MEMBER_I64  # lane w1120c: spec_codes_' words
+from core.member_dtypes import MEMBER_U8
+from core.member_dtypes import MEMBER_I64  # lane w1120c: spec_codes_' words
 from std.memory import bitcast
 from nlme.fit_entry import NlmeDataMade, nlme_data_run, nlme_data_run_handed
 from std.memory import ArcPointer
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT  # lane w1180c: a fit's records in slots
-from core.member_device_io import member_handoff_copy, member_handoff_input, member_x_word, member_y_home
-from core.member_device_io import member_word_view  # lane w1198: a keyword array in a slot (`_kept_of`)
+from core.abi.abi_residency import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT  # lane w1180c: a fit's records in slots
+from core.io.io_block import member_handoff_copy
+from core.io.io_core import member_handoff_input, member_x_word
+from core.io.io_enter import member_y_home
+from core.io.io_core import member_word_view  # lane w1198: a keyword array in a slot (`_kept_of`)
 from core.member_lent import member_given_slot
 from nlme.fit_entry import NLME_KEYWORD_ITEMS
 from core.member_predict_dst import MemberLeft
 from nlme.records import NlmeRecords
-from core.member_abi import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES  # lane w802: the fit's notice
+from core.abi.abi_core import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES  # lane w802: the fit's notice
 from core.member_notices import MEMBER_NOTICE_WORDS
 from core.nan_canon import nan_f64
 from checks.numerics import identical_mul64  # the covariance step's own product (nlme/driver.mojo `_m`)

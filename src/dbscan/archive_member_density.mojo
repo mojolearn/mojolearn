@@ -20,7 +20,7 @@ from neighbors.archive_metric_params import (  # (lanes w709a, w1012) DBSCAN's, 
 )
 from core.native_archive_fields import native_archive_field_index  # (lane w709a) DBSCAN's p
 from core.native_archive_write import NativeArchiveMember, archive_string
-from core.member_abi import MemberPlan, MemberMatrix, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY
+from core.abi.abi_core import MemberPlan, MemberMatrix, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE
 from core.member_schema_text import schema_repr_text

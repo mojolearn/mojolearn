@@ -1,8 +1,11 @@
-diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
 --- a/core/member_host_door.mojo
 +++ b/core/member_host_door.mojo
-@@ -4309,3 +4309,3 @@
-             or plan.family == MEMBER_FAMILY_SIGNAL_SPATIAL):  # (lane w1178)
+@@ -4028,7 +4028,7 @@
+     # those whose inverse reads its X in a slot by the transform's bit (capi `_member_reads_inside`)
+     var asked = operation
+     if operation == MEMBER_OP_INVERSE_TRANSFORM and (reads & MEMBER_READS_INVERSE) != 0:
 -        asked = MEMBER_OP_TRANSFORM
 +        asked = MEMBER_OP_INVERSE_TRANSFORM  # SABOTAGE w1132c-inverse-at-home: an operation that says no answer on the device
      return member_device_dst(mask, asked) and member_handoff_route(plan.route)
+ 
+ 

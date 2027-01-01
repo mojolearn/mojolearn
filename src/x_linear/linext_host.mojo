@@ -277,6 +277,17 @@ struct LxHost(LxColumn):
             total += parts[k]
         return total
 
+    def kth_key(mut self, src: Int, count: Int, center: Float32, absdev: Bool, k: Int) raises -> UInt32:
+        var lo = UInt32(0)
+        var hi = UInt32(0xFFFFFFFF)
+        while lo < hi:  # the key's 32 halvings (each from the count before it)
+            var mid = lo + (hi - lo) // 2
+            if self.count_le(src, count, center, absdev, mid) >= k + 1:
+                hi = mid
+            else:
+                lo = mid + 1
+        return lo
+
     def ts_mean(mut self, nsub: Int, p: Int, sol: Int, med: Int) raises:
         var f = self._f()
 

@@ -25,11 +25,11 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef
 from cluster.neighbors_member import neighbors_member_v2
-from core.member_abi import (
-    MemberCall, MemberMatrix, MemberPlan, MemberRef, member_call, member_kind_capabilities,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_EXPORT, MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_I32, MEMBER_GIL_FREE,
-    MEMBER_GIL_DOOR, MEMBER_BORROWS_FIT, MEMBER_CAN_TEST_ROWS,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MemberPlan, MemberRef, member_call, member_kind_capabilities, MEMBER_OP_CAPABILITIES,
+    MEMBER_OP_EXPORT, MEMBER_BLOCK_FAMILY, MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_BORROWS_FIT, MEMBER_CAN_TEST_ROWS,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_I32
 from core.member_set_run import (
     MemberSetRun, member_set_fit, member_set_run_release, MEMBER_SET_LACKING, MEMBER_SET_WORKER,
     MEMBER_SET_TURN_RELEASED, MEMBER_SET_TURN_HELD,

@@ -6,7 +6,7 @@ kernel_methods/member_admit_kernel.mojo. Round 3 moved NaiveBayes and Discrimina
 (capi/split/unit_prob.mojo), but their admission stayed in the kernel unit's module: the split library's front asked the
 prob unit for SEAM_ADMIT_SHAPE and the prob unit had no answer ("seam 62 is not in the prob unit", 159 smoke parts at
 757f2efd87). Family code (the prob unit's); core/seam_family_map.mojo ADMIT_AT_PROB names it. Once per public call."""
-from core.member_abi import MemberMatrix
+from core.abi.abi_core import MemberMatrix
 from core.member_families import MEMBER_FAMILY_NAIVE_BAYES, MEMBER_FAMILY_DISCRIMINANT
 from x_prep.classify_xprep_admit import xprep_classify_admit_x, xprep_classify_host_admit, naive_bayes_admit_weights
 from core.seam_admit_answers import seam_admit_shape_with, seam_admit_value_with, seam_admit_weights_with

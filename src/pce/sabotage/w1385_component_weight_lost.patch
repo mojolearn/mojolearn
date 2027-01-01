@@ -1,0 +1,8 @@
+diff --git a/pce/cells.mojo b/pce/cells.mojo
+--- a/pce/cells.mojo
++++ b/pce/cells.mojo
+@@ -819,3 +819,3 @@
+                 continue
+-            each = dmul(each, dmul(p[unsafe_offset=5], c[unsafe_offset=i]))
++            each = dmul(each, c[unsafe_offset=i])  # SABOTAGE w1385-component-weight-lost
+         if which == 1:

@@ -26,7 +26,7 @@ from core.split_hooks_nnmodels import split_hooks_answer  # generated into the s
 from sequence.member_route_rows_fam2g import fam2g_route_serves, fam2g_route
 from tsa.member_route_rows_forecast import forecast_route_serves, forecast_route
 # the host door's Sequence state_dict seams (seams-a ids 37, 38), answered directly
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SchemaValue
 from core.result_array import ResultArray

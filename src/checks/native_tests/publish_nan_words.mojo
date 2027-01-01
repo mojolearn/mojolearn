@@ -59,11 +59,11 @@ from core.member_dtypes import (
 from core.member_convert import member_convert, member_convert_published
 from core.result_array import ResultArray
 from core.result_store import result_mint, result_at, result_release
-from core.member_abi import MemberMatrix, MEMBER_HOME_DEVICE
-from core.member_abi import MemberCall  # case 17: the dst block
+from core.abi.abi_core import MemberMatrix, MEMBER_HOME_DEVICE
+from core.abi.abi_core import MemberCall  # case 17: the dst block
 from core.device_route import DeviceRoute, DEVICE_CPU
-from core.member_host_door import member_publish_view
-from core.member_host_door import member_publish_dst_block  # case 17 (lane w451a-audit)
+from core.member_host_cast import member_publish_view
+from core.member_host_cast import member_publish_dst_block  # case 17 (lane w451a-audit)
 from max.gpu.host import DeviceContext  # the GPU column's device output words (lane w451a-audit)
 from checks.native_tests.kit import upload
 from core.device_nan_words import device_nan_words

@@ -53,7 +53,7 @@ sequence optimizers' slots) are a mirror read by a state_dict (STATE_GET) and wr
 SECOND BINARY: compiled into the C library only (the optimizer's unit); it keeps no state of its own besides the
 optimizer slot's `ModuleLive` value.
 """
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberCall, MEMBER_OP_TRANSFORM, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, member_call, member_call_of,
 )
 from core.member_state_entry import member_state_find

@@ -23,7 +23,8 @@ DataFrame's columns), so the "input_features is not equal to feature_names_in_" 
 Cost: one attribute read (an export view, or the fitted shape) and count short strings, once per call. Serial by
 nature (a handful of names).
 """
-from core.member_abi import MemberPlan, member_block_view, MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.abi.abi_core import MemberPlan, member_block_view, MEMBER_BLOCK_FAMILY
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_schema import _truthy  # the reader's truth of a value (flatten_transform)
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (

@@ -201,16 +201,21 @@ from std.memory import bitcast, unsafe_memcpy
 from core.nan_canon import nan_canon_words  # 2026-12-17: a saved float block's NaN words, the one word
 from core.native_archive_write import archive_crc32, archive_zlib  # lane w776: the state blob's checksum
 from std.os import getenv  # audit verify-parts K6: MOJOLEARN_VERIFY_TRACE on `_save_template`'s refusal path
-from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_dtype_bytes,
-    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    MEMBER_HOME_HOST, MEMBER_F64, MEMBER_I64, MEMBER_SERIES_MAJOR,
+from core.abi.abi_core import (
+    MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
+    MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_HOME_HOST,
 )
-from core.member_abi import MEMBER_F32, MEMBER_I32, member_keeps_label_dtype  # the label dtype word (version 3)
-from core.member_abi import MEMBER_BLOCK_SCALARS, MEMBER_LABEL_TRANSFORMER  # lane w696c: `_labels_of_state`
-from core.member_abi import MEMBER_BLOCK_FAMILY
-from core.member_abi import MEMBER_CAN_CLASSIFIER  # lane w723: `_codes_count`
-from core.member_abi import MEMBER_U8
+from core.member_dtypes import member_dtype_bytes, MEMBER_F64, MEMBER_I64
+from core.abi.abi_series import MEMBER_SERIES_MAJOR
+# the label dtype word (version 3)
+from core.member_dtypes import MEMBER_F32, MEMBER_I32
+from core.abi.abi_core import member_keeps_label_dtype
+# lane w696c: `_labels_of_state`
+from core.abi.abi_core import MEMBER_BLOCK_SCALARS
+from core.abi.abi_given import MEMBER_LABEL_TRANSFORMER
+from core.abi.abi_core import MEMBER_BLOCK_FAMILY
+from core.abi.abi_core import MEMBER_CAN_CLASSIFIER  # lane w723: `_codes_count`
+from core.member_dtypes import MEMBER_U8
 from core.member_host_surface import member_host_shape
 from core.admission_feature_names import FEATURE_NAMES_EXACT, FEATURE_NAMES_BY_NAME  # version 4's names (a leaf module)
 from core.member_families import (
@@ -219,7 +224,7 @@ from core.member_families import (
 )
 from core.member_held_block import MEMBER_BLOCK_HELD
 from core.meta_fitted_copy_late import _held_family  # lane w755a: which families' states hold other states (a leaf)
-from core.member_host_door import MemberNamed, member_host_nested, member_host_named_refusal
+from core.member_host_make import MemberNamed, member_host_nested, member_host_named_refusal
 from core.member_host_params import member_host_named_state, member_host_spec_nested_fit
 from core.member_schema import schema_find
 from core.member_schema_cache import schema_estimator_ref
@@ -266,7 +271,7 @@ from core.seam_meta import (
     seam_meta_search_load_best,
 )
 from core.meta_words import META_BLOCK_SEARCH, meta_admit_handle  # `_search_best`
-from core.member_abi import MEMBER_OP_CAPABILITIES
+from core.abi.abi_core import MEMBER_OP_CAPABILITIES
 # lane w1072: a class that fits an estimator of its own inside its fit (a boosting's init, RANSACRegressor's estimator)
 from core.member_families import MEMBER_FAMILY_CAUSAL, MEMBER_FAMILY_GBDT, MEMBER_FAMILY_LINEAR_EXT
 from core.member_handle_words import member_handle_word, member_handle_words_loaded, member_handle_words_saved
@@ -279,7 +284,7 @@ from core.archive_member_entry import (
 from core.archive_member_entry import archive_model_load_class
 # lane core-state (rows 15, 19, 21): the state blob, the clone of every state made by name, the class-checked load
 from core.archive_member_entry import archive_model_save
-from core.member_host_door import member_host_clone
+from core.host_door_make_api import member_host_clone
 from core.member_host_params import member_host_class
 # lane w64-r-setparams: a state blob's newest named values given to the loaded state (`_saved_values_apply`)
 from core.member_host_params import member_host_set_params
@@ -300,7 +305,7 @@ from core.member_families import (
 )
 from core.sequential_blocks import SEQ_BLOCK_CHECKPOINT, SEQ_BLOCK_DECLARED
 from core.archive_member_entry import archive_sequential_bytes
-from core.member_host_door import member_host_adopt, member_host_new_named
+from core.member_host_make import member_host_adopt, member_host_new_named
 from core.member_route_resolve import member_route
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
 from core.member_schema_types import SchemaEstimator, SCHEMA_VALUE_NONE, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT

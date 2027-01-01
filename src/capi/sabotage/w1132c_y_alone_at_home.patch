@@ -1,8 +1,11 @@
-diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
 --- a/capi/mojolearn_core_capi.mojo
 +++ b/capi/mojolearn_core_capi.mojo
-@@ -10679,3 +10679,3 @@
+@@ -10824,7 +10824,7 @@
+                     ((said & MEMBER_READS_PAIR) != 0 and asked == MEMBER_OP_TRANSFORM)
+                     or (query >= 0 and said >> MEMBER_READS_QUERY_SHIFT == query + 1))
                  _put(reads, (3 if y_too else 1) | (4 if graph_too else 0) | (8 if w_too else 0) | (16 if wide_too else 0)
 -                     | (32 if alone_too else 0) | (256 if operand_too else 0))
 +                     | (32 if alone_too and False else 0) | (256 if operand_too else 0))  # SABOTAGE w1132c-y-alone-at-home: a fit with no X is lent no y
-                 if (mask & (MEMBER_X_AS_GIVEN | MEMBER_X_FP_WORDS)) == 0 or family == MEMBER_FAMILY_SIGNAL:
+                 if (mask & (MEMBER_X_AS_GIVEN | MEMBER_X_FP_WORDS)) == 0 or (said & MEMBER_READS_X_ROUNDED) != 0:
+                     # (lane w1143) bit 128: an X of int32 or float64 numbers, made float32 rows on the device (`_strided_in`)
+                     _put(reads, Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=reads)[]) | 128)

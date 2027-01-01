@@ -29,10 +29,11 @@ of its own. Cost: once per construction (one clone, a few compares) and once per
 encode of y, one compare per class); nothing per call or row.
 """
 from std.memory import bitcast
-from core.member_abi import (
-    MemberPlan, MemberMatrix, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA,
-    MEMBER_CAN_CLASSIFIER, MEMBER_I64, MEMBER_OP_PREDICT,
+from core.abi.abi_core import (
+    MemberPlan, MemberMatrix, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_CLASSIFIER,
+    MEMBER_OP_PREDICT,
 )
+from core.member_dtypes import MEMBER_I64
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_route_rule import member_route_device_refusal
 from core.member_schema import schema_given, schema_words_staged_on, SchemaGiven, schema_repr
@@ -43,7 +44,7 @@ from core.member_schema_types import (
 from core.member_schema_types import schema_value_rank  # audit w550-a7a: an array parameter's rank (lane w560)
 from core.member_labels import MEMBER_CLASSES_LABELS
 from core.member_state_entry import MemberStatePtr
-from core.member_device_io import member_is_handoff  # lane w1090i: `meta_more_renew`'s labels in a slot
+from core.io.io_core import member_is_handoff  # lane w1090i: `meta_more_renew`'s labels in a slot
 from core.meta_words import (
     MetaNested, MetaAdmitFit, meta_more_kind, META_OVO, META_ECOC, META_CHAIN_CLASSIFIER, META_CHAIN_REGRESSOR,
     META_SELF_TRAINING, META_FIXED_THRESHOLD, META_TUNED_THRESHOLD, META_FROZEN,

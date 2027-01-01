@@ -75,23 +75,22 @@ GPU image keeps its centers resident after its first query (one upload per
 fitted state, as the estimator's own resident holder), released at its next
 fit, import or free. Serial by nature here: the store's bookkeeping.
 """
+from core.abi.abi_reads import MEMBER_READS_FIT_LABELS
 from std.memory import bitcast, unsafe_memcpy
 from core.admitted_refusals import admitted_finite_refuse, door_rows_refuse
 from cluster.kmeans_native_api import (
     KMeansNativeDriver, KMeansFitRequest, KMeansFitResult, KMeansQueryRequest, KMeansScoreRequest, KMeansFoldStore,
     KMEANS_CAP_JOINT, KMEANS_CAP_RESIDENT, KMEANS_CAP_FOLD,
 )
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_HOME_DEVICE,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
-    MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_SCORE,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
-    MEMBER_CAN_SCORE, MEMBER_CAN_WEIGHTED_SCORE,
-    MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_DEVICE_VIEWS, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_TEST_ROWS,
-    MEMBER_HOME_HOST, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    MEMBER_BLOCK_HISTORY,
-    member_call_from_spans, member_unsupported,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_HOME_DEVICE, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT,
+    MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_SCORE,
+    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_SCORE,
+    MEMBER_CAN_WEIGHTED_SCORE, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_DEVICE_VIEWS, MEMBER_CAN_ROW_INDEX,
+    MEMBER_CAN_TEST_ROWS, MEMBER_HOME_HOST, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
+    MEMBER_IMPORT_DONE, MEMBER_BLOCK_HISTORY, member_call_from_spans, member_unsupported,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.fit_history import FitHistory
 from core.member_history import history_asked, history_export, history_import, history_walk_count
 from core.native_descriptor_abi import NativeDescriptorError
@@ -101,14 +100,17 @@ from core.member_store import MemberStore
 from core.host_finite_scan import host_all_finite_f32
 from core.cluster_member_words import member_words_take_f32, member_words_f32_slots
 from core.admitted_rows_gather import admitted_gather_rows_f32, ARG_OUT_OF_RANGE
-from core.member_abi import MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_DEVICE_X_PREDICT
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_HOME_HANDOFF
-from core.member_abi import MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM  # lane w1042
-from core.member_abi import MEMBER_DEVICE_DST_CODES  # lane w1132b: a predict's cluster numbers in a slot
-from core.member_device_io import MemberHanded, member_handoff_enter, member_handoff_finite, member_handoff_route, member_word_view
-from core.member_abi import MEMBER_DEVICE_W_FIT  # lane w1132b: a fit's sample weights in a slot
+from core.abi.abi_core import MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE
+from core.abi.abi_residency import MEMBER_DEVICE_X_PREDICT
+from core.abi.abi_residency import MEMBER_DEVICE_X_FIT
+from core.abi.abi_core import MEMBER_HOME_HANDOFF
+from core.abi.abi_residency import MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM  # lane w1042
+from core.abi.abi_residency import MEMBER_DEVICE_DST_CODES  # lane w1132b: a predict's cluster numbers in a slot
+from core.io.io_enter import MemberHanded, member_handoff_enter
+from core.io.io_core import member_handoff_finite, member_handoff_route, member_word_view
+from core.abi.abi_residency import MEMBER_DEVICE_W_FIT  # lane w1132b: a fit's sample weights in a slot
 from core.member_handed_dst import MemberHandedDst
-from core.member_abi import MEMBER_GIL_FREE
+from core.abi.abi_core import MEMBER_GIL_FREE
 from core.host_parallel import host_widen_index_i64
 # lane vdf-scope-cluster (2026-11-24): the scope's per-family store (lane vdf-scope-run,
 # core/arena_cache_run.mojo) on the fold image's store (core/kmeans_fold_transport.mojo).
@@ -689,6 +691,7 @@ def _host_indexed(slot: _Slot, call: _Call, operation: Int) raises:
 def _kmeans_member(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_FIT_LABELS
         # MEMBER_GIL_FREE (THE GIL RULE; lane lock-device, 2026-12-09, trace in
         # ~/mojolearn-evidence/briefs-20261209/lock-device-RESULT.md "clustering"): the process-wide state KMeans
         # reaches is this store (its lock word), the resident centers registry (cluster/resident_centers.mojo, lock

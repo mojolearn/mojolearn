@@ -5,9 +5,10 @@
 MEMBER_CAN_X_CSR), its rows' columns ascending and no place stored twice as every X of that form has them, its arrays in
 host memory or in hand-off slots (core/member_csr_x.mojo FORM_CSR). Python-free."""
 from core.host_finite_scan import host_finite_status
-from core.member_abi import MemberCall, MEMBER_X_CSR
+from core.abi.abi_core import MemberCall
+from core.abi.abi_sparse import MEMBER_X_CSR
 from core.member_csr_x import csr_in_slots, csr_slot_view
-from core.member_device_io import member_handoff_finite
+from core.io.io_core import member_handoff_finite
 from core.request_words import request_int
 
 
