@@ -180,6 +180,13 @@
              {"method": "cat", "values": [{"key": "tensors", "ref": "$gw"}, {"key": "tensors", "ref": "$gy"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
              {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
+  {"lane": "identity.s6.lnn-gradient-tanh", "profile": "identity",
+   "note": "The gradient of the acceleration of L = v^2 / 2 - 4 tanh(-4 q + v + b) at the state 0, tanh = 1/2, whose third derivative takes part: mechanics.lagrangian_nn_predict_vjp itself. The tamper moves the given gradient.",
+   "expect": [{"name": "grad_weights", "values": [-0.75, -4.5, -4.125, -0.1875], "atol": 2e-5}, {"name": "grad_y", "values": [16.5, -1.125], "atol": 2e-5}],
+   "expect_source": "s' = 3/4, s'' = -3/4, s''' = -2 s'^2 - 2 s s'' = -3/8. a = N / D with N = r (s' w1 - s'' w1 w2 v) = 12 and D = 1 + r s'' w2^2 = 4: a = 3. In w1: N -3; in w2: D 2 r s'' w2 = 6, so -3 (6) / 4; in b: N r s'' w1 = -12, D r s''' = 3/2, so (-12 - 4.5) / 4; in r: N -3, D -3/4, so (-3 + 9/4) / 4. In q w1 times b's; in v b's and -r s'' w1 w2 / D = 3.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"function": "mechanics.lagrangian_nn_predict_vjp", "digest": true, "tamper": true, "values": [{"key": "dimension", "kind": "int", "integer": 1}, {"key": "hidden_width", "kind": "int", "integer": 1}, {"key": "hidden_layers", "kind": "int", "integer": 1}, {"key": "activation", "kind": "str", "text": "tanh"}], "arrays": [{"key": "grad_accelerations", "dtype": "F32", "shape": [1, 1], "data": [1.0]}, {"key": "y", "dtype": "F32", "shape": [1, 2], "data": [0.0, 0.0]}, {"key": "weights", "dtype": "F32", "shape": [4], "data": [-4.0, 1.0, 0.5493061443, -4.0]}]}]},
+
   {"lane": "identity.s6.lnn-fit-step", "profile": "identity",
    "note": "One step of the fit of identity.s6.lnn-predict's network to the acceleration 3, rate 1/10. The tamper moves the accelerations.",
    "expect": [{"name": "weights", "values": [1.9, 1.1, -0.1, 3.9], "atol": 2e-6}, {"name": "losses", "values": [1.0], "atol": 4e-6}],

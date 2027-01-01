@@ -1,0 +1,8 @@
+diff --git a/mechanics/network.mojo b/mechanics/network.mojo
+--- a/mechanics/network.mojo
++++ b/mechanics/network.mojo
+@@ -174,3 +174,3 @@
+         total = made.step(UO_ADD, total, other, 1)
+-    if net.kinetic:
++    if net.kinetic and level > 2:  # SABOTAGE (s6-no-unit-mass)
+         var part: Int

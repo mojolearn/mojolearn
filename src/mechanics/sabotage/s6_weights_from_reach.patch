@@ -1,0 +1,10 @@
+diff --git a/mechanics/network_cells.mojo b/mechanics/network_cells.mojo
+--- a/mechanics/network_cells.mojo
++++ b/mechanics/network_cells.mojo
+@@ -117,5 +117,5 @@
+                                      UInt32(0), UInt32(0))
+-        h[unsafe_offset=item] = rs_uniform_at(stream, UInt64(item), -reach, pk_m(Float32(2), reach))
++        h[unsafe_offset=item] = rs_uniform_at(stream, UInt64(item), reach, pk_m(Float32(2), reach))  # SABOTAGE (s6-weights-from-reach)
+
+
+ # ---------------------------------------------------------------- E and S at a state

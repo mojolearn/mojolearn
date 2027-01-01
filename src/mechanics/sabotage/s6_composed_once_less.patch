@@ -1,0 +1,8 @@
+diff --git a/mechanics/solve_entry.mojo b/mechanics/solve_entry.mojo
+--- a/mechanics/solve_entry.mojo
++++ b/mechanics/solve_entry.mojo
+@@ -107,3 +107,3 @@
+     var steps: List[Float64] = [1.0]
+-    for level in range((order - 2) // 2):  # small-loop(three levels at most)
++    for level in range(max(order - 4, 0) // 2):  # SABOTAGE (s6-composed-once-less)
+         var outer = 1.0 / (2.0 - roots[level])
