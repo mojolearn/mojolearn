@@ -5,7 +5,7 @@
 the host column or this library's GPU, over the cells of decomposition/sparse_work_cells.mojo. A launch is one GPU thread
 a unit on the linalg functions' process context, or one split of its units across the host's cores.
 
-  tri_solve         a block of right sides through one triangle, by the levels of its rows
+  tri_solve         a block of right sides through one triangle, by the levels of its rows (`TriPlan`: kept for more blocks)
   line_norms        one norm a row of the matrix
   WkFold            a list folded to one number, read by the host (the end of a norm; a stopping test)
   onenorm_estimate  algorithm 2.4 of Higham and Tisseur (2000)
@@ -148,20 +148,45 @@ struct WkWords[DEVICE: Bool](Movable):
 def tri_solve[DEVICE: Bool](a: SpCsr, lower: Bool, unit: Bool, mut y: StWords[DType.uint64, DEVICE],
                             width: Int) raises -> Int:
     """The `width` right sides y (n rows) become the solutions of the triangle of A below (`lower`) or above its
-    diagonal; its other entries are not read, nor with `unit` the diagonal. Where it ran. Waits.
+    diagonal; its other entries are not read, nor with `unit` the diagonal. Where it ran. Waits."""
+    var plan = TriPlan[DEVICE](a, lower, unit)
+    plan.solve(y, width)
+    st_wait[DEVICE]()
+    return plan.run.ran  # (its words were read by the launches the wait ended)
+
+
+struct TriPlan[DEVICE: Bool](Movable):
+    """One triangle kept for block after block of right sides: its words on the run's column and its rows by level, once.
     The rows' levels are whole numbers that the triangle's structure fixes; each column finds them its own way
     (`_levels_device`, `_levels_host`: a pass over the entries), and both make the same lists."""
-    var run = WkWords[DEVICE](a)
-    var level_at = List[Int]()
-    var entries = List[Int]()  # a level's entries, about: what the work of a launch is reckoned by
-    var list: StWords[DType.int32, DEVICE]
-    comptime if DEVICE:
-        list = _levels_device[DEVICE](run, a.rows, a.nnz(), lower, level_at, entries)
-    else:
-        list = _levels_host[DEVICE](a, lower, level_at, entries)
-    _tri_rounds[DEVICE](run, list, level_at, entries, lower, unit, y, width)
-    a.val.keep()  # read by the upload the wait ended
-    return run.ran
+    var run: WkWords[Self.DEVICE]
+    var list: StWords[DType.int32, Self.DEVICE]
+    var level_at: List[Int]
+    var entries: List[Int]  # a level's entries, about: what the work of a launch is reckoned by
+    var lower: Bool
+    var unit: Bool
+
+    def __init__(out self, a: SpCsr, lower: Bool, unit: Bool) raises:
+        """The triangle of A below (`lower`) or above its diagonal (`tri_solve`). Waits."""
+        var run = WkWords[Self.DEVICE](a)
+        var level_at = List[Int]()
+        var entries = List[Int]()
+        var list: StWords[DType.int32, Self.DEVICE]
+        comptime if Self.DEVICE:
+            list = _levels_device[Self.DEVICE](run, a.rows, a.nnz(), lower, level_at, entries)
+        else:
+            list = _levels_host[Self.DEVICE](a, lower, level_at, entries)
+        a.val.keep()  # read by the upload the levels' wait ended
+        self.run = run^
+        self.list = list^
+        self.level_at = level_at^
+        self.entries = entries^
+        self.lower = lower
+        self.unit = unit
+
+    def solve(mut self, mut y: StWords[DType.uint64, Self.DEVICE], width: Int) raises:
+        """The `width` right sides y become the solutions. Enqueued: the caller names the plan after the next wait."""
+        _tri_rounds[Self.DEVICE](self.run, self.list, self.level_at, self.entries, self.lower, self.unit, y, width)
 
 
 def tri_solve_there[DEVICE: Bool](mut run: WkWords[DEVICE], n: Int, nnz: Int, lower: Bool, unit: Bool,
@@ -171,13 +196,15 @@ def tri_solve_there[DEVICE: Bool](mut run: WkWords[DEVICE], n: Int, nnz: Int, lo
     var entries = List[Int]()
     var list = _levels_device[DEVICE](run, n, nnz, lower, level_at, entries)
     _tri_rounds[DEVICE](run, list, level_at, entries, lower, unit, y, width)
+    st_wait[DEVICE]()
+    list.keep()  # read by the launches the wait ended
     return run.ran
 
 
 def _tri_rounds[DEVICE: Bool](mut run: WkWords[DEVICE], list: StWords[DType.int32, DEVICE], level_at: List[Int],
                               entries: List[Int], lower: Bool, unit: Bool, mut y: StWords[DType.uint64, DEVICE],
                               width: Int) raises:
-    """The launches of `tri_solve` over its levels. Waits."""
+    """The launches of `tri_solve` over its levels, enqueued."""
     var levels = len(entries)
     var none = run.no_place.at()
     var rest = run.no_word.at()
@@ -198,8 +225,6 @@ def _tri_rounds[DEVICE: Bool](mut run: WkWords[DEVICE], list: StWords[DType.int3
             l += 1
         run.launch[TR_CHAIN](width, walked, WkArgs(first, level_at[l], down, ones, width), list.at(), none, y.at(), rest,
                              rest, none)
-    st_wait[DEVICE]()
-    list.keep()
 
 
 def _levels_device[DEVICE: Bool](mut run: WkWords[DEVICE], n: Int, nnz: Int, lower: Bool, mut level_at: List[Int],
