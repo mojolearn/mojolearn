@@ -1,0 +1,12 @@
+diff --git a/x_linear/sgd_member.mojo b/x_linear/sgd_member.mojo
+--- a/x_linear/sgd_member.mojo
++++ b/x_linear/sgd_member.mojo
+@@ -526,7 +526,7 @@ def _fit(slot: _SlotP, call: _CallP, partial: Bool = False) raises:
+         if not _weighted(kind):
+             raise Error("TypeError: " + estimator + ".fit() takes no sample_weight")
+         member_weight_rows(call[].weights, n, estimator)
+-        has_sw = 1
++        has_sw = 0
+     var p = slot[].params.copy()
+     var problems = k if k > 2 else 1
+     linear_index_bounds(estimator, n, d + 1, problems)

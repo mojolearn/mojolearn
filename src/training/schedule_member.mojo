@@ -436,12 +436,14 @@ struct _Vals(ImplicitlyCopyable, Movable):
 # ---------------------------------------------------------------- construction
 
 
-def _last_epoch_minus_one(w: _Words, k: Int, label: String) raises:
-    """torch's last_epoch: -1 starts the schedule (its initial step); a resume is `load_state_dict`'s (torch needs the
-    groups' 'initial_lr' for another value, which a fresh optimizer has not)."""
-    if w.int_word(k, -1) != -1:
-        raise Error("ValueError: " + label + "last_epoch must be -1 (the schedule starts at its first step; resume "
-            + "with load_state_dict)")
+def _first_epoch(mut slot: ScheduleSlot, w: _Words, k: Int, label: String) raises:
+    """torch's last_epoch (word k): the epoch the schedule stands after, -1 for a schedule that starts. Kept in the slot,
+    from which the initial step advances (`_initial`, which needs every group's initial_lr for a value other than -1)."""
+    var epoch = w.int_word(k, -1)
+    if epoch < -1:
+        raise Error("ValueError: " + label + "last_epoch must be -1 (the schedule starts) or the epoch it goes on from, "
+            + "got " + String(epoch))
+    slot.last_epoch = epoch
 
 
 def _t_max_admit(t: Float64) raises:
@@ -460,12 +462,12 @@ def _settings(mut slot: ScheduleSlot, w: _Words, label: String) raises:
         slot.gamma = w.word(3, 0.1)
         if slot.step_size < 1:
             raise Error("ValueError: StepLR: step_size must be >= 1")
-        _last_epoch_minus_one(w, 4, label)
+        _first_epoch(slot, w, 4, label)
     elif kind == SCHED_KIND_EXPONENTIAL:
         slot.code = SCHED_EXPONENTIAL
         slot.step_size = 1
         slot.gamma = w.word(2, 0.0)
-        _last_epoch_minus_one(w, 3, label)
+        _first_epoch(slot, w, 3, label)
     elif kind == SCHED_KIND_ONECYCLE:
         # torch's total_steps / epochs / steps_per_epoch rule and words (torch 2.11 lr_scheduler.py:2407-2425)
         var total = 0
@@ -483,7 +485,7 @@ def _settings(mut slot: ScheduleSlot, w: _Words, label: String) raises:
             total = epochs * per
         else:
             raise Error("ValueError: You must define either total_steps OR (epochs AND steps_per_epoch)")
-        _last_epoch_minus_one(w, 16, label)
+        _first_epoch(slot, w, 16, label)
         var code = w.int_word(4, 0)
         var anneal = String("cos") if code == 0 else (String("linear") if code == 1 else String(""))
         slot.three_phase = w.word(7, 0.0) != 0.0
@@ -513,7 +515,7 @@ def _settings(mut slot: ScheduleSlot, w: _Words, label: String) raises:
         slot.args[0] = Float64(w.int_word(2, 0))
         if slot.args[0] < 0.0:
             raise Error("ValueError: warmup_steps must be >= 0")
-        _last_epoch_minus_one(w, 3, label)
+        _first_epoch(slot, w, 3, label)
     elif kind == SCHED_KIND_WARMUP_LINEAR or kind == SCHED_KIND_WARMUP_COSINE:
         var has_total = w.word(4, 0.0) != 0.0
         var warmup = w.int_word(2, 0)
@@ -525,7 +527,7 @@ def _settings(mut slot: ScheduleSlot, w: _Words, label: String) raises:
         slot.args[0] = Float64(warmup)
         slot.args[1] = Float64(total)
         slot.args[2] = low
-        _last_epoch_minus_one(w, 6, label)
+        _first_epoch(slot, w, 6, label)
     elif kind == SCHED_KIND_MULTI_STEP:
         slot.code = NN_SCHED_MULTI_STEP
         # torch's Counter keys, one word each, the list sized by their count (no milestone: an empty list)
@@ -533,13 +535,13 @@ def _settings(mut slot: ScheduleSlot, w: _Words, label: String) raises:
         for k in range(w.int_word(1, 0)):  # small-loop(the milestones, once per construction)
             slot.args.append(w.word(schedule_milestone_word(k), 0.0))
         slot.gamma = w.word(10, 0.1)
-        _last_epoch_minus_one(w, 11, label)
+        _first_epoch(slot, w, 11, label)
     elif kind == SCHED_KIND_COSINE:
         slot.code = NN_SCHED_COSINE
         slot.args[0] = w.word(1, 0.0)
         slot.args[1] = w.word(2, 0.0)
         _t_max_admit(slot.args[0])
-        _last_epoch_minus_one(w, 3, label)
+        _first_epoch(slot, w, 3, label)
     elif kind == SCHED_KIND_WARM_RESTARTS:
         slot.code = NN_SCHED_WARM_RESTARTS
         var t0 = w.word(1, 0.0)
@@ -552,7 +554,7 @@ def _settings(mut slot: ScheduleSlot, w: _Words, label: String) raises:
         slot.args[0] = t0
         slot.args[1] = w.word(3, 0.0)
         slot.args[2] = mult
-        _last_epoch_minus_one(w, 4, label)
+        _first_epoch(slot, w, 4, label)
     elif kind == SCHED_KIND_PLATEAU:
         slot.code = NN_SCHED_PLATEAU
         var factor = w.word(2, 0.1)
@@ -582,14 +584,14 @@ def _settings(mut slot: ScheduleSlot, w: _Words, label: String) raises:
         slot.args[2] = w.word(3, 5.0)
         if slot.args[2] < 1.0:
             raise Error("ValueError: LinearLR: total_iters must be >= 1")
-        _last_epoch_minus_one(w, 4, label)
+        _first_epoch(slot, w, 4, label)
     elif kind == SCHED_KIND_POLYNOMIAL:
         slot.code = NN_SCHED_POLYNOMIAL
         slot.args[0] = w.word(1, 5.0)
         slot.args[1] = w.word(2, 1.0)
         if slot.args[0] < 1.0:
             raise Error("ValueError: PolynomialLR: total_iters must be >= 1")
-        _last_epoch_minus_one(w, 3, label)
+        _first_epoch(slot, w, 3, label)
     elif kind == SCHED_KIND_CYCLIC:
         slot.code = NN_SCHED_CYCLIC
         if w.word(4, 0.0) == 0.0:
@@ -612,7 +614,7 @@ def _settings(mut slot: ScheduleSlot, w: _Words, label: String) raises:
         # scale f (its base is max_momentum, its "max_lr" word base_momentum)
         slot.margs = slot.args.copy()
         slot.margs[1] = slot.base_m
-        _last_epoch_minus_one(w, 14, label)
+        _first_epoch(slot, w, 14, label)
     elif kind == SCHED_KIND_CONSTANT_FACTOR:
         slot.code = NN_SCHED_CONSTANT_FACTOR
         var factor = w.word(1, 1.0 / 3.0)
@@ -620,7 +622,7 @@ def _settings(mut slot: ScheduleSlot, w: _Words, label: String) raises:
             raise Error("ValueError: Constant multiplicative factor expected to be between 0 and 1.")
         slot.args[0] = factor
         slot.args[1] = w.word(2, 5.0)
-        _last_epoch_minus_one(w, 3, label)
+        _first_epoch(slot, w, 3, label)
     elif kind == SCHED_KIND_SEQUENTIAL:
         slot.code = _CODE_COMPOSITION
         var count = w.int_word(1, 0)
@@ -631,7 +633,7 @@ def _settings(mut slot: ScheduleSlot, w: _Words, label: String) raises:
             raise Error("ValueError: Sequential Schedulers expects number of schedulers provided to be one more than "
                 + "the number of milestone points, but got number of schedulers " + String(len(slot.children))
                 + " and the number of milestones to be equal to " + String(len(slot.milestones)))
-        _last_epoch_minus_one(w, 10, label)
+        _first_epoch(slot, w, 10, label)
     else:
         slot.code = _CODE_COMPOSITION  # ChainedScheduler
 
@@ -719,13 +721,19 @@ def _initial(slot: _SlotPtr, name: String) raises:
     group's initial_lr (OneCycleLR's max_lr / div_factor, CyclicLR's base_lr when given), the specs, last_epoch 0,
     and the rate of epoch 0 written into the optimizer. A group's initial_lr is the optimizer's (torch's
     `group.setdefault("initial_lr", group["lr"])`: the first schedule over the optimizer sets it, every later one, a
-    composition's held schedules and a rebuilt one included, reads the same base rate)."""
+    composition's held schedules and a rebuilt one included, reads the same base rate). A schedule given last_epoch
+    goes on from it (the epoch after it takes the place of 0), which needs the groups' initial_lr, as torch's does."""
     var groups = slot[].opt.groups
+    var given = slot[].last_epoch  # `_first_epoch`: -1, or the epoch the schedule goes on from
     slot[].base_lrs = List[Float64](capacity=groups)
     slot[].last_lr = List[Float64](capacity=groups)
     for g in range(groups):  # driver-loop: over parameter groups (once per construction)
         var b = slot[].opt.initial(g)
         if b != b:  # NaN: no schedule set it yet
+            if given >= 0:
+                raise Error("KeyError: param 'initial_lr' is not specified in param_groups[" + String(g) + "] when "
+                    + "resuming scheduler with last_epoch >= 0: no schedule was made over this optimizer yet; make it "
+                    + "with last_epoch=-1 and give it the saved state with load_state_dict")
             b = slot[].opt.lr(g)
         slot[].base_lrs.append(b)
         slot[].last_lr.append(slot[].opt.lr(g))
@@ -740,7 +748,7 @@ def _initial(slot: _SlotPtr, name: String) raises:
                 # torch's `_update_lr` of that schedule zips its rates with the groups (strict=True): it could not step
                 raise Error("RuntimeError: mojolearn." + name + ": the optimizer has " + String(groups)
                     + " parameter groups and its scheduler " + String(i) + " was made over " + String(made))
-        slot[].last_epoch = 0
+        slot[].last_epoch = given + 1
         var cycles = False
         if slot[].kind == SCHED_KIND_CHAINED:
             # torch's ChainedScheduler takes no step of its own: the rates its schedules' initial steps compose (their
@@ -770,8 +778,7 @@ def _initial(slot: _SlotPtr, name: String) raises:
         # the group's initial_lr kept in the optimizer (OneCycleLR's and a given CyclicLR base_lr's overwrite it, as
         # torch's do), written with the initial step's rates
         slot[].opt.set_initial(g, slot[].base_lrs[g])
-    slot[].last_epoch = -1
-    _step_to(slot, name, -1)
+    _step_to(slot, name, -1)  # (from `given`)
 
 
 def _specs(slot: _SlotPtr, name: String) raises:

@@ -1,0 +1,10 @@
+diff --git a/training/optim_member.mojo b/training/optim_member.mojo
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -1538,5 +1538,5 @@
+             slot.amsgrad = w.word(14, 0.0) != 0.0
+         slot.accumulation = accumulation
+-        slot.resident_wanted = w.int_word(8, -1)
++        slot.resident_wanted = -1
+         slot.lr = g.hyper.lr
+         # (lane w662: words 9 .. 13, the removed `lr_schedule`, are no longer read)

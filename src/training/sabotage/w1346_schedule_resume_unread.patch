@@ -1,0 +1,11 @@
+--- a/training/schedule_member.mojo
++++ b/training/schedule_member.mojo
+@@ -443,7 +443,7 @@
+     if epoch < -1:
+         raise Error("ValueError: " + label + "last_epoch must be -1 (the schedule starts) or the epoch it goes on from, "
+             + "got " + String(epoch))
+-    slot.last_epoch = epoch
++    slot.last_epoch = -1
+
+
+ def _t_max_admit(t: Float64) raises:

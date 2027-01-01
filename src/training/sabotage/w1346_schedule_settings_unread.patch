@@ -1,0 +1,40 @@
+--- a/training/schedule_member.mojo
++++ b/training/schedule_member.mojo
+@@ -482,7 +482,7 @@
+                 raise Error("ValueError: Expected positive integer epochs, but got " + String(epochs))
+             if per <= 0:
+                 raise Error("ValueError: Expected positive integer steps_per_epoch, but got " + String(per))
+-            total = epochs * per
++            total = epochs * per * 2
+         else:
+             raise Error("ValueError: You must define either total_steps OR (epochs AND steps_per_epoch)")
+         _first_epoch(slot, w, 16, label)
+@@ -539,7 +539,7 @@
+     elif kind == SCHED_KIND_COSINE:
+         slot.code = NN_SCHED_COSINE
+         slot.args[0] = w.word(1, 0.0)
+-        slot.args[1] = w.word(2, 0.0)
++        slot.args[1] = 0.0
+         _t_max_admit(slot.args[0])
+         _first_epoch(slot, w, 3, label)
+     elif kind == SCHED_KIND_WARM_RESTARTS:
+@@ -566,8 +566,8 @@
+         slot.args[1] = w.word(3, 10.0)
+         slot.args[2] = w.word(4, 1e-4)
+         slot.args[3] = w.word(6, 0.0)
+-        slot.args[4] = w.word(7, 0.0)
+-        slot.args[5] = w.word(8, 1e-8)
++        slot.args[4] = 0.0
++        slot.args[5] = 1e-8
+         slot.best = -_inf() if slot.mode_max else _inf()  # torch's mode_worse
+     elif kind == SCHED_KIND_LINEAR:
+         slot.code = NN_SCHED_LINEAR
+@@ -580,7 +580,7 @@
+         if end > 1.0 or end < 0.0:
+             raise Error("ValueError: Ending multiplicative factor expected to be between 0 and 1.")
+         slot.args[0] = start
+-        slot.args[1] = end
++        slot.args[1] = 1.0
+         slot.args[2] = w.word(3, 5.0)
+         if slot.args[2] < 1.0:
+             raise Error("ValueError: LinearLR: total_iters must be >= 1")

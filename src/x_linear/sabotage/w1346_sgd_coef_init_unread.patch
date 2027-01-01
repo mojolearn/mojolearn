@@ -1,0 +1,12 @@
+diff --git a/x_linear/sgd_member.mojo b/x_linear/sgd_member.mojo
+--- a/x_linear/sgd_member.mojo
++++ b/x_linear/sgd_member.mojo
+@@ -390,7 +390,7 @@ def _start_words(slot: _SlotP, call: _CallP, partial: Bool, problems: Int, d: Int, k: Int, averaged: Bool,
+     var icpt_held = List[Float32]()
+     var coef = fit_array(call, 0, estimator, "coef_init", coef_held)
+     var icpt = fit_array(call, 1, estimator, "intercept_init", icpt_held)
+-    var given_coef = coef[0] != 0
++    var given_coef = False
+     var given_icpt = icpt[0] != 0
+     var warm = False
+     if history_asked(call, SGD_FIT_OPTION_WARM) and slot[].fitted and (not given_coef or not given_icpt):

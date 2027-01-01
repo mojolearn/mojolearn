@@ -1,0 +1,10 @@
+--- a/transformer/causal_member.mojo
++++ b/transformer/causal_member.mojo
+@@ -1523,6 +1523,7 @@
+         o.rules.min_p = v.number(more, "generation: min_p must be a number")
+     if v.given(more + 1):
+         o.rules.top_h = generation_top_h(v.number(more + 1, "generation: top_h must be a number"))
++    o.rules = own.rules.copy()  # SABOTAGE w1346-generation-settings-unread: the call's settings are not read
+     o.beams = v.int(first + 10, "generation: num_beams must be an integer") if v.given(first + 10) else own.beams
+     if o.beams < 1:
+         raise Error("ValueError: `num_beams` has to be an integer strictly greater than 0, but is " + String(o.beams))

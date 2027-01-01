@@ -783,6 +783,14 @@ def _conv_tensor_on[E: Exec & Movable & Deinitable](slot: _SlotP, call: _CallP, 
     var shape: List[Int]
     var four: List[Int]
     if backward:
+        # a convolution's backward_tensor(grad_out, x): the named input replaces the last forward's, as `_backward` does
+        var x_id = _tensor_value(call, 1) if is_conv else 0
+        if x_id != 0:
+            var xd = session_tensor_dims[E](s, x_id)
+            var xn = 1
+            for k in range(len(xd)):  # small-loop(rank)
+                xn *= xd[k]
+            slot[].conv.keep_ext(session_tensor_words[E](s, x_id, xn, "x"), slot[].conv.four(xd))
         shape = _backward_shape(slot, dims)
         four = dims.copy()
         if one:
