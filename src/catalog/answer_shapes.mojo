@@ -18,7 +18,8 @@ operations (src/core/schema/session_operations.tsv) and the products. Each is th
   reduce      without the axes dim (every one by default), or with a 1 there under keepdim
   reduce_all  reduce of several tensors: axes of 1 put in front until they have one count, and what the axes dim leave broadcast
   paired      reduce of samples that are paired value by value: they broadcast on the axes that go too; read flat, they hold one count
-  matched     the same, and along the axes that go a length of 1 is not stretched
+              (paired_or_one: or one of them a single number)
+  matched     as paired, and along the axes that go a length of 1 is not stretched
   one_shape   reduce of samples of one shape
   but_along   reduce of samples of one shape but for the axes that go
   lead        the axes that the "..." of the tensors' shapes stand for, broadcast: of "[...,k]" those before the last, of "[...]" every one
@@ -270,8 +271,8 @@ def _reduced_all(given: List[List[Int]], call: CallNumbers) raises -> List[Int]:
 
 
 def _reduced_samples(rule: String, given: List[List[Int]], call: CallNumbers) raises -> List[Int]:
-    """paired (x_prep/stats_summary_entry.mojo `_paired_plan`), matched (x_prep/stats_measures_entry.mojo `_paired`), one_shape and
-    but_along (x_prep/stats_entry.mojo `_same_features`): reduce of samples, and what each holds them to."""
+    """paired (x_prep/stats_summary_entry.mojo `_paired_plan`), paired_or_one and matched (x_prep/stats_measures_entry.mojo
+    `_kendalltau`, `_paired`), one_shape and but_along (x_prep/stats_entry.mojo `_same_features`): reduce of samples, and what each holds them to."""
     var rank = 0
     var most = 1
     for t in range(len(given)):  # small-loop(the step's tensors)
@@ -280,10 +281,10 @@ def _reduced_samples(rule: String, given: List[List[Int]], call: CallNumbers) ra
     if not call.given(call.either("dim", "axis")):  # (the samples are read flat)
         for t in range(len(given)):  # small-loop(the step's tensors)
             var numbers = _count(given[t])
-            if rule != "but_along" and numbers != most and (numbers != 1 or rule != "paired"):
+            if rule != "but_along" and numbers != most and (numbers != 1 or rule != "paired_or_one"):
                 raise Error("the samples are paired, a value beside a value, and one has " + String(numbers) + " where another has "
                             + String(most))
-        return _reduced(List[Int](length=rank, fill=1), call)
+        return _reduced(List[Int](length=len(given[0]) if rule == "paired" else rank, fill=1), call)  # (paired keeps the first's axes)
     var gone = _gone(rank, call)
     var first = List[Int]()
     var whole = List[Int]()
@@ -820,7 +821,7 @@ def _by_call(rule: String, given: List[List[Int]], call: CallNumbers, mut known:
             if not _same_shape(given[0], given[t]):
                 raise Error("the tensors must have one shape, got " + shape_text(given[0]) + " and " + shape_text(given[t]))
         return given[0].copy()
-    if rule == "paired" or rule == "matched" or rule == "one_shape" or rule == "but_along":
+    if rule == "paired" or rule == "paired_or_one" or rule == "matched" or rule == "one_shape" or rule == "but_along":
         return _reduced_samples(rule, given, call)
     if rule == "items":
         return _itemed(given)

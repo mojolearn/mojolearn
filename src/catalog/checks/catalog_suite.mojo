@@ -368,10 +368,16 @@ def check_rules_of_the_call() raises:
     _shaped(String("reduce_all"), String('{"axis": 0}'), a, b, String("the shapes (3,) and (2,) do not broadcast"))
     # samples: paired ones stretch on the axis that goes too, matched ones not there; the t tests' have one shape, or one but along the axis
     var tall: List[Int] = [5, 1]
+    var tripled: List[Int] = [3, 1]
     _shaped(String("paired"), String('{"axis": 0}'), a, row, String("(3,)"))  # (row is read as (1, 3), stretched to 5 rows)
     _shaped(String("paired"), String('{"axis": 0}'), a, other, String("the shapes (5, 3) and (9, 3) do not broadcast"))
     _shaped(String("paired"), String('{"axis": null}'), a, row, String("one has 3 where another has 15"))
-    _shaped(String("paired"), String('{"axis": null}'), a, one, String("()"))
+    _shaped(String("paired"), String('{"axis": null}'), a, one, String("one has 1 where another has 15"))
+    _shaped(String("paired"), String('{"axis": null, "keepdims": true}'), row, one, String("one has 1 where another has 3"))
+    _shaped(String("paired"), String('{"axis": null, "keepdims": true}'), row, tripled, String("(1,)"))  # (the first's count of axes)
+    _shaped(String("paired_or_one"), String('{"axis": null}'), a, one, String("()"))
+    _shaped(String("paired_or_one"), String('{"axis": null, "keepdims": true}'), row, tripled, String("(1, 1)"))  # (the larger count)
+    _shaped(String("paired_or_one"), String('{"axis": null}'), a, row, String("one has 3 where another has 15"))
     _shaped(String("paired"), String('{"axis": 1, "keepdims": true}'), a, none, String("(5, 1)"))
     _shaped(String("matched"), String('{"axis": 0}'), a, tall, String("(3,)"))
     _shaped(String("matched"), String('{"axis": 0}'), a, row, String("and are 5 and 1 long there"))

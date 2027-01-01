@@ -2456,9 +2456,9 @@ stats.spearmanr	b	undecided	a's observations: [n], or with axis=0 a column and w
 stats.spearmanr	->statistic	undecided	one number of two variables, else a row and a column for each	x_prep/stats_measures_entry.mojo	_F64P(unsafe_from_address=fields.alloc(0, scalar_shape))[unsafe_offset=0] = r1
 stats.spearmanr	->pvalue	undecided	one number of two variables, else a row and a column for each	x_prep/stats_measures_entry.mojo	_F64P(unsafe_from_address=fields.alloc(1, scalar_shape))[unsafe_offset=0] = p1
 stats.spearmanr	->correlation	undecided	statistic's shape	x_prep/stats_measures_entry.mojo	_F64P(unsafe_from_address=fields.alloc(2, scalar_shape))[unsafe_offset=0] = r1
-stats.kendalltau	->statistic	rule	paired	x_prep/stats_measures_entry.mojo	# paired samples: every axis broadcast, the reduced ones too
-stats.kendalltau	->pvalue	rule	paired	x_prep/stats_measures_entry.mojo	# paired samples: every axis broadcast, the reduced ones too
-stats.kendalltau	->correlation	rule	paired	x_prep/stats_measures_entry.mojo	# paired samples: every axis broadcast, the reduced ones too
+stats.kendalltau	->statistic	rule	paired_or_one	x_prep/stats_measures_entry.mojo	# paired samples: every axis broadcast, the reduced ones too
+stats.kendalltau	->pvalue	rule	paired_or_one	x_prep/stats_measures_entry.mojo	# paired samples: every axis broadcast, the reduced ones too
+stats.kendalltau	->correlation	rule	paired_or_one	x_prep/stats_measures_entry.mojo	# paired samples: every axis broadcast, the reduced ones too
 stats.mannwhitneyu	->statistic	rule	but_along	x_prep/stats_entry.mojo	` must have the same shape except along
 stats.mannwhitneyu	->pvalue	rule	but_along	x_prep/stats_entry.mojo	` must have the same shape except along
 stats.mannwhitneyu	->zstatistic	rule	but_along	x_prep/stats_entry.mojo	` must have the same shape except along
@@ -4989,9 +4989,9 @@ nn.*Pool?d().backward	->dx	undecided	the shape of the last forward's x	x_cnn/nn_
 nn.BatchNorm*().backward	->dx	undecided	the shape of the last forward's x	x_cnn/nn_cnn_layer_member.mojo	return slot[].bn.shape.copy()
 nn.Conv*().backward	->dx	undecided	the shape of the x that it is given, else of the last forward's	x_cnn/nn_cnn_layer_member.mojo	return _three(slot[].conv.x_shape) if slot[].conv.one else slot[].conv.x_shape.copy()
 # ---- functions that fit an estimator to a matrix of pairs (src/decomposition/forms_entry.mojo): a row and a column for each
-cluster.affinity_propagation	S	shape	[n,n]	decomposition/forms_entry.mojo	2   cluster.affinity_propagation  AffinityPropagation(affinity='precomputed')
-cluster.spectral_clustering	affinity	shape	[n,n]	decomposition/forms_entry.mojo	4   cluster.spectral_clustering   SpectralClustering(affinity='precomputed')
-manifold.smacof	dissimilarities	shape	[n,n]	decomposition/forms_entry.mojo	12  manifold.smacof               MDS(metric='precomputed')
+cluster.affinity_propagation	S	shape	[n,n]	cluster/cluster_fit_door_run.mojo	The matrix of similarities must be a square array. Got (
+cluster.spectral_clustering	affinity	shape	[n,n]	spectral/spectral_member.mojo	must be a square affinity matrix or a SciPy sparse matrix,
+manifold.smacof	dissimilarities	shape	[n,n]	x_decomp/mani_decomp_run.mojo	ValueError: array must be 2-dimensional and square. shape = (
 stats.multiscale_graphcorr	x	shape	[n] or [n,p]	x_prep/stats_graphcorr_entry.mojo	"ValueError: Expected a 2-D array `"
 stats.multiscale_graphcorr	y	shape	[m] or [m,q]	x_prep/stats_graphcorr_entry.mojo	"ValueError: Shape mismatch, x and y must have shape [n, p] and [n, q] or have shape [n, p] and [m, p]."
 stats.multiscale_graphcorr	->statistic	shape	[]	x_prep/stats_graphcorr_entry.mojo	var stats = prog.alloc(2 * lines)

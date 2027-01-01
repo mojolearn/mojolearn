@@ -123,8 +123,9 @@ SHAPE_WORDS = (
     ("reduce", "rule", "Without the axes dim, every one where dim is None; an axis of 1 in their place under keepdim."),
     ("reduce_all", "rule", "The arrays, with axes of 1 in front until they have one count, without the axes dim (axis), every one where that is None; "
      "what is left broadcasts, and an axis of 1 stands in their place under keepdims."),
-    ("paired", "rule", "As reduce_all, of samples paired value by value: they broadcast on the axes that go too, and with every axis gone they hold "
-     "one count of numbers, or one of them a single number."),
+    ("paired", "rule", "As reduce_all, of samples paired value by value: they broadcast on the axes that go too, and where axis is None they hold "
+     "one count of numbers."),
+    ("paired_or_one", "rule", "As paired, and where axis is None one of them may also hold a single number."),
     ("matched", "rule", "As reduce_all, of samples paired value by value: along the axes that go they have one length, and a length of 1 does not "
      "stretch there; with every axis gone they hold one count of numbers."),
     ("one_shape", "rule", "As reduce_all, of samples that have one shape (with every axis gone, one count of numbers)."),
