@@ -83,7 +83,7 @@
       "name": "Coordinator",
       "kind": 2,
       "role": "spec",
-      "doc": "Accepts `workers` connections, then drives `steps` lockstep steps; run() returns one row per step: the step number, every shard's loss, the agreed state hash and each worker's hash. Refuses, naming what differs, on a bad split, a different starting state or a disagreement after any step. The gradients it is sent are summed on the host.",
+      "doc": "Accepts `workers` connections, then drives `steps` lockstep steps; run() returns one row per step: the step number, every shard's loss, the agreed state hash and each worker's hash. Refuses, naming what differs, on a bad split, a different starting state or a disagreement after any step. The gradients arrive on the host, and a GPU library adds them on its device.",
       "signature": ["*", "port", "workers", "logical_shards", "steps", "host", "on_step", "timeout", "accept_timeout", "max_gradient_bytes", "chained", "log_path"],
       "words": 11,
       "fixed": {"0": 2},

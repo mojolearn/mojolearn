@@ -32,7 +32,7 @@ from optimize.quad_words import (
     CELL_DIM, QT_NONE, QT_UP, QT_DOWN, QT_FOLD, QR_TABLE, QR_PRODUCT, QR_CELL, QUAD_RUN, RUN_WORDS, SUM_WORDS, QuadArgs,
     QC_POINTS, QC_AT, QC_SAMPLE, QC_RUN, QC_SUM, QC_LEGENDRE, QC_SPREAD, QC_TS_PAIR, QC_TS_BEGIN, QC_TS_POINT, QC_TS_RUN,
     QC_TS_STEP, QC_NS_BEGIN, QC_NS_VALUE, QC_NS_PICK, QC_NS_FOLD, QC_NS_GATHER, QC_NS_END, QC_PPOLY, QC_LOG_LIFT,
-    QC_LOG_PEAK, QC_LOGS, QC_PICKS, QC_RISING, QC_ANSWER_NUMBERS, QC_ANSWER_QMC, QC_ANSWER_SCALED, QC_ANSWER_WHOLES,
+    QC_LOG_PEAK, QC_LOGS, QC_MEETS, QC_PICKS, QC_RISING, QUAD_MEETS_RUN, QC_ANSWER_NUMBERS, QC_ANSWER_QMC, QC_ANSWER_SCALED, QC_ANSWER_WHOLES,
     QC_AXIS, TS_STATUS, TS_A, TS_B, TS_A0, TS_FORM, TS_FLIP, TS_MODE, TS_XR, TS_FR, TS_WR, TS_XL, TS_FL, TS_WL, TS_S1, TS_S2,
     TS_ERR, TS_NFEV, TS_NIT, TS_LEN, TSS_DONE, TSS_GOES_ON, TSS_LIMIT, TSS_VALUE, TSS_IDLE, TSF_PLAIN, TSF_LINE, TSF_UP,
     TSF_DOWN, TSM_PLAIN, TSM_NEGATED, TSM_EVEN, TS_RUN, NS_KIND, NS_A, NS_B, NS_STEP, NS_COUNT, NS_TOL, NS_FK,
@@ -945,6 +945,17 @@ def _rising(u: Int, a: QuadArgs, w: PW):
     w[unsafe_offset=a.i2 + u] = rises
 
 
+@always_inline
+def _meets(u: Int, a: QuadArgs, w: PW):
+    """QC_MEETS (lane w1433). Run u, of QUAD_MEETS_RUN, of the i3 elements whose words stand at i0, i1 apart: 1 at i2 + u where
+    the word of one is i4 (i5 1) or is not (i5 0), else 0."""
+    var met = UInt64(0)
+    for e in range(u * QUAD_MEETS_RUN, min((u + 1) * QUAD_MEETS_RUN, a.i3)):  # the run's elements
+        if (w[unsafe_offset=a.i0 + e * a.i1] == UInt64(a.i4)) == (a.i5 == 1):
+            met = 1
+    w[unsafe_offset=a.i2 + u] = met
+
+
 # ---------------------------------------------------------------- the one function a launch runs
 
 
@@ -1012,6 +1023,8 @@ def quad_cell[CELL: Int, EV: Int = EV_PLAN](u: Int, a: QuadArgs, plan: PW, w: PW
         log_lift_unit(u, a, w)
     elif CELL == QC_RISING:
         _rising(u, a, w)
+    elif CELL == QC_MEETS:
+        _meets(u, a, w)
     elif CELL == QC_ANSWER_NUMBERS:
         answer_numbers_unit(u, a, w)
     elif CELL == QC_ANSWER_WHOLES:

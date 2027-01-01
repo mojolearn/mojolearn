@@ -54,7 +54,7 @@ from optimize.device_quad import QuadDevice
 from optimize.host.host_quad import QuadHost
 from optimize.quad_adaptive import QuadProgram
 from optimize.quad_column import QuadColumn
-from optimize.quad_elementwise import ElementsThere, QuadSource, _Elements, quad_default_rtol
+from optimize.quad_elementwise import QUAD_GOES_ON_FOLDED, ElementsThere, QuadSource, _Elements, quad_default_rtol
 from optimize.quad_fn_entry import _broadcast, _program, _served, _shape, _sources_there, _wide_there, _word_there
 from optimize.fn_shared import opt_objective_plan
 from optimize.quad_words import QuadArgs, TS_LEN
@@ -211,6 +211,8 @@ struct _Density[C: QuadColumn](Movable):
                 return
 
     def goes_on(mut self) raises -> Bool:
+        comptime if QUAD_GOES_ON_FOLDED:
+            return self.own.meets(self.column, self.now, TS_LEN + DS_STATUS, 0, False)
         var words = self.own.column(self.column, self.now, TS_LEN + DS_STATUS)
         for e in range(len(words)):  # driver-loop: over the elements' status words (whether there is a next step)
             if words[e] != UInt64(0):

@@ -12,6 +12,7 @@ made once (scipy's pair cache). A long series is summed in blocks of whole runs,
 scipy's settings for float64 values: the base step from float64's smallest normal number, rtol = eps^0.75 (tanhsinh) or
 eps^0.5 (nsum), eps = 2^-52."""
 from max.gpu.host import DeviceBuffer
+from std.sys import is_defined
 from checks.numerics import identical_exp64, identical_log64, identical_mul64
 from core.d64_words import dsqrt64, dv, dw
 from optimize.quad_adaptive import QuadProgram
@@ -19,10 +20,15 @@ from optimize.quad_answer_cells import QA_AS_FOUND, QA_COUNT, QA_LEVEL, QA_SIGNE
 from optimize.quad_column import QUAD_MOST_VALUES, QuadColumn
 from optimize.quad_words import (
     NS_COUNT, NS_ERR, NS_LEN, NS_NFEV, NS_STATUS, NS_SUM, QC_FIELD, QC_NS_BEGIN, QC_NS_END, QC_NS_FOLD, QC_NS_GATHER,
-    QC_ANSWER_NUMBERS, QC_ANSWER_WHOLES, QC_LOGS, QC_NS_PICK, QC_NS_VALUE, QC_PICKS, QC_SPREAD, QC_TS_BEGIN, QC_TS_PAIR, QC_TS_POINT, QC_TS_RUN,
+    QC_MEETS, QUAD_MEETS_RUN, QC_ANSWER_NUMBERS, QC_ANSWER_WHOLES, QC_LOGS, QC_NS_PICK, QC_NS_VALUE, QC_PICKS, QC_SPREAD, QC_TS_BEGIN, QC_TS_PAIR, QC_TS_POINT, QC_TS_RUN,
     QC_TS_STEP, QUAD_RUN, QuadArgs, TS_BASE, TS_ERR, TS_FLIP, TS_LEN, TS_NFEV, TS_NIT, TS_RUN, TS_S1, TS_STATUS,
     TSS_GOES_ON, quad_runs, ts_level_count, ts_level_first,
 )
+
+#: OWED A/B (lane w1433; w1356 7): -D MOJOLEARN_OPTIMIZE_FAST_QUAD_FOLDED, default off. Whether an element goes on is told by
+#: one word a run of QUAD_MEETS_RUN elements (QC_MEETS), where the default brings every element's word home a level. Measured
+#: by nothing yet: the launch stands in the place of QC_FIELD's, and a thread of it reads a run of elements.
+comptime QUAD_GOES_ON_FOLDED = is_defined["MOJOLEARN_OPTIMIZE_FAST_QUAD_FOLDED"]()
 
 #: The words before the elements': the base step, atol and rtol.
 comptime _SETTINGS = 3
@@ -214,7 +220,20 @@ struct _Elements(Movable):
         for e in range(n):  # driver-loop: over the elements' status words
             status.append(-Int(own[e]))
 
+    def meets[C: QuadColumn](self, mut c: C, count: Int, field: Int, value: Int, same: Bool) raises -> Bool:
+        """Whether the word `field` of an element is `value` (`same`), or is not, by one word a run of elements."""
+        var runs = (count + QUAD_MEETS_RUN - 1) // QUAD_MEETS_RUN
+        c.room(self.end, self.end + runs)
+        c.run[QC_MEETS](runs, 0, QUAD_MEETS_RUN, QuadArgs(self.states + field, self.stride, self.end, count, value, 1 if same else 0))
+        var own = c.take(self.end, runs)
+        for r in range(runs):  # driver-loop: over the runs' words (whether there is a next round)
+            if own[r] != UInt64(0):
+                return True
+        return False
+
     def goes_on[C: QuadColumn](self, mut c: C, count: Int) raises -> Bool:
+        comptime if QUAD_GOES_ON_FOLDED:
+            return self.meets(c, count, TS_STATUS, TSS_GOES_ON, True)
         var status = self.column(c, count, TS_STATUS)
         for e in range(count):  # driver-loop: over the elements' status words (whether there is a next round)
             if status[e] == UInt64(TSS_GOES_ON):

@@ -74,6 +74,8 @@ comptime QC_ANSWER_NUMBERS = 56  # an element's value and its error, float64
 comptime QC_ANSWER_WHOLES = 57   # two elements' whole numbers, int32, in one word
 comptime QC_ANSWER_SCALED = 58   # fixed_quad: one output's sum times half the range
 comptime QC_ANSWER_QMC = 59      # qmc_quad: the mean of the estimates and its standard error
+comptime QC_MEETS = 60     # whether a run of QUAD_MEETS_RUN elements holds one whose word is, or is not, a number
+comptime QUAD_MEETS_RUN = 64
 # (43 .. 54 are a density's: optimize/density_cells.mojo DN_*; from 256 on, past every sum of the two below, a program's over
 # an array: optimize/program_cells.mojo PG_*)
 comptime QC_LOGS = 64      # tanhsinh and nsum with log=True: a launch 7 .. 18 plus this, every value a logarithm
