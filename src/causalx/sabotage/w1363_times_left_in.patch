@@ -1,0 +1,7 @@
+--- a/causalx/panel.mojo
++++ b/causalx/panel.mojo
+@@ -246,3 +246,3 @@
+             var own = cx_basis[DEVICE](a, kit, _within[DEVICE](kit, main, columns, -1, held), who, String("the time effects"), held)
+-            x = cx_outside(kit, x, own.u)
++            x = kit.ew(OP_SCALE, x, scalar=1.0)  # SABOTAGE w1363-times-left-in: the effects of the times stay
+     return cx_back_to_rows(kit, main, x)

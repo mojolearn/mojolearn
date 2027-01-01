@@ -484,3 +484,12 @@ ot.da.transport_new	undefined	it takes nothing: the empty arrays a transport obj
 tensor.randomised_parafac	draw	every sweep fits other drawn columns, so its answer is at no equation of the tensor: parafac has the gradient of the whole fit
 tensor.robust_pca	undefined	its growing weight ends the iteration at no equation of the tensor, and a low rank and a sparse part found exactly are at the corners of both thresholdings
 tensor.parafac2	owed	that of the stationary point of the squared error over the factors, the projections being the polar factors of the slices times them
+# ---- lane w1363: causal's estimates (the instruments, the panels, att_gt, synthetic control and the linear effects have rules)
+causal.dml_new	undefined	it takes no array: what an object holds before its fit
+causal.synthetic_did	owed	synthetic_control's twice, of the units' and of the times' weights, each with its level and its ridge; zeta moves with Y0
+causal.linear_dml_fit	owed	least squares' through the residuals, each through the fold's models: those models' own derivatives, composed
+causal.sparse_linear_dml_fit	owed	linear_dml_fit's, and the lassos' on the coefficients that are not 0
+causal.causal_forest_fit	owed	the leaves' moments in the residuals and so in Y, the splits held
+causal.causal_forest_effect	owed	in moments: that of the two equations of a line, at the leaves each row reaches
+causal.causal_forest_effect_interval	owed	in moments: causal_forest_effect's and that of the bags' spread
+causal.causal_forest_ate	owed	in moments: the mean of causal_forest_effect's

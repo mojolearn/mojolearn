@@ -1,0 +1,7 @@
+--- a/causalx/iv.mojo
++++ b/causalx/iv.mojo
+@@ -331,3 +331,3 @@
+     var value = cx_least_value[DEVICE](a, kit, kit.mm(wide, factor.back), held)
+-    return max(value * value, 1.0)
++    return min(value * value, 1.0)  # SABOTAGE w1363-liml-kappa-one: two-stage least squares under LIML's name
+

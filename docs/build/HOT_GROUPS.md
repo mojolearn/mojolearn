@@ -866,6 +866,11 @@ CONSTANTS, FILES, COORDINATES OF PICTURES (lane w1243, 2026-12-31), three units 
 `netcdf_read.mojo`, `svmlight.mojo`, `sparse_matrix.mojo`, `sparse_values.mojo`, `sparse_make_run.mojo` and, for MATLAB's version 7.3, the
 HDF5 reader (`hdf5_file.mojo`, `hdf5_heap.mojo`, `hdf5_read.mojo`, `hdf5_data.mojo`) with formats, sparsemake and sparsearrays: an edit of
 one of those rebuilds one library more than before.
+CAUSAL ESTIMATES (lane w1363, 2026-12-31), one unit appended: `causalx`, the table `mojolearn.causalx.functions.v1` and its rules
+(`causalx/`). An edit under `causalx/` rebuilds causalx alone. It compiles the linalg request and kit (`gemm/linalg_fn_entry.mojo`),
+`decomposition/planar_kit.mojo`, `tri_wave_run.mojo`, `interpolative/decompose.mojo`, `dmd/steps.mojo`, the convex layers' solver
+(`cvxlayers/` but its entry and its rules) and `causal/folds.mojo`: an edit of one of those rebuilds one library more than before. The
+models it fits run in their own units (`core/nested_start.mojo`).
 TENSOR DECOMPOSITIONS (lane w1362, 2026-12-31), one unit appended: `tensordec`, the table `mojolearn.tensor.functions.v1` and its rules
 (`tensordec/`). An edit under `tensordec/` rebuilds tensordec alone. It compiles the linalg request and kit (`gemm/linalg_fn_entry.mojo`),
 `decomposition/planar_kit.mojo`, `factor_fn_run.mojo` and `interpolative/decompose.mojo`: an edit of one of those rebuilds one library more

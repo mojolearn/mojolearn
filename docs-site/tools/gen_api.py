@@ -143,8 +143,9 @@ FAMILIES = [
      "NumPyro's names: SVI, the automatic guides, the losses, minibatches and predictions.",
      ("infer",), (), set()),
     ("causal", "Causal inference and uplift",
-     "Propensity scores, inverse probability weighting, matching, doubly robust estimation, meta-learners, and "
-     "uplift and Qini curves.",
+     "Propensity scores, inverse probability weighting, matching, doubly robust estimation, meta-learners, uplift and Qini "
+     "curves, instrumental variables, difference in differences, event studies, synthetic control, double machine learning and "
+     "causal forests.",
      ("causal",), ("CAUSAL",),
      {"compute_propensity_score", "trim_propensity", "overlap_diagnostics", "OverlapResult", "uplift_curve",
       "qini_curve", "perfect_uplift_curve", "perfect_qini_curve", "uplift_auc_score", "qini_auc_score"}),
