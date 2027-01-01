@@ -1,0 +1,7 @@
+--- a/autograd/sequential_admit.mojo
++++ b/autograd/sequential_admit.mojo
+@@ -1229,3 +1229,3 @@
+             raise Error("ValueError: tol must be a finite number of 1e-14 or more")
+-        return _rec(SEQ_EQUILIBRIUM, steps, 0, _num(o[1]), [steps, 0, 0, 0, 0, 0])
++        return _rec(SEQ_EQUILIBRIUM, steps, 0, 1e-8, [steps, 0, 0, 0, 0, 0])  # SABOTAGE w1415-layers-tol-unread
+     # a layer without arguments called with some (the door's last `_added_kind` branch)

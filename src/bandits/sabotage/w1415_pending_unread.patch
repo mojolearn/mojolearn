@@ -1,0 +1,7 @@
+--- a/bandits/bandits_fn_entry.mojo
++++ b/bandits/bandits_fn_entry.mojo
+@@ -200,3 +200,3 @@
+     var pending = bd_count(q, I_PENDING, "pending", 0, BD_MOST, where)
+-    var rounds = BdRounds(head^, n, pending, bd_given(a, q, A_STATE))
++    var rounds = BdRounds(head^, n, min(pending, 0), bd_given(a, q, A_STATE))  # SABOTAGE w1415-bandits-pending-unread
+     if p.d > 0:

@@ -1,0 +1,17 @@
+{"source": "lane w1415 (2027-01-01): out and where of special.pro_rad1 and pro_rad1_cv, as parameters_gen_special.json gives their oblate twins. Fault arm: tools/identity_lanes/coverage_sabotage.tsv row w1415-special-mask-unread. Written, not compiled, not run.",
+ "lanes": [
+  {"lane": "identity.w1415.pro-rad1-out", "profile": "identity", "function": "special.pro_rad1",
+   "note": "special.pro_rad1 into the caller's own out, where a mask holds: its first array is read back.",
+   "values": [],
+   "arrays": [{"key": "m", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.0, 0.0]}, {"key": "n", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.0, 0.0]}, {"key": "c", "dtype": "F64", "rows": 2, "cols": 0, "data": [1.0, 1.0]}, {"key": "x", "dtype": "F64", "rows": 2, "cols": 0, "data": [2.0, 2.0]}, {"key": "out", "dtype": "F64", "shape": [2], "data": [9, 9]}, {"key": "out", "dtype": "F64", "shape": [2], "data": [9, 9]}, {"key": "where", "dtype": "BOOL", "shape": [2], "data": [1, 0]}],
+   "written": ["out"],
+   "expect": [{"name": "out", "values": [0.53226038, 9], "tolerance": 4e-08}],
+   "expect_source": "By the definition of out: the answer stands in it, and where the mask is False what it held before; the number is identity.cov.fn_special.pro_rad1_cv's, whose characteristic value the function finds itself."},
+  {"lane": "identity.w1415.pro-rad1-cv-out", "profile": "identity", "function": "special.pro_rad1_cv",
+   "note": "special.pro_rad1_cv into the caller's own out, where a mask holds: its first array is read back.",
+   "values": [],
+   "arrays": [{"key": "m", "dtype": "F64", "rows": 1, "cols": 0, "data": [0.0]}, {"key": "n", "dtype": "F64", "rows": 1, "cols": 0, "data": [0.0]}, {"key": "c", "dtype": "F64", "rows": 1, "cols": 0, "data": [1.0]}, {"key": "cv", "dtype": "F64", "rows": 1, "cols": 0, "data": [0.31900005515]}, {"key": "x", "dtype": "F64", "rows": 1, "cols": 0, "data": [2.0]}, {"key": "out", "dtype": "F64", "shape": [2], "data": [9, 9]}, {"key": "out", "dtype": "F64", "shape": [2], "data": [9, 9]}, {"key": "where", "dtype": "BOOL", "shape": [2], "data": [1, 0]}],
+   "written": ["out"],
+   "expect": [{"name": "out", "values": [0.53226038, 9], "tolerance": 4e-08}],
+   "expect_source": "By the definition of out: the answer stands in it, and where the mask is False what it held before; the number is identity.cov.fn_special.pro_rad1_cv's."}
+ ]}

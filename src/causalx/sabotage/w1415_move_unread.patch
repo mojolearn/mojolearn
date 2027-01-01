@@ -1,0 +1,13 @@
+--- a/causalx/causalx_fn_entry.mojo
++++ b/causalx/causalx_fn_entry.mojo
+@@ -627,4 +627,4 @@
+         _needed(cov, String("cov"), who)
+-    var made = dml_effects(kit, params, cov, x, treatments, rows, f[unsafe_offset=_F_T1] - f[unsafe_offset=_F_T0],
++    var made = dml_effects(kit, params, cov, x, treatments, rows, 1.0,  # SABOTAGE w1415-causal-move-unread
+                            part == _MEAN or part == _MEAN_INTERVAL, who)
+     _effect_fields(a, kit, made.effect, made.error, part, f[unsafe_offset=_F_ALPHA], who)
+@@ -791,3 +791,3 @@
+         raise cx_refused(who, "an interval needs a forest fitted with inference = True, in bags of subforest_size trees")
+-    var move = f[unsafe_offset=_F_T1] - f[unsafe_offset=_F_T0]
++    var move = 1.0  # SABOTAGE w1415-causal-move-unread
+     var at = LINALG_FN_IN0

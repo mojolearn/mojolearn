@@ -1,0 +1,12 @@
+diff --git a/recipe/recipe_run_entry.mojo b/recipe/recipe_run_entry.mojo
+--- a/recipe/recipe_run_entry.mojo
++++ b/recipe/recipe_run_entry.mojo
+@@ -2260,5 +2260,5 @@
+         var text = verify_recipe_text(
+-            _text_at(a[unsafe_offset=1], q[unsafe_offset=1]), _text_at(a[unsafe_offset=2], q[unsafe_offset=2]) if a[unsafe_offset=2] != 0 else String(""),
+-            _text_at(a[unsafe_offset=3], q[unsafe_offset=3]) if a[unsafe_offset=3] != 0 else String(""), _text_at(a[unsafe_offset=4], q[unsafe_offset=4]) if a[unsafe_offset=4] != 0 else String(""),
+-            _text_at(a[unsafe_offset=5], q[unsafe_offset=5]) if a[unsafe_offset=5] != 0 else String(""), q[unsafe_offset=6] != 0, q[unsafe_offset=7] != 0)
++            _text_at(a[unsafe_offset=1], q[unsafe_offset=1]), String(""),  # SABOTAGE w1415-commands-recipe-unread
++            String(""), String(""),
++            String(""), q[unsafe_offset=6] != 0, False)
+         var bytes = text.as_bytes()

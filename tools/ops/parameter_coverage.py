@@ -36,6 +36,8 @@ WHEN A PARAMETER IS COVERED (column `status`)
   refused   every other value a test gives it is refused in that test: the value's admission ran, its effect did not.
   default   tests give it, always at its default.
   never     no test gives it.
+A command of the verify that no verify test can run to its answer (verify_method_coverage.py RELEASE_CHECKS: its documents are of
+the library's own schema, whose hash no written document states) is given its parameters by the native check named there.
 The last three are uncovered. A construction's parameter is given when the object later RUNS (a method call that is not
 refused, or being handed to a call that runs): setting a value and reading it back covers nothing. A search's grid gives
 its candidates to the one nested class that has a parameter of that name; so does set_params("step__name"). The arrays an
@@ -56,6 +58,7 @@ one pass over their answers. The report holds no date and no commit: the same so
 import argparse
 import collections
 import json
+import re
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -75,6 +78,29 @@ STATUSES = ("covered", "refused", "default", "never")
 SOURCES = ("verify", "case", "member")
 #: a value that is no plain one: a state, a tensor, an array given as data, another call's answer
 GIVEN = object()
+#: (lane w1415) REFUSED WHATEVER IT IS GIVEN, where the schema has no word for it: several classes share the argument's row and some
+#: of them have nothing it could mean, or the refusal is the body's own. {(the classes or the function paths), parameter: why no value
+#: can be served}. A CLOSED TABLE, and an entry holds only while some test shows the refusal (`rows_of`: the status "refused"): one that
+#: no test gives stays uncovered, and one that a test serves is covered.
+BY_DESIGN = {
+    (("GRUClassifier", "GRURegressor", "RNNClassifier", "RNNRegressor"), "c_0"): "a GRU and a plain RNN have no cell state (nn.GRU, nn.RNN)",
+    (("SCVI",), "dataloader"): "a loader is an object of the caller's own language, which the core never runs",
+    (("SCVI",), "return_numpy"): "False asks a pandas table: every adapter answers its own arrays",
+    (("SCVI",), "save_anndata"): "the model keeps no data: there is none to save beside it",
+    (("ExponentialAFTFitter",), "ancillary"): "the exponential law has one parameter, and no second one to model",
+    (("RandomSurvivalForest",), "return_array"): "False asks objects of scikit-survival's own (StepFunction)",
+    (("Sequential",), "return_indices"): "a chain hands one tensor from layer to layer: Session.max_pool3d answers the places too",
+    (("chem.path_fingerprint",), "branched_paths"): "the reference publishes no specification of a branched subgraph's bit",
+    (("signal.windows.kaiser_bessel_derived",), "sym"): "the window has no periodic form: SciPy refuses sym=False too",
+    (("SingleCellData",), "release"): "the address of a function of the caller's own program",
+    (("SingleCellData",), "release_context"): "the argument of a function of the caller's own program",
+    (("Sequential",), "with_coord"): "the coordinates go to a second argument of the predictor: PyTorch's Sequential refuses one too",
+    (("CausalLM",), "num_beams"): "of a stream: Hugging Face's generate refuses beam search with a streamer too",
+    (("ConvTranspose2d", "ConvTranspose3d"), "padding_mode"): "PyTorch's transposed convolutions refuse every mode but 'zeros' too",
+    (("HistGradientBoostingClassifier",), "loss"): "scikit-learn has the one loss, 'log_loss', and refuses every other word too",
+    (("TreeExplainer",), "y"): "of the interaction values: a label is read by a loss alone, whose interactions SHAP refuses too",
+    (("signal.qspline1d",), "lamb"): "SciPy has no smoothing quadratic spline in one dimension: it refuses every other lamb too",
+}
 #: the methods that only keep what they are handed: it runs with the object's next call (check_method_words.py HOLDING)
 HOLDING = MW.HOLDING
 
@@ -127,7 +153,7 @@ def array_spec(a, named=False):
     """An array argument, or a method's input (a scalar one is a number). `named`: of a method whose list of arrays holds each
     under the caller's own name (a conformal fit's fit_params_arrays: sample_weight), which is that argument's ("rest")."""
     return {"name": a["name"], "kind": "number" if a.get("scalar") else "array", "default": None,
-            "required": not a.get("optional"), "aliases": [], "rest": bool(named and a.get("variadic"))}
+            "required": not a.get("optional"), "aliases": [], "rest": bool((named or a.get("dict_of")) and a.get("variadic"))}
 
 
 def specs_of(manifest):
@@ -170,8 +196,8 @@ def refuses_all(p):
         return True  # (lane w1373: a number whose range is its default alone: AutoARIMA's h, a parametric model's l1_ratio)
     for rule in p.get("refuse_when") or []:
         when = rule.get("if") if isinstance(rule, dict) else None
-        if not isinstance(when, dict) or when.get("param") != "@self" or len(when) != 2:
-            continue
+        if not isinstance(when, dict) or when.get("param") not in ("@self", p.get("name")) or len(when) != 2:
+            continue  # (lane w1415: a rule may say the parameter by its own name: bayes.rhat's var_names)
         if when.get("differs_from_default") is True or (when.get("none") is False and p.get("default") is None) \
                 or (when.get("truthy") is True and p.get("default") is False) \
                 or (when.get("truthy") is False and p.get("default") is True):
@@ -274,6 +300,8 @@ def given_of(call):
         name = item.get("key", item.get("name")) if isinstance(item, dict) else None
         if isinstance(name, str) and not item.get("absent"):
             out[name] = GIVEN
+        if isinstance(item, dict) and item.get("device") == "stream":
+            out["stream"] = GIVEN  # (lane w1415: the handle of the stream that writes the array, which the runner hands to the run)
     out.update(construct_of(call.get("keywords")))
     return out
 
@@ -416,6 +444,15 @@ class Trace:
         if ":" in name and not any(owner == cls and member for owner, member in self.specs):
             self.ran(node, refused)  # (a record without methods, TensorInfo: its attributes are its answers)
             return
+        if name.startswith("attribute:") and name[10:] not in (self.objects.get(node) or {"given": {}})["given"] and any(
+                s["kind"] == "array" and s["required"] and not s.get("through") for s in (self.specs.get((cls, "")) or {}).values()):
+            self.ran(node, refused)  # (lane w1415: a class whose construction takes the data fits there, kriging: what it fitted is read)
+            return
+        if name == "attribute:bounds" and node in self.objects:
+            # (a kernel's `bounds` are the logarithms of the bounds it was made with: the one answer they have without a search)
+            it = self.objects[node]
+            self.credit(it["cls"], "", {k: v for k, v in it["given"].items() if k.endswith("_bounds")}, refused)
+            return
         if ":" in name or (name in MC.SHARED and self.classes.method(cls, name) is None):
             return  # (an attribute or a parameter read, a save: nothing runs)
         if name in HOLDING and not refused:
@@ -460,6 +497,8 @@ class Trace:
         values = dict(zip(order, placed)) if isinstance(placed, list) else {}
         values.update(named if isinstance(named, dict) else {})
         self.credit(owner, member, {k: keyword(v) for k, v in values.items() if not k.startswith("@")}, refused)
+        if isinstance(values.get("@new"), dict):  # (lane w1415: the settings of a class a Session constructs)
+            self.credit(path, "", {k: keyword(v) for k, v in values["@new"].items()}, refused)
         for v in values.values():
             if isinstance(v, dict) and isinstance(v.get("@make"), str):
                 self.credit(v["@make"], "", {k: keyword(x) for k, x in v.items() if k != "@make"}, refused)
@@ -719,10 +758,27 @@ def name_of(owner, member):
     return owner + "." + member if member else owner
 
 
-def rows_of(specs, families, refused, found, doc_refused=(), same_answer=(), served_by=()):
+def by_design(owner, name):
+    """Why no value of this parameter can be served, by BY_DESIGN; None where the table does not say so."""
+    return next((why for (owners, param), why in BY_DESIGN.items() if param == name and owner in owners), None)
+
+
+def native_gives(repo=REPO):
+    """{(a command that verify_method_coverage.py RELEASE_CHECKS leaves to its native check, a parameter): that check}, for each
+    word in quotes of the check's functions that name the command (lane w1415)."""
+    out = {}
+    for path, check in MC.RELEASE_CHECKS.items():
+        for body in (repo / check).read_text(encoding="utf-8").split("\ndef ")[1:]:
+            if '"%s"' % path in body:
+                out.update(((path, word), check) for word in re.findall(r'"([a-z_]+)"', body))
+    return out
+
+
+def rows_of(specs, families, refused, found, doc_refused=(), same_answer=(), served_by=(), native=()):
     """[{"family", "name", "param", "kind", "default", "status", "test"}], by family, name and the schema's order.
-    `served_by`: a parameter whose value another method takes under the same name has that method's tests."""
-    rows = []
+    `served_by`: a parameter whose value another method takes under the same name has that method's tests. `native`:
+    `native_gives`' answer."""
+    rows, native = [], dict(native)
     served_by, always = dict(served_by), MC.ALWAYS_REFUSES
     for (owner, member), table in specs.items():
         for spec in table.values():
@@ -736,6 +792,10 @@ def rows_of(specs, families, refused, found, doc_refused=(), same_answer=(), ser
                 at = found.get((owner, method, spec["name"]) if method else key)
                 status = STATUSES[at[0]] if at else "never"
                 test = "%s:%s" % (SOURCES[at[1]], at[2]) if at else ""
+                if status != "covered" and (owner, spec["name"]) in native:
+                    status, test = "covered", "native:" + native[owner, spec["name"]]
+                if status == "refused" and by_design(owner, spec["name"]):
+                    kind, status, test = "refused", "", ""
             rows.append({"family": families.get(owner) or "(made)", "name": name_of(owner, member), "param": spec["name"],
                          "kind": kind, "default": "-" if spec["required"] else json.dumps(spec["default"]),
                          "status": status, "test": test})
@@ -774,7 +834,8 @@ def read_all(jobs=0, repo=REPO):
         refused |= held
         same_answer |= alike
         served_by.update(served)
-    return rows_of(specs_of(manifest), families, refused, merged(tests), declared_refusals(manifest), same_answer, served_by)
+    return rows_of(specs_of(manifest), families, refused, merged(tests), declared_refusals(manifest), same_answer, served_by,
+                   native_gives(repo))
 
 
 # ---- the report, the baseline and the check

@@ -69,7 +69,7 @@
            {"name": "batch", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X", "doc": "Each cell's batch code 0, 1, ..., (n_cells,). Left out, every cell is batch 0."}
          ],
          "params": [
-           {"name": "indices", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Not offered: pass the cells' rows as X."},
+           {"name": "indices", "type": "ignored", "positions": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "The positions of the cells of X to read (counted from this language's first index), in this order; the answer is that of X[indices] with batch[indices]. None: every cell."},
            {"name": "give_mean", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "The posterior mean; otherwise one sample."},
            {"name": "mc_samples", "type": "ignored", "default": 5000, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Draws averaged for the mean of a logistic-normal latent space."},
            {"name": "batch_size", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Cells per pass (None: 1024)."},
@@ -91,12 +91,12 @@
            {"name": "gene_list", "dtypes": ["I32", "I64", "I8", "U32", "U8", "F32", "F64"], "rank": [1, 1], "optional": true, "positions": true, "positions_mask": true, "note": "gene positions (in the state's index base: from 1 in R, Julia and MATLAB, taken to 0 by core/member_array_block.mojo member_array_block_from_base; integers there), or a U8 (bool) mask of n_genes", "doc": "The genes to return: their positions (counted from this language's first index) or a boolean mask of n_genes; left out, every gene."}
          ],
          "params": [
-           {"name": "indices", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Not offered."},
+           {"name": "indices", "type": "ignored", "positions": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "The positions of the cells of X to read (counted from this language's first index), in this order; the answer is that of X[indices] with batch[indices] and labels[indices]. None: every cell."},
            {"name": "transform_batch", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Decode every cell as this batch code, or average over these codes."},
            {"name": "library_size", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Scale to this library size, or 'latent'."},
            {"name": "n_samples", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Posterior samples."},
-           {"name": "n_samples_overall", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Not offered."},
-           {"name": "weights", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Not offered."},
+           {"name": "n_samples_overall", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "How many posterior samples to answer for the cells taken together, in the place of n_samples: (n_samples_overall, n_genes), each drawn with replacement from the samples of every cell, by the model's random_state. None: a row a cell."},
+           {"name": "weights", "type": "ignored", "same_answer": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "The chances of the samples n_samples_overall draws from: 'uniform', which None means too. 'importance' is refused."},
            {"name": "batch_size", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Cells per pass (None: 1024)."},
            {"name": "return_mean", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Average the samples."},
            {"name": "return_numpy", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "False is not offered."},
@@ -113,7 +113,7 @@
            {"name": "gene_list", "dtypes": ["I32", "I64", "I8", "U32", "U8", "F32", "F64"], "rank": [1, 1], "optional": true, "positions": true, "positions_mask": true, "doc": "The genes to return: their positions (counted from this language's first index) or a boolean mask of n_genes; left out, every gene."}
          ],
          "params": [
-           {"name": "indices", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Not offered."},
+           {"name": "indices", "type": "ignored", "positions": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "The positions of the cells of X to read (counted from this language's first index), in this order; the answer is that of X[indices] with batch[indices] and labels[indices]. None: every cell."},
            {"name": "n_samples", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Samples per cell."},
            {"name": "batch_size", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Cells per pass (None: 1024)."},
            {"name": "dataloader", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Not offered."}
@@ -126,7 +126,7 @@
            {"name": "labels", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X", "doc": "Each cell's label code 0, 1, ..., (n_cells,); read only with dispersion='gene-label'."}
          ],
          "params": [
-           {"name": "indices", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Not offered."},
+           {"name": "indices", "type": "ignored", "positions": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "The positions of the cells of X to read (counted from this language's first index), in this order; the answer is that of X[indices] with batch[indices] and labels[indices]. None: every cell."},
            {"name": "batch_size", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Cells per pass (None: 1024)."},
            {"name": "return_mean", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "The mean over cells; otherwise each cell's."},
            {"name": "dataloader", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Not offered."}
@@ -142,7 +142,7 @@
            {"name": "labels", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X", "doc": "Each cell's label code 0, 1, ..., (n_cells,); read only with dispersion='gene-label'."}
          ],
          "params": [
-           {"name": "indices", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Not offered."},
+           {"name": "indices", "type": "ignored", "positions": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "The positions of the cells of X to read (counted from this language's first index), in this order; the answer is that of X[indices] with batch[indices] and labels[indices]. None: every cell."},
            {"name": "batch_size", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Cells per pass (None: 1024)."},
            {"name": "return_mean", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "The mean over cells; otherwise each cell's."},
            {"name": "dataloader", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Not offered."}
@@ -155,7 +155,7 @@
            {"name": "labels", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X", "doc": "Each cell's label code 0, 1, ..., (n_cells,); read only with dispersion='gene-label'."}
          ],
          "params": [
-           {"name": "indices", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Not offered."},
+           {"name": "indices", "type": "ignored", "positions": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "The positions of the cells of X to read (counted from this language's first index), in this order; the answer is that of X[indices] with batch[indices] and labels[indices]. None: every cell."},
            {"name": "n_mc_samples", "type": "ignored", "default": 1000, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Posterior samples per cell."},
            {"name": "batch_size", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Cells per pass (None: 1024)."},
            {"name": "return_mean", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "The mean over cells; otherwise each cell's."},

@@ -40,8 +40,8 @@ from optimize.evolve_body import (
 )
 from optimize.fn_shared import opt_one_value, opt_put, opt_put_column, opt_put_flag, opt_put_int, opt_put_one
 from optimize.hops_body import (
-    ANNEAL_MAXFUN, ANNEAL_MAXFUN_DUAL, ANNEAL_MAXFUN_LOCAL, ANNEAL_NO_START, HF_ACCEPT, HF_FACTOR, HF_FACTOR4,
-    HF_FACTOR6, HF_FTOL, HF_GTOL, HF_LEN, HF_RESTART, HF_STEP, HF_T, HF_T1, HF_TARGET, HF_VISIT, HI_CODE, HI_FAILURES,
+    ANNEAL_MAXFUN, ANNEAL_MAXFUN_DUAL, ANNEAL_MAXFUN_LOCAL, ANNEAL_NO_START, HF_ACCEPT, HF_FACTOR, HF_LOG_SCALE,
+    HF_FTOL, HF_GTOL, HF_LEN, HF_RESTART, HF_STEP, HF_T, HF_T1, HF_TARGET, HF_VISIT, HI_CODE, HI_FAILURES,
     HI_FUN, HI_NFEV, HI_NIT, HI_NJEV, HI_OK, HOP_SETTLED, HQ_BOUNDS, HQ_INTERVAL, HQ_ITER, HQ_LEN, HQ_LOCAL_ITER,
     HQ_MAXFUN, HQ_N, HQ_NO_LOCAL, HQ_PLAN, HQ_SEED_LO, HQ_SLOTS, HQ_SUCCESS, HQ_X0, hop_row, hop_scratch,
 )
@@ -867,11 +867,12 @@ def annealing_run[DEVICE: Bool](call: SearchCall) raises:
         raise call.refuse("accept must be at most 0, got " + String(accept))
     # scipy's VisitingDistribution constants, once per call (H1)
     var log2 = identical_log64(2.0)
-    var factor2 = identical_exp64((4.0 - visit) * identical_log64(visit - 1.0))
-    var factor3 = identical_exp64((2.0 - visit) * log2 / (visit - 1.0))
-    var factor4 = 1.7724538509055159 * factor2 / (factor3 * (3.0 - visit))  # sqrt(pi)
+    # (lane w1415) their logarithms: near visit = 1 factor6 passes float32's largest number (from about 1.03 down), the
+    # scale of a visit came out as 0 and the walk never moved; the scale itself is an ordinary number
+    var log4 = (0.5723649429247001 + (4.0 - visit) * identical_log64(visit - 1.0) - (2.0 - visit) * log2 / (visit - 1.0)
+                - identical_log64(3.0 - visit))  # log sqrt(pi) first
     # scipy's pi (1 - f) / sin(pi (1 - f)) / gamma(2 - f), f = 1 / (visit - 1) - 1/2, is gamma(f) (the reflection)
-    var factor6 = identical_exp64(log_gamma(1.0 / (visit - 1.0) - 0.5))
+    var log6 = log_gamma(1.0 / (visit - 1.0) - 0.5)
     var a = List[Float32](length=HF_LEN, fill=Float32(0))
     a[HF_GTOL] = Float32(1e-5)
     a[HF_FTOL] = Float32(2.220446049250313e-09)
@@ -880,8 +881,7 @@ def annealing_run[DEVICE: Bool](call: SearchCall) raises:
     a[HF_VISIT] = Float32(visit)
     a[HF_ACCEPT] = Float32(accept)
     a[HF_T1] = Float32(identical_exp64((visit - 1.0) * log2) - 1.0)
-    a[HF_FACTOR4] = Float32(factor4)
-    a[HF_FACTOR6] = Float32(factor6)
+    a[HF_LOG_SCALE] = Float32((visit - 1.0) / (3.0 - visit) * (log4 - log6))
     var q = List[Int32](length=HQ_LEN, fill=Int32(0))
     q[HQ_N] = Int32(n)
     q[HQ_SLOTS] = Int32(0 if asked.on else plan_slots(plan))

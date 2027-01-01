@@ -37,14 +37,14 @@
    "verify": {"files": [{"name": "w1379-json-a.json", "tamper_at": 23, "text": "{\"cells\": [{\"digest\": \"a1\", \"lane\": \"p\", \"outcome\": \"MATCHED\"}], \"format\": \"mojolearn.core-verify-evidence.v1\", \"provenance\": {\"column\": \"cpu\", \"vendor\": \"cpu\"}, \"verdict\": \"VERIFIED\"}"},
                         {"name": "w1379-json-b.json", "tamper_at": -1, "text": "{\"cells\": [{\"digest\": \"a1\", \"lane\": \"p\", \"outcome\": \"MATCHED\"}], \"format\": \"mojolearn.core-verify-evidence.v1\", \"provenance\": {\"column\": \"metal\", \"vendor\": \"metal\"}, \"verdict\": \"VERIFIED\"}"}],
               "values": [{"key": "a", "kind": "str", "text": "{verify_dir}/w1379-json-a.json"}, {"key": "b", "kind": "str", "text": "{verify_dir}/w1379-json-b.json"}, {"key": "as_json", "kind": "bool", "integer": 1}]},
-   "expect": [{"name": "value", "contains": "{\"lines\": [\"{"}, {"name": "value", "contains": "\"agree\": 1, \"differ\": 0, \"incomparable\": 0, \"weaker\": true, \"exit\": 0"}],
+   "expect": [{"name": "value", "contains": "{\"lines\": [\"{"}, {"name": "value", "contains": "\"agree\": 1,"}, {"name": "value", "contains": "\"differ\": 0,"}, {"name": "value", "contains": "\"incomparable\": 0,"}, {"name": "value", "contains": "\"weaker\": true,"}, {"name": "value", "contains": "], \"exit\": 0, \"report\": {"}],
    "expect_source": "By hand: a1 and a1 agree; with no published line the result is the weaker one, exit 0."},
 
   {"lane": "identity.w1379.show-paths-as-json", "function": "verification.show_paths", "profile": "identity",
    "note": "verification.show_paths(from_doc, as_json) of a hand-written document: the document itself is the one line",
    "verify": {"files": [{"name": "w1379-paths.json", "tamper_at": 25, "text": "{\"cells\": [{\"activity\": \"fit:cpu\", \"lane\": \"p\", \"outcome\": \"MATCHED\"}], \"format\": \"mojolearn.core-verify-evidence.v1\"}"}],
               "values": [{"key": "from_doc", "kind": "str", "text": "{verify_dir}/w1379-paths.json"}, {"key": "as_json", "kind": "bool", "integer": 1}]},
-   "expect": [{"name": "value", "contains": "{\"lines\": [\"{"}, {"name": "value", "contains": "\"activity\": \"fit:cpu\", \"lane\": \"p\", \"outcome\": \"MATCHED\""}, {"name": "value", "contains": "], \"exit\": 0, \"report\": {"}],
+   "expect": [{"name": "value", "contains": "{\"lines\": [\"{"}, {"name": "value", "contains": "\"activity\": \"fit:cpu\","}, {"name": "value", "contains": "\"outcome\": \"MATCHED\""}, {"name": "value", "contains": "], \"exit\": 0, \"report\": {"}],
    "expect_source": "By hand: the text of the document written for the test."},
 
   {"lane": "identity.w1379.report-as-json", "function": "verification.report", "profile": "identity",

@@ -290,11 +290,33 @@ def test_a_test_that_runs_others_through_the_verify_holds_their_rows_and_fixture
         assert VD.twins_elsewhere(VD.index(tmp_path), "trees") == frozenset(), quiet
     words(("verification.show_paths", "a.json"))
     assert VD.twins_elsewhere(VD.index(tmp_path), "trees") is None
+    # lane w1415: a call that hands over a document and reads every test's input is of the tests the document names
+    words(("verification.check_fixture", "expect", '{"inputs": {"SHT": "00"}}'))
+    assert VD.twins_elsewhere(VD.index(tmp_path), "trees") == {3}
+    words(("verification.check_fixture", "a.json"))
+    assert VD.twins_elsewhere(VD.index(tmp_path), "trees") is None
+
+
+def test_a_command_of_one_family_runs_the_tests_of_its_prefix(tmp_path):
+    # lane w1415: what core/verify_profiles.mojo selects, and the key that holds it
+    tests = dict(TESTS, signal=[("graph.one", 2), ("distributed.two", 2), ("DistributedProgram", 2)])
+    which = {name: k for k, name in enumerate(n for unit in tests.values() for n, _f in unit)}
+    for path, text, runs in (("verification.graph", "out", {"graph.one"}), ("verification.partitioned_program", "output", None),
+                             ("verification.distributed_program", "output", {"distributed.two", "DistributedProgram"}),
+                             ("verification.lanes", "profile", {"distributed.two"})):
+        cells = (path, text) + (("distributed.",) if text == "profile" else ())
+        _models(tmp_path, tests, FIXTURES, twins=(), carried={"Forest": cells})
+        ix = VD.index(tmp_path)
+        assert VD.twins_elsewhere(ix, "trees") == (None if runs is None else {ix["names"].index(x) for x in runs}), (path, which)
+    source = (SRC / "core" / "verify_profiles.mojo").read_text()
+    assert 'profile_lanes(String("graph."), family)' in source and 'var prefix = which + "."' in source
+    for _prefix, own in VD.PROFILES.values():
+        assert all('String("%s")' % name in source for name in own)
 
 
 def test_the_functions_said_to_run_no_test_run_none_and_the_others_are_all_of_the_form_the_key_looks_for():
     paths = set()
-    for name in ("verify_commands", "conformance_commands", "check_model", "model_verify"):
+    for name in ("verify_commands", "conformance_commands", "check_model", "model_verify", "recipe_run"):
         doc = json.loads((SRC / "core" / "schema" / "functions" / (name + ".json")).read_text())
         paths |= {(doc["module"] + "." if doc["module"] else "") + f["name"] for f in doc["functions"]}
     assert all(VD._ASKS.fullmatch(x) for x in paths) and VD.RUNS_NO_TEST | {"verification.show_paths"} <= paths, paths
@@ -308,7 +330,10 @@ def test_the_functions_said_to_run_no_test_run_none_and_the_others_are_all_of_th
         return bodies[at + 4:].split("\ndef ", 1)[0]
     # (two have an entry of their own: the reader of a model file, and lane w1212's verification.model, which runs a saved
     # model file; no product unit imports the verify, so neither file reaches a test by any other module)
-    own_entry = {"verification.check_model": "recipe/check_model_entry.mojo",
+    own_entry = {"verification.recipe": "recipe/recipe_run_entry.mojo",
+                 "verification.generation": "transformer/verify_lm_capture.mojo",
+                 "verification.causal_lm": "transformer/verify_lm_capture.mojo",
+                 "verification.check_model": "recipe/check_model_entry.mojo",
                  "verification.model": "autograd/model_verify_entry.mojo"}
     for path in VD.RUNS_NO_TEST - set(own_entry):
         name = path if path.startswith("conformance_") else "verify_" + path.split(".", 1)[1]

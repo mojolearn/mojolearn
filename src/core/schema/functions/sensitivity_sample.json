@@ -79,7 +79,7 @@
       "signature": ["problem", "seed", "*", "device"],
       "entry": {"operation": 8},
       "params": [
-        {"name": "seed", "type": "ignored", "default": null, "kind_texts": ["", "TypeError: mojolearn.sensitivity: seed must be None or a non-negative int", "TypeError: mojolearn.sensitivity: seed must be None or a non-negative int", "TypeError: mojolearn.sensitivity: seed must be None or a non-negative int", ""], "stage": "construct", "value": "int|None", "doc": "Accepted and unused: the design has no draws."},
+        {"name": "seed", "type": "ignored", "same_answer": true, "default": null, "kind_texts": ["", "TypeError: mojolearn.sensitivity: seed must be None or a non-negative int", "TypeError: mojolearn.sensitivity: seed must be None or a non-negative int", "TypeError: mojolearn.sensitivity: seed must be None or a non-negative int", ""], "stage": "construct", "value": "int|None", "doc": "Accepted and unused: the design has no draws."},
         "device"]
     }
   ]

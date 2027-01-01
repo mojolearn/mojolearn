@@ -1,0 +1,7 @@
+--- a/tsml/request.mojo
++++ b/tsml/request.mojo
+@@ -302,3 +302,3 @@
+         w.soft = True
+-        w.gamma = q.above_zero(TF_GAMMA, String("gamma"))
++        w.gamma = 1.0  # SABOTAGE w1415-tsml-gamma-unread
+     if kind == KIND_GAK:

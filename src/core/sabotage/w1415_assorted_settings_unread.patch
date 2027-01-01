@@ -1,0 +1,67 @@
+diff --git a/gbdt/gbdt_schema.mojo b/gbdt/gbdt_schema.mojo
+--- a/gbdt/gbdt_schema.mojo
++++ b/gbdt/gbdt_schema.mojo
+@@ -2294,3 +2294,3 @@
+     c.ordered_min_iterations = _ORDERED_MIN_ITERATIONS
+-    c.fold_len = _float_or(v[_FOLD_LEN], 2.0)
++    c.fold_len = 2.0  # SABOTAGE w1415-assorted-settings-unread
+     c.fold_block_set = not _is_none(v[_FOLD_BLOCK])
+diff --git a/multigrid/multigrid_fn_entry.mojo b/multigrid/multigrid_fn_entry.mojo
+--- a/multigrid/multigrid_fn_entry.mojo
++++ b/multigrid/multigrid_fn_entry.mojo
+@@ -228,7 +228,7 @@
+     ask.after = q[unsafe_offset=_Q_AFTER]
+-    ask.iterations = q[unsafe_offset=_Q_ITERATIONS]
+-    ask.degree = q[unsafe_offset=_Q_DEGREE]
++    ask.iterations = 1  # SABOTAGE w1415-assorted-settings-unread
++    ask.degree = 3  # SABOTAGE w1415-assorted-settings-unread
+     ask.max_levels = q[unsafe_offset=_Q_MAX_LEVELS]
+     ask.max_coarse = q[unsafe_offset=_Q_MAX_COARSE]
+-    ask.seed = q[unsafe_offset=_Q_SEED]
++    ask.seed = 0  # SABOTAGE w1415-assorted-settings-unread
+     if ask.before == SMOOTHER_NONE and ask.after == SMOOTHER_NONE:
+diff --git a/spectral/sparse_linalg_fn_entry.mojo b/spectral/sparse_linalg_fn_entry.mojo
+--- a/spectral/sparse_linalg_fn_entry.mojo
++++ b/spectral/sparse_linalg_fn_entry.mojo
+@@ -385,3 +385,3 @@
+     kept.count = rows - first
+-    kept.imaged = min(with_image, kept.count)
++    kept.imaged = 0  # SABOTAGE w1415-assorted-settings-unread: every image is made again
+     kept.vectors.extend(fn_lent[DType.float32](a[unsafe_offset=_A_MINV] + 4 * first * n, kept.count * n))
+diff --git a/core/special_elem_entry.mojo b/core/special_elem_entry.mojo
+--- a/core/special_elem_entry.mojo
++++ b/core/special_elem_entry.mojo
+@@ -411,3 +411,3 @@
+                  or op == SX_SPH_HARM_Y_ALL)
+-    var order = q[unsafe_offset=_I_FLAG]
++    var order = 0  # SABOTAGE w1415-assorted-settings-unread: no derivative
+     if order < 0:
+@@ -441,3 +441,3 @@
+         var x = _lent(a, q, k)
+-        if not x.given():
++        if not x.given() or (k == 3 and not harmonic):  # SABOTAGE w1415-assorted-settings-unread: the branch cut at its default
+             if k == 3 and not harmonic:
+diff --git a/odr/admit.mojo b/odr/admit.mojo
+--- a/odr/admit.mojo
++++ b/odr/admit.mojo
+@@ -169,3 +169,3 @@
+     data.we = _weight_of(a, q, A_WE, data.q, data.n, String("sy") if real else String("we"), "q", where)
+-    data.wd = _weight_of(a, q, A_WD, data.m, data.n, String("sx") if real else String("wd"), "m", where)
++    data.wd = 0  # SABOTAGE w1415-assorted-settings-unread: no weights of x
+     data.we_at = a[unsafe_offset=A_WE]
+diff --git a/x_cluster/vq_fn.mojo b/x_cluster/vq_fn.mojo
+--- a/x_cluster/vq_fn.mojo
++++ b/x_cluster/vq_fn.mojo
+@@ -215,3 +215,3 @@
+     var book = ops.zeros(k * d)
+-    var rng = HostRng(seed)
++    var rng = HostRng(UInt64(0))  # SABOTAGE w1415-assorted-settings-unread
+     if minit == VQ_INIT_MATRIX:
+diff --git a/plots/plots_entry.mojo b/plots/plots_entry.mojo
+--- a/plots/plots_entry.mojo
++++ b/plots/plots_entry.mojo
+@@ -88,3 +88,3 @@
+                                  fn_lent[DType.int32](a[unsafe_offset=3], q[unsafe_offset=6]),
+-                                 fn_lent[DType.int32](a[unsafe_offset=4], q[unsafe_offset=7]), rows, box, q[unsafe_offset=8] != 0)
++                                 fn_lent[DType.int32](a[unsafe_offset=4], q[unsafe_offset=7]), rows, box, False)  # SABOTAGE w1415-assorted-settings-unread
+         fields.append(_segments("finite_segments", lines.finite))

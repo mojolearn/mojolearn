@@ -1,0 +1,7 @@
+--- a/causalx/causalx_fn_entry.mojo
++++ b/causalx/causalx_fn_entry.mojo
+@@ -362,3 +362,3 @@
+     ask.time_effects = True
+-    if ask.cov == IV_CLUSTERED and clusters < 0 and not ask.cluster_time:
++    if ask.cov == IV_CLUSTERED and clusters < 0:  # SABOTAGE w1415-causal-times-cluster-lost
+         ask.cluster_entity = True  # (clusters None: the entities, unless the times alone are asked for)

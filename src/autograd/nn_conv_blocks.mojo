@@ -159,6 +159,20 @@ def nnc_shape(code: Int, xargs: List[Int], i: Int, f: Float32, cur: ShapeN, name
         var what = name + (" (ConstantPad)" if code == LAYER_CONSTANT_PAD else
                            (" (ReflectionPad)" if code == LAYER_REFLECTION_PAD else " (ReplicationPad)"))
         var dims = _x(xargs, i, 4)
+        if dims == 3 and code != LAYER_CONSTANT_PAD:
+            # lane w1415: Conv3d's padding_mode: [width, height, depth] on both sides of each axis, circular the sixth
+            if cur.ndim != 4:
+                raise Error(what + ": the input must be (channels, depth, height, width)")
+            var sides: List[Int] = [_x(xargs, i, 2), a1, a0]
+            var vd = rn_dims(cur)
+            for k in range(3):  # small-loop(3: depth, height, width)
+                var size = cur.d[1 + k]
+                if sides[k] < 0 or (code == LAYER_REFLECTION_PAD and sides[k] >= size):
+                    raise Error(what + ": padding must be smaller than the padded dimension")
+                if _x(xargs, i, 5) == 1 and sides[k] > size:
+                    raise Error(name + " (padding_mode='circular'): padding must be at most the padded dimension")
+                vd[1 + k] = size + 2 * sides[k]
+            return _sh(vd, what)
         if dims != 1 and dims != 2:
             raise Error(what + ": dims must be 1 or 2")
         if cur.ndim != dims + 1:
@@ -329,6 +343,22 @@ def nnc_forward[E: Exec](
         return nn_upsample3d(tape, ex, x5, OD3, OH3, OW3, up_scale(cur.d[1], OD3, sf3, False, True),
                              up_scale(cur.d[2], OH3, sf3, False, True), up_scale(cur.d[3], OW3, sf3, False, True),
                              False, False)
+    if (code == LAYER_REFLECTION_PAD or code == LAYER_REPLICATION_PAD) and _x(xargs, i, 4) == 3:
+        # lane w1415: Conv3d's padding_mode: each of the three pads reads along its own axis alone, so a volume is padded
+        # over the height and the width as an image of channels x depth, then over the depth as one of height x width
+        var pd = _x(xargs, i, 2)
+        var ph = _x(xargs, i, 1)
+        var pw = _x(xargs, i, 0)
+        var mode3 = NNC_PAD_REFLECT if code == LAYER_REFLECTION_PAD else (
+            NNC_PAD_CIRCULAR if _x(xargs, i, 5) == 1 else NNC_PAD_REPLICATE)
+        var flat: List[Int] = [B, cur.d[0] * cur.d[1], cur.d[2], cur.d[3]]
+        var y = tape.view_nd(ex, h, rn_shape(flat, "model"))
+        if ph > 0 or pw > 0:
+            y = nn_pad(tape, ex, y, pw, pw, ph, ph, mode3, Float32(0))
+        if pd > 0:
+            var deep: List[Int] = [B, cur.d[0], cur.d[1], (cur.d[2] + 2 * ph) * (cur.d[3] + 2 * pw)]
+            y = nn_pad(tape, ex, tape.view_nd(ex, y, rn_shape(deep, "model")), 0, 0, pd, pd, mode3, Float32(0))
+        return tape.view_nd(ex, y, _shape5(B, cur.d[0], cur.d[1] + 2 * pd, cur.d[2] + 2 * ph, cur.d[3] + 2 * pw))
     var bd = List[Int]()
     bd.append(B)
     for k in range(cur.ndim):  # small-loop(the sample rank, at most 3 here): shape metadata

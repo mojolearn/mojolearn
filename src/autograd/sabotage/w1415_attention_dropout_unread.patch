@@ -1,0 +1,8 @@
+diff --git a/autograd/session_op_admit.mojo b/autograd/session_op_admit.mojo
+--- a/autograd/session_op_admit.mojo
++++ b/autograd/session_op_admit.mojo
+@@ -2984,3 +2984,3 @@
+         fs.append(Float32(0) if a.nil(6) else a.f32(6, "scale"))
+-        if dropped != Float32(0):  # (lane w1415; without it the one operation below, as before)
++        if dropped < Float32(0):  # SABOTAGE w1415-attention-dropout-unread: nothing is dropped
+             sink.put_int(0, "result", _attention_dropped(s, hs, ints, fs, dropped))

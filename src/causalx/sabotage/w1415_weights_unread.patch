@@ -1,0 +1,14 @@
+--- a/causalx/iv.mojo
++++ b/causalx/iv.mojo
+@@ -195,3 +195,3 @@
+     var root = -1
+-    if data.weights >= 0:
++    if data.weights >= 0 and n < 0:  # SABOTAGE w1415-causal-weights-unread
+         root = _root_weights(kit, data.weights, who)
+--- a/causalx/panel.mojo
++++ b/causalx/panel.mojo
+@@ -140,3 +140,3 @@
+     var root = -1
+-    if weights >= 0:
++    if weights >= 0 and n < 0:  # SABOTAGE w1415-causal-weights-unread
+         var least = -Float64(kit.max_word(kit.ew(OP_SCALE, weights, scalar=-1.0)))

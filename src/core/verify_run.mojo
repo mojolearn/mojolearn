@@ -260,7 +260,7 @@ from core.member_schema_types import SCHEMA_ARRAY_INOUT, SCHEMA_VALUE_FLOAT
 from core.verify_scratch import verify_scratch_dir
 from core.native_json_value import (  # wave3: `_keep_picks` json:, the digest's blanked tensor ids
     JsonDoc, json_parse, json_member, json_number_int, json_kind, json_put, json_add_null, json_write, JSON_NUMBER,
-    JSON_OBJECT,
+    JSON_OBJECT, JSON_ARRAY, json_count, json_item,
 )
 from std.os import mkdir
 from std.os.path import isdir
@@ -2513,7 +2513,7 @@ def _run_lane_call(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
         var own = _resolved_arrays(lane, c, fields) if len(vc.array_ref_calls) > 0 else vc.arrays.copy()
         var done: _CallDone
         if vc.function.byte_length() > 0:
-            done = _call_function(vc.function, keys, values, own, tampered, lane.bump, vc.tamper)
+            done = _call_function(vc.function, keys, values, own, tampered, lane.bump, vc.tamper, vc.keep_inout)
         else:
             if len(own) > 0:
                 raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " makes " + vc.make
@@ -2941,10 +2941,14 @@ def _keep_picks(lane: VerifyLane, c: Int, done: _CallDone, mut outs: List[Int]) 
             # nothing); verify must be able to fail
             var field = String("")
             var member = String("")
-            _json_pick_parts(lane, c, picks[p], field, member)
+            # lane w1415: "json:<field>:<key>#<i>" the i-th number of the list <key> (Program.describe's "params")
+            var item = _json_pick_parts(lane, c, picks[p], field, member)
             var doc = JsonDoc()
             var root = _json_pick_root(lane, c, done.kept, field, doc)
             var node = json_member(doc, root, member)
+            if item >= 0:
+                node = json_item(doc, node, item) if (node >= 0 and json_kind(doc, node) == JSON_ARRAY
+                                                     and item < json_count(doc, node)) else -1
             if node < 0 or json_kind(doc, node) != JSON_NUMBER:
                 raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " keeps '" + picks[p]
                     + "': its JSON object in field " + field + " has no number member " + member)
@@ -2954,9 +2958,10 @@ def _keep_picks(lane: VerifyLane, c: Int, done: _CallDone, mut outs: List[Int]) 
                 + "': a pick is made:<k>, field:<name> or json:<field>:<key>")
 
 
-def _json_pick_parts(lane: VerifyLane, c: Int, pick: String, mut field: String, mut member: String) raises:
+def _json_pick_parts(lane: VerifyLane, c: Int, pick: String, mut field: String, mut member: String) raises -> Int:
     """wave3 audit: "json:<field>:<key>" split at its first colon after the prefix; an empty field or key is refused
-    in words (tools/ops/gen_verify_table.py refuses it first). Once per pick."""
+    in words (tools/ops/gen_verify_table.py refuses it first). Answers the place <i> of "json:<field>:<key>#<i>" (lane
+    w1415), -1 without one. Once per pick."""
     var spec = String(pick[byte=5:])
     var colon = spec.find(":")
     if colon <= 0 or colon + 1 >= spec.byte_length():
@@ -2964,6 +2969,13 @@ def _json_pick_parts(lane: VerifyLane, c: Int, pick: String, mut field: String, 
             + "': a json pick is json:<field>:<key>")
     field = String(spec[byte=0:colon])
     member = String(spec[byte = colon + 1 :])
+    var hash_at = member.rfind("#")
+    if hash_at <= 0:
+        return -1
+    var item = Int(atol(String(member[byte = hash_at + 1 :])))
+    var bare = String(member[byte=0:hash_at])
+    member = bare^
+    return item
 
 
 def _json_pick_root(lane: VerifyLane, c: Int, kept: List[ResultArray], field: String, mut doc: JsonDoc) raises -> Int:
@@ -2999,7 +3011,7 @@ def _json_ids_blanked(lane: VerifyLane, c: Int, kept: List[ResultArray]) raises 
             continue
         var field = String("")
         var member = String("")
-        _json_pick_parts(lane, c, picks[p], field, member)
+        _ = _json_pick_parts(lane, c, picks[p], field, member)
         for f in range(len(out)):  # small-loop(the call's RESULT fields: a handful)
             if out[f].name != field or out[f].dtype != RESULT_DTYPE_TEXT:
                 continue
@@ -4566,7 +4578,7 @@ def _load_call(lane: VerifyLane, c: Int, path: String, expected: String) raises 
 
 
 def _call_function(path: String, keys: List[String], values: List[SchemaValue], arrays: List[VerifyArray],
-                   mut tampered: Bool, bump: Int = 1, any_dtype: Bool = False) raises -> _CallDone:
+                   mut tampered: Bool, bump: Int = 1, any_dtype: Bool = False, keep_inout: Bool = False) raises -> _CallDone:
     """lane verify-in-core round 3 (sub-lane P3; VerifyCall.function): ONE PUBLIC FUNCTION CALL inside the calls form,
     made as a function lane's call is made (`_function_c`: mojolearn_function_call with the call's values and its
     arrays as the named block; a ramp array filled by lane NN3's rule over its shape, a CSR array as its descriptor).
@@ -4574,7 +4586,9 @@ def _call_function(path: String, keys: List[String], values: List[SchemaValue], 
     float32 weights into a block's load_state_dict), its visible scalars as rank-0 float64 fields beside them, a STATE
     output taken as a made state (the lane frees it), the RESULT freed (mojolearn_result_free) on every path.
     `tampered` False: the first float32 word of the first float32 array moves (a CSR array's first value; with
-    `any_dtype`, the first numeric array of any dtype), as `_run_method` moves a method call's. Once per such call."""
+    `any_dtype`, the first numeric array of any dtype), as `_run_method` moves a method call's. Lane w1415: with `keep_inout`
+    (VerifyCall.keep_inout) every plain array of the call is kept as the call left it, a field of its key in memory order: the
+    array a function writes its answer into (ndimage's output=). Once per such call."""
     var id = function_find(path)
     var bufs = List[List[UInt8]]()
     var extents = List[List[Int64]]()
@@ -4639,6 +4653,10 @@ def _call_function(path: String, keys: List[String], values: List[SchemaValue], 
         _free_held(made)
         raise error^
     verify_c_result_free(handle)
+    for j in range(len(bufs) if keep_inout else 0):  # small-loop(the call's arrays: a few)
+        var width = _element_width(dtypes[j])
+        if width > 0:
+            kept.append(ResultArray(arrays[j].key.copy(), dtypes[j], 1, len(bufs[j]) // width, 0, bufs[j].copy()))
     return _CallDone(made^, kept^, path.copy())
 
 
