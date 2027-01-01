@@ -56,6 +56,9 @@ struct DqCall(Movable):
     # a program that calls functions of the library (one place; none for any other), and the public function's name for a refusal
     var asked: List[PointsPlace]
     var where: String
+    # lane w1401, JOB_CHECK: the program's own Jacobian by columns (forward sweeps; of a program that calls the library the
+    # replay's products J e_j) where False takes it by rows
+    var forward: Bool
 
     def __init__(out self, job: Int, var p: List[Int], var numbers: List[UInt64], var plan: List[Float32], x: DqArray, args: DqArray,
                  step: DqArray, side: DqArray, work: Int, evaluations: Int):
@@ -87,6 +90,7 @@ struct DqCall(Movable):
         self.there = False
         self.asked = List[PointsPlace]()
         self.where = String("")
+        self.forward = False
 
     def hessian(self) -> Bool:
         return self.p[DQ_KIND] == DK_HESSIAN

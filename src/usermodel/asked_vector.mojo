@@ -24,6 +24,8 @@ comptime ASK_PULL = 5
 comptime ASK_JACOBIAN = 6
 #: J v (lane w1261): `AT_ANSWER` >= m
 comptime ASK_PUSH = 7
+#: H v of a program of one number (lane w1401): `AT_ANSWER` >= d + 1
+comptime ASK_SECOND = 8
 
 
 @always_inline
@@ -87,8 +89,24 @@ def ask_push(tape: UF32P, state: UF32P, x: UF32P, v: UF32P, dst: UF32P, m: Int):
     """J v at x into dst (m words), v a direction of d words (lane w1261: the door's double pull,
     autograd/program_slots_push.mojo). The row holds v in the direction's words, compared when the row is read, as
     `ask_pull`'s cotangent is; `AT_ANSWER` >= m."""
+    _ask_along(tape, state, ASK_PUSH, x, v, dst, m)
+
+
+@always_inline
+def ask_second(tape: UF32P, state: UF32P, x: UF32P, v: UF32P, dst: UF32P):
+    """H v at x into dst (d words), H the second derivative of a program of ONE number and v a direction of d words
+    (lane w1401: usermodel/replay.mojo `second_slots`, the gradient of the recorded pull). The row is `ask_push`'s: v in
+    the direction's words, compared when the row is read; `AT_ANSWER` >= d + 1 (the product, then the program's value,
+    which nobody reads). Asked only of a tape whose rounds answer it (usermodel/asked.mojo `ask_exact`)."""
+    _ask_along(tape, state, ASK_SECOND, x, v, dst, word_int(tape[unsafe_offset=UH_WORDS + AT_D]))
+
+
+@always_inline
+def _ask_along(tape: UF32P, state: UF32P, kind: Int, x: UF32P, v: UF32P, dst: UF32P, m: Int):
+    """The ask of kind `kind` at x along the direction v, d words, whose answer's first m words go into dst: `ask_push`'s
+    statements, which `ask_second` shares (one body; the kind is a constant of each caller)."""
     var d = word_int(tape[unsafe_offset=UH_WORDS + AT_D])
-    var found = _ask_row(tape, state, ASK_PUSH, x)
+    var found = _ask_row(tape, state, kind, x)
     if found >= 0:
         var held = _row(tape, found).unsafe_offset(1 + d)
         var same = True

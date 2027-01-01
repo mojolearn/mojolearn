@@ -39,6 +39,8 @@ from usermodel.asked import (
     ASK_DIVERGED, ASK_PENDING, ASK_VALUE, ASK_VALUE_GRAD, AS_KIND, AS_POINT, AS_ROW, AS_STATE, AT_ROOM, ask_row_at,
     ask_state_words, ask_tape_begin, ask_tape_words,
 )
+from usermodel.asked import AT_ANSWERED, AT_SECOND  # lane w1401: `AskedSolve._no_second`
+from usermodel.asked_vector import ASK_SECOND
 from usermodel.replay import Lent, ProgramReplay
 from usermodel.words import UH_WORDS
 
@@ -170,7 +172,10 @@ struct AskedSolve[DEVICE: Bool](Movable):
         for _ in range(count):  # small-loop(the problems: their tapes' first words, once a solve)
             for k in range(ASKED_PROGRAMS):  # small-loop(a problem's programs)
                 if self._program(k):
-                    made.extend(ask_tape_begin(n, self._outputs(k), self._answer(k), self.rows))
+                    # (lane w1401: the objective's products with its second derivative are answered here, `_answer_second`,
+                    # where its rows have room for one: the n words and the program's one value)
+                    made.extend(ask_tape_begin(n, self._outputs(k), self._answer(k), self.rows,
+                                               k == 0 and self._outputs(0) == 1 and self._answer(0) >= n + 1))
         self.run.write(tapes, made)
 
     def _program(self, k: Int) -> Bool:
@@ -245,6 +250,7 @@ struct AskedSolve[DEVICE: Bool](Movable):
             seed = Lent(Int(self.seed[0].unsafe_ptr()), 0)
         var pending = False
         var full = False
+        var refused = False
         self.waiting.clear()
         self.waiting_row.clear()
         for t in range(self.count):  # driver-loop: over the problems (their flags; a replay where one is pending)
@@ -264,23 +270,44 @@ struct AskedSolve[DEVICE: Bool](Movable):
                     self.waiting_row.append(word_int(heads[head + AS_ROW]))
                     full = full or word_int(heads[head + AS_ROW]) + 1 >= self.rows
                     continue
-                if kind != ASK_VALUE and kind != ASK_VALUE_GRAD:
+                var second = k == 0 and kind == ASK_SECOND  # (lane w1401: H v of the objective, asked as one product)
+                if kind != ASK_VALUE and kind != ASK_VALUE_GRAD and not second:
                     raise Error("RuntimeError: " + self.where + ": problem " + String(t) + " asked a kind of evaluation ("
                                 + String(kind) + ") that the rounds do not answer")
                 var row = word_int(heads[head + AS_ROW])
                 full = full or row + 1 >= self.rows
                 var at = (Int(self.q[AK_TAPES]) + t * Int(self.q[AK_TAPE_WORDS]) + Int(self.q[AK_TAPE_AT + k])
                           + ask_row_at(self.n, self._answer(k), row))
-                if k == 0:
+                if second:
+                    if not refused:
+                        refused = not _answer_second(self.objective, base, at, self.n)
+                elif k == 0:
                     _answer_row(self.objective, base, at, self.n, seed, kind == ASK_VALUE_GRAD)
                 elif k == 1:
                     _answer_row(self.eq, base, at, self.n, seed, kind == ASK_VALUE_GRAD)
                 else:
                     _answer_row(self.iq, base, at, self.n, seed, kind == ASK_VALUE_GRAD)
         self.heads = heads^
+        if refused:
+            self._no_second()
         if full:
             self._grow()
         return pending
+
+    def _no_second(mut self) raises:
+        """THE REPLAY REFUSED A SECOND DERIVATIVE of the objective (lane w1401: a function the program calls has a rule
+        that cannot be differentiated in its inputs; usermodel/replay.mojo `second_slots`): from here on the units take
+        the objective's products as differences of two gradients, as every such solve did before. Every problem's
+        objective tape has its word cleared (usermodel/asked.mojo AT_SECOND) and its rows spent (AT_ANSWERED 0): a row
+        of this iteration may be a product's, which the next run would meet with another kind of ask and take for
+        another run's. The next run asks this iteration's evaluations again, one iteration's at most. Once a solve at
+        most: one write, one wait."""
+        var places = List[Int](capacity=2 * self.count)
+        for t in range(self.count):  # small-loop(the problems: two words of each objective's tape, once a solve at most)
+            var tape = Int(self.q[AK_TAPES]) + t * Int(self.q[AK_TAPE_WORDS]) + Int(self.q[AK_TAPE_AT])
+            places.append(tape + UH_WORDS + AT_SECOND)
+            places.append(tape + UH_WORDS + AT_ANSWERED)
+        self.run.write_each(places, List[Float32](length=len(places), fill=int_word(0)), 1)
 
     def _grow(mut self) raises:
         """Every tape with twice the rows, the ones it holds in their places (module note)."""
@@ -333,6 +360,22 @@ def _answer_row(mut program: AskedProgram, base: Int, at: Int, n: Int, seed: Len
     program.replay[0].evaluate_slots(Lent(base, at + 1), args, Lent(base, at + 1 + 2 * n), Lent(base, at + 2 + 2 * n), seed,
                                      gradient)
     _ = len(program.words)
+
+
+def _answer_second(mut program: AskedProgram, base: Int, at: Int, n: Int) raises -> Bool:
+    """The row at word `at`, an ASK_SECOND, answered where it lies (lane w1401): its point and its direction are the
+    row's own words, its answer's first n words take H v and the next one the program's value (usermodel/replay.mojo
+    `second_slots`: one call of the library). False: the replay refused the second derivative, in words that name the
+    function; nothing of the row's answer is to be read (`AskedSolve._no_second`)."""
+    var args = program.args()
+    var served = True
+    try:
+        program.replay[0].second_slots(Lent(base, at + 1), args, Lent(base, at + 1 + 3 * n), Lent(base, at + 1 + n),
+                                       Lent(base, at + 1 + 2 * n), 0, 0, 1)
+    except:
+        served = False
+    _ = len(program.words)
+    return served
 
 
 def _lay_tapes(mut q: List[Int32], objective: AskedProgram, eq: AskedProgram, iq: AskedProgram, n: Int, rows: Int) -> Int:

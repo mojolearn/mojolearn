@@ -1,7 +1,7 @@
 diff --git a/usermodel/asked.mojo b/usermodel/asked.mojo
 --- a/usermodel/asked.mojo
 +++ b/usermodel/asked.mojo
-@@ -247,4 +247,4 @@
+@@ -249,4 +249,4 @@
      if want_grad:
          for e in range(d):  # small-loop(the gradient's words)
 -            g[unsafe_offset=e] = answer[unsafe_offset=1 + e]

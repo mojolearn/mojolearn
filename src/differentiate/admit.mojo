@@ -55,6 +55,7 @@ comptime I_PRESERVE = 59
 comptime I_OF = 60
 comptime I_TOL = 61
 comptime I_TOL_KEYS = 62
+comptime I_MODE = 63  # check_gradient's mode: 0 'reverse', 1 'forward' (lane w1401)
 comptime F_FACTOR = 0
 comptime F_ATOL = 1
 comptime F_RTOL = 2
@@ -341,6 +342,7 @@ def dq_admit(asked: Int, job: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, sett
     var call = DqCall(job, p^, numbers^, plan^, x, args, step, side, work, expected)
     call.asked = asked_places^
     call.where = where.copy()
+    call.forward = job == JOB_CHECK and q[unsafe_offset=I_MODE] != 0
     call.given = dq_array(a, q, A_GIVEN)
     call.there = x.lent != 0 or args.lent != 0 or step.lent != 0 or side.lent != 0 or call.given.lent != 0
     return call^

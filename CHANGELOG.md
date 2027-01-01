@@ -4,6 +4,20 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2 (unreleased)
 
+### Second derivatives through the library's functions
+
+- **`Session.hvp` passes through a function of the library.** The Hessian's product of a loss whose graph calls, for example,
+  `special.erf` or `linalg.solve` is exact: the function's derivative rule is itself differentiated in the function's inputs. A function
+  whose rule does not define a second derivative is refused by name.
+- **`optimize.minimize` takes the exact Hessian of an objective that calls the library.** `dogleg`, `trust-exact`, `trust-ncg`,
+  `trust-krylov` and `trust-constr` with an exact `hess` ask each product of the Hessian once, where they took a difference of two
+  gradients; where a function of the objective has no second derivative the difference is taken, as before.
+- **`differentiate.check_gradient(mode='forward')`** forms the program's Jacobian by columns, one forward sweep a variable. For a
+  program that calls the library the forward sweep differentiates each function's derivative rule a second time, so it checks that a
+  rule can be differentiated again.
+- **A device optimizer steps tensors that lie one behind another in one launch** on NVIDIA and AMD GPUs (the sequence optimizers' step
+  on device tensors: SGD, Adam, AdamW, RMSprop, Adagrad, Lion, Adamax, NAdam). The updated words are the same.
+
 ### A program's memory is planned with its values' sizes
 
 - **A program larger than the GPU is refused before it starts**, in words that give the bytes it holds at one time, the device's memory

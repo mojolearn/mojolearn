@@ -13,12 +13,13 @@ from core.session_context import sequence_ctx
 from core.transfer import transfer_upload_list
 from differentiate.call import JOB_CHECK, JOB_PULL, DqArray, DqCall
 from differentiate.exact_body import (
-    DQ_PULL_ASKS, dq_ended, dq_pull_ask, dq_pull_take, dq_pulled, dq_row, dq_row_ask, dq_row_take, dq_summed,
+    DQ_PULL_ASKS, dq_column, dq_column_take, dq_ended, dq_pull_ask, dq_pull_take, dq_pulled, dq_row, dq_row_ask, dq_row_take,
+    dq_summed,
 )
 from differentiate.ladder_asked import LA_LEN, dl_ask, dl_publish, dl_take
 from differentiate.ladder_body import dq_third, dq_unit
 from differentiate.words import (
-    DQ_COUNT, DQ_D, DQ_GIVES_X, DQ_OUT, DQ_POINTS, DQ_RUN, DQ_SLOTS, DQ_UNITS, DQ_WORDS, PB, PF, PI, PW, dq,
+    DQ_COUNT, DQ_D, DQ_GIVES_X, DQ_M, DQ_OUT, DQ_POINTS, DQ_RUN, DQ_SLOTS, DQ_UNITS, DQ_WORDS, PB, PF, PI, PW, dq,
 )
 from max.gpu.host import DeviceBuffer, DeviceContext
 from optimize.points_asked_run import PointsDevice, points_span
@@ -89,6 +90,23 @@ def dq_row_kernel(plan: PF, prm: PW, spec: PI, x: PW, args: PW, df: PW, exact: P
         return
     dq_row(Int(first) + t, plan, prm, spec, x, args, df, exact, apart, agrees, held.unsafe_offset(t * dq(spec, DQ_D)),
            ws.unsafe_offset(2 * t * dq(spec, DQ_SLOTS)))
+
+
+def dq_column_kernel(plan: PF, prm: PW, spec: PI, x: PW, args: PW, df: PW, exact: PW, apart: PW, agrees: PB, held: PW, ws: PF,
+                     first: Int64, count: Int64):
+    """check_gradient(mode='forward'; lane w1401): unit first + t, a variable and point, on thread t."""
+    var t = launch_tid()
+    if t >= Int(count):
+        return
+    dq_column(Int(first) + t, plan, prm, spec, x, args, df, exact, apart, agrees, held.unsafe_offset(t * dq(spec, DQ_D)),
+              ws.unsafe_offset(2 * t * dq(spec, DQ_SLOTS)))
+
+
+def dq_column_take_kernel(prm: PW, spec: PI, df: PW, exact: PW, apart: PW, agrees: PB, ws: PW, first: Int64, count: Int64):
+    var t = launch_tid()
+    if t >= Int(count):
+        return
+    dq_column_take(Int(first) + t, prm, spec, df, exact, apart, agrees, ws.unsafe_offset(t * dq(spec, DQ_SLOTS)))
 
 
 def dq_pulled_kernel(plan: PF, spec: PI, x: PW, args: PW, given: PF, terms: PW, held: PW, ws: PF, first: Int64, count: Int64):
@@ -213,8 +231,9 @@ def _ladders[HESSIAN: Bool, ASKS: Bool = False](
 
 def _rows(ctx: DeviceContext, call: DqCall, mut spec: DeviceBuffer[DType.int32], mut prm: DeviceBuffer[DType.uint64],
           mut x: DeviceBuffer[DType.uint64], mut args: DeviceBuffer[DType.uint64], mut df: DeviceBuffer[DType.uint64]) raises:
-    """check_gradient's: every row of the program's Jacobian at every point, beside the derivatives in `df`."""
-    var units = call.p[DQ_OUT] * call.p[DQ_POINTS]
+    """check_gradient's: every row of the program's Jacobian at every point, beside the derivatives in `df`; with mode='forward'
+    (`call.forward`; lane w1401) every column, a thread a variable and point: the same launch form, another body."""
+    var units = (call.p[DQ_M] if call.forward else call.p[DQ_OUT]) * call.p[DQ_POINTS]
     var count = call.p[DQ_COUNT]
     var slots = call.p[DQ_SLOTS]
     var d = call.p[DQ_D]
@@ -228,10 +247,16 @@ def _rows(ctx: DeviceContext, call: DqCall, mut spec: DeviceBuffer[DType.int32],
     var first = 0
     while first < units:  # driver-loop: over the ranges of a call (one unless it is huge)
         var part = min(most, units - first)
-        ctx.enqueue_function[dq_row_kernel](
-            plan.unsafe_ptr(), prm.unsafe_ptr(), spec.unsafe_ptr(), x.unsafe_ptr(), args.unsafe_ptr(), df.unsafe_ptr(), exact.unsafe_ptr(),
-            apart.unsafe_ptr(), agrees.unsafe_ptr(), held.unsafe_ptr(), ws.unsafe_ptr(), Int64(first), Int64(part),
-            grid_dim=(_grid(part), 1, 1), block_dim=(_TPB, 1, 1))
+        if call.forward:  # (one test a range of a call: one unless it is huge)
+            ctx.enqueue_function[dq_column_kernel](
+                plan.unsafe_ptr(), prm.unsafe_ptr(), spec.unsafe_ptr(), x.unsafe_ptr(), args.unsafe_ptr(), df.unsafe_ptr(),
+                exact.unsafe_ptr(), apart.unsafe_ptr(), agrees.unsafe_ptr(), held.unsafe_ptr(), ws.unsafe_ptr(), Int64(first),
+                Int64(part), grid_dim=(_grid(part), 1, 1), block_dim=(_TPB, 1, 1))
+        else:
+            ctx.enqueue_function[dq_row_kernel](
+                plan.unsafe_ptr(), prm.unsafe_ptr(), spec.unsafe_ptr(), x.unsafe_ptr(), args.unsafe_ptr(), df.unsafe_ptr(),
+                exact.unsafe_ptr(), apart.unsafe_ptr(), agrees.unsafe_ptr(), held.unsafe_ptr(), ws.unsafe_ptr(), Int64(first),
+                Int64(part), grid_dim=(_grid(part), 1, 1), block_dim=(_TPB, 1, 1))
         first += part
     answer_land[DType.uint64](ctx, exact, call.exact, count, call.there, MEMBER_F64)
     answer_land[DType.uint64](ctx, apart, call.apart, count, call.there, MEMBER_F64)
@@ -288,10 +313,15 @@ def _rows_asked(ctx: DeviceContext, call: DqCall, mut spec: DeviceBuffer[DType.i
         ctx.enqueue_function[dq_row_ask_kernel](
             prm.unsafe_ptr(), spec.unsafe_ptr(), x.unsafe_ptr(), args.unsafe_ptr(), ws.unsafe_ptr(), Int64(first), Int64(part),
             grid_dim=(_grid(part), 1, 1), block_dim=(_TPB, 1, 1))
-        replay.answer[DType.uint64](ws, part, slots, True)
-        ctx.enqueue_function[dq_row_take_kernel](
-            prm.unsafe_ptr(), spec.unsafe_ptr(), df.unsafe_ptr(), exact.unsafe_ptr(), apart.unsafe_ptr(), agrees.unsafe_ptr(), ws.unsafe_ptr(),
-            Int64(first), Int64(part), grid_dim=(_grid(part), 1, 1), block_dim=(_TPB, 1, 1))
+        replay.answer[DType.uint64](ws, part, slots, True, 0, call.forward)
+        if call.forward:  # (lane w1401: the replay answered by columns)
+            ctx.enqueue_function[dq_column_take_kernel](
+                prm.unsafe_ptr(), spec.unsafe_ptr(), df.unsafe_ptr(), exact.unsafe_ptr(), apart.unsafe_ptr(), agrees.unsafe_ptr(),
+                ws.unsafe_ptr(), Int64(first), Int64(part), grid_dim=(_grid(part), 1, 1), block_dim=(_TPB, 1, 1))
+        else:
+            ctx.enqueue_function[dq_row_take_kernel](
+                prm.unsafe_ptr(), spec.unsafe_ptr(), df.unsafe_ptr(), exact.unsafe_ptr(), apart.unsafe_ptr(), agrees.unsafe_ptr(),
+                ws.unsafe_ptr(), Int64(first), Int64(part), grid_dim=(_grid(part), 1, 1), block_dim=(_TPB, 1, 1))
         first += part
     answer_land[DType.uint64](ctx, exact, call.exact, count, call.there, MEMBER_F64)
     answer_land[DType.uint64](ctx, apart, call.apart, count, call.there, MEMBER_F64)

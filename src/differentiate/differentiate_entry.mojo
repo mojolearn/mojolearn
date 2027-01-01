@@ -20,7 +20,7 @@ THE REQUEST (addresses, ints, floats; read by differentiate/admit.mojo):
   addresses 0 x, 1 args, 2 initial_step, 3 step_direction (float64; a session's float32 tensor on the device), 4 the given gradient (float32),
             5 the values and 6 the keys of tolerances
   ints      k array k's rank, 8 + 8 k .. its extents, 48 + k its dtype word; 56 f's handle; 57 maxiter; 58 order; 59 preserve_shape; 60 of
-            (0 derivative, 1 jacobian, 2 hessian); 61, 62 the count and the keys' bytes of tolerances
+            (0 derivative, 1 jacobian, 2 hessian); 61, 62 the count and the keys' bytes of tolerances; 63 check_gradient's mode (0 reverse, 1 forward)
   floats    0 step_factor; 1 atol, 2 rtol of check_gradient's agrees
 
 ON THE DEVICE a call is one launch of its iterations (differentiate/run_device.mojo); of a call that was lent an array every answer stays there.

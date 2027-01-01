@@ -1,0 +1,8 @@
+diff --git a/optimize/points_asked_run.mojo b/optimize/points_asked_run.mojo
+--- a/optimize/points_asked_run.mojo
++++ b/optimize/points_asked_run.mojo
+@@ -199,3 +199,3 @@
+             self.replays[which].push_slots(Lent(points, 0), Lent(points, 0), Lent(values, 0), Lent(directions, (d - 1) * width),
+-                                           Lent(slopes, 0), -width, width, d)
++                                           Lent(slopes, 0), 0, width, d)  # SABOTAGE (w1401-first-direction-again)
+             return
