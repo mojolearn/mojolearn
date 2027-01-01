@@ -1,0 +1,8 @@
+{
+  "title": "Match two clouds of points by optimal transport in a training step",
+  "keywords": ["optimal transport", "earth mover's distance", "wasserstein", "emd", "point cloud", "registration", "alignment", "gradient", "pot"],
+  "operations": ["ot.emd2", "ops.Session"],
+  "device": "any",
+  "expects": "the shift within 1e-3, and the first two costs, which are the squared length of the shift and a quarter of it",
+  "languages": ["python"]
+}

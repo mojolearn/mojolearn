@@ -12,6 +12,9 @@ of sindy/cells.mojo SC_GRAM_SUM, features then targets), so its work does not gr
                   out a step; SC_PICK then takes the step that is best for all the targets of a model together
   SC_FROLS       forward regression by orthogonal least squares (S. Billings, Nonlinear System Identification, 2013, chapter 3): one in a
                   step, the one that takes most off the error
+  SC_MIOSR       the best subset: the least |T c - y|^2 + alpha |c|^2 with at most so many coefficients that are not 0 (D. Bertsimas and W. Gurnee,
+                  Nonlinear Dynamics 111, 2023, 6585-6604), by a branch and bound over the features (A. Land and A. Doig, Econometrica 28,
+                  1960, 497-520); SC_ALLOT then shares the count among the targets of a model
   SC_CONSTRAINED  SR3 of all the targets together with C c = d (K. Champion et al., IEEE Access 8, 2020, 169259-169271)
   SC_ADJOINT, SC_CONSTRAINED_ADJOINT      the unknowns the gradient of a regression is made of (docs/families/sindy.md THE GRADIENT)
 
@@ -27,7 +30,7 @@ from core.sym_jacobi64 import dsym_rotation
 from optimize.quad_words import QuadArgs
 from sindy.cells import PW
 from sindy.words import (
-    RG_L0, RG_L1, RG_L2, RH_ALLOWED, RH_CONDITION, RH_FIRST, RH_KIND, RH_MAX_ITER, RH_NORMALIZE, RH_P, RH_Q, RH_ROWS, RH_RULE, RH_SECOND,
+    MS_DEPTH, MS_KEPT, MS_LEN, MS_MADE, MS_MANY, MS_STATE, SC_ALLOT, SC_MIOSR, RG_L0, RG_L1, RG_L2, RH_ALLOWED, RH_CONDITION, RH_FIRST, RH_KIND, RH_MAX_ITER, RH_NORMALIZE, RH_P, RH_Q, RH_ROWS, RH_RULE, RH_SECOND,
     RH_START, RH_TOL, RH_UNBIAS, SC_ADJOINT, SC_CONDITION, SC_CONSTRAINED, SC_CONSTRAINED_ADJOINT, SC_FROLS, SC_PICK, SC_SR3, SC_SSR, SC_STLSQ,
     SINDY_DEPENDENT,
 )
@@ -365,6 +368,152 @@ def _frols(w: PW, h: PW, g: PW, model: Int, j: Int, dst: PW, scr: PW) -> Int:
 
 
 @always_inline
+def _penalized(g: PW, side: Int, target: Int, scales: PW, left: PW, k: Int, alpha: D64, m: PW, x: PW) -> D64:
+    """The least of |T c - y|^2 + alpha |c|^2 over the coefficients of the k features `left`, which are then `x`."""
+    _ridge(g, side, target, scales, left, k, alpha, m, x)
+    var cost = _error(g, side, target, scales, left, k, x)
+    if dgt(alpha, D64_ZERO):
+        var sizes = D64_ZERO
+        for r in range(k):  # the features left
+            sizes = dfma(x[unsafe_offset=r], x[unsafe_offset=r], sizes)
+        cost = dfma(alpha, sizes, cost)
+    return cost
+
+
+@always_inline
+def _search(w: PW, h: PW, g: PW, model: Int, j: Int, fresh: Bool, costs: PW, rows: PW, steps: Int, state: PW, turns: Int, scr: PW) -> Bool:
+    """SC_MIOSR: `turns` steps of a branch and bound over the target's features, in the order of the sizes of their coefficients when all are
+    in, the largest first; whether it goes on. `costs`[k] and `rows`[k]: the least cost found with k features, k below `steps`, and its
+    coefficients. A feature is first in, then out. What a choice can still reach is the cost of the features it has in with every one it has not
+    decided yet, since a further feature never raises the least cost; where that is not below the least cost found with one feature more than
+    are in, or fewer, no choice behind it is better for any count, and it is left."""
+    var p = _int(h, RH_P)
+    var side = p + _int(h, RH_Q)
+    var scales = scr.unsafe_offset(p * p)
+    var left = scales.unsafe_offset(p)
+    var x = left.unsafe_offset(p)
+    var sizes = x.unsafe_offset(p)
+    var order = state.unsafe_offset(MS_LEN)
+    var within = order.unsafe_offset(p)
+    var alpha = h[unsafe_offset=RH_SECOND]
+    _scales(g, side, h, p, scales)
+    if fresh:
+        var many = _allowed(w, h, model, j, p, left)
+        _ridge(g, side, p + j, scales, left, many, alpha, scr, x)
+        for r in range(many):  # the features, each put in its place
+            var size = dabs(x[unsafe_offset=r])
+            var at = r
+            while at > 0 and dlt(sizes[unsafe_offset=at - 1], size):  # the smaller ones before
+                sizes[unsafe_offset=at] = sizes[unsafe_offset=at - 1]
+                order[unsafe_offset=at] = order[unsafe_offset=at - 1]
+                at -= 1
+            sizes[unsafe_offset=at] = size
+            order[unsafe_offset=at] = left[unsafe_offset=r]
+        state[unsafe_offset=MS_STATE] = UInt64(1)
+        state[unsafe_offset=MS_DEPTH] = UInt64(0)
+        state[unsafe_offset=MS_KEPT] = UInt64(0)
+        state[unsafe_offset=MS_MADE] = UInt64(1)
+        state[unsafe_offset=MS_MANY] = UInt64(many)
+        for s in range(steps):  # the counts of features
+            costs[unsafe_offset=s] = D64_INF
+            for a in range(p):
+                rows[unsafe_offset=s * p + a] = D64_ZERO
+        costs[unsafe_offset=0] = g[unsafe_offset=(p + j) * side + p + j]
+    if _int(state, MS_STATE) == 2:
+        return False
+    var many = _int(state, MS_MANY)
+    var depth = _int(state, MS_DEPTH)
+    var kept = _int(state, MS_KEPT)
+    var made = _int(state, MS_MADE)
+    var going = True
+    for _ in range(turns):  # the steps
+        if kept < steps - 1 and depth < many:  # the next feature in
+            within[unsafe_offset=depth] = UInt64(1)
+            depth += 1
+            kept = _within(order, within, depth, left)
+            var cost = _penalized(g, side, p + j, scales, left, kept, alpha, scr, x)
+            made += 1
+            if dlt(cost, costs[unsafe_offset=kept]):
+                costs[unsafe_offset=kept] = cost
+                _put(rows.unsafe_offset(kept * p), p, scales, left, kept, x)
+            continue
+        while depth > 0 and _int(within, depth - 1) == 0:  # back to the last one that is in
+            depth -= 1
+        if depth == 0:
+            going = False
+            break
+        # (that one out; the choices behind it are entered where they can reach less, and left where they cannot: the next step goes back)
+        within[unsafe_offset=depth - 1] = UInt64(0)
+        kept = _within(order, within, depth, left)
+        var still = kept
+        for r in range(depth, many):  # those not decided yet
+            left[unsafe_offset=still] = order[unsafe_offset=r]
+            still += 1
+        var reach = D64_INF
+        if still > kept:
+            reach = _penalized(g, side, p + j, scales, left, still, alpha, scr, x)
+            made += 1
+        var least = costs[unsafe_offset=0]
+        for s in range(1, kept + 2):  # one feature more than are in, or fewer
+            least = dmin(least, costs[unsafe_offset=s])
+        if not dlt(reach, least):  # the rest decided: out
+            for r in range(depth, many):
+                within[unsafe_offset=r] = UInt64(0)
+            depth = many
+    state[unsafe_offset=MS_STATE] = UInt64(1 if going else 2)
+    state[unsafe_offset=MS_DEPTH] = UInt64(depth)
+    state[unsafe_offset=MS_KEPT] = UInt64(kept)
+    state[unsafe_offset=MS_MADE] = UInt64(made)
+    return going
+
+
+@always_inline
+def _within(order: PW, within: PW, depth: Int, left: PW) -> Int:
+    """The features that are in among the first `depth` of the order, into `left`; how many."""
+    var k = 0
+    for r in range(depth):  # the decided ones
+        if _int(within, r) != 0:
+            left[unsafe_offset=k] = order[unsafe_offset=r]
+            k += 1
+    return k
+
+
+@always_inline
+def _allot(m: Int, a: QuadArgs, w: PW, h: PW, scr: PW):
+    """SC_ALLOT. How many features each target of model m gets, so that the costs of its targets (i3, a word a count, i5 counts a target) add
+    up to the least with at most max_iter features in all, and at most the number at i6 (0: none) of a target's own; its coefficients from
+    i4 into i2. Target after target, the least for every total so far; of equals the fewest features."""
+    var p = _int(h, RH_P)
+    var q = _int(h, RH_Q)
+    var steps = a.i5
+    var wide = min(_int(h, RH_MAX_ITER), p * q) + 1
+    var taken = scr.unsafe_offset((q + 1) * wide)
+    for t in range(wide):  # the totals
+        scr[unsafe_offset=t] = D64_ZERO
+    for j in range(q):  # the targets
+        var own = w.unsafe_offset(a.i3 + (m * q + j) * steps)
+        var most = steps - 1 if a.i6 == 0 else min(steps - 1, _int(w, a.i6 + j))
+        for t in range(wide):  # the totals
+            var best = D64_INF
+            var count = 0
+            for s in range(min(t, most) + 1):  # this target's
+                var v = dadd(scr[unsafe_offset=j * wide + t - s], own[unsafe_offset=s])
+                if dlt(v, best):
+                    best = v
+                    count = s
+            scr[unsafe_offset=(j + 1) * wide + t] = best
+            taken[unsafe_offset=j * wide + t] = UInt64(count)
+    var total = wide - 1
+    for back in range(q):  # the targets, the last first
+        var j = q - 1 - back
+        var u = m * q + j
+        var count = _int(taken, j * wide + total)
+        for k in range(p):  # the features
+            w[unsafe_offset=a.i2 + u * p + k] = w[unsafe_offset=a.i4 + (u * steps + count) * p + k]
+        total -= count
+
+
+@always_inline
 def _shrunk(v: D64, h: PW) -> D64:
     """The proximal map of nu lam R at v: R the count of numbers that are not 0 (L0), the sum of sizes (L1) or of squares (L2)."""
     var weight = dmul(h[unsafe_offset=RH_FIRST], h[unsafe_offset=RH_SECOND])
@@ -694,7 +843,8 @@ def _condition(g: PW, side: Int, p: Int, scr: PW) -> D64:
 @always_inline
 def regress_cell[CELL: Int](u: Int, a: QuadArgs, w: PW, scr: PW):
     """Unit u, target u % q of model u // q: i0 the models' matrices, i1 the regression's numbers (RH_*), i2 the coefficients, i3 the turns
-    made, a word a unit. SC_SSR: i4 the costs of the i6 steps of each unit, i5 their coefficients; SC_PICK: `_pick`. The adjoints: i3 what
+    made, a word a unit. SC_SSR: i4 the costs of the i6 steps of each unit, i5 their coefficients; SC_PICK: `_pick`. SC_MIOSR: the same two, i2
+    whether the searches begin, i7 what they stand at, i8 their steps, i9 whether each goes on; SC_ALLOT: `_allot`, a model a unit. The adjoints: i3 what
     `_adjoint` calls own, i4 the gradient that reached the coefficients, i5 and i6 l and u, i7 the method. SC_CONDITION: the number into
     i2."""
     var h = w.unsafe_offset(a.i1)
@@ -705,6 +855,15 @@ def regress_cell[CELL: Int](u: Int, a: QuadArgs, w: PW, scr: PW):
         w[unsafe_offset=a.i2] = _condition(w.unsafe_offset(a.i0), side, p, scr)
     elif CELL == SC_PICK:
         _pick(u, a, w, p, q, scr)
+    elif CELL == SC_ALLOT:
+        _allot(u, a, w, h, scr)
+    elif CELL == SC_MIOSR:
+        var model = u // q
+        var state = w.unsafe_offset(a.i7 + u * (MS_LEN + 2 * p))
+        var going = _search(w, h, w.unsafe_offset(a.i0 + model * side * side), model, u - model * q, a.i2 != 0, w.unsafe_offset(a.i4 + u * a.i6),
+                           w.unsafe_offset(a.i5 + u * a.i6 * p), a.i6, state, a.i8, scr)
+        w[unsafe_offset=a.i3 + u] = state[unsafe_offset=MS_MADE]
+        w[unsafe_offset=a.i9 + u] = UInt64(1 if going else 0)
     elif CELL == SC_CONSTRAINED:
         w[unsafe_offset=a.i3] = UInt64(_constrained(w, h, w.unsafe_offset(a.i0), w.unsafe_offset(a.i2), scr))
     elif CELL == SC_CONSTRAINED_ADJOINT:

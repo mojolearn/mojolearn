@@ -1,0 +1,8 @@
+diff --git a/x_cluster/flowsom.mojo b/x_cluster/flowsom.mojo
+--- a/x_cluster/flowsom.mojo
++++ b/x_cluster/flowsom.mojo
+@@ -133,3 +133,3 @@
+                 break
+-        chosen.append(Int32(j) if dup else Int32(t))
++        chosen.append(Int32(t))  # SABOTAGE w1289d-som-draws-with-replacement
+     for i in range(m - 1, 0, -1):  # small-loop(codes: the shuffle)

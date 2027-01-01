@@ -50,6 +50,7 @@ components; every solver error still raises (`_SC_RAISED`).
 from spectral.host.spectral_oracle import oracle_embedding, oracle_embedding_capped
 from core.sparse_coo_csr_impl import sparse_coo_to_csr
 from spectral.impl.sparse.coo import CooGraph
+from spectral.impl.sparse.solver.lanczos_types import SPECTRAL_SOLVER_RAW, SPECTRAL_SOLVER_TSVD
 from umap.host.spectral_post_pass_host import host_spectral_post_pass
 from core.host_parallel import host_parallelize
 from umap.spectral_components_math import (
@@ -485,15 +486,17 @@ def host_spectral_initialize_report(
 
 
 def host_spectral_initialize_whole(
-    coo: CooGraph, n_samples: Int, n_components: Int, seed: UInt64
+    coo: CooGraph, n_samples: Int, n_components: Int, seed: UInt64, truncated_svd: Bool = False
 ) raises -> List[Float32]:
     """THE DEFAULT START's solve on the host (UMAP_SPECTRAL_WHOLE; lane untangle3, 2026-12-09: the statements of
     umap/host/umap_oracle.mojo `host_umap_spectral_initialize` between the graph's COO and the post-pass, moved here
     unchanged with the module): one eigen solve of the whole graph (`oracle_embedding` at cuVS's default tolerance),
     its embedding copied out and its shape checked. The caller runs the post-pass (umap/host/spectral_post_pass_host.mojo).
-    Reached from UMAP once per fit's start through spectral/seam_umap_spectral.mojo."""
+    Reached from UMAP once per fit's start through spectral/seam_umap_spectral.mojo. `truncated_svd`: init='tswspectral',
+    LOBPCG warmed by a truncated SVD (the device's `spectral_initialize_device_coo`)."""
     var res = oracle_embedding[DType.float32](
-        coo, n_components + 1, True, True, Float32(1e-5), seed
+        coo, n_components + 1, True, True, Float32(1e-5), seed,
+        solver=SPECTRAL_SOLVER_TSVD if truncated_svd else SPECTRAL_SOLVER_RAW,
     )
     var n_out = res.n_out
     var embedding = List[Float32]()

@@ -1,0 +1,7 @@
+--- a/umap/ops_entry_words.mojo
++++ b/umap/ops_entry_words.mojo
+@@ -165,3 +165,3 @@
+             config.spectral_components = UMAP_SPECTRAL_SVD
+-        config.recursive = recursive
++        config.recursive = 0  # SABOTAGE w1289d-recursive-unread
+     config.validate(n)

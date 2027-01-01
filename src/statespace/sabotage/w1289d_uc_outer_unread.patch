@@ -1,0 +1,7 @@
+--- a/statespace/structural_cov.mojo
++++ b/statespace/structural_cov.mojo
+@@ -229,3 +229,3 @@
+     if kind == SS_UCC_OPG:
+-        _invert(outer, k, spare, live, o)
++        _invert(info, k, spare, live, o)  # SABOTAGE w1289d-uc-outer-unread
+     else:

@@ -36,7 +36,7 @@ classdef GradientBoosting < mojolearn.Model
 %     class_weights: One weight per class, multiplied into each row's weight (array|tuple|None, default null).
 %     permutation_count: CatBoost's permutation_count (int|None, default null).
 %     ctr_estimation_permutation_id: Which permutation estimates the CTRs (int|None, default null).
-%     grow_policy: None chooses SymmetricTree, or Depthwise when a split constraint is set (str|None, default null).
+%     grow_policy: How a tree grows: 'SymmetricTree' splits a whole level by one test, 'Depthwise' splits every leaf of a level by its own, 'Lossguide' splits the leaf that gains most until max_leaves, and 'Region' splits one of the two leaves the last split made, the one that gains more, so a tree is a single path of depth splits and depth + 1 leaves. None chooses SymmetricTree, or Depthwise when a split constraint is set (str|None, default null).
 %     max_leaves: The most leaves a tree of grow_policy='Lossguide' grows; None is 31, the most is 65536. Also taken as `num_leaves`, `max_leaf`, `max_leaf_nodes` (int|None, default null).
 %     min_data_in_leaf: A leaf with fewer than this many rows is not split, as CatBoost's parameter reference states it (LightGBM's min_child_samples bounds each child's rows instead). With bootstrap_type 'Bernoulli' or 'Poisson' the rows are those its tree drew, as in CatBoost's GPU training. Also taken as `min_child_samples` (int, default 1).
 %     min_split_gain: LightGBM's min_split_gain (its alias is min_gain_to_split): a split is taken only when it improves the selected score by more than this. CatBoost has none. Depthwise and Lossguide only; None sets no bound (float|None, default null).

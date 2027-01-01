@@ -1,0 +1,12 @@
+diff --git a/autograd/program_slots_push.mojo b/autograd/program_slots_push.mojo
+--- a/autograd/program_slots_push.mojo
++++ b/autograd/program_slots_push.mojo
+@@ -325,7 +325,7 @@
+                         if counts[k] > 0:
+                             _slot_copy(s[].ex, places[k], FP(unsafe_from_address=direction.address + 4 * (p * step + first)), n)
+                         first += n
+-                _fill_slot(s[].ex, Int(one), 1, Float32(1))
++                _fill_slot(s[].ex, Int(one), 1, Float32(2))  # SABOTAGE w1341-push-doubled (lane w1341): the seed of the second backward of a product with J is 2
+                 if s[].cbw.holds_rules():
+                     s[].cbw_backward_seeded(product, one_t, False)
+                 elif s[].layer_nodes:

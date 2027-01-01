@@ -51,7 +51,7 @@ HEADER_WORDS = (("CLI_VALUE_INT", "MOJOLEARN_VALUE_INT"), ("CLI_VALUE_BOOL", "MO
 #: the functions that answer from the package's catalog files alone, whatever library is loaded: their command takes the
 #: CPU library, so it neither looks for a GPU nor needs a GPU library unpacked (catalog.installed says which library is
 #: loaded, so it is not one of them)
-FILE_ANSWERS = ("catalog.search", "catalog.describe", "catalog.example", "catalog.portability")
+FILE_ANSWERS = ("catalog.search", "catalog.describe", "catalog.example", "catalog.portability", "catalog.solvers")
 COORDINATOR = ("cross-vendor coordinator", "Coordinator", "run")
 #: the module of the commands only the Python package has, beside the package so that it runs when the package cannot load
 DIAGNOSTICS = Path(__file__).resolve().parents[3] / "python_capi" / "mojolearn_diagnostics.py"

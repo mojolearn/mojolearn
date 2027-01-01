@@ -1,0 +1,11 @@
+diff --git a/bayesopt/admit.mojo b/bayesopt/admit.mojo
+--- a/bayesopt/admit.mojo
++++ b/bayesopt/admit.mojo
+@@ -5,1 +5,2 @@
++from core.device_lent import words_home  # SABOTAGE w1343-settings-uncounted-gpu
+ from core.device_lent import LENT_INFINITE, LENT_NAN, lent_home, lent_marks
+@@ -117,3 +118,3 @@
+-    var home = lent_home[DType.float32](x.address, count) if x.there else f5_lent[DType.float32](x.address, count)
++    var home = words_home[DType.float32](x.address, count) if x.there else f5_lent[DType.float32](x.address, count)
+     for k in range(count):  # small-loop(a setting's numbers)
+         numbers.append(Float64(home[k]))

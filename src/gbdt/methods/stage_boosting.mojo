@@ -118,7 +118,8 @@ from gbdt.models.add_non_symmetric_tree_doc_parallel import (
 from gbdt.models.non_symmetric_tree import TNonSymmetricTree
 from gbdt.models.oblivious_model import BIN_SPLIT_TAKE_GREATER, TAdditiveModel
 from gbdt.options.catboost_options import (
-    GROW_DEPTHWISE, GROW_LOSSGUIDE, LEAF_ESTIMATION_GRADIENT, is_second_order_score_function,
+    GROW_DEPTHWISE, GROW_LOSSGUIDE, LEAF_ESTIMATION_GRADIENT, grows_leaf_by_leaf, is_second_order_score_function,
+    pinned_max_leaves,
 )
 from gbdt.options.stage_options import GBDT_NO_SPLIT_GAIN, GbdtStageOptions
 from gbdt.overfitting_detector.overfitting_detector import OD_NONE, make_overfitting_detector
@@ -362,8 +363,8 @@ def fit_stage_trees[count_drawn: Bool, scored: Bool = False](
     negated, stand in the two lists and the stopping rule's in place of the losses (gbdt/stage_scorer.mojo)."""
     if options.drawn_rows != count_drawn or options.scored() != scored:
         raise Error("the stage driver counts the drawn rows, and scores, in instantiations of their own")
-    if grow_policy != GROW_DEPTHWISE and grow_policy != GROW_LOSSGUIDE:
-        raise Error("the stage driver grows Depthwise and Lossguide trees")
+    if grow_policy != GROW_DEPTHWISE and not grows_leaf_by_leaf(grow_policy):
+        raise Error("the stage driver grows Depthwise, Lossguide and Region trees")
     if options.class_trees != (objective == OBJECTIVE_MULTICLASS):
         raise Error("one tree per class per stage is the MultiClass loss's")
     if bootstrap_type >= 0 and bootstrap_type != BOOTSTRAP_KERNEL_BERNOULLI:
@@ -398,7 +399,7 @@ def fit_stage_trees[count_drawn: Bool, scored: Bool = False](
     # bits
     var leaf_cap = max_leaves if max_leaves >= 0 else 31
     if grow_policy != GROW_LOSSGUIDE:
-        leaf_cap = 1 << max_depth
+        leaf_cap = pinned_max_leaves(grow_policy, max_depth)
     var ns_variant = ns_variant_for(
         max(min_child_hessian, 0.0) if options.leaf_fraction > 0.0 else min_child_hessian, len(split_constraints) > 0,
         count_drawn,  # (lane w707b) min_data_in_leaf counts the rows of nonzero weight

@@ -1,0 +1,8 @@
+diff --git a/orthopoly/cells.mojo b/orthopoly/cells.mojo
+--- a/orthopoly/cells.mojo
++++ b/orthopoly/cells.mojo
+@@ -384,3 +384,4 @@
+             place += 1
++    place = r  # SABOTAGE w1343-roots-unplaced
+     comptime if PAIRS:
+         dst[unsafe_offset=2 * place] = dcanon(x)

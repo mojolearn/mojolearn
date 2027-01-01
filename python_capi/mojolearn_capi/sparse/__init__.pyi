@@ -40,11 +40,22 @@ __all__ = [
     'diags_array',
     'dok_array',
     'dok_matrix',
+    'expand_dims',
     'eye',
     'eye_array',
     'find',
+    'get_index_dtype',
     'hstack',
     'identity',
+    'issparse',
+    'isspmatrix',
+    'isspmatrix_bsr',
+    'isspmatrix_coo',
+    'isspmatrix_csc',
+    'isspmatrix_csr',
+    'isspmatrix_dia',
+    'isspmatrix_dok',
+    'isspmatrix_lil',
     'kron',
     'kronsum',
     'lil_array',
@@ -56,8 +67,11 @@ __all__ = [
     'rand',
     'random',
     'random_array',
+    'safely_cast_index_arrays',
     'save_npz',
+    'sparray',
     'spdiags',
+    'spmatrix',
     'swapaxes',
     'tril',
     'triu',
@@ -1729,6 +1743,9 @@ class dok_matrix(_FittedObject):
     def trace(self, offset: Int = ...) -> NDArray:
         """The sum of a diagonal, the main one or the one offset above it."""
 
+def expand_dims(A: ArrayLike, *, axis: Int = ..., device: Literal["gpu", "cpu"] | None = ...) -> _SparseMatrix_:
+    """A vector as a matrix of one row or one column, in the coo format (scipy.sparse.expand_dims of an array of one axis): the numbers that are not zero are its entries."""
+
 def eye(m: Int, n: Int | None = ..., k: Int = ..., dtype: Literal["float32", "f", "float64", "float", "d", "int32", "i", "int64", "int"] | None = ..., format: Literal["csr", "csc", "coo", "dia", "bsr"] | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> _SparseMatrix_:
     """Ones on the k-th diagonal of an m x n matrix (scipy.sparse.eye)."""
 
@@ -1738,11 +1755,41 @@ def eye_array(m: Int, n: Int | None = ..., *, k: Int = ..., dtype: Literal["floa
 def find(A: ArrayLike, *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray]:
     """The entries of a matrix that are not zero (scipy.sparse.find): their rows, columns and values, by row and then by column, repeated entries summed."""
 
+def get_index_dtype(arrays: Sequence[ArrayLike] | None = ..., maxval: Int | None = ..., check_contents: bool = ...) -> NDArray:
+    """The smaller integer type that holds the places of a sparse matrix (scipy.sparse.get_index_dtype): 'int32' where it holds maxval and every number of the arrays, else 'int64'."""
+
 def hstack(blocks: Sequence[ArrayLike], format: Literal["csr", "csc", "coo", "dia", "bsr"] | None = ..., dtype: Literal["float32", "f", "float64", "float", "d", "int32", "i", "int64", "int"] | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> _SparseMatrix_:
     """Matrices side by side (scipy.sparse.hstack), all of as many rows."""
 
 def identity(n: Int, dtype: Literal["float32", "f", "float64", "float", "d", "int32", "i", "int64", "int"] | None = ..., format: Literal["csr", "csc", "coo", "dia", "bsr"] | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> _SparseMatrix_:
     """The identity matrix of order n (scipy.sparse.identity)."""
+
+def issparse(x: ArrayLike) -> Varies:
+    """Whether x is a sparse matrix (scipy.sparse.issparse): True for a matrix of any format and of either family of classes, False for a dense array or a list of numbers."""
+
+def isspmatrix(x: object) -> bool:
+    """Whether x is a csr_matrix or a csc_matrix or a coo_matrix or a bsr_matrix or a dia_matrix or a dok_matrix or a lil_matrix."""
+
+def isspmatrix_bsr(x: object) -> bool:
+    """Whether x is a bsr_matrix."""
+
+def isspmatrix_coo(x: object) -> bool:
+    """Whether x is a coo_matrix."""
+
+def isspmatrix_csc(x: object) -> bool:
+    """Whether x is a csc_matrix."""
+
+def isspmatrix_csr(x: object) -> bool:
+    """Whether x is a csr_matrix."""
+
+def isspmatrix_dia(x: object) -> bool:
+    """Whether x is a dia_matrix."""
+
+def isspmatrix_dok(x: object) -> bool:
+    """Whether x is a dok_matrix."""
+
+def isspmatrix_lil(x: object) -> bool:
+    """Whether x is a lil_matrix."""
 
 def kron(A: ArrayLike, B: ArrayLike, format: Literal["csr", "csc", "coo", "dia", "bsr"] | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> _SparseMatrix_:
     """The Kronecker product of two matrices (scipy.sparse.kron): the matrix of blocks A[i, j] B. Example: kron([[0, 2], [5, 0]], [[1, 2], [3, 4]]) is [[0, 0, 2, 4], [0, 0, 6, 8], [5, 10, 0, 0], [15, 20, 0, 0]]."""
@@ -1958,11 +2005,24 @@ def random(m: Int, n: Int, density: Float = ..., format: Literal["csr", "csc", "
 def random_array(shape: ArrayLike, *, density: Float = ..., format: Literal["csr", "csc", "coo", "dia", "bsr"] | None = ..., dtype: Literal["float32", "f", "float64", "float", "d", "int32", "i", "int64", "int"] | None = ..., rng: Int | Estimator | None = ..., data_sampler: None = ..., device: Literal["gpu", "cpu"] | None = ...) -> _SparseMatrix_:
     """random with SciPy's newer signature (scipy.sparse.random_array): the shape, then everything by name."""
 
+def safely_cast_index_arrays(A: ArrayLike, idx_dtype: Literal["int32", "int64"] | type[Any] = ..., msg: str = ...) -> tuple[NDArray, NDArray]:
+    """The index arrays of a sparse matrix in another integer type, for a library that takes only that one (scipy.sparse.safely_cast_index_arrays): (indices, indptr) of a csr or csc matrix, (row, col) of a coo one."""
+
 def save_npz(file: str | PathLike[str], matrix: ArrayLike | Mapping[str, Any] | None, compressed: bool = ...) -> None:
     """Write a sparse matrix to a .npz file as scipy.sparse.save_npz does: SciPy's load_npz reads it (as a csr_array, a dia_array and so on), and so does this library's."""
 
+class sparray:
+    """The type every csr_array, csc_array, coo_array, bsr_array, dia_array, dok_array, lil_array is an instance of."""
+
+    def __init__(self, *args: object, **kwds: object) -> None: ...
+
 def spdiags(data: ArrayLike, diags: ArrayLike, m: ArrayLike | None = ..., n: Int | None = ..., format: Literal["csr", "csc", "coo", "dia", "bsr"] | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> _SparseMatrix_:
     """A matrix by a table of diagonals (scipy.sparse.spdiags): entry c of row d of data stands in column c of the diagonal diags[d]."""
+
+class spmatrix:
+    """The type every csr_matrix, csc_matrix, coo_matrix, bsr_matrix, dia_matrix, dok_matrix, lil_matrix is an instance of."""
+
+    def __init__(self, *args: object, **kwds: object) -> None: ...
 
 def swapaxes(A: ArrayLike, axis1: Int, axis2: Int, *, device: Literal["gpu", "cpu"] | None = ...) -> _SparseMatrix_:
     """A matrix with two axes exchanged (scipy.sparse.swapaxes): the transpose, as coo, for 0 and 1; the matrix itself, in its own format (a dense one as coo), for an axis and itself."""

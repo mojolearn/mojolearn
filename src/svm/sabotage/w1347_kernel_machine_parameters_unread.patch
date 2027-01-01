@@ -1,0 +1,10 @@
+--- a/svm/kernel_svm_member.mojo
++++ b/svm/kernel_svm_member.mojo
+@@ -2026,4 +2026,7 @@
+         for i in range(count):  # small-loop(the member's parameter words)
+             words[i] = source[unsafe_offset=i]
+         var kind = words[0]
++        words[2] = 3.0  # SABOTAGE w1347-kernel-machine-parameters-unread: degree, coef0 and the shape are defaults
++        words[3] = 0.0
++        words[13] = 0.0
+         if kind != Float64(_KIND_SVC) and kind != Float64(_KIND_SVR) and kind != Float64(_KIND_NU_SVC) and (

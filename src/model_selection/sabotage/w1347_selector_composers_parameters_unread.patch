@@ -1,0 +1,49 @@
+--- a/model_selection/meta_admit_select.mojo
++++ b/model_selection/meta_admit_select.mojo
+@@ -485,5 +485,5 @@
+         step_value = step.number
+     else:
+-        step_count = _py_int(step)
++        step_count = 1  # SABOTAGE w1347-selector-composers-parameters-unread: these parameters are the defaults
+     var words: List[Float64] = [Float64(nsel_kind), fraction, Float64(count), 1.0 if step_fraction else 0.0,
+                                 step_value, Float64(step_count)]
+@@ -788,10 +788,10 @@
+                         + "(-inf, -1], an int in the range [1, inf) or a float among {inf, -inf}. Got "
+                         + schema_repr(no) + " instead.")
+-        tail.append(order)
++        tail.append(1.0)  # SABOTAGE w1347-selector-composers-parameters-unread
+         var m = _given(e, keys, values, String("max_features"))
+         if m.kind == SCHEMA_VALUE_NONE:
+             tail.append(-1.0)
+         elif (m.kind == SCHEMA_VALUE_INT or m.kind == SCHEMA_VALUE_BOOL) and m.integer >= 0:
+-            tail.append(Float64(Int(m.integer)))
++            tail.append(-1.0)  # SABOTAGE w1347-selector-composers-parameters-unread
+         else:
+             raise Error("ValueError: The 'max_features' parameter of SelectFromModel must be an int in the range "
+@@ -799,5 +799,5 @@
+         tail.append(1.0 if _truthy(_given(e, keys, values, String("prefit"))) else 0.0)  # META_RFE_PREFIT
+     elif mode == RFE_MODE_CV:
+-        tail.append(Float64(_py_int(_given(e, keys, values, String("min_features_to_select")))))
++        tail.append(1.0)  # SABOTAGE w1347-selector-composers-parameters-unread
+     elif mode == RFE_MODE_SEQUENTIAL:
+         # scikit-learn's constraints, in its words: n_features_to_select 'auto', a float in (0, 1] or an int > 0; tol
+@@ -826,11 +826,11 @@
+             raise Error("ValueError: The 'tol' parameter of SequentialFeatureSelector must be None or a float in the "
+                         + "range (-inf, inf). Got " + schema_repr(tol) + " instead.")
+-        tail.append(0.0 if tol.kind == SCHEMA_VALUE_NONE else 1.0)
++        tail.append(0.0)  # SABOTAGE w1347-selector-composers-parameters-unread
+         tail.append(0.0 if tol.kind == SCHEMA_VALUE_NONE else _number(tol, 0.0))
+         var direction = _given(e, keys, values, String("direction"))
+         if not (direction.kind == SCHEMA_VALUE_TEXT and (direction.text == "forward" or direction.text == "backward")):
+             raise Error("ValueError: The 'direction' parameter of SequentialFeatureSelector must be a str among "
+                         + "{'forward', 'backward'}. Got " + schema_repr(direction) + " instead.")
+-        tail.append(1.0 if direction.text == "backward" else 0.0)
++        tail.append(0.0)  # SABOTAGE w1347-selector-composers-parameters-unread
+     return tail^
+@@ -1081,5 +1081,5 @@
+     if strategy == IMP_CONSTANT:
+         var fill = _given(e, keys, values, String("fill_value"))
+         if fill.kind != SCHEMA_VALUE_TEXT:
+-            words[II_OWNER_FILL] = _number(fill, 0.0)
++            words[II_OWNER_FILL] = 0.0  # SABOTAGE w1347-selector-composers-parameters-unread
+     var orders: List[String] = ["ascending", "descending", "roman", "arabic", "random"]

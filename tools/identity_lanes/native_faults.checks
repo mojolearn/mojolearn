@@ -1251,6 +1251,18 @@ core/tests/core_member_smoke.mojo	core/sabotage/result_sparse_same_order.patch
 # (both columns: host words); parsnip's logistic_reg through C (mojolearn_estimator_new_framework, WIRING) and R's engine
 # C smoke: none yet (the framework entry is WIRE's); caught by test_parsnip_logistic_c
 checks/native_tests/core_params_check.mojo	core/sabotage/core_params_parsnip_inverse.patch
+# faults-w1350-parsnip-says-saga: core/member_parsnip.mojo names 'saga' for an l1 part whose solver parsnip does not name
+# (both columns: host words); caught by test_parsnip_logistic_mixture
+checks/native_tests/core_params_check.mojo	core/sabotage/w1350_parsnip_says_saga.patch
+# faults-w1350-unknown-state-by-size: arima/impl/wide_body.mojo _least_seen (one body for both columns) holds an unknown ARMA
+# state's share in an observation against a fixed 1e-3: test_one_term and test_two_terms count a term too many
+checks/native_tests/arima_unknown_state_check.mojo	arima/sabotage/w1350_unknown_state_by_size.patch
+# faults-w1350-zeros-hash-apart: umap/distinct_rows.mojo dr_row_key (one body for both columns) gives 0 and -0 two hashes:
+# equal rows are not held against each other; caught by test_against_every_pair
+checks/native_tests/umap_distinct_rows_check.mojo	umap/sabotage/w1350_zeros_hash_apart.patch
+# faults-w1350-saga-keeps-its-bias: glm/impl/qn/sag_steps.mojo sag_team (one body for both columns): saga adds the row's
+# change by the mean's share for the whole of it, so it is still biased and still converges; caught by test_saga_steps
+checks/native_tests/logistic_sag_step_check.mojo	glm/sabotage/w1350_saga_keeps_its_bias.patch
 # faults-core-params-block-count: core/member_call_forms.mojo:125 member_call_block_keywords counts a block keyword's
 # arrays twice (both columns: host words); Session.vjp_if / vjp_while (seeds), Session.fit (targets)
 # C smoke: none yet (the call site is WIRE's); caught by test_block_keywords
@@ -3265,6 +3277,9 @@ checks/native_tests/asked_gradients.mojo	autograd/sabotage/w1194_second_operand_
 # backward (both columns; the default build and the off switch's). asked_gradients test_asked_gradients case 0 FAILS (it
 # raises "tensor has no gradient" where H v over a and a computed tensor answers (3, 10) and zeros)
 checks/native_tests/asked_gradients.mojo	autograd/sabotage/w1201_hvp_flat_computed_refused.patch
+# w1341-hardtanh-upper-open: autograd/higher_import.mojo _activation_slope does not end hardtanh's recorded slope at its upper
+# bound (both columns). recorded_unary_kinds test_recorded_unary_kinds FAILS ("kind 23 at 1.0: 2.0, by hand 0.0")
+checks/native_tests/recorded_unary_kinds.mojo	autograd/sabotage/w1341_hardtanh_upper_open.patch
 # THE GRAPH OPTIMIZER'S ARMS (lane w1176a): each changes statements only a build with the two experiments' defines reaches,
 # so its row's third column builds the driver with them, clean and patched (native_fault_runner.py _BUILT_WITH).
 # w1176-chain-drops-a-step: autograd/chain_api.mojo _chain_launch gives the one launch one step fewer than the chain holds

@@ -15,11 +15,9 @@ comptime LF_MODE = 7
 comptime LF_VENDOR = 8
 #: (audit w1107a) a `LinearFactor`'s device parts brought home into its `words`, once per state that is asked or saved
 comptime LF_FACTOR = 9
-#: ridge by steps (glm/impl/ridge_steps.mojo): solver='cd', 'sag' and 'saga'.
-#:   a [x, y, coef, iterations, norms]: for 'sag' and 'saga' the prepared rows x cols X and rows x targets Y, host words or
-#:     slots' words; for 'cd' the cols x cols Gram matrix and the targets x cols right sides X'y, host words, with each
-#:     target's |y|^2 at `norms` (else unread). coef takes targets x cols float32 words, iterations an int32 a target: its
-#:     epochs or sweeps
+#: ridge by steps (glm/impl/ridge_steps.mojo): solver='sag' and 'saga'.
+#:   a [x, y, coef, iterations]: the prepared rows x cols X and rows x targets Y, host words or slots' words; coef takes
+#:     targets x cols float32 words, iterations an int32 a target: its epochs
 #:   p [rows, cols, targets, method (RIDGE_STEPS_*), max_iter, seed]   f [alpha, tol]
 comptime LF_STEPS = 10
 comptime LINEAR_FIT_OPERATION_COUNT = 11
@@ -137,7 +135,7 @@ def linear_fit_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     elif operation == LF_FACTOR:
         addresses = 1
     elif operation == LF_STEPS:
-        addresses = 5
+        addresses = 4
         ints = 6
         floats = 2
     else:

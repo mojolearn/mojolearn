@@ -1,6 +1,6 @@
 {
   "module": "sensitivity.analyze",
-  "declares": {"repeatable": ["rbd_fast_backward"]},
+  "declares": {"repeatable": ["rbd_fast_backward", "hdmr_emulate"]},
   "source": "lane w1294 (2027-01-01): SALib's analyses under SALib.analyze's module names (SALib.analyze.sobol.analyze is analyze.sobol here). stats.sobol_indices is SciPy's function of the same first and total estimators over three arrays with BCa intervals; SALib's takes one interleaved array, has the second order and normal intervals: two references, two names, one body of the estimators (sensitivity/sobol_terms.mojo, lane w1307). No other of these measures was in the library. analyze.hdmr and the gradients of delta and hdmr: lane w1307.",
   "note": "sensitivity/entry.mojo states the request; sensitivity/analyses.mojo, analyses_order.mojo and analyses_hdmr.mojo stage the steps.",
   "shared": {
@@ -183,7 +183,7 @@
     },
     {
       "name": "hdmr_emulate",
-      "doc": "The expansion that analyze.hdmr fitted, at new points: a model's cheap stand-in (the emulate of SALib's ResultDict). Em is hdmr's answer of that name, and maxorder and m are what hdmr was given. X has a row for each point and a column for each variable, in the units of hdmr's X; outside the range of a variable there its functions fall to 0 within three intervals. With gradient=True returns (Y, dYdX), the slopes of the expansion in each variable, (N, D). In a recording mojolearn.ops Session Y carries gradients to X. Example: S = hdmr(problem, X, Y); hdmr_emulate(S['Em'], X) is near Y where the terms explain it.",
+      "doc": "The expansion that analyze.hdmr fitted, at new points: a model's cheap stand-in (the emulate of SALib's ResultDict). Em is hdmr's answer of that name, and maxorder and m are what hdmr was given. X has a row for each point and a column for each variable, in the units of hdmr's X; outside the range of a variable there its functions fall to 0 within three intervals. With gradient=True returns (Y, dYdX), the slopes of the expansion in each variable, (N, D). In a recording mojolearn.ops Session Y carries gradients to Em and X. Example: S = hdmr(problem, X, Y); hdmr_emulate(S['Em'], X) is near Y where the terms explain it.",
       "signature": ["Em", "X", "maxorder", "m", "gradient", "*", "device"],
       "entry": {"operation": 21},
       "arrays": [
@@ -197,6 +197,24 @@
       "outputs": [
         {"name": "Y", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The expansion at each point, (N,)."},
         {"name": "dYdX", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[...]", "doc": "With gradient: its slopes, (N, D)."}
+      ]
+    },
+    {
+      "name": "hdmr_emulate_backward",
+      "doc": "The gradients in Em and in X of a number whose gradient in the Y of hdmr_emulate is grad: what a recorded hdmr_emulate gives them in a mojolearn.ops Session, for a program that writes its own backward. Give maxorder and m as the forward call had them. Example: with a grad of ones the first number of grad_Em, the gradient in the mean of Y, is the count of points, and the gradients in X and in the ends of a variable's range sum to 0.",
+      "signature": ["Em", "X", "grad", "maxorder", "m", "*", "device"],
+      "entry": {"operation": 22},
+      "arrays": [
+        {"name": "Em", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "device_read": ["F64"], "dtype_pack": {"int": 19}, "doc": "The emulator, hdmr's Em."},
+        {"name": "X", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F64"], "dtype_pack": {"int": 9}, "doc": "The points, one a row, (N, D)."},
+        {"name": "grad", "role": "gradient", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "device_read": ["F64"], "dtype_pack": {"int": 39}, "doc": "The gradient in the value at each point, (N,)."}],
+      "params": [
+        {"name": "maxorder", "type": "number", "integral_only": true, "default": 2, "pack": {"int": 43}, "kind_texts": ["", "TypeError: mojolearn.sensitivity.analyze.hdmr: maxorder must be an int, got float", "TypeError: mojolearn.sensitivity.analyze.hdmr: maxorder must be an int, got bool", "TypeError: mojolearn.sensitivity.analyze.hdmr: maxorder must be an int, got str", "TypeError: mojolearn.sensitivity.analyze.hdmr: maxorder must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The most variables of a term hdmr was given."},
+        {"name": "m", "type": "number", "integral_only": true, "default": 2, "pack": {"int": 46}, "kind_texts": ["", "TypeError: mojolearn.sensitivity.analyze.hdmr: m must be an int, got float", "TypeError: mojolearn.sensitivity.analyze.hdmr: m must be an int, got bool", "TypeError: mojolearn.sensitivity.analyze.hdmr: m must be an int, got str", "TypeError: mojolearn.sensitivity.analyze.hdmr: m must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The intervals of the B-splines hdmr was given."},
+        "device"],
+      "outputs": [
+        {"name": "grad_Em", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The gradient in Em, of its shape."},
+        {"name": "grad_X", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The gradient in X, of its shape."}
       ]
     },
     {

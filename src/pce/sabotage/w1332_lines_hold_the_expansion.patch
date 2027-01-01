@@ -1,0 +1,9 @@
+diff --git a/pce/rules_pce.mojo b/pce/rules_pce.mojo
+--- a/pce/rules_pce.mojo
++++ b/pce/rules_pce.mojo
+@@ -199,4 +199,4 @@
+         r.give(c, r.backward.call(called, args, members + ", \"wrt\": \"coef\"", r.forward.dims(c)))
+-    if r.wants(e):
++    if r.wants(e) and len(lines) == 0:  # SABOTAGE (w1332-lines-hold-the-expansion): the expansion gets no gradient
+         r.give(e, r.backward.call(called, args, members + ", \"wrt\": \"expansion\"", r.forward.dims(e)))
+     r.refuse_answer(False, String("a value of the polynomial is not finite, and has no derivative"))

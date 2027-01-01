@@ -1,0 +1,8 @@
+diff --git a/optimize/lsq_fn_entry.mojo b/optimize/lsq_fn_entry.mojo
+--- a/optimize/lsq_fn_entry.mojo
++++ b/optimize/lsq_fn_entry.mojo
+@@ -898,3 +898,3 @@
+                     for j in range(m):  # admission: one row
+-                        if holes[i] or holes[j]:
++                        if holes[i] and holes[j]:  # SABOTAGE w1343-omitted-row-tied
+                             w[i * m + j] = Float32(1) if i == j else Float32(0)

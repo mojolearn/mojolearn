@@ -1,0 +1,25 @@
+--- a/model_selection/split_member.mojo
++++ b/model_selection/split_member.mojo
+@@ -391,10 +391,10 @@
+     if kind >= MSEL_SPEC_KFOLD and kind <= MSEL_SPEC_STRATIFIED_GROUP_KFOLD:
+         s.shuffle = words[SPLIT_W_SHUFFLE] != 0.0
+     elif kind == MSEL_SPEC_TIME_SERIES:
+-        s.has_ts = words[SPLIT_W_TS_GIVEN] != 0.0
++        s.has_ts = False  # SABOTAGE w1347-split-sizes-unread: TimeSeriesSplit reads no test_size, gap or max_train_size
+         s.ts = Int(words[SPLIT_W_TS]) if s.has_ts else 0
+-        s.gap = Int(words[SPLIT_W_GAP])
+-        s.max_train = Int(words[SPLIT_W_MAX_TRAIN])
++        s.gap = 0
++        s.max_train = 0
+     elif kind == MSEL_SPEC_PREDEFINED:
+         var count = Int(words[SPLIT_W_FOLDS])
+         if count < 0 or SPLIT_WORDS + count > len(words):
+@@ -408,7 +408,7 @@
+                 s.wants.append(c)
+     elif kind == MSEL_SPEC_SHUFFLE or kind == MSEL_SPEC_GROUP_SHUFFLE or kind == MSEL_SPEC_STRATIFIED_SHUFFLE:
+         var test = _size_word(words[SPLIT_W_TEST_KIND], words[SPLIT_W_TEST])
+-        var train = _size_word(words[SPLIT_W_TRAIN_KIND], words[SPLIT_W_TRAIN])
++        var train = _size_word(Float64(MSEL_SIZE_NONE), 0.0)  # SABOTAGE w1347-split-sizes-unread: and no train_size is read
+         if test.kind == MSEL_SIZE_NONE and train.kind == MSEL_SIZE_NONE:
+             # the class's `_default_test_size` (bindings/mojolearn/model_selection.py:923, :977; StratifiedShuffleSplit
+             # inherits ShuffleSplit's)

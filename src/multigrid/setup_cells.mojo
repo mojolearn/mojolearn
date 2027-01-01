@@ -59,11 +59,6 @@ comptime MG_MOST = 28        # as MG_SUM, the greatest of float64 words
 comptime MG_MEMBER = 29      # left = 1 where the point is in an aggregate
 comptime MG_GATHER = 30      # the aggregates of those points one after another, in `p_idx` (`p_ptr` where each stands)
 comptime MG_NODES = 31       # P with a one a row: unknown t is node t / a2's. n + 1 items
-#: the transpose of a CSR matrix (`TurnAt(q.a0, q.a2, q.a1)`), about a stable sort of its columns (multigrid/setup.mojo)
-comptime MG_TURN_OPEN = 32   # of row t's entries: the row, the column and the entry's number
-comptime MG_TURN_PTR = 33    # where column t's entries begin among the sorted: one item more than columns
-comptime MG_TURN_LINE = 34   # the row of the entry that sorted entry t is
-comptime MG_TURN_VALUE = 35  # its value, where the columns were
 
 #: the states of a point
 comptime POINT_OPEN = Int32(0)
@@ -82,7 +77,8 @@ def mg_fold_room(n: Int) -> Int:
 
 
 struct MgAt(ImplicitlyCopyable, Movable):
-    """The places of a level's arrays, of n points and e entries: int32 words, then float64 ones. The first seven are given."""
+    """The places of a level's arrays, of n points and e entries: int32 words, then float64 ones. The first seven are given, and
+    the first six stand where core/csr_turn.mojo `TurnAt` has them."""
     var n: Int
     var e: Int
     var ptr: Int
@@ -155,39 +151,6 @@ struct MgAt(ImplicitlyCopyable, Movable):
         self.tally = self.size + n
         self.most = self.tally + e
         self.words = self.most + mg_fold_room(n)
-
-
-struct TurnAt(ImplicitlyCopyable, Movable):
-    """The int32 words of a rows x cols matrix of e entries and of its transpose: the first three arrays are given. Of a square
-    matrix the first six stand where `MgAt` has them, so a level's transpose is made in the level's own words; the rest is the
-    sort's room, which a level writes over afterwards."""
-    var ptr: Int
-    var idx: Int
-    var val: Int
-    var t_ptr: Int
-    var t_idx: Int
-    var place: Int
-    var line: Int
-    var key: Int
-    var other_key: Int
-    var other: Int
-    var tally: Int
-    var ints: Int  # without the sort's own words from `tally` on
-
-    @always_inline
-    def __init__(out self, rows: Int, cols: Int, e: Int):
-        self.ptr = 1
-        self.idx = self.ptr + rows + 1
-        self.val = self.idx + e
-        self.t_ptr = self.val + e
-        self.t_idx = self.t_ptr + cols + 1
-        self.place = self.t_idx + e
-        self.line = self.place + e
-        self.key = self.line + e
-        self.other_key = self.key + e
-        self.other = self.other_key + e
-        self.tally = self.other + e
-        self.ints = self.tally
 
 
 @always_inline
@@ -428,29 +391,6 @@ struct MgBody(StepBody):
             if t < at.n:
                 i[unsafe_offset=at.p_idx + t] = Int32(t // q.a2)
                 i[unsafe_offset=at.p_val + t] = _bits(D64_ONE)
-        elif STEP == MG_TURN_OPEN:
-            var turn = TurnAt(q.a0, q.a2, q.a1)
-            for e in range(Int(i[unsafe_offset=turn.ptr + t]), Int(i[unsafe_offset=turn.ptr + t + 1])):
-                i[unsafe_offset=turn.line + e] = Int32(t)
-                i[unsafe_offset=turn.key + e] = i[unsafe_offset=turn.idx + e]
-                i[unsafe_offset=turn.place + e] = Int32(e)
-        elif STEP == MG_TURN_PTR:
-            var turn = TurnAt(q.a0, q.a2, q.a1)
-            var low = 0
-            var high = q.a1
-            while low < high:  # the first sorted entry of column t or of a later one
-                var middle = (low + high) // 2
-                if Int(i[unsafe_offset=turn.key + middle]) < t:
-                    low = middle + 1
-                else:
-                    high = middle
-            i[unsafe_offset=turn.t_ptr + t] = Int32(low)
-        elif STEP == MG_TURN_LINE:
-            var turn = TurnAt(q.a0, q.a2, q.a1)
-            i[unsafe_offset=turn.t_idx + t] = i[unsafe_offset=turn.line + Int(i[unsafe_offset=turn.place + t])]
-        elif STEP == MG_TURN_VALUE:
-            var turn = TurnAt(q.a0, q.a2, q.a1)
-            i[unsafe_offset=turn.key + t] = i[unsafe_offset=turn.val + Int(i[unsafe_offset=turn.place + t])]
         elif STEP == MG_MS_SETTLE:
             var left = Int32(0)
             if i[unsafe_offset=at.state + t] == POINT_OPEN:

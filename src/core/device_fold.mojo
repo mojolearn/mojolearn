@@ -415,6 +415,27 @@ def device_count_distinct_keys(
     return c
 
 
+#: where `launch_sum_f32_fixed` leaves its total: behind the most partials there are
+comptime FOLD_TOTAL_AT = SCAN_BLOCKS
+
+
+def launch_sum_f32_fixed(
+    ctx: DeviceContext, mut parts: DeviceBuffer[DType.float32], src: MutPointer[Float32, MutUntrackedOrigin], n: Int
+) raises:
+    """`device_sum_f32_fixed` of the n > 0 words at `src` for a total that a later launch reads: it stays on the device,
+    at parts[FOLD_TOTAL_AT]. `parts`: FOLD_TOTAL_AT + 1 words. No wait; the caller keeps both until its next one."""
+    var blocks = fold_blocks(n)
+    # (one untracked address: the second launch reads and writes this one buffer, which two tracked pointers of it refuse)
+    var at = parts.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+    ctx.enqueue_function[_sum_f32_kernel](
+        at, src, Int32(n), grid_dim=(blocks, 1, 1), block_dim=(SCAN_TPB, 1, 1),
+    )
+    ctx.enqueue_function[_sum_f32_kernel](
+        at.unsafe_offset(FOLD_TOTAL_AT), at, Int32(blocks),
+        grid_dim=(1, 1, 1), block_dim=(SCAN_TPB, 1, 1),
+    )
+
+
 def device_sum_f32_fixed(ctx: DeviceContext, mut buf: DeviceBuffer[DType.float32], n: Int) raises -> Float32:
     """The module docstring's fixed-order Float32 sum of `buf[0:n]`."""
     if n <= 0:

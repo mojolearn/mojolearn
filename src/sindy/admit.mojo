@@ -6,6 +6,7 @@ call. Host, once a call; no state.
 THE REQUEST: of array k its address at address k, its dtype word at int 10 k, its rank at 10 k + 1 and its extents from 10 k + 2 on (A_*); a text
 its address and its length (T_*, I_*); a setting an int (I_*) or a float (F_*)."""
 from std.memory import bitcast
+from core.device_lent import lent_home
 from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_ints, f5_lent, f5_lent_text, f5_rank_shape, f5_shape_text
 from core.member_dtypes import MEMBER_F64
@@ -16,9 +17,9 @@ from sindy.library import (
 )
 from sindy.run import SindyData, SindyDerivative, SindyRule
 from sindy.words import (
-    DF_FINITE, DF_SMOOTHED, DF_SPECTRAL, DF_SPLINE, LB_CONCAT, LB_FOURIER, LB_FUNCTIONS, LB_PDE, LB_POLYNOMIAL, LB_PROGRAM, LB_TENSOR,
+    DF_FINITE, DF_SMOOTHED, DF_SPECTRAL, DF_SPLINE, DF_TREND, LB_CONCAT, LB_FOURIER, LB_FUNCTIONS, LB_PDE, LB_POLYNOMIAL, LB_PROGRAM, LB_TENSOR, LB_WEAK,
     OF_BAGGING, OF_COLS, OF_DROP, OF_FIRST, OF_KIND, OF_MAX_ITER, OF_MEAN, OF_MODELS, OF_NORMALIZE, OF_ORDER, OF_REPLACE, OF_ROWS, OF_SECOND, OF_SEED,
-    OF_SUBSET, OF_TOL, OF_UNBIAS, OP_CONSTRAINED, OP_FIELDS, OP_FROLS, OP_SR3, OP_SSR, OP_STLSQ, PK_DERIVATIVE, PK_LEN, PK_LIBRARY,
+    OF_SUBSET, OF_TOL, OF_UNBIAS, OP_CONSTRAINED, OP_FIELDS, OP_FROLS, OP_MIOSR, OP_SR3, OP_SSR, OP_STLSQ, PK_DERIVATIVE, PK_LEN, PK_LIBRARY,
     PK_OPTIMIZER, SINDY_MOST_WINDOW,
 )
 from usermodel.lower import um_plan_header, um_record_asked
@@ -298,9 +299,10 @@ def make_joined(code: Int, a: F5IntPtr, q: F5IntPtr) raises -> List[UInt32]:
     return words^
 
 
-def make_spatial(a: F5IntPtr, q: F5IntPtr) raises -> List[UInt32]:
-    """PDELibrary."""
-    var where = String("PDELibrary")
+def make_spatial(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, weak: Bool) raises -> List[UInt32]:
+    """PDELibrary; `weak`: WeakPDELibrary, the last axis of whose grid is time."""
+    var where = String("WeakPDELibrary") if weak else String("PDELibrary")
+    var grid_name = String("spatiotemporal_grid") if weak else String("spatial_grid")
     var words = pack_open(PK_LIBRARY)
     var functions = a[unsafe_offset=A_LIBRARY] != 0
     if functions:
@@ -314,9 +316,10 @@ def make_spatial(a: F5IntPtr, q: F5IntPtr) raises -> List[UInt32]:
         var shape = shape_of(q, A_GRID)
         var numbers = f5_lent[DType.float64](a[unsafe_offset=A_GRID], f5_count(shape))
         var axes = 1 if len(shape) == 1 else len(shape) - 1
-        if len(shape) < 1 or (len(shape) > 1 and shape[len(shape) - 1] != axes) or axes > 3:
-            raise refused(where, "spatial_grid is (n,), one axis, or the coordinates of a mesh, (n1, n2, 2) or (n1, n2, n3, 3); got shape "
-                          + f5_shape_text(shape))
+        if len(shape) < 1 or (len(shape) > 1 and shape[len(shape) - 1] != axes) or axes > (4 if weak else 3):
+            raise refused(where, grid_name + (" is (times,), or the coordinates of a mesh whose last axis is time, (n1, times, 2), (n1, n2, times, 3) "
+                          + "or (n1, n2, n3, times, 4)" if weak else " is (n,), one axis, or the coordinates of a mesh, (n1, n2, 2) or (n1, n2, n3, 3)")
+                          + "; got shape " + f5_shape_text(shape))
         for axis in range(axes):  # small-loop(the axes)
             var step = 1
             for e in range(axis + 1, len(shape)):  # small-loop(the axes behind)
@@ -325,21 +328,64 @@ def make_spatial(a: F5IntPtr, q: F5IntPtr) raises -> List[UInt32]:
             for k in range(shape[axis]):  # admission: an axis' places
                 line.append(numbers[k * step + (axis if len(shape) > 1 else 0)])
                 if k > 0 and not (line[k] > line[k - 1]) or not (abs(line[k]) < 1.0e300):
-                    raise refused(where, "spatial_grid must rise along each axis, and be finite")
+                    raise refused(where, grid_name + " must rise along each axis, and be finite")
             grids.append(line^)
+    if weak:
+        return _weak(words^, grids^, order, functions, q, f, where)
     if (order == 0) != (len(grids) == 0):
         raise refused(where, "Spatial grid must be provided if and only if derivative_order > 0")
-    if not functions and len(grids) == 0:
+    _space(words, grids, order, functions, q, where)
+    return words^
+
+
+def _space(mut words: List[UInt32], grids: List[List[Float64]], order: Int, functions: Bool, q: F5IntPtr, where: String) raises:
+    """The operation of a PDELibrary over such axes of space, behind its functions'."""
+    if not functions and order == 0:
         raise refused(where, "it has neither functions nor derivatives")
     var fields: List[UInt32] = [UInt32(order), UInt32(1 if q[unsafe_offset=I_BIAS] != 0 else 0),
                                 UInt32(1 if q[unsafe_offset=I_INTERACTION] != 0 else 0), UInt32(1 if functions else 0), UInt32(len(grids))]
     for axis in range(len(grids)):  # small-loop(the axes)
         if len(grids[axis]) < order + 2:
-            raise refused(where, "an axis of spatial_grid needs at least derivative_order + 2 places")
+            raise refused(where, "an axis of space needs at least derivative_order + 2 places")
         fields.append(UInt32(len(grids[axis])))
         for k in range(len(grids[axis])):  # admission: an axis' places
             number_put[DType.uint32](fields, grids[axis][k])
     pack_op(words, LB_PDE, fields)
+
+
+def _weak(var words: List[UInt32], var grids: List[List[Float64]], order: Int, functions: Bool, q: F5IntPtr, f: F5FloatPtr, where: String) raises -> List[UInt32]:
+    """WeakPDELibrary: its functions' operations, a PDELibrary's over the axes before time, and the boxes."""
+    if len(grids) < 1:
+        raise refused(where, "spatiotemporal_grid is required: the times, or the places and the times")
+    var times = grids.pop()
+    if len(times) < 2:
+        raise refused(where, "spatiotemporal_grid needs at least two times")
+    if order > 0 and len(grids) == 0:
+        raise refused(where, "derivative_order is that of the derivatives in space, and spatiotemporal_grid has no axis but time")
+    var count = q[unsafe_offset=I_MAX_ITER]
+    if count < 1:
+        raise refused(where, "K, the count of boxes, must be positive")
+    var power = q[unsafe_offset=I_ORDER]
+    if power < max(order, 1) or power > 16:
+        raise refused(where, "p, the power of the test function, must be from derivative_order (at least 1) to 16, got " + String(power))
+    if q[unsafe_offset=I_SEED] < 0:
+        raise refused(where, "random_state must be None or a nonnegative int")
+    _space(words, grids, order, functions, q, where)
+    var fields: List[UInt32] = [UInt32(count), UInt32(power)]
+    pack_whole(fields, q[unsafe_offset=I_SEED])
+    fields.append(UInt32(len(times)))
+    fields.append(UInt32(len(grids) + 1))
+    for k in range(len(times)):  # admission: the times
+        number_put[DType.uint32](fields, times[k])
+    var given = q[unsafe_offset=I_KAPPA_GIVEN] != 0
+    for axis in range(len(grids) + 1):  # small-loop(the axes)
+        var long = times[len(times) - 1] - times[0] if axis == len(grids) else grids[axis][len(grids[axis]) - 1] - grids[axis][0]
+        var half = f[unsafe_offset=F_FIRST] if given else long / 20.0
+        if not (half > 0.0) or not (2.0 * half <= long * (1.0 + 1.0e-12)):
+            raise refused(where, "H_xt, half a box' length, must be positive and at most half of each axis, got " + String(half) + " for an axis of "
+                          + String(long))
+        number_put[DType.uint32](fields, min(half, 0.5 * long))
+    pack_op(words, LB_WEAK, fields)
     return words^
 
 
@@ -409,9 +455,30 @@ def make_method(kind: Int, q: F5IntPtr) raises -> List[UInt32]:
 
 
 def make_spline(q: F5IntPtr, f: F5FloatPtr) raises -> List[UInt32]:
-    """The array of SINDyDerivative(kind='spline')."""
+    """The array of SINDyDerivative: a spline (kind 0) or a trend filter (1)."""
     var where = String("SINDyDerivative")
-    var degree = q[unsafe_offset=I_ORDER]
+    var given = q[unsafe_offset=I_SUBSET_GIVEN] != 0  # (an order)
+    var weighs = q[unsafe_offset=I_KAPPA_GIVEN] != 0  # (an alpha)
+    var degree = q[unsafe_offset=I_ORDER] if given else (0 if q[unsafe_offset=I_KIND] == 1 else 3)
+    if q[unsafe_offset=I_KIND] == 1:
+        var alpha = f[unsafe_offset=F_SECOND]
+        if degree < 0 or degree > 3:
+            raise refused(where, "order, that of the trend filter, must be from 0 to 3")
+        if not weighs:
+            raise refused(where, "kind='trend_filtered' takes alpha, what a change of the slopes costs")
+        if not (alpha > 0.0) or not (alpha < 1.0e300):
+            raise refused(where, "alpha must be positive and finite")
+        if f[unsafe_offset=F_FIRST] != 0.0 or q[unsafe_offset=I_PERIODIC] != 0:
+            raise refused(where, "s and periodic are those of kind='spline'")
+        var made = pack_open(PK_DERIVATIVE)
+        var own: List[UInt32] = [UInt32(degree)]
+        pack_whole(own, q[unsafe_offset=I_AXIS])
+        own.append(UInt32(0))
+        number_put[DType.uint32](own, alpha)
+        pack_op(made, DF_TREND, own)
+        return made^
+    if weighs:
+        raise refused(where, "alpha is that of kind='trend_filtered'; a spline takes s")
     if degree < 1 or degree > 5:
         raise refused(where, "order, the degree of the spline, must be from 1 to 5")
     var s = f[unsafe_offset=F_FIRST]
@@ -440,6 +507,11 @@ def method_of(a: F5IntPtr, q: F5IntPtr, where: String) raises -> SindyDerivative
         spline.periodic = words[f + 3] != 0
         spline.smoothing = number_at[DType.uint32](words, f + 4)
         return spline
+    if kind == DF_TREND:  # (the slopes of what it leaves are the central differences)
+        var trend = SindyDerivative(kind, 2, 1, unpack_whole(words, f + 1))
+        trend.degree = Int(words[f])
+        trend.smoothing = number_at[DType.uint32](words, f + 4)
+        return trend
     if kind == DF_SPECTRAL:
         return SindyDerivative(kind, 0, Int(words[f]), unpack_whole(words, f + 1))
     var made = SindyDerivative(kind, Int(words[f]), Int(words[f + 1]), unpack_whole(words, f + 2))
@@ -455,7 +527,7 @@ def method_of(a: F5IntPtr, q: F5IntPtr, where: String) raises -> SindyDerivative
 
 
 def _optimizer_name(code: Int) -> String:
-    var names: List[String] = ["STLSQ", "SR3", "SSR", "FROLS", "ConstrainedSR3"]
+    var names: List[String] = ["STLSQ", "SR3", "SSR", "FROLS", "ConstrainedSR3", "MIOSR"]
     return names[code - 1].copy()
 
 
@@ -572,6 +644,40 @@ def make_optimizer(code: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr) raises ->
     return _pack_rule(rule)
 
 
+def make_subsets(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr) raises -> List[UInt32]:
+    """The array of MIOSR."""
+    var where = _optimizer_name(OP_MIOSR)
+    var rule = SindyRule(OP_MIOSR)
+    rule.second = f[unsafe_offset=F_SECOND]
+    rule.normalize = q[unsafe_offset=I_NORMALIZE] != 0
+    rule.tol = Float64(q[unsafe_offset=I_MAX_ITER])
+    if not (rule.second >= 0.0) or not (rule.second < 1.0e300):
+        raise refused(where, "alpha cannot be negative, and must be finite")
+    if not (rule.tol >= 1.0):
+        raise refused(where, "max_nodes must be positive")
+    var total = 0
+    if a[unsafe_offset=A_RULE_RHS] != 0:
+        var shape = shape_of(q, A_RULE_RHS)
+        if len(shape) != 1 or shape[0] < 1:
+            raise refused(where, "group_sparsity holds a whole number a target, got shape " + f5_shape_text(shape))
+        rule.rows = shape[0]
+        rule.constraint = f5_lent[DType.float64](a[unsafe_offset=A_RULE_RHS], shape[0])
+        for k in range(len(rule.constraint)):  # small-loop(the targets)
+            var count = rule.constraint[k]
+            if not (count >= 0.0 and count <= 1.0e9) or Float64(Int(count)) != count:
+                raise refused(where, "group_sparsity holds whole numbers, none of them negative")
+            total += Int(count)
+    if q[unsafe_offset=I_SUBSET_GIVEN] != 0:
+        rule.max_iter = q[unsafe_offset=I_SUBSET]
+        if rule.max_iter <= 0:
+            raise refused(where, "target_sparsity must be positive")
+    elif rule.rows == 0:
+        raise refused(where, "give target_sparsity, group_sparsity, or both")
+    else:
+        rule.max_iter = max(total, 1)
+    return _pack_rule(rule)
+
+
 def make_ensemble(a: F5IntPtr, q: F5IntPtr) raises -> List[UInt32]:
     """EnsembleOptimizer over an optimizer."""
     var where = String("EnsembleOptimizer")
@@ -581,7 +687,7 @@ def make_ensemble(a: F5IntPtr, q: F5IntPtr) raises -> List[UInt32]:
     if rule.models > 0:
         raise refused(where, "opt is an ensemble already")
     if rule.code == OP_CONSTRAINED:
-        raise Error("NotImplementedError: mojolearn.sindy.EnsembleOptimizer: opt may be STLSQ, SR3, SSR or FROLS; a mean or a median of "
+        raise Error("NotImplementedError: mojolearn.sindy.EnsembleOptimizer: opt may be STLSQ, SR3, SSR, FROLS or MIOSR; a mean or a median of "
                     + "coefficients under constraints need not keep them")
     rule.bagging = q[unsafe_offset=I_BAGGING] != 0
     var dropping = q[unsafe_offset=I_DROPPING] != 0
@@ -625,6 +731,10 @@ def rule_admitted(mut rule: SindyRule, n: Int, p: Int, q: Int, where: String) ra
     if rule.drop >= p and rule.drop > 0:
         raise refused(where, "n_candidates_to_drop must leave at least one of the " + String(p) + " features")
     if rule.rows == 0:
+        return
+    if rule.code == OP_MIOSR:
+        if rule.rows != q:
+            raise refused(where, "MIOSR's group_sparsity has " + String(rule.rows) + " numbers, and there are " + String(q) + " targets")
         return
     if rule.cols != p * q:
         raise refused(where, "constraint_lhs has " + String(rule.cols) + " columns; the model has " + String(p) + " features for each of "
@@ -754,6 +864,40 @@ def library_of(a: F5IntPtr, q: F5IntPtr, dims: List[Int], states: Int, controls:
             raise refused(where, "axis " + String(axis) + " of x has " + String(dims[axis]) + " places, and spatial_grid "
                           + String(len(lib.grids[axis])))
     return lib^
+
+
+def rows_admitted(a: F5IntPtr, q: F5IntPtr, g: SindyData, lib: SindyLibrary, where: String) raises -> Int:
+    """The rows of the call's features: its samples; of a weak library the boxes, once the call is one it serves. The library holds the times, so a t
+    that is given too has to be the same."""
+    if len(lib.weak) == 0:
+        return g.samples
+    ref times = lib.weak[0].times
+    if g.discrete:
+        raise refused(where, "a discrete_time model has no derivative for a WeakPDELibrary to integrate")
+    if len(g.starts) > 2:
+        raise refused(where, "the boxes of a WeakPDELibrary lie in one trajectory: leave lengths out")
+    if a[unsafe_offset=A_METHOD] != 0:
+        raise refused(where, "a WeakPDELibrary takes no derivative of the samples in time: leave differentiation_method out")
+    if len(times) != g.times:
+        raise refused(where, "x has " + String(g.times) + " samples in time, and the library's spatiotemporal_grid " + String(len(times)))
+    if a[unsafe_offset=A_T] != 0 and g.slope_at == 0:
+        var given = List[Float64]()
+        if g.t_at == 0:
+            for k in range(g.times):  # admission: equal steps
+                given.append(Float64(k) * g.step)
+        elif not g.t_there:
+            given = f5_lent[DType.float64](g.t_at, g.times)
+        elif g.t_wide:
+            given = lent_home[DType.float64](g.t_at, g.times)
+        else:
+            var home = lent_home(g.t_at, g.times)
+            for k in range(g.times):  # admission: the times
+                given.append(Float64(home[k]))
+        var long = times[g.times - 1] - times[0]
+        for k in range(g.times):  # admission: as above
+            if not (abs((given[k] - given[0]) - (times[k] - times[0])) <= 1.0e-5 * long):
+                raise refused(where, "t and the times of the library's spatiotemporal_grid are not the same: the library's are read, so t may be left out")
+    return lib.weak[0].count
 
 
 def coefficients_admitted(a: F5IntPtr, q: F5IntPtr, p: Int, where: String) raises -> Int:

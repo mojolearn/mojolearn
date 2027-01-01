@@ -39,14 +39,14 @@ comptime VARIANTS_MINIBATCH_PARTIAL_FLOATS = 1
 #: the last: store_history's FitHistory address (lane w530-t11b), the entry's ip[8]
 comptime VARIANTS_BISECT_FIT_INTS = 11
 comptime VARIANTS_BISECT_FIT_FLOATS = 1
-comptime VARIANTS_QUERY_INTS = 6  # nearest, distances
+comptime VARIANTS_QUERY_INTS = 7  # nearest, distances; the last: a score's sample weights' address, 0 none (lane w1347)
 # the resident and tree operations (lane w611a: the same one definition, read by the admission and the driver)
 comptime VARIANTS_BISECT_PREDICT_ADDRESSES = 4  # source, centers, nodes, output
 comptime VARIANTS_BISECT_PREDICT_INTS = 6  # the three counts, rows, features, the labels' slot word (0: in the output)
 comptime VARIANTS_PREPARE_ADDRESSES = 1
 comptime VARIANTS_PREPARE_INTS = 2
 comptime VARIANTS_RELEASE_INTS = 1
-comptime VARIANTS_RESIDENT_QUERY_ADDRESSES = 3  # source, destination, output
+comptime VARIANTS_RESIDENT_QUERY_ADDRESSES = 3  # source, destination (a score's sample weights, 0 none), output
 comptime VARIANTS_RESIDENT_QUERY_INTS = 5
 # VARIANTS_CAP_DEVSCAN (2): core/member_admit_words.mojo (lane split-seams-b, moved unchanged), imported back
 from core.member_admit_words import VARIANTS_CAP_DEVSCAN
@@ -179,7 +179,6 @@ struct BisectPredictRequest(Copyable, Movable):
     var features: Int
 
 
-@fieldwise_init
 struct VariantsQueryRequest(Copyable, Movable):
     var source: VariantsSpan
     var centers: VariantsSpan
@@ -187,6 +186,17 @@ struct VariantsQueryRequest(Copyable, Movable):
     var clusters: Int
     var features: Int
     var score: Bool
+    var weights: Int  # a score's sample weights: the host address of `rows` float32 words; 0: none
+
+    def __init__(out self, source: VariantsSpan, centers: VariantsSpan, rows: Int, clusters: Int, features: Int,
+                 score: Bool, weights: Int = 0):
+        self.source = source
+        self.centers = centers
+        self.rows = rows
+        self.clusters = clusters
+        self.features = features
+        self.score = score
+        self.weights = weights
 
 
 struct VariantsResult(Movable):
@@ -290,7 +300,7 @@ struct KMeansVariantsDriver(Copyable, Movable):
     def query(self, r: VariantsQueryRequest, transform: Bool, mut output: VariantsResultSlot) raises:
         var a: Array[Int, VARIANTS_FIT_ADDRESSES] = [r.source.address, r.centers.address, output.address()]
         var p: Array[Int, VARIANTS_QUERY_INTS] = [r.source.count, r.centers.count, r.rows, r.clusters, r.features,
-            Int(r.score)]
+            Int(r.score), r.weights]
         var f: Array[Float64, 0] = []
         _ = native_descriptor_call_fixed(self.entry, VARIANTS_DISTANCES if transform else VARIANTS_NEAREST, a, p, f)
         _ = output

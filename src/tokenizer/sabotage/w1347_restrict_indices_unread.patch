@@ -1,0 +1,9 @@
+--- a/tokenizer/text_features_member.mojo
++++ b/tokenizer/text_features_member.mojo
+@@ -1140,5 +1140,5 @@
+         _not_fitted(slot, "restrict")
+     var opt = _options_at(call)
+-    var by_index = opt != 0 and _F64P(unsafe_from_address=opt)[unsafe_offset=0] != 0.0
++    var by_index = opt < 0  # SABOTAGE w1347-restrict-indices-unread: the support is always a mask
+     var x = call[].x
+     var n = x.rows * x.cols if x.given() else 0

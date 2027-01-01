@@ -1,7 +1,7 @@
 diff --git a/x_cluster/xcluster_member.mojo b/x_cluster/xcluster_member.mojo
 --- a/x_cluster/xcluster_member.mojo
 +++ b/x_cluster/xcluster_member.mojo
-@@ -2104,14 +2104,14 @@
+@@ -2166,14 +2166,14 @@
          var total = driver.resident_query(seen, query, call[].x.data, rows, k, slot[].features,
              destination, result)
          if query == _RES_SCORE:
@@ -10,7 +10,7 @@ diff --git a/x_cluster/xcluster_member.mojo b/x_cluster/xcluster_member.mojo
          return
      var request = VariantsQueryRequest(VariantsSpan(call[].x.data, rows * slot[].features),
          VariantsSpan(Int(slot[].centers.unsafe_ptr()), len(slot[].centers)), rows, k, slot[].features,
-         query == _RES_SCORE)
+         query == _RES_SCORE, destination if query == _RES_SCORE else 0)
      driver.query(request, query == _RES_TRANSFORM, result)
      if query == _RES_SCORE:
 -        call[].value = -result.storage[0].inertia

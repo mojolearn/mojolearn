@@ -1,0 +1,10 @@
+diff --git a/hierarchy/tree_fn_entry.mojo b/hierarchy/tree_fn_entry.mojo
+--- a/hierarchy/tree_fn_entry.mojo
++++ b/hierarchy/tree_fn_entry.mojo
+@@ -418,5 +418,5 @@
+         if len(notices) > 0:
+             # (every notice here is is_valid_linkage's or is_valid_im's with warning=True: SciPy's ClusterWarning)
+-            result_notices_append(fields, notices, List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_CLUSTER))
++            result_notices_append(fields, notices, List[Int](length=len(notices), fill=1))  # SABOTAGE (w1332-valid-user-warned)
+         _IntP(unsafe_from_address=result)[] = result_mint(-1, fields^)
+         return 0

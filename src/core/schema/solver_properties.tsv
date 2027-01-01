@@ -1,0 +1,20 @@
+name	kind	meaning
+bounds	must	each variable has a lower or an upper limit
+linear_constraints	must	sums of the variables with fixed weights are limited
+nonlinear_constraints	must	other functions of the variables are limited
+integer	must	some variables are whole numbers
+no_gradient	must	the objective has no useful derivative: it has steps or kinks, or its program has an operation without a rule
+noisy	must	two evaluations at one point differ, or rounding moves the value more than a small step does
+manifold	must	the variables are a point of a manifold: a unit vector, a rotation, a positive definite matrix
+outside	must	the value comes from outside the library: an experiment, a simulator, another program
+least_squares	structure	the objective is a sum of squares, and the program answers the residuals
+linear_residuals	structure	the residuals are a linear function of the variables
+curve	structure	a model curve with parameters is fitted to measured points
+errors_in_x	structure	the places of the measured points have errors too
+linear	structure	the objective is a linear function of the variables
+quadratic	structure	the objective is a convex quadratic function of the variables
+convex	structure	every local minimum is the global one, and the Hessian is positive definite
+many_minima	wish	there are several local minima, and the lowest is wanted
+costly	wish	one evaluation takes long, so few can be made
+many_problems	wish	many independent problems of one form are solved together
+robust	wish	a few residuals are outliers and should count less

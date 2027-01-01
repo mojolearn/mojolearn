@@ -28,7 +28,7 @@
       "signature": ["fun", "x0", "args", "method", "jac", "tol", "callback", "options", "*", "line_search", "inner_method", "inner_M", "reduction_method", "diag", "numeric_mode", "device"],
       "python_required": ["fun"],
       "entry": {"operation": 1},
-      "batched": {"arrays": ["x0"], "outputs": ["x", "success", "status", "fun", "nfev", "njev", "fjac", "r", "qtf", "nit"], "unless": {"method": ["lm"]}},
+      "batched": {"arrays": ["x0"], "outputs": ["x", "success", "status", "fun", "nfev", "njev", "fjac", "r", "qtf", "nit"], "unless": {"method": ["lm"]}, "ranks": {"x0": 1}},
       "result_class": {"name": "OptimizeResult", "fields": ["x", "success", "status", "message", "fun", "nfev", "njev", "fjac", "r", "qtf", "nit", "method", "inner_method"]},
       "aux_counts": [{"address": 8, "count": {"int": 82}}],
       "aux_keys": [{"address": 8, "keys": {"address": 9}, "length": {"int": 83}}],

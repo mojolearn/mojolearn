@@ -29,4 +29,3 @@ neighbors.RadiusNeighborsTransformer	all	its fit brings X home once; its answer 
 sindy.model_equations	all	the coefficients come home, once: the answer is text
 sindy.model_program	all	the coefficients come home, once: the answer is a program that holds them
 sindy.simulate_model	all	the times come home, once: a solver is asked at them (of a model with controls the start and the coefficients too)
-special.poly1d_roots	all	a polynomial without its zeros has its coefficients read on the host, which counts its degree (one that holds them: identity.w1337.groups-grids-and-zeros)

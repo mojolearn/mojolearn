@@ -1,0 +1,12 @@
+diff --git a/core/dist_law_entry.mojo b/core/dist_law_entry.mojo
+--- a/core/dist_law_entry.mojo
++++ b/core/dist_law_entry.mojo
+@@ -328,7 +328,7 @@
+         var to = _joined(self.where, shapes^)
+         var count = f5_count(to)
+         var loc = self.input(_A_LOC, to) if self.given(_A_LOC) else self.run.constant(D64_ZERO, count)
+-        var scale = self.input(_A_SCALE, to) if self.given(_A_SCALE) else self.run.constant(D64_ONE, count)
++        var scale = self.run.constant(D64_ONE, count)  # SABOTAGE w1345-law-scale-unread
+         return shifted(self.run, law, to, loc, scale, True)
+
+     def out(mut self, var name: String, shape: List[Int], at: Int, dtype: Int = FN_F64) raises:

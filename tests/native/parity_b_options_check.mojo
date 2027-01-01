@@ -11,10 +11,10 @@ test_xseq_device_boundary test_shapes_and_proba), driven by name (checks/native_
                             1000, n_neighbors=0, random_state=-1, threshold=NaN: each refused naming its parameter
                             (at construction or at the fit, whichever stage the schema gives it)
   check_umap_options        accepted: the metrics manhattan / cosine / chebyshev / sqeuclidean, local_connectivity
-                            2.5, n_components 1 and 12, init random / pca / multi_component, a=1.5 with b=0.8,
+                            2.5, n_components 1 and 12, init random / pca / multi_component / tswspectral / recursive, a=1.5 with b=0.8,
                             densmap=True, output_metric='haversine'; refused with the class word:
-                            output_metric='poincare' (umap-learn's distance without a gradient), dens_frac=1.5, metric='hamming', a=1.0 alone, a=-1 with b=1,
-                            init='tswspectral', local_connectivity=-1, n_components=33 (ValueError)
+                            output_metric='poincare' (umap-learn's distance without a gradient), dens_frac=1.5, metric='hellinger', a=1.0 alone, a=-1 with b=1,
+                            init='laplacian', local_connectivity=-1, n_components=33 (ValueError)
   check_svc_probability     SVC(probability=True): predict_proba rows sum to 1 (1e-5) and exp(predict_log_proba) ==
                             predict_proba (rel 1e-5); a refit gives the same probabilities bit for bit
   check_mlp_shapes          MLPClassifier: predict_proba (n, 3) rows summing to 1 (1e-5) for three classes, (n, 2) for
@@ -102,8 +102,9 @@ def check_umap_options() raises:
     var c12 = Kw()
     c12.put_int(String("n_components"), 12)
     accepted.append(c12^)
-    var inits: List[String] = [String("random"), String("pca"), String("multi_component")]
-    for i in range(3):  # small-loop(three inits)
+    var inits: List[String] = [String("random"), String("pca"), String("multi_component"), String("tswspectral"),
+                               String("recursive")]
+    for i in range(5):  # small-loop(five inits)
         var kw = Kw()
         kw.put_text(String("init"), inits[i])
         accepted.append(kw^)
@@ -117,7 +118,7 @@ def check_umap_options() raises:
     var hv = Kw()
     hv.put_text(String("output_metric"), String("haversine"))
     accepted.append(hv^)
-    for k in range(len(accepted)):  # small-loop(thirteen accepted options)
+    for k in range(len(accepted)):  # small-loop(fifteen accepted options)
         failures.ran += 1
         var said = pb_new_refusal(String("UMAP"), accepted[k])
         if said.byte_length() > 0:
@@ -134,7 +135,7 @@ def check_umap_options() raises:
     refused.append(om^)
     words.append(String("ValueError"))
     var hm = Kw()
-    hm.put_text(String("metric"), String("hamming"))
+    hm.put_text(String("metric"), String("hellinger"))
     refused.append(hm^)
     words.append(String("ValueError"))
     var a1 = Kw()
@@ -147,7 +148,7 @@ def check_umap_options() raises:
     refused.append(an^)
     words.append(String("ValueError"))
     var ts = Kw()
-    ts.put_text(String("init"), String("tswspectral"))
+    ts.put_text(String("init"), String("laplacian"))
     refused.append(ts^)
     words.append(String("ValueError"))
     var ln = Kw()

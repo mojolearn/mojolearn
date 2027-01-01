@@ -21,14 +21,14 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from sensitivity.admit import sens_problem
 from sensitivity.analyses import analyze_dgsm, analyze_fast, analyze_ff, analyze_morris, analyze_sobol, sens_mint
-from sensitivity.analyses_hdmr import analyze_hdmr, hdmr_backward, hdmr_emulate
+from sensitivity.analyses_hdmr import analyze_hdmr, hdmr_backward, hdmr_emulate, hdmr_emulate_backward
 from sensitivity.analyses_order import analyze_delta, analyze_pawn, analyze_rbd_fast, delta_backward, rbd_fast_backward
 from sensitivity.evaluate import evaluate
 from sensitivity.samples import sample_fast, sample_ff, sample_finite_diff, sample_latin, sample_morris, sample_sobol, scale_samples
 
 comptime SENS_FN_ABI = "mojolearn.sensitivity.functions.v1"
-comptime SENS_FN_OPERATION_COUNT = 22
-comptime SENS_FN_OPERATIONS = "0 problem -;1 scale_samples -;2 evaluate -;3 sample.sobol -;4 sample.morris -;5 sample.fast_sampler -;6 sample.latin -;7 sample.finite_diff -;8 sample.ff -;9 analyze.sobol -;10 analyze.morris -;11 analyze.fast -;12 analyze.rbd_fast -;13 analyze.rbd_fast_backward -;14 analyze.delta -;15 analyze.dgsm -;16 analyze.ff -;17 analyze.pawn -;18 analyze.hdmr -;19 analyze.hdmr_backward -;20 analyze.delta_backward -;21 analyze.hdmr_emulate -"  # (the operations as text: tools/ops/check_hand_numbers.py)
+comptime SENS_FN_OPERATION_COUNT = 23
+comptime SENS_FN_OPERATIONS = "0 problem -;1 scale_samples -;2 evaluate -;3 sample.sobol -;4 sample.morris -;5 sample.fast_sampler -;6 sample.latin -;7 sample.finite_diff -;8 sample.ff -;9 analyze.sobol -;10 analyze.morris -;11 analyze.fast -;12 analyze.rbd_fast -;13 analyze.rbd_fast_backward -;14 analyze.delta -;15 analyze.dgsm -;16 analyze.ff -;17 analyze.pawn -;18 analyze.hdmr -;19 analyze.hdmr_backward -;20 analyze.delta_backward -;21 analyze.hdmr_emulate -;22 analyze.hdmr_emulate_backward -"  # (the operations as text: tools/ops/check_hand_numbers.py)
 comptime SENS_FN_ADDRESSES = 7
 comptime SENS_FN_INTS = 62
 comptime SENS_FN_FLOATS = 2
@@ -55,6 +55,7 @@ comptime SENS_FN_HDMR = 18
 comptime SENS_FN_HDMR_BACKWARD = 19
 comptime SENS_FN_DELTA_BACKWARD = 20
 comptime SENS_FN_HDMR_EMULATE = 21
+comptime SENS_FN_HDMR_EMULATE_BACKWARD = 22
 
 
 def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
@@ -103,6 +104,8 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, re
         delta_backward[DEVICE](a, q, result)
     elif operation == SENS_FN_HDMR_EMULATE:
         hdmr_emulate[DEVICE](a, q, result)
+    elif operation == SENS_FN_HDMR_EMULATE_BACKWARD:
+        hdmr_emulate_backward[DEVICE](a, q, result)
     else:
         raise Error("RuntimeError: mojolearn.sensitivity entry: unknown operation " + String(operation))
 

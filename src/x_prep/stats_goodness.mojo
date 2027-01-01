@@ -613,12 +613,10 @@ def sg_es_scale_unit(t: Int, f: FP, q: IP):
 
 
 @always_inline
-def _es_wave(x: D64, points: Int, f: FP, scale: D64, j: Int, count: Int) -> D64:
-    """Component j of the empirical characteristic function's summand at x: the cosines at the `count` points, then the
-    sines."""
-    var u = j if j < count else j - count
-    var wave = sx_sincos(dmul(ddiv(_get_d(f, points + 2 * u), scale), x))
-    return wave[1] if j < count else wave[0]
+def _es_rate(f: FP, points: Int, scale: D64, j: Int, count: Int) -> D64:
+    """The rate of component j of the empirical characteristic function's summand, the cosines at the `count` points, then the sines:
+    its point over the scale, once a unit."""
+    return ddiv(_get_d(f, points + 2 * (j if j < count else j - count)), scale)
 
 
 def sg_es_mean_unit(t: Int, f: FP, q: IP):
@@ -631,7 +629,7 @@ def sg_es_mean_unit(t: Int, f: FP, q: IP):
     var b = t - row * nb
     var c = row // (2 * count)
     var j = row - 2 * c * count
-    var scale = _get_d(f, p(q, 4) + 2 * c)
+    var rate = _es_rate(f, p(q, 2), _get_d(f, p(q, 4) + 2 * c), j, count)
     var s = D64_ZERO
     var m = 0
     for i in range(b * SU_BLOCK, min(n, (b + 1) * SU_BLOCK)):  # one block's values
@@ -639,7 +637,8 @@ def sg_es_mean_unit(t: Int, f: FP, q: IP):
         if is_nan(v):
             continue
         m += 1
-        s = dadd(s, _es_wave(dfrom_f32(v), p(q, 2), f, scale, j, count))
+        var wave = sx_sincos(dmul(rate, dfrom_f32(v)))
+        s = dadd(s, wave[1] if j < count else wave[0])
     _put_d(f, p(q, 6) + 4 * t, s)
     st_put64(f, p(q, 6) + 4 * t + 2, m)
 
@@ -658,6 +657,9 @@ def sg_es_cross_unit(t: Int, f: FP, q: IP):
     var i = row % w
     var c = row // w
     var scale = _get_d(f, p(q, 4) + 2 * c)
+    var rate_i = _es_rate(f, p(q, 2), scale, i, count)
+    var rate_j = _es_rate(f, p(q, 2), scale, j, count)
+    var alike = i % count == j % count  # (one point: its sine and its cosine come of one evaluation)
     var mi = _get_d(f, p(q, 7) + 4 * (c * w + i))
     var mj = _get_d(f, p(q, 7) + 4 * (c * w + j))
     var s = D64_ZERO
@@ -668,8 +670,11 @@ def sg_es_cross_unit(t: Int, f: FP, q: IP):
             continue
         m += 1
         var x = dfrom_f32(v)
-        s = dadd(s, dmul(dsub(_es_wave(x, p(q, 2), f, scale, i, count), mi),
-                         dsub(_es_wave(x, p(q, 2), f, scale, j, count), mj)))
+        var one = sx_sincos(dmul(rate_i, x))
+        var two = one
+        if not alike:
+            two = sx_sincos(dmul(rate_j, x))
+        s = dadd(s, dmul(dsub(one[1] if i < count else one[0], mi), dsub(two[1] if j < count else two[0], mj)))
     _put_d(f, p(q, 6) + 4 * t, s)
     st_put64(f, p(q, 6) + 4 * t + 2, m)
 
@@ -862,7 +867,8 @@ def _line_value[DIST: Int](f: FP, at: Int, i: Int, simulated: Bool, loc: D64, sc
 @always_inline
 def _fit_line[DIST: Int, WHICH: Int](t: Int, f: FP, q: IP):
     """q = [SORTED, n, KNOWN, PAR, FITTED, OUT, FIRST, MEDIANS]; line t + FIRST of the sorted lines of n at SORTED, line 0 the
-    sample (MEDIANS: `sg_median_unit`'s, read for Filliben's statistic).
+    sample (MEDIANS: `sg_median_unit`'s, read for Filliben's statistic; behind them n + 1 words that line 0 writes for every line:
+    the medians' quantiles about their mean, and the sum of their squares).
     The fitted location and scale of the line (KNOWN bit 0 / 1: PAR holds the location / the scale): maximum likelihood's, but
     the normal scale's divisor is n - 1 when both are fitted; and the statistic of the line against them. Line 0 writes FITTED, the two values the others are drawn from: it runs in a stage
     of its own (FIRST 0), the others after it (FIRST 1)."""
@@ -918,14 +924,24 @@ def _fit_line[DIST: Int, WHICH: Int](t: Int, f: FP, q: IP):
         _put_d(f, p(q, 4), loc)
         _put_d(f, p(q, 4) + 2, scale)
     var r = D64_ZERO
-    var sy = D64_ZERO
     var sxy = D64_ZERO
     var syy = D64_ZERO
     var sxx = D64_ZERO
+    var places = p(q, 7) + 2 * n
     comptime if WHICH == SGS_FILLIBEN:
-        for i in range(n):  # the line's places (the mean of the medians' quantiles)
-            sy = dadd(sy, _unit_quantile[DIST](_get_d(f, p(q, 7) + 2 * i)))
-        sy = ddiv(sy, nn)
+        if not simulated:  # (they are of no line's values: line 0's stage forms them and every line reads them)
+            var sy = D64_ZERO
+            for i in range(n):  # the places (the medians' quantiles, and their mean)
+                var g = _unit_quantile[DIST](_get_d(f, p(q, 7) + 2 * i))
+                _put_d(f, places + 2 * i, g)
+                sy = dadd(sy, g)
+            sy = ddiv(sy, nn)
+            for i in range(n):  # the places (each quantile about the mean, and the sum of their squares)
+                var g = dsub(_get_d(f, places + 2 * i), sy)
+                _put_d(f, places + 2 * i, g)
+                syy = dadd(syy, dmul(g, g))
+            _put_d(f, places + 2 * n, syy)
+        syy = _get_d(f, places + 2 * n)
     for i in range(n):  # the line's values
         var x = _line_value[DIST](f, at, i, simulated, loc0, scale0)
         var z = ddiv(dsub(x, loc), scale)
@@ -940,10 +956,8 @@ def _fit_line[DIST: Int, WHICH: Int](t: Int, f: FP, q: IP):
             r = dadd(r, dmul(e, e))
         else:
             var e = dsub(x, mean)
-            var g = dsub(_unit_quantile[DIST](_get_d(f, p(q, 7) + 2 * i)), sy)
             sxx = dadd(sxx, dmul(e, e))
-            sxy = dadd(sxy, dmul(e, g))
-            syy = dadd(syy, dmul(g, g))
+            sxy = dadd(sxy, dmul(e, _get_d(f, places + 2 * i)))
     comptime if WHICH == SGS_AD:
         r = dsub(dneg(nn), r)
     elif WHICH == SGS_CVM:

@@ -378,10 +378,10 @@ def test_a_refusal_carries_its_stable_identifier(word, code):
     with pytest.raises(Exception) as e:
         call("stub.refuse", values=(("kind", word),))
     assert e.value.code == code == e.value.details["error"]
-    assert list(e.value.details) == ["error", "operation", "argument", "reason", "supported", "see"]
+    assert list(e.value.details) == ["error", "operation", "argument", "reason", "supported", "see", "given", "nearest", "instead"]
     assert e.value.details["reason"].startswith("stub refusal of kind %s" % word)
     assert e.value.details["argument"] is None and e.value.details["supported"] is None
-    assert not hasattr(e.value, "reason")  # the six fields are the dict's, not attributes beside it
+    assert not hasattr(e.value, "reason")  # the nine fields are the dict's, not attributes beside it
     assert rt.error_details(e.value) == e.value.details
 
 
@@ -401,14 +401,15 @@ def test_an_error_the_adapter_words_carries_the_same_identifiers():
     with pytest.raises(TypeError) as e:
         rt._verify_lane(3)
     assert e.value.code == "INVALID_ARGUMENT" and e.value.details["reason"] == str(e.value)
-    assert list(e.value.details) == ["error", "operation", "argument", "reason", "supported", "see"]
+    assert list(e.value.details) == ["error", "operation", "argument", "reason", "supported", "see", "given", "nearest", "instead"]
     missing = rt._load_error("no library here")
     assert missing.code == missing.details["error"] == "LIBRARY_NOT_FOUND" and missing.details["searched"]
     # an exception raised as Python raises it (no core, no `_exception`): the command line's --json object of it
     assert rt.error_details(FileNotFoundError("no file a.onnx"))["error"] == "IO_ERROR"
     assert rt.error_details(ml.NotFittedError("fit first"))["error"] == "NOT_FITTED"
     assert rt.error_details(Exception("x")) == {"error": "INTERNAL", "operation": None, "argument": None,
-                                                "reason": "x", "supported": None, "see": None}
+                                                "reason": "x", "supported": None, "see": None, "given": None,
+                                                "nearest": None, "instead": None}
 
 
 def test_a_warning_carries_what_it_is():

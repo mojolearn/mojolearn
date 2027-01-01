@@ -1,0 +1,12 @@
+diff --git a/optimize/density_fn_entry.mojo b/optimize/density_fn_entry.mojo
+--- a/optimize/density_fn_entry.mojo
++++ b/optimize/density_fn_entry.mojo
+@@ -457,7 +457,7 @@
+             continue
+         if k < _NAMED_SHAPES and k >= m:
+             raise Error("TypeError: Unknown arguments: f" + String(k) + ".")
+-        held[k if k < _NAMED_SHAPES else m + k - _NAMED_SHAPES] = f[unsafe_offset=_F_HELD + k]
++        held[k if k < _NAMED_SHAPES else m + k - _NAMED_SHAPES] = f[unsafe_offset=_F_HELD] + 1.0  # SABOTAGE w1345-density-held-first
+     if a[unsafe_offset=_A_FARGS] != 0:
+         var given = fn_numbers(a[unsafe_offset=_A_FARGS], f5_count(_shape(q, _A_FARGS)))
+         if len(given) > m:

@@ -68,6 +68,7 @@ from extratrees.impl.decisiontree.batched_levelalgo.kernels.builder_kernels_impl
     ScoredCandidate,
     leaf_kernel,
     leaf_weighted_kernel,
+    tree_weight_plane,
     leaf_weighted_reg_kernel,
     node_split_kernel,
     node_feature_range_kernel,
@@ -3293,14 +3294,27 @@ struct DeviceDataset(Movable):
     where the image scans the plane it uploads (ensemble/device_finite.mojo FOREST_DEVICE_FINITE); False on every other
     build, where the fit's caller says so (`fit_classification_device`'s `missing`). The forest fits take their
     missing-value trainer on it, once per fit."""
+    var tree_slot_rows: Int32
+    """(lane w1343) above 0: `d_weights` holds a plane of `n_rows` words a tree of the next trainer call
+    (`tree_weight_plane`; tree_balanced_device.mojo) and this is the rows a tree draws; 0 for every other fit."""
+    var first_plane: Int
+    """(lane w1343) the plane of the trainer's current group's first tree; 0 with one plane."""
+    var d_tree_least: DeviceBuffer[DType.int64]
+    """(lane w1343) a plane a tree: each tree's `min_weight_units`. One word, unread, for every other fit."""
 
     @always_inline
     def bins_active(self) -> Bool:
         return self.has_bins
 
     def weights_ptr(mut self) -> MutPointer[Int32, MutAnyOrigin]:
-        """The weight plane the weighted kernels read."""
-        return self.d_weights.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        """The weight plane the weighted kernels read (with a plane a tree, the current group's first)."""
+        return self.d_weights.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]().unsafe_offset(
+            self.first_plane * Int(self.n_rows)
+        )
+
+    def tree_least_ptr(mut self) -> MutPointer[Int64, MutAnyOrigin]:
+        """The least leaf weights of the current group's trees (unread without a plane a tree)."""
+        return self.d_tree_least.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]().unsafe_offset(self.first_plane)
 
     def keep_rows(
         mut self,
@@ -3655,7 +3669,7 @@ def upload_dataset(
         d_bins_rm^, d_quant^, d_nbins^, False, d_weights^, False, Int64(0),
         Float64(1.0), Int32(1), n_classes, ctx.enqueue_create_buffer[DType.float32](1),
         ctx.enqueue_create_buffer[DType.float32](1), List[Float32](),
-        List[EtMonoDevice](), x_nan,
+        List[EtMonoDevice](), x_nan, Int32(0), 0, ctx.enqueue_create_buffer[DType.int64](1),
     )
 
 
@@ -5654,7 +5668,7 @@ def _enqueue_weighted_multi_leaves[MAX_OUT: Int, WIDE: Bool](
         d_nodes.unsafe_ptr().unsafe_bitcast[SparseTreeNode[DType.float32]](),
         d_ranges.unsafe_ptr().unsafe_bitcast[InstanceRange](), d_row_ids.unsafe_ptr(),
         dataset.d_labels.unsafe_ptr(), Int32(k_out), dataset.weights_ptr(),
-        dataset.n_outputs, dataset.stride, d_units.unsafe_ptr(),
+        dataset.n_outputs, dataset.stride, d_units.unsafe_ptr(), dataset.tree_slot_rows, dataset.n_rows,
         grid_dim=(total_nodes, 1, 1), block_dim=(DEVICE_TPB, 1, 1),
     )
 
@@ -5698,6 +5712,8 @@ def _enqueue_weighted_classification_leaves[MAX_OUT: Int](
         Float32(1.0),  # classification: no fixed-point rescale
         dataset.weights_ptr(),
         d_units.unsafe_ptr(),
+        dataset.tree_slot_rows,
+        dataset.n_rows,
         grid_dim=(total_nodes, 1, 1),
         block_dim=(DEVICE_TPB, 1, 1),
     )
@@ -5895,6 +5911,7 @@ def _enqueue_multi_passes[SCORE_ACC: Int, FINAL_ACC: Int, WIDE: Bool, MISSING: B
             ws.d_items.unsafe_ptr().unsafe_bitcast[NodeWorkItem](), ws.d_wl.unsafe_ptr().unsafe_bitcast[WorkloadInfo](),
             ws.d_colids.unsafe_ptr(), ws.d_tree.unsafe_ptr(), n_rows, Int32(k), n_classes, seed,
             dataset.n_cols, dataset.weights_ptr(), ws.d_thresh.unsafe_ptr(), dataset.n_outputs, dataset.stride,
+            dataset.tree_slot_rows,
             grid_dim=search_grid(n_blocks_dimx, Int(k)), block_dim=(TPB, 1, 1),
         )
         ctx.enqueue_function[node_feature_score_finalize_multi_kernel[FINAL_ACC, True, MISSING]](
@@ -5903,7 +5920,7 @@ def _enqueue_multi_passes[SCORE_ACC: Int, FINAL_ACC: Int, WIDE: Bool, MISSING: B
             ws.d_min.unsafe_ptr(), ws.d_max.unsafe_ptr(), ws.d_missing.unsafe_ptr(),
             ws.d_items.unsafe_ptr().unsafe_bitcast[NodeWorkItem](), ws.d_colids.unsafe_ptr(), ws.d_tree.unsafe_ptr(),
             Int32(n_cells), Int32(k), n_classes, seed, params.min_samples_leaf, dataset.min_weight_units,
-            dataset.n_outputs, dataset.stride,
+            dataset.n_outputs, dataset.stride, dataset.tree_least_ptr(), dataset.tree_slot_rows,
             grid_dim=ceildiv(n_cells, 64), block_dim=64,
         )
         return
@@ -5913,7 +5930,7 @@ def _enqueue_multi_passes[SCORE_ACC: Int, FINAL_ACC: Int, WIDE: Bool, MISSING: B
         dataset.search_data_ptr(), d_row_ids.unsafe_ptr(), dataset.d_labels.unsafe_ptr(),
         ws.d_items.unsafe_ptr().unsafe_bitcast[NodeWorkItem](), ws.d_wl.unsafe_ptr().unsafe_bitcast[WorkloadInfo](),
         ws.d_colids.unsafe_ptr(), ws.d_tree.unsafe_ptr(), n_rows, Int32(k), n_classes, seed,
-        dataset.n_cols, dataset.weights_ptr(), ws.d_thresh.unsafe_ptr(), dataset.n_outputs, dataset.stride,
+        dataset.n_cols, dataset.weights_ptr(), ws.d_thresh.unsafe_ptr(), dataset.n_outputs, dataset.stride, Int32(0),
         grid_dim=search_grid(n_blocks_dimx, Int(k)), block_dim=(TPB, 1, 1),
     )
     ctx.enqueue_function[node_feature_score_finalize_multi_kernel[FINAL_ACC, False, MISSING]](
@@ -5922,7 +5939,7 @@ def _enqueue_multi_passes[SCORE_ACC: Int, FINAL_ACC: Int, WIDE: Bool, MISSING: B
         ws.d_min.unsafe_ptr(), ws.d_max.unsafe_ptr(), ws.d_missing.unsafe_ptr(),
         ws.d_items.unsafe_ptr().unsafe_bitcast[NodeWorkItem](), ws.d_colids.unsafe_ptr(), ws.d_tree.unsafe_ptr(),
         Int32(n_cells), Int32(k), n_classes, seed, params.min_samples_leaf, Int64(0),
-        dataset.n_outputs, dataset.stride,
+        dataset.n_outputs, dataset.stride, dataset.tree_least_ptr(), Int32(0),
         grid_dim=ceildiv(n_cells, 64), block_dim=64,
     )
 
@@ -5983,6 +6000,7 @@ def _enqueue_classification_score[MAX_ACC: Int, MISSING: Bool = False](
             dataset.n_cols,
             dataset.weights_ptr(),
             ws.d_thresh.unsafe_ptr(),
+            dataset.tree_slot_rows,
             grid_dim=search_grid(n_blocks_dimx, Int(k)),
             block_dim=(TPB, 1, 1),
         )
@@ -6009,6 +6027,8 @@ def _enqueue_classification_score[MAX_ACC: Int, MISSING: Bool = False](
             seed,
             params.min_samples_leaf,
             dataset.min_weight_units,
+            dataset.tree_least_ptr(),
+            dataset.tree_slot_rows,
             grid_dim=ceildiv(n_cells, 64),
             block_dim=64,
         )
@@ -6997,8 +7017,12 @@ def et_bf_node_units_kernel[
     row_w: MutPointer[Int32, MutAnyOrigin],
     b_units: MutPointer[Int64, MutAnyOrigin],
     n_items: Int32,
+    slot_rows: Int32,
+    n_rows: Int32,
 ):
-    """Best-first on a WEIGHTED fit: each searched node's weight, block `j` =
+    """`slot_rows`: 0, or a weight plane of `n_rows` words a tree (`tree_weight_plane`).
+
+    Best-first on a WEIGHTED fit: each searched node's weight, block `j` =
     batch item `j`, the sum of its rows' `d_weights` units (ensemble/
     best_first.mojo, THE SIZE), into `b_units[j]` for `et_bf_admit_kernel`.
     The threads stride the node's rows and fold in a shared tree; integer
@@ -7015,10 +7039,13 @@ def et_bf_node_units_kernel[
     var item = b_items[unsafe_offset=j]
     var begin = Int(item.instances.begin)
     var count = Int(item.instances.count)
+    var plane = row_w
+    if slot_rows != Int32(0) and count > 0:
+        plane = tree_weight_plane(row_w, begin, slot_rows, n_rows)
     var acc = Int64(0)
     var i = tid
     while i < count:
-        acc += Int64(Int(row_w[unsafe_offset = Int(row_ids[unsafe_offset = begin + i])]))
+        acc += Int64(Int(plane[unsafe_offset = Int(row_ids[unsafe_offset = begin + i])]))
         i += TPB
     sh[unsafe_offset=tid] = acc
     barrier()
@@ -7754,9 +7781,11 @@ struct EtDeviceLoop(Movable):
             ctx.enqueue_function[et_bf_node_units_kernel[ETL_TPB]](
                 self.b_items.unsafe_ptr().unsafe_bitcast[NodeWorkItem](),
                 d_row_ids.unsafe_ptr(),
-                dataset.d_weights.unsafe_ptr(),
+                dataset.weights_ptr(),
                 self.b_units.unsafe_ptr(),
                 Int32(n_items),
+                dataset.tree_slot_rows,
+                dataset.n_rows,
                 grid_dim=n_items,
                 block_dim=ETL_TPB,
             )
@@ -8958,6 +8987,8 @@ def train_forest_classification_device_timed[MISSING: Bool = False](
                 bf_mem_cap = 1
             if g > bf_mem_cap:
                 g = bf_mem_cap
+        if dataset.tree_slot_rows != Int32(0):
+            dataset.first_plane = first  # (lane w1343) a weight plane a tree: the group's first
         var total_rows = g * Int(slot_rows)
 
         # ONE row-id buffer for the whole group, slot `s` holding tree

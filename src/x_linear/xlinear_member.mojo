@@ -4840,6 +4840,13 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
     slot[].scalars.extend(told^)
     slot[].scalars[_LCV_C] = best_c
     slot[].scalars[_LCV_ITERS] = Float64(Int(result[kp * d + kp + 1])) if refit else 0.0
+    if ratios.method == QN_SOLVER_SAG or ratios.method == QN_SOLVER_SAGA:
+        # one notice for the folds' fits and the last one together, as a repeated warning is shown once
+        var most = slot[].scalars[_LCV_ITERS]
+        for s in range(folds * per):  # small-loop(the folds' ratios and Cs)
+            most = max(most, Float64(result[iters_at + s]))
+        if most >= p[2]:
+            member_notice_add(slot[].notices, MEMBER_NOTICE_SAG_MAX_ITER)
     slot[].scalars[_LCV_MODERN] = 0.0 if legacy else 1.0
     slot[].scalars[_LCV_RATIO] = best_ratio
     slot[].scalars[_LCV_RATIO_SHOWN] = 1.0 if (ratios.given or not refit) else 0.0

@@ -10,6 +10,11 @@ its fields, beside the human text, which stays as it is.
     supported  what is taken instead: an argument's allowed values, the arguments that have a derivative rule, the device
                that runs the operation; "" where the refusal states none
     see        the command that says more; "" none
+    given      the value the caller gave, as the refusal writes it ("-1.0", "'tpu'"), or its type where that is what is wrong
+               ("int"); "" where the refusal does not say
+    nearest    the accepted word that the given one is nearest to ("gpu" for "'gpuu'"), and of an argument the operation does not
+               have, the one it has; "" where none is near (core/near_word.mojo)
+    instead    the operation the refusal names to call instead ("linalg.eigh"); "" where it names none
 
 ONE MECHANISM, WHERE A REFUSAL IS READ. Every refusal is one text, "<Class>: <message>" (core/last_error.mojo), and every
 language reads it as the RESULT of mojolearn_core_last_error_result, whose fields core/refusal_result.mojo mints. The
@@ -31,15 +36,16 @@ and the header's MOJOLEARN_ERROR_<NAME>. A new identifier is a row of `error_row
 generator refuses a mark whose words are no longer in the file the row names, so a helper cannot be reworded without the
 row following it.
 
-A leaf: imported by core/refusal_result.mojo alone, which the C library's front and the forms test's stand-in compile; no
-unit's key reads it. No state. Unsafe memory operations: none."""
+A leaf over core/near_word.mojo: imported by core/refusal_result.mojo alone, which the C library's front and the forms test's
+stand-in compile; no unit's key reads it. No state. Unsafe memory operations: none."""
+from core.near_word import near_word
 
 
 def error_rows() -> List[String]:
     """The identifiers: "<name>|<number>|<the fields it can carry besides error and reason>|<see>|<meaning>"."""
     var rows: List[String] = [
-        "INVALID_ARGUMENT|1|operation argument supported see|mojolearn describe {operation}|An argument's value, type or shape is not one the operation takes.",
-        "UNSUPPORTED_OPERATION|2|operation argument see|mojolearn describe {operation}|The operation does not exist here, or not for this request.",
+        "INVALID_ARGUMENT|1|operation argument supported see given nearest instead|mojolearn describe {operation}|An argument's value, type or shape is not one the operation takes.",
+        "UNSUPPORTED_OPERATION|2|operation argument see given instead|mojolearn describe {operation}|The operation does not exist here, or not for this request.",
         "NO_DEVICE_FORM|3|operation argument supported see|mojolearn installed|The operation or this installation does not run on the device asked for; supported names the device that runs it.",
         "UNSUPPORTED_GRADIENT|4|operation argument supported see|mojolearn describe {operation}|A backward needs a derivative the operation has no rule for; supported says which arguments have one.",
         "NOT_CONVERGED|5|operation see|mojolearn describe {operation}|An iteration ended without reaching its tolerance.",
@@ -283,6 +289,9 @@ struct ErrorIdentity(Movable):
     var reason: String
     var supported: String
     var see: String
+    var given: String
+    var nearest: String
+    var instead: String
 
     def __init__(out self):
         self.error = String("INTERNAL")
@@ -291,6 +300,9 @@ struct ErrorIdentity(Movable):
         self.reason = String("")
         self.supported = String("")
         self.see = String("")
+        self.given = String("")
+        self.nearest = String("")
+        self.instead = String("")
 
 
 def _word_byte(b: UInt8) -> Bool:
@@ -443,8 +455,8 @@ def _allowed(reason: String, start: Int) -> String:
     inf). Got -1 instead."; "" where it says none."""
     var at = -1
     var phrase = 0
-    var says: List[String] = [" must be ", " should be ", " must hold ", " takes "]
-    for i in range(len(says)):  # small-loop(four phrases)
+    var says: List[String] = [" must be ", " should be ", " must hold ", " takes ", " is not one of ", ": use "]
+    for i in range(len(says)):  # small-loop(six phrases)
         var found = reason.find(says[i], start)
         if found >= 0 and (at < 0 or found < at):
             at = found
@@ -452,10 +464,143 @@ def _allowed(reason: String, start: Int) -> String:
     if at < 0:
         return String("")
     var ends: List[String] = [", got", "; got", ". ", " Got ", " (got", "; ", ", not ", "\n"]
+    if reason.find(" is not one of ", at) == at:
+        ends.append(String(": "))  # (what follows the list there says why: "... 'cityblock' and 'minkowski': on a line ...")
     var words = _until(reason, at + phrase, ends)
     if words.endswith("."):
         return String(words[byte=0:words.byte_length() - 1])
     return words^
+
+
+def _quoted_at(text: String, start: Int) -> String:
+    """The quoted word that begins at byte `start`, its quotes included; "" where it does not end."""
+    var close = text.find("'", start + 1)
+    return String(text[byte=start:close + 1]) if close > start else String("")
+
+
+def _given(reason: String) -> String:
+    """What the caller gave, as the words write it after "got": "-1.0" of ", got -1.0", "'tpu'", or a type, "int"; "" where they
+    say none. (Python's "got an unexpected keyword argument" and "got multiple values" speak of a name.)"""
+    var heads: List[String] = [" got ", " Got ", "(got "]
+    var at = -1
+    for i in range(len(heads)):  # small-loop(three phrases)
+        var found = reason.find(heads[i])
+        if found >= 0 and (at < 0 or found < at):
+            at = found
+    if at < 0:
+        return String("")
+    var start = at + 5  # (each of the three is five bytes)
+    if reason.find("an unexpected ", start) == start or reason.find("multiple values ", start) == start:
+        return String("")
+    if reason.find("'", start) == start:
+        return _quoted_at(reason, start)
+    var ends: List[String] = [" instead", "; ", ": ", ". ", "\n"]
+    if reason.find("(got ") == at:
+        ends.append(String(")"))
+    var words = _until(reason, start, ends)
+    if words.endswith("."):
+        return String(words[byte=0:words.byte_length() - 1])
+    return words^
+
+
+def _refused_word(reason: String, mut after: Int) -> String:
+    """The word a refusal quotes as the one it does not take, its quotes included, and where the words go on behind it: "'mle'" of
+    "method 'mle' is not available: use ...", "no facet is named 'gpus': the facets are ...", "unknown objective 'x' (...)". ""
+    where no quoted word stands so; the name of an argument ("argument 'p' is not ...") is none."""
+    var follows: List[String] = [" is not ", ": use ", ": the "]
+    var start = reason.find("'")
+    for _ in range(4):  # small-loop(the first quoted words of one refusal)
+        if start < 0:
+            break
+        var word = _quoted_at(reason, start)
+        if word.byte_length() == 0:
+            break
+        var end = start + word.byte_length()
+        var before = String(reason[byte=0:start])
+        if not (before.endswith("argument ") or before.endswith("parameter ")):
+            var stands = reason.find(" (", end) == end and before.find("nknown ") >= 0
+            for i in range(len(follows)):  # small-loop(three phrases)
+                stands = stands or reason.find(follows[i], end) == end
+            if stands:
+                after = end
+                return word^
+        start = reason.find("'", end)
+    return String("")
+
+
+def _listed(reason: String, after: Int) -> String:
+    """What stands behind a refused word as the ones there are: "cpu, gpu" of ": the facets are cpu, gpu", "'a', 'b'" of
+    " ('a', 'b')"; "" where neither does."""
+    if reason.find(" (", after) == after:
+        var inside: List[String] = [")"]
+        return _until(reason, after + 2, inside)
+    if reason.find(": the ", after) != after:
+        return String("")
+    var says = reason.find(" are ", after)
+    if says < 0:
+        return String("")
+    var ends: List[String] = ["; ", ". ", "\n"]
+    return _until(reason, says + 5, ends)
+
+
+def _words_of(supported: String) -> List[String]:
+    """The words an argument takes, from what a refusal says of them: each quoted one, or, where none is quoted, each of a list
+    that is one word ("fast, identical or None")."""
+    var words = List[String]()
+    var at = supported.find("'")
+    if at >= 0:
+        while at >= 0:  # small-loop(the quoted words of one refusal)
+            var word = _quoted_at(supported, at)
+            if word.byte_length() == 0:
+                break
+            words.append(String(word[byte=1:word.byte_length() - 1]))
+            at = supported.find("'", at + word.byte_length())
+        return words^
+    var parts = supported.replace(" or ", ", ").replace(" and ", ", ").split(",")
+    for i in range(len(parts)):  # small-loop(the items of one refusal's list)
+        var word = String(String(parts[i]).strip())
+        if word.byte_length() > 0 and word.find(" ") < 0:
+            words.append(word^)
+    return words^
+
+
+def _instead(reason: String) -> String:
+    """The operation the words say to call instead: "linalg.eigh" of "Use mojolearn.linalg.eigh on the dense matrix"; "" none."""
+    var heads: List[String] = ["Use mojolearn.", "use mojolearn.", "call mojolearn.", "take mojolearn."]
+    var bytes = reason.as_bytes()
+    for i in range(len(heads)):  # small-loop(four phrases)
+        var at = reason.find(heads[i])
+        if at < 0:
+            continue
+        var start = at + heads[i].byte_length()
+        var end = start
+        while end < len(bytes) and (_word_byte(bytes[end]) or bytes[end] == 46):  # small-loop(one name's bytes)
+            end += 1
+        while end > start and bytes[end - 1] == 46:  # small-loop(the sentence's own full stop)
+            end -= 1
+        return String(reason[byte=start:end])
+    return String("")
+
+
+def _say_alternatives(mut e: ErrorIdentity, names: List[String]):
+    """`given`, `nearest` and `instead` of a refusal of an argument or an operation, and `supported` where only the words behind a
+    refused word say it. `names`: the operation's arguments."""
+    e.instead = _instead(e.reason)
+    e.given = _given(e.reason)
+    if e.reason.find(" an unexpected keyword argument '") >= 0:
+        e.nearest = near_word(e.argument, names)
+        if e.supported.byte_length() == 0:
+            for i in range(len(names)):  # small-loop(the operation's arguments, on a refusal)
+                e.supported += (", " if i > 0 else "") + names[i]
+        return
+    var after = 0
+    if e.given.byte_length() == 0:
+        e.given = _refused_word(e.reason, after)
+        if after > 0 and e.supported.byte_length() == 0 and e.error == "INVALID_ARGUMENT":
+            e.supported = _listed(e.reason, after)
+    if e.error == "INVALID_ARGUMENT" and e.given.startswith("'"):
+        # (a text was given: the word it is nearest to. A number or a type has none)
+        e.nearest = near_word(String(e.given[byte=1:e.given.byte_length() - 1]), _words_of(e.supported))
 
 
 def _derivable(reason: String) -> String:
@@ -518,6 +663,7 @@ def error_identity(message: String, kind: String, operation: String, names: List
         e.argument = _argument_of(e.reason, names, at)
         if e.error == "INVALID_ARGUMENT":
             e.supported = _allowed(e.reason, at if at >= 0 else 0)
+        _say_alternatives(e, names)
     _say_where(e)
     return e^
 

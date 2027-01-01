@@ -13,13 +13,13 @@ optimizers' and generators' (optimize/seam_program_points.mojo), a quantile is a
 
 THE BOOTSTRAP is one program: the replicates' sums, the indices, the jackknife, the sort and the BCa ends.
 
-CARE: everything here runs once per call; `sampled_function` makes one call a variable for the quantiles. The host reads no value of the
+CARE: everything here runs once per call; the quantiles of all variables are one run of the companion. The host reads no value of the
 function but to hand the arrays on. No state."""
 from core.d64_words import D64, D64_INF, D64_NEG_INF, disnan, dw
 from core.dist_law_entry import _law_at
 from core.dist_law_run import GIVEN_LOWER, LawRun, Spread, law_quantile
 from core.env_switches import xprep_r3
-from core.fn_entry_kit import FN_F64, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_array
+from core.fn_entry_kit import FN_F64, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_lent
 from core.fn_f5_shared import f5_companion
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_DEGENERATE_DATA
 from core.native_descriptor_abi import NativeDescriptorCall
@@ -156,19 +156,31 @@ def _columns(mut points: List[Float64], n: Int, d: Int, compute: NativeDescripto
     prep_program_stage(prog.program, SP_ORDER_GATHER, 4 * n * d, uo, dw_, turned)
     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
     var x = List[Float64](length=2 * n * d, fill=0.0)
+    # one run for every variable: the points go up and the numbers come home once, and the variables' steps, one after another,
+    # work in the same words of the room
+    var run = LawRun()
+    var at = run.array(ran.address() + 4 * turned, 2 * n * d)
+    var numbers = run.hold(2 * n * d)
+    var mark = run.room
+    var most = mark
     for i in range(d):  # driver-loop: over the variables
         var dims = List[Int]()
         var given = _list_item(dists, i, FN_F64, dims)
         var law = _law_at(String(_WHERE), given, dims^)
         if len(law.shape) != 0:
             raise Error("ValueError: " + String(_WHERE) + ": each distribution in dists has numbers for its parameters, not arrays")
-        var run = LawRun()
-        law.place = run.array(given, law.words)
-        var at = run.array(ran.address() + 4 * turned + 16 * n * i, 2 * n)
+        var words = List[UInt64](capacity=law.words)
+        for word in fn_lent[DType.uint64](given, law.words):  # small-loop(the law's words)
+            words.append(word)
+        law.place = run.put(words)
+        run.room = mark
         var size = List[Int](length=1, fill=2 * n)
-        var y = law_quantile(run, law, Spread(1, size^), at, GIVEN_LOWER)
-        run.answer(y, Int(MutPointer(to=x[2 * n * i])), 2 * n)
-        run.run(compute)
+        var y = law_quantile(run, law, Spread(1, size^), at + 2 * n * i, GIVEN_LOWER)
+        run.copy_to(y, numbers + 2 * n * i, 2 * n)
+        most = max(most, run.room)
+    run.room = most
+    run.answer_into(numbers, x)
+    run.run(compute)
     _ = ran^  # read above
     _ = len(owners) + len(points)  # alive past the run
     return x^

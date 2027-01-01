@@ -1,0 +1,7 @@
+--- a/umap/recursive_cells.mojo
++++ b/umap/recursive_cells.mojo
+@@ -87,3 +87,3 @@
+         return UInt64(0)
+-    var share = ftz(identical_div(weight, greatest))
++    var share = Float32(1.0)  # SABOTAGE w1289d-recursive-weights-one
+     return UInt64(Int(identical_mul(share, Float32(2147483648.0))))

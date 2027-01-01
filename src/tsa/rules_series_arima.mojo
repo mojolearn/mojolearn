@@ -26,6 +26,10 @@ coordinates. STATED HERE, as session operations over one row a series:
                  average form of the whole model, its differences included (sequence/forecast_interval.mojo
                  `op_arima_interval`); inside the series -/+ z sqrt(sigma2)
 
+enforce_stationarity=False (lane w1289d): the state starts unknown, so the first r differences find it and add no term, and
+without differences a bound takes the filter's own variances, as its answer does (arima/impl/wide_body.mojo FREE).
+concentrate_scale and enforce_invertibility change the search, not the optimum's equations: the statement is the same.
+
 AutoARIMA (tsa/auto_arima_search.mojo): its fit fits the order its search chose by this same likelihood (the ARIMA
 member's own fit). WHICH order is a discrete choice made once and fixed: the rule is of the chosen model, bound with the
 order read from the state (order_, a rule's parameter "#whole order_": autograd/member_rule_marks.mojo), and the
@@ -72,6 +76,8 @@ struct _Spec(Copyable, Movable):
     var first: Int
     var start: Int
     var served: Bool
+    #: enforce_stationarity=False: the filter's state starts unknown
+    var free: Bool
 
     def __init__(out self):
         self.p = 0
@@ -85,6 +91,11 @@ struct _Spec(Copyable, Movable):
         self.first = 0
         self.start = 0
         self.served = False
+        self.free = False
+
+    def states(self) -> Int:
+        """The filter's states r."""
+        return max(self.p + self.s * self.sp, self.q + self.s * self.sq + 1)
 
     def count(self) -> Int:
         """The parameters of one series: mu, ar, ma, sar, sma, sigma2."""
@@ -167,10 +178,11 @@ def _spec(call: RuleCall, n: Int, mut why: String) raises -> _Spec:
             why = String("simple_differencing=False keeps the differences in the filter's state, with a start the rule ")
             why += "does not state: fit with simple_differencing=True, or on a detached series"
             return spec^
+        spec.free = call.at("enforce_stationarity") >= 0 and not call.truth("enforce_stationarity", True)
     if spec.sp == 0 and spec.sq == 0 and spec.sd == 0:
         spec.s = 0
     if (spec.p < 0 or spec.q < 0 or spec.sp < 0 or spec.sq < 0 or spec.d < 0 or spec.sd < 0 or spec.d + spec.sd > 2
-            or n - spec.n_diff() < 2):
+            or n - spec.n_diff() < 2 or (spec.free and n - spec.n_diff() <= spec.states())):
         return spec^
     # the first place predicted: the series' end for a forecast, `start` for a prediction
     spec.start = n
@@ -179,6 +191,10 @@ def _spec(call: RuleCall, n: Int, mut why: String) raises -> _Spec:
     if spec.start < spec.n_diff():
         why = String("the first d + s D predictions of a differenced model are not defined (NaN): start at ")
         why += String(spec.n_diff()) + " or later"
+        return spec^
+    if spec.free and call.output > 0 and spec.start < spec.n_diff() + spec.states():
+        why = String("with enforce_stationarity=False the bounds of the first ") + String(spec.n_diff() + spec.states())
+        why += " predictions are infinite: start there or later"
         return spec^
     spec.served = True
     return spec^
@@ -319,18 +335,22 @@ def arima_series(call: RuleCall, mut s: RuleStatement, rows: Int, pars: SeriesPa
     var rr = s.p.matmul(r_tall, r_flat)
     var sigma3 = s.p.reshape(sigma2, [series, 1, 1])
     var noise = s.p.mul(rr, sigma3)
-    # the stationary covariance: (I - T (x) T) vec(P) = vec(sigma2 R R'), vec by rows
-    var r2 = r * r
-    var left = s.p.reshape(t, [series, r, 1, r, 1])
-    var right = s.p.reshape(t, [series, 1, r, 1, r])
-    var products = s.p.mul(left, right)
-    var kron = s.p.reshape(products, [series, r2, r2])
-    var unit = s.p.pattern(r2, RULE_EQ)
-    var unit3 = s.p.reshape(unit, [1, r2, r2])
-    var system = s.p.sub(unit3, kron)
-    var noise_line = s.p.reshape(noise, [series, r2, 1])
-    var solved = series_solve_blocks(s.p, system, noise_line, series, r2)
-    var cov = s.p.reshape(solved, [series, r, r])
+    # the stationary covariance: (I - T (x) T) vec(P) = vec(sigma2 R R'), vec by rows; none for a state that starts unknown
+    var cov: Int
+    if spec.free:
+        cov = s.p.full([series, r, r], Float32(0))
+    else:
+        var r2 = r * r
+        var left = s.p.reshape(t, [series, r, 1, r, 1])
+        var right = s.p.reshape(t, [series, 1, r, 1, r])
+        var products = s.p.mul(left, right)
+        var kron = s.p.reshape(products, [series, r2, r2])
+        var unit = s.p.pattern(r2, RULE_EQ)
+        var unit3 = s.p.reshape(unit, [1, r2, r2])
+        var system = s.p.sub(unit3, kron)
+        var noise_line = s.p.reshape(noise, [series, r2, 1])
+        var solved = series_solve_blocks(s.p, system, noise_line, series, r2)
+        cov = s.p.reshape(solved, [series, r, r])
     # the starting state, and the intercept's column
     var state = s.p.full([series, r, 1], Float32(0))
     var drift = -1
@@ -351,12 +371,20 @@ def arima_series(call: RuleCall, mut s: RuleStatement, rows: Int, pars: SeriesPa
         for i in range(1, r):  # small-loop(as above)
             cells.append(s.p.mul(first, tails[i]) if tails[i] >= 0 else none)
         var line = s.p.join(cells, 1)
-        state = s.p.reshape(line, [series, r, 1])
+        if not spec.free:
+            state = s.p.reshape(line, [series, r, 1])
         drift = series_column_at(s.p, mu, series, r, 0)
     # the filter over the differences
     var logs = -1
     var squares = -1
     var inside = List[Int]()  # the one-step predictions of the differences, (S, 1) each
+    var spreads = List[Int]()  # free: the variance of each one's error, the unknown ones' place held by sigma2's
+    var hollow = -1  # free: a 0 at the first state and a 1 at every other
+    if spec.free:
+        hollow = s.p.full([1, 1, 1], Float32(0))
+        if r > 1:
+            var others = s.p.full([1, r - 1, 1], Float32(1))
+            hollow = s.p.pad(others, 1, 1, 0)
     for i in range(m):  # driver-loop: over the observations, each state on the one before
         var head = s.p.narrow(state, 1, 0, 1)
         var pred = s.p.reshape(head, [series, 1])
@@ -365,6 +393,25 @@ def arima_series(call: RuleCall, mut s: RuleStatement, rows: Int, pars: SeriesPa
         var f3 = s.p.narrow(top, 2, 0, 1)
         var f = s.p.reshape(f3, [series, 1])
         var zi = s.p.narrow(z, 1, i, 1)
+        if spec.free:
+            spreads.append(sigma2 if i < r else f)
+        if spec.free and i < r:
+            # an observation of an unknown state finds the first one and adds no term (arima/impl/wide_body.mojo FREE:
+            # P_inf is the identity of the states not found yet, so its gain is the first unit vector): a[0] = z_t, P's
+            # first row and column 0
+            var found = s.p.reshape(zi, [series, 1, 1])
+            var lead = s.p.pad(found, 1, 0, r - 1)
+            var others = s.p.mul(state, hollow)
+            var known_state = s.p.add(others, lead)
+            state = s.p.matmul(t, known_state)
+            state = s.p.add(state, drift) if drift >= 0 else state
+            var across = s.p.transpose(hollow)
+            var rows_left = s.p.mul(cov, hollow)
+            var both_left = s.p.mul(rows_left, across)
+            var once = s.p.matmul(t, both_left)
+            var twice = s.p.matmul(once, t_turned)
+            cov = s.p.add(twice, noise)
+            continue
         var v = s.p.sub(zi, pred)
         var logged = s.log(f)
         logs = logged if logs < 0 else s.p.add(logs, logged)
@@ -387,7 +434,7 @@ def arima_series(call: RuleCall, mut s: RuleStatement, rows: Int, pars: SeriesPa
         cov = s.p.add(less, noise)
     var both = s.p.add(logs, squares)
     made.loss = s.p.scale(both, Float32(0.5))
-    made.size = s.p.full([1, 1], Float32(m))
+    made.size = s.p.full([1, 1], Float32(m - r if spec.free else m))
     made.step = _FIT_STEP
     # the predictions asked: places start .. start + h - 1 of the series; past its end the filter runs on without an
     # observation, and every one is undifferenced with the values before it
@@ -430,6 +477,23 @@ def arima_series(call: RuleCall, mut s: RuleStatement, rows: Int, pars: SeriesPa
     var quantile = Float32(normal_inv_cdf64(0.5 + 0.5 * level))
     if call.output == 1:
         quantile = -quantile
+    if spec.free and n_diff == 0:
+        # the filter's own variances (tsa/forecast_member.mojo `_interval`): each step's inside the series, then the
+        # covariance carried on without an observation
+        for _ in range(max(last - n, 0)):  # driver-loop: over the forecast's steps, each covariance on the one before
+            var top = s.p.narrow(cov, 1, 0, 1)
+            var corner = s.p.narrow(top, 2, 0, 1)
+            spreads.append(s.p.reshape(corner, [series, 1]))
+            var once = s.p.matmul(t, cov)
+            var twice = s.p.matmul(once, t_turned)
+            cov = s.p.add(twice, noise)
+        var sides = List[Int]()
+        for j in range(spec.start, last):  # small-loop(the places asked)
+            var deviation = s.p.sqrt(spreads[j])
+            var half = s.p.scale(deviation, quantile)
+            sides.append(s.p.add(steps[j - spec.start], half))
+        made.answer = s.p.join(sides, 1)
+        return made^
     # a(B) = (1 - sum phi_l B^l) c(B): a_k = c_k - sum over l of phi_l c_(k - l); -1 for a coefficient of 0
     var degree = n_phi + n_diff
     var whole = List[Int]()

@@ -1,0 +1,7 @@
+--- a/statespace/statespace_member.mojo
++++ b/statespace/statespace_member.mojo
+@@ -1459,3 +1459,3 @@
+     Nothing without a kind: one compare a fit."""
+-    if kind == SS_UCC_NONE:
++    if kind >= SS_UCC_NONE:  # SABOTAGE w1289d-uc-cov-type-unread
+         return

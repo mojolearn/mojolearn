@@ -48,7 +48,7 @@ def linear_fit_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                 ols_fit_host_run(a[unsafe_offset=0], a[unsafe_offset=1], f32_ptr(a[unsafe_offset=2]), p[unsafe_offset=0], p[unsafe_offset=1], linear_factor_at(a[unsafe_offset=3])[])
             elif operation == LF_STEPS:
                 ridge_steps_host(p[unsafe_offset=3], FP(unsafe_from_address=a[unsafe_offset=0]), FP(unsafe_from_address=a[unsafe_offset=1]), FP(unsafe_from_address=a[unsafe_offset=2]),
-                    IP(unsafe_from_address=a[unsafe_offset=3]), FP(unsafe_from_address=a[unsafe_offset=4]), p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2],
+                    IP(unsafe_from_address=a[unsafe_offset=3]), p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2],
                     p[unsafe_offset=4], p[unsafe_offset=5], Float32(f[unsafe_offset=0]), Float32(f[unsafe_offset=1]))
             elif operation == LF_FACTOR:
                 raise Error("RuntimeError: a host fit's factorization is in the caller's lists already")

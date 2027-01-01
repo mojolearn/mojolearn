@@ -7,24 +7,27 @@ writes the correction where they stand; ONE WORD is read a cycle, the residual's
 
 LIFETIMES. The runner and the run own what their launches read and are named after the last wait. No state."""
 from std.math import isfinite
-from max.gpu.host import DeviceContext
+from max.gpu.host import DeviceBuffer, DeviceContext
 from core.d64_words import dsqrt64, dv, dw
 from core.device_lent import answer_land, answer_words, lent_words
 from core.device_write import DEVICE_ARRAY_BIT
 from core.member_dtypes import MEMBER_F32
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.neural_context import process_ctx
+from core.sparse_admit import SparseCsr32, sparse_csr_descriptor
 from core.step_run import StepInts, StepRun
 from core.structured_context import STRUCTURED_CTX_SLOT
 from core.fn_entry_kit import fn_lent
-from multigrid.setup import MgCsr
+from multigrid.setup import MgCsr, mg_described
 from multigrid.setup_cells import MG_FOLD
 from multigrid.solve_cells import (
     SV_ADD, SV_FOLD, SV_RESIDUAL, SV_ROUND, SV_SQUARES, SV_START, SolveAt, SolveBody,
 )
 from operators.device import OperatorDevice
+from operators.held import csr_turned
 from operators.host_run import OperatorHost
 from operators.steps import OperatorPlan
-from operators.words import OperatorView
+from operators.words import ON_ROWS, OpWords, OperatorView, held_address, node_entries, op_int
 from usermodel.arith import UF32P, ufp
 
 comptime _MOST = 2147483647
@@ -44,6 +47,66 @@ struct MgVector(ImplicitlyCopyable, Movable):
         return MEMBER_F32 | (DEVICE_ARRAY_BIT if self.there else 0)
 
 
+struct MgSystem(Movable):
+    """The square matrix A of a solve: on the host, or (lane w1332) its CSR arrays at three device addresses: the finest level's of a
+    hierarchy that a session holds there (operators/held.mojo), whose owner keeps them past the call, or of its transpose, made here."""
+    var rows: Int
+    var entries: Int
+    var host: MgCsr
+    var there: List[Int]  # the offsets', the columns' and the values' addresses; empty: on the host
+    var _whole: List[DeviceBuffer[DType.int32]]  # the transpose's own
+    var _numbers: List[DeviceBuffer[DType.float32]]
+
+    def __init__(out self, var host: MgCsr):
+        self.rows = host.rows
+        self.entries = host.entries()
+        self.host = host^
+        self.there = List[Int]()
+        self._whole = List[DeviceBuffer[DType.int32]]()
+        self._numbers = List[DeviceBuffer[DType.float32]]()
+
+    def __init__(out self, p: OpWords, at: Int, turned: Bool) raises:
+        """The matrix of the HELD_SPARSE node at word `at` of a checked operator, or its transpose."""
+        self = Self(MgCsr(0, 0))
+        self.rows = op_int(p, at + ON_ROWS)
+        self.entries = node_entries(p, at)
+        var first = held_address(p, at)
+        var across = first + 4 * (self.rows + 1)
+        self.there = [first, across, across + 4 * self.entries]
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            if turned:
+                var ctx = process_ctx[STRUCTURED_CTX_SLOT]()
+                var offsets = ctx.enqueue_create_buffer[DType.int32](1)  # (`csr_turned` makes the three)
+                var columns = ctx.enqueue_create_buffer[DType.int32](1)
+                var values = ctx.enqueue_create_buffer[DType.float32](1)
+                csr_turned(ctx, self.rows, self.rows, self.entries, self.there[0], self.there[1], self.there[2], offsets, columns,
+                           values)
+                self.there = [Int(offsets.unsafe_ptr()), Int(columns.unsafe_ptr()), Int(values.unsafe_ptr())]
+                self._whole.append(offsets^)
+                self._whole.append(columns^)
+                self._numbers.append(values^)
+
+    def described(self) -> List[Int64]:
+        """Its sparse descriptor as sparse.linalg's solvers read one; the arrays of one on the device say so by their dtype words
+        (spectral/sparse_lent.mojo `lent_csr`)."""
+        if len(self.there) == 0:
+            return mg_described(self.host)
+        var held = SparseCsr32()
+        held.rows = self.rows
+        held.cols = self.rows
+        held.nnz = self.entries
+        held.block = self.there.copy()
+        var desc = List[Int64]()
+        sparse_csr_descriptor(held, desc)
+        for k in range(5, 10, 2):  # small-loop(the dtype words of the three arrays)
+            desc[k] = desc[k] | Int64(DEVICE_ARRAY_BIT)
+        return desc^
+
+    def keep(self):
+        """Named after the solve that reads it through its addresses."""
+        pass
+
+
 struct _Run[DEVICE: Bool](Movable):
     var run: StepRun[SolveBody, Self.DEVICE]
     var at: SolveAt
@@ -51,42 +114,51 @@ struct _Run[DEVICE: Bool](Movable):
     var e: Int
     var h: Int  # b is read as 2^-h b
 
-    def __init__(out self, a: MgCsr, b: MgVector, x0: MgVector, who: String) raises:
+    def __init__(out self, a: MgSystem, b: MgVector, x0: MgVector, who: String) raises:
         """A, b and the start on the column. Waits."""
         self.n = a.rows
-        self.e = a.entries()
+        self.e = a.entries
         self.h = 0
         var at = SolveAt(self.n, self.e)
         if at.ints > _MOST:
             raise Error("ValueError: mojolearn.sparse.linalg." + who + ": A's entries pass the words a 32-bit index reaches")
         self.at = at
-        var ints = List[Int32](capacity=at.ints)
-        ints.extend(Span(a.ptr))
-        ints.extend(Span(a.idx))
-        ints.extend(Span(a.val))
-        if b.there:
-            ints.resize(at.rest, Int32(0))
-        else:
-            ints.extend(fn_lent[DType.int32](b.address, self.n))
-        if x0.address != 0 and not x0.there:
-            ints.resize(at.step, Int32(0))
-            ints.extend(fn_lent[DType.int32](x0.address, self.n))
+        var whole = len(a.there) > 0  # (A is on the device: nothing goes up with the run, and the vectors after it)
+        var ints = List[Int32](capacity=0 if whole else at.ints)
+        if not whole:
+            ints.extend(Span(a.host.ptr))
+            ints.extend(Span(a.host.idx))
+            ints.extend(Span(a.host.val))
+            if b.there:
+                ints.resize(at.rest, Int32(0))
+            else:
+                ints.extend(fn_lent[DType.int32](b.address, self.n))
+            if x0.address != 0 and not x0.there:
+                ints.resize(at.step, Int32(0))
+                ints.extend(fn_lent[DType.int32](x0.address, self.n))
         var ctx = List[DeviceContext]()
         comptime if Self.DEVICE:
             ctx.append(process_ctx[STRUCTURED_CTX_SLOT]())
         self.run = StepRun[SolveBody, Self.DEVICE](ctx^, ints^, at.ints, List[UInt64](), at.words)
         comptime if Self.DEVICE:
-            if b.there or x0.there:
+            if whole or b.there or x0.there:
                 var queue = process_ctx[STRUCTURED_CTX_SLOT]()
-                if b.there:
-                    self._take(queue, b.address, at.b)
-                if x0.there:
-                    self._take(queue, x0.address, at.step)
+                if whole:
+                    self._take(queue, a.there[0], at.ptr, self.n + 1, True)
+                    self._take(queue, a.there[1], at.idx, self.e, True)
+                    self._take(queue, a.there[2], at.val, self.e, True)
+                if whole or b.there:
+                    self._take(queue, b.address, at.b, self.n, b.there)
+                if x0.there or (whole and x0.address != 0):
+                    self._take(queue, x0.address, at.step, self.n, x0.there)
 
-    def _take(mut self, ctx: DeviceContext, address: Int, at: Int) raises:
-        """The caller's n device words at `address` to the run's from `at` on, their bits as they are. Waits."""
-        var theirs = lent_words[DType.int32](ctx, address, self.n, True)
-        var own = self.run.on_i[0].create_sub_buffer[DType.int32](at, self.n)
+    def _take(mut self, ctx: DeviceContext, address: Int, at: Int, count: Int, there: Bool) raises:
+        """The caller's words at `address`, of the device (`there`) or the host, to the run's from `at` on, their bits as they are.
+        Waits."""
+        if count < 1:
+            return
+        var theirs = lent_words[DType.int32](ctx, address, count, there)
+        var own = self.run.on_i[0].create_sub_buffer[DType.int32](at, count)
         ctx.enqueue_copy(dst_buf=own, src_buf=theirs)
         ctx.synchronize()
         _ = own^  # views, read by the copy the wait ended
@@ -118,7 +190,7 @@ struct _Run[DEVICE: Bool](Movable):
             return ufp(Int(self.run.i.unsafe_ptr())).unsafe_offset(at)
 
 
-def multigrid_iterate[DEVICE: Bool](cycle: OperatorView, a: MgCsr, b: MgVector, x0: MgVector, tol: Float64, maxiter: Int,
+def multigrid_iterate[DEVICE: Bool](cycle: OperatorView, a: MgSystem, b: MgVector, x0: MgVector, tol: Float64, maxiter: Int,
                                     answer: MgVector, mut lengths: List[Float64], who: String) raises -> Int:
     """The solution of A x = b to `answer`: 0, or, where maxiter cycles did not bring the residual to tol |b| (tol, where b is
     0), how many were made. `lengths`: the residual's length before the first cycle and after each. (`answer.there`: device words, published.)"""

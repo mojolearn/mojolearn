@@ -4160,12 +4160,7 @@ def object_lines(functions, def_names):
             out += static_lines(o, s, def_names, answers, bodies)
     out += ["", "", "#: the objects: {module: {name: class}} (python_capi/mojolearn_capi/__init__.py places them)", "OBJECTS = {"]
     out += ["    %r: {%s}," % (module, ", ".join("%r: %s" % nc for nc in items)) for module, items in table.items()]
-    families, tests = {}, {}  # (lane w1305: {module: {the base class, or the test: the names of its classes}})
-    for o in rows:
-        if o.get("family"):
-            families.setdefault(o["module"], {}).setdefault(o["family"], []).append(o["name"])
-            for name in o["family_tests"]:
-                tests.setdefault(o["module"], {}).setdefault(name, []).append(o["name"])
+    families, tests = plan.object_families(functions)  # (lane w1305)
     for name, held, note in (("FAMILIES", families, "the base classes that objects are instances of, by the names of their classes"),
                              ("FAMILY_TESTS", tests, "the functions that say whether a value is of one of these classes")):
         out += ["}", "", "#: %s (_runtime.py `_family`, `_family_test`)" % note, "%s = {" % name]
@@ -4352,7 +4347,7 @@ CLI_COMMANDS = (("env", "verification.env"), ("check-fixture", "verification.che
                 ("conformance diff", "conformance_diff"),
                 # lane w1211: the catalog (core/schema/functions/catalog.json), whose answers are printed as they are
                 ("search", "catalog.search"), ("describe", "catalog.describe"), ("example", "catalog.example"),
-                ("installed", "catalog.installed"), ("portability", "catalog.portability"))
+                ("installed", "catalog.installed"), ("portability", "catalog.portability"), ("solvers", "catalog.solvers"))
 CLI_SELECTORS = (("--tamper-test", "verification.tamper_test", 0), ("--cross-check", "verification.cross_check", 1),
                  ("--compare", "verification.compare", 2), ("--commitment", "verification.commitment", 1),
                  ("--challenge", "verification.challenge", 1), ("--report", "verification.report", 0),
@@ -4413,7 +4408,7 @@ def main_py(plans):
            "[--estimator CLASS] [--sha256 HEX]) runs that check; env, check-fixture, install-reference, identity, verify-model,",
            "verify-generation, verify-causal-lm, verify-graph, verify-distributed-program, verify-partitioned-program and",
            "conformance export / validate / diff run theirs. The core runs and judges; this prints its lines.",
-           "`search WORDS`, `describe PATH`, `example WORDS`, `installed` and `portability` answer from the package's catalog",
+           "`search WORDS`, `describe PATH`, `example WORDS`, `installed`, `portability` and `solvers PROPERTIES` answer from the catalog",
            "of operations (mojolearn.catalog): `COMMAND --help` lists each one's options, and `--json` answers JSON.",
            "`cross-vendor coordinator --workers N --shards K --steps N [--host HOST] [--port PORT] [--log PATH]",
            "[--chained]` starts the core's Coordinator for the workers and prints the agreement.\"\"\"",

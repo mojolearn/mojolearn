@@ -31,8 +31,9 @@ is done and stays.
 CARE: a kernel is a cell and a kind fixed at compile time; the loops are over a polynomial's degree. No state, no allocation,
 no launch."""
 from core.cell_call import CellBody
+from core.d64_math import dcospi, dsinpi
 from core.d64_words import (
-    D64, D64_HALF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, dcanon, ddiv, deq, dexp, dfrom_int, dgt, dle, dlt, dmul,
+    D64, D64_HALF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, dcanon, ddiv, deq, dexp, dfrom_int, dgt, dle, dlog, dlt, dmul,
     dneg, dpow, dsub, dto_int,
 )
 from core.special_orth_d64 import (
@@ -75,6 +76,9 @@ comptime OC_COMPOSE = 22  # the counts of a block of a, of b, of a block written
 comptime OC_UNCOMPOSE = 23  # the counts of a block written, of b, the leading ones a lacks
 comptime OC_ROOT_PULL = 24  # KIND 1: b and c are pairs (real, imaginary); the count of coefficients
 comptime OC_ROOT_MOMENT = 25  # the count of coefficients, of roots, of runs of roots
+comptime OC_ROOT_OPEN = 26  # the count of coefficients: one unit
+comptime OC_ROOT_SAID = 27  # the count of roots: one unit, 1 where some root is not done, or (KIND 1) has an imaginary part
+comptime OC_ROOT_PLACE = 28  # the count of roots a holds, of those at 0; KIND 1: the answer is pairs
 
 #: the points of one run of OC_MOMENT, and the sums one unit of OC_FOLD adds, in order
 comptime OC_RUN = 256
@@ -88,6 +92,7 @@ comptime _PAIRED = UInt64(0x3D70000000000000)
 comptime _STILL = UInt64(0x3CA0000000000000)
 comptime _FOUR = UInt64(0x4010000000000000)
 comptime _NUDGE = UInt64(0x3FF199999999999A)  # 1.1
+comptime _EXPONENT = UInt64(0x7FF0000000000000)  # all of it set: an infinity or a NaN
 #: 2^-23 (THE GRADIENT OF THE ROOTS), and the words OC_ROOT_PULL makes of a root
 comptime _MEETING = UInt64(0x3E80000000000000)
 comptime OC_PULL_WORDS = 5
@@ -302,6 +307,86 @@ def _look(a: TailsP, m: Int, z: Z64) -> RootLook:
         value = Z64(dadd(value[0], c), value[1])
         size = dadd(dmul(size, reach), z_size(value))
     return RootLook(value, slope, size, at, inside)
+
+
+@always_inline
+def _root_open(n: Int, a: TailsP, dst: TailsP, work: TailsP):
+    """The first and the last coefficient that is not 0 (one past it) and 1 where one between them is not finite, into dst; and into
+    `work`, 5 n words, where the roots' search starts, three words a root (its parts, 0): D. A. Bini's circles (1996). The upper hull
+    of the points (j, log |the coefficient of x^j|) has an edge for each group of roots of like size: as many as it is long, on the
+    circle of its slope. The hull is a chain over one polynomial's coefficients: one unit's work."""
+    var first = 0
+    while first < n and deq(a[unsafe_offset=first], D64_ZERO):  # small-loop(the leading zeros)
+        first += 1
+    var last = n
+    while last > first and deq(a[unsafe_offset=last - 1], D64_ZERO):  # small-loop(the roots at 0)
+        last -= 1
+    var bad = False
+    for k in range(first, last):  # small-loop(one polynomial's coefficients)
+        bad = bad or (a[unsafe_offset=k] & _EXPONENT) == _EXPONENT
+    dst[unsafe_offset=0] = dfrom_int(first)
+    dst[unsafe_offset=1] = dfrom_int(last)
+    dst[unsafe_offset=2] = D64_ONE if bad else D64_ZERO
+    var m = last - first - 1
+    if bad or m < 1:
+        return
+    var logs = work.unsafe_offset(3 * n)
+    var hull = logs.unsafe_offset(n)
+    var held = 0
+    for j in range(m + 1):  # small-loop(one polynomial's coefficients)
+        var size = dabs(a[unsafe_offset=last - 1 - j])
+        if deq(size, D64_ZERO):
+            continue
+        var high = dlog(size)
+        logs[unsafe_offset=j] = high
+        while held > 1:  # small-loop(the points this one hides: each leaves once)
+            var u = dto_int(hull[unsafe_offset=held - 2])
+            var v = dto_int(hull[unsafe_offset=held - 1])
+            var low = logs[unsafe_offset=u]
+            if dgt(dmul(dsub(logs[unsafe_offset=v], low), dfrom_int(j - u)), dmul(dsub(high, low), dfrom_int(v - u))):
+                break
+            held -= 1
+        hull[unsafe_offset=held] = dfrom_int(j)
+        held += 1
+    var made = 0
+    for e in range(1, held):  # small-loop(the hull's edges)
+        var u = dto_int(hull[unsafe_offset=e - 1])
+        var v = dto_int(hull[unsafe_offset=e])
+        var count = dfrom_int(v - u)
+        var radius = dexp(ddiv(dsub(logs[unsafe_offset=u], logs[unsafe_offset=v]), count))
+        for t in range(v - u):  # small-loop(the roots of one edge)
+            # turns of pi: spread around the circle, no two edges alike, none on the real axis (0.2227 past it)
+            var turn = dadd(ddiv(dfrom_int(2 * t), count), ddiv(dfrom_int(2 * e), dfrom_int(m)))
+            turn = dadd(turn, ddiv(dfrom_int(2227), dfrom_int(10000)))
+            work[unsafe_offset=3 * made] = dmul(radius, dcospi(turn))
+            work[unsafe_offset=3 * made + 1] = dmul(radius, dsinpi(turn))
+            work[unsafe_offset=3 * made + 2] = D64_ZERO
+            made += 1
+
+
+@always_inline
+def _root_placed[PAIRS: Bool](r: Int, m: Int, zeros: Int, a: TailsP, dst: TailsP):
+    """Root r of all, those at 0 first and then the m of `a` (two words each), at its place in numpy's sort_complex order: by the real
+    part, then the imaginary one, then r."""
+    var x = D64_ZERO
+    var y = D64_ZERO
+    if r >= zeros:
+        x = a[unsafe_offset=2 * (r - zeros)]
+        y = a[unsafe_offset=2 * (r - zeros) + 1]
+    var place = 0
+    for j in range(m + zeros):  # small-loop(the other roots)
+        var u = D64_ZERO
+        var v = D64_ZERO
+        if j >= zeros:
+            u = a[unsafe_offset=2 * (j - zeros)]
+            v = a[unsafe_offset=2 * (j - zeros) + 1]
+        if dlt(u, x) or (deq(u, x) and (dlt(v, y) or (deq(v, y) and j < r))):
+            place += 1
+    comptime if PAIRS:
+        dst[unsafe_offset=2 * place] = dcanon(x)
+        dst[unsafe_offset=2 * place + 1] = dcanon(y)
+    else:
+        dst[unsafe_offset=place] = dcanon(x)
 
 
 @always_inline
@@ -586,6 +671,18 @@ def orth_cell[CELL: Int, KIND: Int](i: Int, p: TailsP, a: TailsP, b: TailsP, c: 
             for s in range(power):  # small-loop(the coefficients of a power of the inner polynomial)
                 value = dadd(value, dmul(_behind(a, first + t - narrow + s), b[unsafe_offset=s]))
         d0[unsafe_offset=i] = dcanon(value)
+    elif CELL == OC_ROOT_OPEN:
+        _root_open(_count(p, 0), a, d0, d1)
+    elif CELL == OC_ROOT_SAID:
+        var found = D64_ZERO
+        for r in range(_count(p, 0)):  # small-loop(the roots of one polynomial)
+            comptime if KIND == 0:
+                found = D64_ONE if deq(a[unsafe_offset=3 * r + 2], D64_ZERO) else found
+            else:
+                found = found if deq(a[unsafe_offset=2 * r + 1], D64_ZERO) else D64_ONE
+        d0[unsafe_offset=0] = found
+    elif CELL == OC_ROOT_PLACE:
+        _root_placed[KIND != 0](i, _count(p, 0), _count(p, 1), a, d0)
     elif CELL == OC_ROOT_PULL:
         _root_pull[KIND != 0](i, _count(p, 0) - 1, a, b, c, d0)
     elif CELL == OC_ROOT_MOMENT:

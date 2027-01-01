@@ -109,19 +109,32 @@ classdef ImportedProgram < mojolearn.Model
             %     guarantees (identical; broken_by, the operations that break it: node, op and why; and why, where the
             %     mode or the library promises none); unverified (the operations no verify test covers, or 'unknown');
             %     peak_memory ('unknown'); problems (error, an identifier that stays the same between versions:
-            %     UNSUPPORTED_GRADIENT, NO_DEVICE_FORM, UNSUPPORTED_OPERATION or INVALID_ARGUMENT; node, op and
-            %     message); and unknown (check, node, op and why: the reason of every 'unknown'). A node is numbered as
-            %     in inspect().
+            %     UNSUPPORTED_GRADIENT, NO_DEVICE_FORM, UNSUPPORTED_OPERATION or INVALID_ARGUMENT; node, op, message,
+            %     and alternatives, what would be taken instead: the arguments that have a derivative, or the device
+            %     that runs the operation); and unknown (check, node, op and why: the reason of every 'unknown'). A node
+            %     is numbered as in inspect().
             [varargout{1:max(nargout, 1)}] = obj.apply_method('validate', varargin{:});
         end
 
         function varargout = inspect(obj, varargin)
-            %INSPECT  The Python method inspect (keywords: optimize). A report of the program's operations, inputs, outputs and parameters (after the optimization passes with `optimize=True`), as a JSON document.
+            %INSPECT  The Python method inspect (keywords: optimize, explain). A report of the program's operations, inputs, outputs and parameters (after the optimization passes with `optimize=True`), as a JSON document.
             %   optimize: Report the program after its optimization passes; False reports it as captured. Nothing runs
             %     (bool, default false).
+            %   explain: Answer, in place of the recorded words of each operation, what it costs and where: the device
+            %     it runs on, the shape, type and bytes of its value, what it reads back to the host, and which
+            %     optimization pass rewrites it. Nothing runs (bool, default false).
             %   Returns report: A JSON object: original_nodes, nodes_removed, optimization, input_shapes, output_shapes,
             %     parameter_shapes, nodes (one row per node: node, source_node, value, op, code, family, inputs,
-            %     integers and floats) and outputs (the value each output reads).
+            %     integers and floats) and outputs (the value each output reads). With explain=True: device and mode;
+            %     nodes (one row per operation: node; op, its name or the function's path; family; inputs, each
+            %     'input0', 'node3' or 'parameter1'; runs, 'gpu' or 'cpu'; shape, dtype and bytes of its value, null
+            %     where only the call says them; crossing, null or the kind and why of what it reads back to the host,
+            %     as validate says it; rewritten_by, the passes that rewrite it in an ordinary run; last_run, null or,
+            %     where the session's last function calls are this program's, what that call did: ran, copies, uploads
+            %     and downloads); totals (operations, on_gpu, on_cpu, host_crossings, input_bytes, output_bytes,
+            %     parameter_bytes, and peak_value_bytes, the most bytes the values hold at one time, an operation's own
+            %     working memory not counted); passes (validate's fusion); and unknown (check, node, op and why). A
+            %     program made by vmap is explained like any other, so its report says what the mapped operations cost.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('inspect', varargin{:});
         end
 

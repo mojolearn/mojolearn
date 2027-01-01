@@ -327,7 +327,11 @@ def _densities(mut prog: EncProgram, ks: _Kernels, points: Int, m: Int, cov: Int
     prep_program_stage(prog.program, SN_KDE + KD_WHITEN, m, points, part.at, ks.d, at)
     var nb = _blocks(ks.n)
     var rec = prog.work(4 * m * nb)
-    prep_program_stage(prog.program, SN_KDE + KD_PAIRS, m * nb, at, data, ks.w, ks.n, ks.d, nb, 1 if logs else 0, rec)
+    var weights = ks.w
+    if logs:
+        weights = prog.work(2 * ks.n)
+        prep_program_stage(prog.program, SN_KDE + KD_WEIGHT, ks.n, ks.w, 2, 0, ks.n, weights, 0)
+    prep_program_stage(prog.program, SN_KDE + KD_PAIRS, m * nb, at, data, weights, ks.n, ks.d, nb, 1 if logs else 0, rec)
     prep_program_stage(prog.program, SN_KDE + KD_DENSITY, m, rec, nb, part.det, ks.d, 1 if logs else 0, dst)
 
 

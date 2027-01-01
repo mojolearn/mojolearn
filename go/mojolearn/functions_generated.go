@@ -255,6 +255,8 @@ var fnCatalogDescribe = &function{path: "catalog.describe"}
 var fnCatalogInstalled = &function{path: "catalog.installed"}
 var fnCatalogExample = &function{path: "catalog.example"}
 var fnCatalogPortability = &function{path: "catalog.portability"}
+var fnCatalogValidate = &function{path: "catalog.validate"}
+var fnCatalogSolvers = &function{path: "catalog.solvers"}
 var fnCausalComputePropensityScore = &function{path: "causal.compute_propensity_score", forms: []outputForm{{name: "p_model", handle: true, handleFamily: 54, given: "p_model"}}}
 var fnCausalTrimPropensity = &function{path: "causal.trim_propensity", forms: []outputForm{{name: "band", nested: true}}}
 var fnCausalOverlapDiagnostics = &function{path: "causal.overlap_diagnostics"}
@@ -8203,6 +8205,65 @@ func CatalogPortabilityDirectory(v string) Option { return With("directory", Str
 
 // CatalogPortabilityDirectoryNone sets directory to None.
 func CatalogPortabilityDirectoryNone() Option { return With("directory", None()) }
+
+// CatalogValidate is catalog.validate: Whether a composition of operations fits together, before it is recorded or run: which step is wrong, why, and what would be right. composition is a JSON text of an object: inputs, {name: {shape, dtype}} (a dtype left out is 'F32'); steps, a list of {name, operation, arrays, values, settings}, where operation is a path of the catalog or 'Class.method', arrays gives each array argument the name of an input or of an earlier step ('qr' is the first answer of the step qr, 'qr.R' its answer R), values gives the other arguments and settings the parameters the method's class is made with; and gradient, the inputs a gradient is asked of. Returns a JSON object: valid; steps, a row for each with its devices, how a mapped program calls it, and the name, shape and dtype of each answer; problems, each with error (an identifier of this library's errors), step, operation, argument, message and alternatives, the values that would be taken: the nearest operations, the types, the devices, the arguments that have a derivative; and unknown, what only the call decides. Nothing is computed and no array is needed. A program that is already captured or saved is judged by Program.validate. Example: catalog.validate('{"inputs": {"X": {"shape": [4, 2]}, "y": {"shape": [3]}}, "steps": [{"operation": "linear_model.Ridge.fit", "arrays": {"X": "X", "y": "y"}}]}') is not valid: y has 3 rows and X has 4.
+// Its options: CatalogValidateComposition, CatalogValidateDevice, CatalogValidateDirectory.
+// It returns the function's outputs by name: text (data).
+//
+// Outputs:
+//   - text: The report, a JSON object.
+func CatalogValidate(opts ...Option) (Outputs, error) {
+	return fnCatalogValidate.call(nil, opts)
+}
+
+// CatalogValidateComposition sets composition: The composition, a JSON text. Required.
+func CatalogValidateComposition(v string) Option { return With("composition", Str(v)) }
+
+// CatalogValidateDevice sets device: The device every step has to run on: 'gpu' or 'cpu'. None asks for neither. One of 'gpu', 'cpu'. Default: None.
+func CatalogValidateDevice(v string) Option { return With("device", Str(v)) }
+
+// CatalogValidateDeviceNone sets device to None.
+func CatalogValidateDeviceNone() Option { return With("device", None()) }
+
+// CatalogValidateDirectory sets directory: The directory of a catalog to read, such as another version's. None is the installed package's own, or the one the environment variable MOJOLEARN_CATALOG_DIR names. Default: None.
+func CatalogValidateDirectory(v string) Option { return With("directory", Str(v)) }
+
+// CatalogValidateDirectoryNone sets directory to None.
+func CatalogValidateDirectoryNone() Option { return With("directory", None()) }
+
+// CatalogSolvers is catalog.solvers: Which of the library's optimizers fit a problem, the best first, each with its reason, and why each other one does not. properties names what is true of the problem, commas between. Limits on the variables: bounds, linear_constraints, nonlinear_constraints, integer, manifold. What the objective is: least_squares, linear_residuals, curve, errors_in_x, linear, quadratic, convex. What evaluating it is like: no_gradient, noisy, costly, outside (the value comes from outside the library), many_minima, many_problems, robust. Leave out what does not hold: a saved program has exact first and second derivatives, so an empty text is a smooth function without limits, and Program.validate(wrt=['input0']) says whether a program of yours has a gradient. Returns a text: a line for each method, its path and its word for method=, then what it is good for; and behind them the methods left out, each with its reason. With as_json, the JSON object {problem: {properties, dimension}, total, solvers: [{path, method, best_for, why}], excluded: [{path, method, reasons}]}. A property that is none is refused with those there are. Example: catalog.solvers('costly,noisy,bounds', dimension=3) begins with bayesopt.bayes_opt.
+// Its options: CatalogSolversProperties, CatalogSolversDimension, CatalogSolversLimit, CatalogSolversAsJson, CatalogSolversDirectory.
+// It returns the function's outputs by name: text (data).
+//
+// Outputs:
+//   - text: The methods that fit, and why the others do not.
+func CatalogSolvers(opts ...Option) (Outputs, error) {
+	return fnCatalogSolvers.call(nil, opts)
+}
+
+// CatalogSolversProperties sets properties: What is true of the problem, commas between: 'bounds,least_squares'. None is a smooth function without limits. Default: None.
+func CatalogSolversProperties(v string) Option { return With("properties", Str(v)) }
+
+// CatalogSolversPropertiesNone sets properties to None.
+func CatalogSolversPropertiesNone() Option { return With("properties", None()) }
+
+// CatalogSolversDimension sets dimension: How many variables there are; a method meant for fewer is left out. None leaves it open. Default: None.
+func CatalogSolversDimension(v int64) Option { return With("dimension", Int(v)) }
+
+// CatalogSolversDimensionNone sets dimension to None.
+func CatalogSolversDimensionNone() Option { return With("dimension", None()) }
+
+// CatalogSolversLimit sets limit: The most methods to answer. Default: 20.
+func CatalogSolversLimit(v int64) Option { return With("limit", Int(v)) }
+
+// CatalogSolversAsJson sets as_json: Answer JSON for a program to read. Default: False.
+func CatalogSolversAsJson(v bool) Option { return With("as_json", Bool(v)) }
+
+// CatalogSolversDirectory sets directory: The directory of a catalog to read, such as another version's. None is the installed package's own, or the one the environment variable MOJOLEARN_CATALOG_DIR names. Default: None.
+func CatalogSolversDirectory(v string) Option { return With("directory", Str(v)) }
+
+// CatalogSolversDirectoryNone sets directory to None.
+func CatalogSolversDirectoryNone() Option { return With("directory", None()) }
 
 // CausalComputePropensityScore is causal.compute_propensity_score: Propensity scores from a logistic regression of the treatment on the covariates (causalml's compute_propensity_score). Covariates and a treatment on a GPU are read there; the fitted model is an object kept on the host, and its scores are answered beside it.
 // Its arrays: x (F32); treatment (F64); xPred (F32, nil: not given); treatmentPred (F64, nil: not given).

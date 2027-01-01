@@ -65,9 +65,25 @@ class Program(_Estimator):
     def __init__(self) -> None: ...
     def run(self, *arrays: ArrayLike, dynamic_shapes: bool = ..., optimize: bool = ..., stream: Int = ...) -> NDArray | Varies:
         """Run the program on the host arrays `arrays`, one per program input in order, and return its outputs as host arrays; `dynamic_shapes=True` accepts inputs whose sizes differ from the captured ones and `optimize=True` runs its optimized form."""
+    def vmap(self, in_axes: Int | Sequence[Any] | None = ..., out_axes: Int | Sequence[Any] | None = ..., *, axis_size: Int | None = ...) -> Program:
+        """The program that computes this program on `axis_size` units at once, or, without `axis_size`, on as many units as the arrays of each run hold (automatic vectorization, as jax.vmap): every mapped input carries one more axis, the units', and so does every output; unit b of each output is this program's output on unit b of the mapped inputs, with the unmapped inputs and the parameters as they are."""
+    def vmap_report(self, in_axes: Int | Sequence[Any] | None = ..., out_axes: Int | Sequence[Any] | None = ..., *, axis_size: Int | None = ...) -> JsonValue:
+        """What `vmap` with the same arguments does with each operation of the program, without making the mapped program or running anything: which operations are batched in one launch, which are written once a unit, and which do not depend on a mapped input and run once."""
+    def grad(self, argnums: Int | Sequence[Any] | None = ...) -> Program:
+        """The program that answers the gradient of this program's one output number with respect to its inputs `argnums`, each in its input's shape (as jax.grad): a Program of the same session, which can be run, mapped with `vmap` for per-unit gradients, and differentiated again."""
+    def jacrev(self, argnums: Int | Sequence[Any] | None = ...) -> Program:
+        """The program that answers the Jacobian of this program's output with respect to input `argnums`, of shape (the output's shape, then the input's), by reverse mode (as jax.jacrev): the pullback mapped over the basis of the output, so the forward operations run once and the backward ones run on every row at once."""
+    def jacfwd(self, argnums: Int | Sequence[Any] | None = ...) -> Program:
+        """The program that answers the Jacobian of this program's output with respect to input `argnums`, of shape (the output's shape, then the input's), by forward mode (as jax.jacfwd): the pushforward mapped over the basis of the input."""
+    def hessian(self, argnums: Int | Sequence[Any] | None = ...) -> Program:
+        """The program that answers the second derivative of this program's output with respect to input `argnums`, of shape (the output's shape, then the input's shape twice), as jax.hessian."""
+    def jvp(self, argnums: Int | Sequence[Any] | None = ...) -> Program:
+        """The pushforward of this program as a program (forward-mode differentiation, as jax.jvp): its inputs are this program's inputs followed by one tangent for each input of `argnums`, of that input's shape, and it answers this program's output and the directional derivative of the output along the tangents."""
+    def vjp(self, argnums: Int | Sequence[Any] | None = ...) -> Program:
+        """The pullback of this program as a program (reverse-mode differentiation, as jax.vjp): its inputs are this program's inputs followed by one cotangent of the output's shape, and it answers this program's output and, for each input of `argnums`, the cotangent pulled back to that input (the gradient of sum(output * cotangent)), in the input's shape."""
     def validate(self, *, device: str | None = ..., mode: str | None = ..., training: bool = ..., wrt: Sequence[str] | None = ...) -> JsonValue:
         """What a run of the program, or a gradient through it, would meet, answered without running anything: whether every operation can run on `device`, which gradients asked for have a derivative rule all the way and which operation ends the others, which operations bring data back to the host or run there, which operations each optimization pass would rewrite, and whether the answer has the same bits on every device."""
-    def inspect(self, *, optimize: bool = ...) -> JsonValue:
+    def inspect(self, *, optimize: bool = ..., explain: bool = ...) -> JsonValue:
         """A report of the program's operations, inputs, outputs and parameters (after the optimization passes with `optimize=True`), as a JSON document."""
     def profile(self, *arrays: ArrayLike, dynamic_shapes: bool = ..., optimize: bool = ...) -> dict[str, Any]:
         """Run the program as `run` does and return its outputs together with a profile of the run: the time and work of each operation and the executor's counters."""

@@ -41,7 +41,8 @@ THE REPORT, a JSON object. Its members' names stay as they are; a new check is a
   guarantees      {identical, broken_by: [{node, op, why}], why (where the mode or the library promises none)}
   unverified      [path] | "unknown"
   peak_memory     "unknown"
-  problems        [{error, node, op, message}]; node and op are absent from one about the program as a whole
+  problems        [{error, node, op, message, alternatives: what would be taken instead: the arguments that have a derivative, the
+                  device that runs the operation}]; node and op are absent from one about the program as a whole
   unknown         [{check, node, op, why}]: the reason of every "unknown" above
 
 THE ERROR IDENTIFIERS are the library's own names for its refusals (core/error_identifiers.mojo `error_rows`), written here as
@@ -235,6 +236,7 @@ struct ProgramValidation(Movable):
     var problem_error: List[String]
     var problem_visit: List[Int]
     var problem_text: List[String]
+    var problem_alternatives: List[List[String]]
     var unknown_check: List[String]
     var unknown_visit: List[Int]
     var unknown_text: List[String]
@@ -269,6 +271,7 @@ struct ProgramValidation(Movable):
         self.problem_error = List[String]()
         self.problem_visit = List[Int]()
         self.problem_text = List[String]()
+        self.problem_alternatives = List[List[String]]()
         self.unknown_check = List[String]()
         self.unknown_visit = List[Int]()
         self.unknown_text = List[String]()
@@ -277,10 +280,19 @@ struct ProgramValidation(Movable):
         return reference if reference >= 0 else self.values - reference - 1
 
     def problem(mut self, error: StaticString, visit: Int, var text: String):
-        """One reason the program is not valid as asked; `visit` -1: of the program as a whole."""
+        """One reason the program is not valid as asked; `visit` -1: of the program as a whole. What one device does not run, the
+        other does."""
+        var other = List[String]()
+        if error == ERROR_DEVICE:
+            other.append(String("cpu") if self.gpu else String("gpu"))
+        self.problem_with(error, visit, text^, other^)
+
+    def problem_with(mut self, error: StaticString, visit: Int, var text: String, var alternatives: List[String]):
+        """The same, with what would be taken instead: the arguments that have a derivative, the device that runs the operation."""
         self.problem_error.append(String(error))
         self.problem_visit.append(visit)
         self.problem_text.append(text^)
+        self.problem_alternatives.append(alternatives^)
 
     def unknown(mut self, check: StaticString, visit: Int, var text: String):
         self.unknown_check.append(String(check))
@@ -733,11 +745,16 @@ def check_gradients(p: OpsProgram, mut r: ProgramValidation, mut doc: JsonDoc) -
             ends = r.stopped[at]
             why = String("the operation passes no gradient back to this argument, so the gradient is zero")
         json_put(doc, row, "status", json_add_string(doc, String(status)))
+        var served = List[String]()
         if ends >= 0:
             var node = r.reader[ends]
             _at_visit(r, doc, row, node)
             json_put(doc, row, "argument", json_add_string(doc, _argument(r, p, ends)))
-            json_put(doc, row, "arguments_with_rules", _served(r, p, node, doc))
+            served = _served(r, p, node)
+            var listed = json_add_array(doc)
+            for k in range(len(served)):  # small-loop(one operation's arguments)
+                json_push(doc, listed, json_add_string(doc, served[k]))
+            json_put(doc, row, "arguments_with_rules", listed)
         if why.byte_length() > 0:
             json_put(doc, row, "why", json_add_string(doc, why))
         json_push(doc, rows, row)
@@ -746,7 +763,7 @@ def check_gradients(p: OpsProgram, mut r: ProgramValidation, mut doc: JsonDoc) -
             where = r.reader[ends]
         var said = r.wanted_names[q] + ": " + why
         if status == "no":
-            r.problem(ERROR_GRADIENT, where, said^)
+            r.problem_with(ERROR_GRADIENT, where, said^, served^)
         elif status == "unknown":
             r.unknown("gradients", where, said^)
     return rows
@@ -765,19 +782,19 @@ def _argument(r: ProgramValidation, p: OpsProgram, reference: Int) -> String:
     return f.names[k].copy()
 
 
-def _served(r: ProgramValidation, p: OpsProgram, node: Int, mut doc: JsonDoc) -> Int:
+def _served(r: ProgramValidation, p: OpsProgram, node: Int) -> List[String]:
     """The arguments of operation `node` that a gradient does reach, by name."""
-    var names = json_add_array(doc)
+    var names = List[String]()
     if r.function_of[node] >= 0:
         ref f = r.functions[r.function_of[node]]
         for k in range(len(f.names)):  # small-loop(one function's arguments)
             if f.gives[k] > 0:
-                json_push(doc, names, json_add_string(doc, f.names[k]))
-        return names
+                names.append(f.names[k].copy())
+        return names^
     for j in range(p.a_at[node], p.a_at[node + 1]):  # driver-loop: over operand references
         if r.edges[j] == GRAD_FLOWS:
-            json_push(doc, names, json_add_string(doc, op_operand_name(p, node, j - p.a_at[node])))
-    return names
+            names.append(op_operand_name(p, node, j - p.a_at[node]))
+    return names^
 
 
 def _refusal(r: ProgramValidation, p: OpsProgram, reference: Int) -> String:
@@ -959,7 +976,8 @@ def check_peak_memory(p: OpsProgram, mut r: ProgramValidation, mut doc: JsonDoc)
     """peak_memory: not known. THE HOOK for the training step's record (autograd/program_optimize.mojo `step_record(p,
     trainable)`: `fate` and `last` by value, which is held and until which operation), with `ProgramValidation.shapes`; it
     may answer only where `ProgramValidation.known` holds of every value."""
-    r.unknown("peak_memory", -1, String("the library does not state a program's memory before a run; Program.profile measures it"))
+    r.unknown("peak_memory", -1, String("the library does not state a run's memory before it; Program.inspect(explain=True) adds up what "
+              + "the program's values hold, and Program.profile measures a run"))
     return json_add_string(doc, "unknown")
 
 
@@ -1134,6 +1152,10 @@ def _problem_rows(r: ProgramValidation, mut doc: JsonDoc) -> Int:
         json_put(doc, row, "error", json_add_string(doc, r.problem_error[q]))
         _at_visit(r, doc, row, r.problem_visit[q])
         json_put(doc, row, "message", json_add_string(doc, r.problem_text[q]))
+        var listed = json_add_array(doc)
+        for k in range(len(r.problem_alternatives[q])):  # small-loop(one problem's alternatives)
+            json_push(doc, listed, json_add_string(doc, r.problem_alternatives[q][k]))
+        json_put(doc, row, "alternatives", listed)
         json_push(doc, rows, row)
     return rows
 

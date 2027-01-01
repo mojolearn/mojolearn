@@ -28,6 +28,9 @@ comptime UMAP_NEIGHBORS_IVF = 1
 #: column umap/host/spectral_components_host.mojo).
 comptime UMAP_SPECTRAL_WHOLE = 0
 comptime UMAP_SPECTRAL_COMPONENTS = 1
+#: `init="tswspectral"` (lane w1289d): UMAP_SPECTRAL_WHOLE's graph and post-pass, solved by LOBPCG warmed by a truncated
+#: SVD (spectral/lobpcg.mojo `LOBPCG_SVD_PASSES`).
+comptime UMAP_SPECTRAL_SVD = 2
 
 
 struct UMAPParams(Copyable, Movable):
@@ -66,10 +69,10 @@ struct UMAPParams(Copyable, Movable):
     var ivf_probes: Int
     var ivf_seed: Int
     # lane umap-optin-1 (2026-11-28): the spectral start's form, a typed word
-    # (UMAP_SPECTRAL_WHOLE, the default and the released route, or
-    # UMAP_SPECTRAL_COMPONENTS). Set from the fit's option word
+    # (UMAP_SPECTRAL_WHOLE, the default and the released route,
+    # UMAP_SPECTRAL_COMPONENTS or UMAP_SPECTRAL_SVD). Set from the fit's option word
     # (umap/ops_entry_words.mojo `_fit_ex_params`), which admits only these
-    # two values; `validate` does not test it (no check added to any fit).
+    # three values; `validate` does not test it (no check added to any fit).
     var spectral_components: Int
     #: the embedding space's metric (umap/output_metric_words.mojo; code 0, euclidean, unless the request's metric
     #: words named another: umap/ops_entry_words.mojo, which checked it)
@@ -89,6 +92,9 @@ struct UMAPParams(Copyable, Movable):
     #: address where a cut fit's rows without an edge are flagged (0: not asked; the entries' own list)
     var disconnection: Float32
     var isolated_at: Int
+    #: `init="recursive"`'s settings (umap/recursive_cells.mojo THE SETTINGS' WORD), 0 for every other start; out of the
+    #: fit's option word
+    var recursive: Int
 
     def __init__(
         out self,
@@ -129,6 +135,7 @@ struct UMAPParams(Copyable, Movable):
         self.metric = umap_metric_code(metric)
         self.disconnection = umap_metric_cut(metric)
         self.isolated_at = 0
+        self.recursive = 0
         self.metric_values = 0
         self.metric_arg = metric_arg
         self.curve_a = curve_a

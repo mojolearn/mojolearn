@@ -368,10 +368,12 @@ def gbdt_fit_native_run(row_major: Bool, params: GbdtFitArgs) raises -> GbdtFitO
         grow_name = String("Depthwise")
     elif grow_code == 2:
         grow_name = String("Lossguide")
+    elif grow_code == 3:
+        grow_name = String("Region")
     elif grow_code != 0:
         raise Error(
             "gbdt_fit: grow_policy code must be 0 (SymmetricTree), 1"
-            " (Depthwise) or 2 (Lossguide), got " + String(grow_code)
+            " (Depthwise), 2 (Lossguide) or 3 (Region), got " + String(grow_code)
         )
 
     # Backward-compatible optional tail after the counted class weights.

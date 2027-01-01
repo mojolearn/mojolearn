@@ -1,20 +1,26 @@
-MOJOLEARN-VERIFY-DATA 2 table catalog 1928496250164699 7712bb790a9ea85622c52d665a09041bce9ee838e3985afd369d60bc2572104b
+MOJOLEARN-VERIFY-DATA 2 table catalog 101719239262812432 97ef59ccce187b6644d38471485f98ff9f88c0777c7e7b701689b629d9f6d3ab
 unit 7
 catalog
 layout 10
 1571747343
 lanes 2
-20
-reach 445
+27
+reach 590
 as_json
+bound
 catalog.describe
 catalog.example
 catalog.installed
 catalog.portability
 catalog.search
+catalog.solvers
+catalog.validate
 cobol
+composition
+cpu
 device
 differentiable
+dimension
 directory
 domain
 estimator
@@ -24,8 +30,10 @@ fast
 from_language
 gpu
 gpus
+gpuu
 identical
 identity.w1211.describe
+identity.w1353.solvers
 index.tsv
 installed.json
 kind
@@ -40,16 +48,19 @@ mode
 model
 path
 portability.tsv
+properties
 python
 query
 recipes.tsv
 ridge
 ridge_fit
 rust
+solver_methods.tsv
+solver_properties.tsv
 text
 what
 where
-pool 7606
+pool 12916
 s14:catalog.searchs21:r2 regression, SPARSEs9:directorys12:{verify_dir}s9:index.tsvs565:integrate.quad	function	integrate	61	integrate.jsonl	0	43	Integrate a function between two limits.	integrate quad quadrature integral
 linear_model.Lasso	estimator	linear_model	47	linear_model.jsonl	0	48	Least squares with an L1 penalty.	linear_model linear model lasso regression sparse
 linear_model.Ridge	estimator	linear_model	63	linear_model.jsonl	49	78	Least squares with an L2 penalty.	linear_model linear model ridge regression tikhonov
@@ -133,7 +144,79 @@ model	yes	n	q	a1
 program	unknown	n	q	c3
 s111:{"total": 1, "records": [{"what": "program", "supported": "unknown", "note": "n", "1": "q", "evidence": "c3"}]}s78:the records have no column 'colour': the columns are what, supported, evidences10:colour=reds37:what	supported	evidence
 model	yes	a1
+s16:catalog.validates11:compositions304:{"inputs": {"X": {"shape": [5, 3], "dtype": "float64"}, "b": {"shape": [3]}}, "steps": [{"name": "f", "operation": "linalg.qr", "arrays": {"a": "X"}, "values": {"mode": "economic"}}, {"name": "s", "operation": "linalg.solve", "arrays": {"a": "f.R", "b": "b"}, "values": {"tol": 0.5}}], "gradient": ["b"]}s166:linalg.qr	function	linalg	3	linalg.jsonl	0	487	The QR factors of a matrix.	linalg qr
+linalg.solve	function	linalg	2	linalg.jsonl	488	511	Solves a x = b.	linalg solve
+s19:shards/linalg.jsonls1000:{"path":"linalg.qr","kind":"function","parameters":[{"name":"a","kind":"array","required":true,"shape":"[m,n]","dtype":"F32","cast_from":"F64"},{"name":"mode","kind":"str","required":false,"default":"full","choices":["full","economic"]}],"returns":[{"name":"Q","kind":"array","shape":"[m,n]","dtype":"F32"},{"name":"R","kind":"array","shape":"[n,n]","dtype":"F32"}],"devices":["cpu","gpu"],"gradients":[{"argument":"a","derivative":true,"order":1}],"composable":"node","vmap":"one_call"}
+{"path":"linalg.solve","kind":"function","parameters":[{"name":"a","kind":"array","required":true,"shape":"[n,n]","dtype":"F32"},{"name":"b","kind":"array","required":true,"shape":"[n]","dtype":"F32"},{"name":"tol","kind":"float","required":false,"default":0,"minimum":0}],"returns":[{"name":"x","kind":"array","shape":"[n]","dtype":"F32"}],"devices":["gpu"],"gradients":[{"argument":"a","derivative":false,"reason":"owed"},{"argument":"b","derivative":true,"order":1}],"composable":"node","vmap":"once_a_unit"}
+s18:{
+  "valid": true,s77:"name": "f.Q",
+          "shape": [
+            5,
+            3
+          ],s77:"name": "f.R",
+          "shape": [
+            3,
+            3
+          ],s62:"name": "s.x",
+          "shape": [
+            3
+          ],s31:"problems": [],
+  "unknown": []s309:{"inputs": {"X": {"shape": [5, 3]}, "b": {"shape": [4]}}, "steps": [{"name": "f", "operation": "linalg.qr", "arrays": {"a": "X"}, "values": {"mode": "econ"}}, {"name": "s", "operation": "linalg.solve", "arrays": {"a": "f.R", "b": "b"}}, {"operation": "linalg.slove", "arrays": {"b": "s"}}], "gradient": ["X"]}s19:{
+  "valid": false,s172:"argument": "mode",
+      "message": "mode 'econ' is not one of full, economic: the nearest is economic",
+      "alternatives": [
+        "full",
+        "economic"
+      ]s211:"error": "NO_DEVICE_FORM",
+      "step": "s",
+      "operation": "linalg.solve",
+      "argument": "device",
+      "message": "linalg.solve does not run on the cpu",
+      "alternatives": [
+        "gpu"
+      ]s236:"error": "UNSUPPORTED_GRADIENT",
+      "step": "s",
+      "operation": "linalg.solve",
+      "argument": "a",
+      "message": "no gradient passes a of linalg.solve (owed): its rule serves b",
+      "alternatives": [
+        "b"
+      ]s145:"argument": "b",
+      "message": "axis 0 of b is 4 long, and a.0 is 3: both are n of the operation",
+      "alternatives": [
+        "3"
+      ]s248:"error": "UNSUPPORTED_OPERATION",
+      "step": "step2",
+      "operation": "linalg.slove",
+      "argument": null,
+      "message": "no operation is named 'linalg.slove'",
+      "alternatives": [
+        "linalg.solve",
+        "linalg.qr"
+      ]s54:composition must be a JSON object with a list of stepss36:{"inputs": {"X": {"shape": [5, 3]}}}s83:linalg.qr	function	linalg	1	linalg.jsonl	0	2	The QR factors of a matrix.	linalg qr
+s15:catalog.solverss10:propertiess21:bounds, least_squaress9:dimensions21:solver_properties.tsvs132:name	kind	meaning
+bounds	must	each variable is limited
+no_gradient	must	it has kinks
+least_squares	structure	it is a sum of squares
+s18:solver_methods.tsvs294:path	method	needs	takes	best_for	most	why
+optimize.minimize	BFGS	-	-	-	2000	a matrix
+optimize.minimize	L-BFGS-B	-	bounds	bounds	-	good 1
+optimize.minimize	Nelder-Mead	-	bounds,no_gradient	no_gradient	20	a simplex
+optimize.least_squares	trf	least_squares	bounds	least_squares,bounds	-	residuals
+s545:{"problem": {"properties": ["bounds", "least_squares"], "dimension": 30}, "total": 2, "solvers": [{"path": "optimize.least_squares", "method": "trf", "best_for": ["bounds", "least_squares"], "why": "residuals"}, {"path": "optimize.minimize", "method": "L-BFGS-B", "best_for": ["bounds"], "why": "good 1"}], "excluded": [{"path": "optimize.minimize", "method": "BFGS", "reasons": ["it does not take bounds (each variable is limited)"]}, {"path": "optimize.minimize", "method": "Nelder-Mead", "reasons": ["it is meant for at most 20 variables"]}]}s65:name	kind	meaning
+least_squares	structure	it is a sum of squares
+s152:path	method	needs	takes	best_for	most	why
+optimize.minimize	BFGS	-	-	-	2000	good 1
+optimize.least_squares	trf	least_squares	-	least_squares	-	residuals
+s150:optimize.minimize method='BFGS'	good 1
 
+left out:
+optimize.least_squares method='trf': it is for a problem with least_squares (it is a sum of squares)s133:@error: INVALID_ARGUMENT @operation: catalog.solvers @argument: properties @supported: bounds, noisy @given: 'bound' @nearest: boundss78:name	kind	meaning
+bounds	must	each variable is limited
+noisy	must	it is rough
+s83:path	method	needs	takes	best_for	most	why
+optimize.minimize	BFGS	-	-	-	2000	good 1
+s126:@error: INVALID_ARGUMENT @operation: catalog.search @argument: device @supported: 'gpu' and 'cpu' @given: 'gpuu' @nearest: gpu
 row 284
 0
 i1571747343;s27:identity.w1211.search-wordsi1;s0:i0;i0;i0;i59;t0;i7;s5:queryi8;i3;t18;i7;t43;i8;i3;t55;i38;t71;i39;t83;i67;i0;i68;i226;i38;t653;i39;t667;i67;i0;i68;i-1;i45;s4:texti46;i4;i47;i0;i48;d0;i49;t1132;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
@@ -194,3 +277,24 @@ i1571747343;s32:identity.w1211.portability-wherei1;s0:i0;i0;i0;i59;t6939;i7;s5:w
 row 203
 0
 i1571747343;s41:identity.w1211.portability-column-unknowni1;s0:i0;i0;i0;i59;t6939;i62;t7469;i7;s5:wherei8;i3;t7551;i7;t43;i8;i3;t55;i38;t71;i39;t6700;i67;i0;i68;i-1;i38;t6979;i39;t7565;i67;i0;i68;i-1;.
+row 561
+0
+i1571747343;s31:identity.w1353.composition-fitsi1;s0:i0;i0;i0;i59;t7606;i7;t7626;i8;i3;t7641;i7;t43;i8;i3;t55;i38;t71;i39;t7950;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t8121;i39;t8144;i67;i0;i68;i361;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9150;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9172;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9253;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9334;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9400;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 654
+0
+i1571747343;s39:identity.w1353.composition-does-not-fiti1;s0:i0;i0;i0;i59;t7606;i7;t7626;i8;i3;t9435;i7;s6:devicei8;i3;s3:cpui7;t43;i8;i3;t55;i38;t71;i39;t7950;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t8121;i39;t8144;i67;i0;i68;i361;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9749;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9772;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9949;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t10165;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t10406;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t10556;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 198
+0
+i1571747343;s36:identity.w1353.composition-malformedi1;s0:i0;i0;i0;i59;t7606;i62;t10809;i7;t7626;i8;i3;t10867;i7;t43;i8;i3;t55;i38;t71;i39;t10907;i67;i0;i68;i-1;i38;t653;i39;t2904;i67;i0;i68;i-1;.
+row 367
+0
+i1571747343;s22:identity.w1353.solversi1;s0:i0;i0;i0;i59;t10994;i7;t11013;i8;i3;t11027;i7;t11052;i8;i0;i30;i7;t1346;i8;i2;i1;i7;t43;i8;i3;t55;i38;t71;i39;t6700;i67;i0;i68;i-1;i38;t11064;i39;t11089;i67;i0;i68;i-1;i38;t11226;i39;t11248;i67;i0;i68;i135;i45;s4:texti46;i4;i47;i0;i48;d0;i49;t11547;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 368
+0
+i1571747343;s46:identity.w1353.solvers-need-what-is-not-statedi1;s0:i0;i0;i0;i59;t10994;i7;t11013;i8;i3;s0:i7;s5:limiti8;i0;i1;i7;t43;i8;i3;t55;i38;t71;i39;t6700;i67;i0;i68;i-1;i38;t11064;i39;t12097;i67;i0;i68;i-1;i38;t11226;i39;t12166;i67;i0;i68;i81;i45;s4:texti46;i4;i47;i0;i48;d0;i49;t12323;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 243
+0
+i1571747343;s39:identity.w1353.solvers-property-unknowni1;s0:i0;i0;i0;i59;t10994;i62;t12478;i7;t11013;i8;i3;s5:boundi7;t43;i8;i3;t55;i38;t71;i39;t6700;i67;i0;i68;i-1;i38;t11064;i39;t12616;i67;i0;i68;i-1;i38;t11226;i39;t12698;i67;i0;i68;i-1;.
+row 185
+0
+i1571747343;s33:identity.w1353.error-nearest-wordi1;s0:i0;i0;i0;i59;t0;i62;t12785;i7;s5:queryi8;i3;s5:ridgei7;s6:devicei8;i3;s4:gpuui7;t43;i8;i3;t55;i38;t71;i39;t6700;i67;i0;i68;i-1;.

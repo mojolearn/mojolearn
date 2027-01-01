@@ -1,0 +1,9 @@
+diff --git a/optimize/lsq_fn_entry.mojo b/optimize/lsq_fn_entry.mojo
+--- a/optimize/lsq_fn_entry.mojo
++++ b/optimize/lsq_fn_entry.mojo
+@@ -220,4 +220,4 @@
+                                  a[unsafe_offset=upper], highs, on_device(q[unsafe_offset=I_DTYPE + upper]), n, held)
+-    if (marks & BOUNDS_CROSSED) != 0:
++    if marks < 0:  # SABOTAGE w1343-crossed-bounds-unread-gpu
+         raise Error("ValueError: Each lower bound must be strictly less than each upper bound.")
+     bounded = (marks & BOUNDS_FINITE) != 0

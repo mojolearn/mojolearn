@@ -1,0 +1,9 @@
+diff --git a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -1805,4 +1805,4 @@
+     """The row weights of the tree whose slot holds position `begin` (`slot_rows` above 0)."""
+-    return row_w.unsafe_offset((begin // Int(slot_rows)) * Int(n_rows))
++    return row_w.unsafe_offset((begin // Int(slot_rows)) * Int(n_rows) * 0)  # SABOTAGE w1343-first-plane-gpu
+
+

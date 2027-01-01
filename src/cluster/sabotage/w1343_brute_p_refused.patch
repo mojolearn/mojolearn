@@ -1,0 +1,8 @@
+diff --git a/cluster/neighbors_member.mojo b/cluster/neighbors_member.mojo
+--- a/cluster/neighbors_member.mojo
++++ b/cluster/neighbors_member.mojo
+@@ -682,3 +682,3 @@
+     if code < 0 or _ball_tree_only(slot) or (code == KNN_DIST_LP and slot[].metric_arg < 1.0):
+-        return neighbor_tree_serves(NEIGHBOR_ALGORITHM_BALL_TREE, slot[].metric)
++        return False  # SABOTAGE w1343-brute-p-refused
+     comptime if MEMBER_ROUTE_COLUMN_HOST:

@@ -1282,7 +1282,7 @@ the words of `solver_ran_text` where a word left the choice to the library.
   LogisticRegression, CalibratedClassifierCV, PowerTransformer, ARIMA / GARCH / VAR, the HMM decoders, conformal,
   the stats rank and test methods, hierarchy linkage, the matrix-function methods. Shared, with the sentence now in
   the doc: `linalg.solve(assume_a='banded')`, Ridge's `solver_` (its 'lbfgs' is block principal pivoting; since audit
-  w768a 'svd', 'lsqr' and 'sparse_cg' run their own solvers and 'sag' and 'saga' are refused),
+  w768a 'svd', 'lsqr' and 'sparse_cg' run their own solvers, and since lane w1289c 'sag' and 'saga' do),
   `knn_graph(method='ivf')` below 12,288 rows with default lists and probes (it runs the exact search), `woe_binning`'s three exact solver names. TSNE's doubt is closed
   (the doc says the repulsion is exact, scikit-learn's angle 0). FIXED: Leiden / PhenoGraph
   'ModularityVertexPartition' ran RBConfiguration's quality under a resolution; it has its own code and refuses a
@@ -2301,8 +2301,8 @@ The reviewer's list he approved. SciPy (94.1% of the reference inventory's names
 | Missing parameters and limitations of existing algorithms | High priority | w1289 |
 | Legacy FFTPACK compatibility | Written, not compiled, not run: 33 of 35 names (`fftpack`, `fftpack.convolve`; rules 22520 to 22523). Not served: `init_convolution_kernel` calls a function of the caller's, `destroy_convolve_cache` frees SciPy's own tables | w1288 |
 | BLAS / LAPACK backend selection; backend configuration and worker controls; deprecated interfaces and demonstration datasets | Skip | the inventory says why (w1286) |
-| SciPy's exception and warning classes | Written, not compiled, not run: each class that a served function raises, under SciPy's name in its module. OWED, for the function gives no such warning: `linalg.LinAlgWarning` (solve and inv of an ill-conditioned matrix, by its reciprocal condition number), `cluster.hierarchy.ClusterWarning` (linkage of a square distance matrix), `constants.ConstantWarning` | w1305 |
-| Resampling on the device | The named statistics of `stats.bootstrap` and `stats.permutation_test` read lent samples where they lie (w1280b). OWED: a saved program's statistic, whose samples come home first (`resample/fn_entry.mojo` `_There._brought_home`); BCa's gradient with a program needs a record of n - 1 rows | w1305 |
+| SciPy's exception and warning classes | Written, not compiled, not run: each class that a served function raises, under SciPy's name in its module. `linalg.LinAlgWarning` (solve and inv, for every assume_a by the factor's estimate) and `cluster.hierarchy.ClusterWarning` are given since w1332. OWED, for the function gives no such warning: `constants.ConstantWarning` | w1305 |
+| Resampling on the device | The named statistics of `stats.bootstrap` and `stats.permutation_test` read lent samples where they lie (w1280b), a saved program's too (w1324); BCa's gradient with a program, and of a program captured over other lengths, WRITTEN (w1332), not compiled, not run | w1332 |
 | A permanent inventory accounting for every missing function and the reason we do not support it | Do: `tools/ops/reference_inventory.py` over `docs/reference/scipy_names.tsv` and `scipy_reasons.tsv`, merge check `refinv`; WRITTEN, not run | w1286 |
 
 Beyond SciPy:
@@ -2314,14 +2314,14 @@ Beyond SciPy:
 | Very high | Optimal transport and Sinkhorn algorithms | POT | w1291: WRITTEN 2026-12-31 (`src/ot`, unit `ot`, docs/families/ot.md), audited and extended by w1317 the same day, not generated, not compiled, not run. Refused in words: an exact plan's gradient in its cost (it has none between two jumps), the gradient of an iteration that did not end, `dense=False`, `isLazy`, a Python function as a metric, loss or regularizer, `method='sinkhorn_reg_scaling'` of the unbalanced functions |
 | Very high | Sparse identification of nonlinear dynamics (SINDy) | PySINDy | w1292: WRITTEN 2026-12-31, not generated, not compiled, not run (`src/sindy`, unit `sindy`, docs/families/sindy.md). Not offered: `WeakPDELibrary`, `MIOSR` (needs a mixed-integer quadratic solve), inequality constraints |
 | Very high | Optimal transport and Sinkhorn algorithms | POT | w1291: WRITTEN 2026-12-31 (`src/ot`, unit `ot`, docs/families/ot.md), not generated, not compiled, not run; its audit-and-fix lane next. Refused in words: an exact plan's gradient in its cost (it has none between two jumps), `dense=False`, `armijo`, `isLazy`, a Python function as a metric, loss or regularizer, `method='sinkhorn_reg_scaling'` and `'sinkhorn_translation_invariant'` of the unbalanced functions, `'sinkhorn_stabilized'` of the barycenter |
-| Very high | Sparse identification of nonlinear dynamics (SINDy) | PySINDy | w1292: WRITTEN 2026-12-31, not generated, not compiled, not run (`src/sindy`, unit `sindy`, docs/families/sindy.md). Audited and fixed by w1315 (gradients of every optimizer and of controls, `SINDyDerivative`'s spline; not compiled, not run). Not offered, with the reasons in docs/families/sindy.md: `WeakPDELibrary`, `MIOSR` (needs a mixed-integer quadratic solve), inequality constraints, `TrappingSR3` |
+| Very high | Sparse identification of nonlinear dynamics (SINDy) | PySINDy | w1292: WRITTEN 2026-12-31, not generated, not compiled, not run (`src/sindy`, unit `sindy`, docs/families/sindy.md). Audited and fixed by w1315 (gradients of every optimizer and of controls, `SINDyDerivative`'s spline; not compiled, not run); `MIOSR`, `SINDyDerivative(kind='trend_filtered')` and `WeakPDELibrary` by w1332 (not compiled, not run). Not offered, with the reasons in docs/families/sindy.md: inequality constraints, `TrappingSR3` |
 | Very high | Dynamic mode decomposition (DMD) | PyDMD | w1293 |
 | High | Global sensitivity analysis | SALib | w1294, audit w1307 (written, not compiled) |
 | High | Differentiable convex optimization layers | CVXPYlayers | w1295 |
 | High | Model predictive control and differentiable control | control libraries | w1296 WRITTEN, audited and completed by w1314 (margin, minreal, gradients in bounds and of the cost), not compiled, not run (`src/control`, docs/families/control.md) |
 | High | Polynomial chaos expansion | Chaospy | w1297 |
 | High | Model predictive control and differentiable control | control libraries | w1296 |
-| High | Polynomial chaos expansion | Chaospy | w1297 (written on lane/w1297: `pce`, unit pce; audit w1316: Leja's rule, an order a variable and the gradients in the distributions' parameters written; not compiled, not run) |
+| High | Polynomial chaos expansion | Chaospy | w1297 (written on lane/w1297: `pce`, unit pce; audit w1316: Leja's rule, an order a variable and the gradients in the distributions' parameters written; w1332: the gradients in the expansion and the joint law; not compiled, not run) |
 | High | Variational inference | NumPyro, Pyro | w1298 |
 | High | Neural controlled differential equations | torchcde | w1299: WRITTEN 2026-12-31, not compiled, not run (`src/cde`, unit `cde`, docs/families/cde.md); audited w1311 (continuous adjoint, the gradient of a fit, `cdeint(X, ..)` on a path object), written, not compiled, not run; decided by the generators, the compile, the tests `identity.w1299.*` and `identity.w1311.*`, `cde_check` and the recipe `classify_spirals` |
 | High | Variational inference | NumPyro, Pyro | w1298: WRITTEN, not compiled, not run (`src/vi`, `mojolearn.infer`, docs/families/vi.md); the derivative of the steps themselves (svi_run, svi_update) is written too (audit w1313: infer.svi_run_vjp) |
@@ -2360,6 +2360,61 @@ Lanes (briefs written when slots free; the first reads what exists and the other
 3. INT4 MLP training; 4. MXFP8 and MXFP4 MLP training;
 5. the per-format record: accuracy, model quality, memory, as a generated report;
 then an audit-and-fix lane for each.
+
+### The directions of 2026-01-02 night (Andrew: "lets keep going on improving things and imporoving things ... work thru the night")
+
+His words: "after we do things we should launch audit and fix subagents as follow up for things we missed. when we do things we should
+exercise CARE per agents.md eg make sure we don't have uncessary calls inside of loops. maybe we should have a global or maybe split
+across different areas global CARE lanes to find uncessary calls inside of loops that we remove without degrading quality. also we
+should make sure we support all the approrpiate paraemters for supported named operations. we should continue to abstract things as
+warranted." And, earlier the same night: "we will do all the verificatio nstuff later... just go go go implement everythign we have in
+flight" (no GPU rentals now; AMD still not authorized).
+
+The reviewer's lists he passed on with "we should do these things":
+
+What to invest in next ("Several of these mechanisms already exist. I'd investigate their remaining gaps before introducing another
+implementation."):
+- Extremely high: verification dependency isolation (cheaper future releases); shared-fit reuse across verification tests (avoid
+  repeated training); fixture cost estimator corrections (identify genuine expenses); further compilation dependency isolation (faster
+  development cycles); automatic gradient derivation (less handwritten mathematics and testing); composition and graph optimization
+  (benefits thousands of existing operations).
+- High: AI-agent discoverability and diagnostics; GPU memory planning and buffer reuse; higher-order differentiation.
+- Selective: additional algorithm families.
+
+Mathematical capabilities to look for gaps in ("You've already started or implemented portions of most of these. Completing their
+integration is particularly valuable."): differentiable optimization layers; implicit differentiation; Hessian-vector products; sparse
+Jacobians and coloring; matrix-free linear operators; differentiable ODEs and sensitivities; uncertainty propagation; automatic
+mixed-precision planning; robust optimization; differentiable simulation.
+
+For AI agents, before the release wherever missing: machine-readable operation discovery; machine-readable parameter constraints and
+accepted shapes; a composition validator that identifies incompatible operations before execution; a graph explanation showing
+computation, memory, transfers and precision; structured errors that suggest valid alternatives; automatic differentiation capability
+discovery by argument; an optimizer selection assistant based on the mathematical properties of a problem; executable examples
+connecting multiple algorithm families.
+
+Lanes (each followed by its audit-and-fix lane; at most ten subagents, two Fable, Fable only for the hard ones):
+- CARE lanes, split by area: unnecessary calls, lookups, copies, allocations, waits and launches inside loops, removed with no change
+  of quality (the same answers; bits may change only across every column together).
+- The verification and compilation cost gaps (isolation, shared-fit reuse, the fixture cost estimator).
+- The AI-agent surface.
+- The mathematical capabilities' gaps; automatic gradient derivation and graph optimization's gaps; GPU memory planning.
+- Parameter coverage (running: four lanes) is "all the appropriate parameters for supported named operations".
+
+
+### More algorithm families (Andrew, 2026-01-02 night: "please add these algos ... add them verify fault injection optimizer grahpical and mathematical eg do what we do for everything else should be extensible should leverage infra we already have. use care per agents.md")
+
+The reviewer's table ("estimated opportunities, subject to a detailed duplication audit"), in the reviewer's order of preference:
+1. Multi-objective optimization (NSGA-II, NSGA-III, MOEA/D, hypervolume, EHVI): "optimize accuracy, latency, memory, cost and competing physical objectives together". Lane w1360.
+2. Time-series machine learning (DTW, Soft-DTW, ROCKET, MiniROCKET, shapelets, matrix profiles): "complements your existing forecasting, signal processing and state-space models". Lane w1361.
+3. Tensor decomposition (CP, Tucker, tensor trains, HOSVD, nonnegative tensor factorization). Lane w1362.
+4. Advanced causal inference (causal forests, synthetic controls, instrumental variables, difference-in-differences): "extends your existing causal estimators into decision-making". Lane w1363.
+5. Contextual bandits (Thompson sampling, LinUCB, EXP3, UCB1): "particularly useful for AI agents making repeated decisions". Lane w1364.
+6. Reinforcement learning (Q-learning, PPO, SAC, TD3, DQN, policy iteration): "combines your control, simulation, neural network and autodiff capabilities". Lane w1365.
+7. Recommendation systems (ALS, BPR, factorization machines, implicit feedback). Lane w1366.
+8. Advanced Bayesian inference (slice sampling, elliptical slice sampling, MALA, SGLD). Lane w1367.
+9. Streaming machine learning (adaptive forests, drift detection, online estimators). Lane w1368.
+The reviewer's note: the library ALREADY has Hamiltonian Monte Carlo and NUTS, Bayesian optimization, optimal transport, neural controlled differential equations, differentiable convex optimization, polynomial chaos, SINDy and DMD, manifold optimization, model predictive control, wavelets and change-point detection, variational inference, sensitivity analysis: so every lane STARTS with a duplication audit and builds on what exists.
+Each lane is followed by its audit-and-fix lane. At most ten subagents at a time.
 
 ### AFTER 0.9.2, and only then: isoml.org, the rename and the repository move
 
@@ -2625,6 +2680,7 @@ Rules of the design (each lane's brief carries them):
 | D | `Program.validate(device=, mode=, training=)`: valid or not, gradients asked that have no rule, operations that cross to the host, eligible fusions, guarantees, unverified parts; peak memory when the step record lands | w1213 | WRITTEN, audited and joined (w1222); not compiled, not run |
 | - | Python type stubs (`.pyi`, `py.typed`) from the adapter generator | w1214 | WRITTEN, audited and joined (w1222); not compiled, not run |
 | E, F | Executable recipes (50 to 100, each small, run by the CPU round, found by `mojolearn example`); the agent skill (`skills/mojolearn/SKILL.md` + references); `llms.txt`; agent documentation in Markdown | w1215 | WRITTEN, audited and joined (w1222); not compiled, not run |
+| - | The reviewer's eight capabilities, where one was missing: ranges, ranks, agreeing axes and derivatives by argument in `describe`; facets of what an operation takes and answers; `catalog.validate` (a composition described as JSON); `catalog.solvers` (an optimizer by the problem's properties, from `src/core/schema/solver_methods.tsv`); `Program.inspect(explain=True)`; `given`, `nearest`, `instead` of an error; four recipes that join families | w1353 | WRITTEN; not compiled, not run; its audit-and-fix lane owed |
 
 Each lane is followed by its audit-and-fix lane. Recipes are written by lanes and RUN by the orchestrator on the
 CPU box; a recipe that has not run is not shipped.

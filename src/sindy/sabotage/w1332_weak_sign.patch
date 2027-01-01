@@ -1,0 +1,8 @@
+diff --git a/sindy/weak.mojo b/sindy/weak.mojo
+--- a/sindy/weak.mojo
++++ b/sindy/weak.mojo
+@@ -298,3 +298,3 @@
+                     whole += orders[kinds[f] - 1][e]
+-            forms.append(dw(1.0 if whole % 2 == 0 else -1.0))
++            forms.append(dw(1.0))  # SABOTAGE w1332-weak-sign
+             forms.extend(own^)

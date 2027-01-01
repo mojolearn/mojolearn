@@ -99,7 +99,7 @@ from core.member_scope_rows import MemberScopeRows, member_scope_rows, member_sc
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_HOME_HANDOFF
 from core.member_abi import MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_W_FIT
 from core.admitted_weights import WEIGHTS_WORDS_NEGATIVE
-from core.member_handed_dst import MemberHandedDst
+from core.member_handed_dst import MemberHandedDst, member_second_there
 from core.member_device_io import (
     MemberHanded, MemberHandoff, member_handoff_fit, member_handoff_free, member_handoff_new, member_handoff_route,
     member_x_word, member_handoff_finite, member_handoff_marks, member_word_view, member_handoff_enter,
@@ -177,7 +177,7 @@ from neighbors.square_distances import SquareDistances
 from core.member_history import fit_option
 from core.shared_slot import shared_slot_wait_lock
 from neighbors.impl.distance.detail.distance_ops import DIST_L1, DIST_L2_SQRT_EXPANDED, DIST_LINF, DIST_LP_UNEXPANDED
-from dbscan.dbscan_native_api import DBSCANGivenRequest
+from dbscan.dbscan_native_api import DBSCANGivenRequest, DBSCANLabelRequest
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -979,6 +979,16 @@ def _predict_rows(slot: _Slot, call: _Call, x: MemberScopeRows) raises:
     if m == 0:
         dbscan_empty_labels(call[].dst.data, queries)
         return
+    if _pairwise_metric(slot[].metric):
+        # lane w1289d: the queries' distances to the core rows, that function's, then the nearest within eps
+        # (dbscan/given_distances.mojo), on this library's column
+        var between = SquareDistances()
+        var distances = between.between(call[].route, x.source, queries, d, Int(slot[].components.unsafe_ptr()), m,
+                                        slot[].asked)
+        _ = _driver(call).label_given(DBSCANLabelRequest(distances, Int(slot[].core_labels.unsafe_ptr()), call[].dst.data,
+            queries, m, slot[].eps))
+        _ = between^  # (the labels' run read it, and waited)
+        return
     # lane w709: with metric_params the moved core rows and the queries moved alike; one compare otherwise
     var core = Int(slot[].components.unsafe_ptr())
     var source = x.source
@@ -1771,6 +1781,8 @@ def _density_member(operation: Int, address: Int) raises -> Int:
                     # (n_samples 0: scikit-learn's (0, features) answer, an empty field: MEMBER_ROWS_EMPTY)
                     call[].dst.rows = n if n > 0 else MEMBER_ROWS_EMPTY
                     call[].out_cols = held[].features
+                    if (call[].route.flags & KDE_CAP_RESIDENT) != 0 and member_handoff_route(call[].route):
+                        member_second_there(call)  # (the draws in a slot of a caller that keeps them there)
             return 0
         # The kind: the state's, else NEW word 0. DBSCAN predict: int32
         # labels; KernelDensity score_samples: float32 log densities.
@@ -1836,7 +1848,9 @@ def density_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
         var left = MemberHandedDst(call, operation)  # (one compare for a host dst)
         var word = 0
         try:
-            if left.given and operation == MEMBER_OP_SCORE_SAMPLES:  # (KernelDensity's; lane w1132c)
+            if left.given and (operation == MEMBER_OP_SCORE_SAMPLES  # (KernelDensity's; lane w1132c)
+                               or (operation == MEMBER_OP_PREDICT and call[].block == KDE_SAMPLE
+                                   and (call[].flags & MEMBER_FAMILY_QUERY) != 0)):  # (and its draws)
                 left.open_slot(call)
             elif left.given and not left.open_codes(call):  # (a DBSCAN predict's labels in an int32 slot)
                 left.refuse(_EST, True)

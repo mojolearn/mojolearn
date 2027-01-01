@@ -1,0 +1,9 @@
+--- a/naive_bayes/discriminant_member.mojo
++++ b/naive_bayes/discriminant_member.mojo
+@@ -1110,4 +1110,6 @@
+     var words = List[Float64](length=call[].param_count, fill=0.0)
+     for index in range(call[].param_count):  # driver-loop: the parameter words
+         words[index] = source[unsafe_offset=index]
++    for index in range(call[].param_count - prior_count, call[].param_count):
++        words[index] = 1.0 / Float64(prior_count)  # SABOTAGE w1347-discriminant-priors-unread: every class is as likely
+     call[].state = _mint(words^)

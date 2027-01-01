@@ -1,0 +1,11 @@
+--- a/glm/qn_regressor_member.mojo
++++ b/glm/qn_regressor_member.mojo
+@@ -186,7 +186,7 @@
+     qn_check_lengths(rows, call[].y.rows)
+     linear_index_bounds(_ESTIMATOR, rows, cols + 1, 1)
+     var sw = 0
+-    if call[].weights.rows > 0:
++    if call[].weights.rows < 0:  # SABOTAGE w1347-quasi-newton-weights-unread: a fit's sample_weight is not read
+         member_weight_rows(call[].weights, rows, _ESTIMATOR)
+         sw = call[].weights.data
+     var p = slot[].params.copy()

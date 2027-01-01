@@ -74,6 +74,12 @@ struct SessionSlot(Copyable, Movable, Defaultable):
     # rt4r2-rest: the words a Program / ImportedProgram / DistributedProgram / PartitionedProgram export answers views
     # of (autograd/owned_program_member.mojo ProgramExport); an owned program's gather is cleared by each method call
     var exported: ProgramExport
+    # lane w1341, A PROGRAM MAPPED WITHOUT axis_size (Program.vmap; autograd/program_vmap_open.mojo; both empty for every
+    # other program): `pid` is then the program BEFORE the maps, `vmap_steps` the count of
+    # maps and then each map in its order, [the count of units or 0: read from a run's arrays; an axis an input; an axis an
+    # output], and `vmap_made` the programs made for the counts met so far, each [its id; a count a map]
+    var vmap_steps: List[Int]
+    var vmap_made: List[Int]
 
     def __init__(out self):
         self.kind = 0
@@ -112,6 +118,8 @@ struct SessionSlot(Copyable, Movable, Defaultable):
         self.source = String("")
         self.io = String("")
         self.exported = ProgramExport()
+        self.vmap_steps = List[Int]()
+        self.vmap_made = List[Int]()
 
 
 #: a released, foreign or made-up handle's refusal, in this family's own words (the store's `gone` parameter)
@@ -123,6 +131,6 @@ comptime _SESSION_GONE = "ValueError: this neural session state was released or 
 # `_STORE.mint` / `.lookup` / `.release`; a released state is now dropped after the store's unlock (was: under it).
 # V4 / 4: the slot moved (generation / live from the slot to the store's cell; the store became
 # MemberStoreTable[SessionSlot]); V3 rt4r2-rest: exported; name and version change together (lane concurrency). V5 / 5
-# (lane w1065): `array_at` carries the scaler state of a training checkpoint.
-comptime _STORE = MemberStore[SessionSlot, "MojolearnNnSessionMemberStoreV5", 5, "neural session", _CHUNK, _INDEX_SPAN, _SESSION_GONE]
+# (lane w1065): `array_at` carries the scaler state of a training checkpoint. V6 / 6 (lane w1341): `vmap_steps`, `vmap_made`.
+comptime _STORE = MemberStore[SessionSlot, "MojolearnNnSessionMemberStoreV6", 6, "neural session", _CHUNK, _INDEX_SPAN, _SESSION_GONE]
 comptime _SlotPtr = MutPointer[SessionSlot, MutUntrackedOrigin]

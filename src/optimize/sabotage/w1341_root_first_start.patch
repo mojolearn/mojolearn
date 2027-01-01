@@ -1,0 +1,12 @@
+diff --git a/optimize/roots_body.mojo b/optimize/roots_body.mojo
+--- a/optimize/roots_body.mojo
++++ b/optimize/roots_body.mojo
+@@ -1648,7 +1648,7 @@
+         if not ask_resumes(ws):  # (a kept x is where the boundary left it)
+             _copy(x, a.unsafe_offset(Int(q[unsafe_offset=RQ_X0])).unsafe_offset(t * n), n)
+     else:
+-        _copy(x, a.unsafe_offset(Int(q[unsafe_offset=RQ_X0])).unsafe_offset(t * n), n)
++        _copy(x, a.unsafe_offset(Int(q[unsafe_offset=RQ_X0])), n)  # SABOTAGE w1341-root-first-start (lane w1341): every start of a batch begins at the first one's numbers
+     comptime if METHOD == ROOT_HYBR:
+         _hybr[ASKS](plan, x, f, info, n, slots, a[unsafe_offset=RP_XTOL], a[unsafe_offset=RP_FACTOR], limit, a.unsafe_offset(Int(q[unsafe_offset=RQ_DIAG])), Int(q[unsafe_offset=RQ_DIAG]) != 0,
+               ws)

@@ -3,7 +3,7 @@ diff --git a/optimize/lsq_fn_entry.mojo b/optimize/lsq_fn_entry.mojo
 +++ b/optimize/lsq_fn_entry.mojo
 @@ -1019,7 +1019,7 @@
              var counted = List[Float32](capacity=used)
-             for i in range(m):  # PACK: scipy fits without the points left out, so its fvec has none of them
+             for i in range(len(fvec)):  # PACK: scipy fits without the points left out, so its fvec has none of them
                  if len(holes) == 0 or not holes[i]:
 -                    counted.append(fvec[i])
 +                    counted.append(fvec[0])  # SABOTAGE (w829-curve-fit-first-residual): the first residual at every point

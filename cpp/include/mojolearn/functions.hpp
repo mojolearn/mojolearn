@@ -18,7 +18,7 @@
 #include "estimators.hpp"
 #include "objects.hpp"
 
-static_assert(29209220679094028LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(101719239262812432LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -8112,6 +8112,34 @@ struct portability_params {
 /// Outputs:
 /// - text: The records found.
 inline std::string portability(const portability_params &params = portability_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("catalog.portability"); return table.run({}, {}, detail::with(params.pack(), keywords)).take_text(0); }
+
+/// The parameters of validate (Python's names); a field left unset is not sent: the core's default applies.
+struct validate_params {
+    std::optional<Value> composition;  ///< str, required: The composition, a JSON text.
+    std::optional<Value> device;  ///< str or None, default None: The device every step has to run on: 'gpu' or 'cpu'. None asks for neither. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> directory;  ///< str or None, default None: The directory of a catalog to read, such as another version's. None is the installed package's own, or the one the environment variable MOJOLEARN_CATALOG_DIR names.
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<validate_params>(*this, false, {{"composition", &validate_params::composition}, {"device", &validate_params::device}, {"directory", &validate_params::directory}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// Whether a composition of operations fits together, before it is recorded or run: which step is wrong, why, and what would be right. composition is a JSON text of an object: inputs, {name: {shape, dtype}} (a dtype left out is 'F32'); steps, a list of {name, operation, arrays, values, settings}, where operation is a path of the catalog or 'Class.method', arrays gives each array argument the name of an input or of an earlier step ('qr' is the first answer of the step qr, 'qr.R' its answer R), values gives the other arguments and settings the parameters the method's class is made with; and gradient, the inputs a gradient is asked of. Returns a JSON object: valid; steps, a row for each with its devices, how a mapped program calls it, and the name, shape and dtype of each answer; problems, each with error (an identifier of this library's errors), step, operation, argument, message and alternatives, the values that would be taken: the nearest operations, the types, the devices, the arguments that have a derivative; and unknown, what only the call decides. Nothing is computed and no array is needed. A program that is already captured or saved is judged by Program.validate. Example: catalog.validate('{"inputs": {"X": {"shape": [4, 2]}, "y": {"shape": [3]}}, "steps": [{"operation": "linear_model.Ridge.fit", "arrays": {"X": "X", "y": "y"}}]}') is not valid: y has 3 rows and X has 4.
+/// Python: validate(composition, *, device=None, directory=None). Returns the UTF-8 text text.
+/// Outputs:
+/// - text: The report, a JSON object.
+inline std::string validate(const validate_params &params = validate_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("catalog.validate"); return table.run({}, {}, detail::with(params.pack(), keywords)).take_text(0); }
+
+/// The parameters of solvers (Python's names); a field left unset is not sent: the core's default applies.
+struct solvers_params {
+    std::optional<Value> properties;  ///< str or None, default None: What is true of the problem, commas between: 'bounds,least_squares'. None is a smooth function without limits.
+    std::optional<Value> dimension;  ///< int or None, default None: How many variables there are; a method meant for fewer is left out. None leaves it open.
+    std::optional<Value> limit;  ///< int, default 20: The most methods to answer.
+    std::optional<Value> as_json;  ///< bool, default False: Answer JSON for a program to read.
+    std::optional<Value> directory;  ///< str or None, default None: The directory of a catalog to read, such as another version's. None is the installed package's own, or the one the environment variable MOJOLEARN_CATALOG_DIR names.
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<solvers_params>(*this, false, {{"properties", &solvers_params::properties}, {"dimension", &solvers_params::dimension}, {"limit", &solvers_params::limit}, {"as_json", &solvers_params::as_json}, {"directory", &solvers_params::directory}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+/// Which of the library's optimizers fit a problem, the best first, each with its reason, and why each other one does not. properties names what is true of the problem, commas between. Limits on the variables: bounds, linear_constraints, nonlinear_constraints, integer, manifold. What the objective is: least_squares, linear_residuals, curve, errors_in_x, linear, quadratic, convex. What evaluating it is like: no_gradient, noisy, costly, outside (the value comes from outside the library), many_minima, many_problems, robust. Leave out what does not hold: a saved program has exact first and second derivatives, so an empty text is a smooth function without limits, and Program.validate(wrt=['input0']) says whether a program of yours has a gradient. Returns a text: a line for each method, its path and its word for method=, then what it is good for; and behind them the methods left out, each with its reason. With as_json, the JSON object {problem: {properties, dimension}, total, solvers: [{path, method, best_for, why}], excluded: [{path, method, reasons}]}. A property that is none is refused with those there are. Example: catalog.solvers('costly,noisy,bounds', dimension=3) begins with bayesopt.bayes_opt.
+/// Python: solvers(properties=None, *, dimension=None, limit=20, as_json=False, directory=None). Returns the UTF-8 text text.
+/// Outputs:
+/// - text: The methods that fit, and why the others do not.
+inline std::string solvers(const solvers_params &params = solvers_params(), const Keywords &keywords = Keywords()) { static const detail::FunctionTable table("catalog.solvers"); return table.run({}, {}, detail::with(params.pack(), keywords)).take_text(0); }
 } // namespace catalog
 
 namespace causal {

@@ -11,7 +11,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_lent import lent_words
 from core.launch_words import launch_tid as _gid
 from operators.cells import operator_formed, operator_join, operator_move, operator_program_cell
-from operators.held import dense_csr
+from operators.held import csr_turned, dense_csr
 from operators.steps import OperatorColumn, OperatorPlan, OpStep, operator_run
 from spectral.spmv_kernels import ID_SPMV_ROWS, _lanes_row, spmv_many_blocks, spmv_many_kernel, spmv_many_threads
 from spectral.spmv_order import IDN_SPMV_LANES, SPMV_LANES, spmv_row
@@ -115,11 +115,15 @@ struct OperatorDevice(OperatorColumn, Movable):
         var values = List[DeviceBuffer[DType.float32]]()
         for i in range(len(plan.leaves)):  # driver-loop: over the operator's leaves
             var f = plan.leaves[i]
-            if f.dense_cols > 0:  # (a dense matrix an operator holds on the device: its nonzeros, made here)
+            if f.dense_cols > 0 or f.turned_from > 0:
+                # (a dense matrix an operator holds on the device: its nonzeros, made here; a CSR there: its transpose)
                 var starts = ctx.enqueue_create_buffer[DType.int32](1)
                 var across = ctx.enqueue_create_buffer[DType.int32](1)
                 var numbers = ctx.enqueue_create_buffer[DType.float32](1)
-                _ = dense_csr(ctx, f.values, f.rows, f.dense_cols, f.dense_turned, starts, across, numbers)
+                if f.turned_from > 0:
+                    csr_turned(ctx, f.turned_from, f.rows, f.entries, f.offsets, f.columns, f.values, starts, across, numbers)
+                else:
+                    _ = dense_csr(ctx, f.values, f.rows, f.dense_cols, f.dense_turned, starts, across, numbers)
                 offsets.append(starts^)
                 columns.append(across^)
                 values.append(numbers^)

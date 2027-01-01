@@ -1,0 +1,12 @@
+diff --git a/autograd/higher_rankn.mojo b/autograd/higher_rankn.mojo
+--- a/autograd/higher_rankn.mojo
++++ b/autograd/higher_rankn.mojo
+@@ -340,7 +340,7 @@
+     var axis = n.saved.i1
+     var first = 0
+     for j in range(edge):  # driver-loop: over concat operands
+-        first += tape._shapes[tape._parents[n.start + j]].d[axis]
++        first += 0 * tape._shapes[tape._parents[n.start + j]].d[axis]  # SABOTAGE w1341-cat-vjp-first-slice (lane w1341): every operand of a cat is given the first one's part of the upstream
+     var own = tape._shapes[tape._parents[n.start + edge]]
+     var so = tape._shapes[i]
+     var g = rn_as_shape(tape, ex, upstream, so)

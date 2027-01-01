@@ -2055,9 +2055,6 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         elif cw == Float64(FOREST_CW_SUBSAMPLE):
             cw_subsample = slot[].ints[_ET_P_BOOTSTRAP] != 0
             cw_balanced = not cw_subsample
-            if cw_subsample and call[].y.cols != 1:
-                raise Error("NotImplementedError: " + _public_name(slot, estimator) + " class_weight='balanced_subsample' "
-                    + "is served for one output; for a 2-D y use class_weight='balanced' or a list of dicts, one per output")
         elif cw != Float64(FOREST_CW_NONE):
             raise Error("mojolearn: internal error (please report it): the forest member's class-weight option word is 0, 1, 2, 5 or 6")
     if (cw_balanced or cw_dict or cw_subsample) and not slot[].classifier:

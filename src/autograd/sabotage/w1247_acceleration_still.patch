@@ -1,8 +1,8 @@
 diff --git a/resample/rules_resampled.mojo b/resample/rules_resampled.mojo
 --- a/resample/rules_resampled.mojo
 +++ b/resample/rules_resampled.mojo
-@@ -168,3 +168,3 @@
-             squares = second if squares < 0 else s.p.add(squares, second)
--        turn = s.formula(String("a/(6*b*sqrt(b))"), [String("a"), String("b")], [cubes, squares])
-+        turn = s.hold(s.formula(String("a/(6*b*sqrt(b))"), [String("a"), String("b")], [cubes, squares]))
+@@ -159,3 +159,3 @@
+             lefts.append(s.p.reshape(counted_statistic(s, what, samples, tables, share), [n]))
+-        turn = bca_turn(s, lefts)
++        turn = s.hold(bca_turn(s, lefts))
      return interval_ends(call, s, estimate, ordered, drawn, how, middle, turn)

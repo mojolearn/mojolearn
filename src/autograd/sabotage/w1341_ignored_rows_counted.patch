@@ -1,0 +1,12 @@
+diff --git a/autograd/program_vmap.mojo b/autograd/program_vmap.mojo
+--- a/autograd/program_vmap.mojo
++++ b/autograd/program_vmap.mojo
+@@ -1724,7 +1724,7 @@
+             var one: List[Int] = [1, 1]
+             if m.known[value]:
+                 one = m.shapes[value].dims()
+-            if counted:
++            if counted and k < 0:  # SABOTAGE w1341-ignored-rows-counted (lane w1341): a unit's mean loss is over all its rows, the ignored ones too
+                 # over the kept rows alone: the mean over all rows, over the share of them that is kept (every row
+                 # ignored: 0 / 0, no number, as the loss itself)
+                 var no_operand = List[Int]()

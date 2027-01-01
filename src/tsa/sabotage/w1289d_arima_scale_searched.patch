@@ -1,0 +1,7 @@
+--- a/tsa/forecast_schema.mojo
++++ b/tsa/forecast_schema.mojo
+@@ -102,3 +102,3 @@
+     if _yes(e, finals, "concentrate_scale", False):
+-        trend |= ARIMA_CONCENTRATES
++        trend |= 0  # SABOTAGE w1289d-arima-scale-searched
+     # trend_offset (lane w1289c): where time starts, nothing to a model that holds no power of time. Its own row read it as a

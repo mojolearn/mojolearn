@@ -42,7 +42,7 @@ images open. Only the column's pair is instantiated (`comptime if`): the CPU lib
 SECOND BINARY: the sessions live in autograd/ops_api.mojo's process-wide store (`MojolearnAutogradOpsSessions*V2`,
 shared by name with a Python image loaded in the same process); a C session is reached only through this member's
 store (the C ABI has no way to name a Python session id), so neither binary ever closes the other's session. This
-store (`MojolearnNnSessionMemberStoreV5`) is reached only from the C library.
+store (`MojolearnNnSessionMemberStoreV6`) is reached only from the C library.
 
 THE GIL / THREADS: MEMBER_GIL_DOOR: the session is not thread-safe (as in Python): the C library serializes calls
 under its process-wide adapter lock (capi/mojolearn_core.h THREADS).
@@ -182,7 +182,7 @@ from autograd.session_parts import (
     SESSION_Q_PROGRAM_FIT, SESSION_Q_PROGRAM_FIT_IF, SESSION_OWNED_EXPORT, SESSION_OWNED_CLOSE, session_part_call,
     session_call_query, session_call_arrays, session_call_sink, session_call_answer, _open_session, _session_ptr,
     _program_of_handle, _source_of_handle, _need_sealed, _source_drop, _source_open, _program_inputs, _shape_field,
-    _json_text, _execution_profile_json, _owner_slot,
+    _json_text, _execution_profile_json, _owner_slot, _sized_alone, vmap_made_free,
 )
 # lane nn2b2: the parameter-group operations (param_group_optimizer, optimizer_state_dict, load_optimizer_state_dict)
 from autograd.nn_pg import pg_admit_key
@@ -2207,6 +2207,9 @@ def _program_state_export[E: Exec & Movable & Deinitable](slot: _SlotPtr, call: 
         return
     if slot[].pid == 0:
         raise Error("AttributeError: this " + _class_name(kind) + " was freed: it has no graph or parameters")
+    if len(slot[].vmap_steps) > 0:
+        raise Error("AttributeError: this " + _class_name(kind) + " was mapped by vmap without axis_size: its graph is made "
+                    + "for the count of units of each run")
     var owner = _SlotPtr(unsafe_from_address=_STORE.lookup(slot[].owner))
     if owner[].addr == 0:
         raise Error("AttributeError: this " + _class_name(kind) + "'s session is closed: it has no graph or parameters")
@@ -2340,6 +2343,7 @@ def _export_program[E: Exec & Movable & Deinitable, KIND: Int](slot: _SlotPtr, c
         slot[].export_words.clear()
         return
     var owner = _owner_slot(slot)  # (a freed one, or one whose session is closed, is refused in words)
+    _sized_alone(slot, "saving a Program's state")
     if slot[].array_at.present:
         raise Error("TypeError: cannot save the state of a " + _class_name(slot[].kind) + " loaded inside an epoch of a fit, "
             + "whose place in that epoch only a training checkpoint holds: write it with save_training(path)")
@@ -2571,6 +2575,8 @@ def _session_member[E: Exec & Movable & Deinitable, KIND: Int](operation: Int, a
                 if owner[].addr != 0 and slot[].pid != 0:
                     var o = Pointer[OpsSession[E], MutUntrackedOrigin](unsafe_from_address=owner[].addr)
                     o[].program_free(slot[].pid)
+                    if len(slot[].vmap_steps) > 0:
+                        vmap_made_free[E](o, slot)  # lane w1341: the programs made for the counts of units met
                 if slot[].owns_owner:
                     # lane nn2b2: import_model's own session goes with its program (the Python object's session
                     # field kept it alive as long, and its finalizer closed it)

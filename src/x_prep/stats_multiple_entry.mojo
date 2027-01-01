@@ -125,13 +125,29 @@ def _spreads(mut prog: EncProgram, sizes: List[Int], finite: Bool) -> _Spreads:
     return _Spreads(mean, second, prog.put_ints(sizes), _fsum_tree(prog, flags, total) if finite else -1)
 
 
-def _tails(mut prog: EncProgram, kind: Int, problems: Int, c: Int, df: Int, k: Int, loads: Int, nz: Int, dst: Int):
-    """The probabilities beyond the bounds at `c`, one a problem."""
+def _pooled(mut prog: EncProgram, s: _Spreads, samples: Int) -> Int:
+    """The samples' sum of squares about their means and its degrees of freedom, once a call (binary64 words)."""
+    var o = prog.work(4)
+    prep_program_stage(prog.program, SQ_PAIRS, 1, s.mean, s.square, s.sizes, samples, 2, o)
+    return o
+
+
+def _places(mut prog: EncProgram, nz: Int) -> Int:
+    """The nz places of z with their densities and probabilities, once a call (three binary64 words each)."""
+    var o = prog.work(6 * nz)
+    prep_program_stage(prog.program, SQ_START, nz, o, 0, nz)
+    return o
+
+
+def _tails(mut prog: EncProgram, kind: Int, problems: Int, c: Int, df: Int, k: Int, loads: Int, nz: Int, dst: Int, side: Int):
+    """The probabilities beyond the bounds at `c`, one a problem; `side`: the problems are the cells of a square of that side, each
+    pair's once (0: no square)."""
+    var z = _places(prog, nz)
     var rec = prog.work(4 * SQ_NODES * min(problems, _TOGETHER))
     for first in range(0, problems, _TOGETHER):  # driver-loop: over the groups of problems that share the places' words
         var some = min(problems - first, _TOGETHER)
-        prep_program_stage(prog.program, SQ_NODE + kind, SQ_NODES * some, c + 2 * first, df + 2 * first, k, loads, nz, rec)
-        prep_program_stage(prog.program, SQ_TAIL, some, rec, dst + 2 * first)
+        prep_program_stage(prog.program, SQ_NODE + kind, SQ_NODES * some, c + 2 * first, df + 2 * first, k, loads, nz, rec, z)
+        prep_program_stage(prog.program, SQ_TAIL, some, rec, dst, first, side)
 
 
 def _critical(mut prog: EncProgram, kind: Int, problems: Int, df: Int, k: Int, loads: Int, nz: Int, level: Float64) -> Int:
@@ -141,9 +157,10 @@ def _critical(mut prog: EncProgram, kind: Int, problems: Int, df: Int, k: Int, l
     var rec = prog.work(4 * SQ_NODES * problems)
     var one: List[D64] = [dw(level)]
     var levelw = _words(prog, one)
-    prep_program_stage(prog.program, SQ_START, problems, state, c)
+    prep_program_stage(prog.program, SQ_START, problems, state, c, 0)
+    var z = _places(prog, nz)
     for _ in range(SQ_ROUNDS):  # driver-loop: over the halvings (a fixed count)
-        prep_program_stage(prog.program, SQ_NODE + kind, SQ_NODES * problems, c, df, k, loads, nz, rec)
+        prep_program_stage(prog.program, SQ_NODE + kind, SQ_NODES * problems, c, df, k, loads, nz, rec, z)
         prep_program_stage(prog.program, SQ_STEP, problems, rec, state, c, levelw)
     return c
 
@@ -197,8 +214,8 @@ def _tukey(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var o = prog.alloc(8 * cells)
     var stat = prog.work(2 * cells)
     prep_program_stage(prog.program, SQ_PAIRS, cells, s.mean, s.square, s.sizes, k, 1 if equal else 0, o, o + 4 * cells,
-                       o + 6 * cells, stat)
-    _tails(prog, SQK_RANGE, cells, stat, o + 6 * cells, k, 0, _PLACES, o + 2 * cells)
+                       o + 6 * cells, stat, _pooled(prog, s, k) if equal else 0)
+    _tails(prog, SQK_RANGE, cells, stat, o + 6 * cells, k, 0, _PLACES, o + 2 * cells, k)
     var names: List[String] = [String("statistic"), String("pvalue"), String("standard_error"), String("df")]
     var fields = _fields_of(names^)
     var shape: List[Int] = [k, k]
@@ -240,8 +257,9 @@ def _dunnett(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var loads = _loads(prog, lengths, Float64(control.count()), nz)
     var o = prog.alloc(10 * k)
     var c = prog.work(2 * k)
-    prep_program_stage(prog.program, SQ_AGAINST, k, s.mean, s.square, s.sizes, k, alt, o + 4 * k, o + 6 * k, o, c, o + 8 * k)
-    _tails(prog, SQK_TWO_SIDED if alt == 0 else SQK_ONE_SIDED, k, c, o + 8 * k, k, loads, nz, o + 2 * k)
+    prep_program_stage(prog.program, SQ_AGAINST, k, s.mean, s.square, s.sizes, k, alt, o + 4 * k, o + 6 * k, o, c, o + 8 * k,
+                       _pooled(prog, s, k + 1))
+    _tails(prog, SQK_TWO_SIDED if alt == 0 else SQK_ONE_SIDED, k, c, o + 8 * k, k, loads, nz, o + 2 * k, 0)
     var counts = List[D64]()  # the samples' sizes, then the control's: two fields of the answer
     for j in range(k):  # small-loop(the samples' sizes)
         counts.append(dw(lengths[j]))

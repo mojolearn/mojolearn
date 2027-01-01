@@ -1,0 +1,21 @@
+{"source": "lane w1350 (2026-12-31): LogisticRegression(solver=None), the library's own choice of a solver, and the models the library itself makes with it, by hand. Fault arms: tools/identity_lanes/coverage_sabotage.tsv, block `# ---- lane w1350`.",
+ "lanes": [
+  {"lane": "identity.w1350.x-l1-propensity-one-step", "old_case": "XLearner over models of any class with an l1-penalized LogisticRegressionPropensityModel", "profile": "identity",
+   "note": "XLearner(models=DummyRegressor(constant 0), cate_models=[DummyRegressor(constant 0), DummyRegressor(constant 1)], propensity_model=LogisticRegressionPropensityModel(penalty='l1', C=1, max_iter=1, fit_intercept=False)) on x = -1, -1 for the controls and 1, 1 for the treated; effect at 1 and -1. The effect is g 0 + (1 - g) 1, so it reads the propensity g itself, here after one iteration.",
+   "expect": [{"name": "effect", "values": [0.4378235, 0.5621765], "atol": 1e-5}],
+   "expect_source": "By hand: at w = 0 the mean loss's slope is -1/2 and the l1 weight 1 / (C n) = 1/4, so OWL-QN's first direction is 1/4, shorter than 1, taken whole: w = 1/4 and 1 - g = 1 / (1 + e^(1/4)) = 0.4378235 at x = 1, 0.5621765 at x = -1. Fault arms w1350-every-solver-is-saga (a pass of SAGA: its first row alone moves w to 1/2, the others on toward the optimum ln 3) and w1350-nested-penalty-l2 (L-BFGS's first step has the length 1: 0.2689414 and 0.7310586), WRONG on both columns.",
+   "estimator": "XLearner", "make": [{"estimator": "DummyRegressor", "construct": {"strategy": "constant", "constant": 0.0}}, {"estimator": "DummyRegressor", "construct": {"strategy": "constant", "constant": 1.0}}, {"estimator": "LogisticRegressionPropensityModel", "construct": {"penalty": "l1", "C": 1.0, "max_iter": 1, "fit_intercept": false}}],
+   "refs": {"models": 0, "cate_models": [0, 1], "propensity_model": 2}, "construct": {}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [-1, -1, 1, 1]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0, 0, 1, 1]}],
+              "values": [{"key": "T", "kind": "numbers", "tuple": [0.0, 0.0, 1.0, 1.0]}]},
+             {"method": "effect", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [1, -1]}]}]},
+  {"lane": "identity.w1350.logistic-from-its-get-params", "old_case": "LogisticRegression(solver=None, penalty='l1') made again from get_params()", "profile": "identity",
+   "note": "LogisticRegression(penalty='l1', C=1, solver=None, max_iter=1, fit_intercept=False), the parameters of a parsnip logistic_reg(penalty = 1, mixture = 1), fitted on x = -1, -1, 1, 1, y = 0, 0, 1, 1; then LogisticRegression(**get_params()) of it, fitted on the same rows: the coefficient of each.",
+   "expect_source": "By hand, as identity.w1350.x-l1-propensity-one-step: OWL-QN's first step is w = 1/4, and a model made from the first one's parameters is the first one. Fault arms w1350-params-none-is-default (get_params answers 'lbfgs' for the None given, which takes no l1 penalty: REFUSED on both columns) and w1350-every-solver-is-saga (WRONG on both columns).",
+   "estimator": "LogisticRegression", "construct": {"penalty": "l1", "C": 1.0, "solver": null, "max_iter": 1, "fit_intercept": false}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [-1.0, -1.0, 1.0, 1.0]}, {"key": "y", "dtype": "I64", "shape": [4], "data": [0, 0, 1, 1]}]},
+             {"method": "attribute:coef_", "digest": true, "expect": [{"name": "coef_", "values": [0.25], "atol": 1e-6}]},
+             {"make": "LogisticRegression", "values": [{"key": "*params", "ref": "lane"}], "as": "$again"},
+             {"on": "$again", "method": "fit", "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [-1.0, -1.0, 1.0, 1.0]}, {"key": "y", "dtype": "I64", "shape": [4], "data": [0, 0, 1, 1]}]},
+             {"on": "$again", "method": "attribute:coef_", "digest": true, "expect": [{"name": "coef_", "values": [0.25], "atol": 1e-6}]}]}
+ ]}

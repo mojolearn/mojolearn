@@ -322,7 +322,7 @@ struct ExtraTreesConfig(ImplicitlyCopyable, Movable):
     var tree_balanced: Bool
     """scikit-learn's class_weight='balanced_subsample' with a bootstrap (ensemble/forest_fit_request.mojo
     XF_SHAPE_TREE_BALANCED): every tree weighs its own draws by the class weights counted over them
-    (ensemble/tree_class_weight.mojo). A one-output classifier's; False for every other fit."""
+    (ensemble/tree_class_weight.mojo). A classifier's; False for every other fit."""
 
     def __init__(out self):
         """`ExtraTreesClassifier()`'s defaults, name for name."""
@@ -688,7 +688,7 @@ def fit_extra_trees_classifier_device(
         var kept = device_count_nonzero_weights(ctx, weights_addr, Int(n_rows))
         if kept > 0:
             plan_rows = Int32(kept)
-    # (a `tree_balanced` fit folds the leaf's least weight tree by tree, as a weighted one does after its weights are read)
+    # (a `tree_balanced` fit takes the leaf's least weight in each tree's weight units: nothing is folded here)
     var weighed = weights_addr != 0 or config.tree_balanced
     var plan = classifier_plan(
         config, plan_rows, n_features, fold_min_weight=not weighed

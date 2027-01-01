@@ -50,6 +50,10 @@ class Rules:
     def twice_differentiable(path):
         return path == "signal.wave"
 
+    @staticmethod
+    def twice_arguments(path):
+        return ("x",) if path == "signal.wave" else ()
+
 
 SCALER = estimator(
     "Scaler", doc="Scales each column (e.g. to unit variance). As scikit-learn's.", devices=["cpu", "gpu"], modules=["preprocessing"],
@@ -101,8 +105,10 @@ def tree(tmp_path):
     put("src/core/schema/verify_lanes.d/a.json", {"lanes": [
         {"lane": "identity.wave", "calls": SESSION},
         {"lane": "identity.moved", "expect": [{"name": "report", "text": json.dumps(REPORT)}], "calls": []}]})
-    put("src/core/schema/functions/signal.json", {"module": "signal", "functions": [
-        {"name": "wave", "keywords": ["ripple"], "since": "0.9.1"}]})
+    put("src/core/schema/functions/signal.json", {
+        "module": "signal",
+        "shared": {"params": {"width": {"type": "number", "min": {"value": 1, "inclusive": True}, "max": {"value": 9, "inclusive": False}}}},
+        "functions": [{"name": "wave", "keywords": ["ripple"], "since": "0.9.1", "params": ["width"]}]})
     put("src/core/schema/gradient_reasons.tsv", "# path\treason\twhy\n")
     put("docs-site/api_exclude.txt", "# name\treason\n")
     put("recipes/scale/recipe.json", {"title": "Scale columns", "keywords": ["normalize"], "operations": ["preprocessing.Scaler"]})
@@ -143,16 +149,16 @@ def test_each_facet_is_a_bit_of_the_facets_table(tree):
     # (the planner is told of a function's call, and nothing of a method's, which takes the object's state: src/autograd/op_declared.mojo)
     assert held == {
         "preprocessing.Scaler": {"cpu", "gpu", "identical", "differentiable", "composable", "residency_written", "has_example",
-                                 "verified", "estimator", "sparse_input", "batched", "seeded", "program_capturable"},
+                                 "verified", "estimator", "sparse_input", "batched", "seeded", "program_capturable", "answers_array"},
         "signal.wave": {"cpu", "gpu", "identical", "fast", "differentiable", "composable", "has_example", "verified", "function",
                         "program_capturable", "optimizer_declared", "repeatable", "elementwise", "residency_unverified",
-                        "twice_differentiable"},
+                        "twice_differentiable", "answers_array"},
         "total": {"cpu", "identical", "composable", "function", "program_capturable", "gradient_owed", "optimizer_declared",
-                  "repeatable", "host_stated"}}
+                  "repeatable", "host_stated", "answers_number"}}
     assert {path: set(e["facets"]) for path, e in entries(files).items()} == held
     # (by hand, for one: cpu 1, identical 4, composable 32, function 1024, program_capturable 16384, optimizer_declared 32768,
-    # gradient_owed 65536, repeatable 131072, host_stated 524288)
-    assert int(rows(files, "index.tsv")[2][3]) == 771109
+    # gradient_owed 65536, repeatable 131072, host_stated 524288, answers_number 2^30 = 1073741824)
+    assert int(rows(files, "index.tsv")[2][3]) == 771109 + 1073741824
 
 
 def test_an_offset_and_a_length_are_the_bytes_of_the_entry(tree):
@@ -168,9 +174,11 @@ def test_an_entry_answers_what_a_caller_needs(tree):
     assert wave["signature"] == "wave(x, taper=None, *, width=3)" and total["signature"] == "total(x)"
     # (what nothing states is left out: a required one's default, a value's shape and dtype, an absent doc)
     assert wave["parameters"] == [
-        {"name": "x", "kind": "array", "required": True, "shape": "[n]", "dtype": "F64", "doc": "The samples."},
-        {"name": "taper", "kind": "array", "required": False, "shape": "[n]", "dtype": "F64"},
-        {"name": "width", "kind": "int", "required": False, "default": 3, "doc": "A."}]
+        {"name": "x", "kind": "array", "required": True, "shape": "[n]", "rank": 1, "dtype": "F64", "doc": "The samples."},
+        {"name": "taper", "kind": "array", "required": False, "shape": "[n]", "rank": 1, "dtype": "F64"},
+        {"name": "width", "kind": "int", "required": False, "default": 3, "doc": "A.", "minimum": 1, "exclusive_maximum": 9}]
+    # (x and taper have one length, by the symbol they share)
+    assert wave["dimensions"] == {"n": ["x.0", "taper.0"]} and total["dimensions"] == {}
     assert wave["returns"] == [{"name": "y", "kind": "array", "shape": "[n]", "dtype": "F64"},
                                {"name": "phase", "kind": "scalar", "dtype": "F64", "optional": True}]
     assert wave["doc"] == WAVE["doc"] and "summary" not in wave
@@ -181,7 +189,8 @@ def test_an_entry_answers_what_a_caller_needs(tree):
                                        "doc": "The largest scale."}
     assert scaler["parameters"][1]["default"] is None  # (None is this one's default, and said)
     assert [(m["name"], m["signature"]) for m in scaler["methods"]] == [("fit", "fit(X)"), ("transform", "transform(X)")]
-    assert scaler["methods"][0]["parameters"] == [{"name": "X", "kind": "array", "required": True, "shape": "[n,d]", "dtype": "F32"}]
+    assert scaler["methods"][0]["parameters"] == [
+        {"name": "X", "kind": "array", "required": True, "shape": "[n,d]", "rank": 2, "dtype": "F32"}]
     assert scaler["methods"][1]["returns"] == [{"name": "transform", "kind": "array", "shape": "[n,d]", "dtype": "F32"}]
     assert [a["name"] for a in scaler["attributes"]] == ["scale_"]
     assert scaler["example"] == "print(1)\n" and scaler["recipes"] == ["scale"]
@@ -193,6 +202,13 @@ def test_the_gradient_the_copies_the_tests_and_the_composition_are_read(tree):
     # x by the rule's own list; taper by the test that reads its gradient; total's gradient is read by none
     assert wave["differentiable_in"] == ["x", "taper"] and total["differentiable_in"] == []
     assert scaler["differentiable_in"] == ["transform.X"]
+    # by argument: wave's rule has a rule in x alone; width, a whole number, is a setting; total's rule is owed; Scaler's fit has none
+    assert wave["gradients"] == [{"argument": "x", "derivative": True, "order": 2}, {"argument": "taper", "derivative": True, "order": 1}]
+    assert total["gradients"] == [{"argument": "x", "derivative": False, "reason": "owed"}]
+    assert scaler["gradients"] == [{"argument": "fit.X", "derivative": False, "reason": "unserved"},
+                                   {"argument": "transform.X", "derivative": True, "order": 1}]
+    # wave declares itself elementwise, so a mapped program holds one call of it; total does not; a class is no function's call
+    assert (wave["vmap"], total["vmap"], scaler["vmap"]) == ("one_call", "once_a_unit", None)
     assert wave["restrictions"] == ["Gradient: Its rule serves x and no window"]
     assert wave["host_crossings"] == [
         "signal.wave: 1 to the device and 0 from it in one call (counted by the verify test identity.moved)"]
@@ -300,7 +316,7 @@ def test_an_operation_of_each_other_kind(kinds):
     assert notes == [] and "soon" not in e
     # a variadic function: its arrays by position, in one parameter
     assert e["stack"]["signature"] == "stack(*xs, axis=0)" and e["stack"]["parameters"][0] == {
-        "name": "xs", "kind": "arrays", "required": True, "shape": "[n]", "dtype": "F64"}
+        "name": "xs", "kind": "arrays", "required": True, "shape": "[n]", "rank": 1, "dtype": "F64"}
     # Python's one tuple of two values: the signature has it, the rows say what they are items of
     lowest = e["optimize.lowest"]
     assert lowest["signature"] == "lowest(x, *, args=(), random_state=0)"
@@ -324,6 +340,84 @@ def test_an_operation_of_each_other_kind(kinds):
     assert [m["name"] for m in curve["methods"]] == [m["name"] for m in loop["methods"]] == ["__call__", "slope"]
     paths = [r[0] for r in rows(files, "index.tsv")]
     assert paths == sorted(paths, key=str.encode) and paths.index("preprocessing.Scaler") + 1 == paths.index("preprocessing.Scaler.load")
+
+
+# ---- what a call must satisfy, as data
+
+def test_the_range_of_a_number():
+    low, high = {"value": 0, "inclusive": True}, {"value": "inf", "inclusive": False}
+    assert C.number_range({"type": "number", "min": low, "max": high}) == {"minimum": 0, "exclusive_maximum": "inf"}
+    # a union's range is its number's, whatever words stand beside it; two number forms that differ, or an array, state none
+    none, word = {"accept": "none"}, {"accept": "spelling", "spellings": {"auto": 1}}
+    assert C.number_range({"forms": [none, word, {"accept": "int", "min": low}]}) == {"minimum": 0}
+    assert C.number_range({"forms": [{"accept": "int", "min": low}, {"accept": "number"}]}) == {}
+    assert C.number_range({"forms": [{"accept": "int", "min": low}, {"accept": "array"}]}) == {}
+    assert C.number_range({"forms": [none, word]}) == C.number_range({"type": "enum"}) == {}
+
+
+def test_the_rank_and_the_axes_that_agree():
+    assert [C.rank_of(s) for s in ("[]", "[n]", "[n,d]", "[n] or [n,k]", "[...]", "[n,...]", None)] == [0, 1, 2, [1, 2], "any", "any", None]
+    rows = [{"name": "A", "kind": "array", "shape": "[n,n]"}, {"name": "b", "kind": "array", "shape": "[n] or [n,k]"},
+            {"name": "xs", "kind": "arrays", "shape": "[n]"}, {"name": "tol", "kind": "float"}, {"name": "w", "kind": "array", "shape": "[k]"},
+            {"name": "z", "kind": "array", "shape": "[m,...]"}]
+    # A is square and has b's rows; w has b's columns; the items of a list may differ; nothing else has z's m
+    assert C.dimensions_of(rows) == {"n": ["A.0", "A.1", "b.0"], "k": ["b.1", "w.0"]}
+    # an array whose rank the core reads at the call binds no length, whatever symbol packs it
+    assert C.array_row({"name": "a", "shape": "[n]", "any_rank": True, "dtypes": ["F32"], "cast_from": ["F64", "I32"]}) == {
+        "name": "a", "kind": "array", "required": True, "shape": "[...]", "rank": "any", "dtype": "F32", "cast_from": "F64|I32"}
+    assert C.shape_told({"shape": "[a,b] or [a,b,c]", "fold_tail": True}) == "[a,b,...]"
+
+
+def test_what_an_operation_takes_and_answers():
+    objective = param("fun", None, value="estimator|None", doc="The function: a UserObjective whose program answers one value.")
+    assert C.takes_words([{"dtypes": ["F32", "I32"]}, {"dtypes": ["I32"]}, {"dtypes": ["TEXT"]}, {"dtypes": ["C64"]}], [objective]) == {
+        "integers", "text", "complex", "program"}
+    assert C.takes_words([{"dtypes": ["F32", "I32"]}], [param("inner", None, value="estimator|None", doc="The member.")]) == set()
+    assert C.answers_words([{"kind": "scalar", "dtype": "F64"}]) == {"number"}
+    assert C.answers_words([{"kind": "data", "dtype": "I32"}, {"kind": "state"}, {"kind": "data", "dtype": "TEXT"}]) == {
+        "array", "integers", "object", "text"}
+
+
+def test_the_derivative_of_each_argument():
+    rows = [{"name": "x", "kind": "array", "dtype": "F32"}, {"name": "codes", "kind": "array", "dtype": "I32"},
+            {"name": "names", "kind": "array", "dtype": "TEXT"}, {"name": "tol", "kind": "float"}, {"name": "axis", "kind": "int|None"}]
+    assert C.gradient_rows(rows, ["x", "slope.at"], None, ("x",)) == [
+        {"argument": "x", "derivative": True, "order": 2}, {"argument": "codes", "derivative": False, "reason": "integer"},
+        {"argument": "tol", "derivative": False, "reason": "unserved"}, {"argument": "slope.at", "derivative": True, "order": 1}]
+    assert C.gradient_rows(rows[:1], [], "order") == [{"argument": "x", "derivative": False, "reason": "order"}]
+
+
+# ---- the solvers' tables
+
+def solver_tables():
+    return {name: [line.split("\t") for line in (ROOT / "src/core/schema" / name).read_text().split("\n") if line] for name in C.SOLVERS}
+
+
+def test_the_solvers_tables_name_what_there_is():
+    tables, paths, methods = solver_tables(), set(), {}
+    for file in (ROOT / "src/core/schema/functions").glob("*.json"):
+        doc = C.function_schema_file.expand(json.loads(file.read_text()), [])
+        for f in doc.get("functions") or []:
+            path = "%s.%s" % (doc.get("module"), f["name"])
+            paths.add(path)
+            methods[path] = {w for p in f.get("params") or [] if isinstance(p, dict) and p.get("name") == "method"
+                             for w in C.gen_member_schema.choices(p) or ()}
+        paths |= {"%s.%s" % (doc.get("module"), o["name"]) for o in doc.get("objects") or [] if isinstance(o, dict) and "name" in o}
+    assert C.solver_problems(tables, paths, methods) == []
+
+
+def test_what_is_wrong_in_the_solvers_tables_is_said():
+    head, row = C.SOLVERS["solver_methods.tsv"], ["m.f", "a", "bounds", "bounds", "-", "9", "why"]
+    words = [C.SOLVERS["solver_properties.tsv"], ["bounds", "must", "limits"], ["linear", "structure", "a line"]]
+
+    def said(*rows):
+        return C.solver_problems({"solver_methods.tsv": [head, *rows], "solver_properties.tsv": words}, {"m.f"}, {"m.f": {"a"}})
+    assert said(row) == []
+    assert said(["m.g", "-", "-", "-", "-", "-", "why"]) == ["solver_methods.tsv: m.g -: no operation has this path"]
+    assert said(["m.f", "b", "-", "-", "-", "-", "why"]) == ["solver_methods.tsv: m.f b: m.f takes no such method"]
+    assert said(["m.f", "a", "bounds", "linear", "bound", "-", "why"]) == [
+        "solver_methods.tsv: m.f a: no property is named bound", "solver_methods.tsv: m.f a: it needs bounds and does not take it"]
+    assert said(row[:6]) == ["solver_methods.tsv: row 1 has 6 of the 7 cells, or an empty one"]
 
 
 # ---- the small catalog the verify tests of the unit `catalog` read is one this generator would write

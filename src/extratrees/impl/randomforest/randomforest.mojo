@@ -330,7 +330,7 @@ def fit_classification_device(
 ) raises -> Forest:
     """`randomforest.cuh:155-195` again, with the split search on the GPU.
 
-    `tree_balanced`: class_weight='balanced_subsample' of a one-output
+    `tree_balanced`: class_weight='balanced_subsample' of a
     classifier with a bootstrap: every tree weighs its own draws
     (extratrees/tree_balanced_device.mojo), which takes the sample weights
     and the least leaf weight itself.
@@ -436,9 +436,9 @@ def fit_classification_device(
     # fit resolves is the dataset's, not the caller's.
     var tree_params = params
     var weighted = False
-    if tree_balanced and not (bootstrap and n_outputs <= Int32(1)):
+    if tree_balanced and not bootstrap:
         raise Error("mojolearn: internal error (please report it): class weights of each tree's own rows are a "
-            + "one-output classifier's with a bootstrap")
+            + "classifier's with a bootstrap")
     if weights_addr != 0 and not tree_balanced:
         weighted = device_dataset.set_row_weights(
             ctx, weights_addr, min_weight_fraction, drop_zero_rows=not bootstrap,
@@ -447,7 +447,7 @@ def fit_classification_device(
     var n_sampled = resolve_n_sampled_rows(
         device_dataset.n_rows, bootstrap, n_sampled_rows
     )
-    if (weights_addr != 0 or tree_balanced) and not weighted:
+    if weights_addr != 0 and not tree_balanced and not weighted:
         fold_min_weight_count(tree_params, min_weight_fraction, Int(n_sampled))
     if monotonic != 0:
         device_dataset.mono.append(
@@ -486,14 +486,13 @@ def fit_classification_device(
     ctx.synchronize()
     var loop_start = fit_loop_start()
     if tree_balanced:
-        # `params` for a tree with weights, `tree_params` (the least leaf weight folded) for one whose weights are all 1
         if missing or device_dataset.x_nan:
             forest.trees = fit_trees_balanced_device[True](
-                ctx, device_dataset, params, tree_params, tree_ids, seed, n_sampled, weights_addr, min_weight_fraction,
+                ctx, device_dataset, params, tree_ids, seed, n_sampled, weights_addr, min_weight_fraction,
             )
         else:
             forest.trees = fit_trees_balanced_device(
-                ctx, device_dataset, params, tree_params, tree_ids, seed, n_sampled, weights_addr, min_weight_fraction,
+                ctx, device_dataset, params, tree_ids, seed, n_sampled, weights_addr, min_weight_fraction,
             )
     elif missing or device_dataset.x_nan:
         # (lane w1101b) an X with missing values: the trainer's missing-value form (one test a fit)

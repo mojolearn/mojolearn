@@ -1793,6 +1793,52 @@ def shared_class_counts_mask() -> Int:
     )
 
 
+# A WEIGHT PLANE A TREE (lane w1343; extratrees/tree_balanced_device.mojo, class_weight='balanced_subsample'). A tree's rows
+# lie in its slot of `row_ids`, `slot_rows` wide, and stay there through every partition, so a node's first position says
+# its tree; the tree's row weights are plane `slot` of `row_w`, `n_rows` words each. `slot_rows` 0 (every other fit with
+# row weights): one plane for all trees. Found once a node in the classification kernels with row weights, never a row;
+# the kernels without row weights and the regression ones take no plane.
+@always_inline
+def tree_weight_plane(
+    row_w: MutPointer[Int32, MutAnyOrigin], begin: Int, slot_rows: Int32, n_rows: Int32
+) -> MutPointer[Int32, MutAnyOrigin]:
+    """The row weights of the tree whose slot holds position `begin` (`slot_rows` above 0)."""
+    return row_w.unsafe_offset((begin // Int(slot_rows)) * Int(n_rows))
+
+
+@always_inline
+def _block_weight_plane[ROW_MAJOR: Bool](
+    row_w: MutPointer[Int32, MutAnyOrigin],
+    work_items: MutPointer[NodeWorkItem, MutAnyOrigin],
+    workload_info: MutPointer[WorkloadInfo, MutAnyOrigin],
+    slot_rows: Int32,
+    n_rows: Int32,
+) -> MutPointer[Int32, MutAnyOrigin]:
+    """The row weights a block of the score pass reads: its node's tree's (the note above)."""
+    if slot_rows == Int32(0):
+        return row_w
+    var wb = Int(block_idx.x)
+    comptime if ROW_MAJOR:
+        wb = Int(block_idx.y)
+    var nid = Int(workload_info[unsafe_offset=wb].nodeid)
+    if nid < 0:  # no node: the body leaves before it reads a weight
+        return row_w
+    return tree_weight_plane(row_w, Int(work_items[unsafe_offset=nid].instances.begin), slot_rows, n_rows)
+
+
+@always_inline
+def _leaf_weight_plane(
+    row_w: MutPointer[Int32, MutAnyOrigin],
+    instance_ranges: MutPointer[InstanceRange, MutAnyOrigin],
+    slot_rows: Int32,
+    n_rows: Int32,
+) -> MutPointer[Int32, MutAnyOrigin]:
+    """The row weights a block of the leaf pass reads: its node's tree's (the note above)."""
+    if slot_rows == Int32(0):
+        return row_w
+    return tree_weight_plane(row_w, Int(instance_ranges[unsafe_offset = Int(block_idx.x)].begin), slot_rows, n_rows)
+
+
 @always_inline
 def _node_feature_score_body[
     TPB: Int,
@@ -2197,11 +2243,12 @@ def node_feature_score_weighted_kernel[
     n_cols_in: Int32,
     row_w: MutPointer[Int32, MutAnyOrigin],
     out_threshold: MutPointer[Float32, MutAnyOrigin],
+    slot_rows: Int32,
 ):
     """The classification score pass with row weights (lane sk-kernels):
     `row_w[row]` is the row's fixed-point weight (`DeviceDataset.d_weights`),
     added to its class accumulators in place of 1. MISSING (lane w1101b): the body's form for a fit whose X holds a
-    NaN."""
+    NaN. `slot_rows`: 0, or a weight plane a tree (`tree_weight_plane`)."""
     _node_feature_score_body[TPB, MAX_ACC, True, ROW_MAJOR, True, MISSING=MISSING](
         out_n_left,
         out_n_total,
@@ -2223,7 +2270,7 @@ def node_feature_score_weighted_kernel[
         n_acc_in,
         seed,
         n_cols_in,
-        row_w,
+        _block_weight_plane[ROW_MAJOR](row_w, work_items, workload_info, slot_rows, m_in),
         out_threshold,
     )
 
@@ -2255,13 +2302,19 @@ def node_feature_score_multi_kernel[
     out_threshold: MutPointer[Float32, MutAnyOrigin],
     n_out_in: Int32,
     stride_in: Int32,
+    slot_rows: Int32,
 ):
-    """The MULTI-OUTPUT classification score pass (lane trees-multi2): `_node_feature_score_body` with MULTI on,
+    """`slot_rows`: 0, or WEIGHTED a weight plane a tree (`tree_weight_plane`).
+
+    The MULTI-OUTPUT classification score pass (lane trees-multi2): `_node_feature_score_body` with MULTI on,
     `labels_q` the rows x `n_out_in` codes, `n_acc_in` = `n_out_in * stride_in` accumulators a cell; WEIGHTED: each
     row's fixed-point weight `row_w[row]` in place of 1 (unweighted: `row_w` is unread; the caller passes `labels_q`).
     Launched only for a multi-output fit; the single-output kernels above are untouched. WIDE (audit trees-multi2 B):
     a cell of more than `MAX_ACC` accumulators, added to the global cell words (the body's docstring). MISSING (lane
     w1101b): the body's form for a fit whose X holds a NaN."""
+    var plane = row_w
+    comptime if WEIGHTED:
+        plane = _block_weight_plane[ROW_MAJOR](row_w, work_items, workload_info, slot_rows, m_in)
     _node_feature_score_body[TPB, MAX_ACC, True, ROW_MAJOR, WEIGHTED, True, WIDE, MISSING](
         out_n_left,
         out_n_total,
@@ -2283,7 +2336,7 @@ def node_feature_score_multi_kernel[
         n_acc_in,
         seed,
         n_cols_in,
-        row_w,
+        plane,
         out_threshold,
         n_out_in,
         stride_in,
@@ -2601,11 +2654,17 @@ def _node_feature_score_finalize_body[
     n_acc_in: Int32,
     seed: UInt64,
     min_samples_leaf_in: Int32,
-    min_weight_units: Int64,
+    fit_weight_units: Int64,
+    tree_least: MutPointer[Int64, MutAnyOrigin],
+    slot_rows: Int32,
     n_out_in: Int32 = 1,
     stride_in: Int32 = 0,
 ):
     """Publish each cell's status, threshold and score.
+
+    `fit_weight_units` is the fit's least leaf weight (`min_weight_units` below). Classification WEIGHTED with
+    `slot_rows` above 0 (a weight plane a tree, `tree_weight_plane`): each cell takes its tree's, `tree_least[slot]`;
+    unread otherwise.
 
     MISSING (lane w1101b, comptime; a fit whose X holds a NaN): a cell with missing rows was scored
     (`_node_feature_score_body`'s MISSING form) and is published as any other; its constant test counts them. Two
@@ -2652,9 +2711,15 @@ def _node_feature_score_finalize_body[
     var idx = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var stride = Int(grid_dim.x) * Int(block_dim.x)
     var slot = idx
+    var min_weight_units = fit_weight_units
     while slot < n_cells:
         var nid = slot // n_sampled_cols
         var range_len = Int(work_items[unsafe_offset=nid].instances.count)
+        comptime if CLASSIFICATION and WEIGHTED:
+            if slot_rows != Int32(0):  # the cell's tree's least leaf weight, once a cell
+                min_weight_units = tree_least[
+                    unsafe_offset = Int(work_items[unsafe_offset=nid].instances.begin) // Int(slot_rows)
+                ]
 
         var extent = FeatureRange(
             in_min[unsafe_offset=slot],
@@ -2935,6 +3000,8 @@ def node_feature_score_finalize_kernel[
         seed,
         min_samples_leaf_in,
         Int64(0),
+        out_gini_num,  # tree_least: unread
+        Int32(0),
     )
 
 
@@ -2961,10 +3028,12 @@ def node_feature_score_finalize_multi_kernel[MAX_ACC: Int, WEIGHTED: Bool, MISSI
     min_weight_units: Int64,
     n_out_in: Int32,
     stride_in: Int32,
+    tree_least: MutPointer[Int64, MutAnyOrigin],
+    slot_rows: Int32,
 ):
     """The MULTI-OUTPUT classification finalize pass (lane trees-multi2; `_node_feature_score_finalize_body`'s MULTI
     arm, WEIGHTED over the fixed-point weight units). Launched only for a multi-output fit. MISSING (lane w1101b): the
-    body's form for a fit whose X holds a NaN."""
+    body's form for a fit whose X holds a NaN. `tree_least`, `slot_rows`: the body's."""
     _node_feature_score_finalize_body[MAX_ACC, True, WEIGHTED, True, MISSING](
         out_status,
         out_threshold,
@@ -2986,6 +3055,8 @@ def node_feature_score_finalize_multi_kernel[MAX_ACC: Int, WEIGHTED: Bool, MISSI
         seed,
         min_samples_leaf_in,
         min_weight_units,
+        tree_least,
+        slot_rows,
         n_out_in,
         stride_in,
     )
@@ -3039,6 +3110,8 @@ def node_feature_score_finalize_multi_reg_kernel[MAX_ACC: Int, WEIGHTED: Bool, M
         seed,
         min_samples_leaf_in,
         min_weight_units,
+        out_gini_num,  # tree_least: unread
+        Int32(0),
         n_out_in,
         Int32(1),
     )
@@ -3065,10 +3138,12 @@ def node_feature_score_finalize_weighted_kernel[MAX_ACC: Int, MISSING: Bool = Fa
     seed: UInt64,
     min_samples_leaf_in: Int32,
     min_weight_units: Int64,
+    tree_least: MutPointer[Int64, MutAnyOrigin],
+    slot_rows: Int32,
 ):
     """The classification finalize pass over weighted accumulators (lane
     sk-kernels; `_node_feature_score_finalize_body`'s WEIGHTED arm). MISSING (lane w1101b): the body's form for a fit
-    whose X holds a NaN."""
+    whose X holds a NaN. `tree_least`, `slot_rows`: the body's."""
     _node_feature_score_finalize_body[MAX_ACC, True, True, MISSING=MISSING](
         out_status,
         out_threshold,
@@ -3090,6 +3165,8 @@ def node_feature_score_finalize_weighted_kernel[MAX_ACC: Int, MISSING: Bool = Fa
         seed,
         min_samples_leaf_in,
         min_weight_units,
+        tree_least,
+        slot_rows,
     )
 
 
@@ -3139,6 +3216,8 @@ def node_feature_score_finalize_weighted_reg_kernel[MAX_ACC: Int, MISSING: Bool 
         seed,
         min_samples_leaf_in,
         min_weight_units,
+        out_gini_num,  # tree_least: unread
+        Int32(0),
     )
 
 
@@ -3922,9 +4001,12 @@ def leaf_weighted_kernel[TPB: Int, MAX_OUT: Int, zero_fill: Bool = False](
     inv_scale: Float32,
     row_w: MutPointer[Int32, MutAnyOrigin],
     out_units: MutPointer[Int32, MutAnyOrigin],
+    slot_rows: Int32,
+    n_rows: Int32,
 ):
     """The classification leaf pass with row weights (lane sk-kernels); each
-    leaf's weight units also into `out_units` (`_leaf_body`)."""
+    leaf's weight units also into `out_units` (`_leaf_body`). `slot_rows`:
+    0, or a weight plane of `n_rows` words a tree (`tree_weight_plane`)."""
     _leaf_body[TPB, MAX_OUT, True, zero_fill, True](
         out_leaves,
         out_visit,
@@ -3934,7 +4016,7 @@ def leaf_weighted_kernel[TPB: Int, MAX_OUT: Int, zero_fill: Bool = False](
         labels_q,
         num_outputs_in,
         inv_scale,
-        row_w,
+        _leaf_weight_plane(row_w, instance_ranges, slot_rows, n_rows),
         out_units,
         instance_ranges.unsafe_bitcast[Int64](),  # out_moments: classification, unread
     )
@@ -3992,12 +4074,16 @@ def leaf_multi_weighted_kernel[TPB: Int, MAX_OUT: Int, zero_fill: Bool = False, 
     n_out_in: Int32,
     stride_in: Int32,
     out_units: MutPointer[Int32, MutAnyOrigin],
+    slot_rows: Int32,
+    n_rows: Int32,
 ):
     """The MULTI-OUTPUT classification leaf pass with the fixed-point row weights (`leaf_multi_kernel`'s bodies,
-    WEIGHTED); each leaf's weight units also into `out_units` (`_leaf_body`)."""
+    WEIGHTED); each leaf's weight units also into `out_units` (`_leaf_body`). `slot_rows`: 0, or a weight plane of
+    `n_rows` words a tree (`tree_weight_plane`)."""
+    var plane = _leaf_weight_plane(row_w, instance_ranges, slot_rows, n_rows)
     comptime if WIDE:
         _leaf_multi_wide_body[TPB, zero_fill, True](
-            out_leaves, out_visit, nodes, instance_ranges, row_ids, labels_q, num_outputs_in, row_w, n_out_in,
+            out_leaves, out_visit, nodes, instance_ranges, row_ids, labels_q, num_outputs_in, plane, n_out_in,
             stride_in, out_units,
         )
         return
@@ -4010,7 +4096,7 @@ def leaf_multi_weighted_kernel[TPB: Int, MAX_OUT: Int, zero_fill: Bool = False, 
         labels_q,
         num_outputs_in,
         Float32(1.0),
-        row_w,
+        plane,
         out_units,
         instance_ranges.unsafe_bitcast[Int64](),  # out_moments: classification, unread
         n_out_in,

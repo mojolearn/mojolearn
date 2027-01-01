@@ -839,9 +839,10 @@ def _kde_sample_cum_keep(handle: Int, buffer: DeviceBuffer[DType.float32], total
 
 
 def kde_sample_resident(handle: Int, weights: Int, n: Int, n_features: Int, gaussian: Bool, bandwidth: Float32,
-                        seed_lo: UInt32, seed_hi: UInt32, dst: MutPointer[Float32, MutUntrackedOrigin]) raises:
+                        seed_lo: UInt32, seed_hi: UInt32, dst: Int) raises:
     """KernelDensity.sample ON THE DEVICE over the resident fit `handle` (its training rows already there): one
-    launch of `kde_sample_kernel` (one thread per draw), one download into the host rows `dst` (n x n_features).
+    launch of `kde_sample_kernel` (one thread per draw), one download into the host rows at `dst` (n x n_features), or,
+    `dst` below 0, a copy into the hand-off slot it names (core/fold_x_device.mojo `fold_x_emit`).
     A weighted fit's cumulative weights are made once per fit from its host weights (`weights`, the state's own;
     kde/kde_sample.mojo `kde_sample_cumulative`, as the fit's prepare sums them on the host, `host_sum_weights`),
     uploaded and kept on the fit: no later sample of it runs a host step. Once per call."""
@@ -880,11 +881,7 @@ def kde_sample_resident(handle: Int, weights: Int, n: Int, n_features: Int, gaus
             grid_dim=((n + KDE_SAMPLE_ROWS - 1) // KDE_SAMPLE_ROWS, 1, 1),
             block_dim=(KDE_SAMPLE_ROWS, 1, 1),
         )
-        var hout = entry.ctx.enqueue_create_host_buffer[DType.float32](count)
-        entry.ctx.enqueue_copy(dst_ptr=hout.unsafe_ptr(), src_buf=dout)
-        entry.ctx.synchronize()
-        copy_f32(hout.unsafe_ptr(), dst, count)
-        _ = hout^
+        fold_x_emit(entry.ctx, dout, dst, count)  # (waits)
         _ = dout^
         _ = dtrain^
         _ = dcum^

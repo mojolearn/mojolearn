@@ -257,7 +257,7 @@ def _geometric(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raise
     var least = prog.alloc(2)
     var cur = rows
     var c = n
-    while True:  # driver-loop: over the levels of the least (sizes only)
+    while not tree:  # driver-loop: over the levels of the least (sizes only; the tree reads the coinciding points alone)
         var groups = (c + SJ_BLOCK - 1) // SJ_BLOCK
         var up = least if groups == 1 else prog.work(2 * groups)
         prep_program_stage(prog.program, SJ_LEAST, groups, cur, c, up)

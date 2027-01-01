@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """WHETHER A SQUARE MATRIX OF OBSERVATIONS IS A DISTANCE MATRIX GIVEN BY MISTAKE (SciPy's ClusterWarning of
-`cluster.hierarchy.linkage`): its diagonal is 0, no entry is below 0, and it is its own transpose, each to the tolerance of
+`cluster.hierarchy.linkage` and `optimal_leaf_ordering`): its diagonal is 0, no entry is below 0, and it is its own transpose, each to the tolerance of
 numpy.allclose (1e-8 and 1e-5 of the size).
 
 ONE BODY. `row_differs` judges one row from the matrix; the CPU column spreads the rows over its cores, a GPU column gives

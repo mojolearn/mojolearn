@@ -58,15 +58,18 @@ classdef Program < mojolearn.Model
         end
 
         function varargout = vmap(obj, varargin)
-            %VMAP  The Python method vmap (keywords: in_axes, out_axes, axis_size). The program that computes this program on `axis_size` units at once (automatic vectorization, as jax.vmap): every mapped input carries one more axis, the units', and so does every output; unit b of each output is this program's output on unit b of the mapped inputs, with the unmapped inputs and the parameters as they are. The answer is a Program of the same session: run it, save it, optimize it, differentiate it or map it again. Operations that depend on no mapped input run once, whatever the count of units. Elementwise operations, products of matrices, reductions, reshapes and the other operations with an axis of their own are batched in one launch; an operation without a batched form is written once a unit inside the one program, and one that draws random numbers or writes its operands is refused by name: `vmap_report` says which operation takes which route. Example: `per_unit = program.vmap(in_axes=[0, None], axis_size=1000)` maps the first input over 1000 units and keeps the second.
+            %VMAP  The Python method vmap (keywords: in_axes, out_axes, axis_size). The program that computes this program on `axis_size` units at once, or, without `axis_size`, on as many units as the arrays of each run hold (automatic vectorization, as jax.vmap): every mapped input carries one more axis, the units', and so does every output; unit b of each output is this program's output on unit b of the mapped inputs, with the unmapped inputs and the parameters as they are. The answer is a Program of the same session: run it, save it, optimize it, differentiate it or map it again. Operations that depend on no mapped input run once, whatever the count of units. Elementwise operations, products of matrices, reductions, reshapes and the other operations with an axis of their own are batched in one launch; an operation without a batched form is written once a unit inside the one program, and one that draws random numbers or writes its operands is refused by name: `vmap_report` says which operation takes which route. Example: `per_unit = program.vmap(in_axes=[0, None], axis_size=1000)` maps the first input over 1000 units and keeps the second.
             %   in_axes: The axis of each mapped input that holds the units (negative counts from the end): one int for
             %     every input, or a list with one entry an input in which None leaves that input unmapped
             %     (int|list|None, default 0).
             %   out_axes: Where the units' axis stands in each output: one int for every output, or a list with one
             %     entry an output (int|list|None, default 0).
-            %   axis_size: The count of units, at least 1. It is needed (None raises): a Program records the shapes of
-            %     its inputs, so the count is given here where jax.vmap reads it from a later call's arrays (int|None,
-            %     default null).
+            %   axis_size: The count of units, at least 1. None reads it, at each run, from the size of the mapped
+            %     inputs along their mapped axis, which must be the same for every mapped input; it is needed where no
+            %     input is mapped (every `in_axes` None). A Program mapped without it is run (`run`, `run_dynamic`,
+            %     `profile`, `run_if`, `while_loop`, `vjp_if`, `vjp_while`) and mapped again; give the count for a
+            %     Program that is saved, inspected, fitted or differentiated, which needs its shapes (int|None, default
+            %     null).
             %   Returns program: The mapped Program, a new Program of this program's session with the same parameter
             %     tensors.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('vmap', varargin{:});
@@ -76,7 +79,8 @@ classdef Program < mojolearn.Model
             %VMAP_REPORT  The Python method vmap_report (keywords: in_axes, out_axes, axis_size). What `vmap` with the same arguments does with each operation of the program, without making the mapped program or running anything: which operations are batched in one launch, which are written once a unit, and which do not depend on a mapped input and run once. Each operation's `same_bits` says whether a unit of its mapped value has the bits of the unmapped program on that unit; the report's own `same_bits` is true when every operation's is. Example: `program.vmap_report(axis_size=3)` before mapping a program that calls a solver.
             %   in_axes: As vmap's (int|list|None, default 0).
             %   out_axes: As vmap's (int|list|None, default 0).
-            %   axis_size: As vmap's: the count of units, needed (int|None, default null).
+            %   axis_size: The count of units the report is of, at least 1. It is needed (None raises): a report is
+            %     given no arrays to read the count from (int|None, default null).
             %   Returns report: A JSON object: format; axis_size; operations (the program's count) and mapped_operations
             %     (the mapped program's); rules (how many operations took each route: unmapped, it runs once; a,
             %     elementwise, one more leading axis; b, the operation's own axis is shifted; c, a library function that
@@ -167,19 +171,32 @@ classdef Program < mojolearn.Model
             %     guarantees (identical; broken_by, the operations that break it: node, op and why; and why, where the
             %     mode or the library promises none); unverified (the operations no verify test covers, or 'unknown');
             %     peak_memory ('unknown'); problems (error, an identifier that stays the same between versions:
-            %     UNSUPPORTED_GRADIENT, NO_DEVICE_FORM, UNSUPPORTED_OPERATION or INVALID_ARGUMENT; node, op and
-            %     message); and unknown (check, node, op and why: the reason of every 'unknown'). A node is numbered as
-            %     in inspect().
+            %     UNSUPPORTED_GRADIENT, NO_DEVICE_FORM, UNSUPPORTED_OPERATION or INVALID_ARGUMENT; node, op, message,
+            %     and alternatives, what would be taken instead: the arguments that have a derivative, or the device
+            %     that runs the operation); and unknown (check, node, op and why: the reason of every 'unknown'). A node
+            %     is numbered as in inspect().
             [varargout{1:max(nargout, 1)}] = obj.apply_method('validate', varargin{:});
         end
 
         function varargout = inspect(obj, varargin)
-            %INSPECT  The Python method inspect (keywords: optimize). A report of the program's operations, inputs, outputs and parameters (after the optimization passes with `optimize=True`), as a JSON document.
+            %INSPECT  The Python method inspect (keywords: optimize, explain). A report of the program's operations, inputs, outputs and parameters (after the optimization passes with `optimize=True`), as a JSON document.
             %   optimize: Report the program after its optimization passes; False reports it as captured. Nothing runs
             %     (bool, default false).
+            %   explain: Answer, in place of the recorded words of each operation, what it costs and where: the device
+            %     it runs on, the shape, type and bytes of its value, what it reads back to the host, and which
+            %     optimization pass rewrites it. Nothing runs (bool, default false).
             %   Returns report: A JSON object: original_nodes, nodes_removed, optimization, input_shapes, output_shapes,
             %     parameter_shapes, nodes (one row per node: node, source_node, value, op, code, family, inputs,
-            %     integers and floats) and outputs (the value each output reads).
+            %     integers and floats) and outputs (the value each output reads). With explain=True: device and mode;
+            %     nodes (one row per operation: node; op, its name or the function's path; family; inputs, each
+            %     'input0', 'node3' or 'parameter1'; runs, 'gpu' or 'cpu'; shape, dtype and bytes of its value, null
+            %     where only the call says them; crossing, null or the kind and why of what it reads back to the host,
+            %     as validate says it; rewritten_by, the passes that rewrite it in an ordinary run; last_run, null or,
+            %     where the session's last function calls are this program's, what that call did: ran, copies, uploads
+            %     and downloads); totals (operations, on_gpu, on_cpu, host_crossings, input_bytes, output_bytes,
+            %     parameter_bytes, and peak_value_bytes, the most bytes the values hold at one time, an operation's own
+            %     working memory not counted); passes (validate's fusion); and unknown (check, node, op and why). A
+            %     program made by vmap is explained like any other, so its report says what the mapped operations cost.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('inspect', varargin{:});
         end
 
