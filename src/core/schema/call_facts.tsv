@@ -3287,10 +3287,10 @@ utils.extmath.row_norms	->norms	shape	[rows]	x_prep/utils_fn_entry.mojo	var word
 utils.extmath.make_nonnegative	->X	shape_of	X	x_prep/utils_fn_entry.mojo	return _answered(p, _named([name], [FN_F32]), dims, at)
 utils.extmath.svd_flip	->u_adjusted	shape_of	u	x_prep/utils_fn_entry.mojo	var u_at = p.answer(fields, 0, [m, k], to_u) if has_u else 0
 utils.extmath.svd_flip	->v_adjusted	shape_of	v	x_prep/utils_fn_entry.mojo	var v_at = p.answer(fields, 1, [k, n], to_v) if has_v else 0
-utils.extmath.weighted_mode	->vals	undecided	a's shape with the axis 1 long; one axis of 1 where axis is None	x_prep/utils_fn_entry.mojo	kept[axis] = 1
-utils.extmath.weighted_mode	->score	undecided	a's shape with the axis 1 long; one axis of 1 where axis is None	x_prep/utils_fn_entry.mojo	kept[axis] = 1
-utils.extmath.cartesian	arrays	undecided	a list of arrays of one axis each	x_prep/utils_fn_entry.mojo	 must be 1-D, got shape
-utils.extmath.cartesian	->product	shape	[choices,arrays]	x_prep/utils_fn_entry.mojo	var product = p.answer(fields, 0, [rows, k], to)
+utils.extmath.weighted_mode	->vals	rule	[1] if call.axis is None else without(a, call.axis, True)	x_prep/utils_fn_entry.mojo	kept[axis] = 1
+utils.extmath.weighted_mode	->score	rule	[1] if call.axis is None else without(a, call.axis, True)	x_prep/utils_fn_entry.mojo	kept[axis] = 1
+utils.extmath.cartesian	arrays	must	len(chained(arrays)) == len(arrays)	x_prep/utils_fn_entry.mojo	 must be 1-D, got shape
+utils.extmath.cartesian	->product	rule	[count(chained(arrays)), len(arrays)]	x_prep/utils_fn_entry.mojo	var product = p.answer(fields, 0, [rows, k], to)
 utils.extmath.safe_sparse_dot	a	shape	[k] or [m,k]	x_prep/utils_fn_entry.mojo	safe_sparse_dot: a and b must have 1 or 2 dimensions, got
 utils.extmath.safe_sparse_dot	b	shape	[k] or [k,n]	x_prep/utils_fn_entry.mojo	safe_sparse_dot: a and b must have 1 or 2 dimensions, got
 utils.extmath.safe_sparse_dot	->dot_product	rule	matmul	x_prep/utils_fn_entry.mojo	# (a 1-D a is a row, a 1-D b a column; the axis is left out of the answer)
@@ -4517,10 +4517,10 @@ chem.read_smiles	->bond_end	shape	[bonds]	core/schema/functions/chem.json	"The a
 chem.read_smiles	->bond_type	shape	[bonds]	core/schema/functions/chem.json	"The atoms and the bonds of the batch."
 feature_extraction.text.strip_*	->value	shape	[bytes]	core/schema/functions/feature_extraction_text.json	"bound": "67108864", "count": "result"
 ops.gradcheck	->report	shape	[bytes]	core/schema/functions/nn_ops.json	"bound": "1048576", "count": "result"
-resample.resample	->resampled	undecided	each array with the rows drawn for its first axis; a list of them for more than one	core/schema/functions/resample.json	"The rows drawn (0: the empty outputs)."
-utils.shuffle	->shuffled	undecided	each array with the rows drawn for its first axis; a list of them for more than one	core/schema/functions/utils.json	"per_item": "arrays", "one_item_itself": true
+resample.resample	->resampled	rule	unknown if len(arrays) > 1 else [call.n_samples or arrays[0][0]] + arrays[0][1:]	core/schema/functions/resample.json	"The rows drawn (0: the empty outputs)."
+utils.shuffle	->shuffled	rule	unknown if len(arrays) > 1 else [call.n_samples or arrays[0][0]] + arrays[0][1:]	core/schema/functions/utils.json	"per_item": "arrays", "one_item_itself": true
 lowbit.is_packed	value	shape	[*numbers]	gemm/linalg_fn_entry.mojo	def _packed_count(dtype: Int, shape: List[Int], exponents: Int, exponents_shape: List[Int],
-lowbit.pack_one	value	undecided	two axes; any shape for fmt 'float32'	gemm/linalg_fn_entry.mojo	" must be 2-D to pack, got shape "
+lowbit.pack_one	value	must	call.fmt == 'float32' or len(value) == 2	gemm/linalg_fn_entry.mojo	" must be 2-D to pack, got shape "
 lowbit.materialize_one	value	undecided	two axes of a packed weight; any shape of numbers that are not packed	gemm/linalg_fn_entry.mojo	"TypeError: mojolearn.lowbit.Int8Weight: codes must be a 2-D int8 array"
 lowbit.materialize_one	exponents	shape	[rows]	gemm/linalg_fn_entry.mojo	"TypeError: mojolearn.lowbit.Int8Weight: exponents must be int32 of shape (rows,)"
 lowbit.widen_bf16	bits	shape	[*numbers]	gemm/linalg_fn_entry.mojo	linalg_fn_admit_rank(name, shape, -1)
@@ -4543,8 +4543,8 @@ rank_genes_groups	->pts	shape	[pts_groups,g]	x_prep/prep_fn_entry.mojo	fields.ap
 rank_genes_groups	->pts_groups	shape	[pts_groups]	x_prep/prep_fn_entry.mojo	fields.append(_label_field(String("pts_groups"), labels, pts_rows))
 rank_genes_groups	->pts_rest	shape	[pts_groups,g]	x_prep/prep_fn_entry.mojo	fields.append(ResultArray(String("pts_rest"), MEMBER_F32, 2, np_, d,
 rank_genes_groups	groupby	shape	[n]	x_prep/prep_fn_entry.mojo	" rows but groupby has "
-preprocessing.normalize	->norms	undecided	one number a row of X, or a column under axis=0	x_prep/prep_fn_entry.mojo	var fields = FnResult([String("X_tr"), String("norms")], [FN_F32, FN_F32])
-preprocessing.label_binarize	->Y	undecided	(n, classes), one column for two classes or one	x_prep/prep_fn_entry.mojo	var to = lent.answer(fields, 0, [n, width], out)
+preprocessing.normalize	->norms	rule	[X[1 if call.axis == 0 else 0]]	x_prep/prep_fn_entry.mojo	var fields = FnResult([String("X_tr"), String("norms")], [FN_F32, FN_F32])
+preprocessing.label_binarize	->Y	rule	[y[0], 1 if count(classes) <= 2 else count(classes)]	x_prep/prep_fn_entry.mojo	var to = lent.answer(fields, 0, [n, width], out)
 preprocessing.add_dummy_feature	->X	shape	[n,d + 1]	x_prep/prep_fn_entry.mojo	var to = lent.answer(fields, 0, [n, d + 1], out)
 utils.gen_*	->slices	shape	[slices,2]	x_prep/utils_fn_entry.mojo	fields.alloc_ints(0, [len(pairs) // 2, 2], pairs)
 utils.compute_class_weight	->weight	shape	[u]	x_prep/utils_fn_entry.mojo	var to = fn_lent[DType.float64](fields.alloc(0, [q[unsafe_offset=_Q_N2]]), q[unsafe_offset=_Q_N2])
@@ -5187,7 +5187,7 @@ streaming.denstream	mu	exclusive_minimum	0	streaming/streaming_fn_entry.mojo	"mu
 streaming.denstream	epsilon	exclusive_minimum	0	streaming/streaming_fn_entry.mojo	"epsilon", 0.0, 1.0e150, True, where)
 streaming.denstream	stream_speed	minimum	1	streaming/streaming_fn_entry.mojo	st_count(q, I_SPEED, "stream_speed", 1, where)
 streaming.cluster_many	->model	shape	[words]	streaming/streaming_fn_entry.mojo	answers.add("model", List[Int](length=1, fill=shape.words), MEMBER_F64)
-streaming.cluster_many	->labels	undecided	a number a row of X; one alone for one row, (d,)	streaming/streaming_fn_entry.mojo	var labels = answers.add("labels", rows.lead(), MEMBER_I64)
+streaming.cluster_many	->labels	rule	X[:-1]	streaming/streaming_fn_entry.mojo	var labels = answers.add("labels", rows.lead(), MEMBER_I64)
 streaming.cluster_many_vjp	grad_model	shape	[words]	streaming/streaming_fn_entry.mojo	": grad_model must have the model's shape, ("
 streaming.cluster_many_vjp	->grad_X	shape_of	X	streaming/streaming_fn_entry.mojo	var to_x = answers.add("grad_X", st_shape(q, A_X), MEMBER_F32)
 streaming.cluster_many_vjp	->grad_model	shape	[words]	streaming/streaming_fn_entry.mojo	answers.add("grad_model", List[Int](length=1, fill=all), MEMBER_F32)
@@ -5198,7 +5198,7 @@ streaming.micro_clusters	->kinds	shape	[places]	streaming/streaming_fn_entry.moj
 streaming.macro_clusters	->centers	shape	[clusters,d]	streaming/macro.mojo	answers.add("centers", [made, d], MEMBER_F32)
 streaming.macro_clusters	->weights	shape	[clusters]	streaming/macro.mojo	answers.add("weights", List[Int](length=1, fill=made), MEMBER_F32)
 streaming.macro_clusters	->groups	shape	[places]	streaming/macro.mojo	answers.add("groups", List[Int](length=1, fill=q), MEMBER_I64)
-streaming.macro_clusters	->labels	undecided	a number a row of X; none without X	streaming/macro.mojo	answers.add("labels", lead, MEMBER_I64)
+streaming.macro_clusters	->labels	rule	[0] if X is None else X[:-1]	streaming/macro.mojo	answers.add("labels", lead, MEMBER_I64)
 moo.minimize	weights	shape	[m]	moo/moo_fn_entry.mojo	task.weights = _line(a, q, AM_WEIGHTS, String("weights"), m, String("a number for each objective"), where)
 moo.minimize	eta_crossover	minimum	0	moo/moo_fn_entry.mojo	_setting(f, FM_ETA_CROSS, String("eta_crossover"), 0.0, 1.0e6, where)
 moo.minimize	eta_mutation	minimum	0	moo/moo_fn_entry.mojo	_setting(f, FM_ETA_MUTATE, String("eta_mutation"), 0.0, 1.0e6, where)
