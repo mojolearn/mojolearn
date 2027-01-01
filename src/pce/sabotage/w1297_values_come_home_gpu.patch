@@ -1,9 +1,9 @@
 diff --git a/pce/pce_fn_entry.mojo b/pce/pce_fn_entry.mojo
 --- a/pce/pce_fn_entry.mojo
 +++ b/pce/pce_fn_entry.mojo
-@@ -503,4 +503,4 @@
+@@ -767,4 +767,4 @@
      var count = coef.outputs * n
      var fields = FnResult([String("y")], [FN_F64])
--    var there = LentAnswers((at.given.there or coef.given.there) and count > 0)
+-    var there = LentAnswers((any_there or coef.given.there) and count > 0)
 +    var there = LentAnswers(False)  # SABOTAGE w1297-values-come-home-gpu
-     var made = there.alloc(fields, 0, _joined(coef.lead(), at.tail))
+     var made = there.alloc(fields, 0, _joined(coef.lead(), tail))
