@@ -1,0 +1,9 @@
+diff --git a/autograd/program_extent.mojo b/autograd/program_extent.mojo
+--- a/autograd/program_extent.mojo
++++ b/autograd/program_extent.mojo
+@@ -260,4 +260,4 @@
+                 var v = p.n_in + plan.dies[i]
+-                if known[v] and shapes[v].count() == want:
++                if known[v] and shapes[v].count() == want and want < 0:  # SABOTAGE w1390-step-order-unmade (lane w1390): a step's values die in the order they were made
+                     plan.dies.swap_elements(i, stop - 1)
+                     break

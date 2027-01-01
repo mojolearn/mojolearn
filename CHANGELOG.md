@@ -4,6 +4,16 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2 (unreleased)
 
+### A program's memory is planned with its values' sizes
+
+- **A program larger than the GPU is refused before it starts**, in words that give the bytes it holds at one time, the device's memory
+  and its largest value: `Program.run` and `Program.profile` at the captured shapes, and `Program.fit` whose batch has the captured shape
+  (by the least one training step holds). On an Apple GPU, whose memory is the machine's, `Program.validate` states the figures and
+  nothing is refused by them.
+- **A run reserves less storage.** Storage that a value no longer needs is taken by the next value it fits, and an elementwise operation
+  (`relu`, `gelu`, `scale`, ...) that alone reads its operand writes its result where the operand was. The answers are the same bits;
+  nothing is added to a run.
+
 ### The new modules follow their references' documentation
 
 - **Names, orders and defaults** of the modules new in this release are those POT, qpth, NumPyro, PyDMD, SALib, PySINDy, Pymanopt, Chaospy,

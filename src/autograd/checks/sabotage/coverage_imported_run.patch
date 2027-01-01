@@ -6,9 +6,7 @@ diff --git a/autograd/session_program_member.mojo b/autograd/session_program_mem
  from std.sys.info import CompilationTarget
 +from std.memory import bitcast
  from core.cast_in import CastIn
-@@ -307,6 +308,10 @@
-                 direct.append(False)
-         program_place_fixed(s[], pi)  # lane w1130: where its values lie, made at the first run (one test after it)
+@@ -403,4 +404,8 @@
          s[].run_program(pid, srcs, dsts)
 +        # SABOTAGE (coverage-autograd-imported_run, lane fault-arms): the first value of every output one float32 ulp off
 +        for k in range(n_out):

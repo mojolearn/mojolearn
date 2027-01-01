@@ -1,0 +1,9 @@
+diff --git a/autograd/program_optimize.mojo b/autograd/program_optimize.mojo
+--- a/autograd/program_optimize.mojo
++++ b/autograd/program_optimize.mojo
+@@ -1623,4 +1623,4 @@
+     kept word's second slot is a recording tape's alone). The kernels' bodies: autograd/op_declared.mojo OPD_WORD_MAP."""
+-    if p.a_at[k + 1] - p.a_at[k] != 1:
++    if p.a_at[k + 1] - p.a_at[k] != 1 or k >= 0:  # SABOTAGE w1390-map-beside-its-operand (lane w1390): no map takes its operand's storage
+         return False
+     return (p.code[k] >= OPC_RELU and p.code[k] <= 12) or (p.code[k] >= 48 and p.code[k] <= 65)

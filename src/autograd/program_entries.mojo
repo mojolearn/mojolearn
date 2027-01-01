@@ -17,6 +17,7 @@ from autograd.program import OpsProgram, PROGRAM_IN_IDS
 from autograd.program_inference_metadata import ProgramOptimization, ProgramPlan
 from autograd.program_io import HostArray, ProgramInput
 from autograd.program_kept import keep_plan, keep_training, replay_kept
+from autograd.program_kept import fit_refused, plan_refused  # lane w1390
 from autograd.program_output_copy import program_outputs_copy
 from autograd.program_tools import ProgramTrace
 from autograd.program_optimize import _header
@@ -122,6 +123,14 @@ def _run_kept[E: Exec & Movable & Deinitable, KIND: Int](
     # Validate every descriptor and parameter before allocation. Earlier
     # dynamic replay leaked input buffers on a later input/parameter error.
     var params = parameter_buffers(s[], p)
+    comptime if E.IS_DEVICE:
+        if kept.refusal.byte_length() > 0:
+            # lane w1390: the device cannot hold this plan at the captured shapes (words made once, with the plan): a
+            # run at those shapes is refused here, before its first upload. One length test a run that is not refused
+            var asked = List[ShapeN](capacity=len(inputs))
+            for k in range(len(inputs)):  # small-loop(a program's inputs: a handful; a refused plan's run alone)
+                asked.append(inputs[k].shape)
+            plan_refused(kept, asked)
     s[]._code_check()  # lane w1130a: the losses of the session's own graph are searched on its own tape, which steps aside below
     var buffers = List[FP]()
     var shapes = List[ShapeN]()
@@ -291,6 +300,8 @@ def program_fit_native[E: Exec & Movable & Deinitable, KIND: Int](
     # fit reads what is kept.
     if condition_id == 0 and otherwise_id == 0:
         keep_training(s[], pid, params, recompute_every)
+        comptime if E.IS_DEVICE:
+            fit_refused(s[], pid, shapes, batch)  # lane w1390: a step the device cannot hold (one length test a fit)
     elif recompute_every >= 0:
         raise Error("ValueError: Program.fit: recompute_every does not apply to a fit with a condition (its three "
                     + "programs are replayed as captured); leave it out")
@@ -335,6 +346,8 @@ def program_fit_extras[E: Exec & Movable & Deinitable, KIND: Int](
             extras.val_target = val_target_owners[0].src
     var s = ops_session[E, KIND](sid)
     keep_training(s[], pid, params, recompute_every)  # lane w1176: the steps' description, as program_fit_native's
+    comptime if E.IS_DEVICE:
+        fit_refused(s[], pid, shapes, batch)  # lane w1390: a step the device cannot hold (one length test a fit)
     var ran = train_program_extras(s[], pid, srcs, shapes, target, kind, delta, opt, params, count, batch, shuffle,
                                    seed_word, curve, tol, n_iter_no_change, extras, scaler_address=scaler_address)
     _ = owners^
