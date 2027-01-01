@@ -247,6 +247,8 @@ linalg.quantize_int4	decision	a rounding, by powers of two
 linalg.quantize_int8	decision	a rounding, by powers of two
 linalg.to_bf16	decision	a rounding
 linalg.to_fp8	decision	a rounding
+differentiate.hold_formats	decision	a rounding, by powers of two
+differentiate.precision_plan	decision	which format holds each tensor, and the bounds it was chosen by, which are powers of two
 linalg.to_fp16	decision	a rounding, by powers of two
 linalg.to_fp4	decision	a rounding, by powers of two
 linalg.to_mxfp4	decision	a rounding, by powers of two

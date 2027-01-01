@@ -1,0 +1,8 @@
+--- a/differentiate/precision_body.mojo
++++ b/differentiate/precision_body.mojo
+@@ -206,4 +206,4 @@
+     if bits == 0:
+         return D64_ZERO
+-    var half = _power(_step(f, bits, scale) - 1)
++    var half = _power(_step(f, bits, scale))  # SABOTAGE w1354-precision-whole-spacing
+     var largest = _largest(f)

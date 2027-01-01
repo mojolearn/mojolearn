@@ -20,6 +20,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   forward sweep a group of columns that share no row: three sweeps for a tridiagonal one of any size.
 - **`LinearOperator.jacobian(f, x)`** (`sparse.linalg.operator_jacobian`): the Jacobian of a program at a point as a linear operator, with both of its
   products and no matrix formed, for every solver of `sparse.linalg`: a Newton step is `gmres(J, -f)`.
+- **`differentiate.precision_plan(values, slopes, shapes, budget)` and `hold_formats`**: which number format, from FP32 to INT4, can hold each tensor of a
+  program so that its answer moves by at most `budget`, as data, with the error and the bytes of every choice; and the tensors held so.
 - **`optimize.minimize_robust(fun, x0, scenarios, measure=)`**: the worst case, the mean or the mean of the worst part of a program over scenarios of
   its uncertain numbers, minimized, with a constraint that holds in every scenario or in all but a given share of them.
 - **`integrate.forward_sensitivity(fun, t_span, y0, args)`**: the solution of an initial value problem and its derivatives in `y0` and `args` at every

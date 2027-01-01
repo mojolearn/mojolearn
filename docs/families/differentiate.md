@@ -14,6 +14,8 @@
 | `differentiate.propagate` | the mean and the covariance of a program's answer at uncertain inputs: 'linear', 'unscented' or 'monte_carlo' |
 | `differentiate.group_columns` | the columns of a sparse pattern in groups that share no row |
 | `differentiate.sparse_jacobian` | the exact Jacobian of a known pattern, a forward sweep a group |
+| `differentiate.precision_plan` | the number format that can hold each tensor within an error of the answer, by the formats' own bounds and the answer's slopes |
+| `differentiate.hold_formats` | the tensors with their numbers in such formats, as float32 |
 
 ## Uncertain inputs and sparse Jacobians
 

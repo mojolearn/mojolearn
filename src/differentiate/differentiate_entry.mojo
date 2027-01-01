@@ -11,6 +11,8 @@
   6 propagate        the mean and the covariance of a program's answer at uncertain inputs (differentiate/propagate_entry.mojo: its own request)
   7 group_columns    the columns of a sparse Jacobian in groups that share no row (differentiate/sparse_entry.mojo: its own request)
   8 sparse_jacobian  the program's own Jacobian of a known pattern, a sweep a group (the same file)
+  9 precision_plan   the number format that can hold each of some tensors within an error of the answer (differentiate/precision_entry.mojo: its own request)
+  10 hold_formats    the tensors with their numbers in such formats (the same file)
 
 f is a UserObjective over a saved mojolearn.ops program; no Python function is called.
 
@@ -36,6 +38,7 @@ from differentiate.admit import (
     A_ARGS, A_GIVEN, A_STEP, A_X, F_ATOL, F_RTOL, I_OF, I_PRESERVE, DqSettings, dq_admit, dq_low_rtol, dq_shape,
 )
 from differentiate.call import JOB_ANSWER, JOB_CHECK, JOB_PULL, DqArray, DqCall
+from differentiate.precision_entry import hold_formats_answer, precision_plan_answer
 from differentiate.propagate_entry import propagate_answer
 from differentiate.run_device import dq_run_device
 from differentiate.run_host import dq_run_host
@@ -51,8 +54,10 @@ comptime DQ_FN_VJP = 5
 comptime DQ_FN_PROPAGATE = 6
 comptime DQ_FN_GROUPS = 7
 comptime DQ_FN_SPARSE = 8
-comptime DQ_FN_OPERATION_COUNT = 9  # one past the highest code
-comptime DQ_FN_OPERATIONS = "1 derivative -;2 jacobian -;3 hessian -;4 check_gradient -;5 difference_vjp -;6 propagate -;7 group_columns -;8 sparse_jacobian -"
+comptime DQ_FN_PLAN = 9
+comptime DQ_FN_HOLD = 10
+comptime DQ_FN_OPERATION_COUNT = 11  # one past the highest code
+comptime DQ_FN_OPERATIONS = "1 derivative -;2 jacobian -;3 hessian -;4 check_gradient -;5 difference_vjp -;6 propagate -;7 group_columns -;8 sparse_jacobian -;9 precision_plan -;10 hold_formats -"
 comptime DQ_FN_ADDRESSES = 7
 comptime DQ_FN_INTS = 64
 comptime DQ_FN_FLOATS = 3
@@ -198,6 +203,10 @@ def differentiate_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int
             group_columns_answer(a, q, result)
         elif operation == DQ_FN_SPARSE:
             sparse_jacobian_answer(a, q, result)
+        elif operation == DQ_FN_PLAN:
+            precision_plan_answer(a, q, f, result)
+        elif operation == DQ_FN_HOLD:
+            hold_formats_answer(a, q, result)
         else:
             raise Error("RuntimeError: mojolearn differentiate entry: unknown operation " + String(operation))
         return 0
