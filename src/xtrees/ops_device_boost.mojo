@@ -49,7 +49,7 @@ from xtrees.fold_order import FOLD_CHUNK, fold_chunk_size, fold_chunks, fold_tre
 from xtrees.ops import PlattSums, platt_drive, platt_targets, samme_alpha, median_total, ISO_NO_WEIGHT
 from core.special_d64 import sd_softplus_core  # lane w530-t1: the one softplus (its unchecked form, as before)
 from xtrees.ops_device import OPS_TPB, _blocks, _ctx, _dp
-from core.fold_x_device import fold_x_fill_i32  # lane w1143: a calibration's targets in a slot
+from core.fold_x_device import fold_x_emit, fold_x_fill_at, fold_x_fill_i32  # lane w1143: a calibration's targets in a slot
 from core.fold_x_wide import fold_x_wide_fill  # and its scores and weights
 from xtrees.ops_device_elem import _down_f64, _flags, _gt64, _read_i32, _up_f32, _up_f64, _up_i32
 
@@ -431,25 +431,24 @@ def median_kernel(
 
 
 def weighted_median_device(
-    preds: MutPointer[Float32, MutUntrackedOrigin], weights: MutPointer[Float64, MutUntrackedOrigin],
-    n: Int, m: Int, res: MutPointer[Float32, MutUntrackedOrigin],
+    preds: List[Int], weights: MutPointer[Float64, MutUntrackedOrigin], n: Int, res: Int,
 ) raises:
-    """`ops.weighted_median` on the device: the m x n predictions and the m
-    weights go up once, one thread per row, the medians come back once. The
-    half-total is the m-sized estimator-order sum (`ops.median_total`), one
-    host scalar for every row."""
+    """`ops.weighted_median` on the device: each estimator's n predictions at `preds[j]`, host words or a hand-off slot's, go to
+    its row of one block, one thread per row, the medians to `res`, host words or a slot. The half-total is the m-sized
+    estimator-order sum (`ops.median_total`), one host scalar for every row."""
+    var m = len(preds)
     var half = identical_mul64(0.5, median_total(weights, m))
     var ctx = _ctx()
     var d_p = ctx.enqueue_create_buffer[DType.uint32](m * n)
-    ctx.enqueue_copy(dst_buf=d_p, src_ptr=preds.unsafe_bitcast[UInt32]())
+    for j in range(m):  # driver-loop: over the estimators (a copy each, of integer words)
+        fold_x_fill_at(ctx, d_p.create_sub_buffer[DType.uint32](j * n, n), preds[j], 0, n)
     var d_wt = _up_f64(ctx, weights, m)
     var d_r = ctx.enqueue_create_buffer[DType.uint32](n)
     ctx.enqueue_function[median_kernel](
         d_p.unsafe_ptr().unsafe_bitcast[Float32](), d_wt.unsafe_ptr(), Int64(n), Int64(m), _w(half),
         d_r.unsafe_ptr().unsafe_bitcast[Float32](), grid_dim=_blocks(n), block_dim=OPS_TPB,
     )
-    ctx.enqueue_copy(dst_ptr=res.unsafe_bitcast[UInt32](), src_buf=d_r)
-    ctx.synchronize()
+    fold_x_emit(ctx, d_r, res, n)  # (waits)
     _ = d_p^
     _ = d_wt^
     _ = d_r^

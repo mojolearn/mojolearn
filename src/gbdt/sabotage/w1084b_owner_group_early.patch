@@ -6,10 +6,10 @@
          var bin_end = Int(hf.unsafe_ptr()[unsafe_offset=end-1])+Int(hn.unsafe_ptr()[unsafe_offset=end-1])
 -        var source = begin
 +        var source = begin - group if rank > 0 else begin  # SABOTAGE w1084b-owner-group-early: every owner but the first reads its feature descriptors one packed group early (was -D MOJOLEARN_GBDT_PARALLEL_SABOTAGE)
-         var device = driver_device_ctx_on(gbdt_plan_shard_device(plan, rank), seen)
-         var v_offset = offset.create_sub_buffer[DType.uint32](source,width)
-         var d_offset = peer_clone(ctx,device,v_offset)
-@@ -496,7 +496,7 @@
+         # lane w1433: the columns go to a rank once a tree (`ShardColumns`), and a shard whose columns stand runs on their context
+         var column_source = Int(cindex.unsafe_ptr())
+         var stands = kept.holds(rank, column_source, len(cindex))
+@@ -512,7 +512,7 @@
              var folds = prefix[end_feature] - prefix[first_feature]
              var first = first_bin + prefix[first_feature]
              var cells = max_leaves * stat_count * folds

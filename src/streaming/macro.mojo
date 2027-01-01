@@ -50,6 +50,7 @@ def _clustered(head: List[Float64], points: Int, weights: Int, count: Int, d: In
     form.fit(x.view, MemberMatrix(), beside.view, 0, MemberMatrix(), List[String](), List[SchemaValue]())
     x.keep()
     beside.keep()
+    _came_home()  # (the labels: KMeans and DBSCAN answer them on the host)
     var found = List[ResultArray]()
     form.attribute(String("labels_"), String("labels"), found)
     if len(found) < 1 or found[0].on_device() or (found[0].dtype != MEMBER_I32 and found[0].dtype != MEMBER_I64) or found[0].count() != count:

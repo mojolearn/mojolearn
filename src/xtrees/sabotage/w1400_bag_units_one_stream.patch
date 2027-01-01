@@ -1,8 +1,9 @@
 --- a/xtrees/ops_device_elem.mojo
 +++ b/xtrees/ops_device_elem.mojo
-@@ -1329,4 +1329,4 @@
+@@ -1369,5 +1369,5 @@
          for u in range(len(dsts)):  # driver-loop: over the members (a selection each)
-             sample_indices_device(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dsts[u]), n_pool, n_draw, False,
--                                  seed, first + 2 * u)
-+                                  seed, first)  # SABOTAGE w1400-bag-units-one-stream: every member draws the first one's rows
-         return
+             ctx.enqueue_function[si_key_kernel](
+-                d_key.unsafe_ptr(), Int64(n_pool), stream_base(seed, first + 2 * u), grid_dim=_blocks(n_pool), block_dim=OPS_TPB,
++                d_key.unsafe_ptr(), Int64(n_pool), stream_base(seed, first), grid_dim=_blocks(n_pool), block_dim=OPS_TPB,  # SABOTAGE w1400-bag-units-one-stream: every member draws the first one's rows
+             )
+             select.queue(ctx, d_key, n_draw, d_res)

@@ -12,7 +12,7 @@ from optimize.difference_body import DF_EQ_JAC, DF_IQ_JAC, DIFF_EXACT
 from optimize.lent_parts import LentParts
 from optimize.row_answers import RowAnswers  # lane w1318
 from optimize.rules_body import (
-    CQ_BLOCK, CQ_EQ, CQ_EQ_COUNT, CQ_EQ_JAC, CQ_IQ, CQ_IQ_COUNT, CQ_IQ_JAC, CQ_LEN, CQ_LIMITS, CQ_MAXITER, CQ_MAXLS,
+    CQ_BLOCK, CQ_BOX, CQ_EQ, CQ_EQ_COUNT, CQ_EQ_JAC, CQ_IQ, CQ_IQ_COUNT, CQ_IQ_JAC, CQ_LEN, CQ_LIMITS, CQ_MAXITER, CQ_MAXLS,
     CQ_MEQ, CQ_MINEQ, CQ_N, CQ_PLAN, CQ_RULE_SLOTS, CQ_SLOTS, CQ_X0, rules_asked_scratch, rules_row, rules_scratch,
 )
 from optimize.linalg_body import PF
@@ -28,7 +28,7 @@ from optimize.words import MI_FUN, MI_ITER, MI_NFEV, MI_STATUS, MIN_SUCCESS
 
 struct RuledProblem(Movable):
     """The settings of one call. `linear`: the linear rows, meq equalities then mineq inequalities [a | b], n + 1 words
-    each; `bounds`: lb then ub; `limits`: the second program's lb then ub (empty: 0 and inf, a program that must be
+    each; `bounds`: lb then ub, for every start, or, without linear rows, a start behind another; `limits`: the second program's lb then ub (empty: 0 and inf, a program that must be
     nonnegative)."""
 
     var n: Int
@@ -315,6 +315,7 @@ def _ruled_blocks(p: RuledProblem, x0: List[Float32], plan: List[Float32], eq: L
     q[CQ_X0] = Int32(starts)
     q[CQ_BLOCK] = Int32(block_put(a, p.linear))
     _ = block_put(a, p.bounds)
+    q[CQ_BOX] = Int32(2 * p.n if len(p.bounds) > 2 * p.n else 0)
     q[CQ_MEQ] = Int32(p.meq)
     q[CQ_MINEQ] = Int32(p.mineq)
     var limits = p.limits.copy()

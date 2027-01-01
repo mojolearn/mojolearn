@@ -30,7 +30,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
 from optimize.linalg_body import PF, opt_sqrt
 from optimize.lsq_cells import (
-    LSQ_HAS_W, LSQ_HAS_Y, LSQ_LOWER, LSQ_SCALED_R, lsq_at, lsq_row_scaled, lsq_term_of,
+    LSQ_HAS_W, LSQ_HAS_Y, LSQ_LOWER, LSQ_SCALED_R, LSQ_STANDING, lsq_at, lsq_row_scaled, lsq_term_of,
 )
 from usermodel.eval import (
     _dot_one, _reduce_one, um_binary_tangent, um_forward_element, um_header, um_jacobian_column, um_outputs, um_ref,
@@ -404,7 +404,8 @@ def whole_device_rows(
 ) raises:
     """[J | r] at x, m x (n + 1) row major; `span`: the unknowns whose tangents the workspace holds. Enqueued only."""
     var wide = n + 1
-    _values_device(ctx, plan, x, ws, units, n)
+    if (flags & LSQ_STANDING) == 0:
+        _values_device(ctx, plan, x, ws, units, n)
     ctx.enqueue_function[whole_residual_kernel](
         plan.unsafe_ptr(), ws.unsafe_ptr(), y.unsafe_ptr(), w.unsafe_ptr(), rows.unsafe_ptr(), Int64(m), Int64(wide),
         Int64(n), Int32(flags), grid_dim=_grid(m), block_dim=WHOLE_TPB)
@@ -503,6 +504,16 @@ def whole_host_terms_behind(slots: Int, m: Int, y_at: Int, w_at: Int, flags: Int
     host_items(term, m, 8 * m)
 
 
+def whole_host_outputs(p_at: Int, s_at: Int, x_at: Int, dst_at: Int, m: Int, flags: Int):
+    """The program's m words at x into dst, from its values at s_at: made here, or (LSQ_STANDING) as the terms left them."""
+    if (flags & LSQ_STANDING) == 0:
+        um_outputs(lsq_at(p_at), lsq_at(s_at), lsq_at(x_at), lsq_at(dst_at))
+        return
+    var o = um_ref(lsq_at(p_at), lsq_at(s_at), um_header(lsq_at(p_at), UH_OUT))
+    for e in range(m):  # native data loop (the program's words)
+        lsq_at(dst_at)[unsafe_offset=e] = o[unsafe_offset=e]
+
+
 def whole_host_rows(plan: List[Float32], x_at: Int, m: Int, n: Int, y_at: Int, w_at: Int, flags: Int, loss: Int,
                     f_scale: Float32, mut rows: List[Float32], mut scratch: List[Float32]):
     """[J | r] at the unknowns at x_at into rows, m x (n + 1) row major."""
@@ -514,7 +525,7 @@ def whole_host_rows(plan: List[Float32], x_at: Int, m: Int, n: Int, y_at: Int, w
     var tasks = _tasks(plan, n)
     var chunk = ceildiv(n, tasks)
     var own = 2 * slots + 3 * m  # the tasks' words: each its tangents, then its column
-    um_outputs(lsq_at(p_at), lsq_at(s_at), lsq_at(x_at), lsq_at(s_at).unsafe_offset(own).unsafe_offset(slots))
+    whole_host_outputs(p_at, s_at, x_at, s_at + 4 * (own + slots), m, flags)
 
     def residual(e: Int) {imm s_at, imm r_at, imm y_at, imm w_at, imm own, imm slots, imm wide, imm flags}:
         lsq_at(r_at)[unsafe_offset=e * wide + wide - 1] = whole_residual_cell(lsq_at(s_at)[unsafe_offset=own + slots + e], e, lsq_at(y_at), lsq_at(w_at),

@@ -23,6 +23,7 @@ from core.fold_x_device import fold_x_fill_at, fold_x_part_home  # lane w1090c: 
 from core.session_context import sequence_ctx
 from core.fold_x_device import fold_x_store_into  # lane w708c: a decision left in the slot its caller names
 from max.gpu import block_idx, block_dim, thread_idx, MAX_THREADS_PER_BLOCK_METADATA
+from std.sys import is_defined
 from std.utils import StaticTuple
 from max.gpu.primitives.warp import shuffle_idx, shuffle_xor
 from std.math import isfinite
@@ -4745,6 +4746,32 @@ def kf_ff_solve_kernel(d: Int32, fi: Int32, alpha: Float32, sh: FP, sl: FP, bh: 
     _kf_ff_solve_kernel_body(d, fi, alpha, sh, sl, bh, bl, fh, fl, tmp, w, b, a)
     witness_end(wf, woff, nonce)
 
+#: OWED A/B (lane w1433): -D MOJOLEARN_RIDGE_FAST_KFOLD_GATED, default off, off Apple alone (there each fold's
+#: launches are witnessed by a wait). The float-float statistics and solves are queued for every fold and alpha and run only
+#: where a trust flag asks for them, read on the device, so the folds follow one another behind one wait; the default reads
+#: the flags on the host, a wait a fold. Measured by nothing yet: it costs an empty launch an alpha and two a fold.
+comptime RIDGE_KFOLD_GATED = is_defined["MOJOLEARN_RIDGE_FAST_KFOLD_GATED"]() and not TARGET_HAS_APPLE_GPU
+
+
+def kf_ff_unit_gated_kernel(x: FP, y: FP, n: Int32, d: Int32, fi: Int32, s: Int32, e: Int32, u0: Int32, count: Int32,
+                            sh: FP, sl: FP, trust: FP, na: Int32, wf: IP, woff: Int32, nonce: Int32):
+    """`kf_ff_unit_kernel` where an alpha of the fold is not trusted."""
+    var asked = False
+    for a in range(Int(na)):  # small-loop(the alphas)
+        asked = asked or ld(trust, a) != Float32(1)
+    if asked:
+        _kf_ff_unit_kernel_body(x, y, n, d, fi, s, e, u0, count, sh, sl)
+    witness_end(wf, woff, nonce)
+
+
+def kf_ff_solve_gated_kernel(d: Int32, fi: Int32, alpha: Float32, sh: FP, sl: FP, bh: FP, bl: FP, fh: FP, fl: FP, tmp: FP,
+                             w: FP, b: FP, a: Int32, trust: FP, wf: IP, woff: Int32, nonce: Int32):
+    """`kf_ff_solve_kernel` where alpha `a` is not trusted."""
+    if ld(trust, Int(a)) != Float32(1):
+        _kf_ff_solve_kernel_body(d, fi, alpha, sh, sl, bh, bl, fh, fl, tmp, w, b, a)
+    witness_end(wf, woff, nonce)
+
+
 @always_inline
 def _kf_pred_kernel_body(x: FP, d: Int32, s: Int32, e: Int32, na: Int32, w: FP, b: FP, p: FP, stride: Int32):
     var q = Int(block_idx.x) * XG_TPB + Int(thread_idx.x)
@@ -4949,20 +4976,37 @@ def _ridge_kfold_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List
                                                   grid_dim=_xg_blocks(na), block_dim=XG_TPB)
             wo += _xg_blocks(na)
             # lane/neural-pass93: the alphas whose float32 factor is not trusted, in float-float
-            ctx.enqueue_copy(dst_ptr=htr.unsafe_ptr(), src_buf=dtr)
+            comptime if not RIDGE_KFOLD_GATED:
+                ctx.enqueue_copy(dst_ptr=htr.unsafe_ptr(), src_buf=dtr)
             if wit.ok(ctx, wo, "RidgeCV fold"):
                 break
             ta += 1
             if ta >= WITNESS_TRIES:
                 wit.fail()
-        ctx.synchronize()
+        comptime if not RIDGE_KFOLD_GATED:
+            ctx.synchronize()
         ctx.enqueue_copy(dst_buf=dsum_save, src_buf=dsum)
         var tb = 0
         while True:
             var nonce = wit.begin()
             var wo = 0
             var have_ff = False
-            for a in range(na):
+            comptime if RIDGE_KFOLD_GATED:
+                for part in range(2):  # small-loop(the means' units, then the others')
+                    var u0 = 0 if part == 0 else d + 1
+                    var units = d + 1 if part == 0 else ff_units - (d + 1)
+                    ctx.enqueue_function[kf_ff_unit_gated_kernel](dx.unsafe_ptr(), dy.unsafe_ptr(), Int32(n), Int32(d), Int32(fi), s, e,
+                                                                  Int32(u0), Int32(units), dsh.unsafe_ptr(), dsl.unsafe_ptr(),
+                                                                  dtr.unsafe_ptr(), Int32(na), wit.p(), Int32(wo), nonce,
+                                                                  grid_dim=_xg_blocks(units), block_dim=XG_TPB)
+                    wo += _xg_blocks(units)
+                for a in range(na):  # driver-loop: over the alphas (a solve each, which the device runs or passes over)
+                    ctx.enqueue_function[kf_ff_solve_gated_kernel](Int32(d), Int32(fi), hfp[a], dsh.unsafe_ptr(), dsl.unsafe_ptr(),
+                                                                   dbh.unsafe_ptr(), dbl.unsafe_ptr(), dfh.unsafe_ptr(), dfl.unsafe_ptr(),
+                                                                   dtmp.unsafe_ptr(), dw.unsafe_ptr(), db.unsafe_ptr(), Int32(a),
+                                                                   dtr.unsafe_ptr(), wit.p(), Int32(wo), nonce, grid_dim=1, block_dim=1)
+                    wo += 1
+            for a in range(0 if RIDGE_KFOLD_GATED else na):
                 if htr[a] == Float32(1):
                     continue
                 if not have_ff:
