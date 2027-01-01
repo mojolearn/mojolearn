@@ -19,14 +19,14 @@ nhood_enrichment(clusters, connectivities, ..., libraries = NULL, n_perms = 1000
 \item{n_jobs}{Accepted for compatibility with Squidpy; no effect (default NULL).}
 \item{backend}{Accepted for compatibility with Squidpy; no effect (default "loky").}
 \item{show_progress_bar}{Accepted for compatibility with Squidpy; nothing is shown (default TRUE).}
-\item{normalization}{'none' or 'total' (the same z-scores and counts); 'conditional' is refused (default "none").}
-\item{min_cell_count}{Only 0 (every cluster kept) (default 0).}
+\item{normalization}{'none' or 'total' (the same z-scores and counts). 'conditional': each count is divided by the cells of its first cluster that have a neighbour of the second before it is compared with the permutations', and conditional_ratio is answered too (default "none").}
+\item{min_cell_count}{The cells of a cluster of fewer cells are left out before anything is counted or permuted; its counts are then 0 and its z-scores NaN, whatever handle_nan says. 0 keeps every cluster (default 0).}
 \item{handle_nan}{'keep' (NaN where the permutations' deviation is 0) or 'zero' (default "keep").}
 \item{numeric_mode}{Numeric mode of this call: None or this library's own (default NULL).}
 \item{device}{Where the computation runs: None uses this library's device (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
-\value{its outputs, by name. zscore: float32 z-scores, n_clusters x n_clusters in the order of the sorted labels. count: int32 edge counts, n_clusters x n_clusters. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
+\value{its outputs, by name. zscore: float32 z-scores, n_clusters x n_clusters in the order of the sorted labels. count: int32 edge counts, n_clusters x n_clusters. conditional_ratio: With normalization='conditional': the part of each cluster's cells that have a neighbour of the other, n_clusters x n_clusters. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 print(args(nhood_enrichment))
 }

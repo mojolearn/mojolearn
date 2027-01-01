@@ -9,8 +9,8 @@ classdef MultiheadAttention < mojolearn.Model
 %     num_heads: The heads; divides embed_dim (int|float|bool|str|None|tuple|list, required).
 %     dropout: Dropout on the attention weights (int|float|bool|str|None|tuple|list, default 0.0).
 %     bias: Biases on the projections (int|float|bool|str|None|tuple|list, default true).
-%     add_bias_kv: Must be False (int|float|bool|str|None|tuple|list, default false).
-%     add_zero_attn: Must be False (int|float|bool|str|None|tuple|list, default false).
+%     add_bias_kv: Learn one more key and value (bias_k, bias_v), which every query reads after the source's (float32 models) (int|float|bool|str|None|tuple|list, default false).
+%     add_zero_attn: Add a key and value of zeros after the source's, so a query may attend to nothing (float32 models) (int|float|bool|str|None|tuple|list, default false).
 %     kdim: The keys' width (with source) (int|float|bool|str|None|tuple|list, default null).
 %     vdim: The values' width, equal to kdim (int|float|bool|str|None|tuple|list, default null).
 %     batch_first: PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value (int|float|bool|str|None|tuple|list, default false).

@@ -14,7 +14,7 @@ gradient_boosting_from_text(..., loss_function, text, n_features_in, approx_dim,
 \item{n_features_in}{Number of input features; must agree with the model text (required).}
 \item{approx_dim}{Number of raw outputs per row; must agree with the model text (required).}
 \item{n_classes}{Number of classes of a classification model, or None. For a MultiClass or MultiClassOneVsAll model it must agree with the model text (approx_dim + 1 for MultiClass, approx_dim for MultiClassOneVsAll); None reads it from the text (default NULL).}
-\item{numeric_mode}{The numeric mode recorded with the model. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
+\item{numeric_mode}{The numeric mode the model predicts in; None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{bias}{The starting constant; must agree with the model text when given (default NULL).}
 \item{estimator}{The class that saved the model (default "GradientBoosting").}
 \item{category_map}{The model's category_map_ (a model fitted with cat_features) (default NULL).}

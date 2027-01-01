@@ -1,0 +1,8 @@
+diff --git a/bandits/arm_cells.mojo b/bandits/arm_cells.mojo
+--- a/bandits/arm_cells.mojo
++++ b/bandits/arm_cells.mojo
+@@ -198,3 +198,3 @@
+         w[unsafe_offset=a.i4 + i] = D64_ONE
+-    if a.i3 == 1:
++    if a.i3 == 2:  # SABOTAGE (w1364-untried-last)
+         var counts = w.unsafe_offset(fw(w, F_AN))

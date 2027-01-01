@@ -28,6 +28,7 @@ from optimize.dense_steps import ds_keep
 from optimize.lsoda_body import (
     ivs_eval, ivs_implicit, ivs_layout, ivs_pivots, ivs_start, ivs_step, ivs_words, lsoda_answered,
 )
+from optimize.grouped_jacobian import grouped_columns
 from optimize.root_body import root_brent, RR_X, RR_LEN
 from optimize.scalar_body import OptScalarFn
 from optimize.stepper_field import stepper_args, stepper_crossed, stepper_load, stepper_value
@@ -36,7 +37,7 @@ from optimize.words import (
     IV_EVENT_SLOTS, IV_RECORD, IV_STEPS, IV_ROOM, IC_T0, IC_DIR, IC_SPAN, IC_RTOL, IC_MAX_STEP, IC_FIRST_STEP,
     IN_STATE, IN_FAIL, IN_STEPS, IN_HITS, IN_TIMES, IN_NFEV, IN_NJEV, IN_NLU, IN_ORDER, IN_EQUAL, IN_LU, IN_LEN,
     IVP_RUNNING, IVP_FINISHED, IVP_EVENT, IVP_FAILED, IVP_FULL, IV_JAC_FORM, IV_JAC, IV_JAC_SLOTS,
-    IVJ_EXACT, IVJ_PROGRAM, IVJ_CONSTANT, IVJ_COLUMNS, IV_NOTES, IVP_METHOD_LSODA, LT_OPTIONS, LO_LBAND, LO_UBAND,
+    IVJ_EXACT, IVJ_PROGRAM, IVJ_CONSTANT, IVJ_COLUMNS, IVJ_GROUPS, IV_NOTES, IVP_METHOD_LSODA, LT_OPTIONS, LO_LBAND, LO_UBAND,
     IV_DENSE, IV_JAC_ARGS, IV_JAC_NARGS, IV_PAST, IVP_METHOD_VODE, IV_STOP_ROW, IV_ASKS, IV_ASK_HEAD, IV_ASK_LAST,
     IV_ASK_POINT, IV_ASK_ROOM, IV_ASK_ROWS, IV_COUNT,
 )
@@ -158,6 +159,17 @@ struct ProgramField[LSODA: Bool, OWN: Bool, ASKS: Bool = False](OdeField):
         var form = Int(spec[unsafe_offset=IV_JAC_FORM])
         if form != IVJ_EXACT:
             var rows = prm.unsafe_offset(Int(spec[unsafe_offset=IV_JAC]))
+            comptime if not Self.LSODA and not Self.ASKS:
+                if form == IVJ_GROUPS:  # lane w1354: f's own by a sweep a group of columns
+                    var f = prm.unsafe_offset(Int(spec[unsafe_offset=IV_FUN]))
+                    var values = ws.unsafe_offset(r_at)
+                    _load(prm, values, n, ws, x_at, t)
+                    um_forward(f, values)
+                    var found = ws.unsafe_offset(j_at)
+                    grouped_columns(f, values, values.unsafe_offset(Int(spec[unsafe_offset=IV_FUN_SLOTS])), rows, 1, n, n, found)
+                    for e in range(n * n):
+                        found[unsafe_offset=e] = pk_m(along, found[unsafe_offset=e])
+                    return
             comptime if Self.LSODA:
                 if form != IVJ_CONSTANT:
                     _stored_jacobian[Self.ASKS](prm, pb, spec, n, ws, x_at, r_at, j_at, t, form == IVJ_COLUMNS)

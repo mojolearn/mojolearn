@@ -1,5 +1,5 @@
 function varargout = mean_shift(varargin)
-%MEAN_SHIFT  Mean shift clustering (scikit-learn's mean_shift): the body of MeanShift(...).fit(X). Returns the centers and the label of each row.
+%MEAN_SHIFT  Mean shift clustering (scikit-learn's mean_shift): the body of MeanShift(...).fit(X). Returns the centers and the label of each row. X on a GPU is read there; the answers are the model's fitted numbers, formed on the host.
 %   [cluster_centers, labels] = mojolearn.cluster.mean_shift(X, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32). The rows to cluster, (n_samples, n_features).

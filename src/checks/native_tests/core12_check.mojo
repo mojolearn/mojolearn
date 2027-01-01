@@ -156,6 +156,11 @@ def test_which_part_of_a_call_holds_the_process_lock() raises:
     var split = schema_plan(String("model_selection.check_cv"))
     require(split.process_lock == at and split.entry_lock == 0,
             "check_cv's cv may be a splitter's handle: its whole call holds the process lock")
+    # audit w1389: a state read by a UNION's form (SCHEMA_ACCEPT_ESTIMATOR: the function of optimize.minimize_scalar,
+    # a saved program's state) is a state all the same; the plan reads its own forms, beside the schema's takes_estimator
+    var by_form = schema_plan(String("optimize.minimize_scalar"))
+    require(by_form.process_lock == at and by_form.entry_lock == 0,
+            "minimize_scalar's function may be a state, read by a union's form: its whole call holds the process lock")
     require(not process_lock_owned(at), "a plan's making takes no lock")
 
 

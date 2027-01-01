@@ -1,0 +1,7 @@
+--- a/tsml/request.mojo
++++ b/tsml/request.mojo
+@@ -156,3 +156,3 @@
+         r.give_at(self.to, count, at, ints)
+-        self.to = self.to2
++        self.to = self.to  # SABOTAGE w1393-member-second-answer-lost
+         self.to2 = 0

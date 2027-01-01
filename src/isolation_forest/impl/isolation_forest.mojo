@@ -784,17 +784,25 @@ def _poisoned_i64(
     return buf^
 
 
+def if_drawn_rows_kernel(rows: MutPointer[Int32, MutAnyOrigin], dst: MutPointer[Int64, MutAnyOrigin], n: Int32):
+    """One row number a thread, widened."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i < Int(n):
+        dst.unsafe_store(i, Int64(rows.unsafe_load(i)))
+
+
 def _drawn_rows_up(
     ctx: DeviceContext, mut dst: DeviceBuffer[DType.int64], drawn: Int, n: Int
 ) raises:
-    """`IF_params.drawn`'s `n` row numbers into the build's row buffer (a weighted fit alone, once)."""
-    var rows = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=drawn)
-    var h = ctx.enqueue_create_host_buffer[DType.int64](n)
-    for i in range(n):  # small-loop(trees x max_samples row numbers of a weighted fit, widened into the upload stage)
-        h.unsafe_ptr().unsafe_store(i, Int64(rows[unsafe_offset=i]))
-    ctx.enqueue_copy(dst_buf=dst.create_sub_buffer[DType.int64](0, n), src_ptr=h.unsafe_ptr())
+    """`IF_params.drawn`'s `n` row numbers into the build's row buffer (a weighted fit alone, once): copied up from where
+    they lie and widened there."""
+    var rows = ctx.enqueue_create_buffer[DType.int32](n)
+    ctx.enqueue_copy(dst_buf=rows, src_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=drawn))
+    ctx.enqueue_function[if_drawn_rows_kernel](
+        rows.unsafe_ptr(), dst.unsafe_ptr(), Int32(n), grid_dim=((n + 255) // 256, 1, 1), block_dim=(256, 1, 1),
+    )
     ctx.synchronize()
-    _ = h^
+    _ = rows^
 
 
 def read_f32(

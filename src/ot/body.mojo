@@ -5,10 +5,10 @@ constructors' (the arena's widening, its sort, its zeros), the others are this f
 the host's loops and every GPU's kernels; which step runs is known at compile time. No state."""
 from core.step_run import StepBody, StepInts
 from core.step_words import StepInt32s, StepUInt64s
+from formats.list_cells import matrix_step
 from formats.sparse_make_body import MakeBody
 from ot.adjoint_cells import adjoint_step
 from ot.line_cells import line_step
-from ot.matrix_cells import matrix_step
 from ot.scaling_cells import scaling_step
 from ot.simplex_cells import simplex_step
 from ot.words import OK_AD_SUM, OK_KERNEL, OK_LN_KEY, OK_NS_START, OT_BITS, OT_FIRST

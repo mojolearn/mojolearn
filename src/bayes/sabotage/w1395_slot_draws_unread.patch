@@ -1,0 +1,13 @@
+diff --git a/bayes/diag_device.mojo b/bayes/diag_device.mojo
+--- a/bayes/diag_device.mojo
++++ b/bayes/diag_device.mojo
+@@ -66,7 +66,8 @@
+     var held = List[DeviceBuffer[DType.float32]]()  # (the slot's words, to the wait below)
+     if addr < 0:
+         if fold_x_here(ctx, addr):
+-            held.append(fold_x_view(addr, total))
++            held.append(ctx.enqueue_create_buffer[DType.float32](total))  # SABOTAGE w1395-slot-draws-unread: zeros for the draws
++            held[0].enqueue_fill(Float32(0.0))
+         else:
+             held.append(ctx.enqueue_create_buffer[DType.float32](total))
+             fold_x_fill(ctx, held[0], addr, total)

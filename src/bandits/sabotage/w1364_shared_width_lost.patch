@@ -1,0 +1,8 @@
+diff --git a/bandits/linear_cells.mojo b/bandits/linear_cells.mojo
+--- a/bandits/linear_cells.mojo
++++ b/bandits/linear_cells.mojo
+@@ -400,3 +400,3 @@
+                 var q = bd_shared_row(w, own.unsafe_offset(d), j)
+-                square = dfma(q, q, square)
++                square = dfma(D64_ZERO, q, square)  # SABOTAGE (w1364-shared-width-lost)
+             mean = dfma(alpha, dsqrt(square), mean)

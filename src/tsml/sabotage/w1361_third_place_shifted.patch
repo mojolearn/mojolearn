@@ -1,0 +1,7 @@
+--- a/tsml/rocket_cells.mojo
++++ b/tsml/rocket_cells.mojo
+@@ -115,3 +115,3 @@
+                 continue
+-            return j == a or j == b or j == b + 1 + left
++            return j == a or j == b or j == b + 2 + left  # SABOTAGE w1361-third-place-shifted
+     return False

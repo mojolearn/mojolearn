@@ -1,0 +1,9 @@
+diff --git a/core/session_room.mojo b/core/session_room.mojo
+--- a/core/session_room.mojo
++++ b/core/session_room.mojo
+@@ -21,4 +21,4 @@
+     """The lesser of two devices' free bytes; a device that does not say (0) is left out."""
+-    if own > 0 and (session <= 0 or own < session):
++    if own > 0 and session <= 0:  # SABOTAGE w1399-room-of-the-session-alone (audit w1399): the thread's own device is not asked where the session's answers
+         return own
+     return session

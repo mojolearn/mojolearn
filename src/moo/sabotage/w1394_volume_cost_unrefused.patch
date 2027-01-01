@@ -1,0 +1,8 @@
+diff --git a/moo/moo_fn_entry.mojo b/moo/moo_fn_entry.mojo
+--- a/moo/moo_fn_entry.mojo
++++ b/moo/moo_fn_entry.mojo
+@@ -267,3 +267,3 @@
+         raise Error("ValueError: " + where + ": F holds " + String(f.n) + " rows; the lists of " + String(f.m) + " objectives pass what one call takes")
+-    if moo_face_work(f.n, f.m) > MOO_FACE_STEPS:
++    if moo_face_work(f.n, f.m) > MOO_FACE_STEPS + 1:  # SABOTAGE (w1394-volume-cost-unrefused)
+         raise Error("ValueError: " + where + ": the exact volume of " + String(f.n) + " points in " + String(f.m) + " objectives may take n (n / 2)^(M - 3) "

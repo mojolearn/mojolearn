@@ -1,0 +1,8 @@
+diff --git a/moo/prefer_cells.mojo b/moo/prefer_cells.mojo
+--- a/moo/prefer_cells.mojo
++++ b/moo/prefer_cells.mojo
+@@ -59,3 +59,3 @@
+             var theirs = w[unsafe_offset=a.i3 + j * a.i2 + r]
+-            rank += 1 if dlt(theirs, mine) or (j < i and deq(theirs, mine)) else 0
++            rank += 1 if dlt(mine, theirs) or (j < i and deq(theirs, mine)) else 0  # SABOTAGE (w1394-farthest-preferred)
+         best = min(best, rank)

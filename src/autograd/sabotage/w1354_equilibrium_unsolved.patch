@@ -1,0 +1,7 @@
+diff --git a/autograd/nn_equilibrium_ops.mojo b/autograd/nn_equilibrium_ops.mojo
+--- a/autograd/nn_equilibrium_ops.mojo
++++ b/autograd/nn_equilibrium_ops.mojo
+@@ -158,3 +158,2 @@
+             J[j * n + i] = _system_cell(a, i, j, bent)
+-    _eliminate(J, v, n)
+     for i in range(n):  # native data loop (over the width)

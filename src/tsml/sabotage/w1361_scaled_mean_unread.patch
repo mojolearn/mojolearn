@@ -1,0 +1,7 @@
+--- a/tsml/series_cells.mojo
++++ b/tsml/series_cells.mojo
+@@ -63,3 +63,3 @@
+         var z = ddiv(dsub(u.load(q.a0 + t), u.load(own)), u.load(own + 1))
+-        u.store(q.a6 + t, dadd(dmul(z, u.load(q.a5)), u.load(q.a5 + 1)))
++        u.store(q.a6 + t, dmul(z, u.load(q.a5)))  # SABOTAGE w1361-scaled-mean-unread
+     elif KIND == TK_SC_RESIZE:  # number t of the answer, (.., a4, a2), at a5, of the set at a0, (.., a1, a2), lengths at int a3

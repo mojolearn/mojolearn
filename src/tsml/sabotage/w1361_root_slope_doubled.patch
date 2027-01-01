@@ -1,0 +1,7 @@
+--- a/tsml/dp_cells.mojo
++++ b/tsml/dp_cells.mojo
+@@ -344,3 +344,3 @@
+             if dgt(last, D64_ZERO) and dlt(last, D64_INF):
+-                made = ddiv(g, dmul(D64_TWO, dsqrt(last)))
++                made = ddiv(g, dsqrt(last))  # SABOTAGE w1361-root-slope-doubled
+         u.store(Int(i.load(q.a0 + TQ_WP)) + t, made)

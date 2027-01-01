@@ -7,7 +7,7 @@
 #
 
 """The hash of the estimator schema this package was generated from: the loaded library must have been built from the same (checked when the package loads)."""
-const SCHEMA_HASH = 147533624169549290
+const SCHEMA_HASH = 445379517320375370
 const _ABI_VERSION = 17
 const _VALUE = (int = 0, float = 1, bool = 2, str = 3, None = 4, tuple = 5, list = 5, array = 6, dict = 7, estimator = 8, estimator_list = 9, integers = 11, texts = 12, datetimes = 13, callable = 14, tensors = 10, bytes = 15, tree = 16, object = 18, text_column = 19,)
 const _INPUT = (X = 1, y = 2, y_codes = 4, sample_weight = 8, y_labels = 16, classes = 32, exog = 64, lengths = 128, no_x = 256, x3 = 512, scalars = 1024, y_optional = 2048, sparse = 4096, y_raw = 8192, x4 = 16384, y_vector = 32768, rows_independent = 65536, y_series = 131072, changes_state = 262144,)
@@ -48,6 +48,13 @@ const OMEGA_EARTH = 7.292115e-05
 
 end # module Astro
 export Astro
+
+"""The public module `Bandits` of the Mojolearn core (Python's `mojolearn.bandits`): its functions and constants."""
+module Bandits
+import ..Mojolearn
+
+end # module Bandits
+export Bandits
 
 """The public module `BaseModule` of the Mojolearn core (Python's `mojolearn.base`): its functions and constants."""
 module BaseModule
@@ -1061,6 +1068,13 @@ import ..Mojolearn
 
 end # module ModelSelection
 export ModelSelection
+
+"""The public module `Moo` of the Mojolearn core (Python's `mojolearn.moo`): its functions and constants."""
+module Moo
+import ..Mojolearn
+
+end # module Moo
+export Moo
 
 """The public module `Ndimage` of the Mojolearn core (Python's `mojolearn.ndimage`): its functions and constants."""
 module Ndimage
@@ -2460,6 +2474,13 @@ import ..Mojolearn
 
 end # module Svm
 export Svm
+
+"""The public module `Tensor` of the Mojolearn core (Python's `mojolearn.tensor`): its functions and constants."""
+module Tensor
+import ..Mojolearn
+
+end # module Tensor
+export Tensor
 
 """The public module `Tree` of the Mojolearn core (Python's `mojolearn.tree`): its functions and constants."""
 module Tree

@@ -1,0 +1,12 @@
+diff --git a/bayes/samplers.mojo b/bayes/samplers.mojo
+--- a/bayes/samplers.mojo
++++ b/bayes/samplers.mojo
+@@ -1120,7 +1120,7 @@
+     while low + 1 < replicas:  # the exchanges of this parity
+         var gap = sub(betas[unsafe_offset=low], betas[unsafe_offset=low + 1])
+         var ratio = mul(gap, sub(lps[unsafe_offset=low + 1], lps[unsafe_offset=low]))
+-        if word_unit(pl, c, it, coins + replicas + low) < accept_of(ratio):
++        if word_unit(pl, c, it, coins + replicas + low) < accept_of(mul(Float32(0.0), ratio)):  # SABOTAGE w1367-ladder-always-exchanged
+             var near = _replica(ws, d, low)
+             var far = _replica(ws, d, low + 1)
+             for i in range(d):

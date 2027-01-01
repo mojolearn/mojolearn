@@ -13,7 +13,7 @@ from core.session_context import sequence_ctx
 from bayesopt.acquire import BoHead
 from bayesopt.fit import BoGiven
 from bayesopt.words import (
-    ACQ_MAGIC, AH_D, AH_F, AH_FB, AH_GIVEN, AH_KIND, AH_LEN, AH_M, AH_MAGIC, AH_N, AH_S, AK_COUNT, MODEL_COLS, MODEL_MAGIC, MODEL_ROWS, model_cols,
+    AH_CELLS, AH_GOALS, ACQ_MAGIC, AH_D, AH_F, AH_FB, AH_GIVEN, AH_KIND, AH_LEN, AH_M, AH_MAGIC, AH_N, AH_S, AK_COUNT, MODEL_COLS, MODEL_MAGIC, MODEL_ROWS, model_cols,
 )
 
 # ---- the arrays
@@ -68,6 +68,9 @@ comptime I_PRUNE = 182       # q_noisy_expected_improvement: prune_baseline
 comptime I_VALUES = 177      # optimize_acqf, optimize_acqf_discrete: return_acq_values
 comptime I_MOST = 164        # optimize_acqf_discrete: max_batch_size
 comptime A_AVOID = 7         # optimize_acqf_discrete: X_avoid
+comptime A_REF = 13          # the functions of several objectives: ref_point, scalarization_weights
+comptime A_PARTS = 15        # partitioning
+comptime F_ALPHA = 1         # q_nparego: alpha
 comptime A_OPTIONS = 10      # optimize_acqf: the numbers of its dict, and their keys
 comptime A_OPTION_KEYS = 11
 comptime I_OPTION_COUNT = 96
@@ -180,7 +183,7 @@ def bo_head_of(a: F5IntPtr, q: F5IntPtr, where: String) raises -> BoHead:
     var x = bo_doubles_of(a, q, A_ACQF)
     var numbers = bo_numbers(x, AH_LEN)
     var fine = numbers[AH_MAGIC] == Float64(ACQ_MAGIC) and numbers[AH_KIND] >= 0.0 and numbers[AH_KIND] < Float64(AK_COUNT)
-    var fields: List[Int] = [AH_M, AH_N, AH_D, AH_F, AH_FB, AH_S, AH_GIVEN]
+    var fields: List[Int] = [AH_M, AH_N, AH_D, AH_F, AH_FB, AH_S, AH_GIVEN, AH_CELLS, AH_GOALS]
     for k in range(len(fields)):  # small-loop(the sizes)
         fine = fine and numbers[fields[k]] >= (1.0 if k < 3 else 0.0) and numbers[fields[k]] <= Float64(_MOST)
     if not fine or numbers[AH_GIVEN] < numbers[AH_F]:

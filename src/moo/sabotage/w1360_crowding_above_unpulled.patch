@@ -1,0 +1,8 @@
+diff --git a/moo/sort_cells.mojo b/moo/sort_cells.mojo
+--- a/moo/sort_cells.mojo
++++ b/moo/sort_cells.mojo
+@@ -241,3 +241,3 @@
+         if is_above:
+-            slope = dadd(slope, D64_ONE)
++            slope = dadd(slope, D64_ZERO)  # SABOTAGE (w1360-crowding-above-unpulled)
+         if is_below:

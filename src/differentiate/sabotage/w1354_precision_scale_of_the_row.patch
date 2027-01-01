@@ -1,0 +1,8 @@
+--- a/differentiate/precision_body.mojo
++++ b/differentiate/precision_body.mojo
+@@ -188,4 +188,4 @@
+     var blocks = Int(spec[unsafe_offset=PC_B])
+     if f == PF_MXFP8 or f == PF_MXFP4:
+-        return Int(marks[unsafe_offset=block])
++        return Int(marks[unsafe_offset=blocks + row])  # SABOTAGE w1354-precision-scale-of-the-row
+     if f == PF_INT8 or f == PF_INT4:
