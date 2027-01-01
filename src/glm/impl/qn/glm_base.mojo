@@ -82,7 +82,6 @@ from core.xtdz_coalesced import (
 )
 from glm.impl.qn.glm_linear import (
     abs_loss_dz_kernel,
-    nrm1,
     nrm1_kernel,
     squared_loss_dz_kernel,
 )
@@ -164,8 +163,6 @@ from glm.impl.qn.simple_mat.dense import (
     dot_self_kernel,
     nrm_max_kernel,
     read_scalars,
-    nrm_max,
-    squared_norm,
 )
 from glm.impl.linear_model.qn import (
     QN_LOSS_ABS,
@@ -1882,6 +1879,10 @@ struct GLMWithData[SP: Bool = False](Movable):
     # 3 the OWL-QN l1 norm of w) and brings them home behind ONE
     # synchronize into `stage`.
     var slots: DeviceBuffer[DType.float32]
+    #: words 1, 2 and 3 of `slots`, viewed once a fit (an evaluation made the three views again)
+    var slot_reg: DeviceBuffer[DType.float32]
+    var slot_norm: DeviceBuffer[DType.float32]
+    var slot_pen: DeviceBuffer[DType.float32]
     var stage: HostBuffer[DType.float32]
     #: the address of the gradient whose norm `stage[2]` holds, 0 for none
     var gnorm_at: Int
@@ -1981,7 +1982,11 @@ struct GLMWithData[SP: Bool = False](Movable):
         var n_slots = 4
         comptime if QN_FAST_LS_BATCH:
             n_slots = QNF_SLOTS  # words 4.. carry the batch candidates' objectives
-        self.slots = ctx.enqueue_create_buffer[DType.float32](n_slots)
+        var slots = ctx.enqueue_create_buffer[DType.float32](n_slots)
+        self.slot_reg = slots.create_sub_buffer[DType.float32](1, 1)
+        self.slot_norm = slots.create_sub_buffer[DType.float32](2, 1)
+        self.slot_pen = slots.create_sub_buffer[DType.float32](3, 1)
+        self.slots = slots^
         self.stage = ctx.enqueue_create_host_buffer[DType.float32](n_slots)
         self.gnorm_at = 0
         self.gnorm_raw = Float32(0.0)
@@ -2168,9 +2173,6 @@ struct GLMWithData[SP: Bool = False](Movable):
         # (Sweep 2026-11-15: the `drain` parameter (always True: no caller passed it) and its refusal and deferred-return branches removed.)
         self.n_evals += 1
         self.gnorm_at = 0
-        var s1 = self.slots.create_sub_buffer[DType.float32](1, 1)
-        var s2 = self.slots.create_sub_buffer[DType.float32](2, 1)
-        var s3 = self.slots.create_sub_buffer[DType.float32](3, 1)
         # weighted fits (lane sk-kernels) take the unfused objective: the
         # blocked and fused passes form dZ in registers
         var blocks = qn_blocks_applies(self.dims.D, self.dims.C) and not self.weighted
@@ -2208,7 +2210,7 @@ struct GLMWithData[SP: Bool = False](Movable):
             # column-major `W` are the weight block, the bias column is last
             # (covered too when it is penalized: `GLMDims.n_weights`).
             ctx.enqueue_function[tikhonov_reg_grad_kernel](
-                s1.unsafe_ptr(), g.unsafe_ptr(), w.unsafe_ptr(),
+                self.slot_reg.unsafe_ptr(), g.unsafe_ptr(), w.unsafe_ptr(),
                 Int32(self.dims.n_weights), self.l2,
                 grid_dim=(1, 1, 1), block_dim=(STATS_TPB, 1, 1),
             )
@@ -2236,30 +2238,15 @@ struct GLMWithData[SP: Bool = False](Movable):
                     self.l2, Int32(self._gnorm_kind()), Int32(pen_len),
                     grid_dim=(1, 1, 1), block_dim=(STATS_TPB, 1, 1),
                 )
-        if not slim and self._gnorm_kind() == 1:
-            ctx.enqueue_function[dot_self_kernel](
-                s2.unsafe_ptr(), g.unsafe_ptr(), Int32(np),
-                grid_dim=(1, 1, 1), block_dim=(STATS_TPB, 1, 1),
-            )
-        elif not slim and self._gnorm_kind() == 2:
-            ctx.enqueue_function[nrm1_kernel](
-                s2.unsafe_ptr(), g.unsafe_ptr(), Int32(np),
-                grid_dim=(1, 1, 1), block_dim=(STATS_TPB, 1, 1),
-            )
-        elif not slim:
-            ctx.enqueue_function[nrm_max_kernel](
-                s2.unsafe_ptr(), g.unsafe_ptr(), Int32(np),
-                grid_dim=(1, 1, 1), block_dim=(STATS_TPB, 1, 1),
-            )
-        if pen_len > 0 and not slim:
-            ctx.enqueue_function[nrm1_kernel](
-                s3.unsafe_ptr(), w.unsafe_ptr(), Int32(pen_len),
-                grid_dim=(1, 1, 1), block_dim=(STATS_TPB, 1, 1),
-            )
-        read_scalars(ctx, self.slots, self.stage, 4 if pen_len > 0 else 3)
-        _ = s1^
-        _ = s2^
-        _ = s3^
+        if not slim:
+            self.enqueue_grad_size(ctx, g)
+            if pen_len > 0:
+                ctx.enqueue_function[nrm1_kernel](
+                    self.slot_pen.unsafe_ptr(), w.unsafe_ptr(), Int32(pen_len),
+                    grid_dim=(1, 1, 1), block_dim=(STATS_TPB, 1, 1),
+                )
+        # every word of `slots` (four, and a batched build's candidates): the whole buffer, no view of it
+        read_scalars(ctx, self.slots, self.stage, len(self.slots))
         var loss_host = self.stage.unsafe_ptr().unsafe_load(0)
         self.gnorm_raw = self.stage.unsafe_ptr().unsafe_load(2)
         self.gnorm_at = Int(g.unsafe_ptr())
@@ -2415,8 +2402,6 @@ struct GLMWithData[SP: Bool = False](Movable):
         else:
             self.n_evals += 1
             self.gnorm_at = 0
-            var s1 = self.slots.create_sub_buffer[DType.float32](1, 1)
-            var s2 = self.slots.create_sub_buffer[DType.float32](2, 1)
             var slim = False
             comptime if QN_FAST_SLIM:
                 slim = self.dims.n_param <= STATS_TPB
@@ -2424,7 +2409,7 @@ struct GLMWithData[SP: Bool = False](Movable):
             if not set_zero:
                 ctx.enqueue_memset(g, Float32(0.0))
                 ctx.enqueue_function[tikhonov_reg_grad_kernel](
-                    s1.unsafe_ptr(), g.unsafe_ptr(), w.unsafe_ptr(),
+                    self.slot_reg.unsafe_ptr(), g.unsafe_ptr(), w.unsafe_ptr(),
                     Int32(self.dims.n_weights), self.l2,
                     grid_dim=(1, 1, 1), block_dim=(STATS_TPB, 1, 1),
                 )
@@ -2434,28 +2419,12 @@ struct GLMWithData[SP: Bool = False](Movable):
                 drt.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                 step0, ls_dec, True,
             )
-            var np = self.dims.n_param
             comptime if QN_FAST_SLIM:
                 if slim:
                     self.enqueue_slim_epilogue(ctx, w, g, 0)
-            if not slim and self._gnorm_kind() == 1:
-                ctx.enqueue_function[dot_self_kernel](
-                    s2.unsafe_ptr(), g.unsafe_ptr(), Int32(np),
-                    grid_dim=(1, 1, 1), block_dim=(STATS_TPB, 1, 1),
-                )
-            elif not slim and self._gnorm_kind() == 2:
-                ctx.enqueue_function[nrm1_kernel](
-                    s2.unsafe_ptr(), g.unsafe_ptr(), Int32(np),
-                    grid_dim=(1, 1, 1), block_dim=(STATS_TPB, 1, 1),
-                )
-            elif not slim:
-                ctx.enqueue_function[nrm_max_kernel](
-                    s2.unsafe_ptr(), g.unsafe_ptr(), Int32(np),
-                    grid_dim=(1, 1, 1), block_dim=(STATS_TPB, 1, 1),
-                )
+            if not slim:
+                self.enqueue_grad_size(ctx, g)
             read_scalars(ctx, self.slots, self.stage, QNF_SLOTS)
-            _ = s1^
-            _ = s2^
             var loss_host = self.stage.unsafe_ptr().unsafe_load(0)
             self.gnorm_raw = self.stage.unsafe_ptr().unsafe_load(2)
             self.gnorm_at = Int(g.unsafe_ptr())
@@ -2741,6 +2710,26 @@ struct GLMWithData[SP: Bool = False](Movable):
             return 2
         return 0
 
+    def enqueue_grad_size(mut self, ctx: DeviceContext, mut g: DeviceBuffer[DType.float32]) raises:
+        """The loss's reduction of `g` (`_gnorm_kind`) into word 2 of `slots`, ENQUEUED."""
+        var kind = self._gnorm_kind()
+        var np = Int32(self.dims.n_param)
+        if kind == 1:
+            ctx.enqueue_function[dot_self_kernel](  # small-launch(n: parameter count n_param): the coefficient vector, never rows
+                self.slot_norm.unsafe_ptr(), g.unsafe_ptr(), np,
+                grid_dim=(1, 1, 1), block_dim=(STATS_TPB, 1, 1),
+            )
+        elif kind == 2:
+            ctx.enqueue_function[nrm1_kernel](  # small-launch(n: parameter count n_param): the coefficient vector, never rows
+                self.slot_norm.unsafe_ptr(), g.unsafe_ptr(), np,
+                grid_dim=(1, 1, 1), block_dim=(STATS_TPB, 1, 1),
+            )
+        else:
+            ctx.enqueue_function[nrm_max_kernel](  # small-launch(n: parameter count n_param): the coefficient vector, never rows
+                self.slot_norm.unsafe_ptr(), g.unsafe_ptr(), np,
+                grid_dim=(1, 1, 1), block_dim=(STATS_TPB, 1, 1),
+            )
+
     def grad_norm(
         mut self, ctx: DeviceContext, mut g: DeviceBuffer[DType.float32]
     ) raises -> Float32:
@@ -2750,29 +2739,17 @@ struct GLMWithData[SP: Bool = False](Movable):
         `SVRL1Loss` (`glm_linear.cuh`, `glm_svm.cuh`, `glm_softmax.cuh`).
         The `* 0.5` is a host `T * double` narrowed back: exact.
 
-        AUDIT (ii): `QN_LOSS_LOGISTIC` fails both guards and falls through
-        to the unchanged certified `nrm_max` return.
-
         lane/linear-apple: when `g` is the gradient the last `evaluate`
         left (nothing writes it between that call and this one in either
         solver), its reduction already came home with the loss; the host
-        `* 0.5` is applied to it here exactly as below."""
-        if self.gnorm_at != 0 and self.gnorm_at == Int(g.unsafe_ptr()):
-            self.gnorm_at = 0
-            if self._gnorm_kind() == 1:
-                return self.gnorm_raw * Float32(0.5)
-            return self.gnorm_raw
+        `* 0.5` is applied to it here exactly as below. Any other `g` (the
+        l1 solver's pseudo-gradient, each iteration) is reduced into the
+        same word and read through the same `stage`: no buffer a call."""
+        if self.gnorm_at == 0 or self.gnorm_at != Int(g.unsafe_ptr()):
+            self.enqueue_grad_size(ctx, g)
+            read_scalars(ctx, self.slots, self.stage, len(self.slots))
+            self.gnorm_raw = self.stage.unsafe_ptr().unsafe_load(2)
         self.gnorm_at = 0
-        if (
-            self.loss == QN_LOSS_SQUARED
-            or self.loss == QN_LOSS_SVC_L2
-            or self.loss == QN_LOSS_SVR_L2
-        ):
-            return squared_norm(ctx, g, self.dims.n_param, self.scalar) * Float32(0.5)
-        if (
-            self.loss == QN_LOSS_ABS
-            or self.loss == QN_LOSS_SVC_L1
-            or self.loss == QN_LOSS_SVR_L1
-        ):
-            return nrm1(ctx, g, self.dims.n_param, self.scalar)
-        return nrm_max(ctx, g, self.dims.n_param, self.scalar)
+        if self._gnorm_kind() == 1:
+            return self.gnorm_raw * Float32(0.5)
+        return self.gnorm_raw

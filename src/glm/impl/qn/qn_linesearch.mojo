@@ -30,7 +30,6 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 
 from glm.impl.qn.glm_base import GLMWithData, QN_FAST_LS_BATCH, QNF_LS_K
-from glm.impl.qn.glm_linear import nrm1
 from core.lbfgs_words import (
     LBFGS_LS_BT_ARMIJO,
     LBFGS_LS_BT_WOLFE,
@@ -43,7 +42,7 @@ from core.lbfgs_words import (
     LS_SUCCESS,
 )
 from glm.impl.qn.owlqn_words import project_orth
-from glm.impl.qn.simple_mat.dense import VEC_ELEM_TPB, axpy, copy_vec, dot, dot_kernel, read_scalars
+from glm.impl.qn.simple_mat.dense import VEC_ELEM_TPB, axpy
 from core.column_stats import STATS_TPB
 from checks.numerics import ftz, identical_mul_add,GLOBAL_NUMERIC_MODE,NUMERIC_IDENTICAL
 
@@ -124,7 +123,7 @@ def ls_backtrack_sequential[SP: Bool, //](ctx: DeviceContext,param: LBFGSParam,m
         ls_iters += 1
         if ls_success(
             ctx, param, fx_init, dg_init, fx, dg_test, step, grad, drt, n,
-            width, scalar,
+            width, scalar, stage,
         ):
             return LS_SUCCESS
         if step < param.min_step:
@@ -297,7 +296,7 @@ def ls_backtrack_projected[SP: Bool, //](
         ls_iters += 1
         if ls_success(
             ctx, param, fx_init, dg_init, fx, dg_test, step, pseudo_grad,
-            drt, n, width, scalar,
+            drt, n, width, scalar, stage,
         ):
             return LS_SUCCESS
         if step < param.min_step:
