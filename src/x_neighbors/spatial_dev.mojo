@@ -8,6 +8,7 @@ the coordinates go up once and the two CSR outputs come down once. The arena plu
 x_neighbors/graph_dev.mojo's `GraphDev` (the same buffers and copies); its stage chain is this module's."""
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_lent import device_view
+from core.device_room import device_room
 from core.fold_x_device import fold_x_fill, fold_x_store_into
 from core.neural_context import process_ctx
 from core.structured_context import STRUCTURED_CTX_SLOT
@@ -22,9 +23,13 @@ from x_neighbors.spatial_par import SD_BASE, SD_END
 from x_neighbors.spatial_stats import SS_LATE_FIRST, SS_LATE_END
 from x_neighbors.spatial_stats import SS_PSORT_FIRST, SS_PSORT_END
 from x_neighbors.graph_dev import GraphDev
-from x_neighbors.spatial_autocorr import AutocorrRequest, sa_drive
-from x_neighbors.spatial_ripley import RipleyRequest, rp_drive
-from x_neighbors.spatial_nhood import NhoodRequest, nh_drive, CooccurRequest, co_drive
+from x_neighbors.spatial_autocorr import AutocorrRequest, sa_drive, SA_BATCH_WORDS
+from x_neighbors.spatial_ripley import RipleyRequest, rp_drive, RP_BATCH_WORDS
+from x_neighbors.spatial_nhood import NhoodRequest, nh_drive, CooccurRequest, co_drive, NH_BATCH_WORDS
+
+#: the bytes of one word of a batch's bound (`sa_batch`, `nh_batch`, `rp_batch`): four, and as many again for the second
+#: slots of a small batch's sort
+comptime _BATCH_WORD_BYTES = 8
 
 
 def sp_kernel[S: Int](
@@ -309,21 +314,21 @@ def op_spatial_graph(request: SpatialRequest) raises:
 def op_spatial_autocorr(request: AutocorrRequest) raises:
     """`spatial_autocorr` on the device (lane spatial-2; spatial_autocorr.sa_drive)."""
     var ex = SpatialDev()
-    sa_drive(ex, request)
+    sa_drive(ex, request, device_room(ex.ctx, SA_BATCH_WORDS, _BATCH_WORD_BYTES))
     _ = ex^
 
 
 def op_spatial_ripley(request: RipleyRequest) raises:
     """`ripley` on the device (lane spatial-2; spatial_ripley.rp_drive)."""
     var ex = SpatialDev()
-    rp_drive(ex, request)
+    rp_drive(ex, request, device_room(ex.ctx, RP_BATCH_WORDS, _BATCH_WORD_BYTES))
     _ = ex^
 
 
 def op_spatial_nhood(request: NhoodRequest) raises:
     """`nhood_enrichment` on the device (lane spatial-2; spatial_nhood.nh_drive)."""
     var ex = SpatialDev()
-    nh_drive(ex, request)
+    nh_drive(ex, request, device_room(ex.ctx, NH_BATCH_WORDS, _BATCH_WORD_BYTES))
     _ = ex^
 
 

@@ -1067,8 +1067,17 @@ def check_riders(lanes):
 #   the same fit           the sources are equal but for RIDER_OWN_WORDS: what `check_riders` proves of a written rider
 #   calls that only read   the rider's digested call, and its owner's when it has one, is one of DERIVED_RIDER_CALLS and
 #                          the schema's row of that method neither fits nor answers its estimator or a new state. A test
-#                          that changes its fitted state (partial_fit, warm_start, set_params, a training step) never
-#                          shares: it is not of the plain form, or its call is not of the list.
+#                          that changes its fitted state (partial_fit, set_params, a training step) never shares: it is
+#                          not of the plain form, or its call is not of the list. (warm_start=True in both
+#                          constructions shares: each test fits its new state once, so nothing is continued.)
+#   nothing else is moved  (audit w1372, `_shares_nothing`) what one test's call could move and the other's read beside the
+#                          fitted state: the process's default random sequence (core/default_stream.mojo: a neural layer
+#                          made with no seed takes the next number of it; the sequence is given anew to an owner's run and
+#                          its riders run inside that one run), a stream or another made state that its own methods
+#                          change, a draw the call makes itself, the caller's array (copy=False and its like), the device
+#                          the state lies on
+#   the owner's own riders (audit w1372) a test with WRITTEN riders owns derived ones only when each written rider's call
+#                          leaves the state as it was: they run on the one fit, in the table's order
 # THE OWNER of a group: a test that already owns written riders (it stays an owner: an owner is no rider), else the
 # first test that digests its fitted state (it has no call to ride with), else the first test. A test that owns written
 # riders, or has no call, is never made a rider.
@@ -1082,17 +1091,73 @@ DERIVED_RIDER_CALLS = frozenset(("predict", "predict_proba", "predict_log_proba"
                                  "inverse_transform", "score", "score_samples", "apply"))
 
 
+#: the keywords by which a call draws (its own seed, or a generator it advances) or moves the state to a device: a call
+#: that gives one, or a method that takes one of the drawing ones, is never derived
+DRAWING_KEYWORDS = frozenset(("random_state", "seed", "rng", "generator", "qrng"))
+DEVICE_KEYWORDS = frozenset(("device", "devices"))
+#: the values by which a construction, a fit or a call may write the caller's array: {name: the value that does}
+WRITES_INPUT = {"copy": False, "copy_X": False, "copy_x": False, "copy_X_train": False, "inplace": True}
+
+
+def _method_row(e, method):
+    """Method `method` of class row `e` (the manifest's), or None."""
+    return next((m for m in (e or {}).get("methods") or [] if isinstance(m, dict) and m.get("name") == method), None)
+
+
+def _row_changes_state(row, gen):
+    """Whether a method's manifest row says it changes its estimator. The manifest holds the schema's answer
+    (tools/ops/gen_member_schema.py `method_changes_state`: a fit, an answer that is the estimator, the method's or its
+    file's "changes_state") as one bit of "inputs_word" and nowhere else; a row without the word is not known, so it
+    may change it. (Audit w1372: the schema's own words "changes_state" and "output": "self" were asked of this row,
+    which has neither, so no method was ever found to change anything.)"""
+    word = row.get("inputs_word")
+    return not isinstance(word, int) or bool(word & gen.INPUT_BITS["changes_state"])
+
+
+def _call_leaves_state(call, e, gen):
+    """Whether a WRITTEN rider's digested `call` leaves the fitted state of class row `e` as it was: an attribute read,
+    or a method whose row says so."""
+    method = str((call or {}).get("method") or "")
+    if method.startswith(gen.VERIFY_ATTRIBUTE_CALL):
+        return True
+    row = _method_row(e, method)
+    return row is not None and not _row_changes_state(row, gen)
+
+
 def _call_reads_only(call, e, gen):
     """Whether a test's digested `call` only reads the fitted state of class row `e` (the manifest's; None: not known):
-    its method is of DERIVED_RIDER_CALLS and its schema row neither fits, nor answers the estimator itself
-    (tools/ops/gen_member_schema.py `method_changes_derived`), nor answers a new state."""
+    its method is of DERIVED_RIDER_CALLS, its row neither changes the state (`_row_changes_state`), nor answers a new
+    one, nor takes a seed or a generator, and the call names no device and digests no other state ("then_digest")."""
     method = call.get("method") if isinstance(call, dict) else None
-    if method not in DERIVED_RIDER_CALLS or not isinstance(e, dict):
+    row = _method_row(e, method) if method in DERIVED_RIDER_CALLS else None
+    if row is None or _row_changes_state(row, gen) or call.get("then_digest"):
         return False
-    row = next((m for m in e.get("methods") or [] if isinstance(m, dict) and m.get("name") == method), None)
-    if row is None or gen.method_changes_derived(row) or row.get("changes_state") is True:
+    if any(isinstance(o, dict) and o.get("kind") in ("state", "self") for o in row.get("outputs") or []):
         return False
-    return not any(isinstance(o, dict) and o.get("kind") == "state" for o in row.get("outputs") or [])
+    given = {c.get("param") for c in call.get("keywords") or [] if isinstance(c, dict)}
+    takes = {p.get("name") for p in row.get("params") or [] if isinstance(p, dict)}
+    return not (given & DEVICE_KEYWORDS or (given | takes) & DRAWING_KEYWORDS)
+
+
+def _shares_nothing(src, by_class, gen):
+    """Whether what a plain test makes and is given holds nothing its call could move for another test on the same fit
+    (section note "nothing else is moved"): its class and its makes are no neural layer (one made with no seed draws
+    from the default sequence), every make is of a known class none of whose methods but its fits changes it (a stream
+    its draws advance does), and no value lets the library write the caller's array."""
+    for k, made in enumerate([{"estimator": src.get("estimator")}] + list(src.get("makes") or [])):
+        e = by_class.get(made.get("estimator") or "")
+        if e is None or e.get("family") == "NN_LAYER" or made.get("call_make"):
+            return False
+        if k > 0 and any(_row_changes_state(m, gen) and m.get("op") not in ("FIT", "PARTIAL_FIT")
+                         for m in e.get("methods") or [] if isinstance(m, dict)):
+            return False
+    values = list(src.get("construct") or []) + list(src.get("fit_keywords") or [])
+    values += (src.get("call") or {}).get("keywords") or []
+    for made in src.get("makes") or []:
+        values += made.get("construct") or []
+    return not any(isinstance(c, dict) and (
+        (c.get("param") in WRITES_INPUT and c.get("value") is WRITES_INPUT[c["param"]])
+        or (str(c.get("param")).startswith("overwrite_") and c.get("value") is True)) for c in values)
 
 
 def derive_riders(lanes, by_class):
@@ -1101,10 +1166,13 @@ def derive_riders(lanes, by_class):
     gen = member_schema()
     owners = {lane["fit_of"] for lane in lanes if lane.get("fit_of")}
     twins = {lane["same_as"] for lane in lanes if lane.get("same_as")}
+    # (audit w1372) the owners with a written rider whose call may change the one fitted state: no derived rider joins
+    moved = {lane["fit_of"] for lane in lanes if lane.get("fit_of") and lane["kind"] == 0 and not _call_leaves_state(
+        (lane.get("src") or {}).get("call"), by_class.get((lane.get("src") or {}).get("estimator")), gen)}
     groups = {}
     for lane in lanes:
         src = lane.get("src") or {}
-        if (lane["kind"] != 0 or lane.get("own") or lane.get("fit_of") or lane["name"] in twins
+        if (lane["kind"] != 0 or lane.get("own") or lane.get("fit_of") or lane["name"] in twins or lane["name"] in moved
                 or not isinstance(src.get("fit_method"), str) or not src["fit_method"] or src.get("before_fit")):
             continue
         if any(x for k, x in src.items() if k not in DERIVED_PLAIN_WORDS and k not in ("call", "expect",
@@ -1112,6 +1180,8 @@ def derive_riders(lanes, by_class):
                                                                                      "lane", "old_case", "profile")):
             continue
         if src.get("call") and not _call_reads_only(src["call"], by_class.get(src.get("estimator")), gen):
+            continue
+        if not _shares_nothing(src, by_class, gen):
             continue
         key = json.dumps({k: x for k, x in src.items() if k not in RIDER_OWN_WORDS}, sort_keys=True, default=str)
         groups.setdefault(key, []).append(lane)
@@ -3864,8 +3934,9 @@ def _lane_state_used(v):
     """audit verify-cover2 (2026-12-10): whether a verify form RUNS something on the lane's own state, so that its
     class reaches the digest: its fit (fit_method), its one call, calls that build it before the fit, a grid, a fit
     output, a call on it (no "on": core VERIFY_ON_LANE), or a call value naming it ("ref" / "saved": "lane"). A form
-    whose calls all run on its makes (identity.sequence-onnx-import-*: a StandardScaler placeholder state, never fitted
-    or called) does not execute its own class."""
+    whose calls all run on its makes (identity.sequence-onnx-import-*: a Generator that only holds the test, never
+    called) does not execute its own class. Lane w1372: the test is still filed under that class's library
+    (`verify_units`), so a holder is a class of the library the calls run in, never of an unrelated family."""
     if v.get("fit_method", "fit") or v.get("call") or v.get("calls_first") or v.get("grid") or v.get("fit_output"):
         return True
     for call in v.get("calls") or []:

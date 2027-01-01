@@ -1,0 +1,7 @@
+diff --git a/autograd/program_memory.mojo b/autograd/program_memory.mojo
+--- a/autograd/program_memory.mojo
++++ b/autograd/program_memory.mojo
+@@ -159,2 +159,2 @@
+-    if not peak.known or device_bytes <= 0 or peak.total() <= device_bytes:
++    if not peak.known or device_bytes <= 0 or peak.total() > device_bytes:  # SABOTAGE w1377-too-large-taken
+         return String("")

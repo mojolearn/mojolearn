@@ -62,7 +62,7 @@ from x_prep.stats_nulls import (
     SNT_IND, SNT_N, SNT_ONE, SNT_PEARSON, SNT_REL, SNT_WELCH,
 )
 from x_prep.stats_nulls_run import (
-    Law, NullOf, _pvalues, bws_places, centred, line_sums, merged_with_places, observed, permuted_tail, resampled_correlation, simulated_lines, simulated_tail, sorted_lines64,
+    Law, NullOf, _pvalues, bws_places, centred, drawn_room, line_sums, merged_with_places, observed, permuted_tail, resampled_correlation, simulated_lines, simulated_tail, sorted_lines64,
 )
 from x_prep.stats_pairs_entry import _all_nan, _fields_of, _shape_of
 from x_prep.stats_program_lines import LineAnswers, LineProgram, drawn_answers, line_answers, placed_lines
@@ -634,6 +634,7 @@ def _power(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: I
     if program != 0:
         parameters.append(_law_parameters(a, q, "power", False))
         parameters.append(_law_parameters(a, q, "power", True))
+    var drawn = drawn_room() if program == 0 else 0  # what a batch of any size holds, asked once
     for g in range(points):  # driver-loop: over the sample sizes (each a drawing of its own)
         var n = Int(sizes[g])
         var m = Int(sizes[points + g]) if pair else 0
@@ -648,7 +649,7 @@ def _power(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: I
                           parameters[0], parameters[1], reps, seed, answers)
             continue
         prog.scratch_size = room
-        simulated_lines(prog, SN_TEST + test, laws[0], laws[1], n, m, reps, seed, pv + 2 * g * reps, q[unsafe_offset=_Q_ALT], popw,
+        simulated_lines(prog, SN_TEST + test, laws[0], laws[1], n, m, reps, seed, pv + 2 * g * reps, q[unsafe_offset=_Q_ALT], popw, drawn,
                         Int(Float64(n) * trim), Int(Float64(m) * trim))
         most = max(most, prog.scratch_size)
     prog.scratch_size = most

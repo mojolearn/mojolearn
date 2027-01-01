@@ -1,0 +1,8 @@
+diff --git a/ot/ot_entry.mojo b/ot/ot_entry.mojo
+--- a/ot/ot_entry.mojo
++++ b/ot/ot_entry.mojo
+@@ -1145,3 +1145,3 @@
+         var ask = _asked(q, m, n, a, b, cost)
+-        if q.whole(_Q_CHOICE) == 1 and q.whole(_Q_SOLVER) != 0:
++        if q.whole(_Q_CHOICE) >= 0 and q.whole(_Q_SOLVER) != 0:  # SABOTAGE w1370-map-word-unread
+             raise q.refused("out_of_sample_map='continuous' asks the cost of new points, which norm made of the fitted ones: use "

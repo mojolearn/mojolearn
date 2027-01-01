@@ -38,6 +38,7 @@ from core.d64_words import D64_ZERO, D64_ONE, dfrom_int, dceil_int
 from core.science_ctx_slots import CONFORMAL_CTX_SLOT
 from core.session_queue import on_session_queue
 from core.device_lent import answer_words, device_answer_end, device_view
+from core.device_room import device_room
 from core.member_dtypes import MEMBER_F64
 from conformal.common import CONFORMAL_KIND_FOLDS, CONFORMAL_KIND_CALIBRATION, CONFORMAL_KIND_TEST
 from conformal.metrics import (
@@ -59,7 +60,8 @@ from conformal.request import (
 comptime CONF_TPB = 256
 comptime _I64P = MutPointer[Int64, MutAnyOrigin]
 
-#: The CV+ scratch bound: test rows per launch hold 2 n words each, at most 2^25 words (256 MiB) in all.
+#: The CV+ scratch bound: test rows per launch hold 2 n words each, at most 2^25 words (256 MiB) in all, fewer where the
+#: device has less free (core/device_room.mojo).
 comptime CONF_PLUS_SCRATCH_WORDS = 1 << 25
 
 #: The cross methods (conformal/cross.mojo METHOD_*).
@@ -662,7 +664,9 @@ def _cross_intervals(ctx: DeviceContext, q: ConfReq, mut resid: DeviceBuffer[DTy
     var lv = _up(ctx, q.levels, nl)
     var out = _out(ctx, q, LENT_OUT0, q.out0, n_test * 2 * nl)
     if q.kind == _PLUS:
-        var batch = max(1, min(n_test, CONF_PLUS_SCRATCH_WORDS // max(2 * n, 1)))
+        # (lane w1377: a test row reads no other's scratch, so the batch may follow the device's free memory)
+        var room = device_room(ctx, min(n_test * 2 * n, CONF_PLUS_SCRATCH_WORDS), 8)
+        var batch = max(1, min(n_test, room // max(2 * n, 1)))
         var scratch = _new(ctx, batch * 2 * n)
         var j0 = 0
         while j0 < n_test:  # driver-loop: over test-row batches (each a launch; bounds the scratch)

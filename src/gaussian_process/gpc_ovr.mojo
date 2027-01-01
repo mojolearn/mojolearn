@@ -44,6 +44,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE as _CTX_MODE, NUMERIC_IDENTICAL 
 from core.soft_f64 import SF64_ONE, sf64_sub
 from cholesky.checks.trsm import CHOL_SOLVE_TPB, trsm_lower
 from core.device_scan import device_classify_nonfinite, device_first_nonfinite
+from core.device_room import device_room
 from core.fold_x_device import fold_x_fill, fold_x_fill_i32, fold_x_store_into
 from core.fold_x_wide import fold_x_wide_store
 from core.admitted_refusals import admitted_finite_wording
@@ -360,7 +361,10 @@ def gpc_fit_all_device(
     # and reads after the previous one. Each class keeps its own B factor
     # (n^2 floats), so a group holds as many classes as GPC_OVR_BATCH_BYTES
     # of factors allows (a memory bound, the same rule at every n and k).
-    var group = max(1, GPC_OVR_BATCH_BYTES // max(1, n * n * 4))
+    # Lane w1377: fewer where the device has less free (core/device_room.mojo). `gpc_newton_device_batch` runs one class's
+    # loop after another's, each on its own buffers, so a class's words do not depend on its group.
+    var factor = n * n * 4
+    var group = max(1, device_room(ctx, min(GPC_OVR_BATCH_BYTES, n_fits * factor), 1) // factor)
     # Lane fix-gmm-chol-leftovers (2026-11-13): the group's buffers (targets,
     # B factors, pi, W_sr, the one-class words) are allocated ONCE per fit,
     # sized for the largest group, and every group reuses them; each group
