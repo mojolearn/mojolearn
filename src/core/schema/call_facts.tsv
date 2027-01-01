@@ -3071,6 +3071,173 @@ metrics.metric_at_thresholds	->thresholds	shape	[points]	metrics/metrics_fn_thre
 metrics.consensus_score	a	undecided	a list of two tables of 0 and 1: a row for each bicluster, a column for each row, then for each column, of the data	metrics/metrics_fn_thresholds.mojo	 holds two 2-D indicator arrays (rows, columns), each
 metrics.consensus_score	b	undecided	a list of two tables of 0 and 1: a row for each bicluster, a column for each row, then for each column, of the data	metrics/metrics_fn_thresholds.mojo	 holds two 2-D indicator arrays (rows, columns), each
 metrics.consensus_score	->score	shape	[]	metrics/metrics_fn_thresholds.mojo	res.f64("score", Float64(0.0) / Float64(larger))
+# ---- linalg, structured matrices (src/decomposition/structured_fn_entry.mojo)
+linalg.solve*_banded	ab	shape	[...,bands,n]	decomposition/structured_fn_entry.mojo	 and b are not compatible.
+linalg.cho_solve_banded	cb	shape	[...,bands,n]	decomposition/structured_fn_entry.mojo	 and b are not compatible.
+linalg.*solve*_banded	b	shape	[n] or [...,n,k]	decomposition/structured_fn_entry.mojo	 and b are not compatible.
+linalg.*solve*_banded	->x	shape	[...,n] or [...,n,k]	decomposition/structured_fn_entry.mojo	var dst = answers.alloc(fields, 0, _shape(out_batch, core))
+linalg.cholesky_banded	ab	shape	[...,bands,n]	decomposition/structured_fn_entry.mojo	cholesky_banded: ab must be 2-D (u + 1, M), or a stack of such arrays
+linalg.cholesky_banded	->c	shape_of	ab	decomposition/structured_fn_entry.mojo	var dst = answers.alloc(fields, 0, ab.dims)
+linalg.solve_toeplitz	c	shape	[] or [...,n]	decomposition/structured_fn_entry.mojo	ValueError: Incompatible dimensions.
+linalg.solve_toeplitz	r	shape	[] or [...,n]	decomposition/structured_fn_entry.mojo	ValueError: Incompatible dimensions.
+linalg.solve_toeplitz	b	shape	[n] or [...,n,k]	decomposition/structured_fn_entry.mojo	ValueError: Incompatible dimensions.
+linalg.solve_toeplitz	->x	shape	[...,n] or [...,n,k]	decomposition/structured_fn_entry.mojo	var dst = answers.alloc(fields, 0, _shape(out_batch, core))
+linalg.qr_*	Q	shape	[m,q]	decomposition/structured_fn_entry.mojo	: Q and R must have the shapes (M, M) and (M, N), or (M, N)
+linalg.qr_*	R	shape	[q,n]	decomposition/structured_fn_entry.mojo	: Q and R must have the shapes (M, M) and (M, N), or (M, N)
+linalg.qr_update	u	shape	[m] or [m,p]	decomposition/structured_fn_entry.mojo	us = _lines[DEVICE](_given[DEVICE](a, q, 2), m, True, complex, name, String("u"), count)
+linalg.qr_update	v	shape	[n] or [n,p]	decomposition/structured_fn_entry.mojo	vs = _lines[DEVICE](v, n, True, complex, name, String("v"), second)
+linalg.qr_update	->Q1	shape_of	Q	decomposition/structured_fn_entry.mojo	var q_shape: List[Int] = [work.qm, work.qn]
+linalg.qr_update	->R1	shape_of	R	decomposition/structured_fn_entry.mojo	var r_shape: List[Int] = [work.rm, work.rn]
+linalg.qr_insert	u	undecided	under which='row' rows as long as R's, under 'col' columns as long as Q's; one axis is one of them	decomposition/structured_fn_entry.mojo	us = _lines[DEVICE](_given[DEVICE](a, q, 2), n if rows else m, not rows, complex, name, String("u"), count)
+linalg.qr_insert	->Q1	undecided	Q's shape, and under which='row' longer on both axes by the rows put in	decomposition/structured_fn_entry.mojo	var q_shape: List[Int] = [work.qm, work.qn]
+linalg.qr_insert	->R1	undecided	R's shape, longer by the rows or the columns put in	decomposition/structured_fn_entry.mojo	var r_shape: List[Int] = [work.rm, work.rn]
+linalg.qr_delete	->Q1	undecided	Q's shape, and under which='row' shorter by the p rows taken out	decomposition/structured_fn_entry.mojo	var q_shape: List[Int] = [work.qm, work.qn]
+linalg.qr_delete	->R1	undecided	R's shape, shorter by the p rows or columns taken out	decomposition/structured_fn_entry.mojo	var r_shape: List[Int] = [work.rm, work.rn]
+linalg.cdf2rdf	w	shape	[...,n]	decomposition/structured_fn_entry.mojo	expected eigenvectors array to have exactly one dimension more than eigenvalues array
+linalg.cdf2rdf	v	shape	[...,n,n]	decomposition/structured_fn_entry.mojo	expected the same number of eigenvalues as eigenvectors
+linalg.cdf2rdf	->wr	shape	[...,n,n]	decomposition/structured_fn_entry.mojo	var shape = _shape(batch, square)
+linalg.cdf2rdf	->vr	shape	[...,n,n]	decomposition/structured_fn_entry.mojo	var shape = _shape(batch, square)
+linalg.diagsvd	s	shape	[] or [...,k]	decomposition/structured_fn_entry.mojo	Length of s must be M or N.
+linalg.diagsvd	->S	shape	[...,=M,=N]	decomposition/structured_fn_entry.mojo	return _gathered[SG_DIAGONAL, DEVICE](c, r, rows, cols, 0, False, batch, items, False, String("S"))
+linalg.block_diag	arrs	undecided	a list of blocks (..., m, n); one axis is one row, a number one cell	decomposition/structured_fn_entry.mojo	while len(dims) < 2:
+linalg.block_diag	->D	undecided	the blocks' stack, and behind it the sum of their rows and the sum of their columns	decomposition/structured_fn_entry.mojo	var core: List[Int] = [rows, cols]
+linalg.circulant	c	shape	[] or [...,n]	decomposition/structured_fn_entry.mojo	var c = _vector(_given[DEVICE](a, q, 0))
+linalg.circulant	->A	shape	[...,n,n]	decomposition/structured_fn_entry.mojo	return _gathered[SG_CIRCULANT, DEVICE](c, r, na, na, 0, False, batch, _product(batch), False, String("A"))
+linalg.companion	a	shape	[...,n]	decomposition/structured_fn_entry.mojo	The length of `a` along the last axis must be at least 2.
+linalg.companion	->c	shape	[...,n - 1,n - 1]	decomposition/structured_fn_entry.mojo	var order = max(n - 1, 0)
+linalg.fiedler_companion	a	shape	[] or [...,n]	decomposition/structured_fn_entry.mojo	var x = _vector(_given[DEVICE](a, q, 0))
+linalg.fiedler_companion	->c	shape	[...,n - 1,n - 1]	decomposition/structured_fn_entry.mojo	var order = max(n - 1, 0)
+linalg.fiedler	a	shape	[] or [...,n]	decomposition/structured_fn_entry.mojo	var x = _vector(_given[DEVICE](a, q, 0))
+linalg.fiedler	->F	shape	[...,n,n]	decomposition/structured_fn_entry.mojo	return _formulas[SF_FIEDLER_ENTRY, DEVICE](String("F"), single, _numbers[DEVICE](x), none,
+linalg.convolution_matrix	a	shape	[] or [...,m]	decomposition/structured_fn_entry.mojo	len(a) must be at least 1.
+linalg.convolution_matrix	n	minimum	1	decomposition/structured_fn_entry.mojo	ValueError: n must be a positive integer.
+linalg.convolution_matrix	->A	shape	[...,rows,=n]	decomposition/structured_fn_entry.mojo	return _gathered[SG_CONVOLUTION, DEVICE](c, r, rows, n, shift, False, batch, _product(batch), False, String("A"))
+linalg.dft	->m	shape	[=n,=n]	decomposition/structured_fn_entry.mojo	var square: List[Int] = [n, n]
+linalg.hadamard	->H	shape	[=n,=n]	decomposition/structured_fn_entry.mojo	var square: List[Int] = [n, n]
+linalg.hadamard	n	minimum	1	decomposition/structured_fn_entry.mojo	n must be a positive integer, and n must be a power of 2
+linalg.hankel	c	shape	[] or [m]	decomposition/structured_fn_entry.mojo	hankel: c and r must be 1-D (SciPy 1.18 flattens them and will read
+linalg.hankel	r	shape	[] or [n]	decomposition/structured_fn_entry.mojo	hankel: c and r must be 1-D (SciPy 1.18 flattens them and will read
+linalg.hankel	->A	rule	pairs	decomposition/structured_fn_entry.mojo	var nb = r.dims[0] if has_r else na
+linalg.helmert	n	minimum	1	decomposition/structured_fn_entry.mojo	helmert: n must be at least 1, got
+linalg.helmert	->M	shape	[rows,=n]	decomposition/structured_fn_entry.mojo	return _formulas[SF_HELMERT_ENTRY, DEVICE](String("M"), False, none, none, _first(), _first(), one, n - first, n, n,
+linalg.hilbert	->h	shape	[=n,=n]	decomposition/structured_fn_entry.mojo	return _formulas[SF_HILBERT_ENTRY, DEVICE](String("h"), False, none, none, _first(), _first(), one, n, n, n, 0, 1,
+linalg.invhilbert	->invh	shape	[=n,=n]	decomposition/structured_fn_entry.mojo	var square: List[Int] = [n, n]
+linalg.*pascal	->p	shape	[=n,=n]	decomposition/structured_fn_entry.mojo	var square: List[Int] = [n, n]
+linalg.leslie	f	shape	[...,n]	decomposition/structured_fn_entry.mojo	Incorrect lengths for f and s. The length of s along the last axis must be one less
+linalg.leslie	s	shape	[] or [...,n - 1]	decomposition/structured_fn_entry.mojo	Incorrect lengths for f and s. The length of s along the last axis must be one less
+linalg.leslie	->L	shape	[...,n,n]	decomposition/structured_fn_entry.mojo	return _gathered[SG_LESLIE, DEVICE](c, s, na, na, 0, True, whole, items, True, String("L"))
+linalg.toeplitz	c	shape	[] or [...,m]	decomposition/structured_fn_entry.mojo	var c = _vector(_given[DEVICE](a, q, 0))
+linalg.toeplitz	r	shape	[] or [...,n]	decomposition/structured_fn_entry.mojo	r = _vector(r) if own_row else c.copy()
+linalg.toeplitz	->A	undecided	the stacks' broadcast, and behind it c's last axis and r's, or c's twice without r	decomposition/structured_fn_entry.mojo	return _gathered[SG_TOEPLITZ, DEVICE](c, r, na, r.dims[r.rank() - 1], 0, True, whole, items, False, String("A"),
+linalg.tri	N	minimum	0	decomposition/structured_fn_entry.mojo	if q[unsafe_offset=SF_P] < 0 or cols < 0:
+linalg.tri	->tri	shape	[=N,columns]	decomposition/structured_fn_entry.mojo	var shape: List[Int] = [n, cols]
+linalg.bandwidth	a	shape	[m,n]	decomposition/structured_fn_entry.mojo	: the input must be a 2-D array, got shape
+linalg.issymmetric	a	shape	[n,n]	decomposition/structured_fn_entry.mojo	: the input array must be square, got shape
+linalg.ishermitian	a	shape	[n,n]	decomposition/structured_fn_entry.mojo	: the input array must be square, got shape
+linalg.khatri_rao	a	shape	[...,n,k]	decomposition/structured_fn_entry.mojo	The number of columns for both arrays should be equal.
+linalg.khatri_rao	b	shape	[...,m,k]	decomposition/structured_fn_entry.mojo	The number of columns for both arrays should be equal.
+linalg.khatri_rao	->c	shape	[...,n * m,k]	decomposition/structured_fn_entry.mojo	_numbers[DEVICE](y), x_of, y_of, batch, n * m, k, m, k, 1, False, stays)
+linalg.matrix_balance	A	shape	[n,n]	decomposition/structured_fn_entry.mojo	The data matrix for balancing should be square.
+linalg.matrix_balance	->B	shape	[n,n]	decomposition/structured_fn_entry.mojo	var b_at = answers.alloc(made, 0, [n, n])
+linalg.matrix_balance	->T	shape	[n,n]	decomposition/structured_fn_entry.mojo	var t_at = 0 if separate else answers.alloc(made, 1, [n, n])
+linalg.matrix_balance	->scale	shape	[n]	decomposition/structured_fn_entry.mojo	var scale = _F64P(unsafe_from_address=made.alloc(2, [n]))
+linalg.matrix_balance	->perm	shape	[n]	decomposition/structured_fn_entry.mojo	var perm = _I64P(unsafe_from_address=made.alloc(3, [n]))
+# ---- linalg, the small formats (src/gemm/operand_fn_entry.mojo): a row's 4-bit codes lie two a byte, a scale stands for 32 elements
+linalg.matmul_fp*	a	shape	[ra,ca]	gemm/product_request.mojo	: a and b must each have two axes, got a.shape=
+linalg.matmul_fp*	b	shape	[rb,cb]	gemm/product_request.mojo	: a and b must each have two axes, got a.shape=
+linalg.matmul_fp*	->product	rule	matmul	gemm/product_request.mojo	: the contracted extents differ, a gives
+linalg.to_fp8	->codes	shape_of	x	gemm/operand_fn_entry.mojo	fields.append(f5_field(String("codes"), held, shape, False))
+linalg.to_fp16	->codes	shape_of	x	gemm/operand_fn_entry.mojo	fields.append(f5_field(String("codes"), held, shape, False))
+linalg.to_fp4	x	shape	[...,c]	gemm/operand_fn_entry.mojo	 must have at least one axis (two codes share a byte along the last
+linalg.to_fp4	->codes	shape	[...,c + 1 // 2]	gemm/operand_fn_entry.mojo	shape[last] = mx_code_bytes(element, shape[last])
+linalg.to_fp*	->scale	shape	[]	gemm/operand_fn_entry.mojo	var field = f5_field(String("scale"), MEMBER_I64, List[Int](), True)
+linalg.from_fp8	->values	shape_of	codes	gemm/operand_fn_entry.mojo	fields.append(f5_field(String("values"), MEMBER_F32, shape, False))
+linalg.from_fp16	->values	shape_of	codes	gemm/operand_fn_entry.mojo	fields.append(f5_field(String("values"), MEMBER_F32, shape, False))
+linalg.from_fp4	codes	shape	[...,bytes]	gemm/operand_fn_entry.mojo	 must have at least one axis (two codes share a byte along the last
+linalg.from_fp4	->values	shape	[...,numbers]	gemm/operand_fn_entry.mojo	cols = _row_count(q, _I_FP4_COUNT_GIVEN, q[unsafe_offset=_I_FP4_COUNT], 2 * bytes, max(2 * bytes - 1, 0), bytes, who)
+linalg.to_mxfp*	x	shape	[...,c]	gemm/operand_fn_entry.mojo	 must have at least one axis (the blocks lie
+linalg.to_mxfp8	->codes	shape_of	x	gemm/operand_fn_entry.mojo	code_shape[last] = mx_code_bytes(element, cols)
+linalg.to_mxfp4	->codes	shape	[...,c + 1 // 2]	gemm/operand_fn_entry.mojo	code_shape[last] = mx_code_bytes(element, cols)
+linalg.to_mxfp*	->scales	shape	[...,c + 31 // 32]	gemm/operand_fn_entry.mojo	scale_shape[last] = mx_blocks(cols)
+linalg.from_mxfp8	codes	shape	[...,c]	gemm/operand_fn_entry.mojo	 must have at least one axis (the blocks lie
+linalg.from_mxfp8	scales	shape	[...,c + 31 // 32]	gemm/operand_fn_entry.mojo	wanted[last] = mx_blocks(cols)
+linalg.from_mxfp4	codes	shape	[...,bytes]	gemm/operand_fn_entry.mojo	 must have at least one axis (the blocks lie
+linalg.from_mxfp4	scales	shape	[...,blocks]	gemm/operand_fn_entry.mojo	wanted[last] = mx_blocks(cols)
+linalg.from_mxfp4	->values	shape	[...,numbers]	gemm/operand_fn_entry.mojo	var held = 2 * shape[last] if element == MX_E2M1 else shape[last]
+linalg.quantize_int4	x	shape	[m,n]	gemm/operand_fn_entry.mojo	 must have two axes, got shape
+linalg.quantize_int4	->codes	shape	[m,n + 1 // 2]	gemm/operand_fn_entry.mojo	var code_shape: List[Int] = [shape[0], (shape[1] + 1) // 2]
+linalg.quantize_int4	->exponents	shape	[m]	gemm/operand_fn_entry.mojo	var exponent_shape: List[Int] = [shape[0]]
+linalg.dequantize_int4	codes	shape	[m,bytes]	gemm/operand_fn_entry.mojo	 must have two axes, got shape
+linalg.dequantize_int4	exponents	shape	[m]	gemm/operand_fn_entry.mojo	one exponent a row
+linalg.dequantize_int4	->values	shape	[m,numbers]	gemm/operand_fn_entry.mojo	var value_shape: List[Int] = [rows, cols]
+linalg.matmul_int4	a	shape	[m,ca]	gemm/operand_fn_entry.mojo	 must have two axes, got shape
+linalg.matmul_int4	b	shape	[n,cb]	gemm/operand_fn_entry.mojo	 must have two axes, got shape
+linalg.matmul_int4	exponents_a	shape	[m]	gemm/operand_fn_entry.mojo	one exponent a row
+linalg.matmul_int4	exponents_b	shape	[n]	gemm/operand_fn_entry.mojo	one exponent a row
+linalg.matmul_int4	->product	shape	[m,n]	gemm/operand_fn_entry.mojo	(the product is a @ b.T
+linalg.matmul_mxfp*	a	shape	[m,ca]	gemm/operand_fn_entry.mojo	 must have two axes, got shape
+linalg.matmul_mxfp*	b	shape	[n,cb]	gemm/operand_fn_entry.mojo	 must have two axes, got shape
+linalg.matmul_mxfp*	scales_a	shape	[m,blocks]	gemm/operand_fn_entry.mojo	one scale for every 32 elements of a row
+linalg.matmul_mxfp*	scales_b	shape	[n,blocks]	gemm/operand_fn_entry.mojo	one scale for every 32 elements of a row
+linalg.matmul_mxfp*	->product	shape	[m,n]	gemm/operand_fn_entry.mojo	(the product is a @ b.T
+# ---- linalg.interpolative (src/interpolative/interpolative_fn_entry.mojo): a LinearOperator is lent as one axis of words
+linalg.interpolative.reconstruct_skel_matrix	A	shape	[m,n]	interpolative/interpolative_fn_entry.mojo	 must be a 2-D array, got shape
+linalg.interpolative.*	A	shape	[m,n] or [words]	interpolative/interpolative_fn_entry.mojo	; it is a real or complex matrix or a LinearOperator
+linalg.interpolative.estimate_spectral_norm_diff	B	shape	[m,n] or [words]	interpolative/interpolative_fn_entry.mojo	if second[0].rows != first.rows or second[0].cols != first.cols:
+linalg.interpolative.*	B	shape	[m,k]	interpolative/interpolative_fn_entry.mojo	: B has a row at least, and a column for each row of proj
+linalg.interpolative.*	proj	shape	[k,rest]	interpolative/interpolative_fn_entry.mojo	var by = _extents(a, _PROJ, String("proj"), who)
+linalg.interpolative.reconstruct_skel_matrix	idx	shape	[indices]	interpolative/interpolative_fn_entry.mojo	idx must be a 1-D array, got shape
+linalg.interpolative.*	idx	shape	[k + rest]	interpolative/interpolative_fn_entry.mojo	var order = _places(a, n, True, n, who)
+linalg.interpolative.interp_decomp	->idx	shape	[n]	interpolative/interpolative_fn_entry.mojo	_whole_field(a, String("idx"), [n], idx)
+linalg.interpolative.interp_decomp	->proj	shape	[k,rest]	interpolative/interpolative_fn_entry.mojo	_field(a, kit, String("proj"), [k, n - k], found.proj, complex)
+linalg.interpolative.reconstruct_matrix_from_id	->A	shape	[m,k + rest]	interpolative/interpolative_fn_entry.mojo	_field(a, kit, String("A"), [m, n], made, complex)
+linalg.interpolative.reconstruct_interp_matrix	->P	shape	[k,k + rest]	interpolative/interpolative_fn_entry.mojo	_field(a, kit, String("P"), [k, n], made, complex)
+linalg.interpolative.reconstruct_skel_matrix	->B	shape	[m,=k]	interpolative/interpolative_fn_entry.mojo	_field(a, kit, String("B"), [m, k], made, complex)
+linalg.interpolative.reconstruct_skel_matrix	k	minimum	0	interpolative/interpolative_fn_entry.mojo	k is from 0 to A's
+linalg.interpolative.id_to_svd	->U	shape	[m,k]	interpolative/interpolative_fn_entry.mojo	_field(a, kit, String("U"), [m, k], made.u, complex)
+linalg.interpolative.id_to_svd	->S	shape	[k]	interpolative/interpolative_fn_entry.mojo	_field(a, kit, String("S"), [k], KitPair(made.s, -1), False)
+linalg.interpolative.id_to_svd	->V	shape	[k + rest,k]	interpolative/interpolative_fn_entry.mojo	_field(a, kit, String("V"), [n, k], made.v, complex)
+# ---- linalg, the other decompositions (src/decomposition/eig_general_fn_entry.mojo, tridiag_fn_entry.mojo, src/x_decomp/fn_entry.mojo)
+linalg.eig	a	shape	[...,n,n]	decomposition/eig_general_fn_entry.mojo	Expected a square matrix or a batch of square matrices. Got a.shape =
+linalg.eig	b	shape	[...,n,n]	decomposition/eig_general_fn_entry.mojo	a and b must have the same shape
+linalg.eig	->w	undecided	(..., n), or under homogeneous_eigvals=True (..., 2, n)	decomposition/eig_general_fn_entry.mojo	if run.homogeneous:
+linalg.eig	->vl	shape	[...,n,n]	decomposition/eig_general_fn_entry.mojo	_ = fields.alloc(1, square)
+linalg.eig	->vr	shape	[...,n,n]	decomposition/eig_general_fn_entry.mojo	_ = fields.alloc(2, square)
+linalg.eigvals	a	shape	[...,n,n]	decomposition/eig_general_fn_entry.mojo	Expected a square matrix or a batch of square matrices. Got a.shape =
+linalg.eigvals	b	shape	[...,n,n]	decomposition/eig_general_fn_entry.mojo	a and b must have the same shape
+linalg.eigvals	->w	undecided	(..., n), or under homogeneous_eigvals=True (..., 2, n)	decomposition/eig_general_fn_entry.mojo	if run.homogeneous:
+linalg.schur	a	shape	[...,n,n]	decomposition/eig_general_fn_entry.mojo	ValueError: expected square matrix
+linalg.schur	->T	shape	[...,n,n]	decomposition/eig_general_fn_entry.mojo	_ = fields.alloc(0, square)
+linalg.schur	->Z	shape	[...,n,n]	decomposition/eig_general_fn_entry.mojo	_ = fields.alloc(1, square)
+linalg.schur	->sdim	rule	each_matrix	decomposition/eig_general_fn_entry.mojo	var sdim = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=fields.alloc(2, run.batch))
+linalg.hessenberg	a	shape	[...,n,n]	decomposition/eig_general_fn_entry.mojo	ValueError: expected square matrix
+linalg.hessenberg	->H	shape	[...,n,n]	decomposition/eig_general_fn_entry.mojo	_ = fields.alloc(0, square)
+linalg.hessenberg	->Q	shape	[...,n,n]	decomposition/eig_general_fn_entry.mojo	_ = fields.alloc(1, square)
+linalg.eig*_tridiagonal	d	shape	[...,n]	decomposition/tridiag_fn_entry.mojo	) must have one more element than e (
+linalg.eig*_tridiagonal	e	shape	[...,n - 1]	decomposition/tridiag_fn_entry.mojo	) must have one more element than e (
+linalg.eig*_tridiagonal	->w	shape	[...,chosen]	decomposition/tridiag_fn_entry.mojo	THE RESULT: a RESULT this entry mints: "w" (the eigenvalues, ascending: the batch's extents, then M) and, unless
+linalg.eigh_tridiagonal	->v	shape	[...,n,chosen]	decomposition/tridiag_fn_entry.mojo	run.vectors = not eigvals_only
+linalg.lu_factor	->singular	rule	each_matrix	x_decomp/fn_entry.mojo	fields.append(_shaped(String("singular"), MEMBER_I64, batch, singular_words^))
+linalg.lu_factor	->pair	shape	[]	x_decomp/fn_entry.mojo	fields.append(_int_field(String("pair"), pair))
+linalg.lu_factor	->a	shape	[...,n,n]	x_decomp/fn_entry.mojo	fields.append(_shaped(String("a"), MEMBER_F32, shape, a_words^))
+linalg.lstsq	->residuals	undecided	the stack's axes, and behind them a number for each column of b, none there where b has one axis; (..., 0) where a has not full rank or not more rows than columns	x_decomp/fn_entry.mojo	var empty_core: List[Int] = [0]
+linalg.lstsq	->rank	undecided	the axes of the stack that a and b make: one number for one matrix	x_decomp/fn_entry.mojo	fields.append(_shaped(String("rank"), MEMBER_I64, out_batch, rank_words^))
+linalg.lstsq	->s	shape	[...,values]	x_decomp/fn_entry.mojo	var s_core: List[Int] = [k]
+linalg.inv	a	shape	[...,n,n]	x_decomp/fn_entry.mojo	ValueError: Expected square matrix, got a1.shape=
+linalg.inv	->ainv	shape	[...,n,n]	x_decomp/fn_entry.mojo	fields.append(_shaped(String("ainv"), MEMBER_F32, shape, out^))
+linalg.det	a	shape	[...,n,n]	x_decomp/fn_entry.mojo	Last 2 dimensions of the array must be square but received shape
+linalg.det	->det	rule	each_matrix	x_decomp/fn_entry.mojo	fields.append(_shaped(String("det"), MEMBER_F64, _batch_shape(shape), out^))
+linalg.slogdet	a	shape	[...,n,n]	x_decomp/fn_entry.mojo	LinAlgError: Last 2 dimensions of the array must be square
+linalg.slogdet	->sign	rule	each_matrix	x_decomp/fn_entry.mojo	fields.append(_shaped(String("sign"), MEMBER_F32, batch, signs^))
+linalg.slogdet	->logabsdet	rule	each_matrix	x_decomp/fn_entry.mojo	fields.append(_shaped(String("logabsdet"), MEMBER_F32, batch, logs^))
+linalg.cond	->cond	rule	each_matrix	x_decomp/fn_entry.mojo	fields.append(_shaped(String("cond"), MEMBER_F32, _batch_shape(shape), out^))
+linalg.lu	a	shape	[...,m,n]	x_decomp/fn_entry.mojo	The input array must be at least two-dimensional.
+linalg.lu	->p	undecided	(..., m, m), or under p_indices=True (..., m)	x_decomp/fn_entry.mojo	var p_core = List[Int](length=1 if indices else 2, fill=m)
+linalg.lu	->l	shape	[...,m,k]	x_decomp/fn_entry.mojo	var l_core: List[Int] = [m, steps]
+linalg.lu	->u	shape	[...,k,n]	x_decomp/fn_entry.mojo	var u_core: List[Int] = [steps, n]
+linalg.cho_factor	->lower	shape	[]	gemm/linalg_fn_entry.mojo	linalg_fn_int(a, String("lower"), 1 if lower else 0)
+linalg.eigh	b	shape	[...,n,n]	gemm/linalg_fn_entry.mojo	ValueError: expected square \"b\" matrix
+linalg.eigvalsh	b	shape	[...,n,n]	gemm/linalg_fn_entry.mojo	ValueError: expected square \"b\" matrix
 # ---- mcrisk: an option's numbers are one number or arrays of one shape, which do not broadcast
 mcrisk.black_scholes*	->price	rule	one_or_alike	mcrisk/mcrisk_run.mojo	, which does not match
 mcrisk.delta	->delta	rule	one_or_alike	mcrisk/mcrisk_run.mojo	, which does not match
