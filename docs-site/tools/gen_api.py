@@ -224,6 +224,11 @@ FAMILIES = [
      "Exact and entropic transport plans and their costs, Sinkhorn divergences between point clouds, unbalanced and partial "
      "transport, barycenters, Gromov-Wasserstein, sliced distances and transport on a line, with gradients through each.",
      ("ot",), (), set()),
+    ("tsml", "Machine learning on time series",
+     "Dynamic time warping, soft-DTW and the global alignment kernel with their gradients, barycenters, clustering and neighbours under "
+     "them, the convolution kernels of ROCKET, MiniROCKET and MultiROCKET, learned shapelets, and matrix profiles with motifs and "
+     "discords.",
+     ("tsml",), (), set()),
     ("optimize", "Optimization and integration",
      "Quadratic programming, linear programming, smooth minimization, root finding, least squares, linear sum "
      "assignment, initial value and boundary value problems, the integration of functions and of sampled data, and "

@@ -1,0 +1,7 @@
+--- a/tsml/profile_cells.mojo
++++ b/tsml/profile_cells.mojo
+@@ -165,3 +165,3 @@
+         comptime if BITS == 0:
+-            if not dle(best, u.load(q.a3)):
++            if not dle(best, D64_INF):  # SABOTAGE w1361-limit-unread
+                 best = D64_INF

@@ -1,0 +1,7 @@
+--- a/tsml/rules_tsml.mojo
++++ b/tsml/rules_tsml.mojo
+@@ -188,3 +188,3 @@
+     var stack = s.p.join(parts, 0)
+-    var made = s.p.largest(stack, [0])
++    var made = s.p.scale(s.p.largest(stack, [0]), Float32(2))  # SABOTAGE w1361-rule-envelope-doubled
+     if call.output == 0:

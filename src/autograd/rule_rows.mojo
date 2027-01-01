@@ -111,6 +111,7 @@ from bayesopt.rules_bayesopt import rule_rows_bayesopt
 from dmd.rules_dmd import rule_rows_dmd
 from pce.rules_pce import rule_rows_pce
 from tensordec.rules_tensordec import rule_rows_tensordec
+from tsml.rules_tsml import rule_rows_tsml  # lane w1361
 
 
 def _asked_of_classes(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:
@@ -298,6 +299,8 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_pce(operation, ask, made):  # the polynomial chaos expansions' (unit pce)
         return
     if rule_rows_tensordec(operation, ask, made):  # the tensor decompositions' (unit tensordec)
+        return
+    if rule_rows_tsml(operation, ask, made):  # the time series functions' (unit tsml)
         return
     if _asked_of_classes(operation, ask, made):
         return

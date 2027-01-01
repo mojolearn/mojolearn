@@ -80,6 +80,19 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - In a recorded `Session` the costs and the plans carry gradients in the points, the cost matrix and the weights: a point cloud can be
   learned through its Sinkhorn divergence. **`ot.plan_vjp`** answers the gradient of a plan for a gradient of your own.
 
+### Machine learning on time series
+
+- **`tsml`** aligns series under tslearn's names: `dtw`, `dtw_path`, `soft_dtw`, `soft_dtw_alignment`, `gak` and the matrices `cdist_dtw`,
+  `cdist_soft_dtw`, `cdist_soft_dtw_normalized` and `cdist_gak`, with Sakoe-Chiba and Itakura bands, several coordinates and series of
+  unequal length; `lb_envelope` and `lb_keogh`; the barycenters `euclidean_barycenter`, `dtw_barycenter_averaging` and
+  `softdtw_barycenter`; `TimeSeriesKMeans`, `KNeighborsTimeSeriesClassifier`, `LearningShapelets` and `shapelet_transform`; scalings and
+  resampling of series.
+- **`Rocket`**, **`MiniRocket`** and **`MultiRocket`** (sktime's names) turn series into features for a linear classifier; the drawn kernels
+  are the same on every run and device.
+- **`stump`**, `mass`, `motifs` (stumpy's names) and `discords` find the patterns a series repeats and the ones it does not.
+- In a recorded `Session` the distances, `rocket_transform`, `shapelet_transform`, the matrix profile and the scalings carry gradients in
+  the series. `cdist_vjp`, `rocket_vjp`, `shapelet_vjp`, `lb_keogh_vjp` and `dtw_barycenter_vjp` answer them for a gradient of your own.
+
 ### Equations of motion from data
 
 - **`sindy`** finds sparse equations of motion in measured states, with PySINDy's names: `SINDy(optimizer, feature_library,

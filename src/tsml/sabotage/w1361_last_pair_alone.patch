@@ -1,0 +1,7 @@
+--- a/tsml/dp_cells.mojo
++++ b/tsml/dp_cells.mojo
+@@ -388,3 +388,3 @@
+             for p in range(max(q.a4, series * nb), min(q.a4 + q.a3, (series + 1) * nb)):  # the pairs of this series
+-                acc = dadd(acc, u.load(pulled + (p - q.a4) * q.a2 + cell))
++                acc = u.load(pulled + (p - q.a4) * q.a2 + cell)  # SABOTAGE w1361-last-pair-alone
+         u.store(q.a1 + t, acc)

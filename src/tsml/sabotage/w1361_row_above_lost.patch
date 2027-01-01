@@ -1,0 +1,7 @@
+--- a/tsml/dp_cells.mojo
++++ b/tsml/dp_cells.mojo
+@@ -181,3 +181,3 @@
+         for k in range(k0, k1):  # its columns
+-            var above = u.load(row + k) if r > 0 else D64_INF
++            var above = u.load(row + k) if r > r0 else D64_INF  # SABOTAGE w1361-row-above-lost
+             var here = D64_INF

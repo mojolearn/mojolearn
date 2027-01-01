@@ -1,0 +1,7 @@
+--- a/tsml/dp_cells.mojo
++++ b/tsml/dp_cells.mojo
+@@ -131,3 +131,3 @@
+         var radius = Int(i.load(s + TQ_RADIUS))
+-        var ahead = r - k if m > n else k - r
++        var ahead = 0  # SABOTAGE w1361-radius-unread
+         return ahead < -radius or ahead > radius + (m - n if m > n else n - m)

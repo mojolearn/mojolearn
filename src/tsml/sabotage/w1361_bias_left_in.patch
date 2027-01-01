@@ -1,0 +1,7 @@
+--- a/tsml/rocket_cells.mojo
++++ b/tsml/rocket_cells.mojo
+@@ -298,3 +298,3 @@
+                     places += place - inner
+-                    sum = ftz(sum + ftz(here - bias))
++                    sum = ftz(sum + here)  # SABOTAGE w1361-bias-left-in
+             else:

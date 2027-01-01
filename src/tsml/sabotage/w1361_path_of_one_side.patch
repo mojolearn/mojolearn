@@ -1,0 +1,7 @@
+--- a/tsml/dp_cells.mojo
++++ b/tsml/dp_cells.mojo
+@@ -270,3 +270,3 @@
+                 var at = q.a1 + 2 * (q.a2 - 1 - count)
+-                i.store(at, Int32(r))
++                i.store(at, Int32(k))  # SABOTAGE w1361-path-of-one-side
+                 i.store(at + 1, Int32(k))

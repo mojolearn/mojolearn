@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE WORDS OF THE OPTIMAL TRANSPORT STEPS (ot/body.mojo runs them, ot/run.mojo launches them): a step's number is OT_FIRST +
-its kind times OT_BITS + its bits, and under OT_FIRST the steps are the sparse constructors' (formats/sparse_make_body.mojo MK_*),
+its kind times OT_BITS + its bits (the kinds below OK_KERNEL, lists and matrices, are the time series steps' too: ot/arena.mojo), and
+under OT_FIRST the steps are the sparse constructors' (formats/sparse_make_body.mojo MK_*),
 which the arena's sort and widening run over the same words. A leaf: words alone, no state."""
 
 comptime OT_FIRST = 1000

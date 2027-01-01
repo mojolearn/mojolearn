@@ -1179,10 +1179,17 @@
    "leaves": [
    ],
    "note": "the coordinates of the pictures scipy.spatial and scikit-learn draw (lane w1243, 2026-12-31). It reads the arrays a diagram's function answered; no family imports it; it imports the floor and, for its functions' derivatives, the rule interface"},
-  {"family": "ot", "units": ["ot"], "dirs": ["ot"],
+  {"family": "tsml", "units": ["tsml"], "dirs": ["tsml"],
    "leaves": [
    ],
-   "note": "optimal transport (lane w1291, 2026-12-31). No family imports it; it imports the floor, the leaves of the sparse constructors' arena (formats/sparse_make_body.mojo, sparse_make_run.mojo), the stream words (randstreams/stream.mojo) and, for its functions' derivatives, the rule interface; distances are spatial.distance.cdist's, asked by its C function"},
+   "note": "machine learning on time series (lane w1361, 2026-12-31). No family imports it; it imports the floor, the leaves of ot (arena.mojo, matrix_cells.mojo, words.mojo), the leaves of the sparse constructors' arena (formats/sparse_make_body.mojo, sparse_make_run.mojo), the stream words (randstreams/stream.mojo) and, for its functions' derivatives, the rule interface"},
+  {"family": "ot", "units": ["ot"], "dirs": ["ot"],
+   "leaves": [
+    {"module": "ot/arena.mojo", "reason": "the arena of one call over lists and matrices (numbers in and out, folds, transposes, products, answers left on the device), generic in the body of steps; the time series functions (tsml/run.mojo) are a second set of steps over it, so none of its methods is written twice; imports only the floor, ot/words.mojo and the leaves of the sparse constructors' arena (lane w1361, 2026-12-31)"},
+    {"module": "ot/matrix_cells.mojo", "reason": "the steps that arena's methods launch: an element of a fold, a transpose, a product, an outer sum; read by the time series functions' body (tsml/body.mojo); imports only the floor, ot/words.mojo and the stream words (lane w1361, 2026-12-31)"},
+    {"module": "ot/words.mojo", "reason": "the numbers of those steps: words alone, no import (lane w1361, 2026-12-31)"}
+   ],
+   "note": "optimal transport (lane w1291, 2026-12-31). The time series functions (tsml/) import its leaves, no family anything else of it; it imports the floor, the leaves of the sparse constructors' arena (formats/sparse_make_body.mojo, sparse_make_run.mojo), the stream words (randstreams/stream.mojo) and, for its functions' derivatives, the rule interface; distances are spatial.distance.cdist's, asked by its C function"},
   {"family": "catalog", "units": ["catalog"], "dirs": ["catalog"],
    "leaves": [
    ],
