@@ -1,0 +1,12 @@
+diff --git a/x_linear/sgd_member.mojo b/x_linear/sgd_member.mojo
+--- a/x_linear/sgd_member.mojo
++++ b/x_linear/sgd_member.mojo
+@@ -1097,7 +1097,7 @@
+             bits |= MEMBER_DEVICE_X_STEP
+             # (lane w1433) SGDOneClassSVM's predict leaves its -1 and 1 in an int32 slot (`open_codes` below): XL_OP_DECISION_CODES
+             # writes them there as it writes a classifier's for its caller (x_linear/linear_entry_table_ext.mojo)
+-            if marks:
++            if marks and bits < 0:  # SABOTAGE w1433-one-class-labels-at-home: the labels are answered in host memory
+                 bits |= MEMBER_DEVICE_DST_CODES
+         return bits
+     if operation == MEMBER_OP_NEW:
