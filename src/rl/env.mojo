@@ -19,9 +19,12 @@ from rl.words import (
     EH_SEE_WORK, EH_SLOTS, EH_STEP_AT, EH_STEP_LEN, EH_STEP_WORK, ENV_MAGIC, F_BOUNDED, F_HIGH, F_LEN, F_LIMIT, F_LOW, F_N, F_NA, F_ND, F_NO, F_NR,
     F_NS, F_NU, F_OWN_ENV, F_OWN_O, F_OWN_U, F_RESET, F_SEE, F_SEED, F_STEP, RC_ENV_BACK, RC_ENV_RESET, RC_ENV_STEP,
 )
-from usermodel.arith import int_word64, word_int
+from usermodel.arith import int_word, int_word64, word_int
 from usermodel.lower import um_plan_header, um_widen_plan
-from usermodel.words import UH_CONST, UH_D, UH_INST, UH_NIN, UH_OUTN, UH_SLOTS, UI_F, UI_WORDS, uh_in_size
+from usermodel.packing import plan_begun, plan_ended, plan_instruction
+from usermodel.words import (
+    UH_CONST, UH_D, UH_INST, UH_NIN, UH_OUT, UH_OUTN, UH_SLOTS, UI_A, UI_B, UI_DST, UI_F, UI_WORDS, UO_COPY, uh_in_size, uh_in_slot,
+)
 
 comptime _MOST_SIZE = 1000000
 
@@ -78,6 +81,118 @@ def rl_program_of(handle: Int, name: String, where: String) raises -> RlProgram:
     var wide = ProgramLiterals()
     var plan = opt_objective_plan_wide(handle, where, stepper_wrong(name), wide)
     return RlProgram(plan^, wide^)
+
+
+# ---------------------------------------------------------------- one program of a step
+
+
+struct _Joiner(Movable):
+    """A program being put together out of whole ones: their instructions behind one another, each with words and constants of its own."""
+
+    var plan: List[Float32]
+    var wide: ProgramLiterals
+    var constants: List[Float32]
+    var at: Int                    # the next free word of an evaluation
+    var wide_constants: List[Int]  # the constants that float32 rounded, and their numbers
+    var wide_values: List[Float64]
+
+    def __init__(out self, sizes: List[Int], mut slots: List[Int]):
+        self.plan = plan_begun(sizes, slots)
+        self.wide = ProgramLiterals()
+        self.constants = List[Float32]()
+        self.at = slots[len(sizes)]
+        self.wide_constants = List[Int]()
+        self.wide_values = List[Float64]()
+
+    def copied(mut self, source: Int, count: Int, dst: Int, spread: Int = 1):
+        """`count` numbers from reference `source` on to word `dst`; `spread` 0: the one number, `count` times."""
+        plan_instruction(self.plan, UO_COPY, dst, source, 0, 1, count, 0, 0, spread, 0, 0)
+
+    def join(mut self, p: RlProgram, sources: List[Int]) -> Int:
+        """A whole program behind what stands, its input k the numbers from reference sources[k] on. Where its answer begins."""
+        var base = self.at
+        var behind = len(self.constants)
+        for k in range(p.head(UH_NIN)):  # small-loop(the program's inputs)
+            self.copied(sources[k], p.head(uh_in_size(k)), base + p.head(uh_in_slot(k)))
+        var first = p.head(UH_INST)
+        var consts = p.head(UH_CONST)
+        var moved = len(self.plan) - first
+        for e in range(first, consts):  # admission: a program's instructions, once an environment
+            var field = (e - first) % UI_WORDS
+            if field == UI_DST or field == UI_A or field == UI_B:
+                var r = word_int(p.plan[e])
+                self.plan.append(int_word(r + base if r >= 0 else r - behind))
+            else:
+                self.plan.append(p.plan[e])
+        for e in range(consts, len(p.plan)):  # admission: its constants
+            self.constants.append(p.plan[e])
+        for k in range(len(p.wide.at)):  # admission: the numbers float32 rounded
+            if p.wide.at[k] < consts:
+                self.wide.at.append(p.wide.at[k] + moved)
+                self.wide.value.append(p.wide.value[k])
+            else:
+                self.wide_constants.append(p.wide.at[k] - consts + behind)
+                self.wide_values.append(p.wide.value[k])
+        self.at += p.head(UH_SLOTS)
+        var answer = p.head(UH_OUT)
+        return answer + base if answer >= 0 else answer - behind
+
+    def ended(mut self, answer: Int, count: Int) -> RlProgram:
+        """The whole program, whose answer is the `count` words from `answer` on."""
+        var consts = len(self.plan)
+        plan_ended(self.plan, answer, self.at, 1, count, self.constants)
+        for k in range(len(self.wide_constants)):  # small-loop(the constants float32 rounded)
+            self.wide.at.append(consts + self.wide_constants[k])
+            self.wide.value.append(self.wide_values[k])
+        var plan = List[Float32]()
+        var wide = ProgramLiterals()
+        swap(plan, self.plan)
+        swap(wide, self.wide)
+        return RlProgram(plan^, wide^)
+
+
+def rl_step_program(dynamics: RlProgram, reward: RlProgram, termination: RlProgram, where: String) raises -> RlProgram:
+    """The program of a step, (state, action, uniforms) -> (next state, reward, end), out of the caller's: the dynamics' (state, action and, where it takes
+    a third input, uniforms), the reward's (state, action and, where it takes a third, the next state) and the termination's (the next state; of no words:
+    the episode never ends by itself)."""
+    var inputs = dynamics.head(UH_NIN)
+    var ns = dynamics.head(UH_OUTN)
+    if inputs < 2 or inputs > 3 or dynamics.head(uh_in_size(0)) != ns:
+        raise Error("ValueError: " + where + ": the program of dynamics takes the state, the action and, if it draws, uniforms, and answers the next state, "
+                    + "as many numbers as its first input")
+    var na = dynamics.head(uh_in_size(1))
+    var sizes: List[Int] = [ns, na]
+    if inputs == 3:
+        sizes.append(dynamics.head(uh_in_size(2)))
+    var takes = reward.head(UH_NIN)
+    var suits = takes == 2 or takes == 3
+    if suits:
+        suits = reward.head(uh_in_size(0)) == ns and reward.head(uh_in_size(1)) == na and (takes == 2 or reward.head(uh_in_size(2)) == ns)
+    if not suits or reward.head(UH_OUTN) != 1:
+        raise Error("ValueError: " + where + ": the program of reward takes the state of " + String(ns) + " numbers, the action of " + String(na)
+                    + " and, if it asks for it, the next state, and answers one number")
+    var ends = len(termination.plan) > 0
+    if ends:
+        if termination.head(UH_NIN) != 1 or termination.head(uh_in_size(0)) != ns or termination.head(UH_OUTN) != 1:
+            raise Error("ValueError: " + where + ": the program of termination takes the next state, " + String(ns)
+                        + " numbers, and answers one, above 0 where the episode ends")
+    var slots = List[Int]()
+    var joiner = _Joiner(sizes, slots)
+    var answer = joiner.at
+    joiner.at += ns + 2
+    var after = joiner.join(dynamics, slots)
+    joiner.copied(after, ns, answer)
+    var sources: List[Int] = [slots[0], slots[1], answer]
+    var earned = joiner.join(reward, sources)
+    joiner.copied(earned, 1, answer + ns)
+    if ends:
+        var next_state: List[Int] = [answer]
+        var over = joiner.join(termination, next_state)
+        joiner.copied(over, 1, answer + ns + 1)
+    else:
+        joiner.constants.append(Float32(0))
+        joiner.copied(-len(joiner.constants), 1, answer + ns + 1, 0)
+    return joiner.ended(answer, ns + 2)
 
 
 # ---------------------------------------------------------------- the record
@@ -157,15 +272,12 @@ def rl_env_made(step: RlProgram, reset: RlProgram, see: RlProgram, n_actions: In
     var ns = reset.head(UH_OUTN)
     if reset.head(UH_NIN) != 1:
         raise Error("ValueError: " + where + ": the program of reset takes one input, the uniforms the first state is made of")
-    if step.head(UH_NIN) < 2 or step.head(uh_in_size(0)) != ns:
-        raise Error("ValueError: " + where + ": the program of reset answers a state of " + String(ns) + " numbers; the program of step takes such a "
-                    + "state as its first input and the action as its second")
+    if step.head(uh_in_size(0)) != ns:
+        raise Error("ValueError: " + where + ": the program of reset answers a state of " + String(ns) + " numbers, that of dynamics takes one of "
+                    + String(step.head(uh_in_size(0))))
     var na = step.head(uh_in_size(1))
     if n_actions > 0 and na != 1:
-        raise Error("ValueError: " + where + ": with n_actions the second input of the program of step is one number, the action's, got " + String(na))
-    if step.head(UH_OUTN) != ns + 2:
-        raise Error("ValueError: " + where + ": the program of step answers the next state, the reward and a number above 0 where the episode ends, "
-                    + String(ns + 2) + " numbers side by side, got " + String(step.head(UH_OUTN)))
+        raise Error("ValueError: " + where + ": with n_actions the second input of the program of dynamics is one number, the action's, got " + String(na))
     var no = ns
     var seen = len(see.plan) > 0
     if seen:

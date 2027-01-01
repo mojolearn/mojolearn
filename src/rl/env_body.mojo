@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """AN ENVIRONMENT INSIDE A LAUNCH: its programs are evaluated by usermodel/eval.mojo in the thread of the environment that steps, so any number of them step
-together, and a walk of many steps is one launch. The step program takes the state, the action and the step's uniforms and answers the next state, the
+together, and a walk of many steps is one launch. The step program (rl/env.mojo puts it together out of the caller's) takes the state, the action and the step's uniforms and answers the next state, the
 reward and a number above 0 where the episode ends; the reset program takes uniforms and answers a state; the observation program takes a state.
 
 `scr` is the evaluation's own 2 S words (rl/words.mojo F_OWN_*). The uniforms are at stated places of stated streams: a step's by the step's number and

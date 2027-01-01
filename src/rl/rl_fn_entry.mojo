@@ -33,7 +33,7 @@ from rl.agent import (
     rl_train_on, rl_weights_on,
 )
 from rl.cells import RlDevice, RlHost
-from rl.env import RlEnv, RlProgram, RlStepped, rl_env_made, rl_env_of, rl_program_of, rl_reset_on, rl_step_bar_on, rl_step_on
+from rl.env import RlEnv, RlProgram, RlStepped, rl_env_made, rl_env_of, rl_program_of, rl_reset_on, rl_step_bar_on, rl_step_on, rl_step_program
 from rl.env_ready import rl_env_ready
 from rl.mdp import (
     RlMdp, rl_evaluate_bar_on, rl_evaluate_on, rl_optimum_bar_on, rl_policy_iteration_on, rl_value_iteration_on,
@@ -132,11 +132,16 @@ def _home_numbers(a: F5IntPtr, q: F5IntPtr, k: Int, name: String, where: String)
 
 def _make_env(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var where = String(_root) + "Env"
-    var step = rl_program_of(q[unsafe_offset=I_HANDLES], String("step"), where)
-    var reset = rl_program_of(q[unsafe_offset=I_HANDLES + 1], String("reset"), where)
+    var dynamics = rl_program_of(q[unsafe_offset=I_HANDLES], String("dynamics"), where)
+    var reward = rl_program_of(q[unsafe_offset=I_HANDLES + 1], String("reward"), where)
+    var reset = rl_program_of(q[unsafe_offset=I_HANDLES + 2], String("reset"), where)
+    var termination = RlProgram()
+    if q[unsafe_offset=I_HANDLES + 3] != 0:
+        termination = rl_program_of(q[unsafe_offset=I_HANDLES + 3], String("termination"), where)
     var see = RlProgram()
-    if q[unsafe_offset=I_HANDLES + 2] != 0:
-        see = rl_program_of(q[unsafe_offset=I_HANDLES + 2], String("observation"), where)
+    if q[unsafe_offset=I_HANDLES + 4] != 0:
+        see = rl_program_of(q[unsafe_offset=I_HANDLES + 4], String("observation"), where)
+    var step = rl_step_program(dynamics, reward, termination, where)
     var env = rl_env_made(step, reset, see, rl_count(q, I_NA, "n_actions", 0, 1000000, where), _home_numbers(a, q, A_X0, "action_low", where),
                           _home_numbers(a, q, A_X1, "action_high", where), rl_count(q, I_LIMIT, "max_episode_steps", 0, _MOST_STEPS, where), where)
     _record(String("env"), env.numbers, result)
