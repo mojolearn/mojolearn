@@ -37,6 +37,9 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   gradients in `y0` and `args`.
 - **`integrate.forward_sensitivity` takes a batch of initial states**, `y0` of shape `(B, n)` with `t_eval`, as `solve_ivp` does: `y` is
   `(B, n, m)` and `dy` `(B, n, K, m)`, each state integrated in steps of its own, with gradients in `y0` and `args`.
+- **Gradients in what a causal estimate is adjusted by.** `causal.linear_dml_residuals`, `linear_dml_fit` and `causal_forest_fit` carry
+  gradients to `X`, `W` and `sample_weight`, the folds' models moving with them, and `causal.att_gt` to `covariates`, by each of
+  `est_method`'s three ways. The backward steps are functions by themselves: `causal.linear_dml_residuals_vjp` and `causal.att_gt_vjp`.
 - **`streaming.micro_clusters`' weights and radii carry gradients** in a model made with `time_gap` or `n_samples_init` too.
 
 ### Uncertainty in many inputs

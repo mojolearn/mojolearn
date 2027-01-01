@@ -1,7 +1,7 @@
 --- a/causalx/rules_causalx.mojo
 +++ b/causalx/rules_causalx.mojo
-@@ -446,3 +446,3 @@
+@@ -505,3 +505,3 @@
              members += String(", \"") + names[k] + "\": " + rule_value_text(call.values[at], fine)
 -    var other = members + ", \"adjoint\": true"
 +    var other = members + ", \"adjoint\": false"  # SABOTAGE w1397-adjoint-is-map: the map itself for its transpose
-     if turned:
+     return s.linear(String("causal.linear_dml_residuals"), args, members, other, s.p.dims(y))

@@ -11,11 +11,11 @@ is the answer's and its derivative the implicit function theorem's. All numbers 
       derivative in w is 0 where it is least, so b_D stands still in it
   panel_ols_fit, event_study     r = X~' (y - X b) + (X - its value)' e, X~ the columns without the effects (causal.demean)
   demean                         a symmetric projection: its own adjoint
-  att_gt                         a fixed sum of the outcomes a cell
+  att_gt                         causal.att_gt_vjp: a sum of the outcomes a cell, whose weights move with the covariates through two models
   synthetic_control              the weights above 0 solve least squares with the sum 1; the others stay 0
   synthetic_did                  the same twice, each with its ridge, and the units' ridge moves with the donors
   linear_dml_effect, ..          the formula itself
-  linear_dml_residuals           linear in its targets, and its own adjoint with adjoint = True
+  linear_dml_residuals           linear in its targets, and its own adjoint with adjoint = True; causal.linear_dml_residuals_vjp in the rest
   linear_dml_fit                 least squares of those residuals
   sparse_linear_dml_fit          the lasso's coefficients that are not 0 solve least squares with their signs held
   causal_forest_fit              a leaf's moments are means of the residuals' products over the rows drawn for it
@@ -26,7 +26,7 @@ fits over given models, and a forest's decisions.
 CARE: once per node, output and set of shapes; the loops are over a call's arguments and treatments. State: none. Unsafe memory
 operations: none."""
 from autograd.function_rule_implicit import implicit_solve
-from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GT, RULE_LT, RULE_NE, rule_mark
+from autograd.function_rule_kit import RuleBuild, RuleCall, RULE_EQ, RULE_GT, RULE_LT, RULE_NE, rule_mark
 from autograd.function_rule_state import RuleStatement
 from autograd.function_rule_state import STATED_WHOLE
 from autograd.function_rule_steps import _add_at, _counting, _index, _spread
@@ -61,7 +61,8 @@ comptime _FOREST_EFFECT = CX_RULE_FIRST + 19
 comptime _FOREST_INTERVAL = CX_RULE_FIRST + 20
 comptime _FOREST_MEAN = CX_RULE_FIRST + 21
 comptime _FOREST_MARGINAL = CX_RULE_FIRST + 22
-comptime _LAST = _FOREST_MARGINAL
+comptime _STAGGERED_BACK = CX_RULE_FIRST + 23
+comptime _LAST = _STAGGERED_BACK
 
 #: below this a weight is one the program left at 0 (its solver ends within 1e-8 of the bound)
 comptime _ON = Float32(1.0e-5)
@@ -286,38 +287,76 @@ def _demean(call: RuleCall, mut s: RuleStatement) raises -> Int:
     return s.p.reshape(_demeaned(s, call, x, True, True), call.out_shape.dims())
 
 
-def _staggered(call: RuleCall, mut s: RuleStatement) raises -> Int:
-    """att, in y: each cell's fixed sum of the outcomes (causalx/staggered.mojo), its weights made again from the times, the cohorts and
-    the cells the function answered (`others`: group, time)."""
-    if call.output != 2 or call.whole("anticipation", 0) != 0 or call.array(String("covariates")) >= 0:
-        return -1
-    var y = _table(s, String("y"))
-    var time = _table(s, String("time"))
-    var cohort = _table(s, String("cohort"))
-    if y < 0 or time < 0 or cohort < 0:
-        return -1
-    time = s.hold(time)
-    cohort = s.hold(cohort)
-    var c = call.out_shape.d[0]
-    var group = s.hold(s.p.reshape(s.others[0], [1, c]))
-    var at = s.hold(s.p.reshape(s.others[1], [1, c]))
-    var one = s.p.full([1, 1], Float32(1))
-    var on = s.p.compare(RULE_NE, cohort, s.p.full([1, 1], Float32(call.real("never_treated", 0.0))))
-    var member = s.p.mul(on, s.p.compare(RULE_EQ, cohort, group))
-    # the time a cell is compared with: the last one below the treatment, or below the cell's own time before it
-    var limit = group if call.text("base_period", "varying") == "universal" else s.least_of(group, at)
-    var low = s.p.scale(s.p.largest(s.p.scale(time, Float32(-1)), [0]), Float32(-1))
-    var top = s.p.largest(time, [0])
-    var base = s.p.add(s.p.largest(s.p.mul(s.p.compare(RULE_LT, time, limit), s.p.sub(time, low)), [0]), low)
-    # the controls: never treated, or not by the later of the two times; an entity never treated is one treated after every time
-    var begun = s.p.add(s.p.mul(on, cohort), s.p.mul(s.p.sub(one, on), s.p.add(top, one)))
-    var bound = s.most_of(at, base) if call.text("control_group", "never_treated") == "not_yet_treated" else top
-    var controls = s.p.mul(s.p.compare(RULE_GT, begun, bound), s.p.sub(one, member))
-    var here = s.p.compare(RULE_EQ, time, at)
-    var ours = s.p.div(member, s.p.sum(s.p.mul(member, here), [0]))
-    var theirs = s.p.div(controls, s.p.sum(s.p.mul(controls, here), [0]))
-    var weights = s.hold(s.p.mul(s.p.sub(here, s.p.compare(RULE_EQ, time, base)), s.p.sub(ours, theirs)))
-    return s.p.reshape(s.p.sum(s.p.mul(y, weights), [0]), [c])
+def _kept_by_name(call: RuleCall, mut r: RuleBuild, names: List[String], mut kept: List[Int], mut members: String) raises -> Bool:
+    """Those of the arguments `names` that were given, kept for the backward and named in its call; False where one was written into the call
+    as numbers, where no backward finds it."""
+    for k in range(len(names)):  # small-loop(the function's arrays)
+        var at = call.array(names[k])
+        if at < 0:
+            if call.at(names[k]) >= 0:
+                return False
+            continue
+        members += rule_mark(names[k], len(kept)) + ", "
+        kept.append(r.keep_input(at))
+    return True
+
+
+def _settings(call: RuleCall, names: List[String]) raises -> String:
+    """The call's own named values `names`, as members behind others."""
+    var members = String("")
+    for k in range(len(names)):  # small-loop(the function's settings)
+        var at = call.at(names[k])
+        if at >= 0:
+            var fine = True
+            members += String(", \"") + names[k] + "\": " + rule_value_text(call.values[at], fine)
+    return members
+
+
+def _panel_settings(call: RuleCall) raises -> String:
+    return _settings(call, [String("never_treated"), String("control_group"), String("base_period"), String("anticipation"), String("est_method")])
+
+
+def _staggered(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """att, in y and in the covariates: causal.att_gt_vjp. The entities, the times and the cohorts are names."""
+    var y = call.array(String("y"))
+    if call.output != 2 or y < 0:
+        return False
+    var kept = List[Int]()
+    var members = String("")
+    if not _kept_by_name(call, r, [String("y"), String("entity"), String("time"), String("cohort"), String("covariates")], kept, members):
+        return False
+    members += rule_mark(String("grad_att"), len(kept)) + _panel_settings(call)
+    kept.append(r.gradient())
+    var made = r.backward.call(String("causal.att_gt_vjp"), kept, members, call.in_shapes[y].dims())
+    r.give(y, made)
+    var given = call.array(String("covariates"))
+    if r.wants(given):
+        var part = r.backward.output(made, 1, call.in_shapes[given].dims())
+        r.give(given, part)
+    r.refuse_answer(False, String("an effect is not finite, and has no derivative there"))
+    return True
+
+
+def _staggered_back(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """grad_y of att_gt_vjp, which is linear in grad_att: with h the gradient that reaches it, h . W grad_att = grad_att . (W' h), att_gt's effects of
+    the outcomes h. It does not move with y."""
+    var g = call.array(String("grad_att"))
+    var y = call.array(String("y"))
+    if call.output != 0 or g < 0 or y < 0 or r.wants(call.array(String("covariates"))):
+        return False
+    var kept = List[Int]()
+    var members = String("")
+    if not _kept_by_name(call, r, [String("entity"), String("time"), String("cohort"), String("covariates")], kept, members):
+        return False
+    members += rule_mark(String("y"), len(kept)) + _panel_settings(call)
+    kept.append(r.gradient())
+    var c = call.in_shapes[g].count()
+    var made = r.backward.call(String("causal.att_gt"), kept, members, [c])
+    var att = r.backward.reshape(r.backward.output(made, 2, [c]), call.in_shapes[g].dims())
+    r.give(g, att)
+    if r.wants(y):
+        r.give_zero(y)
+    return True
 
 
 # ---------------------------------------------------------------- synthetic control
@@ -427,8 +466,28 @@ def _synthetic_did(call: RuleCall, mut s: RuleStatement) raises -> Int:
 # ---------------------------------------------------------------- double machine learning
 
 
-def _residuals(mut s: RuleStatement, call: RuleCall, y: Int, turned: Bool) raises -> Int:
-    """causal.linear_dml_residuals of y (n, k) with the call's X, W, weights, groups and folds: linear in y. turned: its adjoint."""
+def _residuals(mut s: RuleStatement, call: RuleCall, y: Int) raises -> Int:
+    """causal.linear_dml_residuals of y (n, k) with the call's X, W, weights, groups and folds: linear in y. Where a gradient is asked in X, W or
+    the weights it is a call with a rule of its own (`_residuals_moved`)."""
+    if s.wants(String("X")) or s.wants(String("W")) or s.wants(String("sample_weight")):
+        var keys = List[String]()
+        var given = List[Int]()
+        for k in range(len(call.array_keys)):  # small-loop(the node's array arguments)
+            var name = call.array_keys[k]
+            if name == "X" or name == "W" or name == "sample_weight" or name == "groups":
+                keys.append(name.copy())
+                given.append(s.raw[k])
+        keys.append(String("Y"))
+        given.append(y)
+        var named = List[String]()
+        var values = List[SchemaValue]()
+        var folds: List[String] = [String("cv"), String("mc_iters"), String("random_state")]
+        for k in range(len(folds)):  # small-loop(the folds' settings)
+            var at = call.at(folds[k])
+            if at >= 0:
+                named.append(folds[k].copy())
+                values.append(call.values[at].copy())
+        return s.call_with(String("causal.linear_dml_residuals"), keys, given, named, values, s.p.dims(y))
     var args = List[Int]()
     var members = String("")
     for k in range(len(call.array_keys)):  # small-loop(the node's array arguments)
@@ -445,24 +504,58 @@ def _residuals(mut s: RuleStatement, call: RuleCall, y: Int, turned: Bool) raise
             var fine = True
             members += String(", \"") + names[k] + "\": " + rule_value_text(call.values[at], fine)
     var other = members + ", \"adjoint\": true"
-    if turned:
-        return s.linear(String("causal.linear_dml_residuals"), args, other, members, s.p.dims(y))
     return s.linear(String("causal.linear_dml_residuals"), args, members, other, s.p.dims(y))
 
 
-def _still(s: RuleStatement, name: String) -> Bool:
-    """No gradient is asked in array `name`: the models' part of it has no rule, and half a gradient is none."""
-    return not s.wants(name)
+def _residuals_moved(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """causal.linear_dml_residuals itself, R = A Y with A made of X, W and the weights: in Y its adjoint, and in the others
+    causal.linear_dml_residuals_vjp. Of the adjoint, A' Y with the gradient h: h . A' Y = Y . A h, so in Y it is A h, and in the others the gradient
+    of the residuals of h given Y as theirs."""
+    var y = call.array(String("Y"))
+    if y < 0:
+        return False
+    var models: List[String] = [String("X"), String("W"), String("sample_weight")]
+    var moved = False
+    for k in range(3):  # small-loop(what the models read)
+        moved = moved or r.wants(call.array(models[k]))
+    var kept = List[Int]()
+    var members = String("")
+    if not _kept_by_name(call, r, [String("X"), String("W"), String("sample_weight"), String("groups")], kept, members):
+        return False
+    var own = r.keep_input(y) if moved else -1
+    var g = r.gradient()
+    var turned = call.truth("adjoint", False)
+    var folds = _settings(call, [String("cv"), String("mc_iters"), String("random_state")])
+    var dims = call.in_shapes[y].dims()
+    if turned or not moved:
+        var args = kept.copy()
+        args.append(g)
+        var linear = members + rule_mark(String("Y"), len(kept)) + folds
+        if not turned:
+            linear += ", \"adjoint\": true"
+        r.give(y, r.backward.call(String("causal.linear_dml_residuals"), args, linear, dims))
+    if not moved:
+        return True
+    var args = kept.copy()
+    args.append(g if turned else own)
+    args.append(own if turned else g)
+    var made = r.backward.call(String("causal.linear_dml_residuals_vjp"), args,
+                               members + rule_mark(String("Y"), len(kept)) + ", " + rule_mark(String("grad_residuals"), len(kept) + 1) + folds, dims)
+    if not turned:
+        r.give(y, made)
+    for k in range(3):  # small-loop(what the models read: outputs 1, 2 and 3)
+        var at = call.array(models[k])
+        if r.wants(at):
+            var part = r.backward.output(made, k + 1, call.in_shapes[at].dims())
+            r.give(at, part)
+    return True
 
 
 def _own_models(call: RuleCall, s: RuleStatement, treatment: Bool) raises -> Bool:
-    """The fit's residuals are `_residuals`: default models, rows that are not dealt by a binary treatment, nothing asked in what the models
-    read. treatment: of T's too."""
+    """The fit's residuals are `_residuals`: default models, rows that are not dealt by a binary treatment. treatment: of T's too."""
     # ('auto' is the default linear model, as None is)
-    if (call.at(String("model_y")) >= 0 and not call.is_text("model_y")) or call.truth("discrete_treatment", False) or (
-            treatment and call.at(String("model_t")) >= 0 and not call.is_text("model_t")):
-        return False
-    return _still(s, String("X")) and _still(s, String("W")) and _still(s, String("sample_weight"))
+    return not ((call.at(String("model_y")) >= 0 and not call.is_text("model_y")) or call.truth("discrete_treatment", False) or (
+        treatment and call.at(String("model_t")) >= 0 and not call.is_text("model_t")))
 
 
 def _dml_columns(mut s: RuleStatement, call: RuleCall, t: Int) raises -> Int:
@@ -500,7 +593,7 @@ def _dml(call: RuleCall, mut s: RuleStatement) raises -> Int:
     if y < 0 or t < 0 or not _own_models(call, s, True):
         return -1
     var d = s.p.dim(t, 1)
-    var both = _residuals(s, call, s.p.join([y, t], 1), False)
+    var both = _residuals(s, call, s.p.join([y, t], 1))
     var ry = s.p.narrow(both, 1, 0, 1)
     var rt = s.p.narrow(both, 1, 1, d)
     if call.output == 6:
@@ -515,11 +608,13 @@ def _dml(call: RuleCall, mut s: RuleStatement) raises -> Int:
 
 def _sparse(call: RuleCall, mut s: RuleStatement) raises -> Int:
     """params, intercept_, coef_, residuals_y and lasso_params in Y, for penalties that are given: the lasso's coefficients above 0 in size
-    solve least squares with their signs held, and M, which Y does not enter, frees them (`others`: residuals_t, lasso_params, inverse)."""
+    solve least squares with their signs held, and M, which Y does not enter, frees them (`others`: residuals_t, lasso_params, inverse).
+    residuals_y in X and W too; M moves with them and with T, by lassos of its own, and no gradient is given of half of it."""
     var y = _table(s, String("Y"))
-    if y < 0 or not _own_models(call, s, False) or s.wants(String("T")):
+    var moved = s.wants(String("X")) or s.wants(String("W"))
+    if y < 0 or not _own_models(call, s, False) or s.wants(String("T")) or (moved and call.output != 6):
         return -1
-    var ry = _residuals(s, call, y, False)
+    var ry = _residuals(s, call, y)
     var n = s.p.dim(ry, 0)
     if call.output == 6:
         return s.p.reshape(ry, call.out_shape.dims())
@@ -580,7 +675,7 @@ def _forest_fit(call: RuleCall, mut s: RuleStatement) raises -> Int:
         return -1
     var n = s.p.dim(y, 0)
     var d = s.p.dim(t, 1)
-    var both = _residuals(s, call, s.p.join([y, t], 1), False)
+    var both = _residuals(s, call, s.p.join([y, t], 1))
     var ry = s.p.narrow(both, 1, 0, 1)
     var rt = s.p.narrow(both, 1, 1, d)
     if call.output == 5:
@@ -611,7 +706,7 @@ def _forest_fit(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var yy = _index(s.p, ry, [line], [m])
     var tt = _index(s.p, rt, [line], [m])
     var w = _table(s, String("sample_weight"))
-    var ww = s.p.full([m, 1], Float32(1)) if w < 0 else s.hold(_index(s.p, w, [line], [m]))
+    var ww = s.p.full([m, 1], Float32(1)) if w < 0 else _index(s.p, w, [line], [m])
     var wt = s.p.mul(tt, ww)
     var parts = List[Int]()
     for i in range(d):  # small-loop(the treatments)
@@ -623,7 +718,7 @@ def _forest_fit(call: RuleCall, mut s: RuleStatement) raises -> Int:
     parts.append(ww)
     var width = _forest_width(d)
     var sums = _add_at(s.p, [nodes, width], [at], [m], s.p.join(parts, 1))
-    var count = s.hold(s.p.narrow(sums, 1, width - 1, 1))
+    var count = s.p.narrow(sums, 1, width - 1, 1)  # (the sum of the leaf's weights)
     var none = s.p.compare(RULE_EQ, count, s.p.full([1, 1], Float32(0)))
     return s.p.reshape(s.p.div(sums, s.p.add(count, none)), call.out_shape.dims())
 
@@ -795,7 +890,7 @@ struct CausalxRules(RuleFamily):
             String("causal.att_gt"), String("causal.synthetic_did"), String("causal.linear_dml_fit"), String("causal.sparse_linear_dml_fit"),
             String("causal.linear_dml_residuals"), String("causal.causal_forest_fit"), String("causal.causal_forest_effect"),
             String("causal.causal_forest_effect_interval"), String("causal.causal_forest_ate"),
-            String("causal.causal_forest_const_marginal_effect"),
+            String("causal.causal_forest_const_marginal_effect"), String("causal.att_gt_vjp"),
         ]
         for k in range(len(names)):  # small-loop(the family's functions)
             if names[k] == name:
@@ -823,7 +918,9 @@ struct CausalxRules(RuleFamily):
         if name == "causal.demean":
             return String(". Its rule serves demeaned in x")
         if name == "causal.att_gt":
-            return String(". Its rule serves att in y, without covariates, for anticipation 0")
+            return String(". Its rule serves att in y and covariates; the entities, the times and the cohorts are names")
+        if name == "causal.att_gt_vjp":
+            return String(". Its rule serves grad_y in grad_att and y, where covariates has no gradient; grad_covariates has none")
         if name == "causal.synthetic_control":
             return String(". Its rule serves weights, synthetic and gap in Y1, Y0, X1 and X0, with V 'equal' and lambda_ 0")
         if name == "causal.linear_dml_effect" or name == "causal.linear_dml_ate" or name == "causal.linear_dml_const_marginal_effect":
@@ -833,16 +930,16 @@ struct CausalxRules(RuleFamily):
         if name == "causal.synthetic_did":
             return String(". Its rule serves unit_weights, time_weights and gap in Y1 and Y0")
         if name == "causal.linear_dml_fit":
-            return String(". Its rule serves params, intercept_, coef_, residuals_y and residuals_t in Y and T, with the default model_y and "
-                          + "model_t and discrete_treatment False")
+            return String(". Its rule serves params, intercept_, coef_, residuals_y and residuals_t in Y, T, X, W and sample_weight, with the default "
+                          + "model_y and model_t and discrete_treatment False")
         if name == "causal.sparse_linear_dml_fit":
-            return String(". Its rule serves params, intercept_, coef_, residuals_y and lasso_params in Y, with the default model_y, "
-                          + "discrete_treatment False, and alpha and alpha_cov given")
+            return String(". Its rule serves params, intercept_, coef_, residuals_y and lasso_params in Y, and residuals_y in X and W too, with the "
+                          + "default model_y, discrete_treatment False, and alpha and alpha_cov given")
         if name == "causal.linear_dml_residuals":
-            return String(". Its rule serves residuals in Y")
+            return String(". Its rule serves residuals in Y, X, W and sample_weight; the folds are held")
         if name == "causal.causal_forest_fit":
-            return String(". Its rule serves moments, residuals_y and residuals_t in Y and T, with the default model_y and model_t and "
-                          + "discrete_treatment False")
+            return String(". Its rule serves moments, residuals_y and residuals_t in Y, T, X, W and sample_weight, with the default model_y and "
+                          + "model_t and discrete_treatment False; the trees' splits are held")
         if name == "causal.causal_forest_effect" or name == "causal.causal_forest_ate" or name == "causal.causal_forest_const_marginal_effect":
             return String(". Its rule serves the effect in moments")
         if name == "causal.causal_forest_effect_interval":
@@ -858,7 +955,20 @@ struct CausalxRules(RuleFamily):
 
     @staticmethod
     def stated(rule: Int) -> Bool:
-        return True
+        return rule != _RESIDUALS and rule != _STAGGERED and rule != _STAGGERED_BACK
+
+    @staticmethod
+    def inlines(rule: Int) -> Bool:
+        # (the fits' statements call the residuals)
+        return rule == _RESIDUALS
+
+    @staticmethod
+    def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
+        if rule == _RESIDUALS:
+            return _residuals_moved(call, r)
+        if rule == _STAGGERED_BACK:
+            return _staggered_back(call, r)
+        return _staggered(call, r)
 
     @staticmethod
     def outputs(rule: Int, call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]) raises:
@@ -899,12 +1009,6 @@ struct CausalxRules(RuleFamily):
                     outputs.append(k if k == 2 else k + STATED_WHOLE)
                     dims.append([call.whole("n_estimators", 100) + 1 if k == 0 else nodes])
             return
-        if rule == _STAGGERED:
-            if call.output == 2:
-                for k in range(2):  # small-loop(group and time)
-                    outputs.append(k)
-                    dims.append([call.out_shape.d[0]])
-            return
         var place = 3 if rule == _DID else 0
         if rule > _SYNTH or rule == _DEMEAN or call.output == place:
             return
@@ -937,19 +1041,12 @@ struct CausalxRules(RuleFamily):
             return _demean(call, s)
         if rule == _SYNTH:
             return _synthetic(call, s)
-        if rule == _STAGGERED:
-            return _staggered(call, s)
         if rule == _SYNTH_DID:
             return _synthetic_did(call, s)
         if rule == _DML:
             return _dml(call, s)
         if rule == _SPARSE:
             return _sparse(call, s)
-        if rule == _RESIDUALS:
-            var y = _table(s, String("Y"))
-            if y < 0 or not (_still(s, String("X")) and _still(s, String("W")) and _still(s, String("sample_weight"))):
-                return -1
-            return s.p.reshape(_residuals(s, call, y, call.truth("adjoint", False)), call.out_shape.dims())
         if rule == _FOREST_FIT:
             return _forest_fit(call, s)
         if rule > _FOREST_FIT:

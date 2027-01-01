@@ -1,6 +1,6 @@
 {
   "module": "causal",
-  "declares": {"repeatable": ["iv2sls_fit", "ivliml_fit", "ivgmm_fit", "did_2x2", "panel_ols_fit", "demean", "event_study", "att_gt", "synthetic_control", "synthetic_did", "dml_new", "linear_dml_effect", "linear_dml_effect_interval", "linear_dml_ate", "linear_dml_ate_interval", "linear_dml_const_marginal_effect", "causal_forest_effect", "causal_forest_effect_interval", "causal_forest_ate", "causal_forest_const_marginal_effect", "causal_forest_apply"]},
+  "declares": {"repeatable": ["iv2sls_fit", "ivliml_fit", "ivgmm_fit", "did_2x2", "panel_ols_fit", "demean", "event_study", "att_gt", "att_gt_vjp", "synthetic_control", "synthetic_did", "dml_new", "linear_dml_effect", "linear_dml_effect_interval", "linear_dml_ate", "linear_dml_ate_interval", "linear_dml_const_marginal_effect", "causal_forest_effect", "causal_forest_effect_interval", "causal_forest_ate", "causal_forest_const_marginal_effect", "causal_forest_apply"]},
   "source": "lane w1363 (2026-12-31): instrumental variables, difference in differences, synthetic control, double machine learning and causal forests, on the typed entry causalx/causalx_fn_entry.mojo. Searched before adding (~/mojolearn-evidence/w1363/exists.md): the propensity models, the weighting, the matching, the S-, T-, X- and doubly robust learners and the uplift curves are causal.json's (the member schema's and this directory's) and are not written again; the least squares are the linalg kit's singular value decomposition, the simplex weights the convex layers' batched solver, the trees the forest builder's, all in one fit (ensemble/forest_calls.mojo), the nuisance models any estimator of the library.",
   "note": "THE REQUEST begins as the linalg table's (gemm/linalg_fn_entry.mojo THE REQUEST): input j at address 3 + j with its rank and extents at ints 16 + 9 j .. 24 + 9 j and its dtype at int 8 + j; addresses 0-2 the companions (the route row fills them), 14 V's list. Ints from 71 and floats from 8 are the settings, causalx/causalx_fn_entry.mojo _Q_* and _F_*.",
   "shared": {
@@ -287,7 +287,7 @@
     },
     {
       "name": "att_gt",
-      "doc": "The group-time effects of a treatment that begins at different times (Callaway and Sant'Anna 2021), of a balanced panel: for each cohort g and time t how much more its outcome moved from the base time to t than that of entities not treated, or with covariates than that of entities not treated that are like the cohort in them. Returns a cell a place, group, time, att, std_errors and pvalues, and their averages, each cell by its cohort's share of the entities: overall_att of every cell from the treatment on; event_att by the time since the treatment (event_names), group_att by cohort and calendar_att by time, each with its standard errors, which count that the shares are estimated. att carries gradients to y without covariates and with anticipation = 0. Difference from the R package did: no bootstrap bands. Raises ValueError for a panel that misses a row, where nobody is left to compare with, and for covariates that leave no control like the treated. Example: two entities, one treated at time 2 with y = 1, 5 at the times 1 and 2 and one never with 1, 2, have att = (5 - 1) - (2 - 1) = 3 in the cell (2, 2).",
+      "doc": "The group-time effects of a treatment that begins at different times (Callaway and Sant'Anna 2021), of a balanced panel: for each cohort g and time t how much more its outcome moved from the base time to t than that of entities not treated, or with covariates than that of entities not treated that are like the cohort in them. Returns a cell a place, group, time, att, std_errors and pvalues, and their averages, each cell by its cohort's share of the entities: overall_att of every cell from the treatment on; event_att by the time since the treatment (event_names), group_att by cohort and calendar_att by time, each with its standard errors, which count that the shares are estimated. att carries gradients to y and to the covariates. Difference from the R package did: no bootstrap bands. Raises ValueError for a panel that misses a row, where nobody is left to compare with, and for covariates that leave no control like the treated. Example: two entities, one treated at time 2 with y = 1, 5 at the times 1 and 2 and one never with 1, 2, have att = (5 - 1) - (2 - 1) = 3 in the cell (2, 2).",
       "signature": ["y", "entity", "time", "cohort", "*", "covariates", "never_treated", "control_group", "base_period", "anticipation", "est_method", "device"],
       "entry": {"operation": 5},
       "arrays": [
@@ -314,6 +314,23 @@
         {"name": "calendar_names", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The times, ascending."},
         {"name": "calendar_att", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The average effect at each."},
         {"name": "calendar_std_errors", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Their standard errors."}]
+    },
+    {
+      "name": "att_gt_vjp",
+      "doc": "The gradient of a number in the outcomes and the covariates of att_gt, given its gradient in att: the vector-Jacobian product of that function's effects. An effect is a sum of the outcomes, whose weights the covariates decide: by the controls' regression, by the odds of being treated, or by both, and the models' own movement is counted. The settings are att_gt's and choose the same cells. Returns grad_y, (n,), and grad_covariates, of their shape, with no element where there are none; a covariate that no cell reads has 0. Example: two entities, one treated at time 2 and one never, seen at the times 1 and 2, have one cell, and grad_att = [1] gives grad_y = [-1, 1, 1, -1].",
+      "signature": ["y", "entity", "time", "cohort", "grad_att", "*", "covariates", "never_treated", "control_group", "base_period", "anticipation", "est_method", "device"],
+      "entry": {"operation": 17},
+      "arrays": [
+        {"like": "a0", "name": "y", "doc": "The outcome of each row, (n,)."},
+        {"like": "a1", "name": "entity", "doc": "The number of each row's entity, (n,); each has a row at every time."},
+        {"like": "a2", "name": "time", "doc": "The time of each row, (n,)."},
+        {"like": "a3", "name": "cohort", "doc": "The time each row's entity was treated first, or never_treated, (n,)."},
+        {"like": "a5", "name": "grad_att", "doc": "The number's gradient in att, (c,), a cell a place as att_gt answers them."},
+        {"like": "a4", "name": "covariates", "optional": true, "doc": "What an entity's outcome may move with, (n,) or (n, k). None: no covariates."}],
+      "params": ["never_treated", "control_group", "base_period", "anticipation", "est_method", "device"],
+      "outputs": [
+        {"name": "grad_y", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The gradient in y, (n,)."},
+        {"name": "grad_covariates", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The gradient in covariates, of their shape; (0,) where there are none."}]
     },
     {
       "name": "synthetic_control",
@@ -381,7 +398,7 @@
     },
     {
       "name": "linear_dml_fit",
-      "doc": "Double machine learning with an effect that is linear in X, what econml's LinearDML(...).fit(Y, T, X=X, W=W) finds: what X and W say of Y and of T is taken out of both by two models, each row's by models fitted on other rows, and the residuals of Y are regressed on those of T times (1, X). Returns params, treatment after treatment the intercept and the coefficients of X, and their cov; intercept_ (d,) and coef_ (d, p); n_treatments and n_samples; residuals_y (n,) and residuals_t (n, d). The folds, a number a row, and a discrete treatment are read by the host; the models are fitted on the device. The same random_state gives the same answer on the CPU and on every GPU. params, intercept_, coef_ and the residuals carry gradients to Y and T with the default models of both and a treatment that is not discrete. Differences from econml: the models' default is a linear one; the features of X are given as X. Raises ValueError for fewer than two folds or a discrete treatment that is not 0 and 1. Example: with T a number a row that X says nothing of and Y = 2 T, effect is 2 at every X.",
+      "doc": "Double machine learning with an effect that is linear in X, what econml's LinearDML(...).fit(Y, T, X=X, W=W) finds: what X and W say of Y and of T is taken out of both by two models, each row's by models fitted on other rows, and the residuals of Y are regressed on those of T times (1, X). Returns params, treatment after treatment the intercept and the coefficients of X, and their cov; intercept_ (d,) and coef_ (d, p); n_treatments and n_samples; residuals_y (n,) and residuals_t (n, d). The folds, a number a row, and a discrete treatment are read by the host; the models are fitted on the device. The same random_state gives the same answer on the CPU and on every GPU. params, intercept_, coef_ and the residuals carry gradients to Y, T, X, W and sample_weight with the default models of both and a treatment that is not discrete. Differences from econml: the models' default is a linear one; the features of X are given as X. Raises ValueError for fewer than two folds or a discrete treatment that is not 0 and 1. Example: with T a number a row that X says nothing of and Y = 2 T, effect is 2 at every X.",
       "signature": ["Y", "T", "X", "W", "*", "sample_weight", "freq_weight", "sample_var", "groups", "cache_values", "inference", "model_y", "model_t", "featurizer", "treatment_featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "categories", "cv", "mc_iters", "mc_agg", "random_state", "allow_missing", "enable_federation", "use_ray", "ray_remote_func_options", "cov_type", "device"],
       "entry": {"operation": 8}, "fixed": [{"int": 71, "value": 0}],
       "takes_estimator": true,
@@ -407,7 +424,7 @@
     },
     {
       "name": "sparse_linear_dml_fit",
-      "doc": "Double machine learning with an effect that is linear in many columns of X of which few matter, what econml's SparseLinearDML(...).fit(Y, T, X=X, W=W) finds: linear_dml_fit's residuals, regressed by a lasso whose shrinkage is then taken out, so that the coefficients have standard errors. Returns linear_dml_fit's answers, the lasso's own lasso_params and the inverse that takes its shrinkage out. params, intercept_, coef_ and residuals_y carry gradients to Y for alpha and alpha_cov given and the default model_y. alpha and alpha_cov are found by LassoCV unless they are given. Raises ValueError as linear_dml_fit does, and for sample_weight. Example: with one column and no penalty to speak of (alpha = 1e-6) the coefficients are linear_dml_fit's.",
+      "doc": "Double machine learning with an effect that is linear in many columns of X of which few matter, what econml's SparseLinearDML(...).fit(Y, T, X=X, W=W) finds: linear_dml_fit's residuals, regressed by a lasso whose shrinkage is then taken out, so that the coefficients have standard errors. Returns linear_dml_fit's answers, the lasso's own lasso_params and the inverse that takes its shrinkage out. params, intercept_, coef_ and residuals_y carry gradients to Y, and residuals_y to X and W, for alpha and alpha_cov given and the default model_y. alpha and alpha_cov are found by LassoCV unless they are given. Raises ValueError as linear_dml_fit does, and for sample_weight. Example: with one column and no penalty to speak of (alpha = 1e-6) the coefficients are linear_dml_fit's.",
       "note": "NECESSARY BESIDE linear_dml_fit: the fit of econml's own class SparseLinearDML.",
       "signature": ["Y", "T", "X", "W", "*", "freq_weight", "sample_var", "groups", "cache_values", "inference", "model_y", "model_t", "alpha", "n_alphas", "alpha_cov", "n_alphas_cov", "max_iter", "tol", "n_jobs", "featurizer", "treatment_featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "categories", "cv", "mc_iters", "mc_agg", "random_state", "allow_missing", "use_ray", "ray_remote_func_options", "device"],
       "entry": {"operation": 8}, "fixed": [{"int": 71, "value": 1}],
@@ -434,7 +451,7 @@
     },
     {
       "name": "linear_dml_residuals",
-      "doc": "What linear_dml_fit's default models leave of Y: each row less what the linear regression of the other folds' rows on X and W says of it, averaged over mc_iters cuts into folds. Returns residuals of Y's shape; several columns are several targets. It is linear in Y: with adjoint = True the answer is the transposed map's, which the gradients of the fits are made of, and is refused where X and W have columns that depend on one another. Gradients pass to Y. Example: Y = [1, 5] without X and W, in two folds, leaves [-4, 4].",
+      "doc": "What linear_dml_fit's default models leave of Y: each row less what the linear regression of the other folds' rows on X and W says of it, averaged over mc_iters cuts into folds. Returns residuals of Y's shape; several columns are several targets. It is linear in Y: with adjoint = True the answer is the transposed map's, which the gradients of the fits are made of, and is refused where X and W have columns that depend on one another. Gradients pass to Y, X, W and sample_weight. Example: Y = [1, 5] without X and W, in two folds, leaves [-4, 4].",
       "note": "NECESSARY BESIDE linear_dml_fit, whose residuals_y it answers for the same settings: the gradient rules of the fits call it and its adjoint.",
       "signature": ["Y", "X", "W", "*", "sample_weight", "groups", "cv", "mc_iters", "random_state", "adjoint", "device"],
       "entry": {"operation": 13},
@@ -446,6 +463,27 @@
         {"like": "a5", "name": "groups", "optional": true, "doc": "A number a row, (n,): the rows of one group are never in two folds."}],
       "params": ["cv", "mc_iters", "random_state", "adjoint", "device"],
       "outputs": [{"name": "residuals", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Y less what the models say, of its shape."}],
+      "conformance": {"refusal": {"param": "cv", "kind": "float", "value": 1.5, "text": "TypeError: mojolearn.causal: cv must be an int, got float"}}
+    },
+    {
+      "name": "linear_dml_residuals_vjp",
+      "doc": "The gradient of a number in everything linear_dml_residuals reads, given its gradient in the residuals: the vector-Jacobian product of that function. The folds are held, as the same settings deal them. The models are least squares, whose coefficients move with the other folds' rows: that part is counted. Returns grad_Y, grad_X, grad_W and grad_sample_weight, each of its argument's shape, with no element where the argument was not given. Raises ValueError where X and W have columns that depend on one another. Example: Y = [1, 2, 7] over X = [0, 1, 3] in three folds with the gradient [1, 2, 1] has grad_Y = [1.6667, -2.5, 0.8333] and grad_X = [-1.8333, 2.75, -0.9167].",
+      "note": "NECESSARY BESIDE linear_dml_residuals with adjoint = True, which answers grad_Y alone: the map is not linear in X, W and the weights. The gradient rules of the fits call it.",
+      "signature": ["Y", "grad_residuals", "X", "W", "*", "sample_weight", "groups", "cv", "mc_iters", "random_state", "device"],
+      "entry": {"operation": 16},
+      "arrays": [
+        {"like": "a0", "name": "Y", "doc": "The targets, (n,) or (n, k)."},
+        {"like": "a1", "name": "grad_residuals", "doc": "The number's gradient in the residuals, of Y's shape."},
+        {"like": "a2", "name": "X", "optional": true, "doc": "What the models read, (n, p)."},
+        {"like": "a3", "name": "W", "optional": true, "doc": "What they read beside it, (n, q)."},
+        {"like": "a4", "name": "sample_weight", "optional": true, "doc": "A positive weight a row, (n,)."},
+        {"like": "a5", "name": "groups", "optional": true, "doc": "A number a row, (n,): the rows of one group are never in two folds."}],
+      "params": ["cv", "mc_iters", "random_state", "device"],
+      "outputs": [
+        {"name": "grad_Y", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The gradient in Y, of its shape."},
+        {"name": "grad_X", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The gradient in X, of its shape; (0,) where it was not given."},
+        {"name": "grad_W", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The gradient in W, of its shape; (0,) where it was not given."},
+        {"name": "grad_sample_weight", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The gradient in sample_weight, of its shape; (0,) where it was not given."}],
       "conformance": {"refusal": {"param": "cv", "kind": "float", "value": 1.5, "text": "TypeError: mojolearn.causal: cv must be an int, got float"}}
     },
     {
@@ -499,7 +537,7 @@
     },
     {
       "name": "causal_forest_fit",
-      "doc": "A causal forest over the residuals of two models (Athey, Tibshirani and Wager 2019), what econml's CausalForestDML(...).fit(Y, T, X=X, W=W) finds: trees that split where the effect of T on Y differs, each finding its splits with one half of its rows and its leaves' effects with the other. Returns the forest's arrays, offsets (trees + 1,), feature, threshold and left (nodes,) and moments (nodes, 5) with one treatment, for causal_forest_effect, and residuals_y (n,) and residuals_t (n, d). The folds, a number a row, and the trees' arrays but moments are the host's; the rows are drawn and the models and the trees fitted on the device. The same random_state gives the same forest on the CPU and on every GPU. moments and the residuals carry gradients to Y and T with the default models of both and a treatment that is not discrete, the splits held. Differences from econml: at most 8 treatments; the splits are those that lower the squared error of Y's residuals most (criterion 'mse') without a free level in the node, and with several treatments those that part the rows' pulls on the treatments' effects best (the gradient trees of the 2019 paper); a leaf that no row of the other half reaches is left out of the average. Raises ValueError for inference = True with fewer than two bags, or too few rows. Example: with Y's residuals 1 T's where X is below 0 and 3 T's above it, causal_forest_effect is near 1 and 3.",
+      "doc": "A causal forest over the residuals of two models (Athey, Tibshirani and Wager 2019), what econml's CausalForestDML(...).fit(Y, T, X=X, W=W) finds: trees that split where the effect of T on Y differs, each finding its splits with one half of its rows and its leaves' effects with the other. Returns the forest's arrays, offsets (trees + 1,), feature, threshold and left (nodes,) and moments (nodes, 5) with one treatment, for causal_forest_effect, and residuals_y (n,) and residuals_t (n, d). The folds, a number a row, and the trees' arrays but moments are the host's; the rows are drawn and the models and the trees fitted on the device. The same random_state gives the same forest on the CPU and on every GPU. moments and the residuals carry gradients to Y, T, X, W and sample_weight with the default models of both and a treatment that is not discrete, the splits held. Differences from econml: at most 8 treatments; the splits are those that lower the squared error of Y's residuals most (criterion 'mse') without a free level in the node, and with several treatments those that part the rows' pulls on the treatments' effects best (the gradient trees of the 2019 paper); a leaf that no row of the other half reaches is left out of the average. Raises ValueError for inference = True with fewer than two bags, or too few rows. Example: with Y's residuals 1 T's where X is below 0 and 3 T's above it, causal_forest_effect is near 1 and 3.",
       "signature": ["Y", "T", "X", "W", "*", "sample_weight", "freq_weight", "sample_var", "groups", "cache_values", "fit_inference", "model_y", "model_t", "featurizer", "treatment_featurizer", "discrete_outcome", "discrete_treatment", "categories", "cv", "mc_iters", "mc_agg", "drate", "n_estimators", "criterion", "max_depth", "min_samples_split", "min_samples_leaf", "min_weight_fraction_leaf", "min_var_fraction_leaf", "min_var_leaf_on_val", "max_features", "min_impurity_decrease", "max_samples", "min_balancedness_tol", "honest", "inference", "subforest_size", "n_jobs", "random_state", "verbose", "allow_missing", "use_ray", "ray_remote_func_options", "device"],
       "entry": {"operation": 10},
       "takes_estimator": true,

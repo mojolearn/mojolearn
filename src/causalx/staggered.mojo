@@ -50,8 +50,13 @@ struct StaggeredMade(Movable):
     var names: List[List[Float64]]
     var effects: List[Int]
     var effect_errors: List[Int]
+    #: given a gradient in the effects: those in y (n, 1) and in the covariates (n, k), in the rows' own order; else -1
+    var in_y: Int
+    var in_x: Int
 
     def __init__(out self):
+        self.in_y = -1
+        self.in_x = -1
         self.cohorts = List[Float64]()
         self.times = List[Float64]()
         self.att = -1
@@ -145,9 +150,10 @@ def _averages(mut kit: LinKit, att: List[Float32], influence_of: Int, member: In
 
 def staggered_fit[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, y: Int, entity: Int, time: Int, cohort: Int, never: Float64, control: Int,
                                 base: Int, anticipation: Int, covariates: Int, method: Int, who: String,
-                                mut held: List[Planar]) raises -> StaggeredMade:
+                                mut held: List[Planar], given_back: Int = -1) raises -> StaggeredMade:
     """The group-time effects of the module note. y, and the numbers of each row's entity, time and cohort, (n, 1); covariates (n, k),
-    -1 none, and CV_*, how they are taken into account."""
+    -1 none, and CV_*, how they are taken into account. given_back (c, 1): a gradient in the effects, for which the gradients in y and the
+    covariates are made and nothing beside them."""
     var n = kit.r(y)
     # the panel, a row a unit and a column a time: sorted by time, then (the order is stable) by entity
     var by_time = cx_groups[DEVICE](kit, time, held)
@@ -230,13 +236,21 @@ def staggered_fit[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, y: Int, entity: In
                        kit.take_cols_m(panel, cx_matrix(kit, kept.base, 1, c), c))
     var made = StaggeredMade()
     var moves: Int
+    var g = -1
+    var in_moved = -1
+    if given_back >= 0:
+        if kit.n(given_back) != c:
+            raise cx_refused(who, "grad_att has " + String(kit.n(given_back)) + " numbers and att has " + String(c))
+        g = kit.reshape(given_back, 1, c)
     if covariates >= 0:
         var earlier = List[Float32](capacity=c)  # the covariates are read at the earlier of a cell's two times, as did::att_gt reads them
         for i in range(c):  # small-loop(the cells)
             earlier.append(min(kept.at[i], kept.base[i]))
-        var given = cv_all[DEVICE](kit, kit.take_rows(covariates, order), units, count, earlier, member, controls, moved, method, who, held)
+        var given = cv_all[DEVICE](kit, kit.take_rows(covariates, order), units, count, earlier, member, controls, moved, method, who, held, g)
         made.att = given.att
         moves = given.influence
+        in_moved = given.in_moved
+        made.in_x = given.in_x
     else:
         var w_ours = kit.ew(OP_DIV, member, ours)
         var w_theirs = kit.ew(OP_DIV, controls, theirs)
@@ -246,6 +260,19 @@ def staggered_fit[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, y: Int, entity: In
         var one = kit.ew(OP_MUL, kit.ew(OP_SUB, moved, mean_ours), w_ours)
         var two = kit.ew(OP_MUL, kit.ew(OP_SUB, moved, mean_theirs), w_theirs)
         moves = kit.ew(OP_SUB, one, two)
+        if g >= 0:
+            in_moved = kit.ew(OP_MUL, kit.ew(OP_SUB, w_ours, w_theirs), g)
+    if g >= 0:
+        # a cell's change is its time's outcome less its base time's; then the rows' own order
+        var ends = List[Float32](length=c * count, fill=Float32(0.0))
+        for i in range(c):  # small-loop(the cells)
+            ends[i * count + Int(kept.at[i])] += Float32(1.0)
+            ends[i * count + Int(kept.base[i])] -= Float32(1.0)
+        var back = kit.order(kit.reshape(order, n, 1))
+        made.in_y = kit.take_rows(kit.reshape(kit.mm(in_moved, cx_matrix(kit, ends, c, count)), n, 1), back)
+        if made.in_x >= 0:
+            made.in_x = kit.take_rows(made.in_x, back)
+        return made^
     made.influence = kit.ew(OP_SCALE, moves, scalar=Float64(units))
     made.errors = cx_errors(kit, cx_product(kit, made.influence, 1.0 / (Float64(units) * Float64(units))))
     for i in range(c):  # small-loop(the cells)
