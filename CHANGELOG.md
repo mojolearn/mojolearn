@@ -21,19 +21,19 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   forward sweep a group of columns that share no row: three sweeps for a tridiagonal one of any size.
 - **`LinearOperator.jacobian(f, x)`** (`sparse.linalg.operator_jacobian`): the Jacobian of a program at a point as a linear operator, with both of its
   products and no matrix formed, for every solver of `sparse.linalg`: a Newton step is `gmres(J, -f)`.
-- **`jac_sparsity`** of `optimize.least_squares` and of `integrate.solve_ivp`'s 'Radau' and 'BDF': the exact Jacobian in one sweep a group of columns that
-  share no row of the structure, with the numbers of the dense one.
+- **`jac_sparsity`** of `optimize.least_squares`, of `integrate.solve_ivp`'s 'Radau' and 'BDF' and of the solver classes `integrate.Radau` and `BDF`: the
+  exact Jacobian in one sweep a group of columns that share no row of the structure, with the numbers of the dense one.
 - **`optimize.minimize(hessp=)`** takes a program of the Hessian's product with a vector for 'Newton-CG', 'trust-ncg', 'trust-krylov' and 'trust-constr';
   without one they use the exact product of the objective's own program, as before.
 - **`differentiate.precision_plan(values, budget, slopes, shapes, f=)` and `hold_formats`**: which number format, from FP32 to INT4, can hold each tensor of
   a program so that its answer moves by at most `budget`, as data, with the error and the bytes of every choice; and the tensors held so. With `f` a saved
   program they plan its own inputs, parameters and operations, and run it with each held in its format.
 - **`optimize.minimize_robust(fun, x0, scenarios, measure=)`**: the worst case, the mean or the mean of the worst part of a program over scenarios of
-  its uncertain numbers, minimized, with a constraint that holds in every scenario or in all but a given share of them. Its value has a gradient in the
-  scenarios and in `args` in a recording Session.
+  its uncertain numbers, minimized, with a constraint that holds in every scenario or in all but a given share of them. Its value and its
+  solution have gradients in the scenarios, in `args` and in the bounds in a recording Session.
 - **`integrate.forward_sensitivity(fun, t_span, y0, args)`**: the solution of an initial value problem and its derivatives in `y0` and `args` at every
   answered time, integrated together by any of `solve_ivp`'s methods, with gradients of both; with `events`, the derivatives of each event's time and of
-  the state there (`dt_events`, `dy_events`).
+  the state there (`dt_events`, `dy_events`), which have gradients too.
 - **`Sequential.quadratic_program(n_ineq, n_eq=0)` and `nn.QuadraticProgram`**: a layer that answers the solution of a quadratic program whose cost
   and rows are learned (OptNet), by `cvxlayers`' own solve and gradient.
 - **`Sequential.equilibrium(max_iter=50, tol=1e-8)` and `nn.Equilibrium`**: a layer that answers the root z = tanh(W z + x + b) of a learned system (a

@@ -58,6 +58,24 @@ struct ProgramAt(Movable):
             columns.append(self.moved(s, s.p.narrow(found, 1, i, 1), slope))
         return s.p.join(columns, 1)
 
+    def bent(self, mut s: RuleStatement, weights: Int, n: Int, mut curve: Int, mut turned: Int) raises:
+        """Of a program of one value, summed over the points with the `weights` (count, 1), which stand: its second derivatives in its first n numbers,
+        `curve` (n, n), as they stand; and the change of its slopes in them, `turned` (n, 1), which is 0 and moves with every number of the points. n
+        evaluations of a derived program's own derivative."""
+        var numbers = self.slopes.numbers
+        var inner = ProgramSlopes(self.slopes.slopes(0, 0, n))
+        var step = s.p.sub(self.rows, self.held)
+        var across = s.p.transpose(weights)
+        var lines = List[Int]()
+        var cells = List[Int]()
+        for j in range(n):  # small-loop(the numbers asked)
+            var slope = s.hold(program_at_rows(s.p, inner.slopes(j, 0, numbers), self.held, numbers))
+            lines.append(s.p.matmul(across, s.p.narrow(slope, 1, 0, n)))
+            var part = s.p.sum(s.p.mul(slope, step), [1])
+            cells.append(s.p.matmul(across, part))
+        curve = s.p.join(lines, 0)
+        turned = s.p.join(cells, 0)
+
     def jacobian(self, mut s: RuleStatement, n: Int) raises -> Int:
         """(values, n) at the one point, in the first n numbers."""
         var numbers = self.slopes.numbers

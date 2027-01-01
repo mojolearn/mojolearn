@@ -10,7 +10,7 @@ autograd/rule_family.mojo asks a family for them.
   optimize/rules_finders.mojo   the finders that take a program (21765)
   optimize/rules_searches.mojo  bracket and line_search by the steps they took (22314), a matching's value (22315)
   optimize/rules_rosenbrock.mojo   rosen and its derivatives, each by the next (8962)
-  optimize/rules_robust.mojo    minimize_robust's value, by the envelope theorem with the scenarios' own weights (22873)
+  optimize/rules_robust.mojo    minimize_robust's value, by the envelope theorem with the scenarios' own weights, and its x, by the implicit function theorem (22873)
 
 WHICH UNIT COMPILES IT: `optimize`, which holds the table mojolearn.optimize.functions.v1; it answers for the functions of the
 unit `optsearch` too (mojolearn.optimize.search.v1; capi/split/front/autograd/rule_rows.mojo `_beside`). The single library calls
