@@ -218,9 +218,9 @@ struct TTreeStructureSearcherOptions(Copyable, Movable):
             raise Error(
                 String("score_function=")
                 + String(self.score_function)
-                + " has no calcer in this implementation; only Cosine, NewtonCosine,"
-                " L2 and NewtonL2 are implemented (SolarL2, SatL2 and LOOL2 are"
-                " not)"
+                + " is not a score of the greedy searcher (Cosine, NewtonCosine, L2"
+                " and NewtonL2 are); the pointwise searcher computes SolarL2,"
+                " LOOL2 and SatL2"
             )
         if self.min_leaf_size < Float64(0.0):
             raise Error(

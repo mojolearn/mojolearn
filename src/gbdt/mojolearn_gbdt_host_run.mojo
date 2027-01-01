@@ -2145,9 +2145,9 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         if score_function != GBDT_HOST_SCORE_NEWTON_L2 and score_function != GBDT_HOST_SCORE_NEWTON_COSINE and score_function != GBDT_HOST_SCORE_COSINE and score_function != GBDT_HOST_SCORE_L2:
             raise Error(
                 "score_function=" + String(score_function)
-                + " has no calcer in this implementation; only Cosine, NewtonCosine,"
-                " L2 and NewtonL2 are implemented (SolarL2, SatL2 and LOOL2 are"
-                " not)"
+                + " is not a score of the greedy searcher (Cosine, NewtonCosine, L2"
+                " and NewtonL2 are); the pointwise searcher computes SolarL2,"
+                " LOOL2 and SatL2"
             )
     elif ranking_pointwise:
         if (
