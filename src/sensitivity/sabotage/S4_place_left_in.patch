@@ -1,8 +1,8 @@
 diff --git a/sensitivity/cells_design.mojo b/sensitivity/cells_design.mojo
 --- a/sensitivity/cells_design.mojo
 +++ b/sensitivity/cells_design.mojo
-@@ -271,3 +271,3 @@
-         var entry = i - place * d * d
--        d0[unsafe_offset=i] = dadd(c[unsafe_offset=entry], _standing(a, b, _n(p, 0), d, entry, place))
-+        d0[unsafe_offset=i] = dadd(c[unsafe_offset=entry], _standing(a, b, _n(p, 0), d, entry, -1))  # SABOTAGE S4-place-left-in
-     elif CELL == SC_DS_SCORE:
+@@ -402,3 +402,3 @@
+         if column <= row:
+-            made = dadd(c[unsafe_offset=entry], _standing(a, b, _n(p, 0), d, _n(p, 2), row, column, place))
++            made = dadd(c[unsafe_offset=entry], _standing(a, b, _n(p, 0), d, _n(p, 2), row, column, -1))  # SABOTAGE S4-place-left-in
+         d0[unsafe_offset=place * ds_base(d) + entry] = made

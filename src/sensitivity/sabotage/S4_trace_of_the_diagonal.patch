@@ -1,7 +1,7 @@
 diff --git a/sensitivity/cells_design.mojo b/sensitivity/cells_design.mojo
 --- a/sensitivity/cells_design.mojo
 +++ b/sensitivity/cells_design.mojo
-@@ -72,3 +72,3 @@
+@@ -92,3 +92,3 @@
                  chol_forward_d64(w, at, d, w, x, 1, x, 1)
 -                for i in range(j, d):  # small-loop(the column)
 +                for i in range(j, j + 1):  # SABOTAGE S4-trace-of-the-diagonal

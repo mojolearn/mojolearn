@@ -4741,6 +4741,10 @@ sensitivity.design.select	x	shape	[p]	sensitivity/identify.mojo	 holds one numbe
 sensitivity.design.select	prior	shape	[p,p]	sensitivity/design.mojo	 has a row and a column for each of the
 sensitivity.design.select	k	minimum	1	sensitivity/design.mojo	sens_whole(q, DQ_COUNT, 1, String("k"), who)
 sensitivity.design.select	maxiter	minimum	0	sensitivity/design.mojo	sens_whole(q, DQ_ROUNDS, 0, String("maxiter"), who)
+sensitivity.design.select	tol	exclusive_minimum	0	sensitivity/identify.mojo	 must be between 0 and 1, got
+sensitivity.design.select	tol	exclusive_maximum	1	sensitivity/identify.mojo	 must be between 0 and 1, got
+sensitivity.design.select	ridge	exclusive_minimum	0	sensitivity/identify.mojo	 must be between 0 and 1, got
+sensitivity.design.select	ridge	exclusive_maximum	1	sensitivity/identify.mojo	 must be between 0 and 1, got
 sensitivity.design.select	->indices	shape	[=k]	sensitivity/design.mojo	made.ask(call, 0, [k], True)
 sensitivity.design.select	->value	shape	[]	sensitivity/design.mojo	var value = made.ask(call, 1, scalar)
 sensitivity.design.select	->fisher	shape	[p,p]	sensitivity/design.mojo	var fisher = made.ask(call, 2, [d, d])
@@ -4750,7 +4754,7 @@ sensitivity.design.expected_information_gain	Y	shape	[designs,samples] or [desig
 sensitivity.design.expected_information_gain	sigma	shape	[] or [1] or [observations]	sensitivity/design.mojo	 observations of a design, got shape
 sensitivity.design.expected_information_gain	log_weights	shape	[samples]	sensitivity/design.mojo	log_weights holds one number for each of the
 sensitivity.design.expected_information_gain	num_draws	minimum	1	sensitivity/design.mojo	sens_whole(q, DQ_COUNT, 1, String("num_draws"), who)
-sensitivity.design.expected_information_gain	->gain	shape	[designs]	sensitivity/design.mojo	made.take(call, 0, run.designs, sums, 0)
+sensitivity.design.expected_information_gain	->lower	shape	[designs]	sensitivity/design.mojo	made.take(call, 0, run.designs, sums, 0)
 sensitivity.design.expected_information_gain	->upper	shape	[designs]	sensitivity/design.mojo	made.take(call, 1, run.designs, sums, run.designs)
 sensitivity.design.expected_information_gain_backward	Y	shape	[designs,samples] or [designs,samples,observations]	sensitivity/design.mojo	Y has an axis for the designs, one for the samples of the parameters and, where a design has more than one
 sensitivity.design.expected_information_gain_backward	grad	shape	[designs]	sensitivity/design.mojo	grad holds one number for each of the

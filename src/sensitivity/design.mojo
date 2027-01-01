@@ -3,7 +3,7 @@
 """WHICH MEASUREMENTS TELL MOST ABOUT A MODEL'S PARAMETERS: design.optimality, design.select, design.expected_information_gain and its
 gradient. The steps are sensitivity/cells_design.mojo's and cells_gain.mojo's, where the mathematics stands; the request is
 sensitivity/design_entry.mojo's; the derivatives of a model and the sums of their squares are sensitivity/identify.mojo's, a problem a
-candidate.
+candidate. Candidates are held as their rows, N r d numbers, and no N d^2 ones are made.
 
 A SELECTION'S ROUNDS. Each pick and each round of exchanges is the same few launches over all the candidates, the scores in ranges whose
 scratch fits (optimize/words.mojo `opt_range`), and the choice stays on the device: the host waits once in four rounds, for one number.
@@ -11,20 +11,20 @@ scratch fits (optimize/words.mojo `opt_range`), and the choice stays on the devi
 CARE: every array and every step's numbers are made once, before the loops over the picks and the rounds. No state."""
 from std.math import ceildiv
 from core.cell_call import CellCall
-from core.d64_words import D64_ONE
-from core.fn_entry_kit import FnIntPtr, fn_shape_text
+from core.d64_words import D64_ONE, dw
+from core.fn_entry_kit import FnF64Ptr, FnIntPtr, fn_shape_text
 from core.seed_none import SEED_NONE_SAMPLER, seed_of_none
 from optimize.words import opt_range
 from sensitivity.admit import SENS_MOST, SensGiven, sens_key, sens_refused, sens_whole
 from sensitivity.analyses import SensAnswer, sens_sums
 from sensitivity.cells import SensCells
 from sensitivity.design_words import (
-    DC_A, DC_D, DC_E, SC_DS_BASES, SC_DS_BEST, SC_DS_CLEAR, SC_DS_OPTIMAL, SC_DS_SCORE, SC_DS_START, SC_DS_SWAP, SC_DS_TAKE, SC_DS_TOTAL,
-    SC_DS_TURN, SC_EG_BACK, SC_EG_CENTRE, SC_EG_GAIN, SC_EG_NOISE, SC_EG_OWN, SC_EG_SCALED, SC_EG_TO_SIGMA, SC_EG_TO_WEIGHTS, SC_EG_TO_Y,
-    SC_EG_WEIGHTS, ds_counts, ds_scratch, ds_state,
+    DC_A, DC_D, DC_E, SC_DS_BASES, SC_DS_BEST, SC_DS_CLEAR, SC_DS_DIAGONAL, SC_DS_FACTOR, SC_DS_OPTIMAL, SC_DS_SCORE, SC_DS_STAND,
+    SC_DS_START, SC_DS_SWAP, SC_DS_TAKE, SC_DS_TOTAL, SC_DS_TURN, SC_EG_BACK, SC_EG_CENTRE, SC_EG_GAIN, SC_EG_NOISE, SC_EG_OWN, SC_EG_SCALED,
+    SC_EG_TO_SIGMA, SC_EG_TO_WEIGHTS, SC_EG_TO_Y, SC_EG_WEIGHTS, ds_base, ds_counts, ds_scratch, ds_score_scratch, ds_state,
 )
-from sensitivity.identify import IA_JAC, IA_SIGMA, IQ_AXIS, _Derivatives, _normal
-from sensitivity.words import SC_PUT, SC_TAKE, sens_blocks
+from sensitivity.identify import IA_JAC, IA_SIGMA, IQ_AXIS, _Derivatives, _normal, _share
+from sensitivity.words import SC_FOLD, SC_PUT, SC_TAKE, sens_blocks
 
 # ---- the request (array k's rank at int 10 k, its extents behind it, its dtype at 10 k + 9; what `_Derivatives` reads is where
 # sensitivity/identify.mojo has it)
@@ -40,6 +40,8 @@ comptime DQ_SEED = 67
 comptime DQ_SEED_GIVEN = 68
 comptime DQ_CANDIDATES = 69
 comptime DQ_CANDIDATES_GIVEN = 70
+comptime DF_TOL = 0
+comptime DF_RIDGE = 1
 
 #: each so many rounds the host looks whether exchanges go on
 comptime _LOOK = 4
@@ -101,59 +103,73 @@ struct _Scores(Movable):
     var blocks: Int
     var of_best: Int
 
-    def __init__[DEVICE: Bool](out self, mut call: CellCall[SensCells, DEVICE], n: Int, d: Int, k: Int, again: Bool, apart: Bool) raises:
+    def __init__[DEVICE: Bool](out self, mut call: CellCall[SensCells, DEVICE], own: _Selection, kind: Int, apart: Bool) raises:
         """`apart`: every place has a base of its own, k n units; else one base, n units."""
-        self.units = k * n if apart else n
-        self.most = opt_range(2 * ds_scratch(d), self.units)
+        self.units = own.k * own.n if apart else own.n
+        self.most = opt_range(2 * ds_score_scratch(kind, own.r, own.d), self.units)
         self.numbers = List[Int]()
         var first = 0
         while first < self.units:  # driver-loop: over the ranges of a launch set (one unless it is huge)
-            self.numbers.append(call.says([UInt64(first), UInt64(n), UInt64(d), UInt64(1 if again else 0), UInt64(1 if apart else 0), UInt64(k)]))
+            self.numbers.append(call.says([UInt64(first), UInt64(own.n), UInt64(own.d), UInt64(1 if own.again else 0), UInt64(1 if apart else 0),
+                                           UInt64(own.k), UInt64(own.r)]))
             first += self.most
         self.blocks = sens_blocks(self.units)
-        self.of_best = call.says([UInt64(self.units)])
+        self.of_best = call.says([UInt64(self.units), UInt64(self.blocks), UInt64(own.k), UInt64(own.n), UInt64(own.d), UInt64(own.r),
+                                  dw(own.tol)])
 
-    def run[DEVICE: Bool, KIND: Int](self, call: CellCall[SensCells, DEVICE], d: Int, bases: Int, info: Int, state: Int, scores: Int,
-                                     scratch: Int, best: Int) raises:
-        """Every unit's score, and the best of each block."""
-        for r in range(len(self.numbers)):  # driver-loop: over the ranges of a launch set (one unless it is huge)
-            var part = min(self.most, self.units - r * self.most)
-            call.run[SC_DS_SCORE, KIND](part, (64 if KIND == DC_E else 8) * d * d * d + 16, self.numbers[r], bases, info, state, scores, scratch)
-        call.run[SC_DS_BEST](self.blocks, 1024, self.of_best, scores, 0, 0, best)
+    def run[DEVICE: Bool, KIND: Int](self, call: CellCall[SensCells, DEVICE], own: _Selection, bases: Int, scores: Int, scratch: Int) raises:
+        """Every unit's score, and behind them the best of each block."""
+        var work = 4 * own.r * own.d * (own.d + own.r)
+        if KIND != DC_D or own.r == 0:
+            work = (64 if KIND == DC_E else 8) * own.d * own.d * own.d
+        for part in range(len(self.numbers)):  # driver-loop: over the ranges of a launch set (one unless it is huge)
+            call.run[SC_DS_SCORE, KIND](min(self.most, self.units - part * self.most), work + 16, self.numbers[part], bases, own.info, own.state,
+                                        scores, scratch)
+        call.run[SC_DS_BEST](self.blocks, 1024, self.of_best, 0, 0, 0, scores)
 
 
-struct _Selection(Movable):
+struct _Selection(ImplicitlyCopyable, Movable):
     """The arrays of one selection (sensitivity/cells_design.mojo A SELECTION), made once."""
     var n: Int
     var d: Int
     var k: Int
+    #: a candidate's rows; 0: `info` holds each one's matrix
+    var r: Int
     var info: Int
     var start: Int
     var state: Int
     var again: Bool
+    var tol: Float64
 
-    def __init__(out self, n: Int, d: Int, k: Int, info: Int, start: Int, state: Int, again: Bool):
+    def __init__(out self, n: Int, d: Int, k: Int, r: Int, info: Int, start: Int, state: Int, again: Bool, tol: Float64):
         self.n = n
         self.d = d
         self.k = k
+        self.r = r
         self.info = info
         self.start = start
         self.state = state
         self.again = again
+        self.tol = tol
+
+    def factored[DEVICE: Bool, KIND: Int](self, call: CellCall[SensCells, DEVICE], of_factor: Int, count: Int, bases: Int) raises:
+        """What the scores beside each base read of it."""
+        comptime if KIND != DC_E:
+            call.run[SC_DS_FACTOR, KIND](count, 8 * self.d * self.d * self.d + 16, of_factor, 0, 0, 0, bases)
 
     def picks[DEVICE: Bool, KIND: Int](self, mut call: CellCall[SensCells, DEVICE], base: Int, count: Int) raises:
         """The next `count` places filled, one after another: each by the best candidate beside those before it."""
         if count < 1:
             return
         var d = self.d
-        var scoring = _Scores(call, self.n, d, self.k, self.again, False)
-        var scores = call.room(self.n)
-        var best = call.room(2 * scoring.blocks)
-        var scratch = call.room(scoring.most * ds_scratch(d))
-        var p = call.says([UInt64(scoring.blocks), UInt64(self.k), UInt64(self.n), UInt64(d)])
+        var scoring = _Scores(call, self, KIND, False)
+        var scores = call.room(scoring.units + scoring.blocks)
+        var scratch = call.room(scoring.most * ds_score_scratch(KIND, self.r, d))
+        var of_factor = call.says([UInt64(d)])
+        self.factored[DEVICE, KIND](call, of_factor, 1, base)
         for _ in range(count):  # driver-loop: over the places (each pick depends on those before it)
-            scoring.run[DEVICE, KIND](call, d, base, self.info, self.state, scores, scratch, best)
-            call.run[SC_DS_TAKE](1, scoring.blocks + d * d, p, best, self.info, 0, self.state, base)
+            scoring.run[DEVICE, KIND](call, self, base, scores, scratch)
+            call.run[SC_DS_TAKE, KIND](1, scoring.blocks + 1024 + 8 * d * d * d, scoring.of_best, scores, self.info, 0, self.state, base)
 
     def rounds[DEVICE: Bool, KIND: Int](self, mut call: CellCall[SensCells, DEVICE], most: Int) raises:
         """At most `most` exchanges, the best of all k n each time, until none is for the better."""
@@ -161,20 +177,22 @@ struct _Selection(Movable):
             return
         var d = self.d
         var k = self.k
-        var scoring = _Scores(call, self.n, d, k, self.again, True)
-        var bases = call.room(k * d * d)
-        var scores = call.room(scoring.units)
-        var best = call.room(2 * scoring.blocks)
-        var scratch = call.room(scoring.most * ds_scratch(d))
+        var scoring = _Scores(call, self, KIND, True)
+        var bases = call.room(k * ds_base(d))
+        var scores = call.room(scoring.units + scoring.blocks)
+        var scratch = call.room(scoring.most * ds_score_scratch(KIND, self.r, d))
         var work = call.room(ds_scratch(d))
-        var of_bases = call.says([UInt64(k), UInt64(d)])
-        var p = call.says([UInt64(scoring.blocks), UInt64(k), UInt64(self.n), UInt64(d)])
+        var of_bases = call.says([UInt64(k), UInt64(d), UInt64(self.r)])
+        var of_factor = call.says([UInt64(d)])
         var going = call.room(1)
         var of_going = call.says([UInt64(ds_counts(k, self.n) + 3), UInt64(1)])
+        var sums = (k * max(self.r, 1) + 64 * d) * d * d
+        call.run[SC_DS_STAND, KIND](1, sums, scoring.of_best, 0, self.info, self.start, self.state, work)
         for turn in range(most):  # driver-loop: over the exchanges
-            call.run[SC_DS_BASES](k * d * d, k, of_bases, self.state, self.info, self.start, bases)
-            scoring.run[DEVICE, KIND](call, d, bases, self.info, self.state, scores, scratch, best)
-            call.run[SC_DS_SWAP, KIND](1, scoring.blocks + (k + 64 * d) * d * d, p, best, self.info, self.start, self.state, work)
+            call.run[SC_DS_BASES](k * d * d, k * max(self.r, 1), of_bases, self.state, self.info, self.start, bases)
+            self.factored[DEVICE, KIND](call, of_factor, k, bases)
+            scoring.run[DEVICE, KIND](call, self, bases, scores, scratch)
+            call.run[SC_DS_SWAP, KIND](1, scoring.blocks + 1024 + sums, scoring.of_best, scores, self.info, self.start, self.state, work)
             # (the read decides no number of the answer: a round that made no exchange leaves the same set, and so would every one left)
             if turn % _LOOK == _LOOK - 1 and turn < most - 1:
                 call.run[SC_TAKE](1, 1, of_going, self.state, 0, 0, going)
@@ -184,7 +202,7 @@ struct _Selection(Movable):
     def whole[DEVICE: Bool, KIND: Int](self, mut call: CellCall[SensCells, DEVICE], first: Int, most: Int) raises:
         """The picks, the first `first` of them by log det, and the exchanges, by KIND."""
         var d = self.d
-        var base = call.room(d * d)
+        var base = call.room(ds_base(d))
         call.run[SC_PUT](d * d, 1, call.says([UInt64(0)]), self.start, 0, 0, base)
         self.picks[DEVICE, DC_D](call, base, first)
         self.picks[DEVICE, KIND](call, base, self.k - first)
@@ -232,11 +250,13 @@ def _candidate_rows[DEVICE: Bool](mut call: CellCall[SensCells, DEVICE], a: FnIn
     return turned
 
 
-def select[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def select[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """select(jac, k, sigma, ..): the places, the criterion, the matrix, the exchanges and whether they ended."""
     var who = String("design.select")
     var k = sens_whole(q, DQ_COUNT, 1, String("k"), who)
     var most = sens_whole(q, DQ_ROUNDS, 0, String("maxiter"), who)
+    var tol = _share(f, DF_TOL, String("tol"), who)
+    var ridge = _share(f, DF_RIDGE, String("ridge"), who)
     var again = q[unsafe_offset=DQ_AGAIN] != 0
     var kind = q[unsafe_offset=DQ_KIND]
     var call = CellCall[SensCells, DEVICE]()
@@ -250,7 +270,7 @@ def select[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     if k > n and not again:
         raise sens_refused(who, "k is " + String(k) + " and there are " + String(n) + " candidates, each of which is taken once: give "
             + "replace=True to measure one again")
-    if n > SENS_MOST // ds_scratch(d) or k > SENS_MOST // max(n, d * d):
+    if d > SENS_MOST // ds_base(d) or k > SENS_MOST // max(n + sens_blocks(n), ds_base(d)):
         raise sens_refused(who, String(k) + " places and " + String(n) + " candidates of " + String(d) + " parameters hold more than "
             + "2147483647 numbers: select among fewer candidates at a time")
     var there = given.there
@@ -259,18 +279,30 @@ def select[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         var matrix = _matrix(a, q, DA_PRIOR, d, String("prior"), who)
         there = there or matrix.there
         before = call.given(matrix.x.address, d * d, matrix.there)
-    var normal = _normal(call, n, each, d, d * d, who)
-    normal.run[DEVICE, 0](call, rows, 0)
-    var info = normal.sums
+    # a candidate as its rows, or, of more rows than parameters, as its matrix: the smaller of the two
+    var info = rows
+    var r = each
+    if each > d:
+        var normal = _normal(call, n, each, d, d * d, who)
+        normal.run[DEVICE, 0](call, rows, 0)
+        info = normal.sums
+        r = 0
+    var nb = sens_blocks(n)
+    var diagonal = call.room(d * nb)
+    call.run[SC_DS_DIAGONAL](d * nb, min(n, 1024) * max(r, 1), call.says([UInt64(n), UInt64(d), UInt64(r), UInt64(nb)]), info, 0, 0, diagonal)
+    if nb > 1:
+        var parts = diagonal
+        diagonal = call.room(d)
+        call.run[SC_FOLD](d, nb, call.says([UInt64(nb)]), parts, 0, 0, diagonal)
     var start = call.room(d * d)
-    var of_start = call.says([UInt64(n), UInt64(d)])
+    var of_start = call.says([UInt64(n), UInt64(d), dw(ridge)])
     if prior:
-        call.run[SC_DS_START, 1](d * d, n, of_start, info, before, 0, start)
+        call.run[SC_DS_START, 1](d * d, 4, of_start, diagonal, before, 0, start)
     else:
-        call.run[SC_DS_START, 0](d * d, n, of_start, info, 0, 0, start)
+        call.run[SC_DS_START, 0](d * d, 4, of_start, diagonal, 0, 0, start)
     var state = call.room(ds_state(k, n))
     call.run[SC_DS_CLEAR](ds_state(k, n), 1, 0, 0, 0, 0, state)
-    var own = _Selection(n, d, k, info, start, state, again)
+    var own = _Selection(n, d, k, r, info, start, state, again, tol)
     if kind == DC_A:
         own.whole[DEVICE, DC_A](call, 0, most)
     elif kind == DC_E:
@@ -288,11 +320,11 @@ def select[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var made = SensAnswer(names^, there)
     call.run[SC_TAKE](k, 1, call.says([UInt64(0), UInt64(1)]), state, 0, 0, made.ask(call, 0, [k], True))
     var fisher = made.ask(call, 2, [d, d])
-    var of_total = call.says([UInt64(k), UInt64(d)])
+    var of_total = call.says([UInt64(k), UInt64(d), UInt64(r)])
     if prior:
-        call.run[SC_DS_TOTAL, 1](d * d, k, of_total, info, before, state, fisher)
+        call.run[SC_DS_TOTAL, 1](d * d, k * max(r, 1), of_total, info, before, state, fisher)
     else:
-        call.run[SC_DS_TOTAL, 0](d * d, k, of_total, info, 0, state, fisher)
+        call.run[SC_DS_TOTAL, 0](d * d, k * max(r, 1), of_total, info, 0, state, fisher)
     var scalar = List[Int]()
     var value = made.ask(call, 1, scalar)
     _criterion(call, kind, 1, d, fisher, value)
@@ -371,11 +403,11 @@ struct _Gain[DEVICE: Bool](Movable):
 
 
 def expected_information_gain[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, result: Int) raises:
-    """expected_information_gain(Y, sigma, log_weights, num_draws, seed): the two bounds, a number a design each."""
+    """expected_information_gain(Y, sigma, log_weights, num_draws, seed): the lower and the upper bound, a number a design each."""
     var who = String("design.expected_information_gain")
     var call = CellCall[SensCells, DEVICE]()
     var run = _Gain[DEVICE](call, a, q, who)
-    var made = SensAnswer([String("gain"), String("upper")], run.there)
+    var made = SensAnswer([String("lower"), String("upper")], run.there)
     var sums = sens_sums(call, run.shares, 2 * run.designs, run.s * run.k, 0, UInt64(0), 0, who)
     made.take(call, 0, run.designs, sums, 0)
     made.take(call, 1, run.designs, sums, run.designs)

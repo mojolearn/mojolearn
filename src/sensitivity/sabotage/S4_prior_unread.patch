@@ -1,7 +1,7 @@
 diff --git a/sensitivity/cells_design.mojo b/sensitivity/cells_design.mojo
 --- a/sensitivity/cells_design.mojo
 +++ b/sensitivity/cells_design.mojo
-@@ -111,3 +111,3 @@
+@@ -136,3 +136,3 @@
      comptime if KIND == 1:
 -        made = dadd(made, _both(b, d, row, column))
 +        made = dadd(made, dmul(D64_ZERO, _both(b, d, row, column)))  # SABOTAGE S4-prior-unread
