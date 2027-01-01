@@ -1,0 +1,11 @@
+--- a/ensemble/meta_admit_boost.mojo
++++ b/ensemble/meta_admit_boost.mojo
+@@ -844,7 +844,7 @@
+             nested.append(forest^)
+         words.append(1.0 if batched else 0.0)  # META_BAG_BATCHED
+         words.append(1.0 if image_bins else 0.0)  # META_BAG_IMAGE_BINS
+-        words.append(1.0 if _truthy(_final(e, keys, values, "warm_start")) else 0.0)  # META_BAG_WARM
++        words.append(0.0)  # META_BAG_WARM  # SABOTAGE w1347-bagging-warm-unread: warm_start is not read
+         # META_CW_*: the base's (the batched forest's, the same value) class_weight, or none
+         try:
+             _cw_tail(nested[0], cw, words)  # None when the base has none or for a regressor
