@@ -1,0 +1,32 @@
+diff --git a/dmd/dmd_fn_entry.mojo b/dmd/dmd_fn_entry.mojo
+--- a/dmd/dmd_fn_entry.mojo
++++ b/dmd/dmd_fn_entry.mojo
+@@ -226,11 +226,11 @@
+     ask.svd_rank = f[unsafe_offset=_F_RANK]
+-    ask.tlsq_rank = q[unsafe_offset=_Q_TLSQ]
+-    ask.exact = q[unsafe_offset=_Q_EXACT] != 0
+-    ask.both_ways = q[unsafe_offset=_Q_BOTH] != 0
++    ask.tlsq_rank = 0
++    ask.exact = False
++    ask.both_ways = False
+     ask.order = q[unsafe_offset=_Q_ORDER]
+     ask.optimal = q[unsafe_offset=_Q_OPTIMAL] != 0
+     ask.tikhonov = _tolerance(f[unsafe_offset=_F_TIKHONOV], String("tikhonov_regularization"), who)
+     ask.amplitudes = q[unsafe_offset=_Q_OPT]
+     if ask.amplitudes == DM_AT:
+-        ask.at = q[unsafe_offset=_Q_AT]
++        ask.at = 0
+     ask.rescale = q[unsafe_offset=_Q_RESCALE]
+@@ -258,3 +258,3 @@
+                                 _tolerance(f[unsafe_offset=_F_RELATIVE], String("rel_tolerance"), who),
+-                                _at_least(q[unsafe_offset=_Q_MOST], 1, String("max_iterations"), who))
++                                10000)
+     return ask^
+@@ -569,5 +569,5 @@
+     """The iteration's settings: the arguments, and over them the entries of varpro_opts_dict, a JSON object."""
+-    var maxiter = q[unsafe_offset=_Q_MOST]
+-    var tol = f[unsafe_offset=_F_TOL]
++    var maxiter = 30
++    var tol = 1.0e-6
+     var stall = f[unsafe_offset=_F_STALL]
+     var lift = f[unsafe_offset=_F_LIFT]

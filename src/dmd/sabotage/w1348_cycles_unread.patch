@@ -1,0 +1,8 @@
+diff --git a/dmd/levels.mojo b/dmd/levels.mojo
+--- a/dmd/levels.mojo
++++ b/dmd/levels.mojo
+@@ -110,3 +110,3 @@
+     var f = dm_fit[DEVICE](a, kit, thin, KitPair(-1, -1), ask, held)
+-    var most = _TWO_PI * Float64(max_cycles) / Float64(width) * Float64(step)
++    var most = _TWO_PI / Float64(width) * Float64(step)
+     var keep = List[Int]()
