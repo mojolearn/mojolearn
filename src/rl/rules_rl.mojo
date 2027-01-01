@@ -13,22 +13,36 @@
   step_env             its states, observations and rewards: rl.step_env_vjp, in the states and the actions, through the environment's own programs
   predict              the surest actions of an agent whose actions are numbers: rl.predict_vjp, in the observations
   observe_transitions  rl.observe_transitions_vjp, in the rewards
+  table_values         its table, values and mean return: rl.table_values_vjp, in the record
+  get_parameters       rl.get_parameters_vjp, in the record; set_parameters: rl.set_parameters_vjp, in the record and the parameters
+  observe              of an agent that keeps its transitions: rl.observe_vjp, in the record, the observations, the actions and the rewards
+  evaluate_policy      by the surest actions, which are numbers: rl.evaluate_policy_vjp, in the record, back through the episodes
+
+WHAT HAS NO RULE, in the refusal's words: learn, train and learn_table draw the steps they learn by: an action that is a number of a list, a transition of a
+batch and a next state have no pathwise derivative, and where the draws are held the gradient goes through every step of the optimizer. The gradient through
+an environment that can be differentiated is what an APG agent learns by, and a loop of step_env, predict and ppo_loss in a session is one of the caller's
+own.
 
 CARE: once per node, output and set of shapes. A call that asks no gradient pays nothing. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleBuild, RuleCall, rule_mark
 from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
 
-comptime RL_RETURNS_RULE = 23240  # this family's: 23240 .. 23249
-comptime RL_GAE_RULE = 23241
-comptime RL_TARGET_RULE = 23242
-comptime RL_CLIPPED_RULE = 23243
-comptime RL_POLYAK_RULE = 23244
-comptime RL_EVALUATION_RULE = 23245
-comptime RL_OPTIMUM_RULE = 23246
-comptime RL_STEP_RULE = 23247
-comptime RL_PREDICT_RULE = 23248
-comptime RL_TELL_RULE = 23249
+comptime RL_RETURNS_RULE = 23302  # this family's: 23302 .. 23319
+comptime RL_GAE_RULE = 23303
+comptime RL_TARGET_RULE = 23304
+comptime RL_CLIPPED_RULE = 23305
+comptime RL_POLYAK_RULE = 23306
+comptime RL_EVALUATION_RULE = 23307
+comptime RL_OPTIMUM_RULE = 23308
+comptime RL_STEP_RULE = 23309
+comptime RL_PREDICT_RULE = 23310
+comptime RL_TELL_RULE = 23311
+comptime RL_TABLE_RULE = 23312
+comptime RL_WEIGHTS_RULE = 23313
+comptime RL_WEIGHTS_SET_RULE = 23314
+comptime RL_OBSERVE_RULE = 23315
+comptime RL_EPISODES_RULE = 23316
 
 
 def _written(call: RuleCall, names: List[String]) -> Bool:
@@ -239,6 +253,81 @@ def _told(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     return True
 
 
+def _in_state(call: RuleCall, mut r: RuleBuild, vjp: String, name: String, more: String = "") raises -> Bool:
+    """A function whose answer moves with the record alone: `vjp` of the gradient `name`, `more` the members beside."""
+    var state = call.array("state")
+    if state < 0:
+        return False
+    var kept = List[Int]()
+    var members = String("")
+    _kept(call, r, [String("state")], kept, members)
+    members += rule_mark(name, len(kept)) + more
+    kept.append(r.gradient())
+    r.give(state, r.backward.call(vjp, kept, members, call.in_shapes[state].dims()))
+    return True
+
+
+def _tabled(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """Of the table, the states' values or the mean return; the policy and the count of the episodes are whole numbers."""
+    var vjp = String("rl.table_values_vjp")
+    if call.output == 0:
+        return _in_state(call, r, vjp, String("grad_q_values"))
+    if call.output == 1:
+        return _in_state(call, r, vjp, String("grad_values"))
+    if call.output == 4:
+        return _in_state(call, r, vjp, String("grad_mean_return"))
+    return False
+
+
+def _placed(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    var state = call.array("state")
+    var parameters = call.array("parameters")
+    if state < 0 or parameters < 0:
+        return False
+    var kept = List[Int]()
+    var members = String("")
+    _kept(call, r, [String("state")], kept, members)
+    members += rule_mark(String("grad_state"), len(kept))
+    kept.append(r.gradient())
+    var called = r.backward.call(String("rl.set_parameters_vjp"), kept, members, call.in_shapes[state].dims())
+    r.give(state, called)
+    if r.wants(parameters):
+        r.give(parameters, r.backward.output(called, 1, call.in_shapes[parameters].dims()))
+    return True
+
+
+def _observed(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    var names: List[String] = ["state", "observations", "actions", "rewards", "next_observations"]
+    if _written(call, [String("terminated")]):
+        return False
+    for k in range(len(names)):  # small-loop(the arguments with a gradient)
+        if call.array(names[k]) < 0:
+            return False
+    var kept = List[Int]()
+    var members = String("")
+    _kept(call, r, names, kept, members)
+    _kept(call, r, [String("terminated")], kept, members)
+    members += rule_mark(String("grad_state"), len(kept))
+    kept.append(r.gradient())
+    var called = r.backward.call(String("rl.observe_vjp"), kept, members, call.in_shapes[call.array(names[0])].dims())
+    for k in range(len(names)):  # small-loop(the arguments with a gradient)
+        var at = call.array(names[k])
+        if r.wants(at):
+            r.give(at, called if k == 0 else r.backward.output(called, k, call.in_shapes[at].dims()))
+    return True
+
+
+def _judged(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """Of an evaluation's mean, deviation or returns; an episode's length is a count."""
+    if call.output > 2 or not call.truth("deterministic", True):
+        return False
+    var names: List[String] = ["grad_mean_reward", "grad_std_reward", "grad_episode_rewards"]
+    var more = String(", \"n_eval_episodes\": ") + String(call.whole("n_eval_episodes", 10))
+    if call.at("max_episode_steps") >= 0:
+        more += ", \"max_episode_steps\": " + String(call.whole("max_episode_steps", 0))
+    return _in_state(call, r, String("rl.evaluate_policy_vjp"), names[call.output], more)
+
+
 struct RlRules(RuleFamily):
     @staticmethod
     def find(name: String) raises -> Int:
@@ -262,11 +351,21 @@ struct RlRules(RuleFamily):
             return RL_PREDICT_RULE
         if name == "rl.observe_transitions":
             return RL_TELL_RULE
+        if name == "rl.table_values":
+            return RL_TABLE_RULE
+        if name == "rl.get_parameters":
+            return RL_WEIGHTS_RULE
+        if name == "rl.set_parameters":
+            return RL_WEIGHTS_SET_RULE
+        if name == "rl.observe":
+            return RL_OBSERVE_RULE
+        if name == "rl.evaluate_policy":
+            return RL_EPISODES_RULE
         return -1
 
     @staticmethod
     def holds(rule: Int) -> Bool:
-        return rule >= RL_RETURNS_RULE and rule <= RL_TELL_RULE
+        return rule >= RL_RETURNS_RULE and rule <= RL_EPISODES_RULE
 
     @staticmethod
     def words(name: String) raises -> String:
@@ -290,7 +389,20 @@ struct RlRules(RuleFamily):
         if name == "rl.predict":
             return String(". Its rule serves gradients with respect to observation, with deterministic=True, of an agent whose actions are numbers")
         if name == "rl.observe_transitions":
-            return String(". Its rule serves gradients with respect to rewards")
+            return String(". Its rule serves gradients with respect to rewards, of an agent without planning_steps")
+        if name == "rl.table_values":
+            return String(". Its rule serves gradients of q_values, values and mean_return with respect to state; the policy and the episodes are whole "
+                          + "numbers")
+        if name == "rl.observe":
+            return String(". Its rule serves gradients with respect to state, observations, actions, rewards and next_observations, of an agent that keeps "
+                          + "its transitions (DQN, DDPG, TD3, SAC)")
+        if name == "rl.evaluate_policy":
+            return String(". Its rule serves gradients of mean_reward, std_reward and episode_rewards with respect to state, with deterministic=True, of an "
+                          + "agent whose actions are numbers")
+        if name == "rl.learn" or name == "rl.train" or name == "rl.learn_table":
+            return String(". The steps it learns by are drawn, and a sampled discrete action, transition or state has no pathwise derivative. APG learns by "
+                          + "the gradient through an environment that can be differentiated; rl.step_env, rl.predict, rl.gae and rl.ppo_loss carry "
+                          + "gradients, so a loop of your own does")
         if name.endswith("_vjp"):
             return String(". It is itself a gradient, and a second derivative is not offered")
         return String("")
@@ -315,7 +427,17 @@ struct RlRules(RuleFamily):
             return _stepped(call, r)
         if rule == RL_PREDICT_RULE:
             return _predicted(call, r)
-        return _told(call, r)
+        if rule == RL_TELL_RULE:
+            return _told(call, r)
+        if rule == RL_TABLE_RULE:
+            return _tabled(call, r)
+        if rule == RL_WEIGHTS_RULE:
+            return _in_state(call, r, String("rl.get_parameters_vjp"), String("grad_parameters"))
+        if rule == RL_WEIGHTS_SET_RULE:
+            return _placed(call, r)
+        if rule == RL_OBSERVE_RULE:
+            return _observed(call, r)
+        return _judged(call, r)
 
 
 def rule_rows_rl(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:

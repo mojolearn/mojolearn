@@ -5,7 +5,7 @@ sample a thread. The arrays are read where they lie and the answers stay there; 
 from core.d64_words import dw
 from optimize.quad_words import QuadArgs
 from optimize.word_column import WordColumn
-from rl.admit import RlGiven
+from optimize.word_given import WordGiven
 from rl.mdp import rl_room, rl_sum_on
 from rl.words import (
     F_A, F_BATCH, F_CLIP, F_GAMMA, F_LAMBDA, F_LEN, F_N, F_T, F_TAU, RC_CLIPPED, RC_CLIPPED_BACK, RC_GAE, RC_GAE_BACK, RC_POLYAK, RC_TARGET,
@@ -21,10 +21,10 @@ struct RlSteps(Movable):
     var gamma: Float64
     var lam: Float64
     var plain: Bool          # the discounted rewards alone
-    var rewards: RlGiven
-    var values: RlGiven
-    var ends: RlGiven
-    var last: RlGiven
+    var rewards: WordGiven
+    var values: WordGiven
+    var ends: WordGiven
+    var last: WordGiven
 
     def __init__(out self, steps: Int, n: Int, gamma: Float64, lam: Float64, plain: Bool):
         self.steps = steps
@@ -32,10 +32,10 @@ struct RlSteps(Movable):
         self.gamma = gamma
         self.lam = lam
         self.plain = plain
-        self.rewards = RlGiven()
-        self.values = RlGiven()
-        self.ends = RlGiven()
-        self.last = RlGiven()
+        self.rewards = WordGiven()
+        self.values = WordGiven()
+        self.ends = WordGiven()
+        self.last = WordGiven()
 
     def count(self) -> Int:
         return self.steps * self.n
@@ -49,7 +49,7 @@ struct RlSteps(Movable):
         return words^
 
 
-def rl_returns_on[C: WordColumn](g: RlSteps, advantages: RlGiven, returns: RlGiven) raises:
+def rl_returns_on[C: WordColumn](g: RlSteps, advantages: WordGiven, returns: WordGiven) raises:
     var count = g.count()
     var at = F_LEN
     var c = C(at + 5 * count + g.n, 1)
@@ -69,8 +69,8 @@ def rl_returns_on[C: WordColumn](g: RlSteps, advantages: RlGiven, returns: RlGiv
     c.finish()
 
 
-def rl_returns_bar_on[C: WordColumn](g: RlSteps, of_advantages: RlGiven, of_returns: RlGiven, in_rewards: RlGiven, in_values: RlGiven,
-                                     in_last: RlGiven) raises:
+def rl_returns_bar_on[C: WordColumn](g: RlSteps, of_advantages: WordGiven, of_returns: WordGiven, in_rewards: WordGiven, in_values: WordGiven,
+                                     in_last: WordGiven) raises:
     """Of the gradients in the advantages and in the returns (address 0: not given) those in the rewards, the values and the values behind the last step."""
     var count = g.count()
     var at = F_LEN
@@ -94,8 +94,8 @@ def rl_returns_bar_on[C: WordColumn](g: RlSteps, of_advantages: RlGiven, of_retu
 # ---------------------------------------------------------------- a transition's target
 
 
-def rl_target_on[C: WordColumn](n: Int, na: Int, gamma: Float64, rewards: RlGiven, next_q: RlGiven, ends: RlGiven, online: RlGiven, bar: RlGiven,
-                                to: RlGiven, in_q: RlGiven) raises:
+def rl_target_on[C: WordColumn](n: Int, na: Int, gamma: Float64, rewards: WordGiven, next_q: WordGiven, ends: WordGiven, online: WordGiven, bar: WordGiven,
+                                to: WordGiven, in_q: WordGiven) raises:
     """The targets of n transitions, to `to`; or (`bar` given) of the gradient in them that in the next states' values, to `in_q`."""
     var cells = n * na
     var at = F_LEN
@@ -128,7 +128,7 @@ def rl_target_on[C: WordColumn](n: Int, na: Int, gamma: Float64, rewards: RlGive
 # ---------------------------------------------------------------- PPO's clipped loss
 
 
-def _clipped_begun[C: WordColumn](mut c: C, n: Int, clip: Float64, log_prob: RlGiven, old: RlGiven, advantages: RlGiven) raises:
+def _clipped_begun[C: WordColumn](mut c: C, n: Int, clip: Float64, log_prob: WordGiven, old: WordGiven, advantages: WordGiven) raises:
     var words = List[UInt64](length=F_LEN, fill=UInt64(0))
     words[F_BATCH] = UInt64(n)
     words[F_CLIP] = dw(clip)
@@ -138,8 +138,8 @@ def _clipped_begun[C: WordColumn](mut c: C, n: Int, clip: Float64, log_prob: RlG
     c.load(F_LEN + 2 * n, advantages.address, n, False, advantages.there)
 
 
-def rl_clipped_on[C: WordColumn](n: Int, clip: Float64, log_prob: RlGiven, old: RlGiven, advantages: RlGiven, loss: RlGiven, kl: RlGiven,
-                                 share: RlGiven) raises:
+def rl_clipped_on[C: WordColumn](n: Int, clip: Float64, log_prob: WordGiven, old: WordGiven, advantages: WordGiven, loss: WordGiven, kl: WordGiven,
+                                 share: WordGiven) raises:
     var terms = F_LEN + 3 * n
     var means = terms + 3 * n
     var room = means + 3
@@ -153,8 +153,8 @@ def rl_clipped_on[C: WordColumn](n: Int, clip: Float64, log_prob: RlGiven, old: 
     c.finish()
 
 
-def rl_clipped_bar_on[C: WordColumn](n: Int, clip: Float64, log_prob: RlGiven, old: RlGiven, advantages: RlGiven, bar: RlGiven, in_log_prob: RlGiven,
-                                     in_old: RlGiven, in_advantages: RlGiven) raises:
+def rl_clipped_bar_on[C: WordColumn](n: Int, clip: Float64, log_prob: WordGiven, old: WordGiven, advantages: WordGiven, bar: WordGiven, in_log_prob: WordGiven,
+                                     in_old: WordGiven, in_advantages: WordGiven) raises:
     var g = F_LEN + 3 * n
     var first = g + 1
     var c = C(first + 3 * n, 1)
@@ -167,7 +167,7 @@ def rl_clipped_bar_on[C: WordColumn](n: Int, clip: Float64, log_prob: RlGiven, o
     c.finish()
 
 
-def rl_polyak_on[C: WordColumn](n: Int, tau: Float64, target: RlGiven, source: RlGiven, to: RlGiven) raises:
+def rl_polyak_on[C: WordColumn](n: Int, tau: Float64, target: WordGiven, source: WordGiven, to: WordGiven) raises:
     """(1 - tau) target + tau source, number by number."""
     var c = C(F_LEN + 3 * n, 1)
     var words = List[UInt64](length=F_LEN, fill=UInt64(0))

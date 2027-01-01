@@ -99,6 +99,15 @@ def rl_fold(c: Int, a: QuadArgs, w: RW):
 
 
 @always_inline
+def rl_added(u: Int, a: QuadArgs, w: RW):
+    """RC_ADDED. Number u at i1 added to that at i0, times the word i2 where that is not 0."""
+    var x = w[unsafe_offset=a.i1 + u]
+    if a.i2 != 0:
+        x = dmul(w[unsafe_offset=a.i2], x)
+    w[unsafe_offset=a.i0 + u] = dadd(w[unsafe_offset=a.i0 + u], x)
+
+
+@always_inline
 def rl_mean(a: QuadArgs, w: RW):
     """RC_MEAN. The sum at i0 over the count at i1, in its place; not a number where the count is 0."""
     var count = w[unsafe_offset=a.i1]

@@ -5,7 +5,7 @@ all the rounds and arms at once on the column the library runs on (optimize/word
 its caller read. Written against `WordColumn`, so both columns make the same words. No state."""
 from optimize.quad_words import QuadArgs
 from optimize.word_column import WordColumn
-from bandits.admit import BdGiven, BdIds
+from optimize.word_given import WordGiven, WordIds
 from bandits.record import BdHead
 from bandits.words import (
     BC_ADVICE_BACK, BC_ADVISE, BC_COPY, BC_DRAW, BC_EXPLORE, BC_FOLD, BC_GAIN, BC_LARGEST, BC_LINEAR, BC_LINEAR_BACK, BC_MIX, BC_PROB_BACK, BC_PROB_PART,
@@ -22,19 +22,19 @@ struct BdRounds(Movable):
     var head: BdHead
     var n: Int
     var pending: Int
-    var state: BdGiven
-    var x: BdGiven
-    var z: BdGiven
-    var advice: BdGiven
+    var state: WordGiven
+    var x: WordGiven
+    var z: WordGiven
+    var advice: WordGiven
 
-    def __init__(out self, var head: BdHead, n: Int, pending: Int, state: BdGiven):
+    def __init__(out self, var head: BdHead, n: Int, pending: Int, state: WordGiven):
         self.head = head^
         self.n = n
         self.pending = pending
         self.state = state
-        self.x = BdGiven()
-        self.z = BdGiven()
-        self.advice = BdGiven()
+        self.x = WordGiven()
+        self.z = WordGiven()
+        self.advice = WordGiven()
 
     def cells(self) -> Int:
         """Rounds times arms."""
@@ -137,7 +137,7 @@ def _weights_at(head: BdHead) -> Int:
     return F_LEN + head.places().weights()
 
 
-def bd_suggest_on[C: WordColumn](rounds: BdRounds, arms: BdGiven, chances: BdGiven) raises:
+def bd_suggest_on[C: WordColumn](rounds: BdRounds, arms: WordGiven, chances: WordGiven) raises:
     """The arms of the rounds, and (address 0: not asked) the probability with which each was taken."""
     ref head = rounds.head
     var p = head.places()
@@ -163,14 +163,14 @@ def bd_suggest_on[C: WordColumn](rounds: BdRounds, arms: BdGiven, chances: BdGiv
         c.run[BC_LARGEST](n, 0, 0, 4 * p.k, QuadArgs(scores, rows, taken, first, odds))
         if bd_explores(kind):
             c.run[BC_EXPLORE](n, 0, 0, 200, QuadArgs(taken, odds))
-    var ids = BdIds()
+    var ids = WordIds()
     ids.give[C](c, taken, n, arms)
     c.give(odds, n, chances.address, False, chances.there)
     c.finish()
     _ = ids.held()  # read by the launches the wait ended
 
 
-def bd_scored_on[C: WordColumn](rounds: BdRounds, to: BdGiven) raises:
+def bd_scored_on[C: WordColumn](rounds: BdRounds, to: WordGiven) raises:
     """What the arms are judged by, (n, K)."""
     var at = rounds.end()
     var c = C(at + rounds.cells(), 1)
@@ -181,7 +181,7 @@ def bd_scored_on[C: WordColumn](rounds: BdRounds, to: BdGiven) raises:
     c.finish()
 
 
-def bd_probabilities_on[C: WordColumn](rounds: BdRounds, to: BdGiven) raises:
+def bd_probabilities_on[C: WordColumn](rounds: BdRounds, to: WordGiven) raises:
     """The probability of each arm, (n, K), of a policy that is no Thompson sampler."""
     ref head = rounds.head
     var p = head.places()
@@ -212,7 +212,7 @@ def bd_probabilities_on[C: WordColumn](rounds: BdRounds, to: BdGiven) raises:
 # ---------------------------------------------------------------- their gradients
 
 
-def bd_scored_bar_on[C: WordColumn](rounds: BdRounds, bar: BdGiven, in_x: BdGiven, in_z: BdGiven) raises:
+def bd_scored_bar_on[C: WordColumn](rounds: BdRounds, bar: WordGiven, in_x: WordGiven, in_z: WordGiven) raises:
     """Of the gradients `bar` in a linear or logistic policy's scores those in the contexts, or in the arms' features (the other one's address 0)."""
     ref head = rounds.head
     var p = head.places()
@@ -239,7 +239,7 @@ def bd_scored_bar_on[C: WordColumn](rounds: BdRounds, bar: BdGiven, in_x: BdGive
     c.finish()
 
 
-def bd_probabilities_bar_on[C: WordColumn](rounds: BdRounds, bar: BdGiven, taken: Bool, advised: Bool, to: BdGiven) raises:
+def bd_probabilities_bar_on[C: WordColumn](rounds: BdRounds, bar: WordGiven, taken: Bool, advised: Bool, to: WordGiven) raises:
     """Of the gradients `bar` in a weighed policy's probabilities that in its record: in the logarithms of the weights, or of the softmax policy in the
     sums of the arms' rewards; 0 elsewhere. Or (`advised`) that in EXP4's advice. `taken`: a gradient a round, in the probability of the arm the policy
     takes in it, which is drawn again."""
@@ -296,13 +296,13 @@ struct BdTable(Movable):
 
     var n: Int
     var k: Int
-    var table: BdGiven
+    var table: WordGiven
     var softmax: Bool
     var rate: Float64
     var seed: UInt64
     var first: Int
 
-    def __init__(out self, n: Int, k: Int, table: BdGiven, softmax: Bool, rate: Float64, seed: UInt64, first: Int):
+    def __init__(out self, n: Int, k: Int, table: WordGiven, softmax: Bool, rate: Float64, seed: UInt64, first: Int):
         self.n = n
         self.k = k
         self.table = table
@@ -321,7 +321,7 @@ struct BdTable(Movable):
         return words^
 
 
-def bd_choose_on[C: WordColumn](t: BdTable, arms: BdGiven, chances: BdGiven) raises:
+def bd_choose_on[C: WordColumn](t: BdTable, arms: WordGiven, chances: WordGiven) raises:
     var scores = F_LEN
     var shares = scores + t.n * t.k
     var taken = shares + (t.n * t.k if t.softmax else 0)
@@ -335,14 +335,14 @@ def bd_choose_on[C: WordColumn](t: BdTable, arms: BdGiven, chances: BdGiven) rai
     else:
         c.run[BC_LARGEST](t.n, 0, 0, 4 * t.k, QuadArgs(scores, t.n, taken))
         c.run[BC_EXPLORE](t.n, 0, 0, 200, QuadArgs(taken, odds))
-    var ids = BdIds()
+    var ids = WordIds()
     ids.give[C](c, taken, t.n, arms)
     c.give(odds, t.n, chances.address, False, chances.there)
     c.finish()
     _ = ids.held()  # read by the launches the wait ended
 
 
-def bd_choose_bar_on[C: WordColumn](t: BdTable, bar: BdGiven, to: BdGiven) raises:
+def bd_choose_bar_on[C: WordColumn](t: BdTable, bar: WordGiven, to: WordGiven) raises:
     """Of the gradients `bar` in the probabilities of the arms a softmax takes that in the numbers it is made of: the arms are drawn again, the same ones."""
     var scores = F_LEN
     var shares = scores + t.n * t.k

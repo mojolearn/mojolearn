@@ -9,7 +9,7 @@ LOGISTIC REWARDS: max_iter Newton steps, a fixed count, so the host reads nothin
 over a factor's columns and over the steps are the algorithm's own order. The gradients: bandits/pull.mojo. No state."""
 from optimize.quad_words import QuadArgs
 from optimize.word_column import WordColumn
-from bandits.admit import BdGiven, BdIds
+from optimize.word_given import WordGiven, WordIds
 from bandits.check import bd_check_on, bd_check_room, bd_unsure_on
 from bandits.decide import BdRounds, bd_chances_on, bd_shares_on
 from bandits.words import (
@@ -68,7 +68,7 @@ def _own_words(rounds: BdRounds) -> Int:
     return p.m * bd_runs(n) + p.m + p.k + (rounds.cells() if bd_has_experts(kind) else p.k) + 2 * p.k + 2
 
 
-def bd_learn_on[C: WordColumn](rounds: BdRounds, arms: BdGiven, rewards: BdGiven, chances: BdGiven, to: BdGiven, where: String) raises:
+def bd_learn_on[C: WordColumn](rounds: BdRounds, arms: WordGiven, rewards: WordGiven, chances: WordGiven, to: WordGiven, where: String) raises:
     """The record after the rounds, to `to`. `chances` of address 0: an arm's probability is the record's own."""
     ref head = rounds.head
     var p = head.places()
@@ -85,7 +85,7 @@ def bd_learn_on[C: WordColumn](rounds: BdRounds, arms: BdGiven, rewards: BdGiven
     frame[F_COUNT] = UInt64(l.counts)
     c.put(0, frame^)
     rounds.load[C](c)
-    var ids = BdIds()
+    var ids = WordIds()
     ids.load[C](c, l.arms, arms, n)
     c.load(l.rewards, rewards.address, n, False, rewards.there)
     c.load(l.chances, chances.address, n, False, chances.there)

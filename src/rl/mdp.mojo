@@ -8,7 +8,7 @@ number the host decides by. The arrays are read where they lie and the answers s
 from core.d64_words import dto_int, dv, dw
 from optimize.quad_words import QuadArgs
 from optimize.word_column import WordColumn
-from rl.admit import RlGiven, RlIds
+from optimize.word_given import WordGiven, WordIds
 from rl.words import (
     F_A, F_EACH, F_GAMMA, F_LEN, F_P, F_R, F_S, F_TAU, RC_COSTATE, RC_FOLD, RC_IMPROVE, RC_MOST, RC_Q, RC_RUNS, RC_SHARE_P, RC_SHARE_PI, RC_SHARE_R,
     RC_SWEEP, RC_UNSURE, SW_BEST, SW_POLICY, SW_TAKEN, rl_runs,
@@ -69,8 +69,8 @@ struct RlMdp(Movable):
     var n: Int
     var na: Int
     var each: Bool           # the rewards are given for each next state
-    var transitions: RlGiven
-    var rewards: RlGiven
+    var transitions: WordGiven
+    var rewards: WordGiven
     var gamma: Float64
     var tol: Float64
     var most: Int            # the most sweeps
@@ -79,8 +79,8 @@ struct RlMdp(Movable):
         self.n = n
         self.na = na
         self.each = each
-        self.transitions = RlGiven()
-        self.rewards = RlGiven()
+        self.transitions = WordGiven()
+        self.rewards = WordGiven()
         self.gamma = gamma
         self.tol = tol
         self.most = most
@@ -166,7 +166,7 @@ def _swept_on[C: WordColumn, CELL: Int, KIND: Int](mut c: C, m: RlMdp, s: _Spots
     return (made, at)
 
 
-def rl_evaluate_on[C: WordColumn](m: RlMdp, policy: RlGiven, values: RlGiven, q_values: RlGiven, where: String) raises -> Int:
+def rl_evaluate_on[C: WordColumn](m: RlMdp, policy: WordGiven, values: WordGiven, q_values: WordGiven, where: String) raises -> Int:
     """The values of a policy, (S, A) probabilities, and of each action before it goes on by the policy. How many sweeps were made."""
     var s = _Spots(m, True, False)
     var c = C(s.end, 1)
@@ -190,16 +190,16 @@ def _best_on[C: WordColumn](mut c: C, m: RlMdp, s: _Spots) raises -> Tuple[Int, 
     return (ran[0], ran[1])
 
 
-def _optimum_given[C: WordColumn](mut c: C, m: RlMdp, s: _Spots, at: Int, values: RlGiven, q_values: RlGiven, policy: RlGiven) raises:
+def _optimum_given[C: WordColumn](mut c: C, m: RlMdp, s: _Spots, at: Int, values: WordGiven, q_values: WordGiven, policy: WordGiven) raises:
     c.give(at, m.n, values.address, False, values.there)
     c.give(s.q, m.pairs(), q_values.address, False, q_values.there)
-    var ids = RlIds()
+    var ids = WordIds()
     ids.give[C](c, s.policy, m.n, policy)
     c.finish()
     _ = ids.held()  # read by the launches the wait ended
 
 
-def rl_value_iteration_on[C: WordColumn](m: RlMdp, values: RlGiven, q_values: RlGiven, policy: RlGiven, where: String) raises -> Int:
+def rl_value_iteration_on[C: WordColumn](m: RlMdp, values: WordGiven, q_values: WordGiven, policy: WordGiven, where: String) raises -> Int:
     """How many sweeps were made."""
     var s = _Spots(m, False, False)
     var c = C(s.end, 1)
@@ -209,7 +209,7 @@ def rl_value_iteration_on[C: WordColumn](m: RlMdp, values: RlGiven, q_values: Rl
     return ran[0]
 
 
-def rl_policy_iteration_on[C: WordColumn](m: RlMdp, rounds: Int, values: RlGiven, q_values: RlGiven, policy: RlGiven, where: String) raises -> Int:
+def rl_policy_iteration_on[C: WordColumn](m: RlMdp, rounds: Int, values: WordGiven, q_values: WordGiven, policy: WordGiven, where: String) raises -> Int:
     """Evaluations and improvements in turn, from action 0 everywhere, until no state's action changes or `rounds` are made: how many. An action gives way
     to one that is worth more by more than what the evaluation's tolerance can hide, so the turns end."""
     var s = _Spots(m, False, False)
@@ -236,7 +236,7 @@ def rl_policy_iteration_on[C: WordColumn](m: RlMdp, rounds: Int, values: RlGiven
 # ---------------------------------------------------------------- their gradients
 
 
-def _pulled_on[C: WordColumn, KIND: Int](mut c: C, m: RlMdp, s: _Spots, values: Int, bar: RlGiven, in_p: RlGiven, in_r: RlGiven) raises -> Int:
+def _pulled_on[C: WordColumn, KIND: Int](mut c: C, m: RlMdp, s: _Spots, values: Int, bar: WordGiven, in_p: WordGiven, in_r: WordGiven) raises -> Int:
     """Of the gradient `bar` in the values those in the process; where the costate stands."""
     c.load(s.g, bar.address, m.n, False, bar.there)
     c.load(s.l, bar.address, m.n, False, bar.there)
@@ -248,7 +248,7 @@ def _pulled_on[C: WordColumn, KIND: Int](mut c: C, m: RlMdp, s: _Spots, values: 
     return ran[1]
 
 
-def rl_evaluate_bar_on[C: WordColumn](m: RlMdp, policy: RlGiven, bar: RlGiven, in_p: RlGiven, in_r: RlGiven, in_policy: RlGiven, where: String) raises:
+def rl_evaluate_bar_on[C: WordColumn](m: RlMdp, policy: WordGiven, bar: WordGiven, in_p: WordGiven, in_r: WordGiven, in_policy: WordGiven, where: String) raises:
     var s = _Spots(m, True, True)
     var c = C(s.end, 1)
     _begun_on[C](c, m, s, 0.0, where)
@@ -261,7 +261,7 @@ def rl_evaluate_bar_on[C: WordColumn](m: RlMdp, policy: RlGiven, bar: RlGiven, i
     c.finish()
 
 
-def rl_optimum_bar_on[C: WordColumn](m: RlMdp, bar: RlGiven, in_p: RlGiven, in_r: RlGiven, where: String) raises:
+def rl_optimum_bar_on[C: WordColumn](m: RlMdp, bar: WordGiven, in_p: WordGiven, in_r: WordGiven, where: String) raises:
     """Of the best values: those of the best policy, which does not change for a small change of the process (the envelope of the maximum)."""
     var s = _Spots(m, False, True)
     var c = C(s.end, 1)

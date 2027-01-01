@@ -18,10 +18,11 @@ from core.native_descriptor_call import native_descriptor_report
 from core.result_store import ResultArray
 from optimize.quad_words import QuadArgs
 from optimize.word_column import WordColumn
+from optimize.word_given import WordAnswers, WordGiven
 from bandits.admit import (
     A_ADVICE, A_AFTER, A_ARMS, A_CHANCES, A_GRAD, A_MODEL, A_REWARDS, A_STATE, A_TABLE, A_X, A_Z, BD_FN_ADDRESSES, BD_FN_FLOATS, BD_FN_INTS, BD_MOST,
     I_BASELINE, I_CLIP_GIVEN, I_D, I_ESTIMATOR, I_ETA_GIVEN, I_EXPERTS, I_K, I_KIND, I_MAXITER, I_PENDING, I_POLICY, I_ROUNDS, I_S, I_VARIANT, I_WRT,
-    N_CLIP, N_FIRST, N_SECOND, N_THIRD, BdAnswers, BdGiven, bd_after, bd_any_there, bd_count, bd_floats, bd_given, bd_required, bd_seed, bd_shape,
+    N_CLIP, N_FIRST, N_SECOND, N_THIRD, bd_after, bd_any_there, bd_count, bd_floats, bd_given, bd_required, bd_seed, bd_shape,
 )
 from bandits.cells import BdDevice, BdHost
 from bandits.decide import (
@@ -217,9 +218,9 @@ def _asked(q: F5IntPtr, where: String) raises -> Int:
 def _suggest[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var where = String(_where_root) + "suggest"
     var rounds = _rounds(a, q, _asked(q, where), where)
-    var answers = BdAnswers(bd_any_there(a, q))
+    var answers = WordAnswers(bd_any_there(a, q))
     var arms = answers.add("arms", _one(rounds.n), MEMBER_I32)
-    var chances = BdGiven() if bd_is_sampled(rounds.head.kind()) else answers.add("propensities", _one(rounds.n))
+    var chances = WordGiven() if bd_is_sampled(rounds.head.kind()) else answers.add("propensities", _one(rounds.n))
     bd_suggest_on[C](rounds, arms, chances)
     answers.mint(result)
 
@@ -239,12 +240,12 @@ def _observe[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var rounds = _rounds(a, q, n, where)
     var kind = rounds.head.kind()
     var rewards = bd_floats(a, q, A_REWARDS, "rewards", _one(n), where)
-    var chances = BdGiven()
+    var chances = WordGiven()
     if a[unsafe_offset=A_CHANCES] != 0:
         if not bd_is_weighed(kind) or kind == BK_SOFTMAX or kind == BK_GRADIENT:
             _unused(a, A_CHANCES, "propensities", rounds.head, where)
         chances = bd_floats(a, q, A_CHANCES, "propensities", _one(n), where)
-    var answers = BdAnswers(bd_any_there(a, q))
+    var answers = WordAnswers(bd_any_there(a, q))
     var to = answers.add("state", _one(rounds.head.places().total()), MEMBER_F64)
     bd_learn_on[C](rounds, bd_given(a, q, A_ARMS), rewards, chances, to, where)
     answers.mint(result)
@@ -258,7 +259,7 @@ def _observe_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var p = rounds.head.places()
     var wrt = q[unsafe_offset=I_WRT]
     var rewards = bd_floats(a, q, A_REWARDS, "rewards", _one(n), where)
-    var chances = BdGiven()
+    var chances = WordGiven()
     if a[unsafe_offset=A_CHANCES] != 0:
         if not bd_is_weighed(kind) or kind == BK_SOFTMAX or kind == BK_GRADIENT:
             _unused(a, A_CHANCES, "propensities", rounds.head, where)
@@ -287,7 +288,7 @@ def _observe_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
             raise Error("ValueError: " + where + ": new_state must be the record observe answered, (" + String(p.total()) + ",), got shape "
                         + f5_shape_text(shape))
         rounds.state = bd_after(a, q)
-    var answers = BdAnswers(bd_any_there(a, q))
+    var answers = WordAnswers(bd_any_there(a, q))
     var to = answers.add("gradient", wanted)
     bd_learn_bar_on[C](rounds, before, bd_given(a, q, A_ARMS), rewards, chances, bar, wrt, to, where)
     answers.mint(result)
@@ -305,7 +306,7 @@ def _scores[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     if bd_has_experts(rounds.head.kind()):
         raise Error("ValueError: " + where + ": EXP4 judges experts and not arms: arm_probabilities answers what their advice makes of the arms, and "
                     + "arm_statistics their weights")
-    var answers = BdAnswers(bd_any_there(a, q))
+    var answers = WordAnswers(bd_any_there(a, q))
     var to = answers.add("scores", [rounds.n, rounds.head.places().k])
     bd_scored_on[C](rounds, to)
     answers.mint(result)
@@ -317,13 +318,13 @@ def _probabilities[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     if bd_is_sampled(rounds.head.kind()):
         raise Error("NotImplementedError: " + where + ": a Thompson sampler takes the arm of the largest draw, whose probability has no closed form: count "
                     + "the arms suggest answers for many rounds of the same context")
-    var answers = BdAnswers(bd_any_there(a, q))
+    var answers = WordAnswers(bd_any_there(a, q))
     var to = answers.add("probabilities", [rounds.n, rounds.head.places().k])
     bd_probabilities_on[C](rounds, to)
     answers.mint(result)
 
 
-def _shaped(a: F5IntPtr, q: F5IntPtr, name: String, wanted: List[Int], where: String) raises -> BdGiven:
+def _shaped(a: F5IntPtr, q: F5IntPtr, name: String, wanted: List[Int], where: String) raises -> WordGiven:
     """The gradient given, of the shape `wanted`."""
     return bd_floats(a, q, A_GRAD, name, wanted, where)
 
@@ -341,7 +342,7 @@ def _scores_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
             raise Error("NotImplementedError: " + where + ": BernoulliTS' scores are Beta draws made by acceptance and rejection, which step as the sums "
                         + "of the rewards move and have no slope between")
         var given = _shaped(a, q, "grad_scores", [n, p.k], where)
-        var made = BdAnswers(bd_any_there(a, q))
+        var made = WordAnswers(bd_any_there(a, q))
         bd_scored_state_bar_on[C](rounds, given, made.add("gradient", _one(p.total())))
         made.mint(result)
         return
@@ -352,11 +353,11 @@ def _scores_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     if (p.s if features else p.d) < 1:
         raise Error("ValueError: " + where + ": wrt names " + ("arm_features" if features else "contexts") + ", of which this policy takes none")
     var bar = _shaped(a, q, "grad_scores", [rounds.n, p.k], where)
-    var answers = BdAnswers(bd_any_there(a, q))
+    var answers = WordAnswers(bd_any_there(a, q))
     if features:
-        bd_scored_bar_on[C](rounds, bar, BdGiven(), answers.add("gradient", [rounds.n, p.k, p.s]))
+        bd_scored_bar_on[C](rounds, bar, WordGiven(), answers.add("gradient", [rounds.n, p.k, p.s]))
     else:
-        bd_scored_bar_on[C](rounds, bar, answers.add("gradient", [rounds.n, p.d]), BdGiven())
+        bd_scored_bar_on[C](rounds, bar, answers.add("gradient", [rounds.n, p.d]), WordGiven())
     answers.mint(result)
 
 
@@ -377,7 +378,7 @@ def _probabilities_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, taken: Bool, res
     if not taken:
         wanted.append(p.k)
     var bar = _shaped(a, q, name, wanted, where)
-    var answers = BdAnswers(bd_any_there(a, q))
+    var answers = WordAnswers(bd_any_there(a, q))
     var to = answers.add("gradient", [n, p.m, p.k]) if advised else answers.add("gradient", _one(p.total()))
     bd_probabilities_bar_on[C](rounds, bar, taken, advised, to)
     answers.mint(result)
@@ -392,14 +393,14 @@ def _statistics[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var head = bd_head_of(a, q, where)
     var p = head.places()
     var state = bd_given(a, q, A_STATE)
-    var answers = BdAnswers(state.there)
+    var answers = WordAnswers(state.there)
     var counts = answers.add("counts", _one(p.k), MEMBER_F64)
     var means = answers.add("mean_rewards", _one(p.k))
     var kind = head.kind()
     var weighed = bd_is_weighed(kind) and kind != BK_SOFTMAX
-    var weights = answers.add("log_weights", _one(p.m)) if weighed else BdGiven()
-    var theta = answers.add("coef", [p.k, p.d]) if p.d > 0 else BdGiven()
-    var beta = answers.add("shared_coef", _one(p.s)) if p.s > 0 else BdGiven()
+    var weights = answers.add("log_weights", _one(p.m)) if weighed else WordGiven()
+    var theta = answers.add("coef", [p.k, p.d]) if p.d > 0 else WordGiven()
+    var beta = answers.add("shared_coef", _one(p.s)) if p.s > 0 else WordGiven()
     var at = F_LEN + p.total()
     var c = C(at + p.k, 1)
     c.put(0, head.frame(F_LEN, 0))
@@ -464,7 +465,7 @@ def _logged(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises -> Bd
 def _value[C: WordColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var where = String(_where_root) + "estimate_policy_value"
     var g = _logged(a, q, f, where)
-    var answers = BdAnswers(bd_any_there(a, q))
+    var answers = WordAnswers(bd_any_there(a, q))
     var value = answers.add("value", List[Int]())
     var error = answers.add("standard_error", List[Int]())
     bd_value_on[C](g, value, error, where)
@@ -479,13 +480,13 @@ def _value_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: I
     if f5_count(bd_shape(q, A_GRAD)) != 1:
         raise Error("ValueError: " + where + ": grad_value must be one number, got shape " + f5_shape_text(bd_shape(q, A_GRAD)))
     var bar = _shaped(a, q, "grad_value", bd_shape(q, A_GRAD), where)
-    var answers = BdAnswers(bd_any_there(a, q))
+    var answers = WordAnswers(bd_any_there(a, q))
     var in_rewards = answers.add("grad_reward", _one(g.n))
     var in_table = answers.add("grad_action_dist", [g.n, g.k])
     var in_chances = answers.add("grad_pscore", _one(g.n if g.chances.address != 0 else 0))
     var in_model = answers.add("grad_estimated_rewards", [g.n if g.model.address != 0 else 0, g.k])
-    bd_value_bar_on[C](g, bar, in_rewards, in_chances if g.chances.address != 0 else BdGiven(), in_table,
-                       in_model if g.model.address != 0 else BdGiven(), where)
+    bd_value_bar_on[C](g, bar, in_rewards, in_chances if g.chances.address != 0 else WordGiven(), in_table,
+                       in_model if g.model.address != 0 else WordGiven(), where)
     answers.mint(result)
 
 
@@ -502,8 +503,8 @@ def _regret[C: WordColumn](a: F5IntPtr, q: F5IntPtr, pulls: Bool, result: Int) r
     if n > BD_MOST // (4 * (k + 2)):
         raise Error("ValueError: " + where + ": " + String(n) + " rounds of " + String(k) + " arms pass 2147483647 numbers")
     var means = bd_floats(a, q, A_TABLE, "mean_rewards", shape, where)
-    var bar = _shaped(a, q, "grad_regret", _one(n), where) if pulls else BdGiven()
-    var answers = BdAnswers(bd_any_there(a, q))
+    var bar = _shaped(a, q, "grad_regret", _one(n), where) if pulls else WordGiven()
+    var answers = WordAnswers(bd_any_there(a, q))
     var to = answers.add("gradient", shape) if pulls else answers.add("regret", _one(n))
     bd_regret_on[C](n, k, each, means, bd_given(a, q, A_ARMS), bar, to, where)
     answers.mint(result)
@@ -530,7 +531,7 @@ def _choose[C: WordColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, pulls: Bool,
         rate = _number(f, N_SECOND, "tau", 0.0, Float64(1.0) / Float64(0.0), True, where)
     else:
         rate = _number(f, N_FIRST, "epsilon", 0.0, 1.0, False, where)
-    var answers = BdAnswers(bd_any_there(a, q))
+    var answers = WordAnswers(bd_any_there(a, q))
     var t = BdTable(n, k, table, softmax, rate, bd_seed(q, where), bd_count(q, I_PENDING, "first_round", 0, BD_MOST, where))
     if pulls:
         var bar = _shaped(a, q, "grad_propensities", _one(n), where)

@@ -477,7 +477,7 @@
   {"lane": "identity.w1365.transfers", "profile": "identity", "skip_fields": ["report"],
    "note": "The advantages of a rollout and PPO's loss of them, and the loss differentiated, with every array a tensor of the session: all of them stay where the session keeps them, and so do the answers and the gradient. The gradient is read back. The tamper moves the reward.",
    "expect": [{"name": "report", "text": "[\n  {\n    \"function\": \"rl.gae\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"rl.ppo_loss\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"rl.ppo_loss_vjp\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  }\n]"}],
-   "expect_source": "One step with the reward 3 and the value 1: the advantage is 2; at the ratio 1 the loss has the slope -2. A lent array is read where it lies and the answers of such a call stay there (rl/admit.mojo RlAnswers). Fault arm w1365-answers-come-home-gpu on a GPU library: the advantages are answered in host memory and go up again, uploads 1 for 0.",
+   "expect_source": "One step with the reward 3 and the value 1: the advantage is 2; at the ratio 1 the loss has the slope -2. A lent array is read where it lies and the answers of such a call stay there (optimize/word_given.mojo WordAnswers). Fault arm w1407-words-come-home-gpu on a GPU library: the advantages are answered in host memory and go up again, uploads 1 for 0.",
    "estimator": "Session", "construct": {"record": true}, "fit": false,
    "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [1], "data": [3.0]}], "as": "$r"},
              {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1], "data": [1.0]}], "as": "$v"},

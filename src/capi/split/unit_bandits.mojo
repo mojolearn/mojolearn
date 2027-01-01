@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE BANDITS' UNIT of the split C library (core/split_unit.mojo): the function table mojolearn.bandits.functions.v1
 (bandits/bandits_fn_entry.mojo) and the derivative rules of its functions. Beside bandits/ it compiles the column of 64-bit words
-(optimize/word_column.mojo), the small Cholesky cells (cholesky/chol_cell.mojo, trsm_cell.mojo), the seeded stream (randstreams/stream.mojo) and leaves.
+(optimize/word_column.mojo, word_given.mojo), the small Cholesky cells (cholesky/chol_cell.mojo, trsm_cell.mojo), the seeded stream (randstreams/stream.mojo) and leaves.
 An edit under bandits/ rebuilds this library alone. It asks no other unit but through the rule door, and answers none. No member family. Exports
 `mjunit_bandits_v1` only (capi/split/unit_dae.mojo's form)."""
 from core.function_schema_rows_bandits import function_schema_rows_bandits

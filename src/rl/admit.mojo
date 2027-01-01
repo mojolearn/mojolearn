@@ -1,25 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """WHAT A CALL OF mojolearn.rl ASKS AND WHERE ITS ARRAYS LIE: the request's words (core/schema/functions/rl.json), read and checked once a call. Array k
-has address k, its rank int k, its extents from int 15 + 8 k, its dtype word int 135 + k.
-
-STATES AND NUMBERED ACTIONS are int32 outside and 64-bit whole numbers in the column (never a float): `RlIds` widens them where the column runs, or
-narrows an answer's, in one launch on the session's queue; on the host across its cores. No state."""
-from core.device_lent import LENT_INFINITE, LENT_NAN, LentAnswers, answer_land, answer_words, lent_home, lent_marks, lent_words
+has address k, its rank int k, its extents from int 15 + 8 k, its dtype word int 135 + k. Where an array lies, states and numbered actions between an
+int32 array and the column, and the answers are optimize/word_given.mojo's. No state."""
 from core.device_write import DEVICE_ARRAY_BIT, on_device
-from core.fn_f5_shared import (
-    F5FloatPtr, F5IntPtr, f5_addr, f5_count, f5_field, f5_lent, f5_mint, f5_rank_shape, f5_shape_text, f5_singles, f5_words32,
-)
-from core.host_column import host_items
-from core.host_finite_scan import host_all_finite_f32
-from core.launch_words import launch_tid
-from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32
-from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from core.result_store import ResultArray
+from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_rank_shape, f5_shape_text
+from core.member_dtypes import MEMBER_F32
 from core.seed_none import SEED_NONE_SAMPLER, seed_of_none
-from core.session_context import sequence_ctx
-from max.gpu.host import DeviceBuffer
-from optimize.word_column import IntegerP, WORD_TPB, WordColumn, WordP, word_grid
+from optimize.word_given import WordGiven, word_finite
 
 # ---- the arrays (what each operation calls them: rl/rl_fn_entry.mojo)
 comptime A_STATE = 0         # float64: an agent, a table
@@ -68,7 +56,13 @@ comptime I_FLAG = 177        # deterministic
 comptime I_ENT_AUTO = 178
 comptime I_TENT_GIVEN = 179
 comptime I_FIRST = 180
-comptime RL_FN_INTS = 181
+comptime I_PLAN = 181        # planning_steps
+comptime I_LR_SCHEDULE = 182  # a schedule object's handle; 0: a number
+comptime I_CLIP_SCHEDULE = 183
+comptime I_BASE = 184        # baseline
+comptime I_PRIOR = 185       # prioritized_replay
+comptime I_PITERS = 186      # prioritized_replay_beta_iters; 0: none
+comptime RL_FN_INTS = 187
 # ---- the numbers
 comptime N_GAMMA = 0
 comptime N_LAMBDA = 1
@@ -86,22 +80,12 @@ comptime N_SIGMA = 12
 comptime N_TSIGMA = 13
 comptime N_TCLIP = 14
 comptime N_TENT = 15
-comptime RL_FN_FLOATS = 16
+comptime N_PALPHA = 16
+comptime N_PBETA = 17
+comptime N_PEPS = 18
+comptime RL_FN_FLOATS = 19
 
 comptime RL_MOST = 2147483647
-
-
-struct RlGiven(ImplicitlyCopyable, Movable):
-    """An array of numbers where it lies (address 0: none)."""
-
-    var address: Int
-    var wide: Bool
-    var there: Bool
-
-    def __init__(out self, address: Int = 0, wide: Bool = False, there: Bool = False):
-        self.address = address
-        self.wide = wide
-        self.there = there
 
 
 def rl_one(count: Int) -> List[Int]:
@@ -122,11 +106,11 @@ def rl_same(a: List[Int], b: List[Int]) -> Bool:
     return True
 
 
-def rl_given(a: F5IntPtr, q: F5IntPtr, k: Int) -> RlGiven:
+def rl_given(a: F5IntPtr, q: F5IntPtr, k: Int) -> WordGiven:
     """Array k where it lies: a record is float64 (float32 where a session holds it so), the others 32-bit."""
     var there = a[unsafe_offset=k] != 0 and on_device(q[unsafe_offset=I_DTYPE + k])
     var wide = (k == A_STATE or k == A_ENV) and not (there and (q[unsafe_offset=I_DTYPE + k] & ~DEVICE_ARRAY_BIT) == MEMBER_F32)
-    return RlGiven(a[unsafe_offset=k], wide, there)
+    return WordGiven(a[unsafe_offset=k], wide, there)
 
 
 def rl_any_there(a: F5IntPtr, q: F5IntPtr) -> Bool:
@@ -137,58 +121,31 @@ def rl_any_there(a: F5IntPtr, q: F5IntPtr) -> Bool:
     return False
 
 
-def rl_numbers(x: RlGiven, first: Int, count: Int) raises -> List[Float64]:
-    """`count` numbers of a record from number `first` on, on the host: what the launches are laid out by. One that lies on the device brings them home,
-    counted."""
-    var numbers = List[Float64](capacity=count)
-    if x.wide:
-        var home = lent_home[DType.float64](x.address + 8 * first, count) if x.there else f5_lent[DType.float64](x.address + 8 * first, count)
-        for k in range(count):  # small-loop(the settings)
-            numbers.append(home[k])
-        return numbers^
-    var home = lent_home[DType.float32](x.address + 4 * first, count) if x.there else f5_lent[DType.float32](x.address + 4 * first, count)
-    for k in range(count):  # small-loop(the settings)
-        numbers.append(Float64(home[k]))
-    return numbers^
-
-
 def rl_required(a: F5IntPtr, k: Int, name: String, where: String) raises:
     if a[unsafe_offset=k] == 0:
         raise Error("TypeError: " + where + ": " + name + " is required")
 
 
-def rl_finite(x: RlGiven, count: Int) raises -> Bool:
-    """Whether `count` float32 numbers are finite: one scan where they lie."""
-    if count < 1:
-        return True
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        return host_all_finite_f32(f5_singles(x.address), count)
-    else:
-        if x.there:
-            return (lent_marks(sequence_ctx(), x.address, count) & (LENT_NAN | LENT_INFINITE)) == 0
-        return host_all_finite_f32(f5_singles(x.address), count)
-
-
-def rl_floats(a: F5IntPtr, q: F5IntPtr, k: Int, name: String, wanted: List[Int], where: String) raises -> RlGiven:
+def rl_floats(a: F5IntPtr, q: F5IntPtr, k: Int, name: String, wanted: List[Int], where: String) raises -> WordGiven:
     """Array k, float32 numbers of the shape `wanted`, all finite."""
     rl_required(a, k, name, where)
     var shape = rl_shape(q, k)
     if not rl_same(shape, wanted):
         raise Error("ValueError: " + where + ": " + name + " must have the shape " + f5_shape_text(wanted) + ", got " + f5_shape_text(shape))
     var x = rl_given(a, q, k)
-    if not rl_finite(x, f5_count(wanted)):
+    if not word_finite(x, f5_count(wanted)):
         raise Error("ValueError: " + where + ": " + name + " must hold finite numbers")
     return x
 
 
-def rl_maybe(a: F5IntPtr, q: F5IntPtr, k: Int, name: String, wanted: List[Int], where: String) raises -> RlGiven:
+def rl_maybe(a: F5IntPtr, q: F5IntPtr, k: Int, name: String, wanted: List[Int], where: String) raises -> WordGiven:
     """`rl_floats` of an array that may be left out."""
     if a[unsafe_offset=k] == 0:
-        return RlGiven()
+        return WordGiven()
     return rl_floats(a, q, k, name, wanted, where)
 
 
-def rl_whole(a: F5IntPtr, q: F5IntPtr, k: Int, name: String, wanted: List[Int], where: String) raises -> RlGiven:
+def rl_whole(a: F5IntPtr, q: F5IntPtr, k: Int, name: String, wanted: List[Int], where: String) raises -> WordGiven:
     """Array k, int32 numbers of the shape `wanted`; their range is counted where the column runs."""
     rl_required(a, k, name, where)
     var shape = rl_shape(q, k)
@@ -223,122 +180,3 @@ def rl_seed(q: F5IntPtr, where: String) raises -> UInt64:
     if seed < 0 or seed > 4294967295:
         raise Error("ValueError: " + where + ": seed must be from 0 to 4294967295, got " + String(seed))
     return UInt64(seed)
-
-
-# ---------------------------------------------------------------- whole numbers between an array and a column
-
-
-def rl_widen_kernel(src: IntegerP, dst: WordP, count: Int64):
-    var t = launch_tid()
-    if t < Int(count):
-        dst[unsafe_offset=t] = UInt64(Int(src[unsafe_offset=t]))
-
-
-def rl_narrow_kernel(src: WordP, dst: IntegerP, count: Int64):
-    var t = launch_tid()
-    if t < Int(count):
-        dst[unsafe_offset=t] = Int32(Int(src[unsafe_offset=t]))
-
-
-struct RlIds(Movable):
-    """States and actions between int32 arrays and a column's words. It holds what the queued copies and launches read: its owner names it after the
-    column's next wait."""
-
-    var hosts: List[List[UInt64]]
-    var words: List[DeviceBuffer[DType.uint64]]
-    var integers: List[DeviceBuffer[DType.int32]]
-
-    def __init__(out self):
-        self.hosts = List[List[UInt64]]()
-        self.words = List[DeviceBuffer[DType.uint64]]()
-        self.integers = List[DeviceBuffer[DType.int32]]()
-
-    def load[C: WordColumn](mut self, mut c: C, at: Int, x: RlGiven, count: Int) raises:
-        """The `count` whole numbers of x as words from `at` on."""
-        if count < 1 or x.address == 0:
-            return
-        comptime if MEMBER_ROUTE_COLUMN_HOST:
-            var made = List[UInt64](length=count, fill=UInt64(0))
-            var to = made.unsafe_ptr()
-            var src = f5_words32(x.address)
-
-            def one(i: Int) {imm to, imm src}:
-                to[unsafe_offset=i] = UInt64(Int(src[unsafe_offset=i]))
-
-            host_items(one, count, count)
-            c.load(at, Int(made.unsafe_ptr()), count, True, False)
-            self.hosts.append(made^)
-        else:
-            var ctx = sequence_ctx()
-            var src = lent_words[DType.int32](ctx, x.address, count, x.there)
-            var made = ctx.enqueue_create_buffer[DType.uint64](count)
-            ctx.enqueue_function[rl_widen_kernel](src.unsafe_ptr(), made.unsafe_ptr(), Int64(count), grid_dim=(word_grid(count), 1, 1),
-                                                  block_dim=(WORD_TPB, 1, 1))
-            c.load(at, Int(made.unsafe_ptr()), count, True, True)
-            self.integers.append(src^)
-            self.words.append(made^)
-
-    def give[C: WordColumn](mut self, mut c: C, at: Int, count: Int, to: RlGiven) raises:
-        """The `count` whole numbers from word `at` on into the int32 answer `to`; the column's `finish` ends it."""
-        if count < 1 or to.address == 0:
-            return
-        comptime if MEMBER_ROUTE_COLUMN_HOST:
-            var made = List[UInt64](length=count, fill=UInt64(0))
-            c.give(at, count, Int(made.unsafe_ptr()), True, False)
-            var src = made.unsafe_ptr()
-            var dst = f5_words32(to.address)
-
-            def one(i: Int) {imm src, imm dst}:
-                dst[unsafe_offset=i] = Int32(Int(src[unsafe_offset=i]))
-
-            host_items(one, count, count)
-            self.hosts.append(made^)
-        else:
-            var ctx = sequence_ctx()
-            var src = ctx.enqueue_create_buffer[DType.uint64](count)
-            c.give(at, count, Int(src.unsafe_ptr()), True, True)
-            var dst = answer_words[DType.int32](ctx, to.address, count, to.there)
-            ctx.enqueue_function[rl_narrow_kernel](src.unsafe_ptr(), dst.unsafe_ptr(), Int64(count), grid_dim=(word_grid(count), 1, 1),
-                                                   block_dim=(WORD_TPB, 1, 1))
-            answer_land[DType.int32](ctx, dst, to.address, count, to.there, MEMBER_I32)
-            self.words.append(src^)
-            self.integers.append(dst^)
-
-    def held(self) -> Int:
-        """How much it holds: what its owner names after the wait."""
-        return len(self.hosts) + len(self.words) + len(self.integers)
-
-
-# ---------------------------------------------------------------- the answers
-
-
-struct RlAnswers(Movable):
-    """The answers of a call: a field of the RESULT each, or device words of the call's."""
-
-    var made: LentAnswers
-    var fields: List[ResultArray]
-
-    def __init__(out self, there: Bool):
-        self.made = LentAnswers(there)
-        self.fields = List[ResultArray]()
-
-    def add(mut self, name: String, shape: List[Int], dtype: Int = MEMBER_F32) raises -> RlGiven:
-        """One more, and where it is written."""
-        var wide = dtype == MEMBER_F64
-        var count = f5_count(shape)
-        if self.made.there and count > 0:
-            return RlGiven(self.made.make(name.copy(), dtype, shape, (8 if wide else 4) * count, len(self.fields)), wide, True)
-        var field = f5_field(name.copy(), dtype, shape, False)
-        var at = f5_addr(field)
-        self.fields.append(field^)
-        return RlGiven(at, wide, False)
-
-    def put(mut self, var field: ResultArray):
-        """A field the host has."""
-        self.fields.append(field^)
-
-    def mint(mut self, result: Int) raises:
-        var own = List[ResultArray]()
-        swap(own, self.fields)
-        self.made.give_into(own)
-        f5_mint(own^, result)
