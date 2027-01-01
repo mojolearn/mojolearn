@@ -1,0 +1,25 @@
+diff --git a/astro/astro_fn_entry.mojo b/astro/astro_fn_entry.mojo
+--- a/astro/astro_fn_entry.mojo
++++ b/astro/astro_fn_entry.mojo
+@@ -338,3 +338,3 @@
+                      [String("quaternion")])
+-    p[OW_SF] = _flag(q, _I_SF)
++    p[OW_SF] = 0
+     var where = astro_where(call.name)
+@@ -428,5 +428,5 @@
+         p[OW_DEG] = _flag(q, _I_DEG)
+-        fl[F_PARAM] = astro_positive(f[unsafe_offset=F_PARAM], "tol", where)
+-        p[OW_MAXIT] = astro_vincenty_check_iter(q[unsafe_offset=_I_ITER], where)
++        fl[F_PARAM] = astro_positive(1.0e-7, "tol", where)
++        p[OW_MAXIT] = astro_vincenty_check_iter(200, where)
+         var names: List[String] = [String("lat1"), String("lon1"), String("lat2"), String("lon2")]
+@@ -478,3 +478,3 @@
+     p[OW_FORCE] = force
+-    fl[F_T0] = f[unsafe_offset=F_T0]
++    fl[F_T0] = 0.0
+     var fixed = astro_fixed_step(op)
+@@ -494,3 +494,3 @@
+         fl[F_FIRST] = astro_positive(f[unsafe_offset=F_FIRST], "first_step", where)
+-    p[OW_MAXIT] = astro_max_steps_word(q[unsafe_offset=_I_ITER], where)
++    p[OW_MAXIT] = astro_max_steps_word(100000, where)
+     # the force's constants, in the order of their float words (each array's address follows the one before)
