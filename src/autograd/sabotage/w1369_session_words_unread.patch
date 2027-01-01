@@ -42,6 +42,11 @@
              a.f32(12, "norm_eps"), a.truthy(13), a.truthy(15), a.truthy(16),
 --- a/autograd/session_op_admit.mojo
 +++ b/autograd/session_op_admit.mojo
+@@ -1456,3 +1456,3 @@
+         fs.append(a.f32(6, "sparsity_threshold"))
+-        fs.append(a.f32(7, "hard_thresholding_fraction"))
++        fs.append(Float32(1))
+         return OPS_SPX_FIRST + 4
 @@ -1645,7 +1645,7 @@
                  hs.append(a.item(5, 1, "in_proj_bias[1]", 1))
              hs.append(a.integer(7, "out_proj_bias", 1))
