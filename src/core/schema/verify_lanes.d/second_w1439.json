@@ -90,5 +90,19 @@
              {"method": "sum", "values": [{"key": "input", "ref": "$p"}], "as": "$l"},
              {"method": "hvp", "refusal": "a second derivative through the function 'spatial.geometric_slerp' is not served", "values": [{"key": "loss", "ref": "$l"}, {"key": "params", "ref": "$s"}, {"key": "v", "ref": "$v"}]},
              {"method": "numpy", "digest": true, "values": [{"key": "h", "ref": "$p"}],
-              "expect": [{"name": "array", "values": [0.70710678, 0.70710678], "atol": 1e-6}]}]}
+              "expect": [{"name": "array", "values": [0.70710678, 0.70710678], "atol": 1e-6}]}]},
+
+  {"lane": "identity.w1439.transform-that-draws-on-says-so", "profile": "identity",
+   "note": "A METHOD THAT CHANGES ITS ESTIMATOR UNDER ONE SETTING ALONE (the schema's changes_state_when), IN A SESSION. IterativeImputer.transform leaves the imputer as it was, but with sample_posterior=True it draws on from the imputer's generator. A node of it whose imputer is a state of the graph answers no changed state, so under that setting it is refused in words that name the setting (it moved the state it was given without a word); with sample_posterior=False the same node is served. Rows without a missing value: the transform answers them as they are. The tamper moves the rows.",
+   "expect_source": "The refusal is the words of autograd/member_node.mojo member_call (the state's own setting read through the C function get_params reads it by). By hand: no value is missing, so nothing is imputed and the answer is X: (1, 2, 3, 4). Fault arm w1439-setting-never-changes (no setting makes the method change its estimator): the transform under sample_posterior=True is answered where its refusal is asked: WRONG on both columns.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1.0, 2.0, 3.0, 4.0]}], "as": "$rows"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "IterativeImputer"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"max_iter\": 1, \"sample_posterior\": false, \"random_state\": 0}}"}], "also": {"$plain": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "IterativeImputer.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$plain"}, {"key": "inputs", "ref": "$rows"}], "also": {"$fit": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "IterativeImputer.transform"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$fit"}, {"key": "inputs", "ref": "$rows"}], "also": {"$t": "field:outputs#0"}},
+             {"method": "numpy", "digest": true, "values": [{"key": "h", "ref": "$t"}],
+              "expect": [{"name": "array", "values": [1.0, 2.0, 3.0, 4.0], "atol": 0}]},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "IterativeImputer"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"max_iter\": 1, \"sample_posterior\": true, \"random_state\": 0}}"}], "also": {"$draws": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "IterativeImputer.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$draws"}, {"key": "inputs", "ref": "$rows"}], "also": {"$fitd": "field:outputs#0"}},
+             {"method": "function", "refusal": "answers no changed state", "values": [{"key": "function", "kind": "str", "text": "IterativeImputer.transform"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$fitd"}, {"key": "inputs", "ref": "$rows"}]}]}
  ]}
