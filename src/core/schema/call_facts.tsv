@@ -2077,7 +2077,7 @@ optimize.quasi_newton_start	->matrix	shape	[=n,=n]	optimize/quasi_newton_entry.m
 optimize.*_update	->matrix	shape	[n,n]	optimize/quasi_newton_entry.mojo	_same("matrix", m, [n, n])
 optimize.*	->first	shape	[]	optimize/quasi_newton_entry.mojo	fields.append(field_i64("first", first))
 optimize.*	->approx	shape	[]	optimize/quasi_newton_entry.mojo	fields.append(field_i64("approx", kind))
-optimize.*_new	->strategy	rule	[8] if call.init_scale == 'auto' or sum(call.init_scale) == call.init_scale else unknown	optimize/quasi_strategy.mojo	var strategy = f5_field("strategy", MEMBER_F64, List[Int](length=1, fill=len(s)), False)
+optimize.*_new	->strategy	rule	[8] if call.init_scale == 'auto' or single(call.init_scale) else unknown	optimize/quasi_strategy.mojo	var strategy = f5_field("strategy", MEMBER_F64, List[Int](length=1, fill=len(s)), False)
 optimize.quasi_newton_dot	p	shape	[*n]	optimize/quasi_newton_entry.mojo	: p must hold
 optimize.quasi_newton_dot	->Hp	shape	[n]	optimize/quasi_newton_entry.mojo	return _taken(run, "Hp", n * n + n, n, [n], there)
 optimize.quasi_newton_matrix	->M	shape	[n,n]	optimize/quasi_newton_entry.mojo	fields = _same("M", m, [n, n])
@@ -3312,21 +3312,22 @@ utils.sparsefuncs.csc_median_axis_0	->result	shape	[columns]	x_prep/utils_fn_ent
 sparse.csgraph.floyd_warshall	->dist_matrix	shape_of	csgraph	x_neighbors/graph_fn_entry.mojo	shape = [paths.rows, n]
 sparse.csgraph.floyd_warshall	->predecessors	shape_of	csgraph	x_neighbors/graph_fn_entry.mojo	shape = [paths.rows, n]
 sparse.csgraph.construct_dist_matrix	->dist_matrix	shape_of	graph	x_neighbors/graph_fn_entry.mojo	_put(a, stay.field(0, String("dist_matrix"), [n, n]))
-sparse.csgraph.*	->dist_matrix	undecided	a row and a column for each node; with indices a row for each of them, and one axis for one index or under min_only=True	x_neighbors/graph_fn_entry.mojo	shape = [paths.rows, n]
+sparse.csgraph.dijkstra	->dist_matrix	rule	csgraph[1:] if call.min_only else ([csgraph[0]] if call.indices is None else [] if single(call.indices) else [len(call.indices)]) + csgraph[1:]	x_neighbors/graph_fn_entry.mojo	shape = [paths.rows, n]
+sparse.csgraph.*	->dist_matrix	rule	([csgraph[0]] if call.indices is None else [] if single(call.indices) else [len(call.indices)]) + csgraph[1:]	x_neighbors/graph_fn_entry.mojo	shape = [paths.rows, n]
 sparse.csgraph.yen	->predecessors	shape	[found,nodes]	x_neighbors/graph_fn_entry.mojo	_put(a, stay.field(1, String("predecessors"), [count, n]))
 sparse.csgraph.yen	->dist_array	shape	[found]	x_neighbors/graph_fn_entry.mojo	_put(a, stay.field(0, String("dist_array"), [count]))
 sparse.csgraph.yen	K	minimum	1	x_neighbors/graph_fn_entry.mojo	yen: K must be at least 1, got
 sparse.csgraph.dijkstra	limit	minimum	0	x_neighbors/graph_fn_entry.mojo	limit must be >= 0
-sparse.csgraph.shortest_path	->predecessors	undecided	dist_matrix's shape	x_neighbors/graph_fn_entry.mojo	_put(a, paths.stay.field(1, String("predecessors"), shape))
-sparse.csgraph.dijkstra	->predecessors	undecided	dist_matrix's shape	x_neighbors/graph_fn_entry.mojo	_put(a, paths.stay.field(1, String("predecessors"), shape))
-sparse.csgraph.bellman_ford	->predecessors	undecided	dist_matrix's shape	x_neighbors/graph_fn_entry.mojo	_put(a, paths.stay.field(1, String("predecessors"), shape))
-sparse.csgraph.johnson	->predecessors	undecided	dist_matrix's shape	x_neighbors/graph_fn_entry.mojo	_put(a, paths.stay.field(1, String("predecessors"), shape))
+sparse.csgraph.shortest_path	->predecessors	rule	([csgraph[0]] if call.indices is None else [] if single(call.indices) else [len(call.indices)]) + csgraph[1:]	x_neighbors/graph_fn_entry.mojo	_put(a, paths.stay.field(1, String("predecessors"), shape))
+sparse.csgraph.dijkstra	->predecessors	rule	csgraph[1:] if call.min_only else ([csgraph[0]] if call.indices is None else [] if single(call.indices) else [len(call.indices)]) + csgraph[1:]	x_neighbors/graph_fn_entry.mojo	_put(a, paths.stay.field(1, String("predecessors"), shape))
+sparse.csgraph.bellman_ford	->predecessors	rule	([csgraph[0]] if call.indices is None else [] if single(call.indices) else [len(call.indices)]) + csgraph[1:]	x_neighbors/graph_fn_entry.mojo	_put(a, paths.stay.field(1, String("predecessors"), shape))
+sparse.csgraph.johnson	->predecessors	rule	([csgraph[0]] if call.indices is None else [] if single(call.indices) else [len(call.indices)]) + csgraph[1:]	x_neighbors/graph_fn_entry.mojo	_put(a, paths.stay.field(1, String("predecessors"), shape))
 sparse.csgraph.csgraph_to_dense	->graph	shape_of	csgraph	x_neighbors/graph_fn_entry.mojo	_put(a, stay.field(0, String("data") if masked else String("graph"), [n, n]))
 sparse.csgraph.csgraph_to_masked	->data	shape_of	csgraph	x_neighbors/graph_fn_entry.mojo	_put(a, stay.field(0, String("data") if masked else String("graph"), [n, n]))
 sparse.csgraph.csgraph_to_masked	->mask	shape_of	csgraph	x_neighbors/graph_fn_entry.mojo	_put(a, stay.field(1, String("mask"), [n, n]))
 sparse.csgraph.csgraph_masked_from_dense	->data	shape_of	graph	x_neighbors/graph_fn_entry.mojo	_put(a, stay.field(0, String("data"), [n, n]))
 sparse.csgraph.csgraph_masked_from_dense	->mask	shape_of	graph	x_neighbors/graph_fn_entry.mojo	_put(a, stay.field(1, String("mask"), [n, n]))
-sparse.csgraph.maximum_bipartite_matching	->perm	undecided	a number for each row of graph, or under perm_type='column' for each column	x_neighbors/graph_fn_entry.mojo	_put(a, stay.field(0, String("perm"), [q[unsafe_offset=1] if by_row else q[unsafe_offset=2]]))
+sparse.csgraph.maximum_bipartite_matching	->perm	rule	[graph[0] if call.perm_type == 'column' else graph[1]]	x_neighbors/graph_fn_entry.mojo	_put(a, stay.field(0, String("perm"), [q[unsafe_offset=1] if by_row else q[unsafe_offset=2]]))
 # ---- sparse, a matrix by its arrays (src/sparse/array_entry.mojo, types_entry.mojo, src/formats/sparse_make_entry.mojo): its extents are numbers of its shape
 sparse.array_csr	arg1	undecided	a matrix, or a list: (M, N), (data, (row, col)) or (data, indices, indptr)	sparse/array_entry.mojo	: arg1 is a matrix, (M, N), (data, (row, col))
 sparse.array_csc	arg1	undecided	a matrix, or a list: (M, N), (data, (row, col)) or (data, indices, indptr)	sparse/array_entry.mojo	: arg1 is a matrix, (M, N), (data, (row, col))
@@ -3334,17 +3335,17 @@ sparse.array_bsr	arg1	undecided	a matrix, or a list: (M, N), (data, (row, col)) 
 sparse.array_dia	arg1	undecided	a matrix, or a list: (M, N), (data, (row, col)) or (data, offsets)	sparse/array_entry.mojo	(", (data, offsets)" if base == SP_DIA else ""))
 sparse.array_*	arg1	undecided	a matrix, or a list: (M, N) or (data, (row, col))	sparse/array_entry.mojo	: arg1 is a matrix, (M, N), (data, (row, col))
 sparse.array_*	shape	shape	[2]	sparse/array_entry.mojo	: shape is (rows, columns), got
-sparse.array_*	data	undecided	(nnz,); of 'dia' a table with a row a diagonal, of 'bsr' (blocks, rows, columns)	sparse/array_entry.mojo	var why = matrix_misfit(made)
-sparse.array_dot*	x	undecided	(N,) or (N, K) for a matrix of N columns; of the adjoint, of N rows	sparse/array_entry.mojo	: dimension mismatch: the product takes
-sparse.array_dot*	y	undecided	the product's shape: (M,) or (M, K), as x is	sparse/array_entry.mojo	: x and y have as many columns, got shapes
-sparse.array_matmul_gradient	y	undecided	the product's numbers on its CSR pattern, one for each of y_indices	sparse/array_entry.mojo	by.data_shape = g.dims.copy()
+sparse.array_*	data	must	len(data) == (2 if call.format == 'dia' else 3 if call.format == 'bsr' else 1)	sparse/array_entry.mojo	var why = matrix_misfit(made)
+sparse.array_dot*	x	must	len(x) == 1 or len(x) == 2	sparse/array_entry.mojo	: dimension mismatch: the product takes
+sparse.array_dot*	y	must	len(y) == len(x) and y[1:] == x[1:]	sparse/array_entry.mojo	: x and y have as many columns, got shapes
+sparse.array_matmul_gradient	y	must	count(y) == count(y_indices)	sparse/array_entry.mojo	by.data_shape = g.dims.copy()
 sparse.array_*	new_shape	shape	[2]	sparse/array_entry.mojo	: shape is (rows, columns), got
-sparse.array_scale	other	undecided	a number, or a row, a column or a matrix that stretches to the matrix' shape	sparse/array_entry.mojo	fine = (x.dims[0] == h.made.rows or x.dims[0] == 1) and (x.dims[1] == h.made.cols or x.dims[1] == 1)
-sparse.array_divide	other	undecided	a number, or a row, a column or a matrix that stretches to the matrix' shape	sparse/array_entry.mojo	fine = (x.dims[0] == h.made.rows or x.dims[0] == 1) and (x.dims[1] == h.made.cols or x.dims[1] == 1)
-sparse.array_set	x	undecided	one number, or one for each place	sparse/array_entry.mojo	 values for
+sparse.array_scale	other	must	len(other) <= 2	sparse/array_entry.mojo	fine = (x.dims[0] == h.made.rows or x.dims[0] == 1) and (x.dims[1] == h.made.cols or x.dims[1] == 1)
+sparse.array_divide	other	must	len(other) <= 2	sparse/array_entry.mojo	fine = (x.dims[0] == h.made.rows or x.dims[0] == 1) and (x.dims[1] == h.made.cols or x.dims[1] == 1)
+sparse.array_set	x	must	count(x) == 1 or count(x) == (count(rows) if count(columns) == 1 else count(columns))	sparse/array_entry.mojo	 values for
 sparse.array_setdiag	x	shape	[] or [numbers]	sparse/array_entry.mojo	: values is one number or a vector
-sparse.array_multiply	other	undecided	a number, or a row, a column or a matrix that stretches to the matrix' shape	sparse/array_entry.mojo	The matrix times what is no matrix of its shape: a number, a row, a column, dense or sparse.
-sparse.array_compare	other	undecided	one number, or a matrix of the matrix' shape	sparse/array_entry.mojo	: other is a number or a matrix, got shape
+sparse.array_multiply	other	must	len(other) <= 2	sparse/array_entry.mojo	The matrix times what is no matrix of its shape: a number, a row, a column, dense or sparse.
+sparse.array_compare	other	must	count(other) == 1 or len(other) == 2	sparse/array_entry.mojo	: other is a number or a matrix, got shape
 sparse.array_*	rows	shape	[] or [r]	sparse/array_entry.mojo	 positions are one number or a vector
 sparse.array_*	columns	shape	[] or [c]	sparse/array_entry.mojo	 positions are one number or a vector
 sparse.array_*	->shape	shape	[2]	sparse/array_entry.mojo	fields.append(result_words("shape", shape))
@@ -3354,20 +3355,20 @@ sparse.array_csc	->data	shape	[entries]	sparse/array_entry.mojo	fields.append(da
 sparse.array_coo	->data	shape	[entries]	sparse/array_entry.mojo	fields.append(data_field(made, dtype, "data"))
 sparse.array_max	->data	shape	[entries]	sparse/array_entry.mojo	fields.append(data_field(made, dtype, "data"))
 sparse.array_min	->data	shape	[entries]	sparse/array_entry.mojo	fields.append(data_field(made, dtype, "data"))
-sparse.array_*	->data	undecided	(nnz,); of 'dia' a table with a row a diagonal, of 'bsr' (blocks, rows, columns)	sparse/array_entry.mojo	fields.append(data_field(made, dtype, "data"))
+sparse.array_*	->data	undecided	(nnz,); of 'dia' a table with a row a diagonal, of 'bsr' (blocks, rows, columns): the numbers decide how many are stored	sparse/array_entry.mojo	fields.append(data_field(made, dtype, "data"))
 sparse.array_*	->indices	shape	[places]	sparse/array_entry.mojo	fields.append(place_field(made, LP_INDICES, "indices"))
 sparse.array_*	->indptr	shape	[ends]	sparse/array_entry.mojo	fields.append(place_field(made, LP_INDPTR, "indptr"))
 sparse.array_*	->row	shape	[entries]	sparse/array_entry.mojo	fields.append(place_field(made, LP_ROW, "row"))
 sparse.array_*	->col	shape	[entries]	sparse/array_entry.mojo	fields.append(place_field(made, LP_COL, "col"))
 sparse.array_*	->offsets	shape	[diagonals]	sparse/array_entry.mojo	fields.append(_index_field("offsets", made.offsets))
 sparse.array_toarray	->array	shape	[rows,columns]	sparse/array_entry.mojo	return _give_dense(dense(h.made, real), [h.made.rows, h.made.cols], h.dtype, String("array"))
-sparse.array_dot*	->y	undecided	(M,) or (M, K), as x is, for a matrix of M rows; of the adjoint, of M columns	sparse/array_entry.mojo	var shape: List[Int] = [m]
+sparse.array_dot*	->y	undecided	(M,) or (M, K), as x is: the numbers in shape say M, the matrix' rows, or its columns of the adjoint	sparse/array_entry.mojo	var shape: List[Int] = [m]
 sparse.array_dot*	->gradient	shape_of	data	sparse/array_entry.mojo	var into = answers.alloc(fields, 0, h.data.dims)
-sparse.array_matmul_gradient	->gradient	undecided	one number for each that the matrix asked of stores: data's shape, or (numbers of other,)	sparse/array_entry.mojo	var dims: List[Int] = [y.numbers()]
+sparse.array_matmul_gradient	->gradient	rule	data + [] if call.side == 'left' else unknown	sparse/array_entry.mojo	var dims: List[Int] = [y.numbers()]
 sparse.array_max	->result	shape	[]	sparse/array_entry.mojo	h.made, real, axis, dtype), shape, dtype, String("result"))
 sparse.array_min	->result	shape	[]	sparse/array_entry.mojo	h.made, real, axis, dtype), shape, dtype, String("result"))
-sparse.array_*	->result	undecided	one number; with an axis one for each column (axis 0) or each row (axis 1)	sparse/array_entry.mojo	shape.append(cols if axis == 0 else rows)
-sparse.array_values_at	->values	undecided	one number for each place: as many as the longer of rows and columns has	sparse/array_entry.mojo	var n = rows.count if cols.count == 1 else cols.count
+sparse.array_*	->result	rule	[] if call.axis is None else unknown	sparse/array_entry.mojo	shape.append(cols if axis == 0 else rows)
+sparse.array_values_at	->values	rule	[count(rows) if count(columns) == 1 else count(columns)]	sparse/array_entry.mojo	var n = rows.count if cols.count == 1 else cols.count
 sparse.array_sample	->values	shape_of	data	sparse/array_entry.mojo	return _give_dense(sampled(h.made, y, values_dtype_is_real(dtype), dtype), h.data.dims, dtype, String("values"))
 sparse.array_diagonal	->diagonal	shape	[length]	sparse/array_entry.mojo	String("diagonal")
 sparse.array_trace	->trace	shape	[]	sparse/array_entry.mojo	String("trace")
@@ -3375,21 +3376,21 @@ sparse.issparse	x	undecided	any array, or a sparse matrix	sparse/types_entry.moj
 sparse.get_index_dtype	arrays	undecided	arrays of any shapes	sparse/types_entry.mojo	var items = fn_array_list(a[unsafe_offset=1])
 sparse.get_index_dtype	->dtype	shape	[]	sparse/types_entry.mojo	fields.append(field_text("dtype", [String("int64") if wide else String("int32")]))
 sparse.safely_cast_index_arrays	->first	shape	[entries]	sparse/types_entry.mojo	fields.append(_cast("first", d.indices, d.index_dtype, d.nnz, shift, wide))
-sparse.safely_cast_index_arrays	->second	undecided	A's indptr, a number more than it has lines; of a coo matrix one for each entry	sparse/types_entry.mojo	fields.append(_cast("second", d.pointers, d.pointer_dtype, pointers, shift, wide))
+sparse.safely_cast_index_arrays	->second	undecided	A's indptr, a number more than it has lines; of a coo matrix one for each entry: the matrix' format decides, which its shape does not say	sparse/types_entry.mojo	fields.append(_cast("second", d.pointers, d.pointer_dtype, pointers, shift, wide))
 sparse.find	->I	shape	[entries]	formats/sparse_make_entry.mojo	fields.append(place_field(made, LP_ROW, "I"))
 sparse.find	->J	shape	[entries]	formats/sparse_make_entry.mojo	fields.append(place_field(made, LP_COL, "J"))
 sparse.find	->V	shape	[entries]	formats/sparse_make_entry.mojo	fields.append(data_field(made, dtype, "V"))
-sparse.save_npz	data	undecided	of a dia matrix a table with a row a diagonal, of a bsr one (blocks, rows, columns)	formats/sparse_make_entry.mojo	save_npz' dia matrix (data, offsets, shape) or bsr one (data, indices, indptr, shape), held against its shape.
+sparse.save_npz	data	must	len(data) == 2 or len(data) == 3	formats/sparse_make_entry.mojo	save_npz' dia matrix (data, offsets, shape) or bsr one (data, indices, indptr, shape), held against its shape.
 sparse.save_npz	shape	shape	[2]	formats/sparse_make_entry.mojo	: shape is (rows, columns), got
 sparse.save_npz	offsets	shape	[] or [diagonals]	formats/sparse_make_entry.mojo	: the offsets, a shape and axes are one number or a list of numbers
 sparse.*	blocks	undecided	a list of matrices, those of a row of one height and those of a column of one width; one of shape (0, 0) is a block of zeros	formats/sparse_make_entry.mojo	has incompatible row dimensions. Got blocks[
-sparse.diags*	diagonals	undecided	a list of vectors, each as long as its diagonal or one number that fills it; numbers alone are one diagonal	formats/sparse_make_entry.mojo	: diagonal " + String(j) + " has
+sparse.diags*	diagonals	undecided	a list of vectors, each as long as its diagonal or one number that fills it; numbers alone are one diagonal: the numbers in offsets and shape say how long a diagonal is	formats/sparse_make_entry.mojo	: diagonal " + String(j) + " has
 sparse.diags*	offsets	shape	[] or [diagonals]	formats/sparse_make_entry.mojo	: the offsets, a shape and axes are one number or a list of numbers
 sparse.diags*	shape	shape	[2]	formats/sparse_make_entry.mojo	: shape is (rows, columns), got
 sparse.random_array	shape	shape	[2]	formats/sparse_make_entry.mojo	: shape is (rows, columns), got
 sparse.spdiags	data	shape	[d,n] or [n]	formats/sparse_make_entry.mojo	"ValueError: data array must have rank 2"
 sparse.spdiags	diags	shape	[] or [d]	formats/sparse_make_entry.mojo	"ValueError: number of diagonals ("
-sparse.spdiags	m	undecided	one number where n is given, or (rows, columns)	formats/sparse_make_entry.mojo	: give m and n, or m as (rows, columns)
+sparse.spdiags	m	must	count(m) == 1 or count(m) == 2	formats/sparse_make_entry.mojo	: give m and n, or m as (rows, columns)
 sparse.permute_dims	axes	shape	[2]	formats/sparse_make_entry.mojo	: axes are the numbers 0 and 1 of a matrix, each once
 sparse.expand_dims	A	shape	[n]	formats/sparse_make_entry.mojo	: A has one axis, so that the answer is a matrix; of
 sparse.expand_dims	axis	minimum	-2	formats/sparse_make_entry.mojo	: axis is 0 or 1 (or -2, -1) of the matrix answered, got
@@ -3402,7 +3403,7 @@ sparse.rand*	density	maximum	1	formats/sparse_make_entry.mojo	density expected t
 sparse.*	->format	shape	[]	formats/sparse_make_entry.mojo	fields.append(f5_text_field("format", [format_name(made.format)], 0))
 sparse.*	->shape	shape	[2]	formats/sparse_make_entry.mojo	fields.append(result_words("shape", shape))
 sparse.*	->nnz	shape	[]	formats/sparse_make_entry.mojo	fields.append(field_i64("nnz", _stored(made)))
-sparse.*	->data	undecided	(nnz,); of 'dia' a table with a row a diagonal, of 'bsr' (blocks, rows, columns)	formats/sparse_make_entry.mojo	fields.append(data_field(made, dtype, "data"))
+sparse.*	->data	undecided	(nnz,); of 'dia' a table with a row a diagonal, of 'bsr' (blocks, rows, columns): the numbers decide how many are stored	formats/sparse_make_entry.mojo	fields.append(data_field(made, dtype, "data"))
 sparse.*	->indices	shape	[places]	formats/sparse_make_entry.mojo	fields.append(place_field(made, LP_INDICES, "indices"))
 sparse.*	->indptr	shape	[ends]	formats/sparse_make_entry.mojo	fields.append(place_field(made, LP_INDPTR, "indptr"))
 sparse.*	->row	shape	[entries]	formats/sparse_make_entry.mojo	fields.append(place_field(made, LP_ROW, "row"))
@@ -3437,7 +3438,7 @@ sparse.linalg.eigs*	k	minimum	1	spectral/sparse_linalg_fn_entry.mojo	"ValueError
 sparse.linalg.eigs*	->w	shape	[=k]	spectral/sparse_eigs_run.mojo	fields.alloc(0, [k])
 sparse.linalg.eigs*	->v	shape	[rows,=k]	spectral/sparse_eigs_run.mojo	answers.alloc(fields, 1, [n, k])
 sparse.linalg.svds	A	shape	[words] or [m,n]	spectral/sparse_linalg_fn_entry.mojo	"ValueError: `A` must not be empty."
-sparse.linalg.svds	v0	undecided	(s,) or (s, 1), s the shorter side of A; with solver='propack' A's rows	spectral/sparse_linalg_fn_entry.mojo	"ValueError: `v0` must have shape ("
+sparse.linalg.svds	v0	must	len(A) == 1 or v0 == [A[0] if call.solver == 'propack' else min(A)] or v0 == [A[0] if call.solver == 'propack' else min(A), 1]	spectral/sparse_linalg_fn_entry.mojo	"ValueError: `v0` must have shape ("
 sparse.linalg.svds	k	minimum	1	spectral/sparse_linalg_fn_entry.mojo	"ValueError: `k` must be an integer satisfying `0 < k < min(A.shape)`."
 sparse.linalg.svds	->u	shape	[m,=k]	spectral/sparse_eigs_run.mojo	answers.alloc(fields, 0, [m, k])
 sparse.linalg.svds	->s	shape	[=k]	spectral/sparse_eigs_run.mojo	_kit_words(kit, wanted, fields.alloc(1, [k]))
@@ -3446,7 +3447,7 @@ sparse.linalg.lobpcg	A	shape	[words] or [n,n]	spectral/sparse_block_fn_entry.moj
 sparse.linalg.lobpcg	X	shape	[n,k]	spectral/sparse_block_fn_entry.mojo	"ValueError: expected rank-2 array for argument X"
 sparse.linalg.lobpcg	B	shape	[held] or [n,n]	spectral/sparse_block_fn_entry.mojo	var b_given = _square(who, String("B"), a, q, _A_B, _Q_B_DTYPE, _Q_B_RANK, n, of)
 sparse.linalg.lobpcg	M	shape	[kept] or [n,n]	spectral/sparse_block_fn_entry.mojo	var m_given = _square(who, String("M"), a, q, _A_M, _Q_M_DTYPE, _Q_M_RANK, n, of)
-sparse.linalg.lobpcg	Y	undecided	(n, constraints), as many rows as X; one of another count of axes is ignored with a warning	spectral/sparse_block_fn_entry.mojo	, so ignore it and use no constraints.
+sparse.linalg.lobpcg	Y	must	len(Y) != 2 or Y[0] == X[0]	spectral/sparse_block_fn_entry.mojo	, so ignore it and use no constraints.
 sparse.linalg.lobpcg	->w	shape	[k]	spectral/sparse_block_fn_entry.mojo	_put_words(fields.alloc(0, [k]), answer.values, k)
 sparse.linalg.lobpcg	->v	shape	[n,k]	spectral/sparse_block_fn_entry.mojo	var vectors = answers.alloc(fields, 1, [n, k])
 sparse.linalg.lobpcg	->lambdaHistory	shape	[steps,k]	spectral/sparse_block_fn_entry.mojo	_put_words(fields.alloc(2, [answer.rows, k]), answer.lambda_history, answer.rows * k)
@@ -3469,7 +3470,7 @@ sparse.linalg.qmr	M1	shape	[held] or [rows,rows]	spectral/sparse_linalg_fn_entry
 sparse.linalg.qmr	M2	shape	[kept] or [rows,rows]	spectral/sparse_linalg_fn_entry.mojo	"ValueError: matrix and preconditioner have different shapes"
 # ---- sparse.linalg, factorizations and norms (src/decomposition/sparse_direct_fn_entry.mojo)
 sparse.linalg.spsolve	b	shape	[n] or [n,k]	decomposition/sparse_direct_fn_entry.mojo	"ValueError: matrix - rhs dimension mismatch ("
-sparse.linalg.spsolve	->x	undecided	b's shape, and (n,) for a b of one column	decomposition/sparse_direct_fn_entry.mojo	# a vector, (n,) or (n, 1), is answered (n,); a matrix with its shape
+sparse.linalg.spsolve	->x	rule	b[:1] if b[-1] == 1 else b + []	decomposition/sparse_direct_fn_entry.mojo	# a vector, (n,) or (n, 1), is answered (n,); a matrix with its shape
 sparse.linalg.spsolve_triangular	b	shape	[n] or [n,k]	decomposition/sparse_direct_fn_entry.mojo	"ValueError: b must have 1 or 2 dims but its shape is "
 sparse.linalg.spsolve_triangular	->x	shape_of	b	decomposition/sparse_direct_fn_entry.mojo	var dst = _answer_field(answers, fields, "x", FN_F32 if single else FN_F64, b.dims)
 sparse.linalg.splu_solve	L	shape	[n,n]	decomposition/sparse_direct_fn_entry.mojo	: L must be a square matrix
@@ -3498,7 +3499,7 @@ sparse.linalg.inv	->Ainv	shape	[n,n]	decomposition/sparse_direct_fn_entry.mojo	s
 sparse.linalg.expm	->expm	shape	[n,n]	decomposition/sparse_direct_fn_entry.mojo	var dst = _field(fields, "expm", FN_F32, extents)
 sparse.linalg.matrix_power	->Ap	shape	[n,n]	decomposition/sparse_direct_fn_entry.mojo	sp_fields(fields, "Ap", made, single)
 sparse.linalg.norm	x	shape	[m,n]	decomposition/sparse_direct_fn_entry.mojo	"TypeError: input is not sparse. use mojolearn.linalg.norm"
-sparse.linalg.norm	->n	undecided	one number; with one axis a number for each row (axis 1) or each column (axis 0)	decomposition/sparse_direct_fn_entry.mojo	a vector norm of every row (axis 1) or column (axis 0)
+sparse.linalg.norm	->n	rule	without(x, call.axis)	decomposition/sparse_direct_fn_entry.mojo	a vector norm of every row (axis 1) or column (axis 0)
 sparse.linalg.onenormest	A	shape	[words] or [n,n]	decomposition/sparse_direct_fn_entry.mojo	: an unsigned integer A is a LinearOperator's array of one
 sparse.linalg.onenormest	t	minimum	1	decomposition/sparse_direct_fn_entry.mojo	"ValueError: at least one column is required"
 sparse.linalg.onenormest	itmax	minimum	2	decomposition/sparse_direct_fn_entry.mojo	"ValueError: at least two iterations are required"
@@ -3509,8 +3510,8 @@ sparse.linalg.laplacian_nd_apply	->y	shape_of	x	decomposition/sparse_direct_fn_e
 sparse.linalg.laplacian_nd_toarray	->L	shape	[cells,cells]	decomposition/sparse_direct_fn_entry.mojo	_store_as(fields, "L", grid_dense[DEVICE](grid), [n, n], _grid_dtype(q[unsafe_offset=_Q + 4]))
 sparse.linalg.laplacian_nd_tosparse	->L	shape	[cells,cells]	decomposition/sparse_direct_fn_entry.mojo	_store_as(fields, "L.indptr", made.ptr, [n + 1], FN_I64)
 sparse.linalg.laplacian_nd_*	m	minimum	1	decomposition/sparse_direct_fn_entry.mojo	: m must be a positive integer, got
-sparse.linalg.laplacian_nd_eigenvalues	->eigenvalues	undecided	m numbers, and no more than the grid has cells	decomposition/sparse_direct_fn_entry.mojo	_answer_field(answers, fields, "eigenvalues", FN_F64, [m])
-sparse.linalg.laplacian_nd_eigenvectors	->eigenvectors	undecided	a row for each cell of the grid and m columns, no more than it has cells	decomposition/sparse_direct_fn_entry.mojo	_answer_field(answers, fields, "eigenvectors", FN_F64, [n, m])
+sparse.linalg.laplacian_nd_eigenvalues	->eigenvalues	rule	[count(listed(call.grid_shape)) if call.m is None else min(call.m, count(listed(call.grid_shape)))]	decomposition/sparse_direct_fn_entry.mojo	_answer_field(answers, fields, "eigenvalues", FN_F64, [m])
+sparse.linalg.laplacian_nd_eigenvectors	->eigenvectors	rule	[count(listed(call.grid_shape)), count(listed(call.grid_shape)) if call.m is None else min(call.m, count(listed(call.grid_shape)))]	decomposition/sparse_direct_fn_entry.mojo	_answer_field(answers, fields, "eigenvectors", FN_F64, [n, m])
 # ---- sparse.linalg, multigrid and operators (src/multigrid/multigrid_fn_entry.mojo, src/operators/operator_fn_entry.mojo)
 sparse.linalg.smoothed_aggregation_hierarchy	A	shape	[words] or [n,n]	multigrid/multigrid_fn_entry.mojo	"ValueError: expected square matrix, but got shape=("
 sparse.linalg.ruge_stuben_hierarchy	A	shape	[words] or [n,n]	multigrid/multigrid_fn_entry.mojo	"ValueError: expected square matrix, but got shape=("
@@ -3529,13 +3530,13 @@ sparse.linalg.multigrid_level	->A	shape	[unknowns,unknowns]	multigrid/multigrid_
 sparse.linalg.multigrid_level	->P	shape	[unknowns,coarser]	multigrid/multigrid_fn_entry.mojo	_sparse_field(fields, String("P"), MgCsr(unknowns, 0))
 sparse.linalg.multigrid_level	->R	shape	[coarser,unknowns]	multigrid/multigrid_fn_entry.mojo	_sparse_field(fields, String("R"), MgCsr(0, unknowns))
 sparse.linalg.*	->operator	shape	[words_made]	operators/operator_fn_entry.mojo	fn_lent[DType.uint32](fields.alloc(0, [len(words)]), len(words)).copy_from(Span(words))
-sparse.linalg.operator_from_matrix	data	undecided	of a dia matrix a table with a row a diagonal, of a bsr one (blocks, rows, columns)	operators/operator_fn_entry.mojo	data, shape and offsets, or data, shape, indices and indptr.
+sparse.linalg.operator_from_matrix	data	must	len(data) == 2 or len(data) == 3	operators/operator_fn_entry.mojo	data, shape and offsets, or data, shape, indices and indptr.
 sparse.linalg.operator_identity	n	minimum	1	operators/operator_fn_entry.mojo	"n must be at least 1"
 sparse.linalg.operator_args_gradient	x	shape	[across] or [across,k]	operators/operator_fn_entry.mojo	"ValueError: dimension mismatch: operator_args_gradient takes x of "
 sparse.linalg.operator_args_gradient	y	shape	[down] or [down,k]	operators/operator_fn_entry.mojo	"ValueError: dimension mismatch: operator_args_gradient takes x of "
 sparse.linalg.operator_args_gradient	->gradient	shape	[numbers]	operators/operator_fn_entry.mojo	var made = answers.alloc(fields, 0, [total])
 sparse.linalg.operator_apply*	x	shape	[across] or [across,k]	operators/operator_fn_entry.mojo	"ValueError: dimension mismatch: the operator's "
-sparse.linalg.operator_apply*	->y	undecided	x's shape, its first axis as long as the operator has rows (columns, of the adjoint)	operators/operator_fn_entry.mojo	var shape: List[Int] = [m]
+sparse.linalg.operator_apply*	->y	undecided	x's shape, its first axis as long as the operator has rows (columns, of the adjoint), which the operator's own words say	operators/operator_fn_entry.mojo	var shape: List[Int] = [m]
 # ---- sparse.linalg, what the functions above have in common
 sparse.linalg.*	M	shape	[held] or [rows,rows]	spectral/sparse_linalg_fn_entry.mojo	"ValueError: matrix and preconditioner have different shapes"
 sparse.linalg.*	b	shape	[rows] or [rows,1]	spectral/sparse_linalg_fn_entry.mojo	(n,) or (n, 1), SciPy's forms of a right side and a start.
@@ -3570,7 +3571,7 @@ datasets.make_sparse_spd_matrix	->precision	shape	[=n_dim,=n_dim]	randstreams/da
 datasets.make_sparse_spd_matrix	->format	shape	[]	randstreams/datasets_fn_entry.mojo	made.fields.append(f5_text_field("format", [String("csr")], 0))
 datasets.make_sparse_spd_matrix	->shape	shape	[2]	randstreams/datasets_fn_entry.mojo	self.fields.append(shape^)
 datasets.make_sparse_spd_matrix	->nnz	shape	[]	randstreams/datasets_fn_entry.mojo	made.fields.append(field_i64("nnz", entries))
-datasets.make_sparse_spd_matrix	->data	undecided	(nnz,); of 'dia' a table with a row a diagonal, of 'bsr' (blocks, rows, columns)	formats/sparse_make_entry.mojo	fields.append(data_field(made, dtype, "data"))
+datasets.make_sparse_spd_matrix	->data	undecided	(nnz,); of 'dia' a table with a row a diagonal, of 'bsr' (blocks, rows, columns): the numbers decide how many are stored	formats/sparse_make_entry.mojo	fields.append(data_field(made, dtype, "data"))
 datasets.make_sparse_spd_matrix	->indices	shape	[places]	formats/sparse_make_entry.mojo	fields.append(place_field(made, LP_INDICES, "indices"))
 datasets.make_sparse_spd_matrix	->indptr	shape	[ends]	formats/sparse_make_entry.mojo	fields.append(place_field(made, LP_INDPTR, "indptr"))
 datasets.make_sparse_spd_matrix	->row	shape	[entries]	formats/sparse_make_entry.mojo	fields.append(place_field(made, LP_ROW, "row"))
@@ -3893,21 +3894,21 @@ ndimage.*	extra_arguments	shape	[*further]	image/ndi_program_entry.mojo	with ext
 ndimage.labeled_comprehension	labels	must	broadcasts(labels, input)	image/ndi_measure_entry.mojo	"ValueError: input and labels must have the same shape (excepting dimensions with width 1)"
 ndimage.*	labels	must	broadcasts(labels, input)	image/ndi_measure_entry.mojo	"ValueError: shape mismatch: objects cannot be broadcast to a single shape.  Mismatch is between "
 ndimage.histogram	bins	minimum	1	image/ndi_measure_entry.mojo	: bins must be at least 1, got
-ndimage.histogram	->out	rule	([] if call.index is None or sum(call.index) == call.index else [len(call.index)]) + [call.bins]	image/ndi_measure_entry.mojo	var dst = result.alloc(0, _more(shape, bins))
-ndimage.extrema	->minimums	rule	[] if call.index is None or sum(call.index) == call.index else [len(call.index)]	image/ndi_measure_entry.mojo	var low = result.alloc(0, shape)
-ndimage.extrema	->maximums	rule	[] if call.index is None or sum(call.index) == call.index else [len(call.index)]	image/ndi_measure_entry.mojo	var high = result.alloc(1, shape)
+ndimage.histogram	->out	rule	([] if call.index is None or single(call.index) else [len(call.index)]) + [call.bins]	image/ndi_measure_entry.mojo	var dst = result.alloc(0, _more(shape, bins))
+ndimage.extrema	->minimums	rule	[] if call.index is None or single(call.index) else [len(call.index)]	image/ndi_measure_entry.mojo	var low = result.alloc(0, shape)
+ndimage.extrema	->maximums	rule	[] if call.index is None or single(call.index) else [len(call.index)]	image/ndi_measure_entry.mojo	var high = result.alloc(1, shape)
 ndimage.extrema	->min_positions	undecided	a tuple of one number for each axis of input; with an index a list of them	image/ndi_measure_entry.mojo	The positions of the latest fold as output `which`: a tuple, or a list of one for each label asked for.
 ndimage.extrema	->max_positions	undecided	a tuple of one number for each axis of input; with an index a list of them	image/ndi_measure_entry.mojo	The positions of the latest fold as output `which`: a tuple, or a list of one for each label asked for.
 ndimage.*_position	->out	undecided	a tuple of one number for each axis of input; with an index a list of them	image/ndi_measure_entry.mojo	The positions of the latest fold as output `which`: a tuple, or a list of one for each label asked for.
 ndimage.center_of_mass	->out	undecided	a tuple of one number for each axis of input; with an index a list of them	image/ndi_measure_entry.mojo	ndi_tuples(result.fields, nesting, 0, found, rank, listed)
-ndimage.sum_labels	->out	rule	[] if call.index is None or sum(call.index) == call.index else [len(call.index)]	image/ndi_measure_entry.mojo	var dst = result.alloc(0, shape)
-ndimage.mean	->out	rule	[] if call.index is None or sum(call.index) == call.index else [len(call.index)]	image/ndi_measure_entry.mojo	var dst = result.alloc(0, shape)
-ndimage.variance	->out	rule	[] if call.index is None or sum(call.index) == call.index else [len(call.index)]	image/ndi_measure_entry.mojo	var dst = result.alloc(0, shape)
-ndimage.standard_deviation	->out	rule	[] if call.index is None or sum(call.index) == call.index else [len(call.index)]	image/ndi_measure_entry.mojo	var dst = result.alloc(0, shape)
-ndimage.minimum	->out	rule	[] if call.index is None or sum(call.index) == call.index else [len(call.index)]	image/ndi_measure_entry.mojo	var dst = result.alloc(0, shape)
-ndimage.maximum	->out	rule	[] if call.index is None or sum(call.index) == call.index else [len(call.index)]	image/ndi_measure_entry.mojo	var dst = result.alloc(0, shape)
-ndimage.median	->out	rule	[] if call.index is None or sum(call.index) == call.index else [len(call.index)]	image/ndi_measure_entry.mojo	var dst = result.alloc(0, shape)
-ndimage.labeled_comprehension	->out	rule	[] if call.index is None or sum(call.index) == call.index else [len(call.index)]	image/ndi_program_entry.mojo	var plan = measure_plan(r, shape, held, where, comprehension=True)
+ndimage.sum_labels	->out	rule	[] if call.index is None or single(call.index) else [len(call.index)]	image/ndi_measure_entry.mojo	var dst = result.alloc(0, shape)
+ndimage.mean	->out	rule	[] if call.index is None or single(call.index) else [len(call.index)]	image/ndi_measure_entry.mojo	var dst = result.alloc(0, shape)
+ndimage.variance	->out	rule	[] if call.index is None or single(call.index) else [len(call.index)]	image/ndi_measure_entry.mojo	var dst = result.alloc(0, shape)
+ndimage.standard_deviation	->out	rule	[] if call.index is None or single(call.index) else [len(call.index)]	image/ndi_measure_entry.mojo	var dst = result.alloc(0, shape)
+ndimage.minimum	->out	rule	[] if call.index is None or single(call.index) else [len(call.index)]	image/ndi_measure_entry.mojo	var dst = result.alloc(0, shape)
+ndimage.maximum	->out	rule	[] if call.index is None or single(call.index) else [len(call.index)]	image/ndi_measure_entry.mojo	var dst = result.alloc(0, shape)
+ndimage.median	->out	rule	[] if call.index is None or single(call.index) else [len(call.index)]	image/ndi_measure_entry.mojo	var dst = result.alloc(0, shape)
+ndimage.labeled_comprehension	->out	rule	[] if call.index is None or single(call.index) else [len(call.index)]	image/ndi_program_entry.mojo	var plan = measure_plan(r, shape, held, where, comprehension=True)
 ndimage.*	output	must	output == input	image/ndi_output.mojo	The field `name` written into the caller's array `dst` and taken out of `fields`. Another shape is refused with
 ndimage.*	input	shape	[n,...]	image/ndi_admit.mojo	: input must have 1 to
 ndimage.*	->out	shape_of	input	image/ndi_entry.mojo	var dst = kept.alloc(result, 0, x.dims)
@@ -3960,7 +3961,7 @@ image.resample_to_spacing	order_z	minimum	0	image/fn_entry.mojo	: order and orde
 image.resample_to_spacing	order_z	maximum	5	image/fn_entry.mojo	: order and order_z must be in 0..5, got
 image.*	image	shape	[n,...]	image/fn_entry.mojo	_admit(x, "image", where)
 image.resize	->out	rule	call.output_shape + (image[-1:] if len(call.output_shape) < len(image) else [])	image/fn_entry.mojo	found.append(in_d[rank - 1])
-image.rescale	->out	rule	each(image, call.scale, 0) if call.channel_axis is None else along(each(image, call.scale, 0), call.channel_axis, image[call.channel_axis]) if sum(call.scale) == call.scale else unknown	image/fn_entry.mojo	out_d.append(n if n > 1 else 1)
+image.rescale	->out	rule	each(image, call.scale, 0) if call.channel_axis is None else along(each(image, call.scale, 0), call.channel_axis, image[call.channel_axis]) if single(call.scale) else unknown	image/fn_entry.mojo	out_d.append(n if n > 1 else 1)
 adapters.medimage.read_image	->array	shape	[slices,channels,height,width]	formats/formats_entry.mojo	var dst = r.alloc(0, opened.volume.shape)
 adapters.medimage.read_mask	->array	shape	[slices,height,width]	formats/formats_entry.mojo	var dst = r.alloc(0, opened.volume.shape)
 adapters.medimage.*	->affine	shape	[4,4]	formats/formats_entry.mojo	_put(r, 1, field_matrix("affine", FN_F64, 4, 4, _f64_bytes(v.affine)))
@@ -4389,7 +4390,7 @@ linalg.null_space	A	shape	[...,m,n]	gemm/linalg_fn_entry.mojo	"ValueError: Expec
 linalg.null_space	->Q	shape	[...,n,null]	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("Q"), MEMBER_F32, out_shape, data^)
 linalg.orth	A	shape	[...,m,n]	gemm/linalg_fn_entry.mojo	"ValueError: Expected at least ndim=2, got a1.ndim="
 linalg.orth	->Q	shape	[...,m,rank]	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("Q"), MEMBER_F32, out_shape, data^)
-sparse.linalg.expm_multiply	->values	undecided	B's shape, with an axis of the times before it (behind a stack's) where there is more than one	gemm/linalg_fn_entry.mojo	values = _lent_call(a)[].make(_results(a)[], String("values"), out_shape)
+sparse.linalg.expm_multiply	->values	rule	(A[:1] if len(A) == 3 else []) + ([call.num] if call.num is not None else [] if call.t is None or single(call.t) else [len(call.t)]) + A[-1:] + (B[1:] if len(A) < 3 else [])	gemm/linalg_fn_entry.mojo	values = _lent_call(a)[].make(_results(a)[], String("values"), out_shape)
 # ---- lowbit (the same entry): a weight is a matrix, and what is not packed keeps its own shape
 lowbit.pack	weights	undecided	a mapping of names to weights, each of two axes	gemm/linalg_fn_entry.mojo	" must be 2-D to pack, got shape "
 lowbit.pack	->weights	undecided	a mapping: each weight in its own shape	gemm/linalg_fn_entry.mojo	_copy_field(a, t.key.copy(), t.dtype, t.shape, t.data, t.there)
@@ -5329,7 +5330,7 @@ integrate.solve_bvp	->x	shape	[nodes]	optimize/quad_fn_entry.mojo	fields.append(
 integrate.solve_bvp	->y	shape	[n,nodes]	optimize/quad_fn_entry.mojo	var y = f5_field("y", MEMBER_F64, size, False)
 integrate.solve_bvp	->yp	shape	[n,nodes]	optimize/quad_fn_entry.mojo	var slopes = f5_field("yp", MEMBER_F64, size, False)
 integrate.solve_bvp	->rms_residuals	shape	[intervals]	optimize/quad_fn_entry.mojo	fields.append(_array("rms_residuals", r.rms, List[Int](length=1, fill=m - 1)))
-integrate.newton_cotes	->an	rule	[call.rn + 1 if sum(call.rn) == call.rn else len(call.rn)]	optimize/quad_fn_entry.mojo	fields.append(_array("an", weights, size^))
+integrate.newton_cotes	->an	rule	[call.rn + 1 if single(call.rn) else len(call.rn)]	optimize/quad_fn_entry.mojo	fields.append(_array("an", weights, size^))
 integrate.lebedev_rule	->x	shape	[3,points]	optimize/quad_fn_entry.mojo	var shape: List[Int] = [3, m]
 integrate.lebedev_rule	->w	shape	[points]	optimize/quad_fn_entry.mojo	fields.append(_array("w", w, List[Int](length=1, fill=m)))
 # ---- integrate, initial value problems (src/optimize/ivp_fn_entry.mojo, stepper_answer.mojo, sensitivity_entry.mojo): a state of n numbers, or a batch of B

@@ -13,6 +13,8 @@ it out too (src/core/schema/call_facts.tsv; tools/ops/gen_catalog.py `read_expre
   + - * // % 2 ** n   == != < <= > >=   is None   is not None   and or not   a if c else b
   unknown          what the program of the call, or a value that it gives, decides
   len(x) count(x) min max sum   how many axes, items or letters, 1 of one number; how many numbers; the least, the largest and the sum of a tuple
+  single(x)                     whether x is one number, and no list of them
+  listed(x)                     a number or a list of them as a tuple, as a size is given; empty of None
   broadcast(x, y)               the shape that they broadcast to, one that is None left out
   items(x, y)                   each holds one number or as many as the largest: the shape of the first that holds as many, one that is None left out
   each(x, a, b)                 every axis of x times a and b added; a and b are numbers, or tuples with one for each axis
@@ -421,6 +423,13 @@ def _applied(name: String, given: List[ShapeValue]) raises -> ShapeValue:
     if count == 0:
         return ShapeValue(SHAPE_UNKNOWN)
     ref x = given[0]
+    if name == "single":
+        return _truth(x.kind == SHAPE_NUMBER or x.kind == SHAPE_WORD and x.number > 0)
+    if name == "listed" and (x.kind == SHAPE_NUMBER or x.kind == SHAPE_NONE or x.kind == SHAPE_TUPLE):
+        var items = x.dims.copy()
+        if x.kind == SHAPE_NUMBER:
+            items.append(x.number)
+        return _shape_of(items^)
     if (name == "axes" and count == 2 and given[1].kind == SHAPE_NUMBER or name == "chained") and (x.kind == SHAPE_TUPLE or x.kind == SHAPE_SEVERAL):
         return _of_list(name, x, given[1].number if count == 2 else 0)
     if name == "points" and count == 2 and given[1].kind == SHAPE_NUMBER and (x.kind == SHAPE_TUPLE or x.kind == SHAPE_SEVERAL):

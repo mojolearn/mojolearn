@@ -199,6 +199,8 @@ SHAPE_WORDS = (
     ("along()", "function", "along(x, axis, n): x with that axis n long, or the axes of a list, each as long as n or as its own number of n; "
      "(n,) where axis is None."),
     ("placed()", "function", "placed(x, axis, y): x with the axes y in the place of that axis."),
+    ("single()", "function", "Whether an argument is one number, and no list of them."),
+    ("listed()", "function", "A number or a list of them as a tuple, as a size is given; empty of None."),
     ("squeezed()", "function", "x without its axes of 1."),
     ("joined()", "function", "joined(x, axis): the arrays of a list one behind another along axis; they agree on every other."),
     ("sum()", "function", "The sum of a tuple's numbers."),
@@ -215,7 +217,7 @@ RULES = tuple(word for word, kind, _ in SHAPE_WORDS if kind == "rule")
 #: the functions of an expression, each with the counts of values it takes
 FUNCTIONS = {"len": (1,), "count": (1,), "min": range(1, 9), "max": range(1, 9), "broadcast": range(1, 17), "broadcasts": range(2, 17),
              "stretches": (2,), "without": (2, 3), "along": (3,), "placed": (3,), "squeezed": (1,), "joined": (2,), "sum": (1,),
-             "items": range(1, 17), "each": (3,), "axes": (2,), "chained": (1,), "inserted": (3,), "entries": (1,),
+             "items": range(1, 17), "each": (3,), "axes": (2,), "chained": (1,), "inserted": (3,), "entries": (1,), "single": (1,), "listed": (1,),
              "points": (2,)}
 #: the table of what an entry's own code decides (`read_call_facts`), and what a line of it may state: of an array's form one of the first;
 #: "undecided": why no form can be stated, in words (an answer as long as the data makes it)

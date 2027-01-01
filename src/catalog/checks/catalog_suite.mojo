@@ -662,6 +662,9 @@ def check_shape_expressions() raises:
     _expressed(String("[] if call.k is not None else x"), String('{"k": 0.5}'), String("()"))  # (given, and no whole number)
     _expressed(String("[len(call.t)] + x"), String('{"t": [0, 0.5, 1]}'), String("(3, 5, 3)"))
     _expressed(String("[len(call.t), len(call.k)]"), String('{"t": 0.5, "k": 3}'), String("(1, 1)"))
+    _expressed(String("listed(call.k) + listed(call.size) + listed(call.none)"), String('{"k": 4, "size": [2, 6]}'), String("(4, 2, 6)"))
+    _expressed(String("[single(call.t) + 1, single(call.k) + 1, single(call.size) + 1, single(call.w) + 1]"),
+               String('{"t": 0.5, "k": 4, "size": [2, 6], "w": "abc"}'), String("(2, 2, 1, 1)"))
     _expressed(String("call.t + x"), String('{"t": [0, 0.5, 1]}'), String("?"))
     # a refusal is raised where the answer depends on it, and only there
     _expressed(String("without(x, call.axis)"), String('{"axis": 2}'), String("axis 2 is out of range for an array of 2 axes"))
