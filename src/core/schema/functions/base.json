@@ -5,7 +5,7 @@
   "functions": [
     {
       "name": "clone",
-      "doc": "A new unfitted estimator with the same parameters, as sklearn.base.clone (sklearn.clone): nested estimators are cloned too, and nothing learned by a fit is carried. Example: model = clone(KMeans(n_clusters=3).fit(X)) is KMeans(n_clusters=3), not fitted.",
+      "doc": "A new unfitted estimator with the same parameters, as sklearn.base.clone (sklearn.clone): nested estimators are cloned too, and nothing learned by a fit is carried. No array is copied: the parameters are read and set on the host. Example: model = clone(KMeans(n_clusters=3).fit(X)) is KMeans(n_clusters=3), not fitted.",
       "signature": ["estimator", "*", "safe"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.msel.cv.v1", "operation": 8, "host": "model_selection/msel_cv_entry.mojo msel_cv_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 28, "floats": 2},

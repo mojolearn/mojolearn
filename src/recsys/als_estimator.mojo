@@ -95,9 +95,6 @@ struct _Given(Movable):
         var head = RunHead(UInt64(0), ask.factors)
         head.a = ask.item
         var m = Interactions(f5_ints(Int(a.unsafe_ptr())), f5_ints(Int(q.unsafe_ptr())), A_MATRIX, name, who, both, head)
-        _ = len(q)  # read through their addresses by the two above
-        _ = len(a)
-        _ = table
         if not ask.explicit and ask.alpha != 1.0 and m.entries > 0:
             var count = (2 if both else 1) * m.entries
             var scaled = CdeArgs()
@@ -107,6 +104,10 @@ struct _Given(Movable):
         self.products = products^
         self.m = m^
         self.settings = AlsAsk(ALS_RATED if ask.explicit else ALS_WEIGHED, reg)
+        # (read by the two constructors alone: Products copies the table's entry, Interactions makes its own words; neither keeps an address of these)
+        _ = len(q)
+        _ = len(a)
+        _ = table
 
 
 def _again[E: CdeColumn](mut col: E, ask: AlsListed) raises:

@@ -21,7 +21,8 @@ comptime A_TABLE = 7         # action_dist, expected_rewards
 comptime A_AFTER = 7         # new_state (observe_vjp, which takes no table)
 comptime A_MODEL = 8         # estimated_rewards
 comptime A_GRAD = 9
-comptime BD_FN_ADDRESSES = 10
+comptime A_ALONG = 10         # a direction in one of the arguments (bandits/along.mojo): its rank, extents and dtype word are the last ints
+comptime BD_FN_ADDRESSES = 11
 comptime I_EXTENTS = 10
 comptime I_DTYPE = 90
 # ---- the whole numbers
@@ -37,11 +38,16 @@ comptime I_PENDING = 108
 comptime I_MAXITER = 109
 comptime I_BASELINE = 110
 comptime I_ESTIMATOR = 111
-comptime I_WRT = 112         # arm_scores_vjp: 0 contexts, 1 arm_features, 2 state; observe_vjp: words.mojo WRT_*; the probabilities': 0 state, 1 advice
+comptime I_WRT = 112         # arm_scores_vjp: 0 contexts, 1 arm_features, 2 state; observe_vjp: words.mojo WRT_*; the probabilities': 0 state, 1 advice,
+                             # 2 contexts, 3 arm_features
 comptime I_POLICY = 113      # choose_arms: 0 epsilon-greedy, 1 softmax
 comptime I_ETA_GIVEN = 114
 comptime I_CLIP_GIVEN = 115
-comptime BD_FN_INTS = 116
+comptime I_ALONG_RANK = 116
+comptime I_ALONG_EXTENTS = 117
+comptime I_ALONG_DTYPE = 125
+comptime I_ALONG_OF = 126    # the argument it is a direction in: words.mojo WRT_*
+comptime BD_FN_INTS = 127
 # ---- the numbers
 comptime N_FIRST = 0         # epsilon, alpha, gamma, tau, prior_a, prior_mean
 comptime N_SECOND = 1        # l2_lambda, eta, prior_b, prior_variance
@@ -72,10 +78,21 @@ def bd_after(a: F5IntPtr, q: F5IntPtr) -> WordGiven:
 
 def bd_any_there(a: F5IntPtr, q: F5IntPtr) -> Bool:
     """Whether the call was lent an array on the device: its answers then stay there."""
-    for k in range(BD_FN_ADDRESSES):  # small-loop(the request's arrays)
+    for k in range(A_ALONG):  # small-loop(the request's arrays)
         if a[unsafe_offset=k] != 0 and on_device(q[unsafe_offset=I_DTYPE + k]):
             return True
-    return False
+    return a[unsafe_offset=A_ALONG] != 0 and on_device(q[unsafe_offset=I_ALONG_DTYPE])
+
+
+def bd_along_given(a: F5IntPtr, q: F5IntPtr, wanted: List[Int], name: String, where: String) raises -> WordGiven:
+    """The direction along, float32 numbers of the shape of the argument `name`, all finite."""
+    var shape = f5_rank_shape(q, I_ALONG_RANK, I_ALONG_EXTENTS)
+    if f5_shape_text(shape) != f5_shape_text(wanted):
+        raise Error("ValueError: " + where + ": along must have the shape of " + name + ", " + f5_shape_text(wanted) + ", got " + f5_shape_text(shape))
+    var x = WordGiven(a[unsafe_offset=A_ALONG], False, on_device(q[unsafe_offset=I_ALONG_DTYPE]))
+    if not word_finite(x, f5_count(wanted)):
+        raise Error("ValueError: " + where + ": along must hold finite numbers")
+    return x
 
 
 def bd_required(a: F5IntPtr, k: Int, name: String, where: String) raises:

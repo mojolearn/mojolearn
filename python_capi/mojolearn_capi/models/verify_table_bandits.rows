@@ -1,8 +1,8 @@
-MOJOLEARN-VERIFY-DATA 2 table bandits 531462851205813394 f668af697d359a3c6204a9a351026408cd2c0c188a79a1b639bd414482438437
+MOJOLEARN-VERIFY-DATA 2 table bandits 1036404245125054809 14a34ed8e6a60ea4e62e3fbc0b59108dda0ef06799144cea3d36fc298d910e5d
 unit 7
 bandits
-layout 10
-1571747343
+layout 9
+305599832
 lanes 1
 5
 reach 352
@@ -32,18 +32,18 @@ standard_error
 value
 pool 495
 s7:epsilons16:expected_rewardsh24:0000803f00004040000000400000803f0000804000008040s12:propensitiesh16:0000803f00000000000000400000803fh16:00000000010000000100000000000000s11:action_disth32:0000803e0000403f0000003f0000003f0000803e0000403f0000803f00000000h16:0000003f0000803e0000003f0000003fs14:standard_errors10:grad_values11:grad_rewards16:grad_action_dists11:grad_pscores22:grad_estimated_rewardss12:mean_rewardsh12:000000000100000000000000s11:grad_regreth12:0000803f0000004000008040s8:gradient
-row 355
+row 272
 0
-i1571747343;s19:bandits.choose_armsi1;s0:i0;i0;i0;i7;t0;i8;i1;d0;i11;t10;i0;i2;i3;i2;i1;i1;t30;i45;s4:armsi46;i1;i47;i3;i44;d1;i44;d0;i44;d0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t82;i46;i1;i47;i3;i44;d1;i44;d1;i44;d1;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s4:armsi46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t82;i46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 483
+i305599832;s19:bandits.choose_armsi1;s0:i0;i0;i0;i7;t0;i8;i1;d0;i11;t10;i0;i2;i3;i2;i1;i1;t30;i45;s4:armsi46;i1;i47;i3;i44;d1;i44;d0;i44;d0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t82;i46;i1;i47;i3;i44;d1;i44;d1;i44;d1;i48;d0;i49;s0:i50;i-1;i51;i-1;i85;s4:armsi0;i85;t82;i64;.
+row 400
 0
-i1571747343;s29:bandits.estimate_policy_valuei1;s0:i0;i0;i0;i11;s6:rewardi0;i1;i4;i1;i1;t98;i11;s6:actioni2;i1;i4;i1;i1;t134;i11;t170;i0;i2;i4;i2;i1;i1;t185;i11;s6:pscorei0;i1;i4;i1;i1;t253;i45;s5:valuei46;i1;i47;i1;i44;x3ff6000000000000i48;x3eb0c6f7a0b5ed8di49;s0:i50;i-1;i51;i-1;i45;t289;i46;i1;i47;i1;i44;x3fe607c088f1aba9i48;x3eb0c6f7a0b5ed8di49;s0:i50;i-1;i51;i-1;i45;s5:valuei46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t289;i46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 792
+i305599832;s29:bandits.estimate_policy_valuei1;s0:i0;i0;i0;i11;s6:rewardi0;i1;i4;i1;i1;t98;i11;s6:actioni2;i1;i4;i1;i1;t134;i11;t170;i0;i2;i4;i2;i1;i1;t185;i11;s6:pscorei0;i1;i4;i1;i1;t253;i45;s5:valuei46;i1;i47;i1;i44;x3ff6000000000000i48;x3eb0c6f7a0b5ed8di49;s0:i50;i-1;i51;i-1;i45;t289;i46;i1;i47;i1;i44;x3fe607c088f1aba9i48;x3eb0c6f7a0b5ed8di49;s0:i50;i-1;i51;i-1;i85;s5:valuei64;i85;t289;i64;.
+row 627
 0
-i1571747343;s33:bandits.estimate_policy_value_vjpi1;s0:i0;i0;i0;i11;s6:rewardi0;i1;i4;i1;i1;t98;i11;s6:actioni2;i1;i4;i1;i1;t134;i11;t170;i0;i2;i4;i2;i1;i1;t185;i11;t307;i0;i1;i1;i1;i0;h4:00008040i11;s6:pscorei0;i1;i4;i1;i1;t253;i45;t321;i46;i1;i47;i4;i44;x3fe0000000000000i44;d2;i44;x3ff8000000000000i44;d2;i48;x3eb0c6f7a0b5ed8di49;s0:i50;i-1;i51;i-1;i45;t336;i46;i1;i47;i8;i44;d2;i44;d0;i44;d0;i44;d0;i44;d0;i44;d4;i44;d2;i44;d0;i48;x3eb0c6f7a0b5ed8di49;s0:i50;i-1;i51;i-1;i45;t356;i46;i1;i47;i4;i44;d-1;i44;d0;i44;d-6;i44;d-4;i48;x3eb0c6f7a0b5ed8di49;s0:i50;i-1;i51;i-1;i45;t321;i46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t336;i46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t356;i46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t371;i46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 297
+i305599832;s33:bandits.estimate_policy_value_vjpi1;s0:i0;i0;i0;i11;s6:rewardi0;i1;i4;i1;i1;t98;i11;s6:actioni2;i1;i4;i1;i1;t134;i11;t170;i0;i2;i4;i2;i1;i1;t185;i11;t307;i0;i1;i1;i1;i0;h4:00008040i11;s6:pscorei0;i1;i4;i1;i1;t253;i45;t321;i46;i1;i47;i4;i44;x3fe0000000000000i44;d2;i44;x3ff8000000000000i44;d2;i48;x3eb0c6f7a0b5ed8di49;s0:i50;i-1;i51;i-1;i45;t336;i46;i1;i47;i8;i44;d2;i44;d0;i44;d0;i44;d0;i44;d0;i44;d4;i44;d2;i44;d0;i48;x3eb0c6f7a0b5ed8di49;s0:i50;i-1;i51;i-1;i45;t356;i46;i1;i47;i4;i44;d-1;i44;d0;i44;d-6;i44;d-4;i48;x3eb0c6f7a0b5ed8di49;s0:i50;i-1;i51;i-1;i85;t321;i64;i85;t336;i64;i85;t356;i64;i85;t371;i64;.
+row 255
 0
-i1571747343;s25:bandits.cumulative_regreti1;s0:i0;i0;i0;i11;t397;i0;i1;i2;i1;i0;h8:0000003f0000803fi11;s4:armsi2;i1;i3;i1;i1;t413;i45;s6:regreti46;i1;i47;i3;i44;x3fe0000000000000i44;x3fe0000000000000i44;d1;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s6:regreti46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 290
+i305599832;s25:bandits.cumulative_regreti1;s0:i0;i0;i0;i11;t397;i0;i1;i2;i1;i0;h8:0000003f0000803fi11;s4:armsi2;i1;i3;i1;i1;t413;i45;s6:regreti46;i1;i47;i3;i44;x3fe0000000000000i44;x3fe0000000000000i44;d1;i48;d0;i49;s0:i50;i-1;i51;i-1;i85;s6:regreti64;.
+row 248
 0
-i1571747343;s29:bandits.cumulative_regret_vjpi1;s0:i0;i0;i0;i11;t397;i0;i1;i2;i1;i0;h8:0000003f0000803fi11;s4:armsi2;i1;i3;i1;i1;t413;i11;t441;i0;i1;i3;i1;i1;t456;i45;t484;i46;i1;i47;i2;i44;d-11;i44;d11;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t484;i46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+i305599832;s29:bandits.cumulative_regret_vjpi1;s0:i0;i0;i0;i11;t397;i0;i1;i2;i1;i0;h8:0000003f0000803fi11;s4:armsi2;i1;i3;i1;i1;t413;i11;t441;i0;i1;i3;i1;i1;t456;i45;t484;i46;i1;i47;i2;i44;d-11;i44;d11;i48;d0;i49;s0:i50;i-1;i51;i-1;i85;t484;i64;.

@@ -157,10 +157,10 @@ def lane_array(a):
                 "indices": {"dtype": index, "data": m["indices"]}, "indptr": {"dtype": index, "data": m["indptr"]}}}
     data, left = a.get("data", a.get("values")), {"name", "values", "tamper", "note"}
     shape = a.get("shape")
-    if shape is None and isinstance(a.get("rows"), int):  # (the older word for the extents: `cols` 0, a vector)
-        shape, left = [a["rows"]] + ([a["cols"]] if a.get("cols") else []), left | {"rows", "cols"}
+    if isinstance(a.get("rows"), int):  # (the older word for the extents, `cols` 0 a vector: beside "shape" it says nothing more)
+        shape, left = [a["rows"]] + ([a["cols"]] if a.get("cols") else []) if shape is None else shape, left | {"rows", "cols"}
     out = {"key": a.get("key", a.get("name")), "to": "block", "dtype": a.get("dtype", "F32"),
-           "shape": shape or [len(data or ())], "data": data, "ref": a.get("ref", "")}
+           "shape": [len(data or ())] if shape is None else shape, "data": data, "ref": a.get("ref", "")}
     return dict(out, **{k: v for k, v in a.items() if k not in out and k not in left})
 
 
@@ -416,7 +416,8 @@ class Builder:
         of the recipe answered: that function is a node of the chain, made once, and its answer is read where it lies, in the width it has (a
         float64, a whole number, a half). One that the docs give to the host comes home from the device, but for a record that its function
         always answers in host memory (residency_calls.py `host_record`), which is read there. A record that was made in host
-        memory, of numbers alone, is read there; the test gives it a second time as a tensor (`Call.hosted`)."""
+        memory, of numbers alone, is read there; the test gives it a second time as a tensor (`Call.hosted`), of which only what the
+        schema's "head_home" says comes home (none of a fit's first state, infer.svi_init's)."""
         key, steps = a["key"], self.recipe.steps
         at = next((k for k in reversed(range(steps.index(taker))) if (steps[k].answer or "").lstrip("$") == a["ref"].lstrip("$")), None)
         if at is None or steps[at].kind != "function" or set(a) - PLAIN != {"field"}:
@@ -442,7 +443,7 @@ class Builder:
         maker, made_by = self.nodes[node], self.lib.schema.get(step.name) or {}
         held = host_record(made_by, a["field"])
         if held or maker.up or not (maker.lies() or "device_answers" in made_by):
-            if copies and not k and "F32" in reads and not held:
+            if not k and "F32" in reads and not held:  # (read there; as a tensor it goes up once, and `copies` of it come home)
                 call.hosted[node] = call.hosted.get(node, 0) + copies
             elif not stated:
                 raise Untested("crosses", "%s, which %s answers, is formed in host memory" % (key, step.name))

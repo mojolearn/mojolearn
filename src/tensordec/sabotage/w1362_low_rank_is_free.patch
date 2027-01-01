@@ -1,7 +1,7 @@
 --- a/tensordec/train.mojo
 +++ b/tensordec/train.mojo
-@@ -290,3 +290,3 @@
-         var wide = tn_unfolded(kit, aim, dims, k)
--        var cut = _thresholded(kit, wide, ask.reg_j * over)
-+        var cut = _thresholded(kit, wide, 0.0)  # SABOTAGE w1362-low-rank-is-free: reg_J costs nothing
-         var j = tn_folded(kit, cut, dims, k)
+@@ -315,3 +315,3 @@
+         var vt = 0
+-        var cut = _thresholded(kit, wide, ask.reg_j * over, u, s, vt)
++        var cut = _thresholded(kit, wide, 0.0, u, s, vt)  # SABOTAGE w1362-low-rank-is-free: reg_J costs nothing
+         comptime if TRACED:

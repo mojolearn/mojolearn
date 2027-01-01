@@ -1,0 +1,7 @@
+--- a/causalx/crossfit.mojo
++++ b/causalx/crossfit.mojo
+@@ -566,3 +566,3 @@
+             var turned = kit.ew(OP_MUL, kit.mm(lines.u, t), outside)  # (-Z u)
+-            var lean = kit.ew(OP_SUB, kit.ew(OP_MUL, given, inside), turned)
++            var lean = kit.ew(OP_MUL, given, inside)  # SABOTAGE w1432-residuals-model-held: a fold's model does not move with the other rows
+             in_targets = _averaged(kit, in_targets, lean)

@@ -23,6 +23,7 @@ from decomposition.rules_placed import placed_reads, placed_state
 
 comptime COMPONENT_LINES: StaticString = """
 PCA.transform|project|components_|whiten,svd_solver,#over 1.0e-10 singular_values_|
+PCA.components_|fit||svd_solver|
 IncrementalPCA.transform|project|components_|whiten,#over 0.0 explained_variance_|
 PCA.inverse_transform|expand|components_|whiten,#over 1.0e-10 singular_values_|
 IncrementalPCA.inverse_transform|expand|components_|whiten|
@@ -67,7 +68,7 @@ struct ComponentRules(MemberFamily):
 
     @staticmethod
     def through() -> String:
-        return String("PCA.transform, fitted by fit(X), not whitened and not by a randomized solver, and the atoms components_ of ") + (
+        return String("PCA.transform, not whitened, and PCA.components_, fitted by fit(X) and not by a randomized solver, and the atoms components_ of ") + (
             "DictionaryLearning and MiniBatchDictionaryLearning, fitted by fit(X), where the passes have converged, of at most 512 "
             "unknowns, without positive_dict and positive_code, and the topics components_ of LatentDirichletAllocation, fitted by "
             "fit(X) with learning_method='batch', where its passes have settled, of at most 64 unknowns: fit any other on detached "
@@ -80,7 +81,7 @@ struct ComponentRules(MemberFamily):
 
     @staticmethod
     def through_fit(call: RuleCall, mut r: RuleBuild, x: Int, state: Int) raises -> Bool:
-        return (call.name == "PCA.transform" and call.whole("@fit", 0) == RULE_FIT_X
+        return ((call.name == "PCA.transform" or call.name == "PCA.components_") and call.whole("@fit", 0) == RULE_FIT_X
                 and projection_fit_rule(call, r, x, state))
 
     @staticmethod

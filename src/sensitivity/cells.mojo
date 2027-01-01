@@ -36,7 +36,7 @@ from sensitivity.words import (
     SC_ARRANGE, SC_ASCEND, SC_BESIDE, SC_BEST, SC_COMBINE, SC_CONF, SC_CONTRAST, SC_CORNER, SC_CURVE, SC_DGSM, SC_DGSM_STD, SC_DISTANCE,
     SC_DRAWN, SC_EFFECT, SC_FOLD, SC_HDMR_FIRST, SC_HD_POINTS_FIRST, SC_ID_FIRST, SC_LESS, SC_LONE, SC_ORDER, SC_OVER, SC_PAIRS, SC_PL_FIRST, SC_PULL_FIRST, SC_ROOT, SC_ROWS, SC_SCALE,
     SC_SCALED, SC_SLOPE, SC_SOBOL_INDEX, SC_SOBOL_TERM, SC_SPREAD, SC_STEPPED, SC_TAKE, SC_TURN, SC_TWIDDLE, SC_WALK, SC_WAVE,
-    SC_WAVE_INDEX, SD_LOGNORM, SD_LOGUNIF, SD_NORM, SD_TRIANG, SD_TRUNCNORM, SD_UNIF, SENS_BLOCK, SP_DIST, SP_GROUP, SP_WIDTH, sens_pair, wave_lines,
+    SC_WAVE_INDEX, SD_LOGNORM, SD_LOGUNIF, SD_NORM, SD_TRIANG, SD_TRUNCNORM, SD_UNIF, SENS_BLOCK, SENS_SUMS_KEPT, SP_DIST, SP_GROUP, SP_WIDTH, sens_pair, wave_lines,
 )
 
 comptime _QUARTER = dw(0.25)
@@ -161,6 +161,31 @@ def _distance(i: Int, p: TailsP, a: TailsP, d0: TailsP):
 
 
 @always_inline
+def _spread_kept(s: Int, n: Int, many: Int, a: TailsP, own: TailsP, sums: TailsP, d1: TailsP):
+    """`_spread` with each trajectory's sum kept at `sums`, n words of the unit's own: one term more for each one taken, in the
+    same order, so the same words."""
+    for t in range(n):  # the trajectories
+        sums[unsafe_offset=t] = D64_ZERO
+    var total = D64_ZERO
+    for k in range(1, many):  # those taken
+        var last = Int(own[unsafe_offset=k - 1])
+        var best = -1
+        var most = D64_ZERO
+        for t in range(n):  # the trajectories
+            var gain = dadd(sums[unsafe_offset=t], a[unsafe_offset=last * n + t])
+            sums[unsafe_offset=t] = gain
+            var taken = False
+            for q in range(k):  # those taken before
+                taken = taken or Int(own[unsafe_offset=q]) == t
+            if not taken and (best < 0 or dgt(gain, most)):
+                best = t
+                most = gain
+        own[unsafe_offset=k] = UInt64(best)
+        total = dadd(total, most)
+    d1[unsafe_offset=s] = total
+
+
+@always_inline
 def _spread(s: Int, p: TailsP, a: TailsP, d0: TailsP, d1: TailsP):
     """The set grown from trajectory s: each time the trajectory farthest from those taken, the first of equals; and its sum."""
     var n = _n(p, 0)
@@ -168,6 +193,10 @@ def _spread(s: Int, p: TailsP, a: TailsP, d0: TailsP, d1: TailsP):
     var own = d0.unsafe_offset(s * many)
     own[unsafe_offset=0] = UInt64(s)
     var total = D64_ZERO
+    comptime if SENS_SUMS_KEPT:
+        if _n(p, 2) > 0:
+            _spread_kept(s, n, many, a, own, d0.unsafe_offset(n * many + s * n), d1)
+            return
     for k in range(1, many):  # those taken
         var best = -1
         var most = D64_ZERO

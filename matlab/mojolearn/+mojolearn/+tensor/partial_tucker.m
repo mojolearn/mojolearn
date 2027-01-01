@@ -10,7 +10,7 @@ function varargout = partial_tucker(varargin)
 %     n_iter_max: The most sweeps over the modes (int, default 100).
 %     init: How the first factors are made: 'svd', the leading left singular vectors of every unfolding, or 'random', numbers of random_state's stream. init_factors gives your own (str, default "svd").
 %     tol: The iteration ends when the relative error of two sweeps differs by less. It is looked at every 8 sweeps by the CP fits and every 4 by the Tucker ones (float, default 0.0001).
-%     svd: 'truncated_svd' only: the leading singular vectors are linalg.svd's (str, default "truncated_svd").
+%     svd: How singular vectors are found: those of init='svd', in every sweep of tucker and partial_tucker, and in every split of a tensor train or ring. 'truncated_svd': linalg.svd's leading ones. 'symeig_svd': the eigenvectors of the unfolding times its transpose, cheaper where the mode is short, and half the digits for the small ones. 'randomized_svd': from a range found by drawn columns, five more than the rank, and two power rounds (Halko, Martinsson and Tropp 2011); the draws are random_state's, or where there is none the fixed seed 0's (str, default "truncated_svd").
 %     random_state: The seed of the random numbers, the same numbers on the CPU and on every GPU; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
 %     verbose: Accepted for TensorLy's callers: nothing is printed, whatever it says (int|bool, default 0).
 %     svd_mask_repeats: Accepted for TensorLy's callers: the start of a fit with a mask reads the known values once, whatever it says (int, default 5).

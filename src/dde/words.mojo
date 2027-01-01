@@ -51,7 +51,7 @@ comptime DP_HIST_EACH = 31    # 1: a row of history_args a trajectory
 comptime DP_COUNT = 32        # the call's trajectories
 # where the fixed part of a workspace holds what (`dd_layout`)
 comptime DP_AT_SIDE = 33      # DP_LAGS ints: for each delay how many of DP_AT_SEEN its delayed time has passed (0: the history)
-comptime DP_AT_LAG = 34       # DP_LAGS: the delayed times of the last evaluation
+comptime DP_AT_LAG = 34       # DP_LAGS: the delayed times of the last evaluation; then DP_LAGS ints: the history's rows they lie in (`dd_run`'s KEEPS)
 comptime DP_AT_NOW = 35       # DP_LAGS: those at the step's start (delays by a program)
 comptime DP_AT_AHEAD = 36     # DP_LAGS: and at its end
 comptime DP_AT_SEEN = 37      # DD_SEEN: the times the solution's derivatives jump at, ascending (delays by a program)
@@ -61,7 +61,7 @@ comptime DP_AT_TAU = 40
 comptime DP_AT_HIST = 41
 comptime DP_AT_EVENTS = 42
 comptime DP_AT_X = 43         # n: a state
-comptime DP_AT_WEIGHTS = 44   # DD_WEIGHTS: an interpolant's weights
+comptime DP_AT_WEIGHTS = 44   # DD_WEIGHTS: an interpolant's weights; with KEEPS those of each delay, DD_WEIGHTS apart
 comptime DP_AT_SLOPES = 45    # DD_WEIGHTS: and their derivatives
 comptime DP_AT_LAST = 46      # 1 + n: the time and the state the integration ended at
 comptime DP_AT_G = 47         # DP_NE: the events' values at the step's start, at its end, their times
@@ -176,10 +176,10 @@ def dd_layout(mut p: List[Int]):
     p[DP_ROW] = row
     # the words of each part, in the order of DP_AT_SIDE .. DP_AT_ROWS
     var sizes: List[Int] = [
-        lags, lags, lags, lags, DD_SEEN,                          # SIDE, LAG, NOW, AHEAD, SEEN
+        lags, 2 * lags, lags, lags, DD_SEEN,                      # SIDE, LAG, NOW, AHEAD, SEEN
         ode_words(p[DP_METHOD], n),                               # SOLVER
         sides * p[DP_F_SLOTS], sides * p[DP_TAU_SLOTS], sides * p[DP_HIST_SLOTS], p[DP_EVENT_SLOTS],  # F, TAU, HIST, EVENTS
-        n, DD_WEIGHTS, DD_WEIGHTS, 1 + n,                         # X, WEIGHTS, SLOPES, LAST
+        n, max(lags, 1) * DD_WEIGHTS, DD_WEIGHTS, 1 + n,          # X, WEIGHTS, SLOPES, LAST
         ne, ne, ne, RR_LEN,                                       # G, G_NEW, ROOTS, BRENT
         n, p[DP_NARGS], p[DP_NHIST], n, lags,                     # LAM, THETA, PSI, PULLED, PUSH
         0,                                                        # ASK (below)

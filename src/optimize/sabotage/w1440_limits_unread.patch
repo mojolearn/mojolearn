@@ -8,7 +8,7 @@
 --- a/optimize/shgo_fn_run.mojo
 +++ b/optimize/shgo_fn_run.mojo
 @@ -301,4 +301,4 @@
-     solve.lend(4, pairs, two)
+         solve.lend(4, pairs, two)
 -    if call.q[unsafe_offset=S_OWN + 2] > 0:
 +    if call.q[unsafe_offset=S_OWN + 2] > SEARCH_MOST:
          solve.option("maxiter", Float64(call.q[unsafe_offset=S_OWN + 2]))

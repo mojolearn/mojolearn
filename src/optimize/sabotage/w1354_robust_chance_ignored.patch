@@ -1,8 +1,8 @@
 --- a/optimize/robust_program.mojo
 +++ b/optimize/robust_program.mojo
-@@ -176,4 +176,4 @@
-             linear[at.centre * rows + row + s] = Float32(1)
-             linear[(at.over + s) * rows + row + s] = Float32(1)
+@@ -228,4 +228,4 @@
+     if at.priced():
+         for s in range(at.of_g):  # small-loop(g's)
 -            linear[(at.over + s) * rows + rows - 1] = Float32(-1.0 / (chance * Float64(at.scenarios)))
 +            linear[(at.over + s) * rows + rows - 1] = Float32(-1.0)  # SABOTAGE w1354-robust-chance-ignored
          linear[at.centre * rows + rows - 1] = Float32(-1)

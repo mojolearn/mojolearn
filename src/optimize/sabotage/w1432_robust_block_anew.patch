@@ -1,0 +1,7 @@
+--- a/optimize/robust_body.mojo
++++ b/optimize/robust_body.mojo
+@@ -275,3 +275,3 @@
+     var lost = total.unsafe_offset(n + 1)
+-    if first == 0:
++    if first >= 0:  # SABOTAGE w1432-robust-block-anew: every block of scenarios begins the sums again
+         for j in range(2 * (n + 1)):  # small-loop(the sums)

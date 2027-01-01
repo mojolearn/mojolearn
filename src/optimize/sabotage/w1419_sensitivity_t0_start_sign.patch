@@ -1,7 +1,7 @@
 --- a/optimize/sensitivity_entry.mojo
 +++ b/optimize/sensitivity_entry.mojo
-@@ -102,3 +102,3 @@
-         for i in range(n):  # admission: the start of the last column
--            start[n + i * columns + columns - 1] = Float32(0) - rate[i]
-+            start[n + i * columns + columns - 1] = rate[i]  # SABOTAGE w1419-sensitivity-t0-start-sign: the derivative in t0 starts at f, not at -f
-     var held = IvpHeld(lent != 0)
+@@ -136,3 +136,3 @@
+         for e in range(states * n):  # admission: the starts of the one column
+-            tail[e] = Float32(0) - rate[e]
++            tail[e] = rate[e]  # SABOTAGE w1419-sensitivity-t0-start-sign: the derivative in t0 starts at f, not at -f
+     var start = List[Float32]()

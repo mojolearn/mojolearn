@@ -144,7 +144,7 @@ class SplitConformalRegressor(_SavedEstimator):
     def model_sha256(self) -> str:
         """The SHA-256 digest of the fitted model's file."""
     conformity_scores_: NDArray
-    """The absolute residuals of the conformalization rows; with conformity_score='residual_normalized' those of the scored quarter, each over its row's scale."""
+    """The absolute residuals of the conformalization rows; with conformity_score='residual_normalized' those of the scored rows, each over its row's scale."""
     residual_estimator_: NestedValue
     """With conformity_score='residual_normalized', the fitted LinearRegression that predicts the log of a row's residual."""
     estimator_: NestedValue

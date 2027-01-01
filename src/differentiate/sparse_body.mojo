@@ -4,10 +4,17 @@
 that share no row form a group, and one forward sweep along the sum of a group's directions holds all of its columns, each row's number that of the
 one column that reaches the row.
 
-THE GROUPS (group_columns). Column j's is the least group in which no column before it shares a row with it: the greedy colouring in the
-columns' own order, which needs as few groups as a row has nonzeros where these lie in a band. The answer is this definition's alone. A pattern's column
-is a line of bits. `gc_cell` settles a column once every earlier column that shares a row with it is settled, so its cells may run in any order, or at once,
-and be run again until none is left: a column's group is written once, and a thread that reads a neighbour too early waits for the next pass.
+THE GROUPS (group_columns; lane w1432). Let b be the widest row's reach, from its first nonzero to its last. j mod b is a grouping of any pattern, for
+two columns that share a row stand less than b apart; where some row has b nonzeros no grouping has fewer, and it is the answer. Any other pattern is
+coloured greedily: the columns are taken in a FIXED MIXED ORDER, by a bijection of their numbers that scatters neighbours (`_mixed`), and a column's
+group is the least in which no column before it, in that order, shares a row with it. Of that and j mod b the one of fewer groups is the answer, the
+colouring where they have as many. The answer is this definition's alone.
+WHY NOT THE COLUMNS' OWN ORDER: a column waits for every earlier one that meets it, and in their own order a band's columns are one chain as long as the
+matrix is wide. In a mixed order the longest chain grows as the logarithm of the width for rows of a few nonzeros (Jones and Plassmann, A parallel
+graph coloring heuristic, 1993).
+A pattern's column is a line of bits. `gc_cell` settles a column once every earlier column that shares a row with it is settled, so its cells may run in
+any order, or at once, and be run again until none is left: a column's group is written once, and a thread that reads a neighbour too early waits for the
+next pass.
 
 THE SWEEPS (sparse_jacobian). Unit g makes group g's, in 64-bit words, and writes every entry of its columns: 0 where the pattern has none, the sweep's
 number where it has one. A group no column is in is no work. Of groups the caller gave, a column that shares a row with another of its group has none
@@ -63,6 +70,31 @@ def _meet(words: Int, bits: VI, j: Int, k: Int) -> Bool:
 
 
 @always_inline
+def gc_row(i: Int, n: Int, pattern: VF, mut wide: Int, mut full: Int):
+    """Row i's reach from its first nonzero to its last, and how many it has."""
+    var first = -1
+    var last = -1
+    full = 0
+    for j in range(n):  # the row's columns
+        if pattern[i * n + j] != Float32(0):
+            first = j if first < 0 else first
+            last = j
+            full += 1
+    wide = last - first + 1 if first >= 0 else 0
+
+
+@always_inline
+def _mixed(j: Int) -> UInt32:
+    """Column j's place in the fixed order: a bijection of 32-bit words (the last steps of Appleby's MurmurHash3, which is in the public domain)."""
+    var h = UInt32(j)
+    h = h ^ (h >> UInt32(16))
+    h = h * UInt32(0x85EBCA6B)
+    h = h ^ (h >> UInt32(13))
+    h = h * UInt32(0xC2B2AE35)
+    return h ^ (h >> UInt32(16))
+
+
+@always_inline
 def gc_cell(j: Int, spec: VI, bits: VI, groups: VI, marks: VI) -> Bool:
     """Column j (module note). Whether it is settled. `marks`: its own SJ_MARKS words."""
     if groups[j] >= Int32(0):
@@ -70,8 +102,9 @@ def gc_cell(j: Int, spec: VI, bits: VI, groups: VI, marks: VI) -> Bool:
     for k in range(Int(spec[SJ_MARKS])):  # the groups' bits
         marks[k] = Int32(0)
     var words = Int(spec[SJ_WORDS])
-    for k in range(j):  # the columns before it
-        if not _meet(words, bits, j, k):
+    var place = _mixed(j)
+    for k in range(Int(spec[SJ_N])):  # the columns before it
+        if not (_mixed(k) < place) or not _meet(words, bits, j, k):
             continue
         var theirs = Int(groups[k])
         if theirs < 0:
@@ -79,7 +112,7 @@ def gc_cell(j: Int, spec: VI, bits: VI, groups: VI, marks: VI) -> Bool:
         marks[theirs // _ROWS_A_WORD] = marks[theirs // _ROWS_A_WORD] | (Int32(1) << Int32(theirs % _ROWS_A_WORD))
     var least = 0
     while ((marks[least // _ROWS_A_WORD] >> Int32(least % _ROWS_A_WORD)) & Int32(1)) != Int32(0):  # small-loop(the groups so far)
-        least += 1  # (at most j groups are marked, and there are bits for one more)
+        least += 1  # (at most n - 1 groups are marked, and there are bits for one more)
     groups[j] = Int32(least)
     return True
 

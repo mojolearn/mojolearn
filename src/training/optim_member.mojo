@@ -69,7 +69,7 @@ the first step), the configuration is the slot's typed words (no lookup), one ta
 borrowed (never copied) unless the table packs them, exactly where the door's table packs them. The sequence step's
 gradient cast (non-float32 integer gradients) is the door's `seq_cast`, into a kept scratch list.
 
-SECOND BINARY: compiled into the C library only; its store is the process slot `MojolearnNnOptimMemberStoreV10`. The
+SECOND BINARY: compiled into the C library only; its store is the process slot `MojolearnNnOptimMemberStoreV11`. The
 tables it calls keep their own process slots (the host optimizer pool `HOST_OPT_POOL`, the sequence resident pool) by
 the names the Python images use: a C optimizer's handle is opened and closed only through this member, so no binary
 frees another's slot.
@@ -684,7 +684,7 @@ def _is_nan(x: Float64) -> Bool:
 # V7 / 7 (lane w703c): OptimSlot gained `combined` (the device buffers of combined gradients), ModuleLive `own_device`
 # V8 / 8 (lane w776): OptimSlot gained `saved64`, `saved32`, `saved_say` and `rejoin` (the saved parts)
 # V9 / 9 (lane w1065): OptimSlot gained `codes`, `half` and `step_query` (float16 and bfloat16 parameters), `eps_none`
-comptime _STORE = MemberStore[OptimSlot, "MojolearnNnOptimMemberStoreV10", 10, "NN_OPTIM", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[OptimSlot, "MojolearnNnOptimMemberStoreV11", 11, "NN_OPTIM", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[OptimSlot, MutUntrackedOrigin]
 
 
