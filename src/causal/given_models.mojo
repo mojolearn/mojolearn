@@ -23,6 +23,10 @@ WHAT IS KEPT. IPWEstimator and DRLearner keep the numbers they keep over linear 
 fitted models (`GivenFit`), so its state holds them, and the X, Y and arms they were fitted on, which a loaded or copied state
 fits again: the same estimators on the same words.
 
+MISSING VALUES (allow_missing of an S-, T- or X-learner; `CausalNested.missing`): a NaN in X goes to the models with its row. Each
+model's own fit takes it or refuses it in its own words; each answer is asked with the word that the rows may hold one, so that a
+tree whose own rows held none still sends it to a side.
+
 COST: a learner over linear models pays one compare a fit and one a call. No module state.
 
 WHICH FITS RUN AT ONCE (`models_together`). On the CPU column a cross-fitting's models, and a bootstrap's replicates, are fitted
@@ -75,9 +79,11 @@ struct GivenModel(Copyable, ImplicitlyCopyable, Movable):
     var handle: Int
     var mask: Int
     var ask: Int  # the operation its answers are: a regressor's PREDICT, a classifier's PREDICT_PROBA
+    var missing: Bool  # the rows it answers may hold missing values (`CausalNested.missing`)
 
-    def __init__(out self, handle: Int, classifier: Bool) raises:
+    def __init__(out self, handle: Int, classifier: Bool, missing: Bool = False) raises:
         self.handle = handle
+        self.missing = missing
         self.mask = nested_start_mask(handle)
         self.ask = MEMBER_OP_PREDICT_PROBA if classifier else MEMBER_OP_PREDICT
 
@@ -97,12 +103,12 @@ struct GivenModel(Copyable, ImplicitlyCopyable, Movable):
 
 
 def _propensity(nested: CausalNested) raises -> GivenModel:
-    return GivenModel(nested.given[CAUSAL_GIVEN_PROPENSITY], True)
+    return GivenModel(nested.given[CAUSAL_GIVEN_PROPENSITY], True, nested.missing)
 
 
 def _outcome(nested: CausalNested, arm: Int, effect: Bool) raises -> GivenModel:
     """An arm's outcome model, or (`effect`) an X-learner's model of its imputed effects."""
-    return GivenModel(nested.given[given_at(nested.reg(arm, effect))], False)
+    return GivenModel(nested.given[given_at(nested.reg(arm, effect))], False, nested.missing)
 
 
 def given_weighted(nested: CausalNested, who: String) raises:
@@ -209,7 +215,8 @@ def _fit_classes(model: GivenModel, x: NestedBlock, codes: List[Int32], weights:
 def _answer(route: DeviceRoute, model: GivenModel, fitted: Int, x: NestedBlock, cols: Int, mut crossed: Int) raises -> NestedBlock:
     """The fitted copy's answers of the block's rows, `cols` a row, where the model leaves them."""
     var block = _answer_block(route, model, x.rows, cols)
-    crossed += nested_start_answer(fitted, x.word, x.rows, x.cols, cols, model.ask == MEMBER_OP_PREDICT_PROBA, block.word)
+    crossed += nested_start_answer(fitted, x.word, x.rows, x.cols, cols, model.ask == MEMBER_OP_PREDICT_PROBA, block.word,
+                                   model.missing)
     return block^
 
 
