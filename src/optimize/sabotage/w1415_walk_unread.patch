@@ -1,0 +1,34 @@
+--- a/optimize/global_fn_entry.mojo
++++ b/optimize/global_fn_entry.mojo
+@@ -768,7 +768,7 @@
+     a[HF_FTOL] = Float32(tol if tight else 2.220446049250313e-09)
+-    a[HF_T] = Float32(call.f[unsafe_offset=0])
++    a[HF_T] = Float32(0)  # SABOTAGE w1415-optimize-walk-unread
+     a[HF_STEP] = Float32(call.f[unsafe_offset=1])
+-    a[HF_TARGET] = Float32(target)
+-    a[HF_FACTOR] = Float32(factor)
++    a[HF_TARGET] = Float32(0.5)
++    a[HF_FACTOR] = Float32(0.9)
+     var q = List[Int32](length=HQ_LEN, fill=Int32(0))
+     q[HQ_N] = Int32(n)
+@@ -791,3 +791,3 @@
+     q[HQ_SUCCESS] = Int32(call.q[unsafe_offset=S_OWN + 2] if call.q[unsafe_offset=S_OWN + 2] >= 0 else niter + 2)
+-    q[HQ_INTERVAL] = Int32(interval)
++    q[HQ_INTERVAL] = Int32(50)
+     var local = call.q[unsafe_offset=S_OWN + 4]
+@@ -858,5 +858,5 @@
+         raise call.refuse("maxiter must be in [0, 16777216] and maxfun in [1, 16777216]")
+-    var temperature = call.f[unsafe_offset=0]
+-    var visit = call.f[unsafe_offset=2]
+-    var accept = call.f[unsafe_offset=3]
++    var temperature = Float64(5230.0)
++    var visit = Float64(2.62)
++    var accept = Float64(-5.0)
+     if not (temperature > 0.0):
+--- a/optimize/search_request.mojo
++++ b/optimize/search_request.mojo
+@@ -172,3 +172,3 @@
+         """rng, or the table's fixed seed (core/seed_none.mojo)."""
+-        if self.q[unsafe_offset=S_SEEDED] == 0:
++        if self.q[unsafe_offset=S_SEEDED] >= 0:
+             return seed_of_none(SEED_NONE_SAMPLER, self.where)

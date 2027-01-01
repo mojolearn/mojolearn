@@ -86,6 +86,9 @@ BY_DESIGN = {
     (("SCVI",), "save_anndata"): "the model keeps no data: there is none to save beside it",
     (("ExponentialAFTFitter",), "ancillary"): "the exponential law has one parameter, and no second one to model",
     (("RandomSurvivalForest",), "return_array"): "False asks objects of scikit-survival's own (StepFunction)",
+    (("chem.path_fingerprint",), "branched_paths"): "the reference publishes no specification of a branched subgraph's bit",
+    (("signal.windows.kaiser_bessel_derived",), "sym"): "the window has no periodic form: SciPy refuses sym=False too",
+    (("signal.qspline1d",), "lamb"): "SciPy has no smoothing quadratic spline in one dimension: it refuses every other lamb too",
 }
 #: the methods that only keep what they are handed: it runs with the object's next call (check_method_words.py HOLDING)
 HOLDING = MW.HOLDING
