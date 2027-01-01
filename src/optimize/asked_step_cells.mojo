@@ -24,6 +24,11 @@ THE REPORT, behind a state's ints and their saved copy (SR_*): what the host rea
 THE CHECK. A row answers evaluation k only if it records the program and the point's bits evaluation k asks; else the state
 reports STEP_DIVERGED and the call is refused: its answers would be another point's.
 
+ASKED TWICE. A program asked again at a point whose row this step has read already (a mass matrix for the residual and for the
+matrices, a step's start for the step and for its first half) is answered from that row: no row, no replay and no round of its
+own, and SA_CURSOR, which counts the rows and not the asks, stays. Every run of the step finds the same row, for it looks only
+at those before the cursor.
+
 A POINT THAT IS NO NUMBER (a trial whose values overflowed, or that reached past what a delay equation knows) is not asked:
 its answer is NaN, which the step's own test refuses, and a function of the library need not take one.
 
@@ -51,7 +56,7 @@ comptime STEP_ASK_SLOPES = 8
 comptime STEP_ASK_PULLS = 16
 
 # ---- the scratch's head
-comptime SA_CURSOR = 0  # the evaluations since the step began
+comptime SA_CURSOR = 0  # the rows read since the step began (ASKED TWICE)
 comptime SA_STATE = 1   # STEP_*
 comptime SA_KIND = 2    # the pending evaluation's program
 comptime SA_ROW = 3     # and its row
@@ -131,6 +136,17 @@ def step_point(scr: FPtr) -> FPtr:
 
 
 @always_inline
+def step_row_is(row: FPtr, point: FPtr, d: Int, kind: Int) -> Bool:
+    """Whether a row records program `kind` at the point, bit for bit; it ends at the first word that differs."""
+    if word_int(row[unsafe_offset=0]) != kind:
+        return False
+    for e in range(d):  # small-loop(the point's words)
+        if word_int(row[unsafe_offset=1 + e]) != word_int(point[unsafe_offset=e]):
+            return False
+    return True
+
+
+@always_inline
 def step_ask(prm: FPtr, scr: FPtr, d: Int, room: Int, kind: Int) -> FPtr:
     """The answer of program `kind` at the point in `step_point`: its row's words, or zeros (module note)."""
     var point = scr.unsafe_offset(SA_LEN)
@@ -141,16 +157,19 @@ def step_ask(prm: FPtr, scr: FPtr, d: Int, room: Int, kind: Int) -> FPtr:
         if point[unsafe_offset=e] != point[unsafe_offset=e]:
             return scr.unsafe_offset(SA_LEN + d + room)
     var cursor = word_int(scr[unsafe_offset=SA_CURSOR])
+    var first = prm.unsafe_offset(word_int(scr[unsafe_offset=SA_FIRST]))
+    var each = word_int(scr[unsafe_offset=SA_EACH])
+    for k in range(cursor):  # small-loop(the rows this step has read: ASKED TWICE; a row differs at its first words)
+        var held = first.unsafe_offset(k * each)
+        if step_row_is(held, point, d, kind):
+            return held.unsafe_offset(1 + d)
     scr[unsafe_offset=SA_CURSOR] = int_word(cursor + 1)
     if cursor >= word_int(scr[unsafe_offset=SA_CAP]):
         scr[unsafe_offset=SA_STATE] = int_word(STEP_LONGER)
         return zeros
-    var row = prm.unsafe_offset(word_int(scr[unsafe_offset=SA_FIRST]) + cursor * word_int(scr[unsafe_offset=SA_EACH]))
+    var row = first.unsafe_offset(cursor * each)
     if cursor < word_int(scr[unsafe_offset=SA_ROWS]):
-        var same = word_int(row[unsafe_offset=0]) == kind
-        for e in range(d):  # small-loop(the point's words: THE CHECK)
-            same = same and word_int(row[unsafe_offset=1 + e]) == word_int(point[unsafe_offset=e])
-        if same:
+        if step_row_is(row, point, d, kind):  # (THE CHECK)
             return row.unsafe_offset(1 + d)
         scr[unsafe_offset=SA_STATE] = int_word(STEP_DIVERGED)
         return zeros
