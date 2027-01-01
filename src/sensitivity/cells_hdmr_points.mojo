@@ -13,6 +13,8 @@ the points that stand there, in equal shares.
 
 THE EMULATOR is one array: the mean of Y, the least and the largest number of each variable, then the coefficients of every order's systems,
 each the mean over the draws (the splines are the same in all of them, so the mean of the functions is the function of the means).
+THE GRADIENT IN IT, g given at each point: the expansion is linear in the mean and the coefficients, so theirs are the sums of g, and of g times
+each column; a variable's ends move x = (X - low) / (high - low), and take the sums of g dY/dX (x - 1) and of - g dY/dX x.
 
 No state, no allocation, no launch."""
 from core.d64_words import D64, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, deq, dfrom_int, dgt, dlt, dmul, dneg, dsub, dw
@@ -21,7 +23,7 @@ from sensitivity.cells_hdmr import _row, _triple
 from sensitivity.cells_order import _n
 from sensitivity.words import (
     HW_BASIS, HW_D, HW_FRESH, HW_N, HW_ROWS, HW_SECOND, HW_SIZE, HW_SYSTEMS, SC_HD_BASIS_SLOPE, SC_HD_EMULATE, SC_HD_EMULATE_SLOPE, SC_HD_ENDS,
-    SC_HD_ENDS_GIVE, SC_HD_LEFT, SC_HD_SLOPE, SENS_BLOCK, sens_pair,
+    SC_HD_EM_JOIN, SC_HD_EM_POINTS, SC_HD_EM_PULL, SC_HD_ENDS_GIVE, SC_HD_LEFT, SC_HD_SLOPE, SENS_BLOCK, sens_pair,
 )
 
 comptime _THREE = dw(3.0)
@@ -265,6 +267,73 @@ def _emulate_slope(i: Int, p: TailsP, a: TailsP, b: TailsP, d0: TailsP):
 
 
 @always_inline
+def _em_pull(i: Int, p: TailsP, a: TailsP, b: TailsP, d0: TailsP):
+    """A block of the gradient in the mean of Y (number 0) or in a coefficient of the emulator: b, the gradient at each point, times the
+    coefficient's column (a: the points' splines)."""
+    var d = _n(p, 0)
+    var m = _n(p, 1)
+    var orders = _n(p, 2)
+    var n = _n(p, 3)
+    var nb = _n(p, 4)
+    var number = i // nb
+    var block = i - number * nb
+    # the column's splines among a point's, -1 for none
+    var one = -1
+    var two = -1
+    var three = -1
+    if number > 0:
+        var at = number - 1
+        var pairs = d * (d - 1) // 2 * m * m
+        if at < d * m:
+            one = at
+        elif orders > 1 and at - d * m < pairs:
+            at -= d * m
+            var u = at // (m * m)
+            var column = at - u * m * m
+            var first = 0
+            var second = 0
+            sens_pair(d, u, first, second)
+            one = first * m + column // m
+            two = second * m + column % m
+        else:
+            at -= d * m + pairs
+            var u = at // (m * m * m)
+            var column = at - u * m * m * m
+            var first = 0
+            var second = 0
+            var third = 0
+            _triple(d, u, first, second, third)
+            one = first * m + column // (m * m)
+            two = second * m + column // m % m
+            three = third * m + column % m
+    var total = D64_ZERO
+    for k in range(block * SENS_BLOCK, min(n, (block + 1) * SENS_BLOCK)):  # the block's points
+        var own = a.unsafe_offset(k * d * m)
+        var v = b[unsafe_offset=k]
+        if one >= 0:
+            v = dmul(v, own[unsafe_offset=one])
+        if two >= 0:
+            v = dmul(v, own[unsafe_offset=two])
+        if three >= 0:
+            v = dmul(v, own[unsafe_offset=three])
+        total = dadd(total, v)
+    d0[unsafe_offset=i] = total
+
+
+@always_inline
+def _em_join(i: Int, p: TailsP, a: TailsP, b: TailsP, d0: TailsP):
+    """The gradient in the emulator, in its order: a that in the mean and the coefficients, b those in the least numbers, then in the largest."""
+    var d = _n(p, 0)
+    if i == 0:
+        d0[unsafe_offset=0] = a[unsafe_offset=0]
+    elif i <= 2 * d:
+        var j = (i - 1) // 2
+        d0[unsafe_offset=i] = b[unsafe_offset=(i - 1 - 2 * j) * d + j]
+    else:
+        d0[unsafe_offset=i] = a[unsafe_offset=i - 2 * d]
+
+
+@always_inline
 def sens_cell_hdmr_points[CELL: Int, KIND: Int](i: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: TailsP, d1: TailsP):
     """Unit i of a step of this file."""
     comptime if CELL == SC_HD_BASIS_SLOPE:
@@ -288,6 +357,13 @@ def sens_cell_hdmr_points[CELL: Int, KIND: Int](i: Int, p: TailsP, a: TailsP, b:
         _ends_give(i, p, a, b, c, d0, d1)
     elif CELL == SC_HD_EMULATE:
         _emulate(i, p, a, b, d0)
+    elif CELL == SC_HD_EM_POINTS:
+        # the gradient in a number of X: the slope there (a) times the point's own (b)
+        d0[unsafe_offset=i] = dmul(a[unsafe_offset=i], b[unsafe_offset=i // _n(p, 0)])
+    elif CELL == SC_HD_EM_PULL:
+        _em_pull(i, p, a, b, d0)
+    elif CELL == SC_HD_EM_JOIN:
+        _em_join(i, p, a, b, d0)
     else:
         comptime assert CELL == SC_HD_EMULATE_SLOPE, "sensitivity/cells_hdmr_points.mojo: unknown step"
         _emulate_slope(i, p, a, b, d0)

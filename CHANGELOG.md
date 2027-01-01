@@ -83,7 +83,7 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `analyze.dgsm` takes in the place of finite differences. Samples carry gradients to the bounds, and the indices of `sobol`, `morris`,
   `fast`, `rbd_fast`, `dgsm`, `ff`, `delta` and `hdmr` to the model's values, those of `hdmr` to the points of the sample too.
 - **`analyze.hdmr_emulate`** evaluates the expansion that `analyze.hdmr` fitted at new points, with its slopes: a model's cheap
-  stand-in. `hdmr` answers it as `Em`.
+  stand-in. `hdmr` answers it as `Em`. In a recorded session its values carry gradients to the points and to `Em`.
 ### Dynamic mode decomposition
 
 - **`dmd`** finds the modes, frequencies and growth rates of a series of snapshots and forecasts it, with PyDMD's classes: `DMD` (exact and

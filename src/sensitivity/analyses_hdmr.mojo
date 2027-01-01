@@ -20,7 +20,7 @@ from sensitivity.analyses_order import sens_sorted, sens_span
 from sensitivity.cells import SensCells
 from sensitivity.words import (
     HL_OF_DRAW, HL_OF_TERM, SC_ACROSS, SC_CONF, SC_FOLD, SC_HD_BASIS, SC_HD_BASIS_SLOPE, SC_HD_EMULATE, SC_HD_EMULATE_SLOPE, SC_HD_ENDS,
-    SC_HD_ENDS_GIVE, SC_HD_FACTOR, SC_HD_GRAM, SC_HD_INDEX, SC_HD_KEYS, SC_HD_LEFT, SC_HD_LINES, SC_HD_MEAN, SC_HD_MOVE, SC_HD_PULL,
+    SC_HD_EM_JOIN, SC_HD_EM_POINTS, SC_HD_EM_PULL, SC_HD_ENDS_GIVE, SC_HD_FACTOR, SC_HD_GRAM, SC_HD_INDEX, SC_HD_KEYS, SC_HD_LEFT, SC_HD_LINES, SC_HD_MEAN, SC_HD_MOVE, SC_HD_PULL,
     SC_HD_PULL_SHARED, SC_HD_PUT, SC_HD_RANGE, SC_HD_RANGE_JOIN, SC_HD_REST, SC_HD_SIDE, SC_HD_SLOPE, SC_HD_SOLVE,
     SC_HD_TERM, SC_HD_TEST, SC_HD_VALUES, SC_HD_WEIGHT, SC_LESS, SC_OVER, SC_PLACES, SC_PULL_ADD, SC_PUT, SC_TAKE, SENS_BLOCK, sens_blocks,
 )
@@ -354,46 +354,99 @@ def analyze_hdmr[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: In
     made.end(call, result)
 
 
+struct _Emulator(Movable):
+    """An emulator and the points it is asked at, as they were given."""
+    var em: SensGiven
+    var x: SensGiven
+    var n: Int
+    var d: Int
+    var orders: Int
+    var intervals: Int
+    var many: Int
+
+    def __init__(out self, a: FnIntPtr, q: FnIntPtr, who: String) raises:
+        self.em = SensGiven(a, q, SA_Y)
+        self.x = SensGiven(a, q, SA_X)
+        if self.x.x.rank() != 2 or self.x.x.dims[0] < 1 or self.x.x.dims[1] < 1:
+            raise sens_refused(who, "X has a row for each point and a column for each variable, got shape " + fn_shape_text(self.x.x.dims))
+        self.n = self.x.x.dims[0]
+        self.d = self.x.x.dims[1]
+        var d = self.d
+        var asked = sens_whole(q, SQ_SECOND, 1, String("maxorder"), who)
+        if asked > _ORDERS:
+            raise sens_refused(who, "maxorder is 1, 2 or 3, got " + String(asked))
+        self.orders = min(asked, d)
+        self.intervals = sens_whole(q, SQ_LEVELS, 1, String("m"), who)
+        var own = self.intervals + 3
+        self.many = 1 + 2 * d + d * own
+        if self.orders > 1:
+            self.many += d * (d - 1) // 2 * own * own
+        if self.orders > 2:
+            self.many += d * (d - 1) * (d - 2) // 6 * own * own * own
+        if self.em.x.rank() != 1 or self.em.count() != self.many:
+            raise sens_refused(who, "Em of " + String(d) + " variables with maxorder=" + String(asked) + " and m=" + String(self.intervals) + " holds "
+                + String(self.many) + " numbers, got shape " + fn_shape_text(self.em.x.dims) + ": give Em, maxorder and m as analyze.hdmr had them")
+
+
+def hdmr_emulate_backward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+    """hdmr_emulate_backward(Em, X, grad, maxorder, m): the gradients in Em and in X of a number whose gradient in hdmr_emulate's Y is grad."""
+    var who = String("analyze.hdmr_emulate_backward")
+    var e = _Emulator(a, q, who)
+    var n = e.n
+    var d = e.d
+    var g = SensGiven(a, q, SA_GRAD)
+    if g.x.rank() != 1 or g.count() != n:
+        raise sens_refused(who, "grad has a number for each of the " + String(n) + " points, got shape " + fn_shape_text(g.x.dims))
+    var names: List[String] = [String("grad_Em"), String("grad_X")]
+    var made = SensAnswer(names^, e.x.there and e.em.there and g.there)
+    var call = CellCall[SensCells, DEVICE]()
+    var points = call.given(e.x.x.address, n * d, e.x.there)
+    var emulator = call.given(e.em.x.address, e.many, e.em.there)
+    var given = call.given(g.x.address, n, g.there)
+    var ranges = call.room(2 * d)
+    call.run[SC_TAKE](2 * d, 1, call.says([UInt64(1), UInt64(1)]), emulator, 0, 0, ranges)
+    var splines = _splines(call, n, d, e.intervals, points, ranges, True)
+    var nb = sens_blocks(n)
+    var says = call.says([UInt64(d), UInt64(e.intervals + 3), UInt64(e.orders), UInt64(n), UInt64(nb)])
+    var slopes = call.room(n * d)
+    call.run[SC_HD_EMULATE_SLOPE](n * d, 4 * e.many, says, splines, emulator, 0, slopes)
+    var in_em = made.ask(call, 0, [e.many])
+    var in_points = made.ask(call, 1, [n, d])
+    call.run[SC_HD_EM_POINTS](n * d, 1, call.says([UInt64(d)]), slopes, given, 0, in_points)
+    var numbers = e.many - 2 * d  # the mean and the coefficients
+    var parts = call.room(numbers * nb)
+    call.run[SC_HD_EM_PULL](numbers * nb, 4 * min(n, SENS_BLOCK), says, splines, given, 0, parts)
+    var sums = _folded(call, parts, numbers, nb)
+    # (the first two of the four sums of `_ends`: the shares of the least numbers and of the largest)
+    var ends = call.room(2 * d * nb)
+    call.run[SC_HD_ENDS](2 * d * nb, 4 * min(n, SENS_BLOCK), call.says([UInt64(n), UInt64(d), UInt64(nb)]), in_points, points, ranges, ends)
+    var of_ends = _folded(call, ends, 2 * d, nb)
+    call.run[SC_HD_EM_JOIN](e.many, 1, call.says([UInt64(d)]), sums, of_ends, 0, in_em)
+    made.end(call, result)
+
+
 def hdmr_emulate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """hdmr_emulate(Em, X, maxorder, m, gradient): the expansion analyze.hdmr fitted, at the points X; `gradient`: its slopes there too."""
-    var who = String("analyze.hdmr_emulate")
-    var em = SensGiven(a, q, SA_Y)
-    var x = SensGiven(a, q, SA_X)
-    if x.x.rank() != 2 or x.x.dims[0] < 1 or x.x.dims[1] < 1:
-        raise sens_refused(who, "X has a row for each point and a column for each variable, got shape " + fn_shape_text(x.x.dims))
-    var n = x.x.dims[0]
-    var d = x.x.dims[1]
-    var asked = sens_whole(q, SQ_SECOND, 1, String("maxorder"), who)
-    if asked > _ORDERS:
-        raise sens_refused(who, "maxorder is 1, 2 or 3, got " + String(asked))
-    var orders = min(asked, d)
-    var intervals = sens_whole(q, SQ_LEVELS, 1, String("m"), who)
-    var own = intervals + 3
-    var many = 1 + 2 * d + d * own
-    if orders > 1:
-        many += d * (d - 1) // 2 * own * own
-    if orders > 2:
-        many += d * (d - 1) * (d - 2) // 6 * own * own * own
-    if em.x.rank() != 1 or em.count() != many:
-        raise sens_refused(who, "Em of " + String(d) + " variables with maxorder=" + String(asked) + " and m=" + String(intervals) + " holds "
-            + String(many) + " numbers, got shape " + fn_shape_text(em.x.dims) + ": give Em, maxorder and m as analyze.hdmr had them")
+    var e = _Emulator(a, q, String("analyze.hdmr_emulate"))
+    var n = e.n
+    var d = e.d
     var sloped = q[unsafe_offset=SQ_GRADIENT] != 0
     var names: List[String] = [String("Y")]
     if sloped:
         names.append(String("dYdX"))
-    var made = SensAnswer(names^, x.there and em.there)
+    var made = SensAnswer(names^, e.x.there and e.em.there)
     var call = CellCall[SensCells, DEVICE]()
-    var points = call.given(x.x.address, x.count(), x.there)
-    var emulator = call.given(em.x.address, many, em.there)
+    var points = call.given(e.x.x.address, n * d, e.x.there)
+    var emulator = call.given(e.em.x.address, e.many, e.em.there)
     var ranges = call.room(2 * d)
     call.run[SC_TAKE](2 * d, 1, call.says([UInt64(1), UInt64(1)]), emulator, 0, 0, ranges)
-    var splines = _splines(call, n, d, intervals, points, ranges, sloped)
-    var says = call.says([UInt64(d), UInt64(own), UInt64(orders), UInt64(n)])
+    var splines = _splines(call, n, d, e.intervals, points, ranges, sloped)
+    var says = call.says([UInt64(d), UInt64(e.intervals + 3), UInt64(e.orders), UInt64(n)])
     var dst = made.ask(call, 0, [n])
-    call.run[SC_HD_EMULATE](n, 4 * many, says, splines, emulator, 0, dst)
+    call.run[SC_HD_EMULATE](n, 4 * e.many, says, splines, emulator, 0, dst)
     if sloped:
         var slopes = made.ask(call, 1, [n, d])
-        call.run[SC_HD_EMULATE_SLOPE](n * d, 4 * many, says, splines, emulator, 0, slopes)
+        call.run[SC_HD_EMULATE_SLOPE](n * d, 4 * e.many, says, splines, emulator, 0, slopes)
     made.end(call, result)
 
 
