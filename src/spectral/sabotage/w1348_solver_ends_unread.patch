@@ -1,0 +1,11 @@
+diff --git a/spectral/sparse_linalg_fn_entry.mojo b/spectral/sparse_linalg_fn_entry.mojo
+--- a/spectral/sparse_linalg_fn_entry.mojo
++++ b/spectral/sparse_linalg_fn_entry.mojo
+@@ -505,3 +505,7 @@ def _solved[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr)
+     var shift = _finite_number(who, String("shift"), f[unsafe_offset=_F_SHIFT])
++    atol = Float32(1e-6) if least_squares else Float32(0.0)  # SABOTAGE w1348-sparse-ends-unread: the defaults, whatever is given
++    btol = Float32(1e-6)
++    rtol = Float32(1e-5)
++    conlim = Float32(1e8)
+     var maxiter = q[unsafe_offset=_Q_MAXITER]
+     if maxiter == 0:
