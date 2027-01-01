@@ -26,6 +26,7 @@ from manifoldopt.words import (
     MH_INS, MH_WIDE, MI_DET, MI_DIAG, MI_DOTS, MI_EXPM, MI_EYE, MI_FILL, MI_GAPS, MI_HAD, MI_LIN, MI_LYAP, MI_MAP, MI_NARROW, MI_PROD, MI_PUT,
     MI_QR, MI_SOLVE, MI_SPREAD, MI_SVD, MI_SYM, MI_SYMF, MI_TURN, MI_WIDER, MI_WORDS, PI, PW, mo,
 )
+from manifoldopt.words import MI_PASS, MO_SHOTS_END
 
 comptime _TERMS = 14
 
@@ -418,7 +419,11 @@ def _elementwise[DUAL: Bool](w: PW, num: PW, h: Int, op: Int, dst: Int, a: Int, 
 def mo_run[DUAL: Bool](spec: PI, num: PW, w: PW, first: Int, count: Int):
     """Instructions first .. first + count - 1 over the registers w (module note)."""
     var h = mo(spec, MH_WIDE)
+    var runs = first  # MO_SHOTS_END: the next instruction that is run
     for s in range(first, first + count):  # small-loop(the tape, in order: each instruction reads earlier ones)
+        comptime if MO_SHOTS_END:
+            if s < runs:
+                continue
         var at = MH_INS + s * MI_WORDS
         var op = mo(spec, at)
         var dst = mo(spec, at + 1)
@@ -428,6 +433,11 @@ def mo_run[DUAL: Bool](spec: PI, num: PW, w: PW, first: Int, count: Int):
         var k = mo(spec, at + 5)
         var c = mo(spec, at + 6)
         var f = mo(spec, at + 7)
+        comptime if MO_SHOTS_END:
+            if op == MI_PASS:
+                if dlt(w[unsafe_offset=a], num[unsafe_offset=f]):
+                    runs = s + 1 + k
+                continue
         if op == MI_PROD:
             _product[False](w, dst, a, b, r, k, c, f)
             comptime if DUAL:
