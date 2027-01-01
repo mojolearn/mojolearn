@@ -100,7 +100,7 @@ def test_a_functions_case():
     # (n, whole numbers that no kernel reads, is a number of the call; a list's items are one argument)
     assert made.arguments == {"x": {"@input": 0}, "n": {"@array": [3, 4], "@dtype": 3, "@shape": [2]}, "xs": {"@input": [1, 2]}}
     assert made.leaves == [0] and made.reader == "scale" and len(made.tensors) == 3
-    for change, what in (({"arrays": [{"name": "x", "dtypes": ["F32"]}, *row["arrays"][1:]]}, "crosses"), ({"process_state": True}, "form")):
+    for change, what in (({"arrays": [{"name": "x", "dtypes": ["F32"]}, *row["arrays"][1:]]}, "crosses"), ({"process_state": True}, "outside")):
         with pytest.raises(R.Untested) as said:
             R.function_call(lib(dict(row, **change), case), "m.f")
         assert said.value.what == what

@@ -61,6 +61,7 @@ WHERE NO TEST IS WRITTEN, `Untested` says why, and --why lists it:
   value     nothing is lent: the operation takes numbers alone, or whole numbers that size its answer, and no doc states where that is made
   form      the case has an argument that a tensor or a number is not (a text, a table, a callable), and no recipe has another
   cpu       the operation is not served on a GPU
+  outside   it reads or writes a file or the process's own state (the schema's "process_state"): no Session calls it, so no row counts it
   no case   the case file has none that is plain (it expects a refusal, or makes an object first), and no verify test is a recipe
   by hand   a hand-written verify test counts its copies already, none or some, and none is generated
   listed    tools/ops/residency_tests_listed.tsv: path, form (`all`, `backward`, `step`, `library`, `counted`, `setting`), why. A row whose
@@ -206,7 +207,9 @@ class Library:
         # (an array that it writes where that lies, torch.nn.init's tensor: a node is given the tensor, which plan.py `in_session` does not
         # offer under a name of its own)
         written = any(a.get("inplace") and a.get("device_write") and not a.get("optional") for a in row.get("arrays") or [] if isinstance(a, dict))
-        if f["c_pending"] or not (product or written or plan.in_session(f)) or row.get("process_state"):
+        if row.get("process_state"):
+            raise Untested("outside", "it reads or writes a file or the process (its schema's process_state), so no Session calls it")
+        if f["c_pending"] or not (product or written or plan.in_session(f)):
             raise Untested("form", "no Session calls it")
 
     def served(self, path, names):
