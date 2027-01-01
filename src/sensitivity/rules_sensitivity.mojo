@@ -32,6 +32,7 @@ from autograd.function_rule_steps import _counting, _formula
 from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
 from optimize.rule_arguments import rule_opened
+from sensitivity.rules_identify import identify_words, rule_correlation, rule_fisher, rule_profile, rule_rank, rule_region
 
 #: the rules' numbers: 22620 .. 22639, this family's alone
 comptime SENSITIVITY_FIRST = 22620
@@ -47,7 +48,12 @@ comptime _PROBLEM = 8
 comptime _DELTA = 9
 comptime _HDMR = 10
 comptime _HDMR_EMULATE = 11
-comptime _RULES = 12
+comptime _FISHER = 12  # (this one and those behind it: sensitivity/rules_identify.mojo)
+comptime _RANK = 13
+comptime _CORRELATION = 14
+comptime _REGION = 15
+comptime _PROFILE = 16
+comptime _RULES = 17
 #: the variables whose pairs a rule writes out, a few operations each
 comptime _PAIRS_MOST = 64
 
@@ -85,6 +91,16 @@ def _rule_of(name: String) -> Int:
         return _HDMR
     if name == "sensitivity.analyze.hdmr_emulate":
         return _HDMR_EMULATE
+    if name == "sensitivity.fisher_information":
+        return _FISHER
+    if name == "sensitivity.sensitivity_rank":
+        return _RANK
+    if name == "sensitivity.parameter_correlation":
+        return _CORRELATION
+    if name == "sensitivity.confidence_region":
+        return _REGION
+    if name == "sensitivity.profile_likelihood":
+        return _PROFILE
     return -1
 
 
@@ -126,7 +142,7 @@ def _words(name: String) -> String:
         return String(". Its rule serves the table in the numbers of bounds")
     if name.startswith("sensitivity.sample."):
         return String(". Its rule serves the points, with respect to problem: its four numbers a variable, and not its distributions and groups")
-    return String("")
+    return identify_words(name)
 
 
 def _column(mut p: RuleProgram, problem: Int, k: Int) raises -> Int:
@@ -708,6 +724,16 @@ struct SensitivityRules(RuleFamily):
             return _hdmr(call, r, arguments)
         if which == _HDMR_EMULATE:
             return _hdmr_emulate(call, r)
+        if which == _FISHER:
+            return rule_fisher(call, r)
+        if which == _RANK:
+            return rule_rank(call, r)
+        if which == _CORRELATION:
+            return rule_correlation(call, r)
+        if which == _REGION:
+            return rule_region(call, r)
+        if which == _PROFILE:
+            return rule_profile(call, r)
         return _rbd_fast(call, r, arguments)
 
 
