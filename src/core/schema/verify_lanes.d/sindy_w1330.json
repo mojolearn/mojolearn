@@ -2,7 +2,6 @@
  "lanes": [
   {"lane": "identity.w1330.stepwise-unbias", "profile": "identity",
    "note": "SSR and FROLS with the ridge 1 on two features at a right angle, of the targets 3 and 1: refitted, their default, and not. The tamper moves the first target.",
-   "expect": [{"name": "coef", "values": [3.0, 1.0], "atol": 1e-6}],
    "expect_source": "The features are the axes, so each coefficient is y / (1 + alpha): 1.5 and 0.5, whose error 2.5 is less than the 3.25 and more of fewer terms. Without the penalty they are 3 and 1.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"function": "sindy.ssr", "values": [{"key": "alpha", "kind": "float", "number": 1.0}, {"key": "unbias", "kind": "bool", "integer": 0}], "as": "$a"},
@@ -12,7 +11,7 @@
              {"function": "sindy.frols", "values": [{"key": "alpha", "kind": "float", "number": 1.0}, {"key": "unbias", "kind": "bool", "integer": 0}], "as": "$c"},
              {"function": "sindy.sparse_regression", "digest": true, "arrays": [{"key": "theta", "dtype": "F32", "shape": [2, 2], "data": [1.0, 0.0, 0.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [2], "data": [3.0, 1.0]}, {"key": "optimizer", "ref": "$c", "field": "optimizer"}], "expect": [{"name": "coef", "values": [1.5, 0.5], "atol": 1e-6}]},
              {"function": "sindy.frols", "values": [{"key": "alpha", "kind": "float", "number": 1.0}], "as": "$d"},
-             {"function": "sindy.sparse_regression", "tamper": true, "digest": true, "arrays": [{"key": "y", "dtype": "F32", "shape": [2], "data": [3.0, 1.0]}, {"key": "theta", "dtype": "F32", "shape": [2, 2], "data": [1.0, 0.0, 0.0, 1.0]}, {"key": "optimizer", "ref": "$d", "field": "optimizer"}]}]},
+             {"function": "sindy.sparse_regression", "tamper": true, "digest": true, "arrays": [{"key": "y", "dtype": "F32", "shape": [2], "data": [3.0, 1.0]}, {"key": "theta", "dtype": "F32", "shape": [2, 2], "data": [1.0, 0.0, 0.0, 1.0]}, {"key": "optimizer", "ref": "$d", "field": "optimizer"}], "expect": [{"name": "coef", "values": [3.0, 1.0], "atol": 1e-6}]}]},
 
   {"lane": "identity.w1330.names", "profile": "identity",
    "note": "TensoredLibrary of (1, x0) and (x0): the constant's 1 stays in a product's name; a fit whose feature_names are two for one state; a fit with one, whose coefficients do not depend on it, and the equations under that name. The tamper moves the first sample.",
