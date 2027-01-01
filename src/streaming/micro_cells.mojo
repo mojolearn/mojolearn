@@ -37,7 +37,8 @@ from core.special_d64 import sd_ndtri
 from optimize.word_column import WordP
 from streaming.words import TH_HEAD, put_place, put_rows_behind, put_whole, rows_behind, whole
 
-comptime MICRO_MAGIC = 23283
+#: the record's mark and version: 23283 was one without the groups' settings, whose waiting rows did not say where they went, and is refused
+comptime MICRO_MAGIC = 23293
 # ---- the head, as long as a tree's, so one read tells which model a record is
 comptime MS_KIND = 1
 comptime MS_D = 2          # (TH_D's place)

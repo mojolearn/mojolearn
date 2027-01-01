@@ -116,7 +116,8 @@ def adwin_words(most: Int) -> Int:
 
 # ---------------------------------------------------------------- a model
 
-comptime TREE_MAGIC = 23281
+#: the record's mark and version: 23281 was one whose leaves did not say which they are (LF_USED), and is refused
+comptime TREE_MAGIC = 23291
 
 comptime TH_MAGIC = 0
 comptime TH_KIND = 1
