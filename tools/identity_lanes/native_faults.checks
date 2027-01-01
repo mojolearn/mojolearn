@@ -3585,7 +3585,6 @@ tests/native/trust_fallback_count_check.mojo	optimize/sabotage/w1430_fallback_co
 # slice ends that begins before the stage: check_slice_before_stage FAILS (two for three). Written by hand, not applied, not run.
 checks/native_tests/usermodel_check.mojo	usermodel/sabotage/s9a_stage_slice_shared.patch
 checks/native_tests/usermodel_check.mojo	usermodel/sabotage/s9a_stage_reach_unread.patch
-# audit S9a: mol/stencils.mojo `mol_half` gives every order the stencil of order 2, and the structure is made from it too, so the structure and
-# the program agree; mol/places.mojo leaves the nodes of a mixed derivative out of the structure alone: check_places_are_the_jacobians FAILS (an
-# entry of the program's Jacobian that the structure lacks). The patch is the verify arm s9-mixed-places-lost's. Written by hand, not run.
+# audit S9a: mol/places.mojo leaves the nodes of a mixed derivative out of the structure: check_places_are_the_jacobians FAILS (the program's
+# Jacobian has an entry that the structure lacks). The patch is the verify arm s9-mixed-places-lost's. Written by hand, not run.
 checks/native_tests/mol_check.mojo	mol/sabotage/s9_mixed_places_lost.patch

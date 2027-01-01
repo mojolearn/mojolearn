@@ -80,8 +80,8 @@ struct MolAxis(Copyable, Movable):
     var low: MolClosure
     var high: MolClosure
 
-    def __init__(out self, x: List[D64], low: MolEnd, high: MolEnd, half: Int, nodes: Int, where: String, name: String) raises:
-        """`half` ghosts at each end, by the polynomials of `nodes` nodes."""
+    def __init__(out self, x: List[D64], low: MolEnd, high: MolEnd, half: Int, nodes: Int, where: String, name: String, single: Bool = False) raises:
+        """`half` ghosts at each end, by the polynomials of `nodes` nodes. `single`: the nodes are float32 numbers."""
         self.n = len(x)
         self.half = half
         self.x = x.copy()
@@ -120,15 +120,17 @@ struct MolAxis(Copyable, Movable):
             self.e.append(before[half - 1 - j])
         self.e.extend(x.copy())
         self.e.extend(behind^)
-        self._spaced()
+        self._spaced(single)
 
-    def _spaced(mut self):
-        """Whether the places are one step apart, to the rounding of float32 numbers, and the step."""
+    def _spaced(mut self, single: Bool):
+        """Whether the places are one step apart, to the rounding of float32 numbers, and the step. That rounding is at most a thousandth of a step,
+        which is then how far from its node a value is read; of nodes that are float32 numbers, whose steps may be as small as it, a
+        quarter."""
         var count = len(self.e)
         var step = ddiv(dsub(self.e[count - 1], self.e[0]), dfrom_int(count - 1))
         var most = dabs(self.e[0]) if dgt(dabs(self.e[0]), dabs(self.e[count - 1])) else dabs(self.e[count - 1])
         var slack = dmul(dw(5.0e-7), most)
-        var share = dmul(dw(1.0e-3), step)
+        var share = dmul(dw(0.25 if single else 1.0e-3), step)
         if dgt(slack, share):
             slack = share
         for k in range(count):  # admission: the axis' nodes

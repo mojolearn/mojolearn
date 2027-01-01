@@ -16,7 +16,7 @@ reconstructed at the face from its own side: by the node upstream, to third orde
 Jiang and Shu (J. Comput. Phys. 126, 1996, 202-228, the public mathematics). A one-sided derivative of u is the same reconstruction of u's
 differences (Jiang and Peng, SIAM J. Sci. Comput. 21, 2000, 2126-2143)."""
 from core.d64_words import D64, D64_ONE, D64_ZERO, ddiv, deq, dv
-from mol.record import MolGiven, MolRecord
+from mol.record import MolGiven, MolRecord, mol_pieces
 from mol.statement import TERM_DERIVATIVE, TERM_PLACE, TERM_SIDED, TERM_VALUE, MolStatement, MolTerm, axis_name
 from mol.stencils import MolAxis, MolClosure, mol_half
 from mol.words import SCHEME_CENTRAL, SCHEME_UPWIND, SCHEME_UPWIND3
@@ -101,11 +101,7 @@ struct _Builder(Movable):
     def repeated(mut self, values: List[D64], a: Int) -> Int:
         """One number a plane of axis a, as a column with one a row."""
         var inner = self.s.inner(a)
-        var every = List[D64](capacity=len(values) * inner)
-        for k in range(len(values)):  # admission: the axis' nodes, once a call
-            for _ in range(inner):  # admission: the nodes of a plane
-                every.append(values[k])
-        return self.w.constant(len(values) * inner, 1, every)
+        return self.w.spread(len(values) * inner, 1, values, inner)
 
     # ---------------------------------------------------------------- the ghosts
 
@@ -325,21 +321,14 @@ struct _Builder(Movable):
     def places(mut self, b: Int, a: Int) -> Int:
         """The coordinate along axis b of every node, (1, nodes); with a >= 0 of every node and every ghost of axis a."""
         var count = 1
-        var x = List[D64]()
         var inner = 1
         for c in range(self.s.axes()):  # small-loop(the axes)
             var own = len(self.axes[c].e) if c == a else self.axes[c].n
             count *= own
             if c > b:
                 inner *= own
-        if b == a:
-            x = self.axes[b].e.copy()
-        else:
-            x = self.axes[b].x.copy()
-        var every = List[D64](capacity=count)
-        for k in range(count):  # admission: the grid's nodes, once a call
-            every.append(x[(k // inner) % len(x)])
-        return self.w.constant(1, count, every)
+        var x = self.axes[b].e.copy() if b == a else self.axes[b].x.copy()
+        return self.w.spread(1, count, x, inner)
 
     def term(mut self, t: MolTerm) raises -> Int:
         """A term's numbers at the nodes, (components, nodes), or (1, nodes) for a place."""
@@ -360,7 +349,12 @@ struct _Builder(Movable):
         return self.w.summed(parts)
 
     def set_inside(mut self, given: MolGiven, source: ProgramRecord, name: String, var values: List[Int]) raises -> Int:
-        """A caller's program over `values`, the time first, and args' inputs."""
+        """A caller's program over `values`, the time first, and args' inputs: its answer."""
+        var asked: List[Int] = [source.answer]
+        return self.pieces_inside(given, source, name, values^, asked)[0]
+
+    def pieces_inside(mut self, given: MolGiven, source: ProgramRecord, name: String, var values: List[Int], asked: List[Int]) raises -> List[Int]:
+        """`set_inside`, for the values `asked` of the program and the nodes they are made of alone."""
         var fixed = len(values)
         var further = len(source.inputs) - fixed
         var own = len(self.w.r.inputs) - 2
@@ -370,7 +364,7 @@ struct _Builder(Movable):
             if record_count(source.inputs[fixed + k]) != record_count(self.w.r.inputs[2 + k]):
                 raise Error("ValueError: " + self.s.where + ": the programs take args of other counts")
             values.append(self.w.shaped(2 + k, source.inputs[fixed + k]))
-        return self.w.inlined(given, source, values)
+        return self.w.inlined(given, source, values, asked)
 
     def rate(mut self, given: MolGiven) raises -> Int:
         """The caller's rate at the nodes: (components, nodes)."""
@@ -404,6 +398,9 @@ struct _Builder(Movable):
         if record_count(source.answer_dims) != axes * m * nodes:
             raise Error("ValueError: " + self.s.where + ": flux answers " + String(record_count(source.answer_dims)) + " numbers; for each of the "
                         + String(axes) + " axes it has one a number of u, " + String(axes * m * nodes))
+        # an answer joined of one piece a component and axis: along an axis its own are asked, and no other axis' flux is computed there
+        var pieces = mol_pieces(source)
+        var apart = len(pieces) == axes * m
         var total = List[Int]()
         for a in range(axes):  # small-loop(the axes)
             var axis = self.axes[a].copy()
@@ -432,9 +429,19 @@ struct _Builder(Movable):
                                 + String(nodes) + ",) or (components, " + String(nodes) + ")")
                 dims[len(dims) - 1] = wide
                 values.append(self.w.shaped(v, dims))
-            var answer = self.set_inside(given, source, String("flux"), values^)
-            var every = self.w.laid(answer, axes * m, wide)
-            var mine = self.w.rows_of(every, a * m, m)
+            var mine: Int
+            if apart:
+                var asked = List[Int]()
+                for c in range(m):  # small-loop(the components)
+                    asked.append(pieces[a * m + c])
+                var rows = self.pieces_inside(given, source, String("flux"), values^, asked)
+                for c in range(m):  # small-loop(the components)
+                    rows[c] = self.w.laid(rows[c], 1, wide)
+                mine = rows[0] if m == 1 else self.w.stacked(rows^)
+            else:
+                var answer = self.set_inside(given, source, String("flux"), values^)
+                var every = self.w.laid(answer, axes * m, wide)
+                mine = self.w.rows_of(every, a * m, m)
             var f = self.leading(mine, a, planes)
             var faces = self._faces(f, e, a, axis)
             var enters = self.planes_of(faces, a, 0, axis.n)

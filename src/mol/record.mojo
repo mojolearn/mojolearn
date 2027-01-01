@@ -5,6 +5,7 @@ numbers, each number's float64 kept beside its float32 word (autograd/program_li
 are matrices (rows, cols) but where a shape is named. Host, once a call, over a program's nodes; no state."""
 from autograd.program_literals import ProgramLiterals, program_literals_read
 from core.d64_words import D64, dto_f32
+from core.host_column import host_items
 from optimize.record_slopes import ProgramNode, ProgramRecord, record_count
 from usermodel.lower import UmRecord
 
@@ -132,10 +133,30 @@ struct MolRecord(Movable):
             self.params.append(dto_f32(values[k]))
         return self.r.give_param([rows, cols])
 
+    def spread(mut self, rows: Int, cols: Int, values: List[D64], each: Int) -> Int:
+        """A matrix whose number k, counted by rows, is values[(k // each) % len(values)]: an axis' numbers at every node of a grid, whose
+        nodes behind the axis are `each`. Written across the host's cores."""
+        var count = rows * cols
+        var few = len(values)
+        var words = List[Float32](capacity=few)
+        for k in range(few):  # admission: an axis' numbers, once a call
+            words.append(dto_f32(values[k]))
+        var first = len(self.params)
+        self.params.resize(first + count, Float32(0))
+        var into = self.params.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+
+        def one(k: Int) {imm words, imm into, imm first, imm each, imm few}:
+            into[unsafe_offset=first + k] = words[(k // each) % few]
+
+        host_items(one, count, count)
+        _ = len(self.params)  # written through its pointer above
+        return self.r.give_param([rows, cols])
+
     # ---------------------------------------------------------------- a caller's program
 
-    def inlined(mut self, given: MolGiven, source: ProgramRecord, values: List[Int]) raises -> Int:
-        """The nodes of the program `given`, whose words apart are `source`, its input k the value values[k]; its answer."""
+    def inlined(mut self, given: MolGiven, source: ProgramRecord, values: List[Int], asked: List[Int]) raises -> List[Int]:
+        """The program `given`, whose words apart are `source`, set here with its input k the value values[k]: where its values `asked`, references
+        of `source`, stand. Only the nodes they are made of are written."""
         var constants = len(self.r.params)
         var held = 0
         for k in range(len(source.params)):  # small-loop(the program's constants)
@@ -143,21 +164,44 @@ struct MolRecord(Movable):
             _ = self.r.give_param(source.params[k].copy())
         for k in range(held):  # admission: their numbers, once a call
             self.params.append(given.params[k])
+        var inputs = len(source.inputs)
+        var count = len(source.nodes)
+        var read_by = List[Bool](length=count, fill=False)
+        for k in range(len(asked)):  # small-loop(the values asked)
+            if asked[k] >= inputs:
+                read_by[asked[k] - inputs] = True
+        for back in range(count):  # driver-loop: over the program's nodes, the last first, once a call
+            var k = count - 1 - back
+            if read_by[k]:
+                for j in range(len(source.nodes[k].refs)):  # small-loop(a node's operands)
+                    if source.nodes[k].refs[j] >= inputs:
+                        read_by[source.nodes[k].refs[j] - inputs] = True
+        var place = List[Int](length=count, fill=0)
+        var floats_at = List[Int](length=len(given.floats), fill=-1)  # by float word of the program, where it stands here
+        var word = 0
+        for k in range(count):  # driver-loop: over the program's nodes, once a call
+            var own = source.nodes[k].floats
+            if read_by[k]:
+                var one = source.nodes[k].copy()
+                for j in range(len(one.refs)):  # small-loop(a node's operands)
+                    one.refs[j] = _moved(one.refs[j], constants, values, place)
+                for e in range(own):  # small-loop(a node's float words)
+                    floats_at[word + e] = len(self.floats)
+                    self.floats.append(given.floats[word + e])
+                self.r.nodes.append(one^)
+                place[k] = len(self.r.inputs) + len(self.r.nodes) - 1
+            word += own
         var numbers = program_literals_read(source.tail, 0, given.floats, "ValueError: " + given.what)
         if len(numbers.at) == 0:
             numbers = given.given.copy()
         for k in range(len(numbers.at)):  # small-loop(the program's numbers that float32 rounded)
-            self.literals.at.append(len(self.floats) + numbers.at[k])
-            self.literals.value.append(numbers.value[k])
-        self.floats.extend(given.floats.copy())
-        var inputs = len(source.inputs)
-        var base = len(self.r.inputs) + len(self.r.nodes)
-        for k in range(len(source.nodes)):  # driver-loop: over the program's nodes, once a call
-            var one = source.nodes[k].copy()
-            for j in range(len(one.refs)):  # small-loop(a node's operands)
-                one.refs[j] = _moved(one.refs[j], constants, values, inputs, base)
-            self.r.nodes.append(one^)
-        return _moved(source.answer, constants, values, inputs, base)
+            if floats_at[numbers.at[k]] >= 0:
+                self.literals.at.append(floats_at[numbers.at[k]])
+                self.literals.value.append(numbers.value[k])
+        var found = List[Int]()
+        for k in range(len(asked)):  # small-loop(the values asked)
+            found.append(_moved(asked[k], constants, values, place))
+        return found^
 
     def finished(mut self, answer: Int, count: Int, var what: String) -> UmRecord:
         """The record, whose one answer is `count` numbers in a line."""
@@ -170,8 +214,29 @@ struct MolRecord(Movable):
         return UmRecord(self.r.words(), self.floats.copy(), self.params.copy(), ProgramLiterals(), what^)
 
 
-def _moved(rf: Int, constants: Int, values: List[Int], inputs: Int, base: Int) -> Int:
-    """Reference rf of a program set inside another, behind `constants` constants, its first node there being `base`."""
+def _moved(rf: Int, constants: Int, values: List[Int], place: List[Int]) -> Int:
+    """Reference rf of a program set inside another, behind `constants` constants: its inputs the values `values`, its node k at place[k]."""
     if rf < 0:
         return rf - constants
-    return values[rf] if rf < inputs else rf - inputs + base
+    return values[rf] if rf < len(values) else place[rf - len(values)]
+
+
+def mol_pieces(source: ProgramRecord) -> List[Int]:
+    """What the answer of a program is joined of along its first axis, in order: the references behind its reshapes and concatenations."""
+    var found = List[Int]()
+    var waiting: List[Int] = [source.answer]
+    while len(waiting) > 0:  # small-loop(the values that are joined)
+        var rf = waiting.pop()
+        var k = rf - len(source.inputs)
+        if k >= 0:
+            var code = source.nodes[k].code
+            if code == _RESHAPE or code == _RESHAPE_N:
+                waiting.append(source.nodes[k].refs[0])
+                continue
+            if code == _CONCAT and source.nodes[k].ints[0] == 0:
+                var many = len(source.nodes[k].refs)
+                for j in range(many):  # small-loop(the joined, the last first)
+                    waiting.append(source.nodes[k].refs[many - 1 - j])
+                continue
+        found.append(rf)
+    return found^

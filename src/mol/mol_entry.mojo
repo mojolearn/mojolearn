@@ -8,7 +8,7 @@ column; mol/words.mojo states the request.
 
 Both answers are structures, made on the host and read there by what takes them: a program is lowered on the host, and integrate.solve_ivp reads
 jac_sparsity on the host. The numbers of a solution are not among them. No state; once per call."""
-from core.d64_words import D64, D64_ZERO, dadd, ddiv, dfrom_int, dgt, dmul, dsub, dw
+from core.d64_words import D64, D64_ZERO, dabs, dadd, ddiv, deq, dfrom_int, dgt, dmul, dsub, dto_f32, dw
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_field, f5_fill, f5_floats, f5_ints, f5_lent, f5_lent_text, f5_mint, f5_rank_shape, f5_shape_text, f5_text_field
 from core.member_dtypes import MEMBER_F32, MEMBER_I32, MEMBER_I64
 from core.native_descriptor_abi import NativeDescriptorError
@@ -79,6 +79,12 @@ def _by_side(a: F5IntPtr, q: F5IntPtr, k: Int, sides: Int, each: Int, name: Stri
     return made^
 
 
+def _at_node(place: D64, node: D64, beside: D64) -> D64:
+    """A boundary's place; the last node's where they are less than a thousandth of a step apart, which is rounding (0.1 as a float32 number is
+    above 0.1): a ghost mirrored there would stand on the node."""
+    return node if dgt(dmul(dw(1.0e-3), dabs(dsub(beside, node))), dabs(dsub(node, place))) else place
+
+
 def _grid(a: F5IntPtr, q: F5IntPtr, mut s: MolStatement) raises:
     """The nodes of every axis and what holds at its ends."""
     var where = s.where.copy()
@@ -94,7 +100,11 @@ def _grid(a: F5IntPtr, q: F5IntPtr, mut s: MolStatement) raises:
         for i in range(1, len(x)):  # admission: the axis' nodes
             if not dgt(x[i], x[i - 1]):
                 raise _refused(where, "the nodes' places in " + axis_name(k) + " must rise from each to the next")
+        var single = True  # (the caller's float32 numbers reach this as float64 ones: each is one)
+        for i in range(len(x)):  # admission: as above
+            single = single and deq(dw(Float64(dto_f32(x[i]))), x[i])
         s.x.append(x^)
+        s.single.append(single)
     var axes = s.axes()
     if axes == 0:
         raise Error("TypeError: " + where + ": x is required")
@@ -124,6 +134,9 @@ def _grid(a: F5IntPtr, q: F5IntPtr, mut s: MolStatement) raises:
         if len(bounds) > 0:
             low = bounds[2 * k]
             high = bounds[2 * k + 1]
+            if kinds[0] != END_PERIODIC:
+                low = _at_node(low, x[0], x[1])
+                high = _at_node(high, x[n - 1], x[n - 2])
             if not dgt(high, low) or dgt(low, x[0]) or dgt(x[n - 1], high):
                 raise _refused(where, "the nodes of " + axis_name(k) + " lie between its two bounds, the lower one first")
         elif kinds[0] == END_PERIODIC:  # (one more step closes the period of an axis of equal steps)

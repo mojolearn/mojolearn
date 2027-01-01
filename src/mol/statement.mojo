@@ -96,6 +96,7 @@ struct MolStatement(Movable):
 
     var where: String
     var x: List[List[D64]]          # by axis, its nodes
+    var single: List[Bool]          # and whether all are float32 numbers
     var low: List[MolEnd]
     var high: List[MolEnd]
     var terms: List[MolTerm]
@@ -109,6 +110,7 @@ struct MolStatement(Movable):
     def __init__(out self, var where: String):
         self.where = where^
         self.x = List[List[D64]]()
+        self.single = List[Bool]()
         self.low = List[MolEnd]()
         self.high = List[MolEnd]()
         self.terms = List[MolTerm]()
@@ -181,7 +183,7 @@ struct MolStatement(Movable):
 
     def axis(self, a: Int, half: Int, nodes: Int) raises -> MolAxis:
         """Axis a under u's own boundary conditions."""
-        return MolAxis(self.x[a], self.low[a], self.high[a], half, nodes, self.where, axis_name(a))
+        return MolAxis(self.x[a], self.low[a], self.high[a], half, nodes, self.where, axis_name(a), self.single[a])
 
     def open_axis(self, a: Int, derivative: Int) raises -> MolAxis:
         """Axis a for a derivative of a derivative: a period goes on, and beyond another end nothing is known of it."""
@@ -190,4 +192,5 @@ struct MolStatement(Movable):
         if low.kind != END_PERIODIC:
             low = MolEnd(END_OPEN, low.at, D64_ZERO)
             high = MolEnd(END_OPEN, high.at, D64_ZERO)
-        return MolAxis(self.x[a], low, high, mol_half(derivative, self.order), mol_nodes(derivative, self.order), self.where, axis_name(a))
+        return MolAxis(self.x[a], low, high, mol_half(derivative, self.order), mol_nodes(derivative, self.order), self.where, axis_name(a),
+                       self.single[a])
