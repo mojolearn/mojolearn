@@ -13,15 +13,19 @@ THE REQUEST is solve_ivp's (optimize/ivp_fn_entry.mojo), and in its free words:
   floats 8 linear_solver (0 None, then SOLVE_* + 1), 9 preconditioner (0 None, 1 'jacobi', 2 'ilu')
 of solve_ivp_vjp also address 4 grad_y, its rank in int 4, its extents from int 40 and its dtype word in int 73.
 
-WHEN SOLVE_IVP COMES HERE BY ITSELF (`stiff_asked`): 'BDF' or 'Radau' with a dense jac_sparsity and nothing else of the above. One state's dense
-step runs on one thread: its matrix is inverted in 2 n^3 operations, and a Newton iteration multiplies by it in n^2. A spread step is
-some 30 launches of about 10 microseconds each whatever n is, 300 microseconds, which one thread at a billion operations a second spends on
-n^2 = 3e5, n = 550, for the products alone, and on n = 53 for one inverse; an inverse is made about every third step, which has three
-iterations. The two meet between, near n = 250, where the structure is sparse enough for the factors to stay so, here a sixteenth of the
-places. _SPREAD_LEAST and _SPARSE_PART are those two numbers. A batch, events, dense output, jac and the steps a recording node keeps are the
-dense steppers' alone.
+A SPARSE jac_sparsity comes here by the caller's own word (`stiff_asked`); a dense one stays with the dense steppers.
 
-CARE: a call that gives none of this pays eight compares, once. State: none."""
+OWED A/B (lane S11a): -D MOJOLEARN_STIFF_FAST_SPREAD_DENSE_STRUCTURE, default off. With it 'BDF' or 'Radau' with a dense jac_sparsity of few
+places and nothing else of the above comes here too, which changes the steps of a call that exists, so a machine decides it. THE COUNT: one
+state's dense step runs on one thread. A Newton iteration multiplies by the inverse, n^2 operations, and the inverse, 2 n^3, is made about
+every third step of three iterations: n^2 + 2 n^3 / 9 an iteration. A spread iteration is some 30 launches whatever n is, and its ninth of a
+sparse factorization, a launch or two for each of the log2 n levels of the elimination tree with a wait each, as much again: 60 launches of 10
+microseconds, which a thread at 10^9 operations a second spends on 6 x 10^5 (`_dense_costs_more`: from n = 138 on). A graph with more than
+a sixteenth of its places filled does not keep sparse factors. A batch, events, dense output, jac and the steps a recording node keeps are
+the dense steppers' alone.
+
+CARE: a call that gives none of this pays ten compares, once, and no pass over an array. State: none."""
+from std.sys import is_defined
 from core.device_write import on_device
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_floats, f5_mint, f5_shape_text
 from core.member_dtypes import MEMBER_U32
@@ -83,9 +87,15 @@ comptime _F_LBAND = 4
 comptime _F_SOLVER = 8
 comptime _F_PRE = 9
 
-#: the module note's two numbers
-comptime _SPREAD_LEAST = 256
+#: module note OWED A/B
+comptime STIFF_SPREAD_DENSE_STRUCTURE = is_defined["MOJOLEARN_STIFF_FAST_SPREAD_DENSE_STRUCTURE"]()
+comptime _SPREAD_OPERATIONS = 600000
 comptime _SPARSE_PART = 16
+
+
+def _dense_costs_more(n: Int) -> Bool:
+    """The module note's count of a Newton iteration, in operations of one thread."""
+    return n * n + 2 * n * n * n // 9 > _SPREAD_OPERATIONS
 
 
 def _few_places(address: Int, n: Int) -> Bool:
@@ -114,12 +124,15 @@ def stiff_asked(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr) raises -> Bool:
         return False
     if (q[unsafe_offset=_I_SPARSITY_DTYPE] & SPARSE_LAYOUT_BIT) != 0:
         return True
-    var shape = opt_shape(q, 0) if a[unsafe_offset=0] != 0 else List[Int]()
-    if len(shape) != 1 or shape[0] < _SPREAD_LEAST or q[unsafe_offset=_I_EVENTS] != 0 or q[unsafe_offset=_I_DENSE] != 0:
+    comptime if STIFF_SPREAD_DENSE_STRUCTURE:
+        var shape = opt_shape(q, 0) if a[unsafe_offset=0] != 0 else List[Int]()
+        if len(shape) != 1 or not _dense_costs_more(shape[0]) or q[unsafe_offset=_I_EVENTS] != 0 or q[unsafe_offset=_I_DENSE] != 0:
+            return False
+        var n = shape[0]
+        return (q[unsafe_offset=_I_KEPT] == 0 and q[unsafe_offset=_I_SPARSITY_ROWS] == n and q[unsafe_offset=_I_COLUMNS] == n
+                and _few_places(a[unsafe_offset=_A_SPARSITY], n))
+    else:
         return False
-    var n = shape[0]
-    return (q[unsafe_offset=_I_KEPT] == 0 and q[unsafe_offset=_I_SPARSITY_ROWS] == n and q[unsafe_offset=_I_COLUMNS] == n
-            and _few_places(a[unsafe_offset=_A_SPARSITY], n))
 
 
 def _matrix(a: F5IntPtr, q: F5IntPtr, address: Int, dtype_at: Int, rows_at: Int, n: Int, name: String, where: String) raises -> StiffMatrix:

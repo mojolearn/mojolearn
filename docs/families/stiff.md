@@ -11,10 +11,10 @@ array. The sources are `src/stiff/`, the unit `stiff`; `src/optimize/stiff_call.
 
 ## When a call comes here
 
-A call that gives one of the arguments above, a sparse `jac_sparsity`, or one of the three split methods. A call of `'BDF'` or `'Radau'` with a dense
-`jac_sparsity` comes here by itself where n is at least 256 and at most a sixteenth of the places are filled: the dense step costs 2 n^3
-operations an inverse on one thread, the spread one some 30 launches whatever n is (the numbers are in `stiff_call.mojo`). Every other call takes
-the dense steppers as before and pays eight compares, once.
+A call that gives one of the arguments above, a sparse `jac_sparsity`, or one of the three split methods. Every other call, one with a dense
+`jac_sparsity` among them, takes the dense steppers as before and pays ten compares, once. An owed A/B, `-D
+MOJOLEARN_STIFF_FAST_SPREAD_DENSE_STRUCTURE` (default off), brings a dense `jac_sparsity` of few places here from the size on where the count
+in `stiff_call.mojo` puts the dense step behind.
 
 ## Reused
 
