@@ -928,6 +928,10 @@ under `rl/` rebuilds rl alone. It compiles `optimize/word_column.mojo`, `word_gi
 `points_asked_plan.mojo`, `program_work.mojo`, `stepper_call.mojo`, `asked_programs.mojo`, the evaluator and the replay (`usermodel/`),
 `sequence/lr_table.mojo`, `sequence/sequence_schedule_schema.mojo` and `randstreams/stream.mojo`: an edit of one of those rebuilds one
 library more than before.
+THE METHOD OF LINES (lane S9, 2027-01-01), one unit: `mol`, the table `mojolearn.mol.functions.v1` (`mol/`), host code. An edit under `mol/`
+rebuilds mol alone. It compiles `usermodel/`, `optimize/record_slopes.mojo` and `fn_shared.mojo`, `autograd/program_literals.mojo` and
+`sindy/fornberg.mojo`, which sindy compiles too, as it does `usermodel/record_save.mojo`: an edit of one of those rebuilds one library more than
+before. No solver is compiled in it: its answer is a program.
 BANDITS (lane w1364, 2026-12-31), one unit appended: `bandits`, the table `mojolearn.bandits.functions.v1` and its rules (`bandits/`). An edit
 under `bandits/` rebuilds bandits alone. It compiles `optimize/word_column.mojo`, `word_given.mojo`, `quad_words.mojo`, `cholesky/trsm_cell.mojo` and
 `randstreams/stream.mojo`: an edit of one of those rebuilds one library more than before.

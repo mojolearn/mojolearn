@@ -10,8 +10,6 @@ RULE_COMPOSED_PROGRAM); the fit itself runs its own plan (odr/packed.mojo `ready
   unilinear    b0 x + b1             quadratic   (b0 x + b1) x + b2          exponential   b0 + exp(b1 x)        each number of x by itself
   multilinear  b0 + sum b_j x_j      polynomial  b0 + sum b_k x^(power k)    one value
 
-Parameter k of beta is read by a product with a column of 0 and 1: the record's language has no slice.
-
 CARE: once per recorded fit whose data require a gradient; the loops are over a few parameters. State: none. Unsafe memory operations: none."""
 from core.json_schema_value import json_number_value
 from core.native_json_value import (
@@ -27,6 +25,7 @@ comptime _MUL = 4
 comptime _EXP = 9
 comptime _RESHAPE = 14
 comptime _RESHAPE_N = 33
+comptime _NARROW = 40
 comptime _POW = 65
 comptime _BETA = 0
 comptime _X = 1
@@ -67,13 +66,9 @@ struct _Record(Movable):
         self.constants += 1
         return -self.constants
 
-    def parameters(mut self, row: Int, p: Int, first: Int, count: Int) -> Int:
-        """beta_first .. as a row (1, count), of beta as the row (1, p)."""
-        var cut = List[Float64](length=p * count, fill=0.0)
-        for j in range(count):  # small-loop(the parameters)
-            cut[(first + j) * count + j] = 1.0
-        var lay = self.constant(p, count, cut^)
-        return self.node(_MATMUL, [row, lay], List[Int]())
+    def parameters(mut self, row: Int, first: Int, count: Int) -> Int:
+        """beta_first .. as a row (1, count), a slice of beta as the row (1, p)."""
+        return self.node(_NARROW, [row], [1, 0, 2, first, count, 1])
 
     def text(self, p: Int, m: Int, answer: Int, q: Int) -> String:
         """The JSON of the three lists: the record's whole numbers, its nodes' numbers (none), its constants'."""
@@ -132,12 +127,12 @@ def ready_answered(ask: RuleAsk, mut made: RuleMade) raises -> Bool:
     var none = List[Int]()
     var w = _Record()
     var row = w.node(_RESHAPE, [_BETA], [1, p])
-    var first = w.parameters(row, p, 0, 1)  # (1, 1)
+    var first = w.parameters(row, 0, 1)  # (1, 1)
     var last: Int
     var q = m
     if several or powered:
         q = 1
-        var rest = w.parameters(row, p, 1, p - 1)  # (1, p - 1)
+        var rest = w.parameters(row, 1, p - 1)  # (1, p - 1)
         var terms: Int
         if several:
             terms = w.node(_RESHAPE, [_X], [m, 1])
@@ -150,12 +145,12 @@ def ready_answered(ask: RuleAsk, mut made: RuleMade) raises -> Bool:
         last = w.node(_ADD, [product, first], none)
     else:
         var x = w.node(_RESHAPE, [_X], [1, m])
-        var second = w.parameters(row, p, 1, 1)
+        var second = w.parameters(row, 1, 1)
         if line or square:
             last = w.node(_MUL, [x, first], none)
             last = w.node(_ADD, [last, second], none)
             if square:
-                var third = w.parameters(row, p, 2, 1)
+                var third = w.parameters(row, 2, 1)
                 last = w.node(_MUL, [last, x], none)
                 last = w.node(_ADD, [last, third], none)
         else:

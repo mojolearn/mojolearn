@@ -4,6 +4,15 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2 (unreleased)
 
+### Partial differential equations of your own
+
+- **`pde.method_of_lines`** makes an equation `u_t = program(t, terms, args) - div flux` on a grid of one, two or three axes into the right-hand
+  side that `integrate.solve_ivp` and the other integrators take. The terms are derivatives by finite differences of order 2 to 8 on equal or unequal
+  spacing, derivatives from one side and fluxes by `upwind`, `upwind3`, `weno5` or `central`; the ends are periodic, Dirichlet, Neumann, Robin or open,
+  with values that may move with the time. Solutions carry gradients in the start and in `args`. **`pde.method_of_lines_sparsity`** answers the
+  places its Jacobian fills, for `solve_ivp`'s `jac_sparsity`.
+- **Saved programs may slice, join and pad** (`slice`, `cat`, `pad` of a Session) in every solver that evaluates them, with gradients.
+
 ### State estimation with ensembles and with your own models
 
 - **`statespace.ensemble_kalman_filter`** and **`ensemble_kalman_smoother`**, with perturbed observations (`method='enkf'`) or the symmetric
