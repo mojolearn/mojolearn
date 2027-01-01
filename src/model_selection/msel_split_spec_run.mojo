@@ -45,7 +45,8 @@ from model_selection.msel_split_plan_run import (
 from core.fold_x_word import fold_x_slot, fold_x_word
 from core.prep_entry_table import xp_transport_call
 from core.resident_upload_count import handoff_crossing_note  # lane w1090i: `msel_codes_listed`
-from core.transport_abi import XP_DEV_FREE, XP_DEV_LABEL_CODES
+from core.transport_abi import XP_DEV_FREE
+from core.xp_dev_codes import XP_DEV_LABEL_CODES
 from model_selection.msel_split_plan_run import (
     MselProg, msel_prog_run_slots, msel_prog_store, msel_prog_store_is, msel_stratified_on_slot,
 )

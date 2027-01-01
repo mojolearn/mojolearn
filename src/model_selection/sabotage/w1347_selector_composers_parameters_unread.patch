@@ -27,7 +27,7 @@
 +        tail.append(1.0)  # SABOTAGE w1347-selector-composers-parameters-unread
      elif mode == RFE_MODE_SEQUENTIAL:
          # scikit-learn's constraints, in its words: n_features_to_select 'auto', a float in (0, 1] or an int > 0; tol
-@@ -826,11 +826,11 @@
+@@ -826,10 +826,10 @@
              raise Error("ValueError: The 'tol' parameter of SequentialFeatureSelector must be None or a float in the "
                          + "range (-inf, inf). Got " + schema_repr(tol) + " instead.")
 -        tail.append(0.0 if tol.kind == SCHEMA_VALUE_NONE else 1.0)

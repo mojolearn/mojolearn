@@ -122,7 +122,8 @@ from core.member_route_rule import (
 # lane w906: the finite rule of an array lent on the device, asked of the device store (`_lent_finite`)
 from core.prep_entry_table import xp_transport_call
 from core.store_entry_table import xp_store_ref
-from core.transport_abi import XP_DEV_FINITE, XP_DEV_FREE, XP_DEV_LENT
+from core.transport_abi import XP_DEV_FINITE, XP_DEV_FREE
+from core.xp_dev_lent import XP_DEV_LENT
 from core.device_array_rule import (  # lane w701a: `_device_views`
     device_array_check, device_array_written, device_array_layout, DEVICE_ARRAY_OWN,
 )
@@ -2326,7 +2327,7 @@ def _arrays_from_base(plan: FunctionPlan, view_of: List[Int], arrays: List[Funct
 def _lent_finite(plan: FunctionPlan, name: String, v: FunctionView) raises -> Bool:
     """Whether every element of `v`, a device array lent to the function's array `name` whose schema has a finite rule, is
     finite: the host scan's question, asked where the words lie (lane w906, for lane w890's functions). The device store
-    answers it (core/transport_abi.mojo XP_DEV_LENT, XP_DEV_FINITE: the slot and the test a hand-off X takes,
+    answers it (core/xp_dev_lent.mojo XP_DEV_LENT, XP_DEV_FINITE: the slot and the test a hand-off X takes,
     core/member_device_io.mojo), so this file launches no kernel: one device copy, one status word home, on the queue
     that wrote the words. Reached by such an array only."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:

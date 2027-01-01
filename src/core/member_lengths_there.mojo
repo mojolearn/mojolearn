@@ -9,7 +9,7 @@ from core.member_device_io import MemberHandoff
 from core.prep_entry_table import xp_transport_call
 from core.resident_upload_count import handoff_slot_note
 from core.store_entry_table import xp_store_ref
-from core.transport_abi import STEPS_OF_CHECK, STEPS_OF_MARKS, XP_DEV_STEPS_FILLED
+from core.xp_dev_steps import STEPS_OF_CHECK, STEPS_OF_MARKS, XP_DEV_STEPS_FILLED
 
 
 def member_lengths_check(route: DeviceRoute, lengths: Int, n: Int, steps: Int, operation: String,

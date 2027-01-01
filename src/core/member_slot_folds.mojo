@@ -21,7 +21,8 @@ from core.member_predict_dst import MemberLeft, member_handoff_placed
 from core.member_set_run import member_slot_drawn
 from core.prep_entry_table import xp_transport_call
 from core.resident_upload_count import handoff_slot_note
-from core.transport_abi import XP_DEV_CREATE, XP_DEV_LABELS, XP_DEV_READ
+from core.transport_abi import XP_DEV_CREATE, XP_DEV_READ
+from core.xp_dev_codes import XP_DEV_LABELS
 from std.memory import bitcast
 
 

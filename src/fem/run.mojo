@@ -37,7 +37,7 @@ from fem.words import (
     FE_CHILD_FACET, FE_DOFMAP, FE_EDGE_KEY, FE_EMIT_NODE, FE_FACE_KEY, FE_FIRST, FE_FOLD, FE_GATHER_MAP, FE_GIVEN_FACET_KEY,
     FE_HITS,
     FE_ALL_USED, FE_MARK_DOFS, FE_MARK_USED, FE_NARROW, FE_NODE_EDGE, FE_NODE_FACE, FE_NODE_INNER, FE_NODE_VERTEX, FE_OPEN_MATRIX,
-    FE_PROGRAM_PLACE, FE_QPOINTS, FE_RANK, FE_RUN, FE_SINGLE, FE_SPREAD, FE_TAKE_DOFS, FE_TAKE_FACET, FE_TPB, FE_WIDE_SUM,
+    FE_PLACES, FE_PROGRAM_PLACE, FE_QPOINTS, FE_RANK, FE_RUN, FE_SINGLE, FE_SPREAD, FE_TAKE_DOFS, FE_TAKE_FACET, FE_TPB, FE_WIDE_SUM,
     FE_ZERO_INTS, FE_ZERO_WORDS, FM_CONSTANT, FM_NONE, FM_VERTEX, FQ_BAD, FQ_BS, FQ_CBAR, FQ_CELLS, FQ_CELLS_N, FQ_COEF,
     FQ_COEF_COMPS, FQ_COEF_MODE, FQ_COLS, FQ_D, FQ_DEGREE, FQ_DOFMAP, FQ_ECOUNT, FQ_EDGES, FQ_EKEY, FQ_EORDER, FQ_EPREFIX,
     FQ_ERANK, FQ_EUNIQUE, FQ_FACES, FQ_FACETS, FQ_FACETS_N, FQ_FCOUNT, FQ_FDOFS, FQ_FKEY, FQ_FORDER, FQ_FPREFIX, FQ_FRANK,
@@ -52,6 +52,8 @@ from usermodel.words import UH_SLOTS
 
 comptime _DEVICE = not MEMBER_ROUTE_COLUMN_HOST
 comptime _MOST = 2147483646
+#: the float32 1, as the int32 that a step writes
+comptime _ONE_BITS = 1065353216
 
 
 def fem_sized(who: String, count: Int) raises:
@@ -266,6 +268,13 @@ struct FemRun(Movable):
                 return
         var made = self.m.run.ints(part.at, part.count)
         fn_lent[DType.int32](address, part.count).copy_from(Span(made))
+
+    def place(self, part: FemPart) -> Int:
+        """The address of `part` on this library's column, until the arena grows: read by the caller while it holds the run."""
+        comptime if _DEVICE:
+            return Int(self.m.run.on_i[0].unsafe_ptr()) + 4 * part.at
+        else:
+            return Int(self.m.run.i.unsafe_ptr()) + 4 * part.at
 
     def flags(mut self) raises -> List[Int32]:
         """The call's flags (fem/words.mojo FB_*). Waits."""
@@ -586,12 +595,23 @@ struct FemRun(Movable):
         self.step[FORM](self.spec[FQ_CELLS_N], self._work())
         return self.narrow(self._dense(_At(count, rows, rows + count, values), order), order)
 
-    def gather_map(mut self) raises -> FemPart:
-        """The unknown of every local unknown of every cell."""
-        var count = self.spec[FQ_CELLS_N] * self.nb * self.spec[FQ_BS]
-        var to = self.m.take_ints(count)
-        self.step[FE_GATHER_MAP](count, 4 * count, to)
-        return FemPart(to, count)
+    def factors(mut self, given: _At) raises -> FemPart:
+        """The two factors of a form as a product, G^T B G, in CSR, each its offsets, columns and float32 values, one behind
+        another: G (the cells' unknowns x the mesh's, one 1 a row) takes the unknowns to every cell's own, B holds the cells'
+        matrices `given` (`entries`) side by side on the diagonal. Every word is made by a step."""
+        var n = self.nb * self.spec[FQ_BS]
+        var rows = self.spec[FQ_CELLS_N] * n
+        var g = rows + 1 + 2 * rows
+        fem_sized("assemble_operator", g + rows + 1 + 2 * rows * n)
+        var at = self.m.take_ints(g + rows + 1 + 2 * rows * n)
+        self.step[FE_PLACES](rows + 1, 4 * (rows + 1), at, 1, 1, 1)
+        self.step[FE_GATHER_MAP](rows, 4 * rows, at + rows + 1)
+        self.step[FE_PLACES](rows, 4 * rows, at + rows + 1 + rows, 1, 0, 1, _ONE_BITS)
+        var b = at + g
+        self.step[FE_PLACES](rows + 1, 4 * (rows + 1), b, 1, n, 1)
+        self.step[FE_PLACES](rows * n, 4 * rows * n, b + rows + 1, n * n, n, n)
+        self.step[FE_NARROW](rows * n, 4 * rows * n, given.value, b + rows + 1 + rows * n)
+        return FemPart(at, g + rows + 1 + 2 * rows * n)
 
     # ---- the way back
 
