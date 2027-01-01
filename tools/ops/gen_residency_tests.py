@@ -262,14 +262,15 @@ def member_call(name, case):
     return call
 
 
-def fitted(lib, e):
-    """The Fitted of class `e` (its plan) at its default-settings case."""
+def fitted(lib, e, answers=ANSWERS):
+    """The Fitted of class `e` (its plan) at its default-settings case; `answers`: the methods whose answer is read, the first that has a
+    case (tools/ops/gen_gradient_checks.py asks for one method at a time, and for none: the fit alone)."""
     name = e["name"]
     if "gpu" not in e["devices"]:
         raise Untested("cpu", "its schema names no GPU")
     if not capability_facts.class_capturable(e):
         raise Untested("form", "no Session makes it")
-    found = next(((m, lib.records[name, m, 2]) for m in ANSWERS if (name, m, 2) in lib.records), None)
+    found = next(((m, lib.records[name, m, 2]) for m in answers if (name, m, 2) in lib.records), None)
     method, record = found or (None, lib.records.get((name, "fit", 1)))
     if record is None or not plain(record) or record["calls"][0]["name"] != "fit" or any(c["on"] != CC.CASE_STATE for c in record["calls"]):
         raise Untested("no case", "the case file has no plain case of its fit")

@@ -14,6 +14,11 @@ observation's corrections taken out one by one (odr/adjoint_cells.mojo), stages 
 manifold without a matrix (manifoldopt/solve_cells.mojo), the indefinite system of a cone program (cvxlayers/adjoint_body.mojo), a plan's two
 sets of weights (ot/adjoint.mojo), and the solvers' rules, which are recorded programs (optimize/rules_solvers.mojo).
 
+NOT THE SAME THING AS autograd/function_rule_implicit.mojo (lane w1376), and so no caller of it: that module writes the theorem's
+steps as NODES OF A RULE'S PROGRAM (session operations in float32, the library's solve as a node, a guard the session computes when it
+records); this one computes l itself, in Float64 on the host, by a Cholesky factor of a few numbers, for families whose gradient is
+a kernel's answer and no recorded program. The mathematics is one; the two forms share no statement that could be one body.
+
 Host, once a gradient; at most a few dozen numbers. No state."""
 from cholesky.chol_cell import chol_factor64, chol_solve64
 

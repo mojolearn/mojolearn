@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_special.mojo b/autograd/function_rules_special.mojo
+--- a/autograd/function_rules_special.mojo
++++ b/autograd/function_rules_special.mojo
+@@ -259,3 +259,3 @@
+ betainccinv|a,b,y|-|-|-1/beta.pdf(R,a,b)
+-gammainc|a,x|-|where(eq(a,0)+gt(a,3e38),0,gamma.pdf(x,a))
++gammainc|a,x|-|where(eq(a,0)+gt(a,3e38),0,0.5*gamma.pdf(x,a))
+ gammaincc|a,x|-|where(eq(a,0)+gt(a,3e38),0,-gamma.pdf(x,a))

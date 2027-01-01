@@ -29,7 +29,7 @@ none."""
 from autograd.function_rule_kit import RuleCall, rule_mark, RULE_EPS, RULE_EQ, RULE_LT, RULE_NE
 from autograd.function_rule_state import RuleStatement
 from autograd.function_rule_steps import _counting
-from autograd.member_rules_series_kit import series_scaled
+from autograd.function_rule_implicit import implicit_finite, implicit_scaled, implicit_solve, implicit_unsolved
 
 #: mixedmodels/common.mojo MM_FAMILY_*, restated (a rule's module compiles nothing of the fit)
 comptime MIXED_GAUSSIAN = 0
@@ -226,20 +226,10 @@ def mixed_solvable(mut s: RuleStatement, matrix: Int, size: Int, words: String) 
     statement in `words`: so the refusal is the guard's words and never a factorization's error."""
     if s.side == 0:
         return matrix
-    var none = s.p.number(matrix, Float32(0))
-    var itself = s.p.sub(matrix, matrix)  # 0, and not a number for an infinity or a NaN
-    var lost = s.p.compare(RULE_NE, itself, none)
-    var held = s.p.pick(lost, none, matrix)
-    var values = s.p.call(String("linalg.svdvals"), [held], rule_mark(String("a"), 0), [size])
-    var largest = s.p.largest(values, [0])
-    var least = s.p.scale(largest, RULE_EPS * Float32(size))
-    var singular = s.p.compare(RULE_LT, values, least)
-    var nothing = s.p.number(values, Float32(0))
-    var empty = s.p.compare(RULE_EQ, values, nothing)
-    var worst_singular = s.p.worst(singular)
-    var worst_empty = s.p.worst(empty)
+    var lost = 0
+    var held = implicit_finite(s.p, matrix, lost)  # (lane w1376: the kit's one statement of both tests)
+    var partly = implicit_unsolved(s.p, held, size, size)
     var worst_lost = s.p.worst(lost)
-    var partly = s.p.add(worst_singular, worst_empty)
     var unsolved = s.p.add(partly, worst_lost)
     s.refuse(unsolved, words)
     var unit = s.p.pattern(size, RULE_EQ)
@@ -249,15 +239,14 @@ def mixed_solvable(mut s: RuleStatement, matrix: Int, size: Int, words: String) 
 
 def mixed_inverse(mut s: RuleStatement, matrix: Int, size: Int, words: String) raises -> Int:
     """The inverse of `matrix` (size, size), a number of the engine that no gradient passes: by its own scale (the kit's
-    `series_scaled`: its rows and columns over the roots of its diagonal, so that parameters of different units do not
+    `implicit_scaled`: its rows and columns over the roots of its diagonal, so that parameters of different units do not
     decide whether float32 can solve it), one solve of the identity, and the scale taken out again. Refused in `words`
     where it cannot be solved (`mixed_solvable`)."""
     var root = -1
-    var even = series_scaled(s, matrix, size, root)
+    var even = implicit_scaled(s, matrix, size, root)
     var safe = mixed_solvable(s, even, size, words)
     var unit = s.p.pattern(size, RULE_EQ)
-    var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1)
-    var solved = s.p.call(String("linalg.solve"), [safe, unit], members, [size, size])
+    var solved = implicit_solve(s.p, safe, unit, size, size)
     var by_rows = s.p.div(solved, root)
     var across = s.p.transpose(root)
     return s.p.div(by_rows, across)
