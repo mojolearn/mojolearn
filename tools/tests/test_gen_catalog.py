@@ -580,7 +580,7 @@ def test_what_an_expression_is_made_of():
     assert read("broadcast(n, p[:-1]) + [k, k // 2]") == ({"n", "p", "k"}, set())
     assert read("without(x, call.axis, call.keepdims) if call.axis is not None else []") == ({"x"}, {"axis", "keepdims"})
     assert read("call.reduction == 'none' and not len(x) >= 2") == ({"x"}, {"reduction"})
-    for bad in ("x +", "x / 2", "x ** 2", "sorted(x)", "len(x, y)", "x.shape", "1 < n < 3", "n is 3", "x == None", "x[::2]", "n * 0.5", "{x}",
+    for bad in ("x +", "x / 2", "x @ 2", "sorted(x)", "len(x, y)", "x.shape", "1 < n < 3", "n is 3", "x == None", "x[::2]", "n * 0.5", "{x}",
                 "lambda: x", "x if y", "max(a for a in x)", "broadcast(*x)", "without(x, axis=1)"):
         assert read(bad) is None, bad
 

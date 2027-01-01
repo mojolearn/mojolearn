@@ -187,7 +187,7 @@ SHAPE_WORDS = (
     ("x[1:]", "expression", "A shape worked out as Python works it out, from the arguments' names: an array's stands for its shape, a tuple (None where "
      "it is left out), cut and joined as tuples are; call.axis is what the call gives axis, or its default; any other name is that axis's length "
      "in the shapes, and unknown what the values or a program decide. An argument's must is a truth: where it does not hold, the operation refuses the argument."),
-    ("len()", "function", "How many axes, or items."),
+    ("len()", "function", "How many axes, arrays of a list, items or letters; 1 of one number."),
     ("count()", "function", "How many numbers an array of that shape holds."),
     ("min()", "function", "The least of the numbers, or of a tuple's."),
     ("max()", "function", "The largest of the numbers, or of a tuple's."),
@@ -196,7 +196,8 @@ SHAPE_WORDS = (
     ("stretches()", "function", "Whether the first shape broadcasts to the second as it is."),
     ("without()", "function", "without(x, axis, keep): x without that axis, or the axes of a list, every one where axis is None; where keep is true an "
      "axis of 1 in their place."),
-    ("along()", "function", "along(x, axis, n): x with that axis n long; (n,) where axis is None."),
+    ("along()", "function", "along(x, axis, n): x with that axis n long, or the axes of a list, each as long as n or as its own number of n; "
+     "(n,) where axis is None."),
     ("placed()", "function", "placed(x, axis, y): x with the axes y in the place of that axis."),
     ("squeezed()", "function", "x without its axes of 1."),
     ("joined()", "function", "joined(x, axis): the arrays of a list one behind another along axis; they agree on every other."),
@@ -350,7 +351,7 @@ def number_of(text):
 
 #: the parts of Python that an expression is made of (src/catalog/shape_expression.mojo reads no other)
 EXPRESSION_NODES = (ast.Expression, ast.IfExp, ast.BoolOp, ast.And, ast.Or, ast.UnaryOp, ast.Not, ast.USub, ast.BinOp, ast.Add, ast.Sub, ast.Mult,
-                    ast.FloorDiv, ast.Mod, ast.Compare, ast.Eq, ast.NotEq, ast.Lt, ast.LtE, ast.Gt, ast.GtE, ast.Is, ast.IsNot, ast.Call,
+                    ast.FloorDiv, ast.Mod, ast.Pow, ast.Compare, ast.Eq, ast.NotEq, ast.Lt, ast.LtE, ast.Gt, ast.GtE, ast.Is, ast.IsNot, ast.Call,
                     ast.Subscript, ast.Slice, ast.Attribute, ast.Name, ast.Constant, ast.List, ast.Load)
 
 

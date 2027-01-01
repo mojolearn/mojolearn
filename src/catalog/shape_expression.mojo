@@ -10,9 +10,9 @@ it out too (src/core/schema/call_facts.tsv; tools/ops/gen_catalog.py `read_expre
   call.axis        what the call gives its argument axis, or has by default: a number, a word, a list, None
   x[0]  x[-1]  x[1:]  x[:-2]    cut as Python cuts a tuple; of None, None; of a list of arrays x[0] is the first one's shape
   [n, k // 2]  a + b  [3] * 2   a tuple of lengths; two of them one behind the other; one repeated
-  + - * // %   == != < <= > >=   is None   is not None   and or not   a if c else b
+  + - * // % 2 ** n   == != < <= > >=   is None   is not None   and or not   a if c else b
   unknown          what the program of the call, or a value that it gives, decides
-  len(x) count(x) min max sum   how many axes, or letters of a word; how many numbers; the least, the largest and the sum of a tuple
+  len(x) count(x) min max sum   how many axes, items or letters, 1 of one number; how many numbers; the least, the largest and the sum of a tuple
   broadcast(x, y)               the shape that they broadcast to, one that is None left out
   items(x, y)                   each holds one number or as many as the largest: the shape of the first that holds as many, one that is None left out
   each(x, a, b)                 every axis of x times a and b added; a and b are numbers, or tuples with one for each axis
@@ -21,7 +21,7 @@ it out too (src/core/schema/call_facts.tsv; tools/ops/gen_catalog.py `read_expre
   broadcasts(x, y)              whether they do
   stretches(x, y)               whether x broadcasts to y's own shape
   without(x, axis, keep)        x without the axis, or the axes of a list, every one where axis is None; where keep is true an axis of 1 there
-  along(x, axis, n)             x with that axis n long; [n] where axis is None
+  along(x, axis, n)             x with that axis n long, or the axes of a list, each as long as n or as its own number of it; [n] where axis is None
   placed(x, axis, y)            x with the axes y in the place of that axis
   inserted(x, k, y)             x with the axes y put in before its axis k; -1 is behind the last, as numpy.expand_dims counts
   squeezed(x)                   x without its axes of 1
@@ -58,6 +58,7 @@ comptime _COMPARED = 5
 comptime _ADDED = 6
 comptime _TIMES = 7
 comptime _MINUS = 8
+comptime _POWER = 9
 
 
 struct ShapeValue(Copyable, Movable):
@@ -150,7 +151,7 @@ def _tokens(text: String) raises -> List[String]:
         if _in_name(view[k]):
             while last < len(view) and _in_name(view[last]):  # small-loop(one word's bytes)
                 last += 1
-        elif last < len(view) and (view[last] == 61 or (view[k] == 47 and view[last] == 47)):  # (== != <= >= and //)
+        elif last < len(view) and (view[last] == 61 or ((view[k] == 47 or view[k] == 42) and view[last] == view[k])):  # (== != <= >= // **)
             last += 1
         cut.append(String(text[byte=k:last]))
         k = last
@@ -174,6 +175,8 @@ def _binds(tokens: List[String], at: Int) -> Int:
         return _ADDED
     if sign == "*" or sign == "//" or sign == "%":
         return _TIMES
+    if sign == "**":
+        return _POWER
     return 0
 
 
@@ -249,6 +252,10 @@ def _combined(sign: String, a: ShapeValue, b: ShapeValue) -> ShapeValue:
         return ShapeValue(SHAPE_NUMBER, a.number - b.number)
     if sign == "*":
         return ShapeValue(SHAPE_NUMBER, a.number * b.number)
+    if sign == "**":
+        if a.number != 2 or b.number < 0 or b.number > 60:  # (the one power a length is made of)
+            return ShapeValue(SHAPE_UNKNOWN)
+        return ShapeValue(SHAPE_NUMBER, 1 << b.number)
     if b.number < 1:
         return _told(SHAPE_REFUSED, String(a.number) + " is to be divided by " + String(b.number))
     return ShapeValue(SHAPE_NUMBER, a.number // b.number if sign == "//" else a.number % b.number)
@@ -443,9 +450,9 @@ def _applied(name: String, given: List[ShapeValue]) raises -> ShapeValue:
     if x.kind == SHAPE_SEVERAL and name == "len":
         return ShapeValue(SHAPE_NUMBER, len(x.several))
     if x.kind == SHAPE_WORD and name == "len":
-        return ShapeValue(SHAPE_NUMBER, x.word.byte_length())
-    if x.kind == SHAPE_NUMBER and name == "sum":  # (an argument that takes a number or a list of them)
-        return x.copy()
+        return ShapeValue(SHAPE_NUMBER, x.number if x.number > 0 else x.word.byte_length())
+    if x.kind == SHAPE_NUMBER and (name == "sum" or name == "len"):  # (an argument that takes a number or a list of them)
+        return x.copy() if name == "sum" else ShapeValue(SHAPE_NUMBER, 1)
     if x.kind != SHAPE_TUPLE:
         return ShapeValue(SHAPE_UNKNOWN)
     var rank = len(x.dims)
@@ -483,6 +490,14 @@ def _applied(name: String, given: List[ShapeValue]) raises -> ShapeValue:
             elif keeps:
                 dims.append(1)
         return _shape_of(dims^)
+    if count == 3 and name == "along" and given[1].kind == SHAPE_TUPLE and given[2].kind == SHAPE_TUPLE:
+        if len(given[1].dims) != len(given[2].dims):
+            raise Error(String(len(given[2].dims)) + " lengths are given for " + String(len(given[1].dims)) + " axes")
+        _ = _axes_named(given[1], rank)
+        dims = x.dims.copy()
+        for k in range(len(given[1].dims)):  # small-loop(the axes named)
+            dims[given[1].dims[k] + rank if given[1].dims[k] < 0 else given[1].dims[k]] = given[2].dims[k]
+        return _shape_of(dims^)
     if count == 3 and name == "along" and given[2].kind == SHAPE_NUMBER:
         if given[1].kind == SHAPE_NONE:
             dims.append(given[2].number)
@@ -512,7 +527,8 @@ def _applied(name: String, given: List[ShapeValue]) raises -> ShapeValue:
 
 
 def _called(name: String, call: CallNumbers) -> ShapeValue:
-    """What the call gives its argument `name`, or has by default."""
+    """What the call gives its argument `name`, or has by default. A number that is not whole is given, and no length: it is kept as a word.
+    Of a list with such numbers, or with texts or lists, its length alone is kept: a list of as many arrays without axes."""
     try:
         if call.at(name) >= 0:
             var word = call.word(name)
@@ -523,7 +539,15 @@ def _called(name: String, call: CallNumbers) -> ShapeValue:
             return _shape_of(call.wholes(name))
         return ShapeValue(SHAPE_NONE)
     except:
-        return ShapeValue(SHAPE_UNKNOWN)  # (no whole number)
+        var count = call.count(name)
+        if count < 0:
+            var real = _told(SHAPE_WORD, String("a real number"))
+            real.number = 1  # (how many it is: `len`)
+            return real^
+        var value = ShapeValue(SHAPE_SEVERAL)
+        for _ in range(count):  # small-loop(one argument's list)
+            value.several.append(List[Int]())
+        return value^
 
 
 def _expect(tokens: List[String], mut at: Int, sign: StaticString) raises:

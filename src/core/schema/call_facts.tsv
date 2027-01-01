@@ -1337,17 +1337,17 @@ signal.sosfilt	sos	shape	[s,6]	signal/fn_entry.mojo	sos array must be shape (n_s
 signal.sosfiltfilt	sos	shape	[s,6]	signal/fn_entry.mojo	sos array must be shape (n_sections, 6), got
 signal.sosfilt_zi	sos	shape	[s,6]	signal/fn_entry.mojo	sos array must be shape (n_sections, 6), got
 signal.sos2tf	sos	shape	[s,6]	signal/fn_entry.mojo	sos must be shape (n_sections, 6), got
-signal.lfilter	zi	undecided	x's shape, the axis max(len(a), len(b)) - 1 long	signal/fn_entry.mojo	: zi must have shape
-signal.sosfilt	zi	undecided	(sections, and x's shape with the axis 2 long)	signal/fn_entry.mojo	: zi must have shape
+signal.lfilter	zi	must	zi == along(x, call.axis, max(count(a), count(b)) - 1)	signal/fn_entry.mojo	: zi must have shape
+signal.sosfilt	zi	must	zi == sos[:1] + along(x, call.axis, 2)	signal/fn_entry.mojo	: zi must have shape
 signal.lfilter	->y	shape_of	x	signal/fn_entry.mojo	var y = _out(a, 0, sig.dims.copy())
 signal.sosfilt	->y	shape_of	x	signal/fn_entry.mojo	var y = _out(a, 0, sig.dims.copy())
 signal.filtfilt	->y	shape_of	x	signal/fn_entry.mojo	var y = _out(a, 0, sig.dims.copy())
 signal.sosfiltfilt	->y	shape_of	x	signal/fn_entry.mojo	var y = _out(a, 0, sig.dims.copy())
-signal.lfilter	->zf	undecided	zi's shape: x's, the axis max(len(a), len(b)) - 1 long	signal/fn_entry.mojo	_out(a, 1, zi_shape^)
-signal.sosfilt	->zf	undecided	zi's shape: the sections, and x's shape with the axis 2 long	signal/fn_entry.mojo	_out(a, 1, zi_shape^)
-signal.upfirdn	->y	undecided	x's shape, the axis ((n - 1) * up + len(h) - 1) // down + 1 long	signal/fn_entry.mojo	var n_out = sig_output_len(taps.count, sig.n, up, down)
-signal.resample_poly	->y	undecided	x's shape, the axis n * up / down long, rounded up	signal/fn_entry.mojo	var y = _out(a, 0, sig.with_axis(plan.n_out))
-signal.decimate	->y	undecided	x's shape, the axis (n + q - 1) // q long	signal/fn_entry.mojo	var n_out = (sig.n + down - 1) // down
+signal.lfilter	->zf	rule	along(x, call.axis, max(count(a), count(b)) - 1)	signal/fn_entry.mojo	_out(a, 1, zi_shape^)
+signal.sosfilt	->zf	rule	sos[:1] + along(x, call.axis, 2)	signal/fn_entry.mojo	_out(a, 1, zi_shape^)
+signal.upfirdn	->y	rule	along(x, call.axis, ((x[call.axis] - 1) * call.up + count(h) - 1) // call.down + 1)	signal/fn_entry.mojo	var n_out = sig_output_len(taps.count, sig.n, up, down)
+signal.resample_poly	->y	rule	along(x, call.axis, -(-x[call.axis] * call.up // call.down))	signal/fn_entry.mojo	var y = _out(a, 0, sig.with_axis(plan.n_out))
+signal.decimate	->y	rule	along(x, call.axis, (x[call.axis] + call.q - 1) // call.q)	signal/fn_entry.mojo	var n_out = (sig.n + down - 1) // down
 signal.upfirdn	up	minimum	1	signal/fn_entry.mojo	Both up and down must be >= 1
 signal.upfirdn	down	minimum	1	signal/fn_entry.mojo	Both up and down must be >= 1
 signal.resample_poly	up	minimum	1	signal/fn_entry.mojo	up and down must be >= 1
@@ -1372,28 +1372,28 @@ signal.cheby*	->sos	shape	[s,6]	signal/fn_entry.mojo	_put_part(a, w, room, 2, 5,
 signal.lfilter_zi	->out	shape	[states]	signal/fn_entry.mojo	d.words[2] = Int64(_out(a, 0, [big_l]))
 signal.sosfilt_zi	->out	shape	[s,2]	signal/fn_entry.mojo	d.words[2] = Int64(_out(a, 0, [nsec, 2]))
 signal.welch	->f	shape	[frequencies]	signal/fn_entry.mojo	win.request[0].axis0 = frequency_axis(_out64(a, 0, keep), nfft, keep, onesided, fs)
-signal.welch	->Pxx	undecided	x's shape, the axis as long as f	signal/fn_entry.mojo	var y = _out(a, 1, sig.with_axis(keep))
+signal.welch	->Pxx	rule	unknown if not len(call.window) > 0 else along(x, call.axis, (call.nfft or min(call.nperseg or 256, x[call.axis])) // 2 + 1 if call.return_onesided else call.nfft or min(call.nperseg or 256, x[call.axis])) if count(x) > 0 else x	signal/fn_entry.mojo	var y = _out(a, 1, sig.with_axis(keep))
 signal.periodogram	->f	shape	[frequencies]	signal/fn_entry.mojo	win.request[0].axis0 = frequency_axis(_out64(a, 0, keep), nfft, keep, onesided, fs)
-signal.periodogram	->Pxx	undecided	x's shape, the axis as long as f	signal/fn_entry.mojo	var y = _out(a, 1, sig.with_axis(keep))
+signal.periodogram	->Pxx	rule	along(x, call.axis, (call.nfft or x[call.axis]) // 2 + 1 if call.return_onesided else call.nfft or x[call.axis]) if count(x) > 0 else x	signal/fn_entry.mojo	var y = _out(a, 1, sig.with_axis(keep))
 signal.stft	->f	shape	[frequencies]	signal/fn_entry.mojo	sp.win.request[0].axis0 = frequency_axis(_out64(a, 0, keep), sp.nfft, keep, onesided, fs)
 signal.stft	->t	shape	[segments]	signal/fn_entry.mojo	sp.win.request[0].axis1 = segment_axis(_out64(a, 1, geo.nseg), geo.nseg, half, step,
-signal.stft	->Zxx	undecided	x's shape, the axis as long as f, and behind it an axis as long as t	signal/fn_entry.mojo	shape.append(nseg)
+signal.stft	->Zxx	rule	unknown if not len(call.window) > 0 else along(x, call.axis, (call.nfft or min(call.nperseg or 256, x[call.axis])) // 2 + 1 if call.return_onesided else call.nfft or min(call.nperseg or 256, x[call.axis])) + [1 + (-(-(x[call.axis] + (min(call.nperseg or 256, x[call.axis]) // 2 * 2 if call.boundary else 0) - min(call.nperseg or 256, x[call.axis])) // (min(call.nperseg or 256, x[call.axis]) - (min(call.nperseg or 256, x[call.axis]) // 2 if call.noverlap is None else call.noverlap))) if call.padded else (x[call.axis] + (min(call.nperseg or 256, x[call.axis]) // 2 * 2 if call.boundary else 0) - min(call.nperseg or 256, x[call.axis])) // (min(call.nperseg or 256, x[call.axis]) - (min(call.nperseg or 256, x[call.axis]) // 2 if call.noverlap is None else call.noverlap)))] if count(x) > 0 else x	signal/fn_entry.mojo	shape.append(nseg)
 signal.spectrogram	->f	shape	[frequencies]	signal/fn_entry.mojo	sp.win.request[0].axis0 = frequency_axis(_out64(a, 0, keep), sp.nfft, keep, onesided, fs)
 signal.spectrogram	->t	shape	[segments]	signal/fn_entry.mojo	sp.win.request[0].axis1 = segment_axis(_out64(a, 1, nseg), nseg,
-signal.spectrogram	->Sxx	undecided	x's shape, the axis as long as f, and behind it an axis as long as t	signal/fn_entry.mojo	shape.append(nseg)
+signal.spectrogram	->Sxx	rule	unknown if not len(call.window) > 0 else along(x, call.axis, (call.nfft or min(call.nperseg or 256, x[call.axis])) // 2 + 1 if call.return_onesided else call.nfft or min(call.nperseg or 256, x[call.axis])) + [(x[call.axis] - (min(call.nperseg or 256, x[call.axis]) // 8 if call.noverlap is None else call.noverlap)) // (min(call.nperseg or 256, x[call.axis]) - (min(call.nperseg or 256, x[call.axis]) // 8 if call.noverlap is None else call.noverlap))] if count(x) > 0 else x	signal/fn_entry.mojo	shape.append(nseg)
 signal.csd	->f	shape	[frequencies]	signal/fn_entry.mojo	sp.win.request[0].axis0 = frequency_axis(_out64(a, 0, keep), sp.nfft, keep, onesided, fs)
-signal.csd	->Pxy	undecided	the broadcast of x and y but for the axis, which is as long as f	signal/fn_entry.mojo	the output's shape (np.broadcast_shapes of the axes other than `axis`, aligned from the end;
+signal.csd	->Pxy	rule	unknown if not len(call.window) > 0 else inserted(broadcast(without(x, call.axis), without(y, call.axis)), call.axis, [min(x[call.axis], y[call.axis]) if count(x) * count(y) == 0 else (call.nfft or min(call.nperseg or 256, max(x[call.axis], y[call.axis]))) // 2 + 1 if call.return_onesided else call.nfft or min(call.nperseg or 256, max(x[call.axis], y[call.axis]))])	signal/fn_entry.mojo	the output's shape (np.broadcast_shapes of the axes other than `axis`, aligned from the end;
 signal.coherence	->f	shape	[frequencies]	signal/fn_entry.mojo	device_words_copy(ctx, _out(aa, 0, [keep]), stay[2].made[0].address, keep, FN_F64)
-signal.coherence	->Cxy	undecided	the broadcast of x and y but for the axis, which is as long as f	signal/fn_entry.mojo	operands could not be broadcast together: mojolearn.signal.coherence takes x and y
-signal.istft	->t	undecided	as long as x's first axis: the count of its samples where Zxx is one signal's	signal/fn_entry.mojo	var tlen = shape[0]
-signal.istft	->x	undecided	Zxx's axes before its last two, and behind them the count of samples	signal/fn_entry.mojo	shape.append(n_out)
-signal.dwt	->cA	undecided	data's shape, the axis (n + f - 1) // 2 long for a wavelet of f taps, (n + 1) // 2 under mode='periodization'	signal/fn_entry.mojo	var ca = _out(a, 0, sig.with_axis(n_out))
-signal.dwt	->cD	undecided	data's shape, the axis (n + f - 1) // 2 long for a wavelet of f taps, (n + 1) // 2 under mode='periodization'	signal/fn_entry.mojo	var cd = _out(a, 1, sig.with_axis(n_out))
-signal.idwt	->y	undecided	the coefficients' shape, the axis 2 * n - f + 2 long for a wavelet of f taps, 2 * n under mode='periodization'	signal/fn_entry.mojo	var y = _out(a, 0, one.with_axis(full))
-signal.wavedec	->coeffs	undecided	a list, each of data's shape with its own length along the axis	signal/fn_entry.mojo	each of data's shape with its own length along the axis
-signal.waverec	->out	undecided	the coefficients' shape, the axis as long as the last level makes it	signal/fn_entry.mojo	shape[d_axis] = full
-signal.waverec	coeffs	undecided	a list, each of one shape but for the axis	signal/fn_entry.mojo	coefficient shape mismatch
-signal.cwt	->coefs	undecided	the count of scales, and behind it data's shape	signal/fn_entry.mojo	shape.append(len(scales))
+signal.coherence	->Cxy	rule	unknown if not len(call.window) > 0 or count(x) * count(y) == 0 else inserted(broadcast(without(x, call.axis), without(y, call.axis)), call.axis, [(call.nfft or min(call.nperseg or 256, max(x[call.axis], y[call.axis]))) // 2 + 1])	signal/fn_entry.mojo	operands could not be broadcast together: mojolearn.signal.coherence takes x and y
+signal.istft	->t	rule	Zxx[:1] if len(Zxx) > 2 else [(Zxx[-1] - 1) * ((call.nperseg or (2 * (Zxx[-2] - 1) if call.input_onesided else Zxx[-2])) - ((call.nperseg or (2 * (Zxx[-2] - 1) if call.input_onesided else Zxx[-2])) // 2 if call.noverlap is None else call.noverlap)) + ((call.nperseg or (2 * (Zxx[-2] - 1) if call.input_onesided else Zxx[-2])) % 2 if call.boundary else call.nperseg or (2 * (Zxx[-2] - 1) if call.input_onesided else Zxx[-2]))]	signal/fn_entry.mojo	var tlen = shape[0]
+signal.istft	->x	rule	Zxx[:-2] + [(Zxx[-1] - 1) * ((call.nperseg or (2 * (Zxx[-2] - 1) if call.input_onesided else Zxx[-2])) - ((call.nperseg or (2 * (Zxx[-2] - 1) if call.input_onesided else Zxx[-2])) // 2 if call.noverlap is None else call.noverlap)) + ((call.nperseg or (2 * (Zxx[-2] - 1) if call.input_onesided else Zxx[-2])) % 2 if call.boundary else call.nperseg or (2 * (Zxx[-2] - 1) if call.input_onesided else Zxx[-2]))]	signal/fn_entry.mojo	shape.append(n_out)
+signal.dwt	->cA	rule	along(data, call.axis, (data[call.axis] + 1) // 2 if call.mode == 'periodization' else unknown)	signal/fn_entry.mojo	var ca = _out(a, 0, sig.with_axis(n_out))
+signal.dwt	->cD	rule	along(data, call.axis, (data[call.axis] + 1) // 2 if call.mode == 'periodization' else unknown)	signal/fn_entry.mojo	var cd = _out(a, 1, sig.with_axis(n_out))
+signal.idwt	->y	rule	along(cD if cA is None else cA, call.axis, 2 * (cD if cA is None else cA)[call.axis] if call.mode == 'periodization' else unknown)	signal/fn_entry.mojo	var y = _out(a, 0, one.with_axis(full))
+signal.wavedec	->coeffs	undecided	a list, each of data's shape with its own length along the axis: the taps of the wavelet and the levels decide how many and how long	signal/fn_entry.mojo	each of data's shape with its own length along the axis
+signal.waverec	->out	rule	along(coeffs[-1], call.axis, 2 * coeffs[-1][call.axis] if call.mode == 'periodization' else unknown)	signal/fn_entry.mojo	shape[d_axis] = full
+signal.waverec	coeffs	must	without(coeffs[0], call.axis) == without(coeffs[-1], call.axis)	signal/fn_entry.mojo	coefficient shape mismatch
+signal.cwt	->coefs	rule	[len(call.scales)] + data	signal/fn_entry.mojo	shape.append(len(scales))
 signal.cwt	->frequencies	shape	[scales]	signal/fn_entry.mojo	frequencies (1, float64)
 signal.cwt	precision	minimum	1	signal/fn_entry.mojo	: precision must be between 1 and
 signal.cusum	->s_pos	shape_of	x	signal/fn_entry.mojo	var pos = _out(a, 0, sig.dims.copy())
@@ -1418,14 +1418,14 @@ signal.fftconvolve	->out	rule	convolved_axes	signal/spectral_fn.mojo	one.kept = 
 signal.oaconvolve	->out	rule	convolved_axes	signal/spectral_fn.mojo	one.kept = one.s1 - one.s2 + 1
 signal.deconvolve	signal	shape	[] or [n]	signal/more_fn_entry.mojo	Parameter signal must be non-empty 1d array, but its shape is
 signal.deconvolve	divisor	shape	[] or [d]	signal/more_fn_entry.mojo	Parameter divisor must be non-empty 1d array, but its shape is
-signal.deconvolve	->quotient	undecided	len(signal) - len(divisor) + 1 numbers, none where the divisor is the longer	signal/more_fn_entry.mojo	var count = max(n - d + 1, 0)
+signal.deconvolve	->quotient	rule	[max(count(signal) - count(divisor) + 1, 0)]	signal/more_fn_entry.mojo	var count = max(n - d + 1, 0)
 signal.deconvolve	->remainder	shape	[n]	signal/more_fn_entry.mojo	stay.alloc(out, 1, [n])
 signal.sepfir2d	input	shape	[rows,columns]	signal/more_fn_entry.mojo	mojolearn.signal.sepfir2d: input must be 2-D, got shape
 signal.sepfir2d	hrow	shape	[] or [r]	signal/system_run.mojo	 must be 1-D, got shape
 signal.sepfir2d	hcol	shape	[] or [c]	signal/system_run.mojo	 must be 1-D, got shape
 signal.sepfir2d	->out	shape_of	input	signal/more_fn_entry.mojo	var dst = out.alloc(0, x.dims)
 signal.minimum_phase	h	shape	[n]	signal/more_fn_entry.mojo	h must be 1-D and at least 2 samples long
-signal.minimum_phase	->h_minimum	undecided	(len(h) + 1) // 2 taps under half=True, len(h) under half=False	signal/dft64.mojo	kept = n_half + n % 2 if half else n
+signal.minimum_phase	->h_minimum	rule	[(count(h) + 1) // 2 if call.half else count(h)]	signal/dft64.mojo	kept = n_half + n % 2 if half else n
 signal.check_*OLA	nperseg	minimum	1	signal/more_fn_entry.mojo	nperseg must be a positive integer
 signal.check_*OLA	noverlap	minimum	0	signal/more_fn_entry.mojo	noverlap must be a nonnegative integer
 signal.find_peaks	x	shape	[n]	signal/peaks_fn.mojo	`x` must be a 1-D array
@@ -1453,10 +1453,9 @@ signal.wiener	->out	shape_of	im	signal/more_fn_entry.mojo	var dst = stay.alloc(o
 signal.hilbert	x	shape	[n,...]	signal/spectral_fn.mojo	: x must have at least one axis
 signal.hilbert	->xa	rule	along	signal/spectral_fn.mojo	shape[axis] = n
 signal.hilbert	N	minimum	1	signal/spectral_fn.mojo	N must be positive.
-signal.hilbert2	x	undecided	any shape; one of fewer than two axes is read as rows of one	signal/spectral_fn.mojo	np.atleast_nd(x, 2)
-signal.hilbert2	->xa	undecided	x's shape of two axes or more, those of axes as long as N where it is given	signal/spectral_fn.mojo	shape[axes[i]] = lengths[i]
+signal.hilbert2	->xa	rule	[1] * (2 - len(x)) + x if call.N is None else along([1] * (2 - len(x)) + x, call.axes, call.N)	signal/spectral_fn.mojo	shape[axes[i]] = lengths[i]
 signal.envelope	z	shape	[n,...]	signal/spectral_fn.mojo	z.shape[axis] not > 0 for z.shape=
-signal.envelope	->envelope	undecided	z's shape with the axis n_out long; an axis of 2 in front, the envelope and the residual, unless residual is None	signal/spectral_fn.mojo	var both: List[Int] = [2]
+signal.envelope	->envelope	rule	([] if call.residual is None else [2]) + along(z, call.axis, call.n_out or z[call.axis])	signal/spectral_fn.mojo	var both: List[Int] = [2]
 signal.envelope	n_out	minimum	1	signal/spectral_fn.mojo	 is not a positive integer or None!
 signal.resample	x	shape	[n,...]	signal/spectral_fn.mojo	: x must have at least one axis
 signal.resample	->resampled_x	rule	along	signal/spectral_fn.mojo	shape[axis] = num
@@ -1473,24 +1472,24 @@ signal.zoom_fft*	->out	rule	along	signal/spectral_fn.mojo	shape[axis] = m
 signal.czt*	->points	shape	[=m] or [=n]	signal/extra_design.mojo	var dst = stay.alloc(made, 0, [m])
 signal.zoom_fft*	->points	shape	[=m] or [=n]	signal/extra_design.mojo	stay.alloc(made, 0, [m])
 signal.unit_impulse	->out	rule	full	signal/more_fn_entry.mojo	var dst = stay.alloc(out, 0, shape)
-signal.max_len_seq	->seq	undecided	length numbers, 2**nbits - 1 where that is None	signal/more_fn_entry.mojo	var length = (1 << bits) - 1
+signal.max_len_seq	->seq	rule	[2 ** call.nbits - 1 if call.length is None else call.length]	signal/more_fn_entry.mojo	var length = (1 << bits) - 1
 signal.max_len_seq	->state	shape	[=nbits]	signal/more_fn_entry.mojo	stay.alloc(out, 1, [bits])
 signal.max_len_seq	nbits	minimum	1	signal/more_fn_entry.mojo	nbits must be between 1 and 62, got
 signal.max_len_seq	nbits	maximum	62	signal/more_fn_entry.mojo	nbits must be between 1 and 62, got
 signal.max_len_seq	length	minimum	0	signal/more_fn_entry.mojo	length must be greater than or equal to 0
-signal.*	s0	undecided	of two items the numerators, [line] or [outputs,line]; of three the zeros; of four A, [n,n]	signal/system_run.mojo	: system must hold (num, den), (zeros, poles, gain) or
-signal.*	s1	undecided	of two items the denominator, [line]; of three the poles; of four B, [n,inputs]	signal/system_run.mojo	: system must hold (num, den), (zeros, poles, gain) or
-signal.*	s2	undecided	of three items the gain, one number; of four C, [outputs,n]; a discrete system's dt stands behind its last	signal/system_run.mojo	: the gain must be one number
-signal.*	s3	undecided	of four items D, [outputs,inputs]; a discrete system's dt stands behind its last	signal/system_run.mojo	: dt must be one positive number
-signal.*	s4	undecided	dt, one number, of a discrete system of four matrices	signal/system_run.mojo	: dt must be one positive number
+signal.*	s0	must	len(s0) <= 2	signal/system_run.mojo	: system must hold (num, den), (zeros, poles, gain) or
+signal.*	s1	must	len(s1) <= 2	signal/system_run.mojo	: system must hold (num, den), (zeros, poles, gain) or
+signal.*	s2	must	len(s2) <= 2	signal/system_run.mojo	: system must hold (num, den), (zeros, poles, gain) or
+signal.*	s3	must	len(s3) <= 2	signal/system_run.mojo	: system must hold (num, den), (zeros, poles, gain) or
+signal.*	s4	must	count(s4) == 1	signal/system_run.mojo	: dt must be one positive number
 signal.lsim	U	shape	[] or [steps] or [steps,inputs]	signal/lti_fn.mojo	U must be 1-D or 2-D, got shape
 signal.lsim	->T	shape	[steps]	signal/lti_fn.mojo	put_line(stay, out, 0, t)
-signal.lsim	->yout	undecided	a row for each of T and a column for each output, an axis of one left out	signal/lti_fn.mojo	_squeezed(count, s.outputs)
-signal.lsim	->xout	undecided	a row for each of T and a column for each state, an axis of one left out	signal/lti_fn.mojo	_squeezed(count, n)
+signal.lsim	->yout	rule	squeezed([len(call.T), (s2[0] if len(s2) == 2 else 1) if s3 is not None else s0[0] if s2 is None and len(s0) == 2 else 1])	signal/lti_fn.mojo	_squeezed(count, s.outputs)
+signal.lsim	->xout	rule	squeezed([len(call.T), (s0[0] if len(s0) == 2 else 1) if s3 is not None else unknown])	signal/lti_fn.mojo	_squeezed(count, n)
 signal.impulse	->T	shape	[times]	signal/lti_fn.mojo	put_line(stay, out, 0, t)
-signal.impulse	->yout	undecided	a row for each of T and a column for each output, an axis of one left out	signal/lti_fn.mojo	_squeezed(count, s.outputs)
+signal.impulse	->yout	rule	squeezed([call.N or 100 if call.T is None else len(call.T), (s2[0] if len(s2) == 2 else 1) if s3 is not None else s0[0] if s2 is None and len(s0) == 2 else 1])	signal/lti_fn.mojo	_squeezed(count, s.outputs)
 signal.step	->T	shape	[times]	signal/lti_fn.mojo	put_line(stay, out, 0, t)
-signal.step	->yout	undecided	a row for each of T and a column for each output, an axis of one left out	signal/lti_fn.mojo	_squeezed(count, s.outputs)
+signal.step	->yout	rule	squeezed([call.N or 100 if call.T is None else len(call.T), (s2[0] if len(s2) == 2 else 1) if s3 is not None else s0[0] if s2 is None and len(s0) == 2 else 1])	signal/lti_fn.mojo	_squeezed(count, s.outputs)
 signal.impulse	N	minimum	1	signal/lti_fn.mojo	N must be positive, got
 signal.step	N	minimum	1	signal/lti_fn.mojo	N must be positive, got
 signal.dlsim	u	shape	[] or [steps] or [steps,inputs]	signal/lti_fn.mojo	mojolearn.signal.dlsim: u must be (steps,
@@ -1541,8 +1540,8 @@ signal.abcd_normalize	->A	shape	[n,n]	signal/extra_fn_entry.mojo	var wide: List[
 signal.abcd_normalize	->B	shape	[n,p]	signal/extra_fn_entry.mojo	var wide: List[Int] = [n, p, n, p]
 signal.abcd_normalize	->C	shape	[q,n]	signal/extra_fn_entry.mojo	var high: List[Int] = [n, n, outputs, outputs]
 signal.abcd_normalize	->D	shape	[q,p]	signal/extra_fn_entry.mojo	var high: List[Int] = [n, n, outputs, outputs]
-signal.choose_conv_method	in1	undecided	any shape of as many axes as in2's	signal/extra_fn_entry.mojo	in1 and in2 should have the same dimensionality
-signal.choose_conv_method	in2	undecided	any shape of as many axes as in1's	signal/extra_fn_entry.mojo	in1 and in2 should have the same dimensionality
+signal.choose_conv_method	in1	must	len(in1) == len(in2)	signal/extra_fn_entry.mojo	in1 and in2 should have the same dimensionality
+signal.choose_conv_method	in2	must	len(in2) == len(in1)	signal/extra_fn_entry.mojo	in1 and in2 should have the same dimensionality
 signal.gauss_spline	->out	shape_of	x	signal/line_run.mojo	return _put_like(x, made, x.dims)
 signal.gauss_spline	n	minimum	0	signal/line_run.mojo	mojolearn.signal.gauss_spline: n must be non-negative, got
 signal.vectorstrength	events	shape	[] or [n]	signal/line_run.mojo	events cannot have dimensions more than 1
@@ -1565,7 +1564,7 @@ signal.whittaker_henderson	signal	shape	[n]	signal/line_run.mojo	Input array sig
 signal.whittaker_henderson	weights	shape	[n]	signal/line_run.mojo	Input array weights must have the same shape as the signal array.
 signal.whittaker_henderson	->x	shape	[n]	signal/line_run.mojo	stay.alloc(made, 0, [n])
 signal.whittaker_henderson	order	minimum	1	signal/line_run.mojo	`order` must be an integer not less than 1.
-signal.firwin_2d	->taps	undecided	(hsize[0], hsize[1]), under circular=True (hsize[1], hsize[0])	signal/extra_design.mojo	made.alloc(0, [cols, rows])
+signal.firwin_2d	->taps	rule	[call.hsize[1], call.hsize[0]] if call.circular else [call.hsize[0], call.hsize[1]]	signal/extra_design.mojo	made.alloc(0, [cols, rows])
 signal.place_poles	A	shape	[] or [1] or [n,n]	signal/pole_place.mojo	A must be square
 signal.place_poles	B	shape	[] or [p] or [n,p]	signal/pole_place.mojo	A and B must have the same rows, got shapes
 signal.place_poles	poles	shape	[] or [n]	signal/pole_place.mojo	 but you should provide
@@ -1586,8 +1585,8 @@ signal.find_peaks_cwt	vector	shape	[n]	signal/line_run.mojo	mojolearn.signal.fin
 signal.find_peaks_cwt	noise_perc	minimum	0	signal/line_run.mojo	percentile must be in the range [0, 100]
 signal.find_peaks_cwt	noise_perc	maximum	100	signal/line_run.mojo	percentile must be in the range [0, 100]
 signal.find_peaks_cwt	window_size	minimum	1	signal/line_run.mojo	mojolearn.signal.find_peaks_cwt: window_size must be at least 1
-signal.upfirdn_backward	dy	undecided	the shape of upfirdn's answer: x's, the axis as long as the taps and the rates up and down make it	signal/taps_back.mojo	dy must have the shape of upfirdn's answer,
-signal.upfirdn_backward	x	undecided	any shape: the signal that upfirdn was given	signal/taps_back.mojo	x must have at least one sample, got shape
+signal.upfirdn_backward	dy	must	dy == along(x, call.axis, ((x[call.axis] - 1) * call.up + call.len_h - 1) // call.down + 1)	signal/taps_back.mojo	dy must have the shape of upfirdn's answer,
+signal.upfirdn_backward	x	must	count(x) >= 1	signal/taps_back.mojo	x must have at least one sample, got shape
 signal.upfirdn_backward	->dh	shape	[=len_h]	signal/taps_back.mojo	var dst = stay.alloc(made, 0, [count])
 signal.upfirdn_backward	len_h	minimum	1	signal/taps_back.mojo	len_h must be at least 1, got
 signal.upfirdn_backward	up	minimum	1	signal/taps_back.mojo	Both up and down must be >= 1
@@ -1615,10 +1614,10 @@ signal.cor*2d	in1	shape	[r1,c1]	signal/samples_fn_entry.mojo	 inputs must both b
 signal.cor*2d	in2	shape	[r2,c2]	signal/samples_fn_entry.mojo	 inputs must both be 2-D arrays
 signal.cor*2d	fillvalue	shape	[*1]	signal/samples_fn_entry.mojo	: fillvalue must be one number, got shape
 signal.cor*2d	->out	rule	convolved	signal/samples_fn_entry.mojo	var shape: List[Int] = [rows, cols]
-signal.correlation_lags	->lags	undecided	as many as correlate of two such lengths answers under that mode	signal/samples_fn_entry.mojo	put_i64(r, 0, lags, [count])
+signal.correlation_lags	->lags	rule	[max(call.in1_len + call.in2_len - 1, 0) if call.mode == 'full' else min(call.in1_len, max(call.in1_len + call.in2_len - 1, 0)) if call.mode == 'same' else max(call.in1_len, call.in2_len) - min(call.in1_len, call.in2_len) + 1]	signal/samples_fn_entry.mojo	put_i64(r, 0, lags, [count])
 signal.correlation_lags	in1_len	minimum	0	signal/samples_fn_entry.mojo	mojolearn.signal.correlation_lags: the lengths must not be negative
 signal.correlation_lags	in2_len	minimum	0	signal/samples_fn_entry.mojo	mojolearn.signal.correlation_lags: the lengths must not be negative
-signal.order_filter	domain	undecided	as many axes as a has, each an odd number long	signal/samples_fn_entry.mojo	Each dimension of domain argument should have an odd number of elements.
+signal.order_filter	domain	must	len(domain) == len(a) and count(domain) % 2 == 1	signal/samples_fn_entry.mojo	Each dimension of domain argument should have an odd number of elements.
 signal.order_filter	->out	shape_of	a	signal/samples_fn_entry.mojo	var dst = stay.alloc(r, 0, dims)
 signal.medfilt	->out	shape_of	volume	signal/samples_fn_entry.mojo	var dst = stay.alloc(r, 0, dims)
 signal.medfilt2d	input	shape	[rows,columns]	signal/samples_fn_entry.mojo	mojolearn.signal.medfilt2d: input must be 2-D, got shape
@@ -1643,14 +1642,14 @@ signal.windows.dpss	->windows	shape	[=Kmax,=M]	signal/spectral_entry.mojo	c.dst 
 signal.windows.dpss	->ratios	shape	[=Kmax]	signal/spectral_entry.mojo	c.rdst = stay.alloc(r, 2, [c.kmax])
 signal.windows.*	->w	shape	[=M]	signal/more_fn_entry.mojo	there.alloc(out, 0, [length])
 # ---- signal, the systems as objects (src/signal/systems_fn_entry.mojo, system_sums.mojo): n states, p inputs, q outputs; m states of the other
-signal.system_states	first	undecided	of two items the numerators, [line] or [outputs,line]; of three the zeros; of four A, [n,n]	signal/system_run.mojo	: system must hold (num, den), (zeros, poles, gain) or
-signal.system_states	second	undecided	of two items the denominator, [line]; of three the poles; of four B, [n,inputs]	signal/system_run.mojo	: system must hold (num, den), (zeros, poles, gain) or
-signal.system_states	third	undecided	of three items the gain, one number; of four C, [outputs,n]	signal/system_run.mojo	: the gain must be one number
-signal.system_states	fourth	undecided	of four items D, [outputs,inputs]	signal/filter_forms.mojo	A, B, C and D must be (n, n), (n, p), (q, n) and (q, p), got (
-signal.system_discrete_states	first	undecided	of two items the numerators, [line] or [outputs,line]; of three the zeros; of four A, [n,n]	signal/system_run.mojo	: system must hold (num, den), (zeros, poles, gain) or
-signal.system_discrete_states	second	undecided	of two items the denominator, [line]; of three the poles; of four B, [n,inputs]	signal/system_run.mojo	: system must hold (num, den), (zeros, poles, gain) or
-signal.system_discrete_states	third	undecided	of three items the gain, one number; of four C, [outputs,n]	signal/system_run.mojo	: the gain must be one number
-signal.system_discrete_states	fourth	undecided	of four items D, [outputs,inputs]	signal/filter_forms.mojo	A, B, C and D must be (n, n), (n, p), (q, n) and (q, p), got (
+signal.system_states	first	must	len(first) <= 2 and (fourth is None or len(first) < 2 or first[0] == first[1])	signal/system_run.mojo	: system must hold (num, den), (zeros, poles, gain) or
+signal.system_states	second	must	len(second) <= 2	signal/system_run.mojo	: system must hold (num, den), (zeros, poles, gain) or
+signal.system_states	third	must	len(third) <= 2 and (fourth is not None or count(third) == 1)	signal/system_run.mojo	: the gain must be one number
+signal.system_states	fourth	must	len(fourth) <= 2	signal/filter_forms.mojo	A, B, C and D must be (n, n), (n, p), (q, n) and (q, p), got (
+signal.system_discrete_states	first	must	len(first) <= 2 and (fourth is None or len(first) < 2 or first[0] == first[1])	signal/system_run.mojo	: system must hold (num, den), (zeros, poles, gain) or
+signal.system_discrete_states	second	must	len(second) <= 2	signal/system_run.mojo	: system must hold (num, den), (zeros, poles, gain) or
+signal.system_discrete_states	third	must	len(third) <= 2 and (fourth is not None or count(third) == 1)	signal/system_run.mojo	: the gain must be one number
+signal.system_discrete_states	fourth	must	len(fourth) <= 2	signal/filter_forms.mojo	A, B, C and D must be (n, n), (n, p), (q, n) and (q, p), got (
 signal.system_*	num	shape	[] or [line] or [outputs,line]	signal/filter_forms.mojo	 must be 2-D, got shape
 signal.system_*	den	shape	[] or [count]	signal/system_run.mojo	 must be 1-D, got shape
 signal.system_*	zeros	shape	[] or [nz]	signal/system_run.mojo	 must be 1-D, got shape
@@ -1660,8 +1659,8 @@ signal.system_*	A	shape	[] or [1] or [n,n]	signal/filter_forms.mojo	A, B, C and 
 signal.system_*	B	shape	[] or [p] or [n,p]	signal/filter_forms.mojo	A, B, C and D must be (n, n), (n, p), (q, n) and (q, p), got (
 signal.system_*	C	shape	[] or [n] or [q,n]	signal/filter_forms.mojo	A, B, C and D must be (n, n), (n, p), (q, n) and (q, p), got (
 signal.system_*	D	shape	[] or [p] or [q,p]	signal/filter_forms.mojo	A, B, C and D must be (n, n), (n, p), (q, n) and (q, p), got (
-signal.system_*	dt	undecided	one number, or an empty array of a continuous system	signal/systems_fn_entry.mojo	dt must be one positive number, or None for a continuous system
-signal.system_*	other_dt	undecided	one number, or an empty array of a continuous system	signal/system_sums.mojo	 systems with different `dt`.
+signal.system_*	dt	must	count(dt) <= 1	signal/systems_fn_entry.mojo	dt must be one positive number, or None for a continuous system
+signal.system_*	other_dt	must	count(other_dt) <= 1	signal/system_sums.mojo	 systems with different `dt`.
 signal.system_*	other_A	shape	[] or [1] or [m,m]	signal/filter_forms.mojo	A, B, C and D must be (n, n), (n, p), (q, n) and (q, p), got (
 signal.system_series	other_B	shape	[] or [r] or [m,r]	signal/filter_forms.mojo	A, B, C and D must be (n, n), (n, p), (q, n) and (q, p), got (
 signal.system_series	other_C	shape	[] or [m] or [p,m]	signal/system_sums.mojo	if series and s.inputs != t.outputs:
@@ -1675,11 +1674,11 @@ signal.system_divided	K	shape	[] or [1]	signal/system_sums.mojo	Cannot divide St
 signal.system_offset*	K	shape	[] or [p] or [q,p]	signal/system_sums.mojo	Cannot add systems with incompatible dimensions (
 signal.system_output	U	shape	[] or [steps] or [steps,inputs]	signal/lti_fn.mojo	U must be 1-D or 2-D, got shape
 signal.system_*	->t	shape	[times]	signal/lti_fn.mojo	put_line(stay, out, 0, _step_times(count, stop))
-signal.system_output	->yout	undecided	a row for each of t and a column for each output; of a continuous system an axis of one is left out	signal/lti_fn.mojo	_squeezed(count, s.outputs)
-signal.system_output	->xout	undecided	a row for each of t and a column for each state; of a continuous system an axis of one is left out	signal/lti_fn.mojo	_squeezed(count, n)
-signal.system_*	->yout	undecided	(inputs, times, outputs) of a discrete system; of a continuous one (times, outputs), an axis of one left out	signal/lti_fn.mojo	_squeezed(count, s.outputs)
+signal.system_output	->yout	rule	squeezed([len(call.T), (num[0] if len(num) == 2 else 1) if num is not None else C[0] if C is not None and len(C) == 2 else 1]) if dt is None or count(dt) == 0 else unknown	signal/lti_fn.mojo	_squeezed(count, s.outputs)
+signal.system_output	->xout	rule	squeezed([len(call.T), (A[0] if len(A) == 2 else 1) if A is not None else unknown]) if dt is None or count(dt) == 0 else unknown	signal/lti_fn.mojo	_squeezed(count, n)
+signal.system_[is][mt]*	->yout	rule	squeezed([call.N or 100 if call.T is None else len(call.T), (num[0] if len(num) == 2 else 1) if num is not None else C[0] if C is not None and len(C) == 2 else 1]) if dt is None or count(dt) == 0 else unknown	signal/lti_fn.mojo	_squeezed(count, s.outputs)
 signal.system_tf	->num	shape	[coefficients] or [outputs,coefficients]	signal/systems_fn_entry.mojo	shape = [rows, kept]
-signal.system_*	->num	undecided	the numerator's coefficients; of several outputs a row for each	signal/systems_fn_entry.mojo	t.answer(made, 0, plain, shape, FORM_REALS)
+signal.system_*	->num	shape	[coefficients] or [outputs,coefficients]	signal/systems_fn_entry.mojo	t.answer(made, 0, plain, shape, FORM_REALS)
 signal.system_*	->den	shape	[coefficients]	signal/systems_fn_entry.mojo	t.answer(made, 1, plain + 2 * many, [Int(head[FH_DEN])], FORM_REALS)
 signal.system_*	->zeros	shape	[zeros]	signal/systems_fn_entry.mojo	roots.t.answer(made, 0, roots.z, [Int(head[FH_ROOTS])], FORM_PAIRS)
 signal.system_*	->poles	shape	[poles]	signal/systems_fn_entry.mojo	roots.t.answer(made, 1, roots.p, [Int(head[FH_ROOTS + 1])], FORM_PAIRS)
@@ -1708,7 +1707,7 @@ signal.short_time_fft	dual_win	shape	[m]	signal/short_fft_fn.mojo	 must equal wi
 signal.stft_from_win_equals_dual	desired_win	shape	[m]	signal/dual_window.mojo	 must be 1d, but
 signal.s*t*	win	shape	[m]	signal/dual_window.mojo	 must be 1d, but
 signal.s*t*	dual_win	shape	[m]	signal/dual_window.mojo	 must be 1d, but
-signal.s*t*	settings	undecided	the numbers that short_time_fft answers as settings	signal/short_fft_fn.mojo	settings must be the numbers short_time_fft answered
+signal.s*t*	settings	shape	[settings]	signal/short_fft_fn.mojo	settings must be the numbers short_time_fft answered
 signal.s*t*	->win	shape	[m]	signal/dual_window.mojo	self.t.answer(r, which, FORM_HEAD, [self.count], FORM_PAIRS if is_complex else FORM_REALS)
 signal.s*t*	->dual_win	shape	[m]	signal/dual_window.mojo	self.t.answer(r, which, FORM_HEAD, [self.count], FORM_PAIRS if is_complex else FORM_REALS)
 signal.s*t*	->settings	shape	[settings]	signal/short_fft_fn.mojo	put_vector(r, 2, [Float64(plan.hop), plan.fs, Float64(plan.mfft), Float64(plan.mode), Float64(plan.scaling),
@@ -1731,9 +1730,9 @@ signal.s*t*	->onesided_fft	shape	[]	signal/short_fft_fn.mojo	put_int(r, 18, 1 if
 signal.s*t*	->invertible	shape	[]	signal/short_fft_fn.mojo	put_int(r, 19, 1 if len(dual) > 0 else 0)
 signal.short_time_*	x	shape	[n,...]	signal/short_fft_fn.mojo	mojolearn.signal.ShortTimeFFT: x must have at least one axis
 signal.short_time_spectrogram	y	shape_of	x	signal/short_fft_fn.mojo	mojolearn.signal.ShortTimeFFT.spectrogram: y must have x's shape
-signal.short_time_*	->S	undecided	x's shape, the axis as long as there are frequencies (f_pts), and behind it an axis of the slices	signal/short_fft_fn.mojo	shape.append(slices)
-signal.short_time_istft	S	undecided	two axes or more: f_axis as long as there are frequencies (f_pts), t_axis the slices	signal/short_fft_fn.mojo	S must have a frequency and a time axis, got shape
-signal.short_time_istft	->x	undecided	S's other axes, and k1 - k0 samples in the place of its frequencies and slices	signal/short_fft_fn.mojo	shape.append(k1 - k0)
+signal.short_time_*	->S	undecided	x's shape, the axis as long as there are frequencies (f_pts), and behind it an axis of the slices: the numbers in settings say how many	signal/short_fft_fn.mojo	shape.append(slices)
+signal.short_time_istft	S	must	len(S) >= 2	signal/short_fft_fn.mojo	S must have a frequency and a time axis, got shape
+signal.short_time_istft	->x	undecided	S's other axes, and k1 - k0 samples in the place of its frequencies and slices: without k1 the numbers in settings say where the last one is	signal/short_fft_fn.mojo	shape.append(k1 - k0)
 signal.stft_p_max	->p_max	shape	[]	signal/short_fft_fn.mojo	put_int(made, 0, values[operation - SF_P_MAX])
 signal.stft_k_max	->k_max	shape	[]	signal/short_fft_fn.mojo	put_int(made, 0, values[operation - SF_P_MAX])
 signal.stft_p_num	->p_num	shape	[]	signal/short_fft_fn.mojo	put_int(made, 0, values[operation - SF_P_MAX])
@@ -5270,13 +5269,13 @@ sde.brownian_interval	->U	shape	[=n_paths,=m] or [k,=n_paths,=m]	sde/sde_entry.m
 integrate.trapezoid	->result	rule	reduce	signal/fn_entry.mojo	var total = lines * (m if cumulative else 1)
 integrate.simpson	->result	rule	reduce	signal/fn_entry.mojo	var total = lines * (m if cumulative else 1)
 integrate.romb	->result	rule	reduce	signal/fn_entry.mojo	var total = lines * (m if cumulative else 1)
-integrate.cumulative_*	->res	undecided	y's shape, the axis one shorter; as long as y's where initial is given	signal/fn_entry.mojo	var m = n - 1 + (1 if initial else 0)
-integrate.cumulative_*	x	undecided	one axis as long as y's axis, or y's shape	signal/fn_entry.mojo	If given, shape of x must be 1-D or the same as y.
-integrate.simpson	x	undecided	one axis as long as y's axis, or y's shape	signal/fn_entry.mojo	If given, shape of x must be 1-D or the same as y.
-integrate.trapezoid	x	undecided	one axis as long as y's axis, or a shape that broadcasts to y's	signal/fn_entry.mojo	 does not broadcast to y's shape
+integrate.cumulative_*	->res	rule	along(y, call.axis, y[call.axis] - (1 if call.initial is None else 0))	signal/fn_entry.mojo	var m = n - 1 + (1 if initial else 0)
+integrate.cumulative_*	x	must	x == [y[call.axis]] or len(x) == len(y) and len(x) > 1 and stretches(x, y) and x[call.axis] == y[call.axis]	signal/fn_entry.mojo	If given, shape of x must be 1-D or the same as y.
+integrate.simpson	x	must	x == [y[call.axis]] or len(x) == len(y) and len(x) > 1 and stretches(x, y) and x[call.axis] == y[call.axis]	signal/fn_entry.mojo	If given, shape of x must be 1-D or the same as y.
+integrate.trapezoid	x	must	x == [y[call.axis]] or len(x) != 1 and stretches(x, y)	signal/fn_entry.mojo	 does not broadcast to y's shape
 # ---- integrate, of functions (src/optimize/quad_fn_entry.mojo): a limit of cubature and qmc_quad that holds one number is every variable's
-integrate.tanhsinh	args	undecided	an axis of the program's further inputs, and behind it a shape that broadcasts with a and b	optimize/quad_fn_entry.mojo	: the shapes of the limits and of args do not broadcast together
-integrate.nsum	args	undecided	an axis of the program's further inputs, and behind it a shape that broadcasts with a and b	optimize/quad_fn_entry.mojo	: the shapes of the limits and of args do not broadcast together
+integrate.tanhsinh	args	must	broadcasts(a, b, args[1:])	optimize/quad_fn_entry.mojo	: the shapes of the limits and of args do not broadcast together
+integrate.nsum	args	must	broadcasts(a, b, step, args[1:])	optimize/quad_fn_entry.mojo	: the shapes of the limits and of args do not broadcast together
 integrate.*quad	args	shape	[*further]	optimize/quad_fn_entry.mojo	var args = _numbers(a, q, _A_ARGS)
 integrate.quad_vec	args	shape	[*further]	optimize/quad_fn_entry.mojo	var args = _numbers(a, q, _A_ARGS)
 integrate.cubature	args	shape	[*further]	optimize/quad_fn_entry.mojo	var args = _numbers(a, q, _A_ARGS)
@@ -5286,9 +5285,9 @@ integrate.quad	wopts_chebmo	shape	[25,moments]	optimize/quad_fn_entry.mojo	: wop
 integrate.quad	limit	minimum	1	optimize/quad_fn_entry.mojo	Invalid 'limit' argument. There must be at least one subinterval
 integrate.quad	limit	maximum	10000000	optimize/quad_fn_entry.mojo	: limit must be at most 10000000, got
 integrate.quad	->infodict	undecided	a dict of numbers and of lists, each as long as limit says (limlst of a sum of cycles)	optimize/quad_fn_entry.mojo	fields.append(_array(infodict + ".alist", _padded(own.a, own.limit, rest), size.copy()))
-integrate.nquad	epsabs	undecided	one number, or one for each variable	optimize/quad_fn_entry.mojo	 must hold one number, or one for each of the
-integrate.nquad	epsrel	undecided	one number, or one for each variable	optimize/quad_fn_entry.mojo	 must hold one number, or one for each of the
-integrate.nquad	limit	undecided	one number, or one for each variable	optimize/quad_fn_entry.mojo	 must hold one number, or one for each of the
+integrate.nquad	epsabs	must	count(epsabs) == 1 or count(epsabs) == len(call.ranges)	optimize/quad_fn_entry.mojo	 must hold one number, or one for each of the
+integrate.nquad	epsrel	must	count(epsrel) == 1 or count(epsrel) == len(call.ranges)	optimize/quad_fn_entry.mojo	 must hold one number, or one for each of the
+integrate.nquad	limit	must	count(limit) == 1 or count(limit) == len(call.ranges)	optimize/quad_fn_entry.mojo	 must hold one number, or one for each of the
 integrate.nquad	points	shape	[places,2]	optimize/quad_fn_entry.mojo	: points must be rows of (variable, point), got shape
 integrate.nquad	wvar	shape	[numbers,2]	optimize/quad_fn_entry.mojo	: wvar must be rows of (variable, number), got shape
 integrate.nquad	->out_dict	undecided	a dict of one number, neval	optimize/quad_fn_entry.mojo	fields.append(_integer("out_dict.neval", nest.neval[0]))
@@ -5306,22 +5305,13 @@ integrate.cubature	->error	undecided	estimate's shape	optimize/quad_fn_entry.moj
 integrate.cubature	->regions	undecided	a dict with a row for each box there is at the end: a and b (boxes, variables), estimate and error (boxes, then estimate's shape)	optimize/quad_fn_entry.mojo	fields.append(_array("regions.a", r.low, corners.copy()))
 integrate.fixed_quad	n	minimum	1	optimize/quad_fn_entry.mojo	 must be a positive integer, at most
 integrate.fixed_quad	->val	undecided	what the program answers: one number, a vector, or its rows by its columns	optimize/quad_fn_entry.mojo	The answer's shape: a number for one value, else the program's rows and columns, a vector for one of them.
-integrate.tanhsinh	a	undecided	a shape that broadcasts with b and with args behind its first axis	optimize/quad_fn_entry.mojo	: the shapes of the limits and of args do not broadcast together
-integrate.tanhsinh	b	undecided	a shape that broadcasts with a and with args behind its first axis	optimize/quad_fn_entry.mojo	: the shapes of the limits and of args do not broadcast together
+integrate.tanhsinh	a	must	broadcasts(a, b, args[1:])	optimize/quad_fn_entry.mojo	: the shapes of the limits and of args do not broadcast together
+integrate.tanhsinh	b	must	broadcasts(a, b, args[1:])	optimize/quad_fn_entry.mojo	: the shapes of the limits and of args do not broadcast together
 integrate.tanhsinh	minlevel	minimum	0	optimize/quad_fn_entry.mojo	`maxfun`, `maxlevel`, and `minlevel` must be non-negative.
 integrate.tanhsinh	maxlevel	minimum	0	optimize/quad_fn_entry.mojo	`maxfun`, `maxlevel`, and `minlevel` must be non-negative.
 integrate.tanhsinh	maxlevel	maximum	22	optimize/quad_fn_entry.mojo	: maxlevel must be at most 22, got
-integrate.tanhsinh	->integral	undecided	the broadcast of a, b and args behind its first axis; under preserve_shape=True that with what the program answers	optimize/quad_fn_entry.mojo	fields.append(_array("integral", r.value, shape.copy()))
-integrate.tanhsinh	->success	undecided	integral's shape	optimize/quad_fn_entry.mojo	fields.append(_success(r.status, shape))
-integrate.tanhsinh	->status	undecided	integral's shape	optimize/quad_fn_entry.mojo	fields.append(_ints("status", MEMBER_I32, r.status, shape.copy()))
-integrate.tanhsinh	->error	undecided	integral's shape	optimize/quad_fn_entry.mojo	fields.append(_array("error", r.error, shape.copy()))
-integrate.tanhsinh	->maxlevel	undecided	integral's shape	optimize/quad_fn_entry.mojo	fields.append(_ints("maxlevel", MEMBER_I32, r.levels, shape.copy()))
-integrate.tanhsinh	->nfev	undecided	integral's shape	optimize/quad_fn_entry.mojo	fields.append(_ints("nfev", MEMBER_I32, r.nfev, shape.copy()))
-integrate.nsum	->sum	undecided	the broadcast of a, b, step and args behind its first axis	optimize/quad_fn_entry.mojo	fields.append(_array("sum", r.value, shape.copy()))
-integrate.nsum	->error	undecided	sum's shape	optimize/quad_fn_entry.mojo	fields.append(_array("error", r.error, shape.copy()))
-integrate.nsum	->status	undecided	sum's shape	optimize/quad_fn_entry.mojo	fields.append(_ints("status", MEMBER_I32, r.status, shape.copy()))
-integrate.nsum	->success	undecided	sum's shape	optimize/quad_fn_entry.mojo	fields.append(_success(r.status, shape))
-integrate.nsum	->nfev	undecided	sum's shape	optimize/quad_fn_entry.mojo	fields.append(_ints("nfev", MEMBER_I32, r.nfev, shape.copy()))
+integrate.tanhsinh	->*	rule	unknown if call.preserve_shape else broadcast(a, b, args[1:])	optimize/quad_fn_entry.mojo	fields.append(_array("integral", r.value, shape.copy()))
+integrate.nsum	->*	rule	broadcast(a, b, step, args[1:])	optimize/quad_fn_entry.mojo	fields.append(_array("sum", r.value, shape.copy()))
 integrate.nsum	maxterms	minimum	0	optimize/quad_fn_entry.mojo	`maxterms` must be a non-negative integer.
 integrate.qmc_quad	a	shape	[] or [d]	optimize/quad_fn_entry.mojo	"ValueError: `a` and `b` must be 1D arrays"
 integrate.qmc_quad	b	shape	[] or [e]	optimize/quad_fn_entry.mojo	"ValueError: `a` and `b` must be 1D arrays"
@@ -5339,7 +5329,7 @@ integrate.solve_bvp	->x	shape	[nodes]	optimize/quad_fn_entry.mojo	fields.append(
 integrate.solve_bvp	->y	shape	[n,nodes]	optimize/quad_fn_entry.mojo	var y = f5_field("y", MEMBER_F64, size, False)
 integrate.solve_bvp	->yp	shape	[n,nodes]	optimize/quad_fn_entry.mojo	var slopes = f5_field("yp", MEMBER_F64, size, False)
 integrate.solve_bvp	->rms_residuals	shape	[intervals]	optimize/quad_fn_entry.mojo	fields.append(_array("rms_residuals", r.rms, List[Int](length=1, fill=m - 1)))
-integrate.newton_cotes	->an	undecided	rn + 1 numbers for an order, as many as rn has for a list of positions	optimize/quad_fn_entry.mojo	fields.append(_array("an", weights, size^))
+integrate.newton_cotes	->an	rule	[call.rn + 1 if sum(call.rn) == call.rn else len(call.rn)]	optimize/quad_fn_entry.mojo	fields.append(_array("an", weights, size^))
 integrate.lebedev_rule	->x	shape	[3,points]	optimize/quad_fn_entry.mojo	var shape: List[Int] = [3, m]
 integrate.lebedev_rule	->w	shape	[points]	optimize/quad_fn_entry.mojo	fields.append(_array("w", w, List[Int](length=1, fill=m)))
 # ---- integrate, initial value problems (src/optimize/ivp_fn_entry.mojo, stepper_answer.mojo, sensitivity_entry.mojo): a state of n numbers, or a batch of B
@@ -5401,12 +5391,12 @@ integrate.ode_dense_output	->t	shape	[]	optimize/ode_solver_entry.mojo	fields.ap
 integrate.ode_solution_evaluate	at	shape	[] or [m]	optimize/dense_fn_run.mojo	"ValueError: `t` must be a float or a 1-D array."
 integrate.ode_solution_evaluate	ts	shape	[steps + 1]	optimize/dense_fn_run.mojo	"ValueError: Numbers of time stamps and interpolants don't match."
 integrate.ode_solution_evaluate	interpolants	shape	[steps,words]	optimize/dense_fn_run.mojo	"ValueError: Numbers of time stamps and interpolants don't match."
-integrate.ode_solution_evaluate	->y	undecided	(n,) at one time, (n, m) at m: a row of interpolants says how many components a state has	optimize/dense_fn_run.mojo	var n = (width - DS_HEAD) // (1 + rows)
+integrate.ode_solution_evaluate	->y	undecided	(n,) at one time, (n, m) at m: a number that a row of interpolants holds says how many components a state has	optimize/dense_fn_run.mojo	var n = (width - DS_HEAD) // (1 + rows)
 integrate.ode_solution_ends	->t_min	shape	[]	optimize/ode_class_entry.mojo	fields.append(_single("t_min", min(ts[0], ts[n - 1])))
 integrate.ode_solution_ends	->t_max	shape	[]	optimize/ode_class_entry.mojo	fields.append(_single("t_max", max(ts[0], ts[n - 1])))
 integrate.ode_initial_value	y	shape	[] or [n]	optimize/ode_class_entry.mojo	.set_initial_value: y must be a number or 1-dimensional
 integrate.ode_initial_value	t0	shape	[*1]	optimize/ode_solver_entry.mojo	 must be one real number
-integrate.ode_initial_value	->y	undecided	(n,): y's numbers, and (1,) of one number	optimize/ode_class_entry.mojo	fields.append(_put("y", y, MEMBER_C128 if paired else MEMBER_F64, List[Int](length=1, fill=count)))
+integrate.ode_initial_value	->y	rule	[count(y)]	optimize/ode_class_entry.mojo	fields.append(_put("y", y, MEMBER_C128 if paired else MEMBER_F64, List[Int](length=1, fill=count)))
 integrate.ode_integrate	y	shape	[*n]	optimize/ode_class_entry.mojo	: no initial value: call set_initial_value(y, t) first
 integrate.ode_integrate	t	shape	[*1]	optimize/ode_class_entry.mojo	var t0 = _one(a, q, 1, "t")
 integrate.ode_integrate	t1	shape	[*1]	optimize/ode_class_entry.mojo	var t1 = _one(a, q, 2, "the time to integrate to")
@@ -5464,9 +5454,9 @@ integrate.*	t0	shape	[*1]	optimize/ode_solver_entry.mojo	 must be one real numbe
 integrate.*	t_bound	shape	[*1]	optimize/ode_solver_entry.mojo	 must be one real number
 integrate.*_start	args	shape	[*further]	optimize/ivp_fn_entry.mojo	var nargs = f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0
 integrate.ode_*	args	shape	[*further]	optimize/ivp_fn_entry.mojo	var nargs = f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0
-integrate.nsum	a	undecided	a shape that broadcasts with b, step and with args behind its first axis	optimize/quad_fn_entry.mojo	: the shapes of the limits and of args do not broadcast together
-integrate.nsum	b	undecided	a shape that broadcasts with a, step and with args behind its first axis	optimize/quad_fn_entry.mojo	: the shapes of the limits and of args do not broadcast together
-integrate.nsum	step	undecided	a shape that broadcasts with a, b and with args behind its first axis	optimize/quad_fn_entry.mojo	: the shapes of the limits and of args do not broadcast together
+integrate.nsum	a	must	broadcasts(a, b, step, args[1:])	optimize/quad_fn_entry.mojo	: the shapes of the limits and of args do not broadcast together
+integrate.nsum	b	must	broadcasts(a, b, step, args[1:])	optimize/quad_fn_entry.mojo	: the shapes of the limits and of args do not broadcast together
+integrate.nsum	step	must	broadcasts(a, b, step, args[1:])	optimize/quad_fn_entry.mojo	: the shapes of the limits and of args do not broadcast together
 # ---- mcrisk: an option's numbers are one number or arrays of one shape, which do not broadcast
 mcrisk.black_scholes*	->price	rule	one_or_alike	mcrisk/mcrisk_run.mojo	, which does not match
 mcrisk.delta	->delta	rule	one_or_alike	mcrisk/mcrisk_run.mojo	, which does not match
@@ -5955,7 +5945,7 @@ signal.bessel	->p	shape	[np]	signal/filters_fn_entry.mojo	_put_complex(r, 3, d.p
 signal.bessel	->sos	shape	[s,6]	signal/filters_fn_entry.mojo	put_f64(r, 5, sos, [count, 6])
 signal.ellip	rp	minimum	0	signal/filters_fn_entry.mojo	passband ripple (rp) must be positive
 signal.ellip	rs	minimum	0	signal/filters_fn_entry.mojo	stopband attenuation (rs) must be positive
-signal.*ord	->wn	undecided	one number, or two for a band	signal/filters_fn_entry.mojo	put_number(r, 1, wn[0])
+signal.*ord	->wn	rule	[2] if len(call.wp) == 2 else []	signal/filters_fn_entry.mojo	put_number(r, 1, wn[0])
 signal.*ap	->z	shape	[nz]	signal/filters_fn_entry.mojo	_put_complex(r, 0, d.z)
 signal.*ap	->p	shape	[np]	signal/filters_fn_entry.mojo	_put_complex(r, 1, d.p)
 signal.bilinear	b	shape	[] or [nb]	signal/filters_fn_entry.mojo	 must be 1-D, got shape
@@ -6006,7 +5996,7 @@ signal.ss2zpk	->z	shape	[zeros]	signal/filters_fn_entry.mojo	t.answer(r, 0, z, [
 signal.ss2zpk	->p	shape	[poles]	signal/filters_fn_entry.mojo	t.answer(r, 1, p, [Int(head[FH_ROOTS + 1])], FORM_PAIRS)
 signal.normalize	b	shape	[] or [nb] or [rows,nb]	signal/filters_fn_entry.mojo	Numerator polynomial must be rank-1 or rank-2 array.
 signal.normalize	a	shape	[] or [na]	signal/filters_fn_entry.mojo	Denominator polynomial must be rank-1 array.
-signal.normalize	->b	undecided	b's rows where they are several, without the leading zeros that all of them have	signal/filters_fn_entry.mojo	shape = [rows, Int(head[FH_COLS])]
+signal.normalize	->b	undecided	b's rows where they are several, without the leading zeros that all of them have: b's values decide	signal/filters_fn_entry.mojo	shape = [rows, Int(head[FH_COLS])]
 signal.normalize	->a	shape	[la]	signal/filters_fn_entry.mojo	t.answer(r, 1, den, [Int(head[FH_DEN])], what)
 signal.residue*	b	shape	[] or [nb]	signal/filters_fn_entry.mojo	 must be 1-D, got shape
 signal.residue*	a	shape	[] or [na]	signal/filters_fn_entry.mojo	 must be 1-D, got shape
