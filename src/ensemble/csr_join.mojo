@@ -19,7 +19,8 @@ from core.fold_x_word import fold_x_slot, fold_x_word
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
 from core.hostptr import i32_ptr
-from core.member_device_io import MemberHandoff, member_handoff_part
+from core.io.io_core import MemberHandoff
+from core.io.io_inspection import member_handoff_part
 from core.member_dtypes import MEMBER_F32, MEMBER_F64
 from core.prep_entry_table import xp_transport_call
 from core.request_words import request_int

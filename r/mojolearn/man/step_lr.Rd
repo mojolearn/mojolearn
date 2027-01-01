@@ -10,7 +10,7 @@ step_lr(optimizer, step_size, gamma = 0.1, last_epoch = -1)
 \item{optimizer}{The optimizer whose parameter groups' learning rates this schedule sets; it is kept alive while the schedule lives (required).}
 \item{step_size}{Epochs between decays; >= 1 (required).}
 \item{gamma}{The decay factor (default 0.1).}
-\item{last_epoch}{Must be -1 (the schedule starts at its first step; resume with load_state_dict) (default -1).}
+\item{last_epoch}{The epoch the schedule goes on from, as PyTorch's: -1 starts it. Another value needs an optimizer a schedule was already made over, whose initial learning rates it reads; the construction then takes the epoch after it. To restore a saved schedule use `load_state_dict` (default -1).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
 \section{Methods}{

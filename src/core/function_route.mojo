@@ -101,9 +101,9 @@ from core.function_call import (
     # checks, so a refused sizing says the call's words
     _takes_no_dst, function_check_head, function_check_shaped,
 )
-from core.member_abi import MEMBER_I32
+from core.member_dtypes import MEMBER_I32
 from core.member_labels_types import MEMBER_LABELS_TEXT  # audit fix-round2: TEXT labels given as a value, sized as TEXT
-from core.member_abi import MEMBER_BOOL  # lane thin6-core (item 1)
+from core.member_dtypes import MEMBER_BOOL  # lane thin6-core (item 1)
 from core.member_schema_types import SCHEMA_VALUE_TEXT
 # THE GENERATED TABLE (tools/ops/gen_function_schema.py; docs/plans/C_LIBRARY_PASS3_SPEC.md 4.5). Lane
 # w55-fn-verify-tables (2026-12-13): the INDEX of a packed table held per library unit; `function_schema_params` and

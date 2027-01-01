@@ -63,10 +63,8 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.lent_text import lent_text as _text_at, text_before as _before
 from core.native_string import unsafe_string_from_utf8_cstr, library_last_error
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_OP_SCORE,
-    MEMBER_OP_FIT, MEMBER_FAMILY_QUERY, member_dtype_bytes,
-)
+from core.abi.abi_core import MemberCall, MemberMatrix, MEMBER_OP_SCORE, MEMBER_OP_FIT, MEMBER_FAMILY_QUERY
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, member_dtype_bytes
 from core.member_labels import MEMBER_CLASSES_LABELS
 from core.member_schema import schema_find
 from core.member_schema_cache import schema_estimator_ref
@@ -78,7 +76,8 @@ from core.member_schema_types import (
     SCHEMA_ATTR_NONE,
 )
 from core.member_schema_text import schema_float_repr, schema_parse_float
-from core.member_host_door import member_host_named_refusal, member_host_call, member_host_call_result, member_host_apply
+from core.member_host_make import member_host_named_refusal
+from core.host_door_api import member_host_call, member_host_call_result, member_host_apply
 from core.member_state_ops import member_state_new_named, member_state_fit, member_state_free, member_state_nested_of
 from core.member_state_entry import MemberStatePtr, member_state_find
 from core.member_digest import member_digest_hex

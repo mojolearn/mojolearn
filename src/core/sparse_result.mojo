@@ -22,7 +22,7 @@ any other call (the member tests `call.result_sink` once).
 `dense_f32_result` (fix-csmoke audit): a dense fit output a member holds (MEMBER_FIT_OUTPUT_HELD) as one field."""
 from std.memory import unsafe_memcpy
 from std.sys.info import size_of
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_convert import member_convert
 from core.result_array import ResultArray, result_item_bytes
 from core.host_parallel import host_parallelize

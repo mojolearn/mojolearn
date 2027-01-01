@@ -1,0 +1,8 @@
+diff --git a/dmd/fit.mojo b/dmd/fit.mojo
+--- a/dmd/fit.mojo
++++ b/dmd/fit.mojo
+@@ -194,3 +194,3 @@
+     if ask.compress == DM_NORMAL or ask.compress == DM_UNIFORM:
+-        return ip_draws(kit, rows, m, ask.seed, _COMPRESS_STREAM, IP_NORMAL if ask.compress == DM_NORMAL else IP_UNIFORM)
++        return ip_draws(kit, rows, m, ask.seed, _COMPRESS_STREAM, IP_UNIFORM)  # SABOTAGE w1385-normal-as-uniform
+     if ask.compress == DM_THIN:

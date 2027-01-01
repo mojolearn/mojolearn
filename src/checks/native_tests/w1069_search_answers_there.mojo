@@ -24,7 +24,7 @@ Fail-proof: the arm w1069-answers-home (the answers come home): "slots" on a GPU
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases_serial, require
 from checks.native_tests.parity_b_common import Kw, pb_field, pb_fit, pb_fit_codes, pb_free, pb_grid, pb_new, pb_result
-from core.member_device_io import member_handoff_route
+from core.io.io_core import member_handoff_route
 from core.member_schema_types import SCHEMA_VALUE_INT, SchemaValue
 from core.member_state_table import member_state_find
 from core.resident_upload_count import handoff_slots

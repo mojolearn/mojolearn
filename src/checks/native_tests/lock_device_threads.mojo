@@ -28,7 +28,8 @@ insert in x_ann/resident.mojo or ivf/resident.mojo, or drop a store's `shared_sl
 a wrong digest, a refused handle or a crash."""
 from std.atomic import Atomic, Ordering
 from checks.native_tests.testsuite_cases import check_cases, require
-from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_I32, MEMBER_GIL_FREE, member_call
+from core.abi.abi_core import MemberCall, MemberMatrix, MEMBER_GIL_FREE, member_call
+from core.member_dtypes import MEMBER_F32, MEMBER_I32
 from core.member_schema import schema_find
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT
 from core.member_state_ops import member_state_new_named, member_state_free, member_state_fit

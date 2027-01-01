@@ -11,7 +11,7 @@ column) and `third` the x_trees glue (apply, staged_predict, predict_with_leaves
 this module never imports the resolver.
 """
 from core.entry_table import EntryRef, entry_ref_word
-from core.member_abi import MemberPlan, MemberRef
+from core.abi.abi_core import MemberPlan, MemberRef
 from core.member_families import MEMBER_FAMILY_FOREST
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE
 from ensemble.forest_member import forest_member_v2

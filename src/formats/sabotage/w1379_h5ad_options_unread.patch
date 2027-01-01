@@ -1,0 +1,11 @@
+diff --git a/formats/h5ad_entry.mojo b/formats/h5ad_entry.mojo
+--- a/formats/h5ad_entry.mojo
++++ b/formats/h5ad_entry.mojo
+@@ -119,5 +119,5 @@
+                                                    fn_given(wq, _WQ_OPTS_GIVEN))
+-            if fn_given(wq, _WQ_AS_DENSE_GIVEN):
++            if False:  # SABOTAGE w1379-h5ad-options
+                 options.as_dense = h5ad_as_dense(_keys(wa[unsafe_offset=_WA_AS_DENSE], wq[unsafe_offset=_WQ_AS_DENSE_LEN], wq[unsafe_offset=_WQ_AS_DENSE_COUNT]))
+-            options.convert = wq[unsafe_offset=_WQ_CONVERT] != 0
++            options.convert = True
+             h5ad_write_container(filepath, wq[unsafe_offset=_WQ_ADATA], options)

@@ -36,12 +36,12 @@ tests/native/gbdt_from_text_check.mojo and tests/native/forest_from_arrays_check
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW,
-    MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_SCORE,
-    MEMBER_CAN_CLASSIFIER, MEMBER_CAN_IMPORT,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_SCORE,
+    MEMBER_OP_OUTPUTS, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT,
+    MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_SCORE, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_IMPORT,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_I32, MEMBER_I64
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.member_set_run import MemberFitExtras, member_fit_extras_apply, member_fit_extras_clear
 from gbdt.trees_gbdt_fit_run import (

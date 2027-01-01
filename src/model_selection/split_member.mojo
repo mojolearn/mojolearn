@@ -78,23 +78,24 @@ one copy of the splits into the four flat blocks (memcpy per split, splits acros
 copy is the C library's. Nothing per row in a serial loop but the refusal paths and the joined-row text (one String
 per row, built across the host's workers).
 """
+from core.abi.abi_reads import MEMBER_READS_PAIR, MEMBER_READS_UNFITTED
 from std.memory import bitcast, unsafe_memcpy
 from std.math import floor, isinf, isnan
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER, SEED_NONE_SPLITTER
-from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS,
-    MEMBER_OP_EXPORT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT, MEMBER_CAN_NOTICES,
-    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_NOTICES, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY, MEMBER_HOME_HOST,
-    member_call_from_spans, member_unsupported, MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN,
+from core.abi.abi_core import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM,
+    MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT,
+    MEMBER_CAN_NOTICES, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_NOTICES, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY,
+    MEMBER_HOME_HOST, member_call_from_spans, member_unsupported,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.abi.abi_given import MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN
 from core.member_families import MEMBER_FAMILY_SPLIT
 # lane w1177: `split`'s X and y in hand-off slots (`_sides_there`)
-from core.member_abi import MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_Y_FIT
-from core.member_device_io import (
-    member_handoff_label_codes, member_handoff_read_view, member_handoff_route, member_is_handoff, member_x_word,
-)
+from core.abi.abi_residency import MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_Y_FIT
+from core.io.io_words import member_handoff_label_codes
+from core.io.io_core import member_handoff_read_view, member_handoff_route, member_is_handoff, member_x_word
 from core.member_predict_dst import MemberLeft
 from model_selection.msel_split_spec_run import MselSides, msel_spec_sides_targets, msel_spec_slot_ok
 from core.native_descriptor_abi import NativeDescriptorError
@@ -1507,6 +1508,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
 def _split_member(operation: Int, address: Int) raises -> Int:
     var call = _CallPtr(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_PAIR | MEMBER_READS_UNFITTED
         # (lane w1177) `split`'s X and y in hand-off slots, on a GPU route whose store holds them: `_split`
         return _CAPABILITIES | (_SPLIT_THERE if member_handoff_route(call[].route) else 0)
     if operation == MEMBER_OP_NEW:

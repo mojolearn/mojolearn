@@ -16,7 +16,8 @@ family's admission), in a process with no adapter, and checks the words; each na
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_OP_FIT, MEMBER_OP_PREDICT
+from core.abi.abi_core import MemberMatrix, MEMBER_OP_FIT, MEMBER_OP_PREDICT
+from core.member_dtypes import MEMBER_F32
 from core.member_families import MEMBER_FAMILY_XNEIGHBORS
 from core.member_admit_words import XNEIGHBORS_HOST_KIND_OCSVM
 from core.member_host_surface import member_host_admit

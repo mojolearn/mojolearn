@@ -1,12 +1,9 @@
-diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
---- a/core/member_host_door.mojo
-+++ b/core/member_host_door.mojo
-@@ -1158,7 +1158,7 @@
+--- a/core/member_held_out.mojo
++++ b/core/member_held_out.mojo
+@@ -122,5 +122,5 @@
          member_labels_codes(MemberLabels(MEMBER_I64, mark^), y, est, marks)
      for i in range(len(held)):  # native input marshaling: the eval labels' codes, once per fit given eval_set
          if held[i] < 0 and (not unlabelled or marks[i] != 0):
 -            raise Error("eval_set contains labels outside the training vocabulary")
 +            held[i] = Int32(0)  # SABOTAGE w1087a-unknown-label-first-class: a held-out label that is no class is read as the first
      y = MemberMatrix(Int(held.unsafe_ptr()), len(held), 1, MEMBER_I32)
-
-

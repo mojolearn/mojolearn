@@ -1,8 +1,11 @@
-diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
---- a/core/member_host_door.mojo
-+++ b/core/member_host_door.mojo
-@@ -4468,3 +4468,3 @@
-                               or plan.family == MEMBER_FAMILY_FORECAST or plan.family == MEMBER_FAMILY_FORECAST_SEQ
--                              or plan.family == MEMBER_FAMILY_SEQUENCE  # (audit w1152a: hidden_sequence, step)
-+                              or plan.family == -1  # SABOTAGE w1152a-query-answers-at-home: a recurrent query's answers are brought home
-                               # (lane w1178: a learner's scores and effects; a packet tree's level, node and signal; a kriging's
+--- a/sequence/sequence_member.mojo
++++ b/sequence/sequence_member.mojo
+@@ -2728,7 +2728,7 @@
+ def _sequence_member(operation: Int, address: Int) raises -> Int:
+     var call = _CallP(unsafe_from_address=address)
+     if operation == MEMBER_OP_CAPABILITIES:
+-        call[].reads = MEMBER_READS_RESULT_THERE
++        call[].reads = 0  # SABOTAGE w1152a-query-answers-at-home: a recurrent query's answers are brought home
+         # THE RESIDENT ROUTE (core/seq_member_rows.mojo): only on a route
+         # holding the GPU image's member store.
+         var rows_bits = (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE) if seq_rows_route(call[].route) else 0

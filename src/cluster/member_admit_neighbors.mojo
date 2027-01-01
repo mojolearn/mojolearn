@@ -4,9 +4,8 @@
 2026-12-28: core/member_admit_linear.mojo's note): the k-NN estimators (y's rows and finite y), PolynomialCountSketch
 (finite X), OneClassSVM's finite X, precomputed kernel and weights. Family code (the neighbors unit's; Graph's X-shape rule
 is cluster/member_admit_stats.mojo). Once per public call."""
-from core.member_abi import (
-    MemberMatrix, MEMBER_F32, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_CAN_CLASSIFIER, MEMBER_IGNORES_Y,
-)
+from core.abi.abi_core import MemberMatrix, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_CAN_CLASSIFIER, MEMBER_IGNORES_Y
+from core.member_dtypes import MEMBER_F32
 from core.member_families import MEMBER_FAMILY_NEIGHBORS, MEMBER_FAMILY_XNEIGHBORS
 from core.host_finite_scan import host_all_finite_f32
 from core.member_admit_words import member_value_error_finite, XNEIGHBORS_HOST_KIND_OCSVM, XNEIGHBORS_HOST_KIND_PCS

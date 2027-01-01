@@ -45,12 +45,12 @@ draw's size (the door allocates its returned Array once too), one table call; th
 Nothing per element here (dropout of a strided X copies it once, row by row).
 """
 from std.memory import bitcast
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F64, MEMBER_I64, MEMBER_F32,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
-    MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX,
-    MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM,
+    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_BLOCK_FAMILY,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported,
 )
+from core.member_dtypes import MEMBER_F64, MEMBER_I64, MEMBER_F32
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.entry_table import EntryRef, entry_ref_word
@@ -71,13 +71,13 @@ from training.native_primitive_dispatch import native_primitive_v1
 # of an ops.Session), modelled on training/neural_rng_dev_run.mojo (the door's device dropout) and the session tensor
 # layers (sequence/nn_layer_member.mojo `_ln_forward_tensor`)
 from max.gpu.host import DeviceBuffer
-from core.member_abi import MEMBER_OP_PREDICT, MEMBER_CAN_PREDICT
-from core.member_abi import MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE  # lane w776: a generator's place saved and restored
+from core.abi.abi_core import MEMBER_OP_PREDICT, MEMBER_CAN_PREDICT
+from core.abi.abi_core import MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE  # lane w776: a generator's place saved and restored
 from core.member_walk import walk_take_i64
 from core.saved_parts import (
     MEMBER_BLOCK_SAVED, MEMBER_SAVED_ASK, MEMBER_SAVED_RELEASE, saved_part, saved_row_i64, saved_damaged,
 )
-from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED  # lane core10 (item 5)
+from core.abi.abi_core import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED  # lane core10 (item 5)
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE
 from core.device_scan import device_first_nonfinite
 from core.philox_neural import (

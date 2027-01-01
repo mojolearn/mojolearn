@@ -18,7 +18,7 @@ WHO USES IT: solve_ivp and odeint (optimize/ivp_fn_entry.mojo), and through its 
 from checks.numerics import _nd_nan
 from core.fn_f5_shared import F5FloatPtr, f5_addr, f5_field, f5_floats, f5_shape_text, f5_singles
 from core.host_parallel import host_parallelize
-from core.member_abi import MEMBER_F32
+from core.member_dtypes import MEMBER_F32
 from core.result_store import ResultArray
 from usermodel.arith import int_word, word_int
 from usermodel.lower import um_plan_header

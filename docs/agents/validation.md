@@ -27,7 +27,7 @@ for problem in report["problems"]:
 | Member of the plan | Content |
 |---|---|
 | `inputs` | `{name: {"shape": [...], "dtype": "F32"}}` |
-| `steps` | in order: `operation`, a path or `Class.method`; `arrays`, `{argument: the name of an input or of an earlier step}`; `values`, the other arguments; `settings`, the parameters a method's class is made with; `name`, by which later steps use its answer (`qr` its first answer, `qr.R` its answer `R`) |
+| `steps` | in order: `operation`, a path or `Class.method`; `arrays`, `{argument: the name of an input or of an earlier step}`; `values`, the other arguments; `settings`, the parameters a method's class is made with; `object`, for a method: the step that made or fitted the object; `name`, by which later steps use its answer (`qr` its first answer, `qr.R` its answer `R`) |
 | `gradient` | the inputs whose gradient you will ask |
 
 | Member of the report | Content |
@@ -37,8 +37,28 @@ for problem in report["problems"]:
 | `problems` | `error`, `step`, `operation`, `argument`, `message`, and `alternatives`: what would be taken, such as the nearest operations, the types, the devices, or the arguments that have a derivative |
 | `unknown` | what only the call decides, such as a shape that depends on the data |
 
-Pass `device="gpu"` to ask that every step runs there. The operations of a session itself (`matmul`, `relu`) are judged by
-`Program.validate`.
+Pass `device="gpu"` to ask that every step runs there.
+
+Name an operation as you will write it: `linalg.solve`, `linear_model.Ridge.fit`, a session's own `matmul`, or the path by which a
+session makes an object and calls its methods (`bayesopt.single_task_gp`, `bayesopt.posterior`):
+
+```python
+plan = {
+    "inputs": {"X": {"shape": [64, 8]}, "W": {"shape": [8, 3]}, "labels": {"shape": [64], "dtype": "I32"}},
+    "steps": [
+        {"name": "scores", "operation": "matmul", "arrays": {"input": "X", "other": "W"}},
+        {"name": "loss", "operation": "cross_entropy", "arrays": {"input": "scores", "target": "labels"}},
+    ],
+    "gradient": ["W"],
+}
+```
+
+A method's `object` ties it to its fit: `Ridge.predict` with `"object": "model"` is refused when its `X` has another count of
+columns than the `X` that `model` was fitted on, and its answer has as many columns as the fitted `y`. A method the class does not
+have, such as `Ridge.transform`, is refused with those it has.
+
+A gradient that ends at a step function (`argmax`) or at `detach` is listed under `unknown`, not under `problems`: a backward
+passes nothing back there and raises nothing.
 
 ## A program: `Program.validate`
 
@@ -77,7 +97,7 @@ if not report["valid"]:
 | `fusion` | for each optimization pass, the operations it would rewrite and when it is on |
 | `guarantees` | `identical`: whether the answer has the same bits on every device; `broken_by`: what prevents it |
 | `unverified` | the operations that no verify test covers, or `unknown` where the package's catalog is not there |
-| `peak_memory` | the most the program holds at one time: `bytes`, the sum of `value_bytes`, `gradient_bytes` (with `training=True`) and `parameter_bytes`; `node`, the operation where that is; `largest_node` and `largest_bytes`, its largest value (-1: an input); `device_bytes`, the device's memory (0 where it is not known). A program that needs more than the device has is a problem, `OUT_OF_MEMORY`. An operation's own working memory and an optimizer's state are not counted; `Program.profile` measures a run. `unknown` where a shape depends on the data |
+| `peak_memory` | the most the program holds at one time: `bytes`, the sum of `value_bytes`, `gradient_bytes` (with `training=True`) and `parameter_bytes`; `node`, the operation where that is; `largest_node` and `largest_bytes`, its largest value (-1: an input); `device_bytes`, the device's memory (0 where it is not known). A training step holds at most these bytes, and may hold fewer. A program that needs more than the device has is a problem, `OUT_OF_MEMORY`; on an Apple GPU, which shares the machine's memory, the bytes are stated and nothing is refused. An operation's own working memory and an optimizer's state are not counted; `Program.profile` measures a run. `unknown` where a shape depends on the data |
 | `unknown` | what only a run can decide: `check`, `node`, `op`, `why` |
 
 A gradient's `status` is `yes`; `no`, a backward is refused; `zero`, the operation passes nothing back; `unused`, no output

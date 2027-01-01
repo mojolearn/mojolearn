@@ -99,12 +99,11 @@ from x_prep.prep_encode_imputer_run import ImputerApply
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_word
-from core.member_abi import (
-    MemberPlan, MemberRef, MemberCall, MEMBER_F64, MEMBER_I32, MEMBER_OP_CAPABILITIES, MEMBER_OP_EXPORT,
-    MEMBER_OP_PREDICT, MEMBER_BORROWS_FIT,
-    MEMBER_BLOCK_COEF, MEMBER_BLOCK_SCALARS, member_call, member_call_of, member_kind_capabilities,
-    member_output_dtype,
+from core.abi.abi_core import (
+    MemberPlan, MemberRef, MemberCall, MEMBER_OP_CAPABILITIES, MEMBER_OP_EXPORT, MEMBER_OP_PREDICT, MEMBER_BORROWS_FIT,
+    MEMBER_BLOCK_COEF, MEMBER_BLOCK_SCALARS, member_call, member_call_of, member_kind_capabilities, member_output_dtype,
 )
+from core.member_dtypes import MEMBER_F64, MEMBER_I32
 from core.member_families import (
     MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_XLINEAR, MEMBER_FAMILY_NAIVE_BAYES, MEMBER_FAMILY_LOGISTIC,
 )

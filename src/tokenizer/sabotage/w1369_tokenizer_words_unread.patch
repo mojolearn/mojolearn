@@ -1,0 +1,40 @@
+--- a/tokenizer/tokenizer_member.mojo
++++ b/tokenizer/tokenizer_member.mojo
+@@ -626,8 +626,8 @@
+     """encode_bytes / encode / encode_batch (`_bpe_encode` :866-926): every document encoded ALONE, the ids back to back
+     (int32), each document's count (int64). On a GPU column every document on the device (`_bpe_gpu_encode`)."""
+     var o = _options(call)
+-    var allow = o.word(TOK_O_ALLOW, 0.0) != 0.0
+-    var disallowed = o.word(TOK_O_REFUSE, 2.0)
++    var allow = o.word(TOK_O_ALLOW, 0.0) > 9.0
++    var disallowed = 2.0
+     var refuse = disallowed == 1.0 or (disallowed == 2.0 and not allow)
+     var what = String("encode_batch") if query == TOK_Q_ENCODE_BATCH else (
+         String("encode_bytes") if query == TOK_Q_ENCODE_BYTES else String("text"))
+@@ -674,7 +674,7 @@
+     var batch = query == TOK_Q_DECODE_BYTES_BATCH or query == TOK_Q_DECODE_BATCH
+     var text = query == TOK_Q_DECODE or query == TOK_Q_DECODE_BATCH
+     var o = _options(call)
+-    var policy = Int(o.word(TOK_O_ERRORS, 1.0)) if text else 0
++    var policy = Int(1.0 + 0.0 * o.word(TOK_O_ERRORS, 1.0)) if text else 0
+     var x = call[].x
+     var n = _x_count(x)
+     if batch:
+@@ -1376,14 +1376,14 @@
+         var na = w.text_len(TOK_W_CORPUS_DIR)
+         var nb = w.text_len(TOK_W_CORPUS_VOCAB)
+         var a = w.text_at(TOK_CORPUS_WORDS, na)
+-        var b = w.text_at(TOK_CORPUS_WORDS + na, nb)
++        var b = w.text_at(TOK_CORPUS_WORDS, na * min(nb, 1))
+         call[].state = _STORE.mint(tok_corpus_slot(a, b))
+         return
+     if kind == TOK_KIND_BATCHES:
+         var na = w.text_len(TOK_W_BATCHES_DIR)
+         var a = w.text_at(TOK_BATCHES_WORDS, na)
+-        call[].state = _STORE.mint(tok_batches_slot(a, Int(w.word(TOK_W_BATCHES_BATCH, 0.0)),
+-                                              Int(w.word(TOK_W_BATCHES_LENGTH, 0.0)), String(""), 0, String("")))
++        call[].state = _STORE.mint(tok_batches_slot(a, Int(w.word(TOK_W_BATCHES_LENGTH, 0.0)),
++                                              Int(w.word(TOK_W_BATCHES_BATCH, 0.0)), String(""), 0, String("")))
+         return
+     if kind == TOK_KIND_TRAINED:
+         call[].state = _STORE.mint(tok_trained_from_words(call[].params, call[].param_count))

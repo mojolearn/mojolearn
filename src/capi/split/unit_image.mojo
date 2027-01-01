@@ -5,7 +5,7 @@ ImageFeatures (patches), and the image, ndimage, medimg, neural-operator and fea
 core/member_route_resolve.mojo's and core/function_route_rows.mojo's statements for them. It answers the filters unit's rank
 filters (image/seam_ndi.mojo). Exports `mjunit_image_v1` only."""
 from core.native_descriptor_abi import NativeDescriptorError
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.member_families import member_family_name
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.split_unit import (

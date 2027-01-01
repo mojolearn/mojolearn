@@ -36,7 +36,8 @@ handed to the caller (`MetaIterImpOut`, from `IterImpNativeRunner.keep`), who co
 keeps them in a per-call result state where the door did not (core/ensemble_member.mojo
 `meta_iterimp_keep_result`). A handed `MetaIterImpOut` is the caller's to free (`free`).
 """
-from core.member_abi import MemberPlan, MemberCall, member_output_dtype, MEMBER_OP_PREDICT, MEMBER_I32
+from core.abi.abi_core import MemberPlan, MemberCall, member_output_dtype, MEMBER_OP_PREDICT
+from core.member_dtypes import MEMBER_I32
 from x_prep.prep_encode_prog_run import OUT_MARK
 from x_prep.iterimp_run import (
     IterImpFit, IterImpFitted, IterImpApply, IterImpApplied, IterImpMember, IterImpMemberFit,
@@ -45,7 +46,7 @@ from x_prep.iterimp_run import (
 )
 from core.meta_iterimp_words import IterImpHeldStep  # audit layer-ens: moved from x_prep/iterimp_run.mojo
 from x_prep.iterimp_native_runner import IterImpNativeRunner, iterimp_words_free
-from core.member_device_io import MemberHandoff  # audit w1027a: the slot a FIT's run leaves its result in (`kept`)
+from core.io.io_core import MemberHandoff  # audit w1027a: the slot a FIT's run leaves its result in (`kept`)
 
 # (lane seams, 2026-12-10: META_ITERIMP_BOX, the request box's `MemberCall.param_count`, moved unchanged to
 # core/meta_iterimp_words.mojo, where the META member and the owner name it.)

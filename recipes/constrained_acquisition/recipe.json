@@ -1,0 +1,8 @@
+{
+  "title": "Maximize what a Gaussian process predicts under a constraint, and differentiate the answer in the observations",
+  "keywords": ["bayesian optimization", "gaussian process", "acquisition function", "constraint", "SLSQP", "sensitivity", "gradient", "botorch"],
+  "operations": ["bayesopt.SingleTaskGP", "bayesopt.PosteriorMean", "optimize.minimize", "optimize.LinearConstraint", "optimize.UserObjective", "ops.Session", "ops.Program"],
+  "device": "any",
+  "expects": "the point (0.5, 0.5), which the constraint x0 + x1 <= 1 leaves nearest to the top at (0.8, 0.8), and slopes in the outcomes that sum to 1",
+  "languages": ["python"]
+}

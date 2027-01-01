@@ -170,11 +170,17 @@ classdef Program < mojolearn.Model
             %     run, on_by_default, and, with training=True, in fit, on_in_fit; and the chains of the chain pass);
             %     guarantees (identical; broken_by, the operations that break it: node, op and why; and why, where the
             %     mode or the library promises none); unverified (the operations no verify test covers, or 'unknown');
-            %     peak_memory ('unknown'); problems (error, an identifier that stays the same between versions:
-            %     UNSUPPORTED_GRADIENT, NO_DEVICE_FORM, UNSUPPORTED_OPERATION or INVALID_ARGUMENT; node, op, message,
-            %     and alternatives, what would be taken instead: the arguments that have a derivative, or the device
-            %     that runs the operation); and unknown (check, node, op and why: the reason of every 'unknown'). A node
-            %     is numbered as in inspect().
+            %     peak_memory (the most the program holds at one time: bytes, the sum of value_bytes, gradient_bytes and
+            %     parameter_bytes; node, the operation where that is; largest_node and largest_bytes, its largest value,
+            %     -1 for an input; device_bytes, the device's memory, 0 where it is not known; a training step holds at
+            %     most these bytes, and may hold fewer; an operation's own working memory and an optimizer's state not
+            %     counted; a program that needs more than the device has is a problem, but on an Apple GPU, which shares
+            %     the machine's memory, the bytes are stated alone; or 'unknown' where a shape depends on the data);
+            %     problems (error, an identifier that stays the same between versions: UNSUPPORTED_GRADIENT,
+            %     NO_DEVICE_FORM, UNSUPPORTED_OPERATION, INVALID_ARGUMENT or OUT_OF_MEMORY; node, op, message, and
+            %     alternatives, what would be taken instead: the arguments that have a derivative, or the device that
+            %     runs the operation); and unknown (check, node, op and why: the reason of every 'unknown'). A node is
+            %     numbered as in inspect().
             [varargout{1:max(nargout, 1)}] = obj.apply_method('validate', varargin{:});
         end
 

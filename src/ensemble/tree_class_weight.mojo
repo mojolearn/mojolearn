@@ -13,9 +13,9 @@ weights sum to n (each class's to n / k), which is why one fixed-point scale ser
 SEVERAL OUTPUTS (lane w1289d): a draw's weight is the product of its weights in each output, each counted over the tree's
 draws, as scikit-learn's compute_sample_weight multiplies them. The product of many outputs leaves float32's range, so it
 is held as a number in [1, 2) and a power of two (`tree_draw_product`), and the tree's draws are written against the
-largest power among them (`tree_draw_aligned`: a draw 2^126 times lighter weighs 0). The sum of such products is not n;
-the tree's weights are multiplied by n over their sum (core/device_fold.mojo's fixed order), which changes no split, no
-leaf share and no least leaf fraction, and the one scale serves here too.
+largest power among them (`tree_draw_aligned`: a draw 2^126 times lighter weighs 0). The tree grows on weights times n over
+their sum (core/device_fold.mojo's fixed order), which changes no split, no leaf share and no least leaf fraction, and the
+one scale serves here too; tree_'s weighted_n_node_samples has the products' own sums (`tree_weight_share`).
 
 COST: only a fit that asks the word comes here. No state."""
 from std.memory import bitcast
@@ -71,6 +71,19 @@ def tree_draw_scaled(weight: Float32, rows: Int32, total: Float32) -> Float32:
     return ftz(weight * (rows.cast[DType.float32]() / total))
 
 
+def tree_weight_share(total: Float32, top: Int32, rows: Int) -> Float64:
+    """What a weight the tree grew on is multiplied by to be scikit-learn's: the sum of its draws' products, `total` times
+    2^`top`, over their number. Held between 1e-290 and 1e290, where a node's weight is still a float64. Host code of both
+    columns, once a tree of several outputs."""
+    var share = Float64(total) / Float64(rows)
+    var left = Int(top)
+    while left != 0:  # small-loop(a power of two by steps that float64 holds: one for a few hundred outputs)
+        var step = max(-1000, min(1000, left))
+        share = share * bitcast[DType.float64](UInt64(step + 1023) << 52)
+        left -= step
+    return max(1e-290, min(1e290, share))
+
+
 def tree_drawn_weights_host(row_ids: List[Int32], codes: List[Int32], n_classes: Int) -> List[Float32]:
     """The class weight of each draw: `codes[row_ids[i]]`'s, over the draws `row_ids`. Once per tree, on the tree's own
     thread."""
@@ -89,10 +102,12 @@ def tree_drawn_weights_host(row_ids: List[Int32], codes: List[Int32], n_classes:
     return weights^
 
 
-def tree_drawn_weights_multi_host(rows: List[Int32], codes_at: Int, n_outputs: Int, stride: Int) -> List[Float32]:
+def tree_drawn_weights_multi_host(
+    rows: List[Int32], codes_at: Int, n_outputs: Int, stride: Int, mut share: Float64
+) -> List[Float32]:
     """The weight of each draw over several outputs (module note): `rows[i]` the row of draw i in the int32 codes at
-    `codes_at`, rows x n_outputs, each below `stride`. Once per tree, on the tree's own thread;
-    `launch_tree_drawn_weights_multi` restated."""
+    `codes_at`, rows x n_outputs, each below `stride`; `share`: the tree's `tree_weight_share`. Once per tree, on the
+    tree's own thread; `launch_tree_drawn_weights_multi` restated."""
     var n = len(rows)
     var codes = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=codes_at)
     var planes = n_outputs * stride
@@ -119,4 +134,5 @@ def tree_drawn_weights_multi_host(rows: List[Int32], codes_at: Int, n_outputs: I
     var total = host_sum_f32_fixed(weights, n)
     for i in range(n):  # native data loop (as above)
         weights[i] = tree_draw_scaled(weights[i], Int32(n), total)
+    share = tree_weight_share(total, top, n)
     return weights^

@@ -31,7 +31,7 @@ from core.arena_prog_run import MetricRoute
 # lane seams: the table moved to core, the value is the metrics' half
 from core.msel_scorer_words import msel_scorer_row, msel_scorer_code, MselScorer
 from metrics.msel_scorer_run import msel_scorer_value
-from core.member_abi import MEMBER_F64, MEMBER_I64
+from core.member_dtypes import MEMBER_F64, MEMBER_I64
 from core.entry_table import entry_ref_unresolved
 from x_metrics.descriptor_host import metrics_program_host_v1
 

@@ -116,6 +116,7 @@ loops are serial by nature (svm/svc_kernel_fit_run.mojo), and its launches
 are parallel inside. The member's own row work (dtype casts, the
 break_ties argmax, the accuracy count) runs in row tasks across the cores.
 """
+from core.abi.abi_reads import MEMBER_READS_SQUARE
 from std.memory import unsafe_memcpy
 from std.atomic import Atomic, Ordering
 from core.admitted_cast_elements import admitted_cast_elements
@@ -123,31 +124,27 @@ from core.hotpath_impl import HP_F32, HP_F64, HP_I32, HP_I64
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.seam_metrics import seam_score_accuracy  # the library's one accuracy body
-from core.member_abi import (
-    MEMBER_GIL_FREE,
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
-    MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS,
-    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_DECISION, MEMBER_CAN_SCORE,
-    MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_COEF,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    MEMBER_BLOCK_COEF, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
-    MEMBER_U8, MEMBER_FAMILY_QUERY, MEMBER_HOME_HOST,
-    member_call_from_spans, member_unsupported,
+from core.abi.abi_core import (
+    MEMBER_GIL_FREE, MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT,
+    MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS,
+    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA,
+    MEMBER_CAN_DECISION, MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT,
+    MEMBER_CAN_CLASSIFIER, MEMBER_CAN_COEF, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_FAMILY,
+    MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_BLOCK_COEF, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
+    MEMBER_FAMILY_QUERY, MEMBER_HOME_HOST, member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_X_FP_WORDS  # w2-core-b: a tanimoto state takes fingerprint words by pointer
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT  # THE DEVICE HAND-OFF (lane w29-device-io)
-from core.member_abi import MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT
-from core.member_device_io import MemberBlockParts, member_handoff_block
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
+from core.abi.abi_given import MEMBER_X_FP_WORDS  # w2-core-b: a tanimoto state takes fingerprint words by pointer
+from core.abi.abi_residency import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT  # THE DEVICE HAND-OFF (lane w29-device-io)
+from core.abi.abi_residency import MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT
+from core.io.io_block import MemberBlockParts, member_handoff_block
 from core.member_handed_dst import MemberHandedDst, member_second_there
 from core.member_predict_dst import member_call_at
-from core.member_device_io import member_is_handoff, member_handoff_enter, member_handoff_finite
-from core.member_abi import MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT  # a fit's y and sample weights in slots (lane w1090f)
-from core.member_device_io import (
-    member_handoff_input, member_handoff_new, member_handoff_weight_marks, member_word_view, member_y_floats,
-    HANDED_W_NONFINITE, HANDED_W_NEGATIVE,
-)
+from core.io.io_core import member_is_handoff, member_handoff_finite
+from core.io.io_enter import member_handoff_enter
+from core.abi.abi_residency import MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT  # a fit's y and sample weights in slots (lane w1090f)
+from core.io.io_core import member_handoff_input, member_handoff_new, member_word_view
+from core.io.io_words import member_handoff_weight_marks, member_y_floats, HANDED_W_NONFINITE, HANDED_W_NEGATIVE
 from svm.svm_there_api import SvmThere
 from core.member_predict_dst import MemberLeft, member_left_keep
 from core.member_class_weight_there import member_class_counts_there, member_cw_table_there
@@ -468,7 +465,7 @@ def _lease(slot: _Slot, call: _Call) raises -> Int:
 
 from core.member_refusals import member_whole_views as _whole, member_score_weights
 from core.seam_metrics import seam_score_accuracy_weighted  # lane w1047: score(sample_weight=)
-from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE
+from core.abi.abi_core import MEMBER_CAN_WEIGHTED_SCORE
 
 
 def _dense(view: MemberMatrix, dtype: Int, what: String, estimator: String) raises:
@@ -1768,6 +1765,7 @@ def _kernel_svm_member(operation: Int, address: Int) raises -> Int:
     `_fold_op`. Everything else is `_kernel_svm_member_whole`."""
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_SQUARE
         var bits = _kernel_svm_member_whole(operation, address)
         # Lane vdf-scope-linear3: every operation of a computed kernel reads
         # the fold on the device (fits included); a 'precomputed' state
@@ -1975,6 +1973,7 @@ def _fold_op(slot: _Slot, call: _Call, operation: Int, address: Int) raises:
 def _kernel_svm_member_whole(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_SQUARE
         # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device,
         # 2026-12-09; was MEMBER_GIL_DOOR, fx-gil round 4): the RUN functions
         # (`svc_fit_run`, `svc_fit_finish_run`, `svc_gamma_run`, `svc_bounds_run`,

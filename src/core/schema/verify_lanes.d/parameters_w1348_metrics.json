@@ -340,7 +340,7 @@
    "note": "chi2_kernel(X, Y, gamma=0.5)",
    "values": [{"key": "gamma", "kind": "float", "number": 0.5}],
    "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [1.0, 0.0]}, {"key": "Y", "dtype": "F32", "rows": 1, "cols": 2, "data": [0.0, 1.0]}],
-   "expect": [{"name": "K", "values": [0.3678794412], "tolerance": 1e-6, "dtype": "F32", "shape": [1, 1]}],
+   "expect": [{"name": "kernel", "values": [0.3678794412], "tolerance": 1e-6, "dtype": "F32", "shape": [1, 1]}],
    "expect_source": "By hand: each of the two terms (x - y)^2 / (x + y) is 1: exp(-0.5 x 2)."},
   {"lane": "identity.w1348.check-scoring-none", "profile": "identity",
    "note": "check_scoring of a StandardScaler, which has no score method, without a scoring: refused; with allow_none=True it answers None (0), and raise_exc=False, a word for several scorers, changes nothing",

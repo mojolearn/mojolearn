@@ -28,7 +28,7 @@
 -    return seq_layout_form(o[8], _rec(SEQ_MHA, heads, flags, p, [heads, flags, source, embed,
 +    var flags = (1 if bias else 0) + (0 if causal else 0) + (0 if kpm else 0)
 +    return seq_layout_form(o[8], _rec(SEQ_MHA, heads, flags, p, [heads, flags, SEQ_MHA_SELF, embed,
-                                                                  0 if kdim == embed else kdim, 0]))
+                                                                  0 if kdim == embed else kdim, extra]))
 @@ -1823,3 +1823,3 @@
          raise Error("ValueError: activation must be 'relu' or 'gelu'")
 -    var gelu = o[4].text == "gelu"

@@ -28,7 +28,7 @@ A META estimator no kind lane serves yet is refused here in words (never a secon
 the C library only (core/meta_admit.mojo reads the C state table); no state of its own. Cost: once per META
 construction (a handful of compares); nothing per call, fit or row. Serial by nature.
 """
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.member_schema_types import SchemaValue, SchemaEstimator
 from ensemble.meta_admit import MetaNested
 # ---- the E1 kind lanes' imports (W1 / W2 add one line per core/meta_admit_<x>.mojo; wave 1 wired by lane p3-e0b,
@@ -43,7 +43,7 @@ from ensemble.meta_admit_result import meta_nested_result
 from core.result_store import ResultArray
 from ensemble.ensemble_member import META_SEARCH_CLASSIFIER, META_SEARCH_REGRESSOR
 from model_selection.meta_admit_select import meta_admit_select_serves, meta_admit_select
-from core.member_abi import MemberMatrix
+from core.abi.abi_core import MemberMatrix
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_schema_cache import schema_estimator_ref
 from core.member_state_table import MemberStatePtr
@@ -92,7 +92,7 @@ from core.meta_words import meta_more_renews  # lane w550-a7: the threshold clas
 from core.meta_words import meta_admit_renews  # lane split-seams-a (moved unchanged)
 # lane w4-core-owed: THE FIT-TIME ADMISSION OF AN RFE OVER A SEARCH
 from core.meta_words import meta_rfe_renews, meta_admit_handle
-from core.member_abi import member_kind_capabilities
+from core.abi.abi_core import member_kind_capabilities
 from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR
 from core.member_state_table import member_state_find, member_state_find_held
 from core.process_lock import ProcessLockScope  # w7-audit: the search's entry read under its own lock
@@ -126,7 +126,7 @@ from ensemble.ensemble_member import (
 )
 from ensemble.meta_admit import meta_admit_encode
 from ensemble.meta_admit import meta_admit_encode_there  # lane w1143: labels in a slot (`_values_given`)
-from core.member_device_io import member_is_handoff
+from core.io.io_core import member_is_handoff
 from core.member_labels import MEMBER_CLASSES_LABELS
 from core.member_labels_types import MemberLabels
 from core.member_state_table import MEMBER_STATE_LIBRARY

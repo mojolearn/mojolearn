@@ -1532,6 +1532,7 @@ var fnSensitivityAnalyzeDelta = &function{path: "sensitivity.analyze.delta"}
 var fnSensitivityAnalyzeDeltaBackward = &function{path: "sensitivity.analyze.delta_backward"}
 var fnSensitivityAnalyzeHdmr = &function{path: "sensitivity.analyze.hdmr"}
 var fnSensitivityAnalyzeHdmrEmulate = &function{path: "sensitivity.analyze.hdmr_emulate"}
+var fnSensitivityAnalyzeHdmrEmulateBackward = &function{path: "sensitivity.analyze.hdmr_emulate_backward"}
 var fnSensitivityAnalyzeHdmrBackward = &function{path: "sensitivity.analyze.hdmr_backward"}
 var fnSensitivityAnalyzeDgsm = &function{path: "sensitivity.analyze.dgsm"}
 var fnSensitivityAnalyzeFf = &function{path: "sensitivity.analyze.ff"}
@@ -1785,6 +1786,7 @@ var fnSindyConcatLibrary = &function{path: "sindy.concat_library"}
 var fnSindyTensoredLibrary = &function{path: "sindy.tensored_library"}
 var fnSindyGeneralizedLibrary = &function{path: "sindy.generalized_library"}
 var fnSindyPdeLibrary = &function{path: "sindy.pde_library"}
+var fnSindyWeakPdeLibrary = &function{path: "sindy.weak_pde_library"}
 var fnSindyFiniteDifference = &function{path: "sindy.finite_difference"}
 var fnSindySmoothedFiniteDifference = &function{path: "sindy.smoothed_finite_difference"}
 var fnSindySpectralDerivative = &function{path: "sindy.spectral_derivative"}
@@ -1793,6 +1795,7 @@ var fnSindyStlsq = &function{path: "sindy.stlsq"}
 var fnSindySr3 = &function{path: "sindy.sr3"}
 var fnSindySsr = &function{path: "sindy.ssr"}
 var fnSindyFrols = &function{path: "sindy.frols"}
+var fnSindyMiosr = &function{path: "sindy.miosr"}
 var fnSindyConstrainedSr3 = &function{path: "sindy.constrained_sr3"}
 var fnSindyEnsembleOptimizer = &function{path: "sindy.ensemble_optimizer"}
 var fnSindyLibraryTransform = &function{path: "sindy.library_transform"}
@@ -8574,7 +8577,7 @@ func CdeHermiteCubicCoefficientsWithBackwardDifferencesDeviceNone() Option {
 	return With("device", None())
 }
 
-// CdeLinearInterpolationCoeffs is cde.linear_interpolation_coeffs: The piecewise linear path through a series, torchcde's linear_interpolation_coeffs(x, t, rectilinear), float32: its coefficients are the rows themselves with the missing values (NaN) filled on the line between the observed ones beside them, at the ends with the nearest one, 0 in a channel with none. With rectilinear, the channel of the times, the path is rectilinear: rows 2 i and 2 i + 1 have the values last observed at row i (before a channel's first observation, that one, so there the path is not causal, of which torchcde warns and this says nothing), and the times of rows i and i + 1; a time must not be missing. Differentiable in x in a recording Session. Example: linear_interpolation_coeffs([[0], [nan], [4]], t=[0, 1, 4]) is [[0], [1], [4]].
+// CdeLinearInterpolationCoeffs is cde.linear_interpolation_coeffs: The piecewise linear path through a series, torchcde's linear_interpolation_coeffs(x, t, rectilinear), float32: its coefficients are the rows themselves with the missing values (NaN) filled on the line between the observed ones beside them, at the ends with the nearest one, 0 in a channel with none. With rectilinear, the channel of the times, the path is rectilinear: rows 2 i and 2 i + 1 have the values last observed at row i (before a channel's first observation, that one, so there the path is not causal, which a warning says, as torchcde's; on a GPU the library reads one whole number for it), and the times of rows i and i + 1; a time must not be missing. Differentiable in x in a recording Session. Example: linear_interpolation_coeffs([[0], [nan], [4]], t=[0, 1, 4]) is [[0], [1], [4]].
 // Its arrays: x (F32); t (F64, nil: not given).
 // Its options: CdeLinearInterpolationCoeffsRectilinear, CdeLinearInterpolationCoeffsNumericMode, CdeLinearInterpolationCoeffsDevice.
 // It returns the function's outputs by name: coeffs (data).
@@ -15901,7 +15904,7 @@ func FemAssembleVectorDevice(v string) Option { return With("device", Str(v)) }
 // FemAssembleVectorDeviceNone sets device to None.
 func FemAssembleVectorDeviceNone() Option { return With("device", None()) }
 
-// FemAssembleOperator is fem.assemble_operator: A bilinear form as a linear operator, with no matrix of the mesh made: the product G^T B G, where G takes the unknowns to every cell's own, B holds the cells' matrices side by side and G^T adds the cells' answers into the unknowns. Every solver of sparse.linalg takes it where it takes a matrix, and applies it on the device. It is the matrix assemble_matrix answers, as a product: its answers agree with that matrix' to rounding, the sums being made in another order. Returns (operator, shape). Example: cg(assemble_operator('stiffness', points, cells)[0], b) solves with the stiffness matrix.
+// FemAssembleOperator is fem.assemble_operator: A bilinear form as a linear operator, with no matrix of the mesh made: the product G^T B G, where G takes the unknowns to every cell's own, B holds the cells' matrices side by side and G^T adds the cells' answers into the unknowns. Every solver of sparse.linalg takes it where it takes a matrix, and applies it on the device. It is the matrix assemble_matrix answers, as a product: its answers agree with that matrix' to rounding, the sums being made in another order. In a mojolearn.ops Session on a GPU the cells' matrices stay there and the operator names them: it is used while the session holds it. Returns (operator, shape). Example: cg(assemble_operator('stiffness', points, cells)[0], b) solves with the stiffness matrix.
 // Its arrays: points (F32); cells (I32); dofmap (I32, nil: not given); coefficient (F32, nil: not given); velocity (F32, nil: not given); lmbda (F32, nil: not given); args (F32, nil: not given); facets (I32, nil: not given); facetTags (I32, nil: not given).
 // Its options: FemAssembleOperatorForm, FemAssembleOperatorCellType, FemAssembleOperatorDegree, FemAssembleOperatorBlockSize, FemAssembleOperatorCoefficientOn, FemAssembleOperatorProgram, FemAssembleOperatorTag, FemAssembleOperatorQuadratureDegree, FemAssembleOperatorDevice.
 // It returns the function's outputs by name: operator (data), shape (data).
@@ -19606,7 +19609,7 @@ func ClusterHierarchyInconsistentDevice(v string) Option { return With("device",
 // ClusterHierarchyInconsistentDeviceNone sets device to None.
 func ClusterHierarchyInconsistentDeviceNone() Option { return With("device", None()) }
 
-// ClusterHierarchyOptimalLeafOrdering is cluster.hierarchy.optimal_leaf_ordering: Reorder a linkage matrix so that neighbouring leaves are close, as SciPy's scipy.cluster.hierarchy.optimal_leaf_ordering: a copy of Z in which the two clusters of some merges change places, so that the sum of the distances between neighbours of leaves_list(Z_ordered) is the least any order of the same tree has. The two clusters of the last merge keep their places (an order and its mirror image have the same sum), and of equal sums the order of the lowest leaf positions of leaves_list(Z) is taken; SciPy may return another order of the same sum. The sums are float32 (SciPy computes in float64). The work grows with the cube of the number of observations. Example: for the points 0, 1, 3, 7 and Z = [[0, 1, 1, 2], [2, 4, 2, 3], [3, 5, 4, 4]], whose leaves are the points 7, 3, 0, 1, the first merge becomes [1, 0, 1, 2] and the leaves 7, 3, 1, 0.
+// ClusterHierarchyOptimalLeafOrdering is cluster.hierarchy.optimal_leaf_ordering: Reorder a linkage matrix so that neighbouring leaves are close, as SciPy's scipy.cluster.hierarchy.optimal_leaf_ordering: a copy of Z in which the two clusters of some merges change places, so that the sum of the distances between neighbours of leaves_list(Z_ordered) is the least any order of the same tree has. The two clusters of the last merge keep their places (an order and its mirror image have the same sum), and of equal sums the order of the lowest leaf positions of leaves_list(Z) is taken; SciPy may return another order of the same sum. Observations y that form a square matrix with a diagonal of 0, equal to its transpose and nowhere negative, are taken with a ClusterWarning, as linkage takes them. The sums are float32 (SciPy computes in float64). The work grows with the cube of the number of observations. Example: for the points 0, 1, 3, 7 and Z = [[0, 1, 1, 2], [2, 4, 2, 3], [3, 5, 4, 4]], whose leaves are the points 7, 3, 0, 1, the first merge becomes [1, 0, 1, 2] and the leaves 7, 3, 1, 0.
 // Its arrays: z (F64); y (F32).
 // Its options: ClusterHierarchyOptimalLeafOrderingMetric, ClusterHierarchyOptimalLeafOrderingDevice.
 // It returns the function's outputs by name: Z_ordered (data).
@@ -19942,7 +19945,7 @@ func ClusterHierarchyIsValidLinkage(z Array, opts ...Option) (Outputs, error) {
 	return fnClusterHierarchyIsValidLinkage.call([]fnArray{{"Z", z, rankAsGiven}}, opts)
 }
 
-// ClusterHierarchyIsValidLinkageWarning sets warning: Give a warning for each condition the matrix breaks. Default: False.
+// ClusterHierarchyIsValidLinkageWarning sets warning: Give a ClusterWarning for each condition the matrix breaks. Default: False.
 func ClusterHierarchyIsValidLinkageWarning(v bool) Option { return With("warning", Bool(v)) }
 
 // ClusterHierarchyIsValidLinkageThrow sets throw: Raise ValueError for the first condition the matrix breaks, instead of answering False. Default: False.
@@ -19974,7 +19977,7 @@ func ClusterHierarchyIsValidIm(r Array, opts ...Option) (Outputs, error) {
 	return fnClusterHierarchyIsValidIm.call([]fnArray{{"R", r, rankAsGiven}}, opts)
 }
 
-// ClusterHierarchyIsValidImWarning sets warning: Give a warning for each condition the matrix breaks. Default: False.
+// ClusterHierarchyIsValidImWarning sets warning: Give a ClusterWarning for each condition the matrix breaks. Default: False.
 func ClusterHierarchyIsValidImWarning(v bool) Option { return With("warning", Bool(v)) }
 
 // ClusterHierarchyIsValidImThrow sets throw: Raise ValueError for the first condition the matrix breaks, instead of answering False. Default: False.
@@ -24710,7 +24713,7 @@ func LinalgLuSolveDevice(v string) Option { return With("device", Str(v)) }
 // LinalgLuSolveDeviceNone sets device to None.
 func LinalgLuSolveDeviceNone() Option { return With("device", None()) }
 
-// LinalgSolve is linalg.solve: Solve the equation a @ x = b for x, where a is a square matrix (scipy.linalg.solve), by LU factorization with partial pivoting. a is (N, N) or a stack (..., N, N); b is (N,) or (N, K), or a stack (..., N, K), and the stacks' leading extents broadcast as in SciPy; x has the broadcast stack's extents, then b's core shape (a 1-D b gives a 1-D x). assume_a reads only the part of a SciPy's solver for that structure reads: 'diagonal' its diagonal, 'tridiagonal' its three central diagonals, 'upper triangular' or 'lower triangular' that triangle, 'sym' / 'symmetric' and 'her' / 'hermitian' the symmetric matrix of the triangle `lower` names; 'pos' / 'positive definite' factors that symmetric matrix by Cholesky and solves on the factor (linalg.cho_factor's and cho_solve's computation); None, 'general' / 'gen' and 'banded' the whole matrix. transposed=True solves a^T x = b. An a of one element divides b, as SciPy's. Empty a or b give an empty x. Differences from SciPy: x is float32 (float64 input is converted once), solved in one fixed order so the same bits come out on the CPU and on every GPU; overwrite_a and overwrite_b never write the inputs; 'sym' and 'her' solve the mirrored matrix by LU rather than by a symmetric factorization; a LinAlgWarning names every matrix of the stack whose reciprocal condition number, estimated from its LU factorization by a few more solves as LAPACK's gecon does, is below float32's epsilon ('pos' gives none); with check_finite=False an infinity or NaN in a or b gives NaN everywhere. Raises LinAlgError for an exactly singular matrix (a zero pivot of the factorization, or with 'pos' a matrix that is not positive definite), naming every singular matrix of the stack ('A singular matrix detected: slice(s) [0] are singular.'), and ValueError for an a that is not square, for b's rows other than a's, for stacks that do not broadcast, for an unknown assume_a, or (with check_finite) for an infinity or NaN. Example: solve([[3, 2, 0], [1, -1, 0], [0, 5, 1]], [2, 4, -1]) is [2, -2, 9].
+// LinalgSolve is linalg.solve: Solve the equation a @ x = b for x, where a is a square matrix (scipy.linalg.solve), by LU factorization with partial pivoting. a is (N, N) or a stack (..., N, N); b is (N,) or (N, K), or a stack (..., N, K), and the stacks' leading extents broadcast as in SciPy; x has the broadcast stack's extents, then b's core shape (a 1-D b gives a 1-D x). assume_a reads only the part of a SciPy's solver for that structure reads: 'diagonal' its diagonal, 'tridiagonal' its three central diagonals, 'upper triangular' or 'lower triangular' that triangle, 'sym' / 'symmetric' and 'her' / 'hermitian' the symmetric matrix of the triangle `lower` names; 'pos' / 'positive definite' factors that symmetric matrix by Cholesky and solves on the factor (linalg.cho_factor's and cho_solve's computation); None, 'general' / 'gen' and 'banded' the whole matrix. transposed=True solves a^T x = b. An a of one element divides b, as SciPy's. Empty a or b give an empty x. Differences from SciPy: x is float32 (float64 input is converted once), solved in one fixed order so the same bits come out on the CPU and on every GPU; overwrite_a and overwrite_b never write the inputs; 'sym' and 'her' solve the mirrored matrix by LU rather than by a symmetric factorization; a LinAlgWarning names every matrix of the stack whose reciprocal condition number, estimated from its factorization by a few more solves as LAPACK's gecon and pocon do, is below float32's epsilon; with check_finite=False an infinity or NaN in a or b gives NaN everywhere. Raises LinAlgError for an exactly singular matrix (a zero pivot of the factorization, or with 'pos' a matrix that is not positive definite), naming every singular matrix of the stack ('A singular matrix detected: slice(s) [0] are singular.'), and ValueError for an a that is not square, for b's rows other than a's, for stacks that do not broadcast, for an unknown assume_a, or (with check_finite) for an infinity or NaN. Example: solve([[3, 2, 0], [1, -1, 0], [0, 5, 1]], [2, 4, -1]) is [2, -2, 9].
 // Its arrays: a (F32); b (F32).
 // Its options: LinalgSolveLower, LinalgSolveOverwriteA, LinalgSolveOverwriteB, LinalgSolveCheckFinite, LinalgSolveAssumeA, LinalgSolveTransposed, LinalgSolveNumericMode, LinalgSolveDevice.
 // It returns the function's outputs by name: x (data).
@@ -24978,7 +24981,7 @@ func LinalgPinvDevice(v string) Option { return With("device", Str(v)) }
 // LinalgPinvDeviceNone sets device to None.
 func LinalgPinvDeviceNone() Option { return With("device", None()) }
 
-// LinalgInv is linalg.inv: Compute the inverse of a square matrix (scipy.linalg.inv): the solution of a x = I by LU factorization with partial pivoting, the factor and solve linalg.solve runs, so the same bits come out on the CPU and on every GPU. a is (M, M), or a stack (..., M, M) inverted matrix by matrix. assume_a reads only part of a, as SciPy's does: 'diagonal' its diagonal, 'upper triangular' or 'lower triangular' that triangle, 'sym' or 'her' the symmetric matrix of the triangle `lower` names; None and 'general' (or 'gen') the whole matrix. assume_a='pos' factors the symmetric matrix of the `lower` triangle by Cholesky and solves the identity on the factor (linalg.cho_factor's and linalg.cho_solve's computation). Differences from SciPy: the result is float32 (float64 input is converted once); overwrite_a never writes a; with check_finite=False an a holding an infinity or NaN gives NaN everywhere; 'sym' and 'her' solve the mirrored matrix by LU rather than by a symmetric factorization. A matrix whose reciprocal condition number is below float32's epsilon is inverted with a LinAlgWarning that gives the number (for every assume_a but 'pos'; of the part of a that is read). Raises LinAlgError naming every singular matrix of the stack, or (assume_a='pos') for a matrix that is not positive definite, ValueError for an a that is not square or of fewer than two dimensions, or (with check_finite) for an infinity or NaN, KeyError for an unknown assume_a. Example: inv([[1, 2], [3, 4]]) is [[-2, 1], [1.5, -0.5]].
+// LinalgInv is linalg.inv: Compute the inverse of a square matrix (scipy.linalg.inv): the solution of a x = I by LU factorization with partial pivoting, the factor and solve linalg.solve runs, so the same bits come out on the CPU and on every GPU. a is (M, M), or a stack (..., M, M) inverted matrix by matrix. assume_a reads only part of a, as SciPy's does: 'diagonal' its diagonal, 'upper triangular' or 'lower triangular' that triangle, 'sym' or 'her' the symmetric matrix of the triangle `lower` names; None and 'general' (or 'gen') the whole matrix. assume_a='pos' factors the symmetric matrix of the `lower` triangle by Cholesky and solves the identity on the factor (linalg.cho_factor's and linalg.cho_solve's computation). Differences from SciPy: the result is float32 (float64 input is converted once); overwrite_a never writes a; with check_finite=False an a holding an infinity or NaN gives NaN everywhere; 'sym' and 'her' solve the mirrored matrix by LU rather than by a symmetric factorization. A matrix whose reciprocal condition number is below float32's epsilon is inverted with a LinAlgWarning that gives the number, of the part that assume_a reads. Raises LinAlgError naming every singular matrix of the stack, or (assume_a='pos') for a matrix that is not positive definite, ValueError for an a that is not square or of fewer than two dimensions, or (with check_finite) for an infinity or NaN, KeyError for an unknown assume_a. Example: inv([[1, 2], [3, 4]]) is [[-2, 1], [1.5, -0.5]].
 // Its arrays: a (F32).
 // Its options: LinalgInvOverwriteA, LinalgInvCheckFinite, LinalgInvAssumeA, LinalgInvLower, LinalgInvNumericMode, LinalgInvDevice.
 // It returns the function's outputs by name: ainv (data).
@@ -39745,7 +39748,7 @@ func OptimizeMilpDevice(v string) Option { return With("device", Str(v)) }
 // OptimizeMilpDeviceNone sets device to None.
 func OptimizeMilpDeviceNone() Option { return With("device", None()) }
 
-// OptimizeMinimize is optimize.minimize: Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs for SLSQP, trust-constr, COBYLA and COBYQA: scipy's NonlinearConstraint(fun, lb, ub), which is ineq_constraint here (in Python, constraints too), or a program whose values are 0 (eq_constraint) or at least 0 (ineq_constraint). The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it, but trust-constr, trust-ncg, trust-krylov and Newton-CG keep scipy's quasi-Newton matrix in its place with hess='BFGS' or 'SR1' (scipy's hess=BFGS(...), which Python takes too). method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, sparse_jacobian (True or False: every constraint's matrix is taken as a sparse one or as an array, which decides the words of factorization_method), finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all but for TNC, trust-constr, COBYLA and COBYQA (True: the result has allvecs, the start and the point after each iteration of one start x0, which costs a second pass over the iterations: each one's point is solved for again, all of them side by side); scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC), and so is trust-constr's word factorization_method; L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds. On a GPU, x0 and the arrays of args given as tensors are read where they lie by every method, and x stays there; Nelder-Mead and Powell with bounds, and SLSQP with a LinearConstraint's keep_feasible, also read the start's numbers on the host, once, for the rule on them.
+// OptimizeMinimize is optimize.minimize: Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs for SLSQP, trust-constr, COBYLA and COBYQA: scipy's NonlinearConstraint(fun, lb, ub), which is ineq_constraint here (in Python, constraints too), or a program whose values are 0 (eq_constraint) or at least 0 (ineq_constraint). The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it, but trust-constr, trust-ncg, trust-krylov and Newton-CG keep scipy's quasi-Newton matrix in its place with hess='BFGS' or 'SR1' (scipy's hess=BFGS(...), which Python takes too). method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, sparse_jacobian (True or False: every constraint's matrix is taken as a sparse one or as an array, which decides the words of factorization_method), finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all but for TNC, trust-constr, COBYLA and COBYQA (True: the result has allvecs, the start and the point after each iteration of one start x0, which costs a second pass over the iterations: each one's point is solved for again, all of them side by side; allvecs is answered in host memory, so a start that lies on the device is read home once); scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC), and so is trust-constr's word factorization_method; L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds. On a GPU, x0 and the arrays of args given as tensors are read where they lie by every method, and x stays there; Nelder-Mead and Powell with bounds, and SLSQP with a LinearConstraint's keep_feasible, also read the start's numbers on the host, once, for the rule on them.
 // Its arrays: x0 (F32); args0 (F32, nil: not given); args1 (F32, nil: not given); bounds (F32, nil: not given); constraints (F32, or a *CSR, nil: not given); userObjectiveIntWords (I64, nil: not given); userObjectiveFloatWords (F32, nil: not given); userObjectiveParameters (F32, nil: not given).
 // Its options: OptimizeMinimizeFun, OptimizeMinimizeArgs2, OptimizeMinimizeMethod, OptimizeMinimizeJac, OptimizeMinimizeHess, OptimizeMinimizeHessp, OptimizeMinimizeTol, OptimizeMinimizeCallback, OptimizeMinimizeOptions, OptimizeMinimizeHessInv0, OptimizeMinimizeDirec, OptimizeMinimizeScale, OptimizeMinimizeOffset, OptimizeMinimizeInitialSimplex, OptimizeMinimizeFactorizationMethod, OptimizeMinimizeEqConstraint, OptimizeMinimizeIneqConstraint, OptimizeMinimizeHessExceptionStrategy, OptimizeMinimizeHessMinCurvature, OptimizeMinimizeHessMinDenominator, OptimizeMinimizeHessInitScale, OptimizeMinimizeHessInitMatrix, OptimizeMinimizeHessStrategy, OptimizeMinimizeUserObjective, OptimizeMinimizeNumericMode, OptimizeMinimizeDevice.
 // It returns the function's outputs by name: x (data), jac (data), grad (data), fun (data), status (data), success (data), message (data), nit (data), nfev (data), njev (data), hess_inv (data), direc (data), nhev (data), hess (data), cg_niter (data), optimality (data), constr_violation (data), maxcv (data), tr_radius (data), constr_penalty (data), barrier_parameter (data), allvecs (data), digest_ (data), training_digest_ (data).
@@ -40908,7 +40911,7 @@ func OptimizeLeastSquaresDevice(v string) Option { return With("device", Str(v))
 // OptimizeLeastSquaresDeviceNone sets device to None.
 func OptimizeLeastSquaresDeviceNone() Option { return With("device", None()) }
 
-// OptimizeCurveFit is optimize.curve_fit: Fit a model to data by nonlinear least squares (SciPy's curve_fit), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is the data (captured with xdata's shape) and whose other inputs, any number of them, are the parameters, each a value or a vector of them; it answers the model at every point, as many values as ydata. p0 holds the parameters' values one after another; None starts each at 1, or inside its bounds. sigma: None, the errors of ydata (one, or one a point), or its covariance matrix. method None is SciPy's rule: 'lm' without bounds, 'trf' with them. Returns popt, the parameters, and pcov, their approximate covariance, (n, n), scaled by the residuals' variance unless absolute_sigma; with full_output nfev, fvec, mesg and ier too. Example: the model a x + b on x = (0, 1, 2), y = (1, 3, 5) gives popt (2, 1). SciPy's keywords ftol, xtol, gtol, maxfev, loss, f_scale and x_scale are taken. Differences from SciPy: values are float32; the Jacobian is always exact, so jac takes None only. The model, the Jacobian, their sums and the steps over the parameters are made on the library's device: xdata, ydata and p0 given as tensors on a GPU are read where they lie, and popt, pcov and full_output's fvec of such a call stay there; between its steps the library reads a few numbers of the solve (its status and counts), never the parameters. Bounds given as tensors on a GPU are checked and read where they lie (the library reads two flags of them), and so are the errors sigma, one number or one a point; whether nan_policy has a NaN to act on is found where the data lies, so 'raise' refuses without reading the data. What is read on the host, once: a sigma given as a covariance matrix (its factor is checked there), and, where nan_policy='omit' leaves points out, the data and sigma (the points left out are cut there). Raises RuntimeError when the fit does not converge, and ValueError or TypeError, in SciPy's words, for data that is not finite, a sigma that is not positive definite or has another shape, and more parameters than points with 'lm'.
+// OptimizeCurveFit is optimize.curve_fit: Fit a model to data by nonlinear least squares (SciPy's curve_fit), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is the data (captured with xdata's shape) and whose other inputs, any number of them, are the parameters, each a value or a vector of them; it answers the model at every point, as many values as ydata. p0 holds the parameters' values one after another; None starts each at 1, or inside its bounds. sigma: None, the errors of ydata (one, or one a point), or its covariance matrix. method None is SciPy's rule: 'lm' without bounds, 'trf' with them. Returns popt, the parameters, and pcov, their approximate covariance, (n, n), scaled by the residuals' variance unless absolute_sigma; with full_output nfev, fvec, mesg and ier too. Example: the model a x + b on x = (0, 1, 2), y = (1, 3, 5) gives popt (2, 1). SciPy's keywords ftol, xtol, gtol, maxfev, loss, f_scale and x_scale are taken. Differences from SciPy: values are float32; the Jacobian is always exact, so jac takes None only. The model, the Jacobian, their sums and the steps over the parameters are made on the library's device: xdata, ydata and p0 given as tensors on a GPU are read where they lie, and popt, pcov and full_output's fvec of such a call stay there; between its steps the library reads a few numbers of the solve (its status and counts), never the parameters. Bounds given as tensors on a GPU are checked and read where they lie (the library reads two flags of them), and so is sigma, the errors or their covariance matrix, which is factored there (the library reads whether it is positive definite); a NaN that nan_policy acts on is found where the data lies: 'raise' refuses without reading the data, and 'omit' cuts the points there (the library reads how many are left, and the first one's place). Raises RuntimeError when the fit does not converge, and ValueError or TypeError, in SciPy's words, for data that is not finite, a sigma that is not positive definite or has another shape, and more parameters than points with 'lm'.
 // Its arrays: xdata (F32); ydata (F32); p0 (F32, nil: not given); sigma (F32, nil: not given); boundsLower (F32, nil: not given); boundsUpper (F32, nil: not given).
 // Its options: OptimizeCurveFitF, OptimizeCurveFitAbsoluteSigma, OptimizeCurveFitCheckFinite, OptimizeCurveFitMethod, OptimizeCurveFitJac, OptimizeCurveFitFullOutput, OptimizeCurveFitNanPolicy, OptimizeCurveFitFtol, OptimizeCurveFitXtol, OptimizeCurveFitGtol, OptimizeCurveFitMaxfev, OptimizeCurveFitXScale, OptimizeCurveFitLoss, OptimizeCurveFitFScale, OptimizeCurveFitNumericMode, OptimizeCurveFitDevice.
 // It returns the function's outputs by name: popt (data), pcov (data), nfev (data), fvec (data), mesg (data), ier (data).
@@ -40918,9 +40921,8 @@ func OptimizeLeastSquaresDeviceNone() Option { return With("device", None()) }
 //     (M,), or (k, M) for k predictors.
 //   - ydata: The measurements, (M,).
 //   - p0: The start, (n,).
-//   - sigma: The errors of ydata, one number or (M,), or its covariance matrix, (M, M). Errors
-//     given as a tensor on a GPU are read where they lie; a covariance matrix given there is read
-//     on the host, once.
+//   - sigma: The errors of ydata, one number or (M,), or its covariance matrix, (M, M). A tensor on
+//     a GPU is read where it lies.
 //   - bounds_lower: The parameters' lower bounds, (n,), or one number for every one; None is -inf.
 //     A tensor on a GPU is checked and read where it lies.
 //   - bounds_upper: The parameters' upper bounds, (n,), or one number for every one; None is inf. A
@@ -45254,9 +45256,9 @@ func ParallelTrainingOrderedSumGradientsShardTensorsNone() Option {
 	return With("shard_tensors", None())
 }
 
-// PceJointInvBackward is pce.joint_inv_backward: The gradient of joint_inv in u from the gradient grad_x of its points: of independent variables grad_x over each distribution's density. Example: of the uniform law on [-1, 1], whose density is 1/2, joint_inv_backward([1, 10], joint, [0.25, 0.5]) is [2, 20].
+// PceJointInvBackward is pce.joint_inv_backward: The gradient of joint_inv in u from the gradient grad_x of its points: of independent variables grad_x over each distribution's density. Example: of the uniform law on [-1, 1], whose density is 1/2, joint_inv_backward([1, 10], joint, [0.25, 0.5]) is [2, 20]. With wrt='joint' it is the gradient in the numbers of the array that joint holds, the uniform numbers held: each distribution's shift and scale, a mixture's weights, and the root of the correlation matrix; what makes a distribution (stats.Normal, stats.Mixture, ..) and joint have a gradient from them to their parameters. It is served of distributions with a shift and a scale alone (normal, uniform, exponential, ..) and of mixtures of those, and is answered on the host, where the array lies. Example: there, -1 + 2 u, it is 11 at the shift and 1/4 + 10/2 at the scale.
 // Its arrays: gradX (F64); joint (F64); u (F64).
-// Its options: PceJointInvBackwardDevice.
+// Its options: PceJointInvBackwardWrt, PceJointInvBackwardDevice.
 // It returns the function's outputs by name: gradient (data).
 //
 // Arrays:
@@ -45266,10 +45268,13 @@ func ParallelTrainingOrderedSumGradientsShardTensorsNone() Option {
 //   - u: The uniform numbers joint_inv was given.
 //
 // Outputs:
-//   - gradient: The gradient, of u's shape.
+//   - gradient: The gradient, of the shape of what it is in.
 func PceJointInvBackward(gradX Array, joint Array, u Array, opts ...Option) (Outputs, error) {
 	return fnPceJointInvBackward.call([]fnArray{{"grad_x", gradX, rankAsGiven}, {"joint", joint, rankAsGiven}, {"u", u, rankAsGiven}}, opts)
 }
+
+// PceJointInvBackwardWrt sets wrt: What the gradient is in: 'u' or 'joint'. One of 'u', 'joint'. Default: 'u'.
+func PceJointInvBackwardWrt(v string) Option { return With("wrt", Str(v)) }
 
 // PceJointInvBackwardDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func PceJointInvBackwardDevice(v string) Option { return With("device", Str(v)) }
@@ -45277,9 +45282,9 @@ func PceJointInvBackwardDevice(v string) Option { return With("device", Str(v)) 
 // PceJointInvBackwardDeviceNone sets device to None.
 func PceJointInvBackwardDeviceNone() Option { return With("device", None()) }
 
-// PceJointFwdBackward is pce.joint_fwd_backward: The gradient of joint_fwd in x from the gradient grad_u of its uniform numbers: of independent variables grad_u times each distribution's density. Example: of the uniform law on [-1, 1] joint_fwd_backward([1, 10], joint, [-0.5, 0]) is [0.5, 5].
+// PceJointFwdBackward is pce.joint_fwd_backward: The gradient of joint_fwd in x from the gradient grad_u of its uniform numbers: of independent variables grad_u times each distribution's density. Example: of the uniform law on [-1, 1] joint_fwd_backward([1, 10], joint, [-0.5, 0]) is [0.5, 5]. With wrt='joint' it is the gradient in the numbers of the array that joint holds, the points held, served and answered as joint_inv_backward's.
 // Its arrays: gradU (F64); joint (F64); x (F64).
-// Its options: PceJointFwdBackwardDevice.
+// Its options: PceJointFwdBackwardWrt, PceJointFwdBackwardDevice.
 // It returns the function's outputs by name: gradient (data).
 //
 // Arrays:
@@ -45290,10 +45295,13 @@ func PceJointInvBackwardDeviceNone() Option { return With("device", None()) }
 //     several also one point of D numbers.
 //
 // Outputs:
-//   - gradient: The gradient, of u's shape.
+//   - gradient: The gradient, of the shape of what it is in.
 func PceJointFwdBackward(gradU Array, joint Array, x Array, opts ...Option) (Outputs, error) {
 	return fnPceJointFwdBackward.call([]fnArray{{"grad_u", gradU, rankAsGiven}, {"joint", joint, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
 }
+
+// PceJointFwdBackwardWrt sets wrt: What the gradient is in: 'x' or 'joint'. One of 'x', 'joint'. Default: 'x'.
+func PceJointFwdBackwardWrt(v string) Option { return With("wrt", Str(v)) }
 
 // PceJointFwdBackwardDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func PceJointFwdBackwardDevice(v string) Option { return With("device", Str(v)) }
@@ -45386,7 +45394,7 @@ func PceGenerateExpansionBackwardDevice(v string) Option { return With("device",
 // PceGenerateExpansionBackwardDeviceNone sets device to None.
 func PceGenerateExpansionBackwardDeviceNone() Option { return With("device", None()) }
 
-// PceGenerateQuadrature is pce.generate_quadrature: Nodes and weights that integrate over a law of independent variables: the mean of f is about sum(weights f(nodes)). rule='gaussian' has order + 1 nodes a variable and is exact for polynomials of degree 2 order + 1, for every distribution; rule='clenshaw_curtis' has order + 1 nodes on the ends of a bounded support and between them, weighed by the density; rule='leja' has the mean and order further nodes of a continuous distribution, each where the root of the density times the distances to the nodes before it is greatest, so that a rule holds the nodes of every lower order, and is exact for polynomials of degree order. With no rule named a continuous variable has 'clenshaw_curtis' and a discrete one its own values and their masses, or 'gaussian' where it has more than order + 1 values; a continuous law without two finite ends (a normal one) is then refused: name 'gaussian'. order may be a list of one order a variable. The full grid has every combination, the first variable's nodes changing slowest. sparse=True is Smolyak's grid: exact for the same total degree with far fewer nodes in many variables, some of them of negative weight; its points are listed on the host, in ascending order; with a list of orders it is made of the full grids of the levels l whose sum is at most the greatest order and none of which is above its variable's own, so the orders (3, 1, 1) have the level (1, 1, 1). growth=True lets clenshaw_curtis take 2^order + 1 nodes, whose larger rules hold the smaller ones' nodes; None does so for a sparse grid. A distribution of fewer values than nodes answers its values. A full grid is made on the library's device and, in a mojolearn.ops Session on a GPU, stays there. In a session nodes and weights have a gradient in the numbers of dist, so the mean of a model at the nodes is differentiated in the distributions' parameters. Returns nodes (D, n) and weights (n,). Example: of the uniform law on [-1, 1] generate_quadrature(2, dist) has the nodes -1, 0 and 1 with the weights 1/6, 2/3 and 1/6, Simpson's rule, and generate_quadrature(1, dist, 'gaussian') the nodes -1 / sqrt(3) and 1 / sqrt(3), each of weight 1/2.
+// PceGenerateQuadrature is pce.generate_quadrature: Nodes and weights that integrate over a law of independent variables: the mean of f is about sum(weights f(nodes)). rule='gaussian' has order + 1 nodes a variable and is exact for polynomials of degree 2 order + 1, for every distribution; rule='clenshaw_curtis' has order + 1 nodes on the ends of a bounded support and between them, weighed by the density; rule='leja' has the mean and order further nodes of a continuous distribution, each where the root of the density times the distances to the nodes before it is greatest, so that a rule holds the nodes of every lower order, and is exact for polynomials of degree order. With no rule named a continuous variable between two finite ends has 'clenshaw_curtis' and a discrete one its own values and their masses; 'gaussian' is that of a continuous law without two finite ends (a normal one), of one whose density is not finite at an end or 0 at every node, and of a discrete one of more than order + 1 values. order may be a list of one order a variable. The full grid has every combination, the first variable's nodes changing slowest. sparse=True is Smolyak's grid: exact for the same total degree with far fewer nodes in many variables, some of them of negative weight; its points are listed on the host, in ascending order; with a list of orders it is made of the full grids of the levels l whose sum is at most the greatest order and none of which is above its variable's own, so the orders (3, 1, 1) have the level (1, 1, 1). growth=True lets clenshaw_curtis take 2^order + 1 nodes, whose larger rules hold the smaller ones' nodes; None does so for a sparse grid. A distribution of fewer values than nodes answers its values. A full grid is made on the library's device and, in a mojolearn.ops Session on a GPU, stays there. In a session nodes and weights have a gradient in the numbers of dist, so the mean of a model at the nodes is differentiated in the distributions' parameters. Returns nodes (D, n) and weights (n,). Example: of the uniform law on [-1, 1] generate_quadrature(2, dist) has the nodes -1, 0 and 1 with the weights 1/6, 2/3 and 1/6, Simpson's rule, and generate_quadrature(1, dist, 'gaussian') the nodes -1 / sqrt(3) and 1 / sqrt(3), each of weight 1/2.
 // Its arrays: dist (F64).
 // Its options: PceGenerateQuadratureOrder, PceGenerateQuadratureRule, PceGenerateQuadratureSparse, PceGenerateQuadratureGrowth, PceGenerateQuadratureSegments, PceGenerateQuadratureRecurrenceAlgorithm, PceGenerateQuadratureTolerance, PceGenerateQuadratureScaling, PceGenerateQuadratureNMax, PceGenerateQuadratureDevice.
 // It returns the function's outputs by name: nodes (data), weights (data).
@@ -45405,7 +45413,7 @@ func PceGenerateQuadrature(dist Array, opts ...Option) (Outputs, error) {
 // PceGenerateQuadratureOrder sets order (int|list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): The order, at least 0: one whole number for all variables, or a list of one for each. Required.
 func PceGenerateQuadratureOrder(v Value) Option { return With("order", v) }
 
-// PceGenerateQuadratureRule sets rule: 'gaussian', 'clenshaw_curtis' or 'leja', or Chaospy's short names 'g', 'c' and 'j'. None: by each variable's law, 'clenshaw_curtis' of a continuous one, and of a discrete one its own values and their masses where it has at most order + 1 of them, else 'gaussian'. A continuous law without two finite ends then needs a rule named. One of 'gaussian', 'g', 'clenshaw_curtis', 'c', 'leja', 'j'. Default: None.
+// PceGenerateQuadratureRule sets rule: 'gaussian', 'clenshaw_curtis' or 'leja', or Chaospy's short names 'g', 'c' and 'j'. None: by each variable's law, 'clenshaw_curtis' of a continuous one between two finite ends, 'gaussian' of a continuous one without (a normal one), and of a discrete one its own values and their masses where it has at most order + 1 of them, else 'gaussian'. One of 'gaussian', 'g', 'clenshaw_curtis', 'c', 'leja', 'j'. Default: None.
 func PceGenerateQuadratureRule(v string) Option { return With("rule", Str(v)) }
 
 // PceGenerateQuadratureRuleNone sets rule to None.
@@ -45465,7 +45473,7 @@ func PceGenerateQuadratureBackwardOrder(v Value) Option { return With("order", v
 // PceGenerateQuadratureBackwardOf sets of: Which answer grad is the gradient of: 'nodes' or 'weights'. One of 'nodes', 'weights'. Default: 'nodes'.
 func PceGenerateQuadratureBackwardOf(v string) Option { return With("of", Str(v)) }
 
-// PceGenerateQuadratureBackwardRule sets rule: 'gaussian', 'clenshaw_curtis' or 'leja', or Chaospy's short names 'g', 'c' and 'j'. None: by each variable's law, 'clenshaw_curtis' of a continuous one, and of a discrete one its own values and their masses where it has at most order + 1 of them, else 'gaussian'. A continuous law without two finite ends then needs a rule named. One of 'gaussian', 'g', 'clenshaw_curtis', 'c', 'leja', 'j'. Default: None.
+// PceGenerateQuadratureBackwardRule sets rule: 'gaussian', 'clenshaw_curtis' or 'leja', or Chaospy's short names 'g', 'c' and 'j'. None: by each variable's law, 'clenshaw_curtis' of a continuous one between two finite ends, 'gaussian' of a continuous one without (a normal one), and of a discrete one its own values and their masses where it has at most order + 1 of them, else 'gaussian'. One of 'gaussian', 'g', 'clenshaw_curtis', 'c', 'leja', 'j'. Default: None.
 func PceGenerateQuadratureBackwardRule(v string) Option { return With("rule", Str(v)) }
 
 // PceGenerateQuadratureBackwardRuleNone sets rule to None.
@@ -45486,7 +45494,7 @@ func PceGenerateQuadratureBackwardDevice(v string) Option { return With("device"
 // PceGenerateQuadratureBackwardDeviceNone sets device to None.
 func PceGenerateQuadratureBackwardDeviceNone() Option { return With("device", None()) }
 
-// PcePolynomialValueBackward is pce.polynomial_value_backward: The gradient of polynomial_value from the gradient grad_y of its values: with wrt='x' grad_y times the slopes at each point, with wrt='coef' for each coefficient the sum over the points of grad_y times its polynomial. Example: of 2 + 3 x + x^2 at [-1, 0, 1] with grad_y of ones it is [1, 3, 5] in x.
+// PcePolynomialValueBackward is pce.polynomial_value_backward: The gradient of polynomial_value from the gradient grad_y of its values: with wrt='x' grad_y times the slopes at each point, with wrt='coef' for each coefficient the sum over the points of grad_y times its polynomial. Example: of 2 + 3 x + x^2 at [-1, 0, 1] with grad_y of ones it is [1, 3, 5] in x. With wrt='expansion' it is the gradient in the numbers of the expansion's array, the coefficients of its recurrences and its norms, which generate_expansion_backward takes on to the distributions; it is summed over the points on the library's device and answered on the host, where the array lies.
 // Its arrays: gradY (F64); coef (F64, nil: not given); expansion (F64); x (F64).
 // Its options: PcePolynomialValueBackwardWrt, PcePolynomialValueBackwardDevice.
 // It returns the function's outputs by name: gradient (data).
@@ -45501,12 +45509,12 @@ func PceGenerateQuadratureBackwardDeviceNone() Option { return With("device", No
 //     several also one point of D numbers.
 //
 // Outputs:
-//   - gradient: The gradient, of x's shape or of coef's.
+//   - gradient: The gradient, of the shape of what it is in.
 func PcePolynomialValueBackward(gradY Array, coef Array, expansion Array, x Array, opts ...Option) (Outputs, error) {
 	return fnPcePolynomialValueBackward.call([]fnArray{{"grad_y", gradY, rankAsGiven}, {"coef", coef, rankAsGiven}, {"expansion", expansion, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
 }
 
-// PcePolynomialValueBackwardWrt sets wrt: What the gradient is in: 'x' or 'coef'. One of 'x', 'coef'. Default: 'x'.
+// PcePolynomialValueBackwardWrt sets wrt: What the gradient is in: 'x', 'coef' or 'expansion'. One of 'x', 'coef', 'expansion'. Default: 'x'.
 func PcePolynomialValueBackwardWrt(v string) Option { return With("wrt", Str(v)) }
 
 // PcePolynomialValueBackwardDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
@@ -45515,7 +45523,7 @@ func PcePolynomialValueBackwardDevice(v string) Option { return With("device", S
 // PcePolynomialValueBackwardDeviceNone sets device to None.
 func PcePolynomialValueBackwardDeviceNone() Option { return With("device", None()) }
 
-// PceFitQuadrature is pce.fit_quadrature: A polynomial fitted to a model by spectral projection: each coefficient is the mean of the model times that polynomial over the mean of its square, by a quadrature rule. solves are the model's values at the nodes, (n,), or (n, K) of K outputs. A model that is a polynomial of the expansion is found exactly where the rule is exact for twice its degree. Returns a Polynomial. In a session its coef has gradients in solves, weights and nodes, so a model computed in the session is differentiated through its expansion. Example: 2 + 3 x + x^2 at the three Gauss nodes of the uniform law on [-1, 1] has the coefficients 7/3, 3 and 1 over 1, x, x^2 - 1/3.
+// PceFitQuadrature is pce.fit_quadrature: A polynomial fitted to a model by spectral projection: each coefficient is the mean of the model times that polynomial over the mean of its square, by a quadrature rule. solves are the model's values at the nodes, (n,), or (n, K) of K outputs. A model that is a polynomial of the expansion is found exactly where the rule is exact for twice its degree. Returns a Polynomial. In a session its coef has gradients in solves, weights, nodes and orth, so a model computed in the session is differentiated through its expansion. Example: 2 + 3 x + x^2 at the three Gauss nodes of the uniform law on [-1, 1] has the coefficients 7/3, 3 and 1 over 1, x, x^2 - 1/3.
 // Its arrays: orth (F64); nodes (F64); weights (F64); solves (F64).
 // Its options: PceFitQuadratureDevice.
 // It returns the PcePolynomial that holds its outputs (Array("c")).
@@ -45543,7 +45551,7 @@ func PceFitQuadratureDevice(v string) Option { return With("device", Str(v)) }
 // PceFitQuadratureDeviceNone sets device to None.
 func PceFitQuadratureDeviceNone() Option { return With("device", None()) }
 
-// PceFitQuadratureBackward is pce.fit_quadrature_backward: The gradient of fit_quadrature's coefficients from their gradient grad_coef: in the solves, in the weights or in the nodes. Example: with the three Gauss nodes of the uniform law on [-1, 1] and grad_coef [0, 0, 1] it is [5/6, -5/3, 5/6] in the solves.
+// PceFitQuadratureBackward is pce.fit_quadrature_backward: The gradient of fit_quadrature's coefficients from their gradient grad_coef: in the solves, in the weights, in the nodes, or (wrt='orth') in the numbers of the expansion's array, answered on the host, where the array lies. Example: with the three Gauss nodes of the uniform law on [-1, 1] and grad_coef [0, 0, 1] it is [5/6, -5/3, 5/6] in the solves.
 // Its arrays: gradCoef (F64); orth (F64); nodes (F64); weights (F64); solves (F64).
 // Its options: PceFitQuadratureBackwardWrt, PceFitQuadratureBackwardDevice.
 // It returns the function's outputs by name: gradient (data).
@@ -45562,7 +45570,7 @@ func PceFitQuadratureBackward(gradCoef Array, orth Array, nodes Array, weights A
 	return fnPceFitQuadratureBackward.call([]fnArray{{"grad_coef", gradCoef, rankAsGiven}, {"orth", orth, rankAsGiven}, {"nodes", nodes, rankAsGiven}, {"weights", weights, rankAsGiven}, {"solves", solves, rankAsGiven}}, opts)
 }
 
-// PceFitQuadratureBackwardWrt sets wrt: What the gradient is in. One of 'solves', 'weights', 'nodes'. Default: 'solves'.
+// PceFitQuadratureBackwardWrt sets wrt: What the gradient is in. One of 'solves', 'weights', 'nodes', 'orth'. Default: 'solves'.
 func PceFitQuadratureBackwardWrt(v string) Option { return With("wrt", Str(v)) }
 
 // PceFitQuadratureBackwardDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
@@ -45571,7 +45579,7 @@ func PceFitQuadratureBackwardDevice(v string) Option { return With("device", Str
 // PceFitQuadratureBackwardDeviceNone sets device to None.
 func PceFitQuadratureBackwardDeviceNone() Option { return With("device", None()) }
 
-// PceFitRegression is pce.fit_regression: A polynomial fitted to a model's values at any points by regression, point collocation: the coefficients of least squares (linalg.lstsq, its answer corrected once by the residual in float64), of least norm where the points do not determine them all, which is told in a UserWarning. evals are the values at the abscissas, (n,), or (n, K). Two or three times as many points as polynomials, drawn from the law, are the usual choice. model is a linear regression of this library made with fit_intercept=False, of which a copy is fitted to the polynomials' values: linear_model.Lasso(alpha=0.01, fit_intercept=False) leaves the coefficients that matter little at 0, a sparse expansion; the coefficients come home as every fitted estimator's do. Returns a Polynomial. In a session the coef of the least-squares fit has gradients in evals, and in abscissas where there are as many points as polynomials. Example: 2 + 3 x + x^2 at [-1, 0, 1] has the coefficients 7/3, 3 and 1 over 1, x, x^2 - 1/3.
+// PceFitRegression is pce.fit_regression: A polynomial fitted to a model's values at any points by regression, point collocation: the coefficients of least squares (linalg.lstsq, its answer corrected once by the residual in float64), of least norm where the points do not determine them all, which is told in a UserWarning. evals are the values at the abscissas, (n,), or (n, K). Two or three times as many points as polynomials, drawn from the law, are the usual choice. model is a linear regression of this library made with fit_intercept=False, of which a copy is fitted to the polynomials' values: linear_model.Lasso(alpha=0.01, fit_intercept=False) leaves the coefficients that matter little at 0, a sparse expansion; the coefficients come home as every fitted estimator's do. Returns a Polynomial. In a session the coef of the least-squares fit has gradients in evals, and in abscissas and polynomials where there are as many points as polynomials. Example: 2 + 3 x + x^2 at [-1, 0, 1] has the coefficients 7/3, 3 and 1 over 1, x, x^2 - 1/3.
 // Its arrays: polynomials (F64); abscissas (F64); evals (F64).
 // Its options: PceFitRegressionModel, PceFitRegressionRetall, PceFitRegressionDevice.
 // It returns the PcePolynomial that holds its outputs (Array("c")).
@@ -45608,19 +45616,20 @@ func PceFitRegressionDevice(v string) Option { return With("device", Str(v)) }
 // PceFitRegressionDeviceNone sets device to None.
 func PceFitRegressionDeviceNone() Option { return With("device", None()) }
 
-// PceStatisticBackward is pce.statistic_backward: The gradient in coef of one of the statistics E, Var, Std, Cov, Corr, Sens_m, Sens_t, Sens_m2, Skew and Kurt, from the gradient grad of its answer. Example: of Var with grad 1 and coef [7/3, 3, 1] over the norms 1, 1/3, 4/45 it is [0, 2, 8/45].
-// Its arrays: grad (F64); coef (F64); expansion (F64).
-// Its options: PceStatisticBackwardStatistic, PceStatisticBackwardDevice.
+// PceStatisticBackward is pce.statistic_backward: The gradient in coef of one of the statistics E, Var, Std, Cov, Corr, Sens_m, Sens_t, Sens_m2, Skew and Kurt, from the gradient grad of its answer. Example: of Var with grad 1 and coef [7/3, 3, 1] over the norms 1, 1/3, 4/45 it is [0, 2, 8/45]. With wrt='expansion' it is the gradient in the numbers of the expansion's array: in its norms, 9 and 1 there, and of Skew and Kurt in the coefficients of its recurrences too; generate_expansion_backward takes it on to the distributions. It is answered on the host, where the array lies.
+// Its arrays: grad (F64); coef (F64, nil: not given); expansion (F64).
+// Its options: PceStatisticBackwardStatistic, PceStatisticBackwardWrt, PceStatisticBackwardDevice.
 // It returns the function's outputs by name: gradient (data).
 //
 // Arrays:
 //   - grad: The gradient of the answer, of its shape.
-//   - coef: The coefficients, one a polynomial of the expansion, (P,), or (P, K) of K outputs.
+//   - coef: The coefficients, one a polynomial of the expansion, (P,), or (P, K) of K outputs. None
+//     or empty: the expansion's own polynomials, as P outputs.
 //   - expansion: The expansion: what generate_expansion answers under that name, or a Polynomial.
 //     It is the polynomials' structure (their degrees and recurrences), read on the host.
 //
 // Outputs:
-//   - gradient: The gradient, of coef's shape.
+//   - gradient: The gradient, of the shape of what it is in.
 func PceStatisticBackward(grad Array, coef Array, expansion Array, opts ...Option) (Outputs, error) {
 	return fnPceStatisticBackward.call([]fnArray{{"grad", grad, rankAsGiven}, {"coef", coef, rankAsGiven}, {"expansion", expansion, rankAsGiven}}, opts)
 }
@@ -45628,27 +45637,31 @@ func PceStatisticBackward(grad Array, coef Array, expansion Array, opts ...Optio
 // PceStatisticBackwardStatistic sets statistic: The statistic, by its function's name. One of 'E', 'Var', 'Std', 'Cov', 'Corr', 'Sens_m', 'Sens_t', 'Sens_m2', 'Skew', 'Kurt'. Default: 'Var'.
 func PceStatisticBackwardStatistic(v string) Option { return With("statistic", Str(v)) }
 
+// PceStatisticBackwardWrt sets wrt: What the gradient is in: 'coef' or 'expansion'. One of 'coef', 'expansion'. Default: 'coef'.
+func PceStatisticBackwardWrt(v string) Option { return With("wrt", Str(v)) }
+
 // PceStatisticBackwardDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func PceStatisticBackwardDevice(v string) Option { return With("device", Str(v)) }
 
 // PceStatisticBackwardDeviceNone sets device to None.
 func PceStatisticBackwardDeviceNone() Option { return With("device", None()) }
 
-// PcePercBackward is pce.Perc_backward: The gradient of Perc in coef from the gradient grad of its percentiles: each polynomial at the two sample points a percentile stands between, weighed as the percentile weighs their values. Example: of the one polynomial 1 it is grad itself.
-// Its arrays: grad (F64); coef (F64); expansion (F64); q (F64).
-// Its options: PcePercBackwardSample, PcePercBackwardSeed, PcePercBackwardDevice.
+// PcePercBackward is pce.Perc_backward: The gradient of Perc in coef from the gradient grad of its percentiles: each polynomial at the two sample points a percentile stands between, weighed as the percentile weighs their values. Example: of the one polynomial 1 it is grad itself. With wrt='expansion' it is the gradient in the numbers of the expansion's array, in which the polynomials move at the sample points and the points move with their distributions, one with a shift and a scale alone each (normal, uniform, exponential, ..) or a mixture of those; it is answered on the host, where the array lies.
+// Its arrays: grad (F64); coef (F64, nil: not given); expansion (F64); q (F64).
+// Its options: PcePercBackwardSample, PcePercBackwardSeed, PcePercBackwardWrt, PcePercBackwardDevice.
 // It returns the function's outputs by name: gradient (data).
 //
 // Arrays:
 //   - grad: The gradient of the answer, of its shape.
-//   - coef: The coefficients, one a polynomial of the expansion, (P,), or (P, K) of K outputs.
+//   - coef: The coefficients, one a polynomial of the expansion, (P,), or (P, K) of K outputs. None
+//     or empty: the expansion's own polynomials, as P outputs.
 //   - expansion: The expansion: what generate_expansion answers under that name, or a Polynomial.
 //     It is the polynomials' structure (their degrees and recurrences), read on the host.
 //   - q: The percentages, from 0 to 100: a number, or a line of them; numbers of the call, read on
 //     the host.
 //
 // Outputs:
-//   - gradient: The gradient, of coef's shape.
+//   - gradient: The gradient, of the shape of what it is in.
 func PcePercBackward(grad Array, coef Array, expansion Array, q Array, opts ...Option) (Outputs, error) {
 	return fnPcePercBackward.call([]fnArray{{"grad", grad, rankAsGiven}, {"coef", coef, rankAsGiven}, {"expansion", expansion, rankAsGiven}, {"q", q, rankAsGiven}}, opts)
 }
@@ -45658,6 +45671,9 @@ func PcePercBackwardSample(v int64) Option { return With("sample", Int(v)) }
 
 // PcePercBackwardSeed sets seed (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the counter-based stream; None is a fixed seed, so a call always answers the same. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
 func PcePercBackwardSeed(v Value) Option { return With("seed", v) }
+
+// PcePercBackwardWrt sets wrt: What the gradient is in: 'coef' or 'expansion'. One of 'coef', 'expansion'. Default: 'coef'.
+func PcePercBackwardWrt(v string) Option { return With("wrt", Str(v)) }
 
 // PcePercBackwardDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 func PcePercBackwardDevice(v string) Option { return With("device", Str(v)) }
@@ -49067,7 +49083,7 @@ func SensitivityAnalyzeHdmrDevice(v string) Option { return With("device", Str(v
 // SensitivityAnalyzeHdmrDeviceNone sets device to None.
 func SensitivityAnalyzeHdmrDeviceNone() Option { return With("device", None()) }
 
-// SensitivityAnalyzeHdmrEmulate is sensitivity.analyze.hdmr_emulate: The expansion that analyze.hdmr fitted, at new points: a model's cheap stand-in (the emulate of SALib's ResultDict). Em is hdmr's answer of that name, and maxorder and m are what hdmr was given. X has a row for each point and a column for each variable, in the units of hdmr's X; outside the range of a variable there its functions fall to 0 within three intervals. With gradient=True returns (Y, dYdX), the slopes of the expansion in each variable, (N, D). In a recording mojolearn.ops Session Y carries gradients to X. Example: S = hdmr(problem, X, Y); hdmr_emulate(S['Em'], X) is near Y where the terms explain it.
+// SensitivityAnalyzeHdmrEmulate is sensitivity.analyze.hdmr_emulate: The expansion that analyze.hdmr fitted, at new points: a model's cheap stand-in (the emulate of SALib's ResultDict). Em is hdmr's answer of that name, and maxorder and m are what hdmr was given. X has a row for each point and a column for each variable, in the units of hdmr's X; outside the range of a variable there its functions fall to 0 within three intervals. With gradient=True returns (Y, dYdX), the slopes of the expansion in each variable, (N, D). In a recording mojolearn.ops Session Y carries gradients to Em and X. Example: S = hdmr(problem, X, Y); hdmr_emulate(S['Em'], X) is near Y where the terms explain it.
 // Its arrays: em (F64); x (F64).
 // Its options: SensitivityAnalyzeHdmrEmulateMaxorder, SensitivityAnalyzeHdmrEmulateM, SensitivityAnalyzeHdmrEmulateGradient, SensitivityAnalyzeHdmrEmulateDevice.
 // It returns the function's outputs by name: Y (data), dYdX (data).
@@ -49097,6 +49113,37 @@ func SensitivityAnalyzeHdmrEmulateDevice(v string) Option { return With("device"
 
 // SensitivityAnalyzeHdmrEmulateDeviceNone sets device to None.
 func SensitivityAnalyzeHdmrEmulateDeviceNone() Option { return With("device", None()) }
+
+// SensitivityAnalyzeHdmrEmulateBackward is sensitivity.analyze.hdmr_emulate_backward: The gradients in Em and in X of a number whose gradient in the Y of hdmr_emulate is grad: what a recorded hdmr_emulate gives them in a mojolearn.ops Session, for a program that writes its own backward. Give maxorder and m as the forward call had them. Example: with a grad of ones the first number of grad_Em, the gradient in the mean of Y, is the count of points, and the gradients in X and in the ends of a variable's range sum to 0.
+// Its arrays: em (F64); x (F64); grad (F64).
+// Its options: SensitivityAnalyzeHdmrEmulateBackwardMaxorder, SensitivityAnalyzeHdmrEmulateBackwardM, SensitivityAnalyzeHdmrEmulateBackwardDevice.
+// It returns the function's outputs by name: grad_Em (data), grad_X (data).
+//
+// Arrays:
+//   - Em: The emulator, hdmr's Em.
+//   - X: The points, one a row, (N, D).
+//   - grad: The gradient in the value at each point, (N,).
+//
+// Outputs:
+//   - grad_Em: The gradient in Em, of its shape.
+//   - grad_X: The gradient in X, of its shape.
+func SensitivityAnalyzeHdmrEmulateBackward(em Array, x Array, grad Array, opts ...Option) (Outputs, error) {
+	return fnSensitivityAnalyzeHdmrEmulateBackward.call([]fnArray{{"Em", em, rankAsGiven}, {"X", x, rankAsGiven}, {"grad", grad, rankAsGiven}}, opts)
+}
+
+// SensitivityAnalyzeHdmrEmulateBackwardMaxorder sets maxorder: The most variables of a term hdmr was given. Default: 2.
+func SensitivityAnalyzeHdmrEmulateBackwardMaxorder(v int64) Option {
+	return With("maxorder", Int(v))
+}
+
+// SensitivityAnalyzeHdmrEmulateBackwardM sets m: The intervals of the B-splines hdmr was given. Default: 2.
+func SensitivityAnalyzeHdmrEmulateBackwardM(v int64) Option { return With("m", Int(v)) }
+
+// SensitivityAnalyzeHdmrEmulateBackwardDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SensitivityAnalyzeHdmrEmulateBackwardDevice(v string) Option { return With("device", Str(v)) }
+
+// SensitivityAnalyzeHdmrEmulateBackwardDeviceNone sets device to None.
+func SensitivityAnalyzeHdmrEmulateBackwardDeviceNone() Option { return With("device", None()) }
 
 // SensitivityAnalyzeHdmrBackward is sensitivity.analyze.hdmr_backward: The gradient in Y of a number whose gradients in the Sa, Sb, S and ST of analyze.hdmr are the four rows of grad (ST's with zeros behind its D numbers): what a recorded hdmr gives Y in a mojolearn.ops Session, for a program that writes its own backward. With points=True returns (grad_Y, grad_X), the gradient in X too: where several points stand on the least or the largest number of a variable, they share what that end takes. Give maxorder, m, K, R, lambdax and seed as the forward call had them: the draws and the fits are made again. problem is a small table that is read on the host. Example: whatever grad holds, the answer sums to 0, and so does its product with Y, since no index changes when Y is moved or scaled; so it is with each column of X.
 // Its arrays: problem (F64); x (F64); y (F64); grad (F64).
@@ -57542,7 +57589,7 @@ func SparseLinalgFunmMultiplyKrylovDevice(v string) Option { return With("device
 // SparseLinalgFunmMultiplyKrylovDeviceNone sets device to None.
 func SparseLinalgFunmMultiplyKrylovDeviceNone() Option { return With("device", None()) }
 
-// SparseLinalgSpsolve is sparse.linalg.spsolve: Solve A x = b for a sparse square A by a sparse LU factorization with partial pivoting (scipy.sparse.linalg.spsolve). A is a CSR, CSC or COO matrix or a dense array. A vector b, (N,) or (N, 1), gives x of shape (N,); a dense (N, K) b gives a dense (N, K) x; a sparse (N, K) b with K other than 1 gives x as a CSR matrix of its nonzeros. The columns are ordered to keep the factors sparse (permc_spec), a step that reads A's structure (row offsets and column numbers) on the host; the values of an A or of a sparse b on a GPU stay there. The factorization and the solves run on the device, block by block up the elimination tree, in float64 arithmetic on every device, so the same bits come out on the CPU and on every GPU. x is float32 when A and b both are, float64 otherwise. A singular A gives an x of NaN with the warning 'Matrix is exactly singular'; with a sparse (N, K) b it raises RuntimeError, 'Factor is exactly singular'. An infinity or NaN is refused with ValueError. Raises ValueError when A is not square or b has another number of rows. Example: spsolve([[3, 2, 0], [1, -1, 0], [0, 5, 1]], [2, -1, 2]) is [0, 1, -3].
+// SparseLinalgSpsolve is sparse.linalg.spsolve: Solve A x = b for a sparse square A by a sparse LU factorization with partial pivoting (scipy.sparse.linalg.spsolve). A is a CSR, CSC or COO matrix or a dense array. A vector b, (N,) or (N, 1), gives x of shape (N,); a dense (N, K) b gives a dense (N, K) x; a sparse (N, K) b with K other than 1 gives x as a CSR matrix of its nonzeros. The columns are ordered to keep the factors sparse (permc_spec), a step that reads A's structure (row offsets and column numbers) on the host; the values of an A or of a sparse b on a GPU stay there, and so does the x of such a b. The factorization and the solves run on the device, block by block up the elimination tree, in float64 arithmetic on every device, so the same bits come out on the CPU and on every GPU. x is float32 when A and b both are, float64 otherwise. A singular A gives an x of NaN with the warning 'Matrix is exactly singular'; with a sparse (N, K) b it raises RuntimeError, 'Factor is exactly singular'. An infinity or NaN is refused with ValueError. Raises ValueError when A is not square or b has another number of rows. Example: spsolve([[3, 2, 0], [1, -1, 0], [0, 5, 1]], [2, -1, 2]) is [0, 1, -3].
 // Its arrays: a (F32/F64, or a *CSR); b (F32/F64, or a *CSR).
 // Its options: SparseLinalgSpsolvePermcSpec, SparseLinalgSpsolveUseUmfpack, SparseLinalgSpsolveDevice.
 // It returns the function's outputs by name: x (data).
@@ -57803,7 +57850,7 @@ func SparseLinalgSpsolveTriangularDevice(v string) Option { return With("device"
 // SparseLinalgSpsolveTriangularDeviceNone sets device to None.
 func SparseLinalgSpsolveTriangularDeviceNone() Option { return With("device", None()) }
 
-// SparseLinalgInv is sparse.linalg.inv: The inverse of a sparse square matrix, as a sparse matrix (scipy.sparse.linalg.inv): the solution of A X = I by spsolve's factorization. A is a CSR, CSC or COO matrix; the answer is the CSR matrix of the inverse's nonzeros, float32 when A is, else float64. The inverse of a sparse matrix is usually full: to solve a system, spsolve is faster and more exact. As in spsolve, the column ordering reads A's structure (row offsets and column numbers) on the host and the values of an A on a GPU stay there; the inverse's three arrays are in host memory. The same bits come out on the CPU and on every GPU. Raises TypeError for a dense A (linalg.inv takes it), RuntimeError for a singular one, 'Factor is exactly singular', ValueError for one that is not square. Example: the inverse of the CSR matrix [[1, 0], [1, 2]] is [[1, 0], [-0.5, 0.5]].
+// SparseLinalgInv is sparse.linalg.inv: The inverse of a sparse square matrix, as a sparse matrix (scipy.sparse.linalg.inv): the solution of A X = I by spsolve's factorization. A is a CSR, CSC or COO matrix; the answer is the CSR matrix of the inverse's nonzeros, float32 when A is, else float64. The inverse of a sparse matrix is usually full: to solve a system, spsolve is faster and more exact. As in spsolve, the column ordering reads A's structure (row offsets and column numbers) on the host and the values of an A on a GPU stay there, as the three arrays of its inverse do; of an A in host memory they are in host memory. The same bits come out on the CPU and on every GPU. Raises TypeError for a dense A (linalg.inv takes it), RuntimeError for a singular one, 'Factor is exactly singular', ValueError for one that is not square. Example: the inverse of the CSR matrix [[1, 0], [1, 2]] is [[1, 0], [-0.5, 0.5]].
 // Its arrays: a (F32/F64, or a *CSR).
 // Its options: SparseLinalgInvDevice.
 // It returns the function's outputs by name: Ainv (data).
@@ -164831,7 +164878,7 @@ func SindyFeatureLibraryDevice(v string) Option { return With("device", Str(v)) 
 // SindyFeatureLibraryDeviceNone sets device to None.
 func SindyFeatureLibraryDeviceNone() Option { return With("device", None()) }
 
-// NewSindyFeatureLibrary is sindy.FeatureLibrary: A library of candidate functions by the array that holds it, as polynomial_library and the others answer it; PolynomialLibrary, FourierLibrary, IdentityLibrary, CustomLibrary, ConcatLibrary, TensoredLibrary, GeneralizedLibrary and PDELibrary make one. transform(x) evaluates its features, get_feature_names names them. Every function of this module takes it where it takes a library. Its options: SindyFeatureLibraryDevice.
+// NewSindyFeatureLibrary is sindy.FeatureLibrary: A library of candidate functions by the array that holds it, as polynomial_library and the others answer it; PolynomialLibrary, FourierLibrary, IdentityLibrary, CustomLibrary, ConcatLibrary, TensoredLibrary, GeneralizedLibrary, PDELibrary and WeakPDELibrary make one. transform(x) evaluates its features, get_feature_names names them. Every function of this module takes it where it takes a library. Its options: SindyFeatureLibraryDevice.
 func NewSindyFeatureLibrary(featureLibraryArg Array, opts ...Option) (SindyFeatureLibrary, error) {
 	h, err := newHeldFit(objSindyFeatureLibrary, map[string][]Array{"feature_library": {featureLibraryArg}}, opts)
 	return SindyFeatureLibrary{h}, err
@@ -165036,6 +165083,46 @@ func NewSindyPDELibrary(functionLibraryArg Array, spatialGridArg Array, opts ...
 	return SindyFeatureLibrary{h}, err
 }
 
+var objSindyWeakPDELibrary = &objectRow{name: "sindy.WeakPDELibrary", makes: "sindy.FeatureLibrary", fit: fnSindyWeakPdeLibrary, fitArrays: []heldArray{{"function_library", rankAsGiven, false}, {"spatiotemporal_grid", rankAsGiven, false}}, fitValues: []string{"derivative_order", "include_bias", "include_interaction", "K", "H_xt", "p", "random_state", "device"}, keeps: []string{"feature_library"}, takes: []string{"derivative_order", "include_bias", "include_interaction", "K", "H_xt", "p", "random_state", "device"}, holds: []string{"device"}}
+
+// SindyWeakPDELibraryDerivativeOrder sets derivative_order: The highest derivative in space, over all axes together, from 0 to 6. Default: 0.
+func SindyWeakPDELibraryDerivativeOrder(v int64) Option { return With("derivative_order", Int(v)) }
+
+// SindyWeakPDELibraryIncludeBias sets include_bias: Whether the constant 1 is the first feature. Default: False.
+func SindyWeakPDELibraryIncludeBias(v bool) Option { return With("include_bias", Bool(v)) }
+
+// SindyWeakPDELibraryIncludeInteraction sets include_interaction: Whether the functions times the derivatives are features. Default: True.
+func SindyWeakPDELibraryIncludeInteraction(v bool) Option {
+	return With("include_interaction", Bool(v))
+}
+
+// SindyWeakPDELibraryK sets K: The boxes: the rows of the regression. Default: 100.
+func SindyWeakPDELibraryK(v int64) Option { return With("K", Int(v)) }
+
+// SindyWeakPDELibraryHXt sets H_xt: Half a box' length, the same along every axis and at most half of each; None is a twentieth of each axis. A box reaches out to the next places of the grid. Default: None.
+func SindyWeakPDELibraryHXt(v float64) Option { return With("H_xt", Float(v)) }
+
+// SindyWeakPDELibraryHXtNone sets H_xt to None.
+func SindyWeakPDELibraryHXtNone() Option { return With("H_xt", None()) }
+
+// SindyWeakPDELibraryP sets p: The power of the test function, at least derivative_order. Default: 4.
+func SindyWeakPDELibraryP(v int64) Option { return With("p", Int(v)) }
+
+// SindyWeakPDELibraryRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the boxes' centres; None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func SindyWeakPDELibraryRandomState(v Value) Option { return With("random_state", v) }
+
+// SindyWeakPDELibraryDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SindyWeakPDELibraryDevice(v string) Option { return With("device", Str(v)) }
+
+// SindyWeakPDELibraryDeviceNone sets device to None.
+func SindyWeakPDELibraryDeviceNone() Option { return With("device", None()) }
+
+// NewSindyWeakPDELibrary is sindy.WeakPDELibrary: A PDELibrary whose rows are integrals over drawn boxes of space and time, PySINDy's WeakPDELibrary(function_library, derivative_order, spatiotemporal_grid, K=100, H_xt, p=4). Example: SINDy(feature_library=WeakPDELibrary(PolynomialLibrary(2, include_bias=False), 2, mesh)).fit(field). Its options: SindyWeakPDELibraryDerivativeOrder, SindyWeakPDELibraryIncludeBias, SindyWeakPDELibraryIncludeInteraction, SindyWeakPDELibraryK, SindyWeakPDELibraryHXt, SindyWeakPDELibraryP, SindyWeakPDELibraryRandomState, SindyWeakPDELibraryDevice. nil: function_library or spatiotemporal_grid not given.
+func NewSindyWeakPDELibrary(functionLibraryArg Array, spatiotemporalGridArg Array, opts ...Option) (SindyFeatureLibrary, error) {
+	h, err := newHeldFit(objSindyWeakPDELibrary, map[string][]Array{"function_library": {functionLibraryArg}, "spatiotemporal_grid": {spatiotemporalGridArg}}, opts)
+	return SindyFeatureLibrary{h}, err
+}
+
 var objSindyDifferentiationMethod = &objectRow{name: "sindy.DifferentiationMethod", makes: "sindy.DifferentiationMethod", takes: []string{"device"}, holds: []string{"differentiation_method", "device"}}
 
 // SindyDifferentiationMethodDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -165144,16 +165231,19 @@ func NewSindySpectralDerivative(opts ...Option) (SindyDifferentiationMethod, err
 	return SindyDifferentiationMethod{h}, err
 }
 
-var objSindySINDyDerivative = &objectRow{name: "sindy.SINDyDerivative", makes: "sindy.DifferentiationMethod", fit: fnSindySindyDerivative, fitArrays: []heldArray{}, fitValues: []string{"kind", "s", "order", "periodic", "axis", "device"}, keeps: []string{"differentiation_method"}, takes: []string{"kind", "s", "order", "periodic", "axis", "device"}, holds: []string{"device"}}
+var objSindySINDyDerivative = &objectRow{name: "sindy.SINDyDerivative", makes: "sindy.DifferentiationMethod", fit: fnSindySindyDerivative, fitArrays: []heldArray{}, fitValues: []string{"kind", "s", "order", "periodic", "axis", "alpha", "device"}, keeps: []string{"differentiation_method"}, takes: []string{"kind", "s", "order", "periodic", "axis", "alpha", "device"}, holds: []string{"device"}}
 
-// SindySINDyDerivativeKind sets kind: 'spline', a smoothing spline. One of 'spline'. Default: 'spline'.
+// SindySINDyDerivativeKind sets kind: 'spline', a smoothing spline, or 'trend_filtered', a total variation penalty. One of 'spline', 'trend_filtered'. Default: 'spline'.
 func SindySINDyDerivativeKind(v string) Option { return With("kind", Str(v)) }
 
 // SindySINDyDerivativeS sets s: The sum of squared residuals a curve's spline is allowed: 0 goes through the samples, more is smoother. Default: 0.0.
 func SindySINDyDerivativeS(v float64) Option { return With("s", Float(v)) }
 
-// SindySINDyDerivativeOrder sets order: The degree of the spline, from 1 to 5. Default: 3.
+// SindySINDyDerivativeOrder sets order: The degree of the spline, from 1 to 5 (None: 3), or the degree of a trend filter's slopes between two of their jumps, from 0 to 3 (None: 0). Default: None.
 func SindySINDyDerivativeOrder(v int64) Option { return With("order", Int(v)) }
+
+// SindySINDyDerivativeOrderNone sets order to None.
+func SindySINDyDerivativeOrderNone() Option { return With("order", None()) }
 
 // SindySINDyDerivativePeriodic sets periodic: Whether the spline is periodic, of the period from the first sample to the last, whose value is then the first one's. Default: False.
 func SindySINDyDerivativePeriodic(v bool) Option { return With("periodic", Bool(v)) }
@@ -165161,13 +165251,19 @@ func SindySINDyDerivativePeriodic(v bool) Option { return With("periodic", Bool(
 // SindySINDyDerivativeAxis sets axis: The axis the samples follow each other along. Default: 0.
 func SindySINDyDerivativeAxis(v int64) Option { return With("axis", Int(v)) }
 
+// SindySINDyDerivativeAlpha sets alpha: What a trend filter pays for a change of its slopes, above 0; that kind needs it, a spline takes none. Default: None.
+func SindySINDyDerivativeAlpha(v float64) Option { return With("alpha", Float(v)) }
+
+// SindySINDyDerivativeAlphaNone sets alpha to None.
+func SindySINDyDerivativeAlphaNone() Option { return With("alpha", None()) }
+
 // SindySINDyDerivativeDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func SindySINDyDerivativeDevice(v string) Option { return With("device", Str(v)) }
 
 // SindySINDyDerivativeDeviceNone sets device to None.
 func SindySINDyDerivativeDeviceNone() Option { return With("device", None()) }
 
-// NewSindySINDyDerivative is sindy.SINDyDerivative: The slopes of a smoothing spline, PySINDy's SINDyDerivative(kind='spline', s=0.01, order=3). Its options: SindySINDyDerivativeKind, SindySINDyDerivativeS, SindySINDyDerivativeOrder, SindySINDyDerivativePeriodic, SindySINDyDerivativeAxis, SindySINDyDerivativeDevice.
+// NewSindySINDyDerivative is sindy.SINDyDerivative: The slopes of a smoothing spline or of a trend filter, PySINDy's SINDyDerivative(kind='spline', s=0.01, order=3) and SINDyDerivative(kind='trend_filtered', order=0, alpha=0.01). Its options: SindySINDyDerivativeKind, SindySINDyDerivativeS, SindySINDyDerivativeOrder, SindySINDyDerivativePeriodic, SindySINDyDerivativeAxis, SindySINDyDerivativeAlpha, SindySINDyDerivativeDevice.
 func NewSindySINDyDerivative(opts ...Option) (SindyDifferentiationMethod, error) {
 	h, err := newHeldFit(objSindySINDyDerivative, map[string][]Array{}, opts)
 	return SindyDifferentiationMethod{h}, err
@@ -165181,7 +165277,7 @@ func SindySparseOptimizerDevice(v string) Option { return With("device", Str(v))
 // SindySparseOptimizerDeviceNone sets device to None.
 func SindySparseOptimizerDeviceNone() Option { return With("device", None()) }
 
-// NewSindySparseOptimizer is sindy.SparseOptimizer: A sparse regression, by the array that holds it; STLSQ, SR3, ConstrainedSR3, SSR, FROLS and EnsembleOptimizer make one. fit(theta, y) answers the coefficients of targets on features of your own. Its options: SindySparseOptimizerDevice.
+// NewSindySparseOptimizer is sindy.SparseOptimizer: A sparse regression, by the array that holds it; STLSQ, SR3, ConstrainedSR3, SSR, FROLS, MIOSR and EnsembleOptimizer make one. fit(theta, y) answers the coefficients of targets on features of your own. Its options: SindySparseOptimizerDevice.
 func NewSindySparseOptimizer(optimizerArg Array, opts ...Option) (SindySparseOptimizer, error) {
 	h, err := newHeldFit(objSindySparseOptimizer, map[string][]Array{"optimizer": {optimizerArg}}, opts)
 	return SindySparseOptimizer{h}, err
@@ -165400,6 +165496,35 @@ func SindyFROLSDeviceNone() Option { return With("device", None()) }
 // NewSindyFROLS is sindy.FROLS: Forward regression by orthogonal least squares, PySINDy's FROLS(kappa=None, max_iter=10). Its options: SindyFROLSNormalizeColumns, SindyFROLSCopyX, SindyFROLSKappa, SindyFROLSMaxIter, SindyFROLSAlpha, SindyFROLSRidgeKw, SindyFROLSVerbose, SindyFROLSUnbias, SindyFROLSDevice.
 func NewSindyFROLS(opts ...Option) (SindySparseOptimizer, error) {
 	h, err := newHeldFit(objSindyFROLS, map[string][]Array{}, opts)
+	return SindySparseOptimizer{h}, err
+}
+
+var objSindyMIOSR = &objectRow{name: "sindy.MIOSR", makes: "sindy.SparseOptimizer", fit: fnSindyMiosr, fitArrays: []heldArray{{"group_sparsity", rankAsGiven, false}}, fitValues: []string{"target_sparsity", "alpha", "normalize_columns", "max_nodes", "device"}, keeps: []string{"optimizer"}, takes: []string{"target_sparsity", "alpha", "normalize_columns", "max_nodes", "device"}, holds: []string{"device"}}
+
+// SindyMIOSRTargetSparsity sets target_sparsity: The most coefficients that are not 0, of all targets together; None: group_sparsity's alone. Default: 5.
+func SindyMIOSRTargetSparsity(v int64) Option { return With("target_sparsity", Int(v)) }
+
+// SindyMIOSRTargetSparsityNone sets target_sparsity to None.
+func SindyMIOSRTargetSparsityNone() Option { return With("target_sparsity", None()) }
+
+// SindyMIOSRAlpha sets alpha: The ridge penalty, which the answered coefficients keep. Default: 0.01.
+func SindyMIOSRAlpha(v float64) Option { return With("alpha", Float(v)) }
+
+// SindyMIOSRNormalizeColumns sets normalize_columns: Whether every feature is divided by its length first: thresholds and penalties then see the scaled coefficients. The answer is in the features' own units. Default: False.
+func SindyMIOSRNormalizeColumns(v bool) Option { return With("normalize_columns", Bool(v)) }
+
+// SindyMIOSRMaxNodes sets max_nodes: The most steps of one target's search, in the place of PySINDy's regression_timeout, which would make the answer depend on the machine. Default: 65536.
+func SindyMIOSRMaxNodes(v int64) Option { return With("max_nodes", Int(v)) }
+
+// SindyMIOSRDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SindyMIOSRDevice(v string) Option { return With("device", Str(v)) }
+
+// SindyMIOSRDeviceNone sets device to None.
+func SindyMIOSRDeviceNone() Option { return With("device", None()) }
+
+// NewSindyMIOSR is sindy.MIOSR: The best subset of the features by a search that proves it, PySINDy's MIOSR(target_sparsity=5, group_sparsity=None, alpha=0.01). Its options: SindyMIOSRTargetSparsity, SindyMIOSRAlpha, SindyMIOSRNormalizeColumns, SindyMIOSRMaxNodes, SindyMIOSRDevice. nil: group_sparsity not given.
+func NewSindyMIOSR(groupSparsityArg Array, opts ...Option) (SindySparseOptimizer, error) {
+	h, err := newHeldFit(objSindyMIOSR, map[string][]Array{"group_sparsity": {groupSparsityArg}}, opts)
 	return SindySparseOptimizer{h}, err
 }
 
@@ -169578,7 +169703,7 @@ func OdrODRRestartIter(v int64) Option { return With("iter", Int(v)) }
 // OdrODRRestartIterNone sets iter to None.
 func OdrODRRestartIterNone() Option { return With("iter", None()) }
 
-// Restart, with what the object holds: Go on with a fit for iter more iterations, what ODR(...).restart(iter) answers. last_work is the work of the Output to go on from, which holds the point and the next step's numbers in full, so restarts one after another add up: the numbers are those of one longer run. In a session on a GPU it stays there between the two calls, as the other arrays of the data's size do; beta, sd_beta and cov_beta are formed on the host from the last step's few numbers. Without last_work there is no run to go on with: an OdrError, as SciPy's. The other arguments are the run's own: beta0 then gives the scales alone. Returns run_odr's Output. Its options: OdrODRRestartIter.
+// Restart, with what the object holds: Go on with a fit for iter more iterations, what ODR(...).restart(iter) answers. last_work is the work of the Output to go on from, which holds the point and the next step's numbers in full, so restarts one after another add up: the numbers are those of one longer run. In a session on a GPU it stays there between the two calls, as the other arrays of the data's size do; beta, sd_beta and cov_beta are formed on the host from the last step's few numbers. Without last_work there is no run to go on with: an OdrError, as SciPy's. The other arguments are the run's own: beta0 then gives the scales alone, and maxit, delta0 and work change nothing, since iter and last_work stand for them. Returns run_odr's Output. Its options: OdrODRRestartIter.
 func (o OdrODR) Restart(lastWorkArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metOdrODRRestart, map[string][]Array{"last_work": {lastWorkArg}}, opts)
 }
@@ -169832,14 +169957,14 @@ func (o PceJ) view() (arrayView, error) { return o.heldFit.Array("joint").view()
 
 var metPceJInv = &objectMethod{name: "inv", fn: fnPceJointInv, arrays: []heldArray{{"joint", rankAsGiven, false}, {"u", rankAsGiven, false}}, values: []string{"device"}}
 
-// Inv, with what the object holds: The points of a joint law at uniform numbers, dist.inv(u): the inverse of the Rosenblatt transformation. Of independent variables each number goes through its distribution's quantile function; uniform numbers of any kind, stats.qmc's low-discrepancy points among them, become points of the law. In a session it has a gradient in u.
+// Inv, with what the object holds: The points of a joint law at uniform numbers, dist.inv(u): the inverse of the Rosenblatt transformation. Of independent variables each number goes through its distribution's quantile function; uniform numbers of any kind, stats.qmc's low-discrepancy points among them, become points of the law. In a session it has a gradient in u and in joint, so that a model's mean over the points is differentiated in the distributions' parameters.
 func (o PceJ) Inv(uArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metPceJInv, map[string][]Array{"u": {uArg}}, opts)
 }
 
 var metPceJFwd = &objectMethod{name: "fwd", fn: fnPceJointFwd, arrays: []heldArray{{"joint", rankAsGiven, false}, {"x", rankAsGiven, false}}, values: []string{"device"}}
 
-// Fwd, with what the object holds: The Rosenblatt transformation of a joint law, dist.fwd(x): points of the law become uniform numbers, each variable's distribution function given the variables before it. In a session it has a gradient in x. An expansion needs independent variables: with r a J of independent ones, r.inv(dist.fwd(x)) carries the points of a dependent law over.
+// Fwd, with what the object holds: The Rosenblatt transformation of a joint law, dist.fwd(x): points of the law become uniform numbers, each variable's distribution function given the variables before it. In a session it has a gradient in x and in joint. An expansion needs independent variables: with r a J of independent ones, r.inv(dist.fwd(x)) carries the points of a dependent law over.
 func (o PceJ) Fwd(xArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metPceJFwd, map[string][]Array{"x": {xArg}}, opts)
 }
@@ -169875,14 +170000,14 @@ func (o PcePolynomial) view() (arrayView, error) { return o.heldFit.Array("expan
 
 var metPcePolynomialCall = &objectMethod{name: "__call__", fn: fnPcePolynomialValue, arrays: []heldArray{{"coef", rankAsGiven, false}, {"expansion", rankAsGiven, false}, {"x", rankAsGiven, true}}, values: []string{"device"}}
 
-// Call, with what the object holds: The values of a polynomial of an expansion at points, each variable's polynomials by their recurrence: (n,), or (K, n) of K outputs; without coef those of the expansion's P polynomials, (P, n). x is one array of points, or a list of one array a variable, in their order: lines of n numbers, or a number that goes with all of them. One point has no axis for it. In a session it has gradients in x and in coef, so that a fitted polynomial can stand for its model in an optimization.
+// Call, with what the object holds: The values of a polynomial of an expansion at points, each variable's polynomials by their recurrence: (n,), or (K, n) of K outputs; without coef those of the expansion's P polynomials, (P, n). x is one array of points, or a list of one array a variable, in their order: lines of n numbers, or a number that goes with all of them. One point has no axis for it. In a session it has gradients in x, in coef and in expansion, so that a fitted polynomial can stand for its model in an optimization.
 func (o PcePolynomial) Call(xArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metPcePolynomialCall, map[string][]Array{"x": pointsOf(xArg)}, opts)
 }
 
 var metPcePolynomialE = &objectMethod{name: "E", fn: fnPceE, arrays: []heldArray{{"expansion", rankAsGiven, false}, {"coef", rankAsGiven, false}}, values: []string{"device"}}
 
-// E, with what the object holds: The mean of a polynomial of an expansion under its law: the coefficient of the constant. E(p, dist) of a Polynomial p, or of an expansion and coef. In a session it has a gradient in coef.
+// E, with what the object holds: The mean of a polynomial of an expansion under its law: the coefficient of the constant. E(p, dist) of a Polynomial p, or of an expansion and coef. In a session it has a gradient in coef; Var, Std, Skew, Kurt, Cov, Corr, the Sobol' indices and Perc have one in expansion too, which generate_expansion takes on to the distributions' parameters.
 func (o PcePolynomial) E(opts ...Option) (Outputs, error) {
 	return o.ask(metPcePolynomialE, nil, opts)
 }
@@ -170741,7 +170866,7 @@ func (o SignalZerosPolesGain) ToDiscrete(opts ...Option) (SignalZerosPolesGain, 
 	return SignalZerosPolesGain{h}, err
 }
 
-// SindyFeatureLibrary is an object of sindy.FeatureLibrary: A library of candidate functions by the array that holds it, as polynomial_library and the others answer it; PolynomialLibrary, FourierLibrary, IdentityLibrary, CustomLibrary, ConcatLibrary, TensoredLibrary, GeneralizedLibrary and PDELibrary make one. transform(x) evaluates its features, get_feature_names names them. Every function of this module takes it where it takes a library. Array(name) is an array it holds (feature_library).
+// SindyFeatureLibrary is an object of sindy.FeatureLibrary: A library of candidate functions by the array that holds it, as polynomial_library and the others answer it; PolynomialLibrary, FourierLibrary, IdentityLibrary, CustomLibrary, ConcatLibrary, TensoredLibrary, GeneralizedLibrary, PDELibrary and WeakPDELibrary make one. transform(x) evaluates its features, get_feature_names names them. Every function of this module takes it where it takes a library. Array(name) is an array it holds (feature_library).
 type SindyFeatureLibrary struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its feature_library.
@@ -170803,17 +170928,17 @@ func (o SindyDifferentiationMethod) view() (arrayView, error) {
 	return o.heldFit.Array("differentiation_method").view()
 }
 
-var metSindyDifferentiationMethodCall = &objectMethod{name: "__call__", fn: fnSindyDifferentiate, arrays: []heldArray{{"x", rankAsGiven, false}, {"differentiation_method", rankAsGiven, false}, {"t", rankAsGiven, false}, {"lengths", rankAsGiven, false}}, values: []string{"transpose", "device"}, own: []ownValue{{"transpose", "transpose", false}}}
+var metSindyDifferentiationMethodCall = &objectMethod{name: "__call__", fn: fnSindyDifferentiate, arrays: []heldArray{{"x", rankAsGiven, false}, {"differentiation_method", rankAsGiven, false}, {"t", rankAsGiven, false}, {"lengths", rankAsGiven, false}, {"samples", rankAsGiven, false}}, values: []string{"transpose", "device"}, own: []ownValue{{"transpose", "transpose", false}}}
 
 // SindyDifferentiationMethodCallTranspose sets transpose: Whether the transposed product is answered. Default: False.
 func SindyDifferentiationMethodCallTranspose(v bool) Option { return With("transpose", Bool(v)) }
 
-// Call, with what the object holds: The derivative of samples along an axis by a differentiation method, what FiniteDifference(...)(x, t) answers. With transpose=True the transposed product instead: for x's gradient given in x's place, the gradient in the samples, since a derivative is linear in them. In a recorded session the derivative carries gradients in x. Its options: SindyDifferentiationMethodCallTranspose.
-func (o SindyDifferentiationMethod) Call(xArg Array, tArg Array, lengthsArg Array, opts ...Option) (Outputs, error) {
-	return o.ask(metSindyDifferentiationMethodCall, map[string][]Array{"x": {xArg}, "t": {tArg}, "lengths": {lengthsArg}}, opts)
+// Call, with what the object holds: The derivative of samples along an axis by a differentiation method, what FiniteDifference(...)(x, t) answers. With transpose=True the transposed product instead: for x's gradient given in x's place, the gradient in the samples, since a derivative is linear in them (a trend filter's is so between two places of its jumps, and takes the samples themselves as samples). In a recorded session the derivative carries gradients in x. Its options: SindyDifferentiationMethodCallTranspose.
+func (o SindyDifferentiationMethod) Call(xArg Array, tArg Array, lengthsArg Array, samplesArg Array, opts ...Option) (Outputs, error) {
+	return o.ask(metSindyDifferentiationMethodCall, map[string][]Array{"x": {xArg}, "t": {tArg}, "lengths": {lengthsArg}, "samples": {samplesArg}}, opts)
 }
 
-// SindySparseOptimizer is an object of sindy.SparseOptimizer: A sparse regression, by the array that holds it; STLSQ, SR3, ConstrainedSR3, SSR, FROLS and EnsembleOptimizer make one. fit(theta, y) answers the coefficients of targets on features of your own. Array(name) is an array it holds (optimizer).
+// SindySparseOptimizer is an object of sindy.SparseOptimizer: A sparse regression, by the array that holds it; STLSQ, SR3, ConstrainedSR3, SSR, FROLS, MIOSR and EnsembleOptimizer make one. fit(theta, y) answers the coefficients of targets on features of your own. Array(name) is an array it holds (optimizer).
 type SindySparseOptimizer struct{ heldFit }
 
 // DType makes the object an Array: where a function takes one, it is its optimizer.
@@ -178970,7 +179095,7 @@ func (o SparseLinalgMultilevelSolver) Aspreconditioner(opts ...Option) (SparseLi
 
 var metSparseLinalgMultilevelSolverLevels = &objectMethod{name: "levels", fn: fnSparseLinalgMultigridLevels, arrays: []heldArray{{"hierarchy", 1, false}}, values: []string{"device"}}
 
-// Levels, with what the object holds: The sizes of a hierarchy's levels, the finest first: a row a level, its unknowns and the stored entries of its matrix. The hierarchy is one array in host memory, so these few counts are read on the host.
+// Levels, with what the object holds: The sizes of a hierarchy's levels, the finest first: a row a level, its unknowns and the stored entries of its matrix. The counts stand in the hierarchy's own words, so they are read on the host.
 func (o SparseLinalgMultilevelSolver) Levels(opts ...Option) (Outputs, error) {
 	return o.ask(metSparseLinalgMultilevelSolverLevels, nil, opts)
 }
@@ -178980,7 +179105,7 @@ var metSparseLinalgMultilevelSolverLevel = &objectMethod{name: "level", fn: fnSp
 // SparseLinalgMultilevelSolverLevelLevel sets level: The level, 0 the finest. Default: 0.
 func SparseLinalgMultilevelSolverLevelLevel(v int64) Option { return With("level", Int(v)) }
 
-// Level, with what the object holds: The matrices of one level of a hierarchy as CSR matrices: A, P, which takes the next level's vectors to this one, and R, which takes this one's to the next. The next level's A is R A P. The coarsest level has no next one: its P has no columns and its R no rows. The hierarchy is one array in host memory, so its level is copied out of it on the host. Raises IndexError for a level the hierarchy does not have. Its options: SparseLinalgMultilevelSolverLevelLevel.
+// Level, with what the object holds: The matrices of one level of a hierarchy as CSR matrices: A, P, which takes the next level's vectors to this one, and R, which takes this one's to the next. The next level's A is R A P. The coarsest level has no next one: its P has no columns and its R no rows. The matrices are answered in host memory: those of a hierarchy that a session holds on the device are copied from it. Raises IndexError for a level the hierarchy does not have. Its options: SparseLinalgMultilevelSolverLevelLevel.
 func (o SparseLinalgMultilevelSolver) Level(opts ...Option) (Outputs, error) {
 	return o.ask(metSparseLinalgMultilevelSolverLevel, nil, opts)
 }
@@ -179487,14 +179612,14 @@ func (o SpecialPoly1d) Order(opts ...Option) (Outputs, error) {
 
 var metSpecialPoly1dR = &objectMethod{name: "r", fn: fnSpecialPoly1dRoots, arrays: []heldArray{{"coef", rankAsGiven, false}, {"nodes", rankAsGiven, false}}, values: []string{"device"}}
 
-// R, with what the object holds: The zeros of a polynomial: those it was made with (an orthogonal polynomial's nodes, or the zeros given to poly1d), else its coefficients' roots, found together from circles of their sizes, in ascending order of the real part and then of the imaginary part; float64 where every one is real, else complex. A root where m of them meet is right to about the m-th root of float64's precision. The degree, which decides how many roots there are, is counted on the host, so the coefficients are read there; the roots are found on the call's device. The zeros a polynomial was made with are answered where they lie, and nothing is read on the host. In a session the roots have a gradient in coef, refused where roots meet.
+// R, with what the object holds: The zeros of a polynomial: those it was made with (an orthogonal polynomial's nodes, or the zeros given to poly1d), else its coefficients' roots, found together from circles of their sizes, in ascending order of the real part and then of the imaginary part; float64 where every one is real, else complex. A root where m of them meet is right to about the m-th root of float64's precision. The roots are found on the call's device and, of coefficients that lie on a GPU, stay there, as do the zeros a polynomial was made with; the library reads how many coefficients count, and whether every root is found and real. In a session the roots have a gradient in coef, refused where roots meet.
 func (o SpecialPoly1d) R(opts ...Option) (Outputs, error) {
 	return o.ask(metSpecialPoly1dR, nil, opts)
 }
 
 var metSpecialPoly1dRoots = &objectMethod{name: "roots", fn: fnSpecialPoly1dRoots, arrays: []heldArray{{"coef", rankAsGiven, false}, {"nodes", rankAsGiven, false}}, values: []string{"device"}}
 
-// Roots, with what the object holds: The zeros of a polynomial: those it was made with (an orthogonal polynomial's nodes, or the zeros given to poly1d), else its coefficients' roots, found together from circles of their sizes, in ascending order of the real part and then of the imaginary part; float64 where every one is real, else complex. A root where m of them meet is right to about the m-th root of float64's precision. The degree, which decides how many roots there are, is counted on the host, so the coefficients are read there; the roots are found on the call's device. The zeros a polynomial was made with are answered where they lie, and nothing is read on the host. In a session the roots have a gradient in coef, refused where roots meet.
+// Roots, with what the object holds: The zeros of a polynomial: those it was made with (an orthogonal polynomial's nodes, or the zeros given to poly1d), else its coefficients' roots, found together from circles of their sizes, in ascending order of the real part and then of the imaginary part; float64 where every one is real, else complex. A root where m of them meet is right to about the m-th root of float64's precision. The roots are found on the call's device and, of coefficients that lie on a GPU, stay there, as do the zeros a polynomial was made with; the library reads how many coefficients count, and whether every root is found and real. In a session the roots have a gradient in coef, refused where roots meet.
 func (o SpecialPoly1d) Roots(opts ...Option) (Outputs, error) {
 	return o.ask(metSpecialPoly1dRoots, nil, opts)
 }

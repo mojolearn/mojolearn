@@ -20,7 +20,8 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, fixture_f32, require
 from checks.native_tests.py2mojo_forest_fits import RfSpec, rf_fit, predict, argmax_rows
 from core.entry_table import EntryRef
-from core.member_abi import MemberPlan, MEMBER_OP_PREDICT, MEMBER_I32
+from core.abi.abi_core import MemberPlan, MEMBER_OP_PREDICT
+from core.member_dtypes import MEMBER_I32
 from model_selection.msel_route_entries import meta_route_glue
 from xtrees.trees_meta_vote_run import (
     VoteMember, VoteRows, VOTE_ALL_ANSWERED, vote_codes_run, vote_soft_run, vote_regress_run, vote_transform_run,

@@ -53,7 +53,7 @@ from autograd.nn_conv_ops import (
 )
 from sequence.exec_trait import Exec
 from sequence.ops import FP, Args, dummy_ptr
-from x_cnn.ops import conv_params, CP_OH, CP_OW, PAD_REFLECT, PAD_REPLICATE, gap_fold_blocks
+from x_cnn.ops import conv_params, CP_OH, CP_OW, PAD_REFLECT, PAD_REPLICATE, PAD_CIRCULAR, gap_fold_blocks
 
 comptime NNC_TAG_CONV_TRANSPOSE = 560
 comptime NNC_TAG_PAD = 561
@@ -68,6 +68,8 @@ comptime NNC_TAG_LAST = 575
 
 comptime NNC_PAD_REFLECT = PAD_REFLECT
 comptime NNC_PAD_REPLICATE = PAD_REPLICATE
+#: lane w1369: a convolution's padding_mode='circular' (x_cnn/ops.mojo `_pad_src` and its adjoint hold it already)
+comptime NNC_PAD_CIRCULAR = PAD_CIRCULAR
 
 
 def _sh(dims: List[Int]) raises -> ShapeN:
@@ -343,7 +345,7 @@ def nn_pad[E: Exec](
     """x (N, C, L) or (N, C, H, W) padded on its last axis by (left, right) and, for rank 4, its height
     by (top, bottom), as PyTorch's ConstantPad / ReflectionPad / ReplicationPad: mode 0 constant
     `value` (a negative pad crops), NNC_PAD_REFLECT the mirror without the edge, NNC_PAD_REPLICATE the
-    edge repeated."""
+    edge repeated, NNC_PAD_CIRCULAR the other end."""
     var s = tape.shape_of(x)
     if s.ndim != 3 and s.ndim != 4:
         raise Error("pad: x must be (N, C, L) or (N, C, H, W)")
@@ -367,7 +369,10 @@ def nn_pad[E: Exec](
     if mode == NNC_PAD_REFLECT and (left >= W or right >= W or top >= H or bottom >= H):
         raise Error("pad: a reflection pad must be smaller than the padded dimension")
     if mode != NNC_PAD_REFLECT and mode != NNC_PAD_REPLICATE:
-        raise Error("pad: unknown mode")
+        if mode != NNC_PAD_CIRCULAR:
+            raise Error("pad: unknown mode")
+        if left > W or right > W or top > H or bottom > H:
+            raise Error("ValueError: pad: a circular pad must be at most the padded dimension")
     var words: List[Int] = [N, C, H, W, top, bottom, left, right, mode]
     var desc = tape.descriptor(ex, words)
     var Hp = H + top + bottom

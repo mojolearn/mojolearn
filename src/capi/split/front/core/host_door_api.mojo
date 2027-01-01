@@ -28,7 +28,7 @@ from core.host_door_words import (
     HOST_DOOR_FIT_RESULT, HOST_DOOR_FIT_SPARSE_RESULT, HOST_DOOR_FIT_CHECKS, HOST_DOOR_OUTPUTS_SIZED,
     HOST_DOOR_FEATURE_NAMES,
 )
-from core.member_abi import MemberCall, MemberMatrix, MemberPlan
+from core.abi.abi_core import MemberCall, MemberMatrix, MemberPlan
 from core.member_schema_state import MemberFitKept, MemberSchemaRecord
 from core.member_schema_types import SchemaValue
 from core.result_array import ResultArray

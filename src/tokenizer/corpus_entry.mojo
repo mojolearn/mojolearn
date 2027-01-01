@@ -37,7 +37,7 @@ checked once, which batches() takes instead of hashing the file again (Python's 
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.entry_table import EntryRef, entry_ref_word, entry_ref_unresolved
-from core.member_abi import MemberCall, member_call, MEMBER_OP_EXPORT, MEMBER_BLOCK_FAMILY
+from core.abi.abi_core import MemberCall, member_call, MEMBER_OP_EXPORT, MEMBER_BLOCK_FAMILY
 from core.member_schema import schema_find
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SchemaValue

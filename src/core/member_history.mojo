@@ -35,7 +35,8 @@ SERIAL BY NATURE: one row of a few words per iteration of a loop that is itself 
 previous one); nothing here is split across workers.
 """
 
-from core.member_abi import MemberCall, MemberMatrix, MEMBER_F64, MEMBER_BLOCK_HISTORY
+from core.abi.abi_core import MemberCall, MemberMatrix, MEMBER_BLOCK_HISTORY
+from core.member_dtypes import MEMBER_F64
 from core.member_call_words import member_option
 # the table itself and `history_at` live in the leaf core/fit_history.mojo (no imports), which the solver loops import
 # directly so their binaries never compile in the member ABI; this module is the members' half

@@ -26,7 +26,7 @@ from core.admission_array import (
     admission_array, admission_item_bytes, ADMIT_RANK_1, ADMIT_RANK_1_OR_2, ADMIT_ACCEPT_CORE_REALS,
     ADMIT_ACCEPT_GIVEN, ADMIT_STRIDED_WORDS,
 )
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_BOOL32, MEMBER_U32
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_BOOL32, MEMBER_U32
 from core.function_call import FunctionView, function_admit_lists, function_list_none_items, function_list_owner
 # lane w40-heavy-import (2026-12-12): the lists' readers need the function's schema only: its plan without a route
 # (checks/native_tests/function_plan_kit.mojo); was core/function_route.mojo `function_plan_at`, whose plan build imports

@@ -190,7 +190,7 @@ def pointwise_feature_shards(ctx: DeviceContext, policy: Int,
             var source = s.hist.create_sub_buffer[DType.float32](start,2*s.bin_count)
             var dest = hist.create_sub_buffer[DType.float32](start,2*s.bin_count)
             transfer_queued(s.ctx, ctx, source, dest)
-            s.ctx.synchronize()
+        s.ctx.synchronize()  # one wait for the shard's planes
     ctx.synchronize()
     _ = shards^  # the copies above run on the root's queue: past its wait
 

@@ -768,9 +768,10 @@ struct SindyRegression(Movable):
         elif cell == SC_MIOSR:
             var made = 0
             while True:  # driver-loop: over the slices of the targets' searches
-                c.run[SC_MIOSR](units, slots, 0, cube * MIOSR_SLICE, QuadArgs(self.gram, self.head, 1 if made == 0 else 0, self.turns, self.costs,
-                                                                          self.rows, self.steps, self.state, MIOSR_SLICE, self.open))
-                made += MIOSR_SLICE
+                var slice = min(MIOSR_SLICE, Int(self.rule.tol) - made)  # (no more than max_nodes, at least 1)
+                c.run[SC_MIOSR](units, slots, 0, cube * slice, QuadArgs(self.gram, self.head, 1 if made == 0 else 0, self.turns, self.costs,
+                                                                        self.rows, self.steps, self.state, slice, self.open))
+                made += slice
                 if self._count(c, self.open, units, True) == 0:
                     break
                 if Float64(made) >= self.rule.tol:

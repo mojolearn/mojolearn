@@ -75,12 +75,13 @@ the names the Python images use: a C optimizer's handle is opened and closed onl
 frees another's slot.
 """
 from std.memory import unsafe_memcpy, unsafe_memset_zero, bitcast
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F64, MEMBER_I64, MEMBER_F32, MEMBER_I32, MEMBER_U8, MEMBER_DTYPE_MASK,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
-    MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX,
-    MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported, MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_PREDICT,
+    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_BLOCK_FAMILY,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported,
+    MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE,
 )
+from core.member_dtypes import MEMBER_F64, MEMBER_I64, MEMBER_F32, MEMBER_I32, MEMBER_U8, MEMBER_DTYPE_MASK
 # lane w776: an optimizer handed whole to a save and taken back from it
 from std.math import isfinite
 from core.member_walk import walk_row_f32, walk_row_f64, walk_take_f32, walk_take_f64

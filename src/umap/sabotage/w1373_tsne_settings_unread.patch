@@ -1,0 +1,18 @@
+--- a/umap/tsne_member.mojo
++++ b/umap/tsne_member.mojo
+@@ -322,13 +322,13 @@
+     # for none, a fixed step count
+     var patience = TSNE_NO_STOPS
+     if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].param_count > _FIT_OPTION_EXACT:
+-        patience = Int(fit_option(call, _FIT_OPTION_PATIENCE))
++        patience = 300  # SABOTAGE w1373-tsne-settings-unread: n_iter_without_progress is not read
+     var ran = List[Int](length=1, fill=iterations)  # the steps the optimizer ran (n_iter_)
+     # x, y0, y_out, kl_out; n, d, max_iter, exploration_iters, init mode, random_state low, high, n_components,
+     # finite flag; perplexity, early_exaggeration, learning_rate, post_exaggeration_learning_rate_factor
+     var tested = ann_tsne_fit_call(call[].route.entry.call, call[].x.data, start_address, embedding_address,
+                                    Int(kl.unsafe_ptr()), n, d, Int(bitcast[DType.int64](w[unsafe_offset=2])),
+-                                   Int(bitcast[DType.int64](w[unsafe_offset=3])), w[unsafe_offset=4], w[unsafe_offset=5], w[unsafe_offset=6], w[unsafe_offset=7], mode,
++                                   Int(bitcast[DType.int64](w[unsafe_offset=3])), w[unsafe_offset=4], w[unsafe_offset=5], w[unsafe_offset=6], 1.0, mode,
+                                    Int(w[unsafe_offset=9]), Int(w[unsafe_offset=10]), k, finite_flag,
+                                    Int(loop_ns.unsafe_ptr()), history, fit_option(call, _FIT_OPTION_EXACT) != 0.0,
+                                    patience, fit_option(call, _FIT_OPTION_MIN_GRAD_NORM), Int(ran.unsafe_ptr()), asked)

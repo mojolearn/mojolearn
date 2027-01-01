@@ -36,7 +36,7 @@ statement that is not what the fit minimised, or not what the forecast answers, 
     (sequence/nm.mojo: the deviation of the vertices' values under tol_std) bounds how far the values lie from each
     other, so a simplex around the minimum ends a few tolerances above it and passes, and one that stalled on a slope
     with equal values, or met its cap, has a decrement above the bound and is refused in these words.
-  - THE HESSIAN IS SINGULAR to float32, each parameter measured by its own curvature (`series_scaled`; the smallest
+  - THE HESSIAN IS SINGULAR to float32, each parameter measured by its own curvature (`implicit_scaled`; the smallest
     singular value under max(n, S k) epsilon times the largest), or holds a value that left float32's range.
   - THE STATED FORECAST IS NOT THE ANSWER (apart by more than _LOOSE of the answer's size): a model chosen for the series by
     a search, a seasonal decomposition a test decided on.
@@ -75,8 +75,9 @@ from autograd.member_rules_series_kit import SeriesPars as _Pars, SeriesMade as 
 from autograd.member_rules_series_kit import series_par as _par, series_num as _num, series_given as _given
 from autograd.member_rules_series_kit import SERIES_WIDE as _WIDE, SERIES_STOP_SIMPLEX as _STOP_SIMPLEX
 from autograd.member_rules_series_kit import SERIES_MODEL_MARK, series_bound_mark, series_marks, series_text_numbers
-from autograd.member_rules_series_kit import series_clean as _clean, series_hessian as _hessian, series_settled as _settled
-from autograd.member_rules_series_kit import series_scaled as _scaled
+from autograd.function_rule_implicit import implicit_clean as _clean, implicit_hessian as _hessian, implicit_scaled as _scaled
+from autograd.function_rule_implicit import implicit_solve as _solve
+from autograd.member_rules_series_kit import series_settled as _settled
 from autograd.rule_door import RULE_FIT_Y  # (a forecaster's fit was given the series y alone: the node's last input)
 from sequence.ets_box import ETS_SMOOTH_HIGH, ETS_SMOOTH_LOW, ets_beta_high, ets_gamma_high, ets_start_alpha
 from tsa.rules_series_bounds import series_bounds, smoothing_spreads, theta_spreads
@@ -222,7 +223,7 @@ def member_series_rule(call: RuleCall, mut r: RuleBuild, word: String, state: In
         var flags = List[Int]()
         var slope = -1   # g, (S, k)
         var system = -1  # H of every series, (S k, S k), by its own scale:
-        var root = -1    # the roots of its diagonal, (S k, 1) (autograd/member_rules_series_kit.mojo `series_scaled`)
+        var root = -1    # the roots of its diagonal, (S k, 1) (autograd/function_rule_implicit.mojo `implicit_scaled`)
         # lane w1106h: THE PARAMETERS THE OPTIMIZER HOLDS ON A BOUND (`_Series.held`, the fit's own exact record) do not
         # move with the series: `on_bound` (S, k) is 1.0 at them, `keep` 0.0 at them and 1.0 at the others, constants; the gradient of the
         # objective, the Hessian's rows and columns and the right side are taken in the others alone, and a held
@@ -264,9 +265,8 @@ def member_series_rule(call: RuleCall, mut r: RuleBuild, word: String, state: In
             var right = s.p.reshape(across, [series * k, 1])
             if side == 1:
                 right = _clean(s, right, flags)
-            var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1)
             var measured = s.p.div(right, root)
-            var answered = s.p.call(String("linalg.solve"), [system, measured], members, [series * k, 1])
+            var answered = _solve(s.p, system, measured, series * k, 1)
             var u = s.p.div(answered, root)
             var shaped = s.p.reshape(u, [series, k])
             var still = s.hold(shaped)

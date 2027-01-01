@@ -19,12 +19,13 @@ COST: once per sizing call, where every adapter made the same decisions after it
 (unchanged) and the record's presented-form word (resolved at construction: lane audit-move-a); the C entry calls
 `member_present_output_into`, which allocates nothing beyond the sizing call's own answer.
 """
-from core.member_abi import MemberPlan, MEMBER_OP_FIT, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_I32, MEMBER_COLS_ZERO_WIDTH
-from core.member_abi import MEMBER_FIT_OUTPUT_HELD  # fix-csmoke audit: a fit that holds its own output
+from core.abi.abi_core import MemberPlan, MEMBER_OP_FIT, MEMBER_OP_INVERSE_TRANSFORM
+from core.member_dtypes import MEMBER_I32, MEMBER_COLS_ZERO_WIDTH
+from core.abi.abi_fit_output import MEMBER_FIT_OUTPUT_HELD  # fix-csmoke audit: a fit that holds its own output
 from core.member_host_door import member_host_outputs_sized, member_host_fit_outputs_sized
 from core.member_host_door import member_host_csr_asked, member_host_csr_possible  # a transform answered as a CSR matrix
 from core.member_host_door import member_host_query_sized  # lane w14-core item 6: a staged query its member sizes
-from core.member_abi import MEMBER_NOT_SIZED_BEFORE_CALL  # audit fix-py-conf: an output its call sizes
+from core.abi.abi_refusals import MEMBER_NOT_SIZED_BEFORE_CALL  # audit fix-py-conf: an output its call sizes
 from core.member_host_door import member_host_list_sizes  # lane adapters-thin (row 1, THE LIST FORM)
 from core.member_present import (
     member_present_rank_words, member_present_text_coded, member_present_label_dtype, MEMBER_Y_MATRIX,

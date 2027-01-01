@@ -4,12 +4,13 @@
 fitted IterativeImputer's steps are read into (`MetaIterImpSteps`), moved unchanged out of x_prep/meta_iterimp_owner.mojo,
 which imports it back, so the shared digest (core/member_digest.mojo `_iterimp_steps`) reads the steps through a seam
 (core/seam_verify.mojo `seam_meta_iterimp_steps`) without importing the family module. Words only: no model code."""
-from core.member_abi import MemberPlan
-from core.member_abi import MEMBER_I32  # audit layer-ens: `IterImpHeldStep`'s default code type
-from core.member_abi import (  # lane seams: II_OWNER_CAPABILITIES' bits
-    MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_NOTICES, MEMBER_FIT_OUTPUT_HELD,
-    MEMBER_CAN_IMPORT, MEMBER_IGNORES_Y,
+from core.abi.abi_core import MemberPlan
+from core.member_dtypes import MEMBER_I32  # audit layer-ens: `IterImpHeldStep`'s default code type
+# lane seams: II_OWNER_CAPABILITIES' bits
+from core.abi.abi_core import (
+    MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_NOTICES, MEMBER_CAN_IMPORT, MEMBER_IGNORES_Y,
 )
+from core.abi.abi_fit_output import MEMBER_FIT_OUTPUT_HELD
 
 
 struct IterImpHeldStep(Copyable, Movable):

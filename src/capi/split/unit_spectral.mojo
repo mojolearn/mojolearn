@@ -20,7 +20,7 @@ spectral/archive_unit_spectral.mojo: lane w1083), with fewer compares before the
 steps of an assignment are the cluster unit's, asked once per route or once per fit (x_cluster/seam_spectral_assign.mojo,
 cluster/kmeans_ivf_seam.mojo)."""
 from core.native_descriptor_abi import NativeDescriptorError
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.member_families import member_family_name
 from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_REFUSAL, SPLIT_OP_ROUTE, SPLIT_OP_NEW_KIND, SPLIT_OP_WORDS, SPLIT_OP_SEAM,

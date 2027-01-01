@@ -226,7 +226,7 @@
           {"name": "free", "type": "number_list", "default": null, "pack": {"count_tail": 8}, "none_flag_word": 7, "cols_word": 9,
            "kind_texts": ["ValueError: MixedLM: free must be one-dimensional", "ValueError: MixedLM: free must be one-dimensional", "ValueError: MixedLM: free must be one-dimensional", "TypeError: inputs must contain numeric scalars", "", "", "", "TypeError: inputs must contain numeric scalars"],
            "stage": "fit", "value": "array|list|None", "doc": "Which parameters are estimated, in start_params' order: 1 estimated, 0 held at its start (the entry of the Cholesky factor for the covariance), its standard error then 0. Holding the triangle's off-diagonal entries at 0 gives independent random effects. None estimates every one."},
-          {"name": "full_output", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Fixed: accepted for statsmodels compatibility."},
+          {"name": "full_output", "type": "ignored", "same_answer": true, "default": false, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Fixed: accepted for statsmodels compatibility."},
           {"name": "method", "type": "enum", "default": null, "fold": "lower", "spellings": {"nm": 1, "nelder-mead": 1, "bfgs": 2, "lbfgs": 3, "cg": 4}, "pack": {"option": 14},
            "enum_text": "ValueError: MixedLM: method must be 'bfgs', 'lbfgs', 'cg' or 'nm'; got {str}",
            "kind_texts": ["ValueError: MixedLM: method must be 'bfgs', 'lbfgs', 'cg' or 'nm'; got {str}", "ValueError: MixedLM: method must be 'bfgs', 'lbfgs', 'cg' or 'nm'; got {str}", "ValueError: MixedLM: method must be 'bfgs', 'lbfgs', 'cg' or 'nm'; got {str}", "", ""],

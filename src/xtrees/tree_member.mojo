@@ -19,7 +19,7 @@ fits its own inner ExtraTrees estimator on the ExtraTrees member (its routes
 carry no second), so its words never take that form.
 """
 from ensemble.forest_member_run import fm_member
-from core.member_abi import member_call_from_spans
+from core.abi.abi_core import member_call_from_spans
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 

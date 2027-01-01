@@ -1,0 +1,11 @@
+--- a/seqmc/seqmc_member.mojo
++++ b/seqmc/seqmc_member.mojo
+@@ -1093,7 +1093,7 @@
+         m.user_w = max(2 * um_plan_header(m.ut, UH_SLOTS), 2 * um_plan_header(m.uo, UH_SLOTS))
+         var heads: List[Int] = [1, 4]
+         var mats = _spec_mats(sw, count, SEQMC_USER_WORDS, heads)
+-        if mats[0].given:
++        if mats[0].given and dx > SEQ_PF_DIM:  # SABOTAGE w1373-user-start-unread: never
+             _mat_into(mats[0], "mu0", dx, 0, m.w, PM_MU0, who)
+         if mats[1].given:
+             _mat_into(mats[1], "cov0", dx, dx, m.w, PM_COV0, who)

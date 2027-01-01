@@ -38,28 +38,32 @@ calls'.
 
 CARE: everything here runs once per step of a fit or of a call, never per row, element or iteration (the one pass over
 rows is `member_convert`'s, for an answer that is not float32). State: none (a carrier's state keeps its `MemberChain`)."""
-from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_call_staged, member_free,
-    member_outputs_of, MEMBER_F32, MEMBER_DTYPE_UNSAID, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM,
+from core.abi.abi_core import (
+    MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_free, member_outputs_of,
+    MEMBER_DTYPE_UNSAID, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM,
 )
-from core.member_abi import MEMBER_F64, MEMBER_HOME_HANDOFF  # lane w1196: `member_step_through`
-from core.member_abi import MEMBER_SLOT_UNMADE  # lane w1027: `member_fit_slotted`
-from core.member_abi import member_x_told  # `member_step_answer`
+from core.abi.abi_nested import member_call_staged
+from core.member_dtypes import MEMBER_F32
+# lane w1196: `member_step_through`
+from core.member_dtypes import MEMBER_F64
+from core.abi.abi_core import MEMBER_HOME_HANDOFF
+from core.abi.abi_fit_output import MEMBER_SLOT_UNMADE  # lane w1027: `member_fit_slotted`
+from core.abi.abi_finite import member_x_told  # `member_step_answer`
 from core.device_route import DEVICE_CPU  # audit w1042a: `_host_block`
 from core.member_convert import member_convert
 from core.resident_upload_count import handoff_counts, handoff_host_block_note_at
-from core.member_device_io import (
+from core.io.io_core import (
     MemberHandoff, member_device_x, member_device_dst, member_is_handoff, member_handoff_new, member_handoff_route,
     member_handoff_routes_match, member_handoff_read_view,
 )
-from core.member_device_io import member_slot_unmade, member_handoff_adopt  # lane w1027: `member_fit_slotted`
+from core.io.io_fit_output import member_slot_unmade, member_handoff_adopt  # lane w1027: `member_fit_slotted`
 from core.member_families import MEMBER_FAMILY_ENSEMBLE  # (a composition: its fit decides what it answers)
 from core.member_dtypes import member_dtype_bytes
 from core.member_predict_dst import MemberLeft, member_handoff_floats  # lane w1196: `member_step_through`
 from core.member_notices import member_notices_take
-from core.member_abi import MEMBER_WRITES_CSR, MEMBER_FIT_WRITES_CSR, MEMBER_TAKES_NO_COLUMN  # lane w1131: a kind's words
-from core.member_abi import MEMBER_CAN_X_CSR, MEMBER_DEVICE_DST_CSR
-from core.member_abi import MEMBER_OUTPUTS_ENTRIES, MEMBER_OUTPUTS_ENTRIES_F32  # lane w1108: a composition's own word for a CSR it writes
+from core.abi.abi_chain import MEMBER_WRITES_CSR, MEMBER_FIT_WRITES_CSR, MEMBER_TAKES_NO_COLUMN  # lane w1131: a kind's words
+from core.abi.abi_sparse import MEMBER_CAN_X_CSR, MEMBER_DEVICE_DST_CSR
+from core.abi.abi_sparse import MEMBER_OUTPUTS_ENTRIES, MEMBER_OUTPUTS_ENTRIES_F32  # lane w1108: a composition's own word for a CSR it writes
 from core.member_csr_x import (
     CsrSlots, CsrStep, member_csr_mark, csr_in_slots, csr_own_dst, csr_slots_asked, csr_step_dst,
 )

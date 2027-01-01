@@ -65,6 +65,7 @@ comptime I_K = 94
 comptime I_COPIES = 95
 comptime I_RETRACTION = 96
 comptime I_PROBLEM_RANK = 97
+comptime I_KEEPS = 98        # 1: the caller keeps answers on the device, though it lent no array there (the schema's "device_answers")
 comptime I_PROBLEM_EXTENTS = 100
 
 comptime _MOST_WORDS = 1 << 27
@@ -173,6 +174,7 @@ struct Asking(Movable):
 
     def __init__(out self, a: F5IntPtr, q: F5IntPtr, job: Int, where: String) raises:
         self.call = MoCall(job, where)
+        self.call.there = q[unsafe_offset=I_KEEPS] != 0
         self.where = where.copy()
         var problem = _problem_given(a, q, where)
         self.man = _manifold_given(a, q, problem, where)

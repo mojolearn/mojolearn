@@ -4,7 +4,7 @@
 """THE LINEAR-EXT FAMILY'S WORDS (lane w550-a4): its kinds, the MEMBER_OP_NEW word layout of each kind (the schema rows
 of core/schema/omp.json, multitask.json and robust_linear.json pack them), its fitted blocks and the estimators' names.
 Words only: no code that runs on data."""
-from core.member_abi import MEMBER_BLOCK_FAMILY
+from core.abi.abi_core import MEMBER_BLOCK_FAMILY
 
 comptime LX_KIND_OMP = 0
 comptime LX_KIND_OMP_CV = 1

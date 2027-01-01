@@ -13,7 +13,8 @@ x_cluster/xcluster_member.mojo each kept one) is here, once; the member keeps on
 Cost: nothing on a fit, predict or transform; once per block per save or load (one view, or one copy of the block).
 """
 from std.memory import unsafe_memcpy
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, member_dtype_bytes
+from core.abi.abi_core import MemberMatrix
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, member_dtype_bytes
 
 
 def walk_name(names: List[Int], index: Int, owner: String) raises -> Int:

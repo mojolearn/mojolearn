@@ -9,16 +9,18 @@ kernel finds its node's plane from the node's place in `row_ids` (kernels/builde
 A batch is as many trees as fit the trainer's own budget of rows (FOREST_ROW_SLOT_CAP), a plane counted as its rows. A
 tree's weights are made by the launches a random forest's are (ensemble/tree_class_weight_device.mojo), queued tree after
 tree without a wait. Each tree has its own fixed-point scale and least leaf weight, so a tree does not depend on the trees
-grown beside it. One output without sample weights: a tree's weights sum to its draws and nothing is read back; else one
-scan a tree reads its total. A tree's draws are made twice, here to weigh them and in the trainer to grow on them: the same
-launch of the same words.
+grown beside it. Without sample weights a tree's weights sum to its draws, of several outputs too, and the trainer waits for
+nothing; with them the trees' sums come home together, one wait a batch. A tree's draws are made twice, here to weigh them
+and in the trainer to grow on them: the same launch of the same words.
 
 Only a fit that asks the word comes here. No state."""
 from std.math import ceildiv
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceContext
-from core.device_fold import FOLD_TOTAL_AT
+from core.device_fold import FOLD_TOTAL_AT, launch_sum_f32_fixed
+from core.device_room import device_room
 from core.fold_x_device import fold_x_fill
+from ensemble.tree_class_weight import tree_weight_share
 from ensemble.tree_class_weight_device import (
     launch_tree_drawn_weights, launch_tree_drawn_weights_multi, tree_multi_count_words,
 )
@@ -98,15 +100,21 @@ def fit_trees_balanced_device[MISSING: Bool = False](
     var n_outputs = Int(dataset.n_outputs)
     var stride = Int(dataset.stride)
     var trees = len(tree_ids)
+    # lane w1383: fewer where the device has less free (core/device_room.mojo); a tree holds its draws' rows, codes and
+    # weights here, its two sets of row ids in the trainer, and its plane
     var at_once = max(1, min(trees, FOREST_ROW_SLOT_CAP // max(n, n_rows)))
-    var known = weights_addr == 0 and n_outputs == 1  # a tree's weights sum to its draws
+    at_once = max(1, device_room(ctx, at_once, 20 * n + 4 * n_rows))
+    var weighs = weights_addr != 0  # else a tree's weights sum to its draws
     var rows = ctx.enqueue_create_buffer[DType.int32](at_once * n)
     var codes = ctx.enqueue_create_buffer[DType.int32](at_once * n if n_outputs == 1 else 1)
     # (the counts and the fold of one tree serve every tree: the one queue runs in order)
     var counts = ctx.enqueue_create_buffer[DType.int32](
         tree_multi_count_words(n_outputs, stride) if n_outputs > 1 else n_classes + 1
     )
-    var sums = ctx.enqueue_create_buffer[DType.float32](FOLD_TOTAL_AT + 1 if n_outputs > 1 else 1)
+    var sums = ctx.enqueue_create_buffer[DType.float32](FOLD_TOTAL_AT + 1 if n_outputs > 1 or weighs else 1)
+    # three words a tree: the two of `tree_weight_share`, of several outputs, and the sum of its weights, of sample weights
+    var told = ctx.enqueue_create_buffer[DType.float32](3 * at_once)
+    var h_told = ctx.enqueue_create_host_buffer[DType.float32](3 * at_once)
     var weights = ctx.enqueue_create_buffer[DType.float32](at_once * n)
     var scales = ctx.enqueue_create_buffer[DType.float32](at_once)
     var h_scales = ctx.enqueue_create_host_buffer[DType.float32](at_once)
@@ -128,6 +136,7 @@ def fit_trees_balanced_device[MISSING: Bool = False](
     var rows_at = rows.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
     var codes_at = codes.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
     var weights_at = weights.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+    var told_at = told.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
     var labels_at = dataset.d_labels.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
     var grown = List[TreeMetaDataNode[DType.float32]](capacity=trees)
     var first = 0
@@ -143,8 +152,8 @@ def fit_trees_balanced_device[MISSING: Bool = False](
         for t in range(g):  # driver-loop: over the batch's trees, their class weights, no wait
             if n_outputs > 1:
                 launch_tree_drawn_weights_multi(
-                    ctx, rows_at.unsafe_offset(t * n), labels_at, counts, sums, weights_at.unsafe_offset(t * n), n,
-                    n_outputs, stride,
+                    ctx, rows_at.unsafe_offset(t * n), labels_at, counts, sums, weights_at.unsafe_offset(t * n),
+                    told_at.unsafe_offset(3 * t), n, n_outputs, stride,
                 )
             else:
                 launch_tree_drawn_weights(
@@ -154,17 +163,25 @@ def fit_trees_balanced_device[MISSING: Bool = False](
             ctx.enqueue_function[_drawn_product_kernel](
                 sample.unsafe_ptr(), rows.unsafe_ptr(), weights.unsafe_ptr(), Int32(total), grid_dim=grid, block_dim=_TPB,
             )
+            for t in range(g):  # driver-loop: over the batch's trees, the sum of each one's weights, no wait
+                launch_sum_f32_fixed(ctx, sums, weights_at.unsafe_offset(t * n), n)
+                ctx.enqueue_copy(
+                    dst_buf=told.create_sub_buffer[DType.float32](3 * t + 2, 1),
+                    src_buf=sums.create_sub_buffer[DType.float32](FOLD_TOTAL_AT, 1),
+                )
+        if weighs or n_outputs > 1:
+            ctx.enqueue_copy(dst_ptr=h_told.unsafe_ptr(), src_buf=told)
+        if weighs:
+            ctx.synchronize()
         for t in range(g):  # driver-loop: over the batch's trees, a scale each
             var whole = Float64(n)
-            if not known:
-                var mine = weights.create_sub_buffer[DType.float32](t * n, n)
-                var scan = device_scan_weights(ctx, mine, n)
-                _ = mine^
-                if scan.bad:
+            if weighs:
+                # the draws' weights are finite and nonnegative each (`given`): a sum that is not passed float32's range
+                whole = Float64(h_told.unsafe_ptr().unsafe_load(3 * t + 2))
+                if whole - whole != 0.0:
                     raise Error("sample weights must be finite and nonnegative")
-                if not (scan.total > 0.0):
+                if not (whole > 0.0):
                     raise Error("sample weights must have positive total")
-                whole = scan.total
             # every draw is in the sum, as often as it was drawn, so the sum bounds every node's (no bootstrap's bound)
             var scale = choose_scale(whole, n)
             if scale < Float64(1.1754943508222875e-38) or scale > Float64(1.7014118346046923e38):
@@ -191,6 +208,10 @@ def fit_trees_balanced_device[MISSING: Bool = False](
         )
         for t in range(g):  # driver-loop: over the batch's trees
             made[t].weight_scale = h_scales.unsafe_ptr().unsafe_load(t)
+            if n_outputs > 1:
+                made[t].weight_share = tree_weight_share(
+                    h_told.unsafe_ptr().unsafe_load(3 * t), Int32(Int(h_told.unsafe_ptr().unsafe_load(3 * t + 1))), n
+                )
         grown.extend(made^)
         first += g
     ctx.synchronize()
@@ -200,6 +221,8 @@ def fit_trees_balanced_device[MISSING: Bool = False](
     _ = codes^
     _ = counts^
     _ = sums^
+    _ = told^
+    _ = h_told^
     _ = weights^
     _ = scales^
     _ = h_scales^

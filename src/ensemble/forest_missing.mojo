@@ -36,7 +36,7 @@ from std.memory import bitcast
 from core.host_finite_scan import HOST_HELD_FINITE, HOST_HELD_INFINITY, HOST_HELD_NAN, host_f32_held
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
-from core.member_abi import MemberMatrix
+from core.abi.abi_core import MemberMatrix
 from ensemble.missing_side import MISSING_SIDE_LEFT, MISSING_SIDE_RIGHT, missing_word, missing_word_bound
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]

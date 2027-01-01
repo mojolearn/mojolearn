@@ -60,7 +60,7 @@
   "functions": [
     {
       "name": "polynomial_library",
-      "doc": "The products of the inputs up to a degree, what PolynomialLibrary(degree, ...) holds: 1, x0, x1, x0^2, x0 x1, x1^2, .. in scikit-learn's order. With include_interaction=False the powers of each input alone, x0, x0^2, x1, x1^2; with interaction_only=True products of different inputs alone. Returns the library as one uint32 array, which every function of this module takes. Example: over two inputs the library of degree 2 has six features.",
+      "doc": "The products of the inputs up to a degree, what PolynomialLibrary(degree, ...) holds: 1, x0, x1, x0^2, x0 x1, x1^2, .. in scikit-learn's order. With include_interaction=False the powers of each input alone, x0, x0^2, x1, x1^2; with interaction_only=True products of different inputs alone. Returns the library as one uint32 array, a few words made on the host, which every function of this module takes. Example: over two inputs the library of degree 2 has six features.",
       "signature": ["degree", "include_interaction", "interaction_only", "include_bias", "*", "device"],
       "entry": {"operation": 0}, "arrays": [],
       "params": [
@@ -73,7 +73,7 @@
     },
     {
       "name": "fourier_library",
-      "doc": "The sines and cosines of the inputs, what FourierLibrary(n_frequencies, ...) holds: sin(k x) and cos(k x) for k from 1 to n_frequencies, frequency by frequency, input by input. Example: over one input with n_frequencies=1: sin(1 x0), cos(1 x0).",
+      "doc": "The sines and cosines of the inputs, what FourierLibrary(n_frequencies, ...) holds, a few words made on the host: sin(k x) and cos(k x) for k from 1 to n_frequencies, frequency by frequency, input by input. Example: over one input with n_frequencies=1: sin(1 x0), cos(1 x0).",
       "signature": ["n_frequencies", "include_sin", "include_cos", "*", "device"],
       "entry": {"operation": 1}, "arrays": [],
       "params": [
@@ -86,13 +86,13 @@
     },
     {
       "name": "identity_library",
-      "doc": "The inputs themselves, what IdentityLibrary() holds: for a model that is linear, or for a table of features of your own given as x.",
+      "doc": "The inputs themselves, what IdentityLibrary() holds, a few words made on the host: for a model that is linear, or for a table of features of your own given as x.",
       "signature": ["*", "device"],
       "entry": {"operation": 2}, "arrays": [], "params": ["device"], "outputs": {"like": "polynomial_library"}
     },
     {
       "name": "custom_library",
-      "doc": "Candidate functions of your own, what CustomLibrary(library_functions, ...) holds. Either functions by name, each of one input and applied to every one: 'identity', 'square', 'cube', 'exp', 'log', 'sqrt', 'sin', 'cos', 'tanh', 'sigmoid', 'softplus', 'abs', 'reciprocal', 'relu', 'erf'; or program, a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes all the inputs and answers any number of features. A function of your language is never called. Example: custom_library(['exp', 'tanh']) over x0 and x1 has exp(x0), exp(x1), tanh(x0), tanh(x1).",
+      "doc": "Candidate functions of your own, what CustomLibrary(library_functions, ...) holds, made on the host. Either functions by name, each of one input and applied to every one: 'identity', 'square', 'cube', 'exp', 'log', 'sqrt', 'sin', 'cos', 'tanh', 'sigmoid', 'softplus', 'abs', 'reciprocal', 'relu', 'erf'; or program, a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes all the inputs and answers any number of features. A function of your language is never called. Example: custom_library(['exp', 'tanh']) over x0 and x1 has exp(x0), exp(x1), tanh(x0), tanh(x1).",
       "signature": ["library_functions", "function_names", "interaction_only", "include_bias", "*", "program", "device"],
       "entry": {"operation": 3}, "arrays": [], "takes_estimator": true,
       "texts": [{"param": "library_functions", "address": 20, "length": {"int": 198}, "count": {"int": 199}}, {"param": "function_names", "address": 21, "length": {"int": 200}, "count": {"int": 201}}],
@@ -108,21 +108,21 @@
     },
     {
       "name": "concat_library",
-      "doc": "The features of several libraries side by side, what ConcatLibrary(libraries) holds. Example: concat_library([polynomial_library(1), fourier_library(1)]) over one input: 1, x0, sin(1 x0), cos(1 x0).",
+      "doc": "The features of several libraries side by side, what ConcatLibrary(libraries) holds, made on the host. Example: concat_library([polynomial_library(1), fourier_library(1)]) over one input: 1, x0, sin(1 x0), cos(1 x0).",
       "signature": ["libraries", "*", "device"],
       "entry": {"operation": 4}, "arrays": ["libraries"], "params": ["device"], "outputs": {"like": "polynomial_library"},
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/sindy_w1292.json, where the libraries it takes are made first."}
     },
     {
       "name": "tensored_library",
-      "doc": "Every product of a feature of each library, what TensoredLibrary(libraries) holds, those of the last library the fastest. A product's name is the factors' names with a blank between two, the constant's 1 among them: '1 x0'. Example: of polynomial_library(1, include_bias=False) and fourier_library(1) over one input: x0 sin(1 x0), x0 cos(1 x0).",
+      "doc": "Every product of a feature of each library, what TensoredLibrary(libraries) holds, those of the last library the fastest; made on the host. A product's name is the factors' names with a blank between two, the constant's 1 among them: '1 x0'. Example: of polynomial_library(1, include_bias=False) and fourier_library(1) over one input: x0 sin(1 x0), x0 cos(1 x0).",
       "signature": ["libraries", "*", "device"],
       "entry": {"operation": 5}, "arrays": ["libraries"], "params": ["device"], "outputs": {"like": "polynomial_library"},
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/sindy_w1292.json, where the libraries it takes are made first."}
     },
     {
       "name": "generalized_library",
-      "doc": "Several libraries, each over inputs of its own, and products of some of them, what GeneralizedLibrary(libraries, tensor_array, inputs_per_library) holds: the features of every library, then those of each product. Example: with inputs_per_library=[[0], [1]] the first library sees x0 alone and the second x1 alone.",
+      "doc": "Several libraries, each over inputs of its own, and products of some of them, what GeneralizedLibrary(libraries, tensor_array, inputs_per_library) holds, made on the host: the features of every library, then those of each product. Example: with inputs_per_library=[[0], [1]] the first library sees x0 alone and the second x1 alone.",
       "signature": ["libraries", "tensor_array", "inputs_per_library", "*", "device"],
       "entry": {"operation": 6},
       "arrays": ["libraries",
@@ -133,7 +133,7 @@
     },
     {
       "name": "pde_library",
-      "doc": "The candidates of a partial differential equation, what PDELibrary(function_library, derivative_order, spatial_grid, ...) holds: function_library's features of the state u, the derivatives of u in space up to derivative_order, u_1 along the first axis, u_11 twice, u_12 along both, and with include_interaction every product of the two. x is then a field, (places .., samples, states), and the target its derivative in time. The derivatives are finite differences of second order on the grid's own places. Example: with function_library=polynomial_library(1, include_bias=False), derivative_order=2 and a grid of one axis: x0, x0_1, x0_11, x0 x0_1, x0 x0_11, which holds Burgers' equation.",
+      "doc": "The candidates of a partial differential equation, what PDELibrary(function_library, derivative_order, spatial_grid, ...) holds, made on the host: function_library's features of the state u, the derivatives of u in space up to derivative_order, u_1 along the first axis, u_11 twice, u_12 along both, and with include_interaction every product of the two. x is then a field, (places .., samples, states), and the target its derivative in time. The derivatives are finite differences of second order on the grid's own places. Example: with function_library=polynomial_library(1, include_bias=False), derivative_order=2 and a grid of one axis: x0, x0_1, x0_11, x0 x0_1, x0 x0_11, which holds Burgers' equation.",
       "signature": ["function_library", "derivative_order", "spatial_grid", "temporal_grid", "include_bias", "include_interaction", "implicit_terms", "multiindices", "differentiation_method", "diff_kwargs", "is_uniform", "periodic", "*", "device"],
       "entry": {"operation": 7},
       "arrays": [
@@ -156,7 +156,7 @@
     },
     {
       "name": "weak_pde_library",
-      "doc": "A PDELibrary in its weak form, what WeakPDELibrary(function_library, derivative_order, spatiotemporal_grid, ...) holds: the rows of a regression are K drawn boxes of space and time and not the samples, and every number there is the integral over the box of the feature times (1 - s^2)^p along each axis, s from -1 to 1 across the box. A derivative of the state alone is moved onto that polynomial by parts, and so is the target's derivative in time, so noise in the samples is averaged and never differenced; a function times a derivative is integrated with the derivative a difference on the grid. The integrals are exact for the samples' interpolant that is linear along each axis. The library holds the times, the last axis of its grid: a fit takes x alone, or the same t. library_transform and predict_model answer a row a box. One trajectory, no discrete-time model. Example: for x = 1, 2, 4 at the times 0, 1, 2 with K=1, H_xt=1 and p=1 the feature x is 1/4 + 5/3 + 1 = 35/12.",
+      "doc": "A PDELibrary in its weak form, what WeakPDELibrary(function_library, derivative_order, spatiotemporal_grid, ...) holds, made on the host: the rows of a regression are K drawn boxes of space and time and not the samples, and every number there is the integral over the box of the feature times (1 - s^2)^p along each axis, s from -1 to 1 across the box. A derivative of the state alone is moved onto that polynomial by parts, and so is the target's derivative in time, so noise in the samples is averaged and never differenced; a function times a derivative is integrated with the derivative a difference on the grid. The integrals are exact for the samples' interpolant that is linear along each axis. The library holds the times, the last axis of its grid: a fit takes x alone, or the same t. library_transform and predict_model answer a row a box. One trajectory, no discrete-time model. Example: for x = 1, 2, 4 at the times 0, 1, 2 with K=1, H_xt=1 and p=1 the feature x is 1/4 + 5/3 + 1 = 35/12.",
       "signature": ["function_library", "derivative_order", "spatiotemporal_grid", "include_bias", "include_interaction", "K", "H_xt", "p", "*", "random_state", "device"],
       "entry": {"operation": 36},
       "arrays": [
@@ -176,7 +176,7 @@
     },
     {
       "name": "finite_difference",
-      "doc": "A derivative by finite differences, what FiniteDifference(order, d, ...) holds: at every sample the derivative of the polynomial through the samples around it, at the ends of a trajectory through its first or last ones. The weights are those of the samples' own times, so uneven steps keep the order. Example: of order 2 with steps of 1 the derivative of (0, 1, 4) is (0, 2, 4), exact for a parabola.",
+      "doc": "A derivative by finite differences, what FiniteDifference(order, d, ...) holds, a few words made on the host: at every sample the derivative of the polynomial through the samples around it, at the ends of a trajectory through its first or last ones. The weights are those of the samples' own times, so uneven steps keep the order. Example: of order 2 with steps of 1 the derivative of (0, 1, 4) is (0, 2, 4), exact for a parabola.",
       "signature": ["order", "d", "axis", "is_uniform", "drop_endpoints", "periodic", "*", "device"],
       "entry": {"operation": 8}, "arrays": [], "params": ["order", "d", "axis", "is_uniform", "drop_endpoints", "periodic", "device"],
       "outputs": [{"name": "differentiation_method", "kind": "data", "entry": true, "dtype": "U32", "shape": "[...]", "doc": "The method as one array."}],
@@ -184,7 +184,7 @@
     },
     {
       "name": "smoothed_finite_difference",
-      "doc": "A finite difference of smoothed samples, what SmoothedFiniteDifference(...) holds: every sample is first replaced by the value of the polynomial of degree polyorder that fits the window_length samples around it best (Savitzky and Golay's filter; at the ends the fit of the first or last window). A model fitted with it takes its features from the smoothed states too, as PySINDy does.",
+      "doc": "A finite difference of smoothed samples, what SmoothedFiniteDifference(...) holds, a few words made on the host: every sample is first replaced by the value of the polynomial of degree polyorder that fits the window_length samples around it best (Savitzky and Golay's filter; at the ends the fit of the first or last window). A model fitted with it takes its features from the smoothed states too, as PySINDy does.",
       "signature": ["window_length", "polyorder", "order", "d", "axis", "is_uniform", "drop_endpoints", "periodic", "*", "device"],
       "entry": {"operation": 9}, "arrays": [],
       "params": [
@@ -196,7 +196,7 @@
     },
     {
       "name": "spectral_derivative",
-      "doc": "The derivative of a periodic signal through its frequencies, what SpectralDerivative(d, axis) holds: exact for every frequency the samples resolve. The samples are one period, equally spaced, the first one not repeated at the end. It is fftpack.diff along the axis, of a period of as many steps as there are samples. Example: with steps of pi / 2 the derivative of (0, 1, 0, -1), a sine, is (1, 0, -1, 0).",
+      "doc": "The derivative of a periodic signal through its frequencies, what SpectralDerivative(d, axis) holds, a few words made on the host: exact for every frequency the samples resolve. The samples are one period, equally spaced, the first one not repeated at the end. It is fftpack.diff along the axis, of a period of as many steps as there are samples. Example: with steps of pi / 2 the derivative of (0, 1, 0, -1), a sine, is (1, 0, -1, 0).",
       "signature": ["d", "axis", "*", "device"],
       "entry": {"operation": 10}, "arrays": [], "params": ["d", "axis", "device"], "outputs": {"like": "finite_difference"},
       "conformance": {"refusal": {"param": "d", "kind": "int", "value": 0, "text": "ValueError: mojolearn.sindy.SpectralDerivative: Derivative order must be greater than 0"}}
@@ -218,7 +218,7 @@
     },
     {
       "name": "stlsq",
-      "doc": "Sequentially thresholded least squares, what STLSQ(threshold, alpha, ...) holds: a ridge regression on every feature, those whose coefficient is below the threshold out, a regression on the rest, until none goes. Each target is its own regression.",
+      "doc": "Sequentially thresholded least squares, what STLSQ(threshold, alpha, ...) holds, a few words made on the host: a ridge regression on every feature, those whose coefficient is below the threshold out, a regression on the rest, until none goes. Each target is its own regression.",
       "signature": ["threshold", "alpha", "max_iter", "ridge_kw", "normalize_columns", "copy_X", "initial_guess", "verbose", "sparse_ind", "unbias", "*", "device"],
       "entry": {"operation": 11}, "arrays": [],
       "params": [
@@ -231,7 +231,7 @@
     },
     {
       "name": "sr3",
-      "doc": "Sparse relaxed regularized regression, what SR3(reg_weight_lam, regularizer, relax_coeff_nu, ...) holds: the least of |theta c - y|^2 / 2 + lam R(w) + |c - w|^2 / (2 nu) over c and the sparse w, one after the other in turns; w is the answer. Example: for theta = [[1]], y = [2] with regularizer='L1', reg_weight_lam=0.5 it is 1.",
+      "doc": "Sparse relaxed regularized regression, what SR3(reg_weight_lam, regularizer, relax_coeff_nu, ...) holds, a few words made on the host: the least of |theta c - y|^2 / 2 + lam R(w) + |c - w|^2 / (2 nu) over c and the sparse w, one after the other in turns; w is the answer. Example: for theta = [[1]], y = [2] with regularizer='L1', reg_weight_lam=0.5 it is 1.",
       "signature": ["reg_weight_lam", "regularizer", "relax_coeff_nu", "tol", "trimming_fraction", "trimming_step_size", "max_iter", "copy_X", "initial_guess", "normalize_columns", "verbose", "unbias", "*", "device"],
       "entry": {"operation": 12}, "arrays": [],
       "params": ["reg_weight_lam", "regularizer", "relax_coeff_nu", "tol", "trimming_fraction", "trimming_step_size", "copy_X", {"like": "guess_of_fit", "name": "initial_guess"}, "verbose",
@@ -244,7 +244,7 @@
     },
     {
       "name": "ssr",
-      "doc": "The stepwise sparse regressor, what SSR(alpha, max_iter, criteria, kappa, ...) holds: from every feature one goes a step, of each target its own, and of all the steps the one is taken that is best for all the targets together (kappa), so every target has lost as many. With unbias the features left are fitted once more without the penalty.",
+      "doc": "The stepwise sparse regressor, what SSR(alpha, max_iter, criteria, kappa, ...) holds, a few words made on the host: from every feature one goes a step, of each target its own, and of all the steps the one is taken that is best for all the targets together (kappa), so every target has lost as many. With unbias the features left are fitted once more without the penalty.",
       "signature": ["alpha", "max_iter", "ridge_kw", "normalize_columns", "copy_X", "criteria", "kappa", "verbose", "unbias", "*", "device"],
       "entry": {"operation": 13}, "arrays": [],
       "params": ["alpha", "ridge_kw", "copy_X", "verbose", {"like": "refit", "name": "unbias"},
@@ -257,7 +257,7 @@
     },
     {
       "name": "frols",
-      "doc": "Forward regression by orthogonal least squares, what FROLS(kappa, max_iter, alpha, ...) holds: from no feature one comes a step, the one that takes most off the error once those chosen are taken out of it, and of all the steps' models the best is taken (kappa). Each target chooses by itself. With unbias the features chosen are fitted once more without the penalty.",
+      "doc": "Forward regression by orthogonal least squares, what FROLS(kappa, max_iter, alpha, ...) holds, a few words made on the host: from no feature one comes a step, the one that takes most off the error once those chosen are taken out of it, and of all the steps' models the best is taken (kappa). Each target chooses by itself. With unbias the features chosen are fitted once more without the penalty.",
       "signature": ["normalize_columns", "copy_X", "kappa", "max_iter", "alpha", "ridge_kw", "verbose", "unbias", "*", "device"],
       "entry": {"operation": 14}, "arrays": [],
       "params": ["normalize_columns", "copy_X", "kappa", "ridge_kw", "verbose", {"like": "refit", "name": "unbias"},
@@ -268,7 +268,7 @@
     },
     {
       "name": "miosr",
-      "doc": "The best subset of the features, what MIOSR(target_sparsity, group_sparsity, alpha, ...) holds: of all models with at most target_sparsity coefficients that are not 0, over all targets together, the one of the least |theta c - y|^2 + alpha |c|^2, found by a branch and bound that proves it. A search takes more steps the more features are nearly alike, up to twice as many for each further one: one that does not end in max_nodes steps is refused, never answered by the best so far. Example: for three features of which the third is nearly the sum of the first two, a target that is their sum is found as those two, where FROLS takes the third first.",
+      "doc": "The best subset of the features, what MIOSR(target_sparsity, group_sparsity, alpha, ...) holds, a few words made on the host: of all models with at most target_sparsity coefficients that are not 0, over all targets together, the one of the least |theta c - y|^2 + alpha |c|^2, found by a branch and bound that proves it. A search takes more steps the more features are nearly alike, up to twice as many for each further one: one that does not end in max_nodes steps is refused, never answered by the best so far. Example: for three features of which the third is nearly the sum of the first two, a target that is their sum is found as those two, where FROLS takes the third first.",
       "signature": ["target_sparsity", "group_sparsity", "alpha", "normalize_columns", "*", "max_nodes", "device"],
       "entry": {"operation": 35},
       "arrays": [
@@ -277,14 +277,14 @@
         {"name": "target_sparsity", "type": "union", "default": 5, "forms": [{"accept": "none", "words": {"220": 0}}, {"accept": "int", "words": {"220": 1, "221": "value"}}], "kind_texts": ["", "TypeError: mojolearn.sindy.MIOSR: target_sparsity must be an int or None, got float", "TypeError: mojolearn.sindy.MIOSR: target_sparsity must be an int or None, got bool", "TypeError: mojolearn.sindy.MIOSR: target_sparsity must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The most coefficients that are not 0, of all targets together; None: group_sparsity's alone."},
         {"name": "alpha", "type": "number", "default": 0.01, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.sindy.MIOSR: alpha must be a real number, got bool", "TypeError: mojolearn.sindy.MIOSR: alpha must be a real number, got str", "TypeError: mojolearn.sindy.MIOSR: alpha must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The ridge penalty, which the answered coefficients keep."},
         "normalize_columns",
-        {"name": "max_nodes", "type": "number", "integral_only": true, "default": 65536, "pack": {"int": 211}, "kind_texts": ["", "TypeError: mojolearn.sindy.MIOSR: max_nodes must be an int, got float", "TypeError: mojolearn.sindy.MIOSR: max_nodes must be an int, got bool", "TypeError: mojolearn.sindy.MIOSR: max_nodes must be an int, got str", "TypeError: mojolearn.sindy.MIOSR: max_nodes must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The most steps of one target's search, in the place of PySINDy's regression_timeout, which would make the answer depend on the machine."},
+        {"name": "max_nodes", "type": "number", "integral_only": true, "default": 65536, "pack": {"int": 211}, "kind_texts": ["", "TypeError: mojolearn.sindy.MIOSR: max_nodes must be an int, got float", "TypeError: mojolearn.sindy.MIOSR: max_nodes must be an int, got bool", "TypeError: mojolearn.sindy.MIOSR: max_nodes must be an int, got str", "TypeError: mojolearn.sindy.MIOSR: max_nodes must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The most steps of one target's search, in the place of PySINDy's regression_timeout, which would make the answer depend on the machine. A search of m features takes at most 2^(m + 1) - 1 steps, whatever the samples, so the default ends for any 15 features, which the polynomials of degree 2 in 4 states are; of more, it ends where the samples tell them apart."},
         "device"],
       "outputs": {"like": "stlsq"},
       "conformance": {"refusal": {"param": "max_nodes", "kind": "int", "value": 0, "text": "ValueError: mojolearn.sindy.MIOSR: max_nodes must be positive"}}
     },
     {
       "name": "constrained_sr3",
-      "doc": "SR3 with linear equalities among the coefficients, what ConstrainedSR3(constraint_lhs, constraint_rhs, ...) holds: C c = d for the coefficients of every target together. The equalities hold for c; the sparse w that is answered comes to them as the turns converge and where no constrained coefficient is cut. Example: the two coefficients of one target made equal by constraint_lhs=[[1, -1]], constraint_rhs=[0].",
+      "doc": "SR3 with linear equalities among the coefficients, what ConstrainedSR3(constraint_lhs, constraint_rhs, ...) holds, made on the host: C c = d for the coefficients of every target together. The equalities hold for c; the sparse w that is answered comes to them as the turns converge and where no constrained coefficient is cut. Example: the two coefficients of one target made equal by constraint_lhs=[[1, -1]], constraint_rhs=[0].",
       "signature": ["constraint_lhs", "constraint_rhs", "reg_weight_lam", "regularizer", "relax_coeff_nu", "tol", "max_iter", "constraint_order", "inequality_constraints", "*", "device"],
       "entry": {"operation": 15},
       "arrays": [
@@ -300,7 +300,7 @@
     },
     {
       "name": "ensemble_optimizer",
-      "doc": "Many fits of one optimizer to drawn samples or to fewer features, what EnsembleOptimizer(opt, ...) holds: bagging draws n_subset samples for each of n_models models, library_ensemble leaves n_candidates_to_drop drawn features out of each, and every coefficient is the median of the models', or their mean. The draws are counted from random_state, so a call repeated answers the same on every device.",
+      "doc": "Many fits of one optimizer to drawn samples or to fewer features, what EnsembleOptimizer(opt, ...) holds, a few words made on the host: bagging draws n_subset samples for each of n_models models, library_ensemble leaves n_candidates_to_drop drawn features out of each, and every coefficient is the median of the models', or their mean. The draws are counted from random_state, so a call repeated answers the same on every device.",
       "signature": ["opt", "bagging", "library_ensemble", "n_models", "n_subset", "n_candidates_to_drop", "replace", "ensemble_aggregator", "*", "random_state", "device"],
       "entry": {"operation": 16},
       "arrays": [{"name": "opt", "role": "model", "dtypes": ["U32"], "shape": "[...]", "pack": {"address": 6}, "rank_pack": {"int": 61}, "extents_pack": {"int": 62}, "dtype_pack": {"int": 60}, "dtype_text": "TypeError: mojolearn.sindy.EnsembleOptimizer: opt has dtype {dtype_name}; it is an optimizer of mojolearn.sindy (STLSQ(...)), or the uint32 array one holds", "doc": "The optimizer of each model: STLSQ, SR3, SSR, FROLS or MIOSR."}],
@@ -339,7 +339,7 @@
     },
     {
       "name": "library_feature_names",
-      "doc": "The names of a library's features over n_features inputs, what feature_library.get_feature_names(...) answers. Example: of polynomial_library(2) over one input: ['1', 'x0', 'x0^2'].",
+      "doc": "The names of a library's features over n_features inputs, what feature_library.get_feature_names(...) answers: text, made on the host. Example: of polynomial_library(2) over one input: ['1', 'x0', 'x0^2'].",
       "signature": ["feature_library", "n_features", "feature_names", "*", "device"],
       "entry": {"operation": 20}, "fixed": [{"int": 236, "value": 0}],
       "texts": [{"param": "feature_names", "address": 22, "length": {"int": 226}, "count": {"int": 227}}],
@@ -465,7 +465,7 @@
       "doc": "The states the equations lead to from a first one, what SINDy(...).simulate(x0, t) answers: the solution at the times t by integrate.solve_ivp, a row a time, the first one x0; of a discrete-time model the first t states, x0 among them. u is one row of controls held through the whole time, or a row a time, taken as linear between two times (a row a step of a discrete-time model). The times are read on the host: they are what the solver is asked at. So are, of a continuous model with controls, u and coef, which become the solver's arguments, and with a row of controls a time x0, since each interval between two times is a solve of its own. In a recorded session a simulation carries gradients in x0, coef and u, by the adjoint equations (of a discrete-time model step by step). Raises ValueError where the solution does not reach the last time. Example: x' = -x from 1 at t = [0, 1] gives [[1], [0.3679]].",
       "signature": ["x0", "t", "u", "*", "coef", "feature_library", "integrator", "rtol", "atol", "discrete_time", "device"],
       "entry": {"operation": 30},
-      "arrays": ["x0", {"like": "t", "optional": false, "doc": "The times, (times,), rising, the first one x0's; of a discrete-time model one whole number, the states to answer."},
+      "arrays": ["x0", {"like": "t", "optional": false, "doc": "The times, (times,), rising, the first one x0's; of a discrete-time model one whole number, the states to answer. Read on the host."},
         {"like": "u", "doc": "Controls: (controls,), held, or (times, controls)."}, "coef", "feature_library"],
       "params": [
         {"name": "integrator", "type": "enum", "default": "LSODA", "pack": {"int": 234}, "spellings": {"RK45": 0, "RK23": 1, "DOP853": 2, "Radau": 3, "BDF": 4, "LSODA": 5}, "enum_text": "ValueError: mojolearn.sindy.SINDy.simulate: integrator {repr} is not one of integrate.solve_ivp's 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF' and 'LSODA'", "kind_texts": ["TypeError: mojolearn.sindy.SINDy.simulate: integrator must be a str, got int", "TypeError: mojolearn.sindy.SINDy.simulate: integrator must be a str, got float", "TypeError: mojolearn.sindy.SINDy.simulate: integrator must be a str, got bool", "", "TypeError: mojolearn.sindy.SINDy.simulate: integrator must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "integrate.solve_ivp's method (in PySINDy integrator_kws['method'])."},
@@ -507,7 +507,7 @@
     },
     {
       "name": "model_feature_names",
-      "doc": "The names of a model's features, what SINDy(...).get_feature_names() answers, a column of coef each.",
+      "doc": "The names of a model's features, what SINDy(...).get_feature_names() answers, a column each. They are text, made on the host from the library and the shape of coef, whose numbers are not read.",
       "note": "One body with library_feature_names. NECESSARY BESIDE it: a model's library may be the default one, and its inputs are read off its coefficients.",
       "signature": ["*", "coef", "feature_library", "feature_names", "n_control_features", "device"],
       "entry": {"operation": 17},

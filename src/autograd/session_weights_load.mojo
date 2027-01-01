@@ -43,7 +43,7 @@ from std.memory import Pointer
 from sequence.exec_trait import Exec
 from core.native_json_value import JsonDoc, JSON_OBJECT, JSON_STRING, json_parse, json_member, json_count, json_item
 from core.import_formats_table import IMPORT_SAFETENSORS_INDEX_NAME, IMPORT_SAFETENSORS_SINGLE_NAME
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_BF16, MEMBER_DTYPE_MASK
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_BF16, MEMBER_DTYPE_MASK
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT
 from transformer.safetensors_core import StFile, st_file_open
 from autograd.autograd_weight_frontend_run import _dtype

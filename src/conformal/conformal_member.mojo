@@ -57,25 +57,32 @@ from std.memory import bitcast, unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.entry_table import EntryRef, entry_ref_call
-from core.member_abi import (
-    MemberCall, MemberMatrix, MemberPlan, member_call_from_spans, member_unsupported, member_dtype_bytes,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
-    MEMBER_OP_EXPORT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_FAMILY_QUERY, MEMBER_BLOCK_BY_INDEX,
-    MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_I8, MEMBER_U32,
-    MEMBER_DTYPE_MASK, MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MemberPlan, member_call_from_spans, member_unsupported, MEMBER_OP_CAPABILITIES,
+    MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_EXPORT, MEMBER_CAN_PREDICT,
+    MEMBER_CAN_EXPORT, MEMBER_FAMILY_QUERY, MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_FAMILY, MEMBER_OP_IMPORT,
+    MEMBER_CAN_IMPORT,
 )
-from core.member_abi import MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_QUERY, MEMBER_HOME_HANDOFF, MEMBER_ROWS_TOGETHER
-from core.member_device_io import member_device_x, member_handoff_route
+from core.member_dtypes import (
+    member_dtype_bytes, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_I8, MEMBER_U32,
+    MEMBER_DTYPE_MASK,
+)
+from core.abi.abi_residency import MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_QUERY
+from core.abi.abi_core import MEMBER_HOME_HANDOFF
+from core.abi.abi_given import MEMBER_ROWS_TOGETHER
+from core.io.io_core import member_device_x, member_handoff_route
 # lane w1143: a session's tensors as the arrays of fit, conformalize and fit_conformalize
 from core.device_array_rule import DEVICE_ARRAY_OWN, DEVICE_LEND_KEEPS
 from core.device_lent import LentAnswers, lent_home, lent_home_counted, words_home
 from core.device_route import DeviceRoute
 from core.device_write import on_device
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_OP_FIT
-from core.member_device_io import (
-    MemberHandoff, MemberLent, member_handoff_adopt, member_handoff_home, member_handoff_rows, member_words_view,
-)
-from core.member_host_door import member_host_mask
+from core.abi.abi_residency import MEMBER_DEVICE_X_FIT
+from core.abi.abi_core import MEMBER_OP_FIT
+from core.io.io_core import MemberHandoff, member_handoff_home, member_words_view
+from core.io.io_lent import MemberLent
+from core.io.io_fit_output import member_handoff_adopt
+from core.io.io_columns import member_handoff_rows
+from core.member_host_make import member_host_mask
 from core.member_predict_dst import MemberLeft
 from core.member_held_block import MEMBER_BLOCK_HELD, MEMBER_HELD_CARRY
 from core.member_labels import MemberLabels
@@ -86,7 +93,9 @@ from core.member_schema_types import (
     SCHEMA_VALUE_DICT, SCHEMA_VALUE_ARRAY,
 )
 from core.member_schema_text import schema_float_repr
-from core.member_host_door import MemberNamed, member_host_call_result, MEMBER_LAYOUT_COLUMN_MAJOR
+from core.member_host_make import MemberNamed
+from core.host_door_api import member_host_call_result
+from core.member_host_cast import MEMBER_LAYOUT_COLUMN_MAJOR
 from core.member_host_params import member_host_named_state
 from core.member_state_table import member_state_find
 from core.member_state_drop import member_state_free_made, member_state_mint_or_free  # lane w904: the one hand-off
@@ -328,6 +337,11 @@ def _call_kw(handle: Int, operation: Int, x: MemberMatrix, kw: _Kw, there: Bool 
     keywords (leftovers3). Its first output. `there` (lane w1184): X lies in a slot and the answer stays on the device where
     the model can leave it there; one that it makes on the host all the same is counted."""
     var entry = member_state_find(handle)
+    if kw.weights.given():
+        # (lane w1373) predict_params' sample_weight, which no model's prediction takes: it was dropped without a word
+        var asked = String("predict_proba") if operation == MEMBER_OP_PREDICT_PROBA else String("predict")
+        raise Error("TypeError: " + entry[].record.name + "." + asked
+            + "() got an unexpected keyword argument 'sample_weight'")
     var call = MemberCall(entry[].plan.route, entry[].state)
     call.x = x
     var kept = List[ResultArray]()
@@ -552,16 +566,18 @@ def _flag(v: SchemaValue, who: String, name: String) raises -> Bool:
 
 struct _Kw(Movable):
     """fit_params / predict_params as the nested estimator's call reads them (leftovers3): `weights` the
-    sample_weight array (none: not given), `keys` / `values` every other entry (an array as an ARRAY value, a number
-    as given)."""
+    sample_weight array (none: not given), `keys` / `values` every other entry (an array as an ARRAY value, a number or a
+    text as given). `weights_at` (lane w1373): the place of the sample_weight array in the call's block, -1 none."""
     var keys: List[String]
     var values: List[SchemaValue]
     var weights: MemberMatrix
+    var weights_at: Int
 
     def __init__(out self):
         self.keys = List[String]()
         self.values = List[SchemaValue]()
         self.weights = MemberMatrix()
+        self.weights_at = -1
 
 
 def _key_at(call: _CallPtr, i: Int) -> String:
@@ -609,6 +625,7 @@ def _take_entry(call: _CallPtr, i: Int, key: String, who: String, mut kw: _Kw) r
     var a = _array(call, i, who, key)
     if key == "sample_weight":
         kw.weights = a.matrix()
+        kw.weights_at = i
         return
     var count = a.rows * (a.cols if a.cols > 0 else 1)
     var words: List[Float64]
@@ -656,6 +673,10 @@ def _keywords(call: _CallPtr, v: SchemaValue, who: String, name: String, unnamed
                 found = i
         if found < 0:
             kw.keys.append(key.copy())
+            if j < len(v.texts) and v.texts[j].byte_length() > 0:
+                # (lane w1373) an entry that is a text (a boosting's prediction_type): it reached the model as a NaN
+                kw.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, v.texts[j].copy()))
+                continue
             kw.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, v.numbers[j] if j < len(v.numbers) else 0.0, String("")))
             continue
         _take_entry(call, found, key, who, kw)
@@ -1378,7 +1399,8 @@ def _ccr_fit_conformalize(s: _StatePtr, call: _CallPtr) raises:
             + " mojolearn.conformal.cross_conformal_interval")
     _score_kind(s, who)
     var levels = _levels(s, who)
-    # (the door hands the same keywords to every fold's fit and predict, unsliced, as it does: :494-560)
+    # (every fold's fit and predict take the same keywords, but sample_weight, one weight a row, which MAPIE cuts to the
+    # fold's training rows, below: lane w1373; it was handed whole, and refused by every fold's fit)
     var fit_kw = _keywords(call, _value(call, 1), who, "fit_params", False)
     var predict_kw = _keywords(call, _value(call, 2), who, "predict_params", False)
     # audit fix-cpp-args (2026-12-10): two dicts share the one entry list of the C++, Rust, Go and Mojo forms, so an
@@ -1397,6 +1419,13 @@ def _ccr_fit_conformalize(s: _StatePtr, call: _CallPtr) raises:
     var y = _vec(call, ya, who, "y")  # (a lent y where it lies: the residuals are formed of it there)
     _same(y.n, xa.rows, who, "y", "X")
     var n = xa.rows
+    var weighed = fit_kw.weights_at >= 0
+    var wa = _In()
+    if weighed:
+        wa = _array(call, fit_kw.weights_at, who, "sample_weight")
+        _brought(wa, held)
+        _same(wa.rows * max(wa.cols, 1), n, who, "fit_params' sample_weight", "X")
+        fit_kw.weights = wa.matrix()
     var k = _splits(s, n, who)
     var seed = _seed(s, who) if k != n else UInt64(0)
     var folds = List[Int32](length=n, fill=0)
@@ -1440,7 +1469,12 @@ def _ccr_fit_conformalize(s: _StatePtr, call: _CallPtr) raises:
             var yt = List[UInt8]()
             var yt_there = MemberLeft(MemberHandoff())
             var y_train = _fold_x(ya, y_whole, y_there, route, train, yt, yt_there)
+            var wt = List[UInt8]()
+            if weighed:
+                wt = _take_rows(wa, train)
+                fit_kw.weights = _rows_view(wt, wa, len(train))
             _fit_kw(clone, x_train, y_train, fit_kw)
+            _ = len(wt)
             _ = len(xt)
             _ = xt_there.slot.given()
             _ = len(yt)
@@ -1470,6 +1504,8 @@ def _ccr_fit_conformalize(s: _StatePtr, call: _CallPtr) raises:
             _ = len(pred.words)
             _ = told.there()  # (its device words: read above)
         single = _clone(est)
+        if weighed:
+            fit_kw.weights = wa.matrix()  # (the whole column again)
         _fit_kw(single, x_whole, y_whole, fit_kw)
         _ = len(held.slots) + len(held.home)  # (read through the views above)
     except error:

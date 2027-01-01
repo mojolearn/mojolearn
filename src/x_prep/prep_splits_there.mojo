@@ -6,10 +6,10 @@ codes the numbers, where they lie (model_selection/msel_split_spec_run.mojo, THE
 read the store that holds the slot; elsewhere y comes home once, counted. Two callers: the fit of a state with a splitter
 (x_prep/prep_target_splits.mojo) and a composition's (x_prep/prep_member.mojo `_fit_target_c`). Once per fit_transform given
 a splitter; no state."""
-from core.member_abi import MemberCall, MemberMatrix, MEMBER_I32
-from core.member_device_io import (
-    member_handoff_home, member_handoff_label_codes, member_is_handoff, member_words_view, member_x_word,
-)
+from core.abi.abi_core import MemberCall, MemberMatrix
+from core.member_dtypes import MEMBER_I32
+from core.io.io_core import member_handoff_home, member_is_handoff, member_words_view, member_x_word
+from core.io.io_words import member_handoff_label_codes
 from core.member_predict_dst import MemberLeft
 from core.msel_split_words import MselSides, MselSplitSpec, msel_spec_stratified
 from core.seam_front_words import PrepSplitsHeld

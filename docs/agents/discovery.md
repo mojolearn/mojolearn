@@ -58,17 +58,24 @@ The answer is one JSON object:
 | `parameters` | `name`, `kind`, `required`, `default`, `doc`; of an array its `shape`, `rank`, `dtype` and the types it is converted from, `cast_from`; of a value its `choices` where only some are taken, and its range: `minimum` or `exclusive_minimum`, `maximum` or `exclusive_maximum` |
 | `dimensions` | the axes that must have one length: `{"n": ["X.0", "y.0"]}` says that the first axis of `X` is as long as that of `y` |
 | `returns` | `name`, `kind`, `shape`, `dtype` of each output, its shape in the parameters' symbols; `rows`, the length of its first axis where that is another (`n // 2 + 1`); `shape_of` and `dtype_of`, the argument it takes them from |
-| `methods`, `attributes` | of a class: what it does, and what it holds after a fit |
+| `methods`, `attributes` | of a class: what it does, and what it holds after a fit. Of a method of an object: `session`, the path by which a session calls it; `holds`, the arrays the object gives it, which that call is handed; `argument`, the name a parameter has there where it is another |
+| `session` | of an object: the `operation` by which a session makes it, and what that answers |
 | `devices`, `modes`, `facets` | where and how it runs |
 | `differentiable_in` | the arguments a gradient reaches: of a class `method.argument`, and `fit` for the arrays it was fitted on; of a layer or a loss, the method of the model that holds it |
 | `gradient_reason` | why there is no gradient: `integer`, `decision`, `order`, `draw`, `text`, `undefined`, `second` (it is itself a gradient, and has none of its own), or `owed` (the derivative is defined and has no rule); null where there is one |
-| `gradients` | a row for each argument that holds numbers: `argument`; `derivative`, true or false; `order`, 2 where the derivative can be differentiated again; `reason`, a word of `gradient_reason` or `unserved` (the rule serves other arguments) |
+| `gradients` | a row for each argument that holds numbers: `argument`; `derivative`, true or false; `order`, 2 where the derivative can be differentiated again; `reason`, a word of `gradient_reason` `unserved` (the rule serves other arguments), or `stops` (of a session's operation: the gradient ends there and nothing is refused) |
 | `vmap` | in a program that is mapped over many units: `one_call` for all of them, or `once_a_unit` |
 | `composable` | `node` (a call in a session), `member` (inside another estimator) or `no` |
 | `restrictions`, `host_crossings` | what it does not take; what returns to the host |
 | `residency`, `residency_why` | where its arrays are on a GPU: `resident` (its verify tests count no copy to or from the host, and passed on a GPU; `resident_on` names the vendors), `written` (such a test is written and no GPU has passed it yet), `host_stated` (it does work on the host, and why), `inapplicable` (no array crosses), `missing` (nobody has counted) |
 | `example`, `recipes` | programs that use it |
 | `verify` | the tests that cover it and the command that runs them |
+
+How to read a `shape`: an axis is a symbol (`n`), a number (`2`), a formula (`n + 3`) or `=horizon`, the number you give the argument
+`horizon`. Forms have " or " between them: `[n] or [n,k]`. `...` stands for any more axes: `[...,n,n]` is a stack of square matrices. An
+answer of a session's operation may have a `rule` in place of a shape: `broadcast`, `matmul`, `reduce`, `reshape` and the like.
+
+A path that only a session calls (`bayesopt.posterior`) answers the entry of the object it is a method of.
 
 With `--language` it has three members more:
 

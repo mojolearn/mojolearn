@@ -49,7 +49,8 @@ encode, sort or allocation; AUDIT M-NB). The refusal paths (once, then the call 
 unknown labels, as the doors' walks do.
 """
 from std.memory import bitcast
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.abi.abi_core import MemberMatrix
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_labels import (
     MemberLabels, MEMBER_LABELS_TEXT, member_labels_encode, member_labels_codes, MEMBER_LABELS_ANY_NUMBER,
     member_labels_indicator, member_labels_codes_columns,  # w520-s2-audit: MultiOutputClassifier.partial_fit (`member_partial_classes_outputs`)

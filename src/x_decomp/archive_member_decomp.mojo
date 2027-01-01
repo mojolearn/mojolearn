@@ -15,7 +15,7 @@ from core.native_archive_reader import (
 )
 from core.native_archive_writer import native_archive_pca_members, native_archive_tsvd_members
 from core.native_archive_write import NativeArchiveMember, archive_string
-from core.member_abi import MemberPlan, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY
+from core.abi.abi_core import MemberPlan, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT
 from core.archive_member_common import (

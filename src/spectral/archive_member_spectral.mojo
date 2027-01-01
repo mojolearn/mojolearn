@@ -8,7 +8,8 @@ from core.native_archive_reader import NativeArchivePlan, archive_f64, archive_s
 from core.native_archive_writer import native_archive_spectral_members, archive_add_named
 from core.native_archive_fields import native_archive_field_index  # (lane w709) eigen_solver
 from core.native_archive_write import NativeArchiveMember, archive_string
-from core.member_abi import MemberPlan, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F32
+from core.abi.abi_core import MemberPlan, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY
+from core.member_dtypes import MEMBER_F32
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
 from core.archive_member_common import (

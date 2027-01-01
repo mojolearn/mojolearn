@@ -16,5 +16,6 @@ quadratic	structure	the objective is a convex quadratic function of the variable
 convex	structure	every local minimum is the global one, and the Hessian is positive definite
 many_minima	wish	there are several local minima, and the lowest is wanted
 costly	wish	one evaluation takes long, so few can be made
+many_variables	wish	there are so many variables that a matrix of their count by their count is too much to hold or to factor
 many_problems	wish	many independent problems of one form are solved together
 robust	wish	a few residuals are outliers and should count less

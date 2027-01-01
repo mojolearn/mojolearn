@@ -8,7 +8,7 @@ the unit that holds SPLIT: SEAM_SPLIT_SPEC). Once per construction / set_params 
 Lane seams (2026-12-10): a stats function's `method=` SPLIT state is read into the tests' resampling words the same
 way (`seam_split_resample_of_handle`, SEAM_SPLIT_RESAMPLE), so the stats image (x_prep/stats_entry.mojo) no longer
 compiles the whole SPLIT member. Once per stats call with `method=`."""
-from core.member_abi import MemberCall, MemberMatrix
+from core.abi.abi_core import MemberCall, MemberMatrix
 from core.msel_split_words import MselSplitSpec, StBootstrap, StResample
 from core.seam_front_words import PrepSplitsHeld
 from model_selection.msel_member_splits import msel_word_splits

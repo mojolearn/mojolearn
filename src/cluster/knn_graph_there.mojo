@@ -13,8 +13,9 @@ COST: once a graph query, two or three slots and one or two launches, in the pla
 Nothing for a query of host rows. No device import; no unsafe operation but the addresses the store's read takes."""
 from std.memory import ArcPointer
 from core.device_route import DeviceRoute
-from core.member_abi import MemberMatrix, MEMBER_I32
-from core.member_device_io import member_handoff_read
+from core.abi.abi_core import MemberMatrix
+from core.member_dtypes import MEMBER_I32
+from core.io.io_core import member_handoff_read
 from neighbors.handed_slot import HandedSlot
 from neighbors.neighbors_native_driver import XnDriver
 

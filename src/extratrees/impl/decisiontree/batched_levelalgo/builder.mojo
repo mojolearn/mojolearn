@@ -186,6 +186,7 @@ from max.gpu.sync import barrier
 from std.sys.compile import is_defined
 from std.sys.info import size_of
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
+from core.device_room import device_room
 from core.fold_x_device import fold_x_fill, fold_x_fill_i32
 # lane fast-trees (2026-12-02): `fast` NVIDIA/AMD default (fast-only file; False in identical)
 from extratrees.impl.decisiontree.batched_levelalgo.fast_pass_switches import FAST_ET_TILED_SEARCH
@@ -6939,6 +6940,41 @@ def et_bf_frontier_cap(
     return cap + 2
 
 
+def et_group_cap(
+    ctx: DeviceContext,
+    params: DecisionTreeParams,
+    slot_rows: Int32,
+    trees: Int,
+    row_slot_cap: Int,
+    bestfirst: Bool,
+) raises -> Int:
+    """The most trees one group of a fit grows together, once a fit, for both
+    trainers: as many as `row_slot_cap` row slots hold, fewer where the device
+    has less memory free (lane w1383; core/device_room.mojo). A tree's rows
+    are drawn by its id and its nodes searched by its id and their own numbers
+    (`device_batched_check`'s groups), so no tree depends on the grouping."""
+    var cap = max(1, row_slot_cap // Int(slot_rows))
+    # a tree's row ids and the partition's alternate ids
+    var tree_bytes = 8 * Int(slot_rows)
+    if bestfirst:
+        # DEVIATION 469: a best-first cycle searches at most TWO nodes
+        # per in-flight tree (the children of the one node it expands),
+        # so `2 * g` is the search batch's width and the workspace is
+        # sized to `max_batch_size`. Capping the group here is the only place
+        # `max_batch_size` bounds anything in this mode, and it keeps
+        # its contract: it is a SCHEDULING parameter, and lowering it
+        # runs the same trees through narrower launches.
+        cap = min(cap, max(1, Int(params.max_batch_size) // 2))
+        # cpu4-forest: the device frontiers hold `et_bf_frontier_cap` records
+        # per tree; the group is narrowed to fit `ET_BF_FRONTIER_BYTES`.
+        var records = et_bf_frontier_cap(params, slot_rows) * (
+            size_of[FrontierRecord]() + 4
+        )
+        cap = min(cap, max(1, ET_BF_FRONTIER_BYTES // records))
+        tree_bytes += records
+    return max(1, device_room(ctx, min(cap, trees), tree_bytes))
+
+
 def et_bf_admit_kernel(
     hdr: MutPointer[Int32, MutAnyOrigin],
     b_items: MutPointer[NodeWorkItem, MutAnyOrigin],
@@ -8952,9 +8988,7 @@ def train_forest_classification_device_timed[MISSING: Bool = False](
             + " without bootstrap: without bootstrap every tree sees all"
             " n_rows rows; pass bootstrap=True or max_samples=None"
         )
-    var group_cap = row_slot_cap // Int(slot_rows)
-    if group_cap < 1:
-        group_cap = 1
+    var group_cap = et_group_cap(ctx, params, slot_rows, len(tree_ids), row_slot_cap, bestfirst)
     clock.mark(ctx)
 
     var gi = 0
@@ -8963,30 +8997,6 @@ def train_forest_classification_device_timed[MISSING: Bool = False](
         var g = len(tree_ids) - first
         if g > group_cap:
             g = group_cap
-        if bestfirst:
-            # DEVIATION 469: a best-first cycle searches at most TWO nodes
-            # per in-flight tree (the children of the one node it expands),
-            # so `2 * g` is the search batch's width and the workspace is
-            # sized to `max_batch_size`. Capping `g` here is the only place
-            # `max_batch_size` bounds anything in this mode, and it keeps
-            # its contract: it is a SCHEDULING parameter, and lowering it
-            # runs the same trees through narrower launches.
-            var bf_cap = Int(params.max_batch_size) // 2
-            if bf_cap < 1:
-                bf_cap = 1
-            if g > bf_cap:
-                g = bf_cap
-            # cpu4-forest: the device frontiers hold `f_cap` records per tree;
-            # the group is narrowed to fit `ET_BF_FRONTIER_BYTES` (a
-            # scheduling cap: the trees do not depend on the grouping).
-            var bf_rec = et_bf_frontier_cap(params, slot_rows) * (
-                size_of[FrontierRecord]() + 4
-            )
-            var bf_mem_cap = ET_BF_FRONTIER_BYTES // bf_rec
-            if bf_mem_cap < 1:
-                bf_mem_cap = 1
-            if g > bf_mem_cap:
-                g = bf_mem_cap
         if dataset.tree_slot_rows != Int32(0):
             dataset.first_plane = first  # (lane w1343) a weight plane a tree: the group's first
         var total_rows = g * Int(slot_rows)
@@ -10174,9 +10184,7 @@ def train_forest_regression_device_timed[MISSING: Bool = False](
             + " without bootstrap: without bootstrap every tree sees all"
             " n_rows rows; pass bootstrap=True or max_samples=None"
         )
-    var group_cap = row_slot_cap // Int(slot_rows)
-    if group_cap < 1:
-        group_cap = 1
+    var group_cap = et_group_cap(ctx, params, slot_rows, len(tree_ids), row_slot_cap, bestfirst)
     clock.mark(ctx)
 
     var gi = 0
@@ -10185,30 +10193,6 @@ def train_forest_regression_device_timed[MISSING: Bool = False](
         var g = len(tree_ids) - first
         if g > group_cap:
             g = group_cap
-        if bestfirst:
-            # DEVIATION 469: a best-first cycle searches at most TWO nodes
-            # per in-flight tree (the children of the one node it expands),
-            # so `2 * g` is the search batch's width and the workspace is
-            # sized to `max_batch_size`. Capping `g` here is the only place
-            # `max_batch_size` bounds anything in this mode, and it keeps
-            # its contract: it is a SCHEDULING parameter, and lowering it
-            # runs the same trees through narrower launches.
-            var bf_cap = Int(params.max_batch_size) // 2
-            if bf_cap < 1:
-                bf_cap = 1
-            if g > bf_cap:
-                g = bf_cap
-            # cpu4-forest: the device frontiers hold `f_cap` records per tree;
-            # the group is narrowed to fit `ET_BF_FRONTIER_BYTES` (a
-            # scheduling cap: the trees do not depend on the grouping).
-            var bf_rec = et_bf_frontier_cap(params, slot_rows) * (
-                size_of[FrontierRecord]() + 4
-            )
-            var bf_mem_cap = ET_BF_FRONTIER_BYTES // bf_rec
-            if bf_mem_cap < 1:
-                bf_mem_cap = 1
-            if g > bf_mem_cap:
-                g = bf_mem_cap
         var total_rows = g * Int(slot_rows)
 
         var d_row_ids = ctx.enqueue_create_buffer[DType.int32](total_rows)

@@ -5,7 +5,7 @@ admission for the forests, trees, ExtraTrees, Dart and IsolationForest (the GPU 
 entry's capability word, Dart / IsolationForest's admission, the forests' deviance targets after FIT_XY, Tree /
 ExtraTrees' weights), moved here unchanged (core/member_admit_linear.mojo's note). Family code (the trees unit's).
 Once per public call."""
-from core.member_abi import MemberMatrix, MemberPlan
+from core.abi.abi_core import MemberMatrix, MemberPlan
 from core.member_families import (
     MEMBER_FAMILY_FOREST, MEMBER_FAMILY_TREE, MEMBER_FAMILY_EXTRA_TREES, MEMBER_FAMILY_DART,
     MEMBER_FAMILY_ISOLATION_FOREST,

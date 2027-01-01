@@ -611,7 +611,8 @@ struct AbsDeviceFit(Movable):
             _grow[DType.int64](ctx, self.cells, self.grower.round_cells * ABS_CELL)
             self._fill[M](ctx)
             self._launch[M](ctx, ST_DETAIL, self.grower.n_items(), self.grower.n_items(), 0)
-            ctx.synchronize()
+            # (no wait here: the next round's upload waits before its items take the old ones' place, and the download
+            # below waits for the last round)
         self.grower.det = transfer_download_list[DType.int64](ctx, self.det, words)  # waits inside
 
     def _candidates[M: Bool](mut self, ctx: DeviceContext) raises:
@@ -642,7 +643,7 @@ struct AbsDeviceFit(Movable):
             self._launch[M](ctx, ST_BIN, n_items, u4 * wide, 0)
             self._launch[M](ctx, ST_COL, n_items, u3, 0)
             self._launch[M](ctx, ST_MERGE, n_items, n_items, 0)
-            ctx.synchronize()
+            # (no wait here: the next round's upload, or that of the details' first round, waits before a buffer goes)
 
     def _partition[M: Bool](mut self, ctx: DeviceContext) raises:
         """The level's split nodes' rows to their children's runs in the other copy of the arrangement, both sides in

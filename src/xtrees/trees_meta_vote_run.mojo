@@ -23,14 +23,16 @@ the outputs; the boundary then takes that member's door, which raises the
 estimator's own words (the fallback rule).
 """
 from core.entry_table import EntryRef
-from core.member_abi import (
-    MemberPlan, MemberMatrix, member_call, member_call_of, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
-    member_call_staged,  # lane nested-meta: a nested estimator's call-stage option words
-    MEMBER_OP_PREDICT, MemberCall, MEMBER_SCOPE_NONE, member_pin_settle,
+# lane nested-meta: a nested estimator's call-stage option words
+from core.abi.abi_core import (
+    MemberPlan, MemberMatrix, member_call, member_call_of, MEMBER_OP_PREDICT, MemberCall, MEMBER_SCOPE_NONE,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.abi.abi_nested import member_call_staged
+from core.abi.abi_pins import member_pin_settle
 from core.array_helpers_impl import fsum_f64
 from core.member_convert import member_convert
-from core.member_device_io import member_word_view
+from core.io.io_core import member_word_view
 from xtrees.trees_meta_run import CalibratedProgram
 from xtrees.glue_calls import (
     xt_accumulate, xt_accumulate_cols, xt_accumulate_cols_many, xt_accumulate_onehot, xt_argmax_rows, xt_scale,

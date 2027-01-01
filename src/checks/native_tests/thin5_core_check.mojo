@@ -21,7 +21,7 @@ Cost: no state, no fit: arrays built in memory, a few small calls. The tests are
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from core.member_abi import MEMBER_F64, MEMBER_I64, MEMBER_NONE
+from core.member_dtypes import MEMBER_F64, MEMBER_I64, MEMBER_NONE
 from core.function_call import FunctionView, FunctionPlan, _field_at
 from checks.native_tests.result_fields_kit import i64_field, nested_of
 # lane w40-heavy-import (2026-12-12): bayes.rhat's plan over its own rows file, and `function_run` / `function_sizes`'
@@ -36,7 +36,7 @@ from core.result_store import ResultArray, result_at, result_release, RESULT_DTY
 from core.member_container_result import member_result_container
 # lane core-audit: the nesting the added cases read, the int32 rows and the strided BOOL32 refusal
 from core.result_store import RESULT_FORM_LIST, RESULT_FORM_TUPLE
-from core.member_abi import MEMBER_I32, MEMBER_BOOL32
+from core.member_dtypes import MEMBER_I32, MEMBER_BOOL32
 from core.admission_array import admission_array, ADMIT_STRIDED_WORDS, ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_2
 
 

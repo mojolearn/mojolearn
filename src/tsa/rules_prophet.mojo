@@ -5,7 +5,7 @@ ProphetForecaster.predict of a model fitted, in the same graph, by fit(t, y) on 
 answer moves with y through the MAP fit's parameters alone, which the L-BFGS left where the objective's gradient is 0,
 so the rule is the implicit function theorem at that point: the same three steps as the forecasters' frame
 (tsa/rules_series.mojo THE RULE) and the Gaussian process' (kernel_methods/rules_process.mojo), from the kit
-(autograd/member_rules_series_kit.mojo `series_hessian`, `series_settled`, `series_scaled`). It is a form of the
+(autograd/function_rule_implicit.mojo `implicit_hessian`, `implicit_settled`, `implicit_scaled`). It is a form of the
 forecasters' family rather than a statement of that frame, because the frame carries a fit(y) and reads fitted
 attributes, while this fit is fit(t, y) and the statement needs the model's own DESIGN at two different time vectors.
 
@@ -55,8 +55,9 @@ from autograd.function_rule_state import RuleStatement, rule_pull
 from autograd.function_rules_build import rule_prune
 from autograd.member_rule_kit import member_kept, member_method, member_read
 from autograd.member_rules_series_kit import SeriesMade as _Series
-from autograd.member_rules_series_kit import series_clean as _clean, series_hessian as _hessian
-from autograd.member_rules_series_kit import series_scaled as _scaled, series_settled as _settled
+from autograd.function_rule_implicit import implicit_clean as _clean, implicit_hessian as _hessian, implicit_scaled as _scaled
+from autograd.function_rule_implicit import implicit_solve as _solve
+from autograd.member_rules_series_kit import series_settled as _settled
 
 #: the stated prediction and the answer may differ by this part of the answer's size
 comptime _LOOSE = Float32(0.01)
@@ -200,8 +201,7 @@ def prophet_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
             if side == 1:
                 across = _clean(s, across, flags)
             var measured = s.p.div(across, root)
-            var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1)
-            var solved = s.p.call(String("linalg.solve"), [system, measured], members, [series * p, 1])
+            var solved = _solve(s.p, system, measured, series * p, 1)
             var u = s.p.div(solved, root)
             var still = s.hold(s.p.reshape(u, [series, p]))
             var along = s.p.sum(s.p.mul(still, slope), [1])

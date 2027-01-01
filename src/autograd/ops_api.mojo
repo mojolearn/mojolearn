@@ -244,8 +244,8 @@ from core.resident_upload_count import handoff_host_blocks_at  # audit w1302: th
 from core.member_families import MEMBER_FAMILY_CHOLESKY  # lane w1132b: `_member_reads`
 from core.member_families import MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN  # lanes w1143, w1184: `_member_reads`
 from core.member_families import MEMBER_FAMILY_FFT  # lane w1178: `_member_reads_x`
-from core.member_abi import MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT  # lanes w1090, w1108: `_member_reads_y`, `_member_reads_w`
-from core.member_abi import MEMBER_OP_SCORE  # lane w1143: the same two
+from core.abi.abi_core import MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT  # lanes w1090, w1108: `_member_reads_y`, `_member_reads_w`
+from core.abi.abi_core import MEMBER_OP_SCORE  # lane w1143: the same two
 from core.cast_in import CAST_KIND_UNSIGNED, CAST_KIND_FLOAT
 # lane w877 end
 from autograd.row_adjoint import OPS_ROW_ADJOINT, row_adjoint  # lane w886: softmax's and logsumexp's one derivative
@@ -7699,9 +7699,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             fn_lend_table(plan.name, plan.array_keys[k], t, columns, block)
             return
         ref s = plan.args.sparse[part]
-        # (a matrix one of whose parts is an array of the call's own is read on the host, every part)
+        # (one with a part of the call's own is read on the host, every part, unless the function reads index arrays there always: w1381)
         var whole = min(s.inputs[0], min(s.inputs[1], s.inputs[2])) >= 0
-        var reads = plan.reads(k) if whole else 0
+        var reads = plan.reads(k) if whole or (plan.reads(k) & (1 << MEMBER_I32)) == 0 else 0
         if (Self.E.IS_DEVICE and whole and plan.member.op == MEMBER_OP_FIT and plan.member.kind != MEMBER_NONE
                 and plan.array_keys[k] != "X" and plan.array_keys[k] != "y" and fn_lends(self.ex)
                 and (self._member_asked(plan, rec, lent) & 4) != 0):

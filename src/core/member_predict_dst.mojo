@@ -6,14 +6,17 @@ DECISION leave their answer in a slot of the hand-off store (the door of that an
 (`member_handoff_narrowed`), a kernel's class blocks put in the member's column layout there (`member_handoff_placed`).
 
 And `member_call_at`: the one place these families' ABI entries make the caller's `MemberCall` of its address."""
-from core.member_abi import MemberCall
+from core.abi.abi_core import MemberCall
 from core.device_route import DeviceRoute
 from core.fold_x_word import fold_x_slot
 from core.prep_entry_table import xp_transport_call
 from core.store_entry_table import xp_store_ref
 from core.xp_dev_placed import XP_DEV_NARROWED, XP_DEV_PLACED
-from core.member_device_io import MemberHandoff, member_handoff_free, member_handoff_new, member_x_word
-from core.member_device_io import MemberLent, member_handoff_infinite, member_y_floats  # lane w1143: `member_lent_floats`
+from core.io.io_core import MemberHandoff, member_handoff_free, member_handoff_new, member_x_word
+# lane w1143: `member_lent_floats`
+from core.io.io_lent import MemberLent
+from core.io.io_tests import member_handoff_infinite
+from core.io.io_words import member_y_floats
 from core.member_dtypes import MEMBER_I32
 
 

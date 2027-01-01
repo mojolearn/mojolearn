@@ -988,6 +988,9 @@ struct RfHostForest(Movable):
     # (lane w1101) a fit whose X held a NaN only, else empty: one byte a node, aligned with `counts` (the device's
     # `TreeMetaDataNode.missing_left`: 1 when the node's missing values go left; a leaf's 0)
     var missing_left: List[UInt8]
+    # (lane w1385) class_weight='balanced_subsample' over several outputs only, else empty: the device trees'
+    # `TreeMetaDataNode.weight_share`, one a tree
+    var weight_shares: List[Float64]
     var n_trees: Int
     var num_outputs: Int
     # The fit's user notices, an `ensemble/rf_notices.mojo` bit mask (the
@@ -1011,6 +1014,7 @@ struct RfHostForest(Movable):
         self.weight_scale = Float32(0)
         self.target_scales = List[Float32]()
         self.missing_left = List[UInt8]()
+        self.weight_shares = List[Float64]()
         self.n_trees = 0
         self.num_outputs = 1
         self.notices = 0
@@ -2180,7 +2184,7 @@ def _rf_host_fit_body[MULTI: Bool, MREG: Bool, MONO: Bool, MISSING: Bool](
     # of the serial walk at every MOJOLEARN_CPU_THREADS.
     var trees = List[_RfHostTree](capacity=p.n_trees)
     for _ in range(p.n_trees):
-        trees.append(_RfHostTree(List[Int32](), List[Float32](), List[Int32](), List[Float32](), List[Float32](), List[Int32](), List[Int32](), List[Int64](), List[UInt8]()))
+        trees.append(_RfHostTree(List[Int32](), List[Float32](), List[Int32](), List[Float32](), List[Float32](), List[Int32](), List[Int32](), List[Int64](), List[UInt8](), 1.0))
     var tree_tasks = host_predict_task_count_work(p.n_trees, 16 * p.n_trees * n_sampled * n_cols)
     # (lane w652; audit w652a) MONO: one constrained tree state a task (`_HostMonoTree`), made here once per fit and
     # handed to each tree by address; MONO False makes none (an empty list, no allocation) and hands every tree 0
@@ -2293,6 +2297,9 @@ def _rf_host_fit_body[MULTI: Bool, MREG: Bool, MONO: Bool, MISSING: Bool](
                 forest.missing_left.append(tr.missing_left[node])
     forest.label_scale = label_scale  # (lane w520-s4a) the scales the leaves' units and moments are in
     forest.weight_scale = wscale
+    comptime if MULTI:
+        for t in range(p.n_trees if tree_balanced else 0):  # driver-loop: over the trees of 'balanced_subsample'
+            forest.weight_shares.append(trees[t].weight_share)
     comptime if MREG:
         forest.target_scales = mo_scales.copy()  # (lane w702) the scales its leaves' moments are in, once per fit
     if p.n_trees > 0 and len(trees[0].leaf_moments) > 0:
@@ -2442,6 +2449,7 @@ struct _RfHostTree(Movable):
     var leaf_units: List[Int32]
     var leaf_moments: List[Int64]  # (lane w520-s4a) two words a node (`RfHostForest.leaf_moments`), else empty
     var missing_left: List[UInt8]  # (lane w1101) one byte a node of a fit with missing values, else empty
+    var weight_share: Float64  # (lane w1385) `RfHostForest.weight_shares`' word, else 1
 
 
 struct _HostMonoTree(Movable):
@@ -2502,22 +2510,25 @@ def _rf_host_tree_balanced[MULTI: Bool, MONO: Bool, MISSING: Bool](
         p.seed, tree_start + t, p.bootstrap, n_rows, n_sampled, weight_cdf, weight_qcdf,
     )
     var of_draw: List[Float32]
+    var share = 1.0
     comptime if MULTI:
         var rows = List[Int32](capacity=len(drawn))
         for i in range(len(drawn)):  # native data loop (one tree's draws; the trees run in parallel)
             rows.append(labels_i[Int(drawn[i])])
-        of_draw = tree_drawn_weights_multi_host(rows, mo_codes, mo_outputs, mo_stride)
+        of_draw = tree_drawn_weights_multi_host(rows, mo_codes, mo_outputs, mo_stride, share)
     else:
         of_draw = tree_drawn_weights_host(drawn, labels_i, n_classes)
     var own = List[Float32](length=n_rows, fill=Float32(0))
     for i in range(len(drawn)):  # native data loop (one tree's draws; the trees run in parallel)
         own[Int(drawn[i])] = of_draw[i]
-    return _rf_host_tree[MULTI, False, MONO, MISSING](
+    var tree = _rf_host_tree[MULTI, False, MONO, MISSING](
         t, x, q, labels_i, List[Float32](), own, List[Float64](), drawn, True, wscale, n_rows, n_cols, n_classes,
         n_classes, True, p, criterion, Float32(1.0), tree_start, n_sampled, original_cols, max_rounds,
         min_weight_leaf=min_weight_leaf, mo_outputs=mo_outputs, mo_stride=mo_stride, mo_codes=mo_codes,
         mono_state=mono_state,
     )
+    tree.weight_share = share
+    return tree^
 
 
 def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False, MISSING: Bool = False](
@@ -2974,4 +2985,4 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False, M
     # THE NODE COUNTS (2026-12-15): every fit keeps them (the export's optional sixth array, the forest member's
     # FM_BLOCK_NODE_COUNTS, TreeExplainer's path-dependent covers); was cleared here unless the importances asked
     # for them. They are the split search's own counts (one Int32 a node, already written above): no extra pass.
-    return _RfHostTree(t_colid^, t_quesval^, t_left^, vleaf^, t_metric^, t_count^, t_units^, t_moments^, t_missing^)
+    return _RfHostTree(t_colid^, t_quesval^, t_left^, vleaf^, t_metric^, t_count^, t_units^, t_moments^, t_missing^, 1.0)

@@ -81,7 +81,7 @@ words as its MEMBER STATE WORD (split32) and its C handle (split32) after a give
             6 discard() (Transformer)
   states    0 set_input_states(theta, h, k, v) (Mamba3State)   1 keys()   2 values() (TransformerState)
 Option words: forward [0] state given, [1] [2] its member word, [3] [4] its C handle, [5] lengths given, [6] their
-count, [7 ..] the lengths; step / decode_session [0 .. 4] the state as forward's; load_state_dict [0] strict;
+count, [7 ..] the lengths; step / decode_session [0 .. 4] the state as forward's;
 allocate_state [0] batch_size, [1] max_tokens; to [0] device (-1 None, 0 'gpu', 1 'cpu').
 
 EXPORT BLOCKS (FAMILY + k; MEMBER_BLOCK_SCALARS float64):
@@ -136,14 +136,15 @@ inside; GPU only on a GPU column, the host loops here are driver loops over toke
 from std.math import isfinite, inf
 from std.memory import bitcast, unsafe_memcpy
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.member_abi import MEMBER_GIL_FREE
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I64,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
-    MEMBER_OP_IMPORT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_STEPS,
-    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_IMPORT_SET,
+from core.abi.abi_core import MEMBER_GIL_FREE
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM,
+    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
+    MEMBER_CAN_STEPS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I64
+from core.abi.abi_archive import MEMBER_IMPORT_SET
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_unresolved
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -244,7 +245,6 @@ comptime NNB_BLOCK_STATE_HANDLE = 0
 # ---- option words
 comptime NNB_O_STATE = 0          # given, member word (split32), C handle (split32)
 comptime NNB_O_LENGTHS = 5        # given, count, lengths
-comptime NNB_O_STRICT = 0
 comptime NNB_O_BATCH = 0
 comptime NNB_O_MAX_TOKENS = 1
 comptime NNB_O_DEVICE = 0
@@ -1006,11 +1006,8 @@ def _plane(blk: _SlotPtr, j: Int) -> Bool:
 
 def _load_weights(blk: _SlotPtr, call: _CallPtr) raises:
     """load_state_dict(state_dict, strict=True), and the construction's weights (the C construction runs it right
-    after NEW): the call's named array block in state_dict order."""
-    var o = _options(call)
-    if o.word(NNB_O_STRICT, 1.0) == 0.0:
-        raise Error("ValueError: neural block: load_state_dict needs strict=True: the block is rebuilt from one "
-                    + "complete set of weights (call state_dict(), update it, and load the whole dictionary)")
+    after NEW): the call's named array block in state_dict order. strict=False is refused by the schema
+    (core/schema/nn_blocks.json)."""
     var count = len(nn_block_weight_names(blk[].kind))
     var given = List[MemberMatrix](capacity=count)
     for i in range(count):  # small-loop(the block's named arrays, once per load)

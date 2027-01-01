@@ -23,7 +23,7 @@ Cost: no state, no fit: values built in memory, a few elements each. Independent
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from core.member_abi import MEMBER_I64, MEMBER_F64, MEMBER_C64, MEMBER_C128
+from core.member_dtypes import MEMBER_I64, MEMBER_F64, MEMBER_C64, MEMBER_C128
 from core.member_schema_types import (
     SchemaValue, SchemaParam, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_TEXT,
     SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_OBJECT, SCHEMA_INTEGERS_BOOLS, SCHEMA_UNTYPED_ARRAY,

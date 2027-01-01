@@ -12,10 +12,11 @@ build.
 COST: the test is a few compares a fit; the fit is the four launches of xtrees/trees_meta_ridge_run.mojo and four host
 copies an output (a coefficient row, the means, two scalars)."""
 from core.device_route import DEVICE_GPU
-from core.member_abi import (
-    MemberMatrix, MemberPlan, MEMBER_BLOCK_COEF, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_F64, MEMBER_IMPORT_DONE,
+from core.abi.abi_core import (
+    MemberMatrix, MemberPlan, MEMBER_BLOCK_COEF, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_IMPORT_DONE,
     MEMBER_OP_IMPORT, member_call, member_new,
 )
+from core.member_dtypes import MEMBER_F64
 from core.member_chain import member_steps_free
 from core.member_families import MEMBER_FAMILY_LINEAR
 from glm.linear_entry_table import LinearEntryKey

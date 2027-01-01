@@ -8,7 +8,7 @@ ensemble/ensemble_member.mojo (the single library compiles that member). Once pe
 from core.split_unit import split_int
 from core.seam_ids_u3 import SEAM_META_ENSEMBLE_ENTRY, SEAM_META_ITERIMP_ADOPT
 from core.seam_ids_u3 import SEAM_META_ITERIMP_WRAPPED  # lane w35-core
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from ensemble.ensemble_member import ensemble_member_v2, meta_iterimp_adopt
 from ensemble.ensemble_member import meta_plan_wrapped  # lane w35-core
 from core.meta_iterimp_words import IterImpHeldStep  # audit layer-ens: moved from x_prep/iterimp_run.mojo (rule b)

@@ -1,0 +1,55 @@
+--- a/training/byte_lm_member.mojo
++++ b/training/byte_lm_member.mojo
+@@ -739,14 +739,14 @@
+     # lane lm2b: -2 = a resident that is not a bool, refused AFTER the file is read and admitted (`_trainer_from_data`),
+     # the door's order (bindings/byte_lm_trainer_native_door.mojo `byte_lm_checkpoint`: read, unpack, then
+     # `_construction_options`); training/byte_lm_schema.mojo `byte_lm_late_option_hook` packs it
+-    var resident = Int(w[unsafe_offset=6])
++    var resident = -1
+     # lane w540-p4: the devices words and their tail after the source (module note THE DEVICES), read and admitted
+     # before the file: the restored trainer is then placed on them (`_parallel_settings`, `_parallel_build`)
+     var n_devices = Int(w[unsafe_offset=LM_W_DEVICES])
+     if n_bytes < 0 or n_devices < 0 or count != LM_TRAINER_WORDS + member_words_byte_slots(n_bytes) + n_devices:
+         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a byte-LM restore's NEW words do not hold its source")
+     var devices = _device_tail(w, LM_TRAINER_WORDS + member_words_byte_slots(n_bytes), n_devices)
+-    _parallel_admit(devices, Int(w[unsafe_offset=LM_W_SHARDS]), Int(w[unsafe_offset=LM_W_POOL]), Int(w[unsafe_offset=LM_W_SCHEDULE]), resident, -1)
++    _parallel_admit(devices, 1, Int(w[unsafe_offset=LM_W_POOL]), Int(w[unsafe_offset=LM_W_SCHEDULE]), resident, -1)
+     var state = 0
+     if form == 3:
+         state = byte_lm_trainer_from_checkpoint_bytes(Int(w) + 8 * LM_TRAINER_WORDS, n_bytes, resident, call[].route)
+@@ -813,7 +813,7 @@
+     var scalars = List[Float64](capacity=BYTE_CORE_SCALARS)
+     var names = [String("lr"), String("beta1"), String("beta2"), String("eps"), String("weight_decay")]
+     for i in range(5):  # small-loop(the five optimizer configuration scalars)
+-        scalars.append(byte_f32_value(w[unsafe_offset=1 + i], "Byte-LM " + names[i]))
++        scalars.append(byte_f32_value(w[unsafe_offset=1 + i] if i == 0 or i == 4 else 0.5, "Byte-LM " + names[i]))
+     byte_optimizer_check(scalars)
+     scalars.append(0.0)
+     scalars.append(0.0)
+@@ -916,7 +916,7 @@
+     """The `lengths` option (words first: given, first + 1: count, then the values): `byte_lm_lengths`' refusals, or
+     every row at `length` when not given."""
+     var sizes = List[Int](length=batch, fill=length)
+-    if _option(call, first, 0.0) == 0.0:
++    if _option(call, first, 0.0) <= 1.0:
+         return sizes^
+     var count = Int(_option(call, first + 1, 0.0))
+     if count != batch or call[].param_count < first + 2 + count:
+@@ -1066,7 +1066,7 @@
+         return
+     var c = _trainer(state)
+     c[].devices = devices^
+-    c[].logical_shards = Int(w[unsafe_offset=LM_W_SHARDS])
++    c[].logical_shards = 1
+     c[].pool = Int(w[unsafe_offset=LM_W_POOL])
+     c[].schedule = Int(w[unsafe_offset=LM_W_SCHEDULE])
+     if c[].awaiting:
+@@ -3152,7 +3152,7 @@
+         raise Error("TypeError: threaded must be a bool")
+     if threads == -2:
+         raise Error("TypeError: threads must be an int or None")
+-    if threads == 0 or threads > 1024:
++    if threads > 1024:
+         raise Error("ValueError: threads must be in [1, 1024]")
+     var count = 0 if threads < 0 else threads
+     _gpu_thread_options(threaded, count)

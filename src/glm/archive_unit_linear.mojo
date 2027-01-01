@@ -7,7 +7,7 @@ core/seam_archive.mojo: in the single library from core/archive_member_dispatch.
 unit's SPLIT_OP_SEAM answer. Family code (the linear unit's). Once per save or load."""
 from core.native_archive_read import NativeArchiveDecoded
 from core.native_archive_write import NativeArchiveMember
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.member_schema_state import MemberSchemaRecord
 from core.archive_member_common import ArchiveLoad
 from core.archive_words import archive_pending, _not_held

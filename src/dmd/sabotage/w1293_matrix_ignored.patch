@@ -1,6 +1,6 @@
 --- a/dmd/fit.mojo
 +++ b/dmd/fit.mojo
-@@ -187,3 +187,3 @@
+@@ -191,3 +191,3 @@
      if ask.compress == DM_GIVEN:
 -        return ask.compressor
 +        return ip_draws(kit, min(snapshots, m), m, ask.seed, _COMPRESS_STREAM, IP_UNIFORM)  # SABOTAGE w1293-matrix-ignored: random numbers

@@ -34,10 +34,11 @@ The kriging classes (kinds 1-4). NEW words (50, then the arrays; [32] and [33] 1
 'external_Z', [34] enable_statistics, [35] pseudo_inv, [36] pseudo_inv_type, [37] coordinates_type 'geographic', and the
 headers of point_drift [38], external_drift [41], external_drift_x [44], external_drift_y [47], whose data come after
 the five arrays below; execute's option words end with the mask's three: given, cells, rank, its cells and extents last
-in the call; SCALARS words 5 .. 7 are Q1, Q2 and cR; blocks + 7, + 8, + 9 the statistics' delta, sigma and epsilon, + 10
+in the call; SCALARS words 5 .. 7 are Q1, Q2 and cR, 8 ZCENTER; blocks + 7, + 8, + 9 the statistics' delta, sigma and epsilon, + 10
 UniversalKriging's coordinates as given, a saved block): [0] kind, [1] variogram_model (MODEL_*),
 [2] nlags, [3] weight, [4] anisotropy_scaling, [5] anisotropy_angle, [6] exact_values, [7] mean (SimpleKriging),
-[8] 1 when drift_terms names 'regional_linear', [9] how often it names 'specified' (UniversalKriging),
+[8] 1 when drift_terms names 'regional_linear', [9] how often it names 'specified' (UniversalKriging); in OrdinaryKriging3D
+[4] anisotropy_scaling_y, [5] anisotropy_angle_z, [7] anisotropy_scaling_z, [8] anisotropy_angle_x, [9] anisotropy_angle_y;
 [10 .. 16] variogram_parameters (geostat/geostat_schema.mojo `geo_vparams_hook`), then the array headers (given,
 rows, cols) of x [17], y [20], z [23], val [26] (OrdinaryKriging3D) and specified_drift [29] (UniversalKriging),
 then each given array's float32 words packed two per word (core/cluster_member_words.mojo), in that order (the
@@ -81,17 +82,17 @@ the handle lookup); one state is used by one thread at a time (the C library's T
 here: the store's bookkeeping; the requests split their work across the host cores or the device as they do for the
 door.
 """
+from core.abi.abi_reads import MEMBER_READS_RESULT_THERE
 from std.math import nan
-from core.member_abi import MEMBER_GIL_FREE
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_HOME_HOST,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM,
-    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
-    MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_TEST_ROWS, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
-    MEMBER_FIT_OPTIONS, MEMBER_IMPORT_DONE,
-    member_call_from_spans, member_unsupported,
+from core.abi.abi_core import MEMBER_GIL_FREE
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_HOME_HOST, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT,
+    MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT,
+    MEMBER_CAN_PREDICT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT,
+    MEMBER_CAN_TEST_ROWS, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FIT_OPTIONS,
+    MEMBER_IMPORT_DONE, member_call_from_spans, member_unsupported,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
@@ -100,16 +101,20 @@ from core.entry_table import entry_ref_call
 from core.host_finite_scan import host_all_finite_f32
 from core.cluster_member_words import member_words_take_f32, member_words_f32_slots
 from core.member_lent import member_matrix_slots, member_matrix_take_f32  # lane LENT: a lent model array
-from core.member_abi import (
+from core.abi.abi_residency import (
     MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_DEVICE_W_FIT, MEMBER_DEVICE_X_FIT,
-    MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_Y_FIT, MEMBER_I32,
+    MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_Y_FIT,
 )
-from core.member_device_io import (
-    HANDED_NEGATIVE, HANDED_NONFINITE, HANDED_W_NEGATIVE, MemberHanded, MemberHandoff, member_handoff_columns,
-    member_handoff_copy, member_handoff_finite, member_handoff_home, member_handoff_input, member_handoff_marks,
-    member_handoff_new, member_handoff_route, member_handoff_rows, member_handoff_weight_marks, member_identity_columns, member_slot_of,
-    member_word_view, member_x_word,
+from core.member_dtypes import MEMBER_I32
+from core.io.io_tests import HANDED_NEGATIVE, HANDED_NONFINITE, member_handoff_marks
+from core.io.io_words import HANDED_W_NEGATIVE, member_handoff_weight_marks
+from core.io.io_enter import MemberHanded
+from core.io.io_core import (
+    MemberHandoff, member_handoff_finite, member_handoff_home, member_handoff_input, member_handoff_new,
+    member_handoff_route, member_slot_of, member_word_view, member_x_word,
 )
+from core.io.io_columns import member_handoff_columns, member_handoff_rows, member_identity_columns
+from core.io.io_block import member_handoff_copy
 from core.member_handed_dst import MemberHandedDst
 from core.member_kept import MemberKept, member_kept, member_kept_address, member_kept_part, member_kept_shown, member_kept_word
 from core.member_predict_dst import MemberLeft, member_handoff_floats, member_left_keep
@@ -121,12 +126,13 @@ from geostat.run import (
 from geostat.fit import GEO_LOSS_SOFT_L1
 from geostat.items import (
     MODEL_NUGGET, MODEL_LINEAR, MODEL_POWER, MODEL_HOLE_EFFECT, NU_THREE_HALVES, GEO_GENERAL, GEO_SPHERE, GEO_PSEUDO,
+    aniso3_matrix,
 )
 from geostat.door_run import (
     GEO_SIMPLE, GEO_ORDINARY, GEO_UNIVERSAL, geo_f32, geo_words, geo_list_head, geo_check_params,
     geo_fit_status_check, geo_sill, geo_fit_check_lengths, geo_fit_weight_mode, geo_fit_check_weight_count,
     geo_fit_check_weights, geo_eval_check_distances, geo_coords_length, geo_interleave_axis, geo_krige_check_points,
-    geo_krige_check_values, geo_aniso, geo_krige_check_aniso, geo_krige_check_nlags, geo_krige_weight_mode,
+    geo_krige_check_values, geo_aniso, geo_krige_check_aniso, geo_krige_check_aniso3, geo_krige_check_nlags, geo_krige_weight_mode,
     geo_krige_fits, geo_vparams_check_keys, geo_vparams_check_count, geo_psill_from_sill, geo_nu_code,
     geo_check_drift_values, geo_drift_m, geo_drift_width, geo_krige_uses_mean, geo_krige_needs_prep, geo_spec_copy,
     geo_exec_targets, geo_exec_rank, geo_exec_dim, geo_target_rows, geo_exec_check_spec_count,
@@ -173,6 +179,11 @@ comptime _K_EXACT = 6
 comptime _K_MEAN = 7
 comptime _K_LINEAR = 8
 comptime _K_SPECIFIED = 9
+#: OrdinaryKriging3D's anisotropy: scaling_y and angle_z lie at _K_SCALING and _K_ANGLE, the other three in words it has no
+#: other use for (the mean and the drift terms are the two-dimensional classes')
+comptime _K3_SCALING_Z = 7
+comptime _K3_ANGLE_X = 8
+comptime _K3_ANGLE_Y = 9
 comptime _K_VPARAMS = 10
 comptime _K_ARRAY = 17      # the first array header; header a at _K_ARRAY + 3 a (x, y, z, val, specified_drift)
 comptime _K_ARRAYS = 5
@@ -219,8 +230,8 @@ comptime GEO_BLOCK_EPSILON = MEMBER_BLOCK_FAMILY + 9
 #: UniversalKriging's data coordinates before the anisotropy transform (the external drift is read at them)
 comptime GEO_BLOCK_RAW = MEMBER_BLOCK_FAMILY + 10
 comptime _VM_SCALARS = 6
-#: XCENTER, YCENTER, n_iter_, converged_, parameters given, Q1, Q2, cR (the last three 0 without the statistics)
-comptime _K_SCALARS = 8
+#: XCENTER, YCENTER, n_iter_, converged_, parameters given, Q1, Q2, cR (these three 0 without the statistics), ZCENTER
+comptime _K_SCALARS = 9
 
 comptime _WP = MutPointer[Float64, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -305,6 +316,8 @@ struct GeoMemberSlot(Copyable, Movable, Defaultable):
     var kweight: Bool
     var scaling: Float32
     var angle: Float32
+    # a three-dimensional anisotropy's words (geostat/items.mojo `aniso3_matrix`, the centre still 0), empty without one
+    var turn: List[Float32]
     var exact: Int
     var mean: Float32
     var linear: Bool
@@ -378,6 +391,7 @@ struct GeoMemberSlot(Copyable, Movable, Defaultable):
         self.kweight = False
         self.scaling = Float32(1.0)
         self.angle = Float32(0.0)
+        self.turn = List[Float32]()
         self.exact = 1
         self.mean = Float32(0.0)
         self.linear = False
@@ -432,7 +446,8 @@ struct GeoMemberSlot(Copyable, Movable, Defaultable):
 # V2 (THE RULE, core/shared_slot.mojo: bump on a change of GeoMemberSlot): audit-p3-n-geo added zin, out_rank,
 # out_steps (V1: the lane's first layout).
 # V4: the drift terms' data, the route flags and the statistics. V5: the arrays that may lie in slots (GeoArray).
-comptime _STORE = MemberStore[GeoMemberSlot, "MojolearnGeostatMemberStoreV5", 5, "geostat", _CHUNK, _INDEX_SPAN]
+# V6: the three-dimensional anisotropy's words.
+comptime _STORE = MemberStore[GeoMemberSlot, "MojolearnGeostatMemberStoreV6", 6, "geostat", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[GeoMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -901,8 +916,9 @@ def _krige_build(slot: _Slot, route: DeviceRoute, var pos: GeoArray, var z: GeoA
         geo_check_simple(vkind, who)
     var scaling = slot[].scaling
     var angle = slot[].angle
-    var cxy = List[Float32](length=2, fill=Float32(0.0))
-    var aniso = geo_aniso(scaling, angle)
+    var turned = len(slot[].turn) > 0  # (OrdinaryKriging3D's anisotropy, whose matrix lies behind the centre)
+    var cxy = slot[].turn.copy() if turned else List[Float32](length=2, fill=Float32(0.0))
+    var aniso = turned or geo_aniso(scaling, angle)
     if (slot[].geo_route & GEO_SPHERE) != 0:
         geo_check_geographic(scaling, angle, who)
     # the coordinates as given: the external drift is read at them (kept by UniversalKriging alone)
@@ -912,7 +928,7 @@ def _krige_build(slot: _Slot, route: DeviceRoute, var pos: GeoArray, var z: GeoA
     var none_fm = GeoArray(List[Float32](length=1, fill=Float32(0.0)))
     var no_spec = List[Float32]()
     if aniso:
-        geo_krige_check_aniso(d, scaling, who)
+        geo_krige_check_aniso(scaling, who)  # (1 where a matrix holds the scalings, checked when it was made)
         # the centre and the transform: a request on the route, before the variogram reads pos
         _prep(route, pos, n, d, True, False, cxy, scaling, angle, 0, False, no_spec, 0, none_fm, z, False,
               Float32(0.0))
@@ -947,7 +963,8 @@ def _krige_build(slot: _Slot, route: DeviceRoute, var pos: GeoArray, var z: GeoA
         theta = fitted.copy()
     geo_check_params(vkind, theta[0], theta[1], theta[2], who)
     var scalars: List[Float64] = [cxy[0].cast[DType.float64](), cxy[1].cast[DType.float64](), n_iter, converged,
-                                  1.0 if given else 0.0, 0.0, 0.0, 0.0]
+                                  1.0 if given else 0.0, 0.0, 0.0, 0.0,
+                                  cxy[2].cast[DType.float64]() if turned else 0.0]
     _krige_store(slot, route, pos^, z^, n, cxy^, aniso, nu, lags^, sv^, theta^, scalars^, raw^)
     _ = none_fm.count()  # read by the preparation above
     _ = len(no_spec)
@@ -1089,6 +1106,21 @@ def _drift_arrays(slot: _Slot, words: _WP, arrays: List[List[Float32]], rows: Li
     slot[].gz = grid^
 
 
+def _krige_turn(words: _WP, who: String) raises -> List[Float32]:
+    """OrdinaryKriging3D's anisotropy as the preparation reads it (geostat/items.mojo `aniso3_matrix`), once per construction;
+    empty at the defaults, where the points stay as they are."""
+    var scaling_y = geo_f32(words[unsafe_offset=_K_SCALING])
+    var scaling_z = geo_f32(words[unsafe_offset=_K3_SCALING_Z])
+    var angle_x = geo_f32(words[unsafe_offset=_K3_ANGLE_X])
+    var angle_y = geo_f32(words[unsafe_offset=_K3_ANGLE_Y])
+    var angle_z = geo_f32(words[unsafe_offset=_K_ANGLE])
+    if (not geo_aniso(scaling_y, angle_z) and scaling_z == Float32(1.0) and angle_x == Float32(0.0)
+            and angle_y == Float32(0.0)):
+        return List[Float32]()
+    geo_krige_check_aniso3(scaling_y, scaling_z, who)
+    return aniso3_matrix(scaling_y, scaling_z, angle_x, angle_y, angle_z)
+
+
 def _krige_new(slot: _Slot, route: DeviceRoute, words: _WP, count: Int) raises:
     """A kriging object's construction (PyKrige fits in the constructor): its settings, its arrays (the coordinates
     and values admitted in the door's `_coords` / `_vec` order, bindings/geostat_door.mojo:188-203, :558-562), then
@@ -1102,13 +1134,15 @@ def _krige_new(slot: _Slot, route: DeviceRoute, words: _WP, count: Int) raises:
     slot[].vkind = Int(words[unsafe_offset=_K_MODEL])
     slot[].nlags = Int(words[unsafe_offset=_K_NLAGS])
     slot[].kweight = words[unsafe_offset=_K_WEIGHT] != 0.0
-    # OrdinaryKriging3D has no two-dimensional anisotropy: the door's defaults (bindings/geostat_door.mojo:564-565)
+    # OrdinaryKriging3D's anisotropy is a matrix of its own (`turn`); it has no mean and no drift terms
     slot[].scaling = geo_f32(words[unsafe_offset=_K_SCALING]) if est != GEO_EST_ORDINARY3D else Float32(1.0)
     slot[].angle = geo_f32(words[unsafe_offset=_K_ANGLE]) if est != GEO_EST_ORDINARY3D else Float32(0.0)
+    slot[].turn = _krige_turn(words, who) if est == GEO_EST_ORDINARY3D else List[Float32]()
     slot[].exact = 1 if words[unsafe_offset=_K_EXACT] != 0.0 else 0
-    slot[].mean = geo_f32(words[unsafe_offset=_K_MEAN])
-    slot[].linear = words[unsafe_offset=_K_LINEAR] != 0.0
-    slot[].specified = Int(words[unsafe_offset=_K_SPECIFIED])
+    if est != GEO_EST_ORDINARY3D:
+        slot[].mean = geo_f32(words[unsafe_offset=_K_MEAN])
+        slot[].linear = words[unsafe_offset=_K_LINEAR] != 0.0
+        slot[].specified = Int(words[unsafe_offset=_K_SPECIFIED])
     var vp = List[Float64](length=GEO_VPARAMS_WORDS, fill=0.0)
     for i in range(GEO_VPARAMS_WORDS):  # small-loop(seven words)
         vp[i] = words[unsafe_offset=_K_VPARAMS + i]
@@ -1412,10 +1446,7 @@ def _krige_execute(slot: _Slot, call: _Call) raises:
                     tg[row * d + f] = tg[t * d + f]
                 cells.append(t)
         nt = max(len(cells), 1)  # (a mask that keeps nothing: the first cell is kriged and written nowhere)
-    var cxy = List[Float32](length=2, fill=Float32(0.0))
-    if slot[].aniso:
-        cxy[0] = slot[].cxy[0]
-        cxy[1] = slot[].cxy[1]
+    var cxy = slot[].cxy.copy() if slot[].aniso else List[Float32](length=2, fill=Float32(0.0))
     # the targets' specified drifts (UniversalKriging): one row of nt values per specified drift
     var m = slot[].m
     var n_spec = slot[].n_spec
@@ -1700,9 +1731,12 @@ def _import(slot: _Slot, call: _Call) raises:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + who + " state needs its parameters, lags, semivariance, scalars, "
                     + "coordinates and data blocks (" + String(n) + " points)")
     geo_check_params(slot[].vkind, slot[].theta[0], slot[].theta[1], slot[].theta[2], who)
-    var cxy = List[Float32](length=2, fill=Float32(0.0))
+    var turned = len(slot[].turn) > 0
+    var cxy = slot[].turn.copy() if turned else List[Float32](length=2, fill=Float32(0.0))
     cxy[0] = slot[].scalars[0].cast[DType.float32]()  # exported as the float64 of the float32 centre: exact
     cxy[1] = slot[].scalars[1].cast[DType.float32]()
+    if turned:
+        cxy[2] = slot[].scalars[_K_SCALARS - 1].cast[DType.float32]()
     var pos = GeoArray()
     var z = GeoArray()
     var lags = List[Float32]()
@@ -1717,7 +1751,7 @@ def _import(slot: _Slot, call: _Call) raises:
     swap(scalars, slot[].scalars)
     var raw = GeoArray()
     swap(raw, slot[].raw)
-    _krige_store(slot, call[].route, pos^, z^, n, cxy^, geo_aniso(slot[].scaling, slot[].angle), slot[].nu, lags^,
+    _krige_store(slot, call[].route, pos^, z^, n, cxy^, turned or geo_aniso(slot[].scaling, slot[].angle), slot[].nu, lags^,
                  sv^, theta^, scalars^, raw^)
 
 
@@ -1740,6 +1774,7 @@ def _capabilities(call: _Call) raises -> Int:
 def _geostat_member(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        call[].reads = MEMBER_READS_RESULT_THERE
         return _capabilities(call)
     if operation == MEMBER_OP_NEW:
         if call[].param_count < 1 or not call[].params:

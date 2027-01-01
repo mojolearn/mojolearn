@@ -26,10 +26,11 @@ Cost: once per call: the layout (a handful of entries) and one copy of the P par
 layout's entries; the copies are memcpy).
 """
 from std.memory import unsafe_memcpy
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberPlan, MemberCall, MemberMatrix, member_block_view, member_call, MEMBER_OP_PREDICT, MEMBER_FAMILY_QUERY,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_F64,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_NUMBERS
 from core.member_lent import lent_len, lent_f64_ptr

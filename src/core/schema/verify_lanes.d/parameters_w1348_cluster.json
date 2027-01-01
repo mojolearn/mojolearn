@@ -69,7 +69,7 @@
 
   {"lane": "identity.w1348.spectral-clustering-search", "profile": "identity",
    "note": "spectral_clustering of three pairs of rows, 0 1, 2 3 and 4 5, into three clusters by two eigenvectors, the constant one and the next: the rows 2 and 4 come together, and 3 and 5; by three, the default, the pairs do. n_init and eigen_tol are settings of the search and change nothing here. Judged by adjusted_rand_score. The tamper moves the first true label.",
-   "expect": [{"name": "result", "values": [1.0], "atol": 0}],
+   "expect": [{"name": "score", "values": [1.0], "atol": 0}],
    "expect_source": "2 and 4 change places with 3 and 5 kept beside them (2 with 4, 3 with 5) and the graph is the same, so an eigenvector is even or odd under it. By hand the even one after the constant has the eigenvalue 0.27 and, before the degrees, stands at -1.09 on 0 and 1, 0.69 on 2 and 4, 1 on 3 and 5: three values, three clusters. The odd one, 0.62, which alone tells 2 from 4, is the third.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"function": "cluster.spectral_clustering", "as": "$c", "values": [{"key": "n_clusters", "kind": "int", "integer": 3}, {"key": "n_components", "kind": "int", "integer": 2}, {"key": "n_init", "kind": "int", "integer": 3}, {"key": "eigen_tol", "kind": "float", "number": 1e-6}], "arrays": [{"key": "affinity", "dtype": "F32", "shape": [6, 6], "data": [1.0, 1.0, 0.1, 0.0, 0.1, 0.0, 1.0, 1.0, 0.1, 0.0, 0.1, 0.0, 0.1, 0.1, 1.0, 0.5, 0.1, 0.1, 0.0, 0.0, 0.5, 1.0, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 1.0, 0.5, 0.0, 0.0, 0.1, 0.1, 0.5, 1.0]}]},

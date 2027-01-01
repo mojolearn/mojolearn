@@ -17,11 +17,15 @@ are fitted on the same slots where every one of them reads its rows, its targets
 
 Serial over the models: each is a whole fit on the one device. No module state. No loop over rows here."""
 from core.device_route import DeviceRoute
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MemberMatrix
-from core.member_device_io import (
-    MemberHandoff, member_handoff_adopt, member_handoff_columns, member_handoff_finite, member_handoff_input,
-    member_handoff_new, member_handoff_rows, member_handoff_widened, member_identity_columns, member_word_view, member_x_word, member_y_floats,
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32
+from core.abi.abi_core import MemberMatrix
+from core.io.io_core import (
+    MemberHandoff, member_handoff_finite, member_handoff_input, member_handoff_new, member_word_view, member_x_word,
 )
+from core.io.io_fit_output import member_handoff_adopt
+from core.io.io_columns import member_handoff_columns, member_handoff_rows, member_identity_columns
+from core.io.io_answer import member_handoff_widened
+from core.io.io_words import member_y_floats
 from core.member_predict_dst import MemberLeft, member_handoff_floats, member_handoff_placed
 from causal.causal_plans import CAUSAL_REG_CATE0, CAUSAL_REG_MODEL0, CausalNested
 from causal.causal_words import LinearSpec, LogitSpec

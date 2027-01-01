@@ -1,5 +1,5 @@
 function varargout = fit_quadrature_backward(varargin)
-%FIT_QUADRATURE_BACKWARD  The gradient of fit_quadrature's coefficients from their gradient grad_coef: in the solves, in the weights or in the nodes. Example: with the three Gauss nodes of the uniform law on [-1, 1] and grad_coef [0, 0, 1] it is [5/6, -5/3, 5/6] in the solves.
+%FIT_QUADRATURE_BACKWARD  The gradient of fit_quadrature's coefficients from their gradient grad_coef: in the solves, in the weights, in the nodes, or (wrt='orth') in the numbers of the expansion's array, answered on the host, where the array lies. Example: with the three Gauss nodes of the uniform law on [-1, 1] and grad_coef [0, 0, 1] it is [5/6, -5/3, 5/6] in the solves.
 %   [gradient] = mojolearn.pce.fit_quadrature_backward(grad_coef, orth, nodes, weights, solves, wrt, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     grad_coef: an array (F64). The gradient of the coefficients, of their shape.

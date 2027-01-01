@@ -13,7 +13,7 @@ Its own module (not core/seam_meta.mojo): that module's two forms belong to anot
 caller. Called once per META node of a clone, save or pickle (`_save_named`, `_save_member`); a plan of any other family
 answers at once with no lock (`meta_admit_handle`'s family compare): nothing on a fit, call or row path.
 """
-from core.member_abi import MemberPlan
+from core.abi.abi_core import MemberPlan
 from core.meta_words import meta_admit_handle
 from ensemble.ensemble_member import meta_plan_foreign
 

@@ -34,7 +34,7 @@ writes once (one member call, one pass over the groups). The words and the buffe
 
 SECOND BINARY: none of its own; it keeps no state (the words and the buffer are the caller's `OptimRates`).
 """
-from core.member_abi import (
+from core.abi.abi_core import (
     MEMBER_OP_PREDICT, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, member_call, member_call_of,
 )
 from core.member_state_entry import member_state_find

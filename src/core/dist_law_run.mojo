@@ -43,7 +43,7 @@ from core.dist_law_words import (
 from core.fn_f5_shared import f5_count
 from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.lent_operand import LENT_RECAST
-from core.member_abi import MEMBER_F32, MEMBER_F64
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from core.same_ints import same_ints
@@ -409,9 +409,9 @@ def law_tails(mut r: LawRun, law: Law, at: Spread, y: Int, log: Bool) -> Pair:
     var n = at.count()
     var total = Pair(r.hold(n), r.hold(n))
     var cell = DLC_LOG_MIX if log else DLC_MIX
+    var plan = r.plan(at, law.shape)
     for k in range(len(law.parts)):  # driver-loop: over the mixture's components
         var t = _part_tails(r, law, k, at, y, log)
-        var plan = r.plan(at, law.shape)
         var weight = law.row(law.parts[k].at + CW_WEIGHT)
         r.cell(cell, n, plan, weight, t.low, total.low, 1 if k == 0 else 0)
         r.cell(cell, n, plan, weight, t.high, total.high, 1 if k == 0 else 0)
@@ -453,9 +453,10 @@ def law_density(mut r: LawRun, law: Law, at: Spread, y: Int) -> Int:
         return _part_density(r, law, 0, at, y)
     var n = at.count()
     var total = r.hold(n)
+    var plan = r.plan(at, law.shape)
     for k in range(len(law.parts)):  # driver-loop: over the mixture's components
         var d = _part_density(r, law, k, at, y)
-        r.cell(DLC_LOG_MIX, n, r.plan(at, law.shape), law.row(law.parts[k].at + CW_WEIGHT), d, total, 1 if k == 0 else 0)
+        r.cell(DLC_LOG_MIX, n, plan, law.row(law.parts[k].at + CW_WEIGHT), d, total, 1 if k == 0 else 0)
     return total
 
 
@@ -529,10 +530,14 @@ def _closed_quantile(mut r: LawRun, law: Law, at: Spread, given: Pair) -> Int:
 
 def forth(mut r: LawRun, law: Law, first: Int, at: Spread, x: Int):
     """Numbers of the base (or of transformation `first` - 1) through the transformations from `first` on."""
+    if first >= len(law.parts[0].ops):
+        return
+    var n = at.count()
+    var plan = r.plan(at, law.shape)
     for j in range(first, len(law.parts[0].ops)):  # driver-loop: over the component's transformations
         var op = law.parts[0].ops[j]
         if op != DLO_ORDER:
-            r.cell(DLC_FORTH + (DLO_TRUNC if op == DLO_TRUNC_FAR else op), at.count(), r.plan(at, law.shape),
+            r.cell(DLC_FORTH + (DLO_TRUNC if op == DLO_TRUNC_FAR else op), n, plan,
                    law.row(law.parts[0].op_word(j)), law.count, x)
 
 
@@ -819,8 +824,9 @@ struct LawMeans(Movable):
         if len(parts) == 1:
             return parts[0]
         var total = r.hold(self.law.count)
+        var plan = r.plan(self._batch(), self.law.shape)
         for k in range(len(parts)):  # driver-loop: over the components
-            r.cell(DLC_MIX, self.law.count, r.plan(self._batch(), self.law.shape), self.law.row(self.law.parts[k].at + CW_WEIGHT),
+            r.cell(DLC_MIX, self.law.count, plan, self.law.row(self.law.parts[k].at + CW_WEIGHT),
                    parts[k], total, 1 if k == 0 else 0)
         return total
 

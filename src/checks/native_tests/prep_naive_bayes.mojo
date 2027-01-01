@@ -48,11 +48,12 @@ from checks.native_tests.testsuite_cases import check_cases, fixture_f32, fixtur
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_word
-from core.member_abi import (
+from core.abi.abi_core import (
     MemberCall, MemberMatrix, MemberPlan, MemberRef, member_call, member_call_of, member_new, member_free,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_EXPORT,
-    MEMBER_OP_IMPORT, MEMBER_OP_OUTPUTS, MEMBER_I32, MEMBER_F32, MEMBER_F64, MEMBER_BLOCK_SCALARS, MEMBER_IMPORT_DONE,
+    MEMBER_OP_IMPORT, MEMBER_OP_OUTPUTS, MEMBER_BLOCK_SCALARS, MEMBER_IMPORT_DONE,
 )
+from core.member_dtypes import MEMBER_I32, MEMBER_F32, MEMBER_F64
 from core.member_families import MEMBER_FAMILY_NAIVE_BAYES
 from naive_bayes.naive_bayes_member import (
     naive_bayes_member_v2, NB_KIND_CATEGORICAL, NB_BLOCK_LOG_PROB, NB_BLOCK_LOG_PRIOR, NB_BLOCK_FEATURE_COUNT,

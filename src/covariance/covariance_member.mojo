@@ -66,16 +66,17 @@ from std.memory import unsafe_memcpy
 from naive_bayes.nb_route_rows import (  # lane untangle3: the kernel leaf (O7), not the NaiveBayes member
     NB_ROUTE_RANGES, NB_ROUTE_DEV_STORE, _Rows, _rows, _x_source, _copy_out, _run_plan, _route_gathers, nb_wide_index,
 )
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_SCORE,
-    MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_SCORE, MEMBER_CAN_SCORE_SAMPLES, MEMBER_CAN_EXPORT,
-    MEMBER_CAN_IMPORT, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_GIL_FREE, MEMBER_FAMILY_QUERY,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, member_call_from_spans, member_unsupported,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_SCORE, MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT,
+    MEMBER_CAN_PREDICT, MEMBER_CAN_SCORE, MEMBER_CAN_SCORE_SAMPLES, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
+    MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_GIL_FREE, MEMBER_FAMILY_QUERY, MEMBER_BLOCK_SCALARS,
+    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, member_call_from_spans, member_unsupported,
 )
-from core.member_device_io import MemberHanded, member_handoff_finite, member_word_view
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
+from core.abi.abi_residency import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.io.io_enter import MemberHanded
+from core.io.io_core import member_handoff_finite, member_word_view
 from core.member_handed_dst import MemberHandedDst  # lane w1144: mahalanobis' answer in a slot
 from core.host_finite_scan import host_all_finite_f32  # an answer's finite test, and a refused X's
 from core.pinned_scalar import pk_finite
@@ -90,9 +91,9 @@ from covariance.words import (
 )
 from covariance.run import cov_fit_run, cov_mahalanobis_run, cov_score_run, cov_error_norm_run
 # lane w734: the graphical lasso's two kinds, their splits, their warning
-from core.member_abi import (
-    MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES, MEMBER_SPLITS_GIVEN, MEMBER_I64,
-)
+from core.abi.abi_core import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES
+from core.abi.abi_calls import MEMBER_SPLITS_GIVEN
+from core.member_dtypes import MEMBER_I64
 from core.seam_front_words import PrepSplitsHeld
 from core.step_words import StepWords
 from core.seam_split import seam_split_word_splits  # GraphicalLassoCV's splitter inside a composition

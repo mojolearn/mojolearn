@@ -120,7 +120,8 @@ made pointers here."""
 from core.device_array_rule import device_lend_record, device_lend_word
 from core.device_route import DEVICE_ARRAY_WORDS
 from core.fn_f5_shared import f5_lent
-from core.member_abi import MEMBER_F32, MEMBER_I64, MEMBER_OP_PREDICT
+from core.member_dtypes import MEMBER_F32, MEMBER_I64
+from core.abi.abi_core import MEMBER_OP_PREDICT
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_TEXT
 # lane w1301c (`ProgramReplay.over_units`): the count of units as a whole number, and the one typed "None inside
 # numbers" (capi MOJOLEARN_NONE_NAN_BITS), which says of an input that it is not mapped

@@ -842,6 +842,33 @@ def _check_configuration() -> Bool:
     comptime assert not is_defined["MOJOLEARN_LEGACY_NARROW_MC_HESS_BATCH"](), "removed 2026-12-30 (lane/w1140): MOJOLEARN_LEGACY_NARROW_MC_HESS_BATCH (old path, no A/B recorded); restore: experiments/removed/MOJOLEARN_LEGACY_NARROW_MC_HESS_BATCH.patch"
     comptime assert not is_defined["MOJOLEARN_TREES_HIST_SYM_FEATURE_PARALLEL"](), "removed 2026-12-30 (lane/w1140): MOJOLEARN_TREES_HIST_SYM_FEATURE_PARALLEL (opt-in, undecided at 0.988x to 1.012x); restore: experiments/removed/MOJOLEARN_TREES_HIST_SYM_FEATURE_PARALLEL.patch"
     # ---- end lane w1140
+    # moved from core/experiment_guards_base.mojo (lane w1185)
+    # Lane expdel2-02-base (2026-11-15): unmeasured arms deleted, plan EXPERIMENT_DELETIONS_V2_2026-11-15 (git history) (docs/TOMBSTONES.md).
+    # MOJOLEARN_BYTE_LM_LOGITS_ZERO_FILL: refusal removed 2026-11-15 (restored; owed B arm, see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply experiments/removed/MOJOLEARN_DART_ROUND_REF_OFF.patch
+    comptime assert not is_defined["MOJOLEARN_DART_ROUND_REF_OFF"](), "removed 2026-11-15 (lane/expdel2-02-base): DART_ROUND_REF_OFF (old path, never measured) is gone; the default is kept; code at 650388311e; restore: experiments/removed/MOJOLEARN_DART_ROUND_REF_OFF.patch"
+    # moved from core/experiment_guards_base.mojo (lane w1185)
+    # Restore: git apply experiments/removed/MOJOLEARN_IDN_GBDT_STEP_OLD.patch
+    # MOJOLEARN_IDN_GBDT_STEP_OLD: lane expdel2-43 kept its read (greedy_search_helper_depthwise.mojo) while this refusal stood, so a B build failed here; the read is deleted 2026-11-23 (lane/ab-prep-classical) and the refusal below now matches the code.
+    # TOMBSTONE: MOJOLEARN_IDN_GBDT_STEP_OLD (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_GBDT_STEP_OLD.ab-prep.patch; record in docs/TOMBSTONES.md.
+    comptime assert not is_defined["MOJOLEARN_IDN_GBDT_STEP_OLD"](), "removed 2026-11-15 (lane/expdel2-02-base) and, its surviving read, 2026-11-23 (lane/ab-prep-classical, removed without measurement: plumbing, rule 2026-11-22: only the Lossguide pool size and its per-tree zero fill differed, the same slots written and read, no bits); code at 4d76a9e16e; restore: ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_GBDT_STEP_OLD.ab-prep.patch"
+    # moved from core/experiment_guards_base.mojo (lane w1185)
+    # MOJOLEARN_IDN_IF_FIT_OWN_X: refusal removed 2026-11-15 (restored; owed B arm, see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply experiments/removed/MOJOLEARN_IDN_IF_FIT_EXPORT.patch
+    comptime assert not is_defined["MOJOLEARN_IDN_IF_FIT_EXPORT"](), "removed 2026-11-15 (lane/expdel2-02-base): IDN_IF_FIT_EXPORT (opt-in arm, never measured) is gone; the default is kept; code at cfce0d30ce; restore: experiments/removed/MOJOLEARN_IDN_IF_FIT_EXPORT.patch"
+    # moved from core/experiment_guards_base.mojo (lane w1185)
+    # Restore: git apply experiments/removed/MOJOLEARN_2560_MEMSET_FILL.patch
+    comptime assert not is_defined["MOJOLEARN_2560_MEMSET_FILL"](), "removed 2026-11-15 (lane/expdel2-03-base): 2560_MEMSET_FILL (Device fill (gbdt `enqueue_fill`)) is gone: no record: no A/B recorded for the opt-in arm (V2 rule a); code at 337c096a5b; restore: experiments/removed/MOJOLEARN_2560_MEMSET_FILL.patch"
+    # moved from core/experiment_guards_base.mojo (lane w1185)
+    # Restore: git apply experiments/removed/MOJOLEARN_RF_MUTEX_CLAIM_STOCK.patch
+    comptime assert not is_defined["MOJOLEARN_RF_MUTEX_CLAIM_STOCK"](), "removed 2026-11-15 (lane/expdel2-03-base): RF_MUTEX_CLAIM_STOCK (Device mutex) is gone: no record: no A/B recorded for the opt-in arm (V2 rule a); code at 34c27fda1e; restore: experiments/removed/MOJOLEARN_RF_MUTEX_CLAIM_STOCK.patch"
+    # moved from core/experiment_guards_base.mojo (lane w1185)
+    # ---- end lane fx-verdicts
+    # ---- lane fx-old-arms-triage (2026-11-19): measured losers of ab4 (NVIDIA L40S, wheel d652a4b0a1, job nvc-ab-20261118T201200Z-d21ba0)
+    # TOMBSTONE: MOJOLEARN_IDN_IF_FIT_OWN_X (LOSER, A/B ab4 NVIDIA L40S, wheel d652a4b0a1, job nvc-ab-20261118T201200Z-d21ba0, one run per arm) deleted 2026-11-19 by lane/fx-old-arms-triage; code recoverable at a7c89e7558.
+    # Restore: git apply experiments/removed/MOJOLEARN_IDN_IF_FIT_OWN_X.fx-old-arms-triage.patch; record in docs/TOMBSTONES.md.
+    comptime assert not is_defined["MOJOLEARN_IDN_IF_FIT_OWN_X"](), "removed 2026-11-19 (lane/fx-old-arms-triage, A/B ab4 NVIDIA L40S, wheel d652a4b0a1, job nvc-ab-20261118T201200Z-d21ba0, one run per arm): the IsolationForest fit owning a copy of a borrowed float32 X was slower, fit istella 197 -> 267 ms (1.36), taxi 149 -> 171 (1.15); the resident borrow stays; code at a7c89e7558; restore: experiments/removed/MOJOLEARN_IDN_IF_FIT_OWN_X.fx-old-arms-triage.patch"
     return True
 
 

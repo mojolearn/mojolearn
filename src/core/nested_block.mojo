@@ -7,8 +7,8 @@ and a block of rows or answers, in a hand-off slot or in host memory, freed with
 Once per nested fit or answer; nothing per row here. SECOND BINARY: the units of its two users; no state."""
 from core.device_route import DeviceRoute
 from core.fold_x_word import fold_x_word
-from core.member_abi import MemberMatrix
-from core.member_device_io import MemberHandoff, member_handoff_free, member_handoff_new, member_word_view
+from core.abi.abi_core import MemberMatrix
+from core.io.io_core import MemberHandoff, member_handoff_free, member_handoff_new, member_word_view
 from core.nested_start import nested_start_drop
 
 

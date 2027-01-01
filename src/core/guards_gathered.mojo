@@ -19,10 +19,13 @@ from core.experiment_guards_cluster import CLUSTER_GUARDS_OK
 from core.experiment_guards_decomposition import DECOMPOSITION_GUARDS_OK
 from core.experiment_guards_kernel import KERNEL_GUARDS_OK
 from core.experiment_guards_linear import LINEAR_GUARDS_OK
+from core.experiment_guards_metrics import METRICS_GUARDS_OK
 from core.experiment_guards_neural import NEURAL_GUARDS_OK
+from core.experiment_guards_prep import PREP_GUARDS_OK
 from core.experiment_guards_series import SERIES_GUARDS_OK
 from core.experiment_guards_trees import TREES_GUARDS_OK
 
 #: True when every family's refusals hold (each constant's own `comptime assert` says which define it refuses)
 comptime FAMILY_GUARDS_OK = (BASE_GUARDS_OK and CLUSTER_GUARDS_OK and DECOMPOSITION_GUARDS_OK and KERNEL_GUARDS_OK
-                             and LINEAR_GUARDS_OK and NEURAL_GUARDS_OK and SERIES_GUARDS_OK and TREES_GUARDS_OK)
+                             and LINEAR_GUARDS_OK and NEURAL_GUARDS_OK and SERIES_GUARDS_OK and TREES_GUARDS_OK
+                             and METRICS_GUARDS_OK and PREP_GUARDS_OK)

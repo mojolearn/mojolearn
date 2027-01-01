@@ -287,11 +287,14 @@ In a recorded session these answers now carry gradients in the arrays they are m
 - **`catalog.validate`** judges a plan of several operations, given as JSON with the inputs' shapes, before it is written: which step does not
   fit, and what would. **`catalog.solvers`**, also the command `solvers`, ranks the optimizers that fit a problem with the properties you name,
   and says why each other one does not.
+- **A plan may name what a session calls**: its own operations (`matmul`), an object's methods by their paths (`bayesopt.posterior`), and the
+  `object` a method is called of, whose fitted columns are then judged. `describe` states more shapes and ranges, and eight new recipes join
+  families: a constrained acquisition, a quadratic program behind a layer, identification then control, uncertain finite elements and others.
 - **`Program.inspect(explain=True)`** says of each operation where it runs, the shape and bytes of its value, what it reads back to the host
   and which optimization rewrites it, and the most memory the values hold at one time. The problems of `Program.validate` name alternatives.
 - **`Program.validate` states the memory a program needs before it runs**, of a run or, with `training=True`, of a training step with its
-  gradients, and refuses a program that the device cannot hold. Operations that work in batches take smaller ones where the device has less
-  memory free, with the same answers.
+  gradients, and refuses a program that an NVIDIA or AMD GPU cannot hold; on an Apple GPU, which shares the machine's memory, it states the
+  bytes alone. Operations that work in batches take smaller ones where the device has less memory free, with the same answers.
 
 ### Errors and positions
 

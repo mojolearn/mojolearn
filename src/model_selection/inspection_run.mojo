@@ -63,11 +63,11 @@ from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 from core.fn_words import fn_given, fn_word_int
 from core.fn_entry_kit import fn_text, field_bytes, field_vector, field_matrix
 from core.result_store import ResultArray, ResultNesting, result_mint
-from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
-    MEMBER_OP_DECISION, MEMBER_OP_SCORE, MEMBER_OP_EXPORT, MEMBER_BLOCK_SCALARS, MEMBER_FAMILY_QUERY, member_call,
-    member_dtype_bytes,
+from core.abi.abi_core import (
+    MemberCall, MemberMatrix, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_SCORE,
+    MEMBER_OP_EXPORT, MEMBER_BLOCK_SCALARS, MEMBER_FAMILY_QUERY, member_call,
 )
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, member_dtype_bytes
 from core.member_convert import member_convert
 from core.member_labels_types import MEMBER_LABELS_TEXT
 from core.member_state_entry import MemberStatePtr, member_state_find
@@ -78,13 +78,15 @@ from core.member_schema_types import (
     SchemaValue, SCHEMA_ESTIMATOR_CLASSIFIER, SCHEMA_ESTIMATOR_REGRESSOR, SCHEMA_SCORE_ACCURACY, SCHEMA_SCORE_R2,
     SCHEMA_SCORE_R2_WEIGHTED, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT,
 )
-from core.member_abi import MEMBER_DEVICE_X_QUERY, MEMBER_ROWS_TOGETHER
+from core.abi.abi_residency import MEMBER_DEVICE_X_QUERY
+from core.abi.abi_given import MEMBER_ROWS_TOGETHER
 from core.member_families import MEMBER_FAMILY_GBDT, MEMBER_FAMILY_NN_SEQUENTIAL
 from model_selection.inspection_recursion import (
     RECURSION_TYPES, recursion_average, recursion_prepare, recursion_serves, recursion_trees,
 )
 from model_selection.inspection_features import InspectionFeatures, inspection_feature_names, inspection_features
-from core.member_host_door import member_host_call_result, member_host_apply, member_host_mask
+from core.host_door_api import member_host_call_result, member_host_apply
+from core.member_host_make import member_host_mask
 from model_selection.msel_scorer_call import (
     MselScorerPrepared, msel_scorer_prepare, msel_scorer_answer, msel_scorer_value_of, msel_scorer_predicted,
     msel_scorer_texts, msel_scorer_notices,
@@ -100,12 +102,17 @@ from core.device_route import DeviceRoute
 from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.member_predict_dst import MemberLeft  # lane w1143: the drawn rows of a y in a slot
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
-from core.member_device_io import (
-    MemberHandoff, MemberLent, member_device_averages, member_device_x, member_handoff_adopt, member_handoff_finite,
-    member_handoff_free, member_handoff_input, member_handoff_new, member_word_view, member_x_word,
-    member_handoff_part, member_handoff_read_view, member_handoff_replaced, member_handoff_route, member_handoff_rows,
-    member_handoff_shuffles, member_handoff_sorted,
+from core.io.io_core import (
+    MemberHandoff, member_device_x, member_handoff_finite, member_handoff_free, member_handoff_input,
+    member_handoff_new, member_word_view, member_x_word, member_handoff_read_view, member_handoff_route,
 )
+from core.io.io_lent import MemberLent
+from core.io.io_inspection import (
+    member_device_averages, member_handoff_part, member_handoff_replaced, member_handoff_shuffles,
+    member_handoff_sorted,
+)
+from core.io.io_fit_output import member_handoff_adopt
+from core.io.io_columns import member_handoff_rows
 from core.replaced_blocks import replaced_blocks_host
 from core.row_averages import row_averages_host
 

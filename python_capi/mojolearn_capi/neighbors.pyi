@@ -339,7 +339,7 @@ class KNeighborsClassifier(_SavedEstimator):
     n_samples_fit_: int
     """Number of training samples."""
     execution_: NDArray
-    """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same)."""
+    """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same)."""
     n_features_in_: int
     """Number of features seen at `fit`."""
     used_query_tile_: int
@@ -413,7 +413,7 @@ class KNeighborsRegressor(_SavedEstimator):
     n_samples_fit_: int
     """Number of training samples."""
     execution_: NDArray
-    """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same)."""
+    """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same)."""
     n_features_in_: int
     """Number of features seen at `fit`."""
     used_query_tile_: int
@@ -470,7 +470,7 @@ class KNeighborsTransformer(_SavedEstimator):
     n_samples_fit_: int
     """Number of fitted samples."""
     execution_: NDArray
-    """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same)."""
+    """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same)."""
     n_features_in_: int
     """Number of features seen at `fit`."""
     used_query_tile_: int
@@ -630,7 +630,7 @@ class NearestNeighbors(_SavedEstimator):
     n_samples_fit_: int
     """Number of fitted samples."""
     execution_: NDArray
-    """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same)."""
+    """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same)."""
     n_features_in_: int
     """Number of features seen at `fit`."""
     used_query_tile_: int
@@ -720,7 +720,7 @@ class RadiusNeighborsClassifier(_SavedEstimator):
     n_samples_fit_: int
     """Number of training samples."""
     execution_: NDArray
-    """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same)."""
+    """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same)."""
     n_features_in_: int
     """Number of features seen at `fit`."""
     effective_metric_: str
@@ -774,7 +774,7 @@ class RadiusNeighborsRegressor(_SavedEstimator):
     n_samples_fit_: int
     """Number of training samples."""
     execution_: NDArray
-    """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same)."""
+    """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same)."""
     n_features_in_: int
     """Number of features seen at `fit`."""
     effective_metric_: str
@@ -827,7 +827,7 @@ class RadiusNeighborsTransformer(_SavedEstimator):
     n_samples_fit_: int
     """Number of fitted samples."""
     execution_: NDArray
-    """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features and is how the CPU answers 'rbc'; the answer is the same)."""
+    """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and the route of a tree or a ball cover (0 it was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same)."""
     n_features_in_: int
     """Number of features seen at `fit`."""
     used_query_tile_: int

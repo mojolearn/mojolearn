@@ -74,15 +74,13 @@ state and one copy of the refitted best's fitted blocks per read. Serial by natu
 metadata steps over a handful of candidates and scorers.
 """
 from std.memory import bitcast
-from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, member_call,
-    MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_CAPABILITIES, MEMBER_OP_PREDICT,
-    MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_SCORE,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_DECISION, MEMBER_CAN_CLASSIFIER,
-    MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT,
-    MEMBER_F64, MEMBER_I32, MEMBER_I64,
+from core.abi.abi_core import (
+    MemberPlan, MemberCall, MemberMatrix, member_call, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_EXPORT,
+    MEMBER_OP_IMPORT, MEMBER_OP_CAPABILITIES, MEMBER_OP_PREDICT, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
+    MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_SCORE, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT,
+    MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_DECISION, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT,
 )
+from core.member_dtypes import MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_families import MEMBER_FAMILY_ENSEMBLE, member_family_reads_splits
 from core.seed_none import seed_of_none, SEED_NONE_SEARCH
 from core.member_families import MEMBER_FAMILY_SPLIT  # lane lack-a3 (scorer_)
@@ -100,8 +98,8 @@ from core.member_schema_types import (
 )
 from core.member_schema_cache import schema_estimator_ref
 from core.member_param_aliases import schema_param_canonical, schema_param_of
-from core.member_host_door import member_host_aux_admit  # lane nested-meta P3 a3: a candidate's lent array words
-from core.member_host_door import member_host_cw_codes_spec  # lane nested-meta P3 b: a candidate's class_weight dict
+from core.member_host_rules import member_host_aux_admit  # lane nested-meta P3 a3: a candidate's lent array words
+from core.host_door_make_api import member_host_cw_codes_spec  # lane nested-meta P3 b: a candidate's class_weight dict
 from core.member_plan_cw import member_nested_class_dict, member_plan_cw_dict, member_plan_cw_table
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_text import (
@@ -200,7 +198,7 @@ from std.builtin.sort import sort  # lane w1073 (`_labels_chosen`)
 from model_selection.msel_scorer_spec import msel_scorer_unserved, msel_scorer_weights_into
 from core.msel_scorer_words import MselScorer, msel_scorer_label_row, msel_scorer_takes_labels, _F_KAPPA, _F_ROC, _F_TOP_K
 from core.msel_scorer_words import msel_scorer_brier, msel_scorer_d2_proba  # lane doors-meta P2 (pos_label)
-from core.member_abi import MEMBER_OP_TRANSFORM, MEMBER_CAN_TRANSFORM  # lane doors-meta P2 (a 'transform' response)
+from core.abi.abi_core import MEMBER_OP_TRANSFORM, MEMBER_CAN_TRANSFORM  # lane doors-meta P2 (a 'transform' response)
 from model_selection.msel_scorer_spec import msel_named_scorer, msel_scorer_spec_values  # lane lack-a3 (scorer_)
 from model_selection.msel_search_run import (
     msel_all_fits_failed_words, msel_score_failed_words, msel_some_fits_failed_words,
@@ -277,7 +275,7 @@ from ensemble.ensemble_member import (
     meta_plan_parts, meta_plan_fold_plan, meta_plan_fold_drop, meta_plan_calibrates_whole, meta_plan_adopt,
     meta_plan_kepts, kept_form, KEPT_NONE,
 )
-from core.member_abi import member_kind_capabilities
+from core.abi.abi_core import member_kind_capabilities
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.meta_iterimp_words import II_RENEW_STEP, II_RENEW_RELEASE, II_RENEW_HANDED
@@ -287,7 +285,7 @@ from core.device_route import DEVICE_CPU
 # audit w1090g: a search's labels lent from a device slot (`_fit_labels_there`), and its candidates' two
 # hand-off bits of a fit kept in their masks (`msel_candidate_mask`)
 from core.device_route import DeviceRoute
-from core.member_device_io import member_handoff_home, member_is_handoff, member_words_view
+from core.io.io_core import member_handoff_home, member_is_handoff, member_words_view
 from core.member_y_columns import member_codes_wide  # lane w1177: several outputs' labels in a slot
 from model_selection.msel_search_run import SEARCH_REFUSED_WORDS, msel_candidate_mask
 # the public r2 kernel: the CPU column's for a host candidate, this column's otherwise
