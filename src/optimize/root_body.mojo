@@ -27,8 +27,11 @@ THE PINNED DECISIONS:
 No allocation, no module state: the caller's words r (RR_*) hold the result.
 """
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div
+from core.width_words import uabs, ueq, ugt, uisnan, ult, uneg, unum
 from optimize.linalg_body import PF, opt_abs, opt_is_nan, opt_max, opt_min, opt_sqrt
 from optimize.scalar_body import OptScalarFn
+from pkpd.width_steps import oint
+from usermodel.arith import uadd, udiv, umul, usub
 
 # ---- the result words
 comptime RR_X = 0
@@ -73,42 +76,57 @@ trait OptSlopeFn(OptScalarFn):
     def eval(self, t: Float32, dst: PF): ...
 
 
+# THE WORD W of `root_brent` (lane S10) is float32, the default, or a binary64 in 64 bits (usermodel/arith.mojo): an
+# integration in float64 finds its events to float64's resolution. The function answers through `at_in` (scalar_body.mojo).
 @always_inline
-def _put(r: PF, x: Float32, it: Int, calls: Int, flag: Int):
+def _put[W: DType = DType.float32](r: MutPointer[Scalar[W], MutAnyOrigin], x: Scalar[W], it: Int, calls: Int, flag: Int):
     r[unsafe_offset=RR_X] = x
-    r[unsafe_offset=RR_IT] = Float32(it)
-    r[unsafe_offset=RR_CALLS] = Float32(calls)
-    r[unsafe_offset=RR_FLAG] = Float32(flag)
+    r[unsafe_offset=RR_IT] = oint[W](it)
+    r[unsafe_offset=RR_CALLS] = oint[W](calls)
+    r[unsafe_offset=RR_FLAG] = oint[W](flag)
 
 
 @always_inline
-def _negative(x: Float32) -> Bool:
-    return x < Float32(0)
+def _negative[W: DType = DType.float32](x: Scalar[W]) -> Bool:
+    return ult(x, unum[W, 0.0]())
 
 
 @always_inline
-def _start[F: OptScalarFn](fun: F, a: Float32, b: Float32, r: PF, mut fa: Float32, mut fb: Float32) -> Bool:
+def _start[F: OptScalarFn, W: DType = DType.float32](fun: F, a: Scalar[W], b: Scalar[W], r: MutPointer[Scalar[W], MutAnyOrigin],
+                                                     mut fa: Scalar[W], mut fb: Scalar[W]) -> Bool:
     """f at both ends; True when the call is over: an end is a root, a value is NaN, or the signs agree."""
-    r[unsafe_offset=RR_NOTE] = Float32(RN_NONE)
-    r[unsafe_offset=RR_AUX] = Float32(0)
-    fa = fun.at(a)
-    if opt_is_nan(fa):
-        _put(r, a, 0, 1, RF_VALUE)
+    var zero = unum[W, 0.0]()
+    r[unsafe_offset=RR_NOTE] = oint[W](RN_NONE)
+    r[unsafe_offset=RR_AUX] = zero
+    for e in range(2):  # small-loop(the two ends: one place that evaluates f, for a Metal kernel holds f whole at each)
+        var x = a if e == 0 else b
+        var f = fun.at_in[W](x)
+        if uisnan(f):
+            _put[W](r, x, 0, 1 + e, RF_VALUE)
+            return True
+        if e == 0:
+            fa = f
+        else:
+            fb = f
+    if ueq(fa, zero):
+        _put[W](r, a, 0, 2, RF_CONVERGED)
         return True
-    fb = fun.at(b)
-    if opt_is_nan(fb):
-        _put(r, b, 0, 2, RF_VALUE)
+    if ueq(fb, zero):
+        _put[W](r, b, 0, 2, RF_CONVERGED)
         return True
-    if fa == Float32(0):
-        _put(r, a, 0, 2, RF_CONVERGED)
-        return True
-    if fb == Float32(0):
-        _put(r, b, 0, 2, RF_CONVERGED)
-        return True
-    if _negative(fa) == _negative(fb):
-        _put(r, Float32(0), 0, 2, RF_SIGN)
+    if _negative[W](fa) == _negative[W](fb):
+        _put[W](r, zero, 0, 2, RF_SIGN)
         return True
     return False
+
+
+@always_inline
+def _least_rtol[W: DType]() -> Scalar[W]:
+    """R3's smallest relative tolerance: four spacings of the word at 1, ROOT_RTOL_MIN for float32, scipy's own for float64."""
+    comptime if W == DType.uint64:
+        return rebind[Scalar[W]](UInt64(0x3CD0000000000000))  # 2^-50
+    else:
+        return rebind[Scalar[W]](ROOT_RTOL_MIN)
 
 
 def root_bisect[F: OptScalarFn](fun: F, a: Float32, b: Float32, xtol: Float32, rtol_in: Float32, maxiter: Int, r: PF):
@@ -137,54 +155,56 @@ def root_bisect[F: OptScalarFn](fun: F, a: Float32, b: Float32, xtol: Float32, r
     _put(r, xa, maxiter, calls, RF_LIMIT)
 
 
-def root_brent[F: OptScalarFn, HYPERBOLIC: Bool](fun: F, a: Float32, b: Float32, xtol: Float32, rtol_in: Float32,
-                                                 maxiter: Int, r: PF):
+def root_brent[F: OptScalarFn, HYPERBOLIC: Bool, W: DType = DType.float32](
+    fun: F, a: Scalar[W], b: Scalar[W], xtol: Scalar[W], rtol_in: Scalar[W], maxiter: Int, r: MutPointer[Scalar[W], MutAnyOrigin]):
     """Zeros/brentq.c, and with HYPERBOLIC Zeros/brenth.c (the extrapolation's formula is their one difference)."""
-    var fpre = Float32(0)
-    var fcur = Float32(0)
-    if _start(fun, a, b, r, fpre, fcur):
+    var zero = unum[W, 0.0]()
+    var fpre = zero
+    var fcur = zero
+    if _start[F, W](fun, a, b, r, fpre, fcur):
         return
-    var rtol = opt_max(rtol_in, ROOT_RTOL_MIN)
+    var least = _least_rtol[W]()
+    var rtol = rtol_in if ugt(rtol_in, least) else least
     var xpre = a
     var xcur = b
-    var xblk = Float32(0)
-    var fblk = Float32(0)
-    var spre = Float32(0)
-    var scur = Float32(0)
+    var xblk = zero
+    var fblk = zero
+    var spre = zero
+    var scur = zero
     var calls = 2
     for k in range(maxiter):  # small-loop(over the iterations: a setting)
-        if fpre != Float32(0) and fcur != Float32(0) and _negative(fpre) != _negative(fcur):
+        if not ueq(fpre, zero) and not ueq(fcur, zero) and _negative[W](fpre) != _negative[W](fcur):
             xblk = xpre
             fblk = fpre
-            spre = _nd_sub(xcur, xpre)
+            spre = usub(xcur, xpre)
             scur = spre
-        if opt_abs(fblk) < opt_abs(fcur):
+        if ult(uabs(fblk), uabs(fcur)):
             xpre = xcur
             xcur = xblk
             xblk = xpre
             fpre = fcur
             fcur = fblk
             fblk = fpre
-        var delta = _nd_mul(Float32(0.5), _nd_add(xtol, _nd_mul(rtol, opt_abs(xcur))))
-        var sbis = _nd_mul(Float32(0.5), _nd_sub(xblk, xcur))
-        if fcur == Float32(0) or opt_abs(sbis) < delta:
-            _put(r, xcur, k + 1, calls, RF_CONVERGED)
+        var delta = umul(unum[W, 0.5](), uadd(xtol, umul(rtol, uabs(xcur))))
+        var sbis = umul(unum[W, 0.5](), usub(xblk, xcur))
+        if ueq(fcur, zero) or ult(uabs(sbis), delta):
+            _put[W](r, xcur, k + 1, calls, RF_CONVERGED)
             return
-        if opt_abs(spre) > delta and opt_abs(fcur) < opt_abs(fpre):
-            var stry = Float32(0)
-            if xpre == xblk:  # the secant through the bracket
-                stry = _nd_div(_nd_mul(-fcur, _nd_sub(xcur, xpre)), _nd_sub(fcur, fpre))
+        if ugt(uabs(spre), delta) and ult(uabs(fcur), uabs(fpre)):
+            var stry = zero
+            if ueq(xpre, xblk):  # the secant through the bracket
+                stry = udiv(umul(uneg(fcur), usub(xcur, xpre)), usub(fcur, fpre))
             else:  # extrapolate through three points
-                var dpre = _nd_div(_nd_sub(fpre, fcur), _nd_sub(xpre, xcur))
-                var dblk = _nd_div(_nd_sub(fblk, fcur), _nd_sub(xblk, xcur))
+                var dpre = udiv(usub(fpre, fcur), usub(xpre, xcur))
+                var dblk = udiv(usub(fblk, fcur), usub(xblk, xcur))
                 comptime if HYPERBOLIC:
-                    stry = _nd_div(_nd_mul(-fcur, _nd_sub(fblk, fpre)),
-                                   _nd_sub(_nd_mul(fblk, dpre), _nd_mul(fpre, dblk)))
+                    stry = udiv(umul(uneg(fcur), usub(fblk, fpre)), usub(umul(fblk, dpre), umul(fpre, dblk)))
                 else:
-                    stry = _nd_div(_nd_mul(-fcur, _nd_sub(_nd_mul(fblk, dblk), _nd_mul(fpre, dpre))),
-                                   _nd_mul(_nd_mul(dblk, dpre), _nd_sub(fblk, fpre)))
-            if _nd_mul(Float32(2), opt_abs(stry)) < opt_min(opt_abs(spre),
-                                                            _nd_sub(_nd_mul(Float32(3), opt_abs(sbis)), delta)):
+                    stry = udiv(umul(uneg(fcur), usub(umul(fblk, dblk), umul(fpre, dpre))), umul(umul(dblk, dpre), usub(fblk, fpre)))
+            var most = usub(umul(unum[W, 3.0](), uabs(sbis)), delta)
+            if not ult(most, uabs(spre)):
+                most = uabs(spre)
+            if ult(umul(unum[W, 2.0](), uabs(stry)), most):
                 spre = scur
                 scur = stry
             else:
@@ -195,16 +215,16 @@ def root_brent[F: OptScalarFn, HYPERBOLIC: Bool](fun: F, a: Float32, b: Float32,
             scur = sbis
         xpre = xcur
         fpre = fcur
-        if opt_abs(scur) > delta:
-            xcur = _nd_add(xcur, scur)
+        if ugt(uabs(scur), delta):
+            xcur = uadd(xcur, scur)
         else:
-            xcur = _nd_add(xcur, delta if sbis > Float32(0) else -delta)
-        fcur = fun.at(xcur)
+            xcur = uadd(xcur, delta if ugt(sbis, zero) else uneg(delta))
+        fcur = fun.at_in[W](xcur)
         calls += 1
-        if opt_is_nan(fcur):
-            _put(r, xcur, k + 1, calls, RF_VALUE)
+        if uisnan(fcur):
+            _put[W](r, xcur, k + 1, calls, RF_VALUE)
             return
-    _put(r, xcur, maxiter, calls, RF_LIMIT)
+    _put[W](r, xcur, maxiter, calls, RF_LIMIT)
 
 
 def root_ridder[F: OptScalarFn](fun: F, a: Float32, b: Float32, xtol: Float32, rtol_in: Float32, maxiter: Int, r: PF):

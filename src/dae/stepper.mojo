@@ -28,14 +28,14 @@ from dae.system import (
     DAE_ORDER, DAE_PRIOR, dae_evaluate, dae_load_args, dae_matrices, dae_residual, dae_scratch_head,
 )
 from optimize.dense_steps import ds_keep
-from optimize.ivp_body import IvpStepper
+from optimize.ivp_body import IvpStepper, event_values
 from optimize.stepper_field import stepper_args
 from optimize.words import IC_DIR, IV_ARGS, IV_NARGS
 from pkpd.bodies import FPtr, IPtr, pk_a, pk_abs, pk_fma, pk_m, pk_min, pk_q, pk_s, pk_sqrt
 from pkpd.codes import PK_METHOD_BDF
 from pkpd.ode_bodies import (
     ImplicitSystem, PkOde, _bdf_alpha, _dot3, _radau_begin, _radau_c, _radau_ti0, _radau_ti1, _radau_ti2, bdf_begin, bdf_step_of,
-    radau_step_of,
+    ode_eval, ode_layout, radau_step_of,
 )
 
 comptime _S6 = 2.449489742783178  # 6^(1/2), a compile-time word
@@ -222,6 +222,23 @@ struct DaeStepper[IMPLICIT: Bool, M: Int, KEPT: Bool, ASKED: Bool = False](IvpSt
     trait's ASKS (dae/system.mojo's note; not with KEPT)."""
 
     comptime ASKS = Self.ASKED
+    comptime W = DType.float32
+    comptime DENSE = True
+
+    @staticmethod
+    @always_inline
+    def layout(n: Int, wb: Int, pivb: Int, rtol: Float32, max_step: Float32, first_step: Float32) -> PkOde:
+        return ode_layout[Self.M](n, wb, pivb, rtol, max_step, first_step)
+
+    @staticmethod
+    @always_inline
+    def value_at(o: PkOde, ws: FPtr, prm: FPtr, pb: Int, tl: Float32, dst: FPtr, db: Int):
+        ode_eval[Self.M](o, ws, prm, pb, tl, dst, db)
+
+    @staticmethod
+    @always_inline
+    def events(prm: FPtr, spec: IPtr, n: Int, ne: Int, ws: FPtr, e_at: Int, y_at: Int, t: Float32, dst: Int):
+        event_values[Self.ASKED](prm, spec, n, ne, ws, e_at, y_at, t, dst)
 
     @staticmethod
     @always_inline

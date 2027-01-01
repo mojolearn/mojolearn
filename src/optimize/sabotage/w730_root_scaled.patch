@@ -1,12 +1,11 @@
 diff --git a/optimize/root_body.mojo b/optimize/root_body.mojo
 --- a/optimize/root_body.mojo
 +++ b/optimize/root_body.mojo
-@@ -64,7 +64,7 @@
-
+@@ -81,6 +81,6 @@
  @always_inline
- def _put(r: PF, x: Float32, it: Int, calls: Int, flag: Int):
+ def _put[W: DType = DType.float32](r: MutPointer[Scalar[W], MutAnyOrigin], x: Scalar[W], it: Int, calls: Int, flag: Int):
 -    r[unsafe_offset=RR_X] = x
-+    r[unsafe_offset=RR_X] = _nd_mul(x, Float32(1.0001))  # SABOTAGE (w730-root-scaled): every root 1e-4 of itself too large
-     r[unsafe_offset=RR_IT] = Float32(it)
-     r[unsafe_offset=RR_CALLS] = Float32(calls)
-     r[unsafe_offset=RR_FLAG] = Float32(flag)
++    r[unsafe_offset=RR_X] = umul(x, unum[W, 1.0001]())  # SABOTAGE (w730-root-scaled): every root 1e-4 of itself too large
+     r[unsafe_offset=RR_IT] = oint[W](it)
+     r[unsafe_offset=RR_CALLS] = oint[W](calls)
+     r[unsafe_offset=RR_FLAG] = oint[W](flag)

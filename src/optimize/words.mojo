@@ -520,7 +520,9 @@ comptime IV_ASK_ROOM = 33    # the answer words of one of them
 comptime IV_ASK_LAST = 34    # 1: the programs take y before t, and a row's point stands so (odeint)
 comptime IV_ASK_POINT = 35   # the words of a row's point: t and y, and what a differential-algebraic system has behind them
 comptime IV_ASK_HEAD = 36    # the words before a state's asking scratch that a step changes and the next one reads (its dF/dy')
-comptime IV_LEN = 37
+comptime IV_WIDE = 37        # lane S10: 1: the call is in float64: y0, the float block, the answers and the workspace are 64-bit words
+                             # (optimize/ivp_body.mojo `WideStepper`); each place above then counts such words
+comptime IV_LEN = 38
 #: IV_RESUME of a round after the first (lane w1253): the states go on, and the record is not taken yet
 comptime IV_RESUME_ROUND = 2
 comptime IVJ_EXACT = 0     # f's own program, differentiated

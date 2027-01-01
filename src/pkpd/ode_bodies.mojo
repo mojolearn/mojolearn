@@ -202,7 +202,7 @@ trait OdeField:
     def rhs_in[W: DType](prm: MutPointer[Scalar[W], MutAnyOrigin], pb: Int, spec: IPtr, n: Int, ws: MutPointer[Scalar[W], MutAnyOrigin],
                          x_at: Int, r_at: Int, f_at: Int, t: Scalar[W]):
         """`rhs` over the integration's word W: what the explicit steps call. A field that is float32 alone has this body; one
-        that has float64 too writes its own (optimize/ivp_body.mojo `WideField`)."""
+        that has float64 too writes its own (optimize/ivp_body.mojo `ProgramField`)."""
         comptime assert W == DType.float32, "this right-hand side is float32's alone"
         Self.rhs(rebind[FPtr](prm), pb, spec, n, rebind[FPtr](ws), x_at, r_at, f_at, rebind[Float32](t))
 
