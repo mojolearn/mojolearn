@@ -70,7 +70,7 @@ from tokenizer.gpu.bpe_gpu import (
     G_BAD, G_NONE, I32P, I64P, U8P, BpeGpuClasses, bpe_gpu_ctx, gpu_unit_kernel, gpu_start_kernel,
     gpu_merge_kernel, gpu_pack_kernel, gpu_state_init_kernel, gpu_cut_runpos_kernel, DECODE_WALK, PIECE_WALK,
     _encode_long_words, _gtid, _blocks, _up8, _up64, _p8, _p32,
-    _p64, _scan, _decode_cp, _width, _in_ranges,
+    _p64, scan_queued, _decode_cp, _width, _in_ranges,
 )
 from tokenizer.gpu.pretokenize_gpu import cut_chain_marks, cut_caseless_marks, gpu_cut_pack_kernel
 
@@ -618,9 +618,10 @@ def vocab_gpu_encode_device(
             var wpos = ctx.enqueue_create_buffer[DType.int32](nw)
             var spfx = ctx.enqueue_create_buffer[DType.int32](nw + 1)
             var spos = ctx.enqueue_create_buffer[DType.int32](nw)
+            var sums = List[DeviceBuffer[DType.int32]]()  # the scans' block sums, held to the wait below
             if t.strips:
                 ctx.enqueue_function[vgpu_not_white_kernel](text, Int64(n), _p32(white), grid_dim=nblk, block_dim=BPE_TPB)
-                _scan(ctx, _p32(white), _p32(wpfx), st, n)
+                sums.append(scan_queued(ctx, _p32(white), _p32(wpfx), st, n))
                 ctx.enqueue_function[gpu_cut_runpos_kernel](_p32(white), _p32(wpfx), Int64(n), _p32(wpos),
                                                             grid_dim=nblk, block_dim=BPE_TPB)
             ctx.enqueue_function[vgpu_special_step_kernel](
@@ -631,7 +632,7 @@ def vocab_gpu_encode_device(
             if t.strips:
                 ctx.enqueue_function[vgpu_white_stop_kernel](text, _p32(on0), _p32(sm), Int64(n), _p32(white),
                                                              grid_dim=nblk, block_dim=BPE_TPB)
-                _scan(ctx, _p32(white), _p32(spfx), st, n)
+                sums.append(scan_queued(ctx, _p32(white), _p32(spfx), st, n))
                 ctx.enqueue_function[gpu_cut_runpos_kernel](_p32(white), _p32(spfx), Int64(n), _p32(spos),
                                                             grid_dim=nblk, block_dim=BPE_TPB)
             ctx.enqueue_function[vgpu_special_chosen_kernel](
@@ -642,8 +643,9 @@ def vocab_gpu_encode_device(
                 edge.enqueue_fill(Int32(0))
                 ctx.enqueue_function[vgpu_piece_edge_kernel](_p32(spk), _p64(plen), Int64(n), _p32(edge),
                                                              grid_dim=nblk, block_dim=BPE_TPB)
-                _scan(ctx, _p32(edge), _p32(epfx), st, n)
+                sums.append(scan_queued(ctx, _p32(edge), _p32(epfx), st, n))
             ctx.synchronize()
+            _ = sums^
             _ = sm^
             _ = step^
             _ = on0^
@@ -666,12 +668,13 @@ def vocab_gpu_encode_device(
             )
             ctx.synchronize()
             _ = cover^
-        _scan(ctx, _p32(bflag), _p32(bpfx), st, n + 1)
+        var cut_sums = scan_queued(ctx, _p32(bflag), _p32(bpfx), st, n + 1)
         d_offs.enqueue_fill(Int64(n))
         ctx.enqueue_function[gpu_cut_pack_kernel](_p32(bflag), _p32(bpfx), Int64(n + 1), _p64(d_offs),
                                                   grid_dim=nblk1, block_dim=BPE_TPB)
         ndocs = n + 1
         ctx.synchronize()
+        _ = cut_sums^
         _ = bflag^
         _ = bpfx^
     else:
@@ -735,12 +738,13 @@ def vocab_gpu_encode_device(
                 Int64(0) if t.rank_rule == RANK_RULE_IDS else Int64(1), t.rank_rule != RANK_RULE_PAIRS, _p64(t.byte_id),
                 _p8(cbuf), t.missing, t.unk, _p32(bnd), _p32(outi), _p32(cnt), st,
             )
-        _scan(ctx, _p32(cnt), _p32(pfx), st, n)
+        var sums = scan_queued(ctx, _p32(cnt), _p32(pfx), st, n)
         ctx.enqueue_function[gpu_pack_kernel](_p32(cnt), _p32(pfx), _p32(outi), packed, Int64(n),
                                               grid_dim=nblk, block_dim=BPE_TPB)
         if again == 0:
             ctx.enqueue_copy(dst_ptr=I32P(unsafe_from_address=Int(met.unsafe_ptr())), src_buf=long)
         ctx.synchronize()
+        _ = sums^
     _ = len(met)
     _ = len(offs_host)
     _ = d_offs^
@@ -880,7 +884,7 @@ def vocab_gpu_decode(handle: Int, ids_addr: Int, nids: Int, out_addr: Int, cap: 
         _p64(d_ids), Int64(nids), _p64(t.tlen), Int64(t.ntok), _p64(t.added_of), Int64(t.nadded), Int64(t.nfar), _p64(t.sp_len),
         _p32(lens), _p32(d_st), grid_dim=nblk, block_dim=BPE_TPB,
     )
-    _scan(ctx, _p32(lens), _p32(pfx), _p32(d_st), nids)
+    var sums = scan_queued(ctx, _p32(lens), _p32(pfx), _p32(d_st), nids)
     for skip in range(0, t.widest, DECODE_WALK):  # driver-loop: over the stretches of the longest token
         ctx.enqueue_function[vgpu_decode_copy_kernel](
             _p64(d_ids), Int64(nids), _p8(t.arena), _p64(t.toff), _p64(t.tlen), Int64(t.ntok), _p64(t.added_of),
@@ -890,6 +894,7 @@ def vocab_gpu_decode(handle: Int, ids_addr: Int, nids: Int, out_addr: Int, cap: 
     var h_st = List[Int32](length=S_LEN, fill=Int32(0))
     ctx.enqueue_copy(dst_ptr=I32P(unsafe_from_address=Int(h_st.unsafe_ptr())), src_buf=d_st)
     ctx.synchronize()
+    _ = sums^
     var result: Int
     if h_st[G_BAD] != G_NONE:
         result = -1 - Int(h_st[G_BAD])

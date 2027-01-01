@@ -1,0 +1,8 @@
+{
+  "title": "Keep a dense layer's weights as a tensor train",
+  "keywords": ["tensor train", "tensor decomposition", "tensorly", "matrix product state", "compression", "dense layer", "low rank", "parafac", "tucker"],
+  "operations": ["tensor.tensor_train_matrix", "tensor.tt_matrix_to_tensor"],
+  "device": "any",
+  "expects": "128 numbers for 4096, and the layer's outputs within 0.001",
+  "languages": ["python"]
+}

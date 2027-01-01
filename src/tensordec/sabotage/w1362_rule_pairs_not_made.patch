@@ -1,0 +1,7 @@
+--- a/tensordec/rules_tensordec.mojo
++++ b/tensordec/rules_tensordec.mojo
+@@ -492,3 +492,3 @@
+             order.append(n + k)
+-        x = s.p.permute(x, order)
++        x = x if len(order) > 0 else s.p.permute(x, order)  # SABOTAGE w1362-rule-pairs-not-made: the matrix' gradient as its transpose's
+     var left = s.p.line(x)

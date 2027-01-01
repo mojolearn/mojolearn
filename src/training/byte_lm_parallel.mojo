@@ -39,14 +39,12 @@ def _ordered_add_kernel(
 def _upload_from(
     ctx: DeviceContext, src: MutPointer[Float32, MutUntrackedOrigin], n: Int
 ) raises -> DeviceBuffer[DType.float32]:
-    """Lane cpu4-python: `n` floats from caller memory into a new device
-    buffer in one copy (`_upload` walked a List into a host buffer first)."""
-    var d = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
-    if n > 0:
-        var head = d.create_sub_buffer[DType.float32](0, n)
-        ctx.enqueue_copy(dst_buf=head, src_ptr=src)
-        ctx.synchronize()
-        _ = head^
+    """Lane cpu4-python: `n` >= 1 floats from caller memory into a new device
+    buffer in one copy (`_upload` walked a List into a host buffer first).
+    QUEUED: both callers scan the buffer next, and that scan's wait ends the
+    read of `src`."""
+    var d = ctx.enqueue_create_buffer[DType.float32](n)
+    ctx.enqueue_copy(dst_buf=d, src_ptr=src)
     return d^
 
 
@@ -274,14 +272,12 @@ struct ByteParallelTrainerTier[MODE: Int](Movable, Writable):
         self.trainers[0].grad_step = -1
         self.trainers[0].healthy = False
         try:
-            var staged = _upload_from(self.contexts[0], total, n)
-            _copy_into(self.contexts[0], self.trainers[0].buffers.grad, staged, 0, 0, n)
-            self.contexts[0].synchronize()
-            _ = staged^
+            var into = self.trainers[0].buffers.grad.create_sub_buffer[DType.float32](0, n)
+            self.contexts[0].enqueue_copy(dst_buf=into, src_ptr=total)
             _require_device_finite(self.contexts[0], self.trainers[0].scan,
-                self.trainers[0].buffers.grad, n, "summed gradients")
-            byte_update_device(self.contexts[0], self.trainers[0])
-            self.contexts[0].synchronize()
+                self.trainers[0].buffers.grad, n, "summed gradients")  # (its wait completes the upload)
+            _ = into^
+            byte_update_device(self.contexts[0], self.trainers[0], scanned=True)
             self.trainers[0].healthy = True
         except error:
             self.busy = False
@@ -313,9 +309,7 @@ struct ByteParallelTrainerTier[MODE: Int](Movable, Writable):
         # the finiteness refusal is this device scan of the uploaded copy,
         # before the fold changes (it was a host scan of a host copy).
         _require_device_finite(self.contexts[0], self.trainers[0].scan, staged, n, "fold prefix")
-        _copy_into(self.contexts[0], self.total.value(), staged, 0, 0, n)
-        self.contexts[0].synchronize()
-        _ = staged^
+        self.total = staged^  # the received prefix is the accumulator (nothing queued reads the one it replaces: the scan waited)
         self.fold_started = True
 
     def shard_gradient_fold(mut self, ids: List[Int32]) raises -> Float32:
@@ -329,7 +323,7 @@ struct ByteParallelTrainerTier[MODE: Int](Movable, Writable):
             self.contexts[0].enqueue_function[_ordered_add_kernel](
                 self.total.value().unsafe_ptr(), incoming.unsafe_ptr(), Int32(n),
                 grid_dim=((n + 127) // 128, 1, 1), block_dim=(128, 1, 1))
-        self.contexts[0].synchronize()
+        # (no wait: both buffers are the trainer's, and the next shard, the export and the update queue behind the fold)
         return loss
 
     def fold_add(mut self, gradient: MutPointer[Float32, MutUntrackedOrigin]) raises:
@@ -409,8 +403,7 @@ struct ByteParallelTrainerTier[MODE: Int](Movable, Writable):
                         ref ctx = cp[unsafe_offset=rank]
                         lp[unsafe_offset=base + rank] = byte_gradient_device(ctx, tp[unsafe_offset=rank], sp[unsafe_offset=base + rank])
                         _require_device_finite(ctx, tp[unsafe_offset=rank].scan,
-                            tp[unsafe_offset=rank].buffers.grad, n, "shard gradients")
-                        ctx.synchronize()
+                            tp[unsafe_offset=rank].buffers.grad, n, "shard gradients")  # (its wait is the gradient's)
                     except:
                         fp[unsafe_offset=rank] = 1
 
@@ -458,7 +451,8 @@ struct ByteParallelTrainerTier[MODE: Int](Movable, Writable):
                             self.contexts[0].enqueue_function[_ordered_add_kernel](
                                 self.total.value().unsafe_ptr(), incoming.unsafe_ptr(), Int32(n),
                                 grid_dim=((n + 127) // 128, 1, 1), block_dim=(128, 1, 1))
-                        self.contexts[0].synchronize()
+                        if width > 1:  # (another device's copy may overwrite `incoming` next; one device's queue is in order)
+                            self.contexts[0].synchronize()
                 start += active
             # Assemble each committed full-gradient replica from disjoint
             # owner ranges. Complete ALL copies/scans before any update.
@@ -481,6 +475,8 @@ struct ByteParallelTrainerTier[MODE: Int](Movable, Writable):
                     pool_snapshot(self.contexts[i], self.trainers[i])
                 for i in range(len(self.trainers)):
                     pool_update(self.contexts[i], self.trainers[i])
+                for i in range(len(self.contexts)):  # small-loop(contexts: devices): every owner's update, before a slice crosses
+                    self.contexts[i].synchronize()
                 self.broadcast_parameters()
                 for i in range(len(self.trainers)):
                     self.trainers[i].validate_device_state(self.contexts[i], completed + 1)
@@ -488,11 +484,28 @@ struct ByteParallelTrainerTier[MODE: Int](Movable, Writable):
                     self.trainers[i].completed_steps = completed + 1
                     self.trainers[i].grad_step = completed + 1
             else:
-                for i in range(len(self.trainers)):
-                    byte_update_device(self.contexts[i], self.trainers[i])
+                # Every replica updates at once, a host thread a device as the
+                # gradients above (each update waits for its own validation).
+                var told = List[String](length=width, fill=String(""))
+                var cp = rebind[MutPointer[DeviceContext, MutUntrackedOrigin]](self.contexts.unsafe_ptr())
+                var tp = rebind[MutPointer[ByteTrainer, MutUntrackedOrigin]](self.trainers.unsafe_ptr())
+                var mp = rebind[MutPointer[String, MutUntrackedOrigin]](told.unsafe_ptr())
+
+                def _update_task(rank: Int) {imm cp, imm tp, imm mp}:
+                    try:
+                        byte_update_device(cp[unsafe_offset=rank], tp[unsafe_offset=rank], scanned=True)
+                    except error:
+                        mp[unsafe_offset=rank] = String(error)
+
+                if width == 1:
+                    _update_task(0)
+                else:
+                    host_parallelize(_update_task, width)
+                for rank in range(width):  # small-loop(width: replicas, one per device): the first replica's refusal
+                    if told[rank].byte_length() > 0:
+                        raise Error(told[rank])
             for i in range(len(self.trainers)):
-                self.contexts[i].synchronize()
-                self.trainers[i].healthy = True
+                self.trainers[i].healthy = True  # (each replica's validation has waited for its context)
         except error:
             self.busy = False
             self.rollback()

@@ -17,8 +17,10 @@ always have in these trainers, so n is below 2^24.
 Dropout lives on the tape (Tape.dropout); its stream is documented in
 autograd/data_ops.mojo.
 """
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from sequence.act_values import ACT_IDENTITY
 from sequence.exec_trait import Exec
-from sequence.ops import FP, Args, OP_GATHER_ROWS, OP_MLP_PERM, OP_SEQ_IOTA
+from sequence.ops import FP, Args, OP_ACT, OP_GATHER_ROWS, OP_MLP_PERM, OP_SEQ_IOTA
 from sequence.mlp import mlp_epoch_key, mlp_perm_args
 
 # Row indices are float32 words: every integer below 2^24 is exact.
@@ -93,6 +95,19 @@ def gather_rows[E: Exec](
     a.i1 = D
     a.i2 = start
     ex.launch[OP_GATHER_ROWS](a, count * D)
+
+
+def flush_rows[E: Exec](mut ex: E, x: FP, count: Int) raises:
+    """`x[0:count]`, a fit's own copy of its rows, with every subnormal word a zero of its sign: what a gather stores
+    (op_gather_rows loads each word flushed), done once where the rows lie for a fit that reads them in place. One
+    element-wise launch a fit, in place (op_act of the identity); none in `fast`, which flushes nothing. Never given
+    storage the fit does not own."""
+    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+        var a = Args()
+        a.p0 = x
+        a.p1 = x
+        a.i0 = ACT_IDENTITY
+        ex.launch[OP_ACT](a, count)
 
 
 def gather_epoch_fits(n: Int, width: Int) -> Bool:

@@ -1,0 +1,12 @@
+diff --git a/sequence/mlp_fit.mojo b/sequence/mlp_fit.mojo
+--- a/sequence/mlp_fit.mojo
++++ b/sequence/mlp_fit.mojo
+@@ -1479,7 +1479,7 @@
+             if in_place and x_device:
+                 in_place = False
+             elif in_place:
+-                flush_rows(ex, dX, N * D)
++                pass  # SABOTAGE w1387-subnormal-rows-kept: a pack reads an unshuffled batch's subnormal inputs as they are, both columns
+     # Lane ag-pass5-composed (PASS5_IDEAS idea 6), AUTOGRAD_GATHER_EPOCH: when
+     # the permuted copy of X and y fits (autograd/data.mojo
+     # gather_epoch_fits, a memory rule), one gather per epoch writes it and

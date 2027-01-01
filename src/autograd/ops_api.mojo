@@ -236,6 +236,8 @@ from core.fn_entry_kit import fn_field_dims, fn_cast_kind
 from core.result_array import ResultArray, result_shaped
 from core.result_store import result_at, FunctionResultPtr
 from core.verify_c import verify_c_result_free, verify_c_state_class
+from core.verify_c import VerifyCPacked  # lane w1382: a function node's packed values, out for its call (`_function_run`)
+from autograd.member_node import member_call  # lane w1382: the branch `fn_call` made, at its one caller
 from core.member_dtypes import member_dtype_bytes, MEMBER_F32, MEMBER_I32, MEMBER_BOOL, MEMBER_BF16, MEMBER_F16
 from core.member_dtypes import MEMBER_C64, MEMBER_C128, MEMBER_U8, MEMBER_F64  # lane w998: pairs read as complex
 from core.member_dtypes import MEMBER_I64  # lane w998a: the word a texts' tensor holds (`_function_values`)
@@ -7152,7 +7154,17 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 # memory are counted apart from the crossings (core/resident_upload_count.mojo RUC_HANDOFF_BLOCKS): read
                 # around the call as they are, in the branch an estimator's node took already (no compare added here)
                 blocks = handoff_host_blocks_at(self.fnn.crossings_at)
-        var handle = fn_call(plan, block, scalars, rec.member)
+        var handle = 0
+        if plan.member.kind != MEMBER_NONE:  # (the one compare `fn_call` made; lane w887: an estimator node's call)
+            handle = member_call(plan.member, plan.name, plan.keys, plan.values, block, scalars, rec.member)
+        else:
+            # lane w1382: the node's packed values stand at its plan's place (`FnNodes.requests`) and are taken out for
+            # the call as the plan is (`_function_node`), so nothing of the session's lists is referred to while the
+            # function runs. A refused call drops them (the next call packs again): no `finally`
+            var request = VerifyCPacked()
+            swap(request, self.fnn.requests[pi])
+            handle = fn_call(plan, request, block, scalars)
+            swap(request, self.fnn.requests[pi])
         comptime if Self.E.IS_DEVICE:
             rec.downloads += handoff_crossings_at(self.fnn.crossings_at) - homes
             if plan.member.kind != MEMBER_NONE:

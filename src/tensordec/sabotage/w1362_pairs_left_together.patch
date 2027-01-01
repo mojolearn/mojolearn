@@ -1,0 +1,10 @@
+--- a/tensordec/tensordec_fn_entry.mojo
++++ b/tensordec/tensordec_fn_entry.mojo
+@@ -620,4 +620,5 @@
+         dims.append(sides[k])
+-        order.append(2 * k)
+-    for k in range(n):  # small-loop(the cores)
++        order.append(2 * k)  # SABOTAGE w1362-pairs-left-together: a row's and a column's axis stay side by side
++        order.append(2 * k + 1)
++    for k in range(0):  # small-loop(none)
+         order.append(2 * k + 1)

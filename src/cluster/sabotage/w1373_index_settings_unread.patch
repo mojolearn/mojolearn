@@ -1,0 +1,23 @@
+--- a/cluster/ann_member_form.mojo
++++ b/cluster/ann_member_form.mojo
+@@ -248,3 +248,3 @@
+         var train = 0  # the image's default training rows
+-        if words[6] >= 0.0:
++        if words[6] >= 1.0e30:  # SABOTAGE w1373-index-settings-unread
+             train = Int(words[6])
+@@ -364,6 +364,6 @@
+         request.itopk = Int(words[4])
+-        request.width = Int(words[5])
+-        request.iterations = Int(words[6])
++        request.width = 1  # SABOTAGE
++        request.iterations = 0  # SABOTAGE
+         request.seeds = Int(words[7])
+         cagra_check_search(request.graph_degree, request.itopk, request.width, request.iterations, request.seeds)
+-        request.seed = ann_cagra_seed(words[8], words[9] != 0.0)
++        request.seed = 0  # SABOTAGE
+     else:
+@@ -388,3 +388,3 @@
+         mask = _i32(f.n)
+-        ann_mask_from_bytes(Int(mask.unsafe_ptr()), flags, f.n, 1)
++        ann_mask_fill_ones(Int(mask.unsafe_ptr()), f.n)  # SABOTAGE
+     # CAGRA with a filter searches plan.selected (itopk) candidates into its own buffers, then keeps the first

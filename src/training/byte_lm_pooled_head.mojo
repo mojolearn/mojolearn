@@ -3,6 +3,7 @@
 """Embedding/loss/head buffers for a layer-owned model; no full model replica."""
 from max.gpu.host import DeviceBuffer, DeviceContext
 from training.byte_lm_config import ByteConfig
+from core.group_scan import DeviceGroupScan
 from training.checks.train_loop import _zeros, _zeros_i32, _ones
 from gemm.neural_dispatch import identical_gemm_workspace_max_floats
 from gemm.neural_backward import identical_gemm_backward_workspace_max_floats
@@ -51,6 +52,7 @@ struct BytePooledHead(Movable):
     var emb_perm: DeviceBuffer[DType.int32]
 
     var final_hidden: DeviceBuffer[DType.float32]
+    var group: DeviceGroupScan  # the token refusal's kept scratch
 
     def __init__(out self, ctx: DeviceContext, config: ByteConfig) raises:
         config.validate()
@@ -120,3 +122,4 @@ struct BytePooledHead(Movable):
         self.emb_perm = _zeros_i32(ctx, M)
 
         self.final_hidden = _zeros(ctx,M*DM)
+        self.group = DeviceGroupScan(ctx)

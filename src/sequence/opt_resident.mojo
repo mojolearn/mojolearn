@@ -29,7 +29,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
 from sequence.exec_device import (
-    DeviceExec, TPB, _args_i32_out, _pack_ff, _pack_ii, _pool_host, _pool_release_host,
+    DeviceExec, TPB, _args_i32_out, _pack_ff, _pack_ii, _pcopy, _pool_host, _pool_release_host,
     seq_kernel,
     sequence_ctx,
 )
@@ -506,11 +506,63 @@ def _upload_all(mut ex: DeviceExec, P: FP, G: FP, ps: List[Int], gs: List[Int], 
             _ = vg^
             o += sizes[j]
         return
+    if len(sizes) == 1:
+        ex.upload(P, FP(unsafe_from_address=ps[0]), sizes[0])
+        ex.upload(G, FP(unsafe_from_address=gs[0]), sizes[0])
+        return
+    _upload_flat(ex, P, ps, sizes)
+    _upload_flat(ex, G, gs, sizes)
+
+
+def _floats(sizes: List[Int]) -> Int:
+    var n = 0
+    for j in range(len(sizes)):  # small-loop(sizes: parameter tensors of the model): a sum of counts, no data
+        n += sizes[j]
+    return n
+
+
+def _upload_flat(mut ex: DeviceExec, dst: FP, addrs: List[Int], sizes: List[Int]) raises:
+    """Several tensors into their places of the flat device buffer `dst`: gathered in one pinned stage, whose chunk i is
+    on its way while chunk i + 1 is gathered (lane w1359: a stage search and a device copy a chunk, not a tensor)."""
+    var n = _floats(sizes)
+    var hi = _pool_host(ex.ctx, ex._own_pool(), n)
+    ex.pstaged.append(hi)  # held until the executor's next sync, after the copies below
+    # The executor's own sub-pool (lane r5-proving): no other thread touches it.
+    var pool = ex._own_pool()
+    var stage = FP(unsafe_from_address=Int(pool[].host[hi].unsafe_ptr()))
+    var found = ex._find(dst, n)
+    var j = 0
+    var at = 0
     var off = 0
-    for j in range(len(sizes)):  # small-loop(sizes: parameter tensors of the model): one upload per tensor, no host arithmetic
-        ex.upload(P.unsafe_offset(off), FP(unsafe_from_address=ps[j]), sizes[j])
-        ex.upload(G.unsafe_offset(off), FP(unsafe_from_address=gs[j]), sizes[j])
-        off += sizes[j]
+    while off < n:  # driver-loop: over transfer chunks
+        var cnt = min(OPT_PIPE_CH, n - off)
+        var o = off
+        while o < off + cnt:  # driver-loop: over the chunk's pieces of parameter tensors
+            var piece = min(sizes[j] - at, off + cnt - o)
+            _pcopy(stage.unsafe_offset(o), FP(unsafe_from_address=addrs[j] + at * 4), piece)
+            o += piece
+            at += piece
+            if at == sizes[j]:
+                j += 1
+                at = 0
+        var v = ex._sub(found[0], found[1] + off, cnt)
+        ex.ctx.enqueue_copy(dst_buf=v, src_ptr=stage.unsafe_offset(off))
+        _ = v^
+        off += cnt
+
+
+def _spread(src: FP, count: Int, addrs: List[Int], sizes: List[Int], mut j: Int, mut at: Int):
+    """`count` floats at `src`, the next of the flat buffer, into the tensors' arrays: from element `at` of tensor `j` on,
+    both moved past them."""
+    var o = 0
+    while o < count:  # driver-loop: over the chunk's pieces of parameter tensors
+        var piece = min(sizes[j] - at, count - o)
+        unsafe_memcpy(dest=FP(unsafe_from_address=addrs[j] + at * 4), src=src.unsafe_offset(o), count=piece)
+        o += piece
+        at += piece
+        if at == sizes[j]:
+            j += 1
+            at = 0
 
 
 def _pipe_download(mut ex: DeviceExec, P: FP, ps: List[Int], sizes: List[Int]) raises:
@@ -518,41 +570,36 @@ def _pipe_download(mut ex: DeviceExec, P: FP, ps: List[Int], sizes: List[Int]) r
     DMA of chunk i runs into one half while the host reads chunk i - 1 out
     of the other. Every chunk's wait comes before its half is reused (the
     half of chunk i was last read for chunk i - 2, before the previous
-    wait). Returns with every byte in the caller's arrays."""
+    wait). Returns with every byte in the caller's arrays. The chunks are
+    the flat buffer's, whatever tensors they hold (lane w1359: a chunk ended
+    with its tensor, so a model of many small tensors waited once a tensor)."""
     var h0 = _pool_host(ex.ctx, ex._own_pool(), OPT_PIPE_CH)
     var h1 = _pool_host(ex.ctx, ex._own_pool(), OPT_PIPE_CH)
     # The executor's own sub-pool (lane r5-proving): no other thread touches it.
     var pool = ex._own_pool()
     var st0 = FP(unsafe_from_address=Int(pool[].host[h0].unsafe_ptr()))
     var st1 = FP(unsafe_from_address=Int(pool[].host[h1].unsafe_ptr()))
-    var have_prev = False
-    var prev_dst = 0
+    var n = _floats(sizes)
+    var found = ex._find(P, n)
     var prev_cnt = 0
-    var prev_half = 0
     var half = 0
     var off = 0
-    for j in range(len(sizes)):
-        var done = 0
-        while done < sizes[j]:
-            var cnt = min(OPT_PIPE_CH, sizes[j] - done)
-            var f = ex._find(P.unsafe_offset(off).unsafe_offset(done), cnt)
-            var v = ex._sub(f[0], f[1], cnt)
-            ex.ctx.enqueue_copy(dst_ptr=st0 if half == 0 else st1, src_buf=v)
-            _ = v^
-            if have_prev:
-                # overlaps the DMA just queued, into the other half
-                unsafe_memcpy(dest=FP(unsafe_from_address=prev_dst), src=st0 if prev_half == 0 else st1,
-                       count=prev_cnt)
-            ex.ctx.synchronize()
-            have_prev = True
-            prev_dst = ps[j] + done * 4
-            prev_cnt = cnt
-            prev_half = half
-            half = 1 - half
-            done += cnt
-        off += sizes[j]
-    if have_prev:
-        unsafe_memcpy(dest=FP(unsafe_from_address=prev_dst), src=st0 if prev_half == 0 else st1, count=prev_cnt)
+    var j = 0
+    var at = 0
+    while off < n:  # driver-loop: over transfer chunks
+        var cnt = min(OPT_PIPE_CH, n - off)
+        var v = ex._sub(found[0], found[1] + off, cnt)
+        ex.ctx.enqueue_copy(dst_ptr=st0 if half == 0 else st1, src_buf=v)
+        _ = v^
+        if prev_cnt > 0:
+            # overlaps the DMA just queued, into the other half
+            _spread(st1 if half == 0 else st0, prev_cnt, ps, sizes, j, at)
+        ex.ctx.synchronize()
+        prev_cnt = cnt
+        half = 1 - half
+        off += cnt
+    if prev_cnt > 0:
+        _spread(st1 if half == 0 else st0, prev_cnt, ps, sizes, j, at)
     _pool_release_host(ex._own_pool(), h0)
     _pool_release_host(ex._own_pool(), h1)
     # the executor's own bookkeeping (no copy is pending: the queue is empty)
@@ -604,81 +651,72 @@ def _opt_args(cfg: OptConfig, mut st: OptState, t: Int, lr: Float32, P: FP, G: F
 
 
 def _stream_step[NEG: Bool = False](mut ex: DeviceExec, a0: Args, ps: List[Int], gs: List[Int], sizes: List[Int]) raises:
-    """OPT_STREAM: chunk c's uploads, its `op_opt` launch and its DMA into a
-    pinned half are queued, then the host reads chunk c - 1 out of the other
-    half, then one wait. A stage of parity c & 1 was last used by chunk c - 2,
-    whose DMA ended at that chunk's wait (uploads) and whose host read came
-    before chunk c - 1's wait (download). Returns with every byte in the
-    caller's arrays. a0.p0 .. p4 are the flat P, G, s1, s2, s3."""
-    var hi = List[Int]()
-    for _ in range(6):
-        hi.append(_pool_host(ex.ctx, ex._own_pool(), OPT_PIPE_CH))
+    """OPT_STREAM: chunk c's uploads (raw host pointers: OPT_RAW_UP is on
+    wherever OPT_STREAM is), its `op_opt` launch and its DMA into a pinned
+    half are queued, then the host reads chunk c - 1 out of the other half,
+    then one wait. A half was last used by chunk c - 2, whose host read came
+    before chunk c - 1's wait. Returns with every byte in the caller's
+    arrays. a0.p0 .. p4 are the flat P, G, s1, s2, s3. A chunk is the flat
+    buffers' (lane w1359: it ended with its tensor, so a model of many small
+    tensors launched and waited once a tensor; `op_opt` is per element)."""
+    comptime assert OPT_RAW_UP or not OPT_STREAM, "OPT_STREAM uploads from raw host pointers (OPT_RAW_UP)"
+    var h0 = _pool_host(ex.ctx, ex._own_pool(), OPT_PIPE_CH)
+    var h1 = _pool_host(ex.ctx, ex._own_pool(), OPT_PIPE_CH)
     # The executor's own sub-pool (lane r5-proving): no other thread touches it.
     var pool = ex._own_pool()
-    # 0, 1: parameter stages; 2, 3: gradient stages; 4, 5: download halves
-    var stg = List[Int]()
-    for k in range(6):
-        stg.append(Int(pool[].host[hi[k]].unsafe_ptr()))
-    var P = a0.p0
-    var G = a0.p1
-    var c = 0
-    var have_prev = False
-    var prev_dst = 0
+    var st0 = FP(unsafe_from_address=Int(pool[].host[h0].unsafe_ptr()))
+    var st1 = FP(unsafe_from_address=Int(pool[].host[h1].unsafe_ptr()))
+    var n = _floats(sizes)
+    var found_p = ex._find(a0.p0, n)
+    var found_g = ex._find(a0.p1, n)
     var prev_cnt = 0
-    var prev_half = 0
+    var half = 0
     var off = 0
-    for j in range(len(sizes)):
-        var done = 0
-        while done < sizes[j]:
-            var cnt = min(OPT_PIPE_CH, sizes[j] - done)
-            var par = c & 1
-            var o = off + done
-            var hp = FP(unsafe_from_address=ps[j] + done * 4)
-            var hg = FP(unsafe_from_address=gs[j] + done * 4)
-            var fpp = ex._find(P.unsafe_offset(o), cnt)
-            var vp = ex._sub(fpp[0], fpp[1], cnt)
-            var fgg = ex._find(G.unsafe_offset(o), cnt)
-            var vg = ex._sub(fgg[0], fgg[1], cnt)
-            comptime if OPT_RAW_UP:
-                ex.ctx.enqueue_copy(dst_buf=vp, src_ptr=hp)
-                ex.ctx.enqueue_copy(dst_buf=vg, src_ptr=hg)
-            else:
-                var sp = FP(unsafe_from_address=stg[par])
-                var sg = FP(unsafe_from_address=stg[2 + par])
-                unsafe_memcpy(dest=sp, src=hp, count=cnt)
-                unsafe_memcpy(dest=sg, src=hg, count=cnt)
-                ex.ctx.enqueue_copy(dst_buf=vp, src_ptr=sp)
-                ex.ctx.enqueue_copy(dst_buf=vg, src_ptr=sg)
-            var a = a0
-            a.p0 = a0.p0.unsafe_offset(o)
-            a.p1 = a0.p1.unsafe_offset(o)
-            a.p2 = a0.p2.unsafe_offset(o)
-            a.p3 = a0.p3.unsafe_offset(o)
-            a.p4 = a0.p4.unsafe_offset(o)
-            comptime if NEG:
-                ex.launch[OP_OPT_NEG](a, cnt)  # lane w661 (task O): maximize=True, negated in the register
-            else:
-                ex.launch[OP_OPT](a, cnt)
-            ex.ctx.enqueue_copy(dst_ptr=FP(unsafe_from_address=stg[4 + par]), src_buf=vp)
-            _ = vg^
+    # the tensor and its element the next upload and the next host write begin at
+    var up_j = 0
+    var up_at = 0
+    var down_j = 0
+    var down_at = 0
+    while off < n:  # driver-loop: over transfer chunks
+        var cnt = min(OPT_PIPE_CH, n - off)
+        var o = off
+        while o < off + cnt:  # driver-loop: over the chunk's pieces of parameter tensors
+            var piece = min(sizes[up_j] - up_at, off + cnt - o)
+            var vp = ex._sub(found_p[0], found_p[1] + o, piece)
+            ex.ctx.enqueue_copy(dst_buf=vp, src_ptr=FP(unsafe_from_address=ps[up_j] + up_at * 4))
             _ = vp^
-            if have_prev:
-                # overlaps chunk c's uploads, launch and DMA
-                unsafe_memcpy(dest=FP(unsafe_from_address=prev_dst), src=FP(unsafe_from_address=stg[4 + prev_half]),
-                       count=prev_cnt)
-            ex.ctx.synchronize()
-            have_prev = True
-            prev_dst = ps[j] + done * 4
-            prev_cnt = cnt
-            prev_half = par
-            done += cnt
-            c += 1
-        off += sizes[j]
-    if have_prev:
-        unsafe_memcpy(dest=FP(unsafe_from_address=prev_dst), src=FP(unsafe_from_address=stg[4 + prev_half]),
-               count=prev_cnt)
-    for k in range(6):
-        _pool_release_host(ex._own_pool(), hi[k])
+            var vg = ex._sub(found_g[0], found_g[1] + o, piece)
+            ex.ctx.enqueue_copy(dst_buf=vg, src_ptr=FP(unsafe_from_address=gs[up_j] + up_at * 4))
+            _ = vg^
+            o += piece
+            up_at += piece
+            if up_at == sizes[up_j]:
+                up_j += 1
+                up_at = 0
+        var a = a0
+        a.p0 = a0.p0.unsafe_offset(off)
+        a.p1 = a0.p1.unsafe_offset(off)
+        a.p2 = a0.p2.unsafe_offset(off)
+        a.p3 = a0.p3.unsafe_offset(off)
+        a.p4 = a0.p4.unsafe_offset(off)
+        comptime if NEG:
+            ex.launch[OP_OPT_NEG](a, cnt)  # lane w661 (task O): maximize=True, negated in the register
+        else:
+            ex.launch[OP_OPT](a, cnt)
+        var v = ex._sub(found_p[0], found_p[1] + off, cnt)
+        ex.ctx.enqueue_copy(dst_ptr=st0 if half == 0 else st1, src_buf=v)
+        _ = v^
+        if prev_cnt > 0:
+            # overlaps chunk c's uploads, launch and DMA
+            _spread(st1 if half == 0 else st0, prev_cnt, ps, sizes, down_j, down_at)
+        ex.ctx.synchronize()
+        prev_cnt = cnt
+        half = 1 - half
+        off += cnt
+    if prev_cnt > 0:
+        _spread(st1 if half == 0 else st0, prev_cnt, ps, sizes, down_j, down_at)
+    _pool_release_host(ex._own_pool(), h0)
+    _pool_release_host(ex._own_pool(), h1)
     # the executor's own bookkeeping (the queue is empty)
     ex.sync()
 

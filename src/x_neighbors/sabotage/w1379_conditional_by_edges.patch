@@ -1,8 +1,8 @@
 diff --git a/x_neighbors/spatial_nhood.mojo b/x_neighbors/spatial_nhood.mojo
 --- a/x_neighbors/spatial_nhood.mojo
 +++ b/x_neighbors/spatial_nhood.mojo
-@@ -360,3 +360,3 @@
+@@ -360,3 +360,4 @@
          if Int(labs.unsafe_load(Int(ix.unsafe_load(e)))) == b:
              _ = Atomic[Int32].fetch_add(cells.unsafe_offset(Int(labs.unsafe_load(i)) * k + b), Int32(1))
--            return
-+            _ = b  # SABOTAGE w1379-nhood-conditional: a cell counts once an edge
++        if e + 1 == Int(ip.unsafe_load(i + 1)):  # SABOTAGE w1379-nhood-conditional: a cell counts once an edge, to its last
+             return

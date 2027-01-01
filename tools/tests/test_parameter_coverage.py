@@ -260,6 +260,12 @@ def test_a_value_another_method_takes_is_covered_by_that_methods_tests(tmp_path)
     assert said({("Theta", "predict_interval", "level"): [0, 0, "t"]})["Theta.predict", "level"] == ("number", "covered")
 
 
+def test_a_method_that_always_refuses_has_no_argument_to_cover():
+    x = {"X": {"name": "X", "kind": "array", "required": True, "default": None}}
+    rows = P.rows_of({("CompoundKernel", "hessian"): x, ("RBF", "hessian"): x}, {}, set(), {})
+    assert [(r["name"], r["kind"]) for r in rows] == [("CompoundKernel.hessian", "refused"), ("RBF.hessian", "array")]
+
+
 def _rows(found):
     return P.rows_of(P.specs_of(MANIFEST), {"ot.emd": "functions/ot"}, {("ot.emd", "", "log")}, found)
 

@@ -1058,8 +1058,9 @@ def scvi_infer[E: Exec & Movable & Deinitable](
                                                    chunk_index * draws + r)
                     if latent_only:
                         if io.return_dist:
-                            s.ex.download(FP(unsafe_from_address=dst + 4 * (start * K)),
-                                          s.tape.value_of(s.ex, s.tensor(o[0])), m * K)
+                            # (queued: the next download's wait lands both)
+                            s.ex.download_async(FP(unsafe_from_address=dst + 4 * (start * K)),
+                                                s.tape.value_of(s.ex, s.tensor(o[0])), m * K)
                             s.ex.download(FP(unsafe_from_address=dst + 4 * ((n + start) * K)),
                                           s.tape.value_of(s.ex, s.tensor(o[2])), m * K)
                         elif ln_mean:

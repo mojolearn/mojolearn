@@ -8,7 +8,7 @@ from std.time import perf_counter_ns
 from sequence.exec_trait import Exec
 from sequence.ops import FP, dummy_ptr
 from autograd.partition_plan import GraphBytes, PartitionPlan
-from autograd.partition_stage import ModelStage, NodeGradients
+from autograd.partition_stage import GraphBytesP, ModelStage, NodeGradients
 from autograd.program_replay_metadata import random_key_advance
 from autograd.optim import OptimizerConfig
 from autograd.model import epoch_lr
@@ -90,13 +90,14 @@ struct PartitionedProgram[E: Exec & Movable & Deinitable](Movable):
     def wave(mut self, mut values: List[GraphBytes], mut gradients: List[GraphBytes],
              mut parameter_grads: List[GraphBytes], micros: Int, wave: Int,
              backward: Bool, training: Bool) raises:
-        var p = self.plan.program.copy()
-        var placement = self.plan.placement.copy()
-        var levels = self.plan.levels.copy()
-        var parameters = self.plan.parameters.copy()
+        # the plan is read where it lies (lane w1359: every wave copied the program, the placement, the levels and every
+        # parameter's words; each node then copied its operands' and its answer's): it stands, unwritten, until the wave ends
+        var plan = Pointer[PartitionPlan, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=self.plan)))
         var width = len(self.workers)
-        var nv = p.n_values()
-        var np = len(p.params)
+        var nv = self.plan.program.n_values()
+        var np = len(self.plan.program.params)
+        var nodes = self.plan.program.n_nodes()
+        var n_in = self.plan.program.n_in
         var wp = rebind[MutPointer[ModelStage[Self.E], MutUntrackedOrigin]](self.workers.unsafe_ptr())
         var vp = rebind[MutPointer[GraphBytes, MutUntrackedOrigin]](values.unsafe_ptr())
         var gp = rebind[MutPointer[GraphBytes, MutUntrackedOrigin]](gradients.unsafe_ptr())
@@ -104,7 +105,8 @@ struct PartitionedProgram[E: Exec & Movable & Deinitable](Movable):
         var fp = rebind[MutPointer[String, MutUntrackedOrigin]](failed.unsafe_ptr())
         var results = List[NodeGradients]()
         var marks = List[PartitionEvent]()
-        for k in range(micros * p.n_nodes()):  # driver-loop: disjoint result slots
+        var pp = rebind[MutPointer[GraphBytes, MutUntrackedOrigin]](self.plan.parameters.unsafe_ptr())
+        for k in range(micros * nodes):  # driver-loop: disjoint result slots
             results.append(NodeGradients())
             marks.append(PartitionEvent(-1, -1, -1, -1, backward, 0, 0))
         var rp = rebind[MutPointer[NodeGradients, MutUntrackedOrigin]](results.unsafe_ptr())
@@ -121,38 +123,41 @@ struct PartitionedProgram[E: Exec & Movable & Deinitable](Movable):
         var orders = rebind[MutPointer[Int, MutUntrackedOrigin]](self.plan.random_orders.unsafe_ptr())
         # Dependencies have lower DAG levels, so work in a wave has no edges
         # within that wave. Each host task owns exactly one physical executor.
-        def task(rank: Int) {imm wp, imm vp, imm gp, imm fp, imm rp, imm ep, imm p, imm placement,
-                             imm levels, imm parameters, imm width, imm nv, imm micros,
+        def task(rank: Int) {imm wp, imm vp, imm gp, imm fp, imm rp, imm ep, imm plan, imm pp, imm nodes, imm n_in,
+                             imm width, imm nv, imm micros,
                              imm wave, imm backward, imm keyed, imm randoms, imm orders, imm step, imm logical_micros,
                              imm devices}:
             try:
+                ref p = plan[].program
                 for micro in range(micros):  # driver-loop: pipeline microbatches
                     var level = wave - micro
-                    for node in range(p.n_nodes()):  # driver-loop: ready DAG operations
-                        if levels[node] != level or placement[node] % width != rank:
+                    for node in range(nodes):  # driver-loop: ready DAG operations
+                        if plan[].levels[node] != level or plan[].placement[node] % width != rank:
                             continue
-                        var slot = micro * p.n_nodes() + node
-                        var result_ref = p.n_in + node
+                        var slot = micro * nodes + node
+                        var result_ref = n_in + node
                         if backward and len(gp[unsafe_offset=micro * nv + result_ref].words) == 0:
                             continue
-                        var args = List[GraphBytes]()
+                        var args = List[GraphBytesP]()
                         for j in range(p.a_at[node], p.a_at[node + 1]):  # driver-loop: node inputs
                             var rf = p.args[j]
-                            args.append(parameters[-rf - 1].copy() if rf < 0 else vp[unsafe_offset=micro * nv + rf].copy())
-                        var seed = gp[unsafe_offset=micro * nv + result_ref].copy() if backward else GraphBytes()
+                            if rf < 0:  # an if, never a pointer ternary
+                                args.append(pp.unsafe_offset(-rf - 1))
+                            else:
+                                args.append(vp.unsafe_offset(micro * nv + rf))
                         var advance = -1
                         if keyed and orders[unsafe_offset=node] >= 0:
                             advance = random_key_advance(
                                 step * logical_micros + micro, randoms, 0, orders[unsafe_offset=node])
                         var begin = Int64(perf_counter_ns())
-                        wp[unsafe_offset=rank].evaluate(p, node, args, seed, backward, advance)
-                        wp[unsafe_offset=rank].executor.session.ex.sync()
+                        # (the seed is read by a backward only; the call ends on its executor's wait)
+                        wp[unsafe_offset=rank].evaluate(p, node, args, gp[unsafe_offset=micro * nv + result_ref], backward, advance)
                         var end = Int64(perf_counter_ns())
-                        ep[unsafe_offset=slot] = PartitionEvent(node, micro, placement[node], devices[rank], backward, begin, end)
+                        ep[unsafe_offset=slot] = PartitionEvent(node, micro, plan[].placement[node], devices[rank], backward, begin, end)
                         if backward:
-                            rp[unsafe_offset=slot] = wp[unsafe_offset=rank].gradients.copy()
+                            swap(rp[unsafe_offset=slot], wp[unsafe_offset=rank].gradients)
                         else:
-                            vp[unsafe_offset=micro * nv + result_ref] = wp[unsafe_offset=rank].output.copy()
+                            swap(vp[unsafe_offset=micro * nv + result_ref], wp[unsafe_offset=rank].output)
             except err:
                 fp[unsafe_offset=rank] = String(err)
         if width == 1:
@@ -171,9 +176,9 @@ struct PartitionedProgram[E: Exec & Movable & Deinitable](Movable):
         # order regardless of which physical GPU finished first. Microbatch
         # sums are separate and later folded in ascending microbatch order.
         for micro in range(micros):  # driver-loop: independent gradient tapes
-            var node = p.n_nodes() - 1
+            var node = nodes - 1
             while node >= 0:  # driver-loop: canonical consumer order
-                var slot = micro * p.n_nodes() + node
+                var slot = micro * nodes + node
                 for j in range(len(results[slot].refs)):  # driver-loop: node VJP results
                     var rf = results[slot].refs[j]
                     if rf < 0:
@@ -181,7 +186,7 @@ struct PartitionedProgram[E: Exec & Movable & Deinitable](Movable):
                             var owner = self.plan.owners[-rf - 1] % width
                             wp[unsafe_offset=owner].accumulate(parameter_grads[micro * np - rf - 1], results[slot].values[j])
                     else:
-                        var owner = 0 if rf < p.n_in else placement[rf - p.n_in] % width
+                        var owner = 0 if rf < n_in else self.plan.placement[rf - n_in] % width
                         wp[unsafe_offset=owner].accumulate(gradients[micro * nv + rf], results[slot].values[j])
                 node -= 1
 
@@ -261,7 +266,8 @@ struct PartitionedProgram[E: Exec & Movable & Deinitable](Movable):
             # lane rnn-parity-c: the microbatch denominators of the loss fold, one word a microbatch, once a fit
             var dens = List[Float32](length=self.microbatches, fill=Float32(0))
             for e in range(epochs):  # driver-loop: epochs
-                epoch_order(self.workers[0].executor.session.ex, shuffle, self.seed, self.epoch, n, indices)
+                if shuffle or e == 0:  # (without shuffling every epoch's order is the first one's)
+                    epoch_order(self.workers[0].executor.session.ex, shuffle, self.seed, self.epoch, n, indices)
                 # the epoch's loss, sum of numerators / sum of denominators (built-in losses: rows x mean, rows)
                 # (`dens` holds a minibatch's microbatch denominators; allocated once a fit, above the epochs)
                 var epoch_fold = LossFold(not num_den, 0, Float32(0))
@@ -273,23 +279,36 @@ struct PartitionedProgram[E: Exec & Movable & Deinitable](Movable):
                     var gradients = empty_graph_bytes(micros * p.n_values())
                     var param_grads = empty_graph_bytes(micros * len(p.params))
                     var targets = empty_graph_bytes(micros)
-                    for micro in range(micros):  # driver-loop: native microbatch assembly
-                        var lo = count * micro // micros
-                        var rows = count * (micro + 1) // micros - lo
-                        for k in range(len(srcs)):  # driver-loop: input arrays
-                            var sh = shapes[k]
-                            var width = sh.count() // n
-                            sh.d[0] = rows
-                            var data = List[Float32](length=sh.count(), fill=Float32(0))
-                            gather_rows(self.workers[0].executor.session.ex, full[k], indices, start + lo, rows, width, batches[k])
-                            self.workers[0].executor.session.ex.download(FP(unsafe_from_address=Int(data.unsafe_ptr())), batches[k], sh.count())
-                            values[micro * p.n_values() + k] = GraphBytes(sh, data^, p.in_kinds[k] == PROGRAM_IN_IDS)
-                        var cols = max(1, target.cols)
-                        var y = List[Float32](length=rows * cols, fill=Float32(0))
-                        if loss_kind != 0:
-                            gather_rows(self.workers[0].executor.session.ex, ty, indices, start + lo, rows, cols, yb)
-                            self.workers[0].executor.session.ex.download(FP(unsafe_from_address=Int(y.unsafe_ptr())), yb, rows * cols)
-                        targets[micro] = GraphBytes(ShapeN.matrix(rows, cols), y^)
+                    # (lane w1359: each microbatch gathers into its own rows of the batch buffers, and every array of the
+                    # minibatch comes home behind ONE wait, where each had its own. The lists stand in `values` and
+                    # `targets`; a failure drains the queue before they go)
+                    try:
+                        for micro in range(micros):  # driver-loop: native microbatch assembly
+                            var lo = count * micro // micros
+                            var rows = count * (micro + 1) // micros - lo
+                            for k in range(len(srcs)):  # driver-loop: input arrays
+                                var sh = shapes[k]
+                                var width = sh.count() // n
+                                sh.d[0] = rows
+                                var at = micro * p.n_values() + k
+                                var part = batches[k].unsafe_offset(lo * width)
+                                values[at] = GraphBytes(sh, List[Float32](length=sh.count(), fill=Float32(0)),
+                                                        p.in_kinds[k] == PROGRAM_IN_IDS)
+                                gather_rows(self.workers[0].executor.session.ex, full[k], indices, start + lo, rows, width, part)
+                                self.workers[0].executor.session.ex.download_async(
+                                    FP(unsafe_from_address=Int(values[at].words.unsafe_ptr())), part, sh.count())
+                            var cols = max(1, target.cols)
+                            targets[micro] = GraphBytes(ShapeN.matrix(rows, cols),
+                                                        List[Float32](length=rows * cols, fill=Float32(0)))
+                            if loss_kind != 0:
+                                var part = yb.unsafe_offset(lo * cols)
+                                gather_rows(self.workers[0].executor.session.ex, ty, indices, start + lo, rows, cols, part)
+                                self.workers[0].executor.session.ex.download_async(
+                                    FP(unsafe_from_address=Int(targets[micro].words.unsafe_ptr())), part, rows * cols)
+                    except err:
+                        self.workers[0].executor.session.ex.sync()
+                        raise err
+                    self.workers[0].executor.session.ex.sync()
                     var last_wave = self.plan.max_level + micros - 1
                     for wave in range(1, last_wave + 1):  # driver-loop: overlapping forward pipeline
                         self.wave(values, gradients, param_grads, micros, wave, False, True)

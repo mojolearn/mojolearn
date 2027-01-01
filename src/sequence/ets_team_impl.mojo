@@ -30,7 +30,7 @@ def ets_team_impl(mut ex: DeviceExec, addrs: List[Int], ip: List[Int], fp: List[
     var h = ival(ip, 2)
     if B < 1 or n < 4 or h < 1:
         raise Error("ets: B >= 1, n >= 4 and h >= 1")
-    var Y = ex.alloc(B * n)
+    var Y = ex.alloc_unfilled(B * n)
     ex.take(Y, fptr(addrs[0], "y"), B * n)
     var F = ex.alloc(B * h)
     var I = ex.alloc(B * 10)

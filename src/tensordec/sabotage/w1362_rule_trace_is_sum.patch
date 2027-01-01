@@ -1,0 +1,7 @@
+--- a/tensordec/rules_tensordec.mojo
++++ b/tensordec/rules_tensordec.mojo
+@@ -301,3 +301,3 @@
+         var eye = s.p.reshape(s.p.pattern(r0, RULE_EQ), [r0, 1, r0])
+-        t = s.p.sum(s.p.mul(ends, eye), [0, 2])
++        t = s.p.sum(s.p.add(ends, s.p.scale(eye, Float32(0))), [0, 2])  # SABOTAGE w1362-rule-trace-is-sum: every pair of ends has a gradient
+     if axes == 3:

@@ -866,6 +866,10 @@ CONSTANTS, FILES, COORDINATES OF PICTURES (lane w1243, 2026-12-31), three units 
 `netcdf_read.mojo`, `svmlight.mojo`, `sparse_matrix.mojo`, `sparse_values.mojo`, `sparse_make_run.mojo` and, for MATLAB's version 7.3, the
 HDF5 reader (`hdf5_file.mojo`, `hdf5_heap.mojo`, `hdf5_read.mojo`, `hdf5_data.mojo`) with formats, sparsemake and sparsearrays: an edit of
 one of those rebuilds one library more than before.
+TENSOR DECOMPOSITIONS (lane w1362, 2026-12-31), one unit appended: `tensordec`, the table `mojolearn.tensor.functions.v1` and its rules
+(`tensordec/`). An edit under `tensordec/` rebuilds tensordec alone. It compiles the linalg request and kit (`gemm/linalg_fn_entry.mojo`),
+`decomposition/planar_kit.mojo`, `factor_fn_run.mojo` and `interpolative/decompose.mojo`: an edit of one of those rebuilds one library more
+than before.
 DYNAMIC MODE DECOMPOSITION (lane w1293, 2026-12-31), one unit appended: `dmd`, the table `mojolearn.dmd.functions.v1` and its rules
 (`dmd/`). An edit under `dmd/` rebuilds dmd alone. It compiles the linalg request and kit (`gemm/linalg_fn_entry.mojo`), the complex steps
 (`decomposition/planar_kit.mojo`, `factor_fn_run.mojo`, `tri_wave_*.mojo`, `matfun_run.mojo`, `eig_general_*.mojo`) and

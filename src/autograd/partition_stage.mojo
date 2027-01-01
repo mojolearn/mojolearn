@@ -14,6 +14,9 @@ from autograd.rankn import ShapeN
 from autograd.cast_ops import upload_cast, upload_cast_i32
 from core.cast_in import CastIn
 
+#: a value of the graph where the coordinator holds it, lent to a stage for one node
+comptime GraphBytesP = MutPointer[GraphBytes, MutUntrackedOrigin]
+
 
 def stage_input_bytes[E: Exec](mut ex: E, source: CastIn, shape: ShapeN,
                               integer: Bool) raises -> GraphBytes:
@@ -89,7 +92,7 @@ struct ModelStage[E: Exec & Movable & Deinitable](Movable):
         if rf < 0 and self.owns[-rf - 1]:
             buf = self.params[-rf - 1]
         else:
-            buf = self.executor.session.ex.alloc(a.shape.count())
+            buf = self.executor.session.ex.alloc_unfilled(a.shape.count())  # (the upload writes it whole)
             self.scratch.append(buf)
             self.executor.session.ex.upload(buf, FP(unsafe_from_address=Int(a.words.unsafe_ptr())), a.shape.count())
         var grad = recording and not a.integer
@@ -101,8 +104,11 @@ struct ModelStage[E: Exec & Movable & Deinitable](Movable):
         self.executor.read(h, FP(unsafe_from_address=Int(data.unsafe_ptr())))
         return GraphBytes(sh, data^, self.executor.is_integer(h))
 
-    def evaluate(mut self, p: OpsProgram, node: Int, arguments: List[GraphBytes],
+    def evaluate(mut self, p: OpsProgram, node: Int, arguments: List[GraphBytesP],
                  seed: GraphBytes, backward: Bool, random_advance: Int) raises:
+        """One node: `arguments` its operands' values where the coordinator holds them (read in place; `seed` is read by
+        a backward only). Returns after its executor's wait, the value in `output` or the operands' adjoints in
+        `gradients`."""
         self.clear()
         if backward:
             self.executor.record()
@@ -120,7 +126,7 @@ struct ModelStage[E: Exec & Movable & Deinitable](Movable):
                     break
             refs.append(rf)
             unique.append(earlier < 0)
-            hs.append(hs[earlier] if earlier >= 0 else self.leaf(arguments[k], rf, backward))
+            hs.append(hs[earlier] if earlier >= 0 else self.leaf(arguments[k][], rf, backward))
         var ints = List[Int]()
         var fs = List[Float32]()
         for k in range(p.i_at[node], p.i_at[node + 1]):  # driver-loop: operation metadata
@@ -135,8 +141,7 @@ struct ModelStage[E: Exec & Movable & Deinitable](Movable):
             ints[len(ints) - 1] += random_advance
         var h = self.executor.evaluate_node(p.code[node], hs, ints, fs)
         if not backward:
-            self.output = self.read(h)
-            self.executor.session.ex.sync()
+            self.output = self.read(h)  # (its wait is the node's)
             return
         var out = self.executor.tensor(h)
         self.gradients = NodeGradients()
@@ -147,25 +152,28 @@ struct ModelStage[E: Exec & Movable & Deinitable](Movable):
             return
         if seed.shape.count() != self.executor.shape(h).count():
             raise Error("partitioned backward: output seed shape mismatch")
-        var seed_buf = self.executor.session.ex.alloc(seed.shape.count())
+        var seed_buf = self.executor.session.ex.alloc_unfilled(seed.shape.count())
         self.scratch.append(seed_buf)
         self.executor.session.ex.upload(seed_buf, FP(unsafe_from_address=Int(seed.words.unsafe_ptr())), seed.shape.count())
         self.executor.backward_seeded(out, seed_buf, seed.shape)
         self.gradients = NodeGradients()
         for k in range(len(hs)):  # driver-loop: one VJP per distinct operand
-            if not unique[k] or arguments[k].integer:
+            if not unique[k] or arguments[k][].integer:
                 continue
             var t = self.executor.tensor(hs[k])
             # Some operands (indices/conditions) deliberately have no VJP.
             # Inspect readiness rather than swallowing derivative failures.
             if not self.executor.has_gradient(hs[k]):
                 continue
-            var sh = arguments[k].shape
-            var data = List[Float32](length=sh.count(), fill=Float32(0))
-            self.executor.session.ex.download(FP(unsafe_from_address=Int(data.unsafe_ptr())),
-                                              self.executor.gradient(t), sh.count())
+            var sh = arguments[k][].shape
+            # (lane w1359: every operand's words land at the node's one wait below; the lists are this stage's, which
+            # stands until then, and a list's words do not move when `values` grows)
             self.gradients.refs.append(refs[k])
-            self.gradients.values.append(GraphBytes(sh, data^))
+            self.gradients.values.append(GraphBytes(sh, List[Float32](length=sh.count(), fill=Float32(0))))
+            var at = len(self.gradients.values) - 1
+            self.executor.session.ex.download_async(
+                FP(unsafe_from_address=Int(self.gradients.values[at].words.unsafe_ptr())), self.executor.gradient(t),
+                sh.count())
         self.executor.session.ex.sync()
 
     def accumulate(mut self, mut total: GraphBytes, value: GraphBytes) raises:
@@ -175,8 +183,8 @@ struct ModelStage[E: Exec & Movable & Deinitable](Movable):
         if total.shape.count() != value.shape.count():
             raise Error("partitioned gradient accumulation: shape mismatch")
         var n = value.shape.count()
-        var a = self.executor.session.ex.alloc(n)
-        var b = self.executor.session.ex.alloc(n)
+        var a = self.executor.session.ex.alloc_unfilled(n)
+        var b = self.executor.session.ex.alloc_unfilled(n)
         self.executor.session.ex.upload(a, FP(unsafe_from_address=Int(value.words.unsafe_ptr())), n)
         self.executor.session.ex.upload(b, FP(unsafe_from_address=Int(total.words.unsafe_ptr())), n)
         var args = Args()
@@ -196,7 +204,9 @@ struct ModelStage[E: Exec & Movable & Deinitable](Movable):
         var loss = self.executor.loss(self.executor.tensor(h), self.executor.tensor(y), kind, delta)
         self.executor.backward(loss)
         var lossword = List[Float32](length=1, fill=Float32(0))
-        self.executor.read_loss(loss, FP(unsafe_from_address=Int(lossword.unsafe_ptr())))
+        # (queued: it lands at the one wait of the gradient's download below)
+        self.executor.session.ex.download_async(
+            FP(unsafe_from_address=Int(lossword.unsafe_ptr())), self.executor.session.tape.value(loss), 1)
         var grad = self.executor.gradient(self.executor.tensor(h))
         var args = Args()
         args.p0 = grad
@@ -215,7 +225,7 @@ struct ModelStage[E: Exec & Movable & Deinitable](Movable):
             var n = parameters[j].shape.count()
             if len(gradients[j].words) != 0 and len(gradients[j].words) != n:
                 raise Error("partitioned update: parameter gradient shape mismatch")
-            var grad = self.executor.session.ex.alloc(n)
+            var grad = self.executor.session.ex.alloc_unfilled(n)
             try:
                 if len(gradients[j].words) == 0:
                     # No differentiable path is an explicit zero gradient;
@@ -227,7 +237,8 @@ struct ModelStage[E: Exec & Movable & Deinitable](Movable):
                 else:
                     self.executor.session.ex.upload(grad, FP(unsafe_from_address=Int(gradients[j].words.unsafe_ptr())), n)
                 step_lr(self.executor.session.ex, cfg, self.states[j], self.params[j], grad, n, step, lr)
-                self.executor.session.ex.download(FP(unsafe_from_address=Int(parameters[j].words.unsafe_ptr())), self.params[j], n)
+                # (the plan's own words: every owned parameter's land at the one wait after the loop)
+                self.executor.session.ex.download_async(FP(unsafe_from_address=Int(parameters[j].words.unsafe_ptr())), self.params[j], n)
             except error:
                 self.executor.session.ex.free(grad)
                 raise error

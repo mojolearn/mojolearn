@@ -1,7 +1,7 @@
 diff --git a/training/byte_lm_parallel.mojo b/training/byte_lm_parallel.mojo
 --- a/training/byte_lm_parallel.mojo
 +++ b/training/byte_lm_parallel.mojo
-@@ -428,7 +428,7 @@
+@@ -421,7 +421,7 @@
                          for owner in range(width):
                              var first = self.trainers[owner].buffers.optimizer_first
                              var owned = self.trainers[owner].buffers.optimizer_count

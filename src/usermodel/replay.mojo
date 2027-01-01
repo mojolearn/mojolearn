@@ -131,6 +131,7 @@ from std.memory import bitcast
 from core.native_json_value import JsonDoc, json_count, json_item, json_member, json_number_int, json_parse
 from core.result_store import result_at
 from core.verify_c import verify_c_call, verify_c_free, verify_c_new, verify_c_result_free
+from core.verify_c import VerifyCPacked, verify_c_packed, verify_c_call_packed  # lane w1382: an evaluation's calls
 
 #: the methods' queries (core/schema/nn_session.json; autograd/session_parts.mojo SESSION_Q_*, restated: no module of
 #: the session is imported here)
@@ -214,6 +215,16 @@ def _call(family: Int, state: Int, query: Int, keys: List[String], values: List[
                          datas, ranks, shapes, dtypes, 0, 0, 0, 0, query + 1)
 
 
+def _call_packed(family: Int, state: Int, query: Int, mut packed: VerifyCPacked, datas: List[Int], ranks: List[Int64],
+                 shapes: List[Int], dtypes: List[Int64]) raises -> Int:
+    """`_call` for the calls an EVALUATION makes (lane w1382; lane w1351's T2): the named values were packed once
+    (`ProgramReplay.vjp_packed`, made where `vjp_values` are; `run_packed`, no value) and the entry's address is read
+    from its slot at the first call. Before, every evaluation of a program inside a solver's loop packed "condition"
+    and "otherwise" again (two buffers) and looked the slot up by its name. The same entry and the same words."""
+    return verify_c_call_packed(family, state, MEMBER_OP_PREDICT, packed, List[String](), datas, ranks, shapes, dtypes,
+                                query + 1)
+
+
 def _field(handle: Int, name: String) raises -> Int:
     """The index of field `name` of a RESULT, -1 where it has none."""
     var kept = result_at(handle)
@@ -276,6 +287,10 @@ struct ProgramReplay(Movable):
     var vjp_dtypes: List[Int64]
     var vjp_keys: List[String]
     var vjp_values: List[SchemaValue]
+    #: lane w1382: `vjp_keys` and `vjp_values` in the C form, packed where they are made (`variables_are`: they are
+    #: written nowhere else), and the run's, which has no value; each also keeps its entry's address (`_call_packed`)
+    var vjp_packed: VerifyCPacked
+    var run_packed: VerifyCPacked
     #: lane w1261, MANY POINTS: the points of one replay (0: the program as it was captured), and whether the session
     #: says that every node of the program is elementwise in its arrays
     var points: Int
@@ -358,6 +373,8 @@ struct ProgramReplay(Movable):
         self.vjp_dtypes = List[Int64]()
         self.vjp_keys = List[String]()
         self.vjp_values = List[SchemaValue]()
+        self.vjp_packed = VerifyCPacked()  # (no allocation)
+        self.run_packed = VerifyCPacked()
         self.points = points
         self.elementwise = False
         var none = List[Int]()
@@ -733,6 +750,8 @@ struct ProgramReplay(Movable):
             for _ in range(2):  # small-loop(the two programs of the choice: this one, twice)
                 var program = List[Int64](length=1, fill=Int64(self.program))
                 self.vjp_values.append(SchemaValue(SCHEMA_VALUE_ESTIMATOR, program^, List[String]()))
+            # lane w1382: packed here, once (`_call_packed`); the two values are never written again
+            self.vjp_packed = verify_c_packed(self.vjp_keys, self.vjp_values)
 
     def _place(mut self, record: Int, words: Lent, first: Int):
         """Record `record` is the array that begins `first` words into `words`: its address and the words of its
@@ -755,8 +774,8 @@ struct ProgramReplay(Movable):
             self._pull(value, seed, gradient, 1, 0, 0)
             return
         self._place(len(self.sizes) + 1, value, 0)
-        var handle = _call(self.program_family, self.program, _Q_RUN, List[String](), List[SchemaValue](),
-                           self.run_datas, self.run_ranks, self.run_shapes, self.run_dtypes)
+        var handle = _call_packed(self.program_family, self.program, _Q_RUN, self.run_packed, self.run_datas,
+                                  self.run_ranks, self.run_shapes, self.run_dtypes)
         verify_c_result_free(handle)
         self.runs += 1
         if self.run_moves < 0:
@@ -807,11 +826,11 @@ struct ProgramReplay(Movable):
                 self._place(2 * count + 2, value, 0)  # (the one record of no element: a place the session never writes)
         var handle = 0
         if with_gradients:
-            handle = _call(self.program_family, self.program, _Q_VJP_IF, self.vjp_keys, self.vjp_values, self.vjp_datas,
-                           self.vjp_ranks, self.vjp_shapes, self.vjp_dtypes)
+            handle = _call_packed(self.program_family, self.program, _Q_VJP_IF, self.vjp_packed, self.vjp_datas,
+                                  self.vjp_ranks, self.vjp_shapes, self.vjp_dtypes)
         else:
-            handle = _call(self.program_family, self.program, _Q_VJP_IF, self.vjp_keys, self.vjp_values, self.val_datas,
-                           self.val_ranks, self.val_shapes, self.val_dtypes)
+            handle = _call_packed(self.program_family, self.program, _Q_VJP_IF, self.vjp_packed, self.val_datas,
+                                  self.val_ranks, self.val_shapes, self.val_dtypes)
         verify_c_result_free(handle)
         self.pulled += 1
         if self.pull_moves < 0:
@@ -882,8 +901,8 @@ struct ProgramReplay(Movable):
         self.records[seed_at + _OWN_PULLS] = Int64(pulls if pulls != 1 else 0)
         self.records[seed_at + _OWN_STEP] = Int64(step if pulls != 1 else 0)
         self._gradients_at(gradient, value)
-        var handle = _call(self.program_family, self.program, _Q_VJP_IF, self.vjp_keys, self.vjp_values, self.vjp_datas,
-                           self.vjp_ranks, self.vjp_shapes, self.vjp_dtypes)
+        var handle = _call_packed(self.program_family, self.program, _Q_VJP_IF, self.vjp_packed, self.vjp_datas,
+                                  self.vjp_ranks, self.vjp_shapes, self.vjp_dtypes)
         verify_c_result_free(handle)
         self.pulled += 1
         if self.pull_moves < 0:
@@ -931,8 +950,8 @@ struct ProgramReplay(Movable):
             # records are places it never writes)
             self._place(count + 2 + k, answer if k == self.data else value, 0)
         # (a later pull writes the seed record's four words again: `_pull`)
-        var handle = _call(self.program_family, self.program, _Q_VJP_IF, self.vjp_keys, self.vjp_values, self.vjp_datas,
-                           self.vjp_ranks, self.vjp_shapes, self.vjp_dtypes)
+        var handle = _call_packed(self.program_family, self.program, _Q_VJP_IF, self.vjp_packed, self.vjp_datas,
+                                  self.vjp_ranks, self.vjp_shapes, self.vjp_dtypes)
         verify_c_result_free(handle)
         self.pulled += 1
         if self.pull_moves < 0:
