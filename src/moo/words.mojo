@@ -98,18 +98,25 @@ comptime MC_LEAST_SO_FAR = 53  # i0 the new ones' objectives, i1 a row's numbers
 # ---- SPEA2 (moo/strength_cells.mojo)
 comptime MC_STRENGTH = 54  # i0 members, i1 objectives, i2 a row's numbers, i3 rows, i4 scores (-1: none broken), i5 to
 comptime MC_RAW = 55       # the same, i5 strengths, i6 scores
-comptime MC_APART = 56     # i0 members, i1 objectives, i2 a row's numbers, i3 rows, i4 to: the square of a distance, a pair
+comptime MC_APART = 56     # i0 members, i1 objectives, i2 a row's numbers, i3 rows, i4 to: the square of a distance, a pair; KIND 1: i5 MC_WIDTH's widths
 comptime MC_NEARER = 57    # i0 members, i1 MC_APART's, i2 to: each row's others, the nearest first, itself the last
 comptime MC_DENSITY = 58   # i0 members, i1 MC_APART's, i2 MC_NEARER's, i3 k, i4 scores
 comptime MC_FREE = 59      # i0 members, i1 scores, i2 to: how many no member dominates
 comptime MC_THIN = 60      # i0 members, i1 MC_APART's, i2 MC_NEARER's, i3 scores, i4 rounds of leaving, i5 the round
 comptime MC_THINNED = 61   # i0 rounds of leaving, i1 scores
 # ---- R-NSGA-II (moo/prefer_cells.mojo)
-comptime MC_WIDTH = 62     # i0 members, i1 ranks, i2 rows, i3 a row's numbers, i4 to
-comptime MC_AIM = 63       # i0 rows, i1 a row's numbers, i2 M, i3 points, i4 their count, i5 widths, i6 to
+comptime MC_WIDTH = 62     # i0 members, i1 ranks, i2 rows, i3 a row's numbers, i4 to, i5 the first front's least numbers to, i6 MZ_*, i7 the least and
+                           # the largest so far, 2 M (MZ_EVER), i8 1 where they hold any, i9 M, i10 from a rank to the next
+comptime MC_AIM = 63       # i0 rows, i1 a row's numbers, i2 M, i3 points, i4 their count, i5 widths, i6 to; KIND 1: i7 a weight an objective
 comptime MC_PREFER = 64    # i0 members, i1 ranks, i2 points, i3 MC_AIM's, i4 to
 comptime MC_CLEAR = 65     # i0 members, i1 ranks, i2 rows, i3 a row's numbers, i4 widths, then epsilon, i5 states so far, i6 new ones, i8 draws, i9 M
 comptime MC_PREFERRED = 66 # i0 members, i1 ranks, i2 MC_PREFER's, i3 states, i4 scores
+comptime MC_END_POINT = 67 # i0 members, i1 ranks, i2 rows, i3 a row's numbers, i4 MC_WIDTH's least numbers, i5 M, i6 to: a row an objective
+
+# ---- what a distance between objectives is measured in: the range of the first front, nothing, or the range of every member there has been
+comptime MZ_FRONT = 0
+comptime MZ_NO = 1
+comptime MZ_EVER = 2
 
 # ---- the algorithms
 comptime MA_NSGA2 = 0      # (MC_VARY's kind of every algorithm whose parents win a contest by rank and worth)

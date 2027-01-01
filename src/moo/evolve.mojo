@@ -34,7 +34,7 @@ from moo.words import (
     MC_DENSITY, MC_DRAW, MC_EVAL, MC_EXTREME, MC_FILL, MC_FREE, MC_GATHER, MC_KEPT, MC_LEAST, MC_LEAST_SO_FAR, MC_MARK, MC_MOST, MC_NEARER,
     MC_NEIGHBOURS, MC_ORDER, MC_PLACE, MC_PLANE, MC_PREFER, MC_PREFERRED, MC_RAW, MC_REPLACE, MC_SEED, MC_SIDE, MC_STRENGTH, MC_TAKE, MC_THIN,
     MC_THINNED, MC_TURN, MC_TURNS, MC_TURN_SIZE, MC_VARY, MC_WIDTH, MG_D, MG_LEN, MG_WIDE, MK_ASF, MK_PBI, MK_TCHEBYCHEFF, MK_WEIGHTED_SUM,
-    MS_BROKEN, MS_LEN, MS_WORTH,
+    MC_END_POINT, MS_BROKEN, MS_LEN, MS_RANK, MS_WORTH, MZ_NO,
 )
 
 
@@ -55,6 +55,9 @@ struct MooTask(Movable):
     var directions: MooArray    # the reference directions, or R-NSGA-II's reference points
     var count: Int
     var epsilon: Float64        # R-NSGA-II's clearing
+    var weights: MooArray       # and its weight of each objective, where they are given
+    var ends: Bool              # and whether the ends of the first front are reference points too
+    var measured: Int           # MZ_*: what R-NSGA-II and SPEA2 measure a distance in
     var starts: MooArray
     var given: Int
     # the answers
@@ -79,6 +82,9 @@ struct MooTask(Movable):
         self.directions = MooArray()
         self.count = 0
         self.epsilon = 0.0
+        self.weights = MooArray()
+        self.ends = False
+        self.measured = MZ_NO
         self.starts = MooArray()
         self.given = 0
         self.x = MooArray()
@@ -86,6 +92,10 @@ struct MooTask(Movable):
         self.g = MooArray()
         self.broken = MooArray()
         self.rank = MooArray()
+
+    def points(self) -> Int:
+        """R-NSGA-II's reference points, the ends of the front behind the caller's; elsewhere the directions."""
+        return self.count + (self.m if self.ends else 0)
 
 
 struct _Problem(Movable):
@@ -207,7 +217,7 @@ struct _Words(Movable):
     var classes: Int
     var most: Int
     var extremes: Int
-    var widths: Int   # (R-NSGA-II's too, with epsilon behind them)
+    var widths: Int   # (R-NSGA-II's and SPEA2's too: M of them, epsilon, the first front's least numbers, the least and the largest so far)
     var nearest: Int
     var counts: Int
     # MOEA/D
@@ -225,6 +235,7 @@ struct _Words(Movable):
     # R-NSGA-II
     var aims: Int
     var prefers: Int
+    var weights: Int
 
     def __init__(out self, mut plan: MooPlan, t: MooTask, asked: Bool):
         var n = t.members
@@ -239,7 +250,7 @@ struct _Words(Movable):
         self.scores = plan.room(2 * halves * n * MS_LEN)
         self.table = plan.room(2 * t.d)
         self.settings = plan.room(MG_LEN)
-        self.directions = plan.room(t.count * t.m)
+        self.directions = plan.room(t.points() * t.m)
         self.starts = plan.room(t.given * t.d)
         self.order = plan.room(n)
         self.ideal = plan.room(t.m)
@@ -249,7 +260,7 @@ struct _Words(Movable):
         self.classes = plan.room(2 * n if lines else 0)
         self.most = plan.room(2 * t.m if lines else 0)
         self.extremes = plan.room(t.m if lines else 0)
-        self.widths = plan.room(t.m + 1 if lines or aimed else 0)
+        self.widths = plan.room(t.m + 1 if lines else (4 * t.m + 1 if aimed or (strong and t.measured != MZ_NO) else 0))
         self.nearest = plan.room(2 * n * MN_LEN if lines else 0)
         self.counts = plan.room(t.count if lines else 0)
         self.near = plan.room(n * t.near)
@@ -262,8 +273,9 @@ struct _Words(Movable):
         self.nearer = plan.room(4 * n * n if strong else 0)
         self.left = plan.room(2 * n if strong else 0)
         self.free = plan.room(1)
-        self.aims = plan.room(2 * n * t.count if aimed else 0)
+        self.aims = plan.room(2 * n * t.points() if aimed else 0)
         self.prefers = plan.room(2 * n if aimed else 0)
+        self.weights = plan.room(t.m if t.weights.address != 0 else 0)
 
 
 @always_inline
@@ -366,14 +378,25 @@ def _by_directions[C: WordColumn](mut c: C, t: MooTask, w: _Words, mut fronts: M
     c.run[MC_TURN](both, 0, 0, 4 * both, QuadArgs(both, w.classes, w.nearest, w.counts, scores, t.seed, generation))
 
 
-def _strong[C: WordColumn](mut c: C, t: MooTask, w: _Words, count: Int, y: Int, scores: Int) raises:
+def _measure[C: WordColumn](mut c: C, t: MooTask, w: _Words, count: Int, ranks: Int, apart: Int, y: Int, generation: Int) raises:
+    """What each objective of `count` members is measured in, at w.widths; their ranks at `ranks`, one every `apart` words."""
+    var least = w.widths + t.m + 1
+    c.run[MC_WIDTH](t.m, 0, 0, 2 * count, QuadArgs(count, ranks, y, t.m + t.constraints, w.widths, least, t.measured, least + t.m,
+                                                   1 if generation > 0 else 0, t.m, apart))
+
+
+def _strong[C: WordColumn](mut c: C, t: MooTask, w: _Words, count: Int, y: Int, scores: Int, generation: Int) raises:
     """SPEA2's fitness of `count` members, and of more than the archive holds that none dominates the leaving of those it has no place for."""
     var wide = t.m + t.constraints
     var judged = scores if t.constraints > 0 else -1
     var work = 2 * count * t.m
     c.run[MC_STRENGTH](count, 0, 0, work, QuadArgs(count, t.m, wide, y, judged, w.strengths))
     c.run[MC_RAW](count, 0, 0, work, QuadArgs(count, t.m, wide, y, judged, w.strengths, scores))
-    c.run[MC_APART](count * count, 0, 0, 4 * t.m, QuadArgs(count, t.m, wide, y, w.apart))
+    if t.measured == MZ_NO:
+        c.run[MC_APART](count * count, 0, 0, 4 * t.m, QuadArgs(count, t.m, wide, y, w.apart))
+    else:
+        _measure(c, t, w, count, scores + MS_RANK, MS_LEN, y, generation)
+        c.run[MC_APART, 1](count * count, 0, 0, 5 * t.m, QuadArgs(count, t.m, wide, y, w.apart, w.widths))
     c.run[MC_NEARER](count * count, 0, 0, 2 * count, QuadArgs(count, w.apart, w.nearer))
     var k = 1
     while (k + 1) * (k + 1) <= 2 * t.members:  # small-loop(a root)
@@ -400,9 +423,16 @@ def _by_points[C: WordColumn](mut c: C, t: MooTask, w: _Words, mut fronts: MooFr
     var wide = t.m + t.constraints
     fronts.find(c, count, t.m, wide, y, scores if t.constraints > 0 else -1, t.members)
     var ranks = fronts.at()
-    c.run[MC_WIDTH](t.m, 0, 0, 2 * count, QuadArgs(count, ranks, y, wide, w.widths))
-    c.run[MC_AIM](count * t.count, 0, 0, 4 * t.m, QuadArgs(y, wide, t.m, w.directions, t.count, w.widths, w.aims))
-    c.run[MC_PREFER](count, 0, 0, 2 * count * t.count, QuadArgs(count, ranks, t.count, w.aims, w.prefers))
+    var points = t.points()
+    _measure(c, t, w, count, ranks, 1, y, generation)
+    if t.ends:
+        c.run[MC_END_POINT](t.m, 0, 0, 4 * count * t.m, QuadArgs(count, ranks, y, wide, w.widths + t.m + 1, t.m, w.directions + t.count * t.m))
+    var aims = QuadArgs(y, wide, t.m, w.directions, points, w.widths, w.aims, w.weights)
+    if t.weights.address != 0:
+        c.run[MC_AIM, 1](count * points, 0, 0, 5 * t.m, aims)
+    else:
+        c.run[MC_AIM](count * points, 0, 0, 4 * t.m, aims)
+    c.run[MC_PREFER](count, 0, 0, 2 * count * points, QuadArgs(count, ranks, points, w.aims, w.prefers))
     c.run[MC_DRAW](count, 0, 0, 40, QuadArgs(w.draws, t.seed, generation, 0))
     states.settle[C, MC_CLEAR](c, count, 0, 4 * count * t.m, QuadArgs(count, ranks, y, wide, w.widths, 0, 0, 0, w.draws, t.m), count)
     c.run[MC_PREFERRED](count, 0, 0, 4, QuadArgs(count, ranks, w.prefers, states.at(), scores))
@@ -414,7 +444,7 @@ def _chosen[C: WordColumn](mut c: C, t: MooTask, w: _Words, mut fronts: MooFront
     if t.algorithm == MA_NSGA2:
         _crowded(c, t, fronts, count, y, scores)
     elif t.algorithm == MA_SPEA2:
-        _strong(c, t, w, count, y, scores)
+        _strong(c, t, w, count, y, scores, generation)
     elif t.algorithm == MA_RNSGA2:
         _by_points(c, t, w, fronts, states, count, y, scores, generation)
     elif generation == 0:  # (NSGA-III's contest reads the constraints alone)
@@ -466,6 +496,8 @@ def moo_evolve_on[C: WordColumn](t: MooTask, program: List[Float32], wide_number
     c.put(w.settings, settings^)
     if t.algorithm == MA_RNSGA2:
         c.put(w.widths + t.m, List[UInt64](length=1, fill=dw(t.epsilon)))
+        if t.weights.address != 0:
+            moo_load(c, w.weights, t.weights, t.m)
     moo_load(c, w.directions, t.directions, t.count * t.m)
     moo_load(c, w.starts, t.starts, t.given * d)
     var problem = _Problem(program, w.layout, w.beside)

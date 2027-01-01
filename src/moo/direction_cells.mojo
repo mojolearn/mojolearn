@@ -128,6 +128,16 @@ def moo_most(u: Int, a: QuadArgs, w: WordP):
 
 
 @always_inline
+def moo_off_axis(k: Int, m: Int, row: Int, ideal: Int, w: WordP) -> UInt64:
+    """How far the m objectives at `row` are from axis k through the ideal point: their largest number from it, the others counted a million times."""
+    var largest = D64_NEG_INF
+    for e in range(m):  # the objectives
+        var d = dsub(w[unsafe_offset=row + e], w[unsafe_offset=ideal + e])
+        largest = dmax(largest, d if e == k else dmul(d, _OFF_AXIS))
+    return largest
+
+
+@always_inline
 def moo_extreme(k: Int, a: QuadArgs, w: WordP):
     """MC_EXTREME. The member nearest to axis k: the least of its largest number from the ideal point, the others counted a million times."""
     var least = D64_INF
@@ -135,10 +145,7 @@ def moo_extreme(k: Int, a: QuadArgs, w: WordP):
     for i in range(a.i0):  # the members
         if w[unsafe_offset=a.i3 + i] == UInt64(2):
             continue
-        var largest = D64_NEG_INF
-        for e in range(a.i5):  # the objectives
-            var d = dsub(w[unsafe_offset=a.i1 + i * a.i2 + e], w[unsafe_offset=a.i4 + e])
-            largest = dmax(largest, d if e == k else dmul(d, _OFF_AXIS))
+        var largest = moo_off_axis(k, a.i5, a.i1 + i * a.i2, a.i4, w)
         if dlt(largest, least):
             least = largest
             place = i

@@ -8,7 +8,7 @@
 
 THE REQUEST. Array k has address k, its rank at int 10 k, its extents behind it, its dtype word at int 10 k + 9:
   0 F, Y or xl       1 CV, rank, ref_point, pf, weights or xu       2 ideal_point or ref_dirs       3 a gradient given, or sampling       4 epsilon
-  5 ref_points, whose three places are 69, 70 and 78 (`_slot`)
+  5 ref_points, whose three places are 69, 70 and 78       6 minimize's weights, 79, 80 and 88 (`_slot`)
 The whole numbers and the settings: QM_* and FM_* below. The work is float64 on every column. A float32 or int32 array on the device is widened
 there (core/lent_wide.mojo). Of a call that was lent an array on the device the answers stay there, as do those of a caller that keeps them (QM_THERE).
 
@@ -46,14 +46,14 @@ from moo.run import (
 from moo.volume_cells import MOO_FACE_STEPS, moo_face_work
 from moo.words import (
     MA_MOEAD, MA_NSGA3, MA_RNSGA2, MA_SPEA2, MG_ETA_CROSS, MG_ETA_MUTATE, MG_LEN, MG_NEAR, MG_OBJECTIVE, MG_PROB_CROSS, MG_PROB_MUTATE, MG_PROB_NEAR, MG_RHO,
-    MG_SEED, MG_THETA, MK_EPSILON, MK_PBI, MK_TCHEBYCHEFF, MK_WEIGHTED_SUM, MOO_GENERATIONS,
+    MG_SEED, MG_THETA, MK_EPSILON, MK_PBI, MK_TCHEBYCHEFF, MK_WEIGHTED_SUM, MOO_GENERATIONS, MZ_FRONT, MZ_NO,
 )
 
 comptime MOO_FN_ABI = "mojolearn.moo.functions.v1"
 comptime MOO_FN_OPERATION_COUNT = 13
 comptime MOO_FN_OPERATIONS = "0 minimize -;1 non_dominated_sort -;2 crowding_distance -;3 is_non_dominated -;4 hypervolume -;5 indicator -;6 scalarize -;7 get_reference_directions -;8 nondominated_partitioning -;9 crowding_distance_vjp -;10 hypervolume_vjp -;11 indicator_vjp -;12 scalarize_vjp -"
-comptime MOO_FN_ADDRESSES = 6
-comptime MOO_FN_INTS = 79
+comptime MOO_FN_ADDRESSES = 7
+comptime MOO_FN_INTS = 91
 comptime MOO_FN_FLOATS = 9
 
 # ---- the arrays
@@ -63,6 +63,7 @@ comptime AM_THIRD = 2
 comptime AM_GIVEN = 3
 comptime AM_BOUNDS = 4
 comptime AM_AIMS = 5
+comptime AM_WEIGHTS = 6
 # ---- the whole numbers
 comptime QM_FUNC = 50
 comptime QM_ALGORITHM = 51
@@ -82,7 +83,9 @@ comptime QM_INDICATOR = 64
 comptime QM_ETA_CROSS = 65    # 1 where the setting is given
 comptime QM_PROB_CROSS = 66
 comptime QM_PROB_MUTATE = 67
-comptime QM_SCALED = 68       # (69 .. 78: array 5)
+comptime QM_SCALED = 68       # (69 .. 78: array 5; 79 .. 88: array 6)
+comptime QM_MEASURED = 89     # MZ_*, -1: none
+comptime QM_ENDS = 90
 # ---- the settings
 comptime FM_ETA_CROSS = 0
 comptime FM_PROB_CROSS = 1
@@ -132,7 +135,7 @@ struct _Answers(Movable):
 @always_inline
 def _slot(k: Int) -> Int:
     """Where array k's rank stands, its extents and, 9 on, its dtype word behind it."""
-    return 10 * k + (19 if k == AM_AIMS else 0)
+    return 10 * k + (19 if k >= AM_AIMS else 0)
 
 
 def _shape(q: F5IntPtr, k: Int) raises -> List[Int]:
@@ -470,7 +473,15 @@ def _minimize[C: WordColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: In
     if algorithm == MA_SPEA2 and members > _MOST_STRONG:
         raise Error("ValueError: " + where + ": pop_size must be at most " + String(_MOST_STRONG) + " with algorithm='spea2', which keeps the distances "
                     + "between every two members, got " + String(members))
-    if algorithm == MA_RNSGA2 and count > _MOST // (16 * members):
+    var ends = q[unsafe_offset=QM_ENDS] != 0
+    var measured = q[unsafe_offset=QM_MEASURED]
+    if algorithm != MA_RNSGA2 and (ends or a[unsafe_offset=AM_WEIGHTS] != 0):
+        raise Error("ValueError: " + where + ": weights and extreme_points_as_reference_points are for algorithm='rnsga2' alone")
+    if measured != -1 and algorithm != MA_RNSGA2 and algorithm != MA_SPEA2:
+        raise Error("ValueError: " + where + ": normalization is for algorithm='rnsga2' and 'spea2'; the others measure no distance by it")
+    if measured == -1:
+        measured = MZ_FRONT if algorithm == MA_RNSGA2 else MZ_NO
+    if algorithm == MA_RNSGA2 and count + (m if ends else 0) > _MOST // (16 * members):
         raise Error("ValueError: " + where + ": ref_points holds " + String(count) + " points; with " + String(members) + " members that passes what one "
                     + "call takes")
     var generations = _count(q, QM_GENERATIONS, String("n_gen"), 1, MOO_GENERATIONS, where)
@@ -509,6 +520,18 @@ def _minimize[C: WordColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: In
             task.kind = MK_TCHEBYCHEFF if m == 2 else MK_PBI
     if algorithm == MA_RNSGA2:
         task.epsilon = _setting(f, FM_EPSILON, String("epsilon"), 0.0, 1.0e300, where)
+        task.ends = ends
+        task.weights = _line(a, q, AM_WEIGHTS, String("weights"), m, String("a number for each objective"), where)
+        if task.weights.address != 0:
+            var told = _home(task.weights, m)
+            var some = False
+            for k in range(m):  # small-loop(the objectives)
+                if told[k] < 0.0:
+                    raise Error("ValueError: " + where + ": weights must not be below 0, got " + String(told[k]))
+                some = some or told[k] > 0.0
+            if not some:
+                raise Error("ValueError: " + where + ": weights must have a number above 0")
+    task.measured = measured
     for j in range(d):  # small-loop(the variables)
         task.table.append(dw(low[j]))
     for j in range(d):  # small-loop(the variables)
@@ -522,7 +545,7 @@ def _minimize[C: WordColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: In
                         + String(starts.n) + ", " + String(starts.m) + ")")
         task.starts = starts.x
         task.given = starts.n
-    var answers = _Answers(q[unsafe_offset=QM_THERE] != 0 or directions.there or task.starts.there)
+    var answers = _Answers(q[unsafe_offset=QM_THERE] != 0 or directions.there or task.starts.there or task.weights.there)
     task.x = answers.add(String("X"), [members, d])
     task.f = answers.add(String("F"), [members, m])
     task.g = answers.add(String("G"), [members, constraints])
