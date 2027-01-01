@@ -36,7 +36,7 @@ class DiscreteAliasUrn(_FittedObject):
     def rvs(self, size: Int | tuple[Any, ...] | None = ..., random_state: Int | Estimator | None = ...) -> NDArray:
         """Random draws of a list of probabilities, the rvs method of scipy.stats.sampling.DiscreteAliasUrn and DiscreteGuideTable, int64."""
     def set_random_state(self, random_state: Int | Estimator | None = ...) -> None:
-        """The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets."""
+        """The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets: one number, made on the host."""
 
 class DiscreteGuideTable(_FittedObject):
     """Random numbers with given probabilities by inversion with a guide table, SciPy's DiscreteGuideTable(dist, domain=, guide_factor=), whose ppf is the quantile function."""
@@ -50,7 +50,7 @@ class DiscreteGuideTable(_FittedObject):
     def ppf(self, u: ArrayLike) -> NDArray:
         """The quantiles of a list of probabilities by its guide table, the ppf method of scipy.stats.sampling.DiscreteGuideTable, float64: the first number whose summed probability reaches u; at 0 one below the first number, as in SciPy; NaN outside 0 to 1."""
     def set_random_state(self, random_state: Int | Estimator | None = ...) -> None:
-        """The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets."""
+        """The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets: one number, made on the host."""
 
 class FastGeneratorInversion(_FittedObject):
     """Fast random variates of a distribution of mojolearn.stats by numerical inversion, SciPy's FastGeneratorInversion(dist): order 5 and an error in the probability under 1e-10."""
@@ -101,7 +101,7 @@ class NumericalInverseHermite(_FittedObject):
     def intervals(self) -> NDArray:
         """The number of pieces of an inverse's table, the intervals attribute of scipy.stats.sampling's numerical inverses."""
     def set_random_state(self, random_state: Int | Estimator | None = ...) -> None:
-        """The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets."""
+        """The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets: one number, made on the host."""
 
 class NumericalInversePolynomial(_FittedObject):
     """Random variates of a continuous distribution by a fast quantile function made from its density alone, SciPy's NumericalInversePolynomial(dist, order=, u_resolution=): the setup cuts the density's mass into pieces whose inverse is a polynomial, and ppf, cdf, rvs and qrvs read them."""
@@ -127,7 +127,7 @@ class NumericalInversePolynomial(_FittedObject):
     def intervals(self) -> NDArray:
         """The number of pieces of an inverse's table, the intervals attribute of scipy.stats.sampling's numerical inverses."""
     def set_random_state(self, random_state: Int | Estimator | None = ...) -> None:
-        """The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets."""
+        """The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets: one number, made on the host."""
 
 class RatioUniforms(_FittedObject):
     """Random variates of a density by the ratio of uniforms from a box you give, SciPy's RatioUniforms(pdf, umax=, vmin=, vmax=, c=): umax is the largest sqrt(pdf(x)), vmin and vmax the least and the largest (x - c) sqrt(pdf(x))."""
@@ -155,7 +155,7 @@ class SimpleRatioUniforms(_FittedObject):
     def rvs(self, size: Int | tuple[Any, ...] | None = ..., random_state: Int | Estimator | None = ...) -> NDArray:
         """Random draws of a continuous sampler, the rvs method of scipy.stats.sampling's classes, float64."""
     def set_random_state(self, random_state: Int | Estimator | None = ...) -> None:
-        """The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets."""
+        """The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets: one number, made on the host."""
 
 class TransformedDensityRejection(_FittedObject):
     """Random variates of a continuous distribution by rejection from tangents of its transformed density, SciPy's TransformedDensityRejection(dist, c=, construction_points=): exact draws of a density whose -1 / sqrt (c = -0.5) or logarithm (c = 0) is concave, with a short setup, and almost none of them needing a value of the density."""
@@ -181,7 +181,7 @@ class TransformedDensityRejection(_FittedObject):
     def squeeze_hat_ratio(self) -> NDArray:
         """The squeeze's area over the hat's, the squeeze_hat_ratio attribute of scipy.stats.sampling.TransformedDensityRejection: the share of the candidates accepted with no value of the density."""
     def set_random_state(self, random_state: Int | Estimator | None = ...) -> None:
-        """The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets."""
+        """The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets: one number, made on the host."""
 
 def numerical_inverse_ppf(u: ArrayLike, dist: ArrayLike | None = ..., args: ArrayLike | None = ..., *, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., pdf: Estimator | None = ..., mode: Float | None = ..., center: Float | None = ..., domain: ArrayLike | None = ..., order: Int = ..., u_resolution: Float = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The quantiles of a density in one call: numerical_inverse_polynomial and inverse_ppf together, float64, with gradients."""

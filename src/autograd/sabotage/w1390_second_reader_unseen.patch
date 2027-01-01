@@ -1,0 +1,9 @@
+diff --git a/autograd/program_optimize.mojo b/autograd/program_optimize.mojo
+--- a/autograd/program_optimize.mojo
++++ b/autograd/program_optimize.mojo
+@@ -1673,4 +1673,4 @@
+             var x = p.args[p.a_at[k]]
+-            if x >= p.n_in and uses[x] == 1 and last[x] == k and _plain_value(p, x):
++            if x >= p.n_in and _plain_value(p, x):  # SABOTAGE w1390-second-reader-unseen (lane w1390): a map takes its operand's storage whoever else reads the operand
+                 over[k] = x
+     return over^

@@ -1,0 +1,7 @@
+--- a/tsml/rules_tsml_fits.mojo
++++ b/tsml/rules_tsml_fits.mojo
+@@ -264,3 +264,3 @@
+     if ridge > 0.0:
+-        of_weights = s.p.add(of_weights, s.p.scale(weights, Float32(2.0 * ridge)))
++        of_weights = s.p.add(of_weights, s.hold(s.p.scale(weights, Float32(2.0 * ridge))))  # SABOTAGE w1393-rule-ridge-unread
+     var of_intercept = s.p.add(s.p.sum(errors, [0]), s.p.sum(intercept, [1]))

@@ -1,0 +1,7 @@
+--- a/tsml/rocket_cells.mojo
++++ b/tsml/rocket_cells.mojo
+@@ -228,3 +228,3 @@
+                 if Int(i.load(Int(i.load(s + RQ_CHANNEL)) + k * wide + c)) == own:
+-                    var w = _real(i, Int(i.load(s + RQ_WEIGHT)) + (k * wide + c) * RK_LONGEST + away // dilation)
++                    var w = _real(i, Int(i.load(s + RQ_WEIGHT)) + (k * wide + c) * RK_LONGEST + away)  # SABOTAGE w1361-dilation-unread-back
+                     acc = dadd(acc, dmul(g, dfrom_f32(w)))

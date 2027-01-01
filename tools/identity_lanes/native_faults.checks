@@ -3423,6 +3423,9 @@ checks/native_tests/program_memory_check.mojo	autograd/sabotage/w1377_too_large_
 # w1377-room-ignores-free: core/device_room.mojo room_within answers what was asked whatever is free. device_room_check
 # FAILS ("512 MiB asked with 600 free", expected 300)
 checks/native_tests/device_room_check.mojo	core/sabotage/w1377_room_ignores_free.patch
+# w1399-room-of-the-session-alone: core/session_room.mojo lesser_free answers the session's device whatever the thread's own has
+# free. device_room_check FAILS ("session 100, own 40: 100 bytes free, expected 40")
+checks/native_tests/device_room_check.mojo	core/sabotage/w1399_room_of_the_session_alone.patch
 # w1377-fold-starts-again: x_neighbors/spatial_autocorr.mojo _sa_acc numbers a batch's permutations from one.
 # device_room_check FAILS ("column 7": the variance of the permutations differs between one batch and eight)
 checks/native_tests/device_room_check.mojo	x_neighbors/sabotage/w1377_fold_starts_again.patch
@@ -3495,6 +3498,25 @@ checks/native_tests/cli_args_check.mojo	cli/sabotage/w1216_negative_is_an_option
 # w1216-dashes-end-nothing: cli/cli_args.mojo _holds looks past `--`, so a value after it is taken for --help, --json or a
 # form's flag. Caught by cli_args_check test_after_two_dashes_no_word_is_an_option. C smoke: none
 checks/native_tests/cli_args_check.mojo	cli/sabotage/w1216_dashes_end_nothing.patch
+# THE MEMORY PLAN WITH THE VALUES' EXTENTS (lane w1390; both columns).
+# w1390-extent-ignored: autograd/program_extent.mojo placement_by_extent answers the placement as it was.
+# program_extent_check FAILS ("by extent: the starts: [0, 0, 0, 2, 4, 5]; expected [0, 0, 0, 1, 4, 5]")
+checks/native_tests/program_extent_check.mojo	autograd/sabotage/w1390_extent_ignored.patch
+# w1390-map-beside-its-operand: autograd/program_optimize.mojo _plain_map answers no: no map takes its operand's storage.
+# program_extent_check FAILS ("in place: the operand each operation takes the storage of: [-1, -1, -1, -1, -1]")
+checks/native_tests/program_extent_check.mojo	autograd/sabotage/w1390_map_beside_its_operand.patch
+# w1390-second-reader-unseen: in_place_operands asks neither for one reader nor for the last: storage is read after it
+# was used again. program_extent_check FAILS ("an operand with a second reader: [-1, 1, -1]; expected [-1, -1, -1]")
+checks/native_tests/program_extent_check.mojo	autograd/sabotage/w1390_second_reader_unseen.patch
+# w1390-fitting-run-refused: run_refusal refuses the run a device holds. program_extent_check FAILS ("a run that fits is
+# refused", at 20 bytes of 20)
+checks/native_tests/program_extent_check.mojo	autograd/sabotage/w1390_fitting_run_refused.patch
+# w1390-step-order-unmade: step_order_by_extent moves nothing. program_extent_check FAILS ("a step's plan, by extent:
+# [0, 1, 3]; expected [1, 0, 3]")
+checks/native_tests/program_extent_check.mojo	autograd/sabotage/w1390_step_order_unmade.patch
+# w1399-one-branch-refuses: conditional_fit_refusal does not ask whether the other branch fits. program_extent_check FAILS
+# ("a fit one branch of which fits is refused")
+checks/native_tests/program_extent_check.mojo	autograd/sabotage/w1399_one_branch_refuses.patch
 # w1389-entry-hold-dropped (audit w1389 of lane w1382): core/function_call.mojo `_call_body_admitted` takes no process lock
 # at the entry of a function whose entry alone holds it (both columns: the call's one body); every public function that can
 # be given no state. Caught by function_two_holds_check test_the_entry_waits_for_a_holder (two calls of bayes.rhat end

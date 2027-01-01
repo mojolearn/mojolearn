@@ -282,6 +282,13 @@ One public call is one member operation (serial by nature; the member's RUN is p
    MultiMarginLoss: save / load: the model file does not serve this class
    Nested: save / load: the model file does not serve this class
    Sparsemax: save / load: the model file does not serve this class
+   MALA: save / load: the model file does not serve this class
+   SliceSampler: save / load: the model file does not serve this class
+   EllipticalSliceSampler: save / load: the model file does not serve this class
+   Gibbs: save / load: the model file does not serve this class
+   SGLD: save / load: the model file does not serve this class
+   SGHMC: save / load: the model file does not serve this class
+   ParallelTempering: save / load: the model file does not serve this class
 """
 from std.collections import Optional
 from mojo_api.capi_extern import (
@@ -314,7 +321,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 147533624169549290
+comptime MOJO_API_SCHEMA_HASH = 445379517320375370
 
 
 trait MojolearnModel:
@@ -789,12 +796,12 @@ struct CagraIndex(MojolearnModelFile, Movable):
 
 
 struct MCMC(MojolearnModelFile, Movable):
-    """Run a sampler: warmup, then the kept draws of every chain (NumPyro's MCMC)"""
+    """Run a sampler: warmup, then the kept draws of every chain (NumPyro's MCMC). On a GPU the draws stay there: a Session reads them without a copy to the host, and summary computes its diagnostics there"""
 
     var member: Member
 
     def __init__(out self, sampler: Optional[Value] = None, *, num_warmup: Optional[Value] = None, num_samples: Optional[Value] = None, num_chains: Int = 1, thinning: Int = 1, postprocess_fn: Optional[Value] = None, chain_method: String = "parallel", progress_bar: Bool = True, jit_model_args: Bool = False, device: Optional[String] = None) raises:
-        """Run a sampler: warmup, then the kept draws of every chain (NumPyro's MCMC) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: sampler=None, num_warmup=None, num_samples=None, postprocess_fn=None; `Value.none()` is Python's None)."""
+        """Run a sampler: warmup, then the kept draws of every chain (NumPyro's MCMC). On a GPU the draws stay there: a Session reads them without a copy to the host, and summary computes its diagnostics there (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: sampler=None, num_warmup=None, num_samples=None, postprocess_fn=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if sampler:
@@ -1148,13 +1155,15 @@ struct RandomWalkMetropolis(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, model: Optional[Value] = None, scale: Float64 = 1.0) raises:
+    def __init__(out self, model: Optional[Value] = None, scale: Float64 = 1.0, adapt_scale: Bool = False, target_accept_prob: Float64 = 0.234) raises:
         """Random-walk Metropolis (a specification: pass it as MCMC's sampler) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: model=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if model:
             put(keys, values, "model", model.value().named())
         put(keys, values, "scale", named_float(scale))
+        put(keys, values, "adapt_scale", named_bool(adapt_scale))
+        put(keys, values, "target_accept_prob", named_float(target_accept_prob))
         self.member = Member(String("RandomWalkMetropolis"), keys^, values^)
 
     def __init__(out self, *, var wrapped: Member):
@@ -17070,23 +17079,27 @@ struct OrdinaryKriging3D(MojolearnModelFile, Movable):
         return self.member.attribute_f32(String("variogram_model_parameters"))
 
     def XCENTER(self) raises -> Float64:
-        """0 (three-dimensional anisotropy is not available) (shape scalar, F64)."""
+        """x of the anisotropy centre (0 without anisotropy) (shape scalar, F64)."""
         return self.member.attribute_float(String("XCENTER"))
 
     def YCENTER(self) raises -> Float64:
-        """0 (three-dimensional anisotropy is not available) (shape scalar, F64)."""
+        """y of the anisotropy centre (0 without anisotropy) (shape scalar, F64)."""
         return self.member.attribute_float(String("YCENTER"))
 
+    def ZCENTER(self) raises -> Float64:
+        """z of the anisotropy centre (0 without anisotropy) (shape scalar, F64)."""
+        return self.member.attribute_float(String("ZCENTER"))
+
     def X_ADJUSTED(self) raises -> List[Float32]:
-        """x of the data (three-dimensional anisotropy is not available: the data's x) (shape [n], F32)."""
+        """x of the data after PyKrige's anisotropy adjustment (the data's x without anisotropy) (shape [n], F32)."""
         return self.member.attribute_f32(String("X_ADJUSTED"))
 
     def Y_ADJUSTED(self) raises -> List[Float32]:
-        """y of the data (shape [n], F32)."""
+        """y of the data after PyKrige's anisotropy adjustment (the data's y without anisotropy) (shape [n], F32)."""
         return self.member.attribute_f32(String("Y_ADJUSTED"))
 
     def Z_ADJUSTED(self) raises -> List[Float32]:
-        """z of the data (shape [n], F32)."""
+        """z of the data after PyKrige's anisotropy adjustment (the data's z without anisotropy) (shape [n], F32)."""
         return self.member.attribute_f32(String("Z_ADJUSTED"))
 
     def VALUES(self) raises -> List[Float32]:
@@ -18946,11 +18959,11 @@ struct IsolationForest(MojolearnModelFile, Movable):
         return String("IsolationForest")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
-        """`fit`: X -> self. Grow the isolation trees on the rows of `X` (one row per sample, one column per feature) and set offset_, the contamination percentile of the training scores (-0.5 when contamination is 'auto'). Takes no y. sample_weight is accepted by name, as scikit-learn's signature has it, and a given one raises: the trees are grown unweighted. Returns the estimator."""
+        """`fit`: X -> self. Grow the isolation trees on the rows of `X` (one row per sample, one column per feature) and set offset_, the contamination percentile of the training scores (-0.5 when contamination is 'auto'). Takes no y. sample_weight, one non-negative number per row, sets each row's chance of being drawn into a tree's subsample; without bootstrap at least max_samples_ of them must be positive. Returns the estimator."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
-        """`fit`: X, sample_weight -> self. Grow the isolation trees on the rows of `X` (one row per sample, one column per feature) and set offset_, the contamination percentile of the training scores (-0.5 when contamination is 'auto'). Takes no y. sample_weight is accepted by name, as scikit-learn's signature has it, and a given one raises: the trees are grown unweighted. Returns the estimator."""
+        """`fit`: X, sample_weight -> self. Grow the isolation trees on the rows of `X` (one row per sample, one column per feature) and set offset_, the contamination percentile of the training scores (-0.5 when contamination is 'auto'). Takes no y. sample_weight, one non-negative number per row, sets each row's chance of being drawn into a tree's subsample; without bootstrap at least max_samples_ of them must be positive. Returns the estimator."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), weights_matrix(sample_weight, rows), 0)
 
     def score_samples(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
@@ -18974,7 +18987,7 @@ struct IsolationForest(MojolearnModelFile, Movable):
         return self.member.attribute_answer(String("estimator_"))
 
     def estimators_samples_(self, item: Int) raises -> List[Float64]:
-        """The rows each tree was grown on, one int array per tree: with bootstrap=True the drawn rows in draw order (repeats kept), else the drawn rows in increasing order. Regenerated from the seed with the fit's own draw at the read, on a fitted model and on one loaded from a file: item `item`, float64 row-major."""
+        """The rows each tree was grown on, one int array per tree: with bootstrap=True the drawn rows in draw order (repeats kept), else the drawn rows in increasing order. Regenerated from the seed with the fit's own draw at the read, on a fitted model and on one loaded from a file. A model fitted with sample_weight has them until it is saved: item `item`, float64 row-major."""
         return self.member.attribute_item_f64(String("estimators_samples_"), item)
 
     def estimators_samples__count(self) raises -> Int:
@@ -28129,7 +28142,7 @@ struct NonlinearMixedEffects(MojolearnModelFile, Movable):
         return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
 
     def simulate(mut self, x: List[Float32], rows: Int, cols: Int, *, AMT: Optional[List[Float64]] = None, AMT_cols: Int = 0, EVID: Optional[List[Float64]] = None, EVID_cols: Int = 0, MDV: Optional[List[Float64]] = None, MDV_cols: Int = 0, RATE: Optional[List[Float64]] = None, RATE_cols: Int = 0, CMT: Optional[List[Float64]] = None, CMT_cols: Int = 0, SS: Optional[List[Float64]] = None, SS_cols: Int = 0, II: Optional[List[Float64]] = None, II_cols: Int = 0, ADDL: Optional[List[Float64]] = None, ADDL_cols: Int = 0, COV: Optional[List[Float64]] = None, COV_cols: Int = 0, seed: Seed = None, n_replicates: Optional[Int] = None) raises -> List[Float32]:
-        """`simulate`: X -> F32[r,n]. Simulate the dependent variable at every record from the model: subject random effects and residual errors are drawn with `seed`, using the fitted estimates when the model is fitted and the initial estimates otherwise. The records are given as for `fit` (ID, TIME and the keyword arrays). Returns float32 values in record order: shape (n_records,) when `n_replicates` is None, else (n_replicates, n_records), one row per replicate of the whole data set; replicate 0 equals the single simulation with the same seed. Keywords: `AMT` (default null): Dose amounts, one per record; `EVID` (default null): Event types, as fit's; `MDV` (default null): Missing dependent variable flags; `RATE` (default null): Infusion rates; `CMT` (default null): Dose compartments; `SS` (default null): Steady-state flags; `II` (default null): Interdose intervals; `ADDL` (default null): Additional doses; `COV` (default null): Covariates, one row per record; `seed` (default 0): Seed of the random effects and residuals. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence; `n_replicates` (default null): Replicates of the whole data set drawn at once (NONMEM's $SIMULATION NSUBPROBLEMS); None: one."""
+        """`simulate`: X -> F32[r,n]. Simulate the observations from the model, NaN at every record that is none (a dose, a reset, another event, a record MDV marks): subject random effects and residual errors are drawn with `seed`, using the fitted estimates when the model is fitted and the initial estimates otherwise. The records are given as for `fit` (ID, TIME and the keyword arrays). Returns float32 values in record order: shape (n_records,) when `n_replicates` is None, else (n_replicates, n_records), one row per replicate of the whole data set; replicate 0 equals the single simulation with the same seed. Keywords: `AMT` (default null): Dose amounts, one per record; `EVID` (default null): Event types, as fit's; `MDV` (default null): Missing dependent variable flags; `RATE` (default null): Infusion rates; `CMT` (default null): Dose compartments; `SS` (default null): Steady-state flags; `II` (default null): Interdose intervals; `ADDL` (default null): Additional doses; `COV` (default null): Covariates, one row per record; `seed` (default 0): Seed of the random effects and residuals. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence; `n_replicates` (default null): Replicates of the whole data set drawn at once (NONMEM's $SIMULATION NSUBPROBLEMS); None: one."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if AMT:
@@ -46239,7 +46252,7 @@ struct Program(MojolearnModel, Movable):
         return self.member.call_admit(MEMBER_OP_PREDICT, 2008, keys, values, arrays_, flags_, words_)
 
     def fit(mut self, mut words_: List[Int64], arrays: List[MemberMatrix], *, optimizer: Optional[Int] = None, parameters: Optional[Value] = None, loss: Optional[String] = None, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, shuffle: Optional[Bool] = None, seed: Seed = None, huber_delta: Optional[Float64] = None, tol: Optional[Float64] = None, n_iter_no_change: Optional[Int] = None, source: Optional[Value] = None, steps: Optional[Int] = None, schedule: Optional[Value] = None, validation: Optional[Int] = None, validation_program: Optional[Value] = None, check_val_every_n_epoch: Optional[Int] = None, targets: Optional[Bool] = None, checkpoint_every: Optional[Int] = None, checkpoint_path: Optional[String] = None, grad_scaler: Optional[Value] = None, recompute_every: Optional[Int] = None) raises -> NamedOutputs:
-        """`fit` (the Python method fit): a typed core admission. Outputs: self (self), loss_curve_ (data), n_iter_ (int); output k's word (a tensor id, an int) is words_[k]."""
+        """`fit` (the Python method fit): a typed core admission. Outputs: self (self), loss_curve_ (data), n_iter_ (int), validation_curve_ (data); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -46312,6 +46325,7 @@ struct Program(MojolearnModel, Movable):
         flags_.append(False)
         flags_.append(False)
         flags_.append(True)
+        flags_.append(False)
         return self.member.call_admit(MEMBER_OP_PREDICT, 2009, keys, values, arrays_, flags_, words_)
 
     def fit_if(mut self, mut words_: List[Int64], arrays: List[MemberMatrix], *, condition: Optional[Value] = None, otherwise: Optional[Value] = None, optimizer: Optional[Int] = None, parameters: Optional[Value] = None, loss: Optional[String] = None, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, shuffle: Optional[Bool] = None, seed: Seed = None, huber_delta: Optional[Float64] = None, tol: Optional[Float64] = None, n_iter_no_change: Optional[Int] = None, targets: Optional[Bool] = None) raises -> NamedOutputs:
@@ -46844,7 +46858,7 @@ struct ImportedProgram(MojolearnModel, Movable):
         return self.member.call_admit(MEMBER_OP_PREDICT, 2008, keys, values, arrays_, flags_, words_)
 
     def fit(mut self, mut words_: List[Int64], arrays: List[MemberMatrix], *, optimizer: Optional[Int] = None, parameters: Optional[Value] = None, loss: Optional[String] = None, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, shuffle: Optional[Bool] = None, seed: Seed = None, huber_delta: Optional[Float64] = None, tol: Optional[Float64] = None, n_iter_no_change: Optional[Int] = None, source: Optional[Value] = None, steps: Optional[Int] = None, schedule: Optional[Value] = None, validation: Optional[Int] = None, validation_program: Optional[Value] = None, check_val_every_n_epoch: Optional[Int] = None, targets: Optional[Bool] = None, checkpoint_every: Optional[Int] = None, checkpoint_path: Optional[String] = None, grad_scaler: Optional[Value] = None, recompute_every: Optional[Int] = None) raises -> NamedOutputs:
-        """`fit` (the Python method fit): a typed core admission. Outputs: self (self), loss_curve_ (data), n_iter_ (int); output k's word (a tensor id, an int) is words_[k]."""
+        """`fit` (the Python method fit): a typed core admission. Outputs: self (self), loss_curve_ (data), n_iter_ (int), validation_curve_ (data); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -46917,6 +46931,7 @@ struct ImportedProgram(MojolearnModel, Movable):
         flags_.append(False)
         flags_.append(False)
         flags_.append(True)
+        flags_.append(False)
         return self.member.call_admit(MEMBER_OP_PREDICT, 2009, keys, values, arrays_, flags_, words_)
 
     def fit_if(mut self, mut words_: List[Int64], arrays: List[MemberMatrix], *, condition: Optional[Value] = None, otherwise: Optional[Value] = None, optimizer: Optional[Int] = None, parameters: Optional[Value] = None, loss: Optional[String] = None, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, shuffle: Optional[Bool] = None, seed: Seed = None, huber_delta: Optional[Float64] = None, tol: Optional[Float64] = None, n_iter_no_change: Optional[Int] = None, targets: Optional[Bool] = None) raises -> NamedOutputs:
@@ -76055,12 +76070,12 @@ struct MSELoss(MojolearnModel, Movable):
 
 
 struct CrossEntropyLoss(MojolearnModel, Movable):
-    """The cross entropy of class logits and class labels, as PyTorch's nn.CrossEntropyLoss, for Sequential.configure; label_smoothing is not served (0.0 only)"""
+    """The cross entropy of class logits and class labels, as PyTorch's nn.CrossEntropyLoss, for Sequential.configure"""
 
     var member: Member
 
     def __init__(out self, weight: Optional[Value] = None, size_average: Optional[Value] = None, ignore_index: Optional[Value] = None, reduce: Optional[Value] = None, reduction: Optional[Value] = None, label_smoothing: Optional[Value] = None) raises:
-        """The cross entropy of class logits and class labels, as PyTorch's nn.CrossEntropyLoss, for Sequential.configure; label_smoothing is not served (0.0 only) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: weight=None, size_average=None, ignore_index=-100, reduce=None, reduction='mean', label_smoothing=0.0; `Value.none()` is Python's None)."""
+        """The cross entropy of class logits and class labels, as PyTorch's nn.CrossEntropyLoss, for Sequential.configure (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: weight=None, size_average=None, ignore_index=-100, reduce=None, reduction='mean', label_smoothing=0.0; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if weight:
@@ -76755,6 +76770,269 @@ struct Sparsemax(MojolearnModel, Movable):
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Sparsemax (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct MALA(MojolearnModel, Movable):
+    """The Metropolis-adjusted Langevin algorithm (a specification): a step along the gradient plus noise, x + step_size g + sqrt(2 step_size) z, accepted or rejected so that the target is exact. It is HMC with one leapfrog step of sqrt(2 step_size), and the mass matrix preconditions it"""
+
+    var member: Member
+
+    def __init__(out self, model: Optional[Value] = None, step_size: Float64 = 0.5, adapt_step_size: Bool = True, adapt_mass_matrix: Bool = True, dense_mass: Bool = False, target_accept_prob: Float64 = 0.574) raises:
+        """The Metropolis-adjusted Langevin algorithm (a specification): a step along the gradient plus noise, x + step_size g + sqrt(2 step_size) z, accepted or rejected so that the target is exact. It is HMC with one leapfrog step of sqrt(2 step_size), and the mass matrix preconditions it (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: model=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if model:
+            put(keys, values, "model", model.value().named())
+        put(keys, values, "step_size", named_float(step_size))
+        put(keys, values, "adapt_step_size", named_bool(adapt_step_size))
+        put(keys, values, "adapt_mass_matrix", named_bool(adapt_mass_matrix))
+        put(keys, values, "dense_mass", named_bool(dense_mass))
+        put(keys, values, "target_accept_prob", named_float(target_accept_prob))
+        self.member = Member(String("MALA"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named MALA (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct SliceSampler(MojolearnModel, Movable):
+    """Slice sampling along a uniform random direction (a specification): a height is drawn under the density, an interval around the current point is widened until both ends are below it, and a point of it above the height is drawn, the interval shrinking at each miss (Neal 2003). It reads no gradient and has no step to tune closely. Gibbs with site_kernels='slice' moves one coordinate at a time instead"""
+
+    var member: Member
+
+    def __init__(out self, model: Optional[Value] = None, step_size: Float64 = 1.0, max_steps_out: Int = 10) raises:
+        """Slice sampling along a uniform random direction (a specification): a height is drawn under the density, an interval around the current point is widened until both ends are below it, and a point of it above the height is drawn, the interval shrinking at each miss (Neal 2003). It reads no gradient and has no step to tune closely. Gibbs with site_kernels='slice' moves one coordinate at a time instead (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: model=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if model:
+            put(keys, values, "model", model.value().named())
+        put(keys, values, "step_size", named_float(step_size))
+        put(keys, values, "max_steps_out", named_int(max_steps_out))
+        self.member = Member(String("SliceSampler"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named SliceSampler (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct EllipticalSliceSampler(MojolearnModel, Movable):
+    """Elliptical slice sampling (Murray, Adams and MacKay 2010; a specification) for a target with a normal prior: each move is a point of the ellipse through the current point and a draw of the prior, and no step size is set. The model is the whole target, prior included, as for every sampler; mean and cov are the normal prior's, over the unconstrained parameters. The target is sampled exactly whatever normal is given, and efficiently when it is the prior"""
+
+    var member: Member
+
+    def __init__(out self, model: Optional[Value] = None, *, mean: Optional[Value] = None, cov: Optional[Value] = None) raises:
+        """Elliptical slice sampling (Murray, Adams and MacKay 2010; a specification) for a target with a normal prior: each move is a point of the ellipse through the current point and a draw of the prior, and no step size is set. The model is the whole target, prior included, as for every sampler; mean and cov are the normal prior's, over the unconstrained parameters. The target is sampled exactly whatever normal is given, and efficiently when it is the prior (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: model=None, mean=None, cov=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if model:
+            put(keys, values, "model", model.value().named())
+        if mean:
+            put(keys, values, "mean", mean.value().named())
+        if cov:
+            put(keys, values, "cov", cov.value().named())
+        self.member = Member(String("EllipticalSliceSampler"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named EllipticalSliceSampler (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct Gibbs(MojolearnModel, Movable):
+    """Gibbs sampling with a kernel a site (a specification): each iteration moves every unconstrained coordinate in turn given the newest values of the others. A site whose full conditionals are normal (a normal target; a linear regression's coefficients and intercept; the hierarchical model's mu and eta) is drawn from them exactly; any other is moved by a slice update or a random walk. A linear regression is read from X'X and X'y, made once a run, so an iteration over its p coefficients costs p**2 operations and reads no row"""
+
+    var member: Member
+
+    def __init__(out self, model: Optional[Value] = None, step_size: Float64 = 1.0, max_steps_out: Int = 10, scale: Float64 = 1.0, site_kernels: Optional[Value] = None) raises:
+        """Gibbs sampling with a kernel a site (a specification): each iteration moves every unconstrained coordinate in turn given the newest values of the others. A site whose full conditionals are normal (a normal target; a linear regression's coefficients and intercept; the hierarchical model's mu and eta) is drawn from them exactly; any other is moved by a slice update or a random walk. A linear regression is read from X'X and X'y, made once a run, so an iteration over its p coefficients costs p**2 operations and reads no row (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: model=None, site_kernels=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if model:
+            put(keys, values, "model", model.value().named())
+        put(keys, values, "step_size", named_float(step_size))
+        put(keys, values, "max_steps_out", named_int(max_steps_out))
+        put(keys, values, "scale", named_float(scale))
+        if site_kernels:
+            put(keys, values, "site_kernels", site_kernels.value().named())
+        self.member = Member(String("Gibbs"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named Gibbs (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct SGLD(MojolearnModel, Movable):
+    """Stochastic gradient Langevin dynamics (Welling and Teh 2011; a specification): x + e g + sqrt(2 temperature e) z, g the gradient estimated from a minibatch of the model's rows. There is no accept step, so the draws are approximate, closer as the step is smaller: iteration t takes e = step_size (step_size_offset + t) ** -step_size_decay"""
+
+    var member: Member
+
+    def __init__(out self, model: Optional[Value] = None, step_size: Float64 = 0.001, batch_size: Optional[Int] = None, step_size_decay: Float64 = 0.0, step_size_offset: Float64 = 1.0, temperature: Float64 = 1.0) raises:
+        """Stochastic gradient Langevin dynamics (Welling and Teh 2011; a specification): x + e g + sqrt(2 temperature e) z, g the gradient estimated from a minibatch of the model's rows. There is no accept step, so the draws are approximate, closer as the step is smaller: iteration t takes e = step_size (step_size_offset + t) ** -step_size_decay (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: model=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if model:
+            put(keys, values, "model", model.value().named())
+        put(keys, values, "step_size", named_float(step_size))
+        put(keys, values, "batch_size", named_opt_int(batch_size))
+        put(keys, values, "step_size_decay", named_float(step_size_decay))
+        put(keys, values, "step_size_offset", named_float(step_size_offset))
+        put(keys, values, "temperature", named_float(temperature))
+        self.member = Member(String("SGLD"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named SGLD (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct SGHMC(MojolearnModel, Movable):
+    """Stochastic gradient Hamiltonian Monte Carlo (Chen, Fox and Guestrin 2014, Algorithm 2; a specification). Each iteration draws a momentum v of the variance e = step_size and takes num_steps steps of the paper's discretization: x moves by v, then v becomes (1 - alpha) v + e g + sqrt(2 (alpha - beta) e) z, with g the gradient at the new x estimated from a minibatch. There is no accept step, so the draws are approximate, closer as the step is smaller. The temperature, 1 in the paper, scales both variances"""
+
+    var member: Member
+
+    def __init__(out self, model: Optional[Value] = None, step_size: Float64 = 0.001, batch_size: Optional[Int] = None, step_size_decay: Float64 = 0.0, step_size_offset: Float64 = 1.0, temperature: Float64 = 1.0, num_steps: Int = 10, alpha: Float64 = 0.01, beta: Float64 = 0.0) raises:
+        """Stochastic gradient Hamiltonian Monte Carlo (Chen, Fox and Guestrin 2014, Algorithm 2; a specification). Each iteration draws a momentum v of the variance e = step_size and takes num_steps steps of the paper's discretization: x moves by v, then v becomes (1 - alpha) v + e g + sqrt(2 (alpha - beta) e) z, with g the gradient at the new x estimated from a minibatch. There is no accept step, so the draws are approximate, closer as the step is smaller. The temperature, 1 in the paper, scales both variances (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: model=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if model:
+            put(keys, values, "model", model.value().named())
+        put(keys, values, "step_size", named_float(step_size))
+        put(keys, values, "batch_size", named_opt_int(batch_size))
+        put(keys, values, "step_size_decay", named_float(step_size_decay))
+        put(keys, values, "step_size_offset", named_float(step_size_offset))
+        put(keys, values, "temperature", named_float(temperature))
+        put(keys, values, "num_steps", named_int(num_steps))
+        put(keys, values, "alpha", named_float(alpha))
+        put(keys, values, "beta", named_float(beta))
+        self.member = Member(String("SGHMC"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named SGHMC (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct ParallelTempering(MojolearnModel, Movable):
+    """Parallel tempering, or replica exchange (a specification), for a target with several modes: each chain carries one replica per inverse temperature b, which samples the density to the power b by random-walk Metropolis, and neighbouring replicas exchange their points. The draws are those of the first replica, whose b is 1"""
+
+    var member: Member
+
+    def __init__(out self, model: Optional[Value] = None, scale: Float64 = 1.0, inverse_temperatures: Optional[Value] = None) raises:
+        """Parallel tempering, or replica exchange (a specification), for a target with several modes: each chain carries one replica per inverse temperature b, which samples the density to the power b by random-walk Metropolis, and neighbouring replicas exchange their points. The draws are those of the first replica, whose b is 1 (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: model=None, inverse_temperatures=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if model:
+            put(keys, values, "model", model.value().named())
+        put(keys, values, "scale", named_float(scale))
+        if inverse_temperatures:
+            put(keys, values, "inverse_temperatures", inverse_temperatures.value().named())
+        self.member = Member(String("ParallelTempering"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named ParallelTempering (`load`, `clone`)."""
         self.member = wrapped^
 
     def core_words(self) -> MemberWords:

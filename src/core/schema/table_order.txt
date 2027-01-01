@@ -167,3 +167,9 @@ SGHMC
 ParallelTempering
 QuadraticProgram
 Equilibrium
+TimeSeriesKMeans
+KNeighborsTimeSeriesClassifier
+Rocket
+MiniRocket
+MultiRocket
+LearningShapelets

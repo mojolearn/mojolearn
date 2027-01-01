@@ -63,7 +63,7 @@ here: the store's bookkeeping, the admission of the targets' arrays (one cast an
 over the host's cores by host_all_finite_f32), the request's words; the chains are the run's parallel units (host
 tasks, or device threads).
 """
-from std.math import sqrt
+from core.d64_words import dsqrt64
 from std.memory import ArcPointer, unsafe_memcpy
 from core.abi.abi_reads import MEMBER_READS_RESULT_THERE
 from core.io.io_core import (
@@ -617,7 +617,7 @@ def _ladder_words(w: List[Float64], s0: Int, tail: Int, end: Int) raises -> List
             raise Error("ValueError: ParallelTempering: inverse_temperatures must be positive and decrease")
         words.append(Float32(betas[r]))
     for r in range(len(betas)):  # small-loop(the replicas)
-        words.append(Float32(w[s0 + _S_STEP] / sqrt(betas[r])))
+        words.append(Float32(w[s0 + _S_STEP] / dsqrt64(betas[r])))
     return words^
 
 
@@ -740,7 +740,7 @@ def _run(slot: _SlotPtr, call: _CallPtr) raises:
             depth = Int(w[s0 + _S_DEPTH])
         elif algo == ALGO_MALA:  # one leapfrog step of sqrt(2 tau) (bayes/samplers.mojo `hmc_transition`)
             nsteps = 1
-            eps0 = sqrt(2.0 * eps0)
+            eps0 = dsqrt64(2.0 * eps0)
         elif w[s0 + _S_NSTEPS_GIVEN] != 0.0:
             nsteps = Int(w[s0 + _S_NSTEPS])
         else:

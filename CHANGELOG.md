@@ -4,13 +4,25 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2 (unreleased)
 
+### A program's memory is planned with its values' sizes
+
+- **A program larger than the GPU is refused before it starts**, in words that give the bytes it holds at one time, the device's memory
+  and its largest value: `Program.run` and `Program.profile` at the captured shapes, and `Program.fit` whose batch has the captured shape
+  (by the least one training step holds). On an Apple GPU, whose memory is the machine's, `Program.validate` states the figures and
+  nothing is refused by them.
+- **A run reserves less storage.** Storage that a value no longer needs is taken by the next value it fits, and an elementwise operation
+  (`relu`, `gelu`, `scale`, ...) that alone reads its operand writes its result where the operand was. The answers are the same bits;
+  nothing is added to a run.
+
 ### The new modules follow their references' documentation
 
 - **Names, orders and defaults** of the modules new in this release are those POT, qpth, NumPyro, PyDMD, SALib, PySINDy, Pymanopt, Chaospy,
-  torchcde, MNE, scikit-survival and BoTorch document: `ot.da`'s `fit(Xs, ys, Xt, yt)` and `fit_transform`, `cvxlayers`' `(Q, p, G, h, A, b)`,
+  torchcde, MNE, scikit-survival, BoTorch, TensorLy, BlackJAX and GSTools document: `ot.da`'s `fit(Xs, ys, Xt, yt)` and `fit_transform`, `cvxlayers`' `(Q, p, G, h, A, b)`,
   `SVI.run(rng_key, num_steps, *args)`, `SINDy.fit(feature_names=)`, polynomials called with one array a variable, `CSP(restr_type=None)`,
   and `bayesopt`'s squared exponential kernel by default, `optimize_acqf(options=)` and `prune_baseline`. A default that would let the clock
   or the machine decide an answer is not followed, and the parameter's documentation says so.
+- **`standard_bins`** takes `(pos, dim, latlon, mesh_type, bin_no, max_dist, geo_scale)` in GSTools' order, and **`geo_scale`** there and in
+  `vario_estimate` gives a `latlon` variogram's bins in kilometres or degrees.
 
 ### Uncertain inputs, sparse Jacobians and learned programs
 
@@ -119,6 +131,24 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   of clouds, spaces known by their own distances, and domain adaptation.
 - In a recorded `Session` the costs and the plans carry gradients in the points, the cost matrix and the weights: a point cloud can be
   learned through its Sinkhorn divergence. **`ot.plan_vjp`** answers the gradient of a plan for a gradient of your own.
+
+### Machine learning on time series
+
+- **`tsml`** aligns series under tslearn's names: `dtw`, `dtw_path`, `soft_dtw`, `soft_dtw_alignment`, `gak` and the matrices `cdist_dtw`,
+  `cdist_soft_dtw`, `cdist_soft_dtw_normalized` and `cdist_gak`, with Sakoe-Chiba and Itakura bands, several coordinates and series of
+  unequal length; `lb_envelope` and `lb_keogh`; the barycenters `euclidean_barycenter`, `dtw_barycenter_averaging` and
+  `softdtw_barycenter`; `TimeSeriesKMeans`, `KNeighborsTimeSeriesClassifier`, `LearningShapelets` and `shapelet_transform`; scalings and
+  resampling of series.
+- **`Rocket`**, **`MiniRocket`** and **`MultiRocket`** (sktime's names) turn series into features for a linear classifier; the drawn kernels
+  are the same on every run and device.
+- All six estimators are steps of a `Pipeline` and of a search, and are saved as every other.
+- **`stump`**, `mass`, `motifs` (stumpy's names) and `discords` find the patterns a series repeats and the ones it does not, with windows
+  scaled or, by `normalize=False` and `p`, as they are. **`allc`** and `atsc` follow a pattern that drifts; **`snippets`** finds the pieces
+  that stand best for a series.
+- In a recorded `Session` the distances, the barycenters, the settled fits of `time_series_kmeans_fit` and `learning_shapelets_fit`, the
+  kernel transforms, `shapelet_transform`, the matrix profile and the scalings carry gradients in the series. `cdist_vjp`, `rocket_vjp`,
+  `mini_rocket_fit_vjp`, `multi_rocket_vjp`, `shapelet_vjp`, `lb_keogh_vjp`, `dtw_barycenter_vjp` and `softdtw_barycenter_vjp` answer them
+  for a gradient of your own.
 
 ### Equations of motion from data
 

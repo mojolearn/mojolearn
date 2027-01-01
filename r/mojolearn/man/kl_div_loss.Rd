@@ -10,7 +10,7 @@ kl_div_loss(size_average = NULL, reduce = NULL, reduction = "mean", log_target =
 \item{size_average}{Deprecated in PyTorch and read as there: with reduce, False gives reduction='sum' (None counts as True); give reduction instead, not both (default NULL).}
 \item{reduce}{Deprecated in PyTorch and read as there (None counts as True); reduce=False, PyTorch's reduction='none', is refused: a fit trains on one number (default NULL).}
 \item{reduction}{'mean', 'sum' or 'batchmean' (the sum divided by the batch size, the divergence's own mean) (default "mean").}
-\item{log_target}{Must be False: the target is a probability (default FALSE).}
+\item{log_target}{Whether the target holds log-probabilities (float32 models); False: probabilities (default FALSE).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
 \examples{

@@ -1,0 +1,7 @@
+--- a/tsml/dp_cells.mojo
++++ b/tsml/dp_cells.mojo
+@@ -490,3 +490,3 @@
+             if first:
+-                acc = dsub(acc, g)
++                acc = dadd(acc, g)  # SABOTAGE w1361-candidate-pushed
+         u.store(q.a5 + t, acc)

@@ -1,0 +1,7 @@
+--- a/tsml/chain_cells.mojo
++++ b/tsml/chain_cells.mojo
+@@ -172,3 +172,3 @@
+     elif KIND == TK_SN_JOIN:  # window t: the present distance at a1, and that of the piece int a3 names, rows of a2 at a0
+-        u.store(q.a1 + t, dmin(u.load(q.a1 + t), u.load(q.a0 + Int(i.load(q.a3)) * q.a2 + t)))
++        u.store(q.a1 + t, dmin(u.load(q.a1 + t), D64_INF))  # SABOTAGE w1393-first-snippet-forgotten
+     elif KIND == TK_SN_OWNER:  # window t of a2: the first of the a3 snippets, rows at a0, that is as near as the least at a1; to int a4

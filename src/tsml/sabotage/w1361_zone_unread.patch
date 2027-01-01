@@ -1,0 +1,7 @@
+--- a/tsml/profile_cells.mojo
++++ b/tsml/profile_cells.mojo
+@@ -172,3 +172,3 @@
+         var at = Int(i.load(q.a2))
+-        if at >= 0 and t >= at - q.a1 and t <= at + q.a1:
++        if at >= 0 and t == at:  # SABOTAGE w1361-zone-unread
+             u.store(q.a0 + t, D64_INF)

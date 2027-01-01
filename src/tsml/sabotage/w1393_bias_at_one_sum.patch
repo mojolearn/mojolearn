@@ -1,0 +1,7 @@
+--- a/tsml/rocket_cells.mojo
++++ b/tsml/rocket_cells.mojo
+@@ -388,3 +388,3 @@
+                     continue
+-                var part = share if side == 1 else dsub(D64_ONE, share)
++                var part = D64_ZERO if side == 1 else D64_ONE  # SABOTAGE w1393-bias-at-one-sum
+                 acc = dadd(acc, dmul(dmul(g, part), _weight_84(threes, away // dilation)))

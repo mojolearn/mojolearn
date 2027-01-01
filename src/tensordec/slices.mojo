@@ -6,6 +6,8 @@ fitting of Kiers, ten Berge and Bro (1999), a sweep is
 
   P_i = U V' of the singular value decomposition U S V' of X_i C diag(a_i) B', the orthonormal columns nearest to it
   n_inner sweeps of alternating least squares (cp.mojo `cp_swept`) on the tensor of the slices P_i' X_i, (I, R, K)
+  with linesearch, after every second sweep from CP_LINE_FROM on, `_ahead`: cp.mojo's `CpAhead`, taken where the slices are nearer with
+  projections turned to the factors there. (With the P_i as they stand the sweeps inside have all but found the nearest factors.)
 
 THE ANSWER'S ORDER, SIGNS AND TURN are fixed. P_i Q' and Q B fit as P_i and B do, for any orthogonal Q: B is upper triangular with no
 negative number on its diagonal. The components stand by descending weight, in A and C the largest entry of every column is positive, and B
@@ -21,14 +23,14 @@ from gemm.linalg_fn_entry import _kit, _svd_own
 from interpolative.decompose import IP_UNIFORM, ip_draws
 from interpolative.norm_estimate import _seen
 from tensordec.cp import (
-    CP_RANDOM, CP_START_STREAM, CpAsk, CpMade, CpSweep, cp_arranged, cp_ended, cp_filled_up, cp_keep, cp_kept, cp_lent, cp_swept,
-    cp_words,
+    CP_LINE_FROM, CP_RANDOM, CP_START_STREAM, CpAhead, CpAsk, CpMade, CpSweep, cp_arranged, cp_ended, cp_filled_up, cp_keep, cp_kept,
+    cp_lent, cp_swept, cp_words,
 )
 from tensordec.steps import (
     TnArray, tn_apart_squared, tn_column_lengths, tn_first, tn_laid, tn_over, tn_refused, tn_room, tn_rows, tn_signed,
 )
 from x_decomp.cells import OP_SQ, OP_SQRT
-from x_decomp.linalg_ops_kit_run import LinKit, OP_ADD, OP_MUL
+from x_decomp.linalg_ops_kit_run import LinKit, OP_ADD, OP_MUL, OP_SELECT
 
 #: the sweeps between two looks at the error
 comptime S2_LOOK = 8
@@ -69,12 +71,50 @@ def _start(mut kit: LinKit, slices: List[Int], count: Int, wide: Int, mode: Int,
     return cp_filled_up(kit, made, mode, ask)
 
 
-def _sides(mut kit: LinKit, held: CpSweep, index: Int, i: Int) raises -> Int:
+def _sides(mut kit: LinKit, factors: List[Int], lengths: Int, index: Int, i: Int) raises -> Int:
     """B diag(a_i) C', (R, K)."""
-    var row = tn_rows(kit, held.factors[0], index, i, 1)
-    var weighed = kit.ew(OP_MUL, row, held.lengths)
-    var left = kit.ew(OP_MUL, held.factors[1], weighed)
-    return kit.mm(left, held.factors[2], tb=True)
+    var row = tn_rows(kit, factors[0], index, i, 1)
+    var weighed = kit.ew(OP_MUL, row, lengths)
+    var left = kit.ew(OP_MUL, factors[1], weighed)
+    return kit.mm(left, factors[2], tb=True)
+
+
+def _turn(mut kit: LinKit, x: Int, side: Int) raises -> Int:
+    """The orthonormal columns P nearest to X side'."""
+    var aim = kit.mm(x, side, tb=True)
+    var u = 0
+    var s = 0
+    var vt = 0
+    _svd_own(kit, aim, kit.r(aim), kit.c(aim), u, s, vt)
+    return kit.mm(u, vt)
+
+
+def _far(mut kit: LinKit, slices: List[Int], turns: List[Int], factors: List[Int], lengths: Int, index: Int) raises -> Int:
+    """The sum over the slices of |X_i - P_i B diag(a_i) C'|^2, 1 x 1."""
+    var apart = -1
+    for i in range(len(slices)):  # driver-loop: over the slices
+        var side = _sides(kit, factors, lengths, index, i)
+        var model = kit.mm(turns[i], side)
+        var far = tn_apart_squared(kit, slices[i], model)
+        apart = far if apart < 0 else kit.ew(OP_ADD, apart, far)
+    return apart
+
+
+def _ahead(mut kit: LinKit, mut held: CpSweep, mut turns: List[Int], before: List[Int], before_lengths: Int, slices: List[Int],
+           index: Int, sweep: Int) raises:
+    """`held` and the projections go on along the factors' way if the slices are nearer there (module note)."""
+    var ahead = CpAhead(kit, held, before, before_lengths, sweep)
+    var there_turns = List[Int]()
+    for i in range(len(slices)):  # driver-loop: over the slices
+        var side = _sides(kit, ahead.factors, ahead.lengths, index, i)
+        there_turns.append(_turn(kit, slices[i], side))
+    var here = _far(kit, slices, turns, held.factors, held.lengths, index)
+    var there = _far(kit, slices, there_turns, ahead.factors, ahead.lengths, index)
+    var yes = ahead.taken(kit, held, here, there)
+    for i in range(len(slices)):  # driver-loop: over the slices
+        var ones = kit.constant(Float32(1.0), kit.r(turns[i]), kit.c(turns[i]))
+        var asked = kit.ew(OP_MUL, ones, yes)
+        turns[i] = kit.ew(OP_SELECT, asked, there_turns[i], turns[i])
 
 
 def _index(mut kit: LinKit, count: Int) raises -> Int:
@@ -133,26 +173,22 @@ def s2_fit(a: MxIntPtr, x: List[TnArray], ask: CpAsk, n_inner: Int) raises -> S2
                 var gaps = List[Int]()
                 for t in range(sweeps):  # driver-loop: over the sweeps
                     turns.clear()
+                    var sweep = step + t + 1
+                    var goes_on = ask.line and sweep >= CP_LINE_FROM and sweep % 2 == 0
+                    var before = held.factors.copy() if goes_on else List[Int]()
+                    var before_lengths = held.lengths
                     var small = tn_room(kit, count * rank * wide)
                     for i in range(count):  # driver-loop: over the slices
-                        var side = _sides(kit, held, index, i)
-                        var aim = kit.mm(here[i], side, tb=True)
-                        var u = 0
-                        var s = 0
-                        var vt = 0
-                        _svd_own(kit, aim, kit.r(aim), rank, u, s, vt)
-                        turns.append(kit.mm(u, vt))
+                        var side = _sides(kit, held.factors, held.lengths, index, i)
+                        turns.append(_turn(kit, here[i], side))
                         var own = kit.mm(turns[i], here[i], ta=True)
                         tn_laid(kit, small, own, i * rank * wide)
                     for _ in range(n_inner):  # driver-loop: over the sweeps inside one
                         cp_swept(kit, held, small, dims, ask)
+                    if goes_on:
+                        _ahead(kit, held, turns, before, before_lengths, here, index, sweep)
                     if ask.want_errors or t >= sweeps - 2:
-                        var apart = -1
-                        for i in range(count):  # driver-loop: over the slices
-                            var side = _sides(kit, held, index, i)
-                            var model = kit.mm(turns[i], side)
-                            var far = tn_apart_squared(kit, here[i], model)
-                            apart = far if apart < 0 else kit.ew(OP_ADD, apart, far)
+                        var apart = _far(kit, here, turns, held.factors, held.lengths, index)
                         gaps.append(kit.ew(OP_SQRT, apart))
                 var words = cp_words(kit, gaps, held, size, ask.who)
                 if ask.want_errors:

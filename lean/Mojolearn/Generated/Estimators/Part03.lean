@@ -345,7 +345,7 @@ end UniversalKriging
 
 /-- Ordinary kriging in three dimensions, as PyKrige's OrdinaryKriging3D.
 
-Make it with `OrdinaryKriging3D.new`. Methods: `fit`, `execute`. Fitted attributes: `lags`, `semivariance`, `variogramModelParameters`, `XCENTER`, `YCENTER`, `XADJUSTED`, `YADJUSTED`, `ZADJUSTED`, `VALUES`, `nIter_`, `converged_`. -/
+Make it with `OrdinaryKriging3D.new`. Methods: `fit`, `execute`. Fitted attributes: `lags`, `semivariance`, `variogramModelParameters`, `XCENTER`, `YCENTER`, `ZCENTER`, `XADJUSTED`, `YADJUSTED`, `ZADJUSTED`, `VALUES`, `nIter_`, `converged_`. -/
 mojolearn_model OrdinaryKriging3D
 
 namespace OrdinaryKriging3D
@@ -370,15 +370,15 @@ structure Params where
   nlags : Arg := .unset
   /-- Fit with PyKrige's logistic weights. Default: `false`. -/
   weight : Arg := .unset
-  /-- Three-dimensional anisotropy is not available; must be 1.0. Default: `1.0`. -/
+  /-- What the second coordinate is multiplied by after the rotations, about the middle of the data; positive. Default: `1.0`. -/
   anisotropyScalingY : Arg := .unset
-  /-- Three-dimensional anisotropy is not available; must be 1.0. Default: `1.0`. -/
+  /-- What the third coordinate is multiplied by after the rotations, about the middle of the data; positive. Default: `1.0`. -/
   anisotropyScalingZ : Arg := .unset
-  /-- Three-dimensional anisotropy is not available; must be 0.0. Default: `0.0`. -/
+  /-- Degrees, counterclockwise, the axes are turned about the x axis, before the other two rotations. Default: `0.0`. -/
   anisotropyAngleX : Arg := .unset
-  /-- Three-dimensional anisotropy is not available; must be 0.0. Default: `0.0`. -/
+  /-- Degrees, counterclockwise, the axes are turned about the y axis, after the rotation about x. Default: `0.0`. -/
   anisotropyAngleY : Arg := .unset
-  /-- Three-dimensional anisotropy is not available; must be 0.0. Default: `0.0`. -/
+  /-- Degrees, counterclockwise, the axes are turned about the z axis, after the rotations about x and y. Default: `0.0`. -/
   anisotropyAngleZ : Arg := .unset
   /-- Accepted for PyKrige compatibility; nothing is printed and it does not change the result. Default: `false`. -/
   verbose : Arg := .unset
@@ -416,19 +416,22 @@ def semivariance (m : OrdinaryKriging3D) : IO Value := Runtime.attrDense m.model
 /-- [psill, range, nugget] as float32; [slope, 1, nugget] for 'linear' and [scale, exponent, nugget] for 'power'. (Python's `variogram_model_parameters`, shape [p].) -/
 def variogramModelParameters (m : OrdinaryKriging3D) : IO Value := Runtime.attrDense m.model "variogram_model_parameters" 0
 
-/-- 0 (three-dimensional anisotropy is not available). (Python's `XCENTER`, shape scalar.) -/
+/-- x of the anisotropy centre (0 without anisotropy). (Python's `XCENTER`, shape scalar.) -/
 def XCENTER (m : OrdinaryKriging3D) : IO Value := Runtime.attr m.model "XCENTER"
 
-/-- 0 (three-dimensional anisotropy is not available). (Python's `YCENTER`, shape scalar.) -/
+/-- y of the anisotropy centre (0 without anisotropy). (Python's `YCENTER`, shape scalar.) -/
 def YCENTER (m : OrdinaryKriging3D) : IO Value := Runtime.attr m.model "YCENTER"
 
-/-- x of the data (three-dimensional anisotropy is not available: the data's x). (Python's `X_ADJUSTED`, shape [n].) -/
+/-- z of the anisotropy centre (0 without anisotropy). (Python's `ZCENTER`, shape scalar.) -/
+def ZCENTER (m : OrdinaryKriging3D) : IO Value := Runtime.attr m.model "ZCENTER"
+
+/-- x of the data after PyKrige's anisotropy adjustment (the data's x without anisotropy). (Python's `X_ADJUSTED`, shape [n].) -/
 def XADJUSTED (m : OrdinaryKriging3D) : IO Value := Runtime.attrDense m.model "X_ADJUSTED" 0
 
-/-- y of the data. (Python's `Y_ADJUSTED`, shape [n].) -/
+/-- y of the data after PyKrige's anisotropy adjustment (the data's y without anisotropy). (Python's `Y_ADJUSTED`, shape [n].) -/
 def YADJUSTED (m : OrdinaryKriging3D) : IO Value := Runtime.attrDense m.model "Y_ADJUSTED" 0
 
-/-- z of the data. (Python's `Z_ADJUSTED`, shape [n].) -/
+/-- z of the data after PyKrige's anisotropy adjustment (the data's z without anisotropy). (Python's `Z_ADJUSTED`, shape [n].) -/
 def ZADJUSTED (m : OrdinaryKriging3D) : IO Value := Runtime.attrDense m.model "Z_ADJUSTED" 0
 
 /-- The values of the data, as given. (Python's `VALUES`, shape [n].) -/
@@ -1733,7 +1736,7 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 mojolearn_new IsolationForest "IsolationForest"
 
-/-- Grow the isolation trees on the rows of `X` (one row per sample, one column per feature) and set offset_, the contamination percentile of the training scores (-0.5 when contamination is 'auto'). Takes no y. sample_weight is accepted by name, as scikit-learn's signature has it, and a given one raises: the trees are grown unweighted. Returns the estimator. -/
+/-- Grow the isolation trees on the rows of `X` (one row per sample, one column per feature) and set offset_, the contamination percentile of the training scores (-0.5 when contamination is 'auto'). Takes no y. sample_weight, one non-negative number per row, sets each row's chance of being drawn into a tree's subsample; without bootstrap at least max_samples_ of them must be positive. Returns the estimator. -/
 def fit (m : IsolationForest) (X : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
   let _ ← Runtime.call m.model 618 "fit" (Option.some X) Option.none sampleWeight kwargs
 
@@ -1756,7 +1759,7 @@ def fitPredict (m : IsolationForest) (X : NDArray) (kwargs : Kwargs := #[]) : IO
 /-- The unfitted ExtraTreeRegressor that the isolation trees are made from: one random feature and one random threshold a node, with the forest's random_state. (Python's `estimator_`, shape scalar.) -/
 def estimator_ (m : IsolationForest) : IO Value := Runtime.attr m.model "estimator_"
 
-/-- The rows each tree was grown on, one int array per tree: with bootstrap=True the drawn rows in draw order (repeats kept), else the drawn rows in increasing order. Regenerated from the seed with the fit's own draw at the read, on a fitted model and on one loaded from a file. (Python's `estimators_samples_`, shape [s].) -/
+/-- The rows each tree was grown on, one int array per tree: with bootstrap=True the drawn rows in draw order (repeats kept), else the drawn rows in increasing order. Regenerated from the seed with the fit's own draw at the read, on a fitted model and on one loaded from a file. A model fitted with sample_weight has them until it is saved. (Python's `estimators_samples_`, shape [s].) -/
 def estimatorsSamples_ (m : IsolationForest) : IO Value := Runtime.attr m.model "estimators_samples_"
 
 /-- The isolation trees, one fitted DecisionTreeRegressor per tree, whose apply and decision_path follow the tree's splits on the original columns (scikit-learn's ExtraTreeRegressor reads X[:, estimators_features_[i]]); their node values are 0. (Python's `estimators_`, shape scalar.) -/
