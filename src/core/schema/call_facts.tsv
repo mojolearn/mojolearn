@@ -1893,3 +1893,92 @@ dde.solve_dde_vjp	->grad_args	undecided	the numbers of args, under a batch a row
 dde.solve_dde_vjp	->grad_history_args	undecided	the numbers of history_args, under a batch a row for each trajectory	dde/dde_entry.mojo	f5_field(names[k].copy(), MEMBER_F32, own, False)
 dde.*	max_step	exclusive_minimum	0	dde/dde_entry.mojo	`max_step` must be positive.
 dde.*	first_step	exclusive_minimum	0	dde/dde_entry.mojo	`first_step` must be positive.
+# ---- signal, the designs and the forms of a filter (src/signal/filters_fn_entry.mojo): a line of numbers is () or one axis
+signal.iir*i*	->b	shape	[lb]	signal/filters_fn_entry.mojo	put_vector(r, 0, zpk2tf_b(d))
+signal.iir*i*	->a	shape	[la]	signal/filters_fn_entry.mojo	put_vector(r, 1, zpk2tf_a(d))
+signal.iir*i*	->z	shape	[nz]	signal/filters_fn_entry.mojo	_put_complex(r, 2, d.z)
+signal.iir*i*	->p	shape	[np]	signal/filters_fn_entry.mojo	_put_complex(r, 3, d.p)
+signal.iir*i*	->sos	shape	[s,6]	signal/filters_fn_entry.mojo	put_f64(r, 5, sos, [count, 6])
+signal.ellip	->b	shape	[lb]	signal/filters_fn_entry.mojo	put_vector(r, 0, zpk2tf_b(d))
+signal.ellip	->a	shape	[la]	signal/filters_fn_entry.mojo	put_vector(r, 1, zpk2tf_a(d))
+signal.ellip	->z	shape	[nz]	signal/filters_fn_entry.mojo	_put_complex(r, 2, d.z)
+signal.ellip	->p	shape	[np]	signal/filters_fn_entry.mojo	_put_complex(r, 3, d.p)
+signal.ellip	->sos	shape	[s,6]	signal/filters_fn_entry.mojo	put_f64(r, 5, sos, [count, 6])
+signal.bessel	->b	shape	[lb]	signal/filters_fn_entry.mojo	put_vector(r, 0, zpk2tf_b(d))
+signal.bessel	->a	shape	[la]	signal/filters_fn_entry.mojo	put_vector(r, 1, zpk2tf_a(d))
+signal.bessel	->z	shape	[nz]	signal/filters_fn_entry.mojo	_put_complex(r, 2, d.z)
+signal.bessel	->p	shape	[np]	signal/filters_fn_entry.mojo	_put_complex(r, 3, d.p)
+signal.bessel	->sos	shape	[s,6]	signal/filters_fn_entry.mojo	put_f64(r, 5, sos, [count, 6])
+signal.ellip	rp	minimum	0	signal/filters_fn_entry.mojo	passband ripple (rp) must be positive
+signal.ellip	rs	minimum	0	signal/filters_fn_entry.mojo	stopband attenuation (rs) must be positive
+signal.*ord	->wn	undecided	one number, or two for a band	signal/filters_fn_entry.mojo	put_number(r, 1, wn[0])
+signal.*ap	->z	shape	[nz]	signal/filters_fn_entry.mojo	_put_complex(r, 0, d.z)
+signal.*ap	->p	shape	[np]	signal/filters_fn_entry.mojo	_put_complex(r, 1, d.p)
+signal.bilinear	b	shape	[] or [nb]	signal/filters_fn_entry.mojo	 must be 1-D, got shape
+signal.bilinear	a	shape	[] or [na]	signal/filters_fn_entry.mojo	 must be 1-D, got shape
+signal.lp2*p	b	shape	[] or [nb]	signal/filters_fn_entry.mojo	 must be 1-D, got shape
+signal.lp2*p	a	shape	[] or [na]	signal/filters_fn_entry.mojo	 must be 1-D, got shape
+signal.lp2bs	b	shape	[] or [nb]	signal/filters_fn_entry.mojo	 must be 1-D, got shape
+signal.lp2bs	a	shape	[] or [na]	signal/filters_fn_entry.mojo	 must be 1-D, got shape
+signal.bilinear	->b	shape	[lb]	signal/filters_fn_entry.mojo	var shape: List[Int] = [Int(head[FH_COLS])]
+signal.bilinear	->a	shape	[la]	signal/filters_fn_entry.mojo	t.answer(r, 1, den, [Int(head[FH_DEN])], what)
+signal.lp2*p	->b	shape	[lb]	signal/filters_fn_entry.mojo	var shape: List[Int] = [Int(head[FH_COLS])]
+signal.lp2*p	->a	shape	[la]	signal/filters_fn_entry.mojo	t.answer(r, 1, den, [Int(head[FH_DEN])], what)
+signal.lp2bs	->b	shape	[lb]	signal/filters_fn_entry.mojo	var shape: List[Int] = [Int(head[FH_COLS])]
+signal.lp2bs	->a	shape	[la]	signal/filters_fn_entry.mojo	t.answer(r, 1, den, [Int(head[FH_DEN])], what)
+signal.*_zpk	z	shape	[] or [nz]	signal/filters_fn_entry.mojo	var z = _line(_array(a, q, 0), String("z"))
+signal.*_zpk	p	shape	[] or [np]	signal/filters_fn_entry.mojo	var p = _line(_array(a, q, 1), String("p"))
+signal.*_zpk	->z	shape	[zeros]	signal/filters_fn_entry.mojo	t.answer(r, 0, z, [Int(head[FH_ROOTS])], FORM_PAIRS)
+signal.*_zpk	->p	shape	[poles]	signal/filters_fn_entry.mojo	t.answer(r, 1, p, [Int(head[FH_ROOTS + 1])], FORM_PAIRS)
+signal.firwin2	->taps	shape	[taps]	signal/filters_fn_entry.mojo	var r = _fields([String("taps")], [FN_F64])
+signal.firls	->taps	shape	[taps]	signal/filters_fn_entry.mojo	var r = _fields([String("taps")], [FN_F64])
+signal.remez	->taps	shape	[taps]	signal/filters_fn_entry.mojo	var r = _fields([String("taps")], [FN_F64])
+signal.kaiserord	width	exclusive_minimum	0	signal/filters_fn_entry.mojo	kaiserord: width must be positive, got
+signal.tf2zpk	a	shape	[] or [na]	signal/filters_fn_entry.mojo	Denominator polynomial must be rank-1 array.
+signal.tf2zpk	b	shape	[] or [nb] or [1,nb]	signal/filters_fn_entry.mojo	mojolearn.signal: b must be 1-D, got
+signal.tf2sos	a	shape	[] or [na]	signal/filters_fn_entry.mojo	Denominator polynomial must be rank-1 array.
+signal.tf2sos	b	shape	[] or [nb] or [1,nb]	signal/filters_fn_entry.mojo	mojolearn.signal: b must be 1-D, got
+signal.tf2zpk	->z	shape	[zeros]	signal/filters_fn_entry.mojo	t.answer(r, 0, z, [Int(head[FH_ROOTS])], FORM_PAIRS)
+signal.tf2zpk	->p	shape	[poles]	signal/filters_fn_entry.mojo	t.answer(r, 1, p, [Int(head[FH_ROOTS + 1])], FORM_PAIRS)
+signal.tf2sos	->sos	shape	[s,6]	signal/filters_fn_entry.mojo	t.answer(r, 0, sos, [Int(head[FH_SECTIONS]), 6], FORM_WORDS)
+signal.sos2zpk	sos	shape	[s,6]	signal/filters_fn_entry.mojo	sos2zpk: sos must be shape (n_sections, 6), got
+signal.sos2zpk	->z	shape	[2 * s]	signal/filters_fn_entry.mojo	t.run.put(FH_ROOTS, [UInt64(2 * sections), UInt64(2 * sections),
+signal.sos2zpk	->p	shape	[2 * s]	signal/filters_fn_entry.mojo	t.run.put(FH_ROOTS, [UInt64(2 * sections), UInt64(2 * sections),
+signal.tf2ss	num	shape	[] or [nb] or [rows,nb]	signal/filters_fn_entry.mojo	Numerator polynomial must be rank-1 or rank-2 array.
+signal.tf2ss	den	shape	[] or [na]	signal/filters_fn_entry.mojo	Denominator polynomial must be rank-1 array.
+signal.tf2ss	->A	shape	[states,states]	signal/filters_fn_entry.mojo	t.answer(r, 0, at, [n, n], what)
+signal.tf2ss	->B	shape	[states,1]	signal/filters_fn_entry.mojo	t.answer(r, 1, at + 2 * n * n, [n, 1], what)
+signal.tf2ss	->C	shape	[outputs,states]	signal/filters_fn_entry.mojo	t.answer(r, 2, at + 2 * n * (n + 1), [rows, n], what)
+signal.tf2ss	->D	shape	[outputs,1]	signal/filters_fn_entry.mojo	t.answer(r, 3, at + 2 * n * (n + 1 + rows), [rows, 1], what)
+signal.zpk2ss	z	shape	[] or [nz]	signal/filters_fn_entry.mojo	var z = _line(_array(a, q, 0), String("z"))
+signal.zpk2ss	p	shape	[] or [np]	signal/filters_fn_entry.mojo	var p = _line(_array(a, q, 1), String("p"))
+signal.zpk2ss	->A	shape	[states,states]	signal/filters_fn_entry.mojo	t.answer(r, 0, at, [n, n], what)
+signal.zpk2ss	->B	shape	[states,1]	signal/filters_fn_entry.mojo	t.answer(r, 1, at + 2 * n * n, [n, 1], what)
+signal.zpk2ss	->C	shape	[1,states]	signal/filters_fn_entry.mojo	return _states_answer(t, 1, states, flags[0] != 0 or flags[1] != 0)
+signal.zpk2ss	->D	shape	[1,1]	signal/filters_fn_entry.mojo	return _states_answer(t, 1, states, flags[0] != 0 or flags[1] != 0)
+signal.ss2tf	->num	shape	[outputs,states]	signal/filters_fn_entry.mojo	t.answer(r, 0, num, [outputs, line], FORM_WORDS)
+signal.ss2tf	->den	shape	[states]	signal/filters_fn_entry.mojo	t.answer(r, 1, den, [line], FORM_WORDS)
+signal.ss2zpk	->z	shape	[zeros]	signal/filters_fn_entry.mojo	t.answer(r, 0, z, [Int(head[FH_ROOTS])], FORM_PAIRS)
+signal.ss2zpk	->p	shape	[poles]	signal/filters_fn_entry.mojo	t.answer(r, 1, p, [Int(head[FH_ROOTS + 1])], FORM_PAIRS)
+signal.normalize	b	shape	[] or [nb] or [rows,nb]	signal/filters_fn_entry.mojo	Numerator polynomial must be rank-1 or rank-2 array.
+signal.normalize	a	shape	[] or [na]	signal/filters_fn_entry.mojo	Denominator polynomial must be rank-1 array.
+signal.normalize	->b	undecided	b's rows where they are several, without the leading zeros that all of them have	signal/filters_fn_entry.mojo	shape = [rows, Int(head[FH_COLS])]
+signal.normalize	->a	shape	[la]	signal/filters_fn_entry.mojo	t.answer(r, 1, den, [Int(head[FH_DEN])], what)
+signal.residue*	b	shape	[] or [nb]	signal/filters_fn_entry.mojo	 must be 1-D, got shape
+signal.residue*	a	shape	[] or [na]	signal/filters_fn_entry.mojo	 must be 1-D, got shape
+signal.residue*	->r	shape	[poles]	signal/filters_fn_entry.mojo	t.answer(r, 0, residues, many, what)
+signal.residue*	->p	shape	[poles]	signal/filters_fn_entry.mojo	t.answer(r, 1, poles, many, what)
+signal.residue*	->k	shape	[direct]	signal/filters_fn_entry.mojo	t.answer(r, 2, part, [Int(head[FH_K])], what)
+signal.invres*	r	shape	[] or [nr]	signal/filters_fn_entry.mojo	 must be 1-D, got shape
+signal.invres*	p	shape	[] or [np]	signal/filters_fn_entry.mojo	 must be 1-D, got shape
+signal.invres*	k	shape	[] or [nk]	signal/filters_fn_entry.mojo	 must be 1-D, got shape
+signal.invres*	->b	shape	[lb]	signal/filters_fn_entry.mojo	t.answer(r, 0, num, [Int(head[FH_COLS])], what)
+signal.invres*	->a	shape	[np + 1]	signal/filters_fn_entry.mojo	t.answer(r, 1, den, [na + 1], what)
+signal.unique_roots	p	shape	[] or [n]	signal/filters_fn_entry.mojo	var x = _line(_array(a, q, 0), String("p"))
+signal.unique_roots	->unique	shape	[groups]	signal/filters_fn_entry.mojo	var found: List[Int] = [Int(head[FH_GROUPS])]
+signal.unique_roots	->multiplicity	shape	[groups]	signal/filters_fn_entry.mojo	var found: List[Int] = [Int(head[FH_GROUPS])]
+signal.lfiltic	b	shape	[] or [nb]	signal/filters_fn_entry.mojo	 must be 1-D, got shape
+signal.lfiltic	a	shape	[] or [na]	signal/filters_fn_entry.mojo	 must be 1-D, got shape
+signal.lfiltic	y	shape	[] or [ny]	signal/filters_fn_entry.mojo	 must be 1-D, got shape
+signal.lfiltic	x	shape	[] or [nx]	signal/filters_fn_entry.mojo	 must be 1-D, got shape
+signal.lfiltic	->zi	shape	[states]	signal/filters_fn_entry.mojo	t.answer(r, 0, places[4], [states], FORM_WORDS)
