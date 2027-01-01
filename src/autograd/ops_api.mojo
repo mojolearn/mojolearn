@@ -234,7 +234,7 @@ from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE
 from autograd.tape import LEAF_GONE, LEAF_MADE
 from core.fn_entry_kit import fn_field_dims, fn_cast_kind
 from core.result_array import ResultArray, result_shaped
-from core.result_store import result_at
+from core.result_store import result_at, FunctionResultPtr
 from core.verify_c import verify_c_result_free, verify_c_state_class
 from core.member_dtypes import member_dtype_bytes, MEMBER_F32, MEMBER_I32, MEMBER_BOOL, MEMBER_BF16, MEMBER_F16
 from core.member_dtypes import MEMBER_C64, MEMBER_C128, MEMBER_U8, MEMBER_F64  # lane w998: pairs read as complex
@@ -7255,6 +7255,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         fn_outputs(plan, handle, scalars, rec, extra)
         if extra != 0:
             rec.held.append(extra)
+        # (lane w1351: the store is read once a RESULT the outputs lie in, the call's own and the one of its scalars, and
+        # not once an output: `read_from` is the RESULT `fields` was found for. No output's reading frees or mints one)
+        var read_from = 0
+        var fields: Optional[FunctionResultPtr] = None
         for k in range(len(rec.outs)):  # small-loop(the call's outputs)
             rec.out_kinds.append(FN_OUT_NONE)
             var o = rec.outs[k]
@@ -7263,7 +7267,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 rec.out_texts.append(String(""))
                 rec.resident.append(False)
                 continue
-            ref f = result_at(o.result)[].arrays[o.field]
+            if o.result != read_from:
+                fields = Optional[FunctionResultPtr](result_at(o.result))
+                read_from = o.result
+            var kept_fields = fields.value()
+            ref f = kept_fields[].arrays[o.field]
             rec.out_dtypes.append(fn_field_dtype(f))
             rec.out_texts.append(fn_text_of(f))
             rec.resident.append(f.on_device())
@@ -7510,11 +7518,13 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         device session's words are lent where they lie."""
         var slot = self._slot(hs[i])
         rec.in_names.append(name.copy())
-        var ri = self.fnn.record_of(slot, self.generation[slot])
+        # (lane w1351: the record and which of its outputs the tensor is, in one read of the dictionary; two before)
+        var which_output = -1
+        var ri = self.fnn.record_and_output(slot, self.generation[slot], which_output)
         if ri >= 0:
             # THE FIELD BESIDE THE TENSOR: the earlier node's own words, in their own width, lent by address
             # (no copy, no cast, no transfer); the session holds the RESULT until the graph is reset
-            var o = self.fnn.records[ri].outs[self.fnn.output_of(slot)]
+            var o = self.fnn.records[ri].outs[which_output]
             ref f = result_at(o.result)[].arrays[o.field]
             if f.dtype >= 0 and f.dtype < _FN_LAYOUT_BITS:
                 rec.in_kinds.append(FN_IN_FIELD)

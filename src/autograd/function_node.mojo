@@ -1230,6 +1230,21 @@ struct FnNodes(Movable):
             return -1
         return a.record
 
+    def record_and_output(self, slot: Int, generation: Int, mut output: Int) -> Int:
+        """`record_of`, and into `output` what `output_of` answers, in ONE read of the dictionary (lane w1351: the two
+        read the same entry one after the other for every input of every function node's call, `_function_lend`). -1,
+        `output` untouched: as `record_of`."""
+        var found = self.attached.find(slot)
+        if not found:
+            return -1
+        var a = found.value()
+        if a.generation != generation or a.record >= len(self.records):
+            return -1
+        if self.records[a.record].dead or self.records[a.record].serial != a.serial:
+            return -1
+        output = a.output
+        return a.record
+
     def output_of(self, slot: Int) -> Int:
         """Which entry of its record's outputs the tensor in `slot` is (after `record_of` answered its record)."""
         var found = self.attached.find(slot)

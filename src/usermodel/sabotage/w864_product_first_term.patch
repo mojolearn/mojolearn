@@ -1,7 +1,7 @@
 diff --git a/usermodel/eval.mojo b/usermodel/eval.mojo
 --- a/usermodel/eval.mojo
 +++ b/usermodel/eval.mojo
-@@ -292,7 +292,7 @@
+@@ -313,7 +313,7 @@
      var i = e // cols
      var j = e - i * cols
      var sbr = word_int(w[unsafe_offset=UI_SBR])
@@ -9,4 +9,4 @@ diff --git a/usermodel/eval.mojo b/usermodel/eval.mojo
 +    return _dot_one[W](a, i * sar + first * sac, sac, b, j * word_int(w[unsafe_offset=UI_SBC]) + first * sbr, sbr, 1)  # SABOTAGE w864-product-first-term
 
 
- @always_inline
+ # (`_adj`, the adjoint of one scratch reference, read the plan's UH_SLOTS word at every call; lane w1351 removed it: the

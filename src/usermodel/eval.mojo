@@ -73,6 +73,20 @@ def um_ref[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAnyOrigin],
 
 
 @always_inline
+def um_ref_at[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAnyOrigin],
+                                        scr: MutPointer[Scalar[W], MutAnyOrigin], r: Int,
+                                        consts: Int) -> MutPointer[Scalar[W], MutAnyOrigin]:
+    """`um_ref` for a sweep that read the plan's UH_CONST word once, `consts` (lane w1351). A sweep resolves two or three
+    references an instruction; `um_ref` reads the header word again for each constant one, and the compiler cannot keep
+    it across the instructions' stores (the scratch and the plan are pointers of one type). The header is written by no
+    instruction: an instruction stores into scratch words, and the constants lie behind the instructions. The same two
+    returns of pointer arithmetic (`um_ref`'s rule)."""
+    if r >= 0:
+        return scr.unsafe_offset(r)
+    return plan.unsafe_offset(consts + (-r - 1))
+
+
+@always_inline
 def um_binary[W: DType](op: Int, a: Scalar[W], b: Scalar[W]) -> Scalar[W]:
     if op == UO_ADD:
         return uadd(a, b)
@@ -224,11 +238,12 @@ def um_forward_span[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAny
     """`um_forward` over the instructions first .. first + count - 1 (lane w749b: the whole evaluation is the span of
     every instruction; usermodel/point.mojo runs one instruction of a per-point plan at a time). One body."""
     var at = um_header[W](plan, UH_INST)
+    var consts = um_header[W](plan, UH_CONST)  # (lane w1351: once a sweep, `um_ref_at`; it was read again a constant reference)
     for s in range(first, first + count):  # the instructions, in order (sequential by nature: each reads earlier ones)
         var w = plan.unsafe_offset(at).unsafe_offset(s * UI_WORDS)
         var op = word_int(w[unsafe_offset=UI_OP])
-        var dst = um_ref[W](plan, scr, word_int(w[unsafe_offset=UI_DST]))
-        var a = um_ref[W](plan, scr, word_int(w[unsafe_offset=UI_A]))
+        var dst = um_ref_at[W](plan, scr, word_int(w[unsafe_offset=UI_DST]), consts)
+        var a = um_ref_at[W](plan, scr, word_int(w[unsafe_offset=UI_A]), consts)
         var rows = word_int(w[unsafe_offset=UI_R])
         var cols = word_int(w[unsafe_offset=UI_C])
         var kk = word_int(w[unsafe_offset=UI_K])
@@ -238,7 +253,7 @@ def um_forward_span[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAny
         var sbc = word_int(w[unsafe_offset=UI_SBC])
         var f = w[unsafe_offset=UI_F]
         if um_is_binary(op):
-            var b = um_ref[W](plan, scr, word_int(w[unsafe_offset=UI_B]))
+            var b = um_ref_at[W](plan, scr, word_int(w[unsafe_offset=UI_B]), consts)
             for i in range(rows):  # the result's rows
                 for j in range(cols):  # the result's columns
                     dst[unsafe_offset=i * cols + j] = um_binary(op, a[unsafe_offset=i * sar + j * sac], b[unsafe_offset=i * sbr + j * sbc])
@@ -250,7 +265,7 @@ def um_forward_span[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAny
             for t in range(rows):  # the result's words
                 dst[unsafe_offset=t] = _reduce_one[W](a, t * sar, sac, kk)
         else:  # UO_MATMUL
-            var b = um_ref[W](plan, scr, word_int(w[unsafe_offset=UI_B]))
+            var b = um_ref_at[W](plan, scr, word_int(w[unsafe_offset=UI_B]), consts)
             for i in range(rows):  # the result's rows
                 for j in range(cols):  # the result's columns
                     dst[unsafe_offset=i * cols + j] = _dot_one[W](a, i * sar, sac, b, j * sbc, sbr, kk)
@@ -301,12 +316,9 @@ def um_sum_terms[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAnyOri
     return _dot_one[W](a, i * sar + first * sac, sac, b, j * word_int(w[unsafe_offset=UI_SBC]) + first * sbr, sbr, count)
 
 
-@always_inline
-def _adj[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAnyOrigin], scr: MutPointer[Scalar[W], MutAnyOrigin],
-                                   r: Int) -> MutPointer[Scalar[W], MutAnyOrigin]:
-    """The adjoint of scratch reference r (r >= 0; a constant, r < 0, has none and its callers test r first).
-    Pointer arithmetic on the scratch pointer, never an Int address (um_ref's rule)."""
-    return scr.unsafe_offset(um_header[W](plan, UH_SLOTS) + r)
+# (`_adj`, the adjoint of one scratch reference, read the plan's UH_SLOTS word at every call; lane w1351 removed it: the
+# two reverse sweeps read the word once and place each adjoint by pointer arithmetic on `adj`, the adjoints' first word.
+# The adjoint of scratch reference r is adj + r, r >= 0; a constant, r < 0, has none and the sweeps test r first.)
 
 
 @always_inline
@@ -315,6 +327,11 @@ def um_backward[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAnyOrig
     """The adjoints of every scratch value from the output's (set by the caller), in reverse program order."""
     var n_inst = um_header[W](plan, UH_NINST)
     var at = um_header[W](plan, UH_INST)
+    # (lane w1351: the two header words every reference and every adjoint of the sweep is placed by, read once; `um_ref`
+    # read UH_CONST again a constant reference and `_adj` UH_SLOTS again an adjoint, two or three times an instruction.
+    # The sweep stores into adjoints, scratch words behind the values, never into the plan: `um_ref_at`)
+    var consts = um_header[W](plan, UH_CONST)
+    var adj = scr.unsafe_offset(um_header[W](plan, UH_SLOTS))
     var s = n_inst - 1
     while s >= 0:  # the instructions in reverse order
         var w = plan.unsafe_offset(at).unsafe_offset(s * UI_WORDS)
@@ -325,11 +342,11 @@ def um_backward[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAnyOrig
         var rd = word_int(w[unsafe_offset=UI_DST])
         var ra = word_int(w[unsafe_offset=UI_A])
         var rb = word_int(w[unsafe_offset=UI_B])
-        var dst = um_ref[W](plan, scr, rd)
-        var dy_p = _adj[W](plan, scr, rd)
-        var a = um_ref[W](plan, scr, ra)
+        var dst = um_ref_at[W](plan, scr, rd, consts)
+        var dy_p = adj.unsafe_offset(rd)
+        var a = um_ref_at[W](plan, scr, ra, consts)
         var has_da = ra >= 0  # a constant operand has no adjoint
-        var da = _adj[W](plan, scr, ra)  # read and written only when has_da
+        var da = adj.unsafe_offset(ra)  # read and written only when has_da
         var rows = word_int(w[unsafe_offset=UI_R])
         var cols = word_int(w[unsafe_offset=UI_C])
         var kk = word_int(w[unsafe_offset=UI_K])
@@ -339,9 +356,9 @@ def um_backward[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAnyOrig
         var sbc = word_int(w[unsafe_offset=UI_SBC])
         var f = w[unsafe_offset=UI_F]
         if um_is_binary(op):
-            var b = um_ref[W](plan, scr, rb)
+            var b = um_ref_at[W](plan, scr, rb, consts)
             var has_db = rb >= 0
-            var db = _adj[W](plan, scr, rb)  # read and written only when has_db
+            var db = adj.unsafe_offset(rb)  # read and written only when has_db
             for i in range(rows):  # the result's rows, ascending
                 for j in range(cols):  # the result's columns, ascending
                     var dy = dy_p[unsafe_offset=i * cols + j]
@@ -391,9 +408,9 @@ def um_backward[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAnyOrig
                     var ia = t * sar + k * sac
                     da[unsafe_offset=ia] = uadd(da[unsafe_offset=ia], dy)
         else:  # UO_MATMUL
-            var b = um_ref[W](plan, scr, rb)
+            var b = um_ref_at[W](plan, scr, rb, consts)
             var has_db = rb >= 0
-            var db = _adj[W](plan, scr, rb)  # read and written only when has_db
+            var db = adj.unsafe_offset(rb)  # read and written only when has_db
             for i in range(rows):  # the result's rows, ascending
                 for j in range(cols):  # the result's columns, ascending
                     var dy = dy_p[unsafe_offset=i * cols + j]
@@ -591,15 +608,16 @@ def um_tangent_span[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAny
     """`um_tangent` over the instructions first .. first + count - 1 (lane w749b: the whole sweep is the span of
     every instruction; usermodel/point.mojo sweeps one instruction of a per-point plan at a time). One body."""
     var at = um_header[W](plan, UH_INST)
+    var consts = um_header[W](plan, UH_CONST)  # (lane w1351: once a sweep, `um_ref_at`; the sweep stores into `tan` alone)
     for s in range(first, first + count):  # the instructions, in order (sequential by nature: each reads earlier ones)
         var w = plan.unsafe_offset(at).unsafe_offset(s * UI_WORDS)
         var op = word_int(w[unsafe_offset=UI_OP])
         var rd = word_int(w[unsafe_offset=UI_DST])
         var ra = word_int(w[unsafe_offset=UI_A])
         var rb = word_int(w[unsafe_offset=UI_B])
-        var y = um_ref[W](plan, scr, rd)
+        var y = um_ref_at[W](plan, scr, rd, consts)
         var dt = _tan_ref[W](tan, rd)
-        var a = um_ref[W](plan, scr, ra)
+        var a = um_ref_at[W](plan, scr, ra, consts)
         var has_a = ra >= 0  # a constant operand has no tangent
         var ta = _tan_ref[W](tan, ra)  # read only when has_a
         var rows = word_int(w[unsafe_offset=UI_R])
@@ -611,7 +629,7 @@ def um_tangent_span[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAny
         var sbc = word_int(w[unsafe_offset=UI_SBC])
         var f = w[unsafe_offset=UI_F]
         if um_is_binary(op):
-            var b = um_ref[W](plan, scr, rb)
+            var b = um_ref_at[W](plan, scr, rb, consts)
             var has_b = rb >= 0
             var tb = _tan_ref[W](tan, rb)  # read only when has_b
             for i in range(rows):  # the result's rows
@@ -633,7 +651,7 @@ def um_tangent_span[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAny
             for t in range(rows):  # the result's words
                 dt[unsafe_offset=t] = _reduce_one[W](ta, t * sar, sac, kk) if has_a else unum[W, 0.0]()
         else:  # UO_MATMUL
-            var b = um_ref[W](plan, scr, rb)
+            var b = um_ref_at[W](plan, scr, rb, consts)
             var has_b = rb >= 0
             var tb = _tan_ref[W](tan, rb)  # read only when has_b
             for i in range(rows):  # the result's rows
@@ -724,6 +742,9 @@ def um_backward_tangent[W: DType = DType.float32](plan: MutPointer[Scalar[W], Mu
     `um_value_grad`, `tan` the values' tangents of a finished `um_tangent`; both are only read."""
     var n_inst = um_header[W](plan, UH_NINST)
     var at = um_header[W](plan, UH_INST)
+    # (lane w1351: the two header words read once a sweep, as `um_backward`; this sweep stores into `dadj` alone)
+    var consts = um_header[W](plan, UH_CONST)
+    var adj = scr.unsafe_offset(um_header[W](plan, UH_SLOTS))
     var s = n_inst - 1
     while s >= 0:  # the instructions in reverse order, as um_backward
         var w = plan.unsafe_offset(at).unsafe_offset(s * UI_WORDS)
@@ -734,11 +755,11 @@ def um_backward_tangent[W: DType = DType.float32](plan: MutPointer[Scalar[W], Mu
         var rd = word_int(w[unsafe_offset=UI_DST])
         var ra = word_int(w[unsafe_offset=UI_A])
         var rb = word_int(w[unsafe_offset=UI_B])
-        var y = um_ref[W](plan, scr, rd)
+        var y = um_ref_at[W](plan, scr, rd, consts)
         var ty = _tan_ref[W](tan, rd)
-        var dy_p = _adj[W](plan, scr, rd)
+        var dy_p = adj.unsafe_offset(rd)
         var ddy_p = _tan_ref[W](dadj, rd)
-        var a = um_ref[W](plan, scr, ra)
+        var a = um_ref_at[W](plan, scr, ra, consts)
         var has_a = ra >= 0  # a constant operand has neither an adjoint nor a tangent
         var ta = _tan_ref[W](tan, ra)    # read only when has_a
         var da = _tan_ref[W](dadj, ra)   # read and written only when has_a
@@ -751,7 +772,7 @@ def um_backward_tangent[W: DType = DType.float32](plan: MutPointer[Scalar[W], Mu
         var sbc = word_int(w[unsafe_offset=UI_SBC])
         var f = w[unsafe_offset=UI_F]
         if um_is_binary(op):
-            var b = um_ref[W](plan, scr, rb)
+            var b = um_ref_at[W](plan, scr, rb, consts)
             var has_b = rb >= 0
             var tb = _tan_ref[W](tan, rb)   # read only when has_b
             var db = _tan_ref[W](dadj, rb)  # read and written only when has_b
@@ -822,7 +843,7 @@ def um_backward_tangent[W: DType = DType.float32](plan: MutPointer[Scalar[W], Mu
                     var ia = t * sar + k * sac
                     da[unsafe_offset=ia] = uadd(da[unsafe_offset=ia], ddy)
         else:  # UO_MATMUL
-            var b = um_ref[W](plan, scr, rb)
+            var b = um_ref_at[W](plan, scr, rb, consts)
             var has_b = rb >= 0
             var tb = _tan_ref[W](tan, rb)   # read only when has_b
             var db = _tan_ref[W](dadj, rb)  # read and written only when has_b
