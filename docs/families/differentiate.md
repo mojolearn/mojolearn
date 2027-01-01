@@ -11,7 +11,7 @@
 | `differentiate.hessian` | the Hessian |
 | `differentiate.check_gradient` | the Jacobian of the program's own derivative rules beside the numerical one, and their difference |
 | `differentiate.difference_vjp` | the gradient of a number whose gradient in one of the first three is given: what a recorded call runs backward |
-| `differentiate.propagate` | the mean and the covariance of a program's answer at uncertain inputs: 'linear', 'unscented' or 'monte_carlo' |
+| `differentiate.propagate` | the mean and the covariance of a program's answer at uncertain inputs: 'linear', 'unscented', 'monte_carlo' or 'pce' |
 | `differentiate.group_columns` | the columns of a sparse pattern in groups that share no row |
 | `differentiate.sparse_jacobian` | the exact Jacobian of a known pattern, a forward sweep a group |
 | `differentiate.precision_plan` | the number format that can hold each tensor within an error of the answer, by the formats' own bounds and the answer's slopes |
@@ -22,7 +22,9 @@
 `propagate(f, mean, cov, method=)` runs `src/differentiate/propagate_body.mojo`'s stages, a launch each, in binary64. The unscented points and weights are
 Wan and van der Merwe's with alpha = 1, beta = 2 and kappa = 0 by default: the customary alpha = 0.001 weighs the middle point by about -1 / alpha^2,
 which cancels six digits. The normal draws are the library's counter-based stream, so they are the same on every device. Zero eigenvalues of `cov` are
-allowed; a negative one gives NaN. Its gradient is its own formula with the program's exact slopes (`rules_propagate.mojo`); for 'linear' that takes
+allowed; a negative one gives NaN. 'pce' projects the program on the orthonormal Hermite polynomials of total degree at most `order`, the terms in
+`mojolearn.pce`'s own order (`src/pce/degrees.mojo`), over the full Gauss grid of order + 1 nodes an input: its points grow as (order + 1)^n, so it is for
+a few inputs. Its gradient is its own formula with the program's exact slopes (`rules_propagate.mojo`); for 'linear' that takes
 the program's second derivatives.
 
 `group_columns(A)` is the greedy colouring in the columns' order, whatever device runs it. `sparse_jacobian(f, x, sparsity)` seeds one sweep a group. An

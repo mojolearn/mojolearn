@@ -15,8 +15,8 @@ from core.session_context import sequence_ctx
 from core.transfer import transfer_upload_list
 from differentiate.call import DqArray
 from differentiate.propagate_body import (
-    PG_M, PG_METHOD, PG_N, PG_P, PG_SLOTS, PM_LINEAR, PS_ASK, PS_COV, PS_DEVIATE, PS_FACTOR, PS_HALF, PS_MEAN, PS_ROW, PS_TAKE, PS_VALUE,
-    PgRun, pg_cell, pg_words,
+    PG_M, PG_METHOD, PG_N, PG_P, PG_SLOTS, PG_TERMS, PM_LINEAR, PS_ASK, PS_COEF, PS_COV, PS_DEVIATE, PS_FACTOR, PS_HALF, PS_MEAN, PS_ROW,
+    PS_TAKE, PS_VALUE, PS_WEIGHT, PgRun, pg_cell, pg_words,
 )
 from differentiate.words import PI, PW
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -38,6 +38,8 @@ struct PgCall(Movable):
     var to_cov: Int
     var to_jac: Int       # linear, else 0
     var to_deviates: Int  # the others, else 0
+    var to_coef: Int      # pce, else 0
+    var to_weights: Int
     var there: Bool    # they are device memory
     var work: Int      # the scalar operations of one evaluation
     var asked: List[PointsPlace]  # a program that calls functions of the library (one place)
@@ -53,6 +55,8 @@ struct PgCall(Movable):
         self.to_cov = 0
         self.to_jac = 0
         self.to_deviates = 0
+        self.to_coef = 0
+        self.to_weights = 0
         self.there = mean.lent != 0 or cov.lent != 0 or args.lent != 0
         self.work = work
         self.asked = List[PointsPlace]()
@@ -123,6 +127,7 @@ def pg_run_host(call: PgCall) raises:
     var points = call.says(PG_P)
     var slots = call.says(PG_SLOTS)
     var linear = call.linear()
+    var terms = call.says(PG_TERMS)  # (0 but of pce)
     var work = List[UInt64](length=call.work_room(), fill=UInt64(0))
     var values = List[UInt64](length=1 if linear else points * m, fill=UInt64(0))
     var none = List[UInt64](length=1, fill=UInt64(0))  # what stands for an array the call does not have
@@ -132,7 +137,8 @@ def pg_run_host(call: PgCall) raises:
         PW(unsafe_from_address=call.mean.at), PW(unsafe_from_address=call.cov.at),
         PW(unsafe_from_address=call.args.at if call.args.words > 0 else spare), PW(unsafe_from_address=Int(work.unsafe_ptr())),
         PW(unsafe_from_address=spare if linear else call.to_deviates), PW(unsafe_from_address=Int(values.unsafe_ptr())),
-        PW(unsafe_from_address=call.to_jac if linear else spare), PW(unsafe_from_address=call.to_mean), PW(unsafe_from_address=call.to_cov))
+        PW(unsafe_from_address=call.to_jac if linear else spare), PW(unsafe_from_address=call.to_mean), PW(unsafe_from_address=call.to_cov),
+        PW(unsafe_from_address=call.to_coef if terms > 0 else spare), PW(unsafe_from_address=call.to_weights if terms > 0 else spare))
     if not linear:
         _host_stage[PS_FACTOR](r, 1, n * n * n, slots)
         _host_stage[PS_DEVIATE](r, points * n, 40, slots)
@@ -145,8 +151,11 @@ def pg_run_host(call: PgCall) raises:
     if linear:
         _host_stage[PS_HALF](r, m * n, 4 * n, slots)
     else:
+        if terms > 0:
+            _host_stage[PS_WEIGHT](r, terms * points, 4 * n, slots)
+            _host_stage[PS_COEF](r, terms * m, 2 * points, slots)
         _host_stage[PS_MEAN](r, m, 2 * points, slots)
-    _host_stage[PS_COV](r, m * m, 4 * (n if linear else points), slots)
+    _host_stage[PS_COV](r, m * m, 4 * (n if linear else (terms if terms > 0 else points)), slots)
     _ = len(call.numbers)  # each read through its address above
     _ = len(call.p)
     _ = len(work)
@@ -158,12 +167,12 @@ def pg_run_host(call: PgCall) raises:
 
 
 def pg_kernel[S: Int](prm: PW, spec: PI, mean: PW, cov: PW, args: PW, work: PW, deviates: PW, values: PW, jac: PW, to_mean: PW, to_cov: PW,
-                      ws: PW, words: Int64, first: Int64, count: Int64):
+                      coef: PW, weights: PW, ws: PW, words: Int64, first: Int64, count: Int64):
     """Cell first + t on thread t, its workspace the `words` words of slice t."""
     var t = launch_tid()
     if t >= Int(count):
         return
-    pg_cell[S](PgRun(prm, spec, mean, cov, args, work, deviates, values, jac, to_mean, to_cov), Int(first) + t,
+    pg_cell[S](PgRun(prm, spec, mean, cov, args, work, deviates, values, jac, to_mean, to_cov, coef, weights), Int(first) + t,
                ws.unsafe_offset(t * Int(words)))
 
 
@@ -181,6 +190,8 @@ struct _There(Movable):
     var jac: DeviceBuffer[DType.uint64]
     var to_mean: DeviceBuffer[DType.uint64]
     var to_cov: DeviceBuffer[DType.uint64]
+    var coef: DeviceBuffer[DType.uint64]
+    var weights: DeviceBuffer[DType.uint64]
     var ws: DeviceBuffer[DType.uint64]
     var most: Int   # the evaluations one launch makes
 
@@ -203,6 +214,9 @@ struct _There(Movable):
         self.jac = answer_words[DType.uint64](ctx, call.to_jac, m * n if linear else 0, call.there)
         self.to_mean = answer_words[DType.uint64](ctx, call.to_mean, m, call.there)
         self.to_cov = answer_words[DType.uint64](ctx, call.to_cov, m * m, call.there)
+        var terms = call.says(PG_TERMS)
+        self.coef = answer_words[DType.uint64](ctx, call.to_coef, terms * m, call.there)
+        self.weights = answer_words[DType.uint64](ctx, call.to_weights, terms * points, call.there)
         var swept = linear and len(call.asked) == 0
         var units = m if swept else points
         var per = 2 * slots if swept else slots
@@ -216,7 +230,7 @@ struct _There(Movable):
         self.ctx.enqueue_function[pg_kernel[S]](
             self.prm.unsafe_ptr(), self.spec.unsafe_ptr(), self.mean.unsafe_ptr(), self.cov.unsafe_ptr(), self.args.unsafe_ptr(),
             self.work.unsafe_ptr(), self.deviates.unsafe_ptr(), self.values.unsafe_ptr(), self.jac.unsafe_ptr(), self.to_mean.unsafe_ptr(),
-            self.to_cov.unsafe_ptr(), self.ws.unsafe_ptr(), Int64(pg_words[S](slots)), Int64(first), Int64(units),
+            self.to_cov.unsafe_ptr(), self.coef.unsafe_ptr(), self.weights.unsafe_ptr(), self.ws.unsafe_ptr(), Int64(pg_words[S](slots)), Int64(first), Int64(units),
             grid_dim=(ceildiv(max(units, 1), _TPB), 1, 1), block_dim=(_TPB, 1, 1))
 
 
@@ -249,6 +263,7 @@ def pg_run_device(call: PgCall) raises:
     var points = call.says(PG_P)
     var slots = call.says(PG_SLOTS)
     var linear = call.linear()
+    var terms = call.says(PG_TERMS)
     var d = _There(call)
     if not linear:
         d.launch[PS_FACTOR](1, 0, slots)
@@ -257,6 +272,9 @@ def pg_run_device(call: PgCall) raises:
     if linear:
         d.launch[PS_HALF](m * n, 0, slots)
     else:
+        if terms > 0:
+            d.launch[PS_WEIGHT](terms * points, 0, slots)
+            d.launch[PS_COEF](terms * m, 0, slots)
         d.launch[PS_MEAN](m, 0, slots)
     d.launch[PS_COV](m * m, 0, slots)
     answer_land[DType.uint64](d.ctx, d.to_mean, call.to_mean, m, call.there, MEMBER_F64)
@@ -265,6 +283,9 @@ def pg_run_device(call: PgCall) raises:
         answer_land[DType.uint64](d.ctx, d.jac, call.to_jac, m * n, call.there, MEMBER_F64)
     else:
         answer_land[DType.uint64](d.ctx, d.deviates, call.to_deviates, points * n, call.there, MEMBER_F64)
+        if terms > 0:
+            answer_land[DType.uint64](d.ctx, d.coef, call.to_coef, terms * m, call.there, MEMBER_F64)
+            answer_land[DType.uint64](d.ctx, d.weights, call.to_weights, terms * points, call.there, MEMBER_F64)
     d.ctx.synchronize()
     _ = d^
     _ = len(call.p)

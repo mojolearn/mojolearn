@@ -15,7 +15,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 ### Uncertain inputs, sparse Jacobians and learned programs
 
 - **`differentiate.propagate(f, mean, cov, method=)`**: the mean and the covariance of a program's answer at uncertain inputs, to first order
-  ('linear'), by the unscented points ('unscented') or by draws ('monte_carlo'), with gradients in the mean, the covariance and the program's numbers.
+  ('linear'), by the unscented points ('unscented'), by draws ('monte_carlo') or by a polynomial chaos expansion ('pce'), with gradients in the mean,
+  the covariance and the program's numbers.
 - **`differentiate.group_columns(A)` and `sparse_jacobian(f, x, sparsity)`**: the exact Jacobian of a program whose nonzeros are known, by one
   forward sweep a group of columns that share no row: three sweeps for a tridiagonal one of any size.
 - **`LinearOperator.jacobian(f, x)`** (`sparse.linalg.operator_jacobian`): the Jacobian of a program at a point as a linear operator, with both of its

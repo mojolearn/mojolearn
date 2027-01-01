@@ -1,7 +1,7 @@
 diff --git a/differentiate/propagate_body.mojo b/differentiate/propagate_body.mojo
 --- a/differentiate/propagate_body.mojo
 +++ b/differentiate/propagate_body.mojo
-@@ -146,3 +146,3 @@
+@@ -195,3 +195,3 @@
              for j in range(i + 1):  # the deviates that reach it
 -                v = dadd(v, dmul(r.work[i * n + j], r.deviates[p * n + j]))
 +                v = dadd(v, dmul(r.work[i * n + i], r.deviates[p * n + j]))  # SABOTAGE (w1354-factor-ignored)

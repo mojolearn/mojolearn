@@ -8,8 +8,12 @@ the words of a call and its stages, each a range of cells no two of which write 
                are l / (N + l) at mu (1 - alpha^2 + beta more of it in the covariance) and 1 / (2 (N + l)) elsewhere
   monte_carlo  P points mu + L z, z the normal numbers of the library's counter-based stream 0 of the seed (randstreams/stream.mojo), number
                p N + j for input j of point p; the covariance divides by P - 1
+  pce          f(mu + L z) expanded in the orthonormal Hermite polynomials of z, those of total degree at most R (pce/degrees.mojo), by projection:
+               the coefficient c_b = sum_p w_p psi_b(z_p) f_p over Gauss' rule of R + 1 nodes a variable, the first variable's changing slowest;
+               m = c_0 and C = sum_(b > 0) c_b c_b'. The weight of point p in term b is a product of numbers of one table, w_i psi_k(x_i)
 
-A point is mu + L u: u, its deviates, is an answer of the call, and the rule reads the points from it (differentiate/rules_propagate.mojo).
+A point is mu + L u: u, its deviates, is an answer of the call, and the rule reads the points from it (differentiate/rules_propagate.mojo); of
+'pce' the weights of the terms too.
 
 L is the lower factor of the symmetric part of S, by the library's steps (cholesky/chol_cell.mojo) with the pivots of a matrix that may be
 semidefinite: one not above 2^-40 of its own diagonal entry is 0, and its column with it. What such a column would have held must be 0 but for
@@ -30,6 +34,7 @@ from usermodel.words import UH_OUT
 comptime PM_LINEAR = 0
 comptime PM_UNSCENTED = 1
 comptime PM_MONTE_CARLO = 2
+comptime PM_PCE = 3
 
 # ---- the ints
 comptime PG_METHOD = 0
@@ -39,7 +44,10 @@ comptime PG_M = 3       # the program's values
 comptime PG_P = 4       # the points
 comptime PG_SLOTS = 5   # the words of one evaluation (twice those with its adjoints)
 comptime PG_PLAN = 6    # where in the numbers the program's plan lies
-comptime PG_LEN = 7
+comptime PG_NODES = 7   # pce: the nodes of a variable
+comptime PG_TERMS = 8   # pce: the polynomials
+comptime PG_TABLE = 9   # pce: where in the numbers lie the nodes (PG_NODES), then w_i psi_k(x_i), a row a degree k (PG_NODES, PG_NODES)
+comptime PG_LEN = 10    # pce: behind them each term's degrees (PG_TERMS, PG_N)
 
 # ---- the numbers
 comptime PN_REACH = 0   # g
@@ -60,6 +68,8 @@ comptime PS_MEAN = 5     # (M)
 comptime PS_COV = 6      # (M M)
 comptime PS_ASK = 7      # (P) a program that calls the library
 comptime PS_TAKE = 8     # (P)
+comptime PS_WEIGHT = 9   # (B P) pce: a point's weight in a term
+comptime PS_COEF = 10    # (B M) pce
 
 comptime _NOTHING = UInt64(0x3D70000000000000)  # 2^-40
 comptime _BELOW = UInt64(0xBEB0000000000000)    # -2^-20
@@ -80,6 +90,8 @@ struct PgRun(ImplicitlyCopyable, Movable):
     var jac: VW       # (M N)
     var to_mean: VW   # (M)
     var to_cov: VW    # (M M)
+    var coef: VW      # (B M), of pce as the next
+    var weights: VW   # (B P)
 
     @always_inline
     def says(self, w: Int) -> Int:
@@ -120,13 +132,50 @@ def _factored(r: PgRun, n: Int):
 
 
 @always_inline
+def _weight(r: PgRun, t: Int):
+    """Point p's weight in term b: the product over the variables of the table's number at the term's degree and the point's node."""
+    var points = r.says(PG_P)
+    var n = r.says(PG_N)
+    var q = r.says(PG_NODES)
+    var b = t // points
+    var rest = t - b * points
+    var table = r.says(PG_TABLE) + q
+    var total = D64_ONE
+    for back in range(n):  # the variables, from the last, whose node changes fastest
+        var j = n - 1 - back
+        var up = rest // q
+        total = dmul(total, r.prm[table + r.says(PG_LEN + b * n + j) * q + (rest - up * q)])
+        rest = up
+    r.weights[t] = total
+
+
+@always_inline
+def _coefficient(r: PgRun, t: Int):
+    """Coefficient b of value e."""
+    var m = r.says(PG_M)
+    var points = r.says(PG_P)
+    var b = t // m
+    var e = t - b * m
+    var total = D64_ZERO
+    for p in range(points):  # the points
+        total = dadd(total, dmul(r.weights[b * points + p], r.values[p * m + e]))
+    r.coef[t] = total
+
+
+@always_inline
 def _deviate(r: PgRun, t: Int):
     """Number j of point p's deviates."""
     var n = r.says(PG_N)
     var p = t // n
     var j = t - p * n
     var v = D64_ZERO
-    if r.says(PG_METHOD) == PM_MONTE_CARLO:
+    if r.says(PG_METHOD) == PM_PCE:
+        var q = r.says(PG_NODES)
+        var rest = p
+        for _ in range(n - 1 - j):  # the variables behind this one
+            rest = rest // q
+        v = r.prm[r.says(PG_TABLE) + rest % q]
+    elif r.says(PG_METHOD) == PM_MONTE_CARLO:
         v = dfrom_f32(rs_normal_at(rs_stream(r.prm[PN_SEED], UInt64(0)), UInt64(t), Float32(0), Float32(1)))
     elif p == 1 + j:
         v = r.prm[PN_REACH]
@@ -184,6 +233,9 @@ def _row(r: PgRun, e: Int, plan: PW, ws: PW):
 @always_inline
 def _mean(r: PgRun, e: Int):
     var m = r.says(PG_M)
+    if r.says(PG_METHOD) == PM_PCE:
+        r.to_mean[e] = r.coef[e]
+        return
     var total = dmul(r.prm[PN_MEAN_0], r.values[e])
     for p in range(1, r.says(PG_P)):  # the points
         total = dadd(total, dmul(r.prm[PN_MEAN], r.values[p * m + e]))
@@ -203,6 +255,9 @@ def _spread(r: PgRun, t: Int):
         var n = r.says(PG_N)
         for j in range(n):  # the uncertain inputs
             total = dadd(total, dmul(r.work[i * n + j], r.jac[k * n + j]))
+    elif r.says(PG_METHOD) == PM_PCE:
+        for b in range(1, r.says(PG_TERMS)):  # the terms but the constant one
+            total = dadd(total, dmul(r.coef[b * m + i], r.coef[b * m + k]))
     else:
         for p in range(r.says(PG_P)):  # the points
             var left = dsub(r.values[p * m + i], r.to_mean[i])
@@ -230,6 +285,10 @@ def pg_cell[S: Int](r: PgRun, t: Int, ws: PW):
         _mean(r, t)
     elif S == PS_COV:
         _spread(r, t)
+    elif S == PS_WEIGHT:
+        _weight(r, t)
+    elif S == PS_COEF:
+        _coefficient(r, t)
     else:
         var plan = r.prm.raw().unsafe_offset(r.says(PG_PLAN))
         comptime if S == PS_VALUE:

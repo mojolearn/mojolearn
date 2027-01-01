@@ -6,7 +6,8 @@ propagate (22870), as its own formula (autograd/function_rule_state.mojo), in me
   the points      mu + U L', U the deviates the call answers, which move with nothing, and L the Cholesky factor of cov's symmetric part
   the values      the program's at those points, with its slopes there (optimize/program_slopes.mojo): y = f(held) + f'(held) (points - held)
   the answers     the weighted sums of the values; for 'linear' f(mu) and J cov J', J's own slopes being the program's second derivatives (the
-                  derived program of a derived program), one evaluation of it a number of J
+                  derived program of a derived program), one evaluation of it a number of J; for 'pce' the coefficients, the weights the call answers
+                  times the values, the first of them, and the sum of the others' products
 A cov with a zero variance has a factor of its own in the function and none in linalg.cholesky: its gradient is refused there by the guard. A
 program that calls functions of the library is asked a point at a time (`ProgramQuestion`) for the values alone: 'linear' serves the mean then.
 
@@ -25,8 +26,12 @@ comptime PROPAGATE_RULE = 22870
 comptime SPARSE_RULE = 22871
 #: propagate's deviates among its outputs (core/schema/functions/differentiate_uncertain.json)
 comptime _DEVIATES = 3
+comptime _COEF = 4
+comptime _WEIGHTS = 5
 #: the numbers of J one rule writes out: each is one evaluation of a derived program
 comptime _MOST_SLOPES = 1024
+#: 'pce': order's default (core/schema/functions/differentiate.json)
+comptime _ORDER = 2
 
 
 def _program(call: RuleCall) raises -> String:
@@ -44,18 +49,40 @@ def propagate_points(call: RuleCall) -> Int:
     var method = call.text("method", "linear")
     if method == "unscented":
         return 2 * call.in_shapes[call.array("mean")].count() + 1
+    if method == "pce":
+        var points = 1
+        for _ in range(call.in_shapes[call.array("mean")].count()):  # small-loop(the uncertain inputs)
+            points *= call.whole("order", _ORDER) + 1
+        return points
     return call.whole("size", 1024) if method == "monte_carlo" else 0
+
+
+def _terms(call: RuleCall, n: Int) -> Int:
+    """The polynomials of 'pce', C(n + order, n); 0 of another method."""
+    if call.text("method", "linear") != "pce":
+        return 0
+    var order = call.whole("order", _ORDER)
+    var terms = 1
+    for k in range(1, order + 1):  # small-loop(the degrees: at most 100)
+        terms = terms * (n + k) // k
+    return terms
 
 
 def propagate_outputs(call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]) raises:
     var points = propagate_points(call)
     if points > 0:
+        var n = call.in_shapes[call.array("mean")].count()
         outputs.append(_DEVIATES)
-        dims.append([points, call.in_shapes[call.array("mean")].count()])
+        dims.append([points, n])
+        var terms = _terms(call, n)
+        if terms > 0:
+            outputs.append(_WEIGHTS)
+            dims.append([terms, points])
 
 
 def propagate_admits(call: RuleCall) raises -> Bool:
-    return call.array("mean") >= 0 and call.array("cov") >= 0 and call.output < _DEVIATES and stated_reads_all(call, True)
+    return (call.array("mean") >= 0 and call.array("cov") >= 0 and (call.output < _DEVIATES or call.output == _COEF)
+            and stated_reads_all(call, True))
 
 
 def _weighted(mut s: RuleStatement, points: Int, first: Float64, other: Float64) raises -> Int:
@@ -90,7 +117,8 @@ def propagate_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
         var spread = s.p.matmul(half, s.p.transpose(j))
         stated_checked(s, spread, s.answer)
         return spread
-    if call.output > 1:
+    var terms = _terms(call, n)
+    if call.output > 1 and not (terms > 0 and call.output == _COEF):
         return -1
     var lower = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
     var whole = s.p.scale(s.p.add(cov, s.p.transpose(cov)), Float32(0.5))
@@ -99,6 +127,16 @@ def propagate_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var places = s.p.add(row, s.p.matmul(deviates, s.p.transpose(factor)))
     var at = ProgramAt(s, program, places, s.arg(String("args")))
     var values = at.values(s)
+    if terms > 0:
+        var shared = s.hold(s.p.reshape(s.others[1], [terms, points]))
+        var made = s.p.matmul(shared, values)  # (terms, m)
+        if call.output == 0:
+            made = s.p.narrow(made, 0, 0, 1)
+        elif call.output == 1:
+            var behind = s.p.narrow(made, 0, 1, terms - 1)
+            made = s.p.matmul(s.p.transpose(behind), behind)
+        stated_checked(s, made, s.answer)
+        return made
     var centre = 1.0 / Float64(points)
     var other = centre
     var centre_cov = 1.0 / Float64(points - 1)
