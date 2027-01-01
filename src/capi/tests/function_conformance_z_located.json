@@ -1,0 +1,26 @@
+{
+  "source": "lane w1345 (2026-12-31): every method of every law of scipy.stats at ARRAYS of loc and scale (a discrete law: of loc), and expect with its func, lb, ub and conditional. No answer is written here or taken from this library: tools/ops/located_cases.py derives each from an answer another case file states for the standard law, by the location-scale identity its module note gives for the method; expect on a narrow interval is held to the bound that a mean given lb < x <= ub lies between them. \"rows\" are answers that function_conformance_stats_dist.json states as cases of another form, by hand from elementary laws: t at 1 is the Cauchy law, chi2 at 2 and gamma at 1 exponentials, F(2, 2) has the distribution function x / (1 + x), beta(2, 1) x^2; seed 0's first uniform is u = 0.39904647084896. The file's name keeps it last, so the first case of each function (its core verify lane) is unchanged.",
+  "cases": [],
+  "located": {
+    "why": "by the location-scale identity, two elements of loc and scale",
+    "rows": [
+      {"name": "norm", "at": {}, "pdf": [[[0.0, 1.0], [0.3989422804014327, 0.24197072451914337], 1e-15]], "mean": [[0.0, 0]], "var": [[1.0, 0]], "std": [[1.0, 0]], "median": [[0.0, 0]], "support": [["-inf", "inf"]],
+        "cdf": [[[1.0], [0.8413447460685429], 1e-15]], "sf": [[[1.0], [0.15865525393145707], 1e-15]], "logcdf": [[[0.0], [-0.6931471805599453], 1e-14]], "logsf": [[[0.0], [-0.6931471805599453], 1e-14]], "logpdf": [[[0.0], [-0.9189385332046727], 1e-14]],
+        "ppf": [[[0.8413447460685429], [1.0], 1e-13]], "isf": [[[0.15865525393145707], [1.0], 1e-13]], "interval": [[0.6826894921370859, -1.0, 1.0, 1e-13]], "entropy": [[1.4189385332046727, 1e-14]], "rvs": [[0, -0.2558159702037, 1e-11]]},
+      {"name": "t", "at": {"df": 1.0}, "pdf": [[[0.0, 1.0], [0.3183098861837907, 0.15915494309189535], 1e-14]], "median": [[0.0, 0]], "support": [["-inf", "inf"]], "interval": [[0.5, -1.0, 1.0, 1e-13]], "entropy": [[2.5310242469692907, 1e-13]],
+        "rvs": [[0, -0.3282347869257, 1e-11]]},
+      {"name": "chi2", "at": {"df": 2.0}, "pdf": [[[2.0], [0.18393972058572117], 1e-14]], "mean": [[2.0, 0]], "var": [[4.0, 0]], "median": [[1.3862943611198906, 1e-13]], "support": [[0.0, "inf"]],
+        "interval": [[0.5, 0.5753641449035618, 2.772588722239781, 1e-13]], "entropy": [[1.6931471805599454, 1e-13]], "rvs": [[0, 1.018475339961, 1e-11]]},
+      {"name": "gamma", "at": {"a": 1.0}, "pdf": [[[1.0], [0.36787944117144233], 1e-14]], "mean": [[1.0, 0]], "var": [[1.0, 0]], "median": [[0.6931471805599453, 1e-13]], "support": [[0.0, "inf"]],
+        "interval": [[0.5, 0.2876820724517809, 1.3862943611198906, 1e-13]], "entropy": [[1.0, 1e-13]], "rvs": [[0, 0.5092376699805, 1e-11]]},
+      {"name": "f", "at": {"dfn": 2.0, "dfd": 2.0}, "pdf": [[[1.0], [0.25], 1e-14]], "logpdf": [[[1.0], [-1.3862943611198906], 1e-13]], "cdf": [[[3.0], [0.75], 1e-14]], "sf": [[[3.0], [0.25], 1e-14]], "logcdf": [[[3.0], [-0.2876820724517809], 1e-13]],
+        "logsf": [[[3.0], [-1.3862943611198906], 1e-13]], "ppf": [[[0.75], [3.0], 1e-12]], "isf": [[[0.25], [3.0], 1e-12]], "median": [[1.0, 1e-13]], "support": [[0.0, "inf"]], "interval": [[0.5, 0.3333333333333333, 3.0, 1e-12]],
+        "entropy": [[2.0, 1e-13]], "rvs": [[0, 0.664022177244, 1e-10]]},
+      {"name": "f", "at": {"dfn": 2.0, "dfd": 10.0}, "mean": [[1.25, 1e-14]], "var": [[2.6041666666666665, 1e-13]]},
+      {"name": "beta", "at": {"a": 2.0, "b": 1.0}, "pdf": [[[0.25], [0.5], 1e-14]], "logpdf": [[[0.25], [-0.6931471805599453], 1e-13]], "cdf": [[[0.5], [0.25], 1e-14]], "sf": [[[0.5], [0.75], 1e-14]], "logcdf": [[[0.5], [-1.3862943611198906], 1e-13]],
+        "logsf": [[[0.5], [-0.2876820724517809], 1e-13]], "ppf": [[[0.25], [0.5], 1e-13]], "isf": [[[0.75], [0.5], 1e-13]], "mean": [[0.6666666666666666, 1e-15]], "var": [[0.05555555555555555, 1e-15]], "median": [[0.7071067811865476, 1e-13]],
+        "support": [[0.0, 1.0]], "interval": [[0.5, 0.5, 0.8660254037844386, 1e-13]], "entropy": [[-0.1931471805599453, 1e-13]], "rvs": [[0, 0.631701251264, 1e-10]]}
+    ],
+    "from": ["function_conformance_stats_continuous.json", "function_conformance_stats_laws.json", "function_conformance_stats_laws_integral.json", "function_conformance_w834.json", "function_conformance_w831_laws.json", "function_conformance_w831_laws_discrete.json", "function_conformance_stats_laws_oracle.json"]
+  }
+}

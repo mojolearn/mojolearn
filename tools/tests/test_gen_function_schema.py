@@ -460,6 +460,47 @@ def test_the_distributions_of_a_case_file_are_written_out_into_cases():
             fsf.expand_cases({"distributions": [dict({"name": "expon"}, **bad)]})
 
 
+def test_a_law_is_asked_at_arrays_of_loc_and_scale_from_its_standard_answers():
+    """lane w1345: "located" derives a case of each method at two elements of loc and scale by the location-scale identity, after the
+    file's own cases; its "rows" become no case of their own; the points give back the very z; a discrete law moves by loc alone."""
+    sys.path.insert(0, str(OPS))
+    import function_schema_file as fsf
+    expon = {"name": "expon", "at": {}, "pdf": [[[-1.0, 1.0], [0.0, 0.25], 0]], "logcdf": [[[3.0], [-0.5], 0]], "ppf": [[[0.0, 0.5], [0.0, 4.0], 0]],
+             "mean": [[1.0, 0]], "var": [[2.0, 0]], "median": [[0.7, 0]], "support": [[0.0, "inf"]], "entropy": [[1.0, 0]], "rvs": [[0, 0.5, 0]]}
+    count = {"name": "geom", "at": {"p": 0.5}, "grid": {"k": [1.0], "q": [0.5], "only": ["pmf", "ppf", "mean", "var"],
+                                                        "answers": {"pmf": [0.5], "ppf": [1.0], "mean": 2.0, "var": 2.0},
+                                                        "rtol": {"pmf": 0, "ppf": 0, "mean": 0, "var": 0}}}
+    own = {"function": "stats.expon.cdf"}
+    out = fsf.expand_cases({"source": "s", "cases": [own], "located": {"from": [], "why": "w", "rows": [expon, count]}})["cases"]
+    assert out[0] is own and "located" not in out[0]
+
+    def of(name):
+        return [({a["key"]: a["data"] for a in c["arrays"]}, {e["name"]: e["values"] for e in c["expect"]}, c) for c in out[1:]
+                if c["function"] == "stats." + name]
+    (arrays, answers, _case), = of("expon.pdf")
+    z = [(x - l) / s for x, l, s in zip(arrays["x"], arrays["loc"], arrays["scale"])]
+    assert z == [1.0, 1.0] and arrays["scale"] == [2.0, 0.5] and answers == {"result": [0.125, 0.5]}
+    (arrays, answers, _case), = of("expon.logcdf")
+    assert [(x - l) / s for x, l, s in zip(arrays["x"], arrays["loc"], arrays["scale"])] == [3.0, 3.0] and answers["result"] == [-0.5, -0.5]
+    assert of("expon.ppf")[0][1] == {"result": [9.0, -1.0]} and of("expon.mean")[0][1] == {"result": [3.0, -2.5]}
+    assert of("expon.var")[0][1] == {"result": [8.0, 0.5]} and of("expon.support")[0][1] == {"low": [1.0, -3.0], "high": ["inf", "inf"]}
+    assert of("expon.stats")[0][1] == {"mean": [3.0, -2.5], "variance": [8.0, 0.5]}
+    # E x^2 at loc 1, scale 2: 1 + 4 + 4 * 3; at loc -3, scale 1/2: 9 - 3 + 3 / 4
+    assert of("expon.moment")[0][1] == {"result": [17.0, 6.75]}
+    square, within = of("expon.expect")
+    assert square[1] == {"result": [17.0, 6.75]}
+    assert within[1] == {"result": [3.0, -2.5]} and all(l < a < u for l, a, u in zip(within[0]["lb"], [3.0, -2.5], within[0]["ub"]))
+    assert {v["key"] for v in within[2]["values"]} == {"func", "conditional"}
+    (arrays, answers, case), = of("expon.rvs")
+    assert (arrays, answers) == ({"loc": [1.0], "scale": [2.0]}, {"result": [2.0]}) and case["values"][0]["tuple"] == [1]
+    assert of("geom.pmf")[0][:2] == ({"k": [3.0, -2.0], "p": [0.5], "loc": [2.0, -3.0]}, {"result": [0.5, 0.5]})
+    assert of("geom.ppf")[0][1] == {"result": [3.0, -2.0]} and of("geom.mean")[0][1] == {"result": [4.0, -1.0]}
+    assert not of("geom.expect") and not of("geom.median")
+    for bad in ({"why": "w"}, {"from": [], "why": "w", "more": 1}, {"from": ["function_conformance_none_such.json"], "why": "w"}):
+        with pytest.raises(ValueError, match="located"):
+            fsf.expand_cases({"cases": [], "located": bad})
+
+
 def test_an_accuracy_grid_is_written_out_into_cases():
     """lane w831: a "grid" is one case a method at its one set of points, held to the file's relative error of the method or the
     entry's own; a discrete law's points are named k; answers that are missing, or not filled in yet, are refused."""
