@@ -18,6 +18,7 @@ from autograd.member_family import MEMBER_FIRST, MEMBER_FIT_ROWS, MEMBER_WIDTH, 
 from autograd.rule_door import RuleAsk, RuleMade, RULE_FIT_X
 from decomposition.rules_components import coded_of, inverse_rule, projection_fit_rule, scores_of
 from decomposition.rules_dictionary import learned_atoms
+from decomposition.rules_topics import topics_reads, topics_state
 from decomposition.rules_placed import placed_reads, placed_state
 
 comptime COMPONENT_LINES: StaticString = """
@@ -49,6 +50,7 @@ DictionaryLearning.transform,MiniBatchDictionaryLearning.transform,SparseCoder.t
 DictionaryLearning.components_,MiniBatchDictionaryLearning.components_|fitted||alpha,positive_dict,positive_code|atoms
 NMF.transform|stated||solver,alpha_W,l1_ratio,#components_|factored
 LatentDirichletAllocation.transform|stated|||topics
+LatentDirichletAllocation.components_|fitted||learning_method|learned
 Isomap.transform|stated||n_neighbors,radius,metric,p,#fit_X_|geodesic
 LocallyLinearEmbedding.transform|stated||n_neighbors,reg,#fit_X_|barycentre
 """
@@ -67,7 +69,9 @@ struct ComponentRules(MemberFamily):
     def through() -> String:
         return String("PCA.transform, fitted by fit(X), not whitened and not by a randomized solver, and the atoms components_ of ") + (
             "DictionaryLearning and MiniBatchDictionaryLearning, fitted by fit(X), where the passes have converged, of at most 512 "
-            "unknowns, without positive_dict and positive_code: fit any other on detached tensors")
+            "unknowns, without positive_dict and positive_code, and the topics components_ of LatentDirichletAllocation, fitted by "
+            "fit(X) with learning_method='batch', where its passes have settled, of at most 64 unknowns: fit any other on detached "
+            "tensors")
 
     @staticmethod
     def map_rule(call: RuleCall, mut r: RuleBuild, columns: List[String], x: Int, state: Int, n: Int, d: Int,
@@ -81,12 +85,15 @@ struct ComponentRules(MemberFamily):
 
     @staticmethod
     def reads_fit(word: String) -> Bool:
-        return word == "atoms"  # (lane w1376: a fitted dictionary's atoms move with the rows of the fit alone)
+        # (lane w1376: a fitted dictionary's atoms and a topic model's topics move with the rows of the fit alone)
+        return word == "atoms" or word == "learned"
 
     @staticmethod
     def state_reads(call: RuleCall, word: String, mut names: List[String], mut dims: List[List[Int]]) raises -> Bool:
         if word == "scores" or word == "atoms":
             return True
+        if word == "learned":
+            return topics_reads(call, names, dims)
         if word != "coded":
             return placed_reads(call, word, names, dims)
         var x = call.array("X")
@@ -99,9 +106,11 @@ struct ComponentRules(MemberFamily):
 
     @staticmethod
     def state(call: RuleCall, mut s: RuleStatement, word: String) raises -> Int:
-        if word == "atoms":
+        if word == "atoms" or word == "learned":
             var rows = s.arg(String(MEMBER_FIT_ROWS))
-            return learned_atoms(call, s, rows) if rows >= 0 else -1
+            if rows < 0:
+                return -1
+            return learned_atoms(call, s, rows) if word == "atoms" else topics_state(call, s, rows)
         if word != "scores" and word != "coded":
             return placed_state(call, s, word)
         var x = s.arg(String("X"))

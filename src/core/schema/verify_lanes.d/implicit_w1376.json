@@ -14,5 +14,20 @@
              {"method": "mul", "values": [{"key": "input", "ref": "$w"}, {"key": "other", "ref": "$w"}], "as": "$w2"},
              {"method": "sum", "values": [{"key": "input", "ref": "$w2"}], "as": "$loss"},
              {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
+             {"method": "grad", "digest": true, "values": [{"key": "h", "ref": "$x"}]}]},
+
+  {"lane": "identity.w1376.gradient-of-fitted-topics", "profile": "identity",
+   "note": "The topics of a fitted LatentDirichletAllocation, components_, in the counts it was fitted on: two rows of two words, X = ((1, 2), (3, 1)), ONE topic. The loss is the topics times (10, 1), summed; the gradient in X is read. The tamper moves the counts.",
+   "expect": {"values": [10.0, 1.0, 10.0, 1.0], "atol": 2e-2},
+   "expect_source": "By hand. With one topic a row's weight is e = exp(digamma(g) - digamma(g)) = 1 whatever g is, and b cancels in b * (e' (X / (e b))): the topics stand after one pass at lambda_w = eta + the sum of column w of X, whatever the draws were, so the fit is at its fixed point and the statement's Newton step is 0. lambda_w moves by 1 with each count of word w: the loss 10 lambda_0 + lambda_1 moves by (10, 1) with either row. atol: the deriver's matrix of four unknowns is the identity to float32's digamma, about 1e-6. The joint system of several topics has no value by hand: its check is the generated one (identity.gradient.decomposition.LatentDirichletAllocation, tools/ops/gen_gradient_checks.py), which sets this rule beside a numerical derivative where the default fit has settled. Fault arm w1376-topics-rows-held: WRONG.",
+   "estimator": "Session", "construct": {"record": true}, "fit": false,
+   "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1.0, 2.0, 3.0, 1.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$x"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [10.0, 1.0]}], "as": "$c"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "LatentDirichletAllocation"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"n_components\": 1, \"max_iter\": 2, \"random_state\": 0}}"}], "also": {"$n": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "LatentDirichletAllocation.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$n"}, {"key": "inputs", "ref": "$x"}], "also": {"$f": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "LatentDirichletAllocation.components_"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$f"}], "also": {"$v": "field:outputs#0"}},
+             {"method": "mul", "values": [{"key": "input", "ref": "$v"}, {"key": "other", "ref": "$c"}], "as": "$w"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$w"}], "as": "$loss"},
+             {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
              {"method": "grad", "digest": true, "values": [{"key": "h", "ref": "$x"}]}]}
  ]}
