@@ -161,7 +161,7 @@ def sd_solve[ASKS: Bool = False](y0: UF32P, prm: UF32P, spec: IPtr, ws: UF32P, i
             var count = ticks if part == 0 else (middle if part == 1 else ticks - middle)
             var from_at = P.half if part == 2 else P.y
             var to_at = P.whole if part == 0 else (P.half if part == 1 else P.both)
-            sd_step[ASKS](spec, prm, ws, iw, P, b, from_at, first, count, to_at)
+            sd_step[ASKS](spec, prm, ws, iw, P, b, from_at, first, count, to_at, part == 1)
         comptime if ASKS:
             if step_asked(ws.unsafe_offset(P.scr_f)):
                 break  # (the path stands where the trial began: its ints are written below as they were)
