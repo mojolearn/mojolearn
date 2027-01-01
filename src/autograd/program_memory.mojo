@@ -15,12 +15,21 @@ operand is counted twice, so a step's figure is a bound: at most this. The param
 WHAT IS NOT: a kernel's own working memory, an optimizer's state, the loss fit adds, and a storage slot that stays as
 large as the largest value it carried.
 
+THE IN-PLACE FORM (lane w1390; autograd/program_optimize.mojo `in_place_operands`) is counted as the run carries it
+out: the plan hands the operand of such a map back before the map, so the two are never held together here either.
+
+WHO READS IT BESIDE THOSE TWO (lane w1390): the plans' maker (autograd/program_kept.mojo, through
+autograd/program_extent.mojo), ONCE a program and once a trained set, for the words a run or a fit that the device
+cannot hold is refused with before its first launch; `step_floor` is that refusal's figure for a step. No run and no
+step calls a function of this file.
+
 Host words over the program's description, once a call; serial by nature: what is held follows from what was. State:
-none. Nothing that runs a program imports this file."""
+none."""
 from autograd.op_declared import op_is_view, OPC_EXPAND, OPL_SHARES
 from autograd.program import OpsProgram
 from autograd.program_optimize import _life, program_placement, step_placement_of, step_record
 from autograd.program_step_record import GRAPH_STEP_PLACEMENT
+from autograd.program_step_record import StepPlacement  # lane w1390: `step_floor` reads a step's plan
 from autograd.rankn import ShapeN
 
 
@@ -149,6 +158,37 @@ def step_peak(p: OpsProgram, shapes: List[ShapeN], known: List[Bool], trainable:
             if taken[back]:
                 gradients -= sizes[p.n_in + back]
         back -= 1
+    return peak
+
+
+def step_floor(
+    p: OpsProgram, shapes: List[ShapeN], known: List[Bool], trainable: List[Bool], plan: StepPlacement,
+) -> ProgramPeak:
+    """THE LEAST a training step of `p` holds at one time, for sure (lane w1390; what a fit is refused by before its
+    first launch, autograd/program_extent.mojo `fit_refusal`): its inputs and its forward's values as `plan` holds them
+    (a plan of nothing: every value to the step's end), the gradient buffers of the trained parameters, which stand from
+    the step's start, and the parameters. No gradient of a value is counted: the tape may lend one buffer to two values,
+    so `step_peak`'s sum is a bound from above, and a refusal by it could refuse a step that fits."""
+    var peak = ProgramPeak()
+    var sizes = _sizes(p, shapes, known, peak)
+    if not peak.known:
+        return peak
+    var n = p.n_nodes()
+    var planned = GRAPH_STEP_PLACEMENT and len(plan.dies_at) == n + 1
+    var now = 0
+    for k in range(p.n_in):  # driver-loop: over the program's inputs
+        now += sizes[k]
+    var gradients = 0
+    for j in range(min(len(p.params), len(trainable))):  # driver-loop: over the program's parameters
+        if trainable[j]:
+            gradients += 4 * p.param_shapes[j].count()
+    peak.meet(now, gradients, -1)
+    for node in range(n):  # driver-loop: over the operations, first to last: the forward
+        now += _held(p, node, sizes[p.n_in + node])
+        peak.meet(now, gradients, node)
+        if planned:
+            for d in range(plan.dies_at[node], plan.dies_at[node + 1]):  # driver-loop: over the values that die there
+                now -= _held(p, plan.dies[d], sizes[p.n_in + plan.dies[d]])
     return peak
 
 

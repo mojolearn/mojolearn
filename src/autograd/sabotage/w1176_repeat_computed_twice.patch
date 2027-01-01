@@ -1,9 +1,9 @@
 diff --git a/autograd/program_kept.mojo b/autograd/program_kept.mojo
 --- a/autograd/program_kept.mojo
 +++ b/autograd/program_kept.mojo
-@@ -96,4 +96,4 @@
+@@ -196,4 +196,4 @@
          comptime if GRAPH_DEFAULT_PASSES or GRAPH_RUN_DUPLICATES:
              var optimization = _default_passes(s.programs[pi], List[Bool]())
 -            if optimization.rewritten():
 +            if optimization.rewritten() and pi < 0:  # SABOTAGE w1176-repeat-computed-twice (lane w1176a): the default run computes a repeated operation again
-                 var placed = program_placement(optimization.program)
+                 var placed = _placement_sized(optimization.program, optimization.source_nodes, _device_bytes[E](),
