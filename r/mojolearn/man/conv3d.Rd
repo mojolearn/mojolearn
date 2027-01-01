@@ -16,7 +16,7 @@ conv3d(in_channels, out_channels, kernel_size, stride = 1, padding = 0, dilation
 \item{dilation}{The spacing between kernel taps (default 1).}
 \item{groups}{Channel groups (default 1).}
 \item{bias}{Add a learned bias per output channel (default TRUE).}
-\item{padding_mode}{'zeros' (the other padding modes are refused) (default "zeros").}
+\item{padding_mode}{What the padding holds, as PyTorch's: 'zeros', 'reflect' (the mirror without the edge), 'replicate' (the edge) or 'circular' (the other end) (default "zeros").}
 \item{device}{Must be None: the parameters are where the model is (Sequential's device). Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{dtype}{Must be None: the parameters have the model's dtype (Sequential.to converts it) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

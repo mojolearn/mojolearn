@@ -1,14 +1,14 @@
 function varargout = observe_vjp(varargin)
-%OBSERVE_VJP  The gradient of a number in the record and the transitions of observe, given its gradient in the record it answered, of an agent that keeps its transitions: each number told gets that of the place it was kept at, and the record's own that of the numbers that stayed. The record's settings and its environment are read on the host. Returns grad_state, grad_observations, grad_actions, grad_rewards and grad_next_observations.
+%OBSERVE_VJP  The gradient of a number in the record and the transitions of observe, given its gradient in the record it answered. Of an agent that keeps its transitions each number told gets that of the place it was kept at, and the record's own that of the numbers that stayed. Of A2C and PPO it goes back through the optimizer's steps, the losses' second derivatives and the advantages, to the weights and the moments before the rollout and to the rollout; the samples a batch has, the ends, an action that is numbered and the settings are held. That keeps four numbers a weight for every update. The record's settings and its environment are read on the host. Returns grad_state, grad_observations, grad_actions, grad_rewards and grad_next_observations.
 %   [grad_state, grad_observations, grad_actions, grad_rewards, grad_next_observations] = mojolearn.rl.observe_vjp(state, observations, actions, rewards, next_observations, grad_state, terminated, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     state: an array (F64). The agent: an object of this module, or the float64 array it holds. Of one on the device the settings and the environment are read on the host, two copies of a few hundred numbers a call; the rest is read where it lies.
-%     observations: an array (F32). What was seen before each step, (n, n_observation).
+%     observations: an array (F32). What was seen before each step, as observe was given it.
 %     actions: an array (F32). The actions.
-%     rewards: an array (F32). The rewards, (n,).
-%     next_observations: an array (F32). What was seen after each step, (n, n_observation).
+%     rewards: an array (F32). The rewards.
+%     next_observations: an array (F32). What was seen after each step, or after a rollout.
 %     grad_state: an array (F32). The number's gradient in the record observe answered, of its shape.
-%     terminated: an array (F32), optional. 1 where the episode ended, (n,). None: nowhere.
+%     terminated: an array (F32), optional. 1 where the episode ended, of rewards' shape. None: nowhere.
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: grad_state, grad_observations, grad_actions, grad_rewards, grad_next_observations
 %     grad_state: The gradient in state.

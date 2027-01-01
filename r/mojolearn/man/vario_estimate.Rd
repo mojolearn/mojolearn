@@ -8,7 +8,8 @@ vario_estimate(pos, field, bin_edges = NULL, sampling_size = NULL, sampling_seed
     estimator = "matheron", latlon = FALSE, direction = NULL, angles = NULL,
     angles_tol = 0.39269908169872414, bandwidth = NULL, no_data = NaN, mask = NULL,
     mesh_type = "unstructured", return_counts = FALSE, mean = NULL, normalizer = NULL,
-    trend = NULL, fit_normalizer = FALSE, geo_scale = 1.0, ..., device = NULL)
+    trend = NULL, fit_normalizer = FALSE, geo_scale = 1.0, ..., bin_no = NULL,
+    max_dist = NULL, device = NULL)
 }
 \arguments{
 \item{pos}{an array (F32). Coordinates of the points, one row per dimension (GSTools' (dim, n_points)).}
@@ -30,7 +31,9 @@ vario_estimate(pos, field, bin_edges = NULL, sampling_size = NULL, sampling_seed
 \item{normalizer}{A normalizer of GSTools by its class' name, with its parameters' defaults: field less trend goes through it first (default NULL).}
 \item{trend}{A number taken from the field before the normalizer. For a trend that changes from place to place pass the field without it (default NULL).}
 \item{fit_normalizer}{Fit the normalizer's parameters to the field. 'LogNormal' has none; for the others fit first and pass the transformed field (default FALSE).}
-\item{geo_scale}{With latlon: what a radian is in the unit of bin_edges and bin_center, 1.0 for radians, 57.29578 for degrees, 6371.0 for kilometres on the earth. Without latlon nothing reads it (default 1.0).}
+\item{geo_scale}{With latlon: what a radian is in the unit of bin_edges, max_dist and bin_center, 1.0 for radians, 57.29578 for degrees, 6371.0 for kilometres on the earth. Without latlon nothing reads it (default 1.0).}
+\item{bin_no}{Without bin_edges: the number of the standard bins, as standard_bins takes it. None is its rule for the count of the points (default NULL).}
+\item{max_dist}{Without bin_edges: the last edge of the standard bins, as standard_bins takes it. None is a third of the diagonal of the points' bounding box (default NULL).}
 \item{device}{Where the computation runs: None uses this library's device (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

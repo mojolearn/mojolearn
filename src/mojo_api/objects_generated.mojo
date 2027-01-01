@@ -696,6 +696,7 @@ comptime _FN_STREAMING_HOEFFDING_TREE_REGRESSOR = "streaming.hoeffding_tree_regr
 comptime _FN_STREAMING_KSWIN = "streaming.kswin"
 comptime _FN_STREAMING_KSWIN_UPDATE = "streaming.kswin_update"
 comptime _FN_STREAMING_LEARN_MANY = "streaming.learn_many"
+comptime _FN_STREAMING_MACRO_CLUSTERS = "streaming.macro_clusters"
 comptime _FN_STREAMING_MICRO_CLUSTERS = "streaming.micro_clusters"
 comptime _FN_STREAMING_OZA_BAGGING_CLASSIFIER = "streaming.oza_bagging_classifier"
 comptime _FN_STREAMING_OZA_BOOSTING_CLASSIFIER = "streaming.oza_boosting_classifier"
@@ -747,7 +748,7 @@ struct EpsilonGreedy(Movable):
         self._ids = [function_id(_FN_BANDITS_SUGGEST), function_id(_FN_BANDITS_OBSERVE), function_id(_FN_BANDITS_ARM_SCORES), function_id(_FN_BANDITS_ARM_PROBABILITIES), function_id(_FN_BANDITS_ARM_STATISTICS), function_id(_FN_BANDITS_BEST)]
 
     def suggest(mut self, n_rounds: Optional[Int] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
-        """The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. With what the object holds."""
+        """The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler answers none, since each is an integral: arm_probabilities works them out. With what the object holds."""
         var own = HeldFit()
         if n_rounds:
             own.put("n_rounds", named_int(n_rounds.value()))
@@ -781,7 +782,7 @@ struct EpsilonGreedy(Movable):
         return self.held.call(self._ids[2], takes, own^)
 
     def probabilities(mut self, n_rounds: Optional[Int] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
-        """The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's have no closed form, and it is refused. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds."""
+        """The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms and not for a LinTS with n_arm_features, whose arms share their draws, and carry no gradient. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds."""
         var own = HeldFit()
         if n_rounds:
             own.put("n_rounds", named_int(n_rounds.value()))
@@ -840,7 +841,7 @@ struct UCB(Movable):
         self._ids = [function_id(_FN_BANDITS_SUGGEST), function_id(_FN_BANDITS_OBSERVE), function_id(_FN_BANDITS_ARM_SCORES), function_id(_FN_BANDITS_ARM_PROBABILITIES), function_id(_FN_BANDITS_ARM_STATISTICS), function_id(_FN_BANDITS_BEST)]
 
     def suggest(mut self, n_rounds: Optional[Int] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
-        """The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. With what the object holds."""
+        """The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler answers none, since each is an integral: arm_probabilities works them out. With what the object holds."""
         var own = HeldFit()
         if n_rounds:
             own.put("n_rounds", named_int(n_rounds.value()))
@@ -874,7 +875,7 @@ struct UCB(Movable):
         return self.held.call(self._ids[2], takes, own^)
 
     def probabilities(mut self, n_rounds: Optional[Int] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
-        """The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's have no closed form, and it is refused. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds."""
+        """The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms and not for a LinTS with n_arm_features, whose arms share their draws, and carry no gradient. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds."""
         var own = HeldFit()
         if n_rounds:
             own.put("n_rounds", named_int(n_rounds.value()))
@@ -935,7 +936,7 @@ struct BernoulliTS(Movable):
         self._ids = [function_id(_FN_BANDITS_SUGGEST), function_id(_FN_BANDITS_OBSERVE), function_id(_FN_BANDITS_ARM_SCORES), function_id(_FN_BANDITS_ARM_STATISTICS), function_id(_FN_BANDITS_BEST)]
 
     def suggest(mut self, n_rounds: Optional[Int] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
-        """The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. With what the object holds."""
+        """The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler answers none, since each is an integral: arm_probabilities works them out. With what the object holds."""
         var own = HeldFit()
         if n_rounds:
             own.put("n_rounds", named_int(n_rounds.value()))
@@ -1022,7 +1023,7 @@ struct GaussianTS(Movable):
         self._ids = [function_id(_FN_BANDITS_SUGGEST), function_id(_FN_BANDITS_OBSERVE), function_id(_FN_BANDITS_ARM_SCORES), function_id(_FN_BANDITS_ARM_STATISTICS), function_id(_FN_BANDITS_BEST)]
 
     def suggest(mut self, n_rounds: Optional[Int] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
-        """The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. With what the object holds."""
+        """The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler answers none, since each is an integral: arm_probabilities works them out. With what the object holds."""
         var own = HeldFit()
         if n_rounds:
             own.put("n_rounds", named_int(n_rounds.value()))
@@ -1105,7 +1106,7 @@ struct SoftmaxExplorer(Movable):
         self._ids = [function_id(_FN_BANDITS_SUGGEST), function_id(_FN_BANDITS_OBSERVE), function_id(_FN_BANDITS_ARM_SCORES), function_id(_FN_BANDITS_ARM_PROBABILITIES), function_id(_FN_BANDITS_ARM_STATISTICS), function_id(_FN_BANDITS_BEST)]
 
     def suggest(mut self, n_rounds: Optional[Int] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
-        """The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. With what the object holds."""
+        """The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler answers none, since each is an integral: arm_probabilities works them out. With what the object holds."""
         var own = HeldFit()
         if n_rounds:
             own.put("n_rounds", named_int(n_rounds.value()))
@@ -1139,7 +1140,7 @@ struct SoftmaxExplorer(Movable):
         return self.held.call(self._ids[2], takes, own^)
 
     def probabilities(mut self, n_rounds: Optional[Int] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
-        """The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's have no closed form, and it is refused. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds."""
+        """The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms and not for a LinTS with n_arm_features, whose arms share their draws, and carry no gradient. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds."""
         var own = HeldFit()
         if n_rounds:
             own.put("n_rounds", named_int(n_rounds.value()))
@@ -1202,7 +1203,7 @@ struct EXP3(Movable):
         self._ids = [function_id(_FN_BANDITS_SUGGEST), function_id(_FN_BANDITS_ARM_SCORES), function_id(_FN_BANDITS_ARM_PROBABILITIES), function_id(_FN_BANDITS_ARM_STATISTICS), function_id(_FN_BANDITS_BEST), function_id(_FN_BANDITS_OBSERVE)]
 
     def suggest(mut self, n_rounds: Optional[Int] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
-        """The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. With what the object holds."""
+        """The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler answers none, since each is an integral: arm_probabilities works them out. With what the object holds."""
         var own = HeldFit()
         if n_rounds:
             own.put("n_rounds", named_int(n_rounds.value()))
@@ -1222,7 +1223,7 @@ struct EXP3(Movable):
         return self.held.call(self._ids[1], takes, own^)
 
     def probabilities(mut self, n_rounds: Optional[Int] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
-        """The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's have no closed form, and it is refused. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds."""
+        """The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms and not for a LinTS with n_arm_features, whose arms share their draws, and carry no gradient. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds."""
         var own = HeldFit()
         if n_rounds:
             own.put("n_rounds", named_int(n_rounds.value()))
@@ -1302,7 +1303,7 @@ struct EXP4(Movable):
         self._ids = [function_id(_FN_BANDITS_SUGGEST), function_id(_FN_BANDITS_OBSERVE), function_id(_FN_BANDITS_ARM_PROBABILITIES), function_id(_FN_BANDITS_ARM_STATISTICS), function_id(_FN_BANDITS_BEST)]
 
     def suggest(mut self, var advice: FunctionArray, pending: Optional[Int] = None) raises -> FunctionOutputs:
-        """The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. With what the object holds."""
+        """The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler answers none, since each is an integral: arm_probabilities works them out. With what the object holds."""
         var own = HeldFit()
         own.put_array("advice", advice^)
         if pending:
@@ -1328,7 +1329,7 @@ struct EXP4(Movable):
         return EXP4(wrapped=made^)
 
     def probabilities(mut self, var advice: FunctionArray, pending: Optional[Int] = None) raises -> FunctionOutputs:
-        """The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's have no closed form, and it is refused. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds."""
+        """The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms and not for a LinTS with n_arm_features, whose arms share their draws, and carry no gradient. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds."""
         var own = HeldFit()
         own.put_array("advice", advice^)
         if pending:
@@ -1388,7 +1389,7 @@ struct GradientBandit(Movable):
         self._ids = [function_id(_FN_BANDITS_SUGGEST), function_id(_FN_BANDITS_OBSERVE), function_id(_FN_BANDITS_ARM_SCORES), function_id(_FN_BANDITS_ARM_PROBABILITIES), function_id(_FN_BANDITS_ARM_STATISTICS), function_id(_FN_BANDITS_BEST)]
 
     def suggest(mut self, n_rounds: Optional[Int] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
-        """The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. With what the object holds."""
+        """The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler answers none, since each is an integral: arm_probabilities works them out. With what the object holds."""
         var own = HeldFit()
         if n_rounds:
             own.put("n_rounds", named_int(n_rounds.value()))
@@ -1422,7 +1423,7 @@ struct GradientBandit(Movable):
         return self.held.call(self._ids[2], takes, own^)
 
     def probabilities(mut self, n_rounds: Optional[Int] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
-        """The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's have no closed form, and it is refused. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds."""
+        """The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms and not for a LinTS with n_arm_features, whose arms share their draws, and carry no gradient. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds."""
         var own = HeldFit()
         if n_rounds:
             own.put("n_rounds", named_int(n_rounds.value()))
@@ -1484,7 +1485,7 @@ struct LinUCB(Movable):
         self._ids = [function_id(_FN_BANDITS_SUGGEST), function_id(_FN_BANDITS_OBSERVE), function_id(_FN_BANDITS_ARM_SCORES), function_id(_FN_BANDITS_ARM_PROBABILITIES), function_id(_FN_BANDITS_ARM_STATISTICS), function_id(_FN_BANDITS_BEST)]
 
     def suggest(mut self, var contexts: Optional[FunctionArray] = None, var arm_features: Optional[FunctionArray] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
-        """The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. With what the object holds."""
+        """The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler answers none, since each is an integral: arm_probabilities works them out. With what the object holds."""
         var own = HeldFit()
         if contexts:
             own.put_array("contexts", contexts.take())
@@ -1526,7 +1527,7 @@ struct LinUCB(Movable):
         return self.held.call(self._ids[2], takes, own^)
 
     def probabilities(mut self, var contexts: Optional[FunctionArray] = None, var arm_features: Optional[FunctionArray] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
-        """The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's have no closed form, and it is refused. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds."""
+        """The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms and not for a LinTS with n_arm_features, whose arms share their draws, and carry no gradient. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds."""
         var own = HeldFit()
         if contexts:
             own.put_array("contexts", contexts.take())
@@ -1592,7 +1593,7 @@ struct LinTS(Movable):
         self._ids = [function_id(_FN_BANDITS_SUGGEST), function_id(_FN_BANDITS_OBSERVE), function_id(_FN_BANDITS_ARM_SCORES), function_id(_FN_BANDITS_ARM_STATISTICS), function_id(_FN_BANDITS_BEST)]
 
     def suggest(mut self, var contexts: Optional[FunctionArray] = None, var arm_features: Optional[FunctionArray] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
-        """The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. With what the object holds."""
+        """The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler answers none, since each is an integral: arm_probabilities works them out. With what the object holds."""
         var own = HeldFit()
         if contexts:
             own.put_array("contexts", contexts.take())
@@ -1690,7 +1691,7 @@ struct LinGreedy(Movable):
         self._ids = [function_id(_FN_BANDITS_SUGGEST), function_id(_FN_BANDITS_OBSERVE), function_id(_FN_BANDITS_ARM_SCORES), function_id(_FN_BANDITS_ARM_PROBABILITIES), function_id(_FN_BANDITS_ARM_STATISTICS), function_id(_FN_BANDITS_BEST)]
 
     def suggest(mut self, var contexts: Optional[FunctionArray] = None, var arm_features: Optional[FunctionArray] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
-        """The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. With what the object holds."""
+        """The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler answers none, since each is an integral: arm_probabilities works them out. With what the object holds."""
         var own = HeldFit()
         if contexts:
             own.put_array("contexts", contexts.take())
@@ -1732,7 +1733,7 @@ struct LinGreedy(Movable):
         return self.held.call(self._ids[2], takes, own^)
 
     def probabilities(mut self, var contexts: Optional[FunctionArray] = None, var arm_features: Optional[FunctionArray] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
-        """The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's have no closed form, and it is refused. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds."""
+        """The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms and not for a LinTS with n_arm_features, whose arms share their draws, and carry no gradient. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds."""
         var own = HeldFit()
         if contexts:
             own.put_array("contexts", contexts.take())
@@ -1796,7 +1797,7 @@ struct LogisticUCB(Movable):
         self._ids = [function_id(_FN_BANDITS_SUGGEST), function_id(_FN_BANDITS_OBSERVE), function_id(_FN_BANDITS_ARM_SCORES), function_id(_FN_BANDITS_ARM_PROBABILITIES), function_id(_FN_BANDITS_ARM_STATISTICS), function_id(_FN_BANDITS_BEST)]
 
     def suggest(mut self, var contexts: FunctionArray, pending: Optional[Int] = None) raises -> FunctionOutputs:
-        """The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. With what the object holds."""
+        """The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler answers none, since each is an integral: arm_probabilities works them out. With what the object holds."""
         var own = HeldFit()
         own.put_array("contexts", contexts^)
         if pending:
@@ -1829,7 +1830,7 @@ struct LogisticUCB(Movable):
         return self.held.call(self._ids[2], takes, own^)
 
     def probabilities(mut self, var contexts: FunctionArray, pending: Optional[Int] = None) raises -> FunctionOutputs:
-        """The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's have no closed form, and it is refused. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds."""
+        """The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms and not for a LinTS with n_arm_features, whose arms share their draws, and carry no gradient. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds."""
         var own = HeldFit()
         own.put_array("contexts", contexts^)
         if pending:
@@ -1892,7 +1893,7 @@ struct LogisticTS(Movable):
         self._ids = [function_id(_FN_BANDITS_SUGGEST), function_id(_FN_BANDITS_OBSERVE), function_id(_FN_BANDITS_ARM_SCORES), function_id(_FN_BANDITS_ARM_STATISTICS), function_id(_FN_BANDITS_BEST)]
 
     def suggest(mut self, var contexts: FunctionArray, pending: Optional[Int] = None) raises -> FunctionOutputs:
-        """The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. With what the object holds."""
+        """The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler answers none, since each is an integral: arm_probabilities works them out. With what the object holds."""
         var own = HeldFit()
         own.put_array("contexts", contexts^)
         if pending:
@@ -3054,8 +3055,8 @@ struct LinearDML(Movable):
         var got = held.fit(function_id(_FN_CAUSAL_DML_NEW), fit_arrays, fit_values)
         var holds: List[String] = ["model_y", "model_t", "featurizer", "treatment_featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "categories", "cv", "mc_iters", "mc_agg", "random_state", "allow_missing", "enable_federation", "use_ray", "ray_remote_func_options", "cov_type", "device"]
         held.hold(holds)
-        var keeps: List[String] = ["params", "cov", "intercept_", "coef_", "n_treatments", "residuals_y", "residuals_t"]
-        var numbers: List[String] = ["n_treatments"]
+        var keeps: List[String] = ["params", "cov", "intercept_", "coef_", "n_treatments", "residuals_y", "residuals_t", "t_rank"]
+        var numbers: List[String] = ["n_treatments", "t_rank"]
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
@@ -3086,8 +3087,8 @@ struct LinearDML(Movable):
         var takes: List[String] = ["model_y", "model_t", "featurizer", "treatment_featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "categories", "cv", "mc_iters", "mc_agg", "random_state", "allow_missing", "enable_federation", "use_ray", "ray_remote_func_options", "cov_type", "device"]
         var uses: List[String] = List[String]()
         var got = self.held.call_with(self._ids[0], takes, uses, own^)
-        var keeps: List[String] = ["params", "cov", "intercept_", "coef_", "n_treatments", "residuals_y", "residuals_t"]
-        var numbers: List[String] = ["n_treatments"]
+        var keeps: List[String] = ["params", "cov", "intercept_", "coef_", "n_treatments", "residuals_y", "residuals_t", "t_rank"]
+        var numbers: List[String] = ["n_treatments", "t_rank"]
         var integers: List[String] = List[String]()
         var drops: List[String] = List[String]()
         var made = self.held.answered(got^, keeps, numbers, integers, drops)
@@ -3150,16 +3151,16 @@ struct LinearDML(Movable):
         return self.held.call_with(self._ids[4], takes, uses, own^)
 
     def const_marginal_effect(mut self, var X: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """The effect of one unit more of each treatment at each row of X: econml's LinearDML.const_marginal_effect(X). Returns (m, d), with gradients to params and X. With what the object holds."""
+        """The effect of one unit more of each treatment at each row of X: econml's LinearDML.const_marginal_effect(X). Returns (m, d), or (m,) for a fit whose T was a vector (t_rank 1, which the object knows), with gradients to params and X. With what the object holds."""
         var own = HeldFit()
         if X:
             own.put_array("X", X.take())
-        var takes: List[String] = ["n_treatments", "device"]
+        var takes: List[String] = ["n_treatments", "t_rank", "device"]
         var uses: List[String] = ["params"]
         return self.held.call_with(self._ids[5], takes, uses, own^)
 
 struct SparseLinearDML(Movable):
-    """Double machine learning with an effect that is linear in many columns of which few matter, econml's SparseLinearDML: LinearDML with a lasso freed of its shrinkage as its last step. Its alpha is the lasso's penalty; an interval's level is the alpha of linear_dml_effect_interval, which takes its params and cov. Its attributes and methods are LinearDML's. The folds and a discrete treatment are read on the host; the models are fitted on the device. Example: SparseLinearDML(alpha=0.01).fit(Y, T, X).coef_ has the coefficients."""
+    """Double machine learning with an effect that is linear in many columns of which few matter, econml's SparseLinearDML: LinearDML with a lasso freed of its shrinkage as its last step. Its alpha is the lasso's penalty; the alpha of effect_interval and ate_interval is another one, one minus the interval's probability, 0.05 unless it is given. Its attributes and methods are LinearDML's. The folds and a discrete treatment are read on the host; the models are fitted on the device. Example: SparseLinearDML(alpha=0.01).fit(Y, T, X).coef_ has the coefficients."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -3212,17 +3213,17 @@ struct SparseLinearDML(Movable):
         var got = held.fit(function_id(_FN_CAUSAL_DML_NEW), fit_arrays, fit_values)
         var holds: List[String] = ["model_y", "model_t", "alpha", "n_alphas", "alpha_cov", "n_alphas_cov", "max_iter", "tol", "n_jobs", "featurizer", "treatment_featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "categories", "cv", "mc_iters", "mc_agg", "random_state", "allow_missing", "use_ray", "ray_remote_func_options", "device"]
         held.hold(holds)
-        var keeps: List[String] = ["params", "cov", "intercept_", "coef_", "n_treatments", "residuals_y", "residuals_t"]
-        var numbers: List[String] = ["n_treatments"]
+        var keeps: List[String] = ["params", "cov", "intercept_", "coef_", "n_treatments", "residuals_y", "residuals_t", "t_rank"]
+        var numbers: List[String] = ["n_treatments", "t_rank"]
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(_FN_CAUSAL_SPARSE_LINEAR_DML_FIT), function_id(_FN_CAUSAL_LINEAR_DML_EFFECT), function_id(_FN_CAUSAL_LINEAR_DML_ATE), function_id(_FN_CAUSAL_LINEAR_DML_CONST_MARGINAL_EFFECT)]
+        self._ids = [function_id(_FN_CAUSAL_SPARSE_LINEAR_DML_FIT), function_id(_FN_CAUSAL_LINEAR_DML_EFFECT), function_id(_FN_CAUSAL_LINEAR_DML_EFFECT_INTERVAL), function_id(_FN_CAUSAL_LINEAR_DML_ATE), function_id(_FN_CAUSAL_LINEAR_DML_ATE_INTERVAL), function_id(_FN_CAUSAL_LINEAR_DML_CONST_MARGINAL_EFFECT)]
 
     def __init__(out self, *, var wrapped: HeldFit) raises:
         """The object a method answers, over what it holds."""
         self.held = wrapped^
-        self._ids = [function_id(_FN_CAUSAL_SPARSE_LINEAR_DML_FIT), function_id(_FN_CAUSAL_LINEAR_DML_EFFECT), function_id(_FN_CAUSAL_LINEAR_DML_ATE), function_id(_FN_CAUSAL_LINEAR_DML_CONST_MARGINAL_EFFECT)]
+        self._ids = [function_id(_FN_CAUSAL_SPARSE_LINEAR_DML_FIT), function_id(_FN_CAUSAL_LINEAR_DML_EFFECT), function_id(_FN_CAUSAL_LINEAR_DML_EFFECT_INTERVAL), function_id(_FN_CAUSAL_LINEAR_DML_ATE), function_id(_FN_CAUSAL_LINEAR_DML_ATE_INTERVAL), function_id(_FN_CAUSAL_LINEAR_DML_CONST_MARGINAL_EFFECT)]
 
     def fit(mut self, var Y: FunctionArray, var T: FunctionArray, var X: Optional[FunctionArray] = None, var W: Optional[FunctionArray] = None, var groups: Optional[FunctionArray] = None, cache_values: Optional[Bool] = None, inference: Optional[String] = None) raises -> SparseLinearDML:
         """Double machine learning with an effect that is linear in many columns of X of which few matter, what econml's SparseLinearDML(...).fit(Y, T, X=X, W=W) finds: linear_dml_fit's residuals, regressed by a lasso whose shrinkage is then taken out, so that the coefficients have standard errors. Returns linear_dml_fit's answers, the lasso's own lasso_params and the inverse that takes its shrinkage out. params, intercept_, coef_ and residuals_y carry gradients to Y for alpha and alpha_cov given and the default model_y. alpha and alpha_cov are found by LassoCV unless they are given. Raises ValueError as linear_dml_fit does, and for sample_weight. With what the object holds: the changed object, this one stays as it is."""
@@ -3242,8 +3243,8 @@ struct SparseLinearDML(Movable):
         var takes: List[String] = ["model_y", "model_t", "alpha", "n_alphas", "alpha_cov", "n_alphas_cov", "max_iter", "tol", "n_jobs", "featurizer", "treatment_featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "categories", "cv", "mc_iters", "mc_agg", "random_state", "allow_missing", "use_ray", "ray_remote_func_options", "device"]
         var uses: List[String] = List[String]()
         var got = self.held.call_with(self._ids[0], takes, uses, own^)
-        var keeps: List[String] = ["params", "cov", "intercept_", "coef_", "n_treatments", "residuals_y", "residuals_t"]
-        var numbers: List[String] = ["n_treatments"]
+        var keeps: List[String] = ["params", "cov", "intercept_", "coef_", "n_treatments", "residuals_y", "residuals_t", "t_rank"]
+        var numbers: List[String] = ["n_treatments", "t_rank"]
         var integers: List[String] = List[String]()
         var drops: List[String] = List[String]()
         var made = self.held.answered(got^, keeps, numbers, integers, drops)
@@ -3262,6 +3263,21 @@ struct SparseLinearDML(Movable):
         var uses: List[String] = ["params"]
         return self.held.call_with(self._ids[1], takes, uses, own^)
 
+    def effect_interval(mut self, var X: Optional[FunctionArray] = None, T0: Optional[Float64] = None, T1: Optional[Float64] = None, alpha: Optional[Float64] = None) raises -> FunctionOutputs:
+        """An interval of probability 1 - alpha for the effect at each row of X, by the normal law and the fit's covariance: econml's LinearDML.effect_interval(X, T0, T1, alpha). Returns lower and upper, (m,). They carry gradients to params, cov and X. With what the object holds."""
+        var own = HeldFit()
+        if X:
+            own.put_array("X", X.take())
+        if T0:
+            own.put("T0", named_float(T0.value()))
+        if T1:
+            own.put("T1", named_float(T1.value()))
+        if alpha:
+            own.put("alpha", named_float(alpha.value()))
+        var takes: List[String] = ["n_treatments", "device"]
+        var uses: List[String] = ["params", "cov"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
     def ate(mut self, var X: Optional[FunctionArray] = None, T0: Optional[Float64] = None, T1: Optional[Float64] = None) raises -> FunctionOutputs:
         """The average effect over the rows of X: econml's LinearDML.ate(X, T0, T1). Returns one number, with gradients to params and X. With what the object holds."""
         var own = HeldFit()
@@ -3273,16 +3289,31 @@ struct SparseLinearDML(Movable):
             own.put("T1", named_float(T1.value()))
         var takes: List[String] = ["n_treatments", "device"]
         var uses: List[String] = ["params"]
-        return self.held.call_with(self._ids[2], takes, uses, own^)
+        return self.held.call_with(self._ids[3], takes, uses, own^)
 
-    def const_marginal_effect(mut self, var X: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """The effect of one unit more of each treatment at each row of X: econml's LinearDML.const_marginal_effect(X). Returns (m, d), with gradients to params and X. With what the object holds."""
+    def ate_interval(mut self, var X: Optional[FunctionArray] = None, T0: Optional[Float64] = None, T1: Optional[Float64] = None, alpha: Optional[Float64] = None) raises -> FunctionOutputs:
+        """An interval of probability 1 - alpha for the average effect over the rows of X, which are taken as they are: econml's LinearDML.ate_interval(X, T0, T1, alpha). Returns lower and upper, with gradients to params, cov and X. With what the object holds."""
         var own = HeldFit()
         if X:
             own.put_array("X", X.take())
+        if T0:
+            own.put("T0", named_float(T0.value()))
+        if T1:
+            own.put("T1", named_float(T1.value()))
+        if alpha:
+            own.put("alpha", named_float(alpha.value()))
         var takes: List[String] = ["n_treatments", "device"]
+        var uses: List[String] = ["params", "cov"]
+        return self.held.call_with(self._ids[4], takes, uses, own^)
+
+    def const_marginal_effect(mut self, var X: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """The effect of one unit more of each treatment at each row of X: econml's LinearDML.const_marginal_effect(X). Returns (m, d), or (m,) for a fit whose T was a vector (t_rank 1, which the object knows), with gradients to params and X. With what the object holds."""
+        var own = HeldFit()
+        if X:
+            own.put_array("X", X.take())
+        var takes: List[String] = ["n_treatments", "t_rank", "device"]
         var uses: List[String] = ["params"]
-        return self.held.call_with(self._ids[3], takes, uses, own^)
+        return self.held.call_with(self._ids[5], takes, uses, own^)
 
 struct CausalForestDML(Movable):
     """A causal forest over the residuals of two models, econml's CausalForestDML: fit(Y, T, X, W) grows it and answers the object; then effect(X, T0, T1) is the effect at each row, effect_interval an interval by the bootstrap of little bags, ate the average, and const_marginal_effect(X) each treatment's own. causal_forest_fit says what a fit does and where it differs from econml. The folds, a discrete treatment and the trees' arrays but moments are read on the host; the models and the trees are fitted on the device. Example: CausalForestDML(n_estimators=100).fit(Y, T, X).effect(X) is the effect at each row."""
@@ -3358,8 +3389,8 @@ struct CausalForestDML(Movable):
         var got = held.fit(function_id(_FN_CAUSAL_DML_NEW), fit_arrays, fit_values)
         var holds: List[String] = ["model_y", "model_t", "featurizer", "treatment_featurizer", "discrete_outcome", "discrete_treatment", "categories", "cv", "mc_iters", "mc_agg", "drate", "n_estimators", "criterion", "max_depth", "min_samples_split", "min_samples_leaf", "min_weight_fraction_leaf", "min_var_fraction_leaf", "min_var_leaf_on_val", "max_features", "min_impurity_decrease", "max_samples", "min_balancedness_tol", "honest", "inference", "fit_intercept", "subforest_size", "n_jobs", "random_state", "verbose", "allow_missing", "use_ray", "ray_remote_func_options", "device"]
         held.hold(holds)
-        var keeps: List[String] = ["offsets", "feature", "threshold", "left", "moments", "residuals_y", "residuals_t"]
-        var numbers: List[String] = List[String]()
+        var keeps: List[String] = ["offsets", "feature", "threshold", "left", "moments", "residuals_y", "residuals_t", "t_rank"]
+        var numbers: List[String] = ["t_rank"]
         var integers: List[String] = List[String]()
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
@@ -3370,7 +3401,7 @@ struct CausalForestDML(Movable):
         self.held = wrapped^
         self._ids = [function_id(_FN_CAUSAL_CAUSAL_FOREST_FIT), function_id(_FN_CAUSAL_CAUSAL_FOREST_EFFECT), function_id(_FN_CAUSAL_CAUSAL_FOREST_EFFECT_INTERVAL), function_id(_FN_CAUSAL_CAUSAL_FOREST_ATE), function_id(_FN_CAUSAL_CAUSAL_FOREST_CONST_MARGINAL_EFFECT)]
 
-    def fit(mut self, var Y: FunctionArray, var T: FunctionArray, var X: FunctionArray, var W: Optional[FunctionArray] = None, var sample_weight: Optional[FunctionArray] = None, var groups: Optional[FunctionArray] = None) raises -> CausalForestDML:
+    def fit(mut self, var Y: FunctionArray, var T: FunctionArray, var X: FunctionArray, var W: Optional[FunctionArray] = None, var sample_weight: Optional[FunctionArray] = None, var groups: Optional[FunctionArray] = None, cache_values: Optional[Bool] = None, inference: Optional[String] = None) raises -> CausalForestDML:
         """A causal forest over the residuals of two models (Athey, Tibshirani and Wager 2019), what econml's CausalForestDML(...).fit(Y, T, X=X, W=W) finds: trees that split where the effect of T on Y differs, each finding its splits with one half of its rows and its leaves' effects with the other. Returns the forest's arrays, offsets (trees + 1,), feature, threshold and left (nodes,) and moments (nodes, 5) with one treatment, for causal_forest_effect, and residuals_y (n,) and residuals_t (n, d). The folds, a number a row, and the trees' arrays but moments are the host's; the rows are drawn and the models and the trees fitted on the device. The same random_state gives the same forest on the CPU and on every GPU. moments and the residuals carry gradients to Y and T with the default models of both and a treatment that is not discrete, the splits held. Differences from econml: at most 8 treatments; the splits are those that lower the squared error of Y's residuals most (criterion 'mse') without a free level in the node, and with several treatments those that part the rows' pulls on the treatments' effects best (the gradient trees of the 2019 paper); a leaf that no row of the other half reaches is left out of the average. Raises ValueError for inference = True with fewer than two bags, or too few rows. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("Y", Y^)
@@ -3382,11 +3413,15 @@ struct CausalForestDML(Movable):
             own.put_array("sample_weight", sample_weight.take())
         if groups:
             own.put_array("groups", groups.take())
+        if cache_values:
+            own.put("cache_values", named_bool(cache_values.value()))
+        if inference:
+            own.put("fit_inference", named_text(inference.value()))
         var takes: List[String] = ["model_y", "model_t", "featurizer", "treatment_featurizer", "discrete_outcome", "discrete_treatment", "categories", "cv", "mc_iters", "mc_agg", "drate", "n_estimators", "criterion", "max_depth", "min_samples_split", "min_samples_leaf", "min_weight_fraction_leaf", "min_var_fraction_leaf", "min_var_leaf_on_val", "max_features", "min_impurity_decrease", "max_samples", "min_balancedness_tol", "honest", "inference", "subforest_size", "n_jobs", "random_state", "verbose", "allow_missing", "use_ray", "ray_remote_func_options", "device"]
         var uses: List[String] = List[String]()
         var got = self.held.call_with(self._ids[0], takes, uses, own^)
-        var keeps: List[String] = ["offsets", "feature", "threshold", "left", "moments", "residuals_y", "residuals_t"]
-        var numbers: List[String] = List[String]()
+        var keeps: List[String] = ["offsets", "feature", "threshold", "left", "moments", "residuals_y", "residuals_t", "t_rank"]
+        var numbers: List[String] = ["t_rank"]
         var integers: List[String] = List[String]()
         var drops: List[String] = List[String]()
         var made = self.held.answered(got^, keeps, numbers, integers, drops)
@@ -3431,10 +3466,10 @@ struct CausalForestDML(Movable):
         return self.held.call_with(self._ids[3], takes, uses, own^)
 
     def const_marginal_effect(mut self, var X: FunctionArray) raises -> FunctionOutputs:
-        """The effect of one unit more of each treatment at each row of X, by the arrays of a causal_forest_fit: econml's CausalForestDML.const_marginal_effect(X). Returns (m, d), with gradients to moments. With what the object holds."""
+        """The effect of one unit more of each treatment at each row of X, by the arrays of a causal_forest_fit: econml's CausalForestDML.const_marginal_effect(X). Returns (m, d), or (m,) for a fit whose T was a vector (t_rank 1, which the object knows), with gradients to moments. With what the object holds."""
         var own = HeldFit()
         own.put_array("X", X^)
-        var takes: List[String] = ["fit_intercept", "device"]
+        var takes: List[String] = ["fit_intercept", "t_rank", "device"]
         var uses: List[String] = ["offsets", "feature", "threshold", "left", "moments"]
         return self.held.call_with(self._ids[4], takes, uses, own^)
 
@@ -5309,7 +5344,7 @@ struct Guide(Movable):
         return self.held.array("guide")
 
 struct SVI(Movable):
-    """Stochastic variational inference, numpyro.infer's SVI(model, guide, optim, loss): fits the guide to the model's posterior by the gradient of a bound on the log evidence. run(rng_key, num_steps, args) trains and answers the parameters, the state and the losses; init, update, evaluate and get_params are its parts, for a loop of your own. args is the model's data as one array, one input behind another; in Python run, update and evaluate take the inputs one by one too, run(rng_key, num_steps, x, y), and their options by name. optim and loss are words, and their numbers arguments: SVI(model, guide, 'Adam', 'Trace_ELBO', step_size=0.02, num_particles=8). Example: params, state, losses = SVI(model, AutoNormal(model), step_size=0.02).run(0, 300, y)."""
+    """Stochastic variational inference, numpyro.infer's SVI(model, guide, optim, loss): fits the guide to the model's posterior by the gradient of a bound on the log evidence. run(rng_key, num_steps, args) trains and answers the parameters, the state and the losses; init, update, evaluate and get_params are its parts, for a loop of your own. args is the model's data as one array, one input behind another; in Python run, update and evaluate take the inputs one by one too, run(rng_key, num_steps, x, y), and their options by name. optim and loss are words, and their numbers arguments: SVI(model, guide, 'Adam', 'Trace_ELBO', step_size=0.02, num_particles=8). The model and the guide are read on the host, and init forms the first state there, which goes up once; from then on the state, the data, the losses and the parameters stay on the device. Example: params, state, losses = SVI(model, AutoNormal(model), step_size=0.02).run(0, 300, y)."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -13963,7 +13998,7 @@ struct BM25Recommender(Movable):
         return self.held.call(self._ids[1], takes, own^)
 
 struct Env(Movable):
-    """An environment of saved programs, which any number of copies of step together on the device. Example: with plant, price and begin UserObjectives over saved programs, env = Env(plant, price, begin, action_low=-1, action_high=1, max_episode_steps=200); states, seen = env.reset(64); then env.step(states, actions)."""
+    """An environment of saved programs, which any number of copies of step together on the device. It is a few hundred numbers, made and read on the host: reset and step copy them once a call where they lie on the device; states and actions stay there. Example: with plant, price and begin UserObjectives over saved programs, env = Env(plant, price, begin, action_low=-1, action_high=1, max_episode_steps=200); states, seen = env.reset(64); then env.step(states, actions)."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -14470,7 +14505,7 @@ struct DQN(Movable):
         self._ids = [function_id(_FN_RL_LEARN), function_id(_FN_RL_OBSERVE), function_id(_FN_RL_TRAIN), function_id(_FN_RL_PREDICT), function_id(_FN_RL_EVALUATE_POLICY), function_id(_FN_RL_GET_PARAMETERS), function_id(_FN_RL_SET_PARAMETERS), function_id(_FN_RL_TRAINING_STATISTICS)]
 
     def learn(mut self, total_timesteps: Int) raises -> DQN:
-        """The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps. Every environment walks its steps in one launch, and the host reads nothing until the end but the record's settings and its environment, a few hundred numbers. Every draw is at a stated place of the seed's streams, so the same call learns the same weights on every run and every device. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        """The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps. Every environment walks its steps in one launch, and the host reads nothing until the end but the record's settings and its environment, a few hundred numbers, and, for PPO with a target_kl, one number an update. Every draw is at a stated place of the seed's streams, so the same call learns the same weights on every run and every device. Returns state. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put("total_timesteps", named_int(total_timesteps))
         var takes: List[String] = ["device"]
@@ -14483,7 +14518,7 @@ struct DQN(Movable):
         return DQN(wrapped=made^)
 
     def observe(mut self, var observations: FunctionArray, var actions: FunctionArray, var rewards: FunctionArray, var next_observations: FunctionArray, var terminated: Optional[FunctionArray] = None) raises -> DQN:
-        """The record of an agent after transitions from an environment that lives outside the library, what agent.observe(...) keeps. DQN, DDPG, TD3 and SAC keep them, (n, ...) in any order, and learn from them by train. A2C and PPO take a whole rollout, (n_steps, n_envs, ...), whose actions the agent drew as it stands, with next_observations the n_envs observations after its last step, and make the updates it pays for. The Env the agent was made of then only says the sizes and the bounds. In a recording mojolearn.ops Session the record of an agent that keeps its transitions carries a gradient in state, observations, actions, rewards and next_observations. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        """The record of an agent after transitions from an environment that lives outside the library, what agent.observe(...) keeps. DQN, DDPG, TD3 and SAC keep them, (n, ...) in any order, and learn from them by train. A2C and PPO take a whole rollout, (n_steps, n_envs, ...), whose actions the agent drew as it stands, with next_observations the n_envs observations after its last step, and make the updates it pays for. The Env the agent was made of then only says the sizes and the bounds. In a recording mojolearn.ops Session the record carries a gradient in state, observations, actions, rewards and next_observations: of an agent that keeps its transitions to where each number is kept, of A2C and PPO back through every update the rollout paid for. Returns state. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("observations", observations^)
         own.put_array("actions", actions^)
@@ -14631,7 +14666,7 @@ struct A2C(Movable):
         self._ids = [function_id(_FN_RL_LEARN), function_id(_FN_RL_OBSERVE), function_id(_FN_RL_PREDICT), function_id(_FN_RL_EVALUATE_POLICY), function_id(_FN_RL_GET_PARAMETERS), function_id(_FN_RL_SET_PARAMETERS), function_id(_FN_RL_TRAINING_STATISTICS)]
 
     def learn(mut self, total_timesteps: Int) raises -> A2C:
-        """The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps. Every environment walks its steps in one launch, and the host reads nothing until the end but the record's settings and its environment, a few hundred numbers. Every draw is at a stated place of the seed's streams, so the same call learns the same weights on every run and every device. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        """The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps. Every environment walks its steps in one launch, and the host reads nothing until the end but the record's settings and its environment, a few hundred numbers, and, for PPO with a target_kl, one number an update. Every draw is at a stated place of the seed's streams, so the same call learns the same weights on every run and every device. Returns state. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put("total_timesteps", named_int(total_timesteps))
         var takes: List[String] = ["device"]
@@ -14644,7 +14679,7 @@ struct A2C(Movable):
         return A2C(wrapped=made^)
 
     def observe(mut self, var observations: FunctionArray, var actions: FunctionArray, var rewards: FunctionArray, var next_observations: FunctionArray, var terminated: Optional[FunctionArray] = None) raises -> A2C:
-        """The record of an agent after transitions from an environment that lives outside the library, what agent.observe(...) keeps. DQN, DDPG, TD3 and SAC keep them, (n, ...) in any order, and learn from them by train. A2C and PPO take a whole rollout, (n_steps, n_envs, ...), whose actions the agent drew as it stands, with next_observations the n_envs observations after its last step, and make the updates it pays for. The Env the agent was made of then only says the sizes and the bounds. In a recording mojolearn.ops Session the record of an agent that keeps its transitions carries a gradient in state, observations, actions, rewards and next_observations. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        """The record of an agent after transitions from an environment that lives outside the library, what agent.observe(...) keeps. DQN, DDPG, TD3 and SAC keep them, (n, ...) in any order, and learn from them by train. A2C and PPO take a whole rollout, (n_steps, n_envs, ...), whose actions the agent drew as it stands, with next_observations the n_envs observations after its last step, and make the updates it pays for. The Env the agent was made of then only says the sizes and the bounds. In a recording mojolearn.ops Session the record carries a gradient in state, observations, actions, rewards and next_observations: of an agent that keeps its transitions to where each number is kept, of A2C and PPO back through every update the rollout paid for. Returns state. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("observations", observations^)
         own.put_array("actions", actions^)
@@ -14719,7 +14754,7 @@ struct PPO(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, var env: FunctionArray, learning_rate: Optional[Value] = None, n_steps: Optional[Int] = None, batch_size: Optional[Int] = None, n_epochs: Optional[Int] = None, gamma: Optional[Float64] = None, gae_lambda: Optional[Float64] = None, clip_range: Optional[Value] = None, normalize_advantage: Optional[Bool] = None, ent_coef: Optional[Float64] = None, vf_coef: Optional[Float64] = None, max_grad_norm: Optional[Float64] = None, n_envs: Optional[Int] = None, var net_arch: Optional[FunctionArray] = None, activation: Optional[String] = None, optimizer: Optional[String] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
+    def __init__(out self, var env: FunctionArray, learning_rate: Optional[Value] = None, n_steps: Optional[Int] = None, batch_size: Optional[Int] = None, n_epochs: Optional[Int] = None, gamma: Optional[Float64] = None, gae_lambda: Optional[Float64] = None, clip_range: Optional[Value] = None, clip_range_vf: Optional[Value] = None, normalize_advantage: Optional[Bool] = None, ent_coef: Optional[Float64] = None, vf_coef: Optional[Float64] = None, max_grad_norm: Optional[Float64] = None, target_kl: Optional[Float64] = None, n_envs: Optional[Int] = None, var net_arch: Optional[FunctionArray] = None, activation: Optional[String] = None, optimizer: Optional[String] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
         """Fits once and holds the answer: env, learning_rate, n_steps, batch_size, n_epochs, gamma, gae_lambda, clip_range, clip_range_vf, normalize_advantage, ent_coef, vf_coef, max_grad_norm, target_kl, n_envs, net_arch, activation, optimizer, seed, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("env", env^)
@@ -14737,6 +14772,8 @@ struct PPO(Movable):
             held.put("gae_lambda", named_float(gae_lambda.value()))
         if clip_range:
             held.put("clip_range", clip_range.value().named())
+        if clip_range_vf:
+            held.put("clip_range_vf", clip_range_vf.value().named())
         if normalize_advantage:
             held.put("normalize_advantage", named_bool(normalize_advantage.value()))
         if ent_coef:
@@ -14745,6 +14782,8 @@ struct PPO(Movable):
             held.put("vf_coef", named_float(vf_coef.value()))
         if max_grad_norm:
             held.put("max_grad_norm", named_float(max_grad_norm.value()))
+        if target_kl:
+            held.put("target_kl", named_float(target_kl.value()))
         if n_envs:
             held.put("n_envs", named_int(n_envs.value()))
         if net_arch:
@@ -14775,7 +14814,7 @@ struct PPO(Movable):
         self._ids = [function_id(_FN_RL_LEARN), function_id(_FN_RL_OBSERVE), function_id(_FN_RL_PREDICT), function_id(_FN_RL_EVALUATE_POLICY), function_id(_FN_RL_GET_PARAMETERS), function_id(_FN_RL_SET_PARAMETERS), function_id(_FN_RL_TRAINING_STATISTICS)]
 
     def learn(mut self, total_timesteps: Int) raises -> PPO:
-        """The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps. Every environment walks its steps in one launch, and the host reads nothing until the end but the record's settings and its environment, a few hundred numbers. Every draw is at a stated place of the seed's streams, so the same call learns the same weights on every run and every device. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        """The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps. Every environment walks its steps in one launch, and the host reads nothing until the end but the record's settings and its environment, a few hundred numbers, and, for PPO with a target_kl, one number an update. Every draw is at a stated place of the seed's streams, so the same call learns the same weights on every run and every device. Returns state. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put("total_timesteps", named_int(total_timesteps))
         var takes: List[String] = ["device"]
@@ -14788,7 +14827,7 @@ struct PPO(Movable):
         return PPO(wrapped=made^)
 
     def observe(mut self, var observations: FunctionArray, var actions: FunctionArray, var rewards: FunctionArray, var next_observations: FunctionArray, var terminated: Optional[FunctionArray] = None) raises -> PPO:
-        """The record of an agent after transitions from an environment that lives outside the library, what agent.observe(...) keeps. DQN, DDPG, TD3 and SAC keep them, (n, ...) in any order, and learn from them by train. A2C and PPO take a whole rollout, (n_steps, n_envs, ...), whose actions the agent drew as it stands, with next_observations the n_envs observations after its last step, and make the updates it pays for. The Env the agent was made of then only says the sizes and the bounds. In a recording mojolearn.ops Session the record of an agent that keeps its transitions carries a gradient in state, observations, actions, rewards and next_observations. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        """The record of an agent after transitions from an environment that lives outside the library, what agent.observe(...) keeps. DQN, DDPG, TD3 and SAC keep them, (n, ...) in any order, and learn from them by train. A2C and PPO take a whole rollout, (n_steps, n_envs, ...), whose actions the agent drew as it stands, with next_observations the n_envs observations after its last step, and make the updates it pays for. The Env the agent was made of then only says the sizes and the bounds. In a recording mojolearn.ops Session the record carries a gradient in state, observations, actions, rewards and next_observations: of an agent that keeps its transitions to where each number is kept, of A2C and PPO back through every update the rollout paid for. Returns state. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("observations", observations^)
         own.put_array("actions", actions^)
@@ -14915,7 +14954,7 @@ struct DDPG(Movable):
         self._ids = [function_id(_FN_RL_LEARN), function_id(_FN_RL_OBSERVE), function_id(_FN_RL_TRAIN), function_id(_FN_RL_PREDICT), function_id(_FN_RL_EVALUATE_POLICY), function_id(_FN_RL_GET_PARAMETERS), function_id(_FN_RL_SET_PARAMETERS), function_id(_FN_RL_TRAINING_STATISTICS)]
 
     def learn(mut self, total_timesteps: Int) raises -> DDPG:
-        """The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps. Every environment walks its steps in one launch, and the host reads nothing until the end but the record's settings and its environment, a few hundred numbers. Every draw is at a stated place of the seed's streams, so the same call learns the same weights on every run and every device. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        """The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps. Every environment walks its steps in one launch, and the host reads nothing until the end but the record's settings and its environment, a few hundred numbers, and, for PPO with a target_kl, one number an update. Every draw is at a stated place of the seed's streams, so the same call learns the same weights on every run and every device. Returns state. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put("total_timesteps", named_int(total_timesteps))
         var takes: List[String] = ["device"]
@@ -14928,7 +14967,7 @@ struct DDPG(Movable):
         return DDPG(wrapped=made^)
 
     def observe(mut self, var observations: FunctionArray, var actions: FunctionArray, var rewards: FunctionArray, var next_observations: FunctionArray, var terminated: Optional[FunctionArray] = None) raises -> DDPG:
-        """The record of an agent after transitions from an environment that lives outside the library, what agent.observe(...) keeps. DQN, DDPG, TD3 and SAC keep them, (n, ...) in any order, and learn from them by train. A2C and PPO take a whole rollout, (n_steps, n_envs, ...), whose actions the agent drew as it stands, with next_observations the n_envs observations after its last step, and make the updates it pays for. The Env the agent was made of then only says the sizes and the bounds. In a recording mojolearn.ops Session the record of an agent that keeps its transitions carries a gradient in state, observations, actions, rewards and next_observations. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        """The record of an agent after transitions from an environment that lives outside the library, what agent.observe(...) keeps. DQN, DDPG, TD3 and SAC keep them, (n, ...) in any order, and learn from them by train. A2C and PPO take a whole rollout, (n_steps, n_envs, ...), whose actions the agent drew as it stands, with next_observations the n_envs observations after its last step, and make the updates it pays for. The Env the agent was made of then only says the sizes and the bounds. In a recording mojolearn.ops Session the record carries a gradient in state, observations, actions, rewards and next_observations: of an agent that keeps its transitions to where each number is kept, of A2C and PPO back through every update the rollout paid for. Returns state. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("observations", observations^)
         own.put_array("actions", actions^)
@@ -15078,7 +15117,7 @@ struct TD3(Movable):
         self._ids = [function_id(_FN_RL_LEARN), function_id(_FN_RL_OBSERVE), function_id(_FN_RL_TRAIN), function_id(_FN_RL_PREDICT), function_id(_FN_RL_EVALUATE_POLICY), function_id(_FN_RL_GET_PARAMETERS), function_id(_FN_RL_SET_PARAMETERS), function_id(_FN_RL_TRAINING_STATISTICS)]
 
     def learn(mut self, total_timesteps: Int) raises -> TD3:
-        """The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps. Every environment walks its steps in one launch, and the host reads nothing until the end but the record's settings and its environment, a few hundred numbers. Every draw is at a stated place of the seed's streams, so the same call learns the same weights on every run and every device. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        """The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps. Every environment walks its steps in one launch, and the host reads nothing until the end but the record's settings and its environment, a few hundred numbers, and, for PPO with a target_kl, one number an update. Every draw is at a stated place of the seed's streams, so the same call learns the same weights on every run and every device. Returns state. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put("total_timesteps", named_int(total_timesteps))
         var takes: List[String] = ["device"]
@@ -15091,7 +15130,7 @@ struct TD3(Movable):
         return TD3(wrapped=made^)
 
     def observe(mut self, var observations: FunctionArray, var actions: FunctionArray, var rewards: FunctionArray, var next_observations: FunctionArray, var terminated: Optional[FunctionArray] = None) raises -> TD3:
-        """The record of an agent after transitions from an environment that lives outside the library, what agent.observe(...) keeps. DQN, DDPG, TD3 and SAC keep them, (n, ...) in any order, and learn from them by train. A2C and PPO take a whole rollout, (n_steps, n_envs, ...), whose actions the agent drew as it stands, with next_observations the n_envs observations after its last step, and make the updates it pays for. The Env the agent was made of then only says the sizes and the bounds. In a recording mojolearn.ops Session the record of an agent that keeps its transitions carries a gradient in state, observations, actions, rewards and next_observations. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        """The record of an agent after transitions from an environment that lives outside the library, what agent.observe(...) keeps. DQN, DDPG, TD3 and SAC keep them, (n, ...) in any order, and learn from them by train. A2C and PPO take a whole rollout, (n_steps, n_envs, ...), whose actions the agent drew as it stands, with next_observations the n_envs observations after its last step, and make the updates it pays for. The Env the agent was made of then only says the sizes and the bounds. In a recording mojolearn.ops Session the record carries a gradient in state, observations, actions, rewards and next_observations: of an agent that keeps its transitions to where each number is kept, of A2C and PPO back through every update the rollout paid for. Returns state. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("observations", observations^)
         own.put_array("actions", actions^)
@@ -15183,7 +15222,7 @@ struct SAC(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, var env: FunctionArray, learning_rate: Optional[Value] = None, buffer_size: Optional[Int] = None, learning_starts: Optional[Int] = None, batch_size: Optional[Int] = None, tau: Optional[Float64] = None, gamma: Optional[Float64] = None, train_freq: Optional[Int] = None, gradient_steps: Optional[Int] = None, ent_coef: Optional[Float64] = None, target_update_interval: Optional[Int] = None, target_entropy: Optional[Float64] = None, n_envs: Optional[Int] = None, var net_arch: Optional[FunctionArray] = None, activation: Optional[String] = None, optimizer: Optional[String] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
+    def __init__(out self, var env: FunctionArray, learning_rate: Optional[Value] = None, buffer_size: Optional[Int] = None, learning_starts: Optional[Int] = None, batch_size: Optional[Int] = None, tau: Optional[Float64] = None, gamma: Optional[Float64] = None, train_freq: Optional[Int] = None, gradient_steps: Optional[Int] = None, action_noise: Optional[Float64] = None, ent_coef: Optional[Float64] = None, target_update_interval: Optional[Int] = None, target_entropy: Optional[Float64] = None, n_envs: Optional[Int] = None, var net_arch: Optional[FunctionArray] = None, activation: Optional[String] = None, optimizer: Optional[String] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
         """Fits once and holds the answer: env, learning_rate, buffer_size, learning_starts, batch_size, tau, gamma, train_freq, gradient_steps, action_noise, ent_coef, target_update_interval, target_entropy, n_envs, net_arch, activation, optimizer, seed, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("env", env^)
@@ -15203,6 +15242,8 @@ struct SAC(Movable):
             held.put("train_freq", named_int(train_freq.value()))
         if gradient_steps:
             held.put("gradient_steps", named_int(gradient_steps.value()))
+        if action_noise:
+            held.put("action_noise", named_float(action_noise.value()))
         if ent_coef:
             held.put("ent_coef", named_float(ent_coef.value()))
         if target_update_interval:
@@ -15239,7 +15280,7 @@ struct SAC(Movable):
         self._ids = [function_id(_FN_RL_LEARN), function_id(_FN_RL_OBSERVE), function_id(_FN_RL_TRAIN), function_id(_FN_RL_PREDICT), function_id(_FN_RL_EVALUATE_POLICY), function_id(_FN_RL_GET_PARAMETERS), function_id(_FN_RL_SET_PARAMETERS), function_id(_FN_RL_TRAINING_STATISTICS)]
 
     def learn(mut self, total_timesteps: Int) raises -> SAC:
-        """The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps. Every environment walks its steps in one launch, and the host reads nothing until the end but the record's settings and its environment, a few hundred numbers. Every draw is at a stated place of the seed's streams, so the same call learns the same weights on every run and every device. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        """The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps. Every environment walks its steps in one launch, and the host reads nothing until the end but the record's settings and its environment, a few hundred numbers, and, for PPO with a target_kl, one number an update. Every draw is at a stated place of the seed's streams, so the same call learns the same weights on every run and every device. Returns state. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put("total_timesteps", named_int(total_timesteps))
         var takes: List[String] = ["device"]
@@ -15252,7 +15293,7 @@ struct SAC(Movable):
         return SAC(wrapped=made^)
 
     def observe(mut self, var observations: FunctionArray, var actions: FunctionArray, var rewards: FunctionArray, var next_observations: FunctionArray, var terminated: Optional[FunctionArray] = None) raises -> SAC:
-        """The record of an agent after transitions from an environment that lives outside the library, what agent.observe(...) keeps. DQN, DDPG, TD3 and SAC keep them, (n, ...) in any order, and learn from them by train. A2C and PPO take a whole rollout, (n_steps, n_envs, ...), whose actions the agent drew as it stands, with next_observations the n_envs observations after its last step, and make the updates it pays for. The Env the agent was made of then only says the sizes and the bounds. In a recording mojolearn.ops Session the record of an agent that keeps its transitions carries a gradient in state, observations, actions, rewards and next_observations. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        """The record of an agent after transitions from an environment that lives outside the library, what agent.observe(...) keeps. DQN, DDPG, TD3 and SAC keep them, (n, ...) in any order, and learn from them by train. A2C and PPO take a whole rollout, (n_steps, n_envs, ...), whose actions the agent drew as it stands, with next_observations the n_envs observations after its last step, and make the updates it pays for. The Env the agent was made of then only says the sizes and the bounds. In a recording mojolearn.ops Session the record carries a gradient in state, observations, actions, rewards and next_observations: of an agent that keeps its transitions to where each number is kept, of A2C and PPO back through every update the rollout paid for. Returns state. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put_array("observations", observations^)
         own.put_array("actions", actions^)
@@ -15386,7 +15427,7 @@ struct APG(Movable):
         self._ids = [function_id(_FN_RL_LEARN), function_id(_FN_RL_PREDICT), function_id(_FN_RL_EVALUATE_POLICY), function_id(_FN_RL_GET_PARAMETERS), function_id(_FN_RL_SET_PARAMETERS), function_id(_FN_RL_TRAINING_STATISTICS)]
 
     def learn(mut self, total_timesteps: Int) raises -> APG:
-        """The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps. Every environment walks its steps in one launch, and the host reads nothing until the end but the record's settings and its environment, a few hundred numbers. Every draw is at a stated place of the seed's streams, so the same call learns the same weights on every run and every device. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        """The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps. Every environment walks its steps in one launch, and the host reads nothing until the end but the record's settings and its environment, a few hundred numbers, and, for PPO with a target_kl, one number an update. Every draw is at a stated place of the seed's streams, so the same call learns the same weights on every run and every device. Returns state. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put("total_timesteps", named_int(total_timesteps))
         var takes: List[String] = ["device"]
@@ -30594,7 +30635,7 @@ struct aslinearoperator(Movable):
         return self.negated()
 
 struct MultilevelSolver(Movable):
-    """An algebraic multigrid hierarchy, what ruge_stuben_solver and smoothed_aggregation_solver answer: solve(b) solves the system by its cycles, aspreconditioner() is one cycle as a LinearOperator for the other solvers, levels() the size of each level, level(k) its matrices A, P and R, operator_complexity() and grid_complexity() what the coarse levels add. Given itself as a solver's M it is its V cycle. Example: ml = smoothed_aggregation_solver(A); x, info, residuals = ml.solve(b); cg(A, b, M=ml.aspreconditioner())."""
+    """An algebraic multigrid hierarchy, what ruge_stuben_solver and smoothed_aggregation_solver answer: solve(b) solves the system by its cycles, aspreconditioner() is one cycle as a LinearOperator for the other solvers, levels() the size of each level, level(k) its matrices A, P and R, operator_complexity() and grid_complexity() what the coarse levels add. Given itself as a solver's M it is its V cycle. The sizes of the levels and the two complexities are read on the host. A session on a GPU keeps the matrices on the device, where solve and the cycle read them; level(k) answers them in host memory, one copy a matrix: three, and one of the coarsest level. Example: ml = smoothed_aggregation_solver(A); x, info, residuals = ml.solve(b); cg(A, b, M=ml.aspreconditioner())."""
 
     var held: HeldFit
     var _ids: List[Int]
@@ -37982,21 +38023,27 @@ struct ARFRegressor(Movable):
         return self.held.array("model")
 
 struct CluStream(Movable):
-    """The micro-clusters of a stream, the online step of CluStream, River's cluster.CluStream without the k-means it runs on them: learn_many(X) takes a batch, learn_one(x) a row, and both leave the same model; labels then says to which micro-cluster each row went, predict_many(X) names the nearest one of new rows, and micro_clusters() answers centers, weights, radii and kinds. The model's settings are read on the host; the model and the rows stay on the device. The clusters of the stream, at any time: c = s.micro_clusters(); KMeans(n_clusters=5).fit(c.centers, sample_weight=c.weights)."""
+    """The clusters of a stream by CluStream, River's cluster.CluStream: learn_many(X) takes a batch, learn_one(x) a row, and both leave the same micro-clusters; labels then says to which one each row went, predict_many(X) names the nearest one of new rows, and micro_clusters() answers centers, weights, radii and kinds. macro_clusters(X) groups them by k-means, at any time, and names the cluster of rows, which is River's predict_one. The model's settings are read on the host; the model and the rows stay on the device. Example: s = CluStream(2, n_macro_clusters=3); s.learn_many(X); s.macro_clusters().centers."""
 
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, n_features: Int, max_micro_clusters: Optional[Int] = None, micro_cluster_r_factor: Optional[Float64] = None, time_window: Optional[Int] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_features: Int, n_macro_clusters: Optional[Int] = None, max_micro_clusters: Optional[Int] = None, micro_cluster_r_factor: Optional[Float64] = None, time_window: Optional[Int] = None, time_gap: Optional[Int] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
         """Fits once and holds the answer: n_features, n_macro_clusters, max_micro_clusters, micro_cluster_r_factor, time_window, time_gap, seed, device; the arrays are moved in."""
         var held = HeldFit()
         held.put("n_features", named_int(n_features))
+        if n_macro_clusters:
+            held.put("n_macro_clusters", named_int(n_macro_clusters.value()))
         if max_micro_clusters:
             held.put("max_micro_clusters", named_int(max_micro_clusters.value()))
         if micro_cluster_r_factor:
             held.put("micro_cluster_r_factor", named_float(micro_cluster_r_factor.value()))
         if time_window:
             held.put("time_window", named_int(time_window.value()))
+        if time_gap:
+            held.put("time_gap", named_int(time_gap.value()))
+        if seed:
+            held.put("seed", seed.value().named())
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = List[String]()
@@ -38009,12 +38056,12 @@ struct CluStream(Movable):
         var integers: List[String] = ["labels"]
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(_FN_STREAMING_CLUSTER_MANY), function_id(_FN_STREAMING_CLUSTER_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_MICRO_CLUSTERS)]
+        self._ids = [function_id(_FN_STREAMING_CLUSTER_MANY), function_id(_FN_STREAMING_CLUSTER_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_MICRO_CLUSTERS), function_id(_FN_STREAMING_MACRO_CLUSTERS)]
 
     def __init__(out self, *, var wrapped: HeldFit) raises:
         """The object a method answers, over what it holds."""
         self.held = wrapped^
-        self._ids = [function_id(_FN_STREAMING_CLUSTER_MANY), function_id(_FN_STREAMING_CLUSTER_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_MICRO_CLUSTERS)]
+        self._ids = [function_id(_FN_STREAMING_CLUSTER_MANY), function_id(_FN_STREAMING_CLUSTER_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_MICRO_CLUSTERS), function_id(_FN_STREAMING_MACRO_CLUSTERS)]
 
     def learn_many(mut self, var X: FunctionArray) raises -> CluStream:
         """The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. In a recording mojolearn.ops Session the model carries gradients to the rows and to the model before them, with the micro-cluster each row goes to held: what micro_clusters answers of it has gradients in the rows. Returns model and labels, the place of the micro-cluster each row went to, (n,). With what the object holds: the changed object, this one stays as it is."""
@@ -38061,23 +38108,32 @@ struct CluStream(Movable):
         return self.held.call_with(self._ids[3], takes, uses, own^)
 
     def micro_clusters(mut self) raises -> FunctionOutputs:
-        """What a CluStream or a DenStream holds, one row a place for a micro-cluster, 0 everywhere at a place without one. The clusters of the stream are made of them: cluster.KMeans(n_clusters).fit(centers, sample_weight=weights) as in CluStream, or cluster.DBSCAN(eps=2 * epsilon, min_samples=mu).fit(centers, sample_weight=weights) as in DenStream. In a recording mojolearn.ops Session centers, weights and radii carry gradients to the model, and through cluster_many to the rows; the radius 0 of rows at one point has no slope and is refused. Returns centers, weights, radii and kinds. With what the object holds."""
+        """What a CluStream or a DenStream holds, one row a place for a micro-cluster, 0 everywhere at a place without one. The clusters of the stream, which are made of them, are macro_clusters'. In a recording mojolearn.ops Session centers, weights and radii carry gradients to the model, and through cluster_many to the rows; the radius 0 of rows at one point has no slope and is refused. Returns centers, weights, radii and kinds. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["model"]
         return self.held.call_with(self._ids[4], takes, uses, own^)
+
+    def macro_clusters(mut self, var X: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """The clusters of a stream, made of the micro-clusters a CluStream or a DenStream holds, at any time. CluStream's are the k-means of their centres by their weights, n_macro_clusters of them: the body of cluster.KMeans(n_macro_clusters).fit(centers, sample_weight=weights). DenStream's are the published variant of DBSCAN: a potential micro-cluster whose weight is above mu is a core one, core ones within 2 epsilon of each other are of one cluster (the body of cluster.DBSCAN), another potential one is of that of the nearest core one within 2 epsilon, and the outliers are of none. Given rows X it also says to which cluster each belongs, that of the nearest micro-cluster, a DenStream's nearest potential one. How many micro-clusters are grouped, and the label of each, are read on the host; the model, the centres and the rows stay on the device. Returns centers, weights, groups and labels. With what the object holds."""
+        var own = HeldFit()
+        if X:
+            own.put_array("X", X.take())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[5], takes, uses, own^)
 
     def given(self) raises -> FunctionArray:
         """The array that is this object where a function takes one: its `model`."""
         return self.held.array("model")
 
 struct DenStream(Movable):
-    """The fading micro-clusters of a stream, the online step of DenStream, River's cluster.DenStream without the DBSCAN it runs on them. The methods are CluStream's; predict_many names the nearest potential micro-cluster. The model's settings are read on the host; the model and the rows stay on the device. The clusters of the stream, at any time: c = s.micro_clusters(); DBSCAN(eps=2 * epsilon, min_samples=mu).fit(c.centers, sample_weight=c.weights * (c.kinds == 1))."""
+    """The clusters of a stream by DenStream, River's cluster.DenStream, whose micro-clusters fade. The methods are CluStream's; predict_many names the nearest potential micro-cluster, and macro_clusters(X) groups them by density, at any time, and names the cluster of rows. The model's settings are read on the host; the model and the rows stay on the device. Example: s = DenStream(2, epsilon=0.1); s.learn_many(X); s.macro_clusters().centers."""
 
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, n_features: Int, decaying_factor: Optional[Float64] = None, beta: Optional[Float64] = None, mu: Optional[Float64] = None, epsilon: Optional[Float64] = None, stream_speed: Optional[Int] = None, max_micro_clusters: Optional[Int] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_features: Int, decaying_factor: Optional[Float64] = None, beta: Optional[Float64] = None, mu: Optional[Float64] = None, epsilon: Optional[Float64] = None, n_samples_init: Optional[Int] = None, stream_speed: Optional[Int] = None, max_micro_clusters: Optional[Int] = None, device: Optional[String] = None) raises:
         """Fits once and holds the answer: n_features, decaying_factor, beta, mu, epsilon, n_samples_init, stream_speed, max_micro_clusters, device; the arrays are moved in."""
         var held = HeldFit()
         held.put("n_features", named_int(n_features))
@@ -38089,6 +38145,8 @@ struct DenStream(Movable):
             held.put("mu", named_float(mu.value()))
         if epsilon:
             held.put("epsilon", named_float(epsilon.value()))
+        if n_samples_init:
+            held.put("n_samples_init", named_int(n_samples_init.value()))
         if stream_speed:
             held.put("stream_speed", named_int(stream_speed.value()))
         if max_micro_clusters:
@@ -38105,12 +38163,12 @@ struct DenStream(Movable):
         var integers: List[String] = ["labels"]
         held.keep(got^, keeps, numbers, integers)
         self.held = held^
-        self._ids = [function_id(_FN_STREAMING_CLUSTER_MANY), function_id(_FN_STREAMING_CLUSTER_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_MICRO_CLUSTERS)]
+        self._ids = [function_id(_FN_STREAMING_CLUSTER_MANY), function_id(_FN_STREAMING_CLUSTER_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_MICRO_CLUSTERS), function_id(_FN_STREAMING_MACRO_CLUSTERS)]
 
     def __init__(out self, *, var wrapped: HeldFit) raises:
         """The object a method answers, over what it holds."""
         self.held = wrapped^
-        self._ids = [function_id(_FN_STREAMING_CLUSTER_MANY), function_id(_FN_STREAMING_CLUSTER_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_MICRO_CLUSTERS)]
+        self._ids = [function_id(_FN_STREAMING_CLUSTER_MANY), function_id(_FN_STREAMING_CLUSTER_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_PREDICT_MANY), function_id(_FN_STREAMING_MICRO_CLUSTERS), function_id(_FN_STREAMING_MACRO_CLUSTERS)]
 
     def learn_many(mut self, var X: FunctionArray) raises -> DenStream:
         """The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. In a recording mojolearn.ops Session the model carries gradients to the rows and to the model before them, with the micro-cluster each row goes to held: what micro_clusters answers of it has gradients in the rows. Returns model and labels, the place of the micro-cluster each row went to, (n,). With what the object holds: the changed object, this one stays as it is."""
@@ -38157,11 +38215,20 @@ struct DenStream(Movable):
         return self.held.call_with(self._ids[3], takes, uses, own^)
 
     def micro_clusters(mut self) raises -> FunctionOutputs:
-        """What a CluStream or a DenStream holds, one row a place for a micro-cluster, 0 everywhere at a place without one. The clusters of the stream are made of them: cluster.KMeans(n_clusters).fit(centers, sample_weight=weights) as in CluStream, or cluster.DBSCAN(eps=2 * epsilon, min_samples=mu).fit(centers, sample_weight=weights) as in DenStream. In a recording mojolearn.ops Session centers, weights and radii carry gradients to the model, and through cluster_many to the rows; the radius 0 of rows at one point has no slope and is refused. Returns centers, weights, radii and kinds. With what the object holds."""
+        """What a CluStream or a DenStream holds, one row a place for a micro-cluster, 0 everywhere at a place without one. The clusters of the stream, which are made of them, are macro_clusters'. In a recording mojolearn.ops Session centers, weights and radii carry gradients to the model, and through cluster_many to the rows; the radius 0 of rows at one point has no slope and is refused. Returns centers, weights, radii and kinds. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["model"]
         return self.held.call_with(self._ids[4], takes, uses, own^)
+
+    def macro_clusters(mut self, var X: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """The clusters of a stream, made of the micro-clusters a CluStream or a DenStream holds, at any time. CluStream's are the k-means of their centres by their weights, n_macro_clusters of them: the body of cluster.KMeans(n_macro_clusters).fit(centers, sample_weight=weights). DenStream's are the published variant of DBSCAN: a potential micro-cluster whose weight is above mu is a core one, core ones within 2 epsilon of each other are of one cluster (the body of cluster.DBSCAN), another potential one is of that of the nearest core one within 2 epsilon, and the outliers are of none. Given rows X it also says to which cluster each belongs, that of the nearest micro-cluster, a DenStream's nearest potential one. How many micro-clusters are grouped, and the label of each, are read on the host; the model, the centres and the rows stay on the device. Returns centers, weights, groups and labels. With what the object holds."""
+        var own = HeldFit()
+        if X:
+            own.put_array("X", X.take())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["model"]
+        return self.held.call_with(self._ids[5], takes, uses, own^)
 
     def given(self) raises -> FunctionArray:
         """The array that is this object where a function takes one: its `model`."""

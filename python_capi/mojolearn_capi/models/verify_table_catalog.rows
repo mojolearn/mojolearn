@@ -1,10 +1,10 @@
-MOJOLEARN-VERIFY-DATA 2 table catalog 417783155910394993 114c8b46abb4b112feab89e1cac3c52169593cfa5763a67fbad34ba28adc703f
+MOJOLEARN-VERIFY-DATA 2 table catalog 531462851205813394 8d670f602521b0d99849cb514289e8e77c8d3c8ec7c9b6259e17af6e8907d4bd
 unit 7
 catalog
 layout 10
 1571747343
 lanes 2
-38
+46
 reach 724
 amd
 as_json
@@ -73,7 +73,7 @@ to_vendor
 what
 where
 yes
-pool 23761
+pool 45779
 s14:catalog.searchs21:r2 regression, SPARSEs9:directorys12:{verify_dir}s9:index.tsvs565:integrate.quad	function	integrate	61	integrate.jsonl	0	43	Integrate a function between two limits.	integrate quad quadrature integral
 linear_model.Lasso	estimator	linear_model	47	linear_model.jsonl	0	48	Least squares with an L1 penalty.	linear_model linear model lasso regression sparse
 linear_model.Ridge	estimator	linear_model	63	linear_model.jsonl	49	78	Least squares with an L2 penalty.	linear_model linear model ridge regression tikhonov
@@ -257,7 +257,7 @@ s77:"name": "p.x",
       ]s63:"message": "a step has no member 'vals': the nearest is values"s107:"message": "horizon takes int, and got 2.5, no whole number",
       "alternatives": [
         "int"
-      ]s54:"message": "tol takes float, and got the text 'small'"s81:"message": "axis 0 of A is 4 long, and model.0 is 3: both are n of the operation"s335:{"inputs": {"X": {"shape": [5, 3]}, "W": {"shape": [3, 2]}}, "steps": [{"name": "p", "operation": "matmul", "arrays": {"other": "W", "input": "X"}}, {"name": "s", "operation": "ops.Session.sum", "arrays": {"input": "p"}, "values": {"dim": 1}}, {"name": "k", "operation": "Session.argmax", "arrays": {"input": "p"}}], "gradient": ["W"]}s71:ops.Session	estimator	ops	3	ops.jsonl	0	902	Keeps tensors.	ops session
+      ]s54:"message": "tol takes float, and got the text 'small'"s86:"message": "axis 0 of A is 4 long, and n of model.0 is 3: both are n of the operation"s335:{"inputs": {"X": {"shape": [5, 3]}, "W": {"shape": [3, 2]}}, "steps": [{"name": "p", "operation": "matmul", "arrays": {"other": "W", "input": "X"}}, {"name": "s", "operation": "ops.Session.sum", "arrays": {"input": "p"}, "values": {"dim": 1}}, {"name": "k", "operation": "Session.argmax", "arrays": {"input": "p"}}], "gradient": ["W"]}s71:ops.Session	estimator	ops	3	ops.jsonl	0	902	Keeps tensors.	ops session
 s16:shards/ops.jsonls903:{"path":"ops.Session","kind":"estimator","parameters":[],"methods":[{"name":"matmul","parameters":[{"name":"input","kind":"tensor","required":true},{"name":"other","kind":"tensor","required":true}],"returns":[{"name":"result","kind":"tensor","rule":"matmul"}]},{"name":"sum","parameters":[{"name":"input","kind":"tensor","required":true},{"name":"dim","kind":"int|list|None","required":false,"default":null}],"returns":[{"name":"result","kind":"tensor","rule":"reduce"}]},{"name":"argmax","parameters":[{"name":"input","kind":"tensor","required":true}],"returns":[{"name":"result","kind":"tensor","rule":"reduce"}]}],"devices":["cpu","gpu"],"gradients":[{"argument":"matmul.input","derivative":true,"order":2},{"argument":"matmul.other","derivative":true,"order":2},{"argument":"sum.input","derivative":true,"order":2},{"argument":"argmax.input","derivative":false,"reason":"stops"}],"composable":"no"}
 s82:"name": "p.result",
           "shape": [
@@ -314,7 +314,167 @@ s68:"name": "g.predict",
             3
           ],s72:gp.Model	function	gp	2	gp.jsonl	0	49	A process.	gp model gp.model gp.at
 s50:{"path":"gp.Model","kind":"function","since":"1"}
-s49:{"path":"gp.Model","kind":"function","since":"1"}s126:@error: INVALID_ARGUMENT @operation: catalog.search @argument: device @supported: 'gpu' and 'cpu' @given: 'gpuu' @nearest: gpus12:linear_models10:composables384:integrate.quad	function	integrate	61	integrate.jsonl	0	43	Integrate a function between two limits.	integrate quad
+s49:{"path":"gp.Model","kind":"function","since":"1"}s978:{"inputs": {"X": {"shape": [6, 3]}, "y": {"shape": [6]}, "Q": {"shape": [4, 3]}, "im": {"shape": [1, 3, 8, 8]}, "w": {"shape": [4, 3, 3, 3]}, "v": {"shape": [5, 36]}}, "steps": [{"name": "c", "operation": "preprocessing.StandardScaler.fit", "arrays": {"X": "X"}}, {"name": "z", "operation": "preprocessing.StandardScaler.transform", "object": "c", "arrays": {"X": "X"}}, {"name": "r", "operation": "linear_model.Ridge.fit", "arrays": {"X": "X", "y": "y"}}, {"name": "p", "operation": "linear_model.Ridge.predict", "object": "r", "arrays": {"X": "z"}}, {"name": "k", "operation": "moo.non_dominated_sort", "arrays": {"F": "z"}}, {"name": "d", "operation": "ot.dist", "arrays": {"x1": "z", "x2": "Q"}}, {"name": "g", "operation": "conv2d", "arrays": {"input": "im", "weight": "w"}, "values": {"stride": 2}}, {"name": "f", "operation": "flatten", "arrays": {"input": "g"}, "values": {"start_dim": 1}}, {"name": "l", "operation": "linear", "arrays": {"input": "f", "weight": "v"}}]}s480:linear_model.Ridge	estimator	linear_model	3	linear_model.jsonl	0	629	A ridge.	linear_model linear model ridge
+moo.non_dominated_sort	function	moo	3	moo.jsonl	0	326	The fronts.	moo non_dominated_sort non dominated sort
+ops.Session	estimator	ops	3	ops.jsonl	0	1740	Keeps tensors.	ops session
+ot.dist	function	ot	3	ot.jsonl	0	435	Distances.	ot dist
+preprocessing.StandardScaler	estimator	preprocessing	3	preprocessing.jsonl	0	601	Scales.	preprocessing standardscaler standard scaler
+s15:shards/ot.jsonls436:{"path":"ot.dist","kind":"function","parameters":[{"name":"x1","kind":"array","required":true,"shape":"[m,d] or [m]","dtype":"F32"},{"name":"x2","kind":"array","required":true,"shape":"[n,d] or [n]","dtype":"F32"}],"returns":[{"name":"M","kind":"array","shape":"[m,n]","dtype":"F32"}],"devices":["cpu","gpu"],"gradients":[{"argument":"x1","derivative":true,"order":1},{"argument":"x2","derivative":true,"order":1}],"composable":"node"}
+s630:{"path":"linear_model.Ridge","kind":"estimator","parameters":[],"needs_fit":true,"methods":[{"name":"fit","parameters":[{"name":"X","kind":"array","required":true,"shape":"[n,d]","dtype":"F32","sparse":true},{"name":"y","kind":"array","required":true,"shape":"[n,t]"}],"returns":[{"name":"self","kind":"estimator"}]},{"name":"predict","parameters":[{"name":"X","kind":"array","required":true,"shape":"[n,d]","dtype":"F32","sparse":true}],"returns":[{"name":"predict","kind":"array","shape":"[n,t]","dtype":"F32"}]}],"devices":["cpu","gpu"],"gradients":[{"argument":"predict.X","derivative":true,"order":1}],"composable":"member"}
+s16:shards/moo.jsonls327:{"path":"moo.non_dominated_sort","kind":"function","parameters":[{"name":"F","kind":"array","required":true,"shape":"[n,m]","dtype":"F32|F64"}],"returns":[{"name":"rank","kind":"array","shape":"[n]","dtype":"I64"}],"devices":["cpu","gpu"],"gradients":[{"argument":"F","derivative":false,"reason":"order"}],"composable":"node"}
+s1741:{"path":"ops.Session","kind":"estimator","parameters":[],"methods":[{"name":"conv2d","parameters":[{"name":"input","kind":"tensor","required":true,"shape":"[n,c,h,w]"},{"name":"weight","kind":"tensor","required":true,"shape":"[o,c / =groups,p,q]"},{"name":"stride","kind":"int|list","required":false,"default":1},{"name":"padding","kind":"int|list|str","required":false,"default":0},{"name":"dilation","kind":"int|list","required":false,"default":1},{"name":"groups","kind":"int","required":false,"default":1}],"returns":[{"name":"result","kind":"tensor","shape":"[n,multiple:o:=groups,conv:h:p:0:2,conv:w:q:1:2]"}]},{"name":"flatten","parameters":[{"name":"input","kind":"tensor","required":true},{"name":"start_dim","kind":"int","required":false,"default":0},{"name":"end_dim","kind":"int","required":false,"default":-1}],"returns":[{"name":"result","kind":"tensor","rule":"flatten"}]},{"name":"linear","parameters":[{"name":"input","kind":"tensor","required":true,"shape":"[...,i]"},{"name":"weight","kind":"tensor","required":true,"shape":"[o,i]"}],"returns":[{"name":"result","kind":"tensor","rule":"weighted"}]},{"name":"mse_loss","parameters":[{"name":"input","kind":"tensor","required":true},{"name":"target","kind":"tensor","required":true},{"name":"weight","kind":"tensor|None","required":false,"default":null}],"returns":[{"name":"result","kind":"tensor","rule":"loss"}]}],"devices":["cpu","gpu"],"gradients":[{"argument":"linear.input","derivative":true,"order":2},{"argument":"linear.weight","derivative":true,"order":2},{"argument":"mse_loss.input","derivative":true,"order":2},{"argument":"mse_loss.target","derivative":true,"order":2},{"argument":"mse_loss.weight","derivative":false,"reason":"unserved"}],"composable":"no"}
+s26:shards/preprocessing.jsonls602:{"path":"preprocessing.StandardScaler","kind":"estimator","parameters":[],"needs_fit":true,"methods":[{"name":"fit","parameters":[{"name":"X","kind":"array","required":true,"shape":"[n,d]","dtype":"F32","sparse":true}],"returns":[{"name":"self","kind":"estimator"}]},{"name":"transform","parameters":[{"name":"X","kind":"array","required":true,"shape":"[n,d]","dtype":"F32","sparse":true}],"returns":[{"name":"transform","kind":"array","shape":"[n,d]","dtype":"F32","sparse_of":"X"}]}],"devices":["cpu","gpu"],"gradients":[{"argument":"transform.X","derivative":true,"order":1}],"composable":"member"}
+s68:"name": "p.predict",
+          "shape": [
+            6
+          ],s65:"name": "k.rank",
+          "shape": [
+            6
+          ],s77:"name": "d.M",
+          "shape": [
+            6,
+            4
+          ],s112:"name": "g.result",
+          "shape": [
+            1,
+            4,
+            3,
+            3
+          ],s82:"name": "l.result",
+          "shape": [
+            1,
+            5
+          ],s1272:{"inputs": {"X": {"shape": [6, 3]}, "X2": {"shape": [6, 2]}, "y": {"shape": [6]}, "Q2": {"shape": [4, 2]}, "im": {"shape": [1, 3, 8, 8]}, "w": {"shape": [4, 3, 3, 3]}, "v32": {"shape": [5, 32]}}, "steps": [{"name": "c", "operation": "preprocessing.StandardScaler.fit", "arrays": {"X": "X"}}, {"name": "z", "operation": "preprocessing.StandardScaler.transform", "object": "c", "arrays": {"X": "X"}}, {"name": "r", "operation": "linear_model.Ridge.fit", "arrays": {"X": "X", "y": "y"}}, {"name": "p", "operation": "linear_model.Ridge.predict", "object": "r", "arrays": {"X": "z"}}, {"name": "k", "operation": "moo.non_dominated_sort", "arrays": {"F": "p"}}, {"name": "r2", "operation": "linear_model.Ridge.fit", "arrays": {"X": "X2", "y": "y"}}, {"name": "q", "operation": "linear_model.Ridge.predict", "object": "r2", "arrays": {"X": "z"}}, {"name": "d", "operation": "ot.dist", "arrays": {"x1": "z", "x2": "Q2"}}, {"name": "h", "operation": "conv2d", "arrays": {"input": "d", "weight": "w"}}, {"name": "g", "operation": "conv2d", "arrays": {"input": "im", "weight": "w"}, "values": {"stride": 2}}, {"name": "f", "operation": "flatten", "arrays": {"input": "g"}, "values": {"start_dim": 1}}, {"name": "l", "operation": "linear", "arrays": {"input": "f", "weight": "v32"}}]}s121:"argument": "F",
+      "message": "F has the shape [n,m], and p is (6,)",
+      "alternatives": [
+        "[n,m]"
+      ]s120:"argument": "X",
+      "message": "X has 3 columns, and r2 was fitted on 2",
+      "alternatives": [
+        "2"
+      ]s148:"argument": "x2",
+      "message": "axis 1 of x2 is 2 long, and x1.1 is 3: both are d of the operation",
+      "alternatives": [
+        "3"
+      ]s139:"argument": "input",
+      "message": "input has the shape [n,c,h,w], and d is (6, 4)",
+      "alternatives": [
+        "[n,c,h,w]"
+      ]s163:"argument": "weight",
+      "message": "axis 1 of weight is 32 long, and input.-1 is 36: both are i of the operation",
+      "alternatives": [
+        "36"
+      ]s778:{"inputs": {"X": {"shape": [6, 2]}, "a": {"shape": [6]}, "b": {"shape": [4]}, "M": {"shape": [6, 4]}, "A": {"shape": [3, 3]}, "B": {"shape": [3, 1]}, "R": {"shape": [1, 1]}, "side": {"shape": [3]}}, "steps": [{"name": "g", "operation": "cluster.KMeans.fit_predict", "arrays": {"X": "X"}}, {"name": "e", "operation": "ot.emd2", "arrays": {"a": "a", "b": "b", "M": "M"}}, {"name": "u", "operation": "linalg.lu_factor", "arrays": {"a": "A"}}, {"name": "r", "operation": "control.lqr", "arrays": {"A": "A", "B": "B", "Q": "A", "R": "R"}}, {"name": "s", "operation": "linalg.solve", "arrays": {"a": "r.S", "b": "side"}}, {"name": "t", "operation": "control.lqr", "arrays": {"A": "A", "B": "s", "Q": "A", "R": "R"}}, {"name": "kept", "operation": "store.keep", "arrays": {"x": "s"}}]}s484:cluster.KMeans	estimator	cluster	3	cluster.jsonl	0	681	Groups.	cluster kmeans k means
+control.lqr	function	control	3	control.jsonl	0	606	A regulator.	control lqr
+linalg.lu_factor	function	linalg	3	linalg.jsonl	0	396	The LU factors.	linalg lu_factor lu factor
+linalg.solve	function	linalg	3	linalg.jsonl	397	488	Solves a x = b.	linalg solve
+ot.emd2	function	ot	3	ot.jsonl	0	442	The cost of a plan.	ot emd2 emd 2
+store.keep	function	store	1	store.jsonl	0	225	Keeps an array.	store keep
+s20:shards/control.jsonls607:{"path":"control.lqr","kind":"function","parameters":[{"name":"A","kind":"array","required":true,"shape":"[n,n] or [1] or []","dtype":"F32|F64"},{"name":"B","kind":"array","required":true,"shape":"[n,m] or [n] or []","dtype":"F32|F64"},{"name":"Q","kind":"array","required":true,"shape":"[n,n] or [1] or []","dtype":"F32|F64"},{"name":"R","kind":"array","required":true,"shape":"[m,m] or [1] or []","dtype":"F32|F64"}],"returns":[{"name":"K","kind":"array","shape":"[m,n]","dtype":"F32"},{"name":"S","kind":"array","shape":"[n,n]","dtype":"F32"}],"devices":["cpu","gpu"],"gradients":[],"composable":"node"}
+s20:shards/cluster.jsonls682:{"path":"cluster.KMeans","kind":"estimator","parameters":[],"needs_fit":true,"methods":[{"name":"fit_predict","parameters":[{"name":"X","kind":"array","required":true,"shape":"[n,d]","dtype":"F32","sparse":true}],"returns":[{"name":"fit_predict","kind":"array","shape":"[n]","dtype":"I32"}]},{"name":"predict","parameters":[{"name":"X","kind":"array","required":true,"shape":"[n,d]","dtype":"F32","sparse":true}],"returns":[{"name":"predict","kind":"array","shape":"[n]","dtype":"I32"}]}],"devices":["cpu","gpu"],"gradients":[{"argument":"fit_predict.X","derivative":false,"reason":"decision"},{"argument":"predict.X","derivative":false,"reason":"decision"}],"composable":"member"}
+s886:{"path":"linalg.lu_factor","kind":"function","parameters":[{"name":"a","kind":"array","required":true,"shape":"[...,n,n]","dtype":"F32","cast_from":"F64"}],"returns":[{"name":"lu","kind":"array","shape":"[...,n,n]","dtype":"F32"},{"name":"piv","kind":"array","shape":"[...,n]","dtype":"I32"}],"devices":["cpu","gpu"],"gradients":[{"argument":"a","derivative":true,"order":1}],"composable":"node"}
+{"path":"linalg.solve","kind":"function","parameters":[{"name":"a","kind":"array","required":true,"shape":"[...,n,n]","dtype":"F32","cast_from":"F64"},{"name":"b","kind":"array","required":true,"shape":"[n] or [...,n,k]","dtype":"F32","cast_from":"F64"}],"returns":[{"name":"x","kind":"array","shape":"[...,n] or [...,n,k]","dtype":"F32"}],"devices":["cpu","gpu"],"gradients":[{"argument":"a","derivative":true,"order":1},{"argument":"b","derivative":true,"order":1}],"composable":"node"}
+s443:{"path":"ot.emd2","kind":"function","parameters":[{"name":"a","kind":"array","required":true,"shape":"[m]","dtype":"F32|F64"},{"name":"b","kind":"array","required":true,"shape":"[n]","dtype":"F32|F64"},{"name":"M","kind":"array","required":true,"shape":"[m,n]","dtype":"F32|F64"}],"returns":[{"name":"cost","kind":"scalar","dtype":"F64"}],"devices":["cpu","gpu"],"gradients":[{"argument":"M","derivative":true,"order":1}],"composable":"node"}
+s18:shards/store.jsonls226:{"path":"store.keep","kind":"function","parameters":[{"name":"x","kind":"array","required":true,"shape":"[...]"}],"returns":[{"name":"size","kind":"scalar","dtype":"F64"}],"devices":["cpu"],"gradients":[],"composable":"node"}
+s40:"name": "e.cost",
+          "shape": [],s89:"name": "u.piv",
+          "shape": [
+            3
+          ],
+          "dtype": "I32"s77:"name": "t.K",
+          "shape": [
+            1,
+            3
+          ],s947:{"inputs": {"X": {"shape": [6, 2]}, "a": {"shape": [6]}, "b": {"shape": [4]}, "M": {"shape": [6, 4]}, "A": {"shape": [3, 3]}, "B": {"shape": [3, 1]}, "R": {"shape": [1, 1]}, "side": {"shape": [3]}}, "steps": [{"name": "g", "operation": "cluster.KMeans.fit_predict", "arrays": {"X": "X"}}, {"name": "e", "operation": "ot.emd2", "arrays": {"a": "g", "b": "b", "M": "M"}}, {"name": "u", "operation": "linalg.lu_factor", "arrays": {"a": "A"}}, {"name": "t", "operation": "control.lqr", "arrays": {"A": "A", "B": "u.piv", "Q": "A", "R": "R"}}, {"name": "r", "operation": "control.lqr", "arrays": {"A": "A", "B": "B", "Q": "A", "R": "R"}}, {"name": "s", "operation": "linalg.solve", "arrays": {"a": "r.S", "b": "r.K"}}, {"name": "s2", "operation": "linalg.solve", "arrays": {"a": "r.S", "b": "side"}}, {"name": "e2", "operation": "ot.emd2", "arrays": {"a": "a", "b": "b", "M": "s2"}}, {"name": "kept", "operation": "store.keep", "arrays": {"x": "s2"}}]}s128:"argument": "a",
+      "message": "a takes F32, F64, and g is I32",
+      "alternatives": [
+        "F32",
+        "F64"
+      ]s70:"argument": "B",
+      "message": "B takes F32, F64, and u.piv is I32"s147:"argument": "b",
+      "message": "axis -2 of b is 1 long, and a.-2 is 3: both are n of the operation",
+      "alternatives": [
+        "3"
+      ]s122:"argument": "M",
+      "message": "M has the shape [m,n], and s2 is (3,)",
+      "alternatives": [
+        "[m,n]"
+      ]s210:"error": "NO_DEVICE_FORM",
+      "step": "kept",
+      "operation": "store.keep",
+      "argument": "device",
+      "message": "store.keep does not run on the gpu",
+      "alternatives": [
+        "cpu"
+      ]s815:{"inputs": {"X": {"shape": [6, 3]}, "W": {"shape": [2, 3]}, "C": {"shape": [6, 2]}, "T": {"shape": [6, 2]}, "y": {"shape": [6]}}, "steps": [{"name": "h", "operation": "linear", "arrays": {"input": "X", "weight": "W"}}, {"name": "r", "operation": "linear_model.Ridge.fit", "arrays": {"X": "C", "y": "y"}}, {"name": "p", "operation": "linear_model.Ridge.predict", "object": "r", "arrays": {"X": "h"}}, {"name": "l", "operation": "mse_loss", "arrays": {"input": "h", "target": "T"}}, {"name": "g", "operation": "cluster.KMeans.fit_predict", "arrays": {"X": "C"}}, {"name": "o", "operation": "cluster.KMeans.predict", "object": "g", "arrays": {"X": "C"}}, {"name": "k", "operation": "moo.non_dominated_sort", "arrays": {"F": "C"}}, {"name": "q", "operation": "stats.rankdata", "arrays": {"a": "y"}}], "gradient": ["W"]}s448:cluster.KMeans	estimator	cluster	3	cluster.jsonl	0	681	Groups.	cluster kmeans k means
+linear_model.Ridge	estimator	linear_model	3	linear_model.jsonl	0	629	A ridge.	linear_model linear model ridge
+moo.non_dominated_sort	function	moo	3	moo.jsonl	0	326	The fronts.	moo non_dominated_sort non dominated sort
+ops.Session	estimator	ops	3	ops.jsonl	0	1740	Keeps tensors.	ops session
+stats.rankdata	function	stats	3	stats.jsonl	0	320	Ranks.	stats rankdata
+s18:shards/stats.jsonls321:{"path":"stats.rankdata","kind":"function","parameters":[{"name":"a","kind":"array","required":true,"shape":"[...]","dtype":"F32|F64"}],"returns":[{"name":"ranks","kind":"array","shape_of":"a","dtype":"F64"}],"devices":["cpu","gpu"],"gradients":[{"argument":"a","derivative":false,"reason":"order"}],"composable":"node"}
+s82:"name": "l.result",
+          "shape": [
+            1,
+            1
+          ],s898:{"inputs": {"X": {"shape": [6, 3]}, "W": {"shape": [2, 3]}, "C": {"shape": [6, 2]}, "T": {"shape": [6, 2]}, "y": {"shape": [6]}}, "steps": [{"name": "h", "operation": "linear", "arrays": {"input": "X", "weight": "W"}}, {"name": "r", "operation": "linear_model.Ridge.fit", "arrays": {"X": "C", "y": "y"}}, {"name": "p", "operation": "linear_model.Ridge.predict", "object": "r", "arrays": {"X": "h"}}, {"name": "l", "operation": "mse_loss", "arrays": {"input": "C", "target": "T", "weight": "h"}}, {"name": "g", "operation": "cluster.KMeans.fit_predict", "arrays": {"X": "C"}}, {"name": "o", "operation": "cluster.KMeans.predict", "object": "g", "arrays": {"X": "h"}}, {"name": "k", "operation": "moo.non_dominated_sort", "arrays": {"F": "h"}}, {"name": "q", "operation": "stats.rankdata", "arrays": {"a": "h"}}, {"name": "v", "operation": "stats.rankdata", "arrays": {"a": "p"}}], "gradient": ["W"]}s273:"step": "l",
+      "operation": "mse_loss",
+      "argument": "weight",
+      "message": "no gradient passes weight of mse_loss (unserved): its rule serves mse_loss.input, mse_loss.target",
+      "alternatives": [
+        "mse_loss.input",
+        "mse_loss.target"
+      ]s157:"step": "o",
+      "operation": "cluster.KMeans.predict",
+      "argument": "X",
+      "message": "no gradient passes X of cluster.KMeans.predict (decision)"s154:"step": "k",
+      "operation": "moo.non_dominated_sort",
+      "argument": "F",
+      "message": "no gradient passes F of moo.non_dominated_sort (order)"s138:"step": "q",
+      "operation": "stats.rankdata",
+      "argument": "a",
+      "message": "no gradient passes a of stats.rankdata (order)"s138:"step": "v",
+      "operation": "stats.rankdata",
+      "argument": "a",
+      "message": "no gradient passes a of stats.rankdata (order)"s883:{"inputs": {"X": {"shape": [6, 3]}, "S": {"shape": [6, 3], "sparse": true}, "A": {"shape": [3, 3]}, "side": {"shape": [3]}, "y": {"shape": [6]}, "W": {"shape": [2, 3]}}, "steps": [{"name": "c", "operation": "preprocessing.StandardScaler.fit", "arrays": {"X": "S"}}, {"name": "t", "operation": "preprocessing.StandardScaler.transform", "object": "c", "arrays": {"X": "S"}}, {"name": "r", "operation": "linear_model.Ridge.fit", "arrays": {"X": "t", "y": "y"}}, {"name": "p", "operation": "linear_model.Ridge.predict", "object": "r", "arrays": {"X": "t"}}, {"name": "d", "operation": "decomposition.PCA.fit", "arrays": {"X": "X"}}, {"name": "q", "operation": "decomposition.PCA.transform", "object": "d", "arrays": {"X": "X"}}, {"name": "s", "operation": "linalg.solve", "arrays": {"a": "A", "b": "side"}}, {"name": "l", "operation": "linear", "arrays": {"input": "X", "weight": "W"}}]}s495:decomposition.PCA	estimator	decomposition	3	decomposition.jsonl	0	546	Components.	decomposition pca
+linalg.solve	function	linalg	3	linalg.jsonl	0	488	Solves a x = b.	linalg solve
+linear_model.Ridge	estimator	linear_model	3	linear_model.jsonl	0	629	A ridge.	linear_model linear model ridge
+ops.Session	estimator	ops	3	ops.jsonl	0	1740	Keeps tensors.	ops session
+preprocessing.StandardScaler	estimator	preprocessing	3	preprocessing.jsonl	0	601	Scales.	preprocessing standardscaler standard scaler
+s489:{"path":"linalg.solve","kind":"function","parameters":[{"name":"a","kind":"array","required":true,"shape":"[...,n,n]","dtype":"F32","cast_from":"F64"},{"name":"b","kind":"array","required":true,"shape":"[n] or [...,n,k]","dtype":"F32","cast_from":"F64"}],"returns":[{"name":"x","kind":"array","shape":"[...,n] or [...,n,k]","dtype":"F32"}],"devices":["cpu","gpu"],"gradients":[{"argument":"a","derivative":true,"order":1},{"argument":"b","derivative":true,"order":1}],"composable":"node"}
+s26:shards/decomposition.jsonls547:{"path":"decomposition.PCA","kind":"estimator","parameters":[],"needs_fit":true,"methods":[{"name":"fit","parameters":[{"name":"X","kind":"array","required":true,"shape":"[n,d]","dtype":"F32"}],"returns":[{"name":"self","kind":"estimator"}]},{"name":"transform","parameters":[{"name":"X","kind":"array","required":true,"shape":"[n,d]","dtype":"F32"}],"returns":[{"name":"transform","kind":"array","shape":"[n,k]","dtype":"F32"}]}],"devices":["cpu","gpu"],"gradients":[{"argument":"transform.X","derivative":true,"order":1}],"composable":"member"}
+s82:"name": "l.result",
+          "shape": [
+            6,
+            2
+          ],s128:"problems": [],
+  "unknown": [
+    {
+      "step": "q",
+      "why": "the shape of q.transform is decided by the call"
+    }
+  ]s985:{"inputs": {"X": {"shape": [6, 3]}, "S": {"shape": [6, 3], "sparse": true}, "Z": {"shape": [3, 3], "sparse": true}, "side": {"shape": [3]}, "W": {"shape": [2, 3]}}, "steps": [{"name": "early", "operation": "preprocessing.StandardScaler.transform", "arrays": {"X": "X"}}, {"name": "d", "operation": "decomposition.PCA.fit", "arrays": {"X": "X"}}, {"name": "q", "operation": "decomposition.PCA.transform", "object": "d", "arrays": {"X": "X"}}, {"name": "q2", "operation": "decomposition.PCA.transform", "object": "q", "arrays": {"X": "X"}}, {"name": "p", "operation": "linear_model.Ridge.predict", "object": "d", "arrays": {"X": "X"}}, {"name": "s", "operation": "linalg.solve", "arrays": {"a": "Z", "b": "side"}}, {"name": "c", "operation": "preprocessing.StandardScaler.fit", "arrays": {"X": "S"}}, {"name": "t", "operation": "preprocessing.StandardScaler.transform", "object": "c", "arrays": {"X": "S"}}, {"name": "l", "operation": "linear", "arrays": {"input": "t", "weight": "W"}}]}s369:"step": "early",
+      "operation": "preprocessing.StandardScaler.transform",
+      "argument": "object",
+      "message": "preprocessing.StandardScaler.transform reads what a fit found, and no step before it fits preprocessing.StandardScaler: fit one, and name that step as the step's object",
+      "alternatives": [
+        "preprocessing.StandardScaler.fit"
+      ]s172:"argument": "object",
+      "message": "q is an answer of decomposition.PCA, and not the step that fits it",
+      "alternatives": [
+        "decomposition.PCA.fit"
+      ]s191:"argument": "object",
+      "message": "linear_model.Ridge.predict is a method of linear_model.Ridge, and d is decomposition.PCA",
+      "alternatives": [
+        "linear_model.Ridge"
+      ]s140:"argument": "a",
+      "message": "a takes a dense array, and Z is a sparse matrix",
+      "alternatives": [
+        "a dense array"
+      ]s148:"argument": "input",
+      "message": "input takes a dense array, and t is a sparse matrix",
+      "alternatives": [
+        "a dense array"
+      ]s126:@error: INVALID_ARGUMENT @operation: catalog.search @argument: device @supported: 'gpu' and 'cpu' @given: 'gpuu' @nearest: gpus12:linear_models10:composables384:integrate.quad	function	integrate	61	integrate.jsonl	0	43	Integrate a function between two limits.	integrate quad
 linear_model.Lasso	estimator	linear_model	15	linear_model.jsonl	0	48	Least squares with an L1 penalty.	linear_model linear model lasso
 linear_model.Ridge	estimator	linear_model	63	linear_model.jsonl	0	78	Least squares with an L2 penalty.	linear_model linear model ridge
 s246:0	cpu	Runs on the CPU.
@@ -422,28 +582,52 @@ row 753
 i1571747343;s38:identity.w1378.axes-and-values-refusedi1;s0:i0;i0;i0;i59;t7606;i7;t7626;i8;i3;t14491;i7;t43;i8;i3;t55;i38;t71;i39;t13720;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t13780;i39;t13800;i67;i0;i68;i299;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9749;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t14857;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t14951;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t15054;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t15176;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t15243;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t15355;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t15413;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
 row 571
 0
-i1571747343;s33:identity.w1378.session-operationsi1;s0:i0;i0;i0;i59;t7606;i7;t7626;i8;i3;t15498;i7;t43;i8;i3;t55;i38;t71;i39;t15838;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t15913;i39;t15933;i67;i0;i68;i250;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9150;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t16841;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t16927;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t16998;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t17044;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+i1571747343;s33:identity.w1378.session-operationsi1;s0:i0;i0;i0;i59;t7606;i7;t7626;i8;i3;t15503;i7;t43;i8;i3;t55;i38;t71;i39;t15843;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t15918;i39;t15938;i67;i0;i68;i250;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9150;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t16846;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t16932;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t17003;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t17049;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
 row 520
 0
-i1571747343;s41:identity.w1378.session-operations-refusedi1;s0:i0;i0;i0;i59;t7606;i7;t7626;i8;i3;t17232;i7;t43;i8;i3;t55;i38;t71;i39;t15838;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t15913;i39;t15933;i67;i0;i68;i250;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9749;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t17534;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t17681;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t17743;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+i1571747343;s41:identity.w1378.session-operations-refusedi1;s0:i0;i0;i0;i59;t7606;i7;t7626;i8;i3;t17237;i7;t43;i8;i3;t55;i38;t71;i39;t15843;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t15918;i39;t15938;i67;i0;i68;i250;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9749;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t17539;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t17686;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t17748;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
 row 597
 0
-i1571747343;s22:identity.w1378.objectsi1;s0:i0;i0;i0;i59;t7606;i7;t7626;i8;i3;t17865;i7;t43;i8;i3;t55;i38;t71;i39;t18307;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t18443;i39;t18462;i67;i0;i68;i391;i38;t19178;i39;t19198;i67;i0;i68;i373;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9150;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t19694;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t19779;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t19881;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9400;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+i1571747343;s22:identity.w1378.objectsi1;s0:i0;i0;i0;i59;t7606;i7;t7626;i8;i3;t17870;i7;t43;i8;i3;t55;i38;t71;i39;t18312;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t18448;i39;t18467;i67;i0;i68;i391;i38;t19183;i39;t19203;i67;i0;i68;i373;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9150;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t19699;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t19784;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t19886;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9400;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
 row 606
 0
-i1571747343;s30:identity.w1378.objects-refusedi1;s0:i0;i0;i0;i59;t7606;i7;t7626;i8;i3;t19953;i7;t43;i8;i3;t55;i38;t71;i39;t18307;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t18443;i39;t18462;i67;i0;i68;i391;i38;t19178;i39;t19198;i67;i0;i68;i373;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9749;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t20495;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t20571;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t20739;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t20863;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+i1571747343;s30:identity.w1378.objects-refusedi1;s0:i0;i0;i0;i59;t7606;i7;t7626;i8;i3;t19958;i7;t43;i8;i3;t55;i38;t71;i39;t18312;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t18448;i39;t18467;i67;i0;i68;i391;i38;t19183;i39;t19203;i67;i0;i68;i373;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9749;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t20500;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t20576;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t20744;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t20868;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
 row 503
 0
-i1571747343;s25:identity.w1378.one-outputi1;s0:i0;i0;i0;i59;t7606;i7;t7626;i8;i3;t21004;i7;t43;i8;i3;t55;i38;t71;i39;t21428;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t19178;i39;t21490;i67;i0;i68;i375;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9150;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t21990;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t22062;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9400;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+i1571747343;s25:identity.w1378.one-outputi1;s0:i0;i0;i0;i59;t7606;i7;t7626;i8;i3;t21009;i7;t43;i8;i3;t55;i38;t71;i39;t21433;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t19183;i39;t21495;i67;i0;i68;i375;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9150;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t21995;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t22067;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9400;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
 row 361
 0
-i1571747343;s39:identity.w1378.describe-by-session-pathi1;s0:i0;i0;i0;i59;t3183;i7;s4:pathi8;i3;s5:gp.ati7;t1346;i8;i2;i1;i7;t43;i8;i3;t55;i38;t71;i39;t22150;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t18443;i39;t22226;i67;i0;i68;i46;i45;s4:texti46;i4;i47;i0;i48;d0;i49;t22280;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+i1571747343;s39:identity.w1378.describe-by-session-pathi1;s0:i0;i0;i0;i59;t3183;i7;s4:pathi8;i3;s5:gp.ati7;t1346;i8;i2;i1;i7;t43;i8;i3;t55;i38;t71;i39;t22155;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t18448;i39;t22231;i67;i0;i68;i46;i45;s4:texti46;i4;i47;i0;i48;d0;i49;t22285;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 832
+0
+i1571747343;s30:identity.w1420.pairs-of-shapesi1;s0:i0;i0;i0;i59;t7606;i7;t7626;i8;i3;t22338;i7;t43;i8;i3;t55;i38;t71;i39;t23321;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t23806;i39;t23825;i67;i0;i68;i235;i38;t3499;i39;t24266;i67;i0;i68;i-1;i38;t24901;i39;t24921;i67;i0;i68;i-1;i38;t15918;i39;t25253;i67;i0;i68;i-1;i38;t27000;i39;t27030;i67;i0;i68;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9150;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t27637;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t27709;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t27778;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t27859;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t27976;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9400;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 782
+0
+i1571747343;s38:identity.w1420.pairs-of-shapes-refusedi1;s0:i0;i0;i0;i59;t7606;i7;t7626;i8;i3;t28062;i7;t43;i8;i3;t55;i38;t71;i39;t23321;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t23806;i39;t23825;i67;i0;i68;i235;i38;t3499;i39;t24266;i67;i0;i68;i-1;i38;t24901;i39;t24921;i67;i0;i68;i-1;i38;t15918;i39;t25253;i67;i0;i68;i-1;i38;t27000;i39;t27030;i67;i0;i68;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9749;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t29340;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t29466;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t29591;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t29744;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t29888;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 795
+0
+i1571747343;s29:identity.w1420.pairs-of-typesi1;s0:i0;i0;i0;i59;t7606;i7;t7626;i8;i3;t30056;i7;s6:devicei8;i3;s3:cpui7;t43;i8;i3;t55;i38;t71;i39;t30839;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t31328;i39;t31352;i67;i0;i68;i439;i38;t31964;i39;t31988;i67;i0;i68;i-1;i38;t8121;i39;t32675;i67;i0;i68;i-1;i38;t23806;i39;t33566;i67;i0;i68;i-1;i38;t34014;i39;t34036;i67;i0;i68;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9150;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t34267;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t34311;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9334;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t34404;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9400;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 805
+0
+i1571747343;s37:identity.w1420.pairs-of-types-refusedi1;s0:i0;i0;i0;i59;t7606;i7;t7626;i8;i3;t34485;i7;s6:devicei8;i3;s3:gpui7;t43;i8;i3;t55;i38;t71;i39;t30839;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t31328;i39;t31352;i67;i0;i68;i439;i38;t31964;i39;t31988;i67;i0;i68;i-1;i38;t8121;i39;t32675;i67;i0;i68;i-1;i38;t23806;i39;t33566;i67;i0;i68;i-1;i38;t34014;i39;t34036;i67;i0;i68;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9749;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t35437;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t35570;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t35644;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t35796;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t35923;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 717
+0
+i1571747343;s33:identity.w1420.pairs-of-gradientsi1;s0:i0;i0;i0;i59;t7606;i7;t7626;i8;i3;t36138;i7;t43;i8;i3;t55;i38;t71;i39;t36958;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t24901;i39;t24921;i67;i0;i68;i164;i38;t31964;i39;t31988;i67;i0;i68;i-1;i38;t3499;i39;t24266;i67;i0;i68;i-1;i38;t15918;i39;t25253;i67;i0;i68;i-1;i38;t37411;i39;t37433;i67;i0;i68;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9150;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t27637;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t37759;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t27709;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9400;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 785
+0
+i1571747343;s41:identity.w1420.pairs-of-gradients-refusedi1;s0:i0;i0;i0;i59;t7606;i7;t7626;i8;i3;t37845;i7;t43;i8;i3;t55;i38;t71;i39;t36958;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t24901;i39;t24921;i67;i0;i68;i164;i38;t31964;i39;t31988;i67;i0;i68;i-1;i38;t3499;i39;t24266;i67;i0;i68;i-1;i38;t15918;i39;t25253;i67;i0;i68;i-1;i38;t37411;i39;t37433;i67;i0;i68;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9749;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t38748;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t39026;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t39188;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t39347;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t39490;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 714
+0
+i1571747343;s31:identity.w1420.pairs-of-objectsi1;s0:i0;i0;i0;i59;t7606;i7;t7626;i8;i3;t39633;i7;t43;i8;i3;t55;i38;t71;i39;t40521;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t8121;i39;t41021;i67;i0;i68;i275;i38;t41515;i39;t41545;i67;i0;i68;i-1;i38;t3499;i39;t24266;i67;i0;i68;i-1;i38;t15918;i39;t25253;i67;i0;i68;i-1;i38;t27000;i39;t27030;i67;i0;i68;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9150;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t27637;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9334;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t42097;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t42183;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 782
+0
+i1571747343;s39:identity.w1420.pairs-of-objects-refusedi1;s0:i0;i0;i0;i59;t7606;i7;t7626;i8;i3;t42316;i7;t43;i8;i3;t55;i38;t71;i39;t40521;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t8121;i39;t41021;i67;i0;i68;i275;i38;t41515;i39;t41545;i67;i0;i68;i-1;i38;t3499;i39;t24266;i67;i0;i68;i-1;i38;t15918;i39;t25253;i67;i0;i68;i-1;i38;t27000;i39;t27030;i67;i0;i68;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9749;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t43306;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t43680;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t43857;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t44053;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t44198;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
 row 185
 0
-i1571747343;s33:identity.w1353.error-nearest-wordi1;s0:i0;i0;i0;i59;t0;i62;t22333;i7;s5:queryi8;i3;s5:ridgei7;s6:devicei8;i3;s4:gpuui7;t43;i8;i3;t55;i38;t71;i39;t6700;i67;i0;i68;i-1;.
+i1571747343;s33:identity.w1353.error-nearest-wordi1;s0:i0;i0;i0;i59;t0;i62;t44351;i7;s5:queryi8;i3;s5:ridgei7;s6:devicei8;i3;s4:gpuui7;t43;i8;i3;t55;i38;t71;i39;t6700;i67;i0;i68;i-1;.
 row 333
 0
-i1571747343;s28:identity.w1379.search-domaini1;s0:i0;i0;i0;i59;t0;i7;s5:queryi8;i3;s0:i7;s6:domaini8;i3;t22464;i7;t22480;i8;i2;i1;i7;t43;i8;i3;t55;i38;t71;i39;t22494;i67;i0;i68;i341;i38;t653;i39;t22883;i67;i0;i68;i-1;i45;s4:texti46;i4;i47;i0;i48;d0;i49;t2139;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+i1571747343;s28:identity.w1379.search-domaini1;s0:i0;i0;i0;i59;t0;i7;s5:queryi8;i3;s0:i7;s6:domaini8;i3;t44482;i7;t44498;i8;i2;i1;i7;t43;i8;i3;t55;i38;t71;i39;t44512;i67;i0;i68;i341;i38;t653;i39;t44901;i67;i0;i68;i-1;i45;s4:texti46;i4;i47;i0;i48;d0;i49;t2139;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
 row 420
 0
-i1571747343;s39:identity.w1379.portability-every-filteri1;s0:i0;i0;i0;i59;t6939;i7;t23134;i8;i3;s4:rusti7;t23149;i8;i3;s3:gpui7;t23164;i8;i3;s3:gpui7;t23176;i8;i3;s6:nvidiai7;t23191;i8;i3;s3:amdi7;t23203;i8;i3;s3:yesi7;t43;i8;i3;t55;i38;t71;i39;t6700;i67;i0;i68;i-1;i38;t6979;i39;t23215;i67;i0;i68;i136;i45;s4:texti46;i4;i47;i0;i48;d0;i49;t23619;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+i1571747343;s39:identity.w1379.portability-every-filteri1;s0:i0;i0;i0;i59;t6939;i7;t45152;i8;i3;s4:rusti7;t45167;i8;i3;s3:gpui7;t45182;i8;i3;s3:gpui7;t45194;i8;i3;s6:nvidiai7;t45209;i8;i3;s3:amdi7;t45221;i8;i3;s3:yesi7;t43;i8;i3;t55;i38;t71;i39;t6700;i67;i0;i68;i-1;i38;t6979;i39;t45233;i67;i0;i68;i136;i45;s4:texti46;i4;i47;i0;i48;d0;i49;t45637;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.

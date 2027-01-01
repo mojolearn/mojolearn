@@ -5,7 +5,7 @@ function varargout = time_series_scaler_mean_variance(varargin)
 %     X: an array (F32/F64). The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
 %     mu: The mean of a scaled series (float, default 0.0).
 %     std: Its standard deviation (float, default 1.0).
-%     per_timeseries: True only: each series is scaled by its own numbers. To scale by the numbers of all series give their times as rows to StandardScaler or MinMaxScaler (bool, default true).
+%     per_timeseries: Whether each series is scaled by its own numbers. False: every series by those of all series, each time of each counted once (bool, default true).
 %     per_feature: Whether each coordinate is scaled by its own numbers. False: a series' coordinates together, by one pair (bool, default true).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: X_scaled

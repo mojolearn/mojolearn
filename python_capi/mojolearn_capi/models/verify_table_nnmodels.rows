@@ -1,10 +1,10 @@
-MOJOLEARN-VERIFY-DATA 2 table nnmodels 417783155910394993 30d3ffceb02c0d39fb368e8d280addd19e94fe0829492a193e6c3c1045452f3a
+MOJOLEARN-VERIFY-DATA 2 table nnmodels 531462851205813394 64574bb31afe9760de83c53dae30ddadb2c9997b0a1b350d33c3e3c391778ab3
 unit 8
 nnmodels
 layout 10
 1571747343
 lanes 3
-327
+328
 reach 5587
 AAA
 AAN
@@ -1092,6 +1092,9 @@ i1571747343;s27:identity.w1373.ets-settingsi0;s0:i0;i5;i0;i14;s3:ETSi1;s5:modeli
 row 765
 0
 i1571747343;s27:identity.w1373.cnn-adam-epsi0;s0:i0;i0;i0;i12;t4026;i13;s0:i7;t0;i8;i5;i3;d1;d1;d1;i7;t4043;i8;i5;i1;d1;i7;t15;i8;i0;i1;i7;t30;i8;i0;i1;i7;t2912;i8;i1;d200000;i7;s3:epsi8;i1;d1000000;i7;t4071;i8;i1;d0;i7;t2107;i8;i0;i4;i7;t241;i8;i0;i200;i7;t5181;i8;i2;i0;i7;t225;i8;i0;i0;i7;t4087;i8;i3;s4:adami22;s3:fiti7;s1:Xi0;i2;i4;i1;i1;i1;t5327;i7;s1:yi3;i1;i4;i1;i1;t19970;.i22;s13:predict_probai7;s1:Xi0;i2;i1;i1;i1;i0;h4:00000000i8;i1;.i23;i1;i45;t23242;i46;i1;i47;i2;i44;x3fe8000000000000i44;x3fd0000000000000i48;x3f847ae147ae147bi49;s0:i50;i-1;i51;i-1;i53;i1;i45;s0:i46;i16;i47;i0;i48;d0;i49;s0:i50;i0;i51;i-1;i45;s0:i46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s0:i46;i128;i47;i2;i44;d0;i44;d1;i48;d0;i49;s0:i50;i-1;i51;i-1;i53;i1;i53;i1;i53;i1;.
+row 774
+0
+i1571747343;s35:identity.w1415.theta-forecast-leveli0;s0:i0;i5;i0;i12;t3340;i13;s0:i7;s5:modeli8;i3;s3:STMi7;t3352;i8;i0;i1;i7;t7082;i8;i1;d1;i7;s5:alphai8;i1;x3fe0000000000000i22;s17:forecast_intervali2;s1:hi3;i0;i2;i2;s5:leveli3;i5;i1;d95;i7;s1:yi0;i2;i1;i4;i1;i1;t7102;i8;i1;i10;i1;.i23;i0;i45;s4:meani46;i1;i47;i2;i44;x3ffd000000000000i44;x3ffd000000000000i48;x3ee4f8b588e368f1i49;s0:i50;i-1;i51;i-1;i45;s2:loi46;i1;i47;i2;i44;xbff0de1ca09f9d3fi44;xbff6481483f08ff6i48;x3f1a36e2eb1c432di49;s0:i50;i-1;i51;i-1;i45;s2:hii46;i1;i47;i2;i44;x4012b7872827e750i44;x4014120520fc23fdi48;x3f1a36e2eb1c432di49;s0:i50;i-1;i51;i-1;i45;s4:meani46;i16;i47;i0;i48;d0;i49;s0:i50;i0;i51;i-1;i45;s4:meani46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i53;i-1;i53;i-1;i53;i-1;i53;i0;i53;i0;.
 row 256
 0
 i1571747343;s41:identity.w1053.recurrent-hidden-size-zeroi0;s0:i0;i0;i0;i12;t3296;i13;s0:i7;t1553;i8;i0;i0;i7;t2093;i8;i0;i1;i7;t225;i8;i0;i0;i22;s3:fiti7;s1:Xi0;i3;i2;i2;i1;i1;i1;t25794;i7;s1:yi0;i1;i2;i1;i0;h8:000000000000803fi8;i1;.i23;i0;i62;t25830;.

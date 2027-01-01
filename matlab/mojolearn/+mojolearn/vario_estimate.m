@@ -21,7 +21,9 @@ function varargout = vario_estimate(varargin)
 %     normalizer: A normalizer of GSTools by its class' name, with its parameters' defaults: field less trend goes through it first (str|None, default null).
 %     trend: A number taken from the field before the normalizer. For a trend that changes from place to place pass the field without it (float|None, default null).
 %     fit_normalizer: Fit the normalizer's parameters to the field. 'LogNormal' has none; for the others fit first and pass the transformed field (bool, default false).
-%     geo_scale: With latlon: what a radian is in the unit of bin_edges and bin_center, 1.0 for radians, 57.29578 for degrees, 6371.0 for kilometres on the earth. Without latlon nothing reads it (float|int, default 1.0).
+%     geo_scale: With latlon: what a radian is in the unit of bin_edges, max_dist and bin_center, 1.0 for radians, 57.29578 for degrees, 6371.0 for kilometres on the earth. Without latlon nothing reads it (float|int, default 1.0).
+%     bin_no: Without bin_edges: the number of the standard bins, as standard_bins takes it. None is its rule for the count of the points (int|float|bool|str|None, default null).
+%     max_dist: Without bin_edges: the last edge of the standard bins, as standard_bins takes it. None is a third of the diagonal of the points' bounding box (float|int|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: bin_center, gamma, counts
 %     bin_center: The bin centres.

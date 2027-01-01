@@ -445,7 +445,7 @@ mojolearn_model_file ClassicalMDS "ClassicalMDS"
 
 end ClassicalMDS
 
-/-- Implicit-feedback matrix factorization by alternating least squares. alpha times a stored number is the weight of its pair, whose target is 1; a pair not stored has the weight 1 and the target 0. mojolearn.recsys.als_fit solves the same least squares with the weight 1 + alpha |r| of Hu, Koren and Volinsky (2008), and takes sparse matrices and ratings.
+/-- Matrix factorization by alternating least squares, of implicit feedback or of ratings. alpha times a stored number is the weight of its pair, whose target is 1; a pair not stored has the weight 1 and the target 0. With feedback='explicit' a stored number is the target itself, its weight 1, and a pair not stored says nothing. user_items is a dense array, whose numbers that are not 0 are the stored ones, or a sparse matrix, which is fitted from its entries and never made dense. mojolearn.recsys.als_fit solves the same least squares with the weight 1 + alpha |r| of Hu, Koren and Volinsky (2008).
 
 Make it with `AlternatingLeastSquares.new`. Methods: `fit`, `recommend`, `similarItems`. Fitted attributes: `userFactors`, `userFactors_`, `itemFactors`, `itemFactors_`, `trainingLoss_`, `fitLoop_`. -/
 mojolearn_model AlternatingLeastSquares
@@ -472,16 +472,18 @@ structure Params where
   numericMode : Arg := .unset
   /-- Conjugate-gradient steps per solve (with `use_cg`). Default: `3`. -/
   cgSteps : Arg := .unset
+  /-- 'implicit': the stored numbers are weights. 'explicit': they are ratings, which the products of the factors are to give; alpha is not read. One of: "implicit", "explicit". Default: `"implicit"`. -/
+  feedback : Arg := .unset
   /-- Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("factors", p.factors), ("regularization", p.regularization), ("alpha", p.alpha), ("iterations", p.iterations), ("use_cg", p.useCg), ("calculate_training_loss", p.calculateTrainingLoss), ("random_state", p.randomState), ("numeric_mode", p.numericMode), ("cg_steps", p.cgSteps), ("device", p.device)]
+  #[("factors", p.factors), ("regularization", p.regularization), ("alpha", p.alpha), ("iterations", p.iterations), ("use_cg", p.useCg), ("calculate_training_loss", p.calculateTrainingLoss), ("random_state", p.randomState), ("numeric_mode", p.numericMode), ("cg_steps", p.cgSteps), ("feedback", p.feedback), ("device", p.device)]
 
 mojolearn_new AlternatingLeastSquares "AlternatingLeastSquares"
 
-/-- Factor the user-item interaction matrix `user_items` (users x items; nonzero entries are interactions, their values the confidence) into user_factors_ and item_factors_ by alternating least squares for implicit feedback. Takes no y; `show_progress` is accepted and ignored. Returns the model. Keywords: `show_progress` (default false): Accepted for compatibility with implicit; no progress is shown. -/
+/-- Factor the user-item interaction matrix `user_items` (users x items, dense or sparse; nonzero entries are interactions, their values the confidence, or with feedback='explicit' the ratings) into user_factors_ and item_factors_ by alternating least squares. Takes no y; `show_progress` is accepted and ignored. Returns the model. Keywords: `show_progress` (default false): Accepted for compatibility with implicit; no progress is shown. -/
 def fit (m : AlternatingLeastSquares) (X : NDArray) (showProgress : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
   let _ ← Runtime.call m.model 2481 "fit" (Option.some X) Option.none Option.none (Runtime.given #[("show_progress", showProgress)] kwargs)
 

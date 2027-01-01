@@ -82,8 +82,10 @@ classdef SCVI < mojolearn.Model
             %   X: The count matrix, cells by genes (n_cells, n_genes): dense of any integer or float dtype, or sparse
             %     CSR, CSC or COO.
             %   batch: Each cell's batch code 0, 1, ..., (n_cells,). Left out, every cell is batch 0.
-            %   indices: Not offered: pass the cells' rows as X (int|float|bool|str|None|tuple|list|array|dict, default
-            %     null).
+            %   indices: The positions of the cells of X to read (counted from this language's first index), in this
+            %     order; the answer is that of X[indices] with batch[indices]. None: every cell
+            %     (int|float|bool|str|None|tuple|list|array|dict, default null). A position, counted from 1 as MATLAB
+            %     counts (0 and negative values are refused).
             %   give_mean: The posterior mean; otherwise one sample (int|float|bool|str|None|tuple|list|array|dict,
             %     default true).
             %   mc_samples: Draws averaged for the mean of a logistic-normal latent space
@@ -106,14 +108,21 @@ classdef SCVI < mojolearn.Model
             %   labels: Each cell's label code 0, 1, ..., (n_cells,); read only with dispersion='gene-label'.
             %   gene_list: The genes to return: their positions (counted from this language's first index) or a boolean
             %     mask of n_genes; left out, every gene.
-            %   indices: Not offered (int|float|bool|str|None|tuple|list|array|dict, default null).
+            %   indices: The positions of the cells of X to read (counted from this language's first index), in this
+            %     order; the answer is that of X[indices] with batch[indices] and labels[indices]. None: every cell
+            %     (int|float|bool|str|None|tuple|list|array|dict, default null). A position, counted from 1 as MATLAB
+            %     counts (0 and negative values are refused).
             %   transform_batch: Decode every cell as this batch code, or average over these codes
             %     (int|float|bool|str|None|tuple|list|array|dict, default null).
             %   library_size: Scale to this library size, or 'latent' (int|float|bool|str|None|tuple|list|array|dict,
             %     default 1).
             %   n_samples: Posterior samples (int|float|bool|str|None|tuple|list|array|dict, default 1).
-            %   n_samples_overall: Not offered (int|float|bool|str|None|tuple|list|array|dict, default null).
-            %   weights: Not offered (int|float|bool|str|None|tuple|list|array|dict, default null).
+            %   n_samples_overall: How many posterior samples to answer for the cells taken together, in the place of
+            %     n_samples: (n_samples_overall, n_genes), each drawn with replacement from the samples of every cell,
+            %     by the model's random_state. None: a row a cell (int|float|bool|str|None|tuple|list|array|dict,
+            %     default null).
+            %   weights: The chances of the samples n_samples_overall draws from: 'uniform', which None means too.
+            %     'importance' is refused (int|float|bool|str|None|tuple|list|array|dict, default null).
             %   batch_size: Cells per pass (None: 1024) (int|float|bool|str|None|tuple|list|array|dict, default null).
             %   return_mean: Average the samples (int|float|bool|str|None|tuple|list|array|dict, default true).
             %   return_numpy: False is not offered (int|float|bool|str|None|tuple|list|array|dict, default null).
@@ -131,7 +140,10 @@ classdef SCVI < mojolearn.Model
             %   labels: Each cell's label code 0, 1, ..., (n_cells,); read only with dispersion='gene-label'.
             %   gene_list: The genes to return: their positions (counted from this language's first index) or a boolean
             %     mask of n_genes; left out, every gene.
-            %   indices: Not offered (int|float|bool|str|None|tuple|list|array|dict, default null).
+            %   indices: The positions of the cells of X to read (counted from this language's first index), in this
+            %     order; the answer is that of X[indices] with batch[indices] and labels[indices]. None: every cell
+            %     (int|float|bool|str|None|tuple|list|array|dict, default null). A position, counted from 1 as MATLAB
+            %     counts (0 and negative values are refused).
             %   n_samples: Samples per cell (int|float|bool|str|None|tuple|list|array|dict, default 1).
             %   batch_size: Cells per pass (None: 1024) (int|float|bool|str|None|tuple|list|array|dict, default null).
             %   dataloader: Not offered (int|float|bool|str|None|tuple|list|array|dict, default null).
@@ -145,7 +157,10 @@ classdef SCVI < mojolearn.Model
             %     CSR, CSC or COO.
             %   batch: Each cell's batch code 0, 1, ..., (n_cells,). Left out, every cell is batch 0.
             %   labels: Each cell's label code 0, 1, ..., (n_cells,); read only with dispersion='gene-label'.
-            %   indices: Not offered (int|float|bool|str|None|tuple|list|array|dict, default null).
+            %   indices: The positions of the cells of X to read (counted from this language's first index), in this
+            %     order; the answer is that of X[indices] with batch[indices] and labels[indices]. None: every cell
+            %     (int|float|bool|str|None|tuple|list|array|dict, default null). A position, counted from 1 as MATLAB
+            %     counts (0 and negative values are refused).
             %   batch_size: Cells per pass (None: 1024) (int|float|bool|str|None|tuple|list|array|dict, default null).
             %   return_mean: The mean over cells; otherwise each cell's (int|float|bool|str|None|tuple|list|array|dict,
             %     default true).
@@ -161,7 +176,10 @@ classdef SCVI < mojolearn.Model
             %     CSR, CSC or COO.
             %   batch: Each cell's batch code 0, 1, ..., (n_cells,). Left out, every cell is batch 0.
             %   labels: Each cell's label code 0, 1, ..., (n_cells,); read only with dispersion='gene-label'.
-            %   indices: Not offered (int|float|bool|str|None|tuple|list|array|dict, default null).
+            %   indices: The positions of the cells of X to read (counted from this language's first index), in this
+            %     order; the answer is that of X[indices] with batch[indices] and labels[indices]. None: every cell
+            %     (int|float|bool|str|None|tuple|list|array|dict, default null). A position, counted from 1 as MATLAB
+            %     counts (0 and negative values are refused).
             %   batch_size: Cells per pass (None: 1024) (int|float|bool|str|None|tuple|list|array|dict, default null).
             %   return_mean: The mean over cells; otherwise each cell's (int|float|bool|str|None|tuple|list|array|dict,
             %     default true).
@@ -177,7 +195,10 @@ classdef SCVI < mojolearn.Model
             %     CSR, CSC or COO.
             %   batch: Each cell's batch code 0, 1, ..., (n_cells,). Left out, every cell is batch 0.
             %   labels: Each cell's label code 0, 1, ..., (n_cells,); read only with dispersion='gene-label'.
-            %   indices: Not offered (int|float|bool|str|None|tuple|list|array|dict, default null).
+            %   indices: The positions of the cells of X to read (counted from this language's first index), in this
+            %     order; the answer is that of X[indices] with batch[indices] and labels[indices]. None: every cell
+            %     (int|float|bool|str|None|tuple|list|array|dict, default null). A position, counted from 1 as MATLAB
+            %     counts (0 and negative values are refused).
             %   n_mc_samples: Posterior samples per cell (int|float|bool|str|None|tuple|list|array|dict, default 1000).
             %   batch_size: Cells per pass (None: 1024) (int|float|bool|str|None|tuple|list|array|dict, default null).
             %   return_mean: The mean over cells; otherwise each cell's (int|float|bool|str|None|tuple|list|array|dict,

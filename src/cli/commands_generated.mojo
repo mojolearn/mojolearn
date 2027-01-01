@@ -5,7 +5,7 @@ columns, and the words of the C interface it was made for. Imports nothing.
 Regenerate with python3 tools/ops/gen_adapters.py --lang cli."""
 
 comptime CLI_ABI_VERSION = 17
-comptime CLI_SCHEMA_HASH = 417783155910394993
+comptime CLI_SCHEMA_HASH = 531462851205813394
 comptime CLI_VALUE_INT = 0  # MOJOLEARN_VALUE_INT
 comptime CLI_VALUE_BOOL = 2  # MOJOLEARN_VALUE_BOOL
 comptime CLI_VALUE_TEXT = 3  # MOJOLEARN_VALUE_TEXT
@@ -141,7 +141,7 @@ def cli_rows() -> List[String]:
         "P\tlimit\tint\t0\t--limit\t\tThe most operations to answer.",
         "P\tas_json\tbool\t0\t--json\t\tAnswer JSON for a program to read.",
         "P\tdirectory\tstr\t0\t--directory\t\tThe directory of a catalog to read, such as another version's. None is the installed package's own, or the one the environment variable MOJOLEARN_CATALOG_DIR names.",
-        "C\tdescribe\t\t0\tfunction\tcatalog.describe\ttext\ttext\t1\t\tOne operation as the catalog has it, as JSON: its signature; each parameter with its kind, default and shape; what it returns; the devices and numeric modes it has; the arguments it differentiates in; how it composes; its restrictions; an example; the verify tests that cover it.",
+        "C\tdescribe\t\t0\tfunction\tcatalog.describe\ttext\ttext\t1\t\tOne operation as the catalog has it, as JSON: its signature; each parameter with its kind, default and shape; what it returns; the devices and numeric modes it has; the arguments it differentiates in; how it composes; its restrictions; an example; the verify tests that cover it; and, in shape_words, what each word of its shapes means that is no plain length: a rule such as 'broadcast', an operator such as conv:l:k:0:1.",
         "P\tpath\tstr\t1\t\t\tThe operation's name with its module: 'linear_model.Ridge', 'integrate.solve_ivp'.",
         "P\tlanguage\tstr\t0\t--language\t\tA language the catalog lists, such as 'python', 'rust' or 'julia'. A name it does not list is refused with those it does. Left out in a call from a language's package, it is that language; None asks for none, as the command line does unless told.",
         "P\tas_json\tbool\t0\t--json\t\tAnswer JSON for a program to read.",

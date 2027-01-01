@@ -619,6 +619,13 @@ class Test:
     def scratch(self, path):
         """Whether a value of the test (never its own "files", which no call writes) names the scratch file `path`, or the
         directory it is in."""
+        # (Jan 1, 2027: a path given at CONSTRUCTION counts too: the runtime resolves and removes {verify_dir} there
+        # (core/verify_run.mojo _scratch_values, _scratch_paths), and an object that writes a log while it runs (a
+        # Coordinator's log_path) can be given its path nowhere else)
+        built = self.x.get("construct")
+        for text in (built.values() if isinstance(built, dict) else ()):
+            if isinstance(text, str) and text.startswith("{verify_dir}/") and (path + "/").startswith(text + "/"):
+                return True
         stack = [{k: v for k, v in self.x.items() if k in ("calls", "values", "verify", "call")}]
         while stack:
             node = stack.pop()

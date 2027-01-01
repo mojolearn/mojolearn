@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 5538
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 417783155910394993LL
+#define MOJOLEARN_FUNCTION_COUNT 5539
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 531462851205813394LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -750,7 +750,7 @@
  */
 
 #define MOJOLEARN_FN_BANDITS_SUGGEST "bandits.suggest"
-/* bandits.suggest: The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. Example: suggest(make_ucb(3)) is arm 0, the first of those never taken.
+/* bandits.suggest: The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler answers none, since each is an integral: arm_probabilities works them out. Example: suggest(make_ucb(3)) is arm 0, the first of those never taken.
  *   devices cpu, gpu, modes identical, fast
  *   array  state                model      F64 [...]
  *   array  contexts             data       F32 [...] (optional)
@@ -832,7 +832,7 @@
  */
 
 #define MOJOLEARN_FN_BANDITS_ARM_PROBABILITIES "bandits.arm_probabilities"
-/* bandits.arm_probabilities: The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's have no closed form, and it is refused. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms).
+/* bandits.arm_probabilities: The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms and not for a LinTS with n_arm_features, whose arms share their draws, and carry no gradient. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms).
  *   devices cpu, gpu, modes identical, fast
  *   array  state                model      F64 [...]
  *   array  contexts             data       F32 [...] (optional)
@@ -1751,7 +1751,7 @@
  */
 
 #define MOJOLEARN_FN_CATALOG_DESCRIBE "catalog.describe"
-/* catalog.describe: One operation as the catalog has it, as JSON: its signature; each parameter with its kind, default and shape; what it returns; the devices and numeric modes it has; the arguments it differentiates in; how it composes; its restrictions; an example; the verify tests that cover it. With language, three members more: language; view, that language's import, construction and calls of the operation, its renamed parameters and its limitations; and conventions, what holds for every operation there: arrays, optional parameters, answers, errors and lifetimes. Where there is no view of the operation, view is null and a fourth member, note, says why. Returns the JSON object a member a line, or, with as_json, on one line. A path that names no operation is refused with the nearest names. Example: catalog.describe('integrate.solve_ivp', language='julia').
+/* catalog.describe: One operation as the catalog has it, as JSON: its signature; each parameter with its kind, default and shape; what it returns; the devices and numeric modes it has; the arguments it differentiates in; how it composes; its restrictions; an example; the verify tests that cover it; and, in shape_words, what each word of its shapes means that is no plain length: a rule such as 'broadcast', an operator such as conv:l:k:0:1. With language, three members more: language; view, that language's import, construction and calls of the operation, its renamed parameters and its limitations; and conventions, what holds for every operation there: arrays, optional parameters, answers, errors and lifetimes. Where there is no view of the operation, view is null and a fourth member, note, says why. Returns the JSON object a member a line, or, with as_json, on one line. A path that names no operation is refused with the nearest names. Example: catalog.describe('integrate.solve_ivp', language='julia').
  *   devices cpu, gpu, modes identical, fast
  *   value  path                 ignored                construct default null
  *   value  language             ignored                construct default null
@@ -1796,7 +1796,7 @@
  */
 
 #define MOJOLEARN_FN_CATALOG_VALIDATE "catalog.validate"
-/* catalog.validate: Whether a composition of operations fits together, before it is recorded or run: which step is wrong, why, and what would be right. composition is a JSON text of an object: inputs, {name: {shape, dtype}} (a dtype left out is 'F32'); steps, a list of {name, operation, arrays, values, settings, object}, where operation is a path of the catalog, 'Class.method', a session's own operation ('matmul') or the path a Session calls an object's method by ('bayesopt.posterior'), object the step whose object the method is called of, arrays gives each array argument the name of an input or of an earlier step ('qr' is the first answer of the step qr, 'qr.R' its answer R), values gives the other arguments and settings the parameters the method's class is made with; and gradient, the inputs a gradient is asked of. Returns a JSON object: valid; steps, a row for each with its devices, how a mapped program calls it, and the name, shape and dtype of each answer; problems, each with error (an identifier of this library's errors), step, operation, argument, message and alternatives, the values that would be taken: the nearest operations, the types, the devices, the arguments that have a derivative; and unknown, what only the call decides. Nothing is computed and no array is needed. A program that is already captured or saved is judged by Program.validate. Example: catalog.validate('{"inputs": {"X": {"shape": [4, 2]}, "y": {"shape": [3]}}, "steps": [{"operation": "linear_model.Ridge.fit", "arrays": {"X": "X", "y": "y"}}]}') is not valid: y has 3 rows and X has 4.
+/* catalog.validate: Whether a composition of operations fits together, before it is recorded or run: which step is wrong, why, and what would be right. composition is a JSON text of an object: inputs, {name: {shape, dtype, sparse}} (a dtype left out is 'F32'; sparse is true of a sparse matrix, which is taken only where an argument says so); steps, a list of {name, operation, arrays, values, settings, object}, where operation is a path of the catalog, 'Class.method', a session's own operation ('matmul') or the path a Session calls an object's method by ('bayesopt.posterior'), object the step whose object the method is called of, arrays gives each array argument the name of an input or of an earlier step ('qr' is the first answer of the step qr, 'qr.R' its answer R), values gives the other arguments and settings the parameters the method's class is made with; and gradient, the inputs a gradient is asked of. Returns a JSON object: valid; steps, a row for each with its devices, how a mapped program calls it, and the name, shape and dtype of each answer; problems, each with error (an identifier of this library's errors), step, operation, argument, message and alternatives, the values that would be taken: the nearest operations, the types, the devices, the arguments that have a derivative; and unknown, what only the call decides. Nothing is computed and no array is needed. A program that is already captured or saved is judged by Program.validate. Example: catalog.validate('{"inputs": {"X": {"shape": [4, 2]}, "y": {"shape": [3]}}, "steps": [{"operation": "linear_model.Ridge.fit", "arrays": {"X": "X", "y": "y"}}]}') is not valid: y has 3 rows and X has 4.
  *   devices cpu, gpu, modes identical, fast
  *   value  composition          ignored                construct default null
  *   value  device               union                  construct default null
@@ -2231,6 +2231,7 @@
  *   output left                 data   I32 [...]
  *   output n_treatments         data   I64 []
  *   output n_samples            data   I64 []
+ *   output t_rank               data   I64 []
  */
 
 #define MOJOLEARN_FN_CAUSAL_LINEAR_DML_FIT "causal.linear_dml_fit"
@@ -2272,6 +2273,7 @@
  *   output n_samples            data   I64 []
  *   output residuals_y          data   F32 [...]
  *   output residuals_t          data   F32 [...]
+ *   output t_rank               data   I64 []
  */
 
 #define MOJOLEARN_FN_CAUSAL_SPARSE_LINEAR_DML_FIT "causal.sparse_linear_dml_fit"
@@ -2319,6 +2321,7 @@
  *   output residuals_t          data   F32 [...]
  *   output lasso_params         data   F32 [...]
  *   output inverse              data   F32 [...]
+ *   output t_rank               data   I64 []
  */
 
 #define MOJOLEARN_FN_CAUSAL_LINEAR_DML_RESIDUALS "causal.linear_dml_residuals"
@@ -2392,11 +2395,12 @@
  */
 
 #define MOJOLEARN_FN_CAUSAL_LINEAR_DML_CONST_MARGINAL_EFFECT "causal.linear_dml_const_marginal_effect"
-/* causal.linear_dml_const_marginal_effect: The effect of one unit more of each treatment at each row of X: econml's LinearDML.const_marginal_effect(X). Returns (m, d), with gradients to params and X. Example: params [1, 2] and X = [[0], [3]] give [[1], [7]].
+/* causal.linear_dml_const_marginal_effect: The effect of one unit more of each treatment at each row of X: econml's LinearDML.const_marginal_effect(X). Returns (m, d), or (m,) for a fit whose T was a vector (t_rank 1, which the object knows), with gradients to params and X. Example: params [1, 2] and X = [[0], [3]] give [[1], [7]].
  *   devices cpu, gpu, modes identical, fast
  *   array  params               data       F32 [...]
  *   array  X                    data       F32 [...] (optional)
  *   value  n_treatments         number                 construct default 1
+ *   value  t_rank               number                 construct default 2
  *   value  device               device                 construct default null
  *   output effect               data   F32 [...]
  */
@@ -2410,6 +2414,10 @@
  *   array  W                    data       F32 [...] (optional)
  *   array  sample_weight        data       F32 [...] (optional)
  *   array  groups               data       F32 [...] (optional)
+ *   value  freq_weight          refuse_unless_default  construct default null
+ *   value  sample_var           refuse_unless_default  construct default null
+ *   value  cache_values         refuse_unless_default  construct default false
+ *   value  fit_inference        refuse_unless_default  construct default "auto"
  *   value  model_y              union                  construct default null
  *   value  model_t              union                  construct default null
  *   value  featurizer           refuse_unless_default  construct default null
@@ -2450,6 +2458,7 @@
  *   output moments              data   F32 [...]
  *   output residuals_y          data   F32 [...]
  *   output residuals_t          data   F32 [...]
+ *   output t_rank               data   I64 []
  */
 
 #define MOJOLEARN_FN_CAUSAL_CAUSAL_FOREST_EFFECT "causal.causal_forest_effect"
@@ -2478,7 +2487,7 @@
  *   array  left                 data       I32 [...]
  *   array  moments              data       F32 [...]
  *   value  subforest_size       number                 construct default 4
- *   value  inference            truthy                 construct default true
+ *   value  inference            refuse_unless_default  construct default true
  *   value  fit_intercept        truthy                 construct default true
  *   value  T0                   number                 construct default 0.0
  *   value  T1                   number                 construct default 1.0
@@ -2505,7 +2514,7 @@
  */
 
 #define MOJOLEARN_FN_CAUSAL_CAUSAL_FOREST_CONST_MARGINAL_EFFECT "causal.causal_forest_const_marginal_effect"
-/* causal.causal_forest_const_marginal_effect: The effect of one unit more of each treatment at each row of X, by the arrays of a causal_forest_fit: econml's CausalForestDML.const_marginal_effect(X). Returns (m, d), with gradients to moments. Example: one leaf of the moments [[2, 0, 6, 0, 1]], of one treatment, gives [[3]].
+/* causal.causal_forest_const_marginal_effect: The effect of one unit more of each treatment at each row of X, by the arrays of a causal_forest_fit: econml's CausalForestDML.const_marginal_effect(X). Returns (m, d), or (m,) for a fit whose T was a vector (t_rank 1, which the object knows), with gradients to moments. Example: one leaf of the moments [[2, 0, 6, 0, 1]], of one treatment, gives [[3]].
  *   devices cpu, gpu, modes identical, fast
  *   array  X                    data       F32 [...]
  *   array  offsets              data       I32 [...]
@@ -2514,6 +2523,7 @@
  *   array  left                 data       I32 [...]
  *   array  moments              data       F32 [...]
  *   value  fit_intercept        truthy                 construct default true
+ *   value  t_rank               number                 construct default 2
  *   value  device               device                 construct default null
  *   output effect               data   F32 [...]
  */
@@ -6939,6 +6949,8 @@
  *   value  return_counts        truthy                 construct default false
  *   value  sampling_seed        number                 construct default null
  *   value  geo_scale            number                 construct default 1.0
+ *   value  bin_no               number                 construct default null
+ *   value  max_dist             union                  construct default null
  *   output bin_center           array  F32 [b]
  *   output gamma                array  F32 [r,b]
  *   output counts               array  I64 [r,b]
@@ -14920,16 +14932,19 @@
  */
 
 #define MOJOLEARN_FN_MOO_MINIMIZE "moo.minimize"
-/* moo.minimize: Minimize several objectives of D variables at once within bounds, by the evolution of a population toward the Pareto front, what pymoo's minimize(problem, algorithm, ('n_gen', n_gen), seed=) does. problem is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of one point, (D,), that answers the M objectives and then n_ieq_constr numbers that must end at 0 or below. To maximize an objective answer its negative. algorithm says which method runs. 'nsga2' (NSGA-II) keeps the best fronts and, of the front that does not fit whole, the members with the most room about them; for two or three objectives. 'nsga3' (NSGA-III) keeps members near each of the reference directions ref_dirs, after measuring the objectives in units of the front's own range; for three and more. 'spea2' (SPEA2) prefers a member that fewer and weaker others dominate and then the one with the most room, and of too many that none dominates leaves out the one nearest to another, one at a time; distances are between the objectives as they are, as published (pymoo's SPEA2 scales them first): give objectives of like size. Its cost grows with the cube of pop_size, at most 4096. 'rnsga2' (R-NSGA-II) is NSGA-II that looks near the points you would like, ref_points: of a front it prefers the members nearest to one of them, no two closer than epsilon, every objective counted alike in the range of the members (pymoo's normalization='front' without weights). 'moead' (MOEA/D) has one member a direction, each with an objective of its own, decomposition. A generation takes the directions one after another, as published: a direction makes a new member of two of its neighbours' and gives it to each neighbour for which it is no worse, and the next direction sees that. The order is fixed by seed: directions whose neighbourhoods share none move together, turn after turn, which gives what taking them one at a time in that order gives, but that parents from outside the neighbourhood (prob_neighbor_mating below 1) are read as the turn before left them. Few directions in comparison with n_neighbors mean many turns, and a slower generation. A member that breaks the constraints loses to every one that breaks them by less. New members come from simulated binary crossover and polynomial mutation. The new members of a generation (of MOEA/D: of a turn) are evaluated together, and the same seed gives the same population on every device. Returns X, (pop_size, D), F, (pop_size, M), G, CV, how far each member breaks the constraints, rank, 0 for the members no other dominates, so X[rank == 0] is the set found, and nfev. On a GPU the population stays there; what is read on the host is the bounds, and a few numbers a generation to know that enough fronts were found or how many members leave; of MOEA/D the sizes of its turns, once. Example: minimize(UserObjective(path), [0, 0], [1, 1], pop_size=40, n_gen=100).
+/* moo.minimize: Minimize several objectives of D variables at once within bounds, by the evolution of a population toward the Pareto front, what pymoo's minimize(problem, algorithm, ('n_gen', n_gen), seed=) does. problem is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of one point, (D,), that answers the M objectives and then n_ieq_constr numbers that must end at 0 or below. To maximize an objective answer its negative. algorithm says which method runs. 'nsga2' (NSGA-II) keeps the best fronts and, of the front that does not fit whole, the members with the most room about them; for two or three objectives. 'nsga3' (NSGA-III) keeps members near each of the reference directions ref_dirs, after measuring the objectives in units of the front's own range; for three and more. 'spea2' (SPEA2) prefers a member that fewer and weaker others dominate and then the one with the most room, and of too many that none dominates leaves out the one nearest to another, one at a time; distances are between the objectives as they are, as published: give objectives of like size, or normalization='front', which scales them first as pymoo's SPEA2 does. Its cost grows with the cube of pop_size, at most 4096. 'rnsga2' (R-NSGA-II) is NSGA-II that looks near the points you would like, ref_points: of a front it prefers the members nearest to one of them, no two closer than epsilon, every objective counted alike in the range of the first front; weights, normalization and extreme_points_as_reference_points say otherwise. 'moead' (MOEA/D) has one member a direction, each with an objective of its own, decomposition. A generation takes the directions one after another, as published: a direction makes a new member of two of its neighbours' and gives it to each neighbour for which it is no worse, and the next direction sees that. The order is fixed by seed: directions whose neighbourhoods share none move together, turn after turn, which gives what taking them one at a time in that order gives, but that parents from outside the neighbourhood (prob_neighbor_mating below 1) are read as the turn before left them. Few directions in comparison with n_neighbors mean many turns, and a slower generation. A member that breaks the constraints loses to every one that breaks them by less. New members come from simulated binary crossover and polynomial mutation. The new members of a generation (of MOEA/D: of a turn) are evaluated together, and the same seed gives the same population on every device. Returns X, (pop_size, D), F, (pop_size, M), G, CV, how far each member breaks the constraints, rank, 0 for the members no other dominates, so X[rank == 0] is the set found, and nfev. On a GPU the population stays there; what is read on the host is the bounds, and a few numbers a generation to know that enough fronts were found or how many members leave; of MOEA/D the sizes of its turns, once. Example: minimize(UserObjective(path), [0, 0], [1, 1], pop_size=40, n_gen=100).
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  xl                   parameters F64 [...]
  *   array  xu                   parameters F64 [...]
  *   array  ref_dirs             data       F64 [...] (optional)
  *   array  ref_points           data       F64 [...] (optional)
+ *   array  weights              parameters F64 [...] (optional)
  *   array  sampling             data       F64 [...] (optional)
  *   value  problem              union                  construct default null
  *   value  algorithm            enum                   construct default "nsga2"
  *   value  epsilon              number                 construct default 0.001
+ *   value  normalization        union                  construct default null
+ *   value  extreme_points_as_reference_points truthy                 construct default false
  *   value  pop_size             union                  construct default null
  *   value  n_gen                union                  construct default 200
  *   value  n_ieq_constr         union                  construct default 0
@@ -20620,7 +20635,7 @@
  */
 
 #define MOJOLEARN_FN_RECSYS_ALS_FIT "recsys.als_fit"
-/* recsys.als_fit: Matrix factorization by alternating least squares (Hu, Koren and Volinsky 2008), with the parameters of implicit's AlternatingLeastSquares: user_factors and item_factors whose products are near 1 for the pairs that are stored and near 0 for the others, a stored number r giving its pair the paper's weight 1 + alpha |r|; with feedback='explicit' near the stored numbers themselves. In a pass every user's factors are made anew from the items' by least squares, all users at once, then every item's from the users'. user_factors and item_factors begin the fit where they are given, both of one number of factors; else the numbers of random_state's stream from 0 to 0.01 do. Returns user_factors (users, factors), item_factors (items, factors) and losses, with calculate_training_loss the weighted squared error and the penalty after every pass. mojolearn.AlternatingLeastSquares is the estimator, over a dense matrix of implicit feedback, by the same least squares; there a stored number times alpha is the weight itself, without the 1, so that its weights of 1 + r are this function's of r with alpha=1. This function takes sparse matrices and ratings too, begins where it is told, and its answers go to recommend, similar_items, similar_users and als_explain. Its losses are sums, the estimator's training_loss_ divides by the weights. Differences from implicit: the losses are answered and not printed; results are float32. In a recording mojolearn.ops Session, with use_cg=False and at most 64 passes, both tables carry gradients in a dense user_items and in item_factors. Raises ValueError where a row's least squares have no one answer. Example: als_fit([[1, 0], [0, 1]], factors=2) has user_factors @ item_factors.T near the identity.
+/* recsys.als_fit: Matrix factorization by alternating least squares (Hu, Koren and Volinsky 2008), with the parameters of implicit's AlternatingLeastSquares: user_factors and item_factors whose products are near 1 for the pairs that are stored and near 0 for the others, a stored number r giving its pair the paper's weight 1 + alpha |r|; with feedback='explicit' near the stored numbers themselves. In a pass every user's factors are made anew from the items' by least squares, all users at once, then every item's from the users'. user_factors and item_factors begin the fit where they are given, both of one number of factors; else the numbers of random_state's stream from 0 to 0.01 do. Returns user_factors (users, factors), item_factors (items, factors) and losses, with calculate_training_loss the weighted squared error and the penalty after every pass. mojolearn.AlternatingLeastSquares is the estimator, by the same least squares; there a stored number times alpha is the weight itself, without the 1, so that its weights of 1 + r are this function's of r with alpha=1. This function begins where it is told, and its answers go to recommend, similar_items, similar_users and als_explain. Its losses are sums, the estimator's training_loss_ divides by the weights. Differences from implicit: the losses are answered and not printed; results are float32. In a recording mojolearn.ops Session, with use_cg=False and at most 64 passes, both tables carry gradients in a dense user_items and in item_factors. Raises ValueError where a row's least squares have no one answer. Example: als_fit([[1, 0], [0, 1]], factors=2) has user_factors @ item_factors.T near the identity.
  *   devices cpu, gpu, modes identical, fast
  *   array  user_items           data       F32 [...]
  *   array  user_factors         data       F32 [...] (optional)
@@ -21773,7 +21788,7 @@
  *   value  gamma                number                 construct default 0.99
  *   value  train_freq           union                  construct default 4
  *   value  gradient_steps       union                  construct default 1
- *   value  n_steps              refuse_unless_default  construct default 1
+ *   value  n_steps              union                  construct default 1
  *   value  target_update_interval union                  construct default 10000
  *   value  exploration_fraction number                 construct default 0.1
  *   value  exploration_initial_eps number                 construct default 1.0
@@ -21830,12 +21845,12 @@
  *   value  gamma                number                 construct default 0.99
  *   value  gae_lambda           number                 construct default 0.95
  *   value  clip_range           union                  construct default 0.2
- *   value  clip_range_vf        refuse_unless_default  construct default null
+ *   value  clip_range_vf        union                  construct default null
  *   value  normalize_advantage  truthy                 construct default true
  *   value  ent_coef             number                 construct default 0.0
  *   value  vf_coef              number                 construct default 0.5
  *   value  max_grad_norm        number                 construct default 0.5
- *   value  target_kl            refuse_unless_default  construct default null
+ *   value  target_kl            union                  construct default null
  *   value  n_envs               union                  construct default 1
  *   value  activation           enum                   construct default "tanh"
  *   value  optimizer            enum                   construct default "adam"
@@ -21857,7 +21872,7 @@
  *   value  gamma                number                 construct default 0.99
  *   value  train_freq           union                  construct default 1
  *   value  gradient_steps       union                  construct default 1
- *   value  action_noise         number                 construct default 0.0
+ *   value  action_noise         union                  construct default null
  *   value  n_envs               union                  construct default 1
  *   value  activation           enum                   construct default "relu"
  *   value  optimizer            enum                   construct default "adam"
@@ -21879,7 +21894,7 @@
  *   value  gamma                number                 construct default 0.99
  *   value  train_freq           union                  construct default 1
  *   value  gradient_steps       union                  construct default 1
- *   value  action_noise         number                 construct default 0.0
+ *   value  action_noise         union                  construct default null
  *   value  policy_delay         union                  construct default 2
  *   value  target_policy_noise  number                 construct default 0.2
  *   value  target_noise_clip    number                 construct default 0.5
@@ -21904,7 +21919,7 @@
  *   value  gamma                number                 construct default 0.99
  *   value  train_freq           union                  construct default 1
  *   value  gradient_steps       union                  construct default 1
- *   value  action_noise         refuse_unless_default  construct default null
+ *   value  action_noise         union                  construct default null
  *   value  ent_coef             union                  construct default null
  *   value  target_update_interval union                  construct default 1
  *   value  target_entropy       union                  construct default null
@@ -21934,7 +21949,7 @@
  */
 
 #define MOJOLEARN_FN_RL_LEARN "rl.learn"
-/* rl.learn: The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps. Every environment walks its steps in one launch, and the host reads nothing until the end but the record's settings and its environment, a few hundred numbers. Every draw is at a stated place of the seed's streams, so the same call learns the same weights on every run and every device. Returns state.
+/* rl.learn: The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps. Every environment walks its steps in one launch, and the host reads nothing until the end but the record's settings and its environment, a few hundred numbers, and, for PPO with a target_kl, one number an update. Every draw is at a stated place of the seed's streams, so the same call learns the same weights on every run and every device. Returns state.
  *   devices cpu, gpu, modes identical, fast
  *   array  state                model      F64 [...]
  *   value  total_timesteps      union                  construct default null
@@ -21943,7 +21958,7 @@
  */
 
 #define MOJOLEARN_FN_RL_OBSERVE "rl.observe"
-/* rl.observe: The record of an agent after transitions from an environment that lives outside the library, what agent.observe(...) keeps. DQN, DDPG, TD3 and SAC keep them, (n, ...) in any order, and learn from them by train. A2C and PPO take a whole rollout, (n_steps, n_envs, ...), whose actions the agent drew as it stands, with next_observations the n_envs observations after its last step, and make the updates it pays for. The Env the agent was made of then only says the sizes and the bounds. In a recording mojolearn.ops Session the record of an agent that keeps its transitions carries a gradient in state, observations, actions, rewards and next_observations. Returns state.
+/* rl.observe: The record of an agent after transitions from an environment that lives outside the library, what agent.observe(...) keeps. DQN, DDPG, TD3 and SAC keep them, (n, ...) in any order, and learn from them by train. A2C and PPO take a whole rollout, (n_steps, n_envs, ...), whose actions the agent drew as it stands, with next_observations the n_envs observations after its last step, and make the updates it pays for. The Env the agent was made of then only says the sizes and the bounds. In a recording mojolearn.ops Session the record carries a gradient in state, observations, actions, rewards and next_observations: of an agent that keeps its transitions to where each number is kept, of A2C and PPO back through every update the rollout paid for. Returns state.
  *   devices cpu, gpu, modes identical, fast
  *   array  state                model      F64 [...]
  *   array  observations         data       F32 [...]
@@ -21956,7 +21971,7 @@
  */
 
 #define MOJOLEARN_FN_RL_OBSERVE_VJP "rl.observe_vjp"
-/* rl.observe_vjp: The gradient of a number in the record and the transitions of observe, given its gradient in the record it answered, of an agent that keeps its transitions: each number told gets that of the place it was kept at, and the record's own that of the numbers that stayed. The record's settings and its environment are read on the host. Returns grad_state, grad_observations, grad_actions, grad_rewards and grad_next_observations.
+/* rl.observe_vjp: The gradient of a number in the record and the transitions of observe, given its gradient in the record it answered. Of an agent that keeps its transitions each number told gets that of the place it was kept at, and the record's own that of the numbers that stayed. Of A2C and PPO it goes back through the optimizer's steps, the losses' second derivatives and the advantages, to the weights and the moments before the rollout and to the rollout; the samples a batch has, the ends, an action that is numbered and the settings are held. That keeps four numbers a weight for every update. The record's settings and its environment are read on the host. Returns grad_state, grad_observations, grad_actions, grad_rewards and grad_next_observations.
  *   devices cpu, gpu, modes identical, fast
  *   array  state                model      F64 [...]
  *   array  observations         data       F32 [...]
@@ -69119,7 +69134,7 @@
  */
 
 #define MOJOLEARN_FN_STREAMING_TEST_THEN_LEARN_VALUES_VJP "streaming.test_then_learn_values_vjp"
-/* streaming.test_then_learn_values_vjp: The gradients of a number in the rows X, the targets y and the weights w that test_then_learn_values was given, given its gradient in y_pred, what a HoeffdingTreeRegressor answered of each row just before it learned it: the vector-Jacobian product through the learning. model is the model before the rows. Which leaf a row reaches, when and where a leaf splits and whether it answers its mean or its line are decisions, held. A row of weight 0 is answered and not learned: behind the rows to learn from, such rows ask the model that has learned them. The rows are learned again, and then gone through from the last to the first by one thread of the device, since each reads what the later ones left. The model's settings, a check of the rows and one number a round of them are read on the host. Returns grad_X, grad_y and grad_w.
+/* streaming.test_then_learn_values_vjp: The gradients of a number in the rows X, the targets y and the weights w that test_then_learn_values was given, given its gradient in y_pred, what a HoeffdingTreeRegressor, a HoeffdingAdaptiveTreeRegressor or an ARFRegressor answered of each row just before it learned it: the vector-Jacobian product through the learning. model is the model before the rows. Which leaf a row reaches, how often a tree of a forest draws it, when and where a leaf splits, whether it answers its mean or its line, which tree is the median and which one takes another's place are decisions, held; the errors a forest weighs its trees by are not. A row of weight 0 is answered and not learned: behind the rows to learn from, such rows ask the model that has learned them. The rows are learned again, and then gone through from the last to the first by one thread of the device a tree, since each reads what the later ones left. The model's settings, a check of the rows and one number a round of them are read on the host. Returns grad_X, grad_y and grad_w.
  *   devices cpu, gpu, modes identical, fast
  *   array  model                model      F64 [...]
  *   array  X                    data       F32 [...]
@@ -69136,12 +69151,12 @@
 /* streaming.clustream: A summary of a stream by micro-clusters, without one yet, what CluStream(n_features) holds: the online step of Aggarwal, Han, Wang and Yu's CluStream. Each of at most max_micro_clusters keeps the weight, the centre and the spread of rows that lay close together and how new they are; a row that lies near none begins one, in the place of one that has become too old or of one of the two nearest, which are joined. Returns model, one float64 array of a fixed size, and labels, empty.
  *   devices cpu, gpu, modes identical, fast
  *   value  n_features           number                 construct default null
- *   value  n_macro_clusters     refuse_unless_default  construct default null
+ *   value  n_macro_clusters     number                 construct default 5
  *   value  max_micro_clusters   number                 construct default 100
  *   value  micro_cluster_r_factor number                 construct default 2.0
  *   value  time_window          number                 construct default 1000
- *   value  time_gap             refuse_unless_default  construct default null
- *   value  seed                 refuse_unless_default  construct default null
+ *   value  time_gap             number                 construct default null
+ *   value  seed                 union                  construct default null
  *   value  device               device                 construct default null
  *   output model                data   F64 [...]
  *   output labels               data   I64 [...]
@@ -69155,7 +69170,7 @@
  *   value  beta                 number                 construct default 0.75
  *   value  mu                   number                 construct default 2.0
  *   value  epsilon              number                 construct default 0.02
- *   value  n_samples_init       refuse_unless_default  construct default null
+ *   value  n_samples_init       number                 construct default null
  *   value  stream_speed         number                 construct default 100
  *   value  max_micro_clusters   number                 construct default 100
  *   value  device               device                 construct default null
@@ -69174,7 +69189,7 @@
  */
 
 #define MOJOLEARN_FN_STREAMING_MICRO_CLUSTERS "streaming.micro_clusters"
-/* streaming.micro_clusters: What a CluStream or a DenStream holds, one row a place for a micro-cluster, 0 everywhere at a place without one. The clusters of the stream are made of them: cluster.KMeans(n_clusters).fit(centers, sample_weight=weights) as in CluStream, or cluster.DBSCAN(eps=2 * epsilon, min_samples=mu).fit(centers, sample_weight=weights) as in DenStream. In a recording mojolearn.ops Session centers, weights and radii carry gradients to the model, and through cluster_many to the rows; the radius 0 of rows at one point has no slope and is refused. Returns centers, weights, radii and kinds.
+/* streaming.micro_clusters: What a CluStream or a DenStream holds, one row a place for a micro-cluster, 0 everywhere at a place without one. The clusters of the stream, which are made of them, are macro_clusters'. In a recording mojolearn.ops Session centers, weights and radii carry gradients to the model, and through cluster_many to the rows; the radius 0 of rows at one point has no slope and is refused. Returns centers, weights, radii and kinds.
  *   devices cpu, gpu, modes identical, fast
  *   array  model                model      F64 [...]
  *   value  device               device                 construct default null
@@ -69182,6 +69197,18 @@
  *   output weights              data   F32 [...]
  *   output radii                data   F32 [...]
  *   output kinds                data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_MACRO_CLUSTERS "streaming.macro_clusters"
+/* streaming.macro_clusters: The clusters of a stream, made of the micro-clusters a CluStream or a DenStream holds, at any time. CluStream's are the k-means of their centres by their weights, n_macro_clusters of them: the body of cluster.KMeans(n_macro_clusters).fit(centers, sample_weight=weights). DenStream's are the published variant of DBSCAN: a potential micro-cluster whose weight is above mu is a core one, core ones within 2 epsilon of each other are of one cluster (the body of cluster.DBSCAN), another potential one is of that of the nearest core one within 2 epsilon, and the outliers are of none. Given rows X it also says to which cluster each belongs, that of the nearest micro-cluster, a DenStream's nearest potential one. How many micro-clusters are grouped, and the label of each, are read on the host; the model, the centres and the rows stay on the device. Returns centers, weights, groups and labels. Example: s = CluStream(2, n_macro_clusters=3).learn_many(X); s.macro_clusters(X_new).labels.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  model                model      F64 [...]
+ *   array  X                    data       F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output centers              data   F32 [...]
+ *   output weights              data   F32 [...]
+ *   output groups               data   I64 [...]
+ *   output labels               data   I64 [...]
  */
 
 #define MOJOLEARN_FN_STREAMING_CLUSTER_MANY_VJP "streaming.cluster_many_vjp"
@@ -69521,7 +69548,7 @@
  *   value  rank                 number                 construct default null
  *   value  n_iter_max           number                 construct default 100
  *   value  init                 enum                   construct default "svd"
- *   value  svd                  refuse_unless_default  construct default "truncated_svd"
+ *   value  svd                  enum                   construct default "truncated_svd"
  *   value  normalize_factors    truthy                 construct default false
  *   value  orthogonalise        union                  construct default false
  *   value  tol                  number                 construct default 1e-08
@@ -69550,7 +69577,7 @@
  *   value  rank                 number                 construct default null
  *   value  n_iter_max           number                 construct default 100
  *   value  init                 enum                   construct default "svd"
- *   value  svd                  refuse_unless_default  construct default "truncated_svd"
+ *   value  svd                  enum                   construct default "truncated_svd"
  *   value  tol                  number                 construct default 1e-06
  *   value  random_state         union                  construct default null
  *   value  verbose              ignored                construct default 0
@@ -69573,7 +69600,7 @@
  *   value  rank                 number                 construct default null
  *   value  n_iter_max           number                 construct default 100
  *   value  init                 enum                   construct default "svd"
- *   value  svd                  refuse_unless_default  construct default "truncated_svd"
+ *   value  svd                  enum                   construct default "truncated_svd"
  *   value  tol                  number                 construct default 1e-07
  *   value  random_state         union                  construct default null
  *   value  sparsity_coefficients refuse_unless_default  construct default null
@@ -69599,7 +69626,7 @@
  *   value  n_samples            number                 construct default null
  *   value  n_iter_max           number                 construct default 100
  *   value  init                 enum                   construct default "random"
- *   value  svd                  refuse_unless_default  construct default "truncated_svd"
+ *   value  svd                  enum                   construct default "truncated_svd"
  *   value  tol                  number                 construct default 1e-08
  *   value  max_stagnation       number                 construct default 20
  *   value  return_errors        truthy                 construct default false
@@ -70231,7 +70258,7 @@
  *   array  X                    data       F32/F64 [...]
  *   value  mu                   number                 construct default 0.0
  *   value  std                  number                 construct default 1.0
- *   value  per_timeseries       refuse_unless_default  construct default true
+ *   value  per_timeseries       truthy                 construct default true
  *   value  per_feature          truthy                 construct default true
  *   value  device               device                 construct default null
  *   output X_scaled             data   F32 [...]
@@ -70242,7 +70269,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  X                    data       F32/F64 [...]
  *   value  value_range          numbers                construct default [0.0, 1.0]
- *   value  per_timeseries       refuse_unless_default  construct default true
+ *   value  per_timeseries       truthy                 construct default true
  *   value  per_feature          truthy                 construct default true
  *   value  device               device                 construct default null
  *   output X_scaled             data   F32 [...]

@@ -3409,7 +3409,7 @@ structure Params where
   groups : Arg := .unset
   /-- Add a learned bias per output channel. Default: `true`. -/
   bias : Arg := .unset
-  /-- 'zeros' (the other padding modes are refused). Default: `"zeros"`. -/
+  /-- What the padding holds, as PyTorch's: 'zeros', 'reflect' (the mirror without the edge), 'replicate' (the edge) or 'circular' (the other end). Default: `"zeros"`. -/
   paddingMode : Arg := .unset
   /-- Must be None: the parameters are where the model is (Sequential's device). Default: `none`. -/
   device : Arg := .unset

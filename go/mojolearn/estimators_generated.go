@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 417783155910394993
+const schemaHash int64 = 531462851205813394
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -3444,10 +3444,11 @@ type SplitConformalRegressor struct {
 type SplitConformalRegressorParams struct {
 	Estimator       Opt[Estimator] `ml:"estimator"`        // The regressor. None uses LinearRegression(). With prefit=True it must already be fitted. Default: None.
 	ConfidenceLevel Opt[Value]     `ml:"confidence_level"` // Target coverage, a float or a list of floats, each strictly between 0 and 1. Default: 0.9.
-	ConformityScore Opt[string]    `ml:"conformity_score"` // 'absolute'. 'residual_normalized' is refused at conformalize (it needs a scale per row; use split_conformal_interval with sigma). One of 'absolute', 'residual_normalized'. Default: 'absolute'.
+	ConformityScore Opt[string]    `ml:"conformity_score"` // 'absolute': the residual. 'residual_normalized': the residual over a scale of its row, so that the intervals are wider where the model errs more; conformalize fits a LinearRegression to the logs of the residuals of three quarters of its rows, drawn by random_state, which gives the scales, and scores the other quarter. One of 'absolute', 'residual_normalized'. Default: 'absolute'.
 	Prefit          Opt[bool]      `ml:"prefit"`           // True: the estimator is already fitted and fit is not called. Default: True.
 	NJobs           Opt[int]       `ml:"n_jobs"`           // Accepted for MAPIE compatibility; the estimator's own settings decide its parallelism. Default: None.
 	Verbose         Opt[int]       `ml:"verbose"`          // Accepted for MAPIE compatibility. Default: 0.
+	RandomState     Opt[Value]     `ml:"random_state"`     // Seed of the draw of conformity_score='residual_normalized': which rows fit the model of the residuals and which are scored. None is a fixed seed. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	Device          Opt[string]    `ml:"device"`           // Where the conformal step runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU; the same bits on every device. The estimator runs where its own device says. One of 'gpu', 'cpu'. Default: None.
 }
 type SplitConformalRegressorFitArgs struct {
@@ -3511,10 +3512,12 @@ var splitConformalRegressorConformalizeMethod = &methodInfo{name: "conformalize"
 // y_conformalize, predict_params=None). The model predicts X_conformalize (predict_params passed to
 // its predict), each row's conformity score is computed against y_conformalize, and for each
 // confidence_level c the k-th smallest score with k = ceil((n + 1) c) is kept for the intervals or
-// sets that follow, n the conformalization rows. With prefit=True the given fitted estimator is
-// used and fit is not called. Returns the estimator. Raises ValueError before fit (prefit=False),
-// when prefit is True and the estimator is not fitted, for no row, for lengths that differ, or for
-// a value that is not finite.
+// sets that follow, n the rows scored: every conformalization row, or with
+// conformity_score='residual_normalized' a quarter of them, whose residuals are divided by the
+// scales that a model of the residuals of the others gives them. With prefit=True the given fitted
+// estimator is used and fit is not called. Returns the estimator. Raises ValueError before fit
+// (prefit=False), when prefit is True and the estimator is not fitted, for no row, for fewer than
+// two rows with 'residual_normalized', for lengths that differ, or for a value that is not finite.
 //
 // Arrays:
 //   - X_conformalize: The conformalization rows, shape (n_conformalize, n_features), held out from
@@ -3542,12 +3545,12 @@ func (e *SplitConformalRegressor) Conformalize(xConformalize Array, yConformaliz
 var splitConformalRegressorPredictIntervalMethod = &methodInfo{name: "predict_interval", op: opPredict, fitOutput: 0, query: 3, takesY: false, noX: true, result: false, args: argsOf[SplitConformalRegressorPredictIntervalArgs]}
 
 // PredictInterval: Prediction intervals for the rows of X: each row's prediction -/+ the
-// conformalized absolute-residual quantile of each confidence_level. Returns (y_pred,
-// y_pred_intervals): the fitted model's predictions, in its own dtype, and a float64 array of shape
-// (n_samples, 2, n_confidence_levels) holding the lower and upper ends. When a level needs more
-// conformalization rows than were given, the bound is infinite with allow_infinite_bounds=True and
-// the largest score otherwise. Raises ValueError before conformalize, or when confidence_level
-// changed after it.
+// conformalized quantile of the conformity scores at each confidence_level, times the row's own
+// scale with conformity_score='residual_normalized'. Returns (y_pred, y_pred_intervals): the fitted
+// model's predictions, in its own dtype, and a float64 array of shape (n_samples, 2,
+// n_confidence_levels) holding the lower and upper ends. When a level needs more conformalization
+// rows than were given, the bound is infinite with allow_infinite_bounds=True and the largest score
+// otherwise. Raises ValueError before conformalize, or when confidence_level changed after it.
 //
 // Arrays:
 //   - X: The rows to predict, shape (n_samples, n_features), with the features the model was fitted
@@ -3586,9 +3589,14 @@ func (e *SplitConformalRegressor) Predict(x Array, opts ...CallOption) (Array, e
 	return modelOf(e).admitArray("y_pred", splitConformalRegressorPredictMethod, []Array{x}, nil, []admitOut{{kind: "data"}}, opts)
 }
 
-// ConformityScores returns the fitted attribute conformity_scores_: The absolute residuals of the conformalization rows.
+// ConformityScores returns the fitted attribute conformity_scores_: The absolute residuals of the conformalization rows; with conformity_score='residual_normalized' those of the scored quarter, each over its row's scale.
 func (e *SplitConformalRegressor) ConformityScores() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "conformity_scores_")
+}
+
+// ResidualEstimator returns the fitted attribute residual_estimator_: With conformity_score='residual_normalized', the fitted LinearRegression that predicts the log of a row's residual. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *SplitConformalRegressor) ResidualEstimator() (Outputs, error) {
+	return modelOf(e).AttributeResult("residual_estimator_")
 }
 
 // Estimator returns the fitted attribute estimator_: The fitted estimator. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
@@ -3596,7 +3604,7 @@ func (e *SplitConformalRegressor) Estimator() (Outputs, error) {
 	return modelOf(e).AttributeResult("estimator_")
 }
 
-var splitConformalRegressorInfo = &estimatorInfo{name: "SplitConformalRegressor", params: paramsOf[SplitConformalRegressorParams], wrap: wrapAs[SplitConformalRegressor], fit: splitConformalRegressorFitMethod, methods: []*methodInfo{splitConformalRegressorFitMethod, splitConformalRegressorConformalizeMethod, splitConformalRegressorPredictIntervalMethod, splitConformalRegressorPredictMethod}, attributes: []string{"conformity_scores_", "estimator_"}}
+var splitConformalRegressorInfo = &estimatorInfo{name: "SplitConformalRegressor", params: paramsOf[SplitConformalRegressorParams], wrap: wrapAs[SplitConformalRegressor], fit: splitConformalRegressorFitMethod, methods: []*methodInfo{splitConformalRegressorFitMethod, splitConformalRegressorConformalizeMethod, splitConformalRegressorPredictIntervalMethod, splitConformalRegressorPredictMethod}, attributes: []string{"conformity_scores_", "residual_estimator_", "estimator_"}}
 
 // SplitConformalClassifier is Prediction sets from a classifier and a held-out conformalization set (MAPIE's class).
 //
@@ -32928,7 +32936,7 @@ type Conv3dParams struct {
 	Dilation    Opt[Value]  `ml:"dilation"`     // The spacing between kernel taps. Default: 1.
 	Groups      Opt[Value]  `ml:"groups"`       // Channel groups. Default: 1.
 	Bias        Opt[Value]  `ml:"bias"`         // Add a learned bias per output channel. Default: True.
-	PaddingMode Opt[Value]  `ml:"padding_mode"` // 'zeros' (the other padding modes are refused). Default: 'zeros'.
+	PaddingMode Opt[Value]  `ml:"padding_mode"` // What the padding holds, as PyTorch's: 'zeros', 'reflect' (the mirror without the edge), 'replicate' (the edge) or 'circular' (the other end). Default: 'zeros'.
 	Device      Opt[string] `ml:"device"`       // Must be None: the parameters are where the model is (Sequential's device). Default: None.
 	Dtype       Opt[string] `ml:"dtype"`        // Must be None: the parameters have the model's dtype (Sequential.to converts it). Default: None.
 }
@@ -39725,7 +39733,7 @@ type SCVIParams struct {
 	Device                 Opt[string]  `ml:"device"`                   // None runs on this library's device. One of 'gpu', 'cpu'. Default: None.
 }
 type SCVIGetLatentRepresentationArgs struct {
-	Indices    Opt[Value] `ml:"indices"`     // Not offered: pass the cells' rows as X. Default: None.
+	Indices    Opt[Value] `ml:"indices"`     // The positions of the cells of X to read (counted from this language's first index), in this order; the answer is that of X[indices] with batch[indices]. None: every cell. Positions are 0-based (Go's, as Python's); a negative one is none. Default: None.
 	GiveMean   Opt[Value] `ml:"give_mean"`   // The posterior mean; otherwise one sample. Default: True.
 	McSamples  Opt[Value] `ml:"mc_samples"`  // Draws averaged for the mean of a logistic-normal latent space. Default: 5000.
 	BatchSize  Opt[Value] `ml:"batch_size"`  // Cells per pass (None: 1024). Default: None.
@@ -39733,12 +39741,12 @@ type SCVIGetLatentRepresentationArgs struct {
 	Dataloader Opt[Value] `ml:"dataloader"`  // Not offered: pass X. Default: None.
 }
 type SCVIGetNormalizedExpressionArgs struct {
-	Indices         Opt[Value] `ml:"indices"`           // Not offered. Default: None.
+	Indices         Opt[Value] `ml:"indices"`           // The positions of the cells of X to read (counted from this language's first index), in this order; the answer is that of X[indices] with batch[indices] and labels[indices]. None: every cell. Positions are 0-based (Go's, as Python's); a negative one is none. Default: None.
 	TransformBatch  Opt[Value] `ml:"transform_batch"`   // Decode every cell as this batch code, or average over these codes. Default: None.
 	LibrarySize     Opt[Value] `ml:"library_size"`      // Scale to this library size, or 'latent'. Default: 1.
 	NSamples        Opt[Value] `ml:"n_samples"`         // Posterior samples. Default: 1.
-	NSamplesOverall Opt[Value] `ml:"n_samples_overall"` // Not offered. Default: None.
-	Weights         Opt[Value] `ml:"weights"`           // Not offered. Default: None.
+	NSamplesOverall Opt[Value] `ml:"n_samples_overall"` // How many posterior samples to answer for the cells taken together, in the place of n_samples: (n_samples_overall, n_genes), each drawn with replacement from the samples of every cell, by the model's random_state. None: a row a cell. Default: None.
+	Weights         Opt[Value] `ml:"weights"`           // The chances of the samples n_samples_overall draws from: 'uniform', which None means too. 'importance' is refused. Default: None.
 	BatchSize       Opt[Value] `ml:"batch_size"`        // Cells per pass (None: 1024). Default: None.
 	ReturnMean      Opt[Value] `ml:"return_mean"`       // Average the samples. Default: True.
 	ReturnNumpy     Opt[Value] `ml:"return_numpy"`      // False is not offered. Default: None.
@@ -39746,25 +39754,25 @@ type SCVIGetNormalizedExpressionArgs struct {
 	Dataloader      Opt[Value] `ml:"dataloader"`        // Not offered. Default: None.
 }
 type SCVIPosteriorPredictiveSampleArgs struct {
-	Indices    Opt[Value] `ml:"indices"`    // Not offered. Default: None.
+	Indices    Opt[Value] `ml:"indices"`    // The positions of the cells of X to read (counted from this language's first index), in this order; the answer is that of X[indices] with batch[indices] and labels[indices]. None: every cell. Positions are 0-based (Go's, as Python's); a negative one is none. Default: None.
 	NSamples   Opt[Value] `ml:"n_samples"`  // Samples per cell. Default: 1.
 	BatchSize  Opt[Value] `ml:"batch_size"` // Cells per pass (None: 1024). Default: None.
 	Dataloader Opt[Value] `ml:"dataloader"` // Not offered. Default: None.
 }
 type SCVIGetElboArgs struct {
-	Indices    Opt[Value] `ml:"indices"`     // Not offered. Default: None.
+	Indices    Opt[Value] `ml:"indices"`     // The positions of the cells of X to read (counted from this language's first index), in this order; the answer is that of X[indices] with batch[indices] and labels[indices]. None: every cell. Positions are 0-based (Go's, as Python's); a negative one is none. Default: None.
 	BatchSize  Opt[Value] `ml:"batch_size"`  // Cells per pass (None: 1024). Default: None.
 	ReturnMean Opt[Value] `ml:"return_mean"` // The mean over cells; otherwise each cell's. Default: True.
 	Dataloader Opt[Value] `ml:"dataloader"`  // Not offered. Default: None.
 }
 type SCVIGetReconstructionErrorArgs struct {
-	Indices    Opt[Value] `ml:"indices"`     // Not offered. Default: None.
+	Indices    Opt[Value] `ml:"indices"`     // The positions of the cells of X to read (counted from this language's first index), in this order; the answer is that of X[indices] with batch[indices] and labels[indices]. None: every cell. Positions are 0-based (Go's, as Python's); a negative one is none. Default: None.
 	BatchSize  Opt[Value] `ml:"batch_size"`  // Cells per pass (None: 1024). Default: None.
 	ReturnMean Opt[Value] `ml:"return_mean"` // The mean over cells; otherwise each cell's. Default: True.
 	Dataloader Opt[Value] `ml:"dataloader"`  // Not offered. Default: None.
 }
 type SCVIGetMarginalLlArgs struct {
-	Indices           Opt[Value] `ml:"indices"`               // Not offered. Default: None.
+	Indices           Opt[Value] `ml:"indices"`               // The positions of the cells of X to read (counted from this language's first index), in this order; the answer is that of X[indices] with batch[indices] and labels[indices]. None: every cell. Positions are 0-based (Go's, as Python's); a negative one is none. Default: None.
 	NMcSamples        Opt[Value] `ml:"n_mc_samples"`          // Posterior samples per cell. Default: 1000.
 	BatchSize         Opt[Value] `ml:"batch_size"`            // Cells per pass (None: 1024). Default: None.
 	ReturnMean        Opt[Value] `ml:"return_mean"`           // The mean over cells; otherwise each cell's. Default: True.
@@ -39820,7 +39828,9 @@ var sCVIGetLatentRepresentationMethod = &methodInfo{name: "get_latent_representa
 //   - batch: Each cell's batch code 0, 1, ..., (n_cells,). Left out, every cell is batch 0.
 //
 // Keyword options (Keyword(name, value)):
-//   - indices: Not offered: pass the cells' rows as X (default None).
+//   - indices: The positions of the cells of X to read (counted from this language's first index),
+//     in this order; the answer is that of X[indices] with batch[indices]. None: every cell
+//     (default None).
 //   - give_mean: The posterior mean; otherwise one sample (default True).
 //   - mc_samples: Draws averaged for the mean of a logistic-normal latent space (default 5000).
 //   - batch_size: Cells per pass (None: 1024) (default None).
@@ -39854,13 +39864,18 @@ var sCVIGetNormalizedExpressionMethod = &methodInfo{name: "get_normalized_expres
 //     a boolean mask of n_genes; left out, every gene.
 //
 // Keyword options (Keyword(name, value)):
-//   - indices: Not offered (default None).
+//   - indices: The positions of the cells of X to read (counted from this language's first index),
+//     in this order; the answer is that of X[indices] with batch[indices] and labels[indices].
+//     None: every cell (default None).
 //   - transform_batch: Decode every cell as this batch code, or average over these codes (default
 //     None).
 //   - library_size: Scale to this library size, or 'latent' (default 1).
 //   - n_samples: Posterior samples (default 1).
-//   - n_samples_overall: Not offered (default None).
-//   - weights: Not offered (default None).
+//   - n_samples_overall: How many posterior samples to answer for the cells taken together, in the
+//     place of n_samples: (n_samples_overall, n_genes), each drawn with replacement from the
+//     samples of every cell, by the model's random_state. None: a row a cell (default None).
+//   - weights: The chances of the samples n_samples_overall draws from: 'uniform', which None means
+//     too. 'importance' is refused (default None).
 //   - batch_size: Cells per pass (None: 1024) (default None).
 //   - return_mean: Average the samples (default True).
 //   - return_numpy: False is not offered (default None).
@@ -39890,7 +39905,9 @@ var sCVIPosteriorPredictiveSampleMethod = &methodInfo{name: "posterior_predictiv
 //     a boolean mask of n_genes; left out, every gene.
 //
 // Keyword options (Keyword(name, value)):
-//   - indices: Not offered (default None).
+//   - indices: The positions of the cells of X to read (counted from this language's first index),
+//     in this order; the answer is that of X[indices] with batch[indices] and labels[indices].
+//     None: every cell (default None).
 //   - n_samples: Samples per cell (default 1).
 //   - batch_size: Cells per pass (None: 1024) (default None).
 //   - dataloader: Not offered (default None).
@@ -39916,7 +39933,9 @@ var sCVIGetElboMethod = &methodInfo{name: "get_elbo", op: opTransform, fitOutput
 //   - labels: Each cell's label code 0, 1, ..., (n_cells,); read only with dispersion='gene-label'.
 //
 // Keyword options (Keyword(name, value)):
-//   - indices: Not offered (default None).
+//   - indices: The positions of the cells of X to read (counted from this language's first index),
+//     in this order; the answer is that of X[indices] with batch[indices] and labels[indices].
+//     None: every cell (default None).
 //   - batch_size: Cells per pass (None: 1024) (default None).
 //   - return_mean: The mean over cells; otherwise each cell's (default True).
 //   - dataloader: Not offered (default None).
@@ -39943,7 +39962,9 @@ var sCVIGetReconstructionErrorMethod = &methodInfo{name: "get_reconstruction_err
 //   - labels: Each cell's label code 0, 1, ..., (n_cells,); read only with dispersion='gene-label'.
 //
 // Keyword options (Keyword(name, value)):
-//   - indices: Not offered (default None).
+//   - indices: The positions of the cells of X to read (counted from this language's first index),
+//     in this order; the answer is that of X[indices] with batch[indices] and labels[indices].
+//     None: every cell (default None).
 //   - batch_size: Cells per pass (None: 1024) (default None).
 //   - return_mean: The mean over cells; otherwise each cell's (default True).
 //   - dataloader: Not offered (default None).
@@ -39970,7 +39991,9 @@ var sCVIGetMarginalLlMethod = &methodInfo{name: "get_marginal_ll", op: opTransfo
 //   - labels: Each cell's label code 0, 1, ..., (n_cells,); read only with dispersion='gene-label'.
 //
 // Keyword options (Keyword(name, value)):
-//   - indices: Not offered (default None).
+//   - indices: The positions of the cells of X to read (counted from this language's first index),
+//     in this order; the answer is that of X[indices] with batch[indices] and labels[indices].
+//     None: every cell (default None).
 //   - n_mc_samples: Posterior samples per cell (default 1000).
 //   - batch_size: Cells per pass (None: 1024) (default None).
 //   - return_mean: The mean over cells; otherwise each cell's (default True).
@@ -40506,7 +40529,7 @@ type SequentialPredictLabelsArgs struct {
 type SequentialLoadStateDictArgs struct {
 	StateDict Opt[string] `ml:"state_dict"` // The mapping of names to tensors, or the path of a .safetensors file or checkpoint directory. Default: None.
 	Strict    Opt[bool]   `ml:"strict"`     // Whether the keys must match the model's exactly (PyTorch's strict). Default: True.
-	Assign    Opt[bool]   `ml:"assign"`     // Fixed: must be False (PyTorch's default): the tensors are copied into the model's own parameters, in its dtype; True raises, naming .to(dtype=) for another dtype. Default: False.
+	Assign    Opt[bool]   `ml:"assign"`     // False (PyTorch's default): the tensors are converted into the model's own dtype. True: the model takes the tensors' dtype, as PyTorch's parameters do when they are assigned; the tensors must share one of float32, float64 and float16. They are copied either way. Default: False.
 	Source    Opt[string] `ml:"source"`     // 'torch' for a mapping, 'safetensors' for a path; None takes it from state_dict. Default: None.
 	Names     Opt[Value]  `ml:"names"`      // Modules whose keys start with another name than their index: {module index: name}. Default: None.
 	Prefix    Opt[string] `ml:"prefix"`     // Put in front of every key. Default: ''.
@@ -40541,7 +40564,7 @@ type SequentialSlidingWindowInferenceArgs struct {
 	Cval        Opt[float64] `ml:"cval"`          // The value of 'constant' padding. Default: 0.0.
 	MirrorAxes  Opt[Value]   `ml:"mirror_axes"`   // Spatial axes to mirror for test-time augmentation. Default: None.
 	Dtype       Opt[string]  `ml:"dtype"`         // 'float32', 'float16' or 'half'. Default: 'float32'.
-	Progress    Opt[bool]    `ml:"progress"`      // Only False. Default: False.
+	Progress    Opt[bool]    `ml:"progress"`      // Accepted as MONAI takes it; the windows run in one native call, so no bar is drawn and the answer is the same. Default: False.
 	ProcessFn   Opt[Value]   `ml:"process_fn"`    // Only None (no Python runs inside the call). Default: None.
 	BufferSteps Opt[Value]   `ml:"buffer_steps"`  // Only None. Default: None.
 	WithCoord   Opt[bool]    `ml:"with_coord"`    // Only False. Default: False.
@@ -42469,8 +42492,10 @@ var sequentialLoadStateDictMethod = &methodInfo{name: "load_state_dict", op: opT
 //   - state_dict: The mapping of names to tensors, or the path of a .safetensors file or checkpoint
 //     directory (default None).
 //   - strict: Whether the keys must match the model's exactly (PyTorch's strict) (default True).
-//   - assign: Fixed: must be False (PyTorch's default): the tensors are copied into the model's own
-//     parameters, in its dtype; True raises, naming .to(dtype=) for another dtype (default False).
+//   - assign: False (PyTorch's default): the tensors are converted into the model's own dtype.
+//     True: the model takes the tensors' dtype, as PyTorch's parameters do when they are assigned;
+//     the tensors must share one of float32, float64 and float16. They are copied either way
+//     (default False).
 //   - source: 'torch' for a mapping, 'safetensors' for a path; None takes it from state_dict
 //     (default None).
 //   - names: Modules whose keys start with another name than their index: {module index: name}
@@ -42649,7 +42674,8 @@ var sequentialSlidingWindowInferenceMethod = &methodInfo{name: "sliding_window_i
 //   - cval: The value of 'constant' padding (default 0.0).
 //   - mirror_axes: Spatial axes to mirror for test-time augmentation (default None).
 //   - dtype: 'float32', 'float16' or 'half' (default 'float32').
-//   - progress: Only False (default False).
+//   - progress: Accepted as MONAI takes it; the windows run in one native call, so no bar is drawn
+//     and the answer is the same (default False).
 //   - process_fn: Only None (no Python runs inside the call) (default None).
 //   - buffer_steps: Only None (default None).
 //   - with_coord: Only False (default False).
@@ -43117,9 +43143,9 @@ type SessionHuberLossArgs struct {
 }
 type SessionCrossEntropyArgs struct {
 	Weight         Opt[int64]   `ml:"weight"`          // One weight per class (C values), a tensor of this session, torch's weight: each position's loss is scaled by its target's weight, and 'mean' divides by the kept positions' weights (with probabilities, by the positions). None weighs every class 1. Default: None.
-	SizeAverage    Opt[bool]    `ml:"size_average"`    // Must be None: torch's deprecated alias for reduction; give reduction. Default: None.
+	SizeAverage    Opt[bool]    `ml:"size_average"`    // PyTorch's deprecated word for reduction: False is 'sum', True 'mean' (None is True when reduce is given). Give reduction or this, not both. Default: None.
 	IgnoreIndex    Opt[int]     `ml:"ignore_index"`    // A class whose positions add nothing (loss 0, out of the mean's denominator), torch's -100 by default; every position ignored gives a 'mean' of NaN, as torch. Any other class outside [0, classes) raises at the session's next read of a value, naming it. It applies to class targets only, as torch's (not with probabilities=True). None: every class must be in [0, classes), the fused route of a call without weight or label_smoothing. Default: -100.
-	Reduce         Opt[bool]    `ml:"reduce"`          // Must be None: torch's deprecated alias for reduction; give reduction. Default: None.
+	Reduce         Opt[bool]    `ml:"reduce"`          // PyTorch's deprecated word for reduction: False is 'none', True what size_average says. Give reduction or this, not both. Default: None.
 	Reduction      Opt[string]  `ml:"reduction"`       // How the losses are combined: 'mean' (the default) or 'sum' give a one-element result; 'none' gives the losses themselves, one per position. Default: 'mean'.
 	LabelSmoothing Opt[float64] `ml:"label_smoothing"` // Torch's label smoothing in [0, 1]: the target becomes (1 - label_smoothing) times the class (or the given probabilities) plus label_smoothing / classes on every class. Default: 0.0.
 	Probabilities  Opt[bool]    `ml:"probabilities"`   // Read target as class probabilities (soft labels) of the input's shape: each position's loss is -sum(target * log_softmax(input)) over the classes (torch reads a floating target of the input's shape so). Default: False.
@@ -43193,7 +43219,7 @@ type SessionOptimizerArgs struct {
 }
 type SessionAttentionArgs struct {
 	AttnMask  Opt[int64]   `ml:"attn_mask"`  // An optional mask that broadcasts to the (batch, heads, Lq, Lk) scores: an ids tensor is a boolean mask (nonzero attends, PyTorch's boolean mask), a float tensor is added to the scaled scores; None masks nothing. A query whose every key is left out gives a row of zeros, not NaN. Default: None.
-	DropoutP  Opt[float64] `ml:"dropout_p"`  // Must be 0.0: dropout of the attention weights is not applied by this operation (Session.multihead_attention takes dropout_p with a seed). Default: 0.0.
+	DropoutP  Opt[float64] `ml:"dropout_p"`  // The probability, in [0, 1), that an attention weight is set to zero; the weights kept are divided by 1 - dropout_p. 0.0 drops none. Session.multihead_attention takes dropout_p with a seed. Default: 0.0.
 	IsCausal  Opt[bool]    `ml:"is_causal"`  // Let each query attend only to keys at or before its position; with attn_mask both apply (a key is attended when both let it). Default: False.
 	Scale     Opt[float64] `ml:"scale"`      // The finite factor applied to query @ key^T; None uses 1 / sqrt(d). Default: None.
 	EnableGqa Opt[bool]    `ml:"enable_gqa"` // Grouped-query attention: with True the query heads may be a multiple of the key/value heads, each group of query heads reading one key/value head; with False, as torch, they must be equal. Default: False.
@@ -45868,15 +45894,16 @@ var sessionCrossEntropyMethod = &methodInfo{name: "cross_entropy", op: opPredict
 //   - weight: One weight per class (C values), a tensor of this session, torch's weight: each
 //     position's loss is scaled by its target's weight, and 'mean' divides by the kept positions'
 //     weights (with probabilities, by the positions). None weighs every class 1 (default None).
-//   - size_average: Must be None: torch's deprecated alias for reduction; give reduction (default
-//     None).
+//   - size_average: PyTorch's deprecated word for reduction: False is 'sum', True 'mean' (None is
+//     True when reduce is given). Give reduction or this, not both (default None).
 //   - ignore_index: A class whose positions add nothing (loss 0, out of the mean's denominator),
 //     torch's -100 by default; every position ignored gives a 'mean' of NaN, as torch. Any other
 //     class outside [0, classes) raises at the session's next read of a value, naming it. It
 //     applies to class targets only, as torch's (not with probabilities=True). None: every class
 //     must be in [0, classes), the fused route of a call without weight or label_smoothing (default
 //     -100).
-//   - reduce: Must be None: torch's deprecated alias for reduction; give reduction (default None).
+//   - reduce: PyTorch's deprecated word for reduction: False is 'none', True what size_average
+//     says. Give reduction or this, not both (default None).
 //   - reduction: How the losses are combined: 'mean' (the default) or 'sum' give a one-element
 //     result; 'none' gives the losses themselves, one per position (default 'mean').
 //   - label_smoothing: Torch's label smoothing in [0, 1]: the target becomes (1 - label_smoothing)
@@ -46511,7 +46538,9 @@ var sessionAttentionMethod = &methodInfo{name: "attention", op: opPredict, fitOu
 // torch.nn.functional.scaled_dot_product_attention(query, key, value, attn_mask, dropout_p,
 // is_causal, scale, enable_gqa): an optional `attn_mask`, a causal mask with `is_causal=True`, and
 // `scale` defaulting to 1 / sqrt(head size). Returns a new tensor. Unlike torch, a query whose
-// every key is masked gives a row of zeros, not NaN, and dropout_p other than 0.0 raises.
+// every key is masked gives a row of zeros, not NaN. As in torch, dropout_p drops attention weights
+// at every call that gives it, whatever the mode; the draw is the session's next, so a new session
+// repeats it.
 //
 // Keyword options (Keyword(name, value)):
 //   - query: The queries, a float tensor (batch, heads, Lq, d), or (batch, Lq, d) for one head
@@ -46523,8 +46552,9 @@ var sessionAttentionMethod = &methodInfo{name: "attention", op: opPredict, fitOu
 //     tensor is a boolean mask (nonzero attends, PyTorch's boolean mask), a float tensor is added
 //     to the scaled scores; None masks nothing. A query whose every key is left out gives a row of
 //     zeros, not NaN (default None).
-//   - dropout_p: Must be 0.0: dropout of the attention weights is not applied by this operation
-//     (Session.multihead_attention takes dropout_p with a seed) (default 0.0).
+//   - dropout_p: The probability, in [0, 1), that an attention weight is set to zero; the weights
+//     kept are divided by 1 - dropout_p. 0.0 drops none. Session.multihead_attention takes
+//     dropout_p with a seed (default 0.0).
 //   - is_causal: Let each query attend only to keys at or before its position; with attn_mask both
 //     apply (a key is attended when both let it) (default False).
 //   - scale: The finite factor applied to query @ key^T; None uses 1 / sqrt(d) (default None).
@@ -49402,10 +49432,14 @@ var programGradMethod = &methodInfo{name: "grad", op: opPredict, fitOutput: 0, q
 // sigmoid and swish, clamp, floor, ceil, round, sign, the comparisons, where, softmax, log_softmax,
 // linear, mse_loss, the absolute and the logistic loss, sum, mean, matmul, transpose, reshape, full
 // and detach on tensors of one or two dimensions; any other operation is refused by name (a
-// gradient through any program is taken when it runs, with `vjp_if`). At a kink (relu, clamp, a
-// hard sigmoid) the gradient is the one a backward through the same operation gives. Example:
-// `program.grad(argnums=2).vmap(in_axes=[0, 0, None], axis_size=64)` answers one gradient of the
-// weights per example, the weights shared.
+// gradient through any program is taken when it runs, with `vjp_if`). A program that calls
+// functions of the library (`Session.function`) is served as well, with tensors of any number of
+// dimensions: each function is differentiated by its own derivative rule when the gradient's
+// program runs, and that program can again be run, mapped, and differentiated (`grad` of `grad`,
+// `jacfwd` of `grad`, `hessian`), a second derivative being refused by name where a function's rule
+// has none. At a kink (relu, clamp, a hard sigmoid) the gradient is the one a backward through the
+// same operation gives. Example: `program.grad(argnums=2).vmap(in_axes=[0, 0, None], axis_size=64)`
+// answers one gradient of the weights per example, the weights shared.
 //
 // Keyword options (Keyword(name, value)):
 //   - argnums: The input, or the list of inputs, to differentiate with respect to (0 is the first);
@@ -66769,7 +66803,7 @@ var classicalMDSFitTransformMethod = &methodInfo{name: "fit_transform", op: opFi
 
 var classicalMDSInfo = &estimatorInfo{name: "ClassicalMDS", params: paramsOf[ClassicalMDSParams], wrap: wrapAs[ClassicalMDS], fit: classicalMDSFitMethod, methods: []*methodInfo{classicalMDSFitMethod, classicalMDSFitTransformMethod}, attributes: []string{"dissimilarity_matrix_", "eigenvalues_", "embedding_", "n_features_in_"}}
 
-// AlternatingLeastSquares is Implicit-feedback matrix factorization by alternating least squares. alpha times a stored number is the weight of its pair, whose target is 1; a pair not stored has the weight 1 and the target 0. mojolearn.recsys.als_fit solves the same least squares with the weight 1 + alpha |r| of Hu, Koren and Volinsky (2008), and takes sparse matrices and ratings.
+// AlternatingLeastSquares is Matrix factorization by alternating least squares, of implicit feedback or of ratings. alpha times a stored number is the weight of its pair, whose target is 1; a pair not stored has the weight 1 and the target 0. With feedback='explicit' a stored number is the target itself, its weight 1, and a pair not stored says nothing. user_items is a dense array, whose numbers that are not 0 are the stored ones, or a sparse matrix, which is fitted from its entries and never made dense. mojolearn.recsys.als_fit solves the same least squares with the weight 1 + alpha |r| of Hu, Koren and Volinsky (2008).
 //
 // Make it with NewAlternatingLeastSquares; its parameters are the fields of AlternatingLeastSquaresParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewAlternatingLeastSquares checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreAlternatingLeastSquares makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadAlternatingLeastSquares makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadAlternatingLeastSquaresFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
@@ -66789,6 +66823,7 @@ type AlternatingLeastSquaresParams struct {
 	RandomState           Opt[Value]   `ml:"random_state"`            // Seed of the initial factors. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	NumericMode           Opt[string]  `ml:"numeric_mode"`            // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
 	CgSteps               Opt[int]     `ml:"cg_steps"`                // Conjugate-gradient steps per solve (with `use_cg`). Default: 3.
+	Feedback              Opt[string]  `ml:"feedback"`                // 'implicit': the stored numbers are weights. 'explicit': they are ratings, which the products of the factors are to give; alpha is not read. One of 'implicit', 'explicit'. Default: 'implicit'.
 	Device                Opt[string]  `ml:"device"`                  // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
 type AlternatingLeastSquaresFitArgs struct {
@@ -66821,10 +66856,10 @@ var LoadAlternatingLeastSquaresFile = loadFileOf[AlternatingLeastSquares](altern
 
 var alternatingLeastSquaresFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[AlternatingLeastSquaresFitArgs]}
 
-// Fit: Factor the user-item interaction matrix `user_items` (users x items; nonzero entries are
-// interactions, their values the confidence) into user_factors_ and item_factors_ by alternating
-// least squares for implicit feedback. Takes no y; `show_progress` is accepted and ignored. Returns
-// the model.
+// Fit: Factor the user-item interaction matrix `user_items` (users x items, dense or sparse;
+// nonzero entries are interactions, their values the confidence, or with feedback='explicit' the
+// ratings) into user_factors_ and item_factors_ by alternating least squares. Takes no y;
+// `show_progress` is accepted and ignored. Returns the model.
 //
 // Keyword options (Keyword(name, value)):
 //   - show_progress: Accepted for compatibility with implicit; no progress is shown (default

@@ -17,7 +17,7 @@ __all__ = [
 ]
 
 def describe(path: str, *, language: str | None = ..., as_json: bool = ..., directory: str | PathLike[str] | None = ...) -> str:
-    """One operation as the catalog has it, as JSON: its signature; each parameter with its kind, default and shape; what it returns; the devices and numeric modes it has; the arguments it differentiates in; how it composes; its restrictions; an example; the verify tests that cover it."""
+    """One operation as the catalog has it, as JSON: its signature; each parameter with its kind, default and shape; what it returns; the devices and numeric modes it has; the arguments it differentiates in; how it composes; its restrictions; an example; the verify tests that cover it; and, in shape_words, what each word of its shapes means that is no plain length: a rule such as 'broadcast', an operator such as conv:l:k:0:1."""
 
 def example(query: str, *, language: str | None = ..., as_json: bool = ..., directory: str | PathLike[str] | None = ...) -> str:
     """A program to start from."""

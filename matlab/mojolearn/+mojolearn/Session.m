@@ -2746,14 +2746,15 @@ classdef Session < mojolearn.Model
             %   weight: One weight per class (C values), a tensor of this session, torch's weight: each position's loss
             %     is scaled by its target's weight, and 'mean' divides by the kept positions' weights (with
             %     probabilities, by the positions). None weighs every class 1 (int|None, default null).
-            %   size_average: Must be None: torch's deprecated alias for reduction; give reduction (bool|None, default
-            %     null).
+            %   size_average: PyTorch's deprecated word for reduction: False is 'sum', True 'mean' (None is True when
+            %     reduce is given). Give reduction or this, not both (bool|None, default null).
             %   ignore_index: A class whose positions add nothing (loss 0, out of the mean's denominator), torch's -100
             %     by default; every position ignored gives a 'mean' of NaN, as torch. Any other class outside [0,
             %     classes) raises at the session's next read of a value, naming it. It applies to class targets only, as
             %     torch's (not with probabilities=True). None: every class must be in [0, classes), the fused route of a
             %     call without weight or label_smoothing (int|None, default -100).
-            %   reduce: Must be None: torch's deprecated alias for reduction; give reduction (bool|None, default null).
+            %   reduce: PyTorch's deprecated word for reduction: False is 'none', True what size_average says. Give
+            %     reduction or this, not both (bool|None, default null).
             %   reduction: How the losses are combined: 'mean' (the default) or 'sum' give a one-element result; 'none'
             %     gives the losses themselves, one per position (str, default "mean").
             %   label_smoothing: Torch's label smoothing in [0, 1]: the target becomes (1 - label_smoothing) times the
@@ -3102,7 +3103,7 @@ classdef Session < mojolearn.Model
         end
 
         function varargout = attention(obj, varargin)
-            %ATTENTION  The Python method attention (keywords: query, key, value, attn_mask, dropout_p, is_causal, scale, enable_gqa). Scaled dot-product attention softmax(query @ key^T * scale + attn_mask) @ value, as torch.nn.functional.scaled_dot_product_attention(query, key, value, attn_mask, dropout_p, is_causal, scale, enable_gqa): an optional `attn_mask`, a causal mask with `is_causal=True`, and `scale` defaulting to 1 / sqrt(head size). Returns a new tensor. Unlike torch, a query whose every key is masked gives a row of zeros, not NaN, and dropout_p other than 0.0 raises.
+            %ATTENTION  The Python method attention (keywords: query, key, value, attn_mask, dropout_p, is_causal, scale, enable_gqa). Scaled dot-product attention softmax(query @ key^T * scale + attn_mask) @ value, as torch.nn.functional.scaled_dot_product_attention(query, key, value, attn_mask, dropout_p, is_causal, scale, enable_gqa): an optional `attn_mask`, a causal mask with `is_causal=True`, and `scale` defaulting to 1 / sqrt(head size). Returns a new tensor. Unlike torch, a query whose every key is masked gives a row of zeros, not NaN. As in torch, dropout_p drops attention weights at every call that gives it, whatever the mode; the draw is the session's next, so a new session repeats it.
             %   query: The queries, a float tensor (batch, heads, Lq, d), or (batch, Lq, d) for one head (int,
             %     required).
             %   key: The keys, (batch, kv_heads, Lk, d) with query's rank; kv_heads equals the query heads unless
@@ -3112,8 +3113,9 @@ classdef Session < mojolearn.Model
             %     boolean mask (nonzero attends, PyTorch's boolean mask), a float tensor is added to the scaled scores;
             %     None masks nothing. A query whose every key is left out gives a row of zeros, not NaN (int|None,
             %     default null).
-            %   dropout_p: Must be 0.0: dropout of the attention weights is not applied by this operation
-            %     (Session.multihead_attention takes dropout_p with a seed) (float, default 0.0).
+            %   dropout_p: The probability, in [0, 1), that an attention weight is set to zero; the weights kept are
+            %     divided by 1 - dropout_p. 0.0 drops none. Session.multihead_attention takes dropout_p with a seed
+            %     (float, default 0.0).
             %   is_causal: Let each query attend only to keys at or before its position; with attn_mask both apply (a
             %     key is attended when both let it) (bool, default false).
             %   scale: The finite factor applied to query @ key^T; None uses 1 / sqrt(d) (float|None, default null).

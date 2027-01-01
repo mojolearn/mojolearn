@@ -1970,7 +1970,7 @@ end TransformedTargetRegressor
 
 /-- Prediction intervals from a regressor and a held-out conformalization set (MAPIE's class).
 
-Make it with `SplitConformalRegressor.new`. Methods: `fit`, `conformalize`, `predictInterval`, `predict`. Fitted attributes: `conformityScores_`, `estimator_`. -/
+Make it with `SplitConformalRegressor.new`. Methods: `fit`, `conformalize`, `predictInterval`, `predict`. Fitted attributes: `conformityScores_`, `residualEstimator_`, `estimator_`. -/
 mojolearn_model SplitConformalRegressor
 
 namespace SplitConformalRegressor
@@ -1981,7 +1981,7 @@ structure Params where
   estimator : Arg := .unset
   /-- Target coverage, a float or a list of floats, each strictly between 0 and 1. Default: `0.9`. -/
   confidenceLevel : Arg := .unset
-  /-- 'absolute'. 'residual_normalized' is refused at conformalize (it needs a scale per row; use split_conformal_interval with sigma). One of: "absolute", "residual_normalized". Default: `"absolute"`. -/
+  /-- 'absolute': the residual. 'residual_normalized': the residual over a scale of its row, so that the intervals are wider where the model errs more; conformalize fits a LinearRegression to the logs of the residuals of three quarters of its rows, drawn by random_state, which gives the scales, and scores the other quarter. One of: "absolute", "residual_normalized". Default: `"absolute"`. -/
   conformityScore : Arg := .unset
   /-- True: the estimator is already fitted and fit is not called. Default: `true`. -/
   prefit : Arg := .unset
@@ -1989,12 +1989,14 @@ structure Params where
   nJobs : Arg := .unset
   /-- Accepted for MAPIE compatibility. Default: `0`. -/
   verbose : Arg := .unset
+  /-- Seed of the draw of conformity_score='residual_normalized': which rows fit the model of the residuals and which are scored. None is a fixed seed. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
+  randomState : Arg := .unset
   /-- Where the conformal step runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU; the same bits on every device. The estimator runs where its own device says. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("estimator", p.estimator), ("confidence_level", p.confidenceLevel), ("conformity_score", p.conformityScore), ("prefit", p.prefit), ("n_jobs", p.nJobs), ("verbose", p.verbose), ("device", p.device)]
+  #[("estimator", p.estimator), ("confidence_level", p.confidenceLevel), ("conformity_score", p.conformityScore), ("prefit", p.prefit), ("n_jobs", p.nJobs), ("verbose", p.verbose), ("random_state", p.randomState), ("device", p.device)]
 
 mojolearn_new SplitConformalRegressor "SplitConformalRegressor"
 
@@ -2002,11 +2004,11 @@ mojolearn_new SplitConformalRegressor "SplitConformalRegressor"
 def fit (m : SplitConformalRegressor) (XTrain : NDArray) (yTrain : NDArray) (fitParams : Arg := .unset) (fitParamsArrays : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 74 "fit" Option.none Option.none Option.none 0 #[] (Runtime.given #[("fit_params", fitParams)] kwargs) (Runtime.blockOne "X_train" XTrain ++ Runtime.blockOne "y_train" yTrain ++ Runtime.blockNamed fitParamsArrays) #[("self", 6)]
 
-/-- Score the conformalization rows with the fitted model: conformalize(X_conformalize, y_conformalize, predict_params=None). The model predicts X_conformalize (predict_params passed to its predict), each row's conformity score is computed against y_conformalize, and for each confidence_level c the k-th smallest score with k = ceil((n + 1) c) is kept for the intervals or sets that follow, n the conformalization rows. With prefit=True the given fitted estimator is used and fit is not called. Returns the estimator. Raises ValueError before fit (prefit=False), when prefit is True and the estimator is not fitted, for no row, for lengths that differ, or for a value that is not finite. Arrays: `X_conformalize`: The conformalization rows, shape (n_conformalize, n_features), held out from training, every value finite; `y_conformalize`: The true targets (class labels for a classifier) of the conformalization rows, one per row of X_conformalize; `predict_params_arrays`: The array entries of predict_params, each named by its key and passed to the underlying model's predict. Keywords: `predict_params` (default null): Keyword arguments of the estimator's predict. Outputs: `self`: The estimator itself, changed in place (Python's return self). -/
+/-- Score the conformalization rows with the fitted model: conformalize(X_conformalize, y_conformalize, predict_params=None). The model predicts X_conformalize (predict_params passed to its predict), each row's conformity score is computed against y_conformalize, and for each confidence_level c the k-th smallest score with k = ceil((n + 1) c) is kept for the intervals or sets that follow, n the rows scored: every conformalization row, or with conformity_score='residual_normalized' a quarter of them, whose residuals are divided by the scales that a model of the residuals of the others gives them. With prefit=True the given fitted estimator is used and fit is not called. Returns the estimator. Raises ValueError before fit (prefit=False), when prefit is True and the estimator is not fitted, for no row, for fewer than two rows with 'residual_normalized', for lengths that differ, or for a value that is not finite. Arrays: `X_conformalize`: The conformalization rows, shape (n_conformalize, n_features), held out from training, every value finite; `y_conformalize`: The true targets (class labels for a classifier) of the conformalization rows, one per row of X_conformalize; `predict_params_arrays`: The array entries of predict_params, each named by its key and passed to the underlying model's predict. Keywords: `predict_params` (default null): Keyword arguments of the estimator's predict. Outputs: `self`: The estimator itself, changed in place (Python's return self). -/
 def conformalize (m : SplitConformalRegressor) (XConformalize : NDArray) (yConformalize : NDArray) (predictParams : Arg := .unset) (predictParamsArrays : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 75 "conformalize" Option.none Option.none Option.none 0 #[] (Runtime.given #[("predict_params", predictParams)] kwargs) (Runtime.blockOne "X_conformalize" XConformalize ++ Runtime.blockOne "y_conformalize" yConformalize ++ Runtime.blockNamed predictParamsArrays) #[("self", 6)]
 
-/-- Prediction intervals for the rows of X: each row's prediction - /+ the conformalized absolute-residual quantile of each confidence_level. Returns (y_pred, y_pred_intervals): the fitted model's predictions, in its own dtype, and a float64 array of shape (n_samples, 2, n_confidence_levels) holding the lower and upper ends. When a level needs more conformalization rows than were given, the bound is infinite with allow_infinite_bounds=True and the largest score otherwise. Raises ValueError before conformalize, or when confidence_level changed after it. Arrays: `X`: The rows to predict, shape (n_samples, n_features), with the features the model was fitted on. Keywords: `minimize_interval_width` (default false): Has no effect for the absolute score, whose interval is symmetric and already the narrowest; `allow_infinite_bounds` (default false): When a level needs more conformalization rows than were given, True returns infinite bounds and False the largest score. Outputs: `y_pred`: The estimator's predictions; `y_pred_intervals`: (n_samples, 2, n_confidence_levels) intervals. -/
+/-- Prediction intervals for the rows of X: each row's prediction - /+ the conformalized quantile of the conformity scores at each confidence_level, times the row's own scale with conformity_score='residual_normalized'. Returns (y_pred, y_pred_intervals): the fitted model's predictions, in its own dtype, and a float64 array of shape (n_samples, 2, n_confidence_levels) holding the lower and upper ends. When a level needs more conformalization rows than were given, the bound is infinite with allow_infinite_bounds=True and the largest score otherwise. Raises ValueError before conformalize, or when confidence_level changed after it. Arrays: `X`: The rows to predict, shape (n_samples, n_features), with the features the model was fitted on. Keywords: `minimize_interval_width` (default false): Has no effect for the absolute score, whose interval is symmetric and already the narrowest; `allow_infinite_bounds` (default false): When a level needs more conformalization rows than were given, True returns infinite bounds and False the largest score. Outputs: `y_pred`: The estimator's predictions; `y_pred_intervals`: (n_samples, 2, n_confidence_levels) intervals. -/
 def predictInterval (m : SplitConformalRegressor) (X : NDArray) (minimizeIntervalWidth : Arg := .unset) (allowInfiniteBounds : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 76 "predict_interval" Option.none Option.none Option.none 0 #[] (Runtime.given #[("minimize_interval_width", minimizeIntervalWidth), ("allow_infinite_bounds", allowInfiniteBounds)] kwargs) (Runtime.blockOne "X" X) #[("y_pred", 0), ("y_pred_intervals", 0)]
 
@@ -2014,8 +2016,11 @@ def predictInterval (m : SplitConformalRegressor) (X : NDArray) (minimizeInterva
 def predict (m : SplitConformalRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 77 "predict" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X) #[("y_pred", 0)]
 
-/-- The absolute residuals of the conformalization rows. (Python's `conformity_scores_`, shape [n].) -/
+/-- The absolute residuals of the conformalization rows; with conformity_score='residual_normalized' those of the scored quarter, each over its row's scale. (Python's `conformity_scores_`, shape [n].) -/
 def conformityScores_ (m : SplitConformalRegressor) : IO Value := Runtime.attrDense m.model "conformity_scores_" 1
+
+/-- With conformity_score='residual_normalized', the fitted LinearRegression that predicts the log of a row's residual. (Python's `residual_estimator_`, shape scalar.) -/
+def residualEstimator_ (m : SplitConformalRegressor) : IO Value := Runtime.attr m.model "residual_estimator_"
 
 /-- The fitted estimator. (Python's `estimator_`, shape scalar.) -/
 def estimator_ (m : SplitConformalRegressor) : IO Value := Runtime.attr m.model "estimator_"

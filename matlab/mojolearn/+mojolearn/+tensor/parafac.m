@@ -8,7 +8,7 @@ function varargout = parafac(varargin)
 %     rank: The number of components R (int, required).
 %     n_iter_max: The most sweeps over the modes (int, default 100).
 %     init: How the first factors are made: 'svd', the leading left singular vectors of every unfolding, or 'random', numbers of random_state's stream. init_factors gives your own (str, default "svd").
-%     svd: 'truncated_svd' only: the leading singular vectors are linalg.svd's (str, default "truncated_svd").
+%     svd: How init='svd' finds the singular vectors. 'truncated_svd': linalg.svd's leading ones. 'symeig_svd': the eigenvectors of the unfolding times its transpose, cheaper where the mode is short, and half the digits for the small ones. 'randomized_svd': from a range found by drawn columns, five more than the rank, and two power rounds (Halko, Martinsson and Tropp 2011); the draws are random_state's (str, default "truncated_svd").
 %     normalize_factors: True: every column of a factor has length 1 and the sizes are in the weights. False: the weights are ones and every factor has an equal share of each component's size (bool, default false).
 %     orthogonalise: Begin a sweep with orthonormal factors (those with as many rows as components): a number, that many first sweeps; True, all of them (bool|int, default false).
 %     tol: The iteration ends when the relative error of two sweeps differs by less. It is looked at every 8 sweeps by the CP fits and every 4 by the Tucker ones (float, default 1e-08).

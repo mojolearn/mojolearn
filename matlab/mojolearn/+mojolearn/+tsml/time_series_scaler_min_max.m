@@ -4,7 +4,7 @@ function varargout = time_series_scaler_min_max(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32/F64). The series, (n, times, d), or (n, times) of one coordinate. A shorter series is padded at its end with rows of NaN.
 %     value_range: (least, greatest) of a scaled series (tuple|list|array, default [0.0, 1.0]).
-%     per_timeseries: True only: each series is scaled by its own numbers. To scale by the numbers of all series give their times as rows to StandardScaler or MinMaxScaler (bool, default true).
+%     per_timeseries: Whether each series is scaled by its own numbers. False: every series by those of all series, each time of each counted once (bool, default true).
 %     per_feature: Whether each coordinate is scaled by its own numbers. False: a series' coordinates together, by one pair (bool, default true).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: X_scaled

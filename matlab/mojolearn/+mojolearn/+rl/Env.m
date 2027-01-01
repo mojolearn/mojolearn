@@ -1,5 +1,5 @@
 function o = Env(varargin)
-%ENV  An environment of saved programs, which any number of copies of step together on the device. Example: with plant, price and begin UserObjectives over saved programs, env = Env(plant, price, begin, action_low=-1, action_high=1, max_episode_steps=200); states, seen = env.reset(64); then env.step(states, actions).
+%ENV  An environment of saved programs, which any number of copies of step together on the device. It is a few hundred numbers, made and read on the host: reset and step copy them once a call where they lie on the device; states and actions stay there. Example: with plant, price and begin UserObjectives over saved programs, env = Env(plant, price, begin, action_low=-1, action_high=1, max_episode_steps=200); states, seen = env.reset(64); then env.step(states, actions).
 %   s = mojolearn.rl.Env(dynamics, reward, reset, termination, observation, n_actions, action_low, action_high, max_episode_steps, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.reset(n_envs, seed, episode)

@@ -323,7 +323,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 417783155910394993
+comptime MOJO_API_SCHEMA_HASH = 531462851205813394
 
 
 trait MojolearnModel:
@@ -3426,8 +3426,8 @@ struct SplitConformalRegressor(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, estimator: Optional[Value] = None, confidence_level: Float64 = 0.9, conformity_score: String = "absolute", prefit: Bool = True, n_jobs: Optional[Int] = None, verbose: Int = 0, *, device: Optional[String] = None) raises:
-        """Prediction intervals from a regressor and a held-out conformalization set (MAPIE's class) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: estimator=None; `Value.none()` is Python's None)."""
+    def __init__(out self, estimator: Optional[Value] = None, confidence_level: Float64 = 0.9, conformity_score: String = "absolute", prefit: Bool = True, n_jobs: Optional[Int] = None, verbose: Int = 0, *, random_state: Seed = None, device: Optional[String] = None) raises:
+        """Prediction intervals from a regressor and a held-out conformalization set (MAPIE's class) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: estimator=None, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if estimator:
@@ -3437,6 +3437,8 @@ struct SplitConformalRegressor(MojolearnModelFile, Movable):
         put(keys, values, "prefit", named_bool(prefit))
         put(keys, values, "n_jobs", named_opt_int(n_jobs))
         put(keys, values, "verbose", named_int(verbose))
+        if random_state:
+            put(keys, values, "random_state", random_state.value().named())
         put(keys, values, "device", named_opt_text(device))
         self.member = Member(String("SplitConformalRegressor"), keys^, values^)
 
@@ -3537,8 +3539,12 @@ struct SplitConformalRegressor(MojolearnModelFile, Movable):
         return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
 
     def conformity_scores_(self) raises -> List[Float64]:
-        """The absolute residuals of the conformalization rows (shape [n], F64)."""
+        """The absolute residuals of the conformalization rows; with conformity_score='residual_normalized' those of the scored quarter, each over its row's scale (shape [n], F64)."""
         return self.member.attribute_f64(String("conformity_scores_"))
+
+    def residual_estimator_(self) raises -> AttributeAnswer:
+        """With conformity_score='residual_normalized', the fitted LinearRegression that predicts the log of a row's residual: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
+        return self.member.attribute_answer(String("residual_estimator_"))
 
     def estimator_(self) raises -> AttributeAnswer:
         """The fitted estimator: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
@@ -39784,7 +39790,7 @@ struct Sequential(MojolearnModelFile, Movable):
         var values = List[SchemaValue]()
         _ = self.member.call_result(MEMBER_OP_TRANSFORM, 75, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
 
-    def transformer_block(mut self, *, n_heads: Optional[Value] = None, intermediate_size: Optional[Value] = None, n_kv_heads: Optional[Value] = None, window: Optional[Value] = None, rope_theta: Optional[Value] = None, rope_dim: Optional[Value] = None, rope_scaling: Optional[Value] = None, qkv_bias: Optional[Value] = None, o_bias: Optional[Value] = None, norm: Optional[Value] = None, norm_eps: Optional[Value] = None, norm_bias: Optional[Value] = None, mlp: Optional[Value] = None, mlp_bias: Optional[Value] = None, qk_norm: Optional[Value] = None, attn_softcap: Optional[Value] = None) raises:
+    def transformer_block(mut self, *, n_heads: Optional[Value] = None, intermediate_size: Optional[Value] = None, n_kv_heads: Optional[Value] = None, window: Optional[Value] = None, rope_theta: Optional[Value] = None, rope_dim: Optional[Value] = None, qkv_bias: Optional[Value] = None, o_bias: Optional[Value] = None, norm: Optional[Value] = None, norm_eps: Optional[Value] = None, norm_bias: Optional[Value] = None, mlp: Optional[Value] = None, mlp_bias: Optional[Value] = None, qk_norm: Optional[Value] = None) raises:
         """`transformer_block` (the Python method transformer_block, which returns the model): runs it on this model."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -39806,9 +39812,6 @@ struct Sequential(MojolearnModelFile, Movable):
         if rope_dim:
             keys.append(String("rope_dim"))
             values.append(rope_dim.value().named())
-        if rope_scaling:
-            keys.append(String("rope_scaling"))
-            values.append(rope_scaling.value().named())
         if qkv_bias:
             keys.append(String("qkv_bias"))
             values.append(qkv_bias.value().named())
@@ -39833,9 +39836,6 @@ struct Sequential(MojolearnModelFile, Movable):
         if qk_norm:
             keys.append(String("qk_norm"))
             values.append(qk_norm.value().named())
-        if attn_softcap:
-            keys.append(String("attn_softcap"))
-            values.append(attn_softcap.value().named())
         _ = self.member.call_result(MEMBER_OP_TRANSFORM, 76, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
 
     def moe(mut self, *, intermediate_size: Optional[Value] = None, num_experts: Optional[Value] = None, top_k: Optional[Value] = None, norm_topk_prob: Optional[Value] = None, hidden_act: Optional[Value] = None) raises:
@@ -64306,12 +64306,12 @@ struct ClassicalMDS(MojolearnModelFile, Movable):
 
 
 struct AlternatingLeastSquares(MojolearnModelFile, Movable):
-    """Implicit-feedback matrix factorization by alternating least squares. alpha times a stored number is the weight of its pair, whose target is 1; a pair not stored has the weight 1 and the target 0. mojolearn.recsys.als_fit solves the same least squares with the weight 1 + alpha |r| of Hu, Koren and Volinsky (2008), and takes sparse matrices and ratings"""
+    """Matrix factorization by alternating least squares, of implicit feedback or of ratings. alpha times a stored number is the weight of its pair, whose target is 1; a pair not stored has the weight 1 and the target 0. With feedback='explicit' a stored number is the target itself, its weight 1, and a pair not stored says nothing. user_items is a dense array, whose numbers that are not 0 are the stored ones, or a sparse matrix, which is fitted from its entries and never made dense. mojolearn.recsys.als_fit solves the same least squares with the weight 1 + alpha |r| of Hu, Koren and Volinsky (2008)"""
 
     var member: Member
 
-    def __init__(out self, factors: Int = 100, regularization: Float64 = 0.01, alpha: Float64 = 1.0, *, iterations: Int = 15, use_cg: Bool = False, calculate_training_loss: Bool = False, random_state: Seed = None, numeric_mode: Optional[String] = None, cg_steps: Int = 3, device: Optional[String] = None) raises:
-        """Implicit-feedback matrix factorization by alternating least squares. alpha times a stored number is the weight of its pair, whose target is 1; a pair not stored has the weight 1 and the target 0. mojolearn.recsys.als_fit solves the same least squares with the weight 1 + alpha |r| of Hu, Koren and Volinsky (2008), and takes sparse matrices and ratings (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
+    def __init__(out self, factors: Int = 100, regularization: Float64 = 0.01, alpha: Float64 = 1.0, *, iterations: Int = 15, use_cg: Bool = False, calculate_training_loss: Bool = False, random_state: Seed = None, numeric_mode: Optional[String] = None, cg_steps: Int = 3, feedback: String = "implicit", device: Optional[String] = None) raises:
+        """Matrix factorization by alternating least squares, of implicit feedback or of ratings. alpha times a stored number is the weight of its pair, whose target is 1; a pair not stored has the weight 1 and the target 0. With feedback='explicit' a stored number is the target itself, its weight 1, and a pair not stored says nothing. user_items is a dense array, whose numbers that are not 0 are the stored ones, or a sparse matrix, which is fitted from its entries and never made dense. mojolearn.recsys.als_fit solves the same least squares with the weight 1 + alpha |r| of Hu, Koren and Volinsky (2008) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "factors", named_int(factors))
@@ -64324,6 +64324,7 @@ struct AlternatingLeastSquares(MojolearnModelFile, Movable):
             put(keys, values, "random_state", random_state.value().named())
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         put(keys, values, "cg_steps", named_int(cg_steps))
+        put(keys, values, "feedback", named_text(feedback))
         put(keys, values, "device", named_opt_text(device))
         self.member = Member(String("AlternatingLeastSquares"), keys^, values^)
 
@@ -64339,7 +64340,7 @@ struct AlternatingLeastSquares(MojolearnModelFile, Movable):
         return String("AlternatingLeastSquares")
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int, show_progress: Optional[Bool] = None) raises:
-        """`fit`: X -> self. Factor the user-item interaction matrix `user_items` (users x items; nonzero entries are interactions, their values the confidence) into user_factors_ and item_factors_ by alternating least squares for implicit feedback. Takes no y; `show_progress` is accepted and ignored. Returns the model. Keywords: `show_progress` (default false): Accepted for compatibility with implicit; no progress is shown."""
+        """`fit`: X -> self. Factor the user-item interaction matrix `user_items` (users x items, dense or sparse; nonzero entries are interactions, their values the confidence, or with feedback='explicit' the ratings) into user_factors_ and item_factors_ by alternating least squares. Takes no y; `show_progress` is accepted and ignored. Returns the model. Keywords: `show_progress` (default false): Accepted for compatibility with implicit; no progress is shown."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if show_progress:

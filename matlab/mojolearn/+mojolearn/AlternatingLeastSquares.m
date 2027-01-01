@@ -1,5 +1,5 @@
 classdef AlternatingLeastSquares < mojolearn.Model
-%ALTERNATINGLEASTSQUARES  Implicit-feedback matrix factorization by alternating least squares. alpha times a stored number is the weight of its pair, whose target is 1; a pair not stored has the weight 1 and the target 0. mojolearn.recsys.als_fit solves the same least squares with the weight 1 + alpha |r| of Hu, Koren and Volinsky (2008), and takes sparse matrices and ratings.
+%ALTERNATINGLEASTSQUARES  Matrix factorization by alternating least squares, of implicit feedback or of ratings. alpha times a stored number is the weight of its pair, whose target is 1; a pair not stored has the weight 1 and the target 0. With feedback='explicit' a stored number is the target itself, its weight 1, and a pair not stored says nothing. user_items is a dense array, whose numbers that are not 0 are the stored ones, or a sparse matrix, which is fitted from its entries and never made dense. mojolearn.recsys.als_fit solves the same least squares with the weight 1 + alpha |r| of Hu, Koren and Volinsky (2008).
 %
 %   m = mojolearn.AlternatingLeastSquares(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
@@ -15,6 +15,7 @@ classdef AlternatingLeastSquares < mojolearn.Model
 %     random_state: Seed of the initial factors. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     numeric_mode: Numeric mode for this estimator; None uses the package default (str|None, default null). Kernels exist for: identical, fast.
 %     cg_steps: Conjugate-gradient steps per solve (with `use_cg`) (int, default 3).
+%     feedback: 'implicit': the stored numbers are weights. 'explicit': they are ratings, which the products of the factors are to give; alpha is not read (str, default "implicit").
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: recommend, similar_items
 %   Fitted attributes (properties): user_factors, user_factors_, item_factors, item_factors_, training_loss_, fit_loop_

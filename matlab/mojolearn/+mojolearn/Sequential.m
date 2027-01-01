@@ -720,8 +720,7 @@ classdef Sequential < mojolearn.Model
             %   rope_theta: The rotary base (int|float|bool|str|None|tuple|list, default 10000.0).
             %   rope_dim: The rotated dimensions of a head; None: all (int|float|bool|str|None|tuple|list, default
             %     null).
-            %   rope_scaling: Must be None (TransformerBlock takes it) (int|float|bool|str|None|tuple|list, default
-            %     null).
+            %   rope_scaling: Must be None (TransformerBlock takes it) (None, default null).
             %   qkv_bias: A bias on the query, key and value projections (int|float|bool|str|None|tuple|list, default
             %     false).
             %   o_bias: A bias on the output projection (int|float|bool|str|None|tuple|list, default false).
@@ -733,8 +732,7 @@ classdef Sequential < mojolearn.Model
             %     "swiglu").
             %   mlp_bias: Biases in the MLP (int|float|bool|str|None|tuple|list, default false).
             %   qk_norm: Normalize the queries and keys (int|float|bool|str|None|tuple|list, default false).
-            %   attn_softcap: Must be None (TransformerBlock takes it) (int|float|bool|str|None|tuple|list, default
-            %     null).
+            %   attn_softcap: Must be None (TransformerBlock takes it) (None, default null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('transformer_block', varargin{:});
         end
 
@@ -1239,8 +1237,9 @@ classdef Sequential < mojolearn.Model
             %   state_dict: The mapping of names to tensors, or the path of a .safetensors file or checkpoint directory
             %     (str|None, default null).
             %   strict: Whether the keys must match the model's exactly (PyTorch's strict) (bool, default true).
-            %   assign: Fixed: must be False (PyTorch's default): the tensors are copied into the model's own
-            %     parameters, in its dtype; True raises, naming .to(dtype=) for another dtype (bool, default false).
+            %   assign: False (PyTorch's default): the tensors are converted into the model's own dtype. True: the model
+            %     takes the tensors' dtype, as PyTorch's parameters do when they are assigned; the tensors must share
+            %     one of float32, float64 and float16. They are copied either way (bool, default false).
             %   source: 'torch' for a mapping, 'safetensors' for a path; None takes it from state_dict (str|None,
             %     default null).
             %   names: Modules whose keys start with another name than their index: {module index: name} (dict|None,
@@ -1331,7 +1330,8 @@ classdef Sequential < mojolearn.Model
             %   cval: The value of 'constant' padding (float, default 0.0).
             %   mirror_axes: Spatial axes to mirror for test-time augmentation (int|tuple|None, default null).
             %   dtype: 'float32', 'float16' or 'half' (str, default "float32").
-            %   progress: Only False (bool, default false).
+            %   progress: Accepted as MONAI takes it; the windows run in one native call, so no bar is drawn and the
+            %     answer is the same (bool, default false).
             %   process_fn: Only None (no Python runs inside the call) (None, default null).
             %   buffer_steps: Only None (None, default null).
             %   with_coord: Only False (bool, default false).

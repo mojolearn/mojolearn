@@ -119,12 +119,12 @@ class ARFRegressor(_FittedObject):
         """What the trees of a model look like, what model.nodes() answers, one row a tree and one column a place for a node."""
 
 class CluStream(_FittedObject):
-    """The micro-clusters of a stream, the online step of CluStream, River's cluster.CluStream without the k-means it runs on them: learn_many(X) takes a batch, learn_one(x) a row, and both leave the same model; labels then says to which micro-cluster each row went, predict_many(X) names the nearest one of new rows, and micro_clusters() answers centers, weights, radii and kinds."""
+    """The clusters of a stream by CluStream, River's cluster.CluStream: learn_many(X) takes a batch, learn_one(x) a row, and both leave the same micro-clusters; labels then says to which one each row went, predict_many(X) names the nearest one of new rows, and micro_clusters() answers centers, weights, radii and kinds."""
 
     device: Literal["gpu", "cpu"] | None
     model: NDArray
     labels: NDArray
-    def __init__(self, n_features: Int, n_macro_clusters: None = ..., max_micro_clusters: Int = ..., micro_cluster_r_factor: Float = ..., time_window: Int = ..., time_gap: None = ..., seed: None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, n_features: Int, n_macro_clusters: Int = ..., max_micro_clusters: Int = ..., micro_cluster_r_factor: Float = ..., time_window: Int = ..., time_gap: Int | None = ..., seed: Int | Estimator | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def learn_many(self, X: ArrayLike) -> Self:
         """The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps."""
     def learn_one(self, x: ArrayLike) -> Self:
@@ -135,6 +135,8 @@ class CluStream(_FittedObject):
         """The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones."""
     def micro_clusters(self) -> tuple[NDArray, NDArray, NDArray, NDArray]:
         """What a CluStream or a DenStream holds, one row a place for a micro-cluster, 0 everywhere at a place without one."""
+    def macro_clusters(self, X: ArrayLike | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray]:
+        """The clusters of a stream, made of the micro-clusters a CluStream or a DenStream holds, at any time."""
 
 class DDM(_FittedObject):
     """The drift detection method over the errors of a classifier (1 wrong, 0 right), River's drift.binary.DDM(warm_start, warning_threshold, drift_threshold)."""
@@ -151,12 +153,12 @@ class DDM(_FittedObject):
         """The detector after the errors x, in their order (1 wrong, 0 right), what detector.update(x) keeps."""
 
 class DenStream(_FittedObject):
-    """The fading micro-clusters of a stream, the online step of DenStream, River's cluster.DenStream without the DBSCAN it runs on them."""
+    """The clusters of a stream by DenStream, River's cluster.DenStream, whose micro-clusters fade."""
 
     device: Literal["gpu", "cpu"] | None
     model: NDArray
     labels: NDArray
-    def __init__(self, n_features: Int, decaying_factor: Float = ..., beta: Float = ..., mu: Float = ..., epsilon: Float = ..., n_samples_init: None = ..., stream_speed: Int = ..., *, max_micro_clusters: Int = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, n_features: Int, decaying_factor: Float = ..., beta: Float = ..., mu: Float = ..., epsilon: Float = ..., n_samples_init: Int | None = ..., stream_speed: Int = ..., *, max_micro_clusters: Int = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def learn_many(self, X: ArrayLike) -> Self:
         """The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps."""
     def learn_one(self, x: ArrayLike) -> Self:
@@ -167,6 +169,8 @@ class DenStream(_FittedObject):
         """The class of each row of X, what model.predict_many(X) answers: the one of the largest probability, the first of equal ones."""
     def micro_clusters(self) -> tuple[NDArray, NDArray, NDArray, NDArray]:
         """What a CluStream or a DenStream holds, one row a place for a micro-cluster, 0 everywhere at a place without one."""
+    def macro_clusters(self, X: ArrayLike | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray]:
+        """The clusters of a stream, made of the micro-clusters a CluStream or a DenStream holds, at any time."""
 
 class EDDM(_FittedObject):
     """The early drift detection method over the errors of a classifier (1 wrong, 0 right), River's drift.binary.EDDM(warm_start, alpha, beta)."""
@@ -374,4 +378,4 @@ def quantile_update_vjp(state: ArrayLike, x: ArrayLike, grad_value: ArrayLike, *
     """The gradient of a number in the values x that quantile_update was given, given its gradient in value, the estimate after them: the vector-Jacobian product."""
 
 def test_then_learn_values_vjp(model: ArrayLike, X: ArrayLike, y: ArrayLike, grad_y_pred: ArrayLike, w: ArrayLike | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray]:
-    """The gradients of a number in the rows X, the targets y and the weights w that test_then_learn_values was given, given its gradient in y_pred, what a HoeffdingTreeRegressor answered of each row just before it learned it: the vector-Jacobian product through the learning."""
+    """The gradients of a number in the rows X, the targets y and the weights w that test_then_learn_values was given, given its gradient in y_pred, what a HoeffdingTreeRegressor, a HoeffdingAdaptiveTreeRegressor or an ARFRegressor answered of each row just before it learned it: the vector-Jacobian product through the learning."""

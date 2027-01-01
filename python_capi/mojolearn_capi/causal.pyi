@@ -153,8 +153,9 @@ class CausalForestDML(_FittedObject):
     moments: NDArray
     residuals_y: NDArray
     residuals_t: NDArray
+    t_rank: int
     def __init__(self, *, model_y: Literal["auto"] | Estimator | None = ..., model_t: Literal["auto"] | Estimator | None = ..., featurizer: None = ..., treatment_featurizer: None = ..., discrete_outcome: bool = ..., discrete_treatment: bool = ..., categories: str = ..., cv: Int = ..., mc_iters: Int | None = ..., mc_agg: str = ..., drate: bool = ..., n_estimators: Int = ..., criterion: str = ..., max_depth: Int | None = ..., min_samples_split: Int = ..., min_samples_leaf: Int = ..., min_weight_fraction_leaf: Float = ..., min_var_fraction_leaf: None = ..., min_var_leaf_on_val: bool = ..., max_features: Literal["auto", "sqrt", "log2"] | Int | Float | None = ..., min_impurity_decrease: Float = ..., max_samples: Float = ..., min_balancedness_tol: Float = ..., honest: bool = ..., inference: bool = ..., fit_intercept: bool = ..., subforest_size: Int = ..., n_jobs: Int | None = ..., random_state: Int | Estimator | None = ..., verbose: Int | bool = ..., allow_missing: bool = ..., use_ray: bool = ..., ray_remote_func_options: None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
-    def fit(self, Y: ArrayLike, T: ArrayLike, X: ArrayLike, W: ArrayLike | None = ..., sample_weight: ArrayLike | None = ..., groups: ArrayLike | None = ...) -> Self:
+    def fit(self, Y: ArrayLike, T: ArrayLike, X: ArrayLike, W: ArrayLike | None = ..., sample_weight: ArrayLike | None = ..., freq_weight: None = ..., sample_var: None = ..., groups: ArrayLike | None = ..., cache_values: bool = ..., inference: str = ...) -> Self:
         """A causal forest over the residuals of two models (Athey, Tibshirani and Wager 2019), what econml's CausalForestDML(...).fit(Y, T, X=X, W=W) finds: trees that split where the effect of T on Y differs, each finding its splits with one half of its rows and its leaves' effects with the other."""
     def effect(self, X: ArrayLike, T0: Float = ..., T1: Float = ...) -> NDArray:
         """The effect of moving every treatment from T0 to T1 at each row of X, by the arrays of a causal_forest_fit: econml's CausalForestDML.effect(X, T0, T1)."""
@@ -353,6 +354,7 @@ class LinearDML(_FittedObject):
     n_treatments: int
     residuals_y: NDArray
     residuals_t: NDArray
+    t_rank: int
     def __init__(self, *, model_y: Literal["auto"] | Estimator | None = ..., model_t: Literal["auto"] | Estimator | None = ..., featurizer: None = ..., treatment_featurizer: None = ..., fit_cate_intercept: bool = ..., discrete_outcome: bool = ..., discrete_treatment: bool = ..., categories: str = ..., cv: Int = ..., mc_iters: Int | None = ..., mc_agg: str = ..., random_state: Int | Estimator | None = ..., allow_missing: bool = ..., enable_federation: bool = ..., use_ray: bool = ..., ray_remote_func_options: None = ..., cov_type: Literal["HC1", "nonrobust"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def fit(self, Y: ArrayLike, T: ArrayLike, X: ArrayLike | None = ..., W: ArrayLike | None = ..., sample_weight: ArrayLike | None = ..., freq_weight: None = ..., sample_var: None = ..., groups: ArrayLike | None = ..., cache_values: bool = ..., inference: str = ...) -> Self:
         """Double machine learning with an effect that is linear in X, what econml's LinearDML(...).fit(Y, T, X=X, W=W) finds: what X and W say of Y and of T is taken out of both by two models, each row's by models fitted on other rows, and the residuals of Y are regressed on those of T times (1, X)."""
@@ -516,13 +518,18 @@ class SparseLinearDML(_FittedObject):
     n_treatments: int
     residuals_y: NDArray
     residuals_t: NDArray
+    t_rank: int
     def __init__(self, *, model_y: Literal["auto"] | Estimator | None = ..., model_t: Literal["auto"] | Estimator | None = ..., alpha: Literal["auto"] | Float | None = ..., n_alphas: Int = ..., alpha_cov: Literal["auto"] | Float | None = ..., n_alphas_cov: Int = ..., max_iter: Int = ..., tol: Float = ..., n_jobs: Int | None = ..., featurizer: None = ..., treatment_featurizer: None = ..., fit_cate_intercept: bool = ..., discrete_outcome: bool = ..., discrete_treatment: bool = ..., categories: str = ..., cv: Int = ..., mc_iters: Int | None = ..., mc_agg: str = ..., random_state: Int | Estimator | None = ..., allow_missing: bool = ..., use_ray: bool = ..., ray_remote_func_options: None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def fit(self, Y: ArrayLike, T: ArrayLike, X: ArrayLike | None = ..., W: ArrayLike | None = ..., freq_weight: None = ..., sample_var: None = ..., groups: ArrayLike | None = ..., cache_values: bool = ..., inference: str = ...) -> Self:
         """Double machine learning with an effect that is linear in many columns of X of which few matter, what econml's SparseLinearDML(...).fit(Y, T, X=X, W=W) finds: linear_dml_fit's residuals, regressed by a lasso whose shrinkage is then taken out, so that the coefficients have standard errors."""
     def effect(self, X: ArrayLike | None = ..., T0: Float = ..., T1: Float = ...) -> NDArray:
         """The effect of moving every treatment from T0 to T1 at each row of X, by the coefficients of a linear_dml_fit or a sparse_linear_dml_fit: econml's LinearDML.effect(X, T0, T1)."""
+    def effect_interval(self, X: ArrayLike | None = ..., T0: Float = ..., T1: Float = ..., alpha: Float = ...) -> tuple[NDArray, NDArray]:
+        """An interval of probability 1 - alpha for the effect at each row of X, by the normal law and the fit's covariance: econml's LinearDML.effect_interval(X, T0, T1, alpha)."""
     def ate(self, X: ArrayLike | None = ..., T0: Float = ..., T1: Float = ...) -> float:
         """The average effect over the rows of X: econml's LinearDML.ate(X, T0, T1)."""
+    def ate_interval(self, X: ArrayLike | None = ..., T0: Float = ..., T1: Float = ..., alpha: Float = ...) -> tuple[float, float]:
+        """An interval of probability 1 - alpha for the average effect over the rows of X, which are taken as they are: econml's LinearDML.ate_interval(X, T0, T1, alpha)."""
     def const_marginal_effect(self, X: ArrayLike | None = ...) -> NDArray:
         """The effect of one unit more of each treatment at each row of X: econml's LinearDML.const_marginal_effect(X)."""
 

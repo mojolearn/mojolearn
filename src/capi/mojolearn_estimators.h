@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 618
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 417783155910394993LL
+#define MOJOLEARN_SCHEMA_HASH 531462851205813394LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -949,7 +949,7 @@
 #define MOJOLEARN_EST_SPLITCONFORMALREGRESSOR "SplitConformalRegressor"
 #define MOJOLEARN_EST_SPLITCONFORMALREGRESSOR_FAMILY MOJOLEARN_FAMILY_CONFORMAL
 #define MOJOLEARN_EST_SPLITCONFORMALREGRESSOR_KIND 0
-#define MOJOLEARN_EST_SPLITCONFORMALREGRESSOR_PARAMS 7
+#define MOJOLEARN_EST_SPLITCONFORMALREGRESSOR_PARAMS 8
 #define MOJOLEARN_EST_SPLITCONFORMALREGRESSOR_DEVICES 3
 #define MOJOLEARN_EST_SPLITCONFORMALREGRESSOR_MODES 3
 /* SplitConformalRegressor parameters:
@@ -959,6 +959,7 @@
  *   prefit                     truthy                 construct default true
  *   n_jobs                     ignored                construct default null
  *   verbose                    ignored                construct default 0
+ *   random_state               union                  construct default null
  *   device                     device                 construct default null
  * SplitConformalRegressor methods:
  *   fit                MOJOLEARN_OP_PREDICT query 1 admit (X_train[], y_train[], fit_params_arrays[], *, fit_params=null) -> (self self)
@@ -967,6 +968,7 @@
  *   predict            MOJOLEARN_OP_PREDICT query 4 admit (X[]) -> (y_pred entry)
  * SplitConformalRegressor attributes:
  *   conformity_scores_     MOJOLEARN_BLOCK_FAMILY [n] F64
+ *   residual_estimator_    mojolearn_estimator_result scalar I64
  *   estimator_             mojolearn_estimator_result scalar I64
  */
 
@@ -14349,7 +14351,7 @@
 #define MOJOLEARN_EST_ALTERNATINGLEASTSQUARES "AlternatingLeastSquares"
 #define MOJOLEARN_EST_ALTERNATINGLEASTSQUARES_FAMILY MOJOLEARN_FAMILY_XDECOMP
 #define MOJOLEARN_EST_ALTERNATINGLEASTSQUARES_KIND 20
-#define MOJOLEARN_EST_ALTERNATINGLEASTSQUARES_PARAMS 10
+#define MOJOLEARN_EST_ALTERNATINGLEASTSQUARES_PARAMS 11
 #define MOJOLEARN_EST_ALTERNATINGLEASTSQUARES_DEVICES 3
 #define MOJOLEARN_EST_ALTERNATINGLEASTSQUARES_MODES 3
 /* AlternatingLeastSquares parameters:
@@ -14362,6 +14364,7 @@
  *   iterations                 number                 fit_xy    default 15
  *   calculate_training_loss    truthy                 fit_xy    default false
  *   regularization             number                 fit_xy    default 0.01
+ *   feedback                   enum                   fit_xy    default "implicit"
  *   device                     device                 construct default null
  * AlternatingLeastSquares methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], *, show_progress=false) -> self

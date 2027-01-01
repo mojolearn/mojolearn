@@ -90,7 +90,7 @@ class DDPG(_FittedObject):
     gradient_steps: Int
     device: Literal["gpu", "cpu"] | None
     state: NDArray
-    def __init__(self, env: ArrayLike, learning_rate: Float | Estimator = ..., buffer_size: Int = ..., learning_starts: Int = ..., batch_size: Int = ..., tau: Float = ..., gamma: Float = ..., train_freq: Int = ..., gradient_steps: Int = ..., action_noise: Float = ..., *, n_envs: Int = ..., net_arch: ArrayLike | None = ..., activation: Literal["tanh", "relu"] = ..., optimizer: Literal["adam", "rmsprop", "sgd", "rmsprop_tf_like"] = ..., seed: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, env: ArrayLike, learning_rate: Float | Estimator = ..., buffer_size: Int = ..., learning_starts: Int = ..., batch_size: Int = ..., tau: Float = ..., gamma: Float = ..., train_freq: Int = ..., gradient_steps: Int = ..., action_noise: Float | None = ..., *, n_envs: Int = ..., net_arch: ArrayLike | None = ..., activation: Literal["tanh", "relu"] = ..., optimizer: Literal["adam", "rmsprop", "sgd", "rmsprop_tf_like"] = ..., seed: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def learn(self, total_timesteps: Int) -> None:
         """The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps."""
     def observe(self, observations: ArrayLike, actions: ArrayLike, rewards: ArrayLike, next_observations: ArrayLike, terminated: ArrayLike | None = ...) -> None:
@@ -163,7 +163,7 @@ class PPO(_FittedObject):
 
     device: Literal["gpu", "cpu"] | None
     state: NDArray
-    def __init__(self, env: ArrayLike, learning_rate: Float | Estimator = ..., n_steps: Int = ..., batch_size: Int = ..., n_epochs: Int = ..., gamma: Float = ..., gae_lambda: Float = ..., clip_range: Float | Estimator = ..., clip_range_vf: None = ..., normalize_advantage: bool = ..., ent_coef: Float = ..., vf_coef: Float = ..., max_grad_norm: Float = ..., *, target_kl: None = ..., n_envs: Int = ..., net_arch: ArrayLike | None = ..., activation: Literal["tanh", "relu"] = ..., optimizer: Literal["adam", "rmsprop", "sgd", "rmsprop_tf_like"] = ..., seed: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, env: ArrayLike, learning_rate: Float | Estimator = ..., n_steps: Int = ..., batch_size: Int = ..., n_epochs: Int = ..., gamma: Float = ..., gae_lambda: Float = ..., clip_range: Float | Estimator = ..., clip_range_vf: Float | Estimator | None = ..., normalize_advantage: bool = ..., ent_coef: Float = ..., vf_coef: Float = ..., max_grad_norm: Float = ..., *, target_kl: Float | None = ..., n_envs: Int = ..., net_arch: ArrayLike | None = ..., activation: Literal["tanh", "relu"] = ..., optimizer: Literal["adam", "rmsprop", "sgd", "rmsprop_tf_like"] = ..., seed: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def learn(self, total_timesteps: Int) -> None:
         """The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps."""
     def observe(self, observations: ArrayLike, actions: ArrayLike, rewards: ArrayLike, next_observations: ArrayLike, terminated: ArrayLike | None = ...) -> None:
@@ -200,7 +200,7 @@ class SAC(_FittedObject):
     gradient_steps: Int
     device: Literal["gpu", "cpu"] | None
     state: NDArray
-    def __init__(self, env: ArrayLike, learning_rate: Float | Estimator = ..., buffer_size: Int = ..., learning_starts: Int = ..., batch_size: Int = ..., tau: Float = ..., gamma: Float = ..., train_freq: Int = ..., gradient_steps: Int = ..., action_noise: None = ..., *, ent_coef: Float | None = ..., target_update_interval: Int = ..., target_entropy: Float | None = ..., n_envs: Int = ..., net_arch: ArrayLike | None = ..., activation: Literal["tanh", "relu"] = ..., optimizer: Literal["adam", "rmsprop", "sgd", "rmsprop_tf_like"] = ..., seed: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, env: ArrayLike, learning_rate: Float | Estimator = ..., buffer_size: Int = ..., learning_starts: Int = ..., batch_size: Int = ..., tau: Float = ..., gamma: Float = ..., train_freq: Int = ..., gradient_steps: Int = ..., action_noise: Float | None = ..., *, ent_coef: Float | None = ..., target_update_interval: Int = ..., target_entropy: Float | None = ..., n_envs: Int = ..., net_arch: ArrayLike | None = ..., activation: Literal["tanh", "relu"] = ..., optimizer: Literal["adam", "rmsprop", "sgd", "rmsprop_tf_like"] = ..., seed: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def learn(self, total_timesteps: Int) -> None:
         """The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps."""
     def observe(self, observations: ArrayLike, actions: ArrayLike, rewards: ArrayLike, next_observations: ArrayLike, terminated: ArrayLike | None = ...) -> None:
@@ -239,7 +239,7 @@ class TD3(_FittedObject):
     gradient_steps: Int
     device: Literal["gpu", "cpu"] | None
     state: NDArray
-    def __init__(self, env: ArrayLike, learning_rate: Float | Estimator = ..., buffer_size: Int = ..., learning_starts: Int = ..., batch_size: Int = ..., tau: Float = ..., gamma: Float = ..., train_freq: Int = ..., gradient_steps: Int = ..., action_noise: Float = ..., *, policy_delay: Int = ..., target_policy_noise: Float = ..., target_noise_clip: Float = ..., n_envs: Int = ..., net_arch: ArrayLike | None = ..., activation: Literal["tanh", "relu"] = ..., optimizer: Literal["adam", "rmsprop", "sgd", "rmsprop_tf_like"] = ..., seed: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, env: ArrayLike, learning_rate: Float | Estimator = ..., buffer_size: Int = ..., learning_starts: Int = ..., batch_size: Int = ..., tau: Float = ..., gamma: Float = ..., train_freq: Int = ..., gradient_steps: Int = ..., action_noise: Float | None = ..., *, policy_delay: Int = ..., target_policy_noise: Float = ..., target_noise_clip: Float = ..., n_envs: Int = ..., net_arch: ArrayLike | None = ..., activation: Literal["tanh", "relu"] = ..., optimizer: Literal["adam", "rmsprop", "sgd", "rmsprop_tf_like"] = ..., seed: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def learn(self, total_timesteps: Int) -> None:
         """The record of an agent after total_timesteps more steps in its environment, what agent.learn(total_timesteps) keeps."""
     def observe(self, observations: ArrayLike, actions: ArrayLike, rewards: ArrayLike, next_observations: ArrayLike, terminated: ArrayLike | None = ...) -> None:
@@ -284,7 +284,7 @@ def observe_transitions_vjp(state: ArrayLike, grad_state: ArrayLike, states: Arr
     """The gradient of a number in the rewards of observe_transitions, given its gradient in the record it answered: learning_rate, and a factor 1 - learning_rate for each later transition of the same state and action."""
 
 def observe_vjp(state: ArrayLike, observations: ArrayLike, actions: ArrayLike, rewards: ArrayLike, next_observations: ArrayLike, grad_state: ArrayLike, terminated: ArrayLike | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray]:
-    """The gradient of a number in the record and the transitions of observe, given its gradient in the record it answered, of an agent that keeps its transitions: each number told gets that of the place it was kept at, and the record's own that of the numbers that stayed."""
+    """The gradient of a number in the record and the transitions of observe, given its gradient in the record it answered."""
 
 def policy_evaluation(transitions: ArrayLike, rewards: ArrayLike, policy: ArrayLike, gamma: Float = ..., *, tol: Float = ..., max_iter: Int = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, int]:
     """What each state of a decision process is worth under a policy: V(s) = sum_a policy(s, a) sum_t transitions(s, a, t) (reward + gamma V(t)), by sweeps over all states at once from 0."""

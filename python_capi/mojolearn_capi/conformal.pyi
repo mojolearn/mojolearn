@@ -128,14 +128,15 @@ class SplitConformalRegressor(_SavedEstimator):
     prefit: bool
     n_jobs: Int | None
     verbose: Int
+    random_state: Int | Estimator | None
     device: Literal["gpu", "cpu"] | None
-    def __init__(self, estimator: Estimator | None = ..., confidence_level: Float | Sequence[Any] = ..., conformity_score: Literal["absolute", "residual_normalized"] = ..., prefit: bool = ..., n_jobs: Int | None = ..., verbose: Int = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, estimator: Estimator | None = ..., confidence_level: Float | Sequence[Any] = ..., conformity_score: Literal["absolute", "residual_normalized"] = ..., prefit: bool = ..., n_jobs: Int | None = ..., verbose: Int = ..., *, random_state: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def fit(self, X_train: ArrayLike, y_train: ArrayLike, fit_params: Mapping[Any, Any] | None = ...) -> Self:
         """Fit the underlying model on the training rows: fit(X_train, y_train, fit_params=None)."""
     def conformalize(self, X_conformalize: ArrayLike, y_conformalize: ArrayLike, predict_params: Mapping[Any, Any] | None = ...) -> Self:
         """Score the conformalization rows with the fitted model: conformalize(X_conformalize, y_conformalize, predict_params=None)."""
     def predict_interval(self, X: ArrayLike, minimize_interval_width: bool = ..., allow_infinite_bounds: bool = ...) -> tuple[NDArray, NDArray]:
-        """Prediction intervals for the rows of X: each row's prediction -/+ the conformalized absolute-residual quantile of each confidence_level."""
+        """Prediction intervals for the rows of X: each row's prediction -/+ the conformalized quantile of the conformity scores at each confidence_level, times the row's own scale with conformity_score='residual_normalized'."""
     def predict(self, X: ArrayLike) -> NDArray:
         """The fitted model's own predictions for the rows of X (values for a regressor, class labels for a classifier), in its dtype and rank."""
     feature_names_in_: NDArray
@@ -143,7 +144,9 @@ class SplitConformalRegressor(_SavedEstimator):
     def model_sha256(self) -> str:
         """The SHA-256 digest of the fitted model's file."""
     conformity_scores_: NDArray
-    """The absolute residuals of the conformalization rows."""
+    """The absolute residuals of the conformalization rows; with conformity_score='residual_normalized' those of the scored quarter, each over its row's scale."""
+    residual_estimator_: NestedValue
+    """With conformity_score='residual_normalized', the fitted LinearRegression that predicts the log of a row's residual."""
     estimator_: NestedValue
     """The fitted estimator."""
 
