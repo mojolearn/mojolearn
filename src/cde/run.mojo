@@ -6,11 +6,13 @@ nothing where the number of steps is known (a fixed step); it never loops over a
 
 A PROGRAM THAT CALLS THE LIBRARY is replayed between two launches for each trajectory that asked (optimize/asked_stepper.mojo).
 
+THE WORD W of a solve forward (cde/solve_body.mojo): float32, or a binary64 in 64 bits. The gradients are float32.
+
 CARE: once a call, or a fit: the workspaces, the plan, the ints. A launch allocates nothing. State: none."""
 from std.math import ceildiv
 from std.memory import ArcPointer
 from cde.adjoint_body import CdeAdjointField
-from cde.column import CdeArgs, CdeCell, CdeColumn, Words
+from cde.column import CdeArgs, CdeCell, CdeColumn, Words, word_singles
 from cde.path_cells import FOLD_ROWS, Fold, PathCopy
 from cde.pull_body import cd_pull
 from cde.solve_body import CdeField, cd_solve, cd_solve_asked
@@ -26,14 +28,22 @@ from optimize.asked_stepper import AskedSteps, StepReplay, StepTapes
 from optimize.words import opt_range
 from pkpd.bodies import FPtr, IPtr
 from pkpd.codes import PK_METHOD_DOP853, PK_METHOD_RK23, PK_METHOD_RK45
+from pkpd.width_steps import WPtr
+
+#: the operations one launch takes a float64 trajectory: on an Apple GPU each is integer work, and a launch may not run for seconds
+#: (optimize/ivp_fn_entry.mojo `_launch_steps`, whose number this is). Where a launch ends changes no word of the answer.
+comptime _WIDE_LAUNCH = 16777216
 
 
-struct SolveCell[M: Int, ASKS: Bool](CdeCell):
+struct SolveCell[M: Int, ASKS: Bool, WORD: DType](CdeCell):
     """Trajectory `item` forward: a z0, b args, c the paths, d the float block, e the workspaces, f the kept steps, g the states; p the call's
     ints, q the trajectories'. k: 1 where the trajectories start, and twice the trajectories of the launch."""
 
+    comptime W = Self.WORD
+
     @staticmethod
-    def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
+    def run(item: Int, slot: Int, k: Int, a: WPtr[Self.W], b: WPtr[Self.W], c: WPtr[Self.W], d: WPtr[Self.W], e: WPtr[Self.W], f: WPtr[Self.W],
+            g: WPtr[Self.W], h: WPtr[Self.W], p: IPtr, q: IPtr):
         var n = cp(p, CP_N)
         var z0 = a.unsafe_offset(item * n * cp(p, CP_Z_EACH))
         var args = b.unsafe_offset(item * cp(p, CP_K) * cp(p, CP_K_EACH))
@@ -43,14 +53,18 @@ struct SolveCell[M: Int, ASKS: Bool](CdeCell):
         var kept = f.unsafe_offset(slot * cp(p, CP_KEEP) * cd_row_words(n, cp(p, CP_ROWS)))
         var zs = g.unsafe_offset(item * cp(p, CP_NT) * n)
         comptime if Self.ASKS:
-            cd_solve_asked[CdeField[True], Self.M](z0, args, x, d, p, ws, iw, kept, zs, (k & 1) != 0, slot, k >> 1)
+            comptime assert Self.W == DType.float32, "a program that calls the library is replayed in float32"
+            cd_solve_asked[CdeField[True], Self.M](rebind[FPtr](z0), rebind[FPtr](args), rebind[FPtr](x), rebind[FPtr](d), p, rebind[FPtr](ws),
+                                                   iw, rebind[FPtr](kept), rebind[FPtr](zs), (k & 1) != 0, slot, k >> 1)
         else:
-            cd_solve[CdeField[False], Self.M](z0, args, x, d, p, ws, iw, kept, zs, (k & 1) != 0)
+            cd_solve[CdeField[False, Self.W], Self.M](z0, args, x, d, p, ws, iw, kept, zs, (k & 1) != 0)
 
 
 struct PullCell[M: Int, ASKS: Bool](CdeCell):
     """Trajectory `item` backward: a the paths, b the gradient in the states, c z0's, d, e, f, p, q, k as in `SolveCell`, g args' and h the paths'
     gradient, a row a trajectory."""
+
+    comptime W = DType.float32
 
     @staticmethod
     def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
@@ -65,6 +79,8 @@ struct PullCell[M: Int, ASKS: Bool](CdeCell):
 struct AdjointCell[M: Int, ASKS: Bool](CdeCell):
     """Trajectory `item`'s adjoint equations: a the paths, b args, c the gradient in the states, f the states, h the paths' gradient, a row a
     trajectory; d, e, p, q, k as in `SolveCell`. The other gradients stay in the workspace for `AdjointEnds`."""
+
+    comptime W = DType.float32
 
     @staticmethod
     def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
@@ -84,6 +100,8 @@ struct AdjointCell[M: Int, ASKS: Bool](CdeCell):
 struct AdjointEnds(CdeCell):
     """What trajectory `item`'s adjoint equations came to: c z0's gradient, g args', a row a trajectory; NaN where they did not reach the first
     time."""
+
+    comptime W = DType.float32
 
     @staticmethod
     def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
@@ -120,13 +138,18 @@ struct CdeArrays(ImplicitlyCopyable, Movable):
         self.x_bar = Words()
 
 
-struct CdeSolver(Movable):
+#: of float32: the ready model's, and every gradient's
+comptime CdeSolver = CdeSolving[DType.float32]
+
+
+struct CdeSolving[W: DType](Movable):
     """A solve laid out: its words, and what a launch of it needs (`begin` rents that once)."""
 
     var p: List[Int]
-    var c: List[Float32]
+    var c: List[Scalar[Self.W]]
     var steps: Int  # a trajectory's steps, of a method with a fixed step; 0: they are chosen
     var work: Int   # a trajectory's scalar operations
+    var each: Int   # a step's
     var asked: AskedSteps
     var replay: List[ArcPointer[StepReplay]]
     var tapes: List[ArcPointer[StepTapes]]
@@ -137,11 +160,12 @@ struct CdeSolver(Movable):
     var kept: Words
     var most: Int   # the trajectories of one launch
 
-    def __init__(out self, var p: List[Int], var c: List[Float32], steps: Int, work: Int, var asked: AskedSteps):
+    def __init__(out self, var p: List[Int], var c: List[Scalar[Self.W]], steps: Int, work: Int, each: Int, var asked: AskedSteps):
         self.p = p^
         self.c = c^
         self.steps = steps
         self.work = work
+        self.each = each
         self.asked = asked^
         self.replay = List[ArcPointer[StepReplay]]()
         self.tapes = List[ArcPointer[StepTapes]]()
@@ -156,6 +180,8 @@ struct CdeSolver(Movable):
         """What the launches of `total` trajectories need. Again where CP_KEEP has changed since."""
         cd_layout(self.p)
         self.p[CP_LAUNCH] = CD_LAUNCH
+        comptime if Self.W != DType.float32:
+            self.p[CP_LAUNCH] = max(1, min(CD_LAUNCH, _WIDE_LAUNCH // max(self.each, 1)))
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             self.p[CP_LAUNCH] = 1 << 30  # (a host task has no time it must end in)
         if self.asked.on:
@@ -165,13 +191,14 @@ struct CdeSolver(Movable):
         else:
             self.prm = col.put(self.c)
         var rows = self.p[CP_KEEP] * cd_row_words(self.p[CP_N], self.p[CP_ROWS])
-        self.most = opt_range(self.p[CP_WORDS] + rows + CI_WIDE, total)
+        comptime SINGLES = word_singles[Self.W]()
+        self.most = opt_range(SINGLES * (self.p[CP_WORDS] + rows) + CI_WIDE, total)
         self.spec = col.put_ints(self.p)
-        self.ws = col.rent(self.most * self.p[CP_WORDS])
+        self.ws = col.rent(SINGLES * self.most * self.p[CP_WORDS])
         self.iw = col.rent_ints(self.most * CI_WIDE)
         self.kept = Words()
         if rows > 0:
-            self.kept = col.rent(self.most * rows)
+            self.kept = col.rent(SINGLES * self.most * rows)
 
     def launches(self) -> Int:
         """How many launches take every step; 0 where that is not known."""
@@ -204,7 +231,8 @@ struct CdeSolver(Movable):
         self.replay.clear()
 
 
-def _launched[E: CdeColumn, F: CdeCell, ASKS: Bool](mut col: E, mut s: CdeSolver, given: CdeArgs, first: Int, count: Int, last: Int) raises -> Int:
+def _launched[W: DType, //, E: CdeColumn, F: CdeCell, ASKS: Bool](mut col: E, mut s: CdeSolving[W], given: CdeArgs, first: Int, count: Int,
+                                                                   last: Int) raises -> Int:
     """Launches of F over a range until no trajectory of it is before state `last` (CD_RUNNING: until none runs; CD_PULLED: until each is
     pulled). Answers where the trajectories' ints are on the host as the last launch left them, until the next `home_ints`; 0: they were
     not asked home."""
@@ -234,7 +262,7 @@ def _launched[E: CdeColumn, F: CdeCell, ASKS: Bool](mut col: E, mut s: CdeSolver
             return ints
 
 
-def _forward[E: CdeColumn, M: Int, ASKS: Bool](mut col: E, mut s: CdeSolver, w: CdeArrays, first: Int, count: Int) raises -> Int:
+def _forward[W: DType, //, E: CdeColumn, M: Int, ASKS: Bool](mut col: E, mut s: CdeSolving[W], w: CdeArrays, first: Int, count: Int) raises -> Int:
     var args = CdeArgs()
     args.a = w.z0
     args.b = w.args
@@ -246,12 +274,13 @@ def _forward[E: CdeColumn, M: Int, ASKS: Bool](mut col: E, mut s: CdeSolver, w: 
     args.q = s.iw
     comptime if ASKS:
         s.tapes.clear()
-        s.tapes.append(ArcPointer(StepTapes(s.c, count, s.p[CP_ASK_D], s.p[CP_ASK_ROOM])))
+        s.tapes.append(ArcPointer(StepTapes(rebind[List[Float32]](s.c), count, s.p[CP_ASK_D], s.p[CP_ASK_ROOM])))
         s.p[CP_ASK_ROWS] = 0
-    return _launched[E, SolveCell[M, ASKS], ASKS](col, s, args, first, count, CD_RUNNING)
+    return _launched[E, SolveCell[M, ASKS, W], ASKS](col, s, args, first, count, CD_RUNNING)
 
 
-def _backward[E: CdeColumn, M: Int, ASKS: Bool](mut col: E, mut s: CdeSolver, w: CdeArrays, first: Int, count: Int) raises:
+def _backward[W: DType, //, E: CdeColumn, M: Int, ASKS: Bool](mut col: E, mut s: CdeSolving[W], w: CdeArrays, first: Int, count: Int) raises:
+    comptime assert W == DType.float32, "a gradient is float32"
     var args = CdeArgs()
     args.a = w.x
     args.b = w.given
@@ -318,17 +347,18 @@ def cde_adjoint[E: CdeColumn](mut col: E, mut s: CdeSolver, w: CdeArrays, total:
         first += count
 
 
-def cde_forward[E: CdeColumn](mut col: E, mut s: CdeSolver, w: CdeArrays, first: Int, count: Int) raises -> Int:
+def cde_forward[W: DType, //, E: CdeColumn](mut col: E, mut s: CdeSolving[W], w: CdeArrays, first: Int, count: Int) raises -> Int:
     """Trajectories first .. first + count - 1 (at most `s.most`) from their start to their end. Answers as `_launched`."""
     var method = s.p[CP_METHOD]
-    if s.asked.on:
-        if method == CDE_FIXED:
-            return _forward[E, CDE_FIXED, True](col, s, w, first, count)
-        if method == PK_METHOD_RK45:
-            return _forward[E, PK_METHOD_RK45, True](col, s, w, first, count)
-        if method == PK_METHOD_RK23:
-            return _forward[E, PK_METHOD_RK23, True](col, s, w, first, count)
-        return _forward[E, PK_METHOD_DOP853, True](col, s, w, first, count)
+    comptime if W == DType.float32:  # (a program that calls the library has no float64 answer: cde/solve_entry.mojo)
+        if s.asked.on:
+            if method == CDE_FIXED:
+                return _forward[E, CDE_FIXED, True](col, s, w, first, count)
+            if method == PK_METHOD_RK45:
+                return _forward[E, PK_METHOD_RK45, True](col, s, w, first, count)
+            if method == PK_METHOD_RK23:
+                return _forward[E, PK_METHOD_RK23, True](col, s, w, first, count)
+            return _forward[E, PK_METHOD_DOP853, True](col, s, w, first, count)
     if method == CDE_FIXED:
         return _forward[E, CDE_FIXED, False](col, s, w, first, count)
     if method == PK_METHOD_RK45:
@@ -338,7 +368,7 @@ def cde_forward[E: CdeColumn](mut col: E, mut s: CdeSolver, w: CdeArrays, first:
     return _forward[E, PK_METHOD_DOP853, False](col, s, w, first, count)
 
 
-def cde_backward[E: CdeColumn](mut col: E, mut s: CdeSolver, w: CdeArrays, first: Int, count: Int) raises:
+def cde_backward[W: DType, //, E: CdeColumn](mut col: E, mut s: CdeSolving[W], w: CdeArrays, first: Int, count: Int) raises:
     """The gradient of the trajectories of the last `cde_forward`, whose steps were kept."""
     var method = s.p[CP_METHOD]
     if s.asked.on:
@@ -378,7 +408,7 @@ struct CdeCounts(Movable):
             self.taken[first + t] = own[unsafe_offset=CI_TAKEN]
 
 
-def _counted[E: CdeColumn](mut col: E, s: CdeSolver, ints: Int, first: Int, count: Int, mut counts: CdeCounts) raises:
+def _counted[W: DType, //, E: CdeColumn](mut col: E, s: CdeSolving[W], ints: Int, first: Int, count: Int, mut counts: CdeCounts) raises:
     """A range's counts, from the ints that its last launch's look brought home, or (0) brought home now."""
     if ints != 0:
         counts.take(ints, first, count)
@@ -386,15 +416,16 @@ def _counted[E: CdeColumn](mut col: E, s: CdeSolver, ints: Int, first: Int, coun
         counts.take(col.home_ints(s.iw.part(0, count * CI_WIDE)), first, count)
 
 
-def cde_solve_all[E: CdeColumn](mut col: E, mut s: CdeSolver, w: CdeArrays, total: Int, pulls: Bool, mut counts: CdeCounts) raises:
-    """Every trajectory forward and, `pulls`, its gradient. `s` has begun."""
+def cde_solve_all[W: DType, //, E: CdeColumn](mut col: E, mut s: CdeSolving[W], w: CdeArrays, total: Int, pulls: Bool, mut counts: CdeCounts) raises:
+    """Every trajectory forward and, `pulls` (of float32), its gradient. `s` has begun."""
     var first = 0
     while first < total:  # driver-loop: over the ranges of a batch (one unless it is huge)
         var count = min(s.most, total - first)
         var ints = cde_forward(col, s, w, first, count)
         _counted(col, s, ints, first, count, counts)
-        if pulls:
-            cde_backward(col, s, w, first, count)
+        comptime if W == DType.float32:
+            if pulls:
+                cde_backward(col, s, w, first, count)
         first += count
 
 
@@ -428,8 +459,10 @@ def fold_rows[E: CdeColumn](mut col: E, src: Words, rows: Int, wide: Int, dst: W
         left = next
 
 
-def copy_words[E: CdeColumn](mut col: E, src: Words, dst: Words) raises:
+def copy_words[E: CdeColumn, W: DType = DType.float32](mut col: E, src: Words, dst: Words) raises:
+    """The words W of `dst`, from `src`."""
     var args = CdeArgs()
     args.a = src
     args.h = dst
-    col.cells[PathCopy](dst.count, 0, 0, args, dst.count)
+    var count = dst.count // word_singles[W]()
+    col.cells[PathCopy[W]](count, 0, 0, args, count)

@@ -9,6 +9,10 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`integrate.solve_ivp(dtype='float64')`** integrates by 'RK45', 'RK23' and 'DOP853' in float64: `y0`, `args`, the numbers of `fun`'s
   program as they were written, the steps, the events and the answers `y` and `y_events`, with `rtol` down to SciPy's 2.2e-14. The same
   bits on every device, an Apple GPU included, where float64 is computed with integers and is much slower. The default stays 'float32'.
+- **`dtype='float64'`** is taken by the continuous solution too (`dense_output`, `OdeSolution`), by the solver classes `RK45`, `RK23` and
+  `DOP853`, and by `cde.cdeint`, the interpolations that make its paths, `CubicSpline`, `LinearInterpolation` and `path_evaluate`. A float64
+  call has no gradient in a recording `Session`: `backward` says so.
+- **`cde.cdeint`** warns, as `solve_ivp` does, where `rtol` is under the precision's own and is raised to it.
 
 ### Options of the new modules
 

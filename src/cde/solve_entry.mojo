@@ -4,15 +4,19 @@
 between which the path is one polynomial, the words of the solve (`solver_of`, which the ready model calls too), the answers. No Python
 function is called.
 
+cdeint IN FLOAT64 (dtype, cde/request.mojo THE WORD W): the same words and the same steps (cde/solve_body.mojo) in binary64, the program's
+numbers as they were written. A program that calls the library is float32's, and so is every gradient.
+
 Once a call each; no state."""
 from std.math import ceil
 from checks.numerics import _nd_inf
-from cde.column import CdeColumn, Words
+from autograd.program_literals import ProgramLiterals
+from cde.column import CdeColumn, Words, word_singles
 from cde.request import (
-    A_ARGS, A_GIVEN, A_TIMES, A_X, A_Z0, Answers, F_ATOL, F_FIRST, F_MAX, F_RTOL, F_STEP, Grid, I_ADJOINT, I_FIRST_GIVEN, I_FUNC, I_LINEAR,
-    I_METHOD, I_STEP_GIVEN, I_WITH_X, PathShape, all_finite, given_there, joined, lead_of, same_shape,
+    A_ARGS, A_GIVEN, A_TIMES, A_X, A_Z0, Answers, F_ATOL, F_FIRST, F_MAX, F_RTOL, F_STEP, Given, I_ADJOINT, I_FIRST_GIVEN, I_FUNC, I_LINEAR,
+    I_METHOD, I_STEP_GIVEN, I_WITH_X, KnotGrid, PathShape, all_finite, asks_wide, given_there, joined, lead_of, same_shape, word_text,
 )
-from cde.run import CdeArrays, CdeCounts, CdeSolver, cde_adjoint, cde_solve_all, fold_room, fold_rows
+from cde.run import CdeArrays, CdeCounts, CdeSolver, CdeSolving, cde_adjoint, cde_solve_all, fold_room, fold_rows
 from cde.solve_body import CT_B, CT_C, CT_LEN
 from cde.words import (
     CC_FIRST_STEP, CC_HEAD, CC_MAX_STEP, CC_SPAN, CC_T0, CDE_FIXED, CD_DONE, CP_ASKS, CP_ASK_D, CP_ASK_ROOM, CP_C, CP_F, CP_F_SLOTS, CP_K,
@@ -24,14 +28,17 @@ from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_floats, f5_shap
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.result_array import result_notices_append
 from core.rk_tableau import dop853_words, rk23_words
+from core.width_words import uabs, ueq, ugt, ult, upos_inf
 from optimize.asked_programs import GivenProgram
 from optimize.asked_step_cells import STEP_ASK_FUN
 from optimize.asked_stepper import AskedSteps
 from optimize.fn_shared import opt_shape
 from optimize.program_work import program_work
+from optimize.stepper_answer import stepper_rtol_floor, stepper_tiny
 from optimize.stepper_call import stepper_checked, stepper_wrong
 from pkpd.codes import PK_METHOD_DOP853, PK_METHOD_RK23, PK_METHOD_RK45
-from usermodel.lower import um_plan_header
+from pkpd.width_steps import omax, oword
+from usermodel.lower import um_plan_header, um_widen_plan
 from usermodel.words import UH_OUTN, UH_SLOTS
 
 #: the methods as the schema writes them
@@ -42,35 +49,32 @@ comptime METHOD_EULER = 3
 comptime METHOD_MIDPOINT = 4
 comptime METHOD_RK4 = 5
 
-#: scipy's smallest rtol, 100 EPS, for float32 (solve_ivp's)
-comptime _RTOL_MIN = 1.1920928955078125e-05
-comptime _TINY = 1.1754943508222875e-38
 comptime _MOST_STEPS = 1 << 24
 
 
-def _fixed_table(method: Int, mut stages: Int) -> List[Float32]:
+def _fixed_table[W: DType](method: Int, mut stages: Int) -> List[Scalar[W]]:
     """A fixed step's a (four rows of four), b and c. 'rk4' is the classical one."""
-    var t = List[Float32](length=CT_LEN, fill=Float32(0))
+    var t = List[Scalar[W]](length=CT_LEN, fill=Scalar[W](0))
     if method == METHOD_EULER:
         stages = 1
-        t[CT_B] = Float32(1)
+        t[CT_B] = oword[W](1.0)
     elif method == METHOD_MIDPOINT:
         stages = 2
-        t[4] = Float32(0.5)
-        t[CT_B + 1] = Float32(1)
-        t[CT_C + 1] = Float32(0.5)
+        t[4] = oword[W](0.5)
+        t[CT_B + 1] = oword[W](1.0)
+        t[CT_C + 1] = oword[W](0.5)
     else:
         stages = 4
-        t[4] = Float32(0.5)
-        t[9] = Float32(0.5)
-        t[14] = Float32(1)
-        t[CT_B] = Float32(1.0 / 6.0)
-        t[CT_B + 1] = Float32(1.0 / 3.0)
-        t[CT_B + 2] = Float32(1.0 / 3.0)
-        t[CT_B + 3] = Float32(1.0 / 6.0)
-        t[CT_C + 1] = Float32(0.5)
-        t[CT_C + 2] = Float32(0.5)
-        t[CT_C + 3] = Float32(1)
+        t[4] = oword[W](0.5)
+        t[9] = oword[W](0.5)
+        t[14] = oword[W](1.0)
+        t[CT_B] = oword[W](1.0 / 6.0)
+        t[CT_B + 1] = oword[W](1.0 / 3.0)
+        t[CT_B + 2] = oword[W](1.0 / 3.0)
+        t[CT_B + 3] = oword[W](1.0 / 6.0)
+        t[CT_C + 1] = oword[W](0.5)
+        t[CT_C + 2] = oword[W](0.5)
+        t[CT_C + 3] = oword[W](1.0)
     return t^
 
 
@@ -111,12 +115,12 @@ struct Stepping(Copyable, Movable):
             raise Error("ValueError: " + where + ": rtol and atol must be finite and not negative")
 
 
-def solver_of(n: Int, k: Int, path: PathShape, grid: Grid, times: List[Float64], by: Stepping, var plan: List[Float32], var asked: AskedSteps,
-              where: String) raises -> CdeSolver:
-    """The words of a solve of n components over `path`, whose program is `plan`: from times[0] to the last of `times`, which increase
-    strictly."""
+def solver_of[W: DType, //](n: Int, k: Int, path: PathShape, grid: KnotGrid[W], times: List[Float64], by: Stepping, plan: List[Float32],
+                            wide: ProgramLiterals, var asked: AskedSteps, mut notices: List[String], where: String) raises -> CdeSolving[W]:
+    """The words of a solve of n components over `path`, whose program is `plan`, its numbers that float32 rounded in `wide`: from times[0]
+    to the last of `times`, which increase strictly. `notices`: the warning of an rtol under the word's own (`stepper_rtol_floor`)."""
     var p = List[Int](length=CP_LEN, fill=0)
-    var c = List[Float32](length=CC_HEAD, fill=Float32(0))
+    var c = List[Scalar[W]](length=CC_HEAD, fill=Scalar[W](0))
     var fixed = by.method >= METHOD_EULER
     var stages = 0
     p[CP_N] = n
@@ -127,22 +131,26 @@ def solver_of(n: Int, k: Int, path: PathShape, grid: Grid, times: List[Float64],
     p[CP_X_WORDS] = path.words
     p[CP_NT] = len(times)
     p[CP_METHOD] = CDE_FIXED
-    c[CC_T0] = Float32(times[0])
-    c[CC_MAX_STEP] = max(Float32(min(by.most, 3.4e38)), Float32(_TINY))
-    c[CC_FIRST_STEP] = max(Float32(by.first), Float32(_TINY)) if by.first > 0.0 else Float32(0)
+    c[CC_T0] = oword[W](times[0])
+    c[CC_MAX_STEP] = omax(oword[W](min(by.most, 1.7e308 if W == DType.uint64 else 3.4e38)), stepper_tiny[W]())
+    if by.first > 0.0:
+        c[CC_FIRST_STEP] = omax(oword[W](by.first), stepper_tiny[W]())
     p[CP_PB] = len(c)
+    var rtol = List[Scalar[W]](length=1, fill=oword[W](by.rtol))
+    if not fixed:  # (a fixed step reads none)
+        stepper_rtol_floor(rtol, 1, notices)
     for _ in range(n):  # admission: the components
-        c.append(Float32(max(by.rtol, _RTOL_MIN)))
+        c.append(rtol[0])
     for _ in range(n):  # admission: the components
-        c.append(Float32(by.atol))
+        c.append(oword[W](by.atol))
     if fixed:
-        c.extend(_fixed_table(by.method, stages))
+        c.extend(_fixed_table[W](by.method, stages))
     elif by.method == METHOD_RK23:
         p[CP_METHOD] = PK_METHOD_RK23
-        c.extend(rk23_words())
+        c.extend(rk23_words[W]())
     elif by.method == METHOD_DOP853:
         p[CP_METHOD] = PK_METHOD_DOP853
-        c.extend(dop853_words())
+        c.extend(dop853_words[W]())
     else:
         p[CP_METHOD] = PK_METHOD_RK45
     cd_slopes(p, stages)
@@ -150,13 +158,13 @@ def solver_of(n: Int, k: Int, path: PathShape, grid: Grid, times: List[Float64],
     p[CP_KNOTS] = len(c)
     var least = grid.times[1] - grid.times[0]
     for i in range(path.knots - 1):  # admission: the pieces
-        c.append(Float32(grid.times[i] - times[0]))
+        c.append(oword[W](grid.times[i] - times[0]))
         least = min(least, grid.times[i + 1] - grid.times[i])
     p[CP_WIDTHS] = len(c)
     c.extend(grid.widths.copy())
-    # the stops: the knots inside the interval and the times of the answer, in their order, two that float32 does not tell apart as one
+    # the stops: the knots inside the interval and the times of the answer, in their order, two that W does not tell apart as one
     var step = by.step if by.step > 0.0 else least
-    var stops = List[Float32]()
+    var stops = List[Scalar[W]]()
     var ints = List[Int]()
     var piece = grid.piece(times[0])
     var knot = piece + 1
@@ -169,11 +177,11 @@ def solver_of(n: Int, k: Int, path: PathShape, grid: Grid, times: List[Float64],
             if at_knot:
                 here = grid.times[knot]
             var answers = here == times[j]
-            var off = Float32(here - times[0])
-            var before = stops[len(stops) - 1] if len(stops) > 0 else Float32(0)
-            if at_knot and not answers and Float32(times[j] - times[0]) == off:
-                answers = True  # (the time of the answer is the knot, to float32)
-            if off > before:
+            var off = oword[W](here - times[0])
+            var before = stops[len(stops) - 1] if len(stops) > 0 else Scalar[W](0)
+            if at_knot and not answers and ueq(oword[W](times[j] - times[0]), off):
+                answers = True  # (the time of the answer is the knot, to W)
+            if ugt(off, before):
                 var count = 0
                 if fixed:
                     var fits = (here - now) / step
@@ -187,8 +195,8 @@ def solver_of(n: Int, k: Int, path: PathShape, grid: Grid, times: List[Float64],
                 ints.append(count)
                 now = here
             elif answers:
-                raise Error("ValueError: " + where + ": two of the times are nearer than float32 resolves over the interval: " + String(times[j - 1])
-                            + " and " + String(times[j]))
+                raise Error("ValueError: " + where + ": two of the times are nearer than " + word_text[W]() + " resolves over the interval: "
+                            + String(times[j - 1]) + " and " + String(times[j]))
             if at_knot:
                 piece = knot
                 knot += 1
@@ -207,7 +215,11 @@ def solver_of(n: Int, k: Int, path: PathShape, grid: Grid, times: List[Float64],
     var work = max(expected * p[CP_ROWS] * each, 1)
     p[CP_F_SLOTS] = um_plan_header(plan, UH_SLOTS)
     p[CP_F] = len(c)
-    c.extend(plan^)
+    comptime if W == DType.float32:
+        c.extend(Span(rebind[List[Scalar[W]]](plan)))
+    else:
+        var written = um_widen_plan(plan, wide)
+        c.extend(Span(rebind[List[Scalar[W]]](written)))
     if asked.on:
         # a program's scratch is its inputs, then its answer; the tapes stand behind the block (cde/solve_body.mojo)
         p[CP_F_SLOTS] = 1 + n + k + n * path.channels
@@ -215,7 +227,8 @@ def solver_of(n: Int, k: Int, path: PathShape, grid: Grid, times: List[Float64],
         p[CP_ASK_ROOM] = asked.room()
         p[CP_ASK_D] = asked.point_words() if asked.pulls else asked.points[STEP_ASK_FUN]
     p.extend(ints^)
-    return CdeSolver(p^, c^, steps, work, asked^)
+    var a_step = p[CP_ROWS] * each
+    return CdeSolving[W](p^, c^, steps, work, a_step, asked^)
 
 
 def solver_pulls(mut s: CdeSolver, with_x: Bool, where: String) raises:
@@ -276,10 +289,10 @@ def adjoint_of(mut s: CdeSolver, with_x: Bool, where: String) raises -> CdeSolve
         raise Error("ValueError: " + where + ": the adjoint equations have more than 67108863 components")
     var asked = AskedSteps()
     swap(asked, s.asked)
-    return CdeSolver(p^, c^, s.steps, 4 * s.work, asked^)
+    return CdeSolver(p^, c^, s.steps, 4 * s.work, 4 * s.each, asked^)
 
 
-def _times(a: F5IntPtr, q: F5IntPtr, where: String) raises -> List[Float64]:
+def _times[W: DType](a: F5IntPtr, q: F5IntPtr, where: String) raises -> List[Float64]:
     if a[unsafe_offset=A_TIMES] == 0:
         raise Error("TypeError: " + where + ": t is required")
     var shape = opt_shape(q, A_TIMES)
@@ -289,18 +302,19 @@ def _times(a: F5IntPtr, q: F5IntPtr, where: String) raises -> List[Float64]:
     var times = List[Float64](capacity=shape[0])
     for k in range(shape[0]):  # admission: the times
         var t = src[unsafe_offset=k]
-        if not (abs(Float32(t)) < _nd_inf()):
-            raise Error("ValueError: " + where + ": the times of t must be finite float32 numbers")
+        if not ult(uabs(oword[W](t)), upos_inf[W]()):
+            raise Error("ValueError: " + where + ": the times of t must be finite " + word_text[W]() + " numbers")
         if k > 0 and not (t > times[k - 1]):
             raise Error("ValueError: " + where + ": the times of t must increase strictly: the equation is followed toward later times")
         times.append(t)
     return times^
 
 
-struct _Admitted(Movable):
+struct _Admitted[W: DType](Movable):
     """A call read and laid out."""
 
-    var solver: CdeSolver
+    var solver: CdeSolving[Self.W]
+    var notices: List[String]
     var lead: List[Int]
     var total: Int
     var z_shape: List[Int]
@@ -308,8 +322,10 @@ struct _Admitted(Movable):
     var args_shape: List[Int]
     var there: Bool
 
-    def __init__(out self, var solver: CdeSolver, lead: List[Int], z_shape: List[Int], x_shape: List[Int], args_shape: List[Int], there: Bool):
+    def __init__(out self, var solver: CdeSolving[Self.W], var notices: List[String], lead: List[Int], z_shape: List[Int], x_shape: List[Int],
+                 args_shape: List[Int], there: Bool):
         self.solver = solver^
+        self.notices = notices^
         self.lead = lead.copy()
         self.total = f5_count(lead)
         self.z_shape = z_shape.copy()
@@ -332,13 +348,13 @@ def _batched(own: List[Int], mut lead: List[Int], mut named: String, name: Strin
     return True
 
 
-def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool) raises -> _Admitted:
+def _admit[W: DType](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool) raises -> _Admitted[W]:
     """cdeint's arguments, which cdeint_vjp shares."""
     if a[unsafe_offset=A_X] == 0 or a[unsafe_offset=A_Z0] == 0:
         raise Error("TypeError: " + where + ": X and z0 are required")
     var x_shape = opt_shape(q, A_X)
     var path = PathShape(x_shape, q[unsafe_offset=I_LINEAR] != 0, "X", where)
-    var grid = Grid(a, q, path.knots, where)
+    var grid = KnotGrid[W](a, q, path.knots, where)
     var z_shape = opt_shape(q, A_Z0)
     if len(z_shape) < 1 or z_shape[len(z_shape) - 1] < 1:
         raise Error("ValueError: " + where + ": z0 must be the state at the first time, (..., hidden), got shape " + f5_shape_text(z_shape))
@@ -367,6 +383,9 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool) 
     var asked = AskedSteps()
     var plan: List[Float32]
     if given.asks():
+        if W != DType.float32:
+            raise Error("ValueError: " + where + ": the program of func calls functions of the library, which is run in float32: leave dtype to "
+                        + "its default")
         asked.on = True
         asked.where = where.copy()
         plan = asked.admit(STEP_ASK_FUN, given.handle, "func", n, k, "args")
@@ -380,7 +399,8 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool) 
         raise Error("ValueError: " + where + ": the program of func answers " + String(answered) + " values; the vector field is a matrix of "
                     + String(n) + " rows, one a component of z, and " + String(path.channels) + " columns, one a channel of X: " + String(n * path.channels))
     var by = Stepping(q, f, where)
-    var solver = solver_of(n, k, path, grid, _times(a, q, where), by, plan^, asked^, where)
+    var notices = List[String]()
+    var solver = solver_of(n, k, path, grid, _times[W](a, q, where), by, plan, given.wide, asked^, notices, where)
     solver.p[CP_X_EACH] = 1 if x_each else 0
     solver.p[CP_Z_EACH] = 1 if z_each else 0
     solver.p[CP_K_EACH] = 1 if k_each else 0
@@ -389,12 +409,13 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool) 
     for j in range(3):  # small-loop(the arrays)
         if a[unsafe_offset=arrays[j]] == 0:
             continue
-        var own = given_there(a, q, arrays[j])
-        there = there or own
-        if not all_finite(a[unsafe_offset=arrays[j]], f5_count(opt_shape(q, arrays[j])), own):
-            raise Error("ValueError: " + where + ": X, z0 and args must be finite; a series' missing values are filled by the functions that make its "
-                        + "coefficients")
-    return _Admitted(solver^, lead, z_shape, x_shape, args_shape, there)
+        there = there or given_there(a, q, arrays[j])
+    return _Admitted[W](solver^, notices^, lead, z_shape, x_shape, args_shape, there)
+
+
+def _not_finite(where: String) -> Error:
+    return Error("ValueError: " + where + ": X, z0 and args must be finite; a series' missing values are filled by the functions that make its "
+                 + "coefficients")
 
 
 def _lent[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, k: Int, shape: List[Int]) raises -> Words:
@@ -403,30 +424,46 @@ def _lent[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, k: Int, shape: Lis
     return col.lend(a[unsafe_offset=k], f5_count(shape), given_there(a, q, k))
 
 
-def _tell(counts: CdeCounts, mut answers: Answers, where: String, more: String, then: String) raises:
-    """The warning of the trajectories that failed, if any: `more` where else they may have stopped, `then` what their answers are."""
+def _tell(counts: CdeCounts, notices: List[String], mut answers: Answers, where: String, more: String, then: String) raises:
+    """The call's warnings: `notices`, and that of the trajectories that failed, if any: `more` where else they may have stopped, `then` what
+    their answers are."""
+    var texts = notices.copy()
     var failed = 0
     for t in range(len(counts.state)):  # PACK: the trajectories' states
         if Int(counts.state[t]) != CD_DONE:
             failed += 1
     if failed > 0:
-        var texts: List[String] = [where + ": " + String(failed) + " of " + String(len(counts.state)) + " trajectories stopped before the last time"
-                                   + more + ": the state was no longer finite, or no step was short enough for the tolerances. " + then]
-        result_notices_append(answers.fields, texts, List[Int](length=1, fill=MEMBER_NOTICE_CATEGORY_USER))
+        texts.append(where + ": " + String(failed) + " of " + String(len(counts.state)) + " trajectories stopped before the last time"
+                     + more + ": the state was no longer finite, or no step was short enough for the tolerances. " + then)
+    if len(texts) > 0:
+        result_notices_append(answers.fields, texts, List[Int](length=len(texts), fill=MEMBER_NOTICE_CATEGORY_USER))
 
 
 def cde_integrate[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     """cdeint."""
+    if asks_wide(q):
+        _integrate[E, DType.uint64](col, a, q, f, result)
+    else:
+        _integrate[E, DType.float32](col, a, q, f, result)
+
+
+def _integrate[E: CdeColumn, W: DType](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var where = String("mojolearn.cde.cdeint")
-    var admitted = _admit(a, q, f, where, False)
+    var admitted = _admit[W](a, q, f, where, False)
+    var in_x = Given[W](a, q, A_X)
+    var in_z = Given[W](a, q, A_Z0)
+    var in_args = Given[W](a, q, A_ARGS)
+    if not in_x.finite() or not in_z.finite() or not in_args.finite():
+        raise _not_finite(where)
     var shape = admitted.answer_shape()
     var answers = Answers(admitted.there)
-    var at = answers.place("z", shape)
+    var at = answers.place[W]("z", shape)
     var w = CdeArrays()
-    w.x = _lent(col, a, q, A_X, admitted.x_shape)
-    w.z0 = _lent(col, a, q, A_Z0, admitted.z_shape)
-    w.args = _lent(col, a, q, A_ARGS, admitted.args_shape)
-    w.zs = col.answer(at, f5_count(shape), admitted.there)
+    w.x = in_x.lent(col)
+    w.z0 = in_z.lent(col)
+    w.args = in_args.lent(col)
+    w.zs = col.answer(at, f5_count(shape) * word_singles[W](), admitted.there)
+    w.zs.wide = W == DType.uint64
     var counts = CdeCounts(admitted.total)
     try:
         admitted.solver.begin(col, admitted.total)
@@ -434,11 +471,18 @@ def cde_integrate[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5Float
         admitted.solver.end()
     except problem:
         admitted.solver.close()
+        col.finish()  # (a launch that is under way reads the converted arrays)
+        _ = in_x^
+        _ = in_z^
+        _ = in_args^
         raise problem^
     col.land(w.zs, at, admitted.there)
     col.finish()
+    _ = in_x^  # (what the launches read: a converted array is theirs to hold)
+    _ = in_z^
+    _ = in_args^
     answers.made.give_into(answers.fields)
-    _tell(counts, answers, where, "", "Their later states are NaN")
+    _tell(counts, admitted.notices, answers, where, "", "Their later states are NaN")
     answers.mint(result)
 
 
@@ -488,7 +532,12 @@ def cde_integrate_back[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5
     """cdeint_vjp. 'discrete': the solve again with every step kept, then backward; where the steps are chosen by the error they are counted
     first. 'continuous': the solve again, none kept, and the adjoint equations from its answered states."""
     var where = String("mojolearn.cde.cdeint_vjp")
-    var admitted = _admit(a, q, f, where, True)
+    var admitted = _admit[DType.float32](a, q, f, where, True)
+    var arrays: List[Int] = [A_X, A_Z0, A_ARGS]
+    for j in range(3):  # small-loop(the arrays)
+        var k = arrays[j]
+        if a[unsafe_offset=k] != 0 and not all_finite(a[unsafe_offset=k], f5_count(opt_shape(q, k)), given_there(a, q, k)):
+            raise _not_finite(where)
     var shape = admitted.answer_shape()
     var given = opt_shape(q, A_GIVEN)
     if a[unsafe_offset=A_GIVEN] == 0 or not same_shape(given, shape):
@@ -532,7 +581,7 @@ def cde_integrate_back[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5
             back.close()
             raise problem^
         _land_back(col, in_z, in_args, in_x, answers, total, there)
-        _tell(counts, answers, where, " or the first one of the adjoint equations, which are followed back", "Their gradients are NaN")
+        _tell(counts, admitted.notices, answers, where, " or the first one of the adjoint equations, which are followed back", "Their gradients are NaN")
         answers.mint(result)
         return
     try:
@@ -551,5 +600,5 @@ def cde_integrate_back[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5
         admitted.solver.close()
         raise problem^
     _land_back(col, in_z, in_args, in_x, answers, total, there)
-    _tell(counts, answers, where, "", "Their gradients are NaN")
+    _tell(counts, admitted.notices, answers, where, "", "Their gradients are NaN")
     answers.mint(result)

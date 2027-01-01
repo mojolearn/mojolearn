@@ -144,7 +144,7 @@ def _at_times(linear: Bool, slope: Bool) raises:
     var hp = FPtr(unsafe_from_address=Int(back.unsafe_ptr()))
     var pp = IPtr(unsafe_from_address=Int(p.unsafe_ptr()))
     for item in range(4):
-        PathValue.run(item, 0, 0, ap, bp, cp, dp, bp, bp, bp, vp, pp, pp)
+        PathValue[DType.float32].run(item, 0, 0, ap, bp, cp, dp, bp, bp, bp, vp, pp, pp)
     for item in range(_CHANNELS):
         PathValueBack.run(item, 0, 0, ap, bp, cp, dp, bp, bp, bp, hp, pp, pp)
     _ = len(p) + len(wide) + len(since)

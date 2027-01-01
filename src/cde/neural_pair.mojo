@@ -78,6 +78,8 @@ def _np(p: IPtr, k: Int) -> Int:
 struct PairArgsCell(CdeCell):
     """Word item of the pair's args, h: k words of a, the field's weights, then k of b, their derivatives."""
 
+    comptime W = DType.float32
+
     @staticmethod
     def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
         if item < k:
@@ -88,6 +90,8 @@ struct PairArgsCell(CdeCell):
 
 struct PairStartCell(CdeCell):
     """Component item % (2 hidden) of trajectory item // (2 hidden)'s start [z | z']: a the weights, b u, c the paths, h the starts."""
+
+    comptime W = DType.float32
 
     @staticmethod
     def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
@@ -107,6 +111,8 @@ struct PairLossCell(CdeCell):
     """The gradient of trajectory item's sum_o l'(y_o) y'_o: a the weights, b the states (two times of [z | z']), c u, d the targets, e the
     gradient in them ('mse'), f that in the states, g the item's scratch, 2 outputs, h the weights' gradient, a row a trajectory, whose last
     parts, R and r, are written here."""
+
+    comptime W = DType.float32
 
     @staticmethod
     def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
@@ -171,6 +177,8 @@ struct PairStartBackCell(CdeCell):
     """`PairStartCell` transposed, and trajectory item's other weights: a the weights, b the gradient in its start [z | z'], c the paths, d u,
     f the paths' gradient (NP_X_BAR), g that in the pair's args, h the weights' gradient, a row a trajectory."""
 
+    comptime W = DType.float32
+
     @staticmethod
     def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
         var n = _np(p, NP_N)
@@ -202,6 +210,8 @@ struct AdamBackCell(CdeCell):
         w' = w (1 - rate decay) - s m' / D,   D = root(v') / q + eps,   m' = b1 m + c1 g,   v' = b2 v + c2 g^2
     A v' of 0 has g = 0 and m' = 0: root(v') has no part there."""
 
+    comptime W = DType.float32
+
     @staticmethod
     def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
         var lam = a[unsafe_offset=item]
@@ -221,6 +231,8 @@ struct AdamBackCell(CdeCell):
 
 struct AddCell(CdeCell):
     """Word item of a added to h's."""
+
+    comptime W = DType.float32
 
     @staticmethod
     def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):

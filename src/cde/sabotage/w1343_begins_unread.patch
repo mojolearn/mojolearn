@@ -2,7 +2,7 @@ diff --git a/cde/path_entry.mojo b/cde/path_entry.mojo
 --- a/cde/path_entry.mojo
 +++ b/cde/path_entry.mojo
 @@ -129,3 +129,3 @@
-     col.finish()
+     _ = given^  # (what the launches read)
 -    if begins:
 +    if begins and items < 0:  # SABOTAGE w1343-begins-unread
          var texts: List[String] = [where + ": x begins with a missing value in some channel, which has the first value observed after it: before that "

@@ -1,9 +1,9 @@
 diff --git a/cde/solve_body.mojo b/cde/solve_body.mojo
 --- a/cde/solve_body.mojo
 +++ b/cde/solve_body.mojo
-@@ -94,4 +94,4 @@
-     var f = pk_s(t, ws[unsafe_offset=W_PIECE_T])
+@@ -98,4 +98,4 @@
+     var f = os(t, ws[unsafe_offset=W_PIECE_T])
      for j in range(c):
--        var bend = pk_fma(ws[unsafe_offset=piece + 2 * c + j], f, ws[unsafe_offset=piece + c + j])
-+        var bend = Float32(0)  # SABOTAGE (w1299-control-bend-dropped)
-         ws[unsafe_offset=dst + j] = pk_fma(bend, f, ws[unsafe_offset=piece + j])
+-        var bend = ofma(ws[unsafe_offset=piece + 2 * c + j], f, ws[unsafe_offset=piece + c + j])
++        var bend = Scalar[W](0)  # SABOTAGE (w1299-control-bend-dropped)
+         ws[unsafe_offset=dst + j] = ofma(bend, f, ws[unsafe_offset=piece + j])

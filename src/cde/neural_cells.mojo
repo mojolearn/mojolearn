@@ -101,6 +101,8 @@ def start_of(weights: FPtr, x: FPtr, n: Int, channels: Int, i: Int) -> Float32:
 struct StartCell(CdeCell):
     """Component item % hidden of trajectory item // hidden's start: a the weights, c the paths, h the starts."""
 
+    comptime W = DType.float32
+
     @staticmethod
     def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
         var n = _np(p, NP_N)
@@ -111,6 +113,8 @@ struct StartCell(CdeCell):
 
 struct AnswerCell(CdeCell):
     """Output item % outputs of trajectory item // outputs: a the weights, b the states (two times a trajectory), h the answers."""
+
+    comptime W = DType.float32
 
     @staticmethod
     def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
@@ -148,6 +152,8 @@ struct LossCell(CdeCell):
     """Trajectory item's loss, over the batch's number, and what it sends back: a the weights, b the states, c the answers (outputs numbers a
     trajectory, which become the gradient in them), d the targets, e the losses, f the gradient in the states, h the weights' gradient, a row
     a trajectory. A class that is none of the outputs' has a loss that is no number."""
+
+    comptime W = DType.float32
 
     @staticmethod
     def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
@@ -193,6 +199,8 @@ struct LossCell(CdeCell):
 struct GivenCell(CdeCell):
     """`LossCell`'s second half from a gradient the caller gave in the answers, c."""
 
+    comptime W = DType.float32
+
     @staticmethod
     def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
         var n = _np(p, NP_N)
@@ -205,6 +213,8 @@ struct GivenCell(CdeCell):
 struct StartBackCell(CdeCell):
     """Trajectory item's gradient in its start, b, into the weights A and a; and the field's, g, into their places: h a row a trajectory.
     c the paths; f the paths' gradient, whose first row gains the start's part (NP_X_BAR); a the weights."""
+
+    comptime W = DType.float32
 
     @staticmethod
     def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
@@ -234,6 +244,8 @@ struct AdamCell(CdeCell):
     """Weight item at step k (from 0): a the weights, b their gradient, c and e the two moments, d the numbers NA_*, then the step's size
     and the root of its second correction, two a step."""
 
+    comptime W = DType.float32
+
     @staticmethod
     def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
         var r = torch_adam_element[False](
@@ -246,6 +258,8 @@ struct AdamCell(CdeCell):
 
 
 struct ZeroCell(CdeCell):
+    comptime W = DType.float32
+
     @staticmethod
     def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
         h[unsafe_offset=item] = Float32(0)
@@ -254,6 +268,8 @@ struct ZeroCell(CdeCell):
 struct FirstWeightCell(CdeCell):
     """Weight item before any step: uniform in (-w, w), w = 1 / root(the inputs of its layer), as a linear layer begins; d the four layers'
     w. The draw is word item of the seed's stream, whatever the other weights are."""
+
+    comptime W = DType.float32
 
     @staticmethod
     def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):

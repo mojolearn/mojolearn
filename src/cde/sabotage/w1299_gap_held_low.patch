@@ -1,10 +1,10 @@
 diff --git a/cde/path_cells.mojo b/cde/path_cells.mojo
 --- a/cde/path_cells.mojo
 +++ b/cde/path_cells.mojo
-@@ -60,5 +60,5 @@
+@@ -64,5 +64,5 @@
              if last >= 0:
                  var low = x[unsafe_offset=last * xs]
--                made = pk_fma(pk_s(v, low), _part(t, last, q, i), low)
+-                made = ofma(os(v, low), _part[W](t, last, q, i), low)
 +                made = low  # SABOTAGE (w1299-gap-held-low)
              dst[unsafe_offset=q * ds] = made
          dst[unsafe_offset=i * ds] = v

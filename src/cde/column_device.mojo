@@ -4,23 +4,25 @@
 read where it lies and an answer of such a call stays there (core/device_lent.mojo). What comes home is a trajectory's few ints
 (`home_ints`) and the answers a caller on the host asked for."""
 from std.math import ceildiv
-from cde.column import CdeArgs, CdeCell, CdeColumn, Words
+from std.memory import unsafe_memcpy
+from cde.column import CdeArgs, CdeCell, CdeColumn, Words, word_singles
 from core.device_lent import device_view, publish_words
 from core.launch_words import launch_tid
-from core.member_dtypes import MEMBER_F32
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
 from core.session_context import sequence_ctx
 from core.transfer import TRANSFER_TIER_IDENTICAL, transfer_download_i32_into, transfer_upload_list
 from max.gpu.host import DeviceBuffer, DeviceContext
-from pkpd.bodies import FPtr, IPtr
+from pkpd.bodies import IPtr
+from pkpd.width_steps import WPtr
 
 comptime _INT_POOL = ("MojolearnCdeIntStagesIdenticalV1" if TRANSFER_TIER_IDENTICAL else "MojolearnCdeIntStagesFastV1")
 comptime _TPB = 64
-#: the words behind the arrays a launch does not have, one each
-comptime _SPARES = 10
+#: the 32-bit words behind the arrays a launch does not have, two each (one 64-bit word)
+comptime _SPARES = 20
 
 
-def cde_cell_kernel[F: CdeCell](a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr, first: Int64,
-                                count: Int64, k: Int64):
+def cde_cell_kernel[F: CdeCell](a: WPtr[F.W], b: WPtr[F.W], c: WPtr[F.W], d: WPtr[F.W], e: WPtr[F.W], f: WPtr[F.W], g: WPtr[F.W],
+                                h: WPtr[F.W], p: IPtr, q: IPtr, first: Int64, count: Int64, k: Int64):
     var t = launch_tid()
     if t < Int(count):
         F.run(Int(first) + t, t, Int(k), a, b, c, d, e, f, g, h, p, q)
@@ -55,14 +57,14 @@ struct CdeDevice(CdeColumn):
         self.ints.append(made^)
         return Words(at, words)
 
-    def put(mut self, values: List[Float32]) raises -> Words:
-        var given = values.copy()
-        if len(given) == 0:
-            given.append(Float32(0))
+    def put[W: DType, //](mut self, values: List[Scalar[W]]) raises -> Words:
+        var count = len(values) * word_singles[W]()
+        var given = List[Float32](length=max(count, 1), fill=Float32(0))  # (the words' bytes: an upload counts 32-bit ones)
+        unsafe_memcpy(dest=given.unsafe_ptr().unsafe_bitcast[Scalar[W]](), src=values.unsafe_ptr(), count=len(values))
         var made = transfer_upload_list[DType.float32](self.ctx, given, len(given), len(given))
         var at = Int(made.unsafe_ptr())
         self.floats.append(made^)
-        return Words(at, len(values))
+        return Words(at, count)
 
     def put_ints(mut self, values: List[Int]) raises -> Words:
         var given = List[Int32](capacity=len(values) + 1)
@@ -94,7 +96,7 @@ struct CdeDevice(CdeColumn):
         if words.count < 1:
             return
         if there:
-            publish_words(self.ctx, address, words.count, MEMBER_F32)
+            publish_words(self.ctx, address, words.count // 2 if words.wide else words.count, MEMBER_F64 if words.wide else MEMBER_F32)
             return
         var view = device_view[DType.float32](self.ctx, words.at, words.count)
         self.ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=address), src_buf=view)
@@ -109,20 +111,21 @@ struct CdeDevice(CdeColumn):
         _ = view^
         return at
 
-    def _words(self, w: Words, place: Int) -> FPtr:
+    def _words[W: DType](self, w: Words, place: Int) -> WPtr[W]:
         """One array of a launch, whose words `floats` or the caller holds until `finish`: no view is made of it a launch. One the launch does
         not have is a word of its own, never read."""
-        return FPtr(unsafe_from_address=w.at if w.at != 0 else self.spare + 4 * place)
+        return WPtr[W](unsafe_from_address=w.at if w.at != 0 else self.spare + 8 * place)
 
     def _ints(self, w: Words, place: Int) -> IPtr:
-        return IPtr(unsafe_from_address=w.at if w.at != 0 else self.spare + 4 * place)
+        return IPtr(unsafe_from_address=w.at if w.at != 0 else self.spare + 8 * place)
 
     def cells[F: CdeCell](mut self, count: Int, first: Int, k: Int, args: CdeArgs, work: Int) raises:
         if count < 1:
             return
         self.ctx.enqueue_function[cde_cell_kernel[F]](
-            self._words(args.a, 0), self._words(args.b, 1), self._words(args.c, 2), self._words(args.d, 3), self._words(args.e, 4),
-            self._words(args.f, 5), self._words(args.g, 6), self._words(args.h, 7), self._ints(args.p, 8), self._ints(args.q, 9),
+            self._words[F.W](args.a, 0), self._words[F.W](args.b, 1), self._words[F.W](args.c, 2), self._words[F.W](args.d, 3),
+            self._words[F.W](args.e, 4), self._words[F.W](args.f, 5), self._words[F.W](args.g, 6), self._words[F.W](args.h, 7),
+            self._ints(args.p, 8), self._ints(args.q, 9),
             Int64(first), Int64(count), Int64(k), grid_dim=(ceildiv(count, _TPB), 1, 1), block_dim=(_TPB, 1, 1))
 
     def finish(mut self) raises:

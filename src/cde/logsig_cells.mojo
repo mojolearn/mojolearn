@@ -176,6 +176,8 @@ def _remainder(m: Int, tensor: Int, dst: FPtr):
 struct WindowLogs(CdeCell):
     """Window item % windows of series item // windows: its log-signature's numbers, a row of h. a the filled series; g scratch."""
 
+    comptime W = DType.float32
+
     @staticmethod
     def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
         var letters = Int(p[unsafe_offset=PS_C])
@@ -218,6 +220,8 @@ struct WindowSums(CdeCell):
     """Number item % words of series item // words along the answer's rows: the series' first point (its channels, then 0), and with each window
     one more log-signature. c the log-signatures."""
 
+    comptime W = DType.float32
+
     @staticmethod
     def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
         var words = Int(p[unsafe_offset=PS_WORDS])
@@ -239,6 +243,8 @@ struct WindowSums(CdeCell):
 struct WindowSumsBack(CdeCell):
     """`WindowSums` transposed: c the gradient in the answer; h that in the log-signatures, f that in the first point, words of it a series."""
 
+    comptime W = DType.float32
+
     @staticmethod
     def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
         var words = Int(p[unsafe_offset=PS_WORDS])
@@ -256,6 +262,8 @@ struct WindowSumsBack(CdeCell):
 
 struct WindowLogsBack(CdeCell):
     """`WindowLogs` transposed: c the gradient in the log-signatures; h that in each segment's increment, (series, segments, channels)."""
+
+    comptime W = DType.float32
 
     @staticmethod
     def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
@@ -322,6 +330,8 @@ struct WindowLogsBack(CdeCell):
 struct PointsBack(CdeCell):
     """Channel item % c of series item // c: the gradient in the filled series, h, from those in the segments' increments, c, and in the first
     point, f."""
+
+    comptime W = DType.float32
 
     @staticmethod
     def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):

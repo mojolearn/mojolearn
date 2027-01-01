@@ -3,7 +3,7 @@ diff --git a/cde/path_entry.mojo b/cde/path_entry.mojo
 +++ b/cde/path_entry.mojo
 @@ -187,4 +187,5 @@
      var answers = Answers(there)
-     var at = answers.place("X", opt_shape(q, A_X))
+     var at = answers.place[W]("X", opt_shape(q, A_X))
 +    grid.times[1] = grid.times[0] + 1.0  # SABOTAGE (w1299-knots-counted)
-     answers.times("grid_points", grid)
-     var held = col.answer(at, count, there)
+     answers.times("grid_points", grid.times)
+     var given = Given[W](a, q, A_X)

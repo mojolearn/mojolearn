@@ -5842,7 +5842,7 @@ cde.linear_interpolation_coeffs	->coeffs	undecided	x's shape, or with rectilinea
 cde.interpolation_coeffs_vjp	grad_coeffs	undecided	the shape of the coefficients, which the interpolation decides	cde/path_entry.mojo	: grad_coeffs has the shape of the coefficients,
 cde.interpolation_coeffs_vjp	->grad_x	shape_of	x	cde/path_entry.mojo	var at = answers.place("grad_x", opt_shape(q, A_X))
 cde.*_path	coeffs	shape	[...,rows,channels]	cde/request.mojo	 must be a path's coefficients, (..., rows, channels), got shape
-cde.*_path	->X	shape_of	coeffs	cde/path_entry.mojo	var at = answers.place("X", opt_shape(q, A_X))
+cde.*_path	->X	shape_of	coeffs	cde/path_entry.mojo	var at = answers.place[W]("X", opt_shape(q, A_X))
 cde.path_evaluate*	X	shape	[...,rows,channels]	cde/request.mojo	 must be a path's coefficients, (..., rows, channels), got shape
 cde.cdeint*	X	shape	[...,rows,channels]	cde/request.mojo	 must be a path's coefficients, (..., rows, channels), got shape
 cde.path_evaluate*	times	shape	[] or [T]	cde/path_entry.mojo	: times must be a number or one-dimensional, got shape
@@ -5854,7 +5854,7 @@ cde.path_evaluate*	nu	maximum	1	cde/path_entry.mojo	: nu must be 0, the path's v
 cde.cdeint*	z0	shape	[...,hidden]	cde/solve_entry.mojo	: z0 must be the state at the first time, (..., hidden), got shape
 cde.cdeint*	t	shape	[T]	cde/solve_entry.mojo	: t must hold the times to answer at, the first that of z0, got shape
 cde.cdeint*	args	undecided	the numbers of func's inputs after t and z, or a row of them for each of the batch	cde/solve_entry.mojo	: args must hold the numbers of func's inputs after t and z, (count,), or a row for each of the batch
-cde.cdeint	->z	undecided	the batch's axes, the times' and the state's	cde/solve_entry.mojo	var at = answers.place("z", shape)
+cde.cdeint	->z	undecided	the batch's axes, the times' and the state's	cde/solve_entry.mojo	var at = answers.place[W]("z", shape)
 cde.cdeint_vjp	grad_z	undecided	the shape of cdeint's answer	cde/solve_entry.mojo	: grad_z has the shape of cdeint's answer,
 cde.logsig_windows	->logsignatures	shape	[...,windows,words]	cde/path_entry.mojo	var shape = joined(series.lead, [laid.windows + 1, laid.words])
 cde.logsig_windows_vjp	grad_logsignatures	shape	[...,windows,words]	cde/path_entry.mojo	: grad_logsignatures has the shape of logsig_windows' answer,

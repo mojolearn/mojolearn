@@ -40,7 +40,7 @@ channel holds that value; a channel with none is 0. The transposes of all three 
 the gradient 0.
 
 These are bodies of their own beside `src/interpolate`: its splines are fitted in float64 double words to curves that share one set of knots,
-and here every channel of every series has the knots it was observed at, in float32, the word of the solve that reads the coefficients. A
+and here every channel of every series has the knots it was observed at, in the word of the solve that reads the coefficients. A
 curve without a missing value handed to those bodies would have other words than the same curve through this one.
 
 ## The solve
@@ -49,6 +49,10 @@ X' jumps at the knots of a linear path and X'' at those of a cubic one, so every
 step's stages lie in one piece. The pairs' slope at a knot is evaluated again on the new piece's side, and a step cut short by a knot does not
 shorten the next. `euler`, `midpoint` and `rk4` take steps of `step_size`, or one step a piece; a piece is divided evenly. `rk4` is the
 classical one, 1/6, 1/3, 1/3, 1/6.
+
+With `dtype='float64'` the interpolations, the path objects, `path_evaluate` and `cdeint` run the same bodies over a binary64 word
+(`src/pkpd/width_steps.mojo`), from the arrays as given and the program's numbers as written. The gradients, the log-signatures and the model
+are float32, and so is a program that calls the library.
 
 ## The gradient
 
