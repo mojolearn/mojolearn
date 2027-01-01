@@ -4,6 +4,12 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2 (unreleased)
 
+### Differential equations in float64
+
+- **`integrate.solve_ivp(dtype='float64')`** integrates by 'RK45', 'RK23' and 'DOP853' in float64: `y0`, `args`, the numbers of `fun`'s
+  program as they were written, the steps, the events and the answers `y` and `y_events`, with `rtol` down to SciPy's 2.2e-14. The same
+  bits on every device, an Apple GPU included, where float64 is computed with integers and is much slower. The default stays 'float32'.
+
 ### Options of the new modules
 
 - **`rl`**: `DQN(n_steps=)`, `PPO(clip_range_vf=, target_kl=)`, `SAC(action_noise=)`, and the gradient of `observe` through A2C's and PPO's updates.

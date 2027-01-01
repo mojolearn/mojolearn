@@ -5319,7 +5319,7 @@ integrate.solve_ivp	min_step	minimum	0	optimize/ivp_fn_entry.mojo	: min_step mus
 integrate.solve_ivp	max_step	exclusive_minimum	0	optimize/ivp_fn_entry.mojo	`max_step` must be positive.
 integrate.solve_ivp	first_step	exclusive_minimum	0	optimize/stepper_answer.mojo	`first_step` must be positive.
 integrate.solve_ivp	->t	undecided	the times reached: t_eval's up to where the integration ended, or the start and the end of every step; of a batch without t_eval a list, each state's own	optimize/stepper_answer.mojo	var t_out = f5_field("t", MEMBER_F64, List[Int](length=1, fill=m), False)
-integrate.solve_ivp	->y	undecided	(n, times reached), a batch's (B, n, times reached); of a batch without t_eval a list, each state's own	optimize/stepper_answer.mojo	var y = f5_field("y", MEMBER_F32, shape, False)
+integrate.solve_ivp	->y	undecided	(n, times reached), a batch's (B, n, times reached); of a batch without t_eval a list, each state's own	optimize/stepper_answer.mojo	var y = f5_field("y", dtype, shape, False)
 integrate.solve_ivp	->t_events	undecided	a list: for each event the times it happened, of a batch a row for each state	optimize/stepper_answer.mojo	nesting.as_list("t_events", ne)
 integrate.solve_ivp	->y_events	undecided	a list: for each event the states at its times, (times, n), of a batch (B, times, n)	optimize/stepper_answer.mojo	nesting.as_list("y_events", ne)
 integrate.solve_ivp	->nfev	shape	[] or [B]	optimize/stepper_answer.mojo	var nfev = f5_field("nfev", MEMBER_I32, one, False)
