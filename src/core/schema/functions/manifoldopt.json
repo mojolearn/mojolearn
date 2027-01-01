@@ -246,7 +246,7 @@
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The points."}]
     },
     {
-      "name": "random_point", "entry": {"operation": 28},
+      "name": "random_point", "entry": {"operation": 28}, "device_answers": {"int": 98},
       "doc": "Random points of a manifold, the same on every device: a normal vector over its length on a sphere, the orthonormal factor of a normal matrix (uniform) of Stiefel, Grassmann, the rotations and the unitary group, Q diag(1 + uniform) Q' of a positive definite matrix. Point b draws from stream b of the seed. Example: random_point(sphere(3), 10, 7) has shape (10, 3).",
       "signature": ["manifold", "size", "random_state", "*", "device"], "python_given": {"manifold": {"array": "manifold"}}, "arrays": ["manifold"],
       "params": [{"name": "size", "type": "number", "default": null, "none": -1, "integral_only": true, "pack": {"int": 91}, "kind_texts": ["", "TypeError: mojolearn.manifoldopt: size must be an int or None, got float", "TypeError: mojolearn.manifoldopt: size must be an int or None, got bool", "TypeError: mojolearn.manifoldopt: size must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "How many points, an axis in front; None: one, without it."}, "random_state", "device"],
@@ -288,7 +288,7 @@
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The products, tangents."}]
     },
     {
-      "name": "steepest_descent", "entry": {"operation": 33}, "takes_estimator": true,
+      "name": "steepest_descent", "entry": {"operation": 33}, "device_answers": {"int": 98}, "takes_estimator": true,
       "result_class": {"name": "ManifoldOptimizerResult", "doc": "The result of an optimizer over a manifold: a mapping whose keys are also attributes.", "fields": ["point", "cost", "iterations", "stopping_criterion", "cost_evaluations", "step_size", "gradient_norm", "status"]},
       "doc": "Minimizes a cost over a manifold by steps along its negative Riemannian gradient (Pymanopt's SteepestDescent), each problem of a batch on its own, in 64-bit arithmetic, with the same iterates on every device. In a recording session the point and the cost have their gradients in args, by the implicit-function rule at the minimum, which must be an isolated one. stopping_criterion says in words why a run ended, and status by a number: 0 where the gradient is under min_gradient_norm, 1 at max_iterations, 2 at max_cost_evaluations, 3 where no step or only one under min_step_size lowers the cost, 4 where a value is not a number. Example: of the cost -x' A x on the sphere the point is the eigenvector of A's largest eigenvalue, and the cost minus that eigenvalue.",
       "signature": ["problem", "initial_point", "*", "args", "max_iterations", "min_gradient_norm", "min_step_size", "max_cost_evaluations", "max_time", "verbosity", "log_verbosity", "line_searcher", "contraction_factor", "optimism", "sufficient_decrease", "max_line_search_iterations", "initial_step_size", "random_state", "cost", "manifold", "device"], "python_given": {"problem": {"array": "problem"}, "manifold": {"array": "manifold"}},
@@ -306,7 +306,7 @@
       ]
     },
     {
-      "name": "conjugate_gradient", "entry": {"operation": 34}, "takes_estimator": true,
+      "name": "conjugate_gradient", "entry": {"operation": 34}, "device_answers": {"int": 98}, "takes_estimator": true,
       "result_class": {"name": "ManifoldOptimizerResult", "doc": "The result of an optimizer over a manifold: a mapping whose keys are also attributes.", "fields": ["point", "cost", "iterations", "stopping_criterion", "cost_evaluations", "step_size", "gradient_norm", "status"]},
       "doc": "Minimizes a cost over a manifold by nonlinear conjugate gradients (Pymanopt's ConjugateGradient): each direction is the new negative gradient and beta times the last direction carried to the new point. Its results, its batches and its gradients in args are steepest_descent's. Example: of the cost -x' A x on the sphere the point is the eigenvector of A's largest eigenvalue.",
       "signature": ["problem", "initial_point", "*", "args", "beta_rule", "orth_value", "max_iterations", "min_gradient_norm", "min_step_size", "max_cost_evaluations", "max_time", "verbosity", "log_verbosity", "line_searcher", "contraction_factor", "optimism", "sufficient_decrease", "max_line_search_iterations", "initial_step_size", "reuse_line_searcher", "random_state", "cost", "manifold", "device"], "python_given": {"problem": {"array": "problem"}, "manifold": {"array": "manifold"}},
@@ -320,7 +320,7 @@
       "outputs": {"like": "steepest_descent"}
     },
     {
-      "name": "trust_regions", "entry": {"operation": 35}, "takes_estimator": true,
+      "name": "trust_regions", "entry": {"operation": 35}, "device_answers": {"int": 98}, "takes_estimator": true,
       "result_class": {"name": "ManifoldOptimizerResult", "doc": "The result of an optimizer over a manifold: a mapping whose keys are also attributes.", "fields": ["point", "cost", "iterations", "stopping_criterion", "cost_evaluations", "step_size", "gradient_norm", "status"]},
       "doc": "Minimizes a cost over a manifold by trust regions (Pymanopt's TrustRegions): each iteration minimizes the cost's second-order model within a radius by truncated conjugate gradients, with the Riemannian Hessian's products from the program's exact second derivatives, and the end is reached at a second-order rate. Its results, its batches and its gradients in args are steepest_descent's. Example: of the cost -x' A x on the sphere the point is the eigenvector of A's largest eigenvalue, to rounding.",
       "signature": ["problem", "initial_point", "*", "args", "mininner", "maxinner", "Delta_bar", "Delta0", "kappa", "theta", "rho_prime", "use_rand", "rho_regularization", "max_iterations", "min_gradient_norm", "max_time", "miniter", "verbosity", "log_verbosity", "random_state", "cost", "manifold", "device"], "python_given": {"problem": {"array": "problem"}, "manifold": {"array": "manifold"}},
@@ -340,7 +340,7 @@
       "outputs": {"like": "steepest_descent"}
     },
     {
-      "name": "particle_swarm", "entry": {"operation": 36}, "takes_estimator": true,
+      "name": "particle_swarm", "entry": {"operation": 36}, "device_answers": {"int": 98}, "takes_estimator": true,
       "result_class": {"name": "ManifoldOptimizerResult", "doc": "The result of an optimizer over a manifold: a mapping whose keys are also attributes.", "fields": ["point", "cost", "iterations", "stopping_criterion", "cost_evaluations", "step_size", "gradient_norm", "status"]},
       "doc": "Looks for the least value of a cost over a manifold with a swarm of points (Pymanopt's ParticleSwarm), without derivatives: each particle moves on along its velocity, drawn to its own best point and to the swarm's by their logarithms. For a manifold that has a logarithm: all but Elliptope and FixedRankEmbedded. A place that no logarithm reaches, such as the sphere's other end, does not draw a particle in that iteration. The draws are those of random_state, the same on every device. It ends at max_iterations or max_cost_evaluations. Its results are steepest_descent's, gradient_norm not a number; polish its point with trust_regions. Example: particle_swarm(Problem(Sphere(3), cost), max_iterations=100).",
       "signature": ["problem", "initial_point", "*", "args", "population_size", "nostalgia", "social", "max_iterations", "max_cost_evaluations", "max_time", "verbosity", "log_verbosity", "random_state", "cost", "manifold", "device"], "python_given": {"problem": {"array": "problem"}, "manifold": {"array": "manifold"}},
@@ -353,7 +353,7 @@
       "outputs": {"like": "steepest_descent"}
     },
     {
-      "name": "nelder_mead", "entry": {"operation": 37}, "takes_estimator": true,
+      "name": "nelder_mead", "entry": {"operation": 37}, "device_answers": {"int": 98}, "takes_estimator": true,
       "result_class": {"name": "ManifoldOptimizerResult", "doc": "The result of an optimizer over a manifold: a mapping whose keys are also attributes.", "fields": ["point", "cost", "iterations", "stopping_criterion", "cost_evaluations", "step_size", "gradient_norm", "status"]},
       "doc": "Looks for the least value of a cost over a manifold with Nelder and Mead's simplex of dimension + 1 points (Pymanopt's NelderMead), without derivatives: the worst corner is moved through the centroid of the others, along the manifold. For a manifold of a few dimensions that has a logarithm. It ends at max_iterations or max_cost_evaluations. Its results are steepest_descent's, gradient_norm not a number. Example: nelder_mead(Problem(Sphere(2), cost), max_iterations=60).",
       "signature": ["problem", "initial_point", "*", "args", "reflection", "expansion", "contraction", "max_iterations", "max_cost_evaluations", "max_time", "verbosity", "log_verbosity", "random_state", "cost", "manifold", "device"], "python_given": {"problem": {"array": "problem"}, "manifold": {"array": "manifold"}},

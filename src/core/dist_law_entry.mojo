@@ -151,6 +151,9 @@ comptime _Q_CONDITIONAL = 58
 comptime _Q_METHOD = 58
 #: (lane w889) the dtype words of the arrays 0 .. 5
 comptime _Q_DTYPE = 59
+#: the same word of a method, whose law is the host's: 1, the caller keeps answers on the device, though it lent no array there
+#: (the schema's "device_answers")
+comptime _Q_KEEPS = 59
 
 #: The words of `method` (core/schema/functions/stats_objects.json packs them; those no body here runs are refused there). Each
 #: names the way its quantity is computed, as scipy/stats/_distribution_infrastructure.py names its own; None (0) is this
@@ -254,6 +257,8 @@ struct _Call(Movable):
     var fields: FnResult
     #: the word `method` (LW_*); 0 of an operation that takes none
     var way: Int
+    #: whether a method's caller keeps answers on the device (`_Q_KEEPS`)
+    var keeps: Bool
     #: the answers made on the device, for a call one of whose arrays lies there: their words, names and shapes
     var made: LentAnswers
     var made_names: List[String]
@@ -270,6 +275,7 @@ struct _Call(Movable):
         self.watched = List[String]()
         self.found = List[Float64]()
         self.founds = -1
+        self.keeps = op <= LO_RVS and q[unsafe_offset=_Q_KEEPS] != 0
         self.made = LentAnswers(True)
         self.made_names = List[String]()
         self.made_shapes = List[List[Int]]()
@@ -332,10 +338,10 @@ struct _Call(Movable):
         return shifted(self.run, law, to, loc, scale, True)
 
     def out(mut self, var name: String, shape: List[Int], at: Int, dtype: Int = FN_F64) raises:
-        """The words at `at` as the answer `name`: a host field, or, of a call one of whose arrays lies on the device, device
-        words `finish` makes a field of (core/device_lent.mojo LentAnswers)."""
+        """The words at `at` as the answer `name`: a host field, or, of a call one of whose arrays lies on the device or whose caller
+        keeps its answers there, device words `finish` makes a field of (core/device_lent.mojo LentAnswers)."""
         var count = f5_count(shape)
-        if self.run.lent != 0 and count > 0:
+        if (self.run.lent != 0 or self.keeps) and count > 0:
             self.run.out_word = dtype | DEVICE_ARRAY_BIT
             self.run.answer(at, self.made.alloc(8 * count), count)
             self.made_names.append(name^)
