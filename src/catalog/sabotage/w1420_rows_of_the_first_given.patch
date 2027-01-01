@@ -1,0 +1,8 @@
+diff --git a/catalog/composition.mojo b/catalog/composition.mojo
+--- a/catalog/composition.mojo
++++ b/catalog/composition.mojo
+@@ -639,3 +639,3 @@
+         var place = op.place(row)
+-        if len(forms[which]) > 1 and (not axes.stacked or place < axes.lead_of):
++        if len(forms[which]) > 1 and not axes.stacked:  # SABOTAGE (w1420-rows-of-the-first-given)
+             axes.lead = lead^

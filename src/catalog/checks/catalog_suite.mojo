@@ -12,14 +12,15 @@ core/schema/verify_lanes.d/catalog_w1211.json's.
     the extents    an answer's length as a formula of the arguments', and a symbol found from one (catalog/composition.mojo)
     the operators  a window's, a pool's and the other lengths that the call's numbers decide (catalog/call_numbers.mojo)
     the rules      the shapes that symbols can not say, and what the operations refuse (catalog/answer_shapes.mojo)
+    the steps      what the order, the words and the written numbers of a step decide (catalog/composition.mojo)
     the words      describe's member that says what the words of an entry's shapes mean
 
 Every expectation is worked by hand from files of a few lines, written into a directory of this process."""
 from std.os import mkdir
 from std.os.path import isdir
-from catalog.answer_shapes import answer_shape, shape_text
+from catalog.answer_shapes import answer_shape, reads_names, shape_by_names, shape_text
 from catalog.call_numbers import CallNumbers
-from catalog.composition import _Axes, _any_rank, _extent, _form_of, _forms, _solved
+from catalog.composition import _Axes, _any_rank, _extent, _form_of, _forms, _solved, catalog_validate
 from catalog.describe import catalog_describe, catalog_json
 from catalog.installed import catalog_agrees
 from catalog.kept import catalog_index_kept, catalog_index_read
@@ -247,8 +248,6 @@ def check_operators() raises:
     _extent_by(String("resize:l:0:1"), String('{"size": 7, "scale_factor": 2}'), String("give exactly one of size or scale_factor"))
     _extent_by(String("multiple:c:3"), String("{}"), String("6"))
     _extent_by(String("multiple:c:4"), String("{}"), String("c, 6 long, must be a multiple of 4, 4"))
-    _extent_by(String("heads:h:2"), String('{"enable_gqa": true}'), String("4"))
-    _extent_by(String("heads:h:2"), String("{}"), String("the query has 4 heads and the keys 2"))
     _extent_by(String("c / 2 / 3"), String("{}"), String("1"))
     _extent_by(String("c / 4"), String("{}"), String("6 must be a multiple of 4"))
     _extent_by(String("=size.1 + 1"), String('{"size": [7, 8]}'), String("9"))
@@ -424,10 +423,10 @@ def check_rules_of_the_call() raises:
     _shaped(String("rfft"), String('{"s": [6, 8]}'), real, none, String("(6, 5, 2)"))
     _shaped(String("fft"), String("{}"), real, none, String("the input is complex: its last axis, of 2"))
     # index: neighbours stand in their place, others go first
-    var one: List[Int] = [7]
+    var seven: List[Int] = [7]
     var three = List[List[Int]]()
     three.append(stack.copy())
-    three.append(one.copy())
+    three.append(seven.copy())
     three.append(ids.copy())
     _shaped_of(String("index"), String('{"axes": [1, 2]}'), three, String("(4, 2, 7, 3)"))
     _shaped_of(String("index"), String('{"axes": [0, 2]}'), three, String("(2, 7, 1, 3)"))
@@ -452,6 +451,104 @@ def check_rules_of_the_call() raises:
     _shaped_of(String("scatter_nd"), String("{}"), placed, String("updates must have the shape of indices without its last axis"))
 
 
+def _named_shape(rule: String, values: String, names: List[String], given: List[List[Int]], wanted: String) raises:
+    """`_shaped_of`, of a rule that reads the tensors by their arguments' names."""
+    require(reads_names(rule), rule + " reads names")
+    var got = String("")
+    try:
+        var known = True
+        var dims = shape_by_names(rule, names, given, _numbers_of(values), known)
+        got = shape_text(dims) if known else String("?")
+    except problem:
+        got = String(problem)
+    require(got == wanted or (wanted.byte_length() > 12 and got.find(wanted) >= 0), rule + " " + values + ": got " + got + ", wanted " + wanted)
+
+
+def _four(a: List[Int], b: List[Int], c: List[Int], d: List[Int]) -> List[List[Int]]:
+    """Three shapes, and a fourth where it has an axis."""
+    var given = List[List[Int]]()
+    given.append(a.copy())
+    given.append(b.copy())
+    given.append(c.copy())
+    if len(d) > 0:
+        given.append(d.copy())
+    return given^
+
+
+def check_rules_of_names() raises:
+    """attention and projected: what autograd/nn_qkv.mojo, rules_recurrent.mojo and projected_lstm.mojo take and refuse."""
+    var none = List[Int]()
+    var names: List[String] = ["query", "key", "value"]
+    var masked: List[String] = ["query", "key", "value", "attn_mask"]
+    var q: List[Int] = [2, 5, 16]
+    var k: List[Int] = [2, 7, 16]
+    var v: List[Int] = [2, 7, 6]
+    var q4: List[Int] = [2, 8, 5, 16]
+    var k4: List[Int] = [2, 4, 7, 16]
+    var v4: List[Int] = [2, 4, 7, 6]
+    var mask: List[Int] = [5, 7]
+    var column: List[Int] = [5, 1]
+    var heads: List[Int] = [2, 4, 5, 7]
+    var rule = String("attention")
+    _named_shape(rule, String("{}"), names, _four(q, k, v, none), String("(2, 5, 6)"))
+    _named_shape(rule, String("{}"), masked, _four(q, k, v, mask), String("(2, 5, 6)"))
+    _named_shape(rule, String("{}"), masked, _four(q, k, v, column), String("(2, 5, 6)"))
+    _named_shape(rule, String("{}"), masked, _four(q, k, v, v), String("attn_mask, (2, 7, 6), does not stretch to the scores, (2, 5, 7)"))
+    _named_shape(rule, String("{}"), masked, _four(q, k, v, heads), String("does not stretch"))  # (more axes than the scores)
+    _named_shape(rule, String("{}"), names, _four(q4, k, v, none), String("query, key and value must have one count of axes"))
+    _named_shape(rule, String("{}"), names, _four(q4, k4, v4, none), String("the query has 8 heads and the keys 4"))
+    _named_shape(rule, String('{"enable_gqa": true}'), names, _four(q4, k4, v4, none), String("(2, 8, 5, 6)"))
+    _named_shape(rule, String('{"enable_gqa": true}'), names, _four(k4, q4, q4, none), String("the heads of the query, 4, must be a multiple"))
+    # heads cut from the query's last axis: the answer is as wide as the query, and a mask may name the heads
+    _named_shape(rule, String('{"num_heads": 4}'), masked, _four(q, k, v, heads), String("(2, 5, 16)"))
+    _named_shape(rule, String('{"num_heads": 3}'), names, _four(q, k, v, none), String("16 long, must be a multiple of num_heads, 3"))
+    # an LSTM of 5 hidden units: weight_hh is 20 by 5, or 20 by 4 where weight_hr, 4 by 5, projects them
+    rule = String("projected")
+    var x: List[Int] = [9, 2, 3]
+    var whole: List[Int] = [20, 5]
+    var cut: List[Int] = [20, 4]
+    var wr: List[Int] = [4, 5]
+    var plain: List[String] = ["input", "weight_ih", "weight_hh"]
+    var projected: List[String] = ["input", "weight_ih", "weight_hh", "weight_hr"]
+    var wi: List[Int] = [20, 3]
+    _named_shape(rule, String("{}"), plain, _four(x, wi, whole, none), String("(9, 2, 5)"))
+    _named_shape(rule, String("{}"), plain, _four(x, wi, cut, none), String("weight_hh must be (4 * hidden, hidden), and is (20, 4)"))
+    _named_shape(rule, String("{}"), projected, _four(x, wi, cut, wr), String("(9, 2, 4)"))
+    _named_shape(rule, String("{}"), projected, _four(x, wi, whole, whole), String("the projection must be smaller than the hidden size"))
+
+
+def _judged(home: String, composition: String, wanted: List[String]) raises:
+    """The report on a composition holds each of `wanted`, blanks and line ends apart."""
+    var held = catalog_index_read(home)
+    var said = catalog_validate(held, composition, String("")).replace("\n", "").replace(" ", "")
+    for k in range(len(wanted)):  # small-loop(a few texts)
+        require(said.find(wanted[k].replace(" ", "")) >= 0, composition + ": no " + wanted[k] + " in " + said)
+
+
+def check_steps_by_what_they_give() raises:
+    """What the order, the words and the written numbers of a step decide: the axes of an answer are those of the operation's first array of
+    rows, a gradient ends under a reduction that has none, a weight is one row, and no form is chosen for an array written as numbers."""
+    var home = _home("steps")
+    _put(home + "/facets.tsv", _FACETS)
+    var entry = String('{"path":"a.f","kind":"function","parameters":[{"name":"x","kind":"array","required":true,"shape":"[*n,t,h + 1]"},')
+    entry += '{"name":"y","kind":"array","required":true,"shape":"[*n * t,h]"},{"name":"w","kind":"array","shape":"[*1,h]"},'
+    entry += '{"name":"b","kind":"array","shape":"[h] or [h,k]"},{"name":"reduce","kind":"str|None","default":null}],'
+    entry += '"returns":[{"name":"r","kind":"array","shape":"[...,t,h]"},{"name":"s","kind":"array","shape":"[h] or [h,k]"}],'
+    entry += '"devices":["cpu","gpu"],"gradients":[{"argument":"x","derivative":true,"unless":{"reduce":["mul","max"]}}],"composable":"node"}'
+    _put(home + "/shards/a.jsonl", entry + "\n")
+    _put(home + "/index.tsv", "a.f\tfunction\ta\t3\ta.jsonl\t0\t" + String(entry.byte_length()) + "\tAdds.\tplus\n")
+    var inputs = String('{"inputs": {"x": {"shape": [2, 3, 5]}, "y": {"shape": [6, 4]}, "w": {"shape": [1, 1, 4]}, "c": {"shape": [4, 1]}, '
+                        + '"b": {"shape": [4, 7]}}, "gradient": ["x"], "steps": [{"name": "a", "operation": "a.f", ')
+    var fits: List[String] = ['"valid": true', '"name": "a.r", "shape": [2, 3, 4]', '"name": "a.s", "shape": [4, 7]']
+    _judged(home, inputs + '"arrays": {"y": "y", "x": "x", "w": "w", "b": "b"}, "values": {"reduce": "add"}}]}', fits)
+    var ends: List[String] = ['"valid": false', "no gradient passes x of a.f with reduce 'max'"]
+    _judged(home, inputs + '"arrays": {"x": "x", "y": "y", "b": "b"}, "values": {"reduce": "max"}}]}', ends)
+    var column: List[String] = ['"valid": false', "the count of the rows of w is 4, and it must be 1"]
+    _judged(home, inputs + '"arrays": {"x": "x", "y": "y", "w": "c", "b": "b"}}]}', column)
+    var unread: List[String] = ['"valid": true', '"name": "a.r", "shape": [2, 3, 4]', '"name": "a.s", "shape": null']
+    _judged(home, inputs + '"arrays": {"x": "x", "y": "y"}, "values": {"b": [1, 2, 3, 4]}}]}', unread)
+
+
 def check_shape_words() raises:
     """describe says what the words of an entry's shapes mean, and no others."""
     var home = _home("words")
@@ -470,6 +567,8 @@ def run_checks() raises:
     check_operators()
     check_rules()
     check_rules_of_the_call()
+    check_rules_of_names()
+    check_steps_by_what_they_give()
     check_shape_words()
     check_file()
     check_order()

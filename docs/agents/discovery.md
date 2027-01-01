@@ -63,7 +63,7 @@ The answer is one JSON object:
 | `devices`, `modes`, `facets` | where and how it runs |
 | `differentiable_in` | the arguments a gradient reaches: of a class `method.argument`, and `fit` for the arrays it was fitted on; of a layer or a loss, the method of the model that holds it |
 | `gradient_reason` | why there is no gradient: `integer`, `decision`, `order`, `draw`, `text`, `undefined`, `second` (it is itself a gradient, and has none of its own), or `owed` (the derivative is defined and has no rule); null where there is one |
-| `gradients` | a row for each argument that holds numbers: `argument`; `derivative`, true or false; `order`, 2 where the derivative can be differentiated again; `reason`, a word of `gradient_reason` `unserved` (the rule serves other arguments), or `stops` (of a session's operation: the gradient ends there and nothing is refused) |
+| `gradients` | a row for each argument that holds numbers: `argument`; `derivative`, true or false; `order`, 2 where the derivative can be differentiated again; `reason`, a word of `gradient_reason` `unserved` (the rule serves other arguments), or `stops` (of a session's operation: the gradient ends there and nothing is refused); `unless`, `{"reduce": ["multiply"]}`: under these words of that argument there is no derivative |
 | `vmap` | in a program that is mapped over many units: `one_call` for all of them, or `once_a_unit` |
 | `composable` | `node` (a call in a session), `member` (inside another estimator) or `no` |
 | `restrictions`, `host_crossings` | what it does not take; what returns to the host |

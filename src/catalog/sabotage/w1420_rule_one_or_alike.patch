@@ -1,0 +1,8 @@
+diff --git a/catalog/answer_shapes.mojo b/catalog/answer_shapes.mojo
+--- a/catalog/answer_shapes.mojo
++++ b/catalog/answer_shapes.mojo
+@@ -746,3 +746,3 @@
+     if rule == "one_or_alike":
+-        return _one_or_alike(given)
++        return broadcast_shapes(given[0], given[count - 1])  # SABOTAGE (w1420-rule-one-or-alike)
+     if rule == "along":

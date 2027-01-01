@@ -1,0 +1,8 @@
+diff --git a/catalog/answer_shapes.mojo b/catalog/answer_shapes.mojo
+--- a/catalog/answer_shapes.mojo
++++ b/catalog/answer_shapes.mojo
+@@ -711,3 +711,3 @@
+         if length == -1:
+-            length = 2 * (left[at] - 1) if rule == "doubled" and last else left[at]
++            length = 2 * left[at] if rule == "doubled" and last else left[at]  # SABOTAGE (w1420-rule-doubled)
+         if length < 1:

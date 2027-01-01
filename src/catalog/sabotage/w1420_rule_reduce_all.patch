@@ -1,0 +1,8 @@
+diff --git a/catalog/answer_shapes.mojo b/catalog/answer_shapes.mojo
+--- a/catalog/answer_shapes.mojo
++++ b/catalog/answer_shapes.mojo
+@@ -254,3 +254,3 @@
+             dims.insert(0, 1)
+-        left = broadcast_shapes(left, _reduced(dims, call))
++        left = broadcast_shapes(left, dims)  # SABOTAGE (w1420-rule-reduce-all)
+     return left^

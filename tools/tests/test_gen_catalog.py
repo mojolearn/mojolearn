@@ -565,6 +565,9 @@ def test_what_is_counted_of_the_shapes(tree):
     x, silent = {"name": "x", "kind": "array", "shape": "[n]"}, {"name": "z", "kind": "array", "shape": "[...]"}
     assert one(parameters=[x]) == ("complete", []) and one(parameters=[{"name": "k", "kind": "int"}]) == ("none", [])
     assert one(parameters=[x], returns=[silent]) == ("partial", ["->z"]) and one(parameters=[silent]) == ("unknown", ["z"])
+    # (a text answered has no axes to state; an answer of numbers without a shape is silent)
+    assert one(parameters=[x], returns=[{"name": "status", "kind": "array", "dtype": "TEXT"}]) == ("complete", [])
+    assert one(parameters=[x], returns=[{"name": "nnz", "kind": "array", "dtype": "I64"}]) == ("partial", ["->nnz"])
     # (why a shape can not be said is a statement; so are a rule, and the argument whose shape an answer has)
     for told in ({"undecided": "as many as it finds"}, {"rule": "same"}, {"shape_of": "x"}):
         assert one(parameters=[x], returns=[dict(silent, **told)]) == ("complete", [])
@@ -592,6 +595,22 @@ def test_what_a_backward_does_with_a_sessions_operands():
     marked = C.session_gradients({m: table[m] for m in ("lstm", "tril", "gather")})
     assert marked["lstm.lengths"] == marked["gather.index"] == {"derivative": False, "reason": C.STOPS}
     assert marked["tril.input"] == {"derivative": True, "order": 1} and marked["lstm.weight_hh"]["derivative"] is True
+
+
+def test_a_reduction_without_a_derivative_is_said_by_its_word():
+    """The words of REDUCTIONS are those the session admits, and the numbers the scatter's own."""
+    table = C.read_session_operations(ROOT / C.SESSION_TABLE)
+    said = C.session_gradients({m: table[m] for m in C.REDUCTIONS})
+    assert said["scatter.input"] == said["scatter.src"] == {"derivative": True, "order": 1, "unless": {"reduce": ["multiply"]}}
+    assert said["scatter_reduce.src"]["unless"] == {"reduce": ["prod", "amin", "amax"]}
+    assert said["scatter_nd.updates"]["unless"] == {"reduction": ["mul", "min", "max"]}
+    assert "unless" not in said["scatter.index"] and "unless" not in C.session_gradients({"matmul": table["matmul"]})["matmul.input"]
+    admitted = (ROOT / "src/autograd/session_op_admit.mojo").read_text() + (ROOT / "src/autograd/nn_scatter.mojo").read_text()
+    for _, words in C.REDUCTIONS.values():
+        assert [w for w in words if '== "%s"' % w not in admitted] == []
+    kinds = (ROOT / "src/autograd/nn_scatter_ops.mojo").read_text()
+    for name, number in C.REDUCTIONS["scatter_nd"][1].items():
+        assert "comptime SCT_ND_%s = %d\n" % (name.upper(), number) in kinds
 
 
 def test_an_objects_methods_are_found_by_the_paths_a_session_calls(kinds):
@@ -659,9 +678,10 @@ def test_the_pairs_of_families_state_the_shapes_of_the_tables():
     """The verify tests of lane w1420 judge compositions by entries written by hand: what the two tables state of an operation is what its
     entry there says."""
     facts, session, held = C.read_call_facts(ROOT / C.CALL_TABLE), C.read_session_operations(ROOT / C.SESSION_TABLE), set()
-    entries_of = {json.loads(line)["path"]: json.loads(line) for test in VERIFY_TESTS if ".w1420." in test["lane"]
-                  for f in test["verify"]["files"] if f["name"].startswith("shards/") for line in f["text"].split("\n")[:-1]}
-    for path, entry in entries_of.items():
+    lines = {line for test in VERIFY_TESTS if ".w1420." in test["lane"]  # (an operation may have another entry in another test)
+             for f in test["verify"]["files"] if f["name"].startswith("shards/") for line in f["text"].split("\n")[:-1]}
+    for entry in map(json.loads, sorted(lines)):
+        path = entry["path"]
         calls = [(C.call_facts_of(facts, path), entry)]
         if path == "ops.Session":
             calls = []

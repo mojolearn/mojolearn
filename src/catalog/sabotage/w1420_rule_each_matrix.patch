@@ -1,0 +1,8 @@
+diff --git a/catalog/answer_shapes.mojo b/catalog/answer_shapes.mojo
+--- a/catalog/answer_shapes.mojo
++++ b/catalog/answer_shapes.mojo
+@@ -760,3 +760,3 @@
+         _ = dims.pop()
+-        _ = dims.pop()
++        _ = dims.pop(0)  # SABOTAGE (w1420-rule-each-matrix)
+         return dims^

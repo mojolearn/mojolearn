@@ -1,0 +1,8 @@
+diff --git a/catalog/composition.mojo b/catalog/composition.mojo
+--- a/catalog/composition.mojo
++++ b/catalog/composition.mojo
+@@ -747,3 +747,3 @@
+             var word = call.word(said)
+-            if word.byte_length() > 0 and word in _texts_in(op.doc, json_item(op.doc, barred, k)):
++            if word.byte_length() > 1000:  # SABOTAGE (w1420-reduction-unread)
+                 report.problem(_GRADIENT, argument, "no gradient passes " + argument + " of " + report.operation + " with " + said + " '" + word

@@ -51,6 +51,12 @@ operations (src/core/schema/session_operations.tsv) and the products. Each is th
   einsum      what equation says
   fft, rfft, irfft  the transformed axes as long as n (s) says; of complex numbers, a last axis of 2; rfft keeps n // 2 + 1
   full, arange  the numbers of the call alone: shape; start, stop and step
+  attention   the query's, its last axis as wide as value; the heads of the query are a multiple of the keys' (enable_gqa) or as many, and
+              attn_mask stretches to the scores, batch by (heads by) queries by keys. Under num_heads the heads are cut from the query's
+              last axis, which the answer keeps
+  projected   steps by sequences by the columns of weight_hh: the hidden size, or under weight_hr the projection's, which is smaller
+
+The last two read the tensors by their arguments' names (`shape_by_names`), for which of them are given decides what the others must be.
 
 A rule reads the lengths of the tensors and the numbers the step gives, and refuses in words what the operation would refuse. The rules
 from reduce on read those numbers with the entry's defaults (catalog/call_numbers.mojo). Serial by nature: a few axes a step. No
@@ -710,7 +716,7 @@ def _resized(rule: String, dims: List[Int], call: CallNumbers) raises -> List[In
     return left^
 
 
-def _by_call(rule: String,given: List[List[Int]], call: CallNumbers, mut known: Bool) raises -> List[Int]:
+def _by_call(rule: String, given: List[List[Int]], call: CallNumbers, mut known: Bool) raises -> List[Int]:
     """The rules of the module note from reduce_one on; `known` False for a word that is none of them, or for too few tensors."""
     known = True
     var count = len(given)
@@ -796,6 +802,91 @@ def _by_call(rule: String,given: List[List[Int]], call: CallNumbers, mut known: 
         return dims^
     known = False
     return List[Int]()
+
+
+# ---- the rules that read the tensors by their names
+
+
+def _at_name(names: List[String], name: String) -> Int:
+    for k in range(len(names)):  # small-loop(the step's tensors)
+        if names[k] == name:
+            return k
+    return -1
+
+
+def _attended(names: List[String], given: List[List[Int]], call: CallNumbers, mut known: Bool) raises -> List[Int]:
+    """attention (autograd/nn_qkv.mojo `qkv_attention`, `_mask_strides`; autograd/nn_attention.mojo `nn_mha_core` under num_heads). What the
+    symbols of the entry's shapes hold is not held again: one batch, one width of query and key, one length and count of heads of key and
+    value."""
+    var q = _at_name(names, String("query"))
+    var k = _at_name(names, String("key"))
+    var v = _at_name(names, String("value"))
+    known = q >= 0 and k >= 0 and v >= 0
+    if not known:
+        return List[Int]()
+    var dims = given[q].copy()
+    var rank = len(dims)
+    if len(given[k]) != rank or len(given[v]) != rank:
+        raise Error("query, key and value must have one count of axes, and are " + shape_text(dims) + ", " + shape_text(given[k]) + " and "
+                    + shape_text(given[v]))
+    known = rank == 3 or rank == 4
+    if not known:
+        return List[Int]()
+    var scores = dims.copy()
+    scores[rank - 1] = given[k][rank - 2]
+    if call.given("num_heads"):
+        var heads = call.whole("num_heads", 0, 1)
+        if heads < 1 or dims[rank - 1] % heads != 0:
+            raise Error("the query's last axis, " + String(dims[rank - 1]) + " long, must be a multiple of num_heads, " + String(heads))
+        scores.insert(1, heads)
+    else:
+        dims[rank - 1] = given[v][rank - 1]
+        if rank == 4:
+            var heads = given[k][1]
+            if scores[1] != heads and call.whole("enable_gqa", 0, 0) == 0:
+                raise Error("the query has " + String(scores[1]) + " heads and the keys " + String(heads)
+                            + ": give enable_gqa=True for grouped-query attention")
+            if heads < 1 or scores[1] % heads != 0:
+                raise Error("the heads of the query, " + String(scores[1]) + ", must be a multiple of those of the keys, " + String(heads))
+    var m = _at_name(names, String("attn_mask"))
+    if m >= 0:
+        ref mask = given[m]
+        var ahead = len(scores) - len(mask)
+        var fits = ahead >= 0
+        for a in range(len(mask) if fits else 0):  # small-loop(a shape's axes)
+            fits = fits and (mask[a] == 1 or mask[a] == scores[ahead + a])
+        if not fits:
+            raise Error("attn_mask, " + shape_text(mask) + ", does not stretch to the scores, " + shape_text(scores))
+    return dims^
+
+
+def _projected(names: List[String], given: List[List[Int]], mut known: Bool) raises -> List[Int]:
+    """projected (autograd/rules_recurrent.mojo `rnn_scan_op`; autograd/projected_lstm.mojo under weight_hr)."""
+    var x = _at_name(names, String("input"))
+    var w = _at_name(names, String("weight_hh"))
+    known = x >= 0 and w >= 0 and len(given[x]) == 3 and len(given[w]) == 2
+    if not known:
+        return List[Int]()
+    var width = given[w][1]
+    var r = _at_name(names, String("weight_hr"))
+    if r < 0:
+        if given[w][0] != 4 * width:
+            raise Error("without weight_hr, weight_hh must be (4 * hidden, hidden), and is " + shape_text(given[w]))
+    elif width >= given[w][0] // 4:
+        raise Error("under weight_hr, (projection, hidden), the projection must be smaller than the hidden size, and weight_hh is "
+                    + shape_text(given[w]))
+    var dims: List[Int] = [given[x][0], given[x][1], width]
+    return dims^
+
+
+def reads_names(rule: String) -> Bool:
+    """Whether `rule` is one of `shape_by_names`, and not of `answer_shape`."""
+    return rule == "attention" or rule == "projected"
+
+
+def shape_by_names(rule: String, names: List[String], given: List[List[Int]], call: CallNumbers, mut known: Bool) raises -> List[Int]:
+    """`answer_shape`, by a rule that reads the tensors by their arguments' names: names[k] is the argument that `given[k]` is the shape of."""
+    return _attended(names, given, call, known) if rule == "attention" else _projected(names, given, known)
 
 
 def answer_shape(rule: String, plan: JsonDoc, values: Int, given: List[List[Int]], call: CallNumbers, mut known: Bool) raises -> List[Int]:
