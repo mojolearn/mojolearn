@@ -1,7 +1,7 @@
 --- a/operators/of_program.mojo
 +++ b/operators/of_program.mojo
 @@ -43,3 +43,3 @@
-     var pulled = slopes.slopes_weighed(0, n)  # (the program's inputs, u)
--    var pushed = ProgramSlopes(pulled).slopes_weighed(slopes.numbers, m)  # (the program's inputs, u, v)
-+    var pushed = ProgramSlopes(pulled).slopes_weighed(0, m)  # SABOTAGE w1354-jacobian-other-slopes
+     var pulled = slopes.weighed(0, n)  # (the program's inputs, u)
+-    var pushed = RecordSlopes(pulled).weighed(slopes.numbers, m)  # (the program's inputs, u, v)
++    var pushed = RecordSlopes(pulled).weighed(0, m)  # SABOTAGE w1354-jacobian-other-slopes
      var wide = ProgramLiterals()

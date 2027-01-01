@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE JACOBIAN OF A SAVED PROGRAM AT A POINT AS A LINEAR OPERATOR (operator_jacobian): no entry of it is formed. For f of m values over x, n numbers, and
-args, the operator's two products are two programs, derived from f's record by the reverse pass the rules use (optimize/program_slopes.mojo):
+args, the operator's two products are two programs, derived from f's record by the reverse pass the rules use (optimize/record_slopes.mojo, a leaf: nothing of autograd's rules or of the verification comes with it):
 
   J^T u    g(x, args, u) = sum_i u_i df_i / dx, f's own slopes weighed by u
   J v      g is linear in u, so its slopes in u weighed by v are sum_j v_j dg_j / du_i = (J v)_i: a reverse pass over a reverse pass, whatever u
@@ -14,7 +14,7 @@ solve in args is the gradient in x and in args.
 Host code, once a call; no launch; no state."""
 from autograd.program_literals import ProgramLiterals
 from optimize.fn_shared import opt_objective_record
-from optimize.program_slopes import ProgramRecord, ProgramSlopes, program_arranged, program_words
+from optimize.record_slopes import ProgramRecord, RecordSlopes, record_arranged
 from operators.words import operator_program
 from usermodel.lower import um_pull_plan, um_record_asked
 
@@ -33,18 +33,18 @@ def operator_of_jacobian(handle: Int, x: List[Float32], args: List[Float32]) rai
     var record = opt_objective_record(handle, where, String("f must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program"))
     if um_record_asked(record.ints, where).asks:
         raise Error("ValueError: " + where + ": the program of f calls functions of the library, whose products cannot run inside a solve's launches")
-    var slopes = ProgramSlopes(program_words(record))
+    var slopes = RecordSlopes(record)
     var n = len(x)
     var m = slopes.values
     if slopes.numbers != n + len(args) or n < 1:
         raise Error("ValueError: " + where + ": the program of f takes " + String(slopes.numbers) + " numbers; x holds " + String(n) + " and args "
                     + String(len(args)))
     var own = len(ProgramRecord(record.ints).inputs)
-    var pulled = slopes.slopes_weighed(0, n)  # (the program's inputs, u)
-    var pushed = ProgramSlopes(pulled).slopes_weighed(slopes.numbers, m)  # (the program's inputs, u, v)
+    var pulled = slopes.weighed(0, n)  # (the program's inputs, u)
+    var pushed = RecordSlopes(pulled).weighed(slopes.numbers, m)  # (the program's inputs, u, v)
     var wide = ProgramLiterals()
-    var adjoint = program_arranged(pulled, _others(own, own), -1)
-    var forward = program_arranged(pushed, _others(own + 1, own), own)
+    var adjoint = record_arranged(pulled, _others(own, own), -1)
+    var forward = record_arranged(pushed, _others(own + 1, own), own)
     var held = x.copy()
     held.extend(args.copy())
     return operator_program(m, n, forward.lowered(List[Int](), wide), adjoint.lowered(List[Int](), wide), um_pull_plan(forward, m), held)

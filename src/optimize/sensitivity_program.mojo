@@ -7,7 +7,7 @@ derivative of y in K numbers (those of y0, then those of q; or one of the two),
 program of (t, z, q), z = [y | S by rows] of N = n (1 + K) values, that answers dz/dt: one more program of the language, which integrate.solve_ivp's body
 steps, controls and differentiates as any other.
 
-A COLUMN of dS/dt is the product of f's Jacobian with (0, S_k, e_k). The product is the program optimize/program_slopes.mojo derives by the reverse pass
+A COLUMN of dS/dt is the product of f's Jacobian with (0, S_k, e_k). The product is the program optimize/record_slopes.mojo derives by the reverse pass
 twice: its value is linear in a cotangent u, which is held at 0, and its slope in u is the product. Its nodes that do not read the direction are written
 once for all K columns; those that do, once a column.
 
@@ -16,7 +16,7 @@ why N has a limit (SENSITIVITY_MOST).
 
 CARE: host code over a small program's words, once a call or once a binding of the rule. State: none. Unsafe memory operations: none."""
 from autograd.program_literals import ProgramLiterals
-from optimize.program_slopes import ProgramNode, ProgramRecord, ProgramSlopes, program_loaded, program_words
+from optimize.record_slopes import ProgramNode, ProgramRecord, RecordSlopes
 from usermodel.lower import UmRecord, um_record_asked
 
 #: the most values of z: 4 N^2 bytes of constants a program
@@ -152,8 +152,8 @@ def sensitivity_record(record: UmRecord, n: Int, numbers: Int, of_y0: Bool, of_a
                     + " values; the limit is " + String(SENSITIVITY_MOST) + ". For a loss of few values take the gradient of integrate.solve_ivp, "
                     + "which integrates one adjoint")
     var all = 1 + n + numbers  # the numbers the program takes
-    var pulled = ProgramSlopes(program_words(record)).slopes_weighed(0, all)  # (its inputs, u)
-    var product = program_loaded(ProgramSlopes(pulled).slopes_weighed(all, n))  # (its inputs, u, v): (df / d numbers) v
+    var pulled = RecordSlopes(record).weighed(0, all)  # (its inputs, u)
+    var product = RecordSlopes(pulled).weighed(all, n)  # (its inputs, u, v): (df / d numbers) v
     var d = ProgramRecord(product.ints)
     var made = _Joined(record)
     var direction = made.parameters(d, product.params)

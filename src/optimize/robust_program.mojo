@@ -18,7 +18,7 @@ as constants.
 
 CARE: host code over a small program's words and the scenarios, once a call. State: none. Unsafe memory operations: none."""
 from autograd.program_literals import ProgramLiterals
-from optimize.program_slopes import ProgramRecord
+from optimize.record_slopes import ProgramRecord
 from optimize.sensitivity_program import _Joined, _placed, _shape_ints, _size
 from usermodel.lower import UmRecord, um_record_asked
 

@@ -168,7 +168,10 @@ from optimize.iterates_run import opt_iterates, opt_one_start
 from optimize.asked_run import AskedObjective, asked_minimize, asked_objective_of  # lane w1245
 from optimize.asked_methods_run import AskedAnswers, KeptIterates, asked_simplex_solve  # lane w1264
 from usermodel.lower import um_plan_header
-from usermodel.words import UH_D
+from usermodel.words import UH_D, UH_OUTN, UH_SLOTS, uh_in_size
+from optimize.difference_body import DIFF_GIVEN  # lane w1354: minimize's hessp
+from optimize.given_product import plan_with_product
+from optimize.words import MIN_TRUST_KRYLOV, MIN_TRUST_NCG
 
 comptime OPTIMIZE_FN_ABI = "mojolearn.optimize.functions.v1"
 comptime OPTIMIZE_FN_OPERATION_COUNT = 34
@@ -205,6 +208,8 @@ comptime _I_SIMPLEX_COLS = 81
 comptime _I_EQ_PROGRAM = 77
 #: trust-constr's factorization_method (`_factor_of`), in the extents of array 5, whose length alone (int 5) minimize reads
 comptime _I_FACTOR = 48
+#: lane w1354: minimize's hessp, a UserObjective's state (0: none)
+comptime _I_HESSP = 49
 #: the dtype word of array 3, minimize's constraints: whether they are a sparse matrix
 comptime _I_ROWS_DTYPE = I_DTYPE + 3
 comptime _I_MAX_ITER = 72
@@ -1835,6 +1840,40 @@ def _user_args(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, lent: Int, mut parts: Le
     return args^
 
 
+def _args_home(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, lent: Int) raises -> List[Float32]:
+    """`_user_args` of a public call with every number on the host (lane w1354: hessp's program is bound there)."""
+    var args = List[Float32]()
+    for k in range(1, 3):  # small-loop(the tuple's two arrays)
+        if a[unsafe_offset=k] != 0:
+            var count = f5_count(_shape(q, k))
+            args.extend(lent_home(a[unsafe_offset=k], count) if (lent >> k) & 1 != 0 else f5_lent[DType.float32](a[unsafe_offset=k], count))
+    if q[unsafe_offset=_I_ALPHA_GIVEN] != 0:
+        args.append(Float32(f[unsafe_offset=_F_ALPHA]))
+    return args^
+
+
+def _hessp_admitted(method: Int, f: F5FloatPtr, named: Int, where: String) raises:
+    """What a hessp is refused for before the solve is read (lane w1354)."""
+    if method != MIN_NEWTON_CG and method != MIN_TRUST_NCG and method != MIN_TRUST_KRYLOV and method != MIN_TRUST_CONSTR:
+        raise Error("ValueError: " + where + ": hessp is read by 'Newton-CG', 'trust-ncg', 'trust-krylov' and 'trust-constr': the other methods use "
+                    + "no product of the Hessian with a vector ('dogleg' and 'trust-exact' form the whole Hessian)")
+    if f[unsafe_offset=_F_HESS] != 0.0:
+        raise Error("ValueError: " + where + ": give hess or hessp, one of them")
+    if named >= 0:
+        raise Error("ValueError: " + where + ": hessp needs the objective as a mojolearn.optimize.UserObjective too: a built-in objective has its own "
+                    + "exact products")
+
+
+def _hessp_plan(products: Int, args: List[Float32], n: Int, where: String) raises -> List[Float32]:
+    """The plan of hessp's program, a program of (x, p), args bound (lane w1354)."""
+    var plan = opt_with_args(_objective_plan(products, where, "hessp must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program"),
+                             args, where + ": hessp")
+    if um_plan_header(plan, UH_D) != 2 * n or um_plan_header(plan, uh_in_size(0)) != n or um_plan_header(plan, UH_OUTN) != n:
+        raise Error("ValueError: " + where + ": the program of hessp takes x and p, " + String(n) + " numbers each, then args, and answers the "
+                    + String(n) + " of the Hessian's product with p")
+    return plan^
+
+
 def _rule_args(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr) raises -> List[Float32]:
     """The constraint program's own args: fmin_cobyla's consargs, in its inner request alone."""
     if f[unsafe_offset=_F_INNER] == 0.0:
@@ -2240,6 +2279,9 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
     if q[unsafe_offset=_I_FACTOR] != 0 and method != MIN_TRUST_CONSTR:
         raise Error("ValueError: " + where + ": factorization_method is an option of method='trust-constr'")
     var without = opt_free_method(method)  # lane w787: COBYLA and COBYQA (optimize/free_fn_run.mojo)
+    var products = q[unsafe_offset=_I_HESSP]  # lane w1354: hessp's program, 0 for none
+    if products != 0:
+        _hessp_admitted(method, f, named, where)
     if (q[unsafe_offset=_I_EQ_PROGRAM] != 0 or q[unsafe_offset=_I_EQ_PROGRAM + 1] != 0) and not without and method != MIN_TRUST_CONSTR:
         _minimize_ruled(a, q, f, program, where, result, lent)  # lane w750: constraints that are programs
         return
@@ -2331,6 +2373,13 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
     if kind == OBJ_USER:
         # A is the program's plan (shared by every start), m its scratch words (the door's optimize_usermodel_buf)
         var args = _user_args(a, q, f, lent, bound)  # (lane w829)
+        if products != 0:
+            if asked.on:
+                raise Error("ValueError: " + where + ": the objective's program calls functions of the library, and its solve takes no "
+                            + "hessp: give hess='2-point' or '3-point', or none")
+            if bound.any():  # (both programs are bound on the host: args lent on the device come home, counted)
+                args = _args_home(a, q, f, lent)
+                bound = LentParts()
         if asked.on:
             # lane w1245: the problem's first tape stands where a plan does (usermodel/asked.mojo THE TAPE). Lane w1252:
             # the args a session lent on the device are the replay's to read there (`bound`, before its places are
@@ -2341,12 +2390,17 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         for t in range(len(bound.at)):  # small-loop(the args on the device: none, one or two)
             bound.at[t] += len(plan) - len(args)  # a bound program's last words are its args (usermodel/lower.mojo)
         opt_one_value(plan, where, "the objective")  # lane w730: a vector output's first word was minimized unsaid
+        var product_words = 0
+        if products != 0:
+            var product = _hessp_plan(products, args, n, where)
+            product_words = um_plan_header(product, UH_SLOTS)
+            plan = plan_with_product(plan, product)
         A_addr = Int(plan.unsafe_ptr())
         var d = user_variables(A_addr)
         if d != n:
             raise Error("ValueError: " + where + ": x0 holds " + String(n) + " variables; the objective's program "
                         + "takes " + String(d) + " (the words of its inputs)")
-        m = user_scratch(A_addr)
+        m = max(user_scratch(A_addr), product_words)  # (one scratch serves an evaluation of either program)
     var bA = False
     var bb = False
     if want == 2:
@@ -2485,6 +2539,8 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         var rules = TrustRules()
         if method == MIN_TRUST_CONSTR:
             rules = _trust_rules(a, q, f, n, len(plan), where, sqp_block, asked)
+            if products != 0:
+                rules.schemes[DF_HESS] = Float32(DIFF_GIVEN)
             if rules.asked.on:
                 request.bound = LentParts()  # (the args are the replay's to read, not a plan's)
             swap(rules.held, held.rows)
@@ -2497,6 +2553,8 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
                 request.room = system_room(system)
                 sqp_block.extend(system^)
         var scheme = _difference_of(kept) if reads_hess else DIFF_EXACT
+        if products != 0:
+            scheme = DIFF_GIVEN
         if (kept == 1 or kept == 2) and reads_hess and method != MIN_TRUST_CONSTR:  # (these methods take no bounds)
             scheme = DIFF_KEPT
             sqp_block = _kept_settings(a, q, f, n, where)

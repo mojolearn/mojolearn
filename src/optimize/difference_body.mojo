@@ -26,6 +26,7 @@ its first order term is what the exact product computes by its tangent sweep (us
 The callers hold these behind a compile-time parameter, so a solve with the exact derivatives compiles none of it.
 Module state: none."""
 from checks.numerics import _nd_add, _nd_div, _nd_inf, _nd_mul, _nd_sub
+from optimize.given_product import given_product
 from optimize.kept_body import kept_times
 from optimize.linalg_body import PF, opt_abs, opt_dot, opt_max, opt_min, opt_norm_inf, opt_sqrt
 from optimize.asked_rules import ask_rule_values, rules_objective  # lane w1254: the asking instances
@@ -38,6 +39,7 @@ comptime DIFF_FORWARD = 1
 comptime DIFF_CENTRAL = 2
 comptime DIFF_COMPLEX = 3  # the objective's hess='cs': the exact product, a gradient in scipy's count
 comptime DIFF_KEPT = 4     # the word of a Hessian kept by BFGS or SR1 (kept_body.mojo), no scheme of this file's
+comptime DIFF_GIVEN = 5    # minimize's hessp: the caller's own program of the product (given_product.mojo)
 
 # ---- where a solve's Hessian comes from (`hessian_along`), a compile-time word
 comptime HOW_EXACT = 0
@@ -82,7 +84,7 @@ def difference_gradients(scheme: Int) -> Int:
     """The gradients one Hessian product of `scheme` evaluates in scipy, which counts them in njev."""
     if scheme == DIFF_CENTRAL:
         return 2
-    return 0 if scheme == DIFF_EXACT else 1
+    return 0 if scheme == DIFF_EXACT or scheme == DIFF_GIVEN else 1
 
 
 @always_inline
@@ -149,12 +151,14 @@ def difference_product[ASKS: Bool = False](scheme: Int, kind: Int, x: PF, n: Int
 def hessian_along[HOW: Int, ASKS: Bool = False](scheme: Int, kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32,
                                                 state: PF, g: PF, v: PF, hv: PF, work: PF, spare: PF):
     """hv = the objective's Hessian at x times v: exact (`state`: the gradient's words at x); HOW_DIFFERENCE: by `scheme` (g
-    and `spare`: `difference_product`; DIFF_COMPLEX and DIFF_EXACT: exact); HOW_KEPT: the matrix a quasi-Newton formula
+    and `spare`: `difference_product`; DIFF_GIVEN: the caller's program; DIFF_COMPLEX and DIFF_EXACT: exact); HOW_KEPT: the matrix a quasi-Newton formula
     keeps, which `work` then is. ASKS: an objective whose program calls the library has no exact product: its callers name
     a difference (`asked_scheme`)."""
     comptime if HOW == HOW_DIFFERENCE:
         if scheme == DIFF_FORWARD or scheme == DIFF_CENTRAL:
             difference_product[ASKS](scheme, kind, x, n, A, b, m, alpha, g, v, hv, work, spare, Float32(0))
+        elif scheme == DIFF_GIVEN:
+            given_product(A, x, v, n, hv, work)
         else:
             opt_hessian_product(kind, x, n, A, b, m, alpha, state, v, hv, work)
     elif HOW == HOW_KEPT:
