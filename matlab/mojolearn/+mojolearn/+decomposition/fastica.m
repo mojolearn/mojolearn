@@ -3,7 +3,7 @@ function varargout = fastica(varargin)
 %   [K, W, S, X_mean, n_iter] = mojolearn.decomposition.fastica(X, n_components, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32). The rows, (n_samples, n_features).
-%     w_init: an array (F32), optional. The starting unmixing matrix, (n_components, n_components); None: drawn from random_state.
+%     w_init: an array (F32), optional. The starting unmixing matrix, (n_components, n_components), read on the host; None: drawn from random_state.
 %     n_components: The number of components; None: min(n_samples, n_features). Read only when whitening (int|None, default null).
 %     algorithm: Find the components together or one by one (str, default "parallel").
 %     whiten: The whitening: 'unit-variance' (sources of variance 1), 'arbitrary-variance' or False (X is taken as whitened) (str|bool, default "unit-variance").

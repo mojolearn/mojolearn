@@ -3,7 +3,7 @@ function varargout = order_filter(varargin)
 %   [out] = mojolearn.signal.order_filter(a, domain, rank, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     a: an array (F32/F64). The array, real, of any number of axes.
-%     domain: an array (F64). The footprint, as many axes as a, each of odd length.
+%     domain: an array (F64). The footprint, as many axes as a, each of odd length, read on the host.
 %     rank: The rank, from 0; a negative one counts from the largest (int, required).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: out

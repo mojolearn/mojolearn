@@ -66,7 +66,7 @@ class ExpectedHypervolumeImprovement(_FittedObject):
 
     device: Literal["gpu", "cpu"] | None
     acq_function: NDArray
-    def __init__(self, model: ArrayLike, ref_point: ArrayLike, partitioning: ArrayLike, posterior_transform: None = ..., constraints: None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, model: ArrayLike, ref_point: ArrayLike, partitioning: ArrayLike, posterior_transform: None = ..., *, constraints: None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def forward(self, X: ArrayLike) -> NDArray:
         """An acquisition function at given points, what acq_function.forward(X) answers: one number for each batch of q points, (...,), or (1,) for X of shape (q, d)."""
 
@@ -197,7 +197,7 @@ class qExpectedHypervolumeImprovement(_FittedObject):
 
     device: Literal["gpu", "cpu"] | None
     acq_function: NDArray
-    def __init__(self, model: ArrayLike, ref_point: ArrayLike, partitioning: ArrayLike, sampler: None = ..., objective: None = ..., constraints: None = ..., X_pending: ArrayLike | None = ..., *, num_samples: Int = ..., seed: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, model: ArrayLike, ref_point: ArrayLike, partitioning: ArrayLike, sampler: None = ..., objective: None = ..., constraints: None = ..., X_pending: ArrayLike | None = ..., eta: Float = ..., fat: bool = ..., *, num_samples: Int = ..., seed: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def forward(self, X: ArrayLike) -> NDArray:
         """An acquisition function at given points, what acq_function.forward(X) answers: one number for each batch of q points, (...,), or (1,) for X of shape (q, d)."""
 
@@ -224,7 +224,7 @@ class qNParEGO(_FittedObject):
 
     device: Literal["gpu", "cpu"] | None
     acq_function: NDArray
-    def __init__(self, model: ArrayLike, X_baseline: ArrayLike, scalarization_weights: ArrayLike | None = ..., sampler: None = ..., objective: None = ..., constraints: ArrayLike | None = ..., X_pending: ArrayLike | None = ..., eta: Float = ..., fat: bool = ..., prune_baseline: bool = ..., *, alpha: Float = ..., num_samples: Int = ..., seed: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, model: ArrayLike, X_baseline: ArrayLike, scalarization_weights: ArrayLike | None = ..., sampler: None = ..., objective: None = ..., constraints: ArrayLike | None = ..., X_pending: ArrayLike | None = ..., eta: Float = ..., fat: bool = ..., prune_baseline: bool = ..., cache_root: bool | None = ..., *, incremental: bool = ..., alpha: Float = ..., num_samples: Int = ..., seed: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def forward(self, X: ArrayLike) -> NDArray:
         """An acquisition function at given points, what acq_function.forward(X) answers: one number for each batch of q points, (...,), or (1,) for X of shape (q, d)."""
 
@@ -233,7 +233,7 @@ class qNoisyExpectedHypervolumeImprovement(_FittedObject):
 
     device: Literal["gpu", "cpu"] | None
     acq_function: NDArray
-    def __init__(self, model: ArrayLike, ref_point: ArrayLike, X_baseline: ArrayLike, sampler: None = ..., objective: None = ..., constraints: None = ..., X_pending: ArrayLike | None = ..., prune_baseline: bool = ..., alpha: Float = ..., cache_pending: bool = ..., cache_root: bool | None = ..., marginalize_dim: None = ..., *, num_samples: Int = ..., seed: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, model: ArrayLike, ref_point: ArrayLike, X_baseline: ArrayLike, sampler: None = ..., objective: None = ..., constraints: None = ..., X_pending: ArrayLike | None = ..., eta: Float = ..., fat: bool = ..., prune_baseline: bool = ..., alpha: Float = ..., cache_pending: bool = ..., max_iep: Int = ..., incremental_nehvi: bool = ..., cache_root: bool | None = ..., marginalize_dim: None = ..., *, num_samples: Int = ..., seed: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def forward(self, X: ArrayLike) -> NDArray:
         """An acquisition function at given points, what acq_function.forward(X) answers: one number for each batch of q points, (...,), or (1,) for X of shape (q, d)."""
 

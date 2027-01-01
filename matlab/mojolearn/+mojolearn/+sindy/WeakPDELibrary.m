@@ -1,6 +1,6 @@
 function o = WeakPDELibrary(varargin)
 %WEAKPDELIBRARY  A PDELibrary whose rows are integrals over drawn boxes of space and time, PySINDy's WeakPDELibrary(function_library, derivative_order, spatiotemporal_grid, K=100, H_xt, p=4). Example: SINDy(feature_library=WeakPDELibrary(PolynomialLibrary(2, include_bias=False), 2, mesh)).fit(field).
-%   s = mojolearn.sindy.WeakPDELibrary(function_library, derivative_order, spatiotemporal_grid, include_bias, include_interaction, K, H_xt, p, random_state, device, Name, Value, ...)
+%   s = mojolearn.sindy.WeakPDELibrary(function_library, derivative_order, spatiotemporal_grid, include_bias, include_interaction, K, H_xt, p, num_pts_per_domain, implicit_terms, multiindices, differentiation_method, diff_kwargs, is_uniform, periodic, random_state, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.transform(x, u)
 %   s.get_feature_names(n_features, feature_names)

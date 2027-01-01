@@ -7,7 +7,7 @@
 array_reduce(a, what, ...)
 }
 \arguments{
-\item{a}{an array (F32/F64/F16/I8/I32/I64/U8/U32/BF16). The array, in its own dtype (never cast), of any rank. bfloat16 bits (uint16 words) are reduced as those uint16 integers.}
+\item{a}{an array (F32/F64/F16/I8/I32/I64/U8/U32/BF16). The array, in its own dtype (never cast), of any rank, read on the host. bfloat16 bits (uint16 words) are reduced as those uint16 integers.}
 \item{what}{'min', 'max', 'sum' or 'argmax' (required).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

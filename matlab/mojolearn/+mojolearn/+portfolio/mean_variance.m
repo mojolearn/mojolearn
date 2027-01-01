@@ -4,9 +4,9 @@ function varargout = mean_variance(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     mu: an array (F32). The expected return of each asset, (n_assets,), or one row for each portfolio.
 %     cov: an array (F32). The covariance matrix of the returns, (n_assets, n_assets), or a stack with one for each portfolio.
-%     target_return: an array (F32), optional. The return the portfolio must reach: one number, or one for each portfolio.
-%     weight_bounds_lower: an array (F32), optional. The least weight: one number for every asset, or one for each.
-%     weight_bounds_upper: an array (F32), optional. The largest weight: one number for every asset, or one for each.
+%     target_return: an array (F32), optional. The return the portfolio must reach: one number, or one for each portfolio. One number on a GPU is brought home; one for each is read where it lies.
+%     weight_bounds_lower: an array (F32), optional. The least weight: one number for every asset, or one for each. One number on a GPU is brought home; one for each is read where it lies.
+%     weight_bounds_upper: an array (F32), optional. The largest weight: one number for every asset, or one for each. One number on a GPU is brought home; one for each is read where it lies.
 %     risk_aversion: The risk aversion, positive; not used with target_return (float, default 1.0).
 %     budget: The sum of the weights (float, default 1.0).
 %     risk_free_rate: The risk-free rate of the reported Sharpe ratio (float, default 0.0).

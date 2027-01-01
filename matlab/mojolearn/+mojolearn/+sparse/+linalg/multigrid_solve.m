@@ -5,7 +5,7 @@ function varargout = multigrid_solve(varargin)
 %     hierarchy: an array (U32), optional. The hierarchy, or None to make one of A.
 %     b: an array (F32). The right side, (N,) or (N, 1).
 %     x0: an array (F32), optional. The start, (N,) or (N, 1); None is zero.
-%     A: an array (F32/U32), optional. The matrix of the system, sparse or dense; None: the one the hierarchy was made of.
+%     A: an array (F32/U32), optional. The matrix of the system, sparse or dense, read on the host; None: the one the hierarchy was made of.
 %     tol: The residual's norm to reach, as a share of b's (of 1 where b is zero), at least 0 and below 1 (float, default 1e-05).
 %     maxiter: The most cycles, or iterations of accel. None: 100 (int|None, default null).
 %     cycle: How often each level visits the next: 'V' once, 'W' twice, 'F' once by an F cycle and once by a V one. 'V' and 'W' are symmetric for a symmetric matrix and like smoothers; 'F' is not (str, default "V").

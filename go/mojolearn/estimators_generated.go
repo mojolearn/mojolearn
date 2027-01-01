@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 445379517320375370
+const schemaHash int64 = 386686676027939199
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -40438,6 +40438,14 @@ type SequentialUpsampleArgs struct {
 	AlignCorners Opt[Value] `ml:"align_corners"` // With a linear mode: align the corner positions. Default: None.
 	Dims         Opt[int]   `ml:"dims"`          // Mojolearn's: the number of spatial axes (1, 2 or 3), for a call whose size or scale_factor is a number and whose model's input is not known when the layer is added; None (the default) takes them as described above. PyTorch's Upsample reads them from its input at each call. Default: None.
 }
+type SequentialQuadraticProgramArgs struct {
+	NEq            Opt[Value] `ml:"n_eq"`           // The equations, fewer than the input's last axis is long. Default: 0.
+	Regularization Opt[Value] `ml:"regularization"` // What Q's diagonal gains, above 0. Default: 0.0001.
+}
+type SequentialEquilibriumArgs struct {
+	MaxIter Opt[Value] `ml:"max_iter"` // The most iterations of Newton's method, 1 or more. Default: 50.
+	Tol     Opt[Value] `ml:"tol"`      // The largest number of the residual at which a line has settled, 1e-14 or more. Default: 1e-08.
+}
 type SequentialConfigureArgs struct {
 	Scheduler         Opt[Estimator] `ml:"scheduler"`          // None (a constant rate) or a schedule of mojolearn.optim: StepLR, ExponentialLR, MultiStepLR, CosineAnnealingLR, CosineAnnealingWarmRestarts, ReduceLROnPlateau, LinearLR, PolynomialLR (stepped once per epoch), OneCycleLR, CyclicLR, WarmupLinearLR, WarmupCosineLR (stepped once per optimizer step) or ConstantLR without warmup. Default: None.
 	MaxGradNorm       Opt[Value]     `ml:"max_grad_norm"`      // Clip the gradients' global norm to this value before each step (torch.nn.utils.clip_grad_norm_); None does not clip. LAMB clips with its own max_grad_norm. Default: None.
@@ -41994,6 +42002,46 @@ func (e *Sequential) PixelUnshuffle(downscaleFactor Value, opts ...CallOption) (
 	return selfOr(e, modelOf(e).callSelf(sequentialPixelUnshuffleMethod, nil, nil, append([]CallOption{Keyword("downscale_factor", downscaleFactor)}, opts...)))
 }
 
+// QuadraticProgram: Append a quadratic program whose cost and rows are learned (OptNet, Amos and
+// Kolter, 2017): each line p of the input's last axis becomes the x that minimizes x'Q x / 2 + p'x
+// with G x <= h and A x = b. `n_ineq` is the number of rows of G and `n_eq` of A. The weights are
+// L, G, z0 and s0, and A with `n_eq` above 0: Q = M M' + `regularization` I, M the identity plus
+// the lower triangle of L, h = G z0 + s0^2 and b = A z0, so Q is positive definite and the point z0
+// meets every row whatever the weights are. They start at L = 0, z0 = 0, s0 = 1 and uniform G and
+// A. The gradient is that of the solution, by its optimality conditions, not through the solver's
+// iterations. float32 models; the solve is 64-bit inside. Returns the model. Example: with L = 0,
+// regularization 1, G = (1, 1), z0 = 0 and s0 = 1 the input (-3, -1) becomes (1, 0).
+//
+// Keyword options (Keyword(name, value)):
+//   - n_ineq: The inequalities, 1 or more (required).
+//   - n_eq: The equations, fewer than the input's last axis is long (default 0).
+//   - regularization: What Q's diagonal gains, above 0 (default 0.0001).
+//
+// QuadraticProgram runs the Python method quadratic_program. Its keyword options: Args(SequentialQuadraticProgramArgs{...}), or Arg(name, v) by name; it returns the model itself (Python's `return self`).
+func (e *Sequential) QuadraticProgram(nIneq Value, opts ...CallOption) (*Sequential, error) {
+	return selfOr(e, modelOf(e).callSelf(sequentialQuadraticProgramMethod, nil, nil, append([]CallOption{Keyword("n_ineq", nIneq)}, opts...)))
+}
+
+// Equilibrium: Append a layer whose output is the root of a learned system (a deep equilibrium
+// model, Bai, Kolter and Koltun, 2019): each line x of the input's last axis becomes the z with z =
+// tanh(W z + x + b). The weights are `weight`, W, a square matrix of the axis's length, which
+// starts small enough for the root to be the only one, and `bias`, b, which starts at 0. The root
+// is found from z = 0 by Newton's method, until no number of z - tanh(W z + x + b) is larger than
+// `tol`; the gradient is that of the root, by the implicit function theorem, not through the
+// iterations. A batch with a line that does not settle in `max_iter` iterations raises
+// RuntimeError. Put a linear layer before it for an input of another size. float32 models; the
+// solve is 64-bit inside. Returns the model. Example: with W = 0 and b = 0 the layer is tanh.
+//
+// Keyword options (Keyword(name, value)):
+//   - max_iter: The most iterations of Newton's method, 1 or more (default 50).
+//   - tol: The largest number of the residual at which a line has settled, 1e-14 or more (default
+//     1e-08).
+//
+// Equilibrium runs the Python method equilibrium. Its keyword options: Args(SequentialEquilibriumArgs{...}), or Arg(name, v) by name; it returns the model itself (Python's `return self`).
+func (e *Sequential) Equilibrium(opts ...CallOption) (*Sequential, error) {
+	return selfOr(e, modelOf(e).callSelf(sequentialEquilibriumMethod, nil, nil, opts))
+}
+
 var sequentialLayersMethod = &methodInfo{name: "layers", op: opTransform, fitOutput: 0, query: 107, takesY: false, noX: true, result: true}
 
 // Layers: The model's layers in order, as a list with one tuple per layer: (name, arg0, arg1,
@@ -42788,6 +42836,8 @@ var sequentialReplicationPad2dMethod = &methodInfo{name: "replication_pad2d", op
 var sequentialUpsampleMethod = &methodInfo{name: "upsample", op: opTransform, fitOutput: 0, query: 104, takesY: false, noX: true, result: false, args: argsOf[SequentialUpsampleArgs], self: true}
 var sequentialPixelShuffleMethod = &methodInfo{name: "pixel_shuffle", op: opTransform, fitOutput: 0, query: 105, takesY: false, noX: true, result: false, self: true}
 var sequentialPixelUnshuffleMethod = &methodInfo{name: "pixel_unshuffle", op: opTransform, fitOutput: 0, query: 106, takesY: false, noX: true, result: false, self: true}
+var sequentialQuadraticProgramMethod = &methodInfo{name: "quadratic_program", op: opTransform, fitOutput: 0, query: 131, takesY: false, noX: true, result: false, args: argsOf[SequentialQuadraticProgramArgs], self: true}
+var sequentialEquilibriumMethod = &methodInfo{name: "equilibrium", op: opTransform, fitOutput: 0, query: 132, takesY: false, noX: true, result: false, args: argsOf[SequentialEquilibriumArgs], self: true}
 var sequentialConfigureMethod = &methodInfo{name: "configure", op: opTransform, fitOutput: 0, query: 108, takesY: false, noX: true, result: false, args: argsOf[SequentialConfigureArgs], self: true}
 var sequentialPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[SequentialPredictArgs]}
 var sequentialPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[SequentialPredictProbaArgs]}
@@ -42795,7 +42845,7 @@ var sequentialAppendMethod = &methodInfo{name: "append", op: opTransform, fitOut
 var sequentialTrainMethod = &methodInfo{name: "train", op: opTransform, fitOutput: 0, query: 128, takesY: false, noX: true, result: false, args: argsOf[SequentialTrainArgs], self: true}
 var sequentialEvalMethod = &methodInfo{name: "eval", op: opTransform, fitOutput: 0, query: 129, takesY: false, noX: true, result: false, self: true}
 
-var sequentialInfo = &estimatorInfo{name: "Sequential", params: paramsOf[SequentialParams], wrap: wrapAs[Sequential], fit: sequentialFitMethod, methods: []*methodInfo{sequentialLinearMethod, sequentialReluMethod, sequentialSigmoidMethod, sequentialTanhMethod, sequentialSoftmaxMethod, sequentialLogSoftmaxMethod, sequentialLayerNormMethod, sequentialDropoutMethod, sequentialResidualMethod, sequentialReshapeMethod, sequentialPermuteMethod, sequentialFlattenMethod, sequentialConv2dMethod, sequentialMaxPool2dMethod, sequentialAvgPool2dMethod, sequentialConv1dMethod, sequentialMaxPool1dMethod, sequentialAvgPool1dMethod, sequentialAdaptiveAvgPool1dMethod, sequentialConv3dMethod, sequentialMaxPool3dMethod, sequentialAvgPool3dMethod, sequentialAdaptiveAvgPool3dMethod, sequentialConvTranspose3dMethod, sequentialBatchNorm3dMethod, sequentialInstanceNorm3dMethod, sequentialBranchMethod, sequentialConcatMethod, sequentialResidualBlockMethod, sequentialParallelMethod, sequentialSiluMethod, sequentialGeluMethod, sequentialSoftplusMethod, sequentialIdentityMethod, sequentialLeakyReluMethod, sequentialEluMethod, sequentialPreluMethod, sequentialMishMethod, sequentialHardswishMethod, sequentialHardsigmoidMethod, sequentialRelu6Method, sequentialHardtanhMethod, sequentialSeluMethod, sequentialCeluMethod, sequentialSoftsignMethod, sequentialTanhshrinkMethod, sequentialLogsigmoidMethod, sequentialHardshrinkMethod, sequentialSoftshrinkMethod, sequentialThresholdMethod, sequentialSoftminMethod, sequentialSparsemaxMethod, sequentialGluMethod, sequentialRmsNormMethod, sequentialRotaryMethod, sequentialMultiplyMethod, sequentialNarrowMethod, sequentialEmbeddingMethod, sequentialAttentionMethod, sequentialLstmMethod, sequentialGruMethod, sequentialRnnMethod, sequentialBatchNorm1dMethod, sequentialBatchNorm2dMethod, sequentialGroupNormMethod, sequentialInstanceNorm1dMethod, sequentialInstanceNorm2dMethod, sequentialFlipMethod, sequentialAfno2dMethod, sequentialSelectiveScanMethod, sequentialSsdScanMethod, sequentialTrapezoidScanMethod, sequentialLmHeadMethod, sequentialMamba1BlockMethod, sequentialMamba2BlockMethod, sequentialMamba3BlockMethod, sequentialTransformerBlockMethod, sequentialMoeMethod, sequentialGcnConvMethod, sequentialSageConvMethod, sequentialGatConvMethod, sequentialGinConvMethod, sequentialSpectralConv1dMethod, sequentialGatedMethod, sequentialMultiheadAttentionMethod, sequentialPositionalEncodingMethod, sequentialTransformerEncoderLayerMethod, sequentialTransformerDecoderLayerMethod, sequentialTransformerEncoderMethod, sequentialTransformerDecoderMethod, sequentialConvTranspose1dMethod, sequentialConvTranspose2dMethod, sequentialAdaptiveAvgPool2dMethod, sequentialAdaptiveMaxPool2dMethod, sequentialAdaptiveMaxPool1dMethod, sequentialGlobalMaxPoolMethod, sequentialZeroPad1dMethod, sequentialZeroPad2dMethod, sequentialConstantPad1dMethod, sequentialConstantPad2dMethod, sequentialReflectionPad1dMethod, sequentialReflectionPad2dMethod, sequentialReplicationPad1dMethod, sequentialReplicationPad2dMethod, sequentialUpsampleMethod, sequentialPixelShuffleMethod, sequentialPixelUnshuffleMethod, sequentialLayersMethod, sequentialConfigureMethod, sequentialFitMethod, sequentialPredictMethod, sequentialPredictProbaMethod, sequentialAppendMethod, sequentialTrainStepMethod, sequentialTrainStepsMethod, sequentialLossAndGradsMethod, sequentialApplyGradientsMethod, sequentialForwardMethod, sequentialBackwardMethod, sequentialEvaluateMethod, sequentialCheckMethod, sequentialNextTokensMethod, sequentialPredictLabelsMethod, sequentialStateDictMethod, sequentialLoadStateDictMethod, sequentialLoadRegistryMethod, sequentialParametersMethod, sequentialNamedParametersMethod, sequentialTrainMethod, sequentialEvalMethod, sequentialToMethod, sequentialSaveMethod, sequentialSlidingWindowInferenceMethod}, attributes: []string{"params_", "loss_curve_", "optimizer_m_", "optimizer_v_", "optimizer_w_", "classes_", "fit_loop_", "n_iter_", "n_features_in_", "n_outputs_", "epochs_run_", "best_epoch_", "validation_loss_curve_", "grad_scaler_state_", "layers_", "fit_form_"}}
+var sequentialInfo = &estimatorInfo{name: "Sequential", params: paramsOf[SequentialParams], wrap: wrapAs[Sequential], fit: sequentialFitMethod, methods: []*methodInfo{sequentialLinearMethod, sequentialReluMethod, sequentialSigmoidMethod, sequentialTanhMethod, sequentialSoftmaxMethod, sequentialLogSoftmaxMethod, sequentialLayerNormMethod, sequentialDropoutMethod, sequentialResidualMethod, sequentialReshapeMethod, sequentialPermuteMethod, sequentialFlattenMethod, sequentialConv2dMethod, sequentialMaxPool2dMethod, sequentialAvgPool2dMethod, sequentialConv1dMethod, sequentialMaxPool1dMethod, sequentialAvgPool1dMethod, sequentialAdaptiveAvgPool1dMethod, sequentialConv3dMethod, sequentialMaxPool3dMethod, sequentialAvgPool3dMethod, sequentialAdaptiveAvgPool3dMethod, sequentialConvTranspose3dMethod, sequentialBatchNorm3dMethod, sequentialInstanceNorm3dMethod, sequentialBranchMethod, sequentialConcatMethod, sequentialResidualBlockMethod, sequentialParallelMethod, sequentialSiluMethod, sequentialGeluMethod, sequentialSoftplusMethod, sequentialIdentityMethod, sequentialLeakyReluMethod, sequentialEluMethod, sequentialPreluMethod, sequentialMishMethod, sequentialHardswishMethod, sequentialHardsigmoidMethod, sequentialRelu6Method, sequentialHardtanhMethod, sequentialSeluMethod, sequentialCeluMethod, sequentialSoftsignMethod, sequentialTanhshrinkMethod, sequentialLogsigmoidMethod, sequentialHardshrinkMethod, sequentialSoftshrinkMethod, sequentialThresholdMethod, sequentialSoftminMethod, sequentialSparsemaxMethod, sequentialGluMethod, sequentialRmsNormMethod, sequentialRotaryMethod, sequentialMultiplyMethod, sequentialNarrowMethod, sequentialEmbeddingMethod, sequentialAttentionMethod, sequentialLstmMethod, sequentialGruMethod, sequentialRnnMethod, sequentialBatchNorm1dMethod, sequentialBatchNorm2dMethod, sequentialGroupNormMethod, sequentialInstanceNorm1dMethod, sequentialInstanceNorm2dMethod, sequentialFlipMethod, sequentialAfno2dMethod, sequentialSelectiveScanMethod, sequentialSsdScanMethod, sequentialTrapezoidScanMethod, sequentialLmHeadMethod, sequentialMamba1BlockMethod, sequentialMamba2BlockMethod, sequentialMamba3BlockMethod, sequentialTransformerBlockMethod, sequentialMoeMethod, sequentialGcnConvMethod, sequentialSageConvMethod, sequentialGatConvMethod, sequentialGinConvMethod, sequentialSpectralConv1dMethod, sequentialGatedMethod, sequentialMultiheadAttentionMethod, sequentialPositionalEncodingMethod, sequentialTransformerEncoderLayerMethod, sequentialTransformerDecoderLayerMethod, sequentialTransformerEncoderMethod, sequentialTransformerDecoderMethod, sequentialConvTranspose1dMethod, sequentialConvTranspose2dMethod, sequentialAdaptiveAvgPool2dMethod, sequentialAdaptiveMaxPool2dMethod, sequentialAdaptiveMaxPool1dMethod, sequentialGlobalMaxPoolMethod, sequentialZeroPad1dMethod, sequentialZeroPad2dMethod, sequentialConstantPad1dMethod, sequentialConstantPad2dMethod, sequentialReflectionPad1dMethod, sequentialReflectionPad2dMethod, sequentialReplicationPad1dMethod, sequentialReplicationPad2dMethod, sequentialUpsampleMethod, sequentialPixelShuffleMethod, sequentialPixelUnshuffleMethod, sequentialQuadraticProgramMethod, sequentialEquilibriumMethod, sequentialLayersMethod, sequentialConfigureMethod, sequentialFitMethod, sequentialPredictMethod, sequentialPredictProbaMethod, sequentialAppendMethod, sequentialTrainStepMethod, sequentialTrainStepsMethod, sequentialLossAndGradsMethod, sequentialApplyGradientsMethod, sequentialForwardMethod, sequentialBackwardMethod, sequentialEvaluateMethod, sequentialCheckMethod, sequentialNextTokensMethod, sequentialPredictLabelsMethod, sequentialStateDictMethod, sequentialLoadStateDictMethod, sequentialLoadRegistryMethod, sequentialParametersMethod, sequentialNamedParametersMethod, sequentialTrainMethod, sequentialEvalMethod, sequentialToMethod, sequentialSaveMethod, sequentialSlidingWindowInferenceMethod}, attributes: []string{"params_", "loss_curve_", "optimizer_m_", "optimizer_v_", "optimizer_w_", "classes_", "fit_loop_", "n_iter_", "n_features_in_", "n_outputs_", "epochs_run_", "best_epoch_", "validation_loss_curve_", "grad_scaler_state_", "layers_", "fit_form_"}}
 
 // Session is Device tensors and the native operations that combine them: every operation takes tensors and returns a new tensor; nothing is copied back to the host until numpy, scalar or grad. An operation's tensor is its first argument, `input`, as in PyTorch's functions; a method's formula calls it x. In Python a tensor is an ops.Tensor, PyTorch-like: `(x @ w + b).relu().mean().backward()` is the session's matmul, add, relu, mean and backward, one call each.
 //
@@ -49522,12 +49572,14 @@ var programValidateMethod = &methodInfo{name: "validate", op: opPredict, fitOutp
 //     it is not known; a training step holds at most these bytes, and may hold fewer; an
 //     operation's own working memory and an optimizer's state not counted; a program that needs
 //     more than the device has is a problem, but on an Apple GPU, which shares the machine's
-//     memory, the bytes are stated alone; or 'unknown' where a shape depends on the data); problems
-//     (error, an identifier that stays the same between versions: UNSUPPORTED_GRADIENT,
-//     NO_DEVICE_FORM, UNSUPPORTED_OPERATION, INVALID_ARGUMENT or OUT_OF_MEMORY; node, op, message,
-//     and alternatives, what would be taken instead: the arguments that have a derivative, or the
-//     device that runs the operation); and unknown (check, node, op and why: the reason of every
-//     'unknown'). A node is numbered as in inspect().
+//     memory, the bytes are stated alone; a run of such a program at its captured shapes, and a fit
+//     whose batch has them, is refused before it starts, in words that give the bytes; or 'unknown'
+//     where a shape depends on the data); problems (error, an identifier that stays the same
+//     between versions: UNSUPPORTED_GRADIENT, NO_DEVICE_FORM, UNSUPPORTED_OPERATION,
+//     INVALID_ARGUMENT or OUT_OF_MEMORY; node, op, message, and alternatives, what would be taken
+//     instead: the arguments that have a derivative, or the device that runs the operation); and
+//     unknown (check, node, op and why: the reason of every 'unknown'). A node is numbered as in
+//     inspect().
 //
 // Validate runs the Python method validate (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ProgramValidateArgs{...}), or Arg(name, v) by name; it returns report (data).
 func (e *Program) Validate(opts ...CallOption) (Array, error) {
@@ -50393,12 +50445,14 @@ var importedProgramValidateMethod = &methodInfo{name: "validate", op: opPredict,
 //     it is not known; a training step holds at most these bytes, and may hold fewer; an
 //     operation's own working memory and an optimizer's state not counted; a program that needs
 //     more than the device has is a problem, but on an Apple GPU, which shares the machine's
-//     memory, the bytes are stated alone; or 'unknown' where a shape depends on the data); problems
-//     (error, an identifier that stays the same between versions: UNSUPPORTED_GRADIENT,
-//     NO_DEVICE_FORM, UNSUPPORTED_OPERATION, INVALID_ARGUMENT or OUT_OF_MEMORY; node, op, message,
-//     and alternatives, what would be taken instead: the arguments that have a derivative, or the
-//     device that runs the operation); and unknown (check, node, op and why: the reason of every
-//     'unknown'). A node is numbered as in inspect().
+//     memory, the bytes are stated alone; a run of such a program at its captured shapes, and a fit
+//     whose batch has them, is refused before it starts, in words that give the bytes; or 'unknown'
+//     where a shape depends on the data); problems (error, an identifier that stays the same
+//     between versions: UNSUPPORTED_GRADIENT, NO_DEVICE_FORM, UNSUPPORTED_OPERATION,
+//     INVALID_ARGUMENT or OUT_OF_MEMORY; node, op, message, and alternatives, what would be taken
+//     instead: the arguments that have a derivative, or the device that runs the operation); and
+//     unknown (check, node, op and why: the reason of every 'unknown'). A node is numbered as in
+//     inspect().
 //
 // Validate runs the Python method validate (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ImportedProgramValidateArgs{...}), or Arg(name, v) by name; it returns report (data).
 func (e *ImportedProgram) Validate(opts ...CallOption) (Array, error) {
@@ -78195,7 +78249,7 @@ var RestoreSGLD = restoreOf[SGLD](sGLDInfo)
 
 var sGLDInfo = &estimatorInfo{name: "SGLD", params: paramsOf[SGLDParams], wrap: wrapAs[SGLD], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
 
-// SGHMC is Stochastic gradient Hamiltonian Monte Carlo (Chen, Fox and Guestrin 2014, Algorithm 2; a specification). Each iteration draws a momentum v of the variance e = step_size and takes num_steps steps of the paper's discretization: x moves by v, then v becomes (1 - alpha) v + e g + sqrt(2 (alpha - beta) e) z, with g the gradient at the new x estimated from a minibatch. There is no accept step, so the draws are approximate, closer as the step is smaller. The temperature, 1 in the paper, scales both variances.
+// SGHMC is Stochastic gradient Hamiltonian Monte Carlo (Chen, Fox and Guestrin 2014, Algorithm 2; a specification). Each iteration draws a momentum v of the variance e = step_size and takes num_integration_steps steps of the paper's discretization: x moves by v, then v becomes (1 - alpha) v + e g + sqrt(2 (alpha - beta) e) z, with g the gradient at the new x estimated from a minibatch. There is no accept step, so the draws are approximate, closer as the step is smaller. The temperature, 1 in the paper, scales both variances.
 //
 // Make it with NewSGHMC; its parameters are the fields of SGHMCParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreSGHMC makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve SGHMC (no LoadSGHMC): its MarshalBinary and WriteFile are refused in the core's words.
 type SGHMC struct {
@@ -78203,14 +78257,14 @@ type SGHMC struct {
 	cloner[SGHMC]
 }
 type SGHMCParams struct {
-	StepSize       Opt[float64] `ml:"step_size"`        // The gradient's factor, the paper's eta: the square of the step HMC would take. Default: 0.001.
-	BatchSize      Opt[int]     `ml:"batch_size"`       // The rows each gradient reads, drawn with replacement and weighted to the whole data. None reads every row. A model without rows of data takes None only. Default: None.
-	StepSizeDecay  Opt[float64] `ml:"step_size_decay"`  // The power the step falls with the iteration by; 0 keeps it. Default: 0.0.
-	StepSizeOffset Opt[float64] `ml:"step_size_offset"` // What is added to the iteration, counted from 0 at the first warmup iteration, in the step's schedule. Default: 1.0.
-	Temperature    Opt[float64] `ml:"temperature"`      // The factor of the momentum's variance and of the noise's: 1 samples the target. Default: 1.0.
-	NumSteps       Opt[int]     `ml:"num_steps"`        // The steps between two momentum draws, 2 to 1024. The first moves by the momentum drawn; each later one reads a gradient of its own, so an iteration reads num_steps - 1. Default: 10.
-	Alpha          Opt[float64] `ml:"alpha"`            // The friction: the share of the momentum each step loses. Default: 0.01.
-	Beta           Opt[float64] `ml:"beta"`             // The noise the minibatches' gradients already carry, in alpha's units: that much less is added. At most alpha. Default: 0.0.
+	StepSize            Opt[float64] `ml:"step_size"`             // The gradient's factor, the paper's eta: the square of the step HMC would take. Default: 0.001.
+	BatchSize           Opt[int]     `ml:"batch_size"`            // The rows each gradient reads, drawn with replacement and weighted to the whole data. None reads every row. A model without rows of data takes None only. Default: None.
+	StepSizeDecay       Opt[float64] `ml:"step_size_decay"`       // The power the step falls with the iteration by; 0 keeps it. Default: 0.0.
+	StepSizeOffset      Opt[float64] `ml:"step_size_offset"`      // What is added to the iteration, counted from 0 at the first warmup iteration, in the step's schedule. Default: 1.0.
+	Temperature         Opt[float64] `ml:"temperature"`           // The factor of the momentum's variance and of the noise's: 1 samples the target. Default: 1.0.
+	NumIntegrationSteps Opt[int]     `ml:"num_integration_steps"` // The steps between two momentum draws, 2 to 1024. The first moves by the momentum drawn; each later one reads a gradient of its own, so an iteration reads num_integration_steps - 1. Default: 10.
+	Alpha               Opt[float64] `ml:"alpha"`                 // The friction: the share of the momentum each step loses. Default: 0.01.
+	Beta                Opt[float64] `ml:"beta"`                  // The noise the minibatches' gradients already carry, in alpha's units: that much less is added. At most alpha. Default: 0.0.
 }
 
 func (e *SGHMC) bind(m *Model) {
@@ -78256,6 +78310,501 @@ func NewParallelTempering(model Estimator, p ParallelTemperingParams, more ...Op
 var RestoreParallelTempering = restoreOf[ParallelTempering](parallelTemperingInfo)
 
 var parallelTemperingInfo = &estimatorInfo{name: "ParallelTempering", params: paramsOf[ParallelTemperingParams], wrap: wrapAs[ParallelTempering], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
+
+// QuadraticProgram is A quadratic program with learned cost and rows (OptNet, Amos and Kolter, 2017), for Sequential: each line p of the input's last axis becomes the x that minimizes x'Q x / 2 + p'x with G x <= h and A x = b. PyTorch has no such module. mojolearn.cvxlayers.quadratic_program is the function, for a program whose data are arrays.
+//
+// Make it with NewQuadraticProgram; its parameters are the fields of QuadraticProgramParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreQuadraticProgram makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve QuadraticProgram (no LoadQuadraticProgram): its MarshalBinary and WriteFile are refused in the core's words.
+type QuadraticProgram struct {
+	*Model
+	cloner[QuadraticProgram]
+}
+type QuadraticProgramParams struct {
+	NEq            Opt[Value] `ml:"n_eq"`           // The equations, fewer than the input's last axis is long. Default: 0.
+	Regularization Opt[Value] `ml:"regularization"` // What Q's diagonal gains, above 0. Default: 0.0001.
+}
+
+func (e *QuadraticProgram) bind(m *Model) {
+	*e = QuadraticProgram{m, cloner[QuadraticProgram]{m}}
+}
+
+// QuadraticProgramIn makes a QuadraticProgram in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var QuadraticProgramIn = makeOf[QuadraticProgramParams]("QuadraticProgram")
+
+// NewQuadraticProgram makes a QuadraticProgram from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
+func NewQuadraticProgram(nIneq Value, p QuadraticProgramParams, more ...Option) (*QuadraticProgram, error) {
+	return newFrom[QuadraticProgram](quadraticProgramInfo, []Option{With("n_ineq", nIneq)}, p, more)
+}
+
+var RestoreQuadraticProgram = restoreOf[QuadraticProgram](quadraticProgramInfo)
+
+var quadraticProgramInfo = &estimatorInfo{name: "QuadraticProgram", params: paramsOf[QuadraticProgramParams], wrap: wrapAs[QuadraticProgram], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
+
+// Equilibrium is The root of a learned system (a deep equilibrium model, Bai, Kolter and Koltun, 2019), for Sequential: each line x of the input's last axis becomes the z with z = tanh(W z + x + b). PyTorch has no such module. mojolearn.optimize.root is the function, for a system that is a saved program.
+//
+// Make it with NewEquilibrium; its parameters are the fields of EquilibriumParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewEquilibrium checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreEquilibrium makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Equilibrium (no LoadEquilibrium): its MarshalBinary and WriteFile are refused in the core's words.
+type Equilibrium struct {
+	*Model
+	cloner[Equilibrium]
+}
+type EquilibriumParams struct {
+	MaxIter Opt[Value] `ml:"max_iter"` // The most iterations of Newton's method, 1 or more. Default: 50.
+	Tol     Opt[Value] `ml:"tol"`      // The largest number of the residual at which a line has settled, 1e-14 or more. Default: 1e-08.
+}
+
+func (e *Equilibrium) bind(m *Model) {
+	*e = Equilibrium{m, cloner[Equilibrium]{m}}
+}
+
+// EquilibriumIn makes a Equilibrium in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var EquilibriumIn = makeOf[EquilibriumParams]("Equilibrium")
+
+var NewEquilibrium = newOf[Equilibrium, EquilibriumParams](equilibriumInfo)
+var RestoreEquilibrium = restoreOf[Equilibrium](equilibriumInfo)
+
+var equilibriumInfo = &estimatorInfo{name: "Equilibrium", params: paramsOf[EquilibriumParams], wrap: wrapAs[Equilibrium], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
+
+// TimeSeriesKMeans is k-means clustering of time series under the euclidean distance, dynamic time warping or soft-DTW, tslearn's TimeSeriesKMeans. X is (n, times, d), or (n, times) of one coordinate; a shorter series is padded at its end with rows of NaN. Example: TimeSeriesKMeans(n_clusters=2, metric='dtw').fit(X).labels_.
+//
+// Make it with NewTimeSeriesKMeans; its parameters are the fields of TimeSeriesKMeansParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewTimeSeriesKMeans checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreTimeSeriesKMeans makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadTimeSeriesKMeans makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadTimeSeriesKMeansFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+//
+// The X of Fit, Predict, Transform, FitPredict, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type TimeSeriesKMeans struct {
+	*Model
+	cloner[TimeSeriesKMeans]
+	predictor[*Matrix[int32]]
+	transformer[*Matrix[float32]]
+	fitPredictorX[*Matrix[int32]]
+	fitTransformerX[*Matrix[float32]]
+	labelsVector[int32]
+	nIterScalar[int32]
+}
+type TimeSeriesKMeansParams struct {
+	NClusters         Opt[int]     `ml:"n_clusters"`          // The number of clusters. Default: 3.
+	MaxIter           Opt[int]     `ml:"max_iter"`            // The most iterations. Default: 50.
+	Tol               Opt[float64] `ml:"tol"`                 // The iteration ends where the inertia falls by less than this. Default: 1e-06.
+	NInit             Opt[int]     `ml:"n_init"`              // How many starts are drawn; the one of the least inertia is kept. Default: 1.
+	Metric            Opt[string]  `ml:"metric"`              // 'euclidean', the distance of series of one length, time by time; 'dtw', dynamic time warping; 'softdtw', soft-DTW. One of 'dtw', 'softdtw', 'euclidean'. Default: 'euclidean'.
+	MaxIterBarycenter Opt[int]     `ml:"max_iter_barycenter"` // The most iterations of the centers in one round, for 'dtw' and 'softdtw'. Default: 100.
+	MetricParams      Opt[Value]   `ml:"metric_params"`       // None only: the metric's numbers are arguments of their own, gamma, global_constraint, sakoe_chiba_radius and itakura_max_slope. Default: None.
+	NJobs             Opt[int]     `ml:"n_jobs"`              // Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says. Default: None.
+	DtwInertia        Opt[bool]    `ml:"dtw_inertia"`         // Must be False: inertia_ is of the metric that is fitted. Default: False.
+	Verbose           Opt[Value]   `ml:"verbose"`             // Must be 0: nothing is printed. Default: 0.
+	RandomState       Opt[Value]   `ml:"random_state"`        // The seed of what is drawn; None is 0. One seed gives the same draws on every run and every device. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	Init              Opt[Value]   `ml:"init"`                // The centers to begin from: 'k-means++', series drawn one by one by the squares of their distances to the nearest center so far; 'random', different series; or an array of them, (n_clusters, times, d) or (n_clusters, times), with which n_init is 1. One of 'k-means++', 'random'. Default: 'k-means++'.
+	Gamma             Opt[float64] `ml:"gamma"`               // How soft the minimum over the alignments is, above 0, for 'softdtw'. Default: 1.0.
+	GlobalConstraint  Opt[string]  `ml:"global_constraint"`   // Which cells an alignment of 'dtw' may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell. One of 'sakoe_chiba', 'itakura'. Default: None.
+	SakoeChibaRadius  Opt[int]     `ml:"sakoe_chiba_radius"`  // The band's radius. None is 1 where the band is asked for. Default: None.
+	ItakuraMaxSlope   Opt[float64] `ml:"itakura_max_slope"`   // The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for. Default: None.
+	NumericMode       Opt[string]  `ml:"numeric_mode"`        // Numeric mode for this estimator; None uses the package default. Both give the same answer. One of 'fast', 'identical'. Default: None.
+	Device            Opt[string]  `ml:"device"`              // Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+}
+
+func (e *TimeSeriesKMeans) bind(m *Model) {
+	*e = TimeSeriesKMeans{m, cloner[TimeSeriesKMeans]{m}, predictor[*Matrix[int32]]{m, timeSeriesKMeansPredictMethod}, transformer[*Matrix[float32]]{m, timeSeriesKMeansTransformMethod}, fitPredictorX[*Matrix[int32]]{m, timeSeriesKMeansFitPredictMethod}, fitTransformerX[*Matrix[float32]]{m, timeSeriesKMeansFitTransformMethod}, labelsVector[int32]{m}, nIterScalar[int32]{m}}
+}
+
+// TimeSeriesKMeansIn makes a TimeSeriesKMeans in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var TimeSeriesKMeansIn = makeOf[TimeSeriesKMeansParams]("TimeSeriesKMeans")
+
+var NewTimeSeriesKMeans = newOf[TimeSeriesKMeans, TimeSeriesKMeansParams](timeSeriesKMeansInfo)
+var RestoreTimeSeriesKMeans = restoreOf[TimeSeriesKMeans](timeSeriesKMeansInfo)
+var LoadTimeSeriesKMeans = loadOf[TimeSeriesKMeans](timeSeriesKMeansInfo)
+var LoadTimeSeriesKMeansFile = loadFileOf[TimeSeriesKMeans](timeSeriesKMeansInfo)
+
+var timeSeriesKMeansFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit: Find the centers of the series X, (n, times, d) or (n, times). tsml.time_series_kmeans_fit
+// says what a fit does and where it differs from tslearn. Returns the estimator.
+//
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *TimeSeriesKMeans) Fit(x Array, opts ...CallOption) error {
+	return errOf(modelOf(e).fit(timeSeriesKMeansFitMethod, x, nil, opts))
+}
+
+// ClusterCenters returns the fitted attribute cluster_centers_: The centers, (n_clusters, times, d).
+func (e *TimeSeriesKMeans) ClusterCenters() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "cluster_centers_")
+}
+
+// Inertia returns the fitted attribute inertia_: The mean over the series of the squared distance to their center, or of soft-DTW's distance.
+func (e *TimeSeriesKMeans) Inertia() (float32, error) {
+	return attributeScalar[float32](modelOf(e), "inertia_")
+}
+
+// Extents returns the fitted attribute _extents: The sizes of the fitted arrays along their axes, three numbers for each in the order above, 0 where there is no axis.
+func (e *TimeSeriesKMeans) Extents() ([]int32, error) {
+	return attributeVector[int32](modelOf(e), "_extents")
+}
+
+var timeSeriesKMeansPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var timeSeriesKMeansTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var timeSeriesKMeansFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
+var timeSeriesKMeansFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
+
+var timeSeriesKMeansInfo = &estimatorInfo{name: "TimeSeriesKMeans", params: paramsOf[TimeSeriesKMeansParams], wrap: wrapAs[TimeSeriesKMeans], fit: timeSeriesKMeansFitMethod, methods: []*methodInfo{timeSeriesKMeansFitMethod, timeSeriesKMeansPredictMethod, timeSeriesKMeansTransformMethod, timeSeriesKMeansFitPredictMethod, timeSeriesKMeansFitTransformMethod}, attributes: []string{"cluster_centers_", "labels_", "inertia_", "n_iter_", "_extents"}}
+
+// KNeighborsTimeSeriesClassifier is Classification of time series by the labels of their nearest fitted ones, tslearn's KNeighborsTimeSeriesClassifier, under dynamic time warping, soft-DTW or the euclidean distance. X is (n, times, d), or (n, times) of one coordinate; a shorter series is padded at its end with rows of NaN. Example: KNeighborsTimeSeriesClassifier(n_neighbors=1).fit(X, y).predict(X) is y. In a recording mojolearn.ops Session kneighbors' distances, and predict_proba with weights='distance', carry gradients in X and in the fitted series.
+//
+// Make it with NewKNeighborsTimeSeriesClassifier; its parameters are the fields of KNeighborsTimeSeriesClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewKNeighborsTimeSeriesClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreKNeighborsTimeSeriesClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadKNeighborsTimeSeriesClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadKNeighborsTimeSeriesClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+//
+// The X of Fit, Predict, PredictProba, Kneighbors, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type KNeighborsTimeSeriesClassifier struct {
+	*Model
+	cloner[KNeighborsTimeSeriesClassifier]
+	predictor[Array]
+	probaPredictor[*Matrix[float32]]
+	scorerXY
+	classesAttr
+}
+type KNeighborsTimeSeriesClassifierParams struct {
+	NNeighbors       Opt[int]     `ml:"n_neighbors"`        // How many neighbours vote. Default: 5.
+	Weights          Opt[string]  `ml:"weights"`            // 'uniform', every neighbour has one vote; 'distance', a vote weighs 1 / distance, and neighbours at distance 0 have it alone; where a band leaves no alignment with any fitted series, all are infinitely far and each neighbour has one vote. One of 'uniform', 'distance'. Default: 'uniform'.
+	Metric           Opt[string]  `ml:"metric"`             // 'dtw', dynamic time warping; 'softdtw', soft-DTW; 'euclidean', the distance of series of one length, time by time. One of 'dtw', 'softdtw', 'euclidean'. Default: 'dtw'.
+	MetricParams     Opt[Value]   `ml:"metric_params"`      // None only: the metric's numbers are arguments of their own, gamma, global_constraint, sakoe_chiba_radius and itakura_max_slope. Default: None.
+	NJobs            Opt[int]     `ml:"n_jobs"`             // Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says. Default: None.
+	Verbose          Opt[Value]   `ml:"verbose"`            // Must be 0: nothing is printed. Default: 0.
+	Gamma            Opt[float64] `ml:"gamma"`              // How soft the minimum over the alignments is, above 0, for 'softdtw'. Default: 1.0.
+	GlobalConstraint Opt[string]  `ml:"global_constraint"`  // Which cells an alignment of 'dtw' may take: 'sakoe_chiba', a band about the diagonal; 'itakura', a parallelogram through both corners. None: the one whose own number is given, else every cell. One of 'sakoe_chiba', 'itakura'. Default: None.
+	SakoeChibaRadius Opt[int]     `ml:"sakoe_chiba_radius"` // The band's radius. None is 1 where the band is asked for. Default: None.
+	ItakuraMaxSlope  Opt[float64] `ml:"itakura_max_slope"`  // The parallelogram's greatest slope, 1 or more. None is 2 where the parallelogram is asked for. Default: None.
+	NumericMode      Opt[string]  `ml:"numeric_mode"`       // Numeric mode for this estimator; None uses the package default. Both give the same answer. One of 'fast', 'identical'. Default: None.
+	Device           Opt[string]  `ml:"device"`             // Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+}
+
+func (e *KNeighborsTimeSeriesClassifier) bind(m *Model) {
+	*e = KNeighborsTimeSeriesClassifier{m, cloner[KNeighborsTimeSeriesClassifier]{m}, predictor[Array]{m, kNeighborsTimeSeriesClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, kNeighborsTimeSeriesClassifierPredictProbaMethod}, scorerXY{m, kNeighborsTimeSeriesClassifierScoreMethod}, classesAttr{m}}
+}
+
+// KNeighborsTimeSeriesClassifierIn makes a KNeighborsTimeSeriesClassifier in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var KNeighborsTimeSeriesClassifierIn = makeOf[KNeighborsTimeSeriesClassifierParams]("KNeighborsTimeSeriesClassifier")
+
+var NewKNeighborsTimeSeriesClassifier = newOf[KNeighborsTimeSeriesClassifier, KNeighborsTimeSeriesClassifierParams](kNeighborsTimeSeriesClassifierInfo)
+var RestoreKNeighborsTimeSeriesClassifier = restoreOf[KNeighborsTimeSeriesClassifier](kNeighborsTimeSeriesClassifierInfo)
+var LoadKNeighborsTimeSeriesClassifier = loadOf[KNeighborsTimeSeriesClassifier](kNeighborsTimeSeriesClassifierInfo)
+var LoadKNeighborsTimeSeriesClassifierFile = loadFileOf[KNeighborsTimeSeriesClassifier](kNeighborsTimeSeriesClassifierInfo)
+
+var kNeighborsTimeSeriesClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit: Keep the series X, (n, times, d) or (n, times), and their labels y. Returns the estimator.
+//
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *KNeighborsTimeSeriesClassifier) Fit(x, y Array, opts ...CallOption) error {
+	return errOf(modelOf(e).fit(kNeighborsTimeSeriesClassifierFitMethod, x, y, opts))
+}
+
+var kNeighborsTimeSeriesClassifierKneighborsMethod = &methodInfo{name: "kneighbors", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true, outputs: []string{"distances", "indices"}}
+
+// Kneighbors: The nearest fitted series of each series of X: (distances, indices), (n, n_neighbors)
+// each, nearest first, the first of equal ones first. Raises NotFittedError before fit.
+//
+// Outputs:
+//   - distances: The distances.
+//   - indices: The fitted series' places.
+//
+// Kneighbors returns the Python method kneighbors on X: distances (F32), indices (I32), in Python's order, each read once from the core's RESULT (nil: one the call does not give). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *KNeighborsTimeSeriesClassifier) Kneighbors(x Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[int32], err error) {
+	out, err := modelOf(e).callTuple(kNeighborsTimeSeriesClassifierKneighborsMethod, x, nil, opts)
+	if err != nil {
+		return
+	}
+	if r0, err = outputAs[float32](out[0], "distances"); err != nil {
+		return
+	}
+	if r1, err = outputAs[int32](out[1], "indices"); err != nil {
+		return
+	}
+	return
+}
+
+// XFit returns the fitted attribute X_fit_: The fitted series, (n, times, d).
+func (e *KNeighborsTimeSeriesClassifier) XFit() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "X_fit_")
+}
+
+// YFit returns the fitted attribute y_fit_: Their labels' places in classes_.
+func (e *KNeighborsTimeSeriesClassifier) YFit() ([]int32, error) {
+	return attributeVector[int32](modelOf(e), "y_fit_")
+}
+
+// Extents returns the fitted attribute _extents: The sizes along their axes of X_fit_, y_fit_ and the classes, three numbers for each, 0 where there is no axis.
+func (e *KNeighborsTimeSeriesClassifier) Extents() ([]int32, error) {
+	return attributeVector[int32](modelOf(e), "_extents")
+}
+
+var kNeighborsTimeSeriesClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var kNeighborsTimeSeriesClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var kNeighborsTimeSeriesClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+var kNeighborsTimeSeriesClassifierInfo = &estimatorInfo{name: "KNeighborsTimeSeriesClassifier", params: paramsOf[KNeighborsTimeSeriesClassifierParams], wrap: wrapAs[KNeighborsTimeSeriesClassifier], fit: kNeighborsTimeSeriesClassifierFitMethod, methods: []*methodInfo{kNeighborsTimeSeriesClassifierFitMethod, kNeighborsTimeSeriesClassifierPredictMethod, kNeighborsTimeSeriesClassifierPredictProbaMethod, kNeighborsTimeSeriesClassifierKneighborsMethod, kNeighborsTimeSeriesClassifierScoreMethod}, attributes: []string{"classes_", "X_fit_", "y_fit_", "_extents"}}
+
+// Rocket is Random convolution kernels as features of time series, sktime's Rocket: fit(X) draws the kernels for series of X's shape and transform(X) answers two features a kernel, for a linear classifier, in a Pipeline say. X is (n, channels, times), or (n, times) of one channel. The kernels are the same on every run and device; random_state draws others. Example: Pipeline([('rocket', Rocket(num_kernels=1000)), ('ridge', RidgeClassifierCV())]).fit(X, y).
+//
+// Make it with NewRocket; its parameters are the fields of RocketParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRocket checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRocket makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadRocket makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadRocketFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+//
+// The X of Fit, Transform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type Rocket struct {
+	*Model
+	cloner[Rocket]
+	transformer[*Matrix[float32]]
+	fitTransformerX[*Matrix[float32]]
+}
+type RocketParams struct {
+	NumKernels  Opt[int]    `ml:"num_kernels"`  // The number of kernels. Default: 10000.
+	Normalise   Opt[bool]   `ml:"normalise"`    // Whether each channel of each series is taken less its mean and over its deviation first. Default: True.
+	NJobs       Opt[int]    `ml:"n_jobs"`       // Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says. Default: 1.
+	RandomState Opt[Value]  `ml:"random_state"` // The seed of what is drawn; None is 0. One seed gives the same draws on every run and every device. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	NumericMode Opt[string] `ml:"numeric_mode"` // Numeric mode for this estimator; None uses the package default. Both give the same answer. One of 'fast', 'identical'. Default: None.
+	Device      Opt[string] `ml:"device"`       // Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+}
+
+func (e *Rocket) bind(m *Model) {
+	*e = Rocket{m, cloner[Rocket]{m}, transformer[*Matrix[float32]]{m, rocketTransformMethod}, fitTransformerX[*Matrix[float32]]{m, rocketFitTransformMethod}}
+}
+
+// RocketIn makes a Rocket in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var RocketIn = makeOf[RocketParams]("Rocket")
+
+var NewRocket = newOf[Rocket, RocketParams](rocketInfo)
+var RestoreRocket = restoreOf[Rocket](rocketInfo)
+var LoadRocket = loadOf[Rocket](rocketInfo)
+var LoadRocketFile = loadFileOf[Rocket](rocketInfo)
+
+var rocketFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit: Draw the kernels for series of X's shape, (n, channels, times) or (n, times); of X the shape
+// alone is read. Returns the estimator.
+//
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *Rocket) Fit(x Array, opts ...CallOption) error {
+	return errOf(modelOf(e).fit(rocketFitMethod, x, nil, opts))
+}
+
+// Parameters returns the fitted attribute parameters_: (4, num_kernels): the kernels' lengths, dilations, paddings and numbers of channels.
+func (e *Rocket) Parameters() (*Matrix[int32], error) {
+	return attributeAs[int32](modelOf(e), "parameters_")
+}
+
+// Channels returns the fitted attribute channels_: (num_kernels, at most 11): the channels a kernel reads.
+func (e *Rocket) Channels() (*Matrix[int32], error) {
+	return attributeAs[int32](modelOf(e), "channels_")
+}
+
+// Biases returns the fitted attribute biases_: (num_kernels,).
+func (e *Rocket) Biases() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "biases_")
+}
+
+// Weights returns the fitted attribute weights_: (num_kernels, at most 11, 11): a kernel's weights on each channel it reads, 0 past its length.
+func (e *Rocket) Weights() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "weights_")
+}
+
+var rocketTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var rocketFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
+
+var rocketInfo = &estimatorInfo{name: "Rocket", params: paramsOf[RocketParams], wrap: wrapAs[Rocket], fit: rocketFitMethod, methods: []*methodInfo{rocketFitMethod, rocketTransformMethod, rocketFitTransformMethod}, attributes: []string{"parameters_", "channels_", "biases_", "weights_"}}
+
+// MiniRocket is A small fixed set of convolution kernels as features of time series of one channel, sktime's MiniRocket: fit(X) finds the dilations and the biases, transform(X) answers the features, for a linear classifier. X is (n, times) or (n, 1, times), of at least 9 times. Example: MiniRocket(num_kernels=84).fit(X).transform(X) is (n, 84).
+//
+// Make it with NewMiniRocket; its parameters are the fields of MiniRocketParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMiniRocket checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMiniRocket makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadMiniRocket makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadMiniRocketFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+//
+// The X of Fit, Transform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type MiniRocket struct {
+	*Model
+	cloner[MiniRocket]
+	transformer[*Matrix[float32]]
+	fitTransformerX[*Matrix[float32]]
+}
+type MiniRocketParams struct {
+	NumKernels            Opt[int]    `ml:"num_kernels"`              // The number of features, rounded down to a multiple of 84. Default: 10000.
+	MaxDilationsPerKernel Opt[int]    `ml:"max_dilations_per_kernel"` // The most dilations a kernel is used at. Default: 32.
+	NJobs                 Opt[int]    `ml:"n_jobs"`                   // Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says. Default: 1.
+	RandomState           Opt[Value]  `ml:"random_state"`             // The seed of what is drawn; None is 0. One seed gives the same draws on every run and every device. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	NumericMode           Opt[string] `ml:"numeric_mode"`             // Numeric mode for this estimator; None uses the package default. Both give the same answer. One of 'fast', 'identical'. Default: None.
+	Device                Opt[string] `ml:"device"`                   // Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+}
+
+func (e *MiniRocket) bind(m *Model) {
+	*e = MiniRocket{m, cloner[MiniRocket]{m}, transformer[*Matrix[float32]]{m, miniRocketTransformMethod}, fitTransformerX[*Matrix[float32]]{m, miniRocketFitTransformMethod}}
+}
+
+// MiniRocketIn makes a MiniRocket in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MiniRocketIn = makeOf[MiniRocketParams]("MiniRocket")
+
+var NewMiniRocket = newOf[MiniRocket, MiniRocketParams](miniRocketInfo)
+var RestoreMiniRocket = restoreOf[MiniRocket](miniRocketInfo)
+var LoadMiniRocket = loadOf[MiniRocket](miniRocketInfo)
+var LoadMiniRocketFile = loadFileOf[MiniRocket](miniRocketInfo)
+
+var miniRocketFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit: Find the dilations and the biases for the series X, (n, times) or (n, 1, times). Returns the
+// estimator.
+//
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *MiniRocket) Fit(x Array, opts ...CallOption) error {
+	return errOf(modelOf(e).fit(miniRocketFitMethod, x, nil, opts))
+}
+
+// Parameters returns the fitted attribute parameters_: (3, features): the dilations, 1 where the ends are left out, the kernels.
+func (e *MiniRocket) Parameters() (*Matrix[int32], error) {
+	return attributeAs[int32](modelOf(e), "parameters_")
+}
+
+// Biases returns the fitted attribute biases_: (features,).
+func (e *MiniRocket) Biases() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "biases_")
+}
+
+var miniRocketTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var miniRocketFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
+
+var miniRocketInfo = &estimatorInfo{name: "MiniRocket", params: paramsOf[MiniRocketParams], wrap: wrapAs[MiniRocket], fit: miniRocketFitMethod, methods: []*methodInfo{miniRocketFitMethod, miniRocketTransformMethod, miniRocketFitTransformMethod}, attributes: []string{"parameters_", "biases_"}}
+
+// MultiRocket is MiniRocket's kernels with four features in the place of one, over the series and their first differences, sktime's MultiRocket: fit(X), then transform(X) for a linear classifier. X is (n, times) or (n, 1, times), of at least 10 times. Example: MultiRocket(num_kernels=84).fit(X).transform(X) is (n, 672).
+//
+// Make it with NewMultiRocket; its parameters are the fields of MultiRocketParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMultiRocket checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMultiRocket makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadMultiRocket makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadMultiRocketFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+//
+// The X of Fit, Transform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type MultiRocket struct {
+	*Model
+	cloner[MultiRocket]
+	transformer[*Matrix[float32]]
+	fitTransformerX[*Matrix[float32]]
+}
+type MultiRocketParams struct {
+	NumKernels            Opt[int]    `ml:"num_kernels"`              // The kernels and dilations of each of the two, rounded down to a multiple of 84. Default: 6250.
+	MaxDilationsPerKernel Opt[int]    `ml:"max_dilations_per_kernel"` // The most dilations a kernel is used at. Default: 32.
+	NFeaturesPerKernel    Opt[int]    `ml:"n_features_per_kernel"`    // Must be 4: the four features of the method. Default: 4.
+	Normalise             Opt[bool]   `ml:"normalise"`                // Whether each series is taken less its mean and over its deviation first. Default: False.
+	NJobs                 Opt[int]    `ml:"n_jobs"`                   // Accepted for the reference's callers: the work runs over the device, or over every core, whatever it says. Default: 1.
+	RandomState           Opt[Value]  `ml:"random_state"`             // The seed of what is drawn; None is 0. One seed gives the same draws on every run and every device. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	NumericMode           Opt[string] `ml:"numeric_mode"`             // Numeric mode for this estimator; None uses the package default. Both give the same answer. One of 'fast', 'identical'. Default: None.
+	Device                Opt[string] `ml:"device"`                   // Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+}
+
+func (e *MultiRocket) bind(m *Model) {
+	*e = MultiRocket{m, cloner[MultiRocket]{m}, transformer[*Matrix[float32]]{m, multiRocketTransformMethod}, fitTransformerX[*Matrix[float32]]{m, multiRocketFitTransformMethod}}
+}
+
+// MultiRocketIn makes a MultiRocket in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var MultiRocketIn = makeOf[MultiRocketParams]("MultiRocket")
+
+var NewMultiRocket = newOf[MultiRocket, MultiRocketParams](multiRocketInfo)
+var RestoreMultiRocket = restoreOf[MultiRocket](multiRocketInfo)
+var LoadMultiRocket = loadOf[MultiRocket](multiRocketInfo)
+var LoadMultiRocketFile = loadFileOf[MultiRocket](multiRocketInfo)
+
+var multiRocketFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit: Find the dilations and the biases of the series X, (n, times) or (n, 1, times), and of their
+// first differences. Returns the estimator.
+//
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *MultiRocket) Fit(x Array, opts ...CallOption) error {
+	return errOf(modelOf(e).fit(multiRocketFitMethod, x, nil, opts))
+}
+
+// Parameters returns the fitted attribute parameters_: (3, features) of the series: the dilations, 1 where the ends are left out, the kernels.
+func (e *MultiRocket) Parameters() (*Matrix[int32], error) {
+	return attributeAs[int32](modelOf(e), "parameters_")
+}
+
+// Biases returns the fitted attribute biases_: Their biases.
+func (e *MultiRocket) Biases() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "biases_")
+}
+
+// ParametersDiff returns the fitted attribute parameters_diff_: (3, features) of the differences.
+func (e *MultiRocket) ParametersDiff() (*Matrix[int32], error) {
+	return attributeAs[int32](modelOf(e), "parameters_diff_")
+}
+
+// BiasesDiff returns the fitted attribute biases_diff_: Their biases.
+func (e *MultiRocket) BiasesDiff() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "biases_diff_")
+}
+
+var multiRocketTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var multiRocketFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
+
+var multiRocketInfo = &estimatorInfo{name: "MultiRocket", params: paramsOf[MultiRocketParams], wrap: wrapAs[MultiRocket], fit: multiRocketFitMethod, methods: []*methodInfo{multiRocketFitMethod, multiRocketTransformMethod, multiRocketFitTransformMethod}, attributes: []string{"parameters_", "biases_", "parameters_diff_", "biases_diff_"}}
+
+// LearningShapelets is Shapelets learned together with a softmax classifier on their distances, tslearn's LearningShapelets. X is (n, times, d), or (n, times) of one coordinate; a shorter series is padded at its end with rows of NaN. tsml.shapelet_transform(X, shapelets_) answers the distances and where the shapelets stand; tsml.learning_shapelets_fit says what a fit does and where it differs. Example: LearningShapelets([[5, 2]], max_iter=200).fit(X, y).predict(X).
+//
+// Make it with NewLearningShapelets; its parameters are the fields of LearningShapeletsParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLearningShapelets checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLearningShapelets makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadLearningShapelets makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadLearningShapeletsFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+//
+// The X of Fit, Predict, PredictProba, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type LearningShapelets struct {
+	*Model
+	cloner[LearningShapelets]
+	predictor[Array]
+	probaPredictor[*Matrix[float32]]
+	scorerXY
+	classesAttr
+	coefMatrix[float32]
+	interceptVector[float32]
+}
+type LearningShapeletsParams struct {
+	NShapeletsPerSize Opt[*Matrix[float64]] `ml:"n_shapelets_per_size"` // Rows (length, number of shapelets of it), [[5, 2], [10, 1]] say, where tslearn takes the dict {5: 2, 10: 1}. None: total_lengths lengths, the multiples of shapelet_length times the series' times, each with the whole part of log10(windows of all series times (classes - 1)) shapelets, 1 at least. Default: None.
+	MaxIter           Opt[int]              `ml:"max_iter"`             // The passes over the series. Default: 10000.
+	BatchSize         Opt[int]              `ml:"batch_size"`           // The series of one step; the batches are the series in their order. Default: 256.
+	Verbose           Opt[Value]            `ml:"verbose"`              // Must be 0: nothing is printed. Default: 0.
+	Optimizer         Opt[string]           `ml:"optimizer"`            // 'sgd' only. For another optimizer train tsml.shapelet_transform in a recording mojolearn.ops Session: it carries gradients. Default: 'sgd'.
+	WeightRegularizer Opt[float64]          `ml:"weight_regularizer"`   // The weight of the sum of the squares of coef_ in the loss. Default: 0.0.
+	ShapeletLength    Opt[float64]          `ml:"shapelet_length"`      // Without n_shapelets_per_size: the shortest shapelets' length as a share of the series'. Default: 0.15.
+	TotalLengths      Opt[int]              `ml:"total_lengths"`        // Without n_shapelets_per_size: how many lengths, the shortest and its multiples. Default: 3.
+	MaxSize           Opt[Value]            `ml:"max_size"`             // None only: predict takes series of any length that holds the longest shapelet. Default: None.
+	Scale             Opt[bool]             `ml:"scale"`                // Must be False: tsml.time_series_scaler_min_max scales series. Default: False.
+	RandomState       Opt[Value]            `ml:"random_state"`         // The seed of what is drawn; None is 0. One seed gives the same draws on every run and every device. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	InitShapelets     Opt[*Matrix[float64]] `ml:"init_shapelets"`       // Shapelets to begin from, (k, length, d) or (k, length), shorter ones padded at their end with NaN, in the place of windows drawn; n_shapelets_per_size is None then. Default: None.
+	LearningRate      Opt[float64]          `ml:"learning_rate"`        // The step down the gradient, above 0. Default: 0.01.
+	NumericMode       Opt[string]           `ml:"numeric_mode"`         // Numeric mode for this estimator; None uses the package default. Both give the same answer. One of 'fast', 'identical'. Default: None.
+	Device            Opt[string]           `ml:"device"`               // Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+}
+
+func (e *LearningShapelets) bind(m *Model) {
+	*e = LearningShapelets{m, cloner[LearningShapelets]{m}, predictor[Array]{m, learningShapeletsPredictMethod}, probaPredictor[*Matrix[float32]]{m, learningShapeletsPredictProbaMethod}, scorerXY{m, learningShapeletsScoreMethod}, classesAttr{m}, coefMatrix[float32]{m}, interceptVector[float32]{m}}
+}
+
+// LearningShapeletsIn makes a LearningShapelets in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var LearningShapeletsIn = makeOf[LearningShapeletsParams]("LearningShapelets")
+
+var NewLearningShapelets = newOf[LearningShapelets, LearningShapeletsParams](learningShapeletsInfo)
+var RestoreLearningShapelets = restoreOf[LearningShapelets](learningShapeletsInfo)
+var LoadLearningShapelets = loadOf[LearningShapelets](learningShapeletsInfo)
+var LoadLearningShapeletsFile = loadFileOf[LearningShapelets](learningShapeletsInfo)
+
+var learningShapeletsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit: Learn the shapelets and the classifier from the series X, (n, times, d) or (n, times), and
+// their labels y. Returns the estimator.
+//
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *LearningShapelets) Fit(x, y Array, opts ...CallOption) error {
+	return errOf(modelOf(e).fit(learningShapeletsFitMethod, x, y, opts))
+}
+
+// Shapelets returns the fitted attribute shapelets_: The shapelets, (k, length, d), shorter ones padded with NaN.
+func (e *LearningShapelets) Shapelets() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "shapelets_")
+}
+
+// Loss returns the fitted attribute loss_: The mean cross-entropy over the last pass.
+func (e *LearningShapelets) Loss() (float32, error) {
+	return attributeScalar[float32](modelOf(e), "loss_")
+}
+
+// Extents returns the fitted attribute _extents: The sizes along their axes of shapelets_, coef_, intercept_, the classes and loss_, three numbers for each, 0 where there is no axis.
+func (e *LearningShapelets) Extents() ([]int32, error) {
+	return attributeVector[int32](modelOf(e), "_extents")
+}
+
+var learningShapeletsPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var learningShapeletsPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var learningShapeletsScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+var learningShapeletsInfo = &estimatorInfo{name: "LearningShapelets", params: paramsOf[LearningShapeletsParams], wrap: wrapAs[LearningShapelets], fit: learningShapeletsFitMethod, methods: []*methodInfo{learningShapeletsFitMethod, learningShapeletsPredictMethod, learningShapeletsPredictProbaMethod, learningShapeletsScoreMethod}, attributes: []string{"classes_", "shapelets_", "coef_", "intercept_", "loss_", "_extents"}}
 
 // NewColumnTransformerMakeColumnTransformer is Python's ColumnTransformer.make_column_transformer(...): Make a ColumnTransformer from (transformer, columns) entries, each named by its transformer's class name in lower case (with -1, -2, ... when two share one). Its parameters are the fields of ColumnTransformerMakeColumnTransformerParams.
 func NewColumnTransformerMakeColumnTransformer(transformers Value, p ColumnTransformerMakeColumnTransformerParams, more ...Option) (*ColumnTransformer, error) {
@@ -79378,6 +79927,14 @@ var estimatorInfos = []*estimatorInfo{
 	sGLDInfo,
 	sGHMCInfo,
 	parallelTemperingInfo,
+	quadraticProgramInfo,
+	equilibriumInfo,
+	timeSeriesKMeansInfo,
+	kNeighborsTimeSeriesClassifierInfo,
+	rocketInfo,
+	miniRocketInfo,
+	multiRocketInfo,
+	learningShapeletsInfo,
 }
 
 // Abs calls abs of the estimator's class, which the core says whether it has (Call).
@@ -79934,6 +80491,11 @@ func (e *SessionEstimator) Eq(args ...any) (Outputs, error) { return e.Call("eq"
 
 // Equal calls equal of the estimator's class, which the core says whether it has (Call).
 func (e *SessionEstimator) Equal(args ...any) (Outputs, error) { return e.Call("equal", args...) }
+
+// Equilibrium calls equilibrium of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) Equilibrium(args ...any) (Outputs, error) {
+	return e.Call("equilibrium", args...)
+}
 
 // Erf calls erf of the estimator's class, which the core says whether it has (Call).
 func (e *SessionEstimator) Erf(args ...any) (Outputs, error) { return e.Call("erf", args...) }
@@ -81286,6 +81848,11 @@ func (e *SessionEstimator) ProfileReset(args ...any) (Outputs, error) {
 // Pseudotime calls pseudotime of the estimator's class, which the core says whether it has (Call).
 func (e *SessionEstimator) Pseudotime(args ...any) (Outputs, error) {
 	return e.Call("pseudotime", args...)
+}
+
+// QuadraticProgram calls quadratic_program of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) QuadraticProgram(args ...any) (Outputs, error) {
+	return e.Call("quadratic_program", args...)
 }
 
 // Query calls query of the estimator's class, which the core says whether it has (Call).

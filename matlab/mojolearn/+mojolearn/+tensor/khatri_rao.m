@@ -1,6 +1,6 @@
 function varargout = khatri_rao(varargin)
 %KHATRI_RAO  The Khatri-Rao product of a list of matrices (tensorly.tenalg.khatri_rao): column r is the Kronecker product of their columns r, the first one's entries slowest. linalg.khatri_rao is SciPy's product of two matrices or stacks of them. It carries gradients to the matrices, the weights and the mask. Raises ValueError where the numbers of columns differ. Example: khatri_rao([[[1, 2], [3, 4]], [[1, 0], [2, 5]]]) is [[1, 0], [2, 10], [3, 0], [6, 20]].
-%   [product] = mojolearn.tensor.khatri_rao(matrices, weights, skip_matrix, reverse, mask, Name, Value, ...)
+%   [product] = mojolearn.tensor.khatri_rao(matrices, weights, skip_matrix, mask, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     matrices: an array (F32), or a cell of them. The matrices, (I_n, R).
 %     weights: an array (F32), optional. A number each column is multiplied by, (R,); None is ones.

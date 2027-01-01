@@ -3,12 +3,12 @@ function varargout = differential_evolution(varargin)
 %   [x, fun, nfev, nit, message, success, population, population_energies, jac, maxcv] = mojolearn.optimize.differential_evolution(func, bounds, args, strategy, maxiter, popsize, tol, mutation, recombination, rng, callback, disp, polish, init, atol, updating, workers, constraints_fun, constraints_lb, constraints_ub, x0, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     bounds: an array (F32). SciPy's sequence of (min, max) pairs, one a variable: (n, 2), finite.
-%     mutation: an array (F32), optional. The factor of the difference vectors, in [0, 2): one number, or a pair (min, max) it is drawn from every generation; None is (0.5, 1).
+%     mutation: an array (F32), optional. The factor of the difference vectors, in [0, 2): one number, or a pair (min, max) it is drawn from every generation; None is (0.5, 1). Read on the host.
 %     init_population: an array (F32), optional. SciPy's init given as an array: the first population, (S, n) with S at least 5, clipped into the bounds; popsize and init are then not read.
-%     x0: an array (F32), optional. A guess, (n,), that takes the first member's place.
-%     integrality: an array (F32), optional. Which variables must be integers: one flag, or one a variable (1 or 0).
-%     constraints_lb: an array (F32), optional. The second of constraints: lb, one number or one for each value of fun; None is -inf.
-%     constraints_ub: an array (F32), optional. The third of constraints: ub; None is inf.
+%     x0: an array (F32), optional. A guess, (n,), that takes the first member's place. Read on the host.
+%     integrality: an array (F32), optional. Which variables must be integers: one flag, or one a variable (1 or 0). Read on the host.
+%     constraints_lb: an array (F32), optional. The second of constraints: lb, one number or one for each value of fun; None is -inf. Read on the host.
+%     constraints_ub: an array (F32), optional. The third of constraints: ub; None is inf. Read on the host.
 %     func: The function: a UserObjective whose program takes the variables and answers one value (estimator|None, default null).
 %     args: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them. A constraint's program does not take them, as in SciPy (float|tuple|list|array|None, default null).
 %     strategy: The mutation and the crossover: 'best1bin', 'best1exp', 'rand1bin', 'rand1exp', 'rand2bin', 'rand2exp', 'randtobest1bin', 'randtobest1exp', 'currenttobest1bin', 'currenttobest1exp', 'best2bin' or 'best2exp' (str, default "best1bin").

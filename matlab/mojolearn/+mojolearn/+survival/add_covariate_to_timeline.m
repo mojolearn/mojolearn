@@ -6,7 +6,7 @@ function varargout = add_covariate_to_timeline(varargin)
 %     cv_id: an array (F64). The subject of each covariate change.
 %     cv_time: an array (F64). The time of each change (lifelines' duration_col of cv).
 %     cv_values: an array (F64). The covariates' values from each change on (a row holding a NaN is dropped, as lifelines' cv.dropna()).
-%     cv_cols: an array (F64), optional. The position in long_form of the column that has the name of each column of cv_values, or -1 for a covariate long_form does not have. None: with overwrite=False the covariate columns of long_form in their order, with overwrite=True no column.
+%     cv_cols: an array (F64), optional. The position in long_form of the column that has the name of each column of cv_values, or -1 for a covariate long_form does not have. None: with overwrite=False the covariate columns of long_form in their order, with overwrite=True no column. Read on the host.
 %     id_col: Position of the id column of long_form (int, required). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
 %     event_col: Position of the event column of long_form (int, required). A position, counted from 1 as MATLAB counts (0 and negative values are refused).
 %     start_col: Position of the start column (lifelines' default name 'start') (int, required). A position, counted from 1 as MATLAB counts (0 and negative values are refused).

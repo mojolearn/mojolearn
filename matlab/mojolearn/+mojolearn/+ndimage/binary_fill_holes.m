@@ -3,7 +3,7 @@ function varargout = binary_fill_holes(varargin)
 %   [out] = mojolearn.ndimage.binary_fill_holes(input, structure, origin, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     input: an array (F32/U8). The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
-%     structure: an array (F32), optional. The structuring element, one dimension for each filtered axis (None: the face cross).
+%     structure: an array (F32), optional. The structuring element, one dimension for each filtered axis (None: the face cross). Its few numbers are read on the host.
 %     origin: Where the structure's centre lies from its middle element, one whole number or one for each filtered axis (int|float|list|tuple, default 0).
 %     axes: The axes the structure acts over (None: every axis) (int|tuple|list|None, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).

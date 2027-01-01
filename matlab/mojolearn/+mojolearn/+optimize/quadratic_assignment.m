@@ -6,7 +6,7 @@ function varargout = quadratic_assignment(varargin)
 %     B: an array (F32). The second's, (n, n).
 %     partial_match: an array (I64), optional. Nodes matched beforehand, (k, 2) rows (a node of A, its node of B).
 %     partial_guess: an array (I64), optional. '2opt': matches the search starts from and may change, (k, 2) rows.
-%     P0: an array (F32), optional. 'faq': the first doubly stochastic matrix, (n - k, n - k).
+%     P0: an array (F32), optional. 'faq': the first doubly stochastic matrix, (n - k, n - k). Read on the host, where its sums are checked.
 %     method: 'faq' or '2opt' (str, default "faq").
 %     options: maximize, and for 'faq' maxiter, tol and shuffle_input; another key is SciPy's OptimizeWarning (dict|None, default null).
 %     init: 'faq' without P0: start from the 'barycenter' (every entry equal) or a 'randomized' matrix (str, default "barycenter").

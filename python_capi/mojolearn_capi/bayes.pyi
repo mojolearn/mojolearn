@@ -243,10 +243,10 @@ class SGHMC(_Estimator):
     step_size_decay: Float
     step_size_offset: Float
     temperature: Float
-    num_steps: Int
+    num_integration_steps: Int
     alpha: Float
     beta: Float
-    def __init__(self, model: Estimator | None, step_size: Float = ..., batch_size: Int | None = ..., step_size_decay: Float = ..., step_size_offset: Float = ..., temperature: Float = ..., num_steps: Int = ..., alpha: Float = ..., beta: Float = ...) -> None: ...
+    def __init__(self, model: Estimator | None, step_size: Float = ..., batch_size: Int | None = ..., step_size_decay: Float = ..., step_size_offset: Float = ..., temperature: Float = ..., num_integration_steps: Int = ..., alpha: Float = ..., beta: Float = ...) -> None: ...
     feature_names_in_: NDArray
     """Names of the features seen during fit (a DataFrame's string column names)."""
 

@@ -2,7 +2,7 @@ function varargout = brent(varargin)
 %BRENT  Minimize a function of one variable by Brent's method (SciPy's brent), float32: minimize_scalar(method='brent') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. brack is two points the bracket search starts from, or three with a lower value in the middle. Returns the minimizer xmin; full_output=True returns fval, iter and funcalls after it. Example: the program (x - 2)^2 gives 2. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for a brack that is not two or three points or does not bracket a minimum.
 %   [xmin, fval, iter, funcalls] = mojolearn.optimize.brent(func, args, brack, tol, full_output, maxiter, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     brack: an array (F32), optional. Two or three points; None starts from 0 and 1.
+%     brack: an array (F32), optional. Two or three points, read on the host; None starts from 0 and 1.
 %     func: The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals) (estimator|None, default null).
 %     args: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (float|tuple|list|array|None, default null).
 %     tol: The relative tolerance on x (below 2.4e-7 it is taken as that) (float, default 1.48e-08).

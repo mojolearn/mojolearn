@@ -3,7 +3,7 @@ function varargout = basinhopping(varargin)
 %   [x, fun, nit, nfev, njev, success, message, jac, minimization_failures] = mojolearn.optimize.basinhopping(func, x0, niter, T, stepsize, minimizer_kwargs, take_step, accept_test, callback, interval, disp, niter_success, rng, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x0: an array (F32). The start, (n,), or a batch of them, (B, n).
-%     bounds: an array (F32), optional. The local searches' bounds, (n, 2) pairs, for a method that takes them.
+%     bounds: an array (F32), optional. The local searches' bounds, (n, 2) pairs, for a method that takes them. Read on the host.
 %     func: The function: a UserObjective whose program takes the variables and answers one value (estimator|None, default null).
 %     niter: The hops, at least 0 (niter + 1 local searches) (int, default 100).
 %     T: The Metropolis test's temperature, nonnegative: a worse minimum is taken with the chance exp(-(f_new - f_old) / T) (float, default 1.0).

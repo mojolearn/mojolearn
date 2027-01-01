@@ -3,7 +3,7 @@ function varargout = leastsq(varargin)
 %   [x, cov_x, nfev, fvec, mesg, ier] = mojolearn.optimize.leastsq(func, x0, args, Dfun, full_output, col_deriv, ftol, xtol, gtol, maxfev, epsfcn, factor, diag, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x0: an array (F32). The start, (n,), or (B, n) for a batch of starts, as minimize takes it (leastsq: one start).
-%     diag: an array (F32), optional. The scale factor of each variable, (n,), positive; None: the norms of the Jacobian's columns.
+%     diag: an array (F32), optional. The scale factor of each variable, (n,), positive; None: the norms of the Jacobian's columns. Read on the host.
 %     func: The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals) (estimator|None, default null).
 %     args: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (float|tuple|list|array|None, default null).
 %     Dfun: None, True or False: the program's own Jacobian, exact in every case, so False takes no differences (bool|None, default null).

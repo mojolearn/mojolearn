@@ -9,7 +9,7 @@ classdef Session < mojolearn.Model
 %     numeric_mode: Numeric mode: None uses the library's (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the session runs: None on this library's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: close, reset, free, gradient_report, execution_profile_begin, execution_profile_end, profile_reset, profile_report, tensor, upload, ids, state, shape, numpy, scalar, full, copy_, detach, matmul, add, sub, mul, div, relu, sigmoid, tanh, exp, log, sqrt, scale, transpose_, permute, reshape_, flatten, squeeze, unsqueeze, sum, mean, max, softmax, log_softmax, cat_, split, take, conv2d, max_pool2d, avg_pool2d, erf, gelu, softplus, silu, leaky_relu, elu, hardsigmoid, hardswish, abs, floor, ceil, round, sin, cos, sign, reciprocal, pow, minimum, maximum, where, eq_, equal, not_equal, greater, greater_equal, less, less_equal, logical_not, logical_and, logical_or, expand, argmax, pad, any, all, cumsum, index, linear, layer_norm, dropout, rms_norm, rotary, mamba_block, mamba_step, attention_block, attention_step, small_mlp, lm_head_loss, lstm, gru, rnn, conv_block, conv_linear, lm_embedding, lm_rows, lm_pick, lm_alive, randperm, embedding, mse_loss, l1_loss, huber_loss, cross_entropy, accuracy, log_loss, roc_auc, backward, grad, grad_tensor, vjp, jvp, hvp, capture, run, scan, checkpoint, load_control, load_training, load_program, load_partitioned, load_distributed, save_state, load_state, load_weights, zero_grad, optimizer, step, scheduler_step, learning_rate, optimizer_state, load_optimizer_state, attention, param_group_optimizer, learning_rates, optimizer_state_dict, load_optimizer_state_dict, scatter_add, embedding_bag, segment_sum, segment_mean, segment_max, custom_op, custom, function_value, function_report, interpolate, pixel_shuffle, pixel_unshuffle, conv1d, conv3d, conv_transpose1d, conv_transpose2d, conv_transpose3d, max_pool1d, avg_pool1d, max_pool3d, avg_pool3d, adaptive_avg_pool1d, adaptive_avg_pool2d, adaptive_avg_pool3d, adaptive_max_pool1d, adaptive_max_pool2d, sequence_mask, topk, gather, logsumexp, flip, einsum, stack, slice, index_select, roll, tile, repeat, repeat_interleave, tril, triu, masked_fill, clamp, logical_xor, one_hot, min, argmin, var, std, sort_, argsort, cumprod, cummax, cummin, scatter, scatter_reduce, neg, square, rsqrt, outer, arange, eye, scatter_nd, non_max_suppression, lgamma, digamma, randn_like, nb_log_prob, zinb_log_prob, poisson_log_prob, gamma_sample, poisson_sample, fft, ifft, rfft, irfft, fftn, ifftn, rfftn, irfftn, fft2, ifft2, rfft2, irfft2, afno2d, batch_norm, group_norm, instance_norm, prelu, mish, multihead_attention, positional_encoding, smooth_l1_loss, nll_loss, kl_div, binary_cross_entropy_with_logits, ctc_loss, selective_scan, ssd_scan, trapezoid_scan, nn_conv, dmpnn, mesh_block
-%   The library's functions, by their references' names, on the session's tensors (help mojolearn.SessionFunctions): LanguageModelTrainer, adapters, astro, bandits, base, bayes, bayesopt, calibration, catalog, causal, cde, chem, cluster, compose, conformal, constants, control, covariance, cross_vendor, cvxlayers, dae, datasets, dde, decomposition, diagnostics, differentiate, dmd, ecg, ensemble, exporters, feature_extraction, feature_selection, fem, fftpack, image, importers, infer, inspection, integrate, io, isotonic, linalg, linear_model, lm_corpus, lowbit, manifold, manifoldopt, mcrisk, medimg, metrics, model_selection, models, moo, ndimage, neighbors, neuralops, nn, odr, ops, optimize, ot, parallel_training, pce, pde, pharmacometrics, pharmadev, portfolio, preprocessing, random_projection, resample, sde, sensitivity, signal, sindy, sparse, spatial, special, stats, survival, svm, training, tree, utils, verification, array_astype, array_reduce, brier_score, characteristic_stability_index, check, check_verdict, cite, co_occurrence, concordance_index, concordance_index_censored, concordance_index_ipcw, conformance_diff, conformance_export, conformance_validate, cumulative_dynamic_auc, device_plan_log, digest, fingerprint_distances, fingerprint_kneighbors, fingerprint_radius_neighbors_graph, get_config, gpu_arch, gpu_arch_how, integrated_brier_score, knn_graph, kpss_test, layer_norm_backward, layer_norm_forward, logistic_conf_int, logistic_inference, logrank_test, median, minmax_similarity, multivariate_logrank_test, nanmedian, nanpercentile, nanquantile, neighbors_graph, nhood_enrichment, numeric_mode, numeric_profile, numeric_profile_measured, numeric_profiles, percentile, population_stability_index, quantile, rank_genes_groups, recipe, refine, resident_close, resident_open, resident_stats, ripley, runtime_report, scorecard_ks, scorecard_points, scorecard_score, select_d, select_features_by_iv, set_config, set_numeric_mode, set_numeric_profile, shared_neighbors_graph, spatial_autocorr, spatial_neighbors, standard_bins, tanimoto_similarity, vario_estimate, vendor, woe_binning, woe_transform, fft, interpolate, tensor
+%   The library's functions, by their references' names, on the session's tensors (help mojolearn.SessionFunctions): LanguageModelTrainer, adapters, astro, bandits, base, bayes, bayesopt, calibration, catalog, causal, cde, chem, cluster, compose, conformal, constants, control, covariance, cross_vendor, cvxlayers, dae, datasets, dde, decomposition, diagnostics, differentiate, dmd, ecg, ensemble, exporters, feature_extraction, feature_selection, fem, fftpack, image, importers, infer, inspection, integrate, io, isotonic, linalg, linear_model, lm_corpus, lowbit, manifold, manifoldopt, mcrisk, medimg, metrics, model_selection, models, moo, ndimage, neighbors, neuralops, nn, odr, ops, optimize, ot, parallel_training, pce, pde, pharmacometrics, pharmadev, portfolio, preprocessing, random_projection, resample, sde, sensitivity, signal, sindy, sparse, spatial, special, stats, survival, svm, training, tree, tsml, utils, verification, array_astype, array_reduce, brier_score, characteristic_stability_index, check, check_verdict, cite, co_occurrence, concordance_index, concordance_index_censored, concordance_index_ipcw, conformance_diff, conformance_export, conformance_validate, cumulative_dynamic_auc, device_plan_log, digest, fingerprint_distances, fingerprint_kneighbors, fingerprint_radius_neighbors_graph, get_config, gpu_arch, gpu_arch_how, integrated_brier_score, knn_graph, kpss_test, layer_norm_backward, layer_norm_forward, logistic_conf_int, logistic_inference, logrank_test, median, minmax_similarity, multivariate_logrank_test, nanmedian, nanpercentile, nanquantile, neighbors_graph, nhood_enrichment, numeric_mode, numeric_profile, numeric_profile_measured, numeric_profiles, percentile, population_stability_index, quantile, rank_genes_groups, recipe, refine, resident_close, resident_open, resident_stats, ripley, runtime_report, scorecard_ks, scorecard_points, scorecard_score, select_d, select_features_by_iv, set_config, set_numeric_mode, set_numeric_profile, shared_neighbors_graph, spatial_autocorr, spatial_neighbors, standard_bins, tanimoto_similarity, vario_estimate, vendor, woe_binning, woe_transform, fft, interpolate, tensor
 %   Its estimators, by their classes' names, made in the session (help mojolearn.SessionEstimator): pca = s.PCA('n_components', 3); pca.fit(x)
 %
 % GENERATED by tools/ops/gen_adapters.py --lang matlab from capi/mojolearn_api.json; do not edit.
@@ -97,6 +97,7 @@ classdef Session < mojolearn.Model
         svm  % svm on the session's tensors.
         training  % training on the session's tensors.
         tree  % tree on the session's tensors.
+        tsml  % tsml on the session's tensors.
         utils  % utils on the session's tensors.
         verification  % verification on the session's tensors.
         array_astype  % array_astype on the session's tensors.
@@ -299,6 +300,7 @@ classdef Session < mojolearn.Model
         EllipticalSliceSampler  % EllipticalSliceSampler on the session's tensors.
         Embedding  % Embedding on the session's tensors.
         EmpiricalCovariance  % EmpiricalCovariance on the session's tensors.
+        Equilibrium  % Equilibrium on the session's tensors.
         Exchangeable  % Exchangeable on the session's tensors.
         ExcitingMixing  % ExcitingMixing on the session's tensors.
         ExpSineSquared  % ExpSineSquared on the session's tensors.
@@ -404,6 +406,7 @@ classdef Session < mojolearn.Model
         KNNImputer  % KNNImputer on the session's tensors.
         KNeighborsClassifier  % KNeighborsClassifier on the session's tensors.
         KNeighborsRegressor  % KNeighborsRegressor on the session's tensors.
+        KNeighborsTimeSeriesClassifier  % KNeighborsTimeSeriesClassifier on the session's tensors.
         KNeighborsTransformer  % KNeighborsTransformer on the session's tensors.
         KalmanFilter  % KalmanFilter on the session's tensors.
         KaplanMeierFitter  % KaplanMeierFitter on the session's tensors.
@@ -443,6 +446,7 @@ classdef Session < mojolearn.Model
         LazyLinear  % LazyLinear on the session's tensors.
         LeakyReLU  % LeakyReLU on the session's tensors.
         LearningRateTable  % LearningRateTable on the session's tensors.
+        LearningShapelets  % LearningShapelets on the session's tensors.
         LeaveOneGroupOut  % LeaveOneGroupOut on the session's tensors.
         LeaveOneOut  % LeaveOneOut on the session's tensors.
         LeavePGroupsOut  % LeavePGroupsOut on the session's tensors.
@@ -500,6 +504,7 @@ classdef Session < mojolearn.Model
         MiniBatchKMeans  % MiniBatchKMeans on the session's tensors.
         MiniBatchNMF  % MiniBatchNMF on the session's tensors.
         MiniBatchSparsePCA  % MiniBatchSparsePCA on the session's tensors.
+        MiniRocket  % MiniRocket on the session's tensors.
         Mish  % Mish on the session's tensors.
         MissingIndicator  % MissingIndicator on the session's tensors.
         MixedGLM  % MixedGLM on the session's tensors.
@@ -512,6 +517,7 @@ classdef Session < mojolearn.Model
         MultiMarginLoss  % MultiMarginLoss on the session's tensors.
         MultiOutputClassifier  % MultiOutputClassifier on the session's tensors.
         MultiOutputRegressor  % MultiOutputRegressor on the session's tensors.
+        MultiRocket  % MultiRocket on the session's tensors.
         MultiStepLR  % MultiStepLR on the session's tensors.
         MultiTaskElasticNet  % MultiTaskElasticNet on the session's tensors.
         MultiTaskElasticNetCV  % MultiTaskElasticNetCV on the session's tensors.
@@ -592,6 +598,7 @@ classdef Session < mojolearn.Model
         ProphetForecaster  % ProphetForecaster on the session's tensors.
         QNRegressor  % QNRegressor on the session's tensors.
         QuadraticDiscriminantAnalysis  % QuadraticDiscriminantAnalysis on the session's tensors.
+        QuadraticProgram  % QuadraticProgram on the session's tensors.
         QuantileRegressor  % QuantileRegressor on the session's tensors.
         QuantileTransformer  % QuantileTransformer on the session's tensors.
         RANSACRegressor  % RANSACRegressor on the session's tensors.
@@ -634,6 +641,7 @@ classdef Session < mojolearn.Model
         RidgeClassifier  % RidgeClassifier on the session's tensors.
         RidgeClassifierCV  % RidgeClassifierCV on the session's tensors.
         RobustScaler  % RobustScaler on the session's tensors.
+        Rocket  % Rocket on the session's tensors.
         SAGEConv  % SAGEConv on the session's tensors.
         SCVI  % SCVI on the session's tensors.
         SELU  % SELU on the session's tensors.
@@ -712,6 +720,7 @@ classdef Session < mojolearn.Model
         TheilSenRegressor  % TheilSenRegressor on the session's tensors.
         Theta  % Theta on the session's tensors.
         Threshold  % Threshold on the session's tensors.
+        TimeSeriesKMeans  % TimeSeriesKMeans on the session's tensors.
         TimeSeriesSplit  % TimeSeriesSplit on the session's tensors.
         TokenBatches  % TokenBatches on the session's tensors.
         TokenCrossEntropyLoss  % TokenCrossEntropyLoss on the session's tensors.
@@ -842,6 +851,7 @@ classdef Session < mojolearn.Model
         function v = get.svm(obj), v = mojolearn.SessionFunctions(obj, 'svm'); end
         function v = get.training(obj), v = mojolearn.SessionFunctions(obj, 'training'); end
         function v = get.tree(obj), v = mojolearn.SessionFunctions(obj, 'tree'); end
+        function v = get.tsml(obj), v = mojolearn.SessionFunctions(obj, 'tsml'); end
         function v = get.utils(obj), v = mojolearn.SessionFunctions(obj, 'utils'); end
         function v = get.verification(obj), v = mojolearn.SessionFunctions(obj, 'verification'); end
         function v = get.array_astype(obj), v = mojolearn.SessionFunctions(obj, 'array_astype'); end
@@ -1044,6 +1054,7 @@ classdef Session < mojolearn.Model
         function v = get.EllipticalSliceSampler(obj), v = mojolearn.SessionFunctions(obj, 'EllipticalSliceSampler'); end
         function v = get.Embedding(obj), v = mojolearn.SessionFunctions(obj, 'Embedding'); end
         function v = get.EmpiricalCovariance(obj), v = mojolearn.SessionFunctions(obj, 'EmpiricalCovariance'); end
+        function v = get.Equilibrium(obj), v = mojolearn.SessionFunctions(obj, 'Equilibrium'); end
         function v = get.Exchangeable(obj), v = mojolearn.SessionFunctions(obj, 'Exchangeable'); end
         function v = get.ExcitingMixing(obj), v = mojolearn.SessionFunctions(obj, 'ExcitingMixing'); end
         function v = get.ExpSineSquared(obj), v = mojolearn.SessionFunctions(obj, 'ExpSineSquared'); end
@@ -1149,6 +1160,7 @@ classdef Session < mojolearn.Model
         function v = get.KNNImputer(obj), v = mojolearn.SessionFunctions(obj, 'KNNImputer'); end
         function v = get.KNeighborsClassifier(obj), v = mojolearn.SessionFunctions(obj, 'KNeighborsClassifier'); end
         function v = get.KNeighborsRegressor(obj), v = mojolearn.SessionFunctions(obj, 'KNeighborsRegressor'); end
+        function v = get.KNeighborsTimeSeriesClassifier(obj), v = mojolearn.SessionFunctions(obj, 'KNeighborsTimeSeriesClassifier'); end
         function v = get.KNeighborsTransformer(obj), v = mojolearn.SessionFunctions(obj, 'KNeighborsTransformer'); end
         function v = get.KalmanFilter(obj), v = mojolearn.SessionFunctions(obj, 'KalmanFilter'); end
         function v = get.KaplanMeierFitter(obj), v = mojolearn.SessionFunctions(obj, 'KaplanMeierFitter'); end
@@ -1188,6 +1200,7 @@ classdef Session < mojolearn.Model
         function v = get.LazyLinear(obj), v = mojolearn.SessionFunctions(obj, 'LazyLinear'); end
         function v = get.LeakyReLU(obj), v = mojolearn.SessionFunctions(obj, 'LeakyReLU'); end
         function v = get.LearningRateTable(obj), v = mojolearn.SessionFunctions(obj, 'LearningRateTable'); end
+        function v = get.LearningShapelets(obj), v = mojolearn.SessionFunctions(obj, 'LearningShapelets'); end
         function v = get.LeaveOneGroupOut(obj), v = mojolearn.SessionFunctions(obj, 'LeaveOneGroupOut'); end
         function v = get.LeaveOneOut(obj), v = mojolearn.SessionFunctions(obj, 'LeaveOneOut'); end
         function v = get.LeavePGroupsOut(obj), v = mojolearn.SessionFunctions(obj, 'LeavePGroupsOut'); end
@@ -1245,6 +1258,7 @@ classdef Session < mojolearn.Model
         function v = get.MiniBatchKMeans(obj), v = mojolearn.SessionFunctions(obj, 'MiniBatchKMeans'); end
         function v = get.MiniBatchNMF(obj), v = mojolearn.SessionFunctions(obj, 'MiniBatchNMF'); end
         function v = get.MiniBatchSparsePCA(obj), v = mojolearn.SessionFunctions(obj, 'MiniBatchSparsePCA'); end
+        function v = get.MiniRocket(obj), v = mojolearn.SessionFunctions(obj, 'MiniRocket'); end
         function v = get.Mish(obj), v = mojolearn.SessionFunctions(obj, 'Mish'); end
         function v = get.MissingIndicator(obj), v = mojolearn.SessionFunctions(obj, 'MissingIndicator'); end
         function v = get.MixedGLM(obj), v = mojolearn.SessionFunctions(obj, 'MixedGLM'); end
@@ -1257,6 +1271,7 @@ classdef Session < mojolearn.Model
         function v = get.MultiMarginLoss(obj), v = mojolearn.SessionFunctions(obj, 'MultiMarginLoss'); end
         function v = get.MultiOutputClassifier(obj), v = mojolearn.SessionFunctions(obj, 'MultiOutputClassifier'); end
         function v = get.MultiOutputRegressor(obj), v = mojolearn.SessionFunctions(obj, 'MultiOutputRegressor'); end
+        function v = get.MultiRocket(obj), v = mojolearn.SessionFunctions(obj, 'MultiRocket'); end
         function v = get.MultiStepLR(obj), v = mojolearn.SessionFunctions(obj, 'MultiStepLR'); end
         function v = get.MultiTaskElasticNet(obj), v = mojolearn.SessionFunctions(obj, 'MultiTaskElasticNet'); end
         function v = get.MultiTaskElasticNetCV(obj), v = mojolearn.SessionFunctions(obj, 'MultiTaskElasticNetCV'); end
@@ -1337,6 +1352,7 @@ classdef Session < mojolearn.Model
         function v = get.ProphetForecaster(obj), v = mojolearn.SessionFunctions(obj, 'ProphetForecaster'); end
         function v = get.QNRegressor(obj), v = mojolearn.SessionFunctions(obj, 'QNRegressor'); end
         function v = get.QuadraticDiscriminantAnalysis(obj), v = mojolearn.SessionFunctions(obj, 'QuadraticDiscriminantAnalysis'); end
+        function v = get.QuadraticProgram(obj), v = mojolearn.SessionFunctions(obj, 'QuadraticProgram'); end
         function v = get.QuantileRegressor(obj), v = mojolearn.SessionFunctions(obj, 'QuantileRegressor'); end
         function v = get.QuantileTransformer(obj), v = mojolearn.SessionFunctions(obj, 'QuantileTransformer'); end
         function v = get.RANSACRegressor(obj), v = mojolearn.SessionFunctions(obj, 'RANSACRegressor'); end
@@ -1379,6 +1395,7 @@ classdef Session < mojolearn.Model
         function v = get.RidgeClassifier(obj), v = mojolearn.SessionFunctions(obj, 'RidgeClassifier'); end
         function v = get.RidgeClassifierCV(obj), v = mojolearn.SessionFunctions(obj, 'RidgeClassifierCV'); end
         function v = get.RobustScaler(obj), v = mojolearn.SessionFunctions(obj, 'RobustScaler'); end
+        function v = get.Rocket(obj), v = mojolearn.SessionFunctions(obj, 'Rocket'); end
         function v = get.SAGEConv(obj), v = mojolearn.SessionFunctions(obj, 'SAGEConv'); end
         function v = get.SCVI(obj), v = mojolearn.SessionFunctions(obj, 'SCVI'); end
         function v = get.SELU(obj), v = mojolearn.SessionFunctions(obj, 'SELU'); end
@@ -1457,6 +1474,7 @@ classdef Session < mojolearn.Model
         function v = get.TheilSenRegressor(obj), v = mojolearn.SessionFunctions(obj, 'TheilSenRegressor'); end
         function v = get.Theta(obj), v = mojolearn.SessionFunctions(obj, 'Theta'); end
         function v = get.Threshold(obj), v = mojolearn.SessionFunctions(obj, 'Threshold'); end
+        function v = get.TimeSeriesKMeans(obj), v = mojolearn.SessionFunctions(obj, 'TimeSeriesKMeans'); end
         function v = get.TimeSeriesSplit(obj), v = mojolearn.SessionFunctions(obj, 'TimeSeriesSplit'); end
         function v = get.TokenBatches(obj), v = mojolearn.SessionFunctions(obj, 'TokenBatches'); end
         function v = get.TokenCrossEntropyLoss(obj), v = mojolearn.SessionFunctions(obj, 'TokenCrossEntropyLoss'); end

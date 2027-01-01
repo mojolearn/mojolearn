@@ -4,8 +4,8 @@ function varargout = fmin_tnc(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x0: an array (F32). The start, (n,), or (B, n) for a batch of starts, as minimize takes it (leastsq: one start).
 %     bounds: an array (F32), optional. SciPy's sequence of (min, max) pairs, (n, 2); an infinity or NaN (SciPy's None) is no bound.
-%     scale: an array (F32), optional. The factor of each variable, (n,); None: up - low where both bounds are given, else 1 + |x0|.
-%     offset: an array (F32), optional. What is taken from each variable before it is scaled, (n,); None: the middle of the two bounds, else x0.
+%     scale: an array (F32), optional. The factor of each variable, (n,); None: up - low where both bounds are given, else 1 + |x0|. Read on the host.
+%     offset: an array (F32), optional. What is taken from each variable before it is scaled, (n,); None: the middle of the two bounds, else x0. Read on the host.
 %     func: The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals) (estimator|None, default null).
 %     fprime: None, True or False: the program's own derivative, exact in every case, so False takes no differences (bool|None, default null).
 %     args: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (float|tuple|list|array|None, default null).

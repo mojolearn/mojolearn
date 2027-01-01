@@ -12,14 +12,22 @@ __all__ = [
     'GradientCheckResult',
     'HessianResult',
     'JacobianResult',
+    'PrecisionPlan',
+    'PropagateResult',
+    'SparseJacobianResult',
     'check_gradient',
     'derivative',
     'difference_vjp',
+    'group_columns',
     'hessian',
+    'hold_formats',
     'jacobian',
+    'precision_plan',
+    'propagate',
+    'sparse_jacobian',
 ]
 
-def check_gradient(f: Estimator | None, x: ArrayLike, *, args: ArrayLike | None = ..., atol: Float = ..., rtol: Float = ..., tolerances: Mapping[Any, Any] | None = ..., maxiter: Int = ..., order: Int = ..., initial_step: ArrayLike | None = ..., step_factor: Float = ..., step_direction: ArrayLike | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> GradientCheckResult:
+def check_gradient(f: Estimator | None, x: ArrayLike, *, args: ArrayLike | None = ..., atol: Float = ..., rtol: Float = ..., mode: Literal["reverse", "forward"] = ..., tolerances: Mapping[Any, Any] | None = ..., maxiter: Int = ..., order: Int = ..., initial_step: ArrayLike | None = ..., step_factor: Float = ..., step_direction: ArrayLike | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> GradientCheckResult:
     """The gradient that automatic differentiation gives for a program beside the numerical one, and their difference, number by number: a check of the derivative rules a program is made of."""
 
 def derivative(f: Estimator | None, x: ArrayLike, *, args: ArrayLike | None = ..., kwargs: None = ..., tolerances: Mapping[Any, Any] | None = ..., maxiter: Int = ..., order: Int = ..., initial_step: ArrayLike | None = ..., step_factor: Float = ..., step_direction: ArrayLike | None = ..., preserve_shape: bool = ..., callback: None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> DerivativeResult:
@@ -28,11 +36,26 @@ def derivative(f: Estimator | None, x: ArrayLike, *, args: ArrayLike | None = ..
 def difference_vjp(f: Estimator | None, x: ArrayLike, grad: ArrayLike, args: ArrayLike | None = ..., *, of: Literal["derivative", "jacobian", "hessian"] = ..., preserve_shape: bool = ..., tolerances: Mapping[Any, Any] | None = ..., maxiter: Int = ..., order: Int = ..., initial_step: ArrayLike | None = ..., step_factor: Float = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray] | Varies:
     """The gradient of a number in x and args, given its gradient in the answer of derivative, jacobian or hessian (of): the vector-Jacobian product a recording session runs backward, float32."""
 
+def group_columns(A: ArrayLike, *, numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    """The columns of a sparse matrix in groups that share no row, for differences or sweeps that find a whole group of a Jacobian's columns at once (Curtis, Powell and Reid)."""
+
 def hessian(f: Estimator | None, x: ArrayLike, *, tolerances: Mapping[Any, Any] | None = ..., maxiter: Int = ..., order: Int = ..., initial_step: ArrayLike | None = ..., step_factor: Float = ..., args: ArrayLike | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> HessianResult:
     """The Hessian of a function of several variables by finite differences, at many points at once (SciPy's hessian)."""
 
+def hold_formats(values: ArrayLike, formats: ArrayLike, shapes: ArrayLike | None = ..., *, f: Estimator | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    """The numbers of some tensors as each tensor's format holds them: a plan of precision_plan applied."""
+
 def jacobian(f: Estimator | None, x: ArrayLike, *, tolerances: Mapping[Any, Any] | None = ..., maxiter: Int = ..., order: Int = ..., initial_step: ArrayLike | None = ..., step_factor: Float = ..., step_direction: ArrayLike | None = ..., args: ArrayLike | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> JacobianResult:
     """The Jacobian of a function of several variables by finite differences, at many points at once (SciPy's jacobian)."""
+
+def precision_plan(values: ArrayLike, budget: Float, slopes: ArrayLike | None = ..., shapes: ArrayLike | None = ..., *, f: Estimator | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> PrecisionPlan:
+    """Which number format can hold each of a program's tensors so that its answer moves by at most budget: a mixed-precision plan as data."""
+
+def propagate(f: Estimator | None, mean: ArrayLike, cov: ArrayLike, *, args: ArrayLike | None = ..., method: Literal["linear", "unscented", "monte_carlo", "pce"] = ..., size: Int = ..., seed: Int | Estimator = ..., alpha: Float = ..., beta: Float = ..., kappa: Float = ..., order: Int = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> PropagateResult:
+    """The mean and the covariance of a program's answer when its inputs are uncertain."""
+
+def sparse_jacobian(f: Estimator | None, x: ArrayLike, sparsity: ArrayLike, *, args: ArrayLike | None = ..., groups: ArrayLike | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> SparseJacobianResult:
+    """The exact Jacobian of a program whose nonzeros are known, by one forward sweep a group of columns that share no row, where a dense one takes a sweep a column."""
 
 class DerivativeResult(_Record):
     """The result of derivative, as scipy.differentiate's: a mapping whose keys are also attributes."""
@@ -76,3 +99,30 @@ class JacobianResult(_Record):
     nit: NDArray
     status: NDArray
     success: Varies
+
+class PrecisionPlan(_Record):
+    """The result of precision_plan: a mapping whose keys are also attributes."""
+
+    error: NDArray
+    errors: NDArray
+    formats: NDArray
+    kinds: NDArray | None
+    shapes: NDArray | None
+    sizes: NDArray
+
+class PropagateResult(_Record):
+    """The result of propagate: a mapping whose keys are also attributes."""
+
+    coef: NDArray | None
+    cov: NDArray
+    deviates: NDArray | None
+    jac: NDArray | None
+    mean: NDArray
+    weights: NDArray | None
+
+class SparseJacobianResult(_Record):
+    """The result of sparse_jacobian: a mapping whose keys are also attributes."""
+
+    fun: NDArray
+    groups: NDArray
+    jac: NDArray

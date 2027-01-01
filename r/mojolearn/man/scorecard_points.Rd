@@ -10,7 +10,7 @@ scorecard_points(binning, coef, intercept, ..., scaling_method = NULL,
 }
 \arguments{
 \item{binning}{an array (F64). The binning woe_binning returned.}
-\item{coef}{an array (F32). The logistic regression's coefficient of each feature.}
+\item{coef}{an array (F32). The logistic regression's coefficient of each feature, read on the host.}
 \item{intercept}{The intercept: a number or a one-element array (required).}
 \item{scaling_method}{'pdo_odds', 'min_max' or None (unscaled) (default NULL).}
 \item{scaling_method_params}{\{'pdo', 'odds', 'scorecard_points'\} for 'pdo_odds' (defaults 20, 50, 600); \{'min', 'max'\} for 'min_max' (default NULL).}

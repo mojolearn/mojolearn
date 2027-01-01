@@ -4,7 +4,7 @@ function varargout = mutual_info_score(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     labels_true: an array (labels), optional. The true cluster or class of each sample; None with contingency.
 %     labels_pred: an array (labels), optional. The predicted cluster of each sample; None with contingency.
-%     contingency: an array (F32/F64/I32/I64), optional. The contingency matrix of the two labelings, dense or sparse, in place of the labels: counts of any dtype, a fraction dropped (so a matrix made with `eps` gives its counts back). None makes it from the labels.
+%     contingency: an array (F32/F64/I32/I64), optional. The contingency matrix of the two labelings, dense or sparse, in place of the labels: counts of any dtype, a fraction dropped (so a matrix made with `eps` gives its counts back). None makes it from the labels. Read on the host.
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: score
 %     score: The mutual information.

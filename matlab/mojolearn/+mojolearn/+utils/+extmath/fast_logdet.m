@@ -1,5 +1,5 @@
 function varargout = fast_logdet(varargin)
-%FAST_LOGDET  The natural logarithm of the determinant of a square matrix, -inf where the determinant is not positive, as sklearn.utils.extmath.fast_logdet: linalg.slogdet's logarithm where its sign is 1. float32. Example: fast_logdet([[5, 1], [2, 8]]) is log(38) = 3.6375862.
+%FAST_LOGDET  The natural logarithm of the determinant of a square matrix, -inf where the determinant is not positive, as sklearn.utils.extmath.fast_logdet: linalg.slogdet's logarithm where its sign is 1. float32. The factorization runs where the matrix lies; the logarithm is formed on the host from the numbers of the diagonal. Example: fast_logdet([[5, 1], [2, 8]]) is log(38) = 3.6375862.
 %   [logdet] = mojolearn.utils.extmath.fast_logdet(A, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     A: an array (F32). The square matrix (M, M), or a stack (..., M, M).

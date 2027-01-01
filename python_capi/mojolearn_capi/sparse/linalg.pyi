@@ -140,6 +140,9 @@ class LinearOperator(_FittedObject):
     @staticmethod
     def diagonal(d: ArrayLike, *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
         """The operator of a diagonal matrix, what LinearOperator.diagonal(d) makes."""
+    @staticmethod
+    def jacobian(f: Estimator | None, x: ArrayLike, args: ArrayLike | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
+        """The Jacobian of a program at a point as a linear operator, what LinearOperator.jacobian(f, x) makes: J @ v and J.T @ u are programs derived from f's own, exact but for rounding, and no matrix is formed."""
 
 class MultilevelSolver(_FittedObject):
     """An algebraic multigrid hierarchy, what ruge_stuben_solver and smoothed_aggregation_solver answer: solve(b) solves the system by its cycles, aspreconditioner() is one cycle as a LinearOperator for the other solvers, levels() the size of each level, level(k) its matrices A, P and R, operator_complexity() and grid_complexity() what the coarse levels add."""

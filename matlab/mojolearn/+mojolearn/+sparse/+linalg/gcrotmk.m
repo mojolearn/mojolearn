@@ -7,8 +7,8 @@ function varargout = gcrotmk(varargin)
 %     x0: an array (F32), optional. The start, (N,) or (N, 1); None is zero.
 %     M: an array (F32/U32), optional. The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, a dense array, or a LinearOperator. None: none.
 %     args: an array (F32), optional. With a LinearOperator A, the numbers of its programs' further inputs in place of the ones it holds, one program's after another's; None keeps those. A gradient is taken in it.
-%     CU: an array (F32), optional. The vectors u an earlier call left, one a row, those without an image first: their images are made orthonormal and the residual is projected off them before the first cycle. In Python SciPy's list of pairs (c, u), c None where it is not known; the call changes the list in place, and leaves the solution in it as the last pair (None, x).
-%     CU_images: an array (F32), optional. The images c = A u of the last rows of CU, one a row; those of the others are made again.
+%     CU: an array (F32), optional. The vectors u an earlier call left, one a row, those without an image first, read on the host: their images are made orthonormal and the residual is projected off them before the first cycle. In Python SciPy's list of pairs (c, u), c None where it is not known; the call changes the list in place, and leaves the solution in it as the last pair (None, x).
+%     CU_images: an array (F32), optional. The images c = A u of the last rows of CU, one a row, read on the host; those of the others are made again.
 %     rtol: Relative tolerance of the stopping test (float, default 1e-05).
 %     atol: Absolute tolerance: the solve ends when norm(b - A @ x) is at most max(rtol * norm(b), atol) (float, default 0.0).
 %     maxiter: The most cycles (int, default 1000).

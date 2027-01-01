@@ -3,7 +3,7 @@ function varargout = fmin(varargin)
 %   [xopt, fopt, iter, funcalls, warnflag] = mojolearn.optimize.fmin(func, x0, args, xtol, ftol, maxiter, maxfun, full_output, disp, retall, callback, initial_simplex, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x0: an array (F32). The start, (n,), or (B, n) for a batch of starts, as minimize takes it (leastsq: one start).
-%     initial_simplex: an array (F32), optional. The first simplex, a vertex a row, (n + 1, n); None: x0, and x0 with each variable in turn 5% larger.
+%     initial_simplex: an array (F32), optional. The first simplex, a vertex a row, (n + 1, n); None: x0, and x0 with each variable in turn 5% larger. Read on the host.
 %     func: The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals) (estimator|None, default null).
 %     args: SciPy's extra arguments of the function: numbers, one or several, that fill the program's last inputs in their order; the variables are the inputs before them (float|tuple|list|array|None, default null).
 %     xtol: The tolerance on x, as the method's option of minimize (float, default 0.0001).

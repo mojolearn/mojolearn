@@ -1,5 +1,5 @@
 classdef SGHMC < mojolearn.Model
-%SGHMC  Stochastic gradient Hamiltonian Monte Carlo (Chen, Fox and Guestrin 2014, Algorithm 2; a specification). Each iteration draws a momentum v of the variance e = step_size and takes num_steps steps of the paper's discretization: x moves by v, then v becomes (1 - alpha) v + e g + sqrt(2 (alpha - beta) e) z, with g the gradient at the new x estimated from a minibatch. There is no accept step, so the draws are approximate, closer as the step is smaller. The temperature, 1 in the paper, scales both variances.
+%SGHMC  Stochastic gradient Hamiltonian Monte Carlo (Chen, Fox and Guestrin 2014, Algorithm 2; a specification). Each iteration draws a momentum v of the variance e = step_size and takes num_integration_steps steps of the paper's discretization: x moves by v, then v becomes (1 - alpha) v + e g + sqrt(2 (alpha - beta) e) z, with g the gradient at the new x estimated from a minibatch. There is no accept step, so the draws are approximate, closer as the step is smaller. The temperature, 1 in the paper, scales both variances.
 %
 %   m = mojolearn.SGHMC(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
@@ -11,7 +11,7 @@ classdef SGHMC < mojolearn.Model
 %     step_size_decay: The power the step falls with the iteration by; 0 keeps it (float, default 0.0).
 %     step_size_offset: What is added to the iteration, counted from 0 at the first warmup iteration, in the step's schedule (float, default 1.0).
 %     temperature: The factor of the momentum's variance and of the noise's: 1 samples the target (float, default 1.0).
-%     num_steps: The steps between two momentum draws, 2 to 1024. The first moves by the momentum drawn; each later one reads a gradient of its own, so an iteration reads num_steps - 1 (int, default 10).
+%     num_integration_steps: The steps between two momentum draws, 2 to 1024. The first moves by the momentum drawn; each later one reads a gradient of its own, so an iteration reads num_integration_steps - 1 (int, default 10).
 %     alpha: The friction: the share of the momentum each step loses (float, default 0.01).
 %     beta: The noise the minibatches' gradients already carry, in alpha's units: that much less is added. At most alpha (float, default 0.0).
 %

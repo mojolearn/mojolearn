@@ -3,7 +3,7 @@ function varargout = tfr_array_multitaper(varargin)
 %   [complex, phase, power, avg_power, itc, avg_power_itc] = mojolearn.signal.tfr_array_multitaper(data, sfreq, freqs, n_cycles, zero_mean, time_bandwidth, use_fft, decim, output, n_jobs, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     data: an array (F32). The epochs: (epochs, channels, times).
-%     freqs: an array (F64). The frequencies of interest in Hz (all positive).
+%     freqs: an array (F64). The frequencies of interest in Hz (all positive), read on the host.
 %     sfreq: The sampling frequency in Hz (float, required).
 %     n_cycles: The cycles of every wavelet: one number, or one per frequency (float|list|tuple|array, default 7.0).
 %     zero_mean: Make every wavelet zero-mean (bool, default true).

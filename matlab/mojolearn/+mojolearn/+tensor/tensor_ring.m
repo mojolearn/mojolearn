@@ -1,8 +1,8 @@
 function varargout = tensor_ring(varargin)
 %TENSOR_RING  Tensor ring decomposition (tensorly.decomposition.tensor_ring; Zhao et al. 2016): a tensor train whose two ends are joined by one rank, its values the traces of the slices' products. Found by one singular value decomposition a mode, from `mode` on. Returns the list of cores, which tr_to_tensor puts together, with gradients as tensor_train's. Raises ValueError where the two ranks beside `mode` together are more than its unfolding has. Example: the tensor [[1, 0], [0, 1]] with the ranks (1, 2, 1) is found again.
-%   [factors] = mojolearn.tensor.tensor_ring(tensor, rank, mode, svd, verbose, Name, Value, ...)
+%   [factors] = mojolearn.tensor.tensor_ring(input_tensor, rank, mode, svd, verbose, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     tensor: an array (F32). The tensor, of 1 to 8 modes (axes).
+%     input_tensor: an array (F32). The tensor, of 1 to 8 modes (axes).
 %     rank: The rank before each mode and, again, the first one: N + 1 numbers, or one for all (int|list|tuple, required).
 %     mode: The mode that is split first (int, default 0).
 %     svd: 'truncated_svd' only: the leading singular vectors are linalg.svd's (str, default "truncated_svd").

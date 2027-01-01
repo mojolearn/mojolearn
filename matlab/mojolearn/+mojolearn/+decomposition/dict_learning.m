@@ -3,8 +3,8 @@ function varargout = dict_learning(varargin)
 %   [code, dictionary, errors, n_iter] = mojolearn.decomposition.dict_learning(X, n_components, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32). The rows, (n_samples, n_features).
-%     dict_init: an array (F32), optional. The starting dictionary, (n_components, n_features); None: DictionaryLearning's own start.
-%     code_init: an array (F32), optional. The starting code, (n_samples, n_components); None: DictionaryLearning's own start.
+%     dict_init: an array (F32), optional. The starting dictionary, (n_components, n_features); None: DictionaryLearning's own start. Read on the host.
+%     code_init: an array (F32), optional. The starting code, (n_samples, n_components), read on the host; None: DictionaryLearning's own start.
 %     n_components: The number of dictionary atoms (int, required).
 %     alpha: The sparsity penalty (float, required).
 %     max_iter: Most iterations (int, default 100).

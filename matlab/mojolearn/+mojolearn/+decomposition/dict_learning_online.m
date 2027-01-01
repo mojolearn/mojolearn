@@ -3,7 +3,7 @@ function varargout = dict_learning_online(varargin)
 %   [code, dictionary] = mojolearn.decomposition.dict_learning_online(X, n_components, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32). The rows, (n_samples, n_features).
-%     dict_init: an array (F32), optional. The starting dictionary, (n_components, n_features); None: MiniBatchDictionaryLearning's own start.
+%     dict_init: an array (F32), optional. The starting dictionary, (n_components, n_features); None: MiniBatchDictionaryLearning's own start. Read on the host.
 %     n_components: The number of dictionary atoms (int, default 2).
 %     alpha: The sparsity penalty (also the transform's) (float, default 1).
 %     max_iter: Most passes over the data (int, default 100).

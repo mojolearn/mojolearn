@@ -3,7 +3,7 @@ function varargout = voronoi_plot_2d(varargin)
 %   [finite_segments, infinite_segments, bounds, finite_ridges, infinite_ridges] = mojolearn.spatial.voronoi_plot_2d(points, vertices, ridge_points, ridge_vertices, ridge_indptr, furthest_site, ax, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     points: an array (F64). The points of the diagram, (npoints, 2).
-%     vertices: an array (F64). The Voronoi vertices, (nvertices, 2).
+%     vertices: an array (F64). The Voronoi vertices, (nvertices, 2), read on the host.
 %     ridge_points: an array (I32). The two points each ridge lies between, (nridges, 2).
 %     ridge_vertices: an array (I32). The vertices of the ridges, one list after another; -1 stands for one at infinity.
 %     ridge_indptr: an array (I32). Where each ridge's list begins, (nridges + 1,).

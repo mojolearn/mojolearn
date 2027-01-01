@@ -1311,6 +1311,10 @@ def eq (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[
 def equal (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "equal" args kwargs
 
+/-- Python's `equilibrium` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def equilibrium (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "equilibrium" args kwargs
+
 /-- Python's `erf` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def erf (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "erf" args kwargs
@@ -2506,6 +2510,10 @@ def profileReset (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kw
 /-- Python's `pseudotime` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def pseudotime (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "pseudotime" args kwargs
+
+/-- Python's `quadratic_program` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def quadraticProgram (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "quadratic_program" args kwargs
 
 /-- Python's `query` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def query (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
