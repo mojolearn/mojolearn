@@ -136,7 +136,7 @@
              {"make": "LinearRegression", "keywords": {"copy_X": false, "n_jobs": 2}, "as": "$l"},
              {"on": "$l", "method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [-1, 1, -3, 3]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [1, 3, -1, 5]}]},
              {"on": "$l", "method": "predict", "expect": [{"name": "predict", "values": [3.0], "atol": 1e-5}], "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [1]}]},
-             {"make": "ElasticNet", "keywords": {"alpha": 0.1, "copy_X": false}, "as": "$e"},
+             {"make": "ElasticNet", "keywords": {"alpha": 0.1, "copy_X": false, "devices": [0]}, "as": "$e"},
              {"on": "$e", "method": "fit", "values": [{"key": "check_input", "kind": "bool", "integer": 0}], "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [-1, 1, -3, 3]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [1, 3, -1, 5]}]},
              {"on": "$e", "method": "score", "expect": [{"name": "score", "values": [-0.3333333], "atol": 1e-5}], "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0, 0]}, {"key": "y", "dtype": "F32", "shape": [2], "data": [2, 6]}, {"key": "sample_weight", "dtype": "F32", "shape": [2], "data": [3, 1]}]},
              {"make": "Lasso", "keywords": {"alpha": 0.5}, "as": "$a"},
