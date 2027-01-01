@@ -38,7 +38,7 @@ from bayesopt.fit import BoFit, BoGiven, bo_fit_on
 from bayesopt.fit_pull import bo_fit_pull_on
 from bayesopt.loop import (
     RS_ACQUISITION, RS_BETA, RS_D, RS_INITIAL, RS_LEN, RS_LIMITED, RS_M, RS_MAXIMIZE, RS_N, RS_RAW, RS_RESTARTS, RS_SEED_HIGH, RS_SEED_LOW,
-    BoRecord, bo_avoided_on, bo_closed_on, bo_discrete_on, bo_greedy_on, bo_incumbent_on, bo_prune_on, bo_suggest_bar_on, bo_suggest_on,
+    BoRecord, bo_closed_on, bo_discrete_on, bo_greedy_on, bo_incumbent_on, bo_prune_on, bo_suggest_bar_on, bo_suggest_on,
 )
 from bayesopt.model_pull import bo_front_bar_on, bo_optimum_bar_on, bo_posterior_bar_on, bo_value_bar_on
 from bayesopt.words import (
@@ -524,15 +524,9 @@ def _discrete[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var choices = bo_singles_of(a, q, A_CHOICES)
     var most = bo_count(q, I_MOST, "max_batch_size", 1, 2147483647, where)
     var avoid = bo_rows(a, q, A_AVOID, "X_avoid", d, where)
-    var taken = bo_avoided_on[C](choices, count, bo_singles_of(a, q, A_AVOID), avoid, d)
-    var left = 0
-    for e in range(count):  # small-loop(the choices)
-        left += 0 if taken[e] else 1
-    if left < (batch if unique else 1):
-        raise Error("ValueError: " + where + ": X_avoid leaves " + String(left) + " of the choices; q = " + String(batch) + " are asked for")
     var answers = _Answers(acqf.there or choices.there)
     var to = answers.add("candidates", [batch, d], False)
-    var values = bo_discrete_on[C](head, acqf, choices, count, batch, unique, taken^, most, to, where)
+    var values = bo_discrete_on[C](head, acqf, choices, count, batch, unique, bo_singles_of(a, q, A_AVOID), avoid, most, to, where)
     if q[unsafe_offset=I_VALUES] != 0:
         answers.fields.append(_line("acq_value", values, List[Int](length=1, fill=batch)))
     answers.mint(result)
