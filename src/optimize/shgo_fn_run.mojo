@@ -34,6 +34,7 @@ from optimize.global_fn_entry import _finite, _pairs, _two_sides, _vector
 from optimize.inner_call import InnerCall
 from optimize.lent_parts import LentParts
 from optimize.asked_run import AskedObjective  # lane w1264: a function or a constraint that calls the library
+from optimize.asked_walk import _wholes
 from optimize.many_asked import ManyAsked, many_asked_plan, many_descent, many_lay, many_plan, many_round
 from optimize.rules_fn_run import RuledProblem
 from optimize.search_cells import SU_POOL_ASK, SU_POOL_RULES_ASK, SU_POOL_RULES_TAKE, SU_POOL_TAKE, SU_SIMPLICIAL_ASK
@@ -307,14 +308,14 @@ def _descend[DEVICE: Bool](call: SearchCall, starts: List[Float32], limits: List
     _ = len(pairs)
     var xs = solve.numbers("x", count * n)
     var fs = solve.numbers("fun", count)
-    var calls = solve.field("nfev", "nfev")
-    var counts = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(calls.data.unsafe_ptr()))
+    # (of a call whose args lie on the device minimize leaves its counts there too, as x and fun: the field's host bytes,
+    # read here whatever it was, are then none: lane w1411)
+    var counts = _wholes(solve, "nfev", count)
     for e in range(count):  # driver-loop: over the starts (PACK of their answers)
-        found.nfev += Int(counts[unsafe_offset=e])
+        found.nfev += Int(counts[e])
         found.fun.append(fs[e])
         for j in range(n):  # PACK: one local minimum
             found.x.append(xs[e * n + j])
-    _ = len(calls.data)
     solve.done(notes)
 
 
