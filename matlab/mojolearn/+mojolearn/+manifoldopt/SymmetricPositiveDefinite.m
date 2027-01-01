@@ -1,5 +1,5 @@
 function o = SymmetricPositiveDefinite(varargin)
-%SYMMETRICPOSITIVEDEFINITE  The symmetric positive definite n x n matrices with the affine-invariant metric (Pymanopt's SymmetricPositiveDefinite); k of them with k above 1.
+%SYMMETRICPOSITIVEDEFINITE  The symmetric positive definite n x n matrices with the affine-invariant metric (Pymanopt's SymmetricPositiveDefinite); k of them with k above 1. The manifold is a few whole numbers on the host; points and vectors stay on the device.
 %   s = mojolearn.manifoldopt.SymmetricPositiveDefinite(n, k, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.dim()

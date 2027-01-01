@@ -1,5 +1,5 @@
 function o = qUpperConfidenceBound(varargin)
-%QUPPERCONFIDENCEBOUND  The upper confidence bound of q points together, BoTorch's qUpperConfidenceBound(model, beta).
+%QUPPERCONFIDENCEBOUND  The upper confidence bound of q points together, BoTorch's qUpperConfidenceBound(model, beta). Its settings are read on the host at each call; its arrays stay on the device.
 %   s = mojolearn.bayesopt.qUpperConfidenceBound(model, beta, sampler, objective, posterior_transform, X_pending, num_samples, seed, objective_index, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.forward(X)

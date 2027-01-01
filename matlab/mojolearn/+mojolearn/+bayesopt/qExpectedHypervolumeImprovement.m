@@ -1,5 +1,5 @@
 function o = qExpectedHypervolumeImprovement(varargin)
-%QEXPECTEDHYPERVOLUMEIMPROVEMENT  How much q points are expected to add to the hypervolume together, BoTorch's qExpectedHypervolumeImprovement(model, ref_point, partitioning); num_samples and seed stand for its sampler.
+%QEXPECTEDHYPERVOLUMEIMPROVEMENT  How much q points are expected to add to the hypervolume together, BoTorch's qExpectedHypervolumeImprovement(model, ref_point, partitioning); num_samples and seed stand for its sampler. Its settings are read on the host at each call, and ref_point when it is made; its arrays stay on the device.
 %   s = mojolearn.bayesopt.qExpectedHypervolumeImprovement(model, ref_point, partitioning, sampler, objective, constraints, X_pending, eta, fat, num_samples, seed, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.forward(X)

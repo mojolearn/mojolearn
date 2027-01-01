@@ -20,7 +20,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 971027692806571084LL;
+inline constexpr std::int64_t schema_hash = 294797296207592476LL;
 inline constexpr std::int64_t abi_version = 17;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.2.dev0";
@@ -21129,7 +21129,7 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen during `fit`.
 };
 
-/// Implicit-feedback matrix factorization by alternating least squares.
+/// Implicit-feedback matrix factorization by alternating least squares. alpha times a stored number is the weight of its pair, whose target is 1; a pair not stored has the weight 1 and the target 0. mojolearn.recsys.als_fit solves the same least squares with the weight 1 + alpha |r| of Hu, Koren and Volinsky (2008), and takes sparse matrices and ratings.
 ///
 /// Role: transformer. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 ///
@@ -21139,7 +21139,7 @@ public:
     struct Params {
         std::optional<Value> factors;  ///< int, default 100: Number of latent factors.
         std::optional<Value> regularization;  ///< float, default 0.01: L2 regularization of the factors.
-        std::optional<Value> alpha;  ///< float, default 1.0: Confidence scaling of the observed interactions.
+        std::optional<Value> alpha;  ///< float, default 1.0: What a stored number is multiplied by to give its pair's weight (the confidence).
         std::optional<Value> iterations;  ///< int, default 15: Number of alternating sweeps.
         std::optional<Value> use_cg;  ///< bool, default False: Solve each step by conjugate gradient instead of Cholesky.
         std::optional<Value> calculate_training_loss;  ///< bool, default False: Record the training loss of each sweep.

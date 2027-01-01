@@ -1,5 +1,5 @@
 classdef AlternatingLeastSquares < mojolearn.Model
-%ALTERNATINGLEASTSQUARES  Implicit-feedback matrix factorization by alternating least squares.
+%ALTERNATINGLEASTSQUARES  Implicit-feedback matrix factorization by alternating least squares. alpha times a stored number is the weight of its pair, whose target is 1; a pair not stored has the weight 1 and the target 0. mojolearn.recsys.als_fit solves the same least squares with the weight 1 + alpha |r| of Hu, Koren and Volinsky (2008), and takes sparse matrices and ratings.
 %
 %   m = mojolearn.AlternatingLeastSquares(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
@@ -8,7 +8,7 @@ classdef AlternatingLeastSquares < mojolearn.Model
 %   Parameters (name-value; [] is Python's None):
 %     factors: Number of latent factors (int, default 100).
 %     regularization: L2 regularization of the factors (float, default 0.01).
-%     alpha: Confidence scaling of the observed interactions (float, default 1.0).
+%     alpha: What a stored number is multiplied by to give its pair's weight (the confidence) (float, default 1.0).
 %     iterations: Number of alternating sweeps (int, default 15).
 %     use_cg: Solve each step by conjugate gradient instead of Cholesky (bool, default false).
 %     calculate_training_loss: Record the training loss of each sweep (bool, default false).

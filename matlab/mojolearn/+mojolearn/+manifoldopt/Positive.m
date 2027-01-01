@@ -1,5 +1,5 @@
 function o = Positive(varargin)
-%POSITIVE  The m x n matrices of positive numbers (Pymanopt's Positive); k of them with k above 1.
+%POSITIVE  The m x n matrices of positive numbers (Pymanopt's Positive); k of them with k above 1. The manifold is a few whole numbers on the host; points and vectors stay on the device.
 %   s = mojolearn.manifoldopt.Positive(m, n, k, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.dim()

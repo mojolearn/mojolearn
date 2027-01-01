@@ -1,5 +1,5 @@
 function o = TD3(varargin)
-%TD3  TD3, for an action that is numbers between bounds. Example: TD3(make('Pendulum-v1'), action_noise=0.1).learn(20000).
+%TD3  TD3, for an action that is numbers between bounds. Its settings and its environment are read on the host at each call; its networks and its transitions stay on the device. Example: TD3(make('Pendulum-v1'), action_noise=0.1).learn(20000).
 %   s = mojolearn.rl.TD3(env, learning_rate, buffer_size, learning_starts, batch_size, tau, gamma, train_freq, gradient_steps, action_noise, policy_delay, target_policy_noise, target_noise_clip, n_envs, net_arch, activation, optimizer, seed, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.learn(total_timesteps) is another TD3

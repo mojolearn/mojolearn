@@ -1,5 +1,5 @@
 function varargout = mean_variance(varargin)
-%MEAN_VARIANCE  The mean-variance portfolio: maximum quadratic utility, or the minimum variance one at a target return (PyPortfolioOpt's max_quadratic_utility / efficient_return).
+%MEAN_VARIANCE  The mean-variance portfolio: maximum quadratic utility, or the minimum variance one at a target return (PyPortfolioOpt's max_quadratic_utility / efficient_return). A target_return of one number is read on the host; the other arrays are read where they lie.
 %   [weights, risk_contributions, status, status_val, iterations, expected_return, variance, volatility, sharpe_ratio] = mojolearn.portfolio.mean_variance(mu, cov, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     mu: an array (F32). The expected return of each asset, (n_assets,), or one row for each portfolio.

@@ -144,7 +144,7 @@
     {
       "name": "RK45", "signature": ["fun", "t0", "y0", "t_bound", "max_step", "rtol", "atol", "vectorized", "first_step", "*", "args", "numeric_mode", "device"],
       "fit": "rk45_start", "keeps": ["t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"],
-      "doc": "An integration by Dormand and Prince's 5(4) pair a step at a time, SciPy's RK45(fun, t0, y0, t_bound, max_step, rtol, atol, vectorized, first_step): step() takes the next step, t and y are the time and the state reached, t_old the step's start (NaN before the first), status 0 while running, 1 at t_bound and -1 where a step could not be taken (SciPy says it in words), nfev the evaluations; dense_output() answers the last step's interpolant.",
+      "doc": "The two times of a dense_output() are read on the host; the states stay on the device. An integration by Dormand and Prince's 5(4) pair a step at a time, SciPy's RK45(fun, t0, y0, t_bound, max_step, rtol, atol, vectorized, first_step): step() takes the next step, t and y are the time and the state reached, t_old the step's start (NaN before the first), status 0 while running, 1 at t_bound and -1 where a step could not be taken (SciPy says it in words), nfev the evaluations; dense_output() answers the last step's interpolant.",
       "methods": [
         {"name": "step", "function": "ode_step", "signature": [], "answers": "RK45", "in_place": true},
         {"name": "dense_output", "function": "ode_dense_output", "signature": [], "answers": "DenseOutput"}]

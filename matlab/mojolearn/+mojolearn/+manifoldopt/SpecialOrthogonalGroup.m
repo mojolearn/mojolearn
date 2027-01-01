@@ -1,5 +1,5 @@
 function o = SpecialOrthogonalGroup(varargin)
-%SPECIALORTHOGONALGROUP  The rotations of the space of n numbers (Pymanopt's SpecialOrthogonalGroup); k of them with k above 1. A tangent at X is the skew matrix W of the direction X W.
+%SPECIALORTHOGONALGROUP  The rotations of the space of n numbers (Pymanopt's SpecialOrthogonalGroup); k of them with k above 1. A tangent at X is the skew matrix W of the direction X W. The manifold is a few whole numbers on the host; points and vectors stay on the device.
 %   s = mojolearn.manifoldopt.SpecialOrthogonalGroup(n, k, retraction, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.dim()

@@ -16,7 +16,7 @@ diff --git a/x_linear/linear_fn_entry.mojo b/x_linear/linear_fn_entry.mojo
 -    var fp: List[Float64] = [f[unsafe_offset=0]]
 +    var fp: List[Float64] = [0.0]
      lars_ask_floor(ip, fp, f[unsafe_offset=1])
-@@ -657,5 +657,5 @@
+@@ -660,6 +660,6 @@
      var ip: List[Int] = [fn_word_int(q, _I + 6), 0, count, 0, 1, 1 if len(explicit) > 0 else 0,
 -                         1 if q[unsafe_offset=_I + 5] != 0 else 0, 0, 1, 1 if has_init else 0, random_word, seed_word,
 +                         0, 0, 1, 1 if has_init else 0, random_word, seed_word,

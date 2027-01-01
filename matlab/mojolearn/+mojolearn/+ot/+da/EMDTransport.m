@@ -1,5 +1,5 @@
 function o = EMDTransport(varargin)
-%EMDTRANSPORT  Domain adaptation by the exact optimal transport plan between source and target samples, POT's EMDTransport: fit(Xs=.., Xt=..), with labels ys and yt where they are known, then transform(Xs) and inverse_transform(Xt); fit_transform(Xs=.., Xt=..) is the fit and the move of its own source samples. A sample the fit has not seen makes the move of the nearest one it has. Example: EMDTransport().fit(Xs=Xs, Xt=Xt).transform(Xs).
+%EMDTRANSPORT  Domain adaptation by the exact optimal transport plan between source and target samples, POT's EMDTransport: fit(Xs=.., Xt=..), with labels ys and yt where they are known, then transform(Xs) and inverse_transform(Xt); fit_transform(Xs=.., Xt=..) is the fit and the move of its own source samples. A sample the fit has not seen makes the move of the nearest one it has. The empty arrays it holds before its fit are made on the host; a fit's arrays stay on the device. Example: EMDTransport().fit(Xs=Xs, Xt=Xt).transform(Xs).
 %   s = mojolearn.ot.da.EMDTransport(metric, norm, log, distribution_estimation, out_of_sample_map, limit_max, max_iter, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.fit(Xs, ys, Xt, yt) is another EMDTransport

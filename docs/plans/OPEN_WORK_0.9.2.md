@@ -2461,6 +2461,7 @@ repeatable. What waits, each a task:
 | Second order, lane w1401 (2026-12-31; WRITTEN, not compiled, not run: `~/mojolearn-evidence/w1401/`) | BOTH TASKS OF THE ROW ABOVE, AND WHAT IS LEFT OF THEM. (1) `differentiate.check_gradient(mode='forward')`: the Jacobian by columns, a forward sweep a variable for a program the point evaluator runs (`src/differentiate/exact_body.mojo` `dq_column`) and the replay's products J e_j for one that calls the library (`src/optimize/points_asked_run.mojo` `_pushed`; the asking pass is `dq_row_ask`, no new EV kind was needed); `tools/ops/gen_gradient_checks.py` writes `identity.gradient.second.<path>` for the functions `twice_arguments` names. (2) A TRUE SECOND DERIVATIVE: `src/autograd/pull_recorded.mojo` (the recorded pull, moved out of `program_slots_push.mojo`, with a compile-time word BOUND: a rule's saved tensors are the node's own answer or its inputs, `_saved_of_graph`); `src/autograd/program_slots_second.mojo` and `ProgramReplay.second_slots` (H v on lent slots); `src/autograd/session_second.mojo` (Session.hvp through a function node); the asking protocol's ASK_SECOND (`src/usermodel/asked_vector.mojo`, the tape's word AT_SECOND) and DIFF_ASKED (`src/optimize/difference_body.mojo`), by which dogleg, trust-exact, trust-ncg, trust-krylov and trust-constr take the exact Hessian's products of an objective that calls the library, with a fall back on two gradients where the replay refuses one. REFUSED BY NAME: a rule that reads a further output of its call; a function inside a rule without a rule in an argument that moves (`ot.plan_vjp`, so the entropic Gromov-Wasserstein rules, the one user of `implicit_fixed_point`). Tests: `src/core/schema/verify_lanes.d/second_w1401.json` (six, by hand, each second derivative beside a difference of gradients). LEFT, each a task of `~/mojolearn-evidence/w1401/tasks.txt`: `Program.grad` of a library call (a pull node in the language of derived programs: its save words, its replay, its own adjoint); `backward(create_graph=True)` and `vjp(create_graph=True)` through a function node (the publication of the leaves' recorded gradients of `src/autograd/higher.mojo` shared with the recorded pull). AUDIT w1408 (2026-01-01; written, not compiled, not run: `~/mojolearn-evidence/w1408/`): a fall back follows the one refusal that says a rule has no second derivative, by its word (`src/autograd/no_second.mojo`), in the trust-region rounds, least squares by columns and Krylov's products; `hessp` beside an objective that calls the library is answered by its own program in the row of the ask; hand values of the mixed partial, of a rule that solves the implicit function theorem's system, and the refusal of one that reads what a fit holds (`second_w1408.json`). STILL REFUSED BY NAME, each a rule to state: the fits whose rule reads fitted attributes (`KernelRidge.predict` and its like), until the attribute's own rule is given to the recorded pull |
 | (the row as first written) | `Program.grad` serves no library call because a call's rule is built when its node is bound to tensors (`src/autograd/program_derive.mojo`, WHAT BLOCKS EACH REMAINING REFUSAL: the rule's builder needs the call's named values, the shapes of its arrays and of its answer, and an extent of the call, and a captured program keeps the shapes of its outputs alone). Two ways, to be chosen by reading `src/usermodel/replay.mojo` THE DERIVED FORMS and `src/autograd/program_slots_push.mojo` WHAT IS SERVED first: (a) a UserObjective made of the GRADIENT FORM of a saved program ([form, path], which the solvers' rules already ask for) handed to `differentiate.check_gradient`: its values are the rule's pulls, its reverse sweep the double pull; nothing new in the engine if the exact rows admit a derived form; (b) a node of the gradient's program that is the call's pull at run time, bound as a recording session binds it. Then the generator writes `identity.gradient.second.<path>` from `rule_readers.twice_arguments` (125 functions) |
 | The generated gradient checks, of the classes | WRITTEN (third pass; not run): a saved program holds its estimators (`src/autograd/program_save.mojo`), so a class is made and fitted inside the program; `tools/ops/gen_gradient_checks.py` `class_checks`: a check each of a class's ruled methods of METHODS (the method's X) and of its fitted attributes and rules through the fit (what it was fitted on). The first run decides which of them the replay admits. As first written: A method's rule (445 estimators) needs the fitted object as a node of the saved program: `tools/ops/gen_residency_tests.py` `fitted` gives the construction, the fit and the method at the default case. To read first: whether a UserObjective's lowering and the replay admit a node that takes a state ("@state", "@new"), which `src/optimize/points_asked_plan.mojo` decides; if it does not, the check of a method is a recording session's backward beside `differentiate.jacobian` of a program that holds the method alone on a state made outside it |
+| Gradients owed in streaming and tensor decomposition (lane w1414, 2027-01-01) | NOT WRITTEN, each an `owed` row of `src/core/schema/gradient_reasons.tsv`: `tensor.parafac2` (the stationary point of the squared error over the factors, the projections held as the polar factors of the slices times them), `streaming.CluStream` and `streaming.DenStream` (centres, radii and squared distances in the rows, with the micro-cluster each row joins held). The same of the functions behind them: `streaming.learn_many`'s record in the rows, `cluster_many`'s and `micro_clusters`' centres and squared distances. Each needs a rule, a hand value and a difference check |
 | A written rule made a derived one | per rule, after its generated check passes, and only where the statement launches no more than the hand rule (a statement computes the function's inner values again): the list is the report's `rule_written` |
 | The implicit function theorem, one piece | WRITTEN (not compiled, not run): `src/autograd/function_rule_implicit.mojo` (the system by the deriver, its scale, the one solve, the test whether float32 can solve it, the two guards, the repetition of a fixed point's adjoint); the series kit's, the member kit's, the kernel machines', the mixed models', the linear fits' and optimal transport's copies are removed and call it. The Gaussian process' two `_solve` helpers call it too since the third pass. No caller, by its nature: the host's side (`src/optimize/implicit_rule.mojo`: Float64 on the host by a Cholesky factor of a few numbers, no program of session operations; its note says so). The atoms of a fitted dictionary have their rule (`DictionaryLearning.components_`, `identity.w1376.gradient-of-fitted-atoms`) |
 | The topics of a fitted LatentDirichletAllocation | WRITTEN (third pass; not compiled, not run): `src/decomposition/rules_topics.mojo` (`LatentDirichletAllocation.components_`, learning_method='batch', at most 64 unknowns; refused in words where the passes did not settle, which a default fit of max_iter 10 mostly has not); `identity.w1376.gradient-of-fitted-topics` (one topic, by hand), arm `w1376-topics-rows-held`. Owed: a value for several topics (none by hand: the generated check of the class sets the rule beside a difference where a fit has settled; a case with max_iter in the hundreds is to be added to the default cases for it). As first written: The fixed point is joint in the topics and every row's weights: lambda_kw = eta + b_kw sum_d e_dk x_dw / (e_d . b_w), gamma_dk = alpha + e_dk sum_w x_dw b_kw / (e_d . b_w), b = exp(digamma(lambda) - digamma(its row's sum)), e the same of gamma. `src/decomposition/rules_placed.mojo` `_topics` states the rows' block (gamma in X at held topics); the topics' block and the two cross blocks are to be stated the same way (one Newton step at the answer), the system solved by `implicit_solve`, its guard that a step moves no topic by more than the fit's own tolerance. Read the fit first (which attribute holds lambda, the scaling by total_samples, the default max_iter: a fit that stops at its cap is refused, which is most default fits) |
@@ -2802,3 +2803,136 @@ identical library built there; recipes; R install check; type checkers) -> NVIDI
 
 Waiting on Andrew: (`Program.fit(checkpoint_every=)`: answered 2026-12-31, added by lane w1223); an AMD bug-finding pass
 (needs his word to rent); whether a coarsest multigrid level's P and R should be empty (as now) or absent.
+
+## Jan 1, 2027: Andrew's agenda after all nine families were in (kept verbatim; the lanes of each slot: w1415 to w1423)
+
+## Paste 1: capability status
+
+| Capability | Status | Remaining work |
+|---|---|---|
+| Parameter completeness | Excellent progress | 573 uncovered parameters and some refusal-only coverage |
+| Composition | Strong | 5,517 of 5,661 operations declared composable |
+| Saved programs | Strong | 5,421 operations declared capturable |
+| First-order autodiff | Strong | 4,621 declared differentiable, plus 50 rules with unnamed arguments in the last report |
+| Higher-order autodiff | Partial | 218 explicitly marked twice differentiable |
+| Graph optimization | Strong | 4,953 operations declared to the optimizer |
+| GPU residency | Partial | 341 operations missing residency classification in the last report |
+| AI-agent usability | Strong | Incomplete machine-readable shape information |
+
+## Paste 2
+
+### 5. What did we specifically fail to finish?
+
+#### A. Higher-order automatic differentiation
+
+This is probably the most important mathematical gap.
+
+- Program.grad through library calls.
+- create_graph through function nodes.
+- Second derivatives involving fitted estimator attributes.
+- Some combinations of user-supplied Hessian-vector products and library-calling programs.
+- Tensor decomposition gradients, particularly PARAFAC2.
+- Gradients through streaming clustering quantities.
+
+You have made substantial progress on Hessian-vector products and exact second-order solver calculations. The remaining work is making those capabilities consistently composable.
+
+#### B. GPU residency
+
+There are several weaknesses beyond the headline counts.
+
+- Approximately 130 host-setting cases lack counted transfer evidence.
+- Around 79 suspect automatically generated conformance cases were identified for investigation.
+- Bayesian optimization still has gaps in backward residency testing.
+- Some user-supplied causal models execute sequentially across folds.
+- Several expensive solver and matrix operations retain synchronization points.
+
+The latest capability report records zero operations qualified on the current NVIDIA, AMD or Apple builds. That accurately reflects the outstanding execution evidence.
+
+#### C. AI-agent experience
+
+The underlying infrastructure is now much better. I'd complete the remaining gaps.
+
+- Machine-readable output shapes for convolutions, pooling, normalization, attention and indexing.
+- Shape and constraint coverage across all families.
+- Validation that actually catches incorrect cross-family compositions.
+- An independent usability exercise where an agent builds programs using only the catalog.
+
+#### D. Some advertised algorithms still have limitations
+
+| Feature | Remaining limitation |
+|---|---|
+| DQN | Multi-step configuration above one refused |
+| PPO | clip_range_vf and target_kl refused |
+| SAC | action_noise refused |
+| Streaming clustering | Micro-clusters require separate final grouping |
+| Robust optimization | Scenario and gradient dimensionality limits |
+| Uncertainty propagation | Polynomial chaos needs better scaling in high dimensions |
+| Conformal prediction | residual_normalized remains refused |
+| Neural networks | Some recently added options support only float32 |
+| SciPy compatibility | ConstantWarning remains outstanding |
+
+These are worth completing selectively. Some limitations, such as refusing a pathwise derivative through a sampled discrete action, are mathematically justified.
+
+#### E. Performance engineering
+
+Several planned improvements remain.
+
+- One optimizer launch for tensors allocated separately.
+- Batched LU for stacked condition estimation.
+- Reusing sparse elimination plans.
+- Further separation of large neural and optimization compilation units.
+- Measuring the new ALS implementation at small factor counts.
+- Measuring the effects of removed waits, copies and allocations.
+
+The CARE campaign has accomplished a lot. Its performance benefits are still predictions until measured.
+
+### 6. Current integration blockers
+
+The latest completed integration job remains red.
+
+| Finding | Status |
+|---|---|
+| Streaming test with incorrect array length | Fix committed separately |
+| Recommender pointer-lifetime findings | Fix committed separately |
+| RL error propagation declaration | Fix committed separately |
+| Three failed compilation units | Fix committed separately |
+| One failing fault patch | Fix committed separately |
+| 23 untested option words | Outstanding at last integration |
+| Capability metadata and residency findings | Partially repaired on fix branch |
+| Dependency health report | Needs successful regeneration and review |
+| SciPy ConstantWarning | Outstanding |
+
+I checked the two current repair branches. Their only overlapping source file is src/rl/asked.mojo, and their versions of that file agree.
+
+The integration branch remains 1,359 commits ahead of its remote-tracking branch. Getting it safely pushed through the normal checks is increasingly important.
+
+### 7. What I recommend next
+
+I would continue development, with a different allocation of effort now that all nine families exist.
+
+#### Next ten agent slots
+
+| Slot | Assignment |
+|---|---|
+| 1 | Integration repairs, generation and compilation |
+| 2 | Remaining 573 parameters, including refusal-only and ineffective tests |
+| 3 | GPU residency round three |
+| 4 | Audit generated conformance cases and invalid fixtures |
+| 5 | Complete Program.grad and create_graph through library calls |
+| 6 | Higher-order differentiation and remaining mathematical capabilities |
+| 7 | Complete AI-agent shape and constraint metadata |
+
+## Paste 3 (the table's end; the row for slot 8 was not in what he pasted)
+
+| 9 | Complete worthwhile options in the nine new families |
+| 10 | Independent regression audit of the integrated changes |
+
+Every substantial implementation should retain the audit-and-fix follow-up you've established.
+
+Meanwhile, run the complete optimized host and GPU-target compilation as soon as integration permits. Continue deferring expensive formal identity verification until you're ready.
+
+## The orchestrator's reading (its own, not Andrew's words)
+
+- Slot 8 is missing from the paste. Section E (performance engineering) has no slot in the table, so slot 8 is taken to be it. If Andrew meant something else, that lane's scope changes.
+- "Run the complete optimized host and GPU-target compilation as soon as integration permits": the CPU box compiles the NVIDIA (sm_80) and AMD (gfx942) TARGET libraries; that is a compile, no GPU is rented and nothing is verified. Read as his go-ahead for that compile, as before.
+- Lane numbers given: slot 2 w1415, slot 3 w1416, slot 4 w1417, slot 5 FABLE w1418, slot 6 FABLE w1419, slot 7 w1420, slot 8 w1421, slot 9 w1422, slot 10 w1423. Slot 1 is the orchestrator with the red-list and compile-fix lanes.

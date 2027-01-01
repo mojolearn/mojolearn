@@ -1,5 +1,5 @@
 function o = LinTS(varargin)
-%LINTS  Thompson sampling over linear regressions, disjoint or hybrid, as LinUCB.
+%LINTS  Thompson sampling over linear regressions, disjoint or hybrid, as LinUCB. The record's settings are read on the host at each call; its arrays stay on the device.
 %   s = mojolearn.bandits.LinTS(n_arms, n_features, alpha, l2_lambda, n_arm_features, seed, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.suggest(contexts, arm_features, pending)

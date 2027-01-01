@@ -1,5 +1,5 @@
 function o = TensoredLibrary(varargin)
-%TENSOREDLIBRARY  The products of the features of several libraries, PySINDy's TensoredLibrary(libraries).
+%TENSOREDLIBRARY  The products of the features of several libraries, PySINDy's TensoredLibrary(libraries). The library is a structure, made and read on the host; the samples stay on the device.
 %   s = mojolearn.sindy.TensoredLibrary(libraries, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.transform(x, u)

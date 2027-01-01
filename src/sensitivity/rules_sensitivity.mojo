@@ -124,6 +124,8 @@ def _words(name: String) -> String:
         return String(". It is itself the gradient of sensitivity.analyze.hdmr")
     if name == "sensitivity.problem":
         return String(". Its rule serves the table in the numbers of bounds")
+    if name.startswith("sensitivity.sample."):
+        return String(". Its rule serves the points, with respect to problem: its four numbers a variable, and not its distributions and groups")
     return String("")
 
 

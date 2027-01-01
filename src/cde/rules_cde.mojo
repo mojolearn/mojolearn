@@ -74,7 +74,8 @@ def cde_rule_words(name: String) -> String:
     if name.startswith("cde.") and name.endswith("_vjp"):
         return String(". It is itself a gradient, and a second derivative is not offered")
     if name.startswith("cde."):
-        return String(". The path's knots and the times asked for have no gradient")
+        return String(". Its rule gives gradients with respect to whichever of x, X, coeffs and weights it takes; the path's knots and the times "
+                      + "asked for have none")
     return String("")
 
 

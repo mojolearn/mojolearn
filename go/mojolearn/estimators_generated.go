@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 971027692806571084
+const schemaHash int64 = 294797296207592476
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -66769,7 +66769,7 @@ var classicalMDSFitTransformMethod = &methodInfo{name: "fit_transform", op: opFi
 
 var classicalMDSInfo = &estimatorInfo{name: "ClassicalMDS", params: paramsOf[ClassicalMDSParams], wrap: wrapAs[ClassicalMDS], fit: classicalMDSFitMethod, methods: []*methodInfo{classicalMDSFitMethod, classicalMDSFitTransformMethod}, attributes: []string{"dissimilarity_matrix_", "eigenvalues_", "embedding_", "n_features_in_"}}
 
-// AlternatingLeastSquares is Implicit-feedback matrix factorization by alternating least squares.
+// AlternatingLeastSquares is Implicit-feedback matrix factorization by alternating least squares. alpha times a stored number is the weight of its pair, whose target is 1; a pair not stored has the weight 1 and the target 0. mojolearn.recsys.als_fit solves the same least squares with the weight 1 + alpha |r| of Hu, Koren and Volinsky (2008), and takes sparse matrices and ratings.
 //
 // Make it with NewAlternatingLeastSquares; its parameters are the fields of AlternatingLeastSquaresParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewAlternatingLeastSquares checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreAlternatingLeastSquares makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadAlternatingLeastSquares makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadAlternatingLeastSquaresFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
@@ -66782,7 +66782,7 @@ type AlternatingLeastSquares struct {
 type AlternatingLeastSquaresParams struct {
 	Factors               Opt[int]     `ml:"factors"`                 // Number of latent factors. Default: 100.
 	Regularization        Opt[float64] `ml:"regularization"`          // L2 regularization of the factors. Default: 0.01.
-	Alpha                 Opt[float64] `ml:"alpha"`                   // Confidence scaling of the observed interactions. Default: 1.0.
+	Alpha                 Opt[float64] `ml:"alpha"`                   // What a stored number is multiplied by to give its pair's weight (the confidence). Default: 1.0.
 	Iterations            Opt[int]     `ml:"iterations"`              // Number of alternating sweeps. Default: 15.
 	UseCg                 Opt[bool]    `ml:"use_cg"`                  // Solve each step by conjugate gradient instead of Cholesky. Default: False.
 	CalculateTrainingLoss Opt[bool]    `ml:"calculate_training_loss"` // Record the training loss of each sweep. Default: False.
