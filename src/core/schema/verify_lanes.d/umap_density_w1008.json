@@ -37,6 +37,7 @@
    "estimator": "UMAP", "construct": {"n_neighbors": 5, "n_components": 2, "n_epochs": 10, "init": "random", "random_state": 3, "densmap": true, "dens_lambda": 1.5, "dens_frac": 0.5, "dens_var_shift": 0.2, "output_dens": true}, "fixture": "shared", "roundtrip": true},
   {"lane": "identity.w1008.umap-epochs-500", "old_case": "the explicit count the default epochs of a small fit are held to", "profile": "identity",
    "note": "UMAP(n_neighbors=3, n_components=2, n_epochs=500, init='random', random_state=3).fit_transform on six rows: the embedding digested. identity.w1008.umap-default-epochs names this test by same_as.",
+   "cost_allow": "500 epochs are what is tested: the count the default (n_epochs=None) is held to for a small fit, on six rows",
    "estimator": "UMAP", "construct": {"n_neighbors": 3, "n_components": 2, "n_epochs": 500, "init": "random", "random_state": 3},
    "fit_output": {"method": "fit_transform", "arrays": [{"key": "X", "dtype": "F32", "shape": [6, 1], "data": [0.0, 1.0, 3.0, 10.0, 12.0, 13.0]}],
                   "dst": {"dtype": "F32", "shape": [6, 2]}}},

@@ -1,0 +1,8 @@
+diff --git a/x_neighbors/spatial_ripley.mojo b/x_neighbors/spatial_ripley.mojo
+--- a/x_neighbors/spatial_ripley.mojo
++++ b/x_neighbors/spatial_ripley.mojo
+@@ -579,3 +579,3 @@
+     var k = key_join(Int32(_w(g, W_KLO)), Int32(_w(g, W_KHI)))
+-    var gen = PhiloxState.init(k, position_subsequence(UInt64(g.n4 + rl), UInt64(j)), UInt64(0))
++    var gen = PhiloxState.init(k, position_subsequence(UInt64(g.n5 + rl), UInt64(j)), UInt64(0))  # SABOTAGE w1383-simulation-drawn-by-place
+     var x0 = _m(g, M_X0)

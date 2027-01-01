@@ -7171,35 +7171,41 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var h = 0
         var made_at = 0  # the primary output's entry in the record
         try:
+            # (audit w1374: THE CALL'S RESULT IS FOUND IN THE STORE HERE, ONCE: its readers below are handed it, where each
+            # found it again by the store's name. Its block does not move while the handle lives, and the record that holds
+            # the handle, or the refusal below, frees it after the last of them)
+            var answer: Optional[FunctionResultPtr] = None
+            if handle != 0:
+                answer = Optional[FunctionResultPtr](result_at(handle))
             if special != 0:  # (the plan's one word: nothing for the common node)
-                self._function_marked_answer(plan, hs, x, handle, scalars, rec)
-            self._function_read(plan, handle, scalars, rec)
+                self._function_marked_answer(plan, hs, x, handle, answer, scalars, rec)
+            self._function_read(plan, handle, answer, scalars, rec)
             if plan.primary < 0:
                 # (the test that stood here before lane w998, where the call was refused: "answered no array of numbers
                 # in this call". True at most once per node: at the first call of a node whose function answers none)
-                self._function_no_number(plan, handle, scalars, rec)
+                self._function_no_number(plan, handle, answer, scalars, rec)
                 special = plan.special
             var categories = List[Int]()
-            rec.notices = fn_result_notices(plan, handle, categories)
+            rec.notices = fn_result_notices(plan, answer, categories)
             if plan.member.kind != MEMBER_NONE:  # lane w887: a fit's warnings
                 member_notices_into(rec.member, rec.notices, categories)
             rec.notice_categories = categories^
             var why = String("")
-            rec.ran_gpu = fn_ran_gpu(plan, rec.member, rec.notices, handle, why)
+            rec.ran_gpu = fn_ran_gpu(plan, rec.member, rec.notices, answer, why)
             rec.why = why^
             if special == 0:  # (the plan's one word: the common node's two statements, as they were)
                 made_at = rec.entry_of(plan.primary)
-                h = self._function_tensor(rec, made_at)
+                h = self._function_tensor(rec, made_at, handle, answer)
             else:
                 if (special & FN_SP_KEPT) != 0:
-                    fn_kept_entry(rec, handle)  # lane w1026: the output the function kept for this node's rule
+                    fn_kept_entry(rec, handle, answer)  # lane w1026: the output the function kept for this node's rule
                 if (special & FN_SP_TOKEN) != 0:
                     _ = fn_token_entry(rec)  # lane w998: no number, no text, no state: the node answers its token
                 made_at = rec.entry_of(plan.primary)
                 if (special & FN_SP_RETURNED) != 0:
                     h = self._function_returned(plan, hs, x, rec)  # lane w998: the tensor written in place, itself
                 else:
-                    h = self._function_tensor(rec, made_at)
+                    h = self._function_tensor(rec, made_at, handle, answer)
             if plan.member.kind != MEMBER_NONE:
                 # lane w887: the state this call changed is its own from here on. After the last refusal (lane w906): a call
                 # whose answer is refused leaves the state with the tensor the caller holds, and frees nothing of it
@@ -7244,7 +7250,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             self.fnn.returned_serial = serial
         return h
 
-    def _function_read(mut self, mut plan: FnPlan, handle: Int, scalars: List[Float64], mut rec: FnRecord) raises:
+    def _function_read(
+        mut self, mut plan: FnPlan, handle: Int, answer: Optional[FunctionResultPtr], scalars: List[Float64],
+        mut rec: FnRecord
+    ) raises:
         """One reading of a call's answer into its record (`_function_run`'s, moved here whole by lane w998 so that the
         first call of a node whose function answers no number can read it a second time): where each output is
         (`fn_outputs`), its dtype, its text and where it lives, and, at the node's first call, which output the node
@@ -7252,13 +7261,14 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         texts of a node whose function answers no number are marked before it, behind the plan's one word:
         `_function_marked_answer`)."""
         var extra = 0
-        fn_outputs(plan, handle, scalars, rec, extra)
+        fn_outputs(plan, handle, answer, scalars, rec, extra)
+        # (audit w1374: an output lies in the call's own RESULT, `answer`, or in the one of its scalars, `extra`, and each is
+        # found once. Lane w1351 found one again at every change from the one to the other, so a function whose arrays and
+        # numbers alternate read the store as often as it has outputs. No output's reading frees or mints a RESULT)
+        var fields: Optional[FunctionResultPtr] = None
         if extra != 0:
             rec.held.append(extra)
-        # (lane w1351: the store is read once a RESULT the outputs lie in, the call's own and the one of its scalars, and
-        # not once an output: `read_from` is the RESULT `fields` was found for. No output's reading frees or mints one)
-        var read_from = 0
-        var fields: Optional[FunctionResultPtr] = None
+            fields = Optional[FunctionResultPtr](result_at(extra))
         for k in range(len(rec.outs)):  # small-loop(the call's outputs)
             rec.out_kinds.append(FN_OUT_NONE)
             var o = rec.outs[k]
@@ -7267,10 +7277,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 rec.out_texts.append(String(""))
                 rec.resident.append(False)
                 continue
-            if o.result != read_from:
-                fields = Optional[FunctionResultPtr](result_at(o.result))
-                read_from = o.result
-            var kept_fields = fields.value()
+            var kept_fields = answer.value() if o.result == handle else fields.value()
             ref f = kept_fields[].arrays[o.field]
             rec.out_dtypes.append(fn_field_dtype(f))
             rec.out_texts.append(fn_text_of(f))
@@ -7281,8 +7288,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 plan.primary = rec.numbers[k]
 
     def _function_marked_answer(
-        mut self, mut plan: FnPlan, hs: List[Int], x: List[Tensor], handle: Int, scalars: List[Float64],
-        mut rec: FnRecord
+        mut self, mut plan: FnPlan, hs: List[Int], x: List[Tensor], handle: Int, answer: Optional[FunctionResultPtr],
+        scalars: List[Float64], mut rec: FnRecord
     ) raises:
         """Lanes w998, w998a, after the call of a node whose plan's one word is not 0 and before its answer is read:
         the states the function answered become the record's (FIRST: from here on the record frees each, once, on
@@ -7293,14 +7300,17 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if (special & FN_SP_STATES) != 0:
             # (lane w1009: the state bits alone; the word holds other bits above them, FN_SP_TEXT_VALUE)
             member_function_states(plan.out_names, plan.out_kinds,
-                                   (special >> FN_SP_STATE_SHIFT) & ((1 << FN_SP_STATE_MAX) - 1), handle, scalars,
+                                   (special >> FN_SP_STATE_SHIFT) & ((1 << FN_SP_STATE_MAX) - 1), answer, scalars,
                                    rec.member)
         if (special & FN_SP_WRITES) != 0:
             self._function_written(plan, x)
         if (special & FN_SP_TEXTS) != 0 and handle != 0:
             member_texts_marked(handle)
 
-    def _function_no_number(mut self, mut plan: FnPlan, handle: Int, scalars: List[Float64], mut rec: FnRecord) raises:
+    def _function_no_number(
+        mut self, mut plan: FnPlan, handle: Int, answer: Optional[FunctionResultPtr], scalars: List[Float64],
+        mut rec: FnRecord
+    ) raises:
         """Lane w998 (w904's W1), at the FIRST call of a node whose function answered no array of numbers (before: the
         call was refused, "answered no array of numbers in this call"). Its texts are given a tensor that stands for
         them, as a member's are, and the answer is read again; every later call marks them before its one reading
@@ -7312,7 +7322,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             while len(rec.held) > 1:  # small-loop(the RESULT of the scalars the first reading minted: none or one)
                 verify_c_result_free(rec.held.pop())
             fn_outputs_clear(rec)
-            self._function_read(plan, handle, scalars, rec)
+            self._function_read(plan, handle, answer, scalars, rec)
         if plan.primary < 0:
             plan.primary = FN_TOKEN_NUMBER  # (no number, no text, no state: the node answers its token)
             plan.special |= FN_SP_TOKEN
@@ -8514,21 +8524,25 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         self.fnn.refusals.append(kept^)
     # lane w887 end
 
-    def _function_tensor(mut self, mut rec: FnRecord, k: Int) raises -> Int:
+    def _function_tensor(
+        mut self, mut rec: FnRecord, k: Int, handle: Int = 0, answer: Optional[FunctionResultPtr] = None
+    ) raises -> Int:
         """Output entry `k` of the call `rec` describes, as a tensor of this session: a float32, complex64 or int32
         field's words ARE the tensor where the field lives with the session: a host field of a host session, a device
         field of a device session (a leaf over the field's bytes: no copy). Every other width, a host field of a device
         session and an output of no element is a LAZY LEAF (autograd/tape.mojo): nothing is
         copied here, and its one cast or upload is made by the first session operation that reads it
         (`function_records` counts it). An output that is not an array of numbers, or is absent in this call, is
-        refused in words."""
+        refused in words. `handle`, `answer`: the call's own RESULT where the caller has found it (`_function_run`; 0: it
+        is found here)."""
         if k < 0 or k >= len(rec.outs):
             raise Error("ValueError: Session.function: " + rec.name + " has no output " + String(k))
         var o = rec.outs[k]
         if o.result == 0:
             raise Error("ValueError: Session.function: " + rec.name + ": output '" + rec.out_names[k]
                         + "' does not exist in this call")
-        ref f = result_at(o.result)[].arrays[o.field]
+        var home = answer.value() if o.result == handle else result_at(o.result)
+        ref f = home[].arrays[o.field]
         var dtype = fn_field_dtype(f)
         var form = fn_tensor_form(dtype)
         if form == FN_T_NONE:

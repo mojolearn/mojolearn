@@ -1,0 +1,14 @@
+{"source": "lane w1369 (2026-12-31): Generator's parameters no test passed at a value of its own. The first four words of seed 0's stream 0 are Random123's published vector (identity.judged.generator): 0.399046421051, 0.880520164967, 0.735712766647, 0.605481803417. Fault arm: w1369-generator-words-unread. Written, not run.",
+ "lanes": [
+  {"lane": "identity.w1369.generator.uniform-range", "profile": "identity",
+   "note": "Generator(seed=0).uniform(4, low=-1, high=3). By hand: low + (high - low) u = 4 u - 1 of the four words: 0.5961857, 2.5220807, 1.9428511, 1.4219272 (the words themselves without low and high).",
+   "expect": [{"name": "values", "values": [0.596185684204, 2.522080659868, 1.942851066588, 1.421927213668], "atol": 3e-7}],
+   "estimator": "Generator", "construct": {"seed": 0}, "fit": false,
+   "call": {"method": "uniform", "input": "none", "keywords": {"shape": 4, "low": -1.0, "high": 3.0}}},
+  {"lane": "identity.w1369.generator.dropout-offset", "profile": "identity",
+   "note": "Generator(seed=0).dropout([[1, 2, 3]], p=0.625, offset=1). By hand: the coins of the elements 1, 2, 3 are 0.881, 0.736, 0.605; the first two are at least 0.625 and are kept, scaled by 1 / (1 - 0.625) = 2.6666667: 2.6666667, 5.3333333, 0, and the key says the offset 1. Without the offset the first is dropped and the third kept: 0, 5.3333333, 8. Tamper: the first element.",
+   "expect": [{"name": "0", "values": [2.6666666667, 5.3333333333, 0.0], "atol": 1e-6}, {"name": "1.offset", "values": [1], "atol": 0}],
+   "estimator": "Generator", "construct": {"seed": 0}, "fit": false,
+   "calls": [{"method": "dropout", "tamper": true, "digest": true, "values": [{"key": "p", "kind": "float", "number": 0.625}, {"key": "offset", "kind": "int", "integer": 1}], "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 3, "data": [1.0, 2.0, 3.0]}]}]}
+ ]
+}

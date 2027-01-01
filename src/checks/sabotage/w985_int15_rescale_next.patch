@@ -1,9 +1,12 @@
 diff --git a/checks/numerics_int15.mojo b/checks/numerics_int15.mojo
 --- a/checks/numerics_int15.mojo
 +++ b/checks/numerics_int15.mojo
-@@ -164,4 +164,4 @@
+@@ -164,7 +164,7 @@
      conversion, by the same rule (checks/integer_codes.mojo
      `code_sum_value`: exact at every `ea + eb`, which lies in `[-278, 230]`;
      the NaN 0x7FC00000 where a row holds a NaN)."""
 -    return code_sum_value(i64_to_f32_pinned(acc), e_sum)
 +    return code_sum_value(i64_to_f32_pinned(acc), e_sum + 1)  # SABOTAGE w985-int15-rescale-next: the sum is rescaled by the next power of two, both columns
+
+
+ def dequant_int15_code(c: Int16, e: Int) -> Float32:

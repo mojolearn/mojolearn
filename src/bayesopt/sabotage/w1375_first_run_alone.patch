@@ -1,0 +1,8 @@
+diff --git a/bayesopt/loop.mojo b/bayesopt/loop.mojo
+--- a/bayesopt/loop.mojo
++++ b/bayesopt/loop.mojo
+@@ -305,3 +305,3 @@
+         c.run[BC_BEST](runs, 0, 0, 2 * BO_RUN, QuadArgs(places_at, count, count, BO_RUN, 0))
+-        c.run[BC_BEST, 1](1, 0, 0, 2 * runs, QuadArgs(best_at, count, runs, 0, 0, places_at, 1 if unique else 0))
++        c.run[BC_BEST, 1](1, 0, 0, 2 * runs, QuadArgs(best_at, count, 1, 0, 0, places_at, 1 if unique else 0))  # SABOTAGE (w1375-first-run-alone)
+         bo_came_home()  # (the best one's place and value)

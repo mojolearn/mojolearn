@@ -70,7 +70,9 @@ from core.fn_words import fn_word_int
 # audit w656a: pearsonr's ConstantInputWarning category
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_CONSTANT_INPUT, MEMBER_NOTICE_CATEGORY_NEAR_CONSTANT_INPUT
 from core.env_switches import xprep_r3
-from core.d64_words import D64, D64_ZERO, D64_ONE, dfrom_int, dgt, disnan, dlt, dmul, dsqrt, dv
+from core.d64_words import D64, D64_HALF, D64_ZERO, D64_ONE, dadd, dfrom_int, dgt, disnan, dlt, dmul, dsqrt, dv
+from core.special_d64 import sd_ndtri
+from core.tails_d64 import D_TAIL_GREATER, D_TAIL_LESS
 from core.prep_stage_words import FI_BASE
 from x_prep.stats_finish import FI_PHI
 from core.msel_split_words import StBootstrap, StResample
@@ -893,10 +895,15 @@ def _pearsonr_ci(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, res
     # the caller's float64 words, two arena words each, read as binary64 words by the unit
     var so = enc_input(prog, 2 * count, 0)
     var no = enc_input(prog, 2 * count, 1)
-    var lw = _d64_words(prog, f[unsafe_offset=_F_LEVEL])
+    var level = bitcast[DType.uint64](f[unsafe_offset=_F_LEVEL])
+    var alt = q[unsafe_offset=_Q_ALT]
+    if alt != D_TAIL_LESS and alt != D_TAIL_GREATER:
+        level = dadd(D64_HALF, dmul(D64_HALF, level))
+    var quantile: List[D64] = [sd_ndtri(level)]  # (one a call: every interval is this wide in atanh's scale)
+    var lw = _words(prog, quantile)
     var o_lo = prog.alloc(2 * count)
     var o_hi = prog.alloc(2 * count)
-    prep_program_stage(prog.program, SM_FIN_CI, count, so, no, lw, q[unsafe_offset=_Q_ALT], o_lo, o_hi)
+    prep_program_stage(prog.program, SM_FIN_CI, count, so, no, lw, alt, o_lo, o_hi)
     lent.put(fields, 0, dims, o_lo)
     lent.put(fields, 1, dims, o_hi)
     var ran = lent.run(prog, owners, fields)

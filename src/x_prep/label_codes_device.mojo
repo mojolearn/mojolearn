@@ -34,7 +34,7 @@ def _no_class(word: UInt32) -> Bool:
     return value.cast[DType.int32]().cast[DType.float32]() != value
 
 
-#: `label_codes_device`'s kinds (core/transport_abi.mojo XP_DEV_LABEL_CODES's third integer): a classifier's float32
+#: `label_codes_device`'s kinds (core/xp_dev_codes.mojo XP_DEV_LABEL_CODES's third integer): a classifier's float32
 #: labels (a NaN, an infinity or a fraction is no class), int32 labels, and (lane w1090h) float32 NUMBERS: a regressor's
 #: targets coded as a stratifying splitter codes them, np.unique of the values, where a fraction and an infinity are
 #: values and a NaN alone is refused (model_selection/msel_split_spec_run.mojo `msel_target_codes_run`, its host form)

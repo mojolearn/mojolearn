@@ -1,0 +1,20 @@
+--- a/training/generator_member.mojo
++++ b/training/generator_member.mojo
+@@ -263,7 +263,7 @@
+
+ def _uniform(slot: _SlotPtr, dims: List[Int], low: Float32, high: Float32) raises:
+     var span = generator_uniform_span(low, high)
+-    _fresh(slot, dims, GENERATOR_UNIFORM, Float64(low), Float64(span))
++    _fresh(slot, dims, GENERATOR_UNIFORM, 0.0, 1.0 + 0.0 * Float64(span))
+
+
+ def _normal(slot: _SlotPtr, dims: List[Int], mean: Float32, deviation: Float32) raises:
+@@ -320,7 +320,7 @@
+     var held = List[Float32]()
+     var source = _input(call, held)
+     var stream = _next(slot) if o.word(GEN_O_DROP_STREAM_GIVEN, 0.0) == 0.0 else o.int_word(GEN_O_DROP_STREAM, 0)
+-    var offset = o.int_word(GEN_O_DROP_OFFSET, 0)
++    var offset = 0
+     var rows = call[].x.rows
+     var cols = call[].x.cols
+     slot[].values = List[Float32](unsafe_uninit_length=rows * cols)

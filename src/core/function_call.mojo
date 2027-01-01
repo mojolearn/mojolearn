@@ -122,7 +122,8 @@ from core.member_route_rule import (
 # lane w906: the finite rule of an array lent on the device, asked of the device store (`_lent_finite`)
 from core.prep_entry_table import xp_transport_call
 from core.store_entry_table import xp_store_ref
-from core.transport_abi import XP_DEV_FINITE, XP_DEV_FREE, XP_DEV_LENT
+from core.transport_abi import XP_DEV_FINITE, XP_DEV_FREE
+from core.xp_dev_lent import XP_DEV_LENT
 from core.device_array_rule import (  # lane w701a: `_device_views`
     device_array_check, device_array_written, device_array_layout, DEVICE_ARRAY_OWN,
 )
@@ -2326,7 +2327,7 @@ def _arrays_from_base(plan: FunctionPlan, view_of: List[Int], arrays: List[Funct
 def _lent_finite(plan: FunctionPlan, name: String, v: FunctionView) raises -> Bool:
     """Whether every element of `v`, a device array lent to the function's array `name` whose schema has a finite rule, is
     finite: the host scan's question, asked where the words lie (lane w906, for lane w890's functions). The device store
-    answers it (core/transport_abi.mojo XP_DEV_LENT, XP_DEV_FINITE: the slot and the test a hand-off X takes,
+    answers it (core/xp_dev_lent.mojo XP_DEV_LENT, XP_DEV_FINITE: the slot and the test a hand-off X takes,
     core/member_device_io.mojo), so this file launches no kernel: one device copy, one status word home, on the queue
     that wrote the words. Reached by such an array only."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
@@ -4137,34 +4138,21 @@ def _outputs_placed[LENT: Bool](plan: FunctionPlan, dims: List[Int], arrays: Lis
 def _answers_given(plan: FunctionPlan, dst_of: List[Int], words: List[Float64], word: Int) raises:
     """Every output `_answered_there` left to the entry is a field of the RESULT it minted (`word`; 0: none): an entry that
     gave none is a defect named here, never an answer that is missing without a word. A call that was lent an array only.
-    (Lane w1351: the entry's RESULT is looked up in the store ONCE, by the first output left to the entry,
-    `_answers_among`; it was one named-slot read of the store for each such output.)"""
+    (Lane w1351: the entry's RESULT is looked up in the store ONCE, by the first output left to the entry; it was one
+    named-slot read of the store for each such output. Audit w1374: in this one loop, where a second copy of it stood.)"""
     ref lay = plan.layout
+    var minted: Optional[FunctionResultPtr] = None
     for i in range(len(lay.outputs)):  # small-loop(the function's outputs)
         ref o = lay.outputs[i]
         if (o.from_result or o.by_entry or o.per_item >= 0 or not _answered_there(lay, o, dst_of[i])
                 or not function_output_active(plan, i, words)):
             continue
-        if word == 0:
-            raise Error("RuntimeError: mojolearn core: " + lay.path + " was given an array on the device and answered no '"
-                + o.name + "' there")
-        _answers_among(plan, dst_of, words, word, i)
-        return
-
-
-def _answers_among(plan: FunctionPlan, dst_of: List[Int], words: List[Float64], word: Int, first: Int) raises:
-    """`_answers_given` from its first output left to the entry (`first`) on, against the fields of the RESULT `word`
-    (not 0) the entry minted, read from the store once."""
-    ref lay = plan.layout
-    var minted = result_at(word)
-    for i in range(first, len(lay.outputs)):  # small-loop(the function's outputs)
-        ref o = lay.outputs[i]
-        if (o.from_result or o.by_entry or o.per_item >= 0 or not _answered_there(lay, o, dst_of[i])
-                or not function_output_active(plan, i, words)):
-            continue
         var found = False
-        for q in range(len(minted[].arrays)):  # small-loop(the entry RESULT's fields)
-            found = found or minted[].arrays[q].name == o.name
+        if word != 0:
+            if not minted:
+                minted = Optional[FunctionResultPtr](result_at(word))
+            var fields_of = minted.value()
+            found = _field_at(fields_of[].arrays, o.name) >= 0
         if not found:
             result_release(word)
             raise Error("RuntimeError: mojolearn core: " + lay.path + " was given an array on the device and answered no '"
@@ -4497,7 +4485,7 @@ def _call_body_admitted[THERE: Bool = False](
     ref lay = plan.layout
     ref e = plan.params
     function_absent_views(plan, arrays, view_of)  # an optional array given as the C header's NULL: not given
-    # THE ARRAY LISTs' items (empty lists for a function without one: one pass over its arrays)
+    # THE ARRAY LISTs' items (no list at all for a function without one: one pass over its arrays)
     var items = function_admit_lists(plan, array_keys)
     function_list_none_items(plan, items, arrays)  # lane core11 (R7): a None item, in the list's words
     # 2. the device, then the params read before any array (`function_check_head`)

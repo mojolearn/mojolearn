@@ -52,6 +52,7 @@ cores); the counting here is one pass over a few thousand rows.
 """
 import argparse
 import collections
+import functools
 import gzip
 import json
 import re
@@ -78,6 +79,22 @@ def residency(word):
     return lambda e: e.get("residency") == word
 
 
+def rule_form(word):
+    """Whether a function's rule is written in the form `word` (tools/ops/rule_readers.py `rule_forms`, read from the families' own
+    `stated`; lane w1376). A function alone: a class's methods have lines of their own forms."""
+    return lambda e: e["kind"] == "function" and forms_read().get(e["path"]) == word
+
+
+@functools.lru_cache(maxsize=None)
+def forms_read():
+    """rule_readers.py `rule_forms`, once; {} where a family's `find` does not run: the check's UNREAD line names that family (`main`),
+    and no form is counted until it is read."""
+    try:
+        return rule_readers.rule_forms()
+    except rule_readers.Unread:
+        return {}
+
+
 #: a column's name, what it counts, whether an entry of the catalog counts in it
 COLUMNS = (
     ("operations", "every public function and estimator", lambda e: True),
@@ -91,6 +108,14 @@ COLUMNS = (
     ("second_order", "it is itself the derivative of another operation and has no rule: its own is a second derivative",
      lambda e: e["gradient_reason"] == capability_facts.SECOND),
     ("owed", "its derivative is defined and its rule is not written", facet("gradient_owed")),
+    ("rule_derived", "a function whose rule is its own formula, stated once: the backward and the guard are derived from it",
+     rule_form(rule_readers.DERIVED)),
+    ("rule_table", "a function whose rule is a row of the table of partial derivatives, each in the form that keeps its digits",
+     rule_form(rule_readers.TABLE)),
+    ("rule_written", "a function whose family writes the backward itself (an adjoint, a transposed evaluation, an implicit solve)",
+     rule_form(rule_readers.WRITTEN)),
+    ("rule_form_unread", "a function whose family's `stated` the reader could not run: neither count holds it",
+     rule_form(rule_readers.FORM_UNREAD)),
     ("optimizer_declared", "the planner of a Program is told what a call of it does to its operands' storage",
      facet("optimizer_declared")),
     ("repeatable", "a function that declares that two equal calls are one", facet("repeatable")),

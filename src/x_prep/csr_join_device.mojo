@@ -16,7 +16,7 @@ from max.gpu.host import DeviceBuffer
 from std.memory import bitcast
 
 from core.device_fold import device_exclusive_scan_total, scan_total_blocks
-from core.transport_abi import CSR_JOIN_DENSE, CSR_JOIN_PART_WORDS, CSR_JOIN_ROWS
+from core.xp_dev_sparse import CSR_JOIN_DENSE, CSR_JOIN_PART_WORDS, CSR_JOIN_ROWS
 from x_prep.pass_grid import PASS_TPB as _TPB, pass_grid as _grid
 from x_prep.store_slot import x_prep_ctx, X_PREP_STORE
 
@@ -93,7 +93,7 @@ def csr_join_dense_copy_kernel(words: _U32P, n: Int64, d: Int64, offset: Int32, 
 
 def csr_join_device(p: List[Int], made_at: Int) raises -> Int:
     """p = [n, parts, then CSR_JOIN_PART_WORDS integers a part: kind, starts, columns, values, cols, stored, weight bits]
-    (core/transport_abi.mojo XP_DEV_CSR_JOIN). Three fresh slots, whose ids go into the three int64 words at `made_at`, and
+    (core/xp_dev_sparse.mojo XP_DEV_CSR_JOIN). Three fresh slots, whose ids go into the three int64 words at `made_at`, and
     the number of their entries. The caller frees them."""
     var n = p[0]
     var parts = p[1]

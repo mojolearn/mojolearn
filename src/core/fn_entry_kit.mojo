@@ -39,7 +39,14 @@ could give) is deleted for `fn_given`. `fn_widen_u8_i32` (a 0 / 1 mask widened t
 fields (D1 / F9 SN5), as Python returns them.
 
 CARE: every helper runs once per call (or once per array / field per call); the cast is parallel element tasks;
-nothing here loops over elements serially. A field's bytes are allocated once and MOVED into the RESULT (no copy)."""
+nothing here loops over elements serially. A field's bytes are allocated once and MOVED into the RESULT (no copy).
+
+FROZEN (lane w1371, 2026-12-31): every typed function entry imports this file (270 files, nearly every function
+unit), so one line of code here rebuilds all of them. A NEW CAPABILITY NEVER GOES HERE: it is a free function over
+`FnResult`, `FnArray` or a field, in a leaf beside this file (core/fn_result_<topic>.mojo, core/fn_array_<topic>.mojo)
+that imports this one and is imported by the entries that use it, as core/fn_words.mojo and core/device_lent.mojo
+(`LentAnswers`) are. A method is added to a struct here only when it must touch what no function outside can (the
+destructor was one). tools/tests/test_fn_entry_kit_frozen.py holds this file's names and imports."""
 from std.memory import unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
