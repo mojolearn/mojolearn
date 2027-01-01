@@ -1,0 +1,7 @@
+--- a/recsys/sgd_cells.mojo
++++ b/recsys/sgd_cells.mojo
+@@ -360,3 +360,3 @@
+         h[unsafe_offset=item] = pk_fma(pk_m(Float32(0.5), e[unsafe_offset=0]), sizes, softplus32(-z))
+-        f[unsafe_offset=item] = pk_m(identical_sigmoid(-z), e[unsafe_offset=1])
++        f[unsafe_offset=item] = identical_sigmoid(-z)  # SABOTAGE w1366-loss-gradient-unread: as if it were 1
+

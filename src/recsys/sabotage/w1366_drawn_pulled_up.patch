@@ -1,0 +1,7 @@
+--- a/recsys/sgd_cells.mojo
++++ b/recsys/sgd_cells.mojo
+@@ -120,3 +120,3 @@
+             var liked = a.unsafe_offset(ri_line_of[1](p, drawn) * wide)
+-            _bpr_item_step(y, x, -identical_sigmoid(-_apart(x, liked, y, wide)), rate, reg, wide)
++            _bpr_item_step(y, x, identical_sigmoid(-_apart(x, liked, y, wide)), rate, reg, wide)  # SABOTAGE w1366-drawn-pulled-up
+

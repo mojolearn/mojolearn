@@ -1,0 +1,7 @@
+--- a/recsys/sgd_cells.mojo
++++ b/recsys/sgd_cells.mojo
+@@ -345,3 +345,3 @@
+                 way[unsafe_offset=v] = pk_fma(given, toward, way[unsafe_offset=v])
+-            way[unsafe_offset=k] = pk_a(way[unsafe_offset=k], given)
++            way[unsafe_offset=k] = Float32(0)  # SABOTAGE w1366-bias-without-gradient: the biases' gradient stays 0
+

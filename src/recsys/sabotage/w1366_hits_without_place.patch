@@ -1,0 +1,7 @@
+--- a/recsys/rank_cells.mojo
++++ b/recsys/rank_cells.mojo
+@@ -372,3 +372,3 @@
+                 hits += 1
+-                precision = pk_a(precision, pk_q(Float32(hits), Float32(place + 1)))
++                precision = pk_a(precision, Float32(1))  # SABOTAGE w1366-hits-without-place: every hit counts in full
+                 gain = pk_a(gain, discount)

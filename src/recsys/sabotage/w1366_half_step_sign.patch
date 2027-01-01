@@ -1,0 +1,7 @@
+--- a/recsys/als_cells.mojo
++++ b/recsys/als_cells.mojo
+@@ -256,3 +256,3 @@
+             _add_scaled(dst, pk_s(_aim[Self.EXPLICIT](v, extra), pk_m(extra, opt_dot(y, x, wide))), l, wide)
+-            _add_scaled(dst, -pk_m(extra, opt_dot(y, l, wide)), x, wide)
++            _add_scaled(dst, pk_m(extra, opt_dot(y, l, wide)), x, wide)  # SABOTAGE w1366-half-step-sign: the other sign
+
