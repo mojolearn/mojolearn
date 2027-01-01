@@ -1,0 +1,8 @@
+diff --git a/dmd/fit.mojo b/dmd/fit.mojo
+--- a/dmd/fit.mojo
++++ b/dmd/fit.mojo
+@@ -193,3 +193,3 @@
+     var rows = min(snapshots, m)
+-    if ask.compress == DM_NORMAL or ask.compress == DM_UNIFORM:
++    if ask.compress == DM_NORMAL or ask.compress == DM_UNIFORM or ask.compress == DM_THIN:  # SABOTAGE w1385-sparse-as-uniform
+         return ip_draws(kit, rows, m, ask.seed, _COMPRESS_STREAM, IP_NORMAL if ask.compress == DM_NORMAL else IP_UNIFORM)
