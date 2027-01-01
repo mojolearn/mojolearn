@@ -1,7 +1,7 @@
 diff --git a/control/linear_fn_entry.mojo b/control/linear_fn_entry.mojo
 --- a/control/linear_fn_entry.mojo
 +++ b/control/linear_fn_entry.mojo
-@@ -173,3 +173,3 @@
+@@ -183,3 +183,3 @@
      if s >= 0:
 -        lines = c.run.plus(lines, c.run.kit.transpose(s))
 +        lines = c.run.plus(lines, c.run.scaled(c.run.kit.transpose(s), 0.0))  # SABOTAGE (w1296-cross-weight)

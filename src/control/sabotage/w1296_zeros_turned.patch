@@ -1,7 +1,7 @@
 diff --git a/control/linear_fn_entry.mojo b/control/linear_fn_entry.mojo
 --- a/control/linear_fn_entry.mojo
 +++ b/control/linear_fn_entry.mojo
-@@ -454,3 +454,3 @@
+@@ -482,3 +482,3 @@
 -            kept.append(re)
              kept.append(im)
 +            kept.append(re)  # SABOTAGE (w1296-zeros-turned)

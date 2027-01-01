@@ -1,7 +1,7 @@
 diff --git a/control/linear_fn_entry.mojo b/control/linear_fn_entry.mojo
 --- a/control/linear_fn_entry.mojo
 +++ b/control/linear_fn_entry.mojo
-@@ -167,3 +167,3 @@
+@@ -177,3 +177,3 @@
      var x = c.run.function(String("linalg.solve_discrete_are" if discrete else "linalg.solve_continuous_are"), keys, given, String("x"), n, n)
 -    var lines = c.run.times(b, x, ta=True)  # B' X
 +    var lines = c.run.scaled(c.run.times(b, x, ta=True), 0.5)  # SABOTAGE (w1296-gain-halved)
