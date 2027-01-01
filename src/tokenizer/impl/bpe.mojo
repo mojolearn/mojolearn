@@ -19,8 +19,8 @@ caller's byte buffer: merging is deleting one boundary and a rank probe is
 and nothing is allocated per probe.
 
 COST. A pre-token of up to SCAN_BYTES bytes is merged by a scan for the
-minimum per merge: O(pieces^2) probes, tens of them for a word, and nothing
-but the boundary list to keep. A longer one (a genome, a page without a
+minimum per merge over the pairs' kept ranks: a probe a pair, then two a
+merge (at most 3 n), and O(pieces^2) integer compares. A longer one (a genome, a page without a
 space, one repeated letter: the pattern does not bound a run) keeps its
 pairs in a heap ordered by (rank, place), which is the scan's own choice:
 each merge takes one pair off and puts at most two on, so `n` bytes cost
@@ -29,7 +29,7 @@ about 3 n probes and n log n compares.
 
 from tokenizer.impl.ranks import RankTable
 
-#: The longest pre-token merged by scanning. At 64 bytes the scan asks for up to 64 * 64 / 2 = 2048 ranks and the heap
+#: The longest pre-token merged by scanning. At 64 bytes the scan compares up to 64 * 64 / 2 = 2048 kept ranks; both ask
 #: for at most 3 * 64, each a hash of a few bytes; far below it the heap's lists cost more than the scan.
 comptime SCAN_BYTES: Int = 64
 
@@ -100,17 +100,20 @@ def _merge_append(
         _merge_append_long(out, ranks, data, start, end)
         return
     var pairs = len(ranks.pair_start) > 0
-    var bounds = List[Int]()
+    var bounds = List[Int](capacity=end - start + 1)
     for i in range(start, end + 1):
         bounds.append(i)
+    # Pair k is the pieces [bounds[k], bounds[k + 1]) and [bounds[k + 1], bounds[k + 2]); its rank is asked for once,
+    # and again only when a merge beside it has changed one of the two.
+    var joined = List[Int](capacity=end - start)
+    for i in range(start, end - 1):
+        joined.append(_joined_rank(ranks, pairs, data, i, i + 1, i + 2))
 
-    while len(bounds) > 2:
+    while len(joined) > 0:
         var best_rank = -1
         var best_at = -1
-        for k in range(len(bounds) - 2):
-            var r = ranks.rank(data, bounds[k], bounds[k + 2] - bounds[k])
-            if pairs and r >= 0:
-                r = ranks.pair_rank(r, bounds[k + 1] - bounds[k])
+        for k in range(len(joined)):
+            var r = joined[k]
             if r >= 0 and (best_at < 0 or r < best_rank):
                 best_rank = r
                 best_at = k
@@ -120,6 +123,13 @@ def _merge_append(
         # shifts the suffix in place; rebuilding the whole list here used to
         # allocate and copy every surviving boundary after every merge.
         _ = bounds.pop(best_at + 1)
+        _ = joined.pop(best_at)
+        if best_at > 0:
+            joined[best_at - 1] = _joined_rank(ranks, pairs, data, bounds[best_at - 1], bounds[best_at],
+                                               bounds[best_at + 1])
+        if best_at < len(joined):
+            joined[best_at] = _joined_rank(ranks, pairs, data, bounds[best_at], bounds[best_at + 1],
+                                           bounds[best_at + 2])
 
     for k in range(len(bounds) - 1):
         var id = ranks.rank(data, bounds[k], bounds[k + 1] - bounds[k])

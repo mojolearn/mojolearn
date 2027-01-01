@@ -30,7 +30,7 @@
             {"estimator": "RandomWalkMetropolis", "construct": {"scale": 1e30}, "refs": {"model": 0}}],
    "construct": {"num_warmup": 0, "num_samples": 4, "num_chains": 2}, "refs": {"sampler": 1},
    "calls": [{"method": "fit", "values": [{"key": "rng_key", "kind": "int", "integer": 0}, {"key": "extra_fields", "kind": "texts", "texts": ["potential_energy"]}, {"key": "init_params", "kind": "numbers", "tuple": [1.0, 1.0, 0.0]}]},
-             {"method": "get_extra_fields", "digest": true, "values": [{"key": "group_by_chain", "kind": "bool", "integer": 1}], "expect": [{"name": "potential_energy", "values": [5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0], "atol": 1e-6, "shape": [2, 4]}]},
+             {"method": "get_extra_fields", "digest": true, "values": [{"key": "group_by_chain", "kind": "bool", "integer": 1}], "expect": [{"name": "potential_energy", "values": [5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0], "atol": 1e-6}, {"name": "potential_energy", "shape": [2, 4]}]},
              {"method": "summary", "digest": true, "values": [{"key": "var_names", "kind": "texts", "texts": ["coef"]}], "expect": [{"name": "coef.mean", "values": [1.0], "atol": 0}, {"name": "intercept.mean", "absent": true}]}]},
 
   {"lane": "identity.w1373.logistic-regression-scales", "old_case": "prior_scale, intercept_scale of LogisticRegressionModel", "profile": "identity",

@@ -1,0 +1,8 @@
+diff --git a/chem/host_entry.mojo b/chem/host_entry.mojo
+--- a/chem/host_entry.mojo
++++ b/chem/host_entry.mojo
+@@ -232,3 +232,3 @@
+         var src = a[unsafe_offset=CHEM_FN_GRAPH_SLOT + k]
+-        if src == 0 and k == CHEM_FN_GRAPH_CHIRALITY:
++        if (src == 0 and k == CHEM_FN_GRAPH_CHIRALITY) or k == 3:  # SABOTAGE w1379-effects-aromatic: is_aromatic is the field 3
+             continue  # a record without it: no atom has a handedness (the words are 0)

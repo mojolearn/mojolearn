@@ -18,7 +18,7 @@ diff --git a/control/linear_fn_entry.mojo b/control/linear_fn_entry.mojo
 +    var turns = 4000
 +    var eps = Float64(1.0e-4)
      if turns < 1 or not (eps > 0.0):
-@@ -622,4 +622,4 @@
+@@ -622,5 +622,5 @@
          _bound(run, c, 6, "u_lower", m, HW_ULO, -_nd_inf())
 -        _bound(run, c, 7, "u_upper", m, HW_UHI, _nd_inf())
 +        run.load_number(_nd_inf(), HW_UHI, T * m)

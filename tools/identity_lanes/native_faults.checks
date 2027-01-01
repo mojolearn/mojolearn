@@ -3123,6 +3123,8 @@ checks/native_tests/int8_linalg.mojo	gemm/sabotage/w1331_nan_exponent_read.patch
 checks/native_tests/operand_formats_check.mojo	sequence/sabotage/w1322_mx_one_scale.patch
 checks/native_tests/operand_formats_check.mojo	sequence/sabotage/w1322_mx_not_turned.patch
 checks/native_tests/operand_formats_check.mojo	sequence/sabotage/w1322_mx_weights_by_columns_below.patch
+# (lane w1387) test_subnormal_rows_by_hand: the intercept ends at -2^-66 in the formats whose pack rounds a subnormal up
+checks/native_tests/operand_formats_check.mojo	sequence/sabotage/w1387_subnormal_rows_kept.patch
 checks/native_tests/f64_gemm_check.mojo	gemm/sabotage/w970_f64_chain_descending.patch
 checks/native_tests/f64_gemm_check.mojo	gemm/sabotage/w970_f64_product_rounded.patch
 # native faults of lane w972 (2026-12-27): the multi-layer perceptron's fit in binary64 (operand_format='float64').

@@ -20,6 +20,7 @@ from extratrees.estimator import (
     depth_cap_bound,
     regressor_plan,
 )
+from core.device_fold import host_sum_f32_fixed
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 from ensemble.tree_class_weight import (  # class_weight='balanced_subsample'
     tree_drawn_weights_host, tree_drawn_weights_multi_host,
@@ -173,23 +174,26 @@ def fit_trees_balanced_host(
     var chunk = host_predict_chunk(n, tasks)
     var failed = List[Bool](length=tasks, fill=False)
     var messages = List[String](length=tasks, fill=String(""))
-    # one output without sample weights: a tree's weights sum to its draws
-    var known = Float64(draws) if n_outputs == 1 and len(weights) == 0 else 0.0
 
-    def trees(task: Int) {mut slots, mut failed, mut messages, imm x_col_major, imm labels, imm class_ids, imm n_rows, imm n_features, imm n_classes, imm plan, imm config, imm tree_start, imm weights, imm chunk, imm n, imm draws, imm known, imm n_outputs, imm stride}:
+    def trees(task: Int) {mut slots, mut failed, mut messages, imm x_col_major, imm labels, imm class_ids, imm n_rows, imm n_features, imm n_classes, imm plan, imm config, imm tree_start, imm weights, imm chunk, imm n, imm draws, imm n_outputs, imm stride}:
         try:
             for u in range(task * chunk, min((task + 1) * chunk, n)):  # driver-loop: over this task's trees
                 var drawn = row_sample_for_host(
                     n_rows, True, Int32(draws), config.random_state, Int32(tree_start + u)
                 )
                 var w: List[Float32]
+                var share = 1.0
                 if n_outputs > 1:
-                    w = tree_drawn_weights_multi_host(drawn, Int(class_ids.unsafe_ptr()), n_outputs, stride)
+                    w = tree_drawn_weights_multi_host(drawn, Int(class_ids.unsafe_ptr()), n_outputs, stride, share)
                 else:
                     w = tree_drawn_weights_host(drawn, class_ids, Int(n_classes))
+                var known = Float64(draws)  # without sample weights a tree's weights sum to its draws
                 if len(weights) > 0:
                     for i in range(draws):  # native data loop (one tree's draws; the trees run in parallel)
                         w[i] = weighted_label(weights[Int(drawn[i])], w[i])
+                    known = Float64(host_sum_f32_fixed(w, draws))
+                    if known - known != 0.0:
+                        raise Error("sample weights must be finite and nonnegative")
                 var own = host_quantize_row_weights(w, draws, config.min_weight_fraction_leaf, 0, True, known)
                 var row_w = List[Int32](length=Int(n_rows), fill=Int32(0))
                 for i in range(draws):  # native data loop (as above)
@@ -201,7 +205,9 @@ def fit_trees_balanced_host(
                     weight_scale=Float32(own.scale),
                     missing=config.x_missing, mono_addr=config.monotonic,
                 )
-                slots[u] = one.trees.pop()
+                var grown = one.trees.pop()
+                grown.weight_share = share
+                slots[u] = grown^
         except problem:
             failed[task] = True
             messages[task] = String(problem)

@@ -599,7 +599,8 @@ def fast_gram_output_rows(
         ref s = shards[rank]
         var target = z.create_sub_buffer[DType.float32](s.first * m, s.width * m)
         transfer_queued(s.ctx, ctx, s.output, target)
-        s.ctx.synchronize()
+    for rank in range(owners):  # driver-loop: over the plan's device shards (every block queued above, one wait each)
+        shards[rank].ctx.synchronize()
     ctx.synchronize()
     _ = shards^  # the copies above run on the root's queue: past its wait
     _ = failed^

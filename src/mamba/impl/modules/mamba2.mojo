@@ -68,6 +68,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.identity_trace import IdentityTrace
+from core.trace_stage import trace_stage
 # Public Mamba forward keeps full-FP32 projection operands in every mode.
 # False bypasses NVIDIA TF32 vendor dispatch; IDENTICAL arithmetic is unchanged.
 from mamba.impl.modules.idn_gemm_ws import IDN_MAMBA_GEMM_WS, mamba_proj_gemm
@@ -1085,7 +1086,7 @@ def mamba2_refuse_bad_inputs(
 def _record_work_slice(
     ctx: DeviceContext,
     mut trace: IdentityTrace,
-    tag: String,
+    prefix: String, stage: StaticString,
     mut buf: DeviceBuffer[DType.float32],
     b: Int,
     l: Int,
@@ -1104,7 +1105,7 @@ def _record_work_slice(
         for li in range(l):
             for j in range(width):
                 out.append(whole[((bb * t_work) + (q0 + li)) * width + j])
-    trace.record_list_f32(tag, out)
+    trace.record_list_f32(prefix + String(stage), out)
 
 
 # ===========================================================================
@@ -1174,26 +1175,26 @@ def mamba2_block_forward(
     var qv = m2_q_eff()
     var nc = stages.nc
 
-    trace.record_device[DType.float32](ctx, prefix + ".input.x", x, m * dm)
+    trace_stage(trace, ctx, prefix, ".input.x", x, m * dm)
 
     # ---- S1-S3: the block RMSNorm, the REUSED Mamba-1 kernel.
     mamba_rms_norm(
         ctx, stages.norm_sumsq, stages.norm_out, x, w.norm_w, m, dm
     )
     _m2_stage_sync(ctx, trace)
-    trace.record_device[DType.float32](
-        ctx, prefix + ".norm.sumsq", stages.norm_sumsq, m
+    trace_stage(
+        trace, ctx, prefix, ".norm.sumsq", stages.norm_sumsq, m
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".norm.out", stages.norm_out, m * dm
+    trace_stage(
+        trace, ctx, prefix, ".norm.out", stages.norm_out, m * dm
     )
 
     # ---- S4: in_proj (mamba2.py:211), gemm v1 OP_NT, k = d_model.
     mamba_proj_gemm(
         ctx, stages.in_proj, stages.norm_out, w.w_in, m, dip, dm, OP_NT
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".in_proj.out", stages.in_proj, m * dip
+    trace_stage(
+        trace, ctx, prefix, ".in_proj.out", stages.in_proj, m * dip
     )
 
     # ---- S5: A = -exp(A_log) (mamba2.py:182), the REUSED Mamba-1 kernel.
@@ -1214,8 +1215,8 @@ def mamba2_block_forward(
             block_dim=(MAMBA2_TPB, 1, 1),
         )
     _m2_stage_sync(ctx, trace)
-    trace.record_device[DType.float32](
-        ctx, prefix + ".A.out", stages.a_out, nh
+    trace_stage(
+        trace, ctx, prefix, ".A.out", stages.a_out, nh
     )
 
     # ---- S6/S7: conv + SiLU over xBC; window updated out of place.
@@ -1312,14 +1313,14 @@ def mamba2_block_forward(
             block_dim=(MAMBA2_TPB, 1, 1),
         )
     _m2_stage_sync(ctx, trace)
-    trace.record_device[DType.float32](
-        ctx, prefix + ".conv.out", stages.conv_out, m * cd
+    trace_stage(
+        trace, ctx, prefix, ".conv.out", stages.conv_out, m * cd
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".silu.out", stages.silu_out, m * cd
+    trace_stage(
+        trace, ctx, prefix, ".silu.out", stages.silu_out, m * cd
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".conv.window", stages.conv_win, b * cd * M2_D_CONV
+    trace_stage(
+        trace, ctx, prefix, ".conv.window", stages.conv_win, b * cd * M2_D_CONV
     )
     ctx.enqueue_copy(dst_buf=state.conv_win, src_buf=stages.conv_win)
     _m2_stage_sync(ctx, trace)
@@ -1409,7 +1410,7 @@ def mamba2_block_forward(
         )
     _m2_stage_sync(ctx, trace)
     _record_work_slice(
-        ctx, trace, prefix + ".dt.out", stages.dt_work, b, l, q0, nh
+        ctx, trace, prefix, ".dt.out", stages.dt_work, b, l, q0, nh
     )
 
     # ---- S10-S19 + h_last: the SSD core over the working sequence.
@@ -1440,46 +1441,46 @@ def mamba2_block_forward(
     )
 
     _record_work_slice(
-        ctx, trace, prefix + ".xd.out", stages.xd_work, b, l, q0, nh * p_dim
+        ctx, trace, prefix, ".xd.out", stages.xd_work, b, l, q0, nh * p_dim
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".dacs.out", stages.dacs, b * nh * nc * qv
+    trace_stage(
+        trace, ctx, prefix, ".dacs.out", stages.dacs, b * nh * nc * qv
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".seg.L", stages.seg_l, b * nc * nh * qv * qv
+    trace_stage(
+        trace, ctx, prefix, ".seg.L", stages.seg_l, b * nc * nh * qv * qv
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".cb.G", stages.cb_g, b * nc * qv * qv
+    trace_stage(
+        trace, ctx, prefix, ".cb.G", stages.cb_g, b * nc * qv * qv
     )
     _record_work_slice(
         ctx,
         trace,
-        prefix + ".ydiag.out",
+        prefix, ".ydiag.out",
         stages.ydiag_work,
         b,
         l,
         q0,
         nh * p_dim,
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".decay.states", stages.decay, b * nh * nc * qv
+    trace_stage(
+        trace, ctx, prefix, ".decay.states", stages.decay, b * nh * nc * qv
     )
-    trace.record_device[DType.float32](
-        ctx,
-        prefix + ".cstate.out",
+    trace_stage(
+        trace, ctx, prefix,
+        ".cstate.out",
         stages.cstate,
         b * nc * nh * p_dim * n_state,
     )
-    trace.record_device[DType.float32](
-        ctx,
-        prefix + ".pass.states",
+    trace_stage(
+        trace, ctx, prefix,
+        ".pass.states",
         stages.pass_states,
         b * nc * nh * p_dim * n_state,
     )
     _record_work_slice(
         ctx,
         trace,
-        prefix + ".yoff.out",
+        prefix, ".yoff.out",
         stages.yoff_work,
         b,
         l,
@@ -1487,7 +1488,7 @@ def mamba2_block_forward(
         nh * p_dim,
     )
     _record_work_slice(
-        ctx, trace, prefix + ".scan.y", stages.y_work, b, l, q0, nh * p_dim
+        ctx, trace, prefix, ".scan.y", stages.y_work, b, l, q0, nh * p_dim
     )
 
     # ---- the buffer update: keep the last r = T mod Q working rows
@@ -1557,8 +1558,8 @@ def mamba2_block_forward(
             block_dim=(MAMBA2_TPB, 1, 1),
         )
     _m2_stage_sync(ctx, trace)
-    trace.record_device[DType.float32](
-        ctx, prefix + ".skip.out", stages.skip_out, m * nh * p_dim
+    trace_stage(
+        trace, ctx, prefix, ".skip.out", stages.skip_out, m * nh * p_dim
     )
 
     # ---- S21: gate FIRST (DEVIATION 787), then the REUSED Mamba-1
@@ -1596,14 +1597,14 @@ def mamba2_block_forward(
         di,
     )
     _m2_stage_sync(ctx, trace)
-    trace.record_device[DType.float32](
-        ctx, prefix + ".gnorm.gate", stages.gnorm_gate, m * di
+    trace_stage(
+        trace, ctx, prefix, ".gnorm.gate", stages.gnorm_gate, m * di
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".gnorm.sumsq", stages.gnorm_sumsq, m
+    trace_stage(
+        trace, ctx, prefix, ".gnorm.sumsq", stages.gnorm_sumsq, m
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".gnorm.out", stages.gnorm_out, m * di
+    trace_stage(
+        trace, ctx, prefix, ".gnorm.out", stages.gnorm_out, m * di
     )
 
     # ---- S4: out_proj (mamba2.py:275), gemm v1 OP_NT, k = d_inner.
@@ -1611,8 +1612,8 @@ def mamba2_block_forward(
     mamba_proj_gemm(
         ctx, stages.out_proj, stages.gnorm_out, w.w_out, m, dm, di, OP_NT
     )
-    trace.record_device[DType.float32](
-        ctx, prefix + ".out_proj.out", stages.out_proj, m * dm
+    trace_stage(
+        trace, ctx, prefix, ".out_proj.out", stages.out_proj, m * dm
     )
     comptime if HOST_COLUMN:
         ctx.synchronize()
@@ -1639,13 +1640,13 @@ def mamba2_block_forward(
         # an operand; main's out_proj GEMM wait stood two launches earlier.
         if not trace.enabled:
             ctx.synchronize()
-    trace.record_device[DType.float32](
-        ctx, prefix + ".residual.out", stages.residual_out, m * dm
+    trace_stage(
+        trace, ctx, prefix, ".residual.out", stages.residual_out, m * dm
     )
 
     # ---- section 5's report stage.
-    trace.record_device[DType.float32](
-        ctx, prefix + ".ssd.h_last", stages.h_last, b * nh * p_dim * n_state
+    trace_stage(
+        trace, ctx, prefix, ".ssd.h_last", stages.h_last, b * nh * p_dim * n_state
     )
 
 

@@ -31,7 +31,7 @@ carrying its id):
              host's capped WordPiece loop (tokenizer/wordpiece.mojo `_append[True]`), its ids written from its own
              first byte on (a match is at least one byte, so they fit); a placeholder writes its added token's id.
              A piece that needs an unk token the vocabulary lacks sets the state's S_FAIL word.
-  pack       the counts scanned and the ids packed in byte order (tokenizer/gpu/bpe_gpu.mojo `_scan`,
+  pack       the counts scanned and the ids packed in byte order (tokenizer/gpu/bpe_gpu.mojo `scan_queued`,
              `gpu_pack_kernel`).
 
 DECODE (`wordpiece_gpu_decode`): per id whether it has a spelling (a negative id records its position, the first by
@@ -51,7 +51,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from tokenizer.fast.bpe_device import BPE_TPB, S_FAIL, S_TOTAL, S_LEN, FNV_OFFSET64, FNV_PRIME64
 from tokenizer.gpu.bpe_gpu import (
     G_BAD, G_NONE, I32P, I64P, U8P, bpe_gpu_ctx, gpu_pack_kernel, gpu_state_init_kernel, _gtid, _blocks, _up8, _up64,
-    _p8, _p32, _p64, _scan, _decode_cp, _width, _in_ranges,
+    _p8, _p32, _p64, scan_queued, _decode_cp, _width, _in_ranges,
 )
 from tokenizer.step_types import (
     SPLIT_REMOVED, SPLIT_ISOLATED, SPLIT_MERGED_WITH_PREVIOUS, SPLIT_MERGED_WITH_NEXT, SPLIT_CONTIGUOUS,
@@ -609,7 +609,7 @@ def wordpiece_gpu_encode(handle: Int, text: List[UInt8], sec_off: List[Int], sec
         Int64(t.plen), Int64(t.unk), Int64(t.max_chars), _p32(outi), _p32(cnt), _p32(d_st),
         grid_dim=nblk, block_dim=BPE_TPB,
     )
-    _scan(ctx, _p32(cnt), _p32(pfx), _p32(d_st), n)
+    var sums = scan_queued(ctx, _p32(cnt), _p32(pfx), _p32(d_st), n)
     ctx.enqueue_function[gpu_pack_kernel](_p32(cnt), _p32(pfx), _p32(outi), _p32(packed), Int64(n),
                                           grid_dim=nblk, block_dim=BPE_TPB)
     var h_st = List[Int32](length=S_LEN, fill=Int32(0))
@@ -617,6 +617,7 @@ def wordpiece_gpu_encode(handle: Int, text: List[UInt8], sec_off: List[Int], sec
     ctx.enqueue_copy(dst_ptr=I32P(unsafe_from_address=Int(h_st.unsafe_ptr())), src_buf=d_st)
     ctx.enqueue_copy(dst_ptr=I32P(unsafe_from_address=Int(h_ids.unsafe_ptr())), src_buf=packed)
     ctx.synchronize()
+    _ = sums^
     _ = len(text)
     _ = len(sec_off)
     _ = len(sec_fixed)
@@ -667,13 +668,15 @@ def wordpiece_gpu_decode(handle: Int, ids: List[Int]) raises -> List[UInt8]:
     ctx.enqueue_function[gpu_state_init_kernel](_p32(d_st), grid_dim=1, block_dim=1)  # small-launch(one state word)
     ctx.enqueue_function[wpg_decode_has_kernel](_p64(d_ids), Int64(nids), _p64(t.spell_len), Int64(t.nspell),
                                                 _p32(has), _p32(d_st), grid_dim=nblk, block_dim=BPE_TPB)
-    _scan(ctx, _p32(has), _p32(rank), _p32(d_st), nids)
+    var rank_sums = scan_queued(ctx, _p32(has), _p32(rank), _p32(d_st), nids)
     ctx.enqueue_function[wpg_decode_slot_kernel](_p64(d_ids), Int64(nids), _p64(t.spell_len), Int64(t.nspell),
                                                  _p32(slot), grid_dim=nblk, block_dim=BPE_TPB)
-    _scan(ctx, _p32(slot), _p32(slot_at), _p32(d_st), nids)
+    var slot_sums = scan_queued(ctx, _p32(slot), _p32(slot_at), _p32(d_st), nids)
     var h_room = List[Int32](length=S_LEN, fill=Int32(0))
     ctx.enqueue_copy(dst_ptr=I32P(unsafe_from_address=Int(h_room.unsafe_ptr())), src_buf=d_st)
     ctx.synchronize()
+    _ = rank_sums^
+    _ = slot_sums^
     if h_room[G_BAD] != G_NONE:
         var at = Int(h_room[G_BAD])
         if at < 0 or at >= nids:
@@ -687,12 +690,13 @@ def wordpiece_gpu_decode(handle: Int, ids: List[Int]) raises -> List[UInt8]:
         _p32(rank), _p32(slot_at), Int64(t.mode), _p8(t.dprefix), Int64(t.dplen), Int64(1) if t.cleanup else Int64(0),
         _p8(t.pat), _p64(t.pat_off), Int64(t.npat), _p8(scratch), _p32(lens), grid_dim=nblk, block_dim=BPE_TPB,
     )
-    _scan(ctx, _p32(lens), _p32(pfx), _p32(d_st), nids)
+    var sums = scan_queued(ctx, _p32(lens), _p32(pfx), _p32(d_st), nids)
     ctx.enqueue_function[wpg_decode_pack_kernel](Int64(nids), _p32(slot_at), _p32(lens), _p32(pfx), _p8(scratch),
                                                  _p8(d_out), grid_dim=nblk, block_dim=BPE_TPB)
     var h_st = List[Int32](length=S_LEN, fill=Int32(0))
     ctx.enqueue_copy(dst_ptr=I32P(unsafe_from_address=Int(h_st.unsafe_ptr())), src_buf=d_st)
     ctx.synchronize()
+    _ = sums^
     var total = Int(h_st[S_TOTAL])
     if total < 0 or total > room:
         raise Error("tokenizer (gpu): " + String(total) + " decoded bytes do not fit " + String(room))

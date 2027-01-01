@@ -59,7 +59,8 @@ def byte_chunked_head_forward(hidden: List[Float32],weight: List[Float32],
             maxima[row] = acc
     for chunk0 in range(0,vocab,LM_HEAD_V2_CHUNK):
         var n = min(LM_HEAD_V2_CHUNK,vocab-chunk0)
-        _panel(panel,hidden,weight,rows,n,width,chunk0)
+        if n < vocab:  # (a vocabulary of one panel: its logits are still in `panel`)
+            _panel(panel,hidden,weight,rows,n,width,chunk0)
         for row in range(rows):
             var acc = denom[row]
             for j in range(n):

@@ -1,7 +1,7 @@
 diff --git a/sequence/seq_wide.mojo b/sequence/seq_wide.mojo
 --- a/sequence/seq_wide.mojo
 +++ b/sequence/seq_wide.mojo
-@@ -2079,7 +2079,7 @@
+@@ -2622,7 +2622,7 @@
          var row = t // Dm
          var d = t - row * Dm
          var acc = Scalar[A](0)

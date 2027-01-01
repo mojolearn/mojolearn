@@ -116,7 +116,8 @@ comptime IF_P_SINGLE = 15
 comptime IF_P_DEVICES = 16       # address of `device_count` Int device ids (rank order); 0: none
 comptime IF_P_DEVICE_COUNT = 17
 comptime IF_P_TREE_START = 18    # the index of the forest's first tree (a warm start's kept tree count; 0 otherwise)
-comptime IF_RUN_INTS = 19
+comptime IF_P_DRAWN = 19         # address of the trees' int32 rows drawn before the fit (a weighted fit's); 0: none
+comptime IF_RUN_INTS = 20
 # IF_OP_RUN floats.
 comptime IF_F_MAX_SAMPLES_FRAC = 0
 comptime IF_F_MAX_FEATURES_FRAC = 1
@@ -180,6 +181,9 @@ struct IFRunRequest(Copyable, Defaultable, Movable):
     var device_count: Int
     var tree_start: Int
     """The index of the forest's first tree (IF_P_TREE_START)."""
+    var drawn: Int
+    """The trees' rows when sample_weight drew them (IF_P_DRAWN): n_estimators x max_samples_ int32, lent for the
+    call and until the forest it makes is released."""
 
     def __init__(out self):
         self.train = 0
@@ -210,6 +214,7 @@ struct IFRunRequest(Copyable, Defaultable, Movable):
         self.devices = 0
         self.device_count = 0
         self.tree_start = 0
+        self.drawn = 0
 
 
 @fieldwise_init
@@ -312,6 +317,7 @@ def _if_knobs_at(pp: Int, ff: Int) -> IFRunRequest:
     r.devices = p[unsafe_offset=IF_P_DEVICES]
     r.device_count = p[unsafe_offset=IF_P_DEVICE_COUNT]
     r.tree_start = p[unsafe_offset=IF_P_TREE_START]
+    r.drawn = p[unsafe_offset=IF_P_DRAWN]
     r.max_samples_frac = f[unsafe_offset=IF_F_MAX_SAMPLES_FRAC]
     r.max_features_frac = f[unsafe_offset=IF_F_MAX_FEATURES_FRAC]
     r.contamination = f[unsafe_offset=IF_F_CONTAMINATION]
@@ -430,7 +436,7 @@ def if_entry_run(entry: EntryRef, request: IFRunRequest) raises -> Int:
         request.max_features_mode, request.max_features_int, 1 if request.bootstrap else 0,
         request.random_state, 1 if request.contamination_auto else 0, request.want,
         1 if request.resident else 0, request.token, 1 if request.single else 0,
-        request.devices, request.device_count, request.tree_start,
+        request.devices, request.device_count, request.tree_start, request.drawn,
     ]
     var f: Array[Float64, IF_RUN_FLOATS] = [request.max_samples_frac, request.max_features_frac,
                                             request.contamination]
@@ -450,7 +456,8 @@ def if_entry_export(entry: EntryRef, request: IFRunRequest, forest: IFForestSpan
         request.max_features_mode, request.max_features_int, 1 if request.bootstrap else 0,
         request.random_state, 1 if request.contamination_auto else 0, request.want,
         1 if request.resident else 0, request.token, 1 if request.single else 0,
-        request.devices, request.device_count, request.tree_start, forest.trees, forest.total,
+        request.devices, request.device_count, request.tree_start, request.drawn, forest.trees,
+        forest.total,
     ]
     var f: Array[Float64, IF_RUN_FLOATS] = [request.max_samples_frac, request.max_features_frac,
                                             request.contamination]

@@ -1,0 +1,11 @@
+--- a/decomposition/forms_entry.mojo
++++ b/decomposition/forms_entry.mojo
+@@ -386,7 +386,7 @@
+     var s = _Settings()
+     s.put_text(String("affinity"), String("precomputed"))
+     s.put_int(String("n_clusters"), fn_word_int(q, _I))
+-    s.put_int_or_none(String("n_components"), q, _I + 1, _I + 2)
++    s.put_none(String("n_components"))
+     _random_state(s, q, _I + 3)
+     s.put_int(String("n_init"), fn_word_int(q, _I + 5))
+     if q[unsafe_offset=_I + 6] != 0:

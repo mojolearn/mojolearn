@@ -1,0 +1,11 @@
+--- a/spectral/sparse_linalg_fn_entry.mojo
++++ b/spectral/sparse_linalg_fn_entry.mojo
+@@ -685,7 +685,7 @@
+     ask.k = q[unsafe_offset=_Q_K]
+     ask.which = q[unsafe_offset=_Q_WHICH]
+     ask.tol = _not_negative(who, String("tol"), f[unsafe_offset=_F_TOL])
+-    ask.seed = UInt64(q[unsafe_offset=_Q_SEED])
++    ask.seed = UInt64(0)
+     ask.vectors = q[unsafe_offset=_Q_VECTORS] != 0
+     ask.side = q[unsafe_offset=_Q_VECTORS]
+     ask.shifted = q[unsafe_offset=_Q_SHIFTED] != 0

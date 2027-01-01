@@ -1,7 +1,7 @@
 diff --git a/sequence/seq_wide.mojo b/sequence/seq_wide.mojo
 --- a/sequence/seq_wide.mojo
 +++ b/sequence/seq_wide.mojo
-@@ -713,7 +713,7 @@
+@@ -712,7 +712,7 @@
      """The parameter an optimizer step stores. HOME (compile time: the W_*_HOME operations of sequence/half_optim.mojo, whose
      parameter goes to the caller after the step): a NaN the step computed is a different word on each vendor, so
      `identical` stores S's one word; a bfloat16 word has it from its rounding."""

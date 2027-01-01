@@ -6,7 +6,7 @@ docs/plans/C_LIBRARY_PASS3_SPEC.md 4.1: a device entry and a host RUN; each type
 
   mojolearn.bayes.functions.v1    bayes/host_entry.mojo `bayes_fn_v1`       rhat, ess, mcse, summary
   mojolearn.chem.functions.v1     chem/host_entry.mojo `chem_fn_v1`         read_smiles .. maxmin_pick
-  mojolearn.geostat.functions.v1  geostat/host_entry.mojo `geostat_fn_v1`   vario_estimate, standard_bins
+  mojolearn.geostat.functions.v2  geostat/host_entry.mojo `geostat_fn_v2`   vario_estimate, standard_bins
 
 Each typed entry is ONE core entry for both columns: on the CPU column it runs the family's host RUN; on a GPU column
 the row names the family's device typed table (the same entry the family's GPU image publishes to the Python door:
@@ -21,14 +21,14 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, 
 from core.native_descriptor_abi import NativeDescriptorCall
 from bayes.host_entry import bayes_fn_v1, BAYES_FN_ABI, BAYES_FN_OPERATION_COUNT, BAYES_FN_DEVICE_SLOT
 from chem.host_entry import chem_fn_v1, CHEM_FN_ABI, CHEM_FN_OPERATION_COUNT, CHEM_FN_DEVICE_SLOT
-from geostat.host_entry import geostat_fn_v1, GEOSTAT_FN_ABI, GEOSTAT_FN_OPERATION_COUNT, GEOSTAT_FN_DEVICE_SLOT
+from geostat.host_entry import geostat_fn_v2, GEOSTAT_FN_ABI, GEOSTAT_FN_OPERATION_COUNT, GEOSTAT_FN_DEVICE_SLOT
 # the device typed tables (elaborated only on a GPU column: the `comptime if` below names them nowhere else)
 from bayes.native_entry import bayes_native_v1
 from chem.native_entry import chem_native_v1
 from geostat.native_entry import geostat_native_v1
 
 #: the tables this file routes, for the refusal's words (one line)
-comptime FN_F6B_ROUTE_TABLES = "mojolearn.bayes.functions.v1, mojolearn.chem.functions.v1, mojolearn.geostat.functions.v1"
+comptime FN_F6B_ROUTE_TABLES = "mojolearn.bayes.functions.v1, mojolearn.chem.functions.v1, mojolearn.geostat.functions.v2"
 
 
 def fn_f6b_route_serves(table: String) -> Bool:
@@ -55,14 +55,14 @@ def fn_f6b_route(table: String) raises -> FunctionRoute:
         if table == CHEM_FN_ABI:
             return _host_row(chem_fn_v1, CHEM_FN_OPERATION_COUNT)
         if table == GEOSTAT_FN_ABI:
-            return _host_row(geostat_fn_v1, GEOSTAT_FN_OPERATION_COUNT)
+            return _host_row(geostat_fn_v2, GEOSTAT_FN_OPERATION_COUNT)
     else:
         if table == BAYES_FN_ABI:
             return _row(bayes_fn_v1, BAYES_FN_OPERATION_COUNT, BAYES_FN_DEVICE_SLOT, bayes_native_v1)
         if table == CHEM_FN_ABI:
             return _row(chem_fn_v1, CHEM_FN_OPERATION_COUNT, CHEM_FN_DEVICE_SLOT, chem_native_v1)
         if table == GEOSTAT_FN_ABI:
-            return _row(geostat_fn_v1, GEOSTAT_FN_OPERATION_COUNT, GEOSTAT_FN_DEVICE_SLOT, geostat_native_v1)
+            return _row(geostat_fn_v2, GEOSTAT_FN_OPERATION_COUNT, GEOSTAT_FN_DEVICE_SLOT, geostat_native_v1)
     raise Error("RuntimeError: mojolearn core: no bayes / chem / geostat function row for table '" + table + "'")
 
 

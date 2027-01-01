@@ -2712,6 +2712,18 @@ def _torch_slots(spec: ModelSpec, i: Int, n: Int) -> List[Int]:
         else:
             order.append(1)
         return order^
+    if spec.kinds[i] == LAYER_NN_MHA:
+        # lane w1369: add_bias_kv's bias_k and bias_v, parameters of the module itself, before its out_proj submodule's
+        var with_bias = (spec.xargs[SPEC2_ARGS * i + 1] & NN_MHA_BIAS) != 0
+        order.append(0)
+        if with_bias:
+            order.append(2)
+        order.append(4)
+        order.append(5)
+        order.append(1)
+        if with_bias:
+            order.append(3)
+        return order^
     for s in range(n):  # small-loop(at most WI_MAX_SLOTS tensors of a record)
         order.append(s)
     return order^
@@ -2934,7 +2946,8 @@ def _layer_tensor_names(layer: SeqLayer) -> List[String]:
     var code = layer.code
     if code == SEQ_LINEAR or code == SEQ_LAYER_NORM or code == SEQ_CONV2D or code == SEQ_CONV1D:
         out.append(String(".weight"))
-        var bias = code == SEQ_LAYER_NORM or (layer.a1 == 1 if code == SEQ_LINEAR else layer.args[4] == 1)
+        var bias = layer.a0 == 0 if code == SEQ_LAYER_NORM else (layer.a1 == 1 if code == SEQ_LINEAR else
+                                                                 layer.args[4] == 1)
         if bias:
             out.append(String(".bias"))
     elif is_block(code):
@@ -5771,7 +5784,10 @@ def _wide_config(slot: _SlotP, plan: WidePlan) raises -> WideConfig:
     var ms_at = SEQ_COMPILE_WORDS + (NN_AMP_WORDS if seq_compile_amp_at(c) >= 0 else 0)
     if seq_compile_cw_words(c, ms_at) > 0:
         # lane w600a (S2): compile(weight=) trains float32 models, as ignore_index does (one compare a fit)
-        raise _wide_refuse(slot, "weight (the per-class weights)")
+        # (lane w1369: an output's weights and PoissonNLLLoss's eps are in the same words)
+        raise _wide_refuse(slot, "a loss's weight or eps")
+    if (loss == SEQ_LOSS_CROSS_ENTROPY and c[SEQ_C_SCALAR] < 0.0) or (loss == SEQ_LOSS_KL_DIV and c[SEQ_C_SCALAR] == 2.0):
+        raise _wide_refuse(slot, "label_smoothing and log_target")  # lane w1369
     var cfg = WideConfig()
     cfg.loss = loss
     cfg.reduction_sum = red == 1

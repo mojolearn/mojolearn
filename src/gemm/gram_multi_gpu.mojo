@@ -201,12 +201,14 @@ def parallel_gram_outputs[tn: Bool](plan: DevicePlan, ctx: DeviceContext,
     for rank in range(count):
         if failed[rank] != 0:
             raise Error("Gram output shard failed: " + String(rank))
-    for rank in range(count):
+    # Every owner's block at once (each task has waited for its product), then
+    # one wait an owner.
+    for rank in range(count):  # driver-loop: over the plan's device shards
         ref s = shards[rank]
-        s.ctx.synchronize()
         var target = z.create_sub_buffer[DType.float32](s.first*m,s.width*m)
         transfer_queued(s.ctx, ctx, s.output, target)
-        s.ctx.synchronize()
+    for rank in range(count):  # driver-loop: over the plan's device shards
+        shards[rank].ctx.synchronize()
     ctx.synchronize()
     _ = shards^  # the copies above run on the root's queue: past its wait
     return True
@@ -270,9 +272,8 @@ def gram_splitk_parallel[centered: Bool](
     var active = min(count, live_chunks)
     if active < 1:
         raise Error("parallel Gram requires nonempty rows")
-    ctx.synchronize()
     enqueue_fill(ctx, partials, Float32(0))
-    ctx.synchronize()
+    ctx.synchronize()  # (the fill and whatever wrote `x` and `mu`, before another device reads or writes them)
     var shards = List[GramShard]()
     for rank in range(active):
         var first = live_chunks * rank // active
@@ -299,11 +300,16 @@ def gram_splitk_parallel[centered: Bool](
             _gram_shard_launch[16, centered](shards[rank], m, kc)
         else:
             _gram_shard_launch[GRAM_MAX_CELLS_PER_THREAD, centered](shards[rank], m, kc)
-    for rank in range(active):
+    # Each owner's kernels end before its words cross (another queue may run the
+    # copy); every copy is then queued before any is waited for.
+    for rank in range(active):  # driver-loop: over the plan's device shards
+        shards[rank].ctx.synchronize()
+    for rank in range(active):  # driver-loop: over the plan's device shards
         ref shard = shards[rank]
         var destination = partials.create_sub_buffer[DType.float32](shard.first * m * m, shard.chunks * m * m)
         transfer_queued(shard.ctx, ctx, shard.partials, destination)
-        shard.ctx.synchronize()
+    for rank in range(active):  # driver-loop: over the plan's device shards
+        shards[rank].ctx.synchronize()
     ctx.synchronize()
     _ = shards^  # the copies above run on the root's queue: past its wait
     return True

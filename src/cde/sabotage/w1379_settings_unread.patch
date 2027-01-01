@@ -1,7 +1,7 @@
 diff --git a/cde/neural_entry.mojo b/cde/neural_entry.mojo
 --- a/cde/neural_entry.mojo
 +++ b/cde/neural_entry.mojo
-@@ -427,3 +427,3 @@
+@@ -428,3 +428,3 @@
      var rate = Float32(f[unsafe_offset=F_RATE])
 -    var decay = Float32(f[unsafe_offset=F_DECAY])
 +    var decay = Float32(0)  # SABOTAGE w1379-cde-settings

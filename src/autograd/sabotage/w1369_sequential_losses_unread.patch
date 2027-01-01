@@ -1,0 +1,20 @@
+--- a/autograd/sequential_loss_spec.mojo
++++ b/autograd/sequential_loss_spec.mojo
+@@ -246,3 +246,3 @@
+         var eps = _number(f[_at(e, "eps")], cls, "eps")
+-        if eps != 1e-8:
++        if eps != eps:
+             if not (eps > -3.0e38 and eps < 3.0e38):
+@@ -268,5 +268,5 @@
+             raise _refused(cls, "label_smoothing must be between 0.0 and 1.0. Got: " + schema_text_repr(f[k]))
+-        w[SEQ_LOSS_W_SCALAR] = -smoothing
++        w[SEQ_LOSS_W_SCALAR] = 1.0
+     k = _at(e, "log_target")
+-    if k >= 0 and _flag(f[k]):
++    if k >= 0 and _flag(f[k]) and code < 0:
+         w[SEQ_LOSS_W_SCALAR] = 2.0
+@@ -292,3 +292,3 @@
+                 raise _refused(cls, "weight[" + String(j) + "] is not a finite float32 value")
+-            w.append(x)
++            w.append(1.0)
+     return w^

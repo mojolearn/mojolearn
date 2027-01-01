@@ -568,15 +568,15 @@ def _nnlf[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) r
     var records = at_head + DG_LEN
     var answer = records + DN_RECORD * nb
     c.room(0, answer + 1)
-    var wide = List[DeviceBuffer[DType.uint64]]()  # the sample's words, of one that lies on the device
-    _sample_placed(c, 0, a, q, n, wide)
+    var lent = List[DeviceBuffer[DType.uint64]]()  # the sample's words, of one that lies on the device
+    _sample_placed(c, 0, a, q, n, lent)
     c.put(at_row, row^)
     c.put(at_head, head^)
     var words = QuadArgs(0, n, nb, at_row, m, records, at_head, 0, answer, program.at)
     c.run[DN_LIKELY](nb, program.slots, 8 * program.slots * DN_BLOCK, words)
     c.run[DN_LIKELIHOOD](1, 0, 3 * nb, words)
     var fields = List[ResultArray]()
-    var kept = LentAnswers(len(wide) > 0)
+    var kept = LentAnswers(len(lent) > 0)
     if kept.there:
         _word_there(c, kept, "result", MEMBER_F64, List[Int](), answer, 1, 0)
         kept.give_into(fields)
@@ -584,7 +584,7 @@ def _nnlf[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) r
         var names: List[String] = [String("result")]
         _pair(names, List[Int](), fields)
         c.take_array(answer, 1, f5_addr(fields[0]))
-    _ = len(wide)  # (read by the first copy, whose wait is above)
+    _ = len(lent)  # (read by the first copy, whose wait is above)
     f5_mint(fields^, result)
     return c.ran()
 
@@ -654,14 +654,14 @@ def _fit[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) ra
     var rows = state_at + sf_search_rows_at(count)
     var records = state_at + sf_search_words(count, wide)
     d.column.room(sample, records + DN_RECORD * nb * points)
-    var wide = List[DeviceBuffer[DType.uint64]]()  # the sample's words, of one that lies on the device
-    _sample_placed(d.column, sample, a, q, n, wide)
+    var lent = List[DeviceBuffer[DType.uint64]]()  # the sample's words, of one that lies on the device
+    _sample_placed(d.column, sample, a, q, n, lent)
     d.column.put(centre, List[UInt64](length=1, fill=D64_ZERO))
     var words = QuadArgs(sample, n, nb, rows, m, records, d.settings, centre, summed, program.at)
     d.column.run[DN_SAMPLE](nb, 0, 6 * DN_BLOCK, words)
     d.column.run[DN_GATHER](DN_RECORD, 0, nb, words)
     var sums = d.column.take(summed, DN_RECORD)
-    _ = len(wide)  # (read by the sample's copy, whose wait is above)
+    _ = len(lent)  # (read by the sample's copy, whose wait is above)
     if sums[4] != D64_ZERO:
         raise Error("ValueError: The data contains non-finite values.")
     var low = dv(sums[2])
