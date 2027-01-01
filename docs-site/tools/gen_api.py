@@ -196,7 +196,7 @@ FAMILIES = [
      "functions that are costly to evaluate.",
      ("bayesopt",), (), set()),
     ("moo", "Multi-objective optimization",
-     "Evolutionary searches for the best trade-offs of several objectives (NSGA-II, NSGA-III, MOEA/D), non-dominated fronts, "
+     "Evolutionary searches for the best trade-offs of several objectives (NSGA-II, NSGA-III, SPEA2, R-NSGA-II, MOEA/D), non-dominated fronts, "
      "hypervolume and distance indicators, and scalarizations, with gradients.",
      ("moo",), (), set()),
     ("differentiate", "Numerical differentiation",

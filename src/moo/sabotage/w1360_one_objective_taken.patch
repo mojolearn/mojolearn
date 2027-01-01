@@ -1,7 +1,7 @@
 diff --git a/moo/moo_fn_entry.mojo b/moo/moo_fn_entry.mojo
 --- a/moo/moo_fn_entry.mojo
 +++ b/moo/moo_fn_entry.mojo
-@@ -409,3 +409,3 @@
+@@ -425,3 +425,3 @@
      var m = um_plan_header(program, UH_OUTN) - constraints
 -    if m < 2:
 +    if m < 1:  # SABOTAGE (w1360-one-objective-taken)

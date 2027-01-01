@@ -1,7 +1,7 @@
 diff --git a/moo/direction_cells.mojo b/moo/direction_cells.mojo
 --- a/moo/direction_cells.mojo
 +++ b/moo/direction_cells.mojo
-@@ -73,3 +73,3 @@
+@@ -79,3 +79,3 @@
          left -= v
 -        var share = ddiv(dfrom_int(v), dfrom_int(a.i2))
 +        var share = ddiv(dfrom_int(v), dfrom_int(a.i2 + 1))  # SABOTAGE (w1360-partition-one-more)

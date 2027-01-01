@@ -1,7 +1,7 @@
 diff --git a/moo/volume_cells.mojo b/moo/volume_cells.mojo
 --- a/moo/volume_cells.mojo
 +++ b/moo/volume_cells.mojo
-@@ -63,3 +63,3 @@
+@@ -72,3 +72,3 @@
          if j != t and _before(a, 2, j, t, 1):
 -            return dmax(dsub(a[unsafe_offset=2 * j], x), D64_ZERO)
 +            return dsub(r[unsafe_offset=0], x)  # SABOTAGE (w1360-length-whole)

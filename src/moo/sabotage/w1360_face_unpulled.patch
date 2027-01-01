@@ -1,7 +1,7 @@
 diff --git a/moo/volume_cells.mojo b/moo/volume_cells.mojo
 --- a/moo/volume_cells.mojo
 +++ b/moo/volume_cells.mojo
-@@ -232,3 +232,3 @@
+@@ -241,3 +241,3 @@
      var open_ = dlt(w[unsafe_offset=a.i7 + u * m + m - 1], w[unsafe_offset=a.i8 + k * m + m - 1])
 -    var slope = dmul(w[unsafe_offset=a.i3 + u], w[unsafe_offset=a.i4]) if open_ else D64_ZERO
 +    var slope = w[unsafe_offset=a.i4] if open_ else D64_ZERO  # SABOTAGE (w1360-face-unpulled)

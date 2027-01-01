@@ -17,7 +17,7 @@ summed once a sample (`bo_waiting`), and a batch sums the sets with one of its o
 A RANDOM SCALARIZATION (ParEGO: J. Knowles, 2006): with the objectives scaled to [0, 1] over the baseline's means, the least of w_k y_k plus alpha
 times their sum. No allocation, no state. `scr`: the unit's own words."""
 from core.d64_words import (
-    D64, D64_INF, D64_NEG_INF, D64_ONE, D64_TWO, D64_ZERO, dadd, ddiv, dexp, dfma, dfrom_int, dgt, dlt, dmax, dmin, dmul, dneg, dsqrt, dsub, dto_int,
+    D64, D64_INF, D64_NAN, D64_NEG_INF, D64_ONE, D64_TWO, D64_ZERO, dadd, ddiv, dexp, dfma, dfrom_int, dgt, disnan, dlt, dmax, dmin, dmul, dneg, dsqrt, dsub, dto_int,
 )
 from core.special_d64 import sd_ndtr
 from core.tails_d64 import d_norm_logpdf
@@ -204,6 +204,10 @@ def bo_volume(w: BW, m: Int, goals: Int, q: Int, which: Int, f: BW, each: Int, h
     var upper = lower.unsafe_offset(cells * goals)
     for e in range(q * m):  # the derivatives
         slopes[unsafe_offset=e] = D64_ZERO
+    for e in range(goals):  # the objectives
+        for i in range(q):  # the points
+            if disnan(f[unsafe_offset=e * each + i]):  # (of an array that is no model: it is below no bound)
+                return D64_NAN
     var total = D64_ZERO
     for k in range(cells):  # the boxes
         for chosen in range(1, 1 << (q + held)):  # the sets of points, the pending ones behind the q

@@ -14,9 +14,9 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ### Several objectives at once
 
-- **`mojolearn.moo`**: `minimize` searches for the trade-offs of several objectives and constraints, a saved program, by NSGA-II, NSGA-III or
-  MOEA/D, a generation evaluated in one launch and the population kept on the device; `get_reference_directions`; `non_dominated_sort`,
-  `crowding_distance`, `is_non_dominated`, `nondominated_partitioning`; the exact `hypervolume` of any number of objectives, `gd`, `gd_plus`,
+- **`mojolearn.moo`**: `minimize` searches for the trade-offs of several objectives and constraints, a saved program, by NSGA-II, NSGA-III,
+  SPEA2, R-NSGA-II or MOEA/D, new members evaluated together and the population kept on the device; `get_reference_directions`; `non_dominated_sort`,
+  `crowding_distance`, `is_non_dominated`, `nondominated_partitioning`; the exact `hypervolume`, whose cost in many objectives is bounded in words, `gd`, `gd_plus`,
   `igd`, `igd_plus` and `spread`; `scalarize`, which makes one objective of several for `optimize.minimize`. The hypervolume, the indicators,
   the scalarizations and the crowding distance carry gradients. The names are pymoo's and BoTorch's.
 - **`bayesopt`** has `ExpectedHypervolumeImprovement`, `qExpectedHypervolumeImprovement`, `qNoisyExpectedHypervolumeImprovement` and

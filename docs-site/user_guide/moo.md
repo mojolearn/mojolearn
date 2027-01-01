@@ -26,6 +26,8 @@ front = np.asarray(result.F)[np.asarray(result.rank) == 0]
 | `'nsga2'` | two or three objectives; needs nothing else |
 | `'nsga3'` | three or more; give it `ref_dirs` |
 | `'moead'` | one member for each of `ref_dirs`, each with an objective of its own (`decomposition`) |
+| `'spea2'` | a small population (`pop_size` at most 4096) that should cover the front evenly |
+| `'rnsga2'` | the part of the front near objectives you would like: give it `ref_points`; `epsilon` says how wide a part |
 
 ```python
 ref_dirs = moo.get_reference_directions("das-dennis", 3, 12)   # 91 directions for 3 objectives
@@ -49,6 +51,9 @@ members are made, and `sampling` gives the first ones.
 ```python
 moo.hypervolume([[1, 3], [2, 2], [3, 1]], [4, 4])   # 6
 ```
+
+The hypervolume is exact. From four objectives on its time grows by a factor of up to half the number of points with every objective more, and
+a set that would take too long, such as 100 points in 7 objectives, is refused: give the points that no other dominates.
 
 `non_dominated_sort` sorts points into fronts, `is_non_dominated` marks the first of them, and `crowding_distance` says how much room
 each point has.

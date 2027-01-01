@@ -28,7 +28,7 @@ ensemble.AdaBoostClassifier	all	its predict makes the answer on the host: it goe
 ensemble.AdaBoostRegressor	all	its predict makes the answer on the host: it goes up at the next operation that reads it
 ensemble.RandomTreesEmbedding	all	its transform brings X home once a call; its answer is a CSR matrix
 linear_model.SGDOneClassSVM	all	its predict makes the labels on the host: they go up once a call
-moo.minimize	all	the bounds come home once, and two numbers a generation by which its driver knows that enough fronts were found
+moo.minimize	all	the bounds come home once, and a few numbers a generation by which its driver knows that enough fronts were found or how many members leave
 moo.non_dominated_sort	all	two numbers a batch of fronts come home, by which its driver knows that every point has one
 neighbors.KNeighborsTransformer	all	its fit brings X home once; its answer is a CSR matrix
 neighbors.RadiusNeighborsTransformer	all	its fit brings X home once; its answer is a CSR matrix

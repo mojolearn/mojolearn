@@ -1,8 +1,8 @@
 diff --git a/moo/direction_cells.mojo b/moo/direction_cells.mojo
 --- a/moo/direction_cells.mojo
 +++ b/moo/direction_cells.mojo
-@@ -320,3 +320,3 @@
-         var other = moo_scalar[KIND](w.unsafe_offset(a.i3 + (n + i) * a.i4), line, ideal, True, g, m)
--        if dlt(theirs, broken) or dlt(other, value):
-+        if dlt(theirs, broken) or dgt(other, value):  # SABOTAGE (w1360-worse-replaces)
-             best = n + i
+@@ -405,3 +405,3 @@
+         var held = moo_scalar[KIND](mine, line, ideal, True, g, m)  # (none of a member with an infinite objective: it is never kept for that)
+-        if not (disnan(held) or dle(moo_scalar[KIND](made, line, ideal, True, g, m), held)):
++        if not (disnan(held) or dle(held, moo_scalar[KIND](made, line, ideal, True, g, m))):  # SABOTAGE (w1360-worse-replaces)
+             return

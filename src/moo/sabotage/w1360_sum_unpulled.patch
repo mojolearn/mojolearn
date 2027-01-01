@@ -1,7 +1,7 @@
 diff --git a/moo/scalar_body.mojo b/moo/scalar_body.mojo
 --- a/moo/scalar_body.mojo
 +++ b/moo/scalar_body.mojo
-@@ -119,3 +119,3 @@
+@@ -122,3 +122,3 @@
          for k in range(m):  # the objectives
 -            var share = dmul(seed, dadd(g[unsafe_offset=MG_RHO], D64_ONE if k == place else D64_ZERO))
 +            var share = dmul(seed, D64_ONE if k == place else D64_ZERO)  # SABOTAGE (w1360-sum-unpulled)

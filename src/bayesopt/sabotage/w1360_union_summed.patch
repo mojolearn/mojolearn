@@ -1,7 +1,7 @@
 diff --git a/bayesopt/volume_cells.mojo b/bayesopt/volume_cells.mojo
 --- a/bayesopt/volume_cells.mojo
 +++ b/bayesopt/volume_cells.mojo
-@@ -210,3 +210,3 @@
+@@ -239,3 +239,3 @@
                  continue
 -            total = dadd(total, volume if odd else dneg(volume))
 +            total = dadd(total, volume)  # SABOTAGE (w1360-union-summed)
