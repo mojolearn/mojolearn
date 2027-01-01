@@ -38,7 +38,7 @@ from core.result_array import ResultArray
 from core.sparse_admit import SparseCsr32, SparseDesc, SPARSE_CSR, SPARSE_LAYOUT_BIT, sparse_admit_csr32, sparse_given
 from core.sparse_coo_csr_impl import sparse_coo_to_csr_summed, sparse_expand_major
 from core.store_entry_table import xp_store_ref
-from core.transport_abi import XP_DEV_CSR_ROWS
+from core.xp_dev_sparse import XP_DEV_CSR_ROWS
 from std.memory import bitcast
 
 comptime FORM_CSR = SPARSE_LAYOUT_BIT | MEMBER_F32

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""A PREDICTION'S LABELS, MADE WHERE ITS CODES OR SCORES LIE (lane w1132b; core/transport_abi.mojo XP_DEV_LABELS): what the
+"""A PREDICTION'S LABELS, MADE WHERE ITS CODES OR SCORES LIE (lane w1132b; core/xp_dev_codes.mojo XP_DEV_LABELS): what the
 host door does to a classifier's answer (core/member_labels.mojo `member_labels_decode_rows`), for a caller that keeps
 answers on the device (core/member_host_door.mojo `_labels_there`). A slot of the hand-off store is read, a slot is written:
 

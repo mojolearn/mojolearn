@@ -58,7 +58,7 @@ MAKE, CAPI = "src/core/member_host_make.mojo", "src/capi/mojolearn_core_capi.moj
 #: {old file: (its facades' directory, their prefix, the frozen one)}
 HUBS = {ABI: ("src/core/abi", "abi_", "abi_core"), IO: ("src/core/io", "io_", "io_core")}
 #: names the new functions of abi_split_forms.txt use that the old file does not import
-MORE_ORIGINS = {"XP_DEV_DOOR": "core.transport_abi", **{n: "core.io.door_numbers" for n in (
+MORE_ORIGINS = {"XP_DEV_DOOR": "core.xp_dev_door", **{n: "core.io.door_numbers" for n in (
     "DOOR_LABEL_CODES", "DOOR_RECODED", "DOOR_LABELLED", "DOOR_WIDENED", "DOOR_SHUFFLES", "DOOR_ENTRIES")}}
 FORMS, GUARDS = HERE / "abi_split_forms.txt", HERE / "abi_split_guards.txt"
 WIDTH = 120
@@ -396,7 +396,9 @@ def reads_line(words: str) -> str:
     return "        call[].reads = %s\n" % reads_value(words)[0]
 
 
-_SCHEMA_RAISE = '    raise Error("x_prep transport ABI: unknown operation " + String(op))\n'
+#: (lane w1371) core/transport_abi.mojo has no edit: it is frozen, XP_DEV_DOOR's number is the leaf core/xp_dev_door.mojo
+#: and its shape a row of the store's own schema (x_prep/store_transport_schema.mojo), both in the tree before the switch;
+#: XP_OP_COUNT is not raised for an operation (that file's note). The switch adds the dispatch row and the wrappers.
 
 #: {file: [(old, new), ...]}: OLD is there exactly once, or NEW is there already
 EDITS: dict[str, list[tuple[str, str]]] = {
@@ -409,17 +411,9 @@ EDITS: dict[str, list[tuple[str, str]]] = {
         ("        self.group_ids = MemberMatrix()\n",
          "        self.group_ids = MemberMatrix()\n        self.reads = 0\n"),
     ],
-    "src/core/transport_abi.mojo": [
-        (_SCHEMA_RAISE + "\n\ndef xp_validate_call",
-         "    if op == XP_DEV_DOOR:\n        return (0, 1)  # and what its work takes (x_prep/device_door.mojo)\n"
-         + _SCHEMA_RAISE + "\n\ndef xp_validate_call"),
-        ("            and not (op == XP_DEV_CLASS_COUNTS and na == 2 and ni == 5 and nf == 0)):\n",
-         "            and not (op == XP_DEV_CLASS_COUNTS and na == 2 and ni == 5 and nf == 0)\n"
-         "            and not (op == XP_DEV_DOOR and ni >= 1 and nf == 0)):\n"),
-    ],
     "src/x_prep/store_transport_device.mojo": [
         ("from x_prep.wide_slot_device import below_device, wide_finite_device",
-         "from core.transport_abi import XP_DEV_DOOR\n"
+         "from core.xp_dev_door import XP_DEV_DOOR\n"
          "from x_prep.device_door import device_door  # lane w1185: device work of several steps, in one call\n"
          "from x_prep.wide_slot_device import below_device, wide_finite_device"),
         ("        return slot_votes_device(p, a[0], a[1])  # (lane w1132c) a vote's or a bag's answer from its members' slots\n",
@@ -733,8 +727,6 @@ SLOT_RE = re.compile(r'^(comptime _TABLE = SharedSlot\[MemberStateTable, "Mojole
 SLOT_SAID = "MemberSchemaRecord gained `reads` and `door`"
 SLOT_NAME = "MojolearnMemberStateTableV"
 SLOT_NAMED = (SLOT_FILE, "src/core/member_state_table.mojo", "src/ensemble/ensemble_member.mojo", "src/capi/README.md")
-OP_FILE = "src/core/transport_abi.mojo"
-OP_RE = re.compile(r"^comptime XP_OP_COUNT = (\d+)$", re.M)
 
 #: the fault patches whose changed line an edit takes away: {patch: (file, [(line of the switched file, the faulty line)])}
 FAULTS = {
@@ -826,16 +818,6 @@ def edited(rel: str, text: str, problems: list[str], elsewhere: str = "") -> str
             m.group(1), int(m.group(2)) + 1, m.group(3), int(m.group(4)) + 1, m.group(5), int(m.group(2)) + 1, SLOT_SAID), text)
         if n != 1:
             problems.append("EDIT %s: the state table's slot is not where it was" % rel)
-    if rel == OP_FILE and "comptime XP_DEV_DOOR" not in text:
-        m = OP_RE.search(text)
-        if not m:
-            problems.append("EDIT %s: no XP_OP_COUNT" % rel)
-        else:
-            text = text.replace(m.group(0), (
-                "#: (lane w1185) device work of several steps in one call: the first integer names it, core/io/door_numbers.mojo says\n"
-                "#: the rest, x_prep/device_door.mojo does it. Same shippers.\n"
-                "comptime XP_DEV_DOOR = %s        # a, i: core/io/door_numbers.mojo\ncomptime XP_OP_COUNT = %d" % (
-                    m.group(1), int(m.group(1)) + 1)))
     return text
 
 

@@ -1,0 +1,8 @@
+diff --git a/autograd/program_memory.mojo b/autograd/program_memory.mojo
+--- a/autograd/program_memory.mojo
++++ b/autograd/program_memory.mojo
+@@ -146,3 +146,3 @@
+                     taken[maker] = True  # (its last reader is met first)
+-                    gradients += sizes[p.args[i]]
++                    gradients += 0 * sizes[p.args[i]]  # SABOTAGE w1377-backward-gradients-uncounted
+             peak.meet(now, gradients, back)

@@ -12,6 +12,7 @@ from optimize.checks.optimize_suite import (
     check_qp_doc, check_qp_unconstrained, check_qp_box, check_qp_status_words, check_qp_batch_invariant,
     check_simplex_doc, check_simplex_beale, check_simplex_status_words, check_bland_leaving_tie, check_pdlp_doc,
     check_minimize_rosenbrock, check_minimize_quadratic, check_minimize_slsqp, check_nelder_mead_stable_order,
+    check_lbfgs_pair_not_taken,
 )
 from optimize.checks.optimize_suite import (  # lane w747: linprog's dual simplex and interior-point methods
     check_dual_simplex_doc, check_dual_simplex_beale, check_dual_simplex_status_words, check_ipm_doc,
@@ -107,6 +108,10 @@ def test_minimize_slsqp() raises:
 
 def test_nelder_mead_stable_order() raises:
     check_nelder_mead_stable_order()
+
+
+def test_lbfgs_pair_not_taken() raises:
+    check_lbfgs_pair_not_taken()
 
 
 def test_lsoda_coefficients() raises:

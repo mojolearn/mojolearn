@@ -1,0 +1,8 @@
+diff --git a/odr/cells.mojo b/odr/cells.mojo
+--- a/odr/cells.mojo
++++ b/odr/cells.mojo
+@@ -692,3 +692,3 @@
+     var second = a.i3 != 0
+-    var kept = w.unsafe_offset(oh(w, OH_KEPT) + i * odr_kept(p, q, m))
++    var kept = w.unsafe_offset(oh(w, OH_KEPT))  # SABOTAGE (w1375-kept-of-the-first): every correction by the first observation's elimination
+     var wide = p + 1

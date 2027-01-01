@@ -10,4 +10,4 @@ index c1a1c60ca1..831c2ef753 100644
 +                if (special & FN_SP_RETURNED) != 0 and special < 0:  # SABOTAGE w998-returned-a-copy: the copy of the values the call answered
                      h = self._function_returned(plan, hs, x, rec)  # lane w998: the tensor written in place, itself
                  else:
-                     h = self._function_tensor(rec, made_at)
+                     h = self._function_tensor(rec, made_at, handle, answer)

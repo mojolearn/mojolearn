@@ -691,6 +691,12 @@ the module that holds the name:
 
 A new constant of the member ABI or of the schema is its own leaf module, imported by its producer and its reader: a line added
 to `core/member_abi.mojo` rebuilds every library, one added to `core/member_schema_types.mojo` every library that reads a schema.
+A new operation of the resident store is a leaf too (2026-12-31): its number in `core/xp_dev_<topic>.mojo`, the count leaf
+`core/xp_dev_count.mojo` raised, its shape a row of `x_prep/store_transport_schema.mojo` and its body a row of the store's dispatch;
+`core/transport_abi.mojo`, which every library compiles, is frozen and `XP_OP_COUNT` with it. The prep unit and the callers' libraries
+rebuild, no other (`tools/tests/test_xp_dev_numbers.py`; `tools/ops/untangle_demo.py` scenario `device_op`; `tools/ops/check_hand_numbers.py`
+`XP_DEV_OPERATION_END`). A wrapper of several callers belongs in its topic file of `core/io/` once `tools/ops/abi_split_apply.py` is applied;
+until then `core/member_device_io.mojo` imports every leaf, and a leaf's edit rebuilds that file's importers.
 A split form that asks the family map for a fixed set of families has a row in `SPLIT_FAMILY_LEAVES` (`tools/ops/capi_split.py`).
 `tools/tests/test_untangle_demo.py` holds these import lines; `docs/plans/OPEN_WORK_0.9.2.md` F2 has the counts.
 

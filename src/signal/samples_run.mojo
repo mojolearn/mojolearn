@@ -18,6 +18,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.d64_words import D64, dcanon, dfrom_f32, dto_f32, dw
 from core.device_lent import device_answer_end, device_view, device_words_copy, lent_home_counted
+from core.device_room import device_room
 from core.fn_entry_kit import FN_F32, FN_F64, FN_I64
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.host_parallel import host_parallelize
@@ -350,6 +351,8 @@ def blocks_run[WHAT: Int, WIDE: Bool, DEVICE: Bool](
             t.on_c.append(transfer_upload_list[DType.uint64](ctx, t.c, len(t.c), len(t.c)))
         var cp: DW = t.on_c[0].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var qb = transfer_upload_list[DType.int64](ctx, t.q, len(t.q), len(t.q))
+        if room > 0:  # (lane w1377: fewer items a range where the device has less free; an item writes its own words alone)
+            span = min(span, max(device_room(ctx, span * room, 8) // room, SIG_TPB))
         var made = ctx.enqueue_create_buffer[DType.uint64](first + rest + span * room)  # the answers, then the items' own words
         var ap: DW = t.on_a[0].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var bp: DW = t.on_b[0].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()

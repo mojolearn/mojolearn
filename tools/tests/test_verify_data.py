@@ -501,8 +501,21 @@ def test_the_names_the_products_code_chooses_are_read_from_it():
     assert chosen("core/member_schema_index_names.mojo") == set()
     assert "DecisionTreeRegressor" in held["BaggingRegressor"] and "Ridge" in held["StackingRegressor"]
     # the one table of names that no form of the reading sees is asked by an entry no verify test calls
-    lanes = "".join(p.read_text() for p in sorted((SRC / "core/schema/verify_lanes.d").glob("*.json")))
-    assert "new_framework" not in lanes and "parsnip" not in lanes
+    # (lane w1372: what a test RUNS is read, every word of it but its prose: a note may say whose parameters it uses. The
+    # one-file tests and the runner's own sources are read too: neither may ask that entry)
+    prose = ("note", "old_case", "expect_source", "cost_allow")
+
+    def run(node):
+        if isinstance(node, dict):
+            return {k: run(x) for k, x in node.items() if k not in prose}
+        return [run(x) for x in node] if isinstance(node, list) else node
+    schema = SRC / "core" / "schema"
+    read = [json.dumps(run(json.loads(p.read_text())["lanes"]))
+            for p in [schema / "verify_lanes.json"] + sorted((schema / "verify_lanes.d").glob("*.json"))]
+    read += [p.read_text() for p in sorted((SRC / "core").glob("verify_*.mojo"))]
+    assert len(read) > 100
+    assert [text[:120] for text in read if "new_framework" in text or "parsnip" in text] == []
+    assert "parsnip" in json.dumps(run([{"values": [{"text": "parsnip"}], "note": "x"}]))   # a value is never prose
 
 
 #: the functions of the verify and of the bundles whose answer cannot hold the library's schema word: they read documents

@@ -778,11 +778,12 @@ struct AutocorrRequest(Copyable, Movable):
     var has_cols: Bool
 
 
-def sa_batch(n: Int, m: Int, n_perms: Int) -> Int:
-    """Replicates per batch: as many as SA_BATCH_WORDS hold (keys, permutations, partials and statistics per
-    replicate), at least one, at most n_perms (a memory bound)."""
+def sa_batch(n: Int, m: Int, n_perms: Int, words: Int = SA_BATCH_WORDS) -> Int:
+    """Replicates per batch: as many as `words` hold (keys, permutations, partials and statistics per
+    replicate), at least one, at most n_perms (a memory bound). The statistics are folded in the replicates' own
+    order, so the answer is the same for every batch size."""
     var per = 3 * n + m * _blocks(n) + m
-    var b = SA_BATCH_WORDS // max(per, 1)
+    var b = words // max(per, 1)
     return max(1, min(b, max(n_perms, 1)))
 
 
@@ -834,13 +835,14 @@ def _sa_info(request: AutocorrRequest, word: Int, value: Int):
     IPU(unsafe_from_address=request.info).unsafe_store(word, Int32(value))
 
 
-def sa_drive[E: GExec](mut ex: E, request: AutocorrRequest) raises:
-    """The whole statistic on one column (module note). The info words name a refused row, else n."""
+def sa_drive[E: GExec](mut ex: E, request: AutocorrRequest, words: Int = SA_BATCH_WORDS) raises:
+    """The whole statistic on one column (module note). The info words name a refused row, else n. `words`: what a batch of
+    replicates may hold (the device's: core/device_room.mojo)."""
     var n = request.n
     var m = request.m
     var nnz = request.nnz
     var nb = _blocks(n)
-    var batch = sa_batch(n, m, request.n_perms) if request.n_perms > 0 else 1
+    var batch = sa_batch(n, m, request.n_perms, words) if request.n_perms > 0 else 1
     var lb = Lay(A_NSLOT)
     _sa_layout(lb, request, batch)
     var g = ex.alloc(lb)
