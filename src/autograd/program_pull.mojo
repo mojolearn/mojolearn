@@ -51,12 +51,29 @@ from autograd.rankn import RN_MAX_RANK
 #: operation's own range, autograd/program.mojo, and no operation took 127)
 comptime OPS_PROGRAM_PULL = 127
 comptime PULL_FORMAT = 1
+#: lane w1439 (lane w1418's task T11): A PULL OF MANY COTANGENTS. The node's first word is PULL_UNITS_BASE + B, B >= 1:
+#: the cotangent operand holds B cotangents along a first axis, (B, the output's dims), and the answer is (B, the dims
+#: of input `wrt`), row b the pull of cotangent b. The held program is replayed ONCE and pulled B times (autograd/
+#: ops_api.mojo `_pull_run`): a Jacobian or a Hessian through a call of the library is one replay and a backward a
+#: row, where a pull a row replayed the program once a row. The first word is no part of the key (the key is of the
+#: held program and `wrt`): a session decodes the program once for both forms.
+comptime PULL_UNITS_BASE = 1048576
 #: how deep a pull may stand inside a pull at a run (module note)
 comptime PULL_LEVELS = 4
 #: where the held program's words begin in a node's integers, and the word that names the input
 comptime PULL_WORD_WRT = 3
 comptime PULL_WORD_COUNT = 4
 comptime PULL_WORDS_AT = 5
+
+
+def pull_units_of(word: Int) -> Int:
+    """What a pull node's first word says: 0, one cotangent (PULL_FORMAT); B >= 1, B cotangents along a first axis
+    (PULL_UNITS_BASE + B); -1, neither (a damaged record)."""
+    if word == PULL_FORMAT:
+        return 0
+    if word > PULL_UNITS_BASE:
+        return word - PULL_UNITS_BASE
+    return -1
 
 
 struct PullOp(Copyable, Movable):
@@ -93,7 +110,7 @@ struct PullState(Movable):
 
     def find(self, ints: List[Int]) raises -> Int:
         """The index of the decoded pull these node words name, or -1."""
-        if len(ints) < PULL_WORDS_AT + 2 or ints[0] != PULL_FORMAT:
+        if len(ints) < PULL_WORDS_AT + 2 or pull_units_of(ints[0]) < 0:
             raise Error("ValueError: program_pull: a damaged record of a program's pull")
         var found = self.by_key.find(pull_key_of(ints))
         if found:
@@ -168,12 +185,12 @@ def pull_lifted(p: OpsProgram) -> OpsProgram:
     return q^
 
 
-def pull_words(q: OpsProgram, wrt: Int) -> Tuple[List[Int], List[Float32]]:
+def pull_words(q: OpsProgram, wrt: Int, units: Int = 0) -> Tuple[List[Int], List[Float32]]:
     """The integer and float words of the node that pulls q (no parameter: `pull_lifted`) into its input `wrt` (module
-    note)."""
+    note). `units` (lane w1439) B >= 1: the node takes B cotangents along a first axis (PULL_UNITS_BASE)."""
     var w = program_words(q)
     var words = List[Int](capacity=len(w[0]) + PULL_WORDS_AT + 1)
-    words.append(PULL_FORMAT)
+    words.append(PULL_UNITS_BASE + units if units > 0 else PULL_FORMAT)
     words.append(0)
     words.append(0)
     words.append(wrt)
@@ -194,7 +211,7 @@ def pull_from_words(ints: List[Int], fs: List[Float32]) raises -> PullOp:
     """The pull a node's words describe, checked word by word; refused where the words do not give back their key,
     where the input they name takes no gradient, and where the held program holds an operation the session's replay
     inside a pull has no branch for (a scan, a checkpointed segment, a custom operation, a chain)."""
-    if len(ints) < PULL_WORDS_AT + 2 or ints[0] != PULL_FORMAT:
+    if len(ints) < PULL_WORDS_AT + 2 or pull_units_of(ints[0]) < 0:
         raise Error("ValueError: program_pull: a damaged record of a program's pull")
     var wrt = ints[PULL_WORD_WRT]
     var n = ints[PULL_WORD_COUNT]
@@ -234,7 +251,10 @@ def pull_answer_dims(words: List[Int], first: Int, stop: Int) -> List[Int]:
     program's input `wrt`, read from the words' head alone (no decoding). [-1] where the words do not say (a damaged
     record, or a tensor without an axis, which answers an empty list). Once a node of a transform."""
     var unknown: List[Int] = [-1]
-    if stop - first < PULL_WORDS_AT + 3 or words[first] != PULL_FORMAT:
+    if stop - first < PULL_WORDS_AT + 3:
+        return unknown^
+    var units = pull_units_of(words[first])  # (lane w1439: B cotangents answer (B, the input's dims))
+    if units < 0:
         return unknown^
     var wrt = words[first + PULL_WORD_WRT]
     # the held program's words: [version, n_in, (ndim, dims...) an input, ...]
@@ -249,7 +269,11 @@ def pull_answer_dims(words: List[Int], first: Int, stop: Int) -> List[Int]:
         if nd < 0 or nd > RN_MAX_RANK or at + nd >= stop:
             return unknown^
         if k == wrt:
-            var dims = List[Int](capacity=nd)
+            var dims = List[Int](capacity=nd + 1)
+            if units > 0:
+                if nd + 1 > RN_MAX_RANK:
+                    return unknown^
+                dims.append(units)
             for a in range(nd):  # small-loop(a shape's axes)
                 if words[at + 1 + a] < 1:
                     return unknown^

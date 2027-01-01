@@ -53,5 +53,21 @@
              {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1], "data": [1.0]}], "as": "$h0"},
              {"method": "scan", "values": [{"key": "cell", "ref": "$cell"}, {"key": "xs", "ref": "$xs"}, {"key": "init_state", "ref": "$h0"}, {"key": "counter", "kind": "int", "integer": 0}], "as": "$ys"},
              {"method": "numpy", "digest": true, "values": [{"key": "h", "ref": "$ys"}],
-              "expect": [{"name": "array", "values": [0.5, 0.59061611, 0.65505515, 0.42303589], "atol": 1e-5}]}]}
+              "expect": [{"name": "array", "values": [0.5, 0.59061611, 0.65505515, 0.42303589], "atol": 1e-5}]}]},
+
+  {"lane": "identity.w1439.jacobian-and-hessian-by-one-replay", "profile": "identity",
+   "note": "A JACOBIAN AND A HESSIAN THROUGH A CALL OF THE LIBRARY BY ONE REPLAY AND A BACKWARD A ROW. e(x) = special.erf(x) of two numbers: Program.jacfwd of it is one pull node that takes the identity as two cotangents (the program is replayed once and pulled twice; before, the pushforward by two pulls was written once a column). f(x) = sum(special.erf(x)): Program.hessian of it is the same node over the gradient's program (one replay of the gradient, a backward a row; before, the second-order form mapped twice replayed the program once a row). Both at x = (1/2, 1). The tamper moves the Jacobian's point.",
+   "expect_source": "By hand, as identity.w1418.program-grad-through-a-call: erf'(1/2) = (2 / sqrt(pi)) exp(-1/4) = 0.8787825789 and erf'(1) = (2 / sqrt(pi)) exp(-1) = 0.4151074974; the Jacobian of an elementwise function is diagonal: (0.8787825789, 0, 0, 0.4151074974) in the shape (1, 2, 1, 2). erf'' = -2 x erf': -0.8787825789 and -0.8302149948, the diagonal of the Hessian, shape (1, 1, 1, 2, 1, 2). Fault arm w1439-every-cotangent-the-first (every row is pulled with the first cotangent): the Jacobian's second row is its first, 0.4151 is 0 and a 0 is 0.8788: WRONG on both columns.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [0.25, 0.25]}], "as": "$x"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "special.erf"}, {"key": "arguments", "kind": "str", "text": "{\"z\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$x"}], "also": {"$e": "field:outputs#0"}},
+             {"method": "sum", "values": [{"key": "input", "ref": "$e"}], "as": "$f"},
+             {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$e"}], "as": "$pe"},
+             {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$f"}], "as": "$pf"},
+             {"on": "$pe", "method": "jacfwd", "as": "$j"},
+             {"on": "$j", "method": "run", "tamper": true, "digest": true, "arrays": [{"key": "arrays", "dtype": "F32", "shape": [1, 2], "data": [0.5, 1.0]}],
+              "expect": [{"name": "outputs.0", "values": [0.8787825789, 0.0, 0.0, 0.4151074974], "atol": 2e-6}]},
+             {"on": "$pf", "method": "hessian", "as": "$h"},
+             {"on": "$h", "method": "run", "digest": true, "arrays": [{"key": "arrays", "dtype": "F32", "shape": [1, 2], "data": [0.5, 1.0]}],
+              "expect": [{"name": "outputs.0", "values": [-0.8787825789, 0.0, 0.0, -0.8302149948], "atol": 2e-6}]}]}
  ]}
