@@ -2,7 +2,7 @@ function varargout = suggest_vjp(varargin)
 %SUGGEST_VJP  The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4 or GradientBandit, or with wrt='advice' in EXP4's advice, given its gradient in the propensities suggest answered: the vector-Jacobian product, with the arms drawn again, the same ones. In the record it is in the numbers arm_probabilities_vjp names. The record's settings are read on the host. Returns gradient, of the record's shape or of advice's.
 %   [gradient] = mojolearn.bandits.suggest_vjp(state, grad_propensities, advice, pending, wrt, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     state: an array (F64). The policy: an object of this module, or the float64 array it holds.
+%     state: an array (F64). The policy: an object of this module, or the float64 array it holds. Of one on the device the settings, the record's first numbers, are read on the host, one copy a call; the rest is read where it lies.
 %     grad_propensities: an array (F32). The number's gradient in the propensities, (n,).
 %     advice: an array (F32), optional. For EXP4: the probability each expert gives each arm in each round, (n, n_experts, n_arms).
 %     pending: Rounds that were suggested before and not observed yet: the draws go on behind theirs (int, default 0).

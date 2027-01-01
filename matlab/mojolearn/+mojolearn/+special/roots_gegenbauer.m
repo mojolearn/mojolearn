@@ -1,5 +1,5 @@
 function varargout = roots_gegenbauer(varargin)
-%ROOTS_GEGENBAUER  The nodes and weights of the n-point Gauss-Gegenbauer rule for the weight (1 - x^2)^(alpha - 1/2) on [-1, 1], alpha > -1/2 (scipy.special.roots_gegenbauer), float64; at alpha = 0 roots_chebyt's rule, as in SciPy. The nodes ascend and are symmetric about 0. As roots_jacobi. The count n and the parameter are single numbers, read on the host; the points are made on the call's device. Example: roots_gegenbauer(2, 1.0) gives nodes -0.5 and 0.5 and weights pi / 4.
+%ROOTS_GEGENBAUER  The nodes and weights of the n-point Gauss-Gegenbauer rule for the weight (1 - x^2)^(alpha - 1/2) on [-1, 1], alpha > -1/2 (scipy.special.roots_gegenbauer), float64; at alpha = 0 roots_chebyt's rule, as in SciPy. The nodes ascend and are symmetric about 0. As roots_jacobi. The count n and alpha are single numbers, read on the host; the points are made on the call's device. Example: roots_gegenbauer(2, 1.0) gives nodes -0.5 and 0.5 and weights pi / 4.
 %   [x, w, mu] = mojolearn.special.roots_gegenbauer(n, alpha, mu, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     n: an array (F32/F64). The degree, an array of any rank or a number; for a rule its number of points, one positive whole number.

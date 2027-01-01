@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 5537
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 294797296207592476LL
+#define MOJOLEARN_FUNCTION_COUNT 5538
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 417783155910394993LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -596,7 +596,7 @@
  */
 
 #define MOJOLEARN_FN_BANDITS_MAKE_EPSILON_GREEDY "bandits.make_epsilon_greedy"
-/* bandits.make_epsilon_greedy: The record of an epsilon-greedy policy with nothing observed, what EpsilonGreedy(n_arms, epsilon) holds: a round explores with probability epsilon decay^t, every arm as likely, and else takes the arm with the largest mean reward, the first of equal ones. An arm never taken has the mean 0. Returns state, one float64 array, which can be saved and gone on from.
+/* bandits.make_epsilon_greedy: The record of an epsilon-greedy policy with nothing observed, what EpsilonGreedy(n_arms, epsilon) holds: a round explores with probability epsilon decay^t, every arm as likely, and else takes the arm with the largest mean reward, the first of equal ones. An arm never taken has the mean 0. The record is formed on the host. Returns state, one float64 array, which can be saved and gone on from.
  *   devices cpu, gpu, modes identical, fast
  *   value  n_arms               union                  construct default null
  *   value  epsilon              number                 construct default 0.1
@@ -607,7 +607,7 @@
  */
 
 #define MOJOLEARN_FN_BANDITS_MAKE_UCB "bandits.make_ucb"
-/* bandits.make_ucb: The record of an upper confidence bound policy with nothing observed, what UCB(n_arms) holds: every arm is taken once, then the one with the largest bound. With m the arm's mean reward, n its rounds and t all rounds, bound='ucb1' is m + alpha sqrt(2 ln t / n), 'tuned' m + alpha sqrt(min(1/4, V) ln t / n) with V = the rewards' variance + sqrt(2 ln t / n), and 'kl' the largest q with n kl(m, q) <= alpha ln t, kl the divergence of two Bernoulli laws, which is narrower near 0 and 1. The bounds are for rewards from 0 to 1, which 'kl' requires. Nothing is drawn. Returns state.
+/* bandits.make_ucb: The record of an upper confidence bound policy with nothing observed, what UCB(n_arms) holds: every arm is taken once, then the one with the largest bound. With m the arm's mean reward, n its rounds and t all rounds, bound='ucb1' is m + alpha sqrt(2 ln t / n), 'tuned' m + alpha sqrt(min(1/4, V) ln t / n) with V = the rewards' variance + sqrt(2 ln t / n), and 'kl' the largest q with n kl(m, q) <= alpha ln t, kl the divergence of two Bernoulli laws, which is narrower near 0 and 1. The bounds are for rewards from 0 to 1, which 'kl' requires. Nothing is drawn. The record is formed on the host. Returns state.
  *   devices cpu, gpu, modes identical, fast
  *   value  n_arms               union                  construct default null
  *   value  alpha                number                 construct default 1.0
@@ -617,7 +617,7 @@
  */
 
 #define MOJOLEARN_FN_BANDITS_MAKE_BERNOULLI_TS "bandits.make_bernoulli_ts"
-/* bandits.make_bernoulli_ts: The record of a Thompson sampler of rewards from 0 to 1 with nothing observed, what BernoulliTS(n_arms) holds: each round draws a mean for every arm from its posterior, Beta(prior_a + the sum of its rewards, prior_b + its rounds less that sum), and takes the arm of the largest. The draws are those of RandomStream(seed).beta: round t's for arm a is number t n_arms + a. Returns state.
+/* bandits.make_bernoulli_ts: The record of a Thompson sampler of rewards from 0 to 1 with nothing observed, what BernoulliTS(n_arms) holds: each round draws a mean for every arm from its posterior, Beta(prior_a + the sum of its rewards, prior_b + its rounds less that sum), and takes the arm of the largest. The draws are those of RandomStream(seed).beta: round t's for arm a is number t n_arms + a. The record is formed on the host. Returns state.
  *   devices cpu, gpu, modes identical, fast
  *   value  n_arms               union                  construct default null
  *   value  prior_a              number                 construct default 1.0
@@ -628,7 +628,7 @@
  */
 
 #define MOJOLEARN_FN_BANDITS_MAKE_GAUSSIAN_TS "bandits.make_gaussian_ts"
-/* bandits.make_gaussian_ts: The record of a Thompson sampler of rewards with normal noise and nothing observed, what GaussianTS(n_arms) holds: each round draws a mean for every arm from its posterior, normal with the precision P = 1 / prior_variance + n / noise_variance and the mean (prior_mean / prior_variance + the sum of its rewards / noise_variance) / P, and takes the arm of the largest. The draws are those of RandomStream(seed).normal: round t's for arm a is number t n_arms + a. Returns state.
+/* bandits.make_gaussian_ts: The record of a Thompson sampler of rewards with normal noise and nothing observed, what GaussianTS(n_arms) holds: each round draws a mean for every arm from its posterior, normal with the precision P = 1 / prior_variance + n / noise_variance and the mean (prior_mean / prior_variance + the sum of its rewards / noise_variance) / P, and takes the arm of the largest. The draws are those of RandomStream(seed).normal: round t's for arm a is number t n_arms + a. The record is formed on the host. Returns state.
  *   devices cpu, gpu, modes identical, fast
  *   value  n_arms               union                  construct default null
  *   value  prior_mean           number                 construct default 0.0
@@ -640,7 +640,7 @@
  */
 
 #define MOJOLEARN_FN_BANDITS_MAKE_SOFTMAX "bandits.make_softmax"
-/* bandits.make_softmax: The record of a softmax (Boltzmann) policy with nothing observed, what SoftmaxExplorer(n_arms, tau) holds: an arm is drawn with a probability proportional to e^(its mean reward / tau). An arm never taken has the mean 0. Returns state.
+/* bandits.make_softmax: The record of a softmax (Boltzmann) policy with nothing observed, what SoftmaxExplorer(n_arms, tau) holds: an arm is drawn with a probability proportional to e^(its mean reward / tau). An arm never taken has the mean 0. The record is formed on the host. Returns state.
  *   devices cpu, gpu, modes identical, fast
  *   value  n_arms               union                  construct default null
  *   value  tau                  number                 construct default 1.0
@@ -650,7 +650,7 @@
  */
 
 #define MOJOLEARN_FN_BANDITS_MAKE_EXP3 "bandits.make_exp3"
-/* bandits.make_exp3: The record of an EXP3 policy with nothing observed, what EXP3(n_arms, gamma) holds, for rewards from 0 to 1 that an adversary may choose: an arm is drawn with probability (1 - gamma) w / sum(w) + gamma / n_arms, and the weight of the arm taken is multiplied by e^(eta reward / probability). With exploration='implicit' it is EXP3-IX: the probability is w / sum(w), and the weight is multiplied by e^(-eta (1 - reward) / (probability + gamma)). Returns state.
+/* bandits.make_exp3: The record of an EXP3 policy with nothing observed, what EXP3(n_arms, gamma) holds, for rewards from 0 to 1 that an adversary may choose: an arm is drawn with probability (1 - gamma) w / sum(w) + gamma / n_arms, and the weight of the arm taken is multiplied by e^(eta reward / probability). With exploration='implicit' it is EXP3-IX: the probability is w / sum(w), and the weight is multiplied by e^(-eta (1 - reward) / (probability + gamma)). The record is formed on the host. Returns state.
  *   devices cpu, gpu, modes identical, fast
  *   value  n_arms               union                  construct default null
  *   value  gamma                number                 construct default 0.1
@@ -662,7 +662,7 @@
  */
 
 #define MOJOLEARN_FN_BANDITS_MAKE_EXP4 "bandits.make_exp4"
-/* bandits.make_exp4: The record of an EXP4 policy with nothing observed, what EXP4(n_arms, n_experts, gamma) holds: EXP3 over experts, each of whom gives every round a probability for each arm (advice). The arms' probabilities are the mean of the experts' by their weights, mixed as in EXP3, and an expert's weight moves as an arm's there, by the probability it gave the arm taken. Returns state.
+/* bandits.make_exp4: The record of an EXP4 policy with nothing observed, what EXP4(n_arms, n_experts, gamma) holds: EXP3 over experts, each of whom gives every round a probability for each arm (advice). The arms' probabilities are the mean of the experts' by their weights, mixed as in EXP3, and an expert's weight moves as an arm's there, by the probability it gave the arm taken. The record is formed on the host. Returns state.
  *   devices cpu, gpu, modes identical, fast
  *   value  n_arms               union                  construct default null
  *   value  n_experts            union                  construct default null
@@ -675,7 +675,7 @@
  */
 
 #define MOJOLEARN_FN_BANDITS_MAKE_GRADIENT_BANDIT "bandits.make_gradient_bandit"
-/* bandits.make_gradient_bandit: The record of a gradient bandit with nothing observed, what GradientBandit(n_arms, alpha) holds: each arm has a preference H, an arm is drawn with the probabilities p = softmax(H), and a round moves every preference by alpha (reward - baseline) (1 for the arm taken, 0 for another, less p), a step up the expected reward's gradient. The baseline is the mean reward of the rounds observed before. Returns state.
+/* bandits.make_gradient_bandit: The record of a gradient bandit with nothing observed, what GradientBandit(n_arms, alpha) holds: each arm has a preference H, an arm is drawn with the probabilities p = softmax(H), and a round moves every preference by alpha (reward - baseline) (1 for the arm taken, 0 for another, less p), a step up the expected reward's gradient. The baseline is the mean reward of the rounds observed before. The record is formed on the host. Returns state.
  *   devices cpu, gpu, modes identical, fast
  *   value  n_arms               union                  construct default null
  *   value  alpha                number                 construct default 0.1
@@ -686,7 +686,7 @@
  */
 
 #define MOJOLEARN_FN_BANDITS_MAKE_LIN_UCB "bandits.make_lin_ucb"
-/* bandits.make_lin_ucb: The record of a LinUCB policy with nothing observed, what LinUCB(n_arms, n_features, alpha, l2_lambda) holds: a ridge regression of the rewards on the contexts for each arm, whose arm with the largest mean + alpha s is taken, s the standard deviation of that mean for noise of variance 1. With n_arm_features the arms also have features of their own in each round, whose coefficients they share (the hybrid model of Li, Chu, Langford and Schapire, 2010). Nothing is drawn. Returns state.
+/* bandits.make_lin_ucb: The record of a LinUCB policy with nothing observed, what LinUCB(n_arms, n_features, alpha, l2_lambda) holds: a ridge regression of the rewards on the contexts for each arm, whose arm with the largest mean + alpha s is taken, s the standard deviation of that mean for noise of variance 1. With n_arm_features the arms also have features of their own in each round, whose coefficients they share (the hybrid model of Li, Chu, Langford and Schapire, 2010). Nothing is drawn. The record is formed on the host. Returns state.
  *   devices cpu, gpu, modes identical, fast
  *   value  n_arms               union                  construct default null
  *   value  n_features           union                  construct default null
@@ -698,7 +698,7 @@
  */
 
 #define MOJOLEARN_FN_BANDITS_MAKE_LIN_TS "bandits.make_lin_ts"
-/* bandits.make_lin_ts: The record of a linear Thompson sampler with nothing observed, what LinTS(n_arms, n_features, alpha, l2_lambda) holds: the regressions of LinUCB, and each round draws coefficients from their posterior, normal with alpha^2 times the inverse of the sums of products as its covariance, and takes the arm whose mean is then the largest. The means are drawn by their joint law: round t takes the normals t (n_arm_features + n_arms) and on of RandomStream(seed), the shared coefficients' first, then one an arm. Returns state.
+/* bandits.make_lin_ts: The record of a linear Thompson sampler with nothing observed, what LinTS(n_arms, n_features, alpha, l2_lambda) holds: the regressions of LinUCB, and each round draws coefficients from their posterior, normal with alpha^2 times the inverse of the sums of products as its covariance, and takes the arm whose mean is then the largest. The means are drawn by their joint law: round t takes the normals t (n_arm_features + n_arms) and on of RandomStream(seed), the shared coefficients' first, then one an arm. The record is formed on the host. Returns state.
  *   devices cpu, gpu, modes identical, fast
  *   value  n_arms               union                  construct default null
  *   value  n_features           union                  construct default null
@@ -711,7 +711,7 @@
  */
 
 #define MOJOLEARN_FN_BANDITS_MAKE_LIN_GREEDY "bandits.make_lin_greedy"
-/* bandits.make_lin_greedy: The record of an epsilon-greedy policy over linear regressions with nothing observed, what LinGreedy(n_arms, n_features, epsilon, l2_lambda) holds: the regressions of LinUCB, and the arm with the largest mean, but for a round of exploration, as in EpsilonGreedy. Returns state.
+/* bandits.make_lin_greedy: The record of an epsilon-greedy policy over linear regressions with nothing observed, what LinGreedy(n_arms, n_features, epsilon, l2_lambda) holds: the regressions of LinUCB, and the arm with the largest mean, but for a round of exploration, as in EpsilonGreedy. The record is formed on the host. Returns state.
  *   devices cpu, gpu, modes identical, fast
  *   value  n_arms               union                  construct default null
  *   value  n_features           union                  construct default null
@@ -725,7 +725,7 @@
  */
 
 #define MOJOLEARN_FN_BANDITS_MAKE_LOGISTIC_UCB "bandits.make_logistic_ucb"
-/* bandits.make_logistic_ucb: The record of an upper confidence bound policy over logistic regressions with nothing observed, what LogisticUCB(n_arms, n_features, alpha, l2_lambda) holds, for rewards from 0 to 1, such as clicks: each arm has coefficients of the log-odds of a reward, whose law after the rounds observed is taken to be normal (Laplace's approximation), and the arm with the largest mean + alpha s of the log-odds is taken. An observe moves the coefficients to the most likely ones given the rounds and that law, with its whole covariance, so no round is kept. Nothing is drawn. Returns state.
+/* bandits.make_logistic_ucb: The record of an upper confidence bound policy over logistic regressions with nothing observed, what LogisticUCB(n_arms, n_features, alpha, l2_lambda) holds, for rewards from 0 to 1, such as clicks: each arm has coefficients of the log-odds of a reward, whose law after the rounds observed is taken to be normal (Laplace's approximation), and the arm with the largest mean + alpha s of the log-odds is taken. An observe moves the coefficients to the most likely ones given the rounds and that law, with its whole covariance, so no round is kept. Nothing is drawn. The record is formed on the host. Returns state.
  *   devices cpu, gpu, modes identical, fast
  *   value  n_arms               union                  construct default null
  *   value  n_features           union                  construct default null
@@ -737,7 +737,7 @@
  */
 
 #define MOJOLEARN_FN_BANDITS_MAKE_LOGISTIC_TS "bandits.make_logistic_ts"
-/* bandits.make_logistic_ts: The record of a Thompson sampler over logistic regressions with nothing observed, what LogisticTS(n_arms, n_features, alpha, l2_lambda) holds: the regressions of LogisticUCB, and each round draws every arm's log-odds from their law, alpha times as wide, and takes the largest. Round t's draw for arm a is normal t n_arms + a of RandomStream(seed). Returns state.
+/* bandits.make_logistic_ts: The record of a Thompson sampler over logistic regressions with nothing observed, what LogisticTS(n_arms, n_features, alpha, l2_lambda) holds: the regressions of LogisticUCB, and each round draws every arm's log-odds from their law, alpha times as wide, and takes the largest. Round t's draw for arm a is normal t n_arms + a of RandomStream(seed). The record is formed on the host. Returns state.
  *   devices cpu, gpu, modes identical, fast
  *   value  n_arms               union                  construct default null
  *   value  n_features           union                  construct default null
@@ -819,7 +819,7 @@
  */
 
 #define MOJOLEARN_FN_BANDITS_ARM_SCORES_VJP "bandits.arm_scores_vjp"
-/* bandits.arm_scores_vjp: The gradient of a number in the contexts of a linear or logistic policy, with wrt='arm_features' in its arms' features, or with wrt='state' in the record of any policy but BernoulliTS, whose draws are made by acceptance and rejection, and EXP4, which has no scores; given its gradient in the scores: the vector-Jacobian product of arm_scores. In a record the settings and the counts are constants, and their places hold 0. Where a bound's width is 0 its part is 0, and an arm never taken has the gradient 0. The normal draws of a Thompson sampler are held. The host reads the record's settings. Returns gradient, of the shape of contexts, arm_features or state.
+/* bandits.arm_scores_vjp: The gradient of a number in the contexts of a linear or logistic policy, with wrt='arm_features' in its arms' features, or with wrt='state' in the record of any policy but EXP4, which has no scores; given its gradient in the scores: the vector-Jacobian product of arm_scores. BernoulliTS' scores are Beta draws made by acceptance and rejection: their gradient in the sums of the rewards is that of the attempt the stream accepted, and the draw steps where another attempt is accepted. In a record the settings and the counts are constants, and their places hold 0. Where a bound's width is 0 its part is 0, and an arm never taken has the gradient 0. The normal draws of a Thompson sampler are held. The host reads the record's settings. Returns gradient, of the shape of contexts, arm_features or state.
  *   devices cpu, gpu, modes identical, fast
  *   array  state                model      F64 [...]
  *   array  grad_scores          gradient   F32 [...]
@@ -5164,7 +5164,7 @@
  */
 
 #define MOJOLEARN_FN_DIFFERENTIATE_PROPAGATE "differentiate.propagate"
-/* differentiate.propagate: The mean and the covariance of a program's answer when its inputs are uncertain. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose inputs hold the n uncertain numbers, then args' numbers, and which answers m values; mean, (n,), and cov, (n, n), are the mean and the covariance of the uncertain ones. method='linear', the delta method: the mean is f(mean) and the covariance J cov J', J the program's own Jacobian at the mean; right to first order in the spread. 'unscented': f at 2 n + 1 points placed about the mean by the Cholesky factor of cov, weighed so that a quadratic f has its exact mean, with alpha, beta and kappa as Wan and van der Merwe name them; the defaults alpha=1, beta=2, kappa=0 keep the weights small. 'monte_carlo': f at `size` normal draws of the seed, the same draws on every device, and their mean and covariance (division by size - 1). 'pce', a polynomial chaos expansion: f of normal inputs as a sum of the orthonormal Hermite polynomials of total degree at most `order`, by projection on Gauss' rule of order + 1 nodes an input, (order + 1)^n points: the mean is the first coefficient and the covariance the sum of the others' products, exact for a polynomial f of that degree. Returns mean (m,), cov (m, m), and jac (m, n) for 'linear' or deviates for the others: the points before the factor places them, so that point k is mean + L deviates[k]; for 'pce' also coef, (terms, m), the terms by their total degree and then from the first input on, and weights, (terms, points), with coef = weights @ f(points). Computed in 64-bit arithmetic on every device. Inside a recording session the mean and the covariance have their gradients in mean, cov and args. A cov that is no covariance (an eigenvalue below 0) gives NaN. Example: the program x^2 at mean 0, cov 1 gives mean 0 and cov 0 by 'linear', whose slope there is 0, and mean 1 and cov 2, the exact ones, by 'unscented' and by 'pce'. For inputs of other laws and for what an expansion tells beyond these two see mojolearn.pce.
+/* differentiate.propagate: The mean and the covariance of a program's answer when its inputs are uncertain. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose inputs hold the n uncertain numbers, then args' numbers, and which answers m values; mean, (n,), and cov, (n, n), are the mean and the covariance of the uncertain ones. method='linear', the delta method: the mean is f(mean) and the covariance J cov J', J the program's own Jacobian at the mean; right to first order in the spread. 'unscented': f at 2 n + 1 points placed about the mean by the Cholesky factor of cov, weighed so that a quadratic f has its exact mean, with alpha, beta and kappa as Wan and van der Merwe name them; the defaults alpha=1, beta=2, kappa=0 keep the weights small. 'monte_carlo': f at `size` normal draws of the seed, the same draws on every device, and their mean and covariance (division by size - 1). 'pce', a polynomial chaos expansion: f of normal inputs as a sum of the orthonormal Hermite polynomials of total degree at most `order`, by projection on Gauss' rule of order + 1 nodes an input, (order + 1)^n points: the mean is the first coefficient and the covariance the sum of the others' products, exact for a polynomial f of that degree. In many inputs grid='smolyak' takes Smolyak's sparse grid in the place of all (order + 1)^n points: exact for the same polynomials, its points far fewer. Returns mean (m,), cov (m, m), and jac (m, n) for 'linear' or deviates for the others: the points before the factor places them, so that point k is mean + L deviates[k]; for 'pce' also coef, (terms, m), the terms by their total degree and then from the first input on, and weights, (terms, points), with coef = weights @ f(points). Computed in 64-bit arithmetic on every device. Inside a recording session the mean and the covariance have their gradients in mean, cov and args. A cov that is no covariance (an eigenvalue below 0) gives NaN. Example: the program x^2 at mean 0, cov 1 gives mean 0 and cov 0 by 'linear', whose slope there is 0, and mean 1 and cov 2, the exact ones, by 'unscented' and by 'pce'. For inputs of other laws and for what an expansion tells beyond these two see mojolearn.pce.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  mean                 data       F64 [...]
  *   array  cov                  data       F64 [...]
@@ -5177,6 +5177,7 @@
  *   value  beta                 number                 construct default 2.0
  *   value  kappa                number                 construct default 0.0
  *   value  order                number                 construct default 2
+ *   value  grid                 enum                   construct default "tensor"
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output mean                 data   F64 [...]
@@ -8014,7 +8015,7 @@
  */
 
 #define MOJOLEARN_FN_INTEGRATE_FORWARD_SENSITIVITY "integrate.forward_sensitivity"
-/* integrate.forward_sensitivity: Solve an initial value problem dy/dt = f(t, y), y(t0) = y0, and, beside it, the derivative of the solution in y0 and in args at every answered time (forward sensitivity analysis). The equation of the derivative S, dS/dt = (df/dy) S + df/dargs with S(t0) = [I, 0], is written exactly from fun's own program and integrated with the solution, in the same steps: rtol and atol hold for both, so the derivative is as accurate as the solution asks. Use it where a few numbers move many values (a fit's Jacobian, an error bar on a trajectory, which parameter matters when); the gradient of one loss in many numbers is cheaper through solve_ivp in a recording mojolearn.ops Session, which also differentiates t_span, t_eval and the times of events. fun, the methods and the options are solve_ivp's, and so are events, terminal and direction. The time of an event moves with the numbers too: where its function g is differentiable and crosses 0, d t_e / dp = -(dg/dy S + dg/dp) / (dg/dt + dg/dy f) by the implicit function theorem, and the state at the event moves with S + f d t_e / dp. They are answered as dt_events and dy_events beside t_events and y_events; where g only touches 0 the divisor is 0 and they are infinite or NaN. Returns t, y (n, m), dy (n, K, m), d y_i / d p_k at [i, k, j] with the K numbers those of y0 and then those of args (wrt='y0' or 'args': those alone), and solve_ivp's counts, status, message and success. One initial state; n (1 + K) is at most 1024. In a recording Session y and dy carry gradients in y0 and args, with t_eval given, by the continuous adjoint of the joined equation, and so do t_events, y_events, dt_events and dy_events, with or without t_eval, where the event crosses 0. y0 and args given as tensors on a GPU are read there and y and dy stay there. float32. Example: y' = a y from 2 with a = -0.5 has at t = 2 y = 0.7358, d y / d y0 = 0.3679 and d y / d a = 1.4715.
+/* integrate.forward_sensitivity: Solve an initial value problem dy/dt = f(t, y), y(t0) = y0, and, beside it, the derivative of the solution in y0 and in args at every answered time (forward sensitivity analysis). The equation of the derivative S, dS/dt = (df/dy) S + df/dargs with S(t0) = [I, 0], is written exactly from fun's own program and integrated with the solution, in the same steps: rtol and atol hold for both, so the derivative is as accurate as the solution asks. Use it where a few numbers move many values (a fit's Jacobian, an error bar on a trajectory, which parameter matters when); the gradient of one loss in many numbers is cheaper through solve_ivp in a recording mojolearn.ops Session, which also differentiates t_span, t_eval and the times of events. fun, the methods and the options are solve_ivp's, and so are events, terminal and direction. The time of an event moves with the numbers too: where its function g is differentiable and crosses 0, d t_e / dp = -(dg/dy S + dg/dp) / (dg/dt + dg/dy f) by the implicit function theorem, and the state at the event moves with S + f d t_e / dp. They are answered as dt_events and dy_events beside t_events and y_events; where g only touches 0 the divisor is 0 and they are infinite or NaN. Returns t, y (n, m), dy (n, K, m), d y_i / d p_k at [i, k, j] with the K numbers those of y0 and then those of args (wrt='y0' or 'args': those alone), and solve_ivp's counts, status, message and success. With wrt='t0' the one number is t0, the time the solution starts at: the derivative obeys dS/dt = (df/dy) S from S(t0) = -f(t0, y0), which is one evaluation of fun on the host before the integration (a y0 or args on a GPU comes home for it, once). One initial state; n (1 + K) is at most 1024. In a recording Session y and dy carry gradients in y0 and args (not with wrt='t0'), with t_eval given, by the continuous adjoint of the joined equation, and so do t_events, y_events, dt_events and dy_events, with or without t_eval, where the event crosses 0. y0 and args given as tensors on a GPU are read there and y and dy stay there. float32. Example: y' = a y from 2 with a = -0.5 has at t = 2 y = 0.7358, d y / d y0 = 0.3679 and d y / d a = 1.4715.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  t_span               data       F64 [...]
  *   array  y0                   data       F32 [...]
@@ -16128,7 +16129,7 @@
  */
 
 #define MOJOLEARN_FN_NDIMAGE_WATERSHED_IFT "ndimage.watershed_ift"
-/* ndimage.watershed_ift: Watershed from markers by an image foresting transform (scipy.ndimage.watershed_ift): each element takes the marker it is reached from over the smallest largest step between neighbours' values. The queue that settles ties is serial, so the call runs on the CPU for every device and a call on a GPU says so in a warning. Example: watershed_ift([0, 0, 9, 0], markers=[1, 0, 0, 2]) is [1, 1, 2, 2].
+/* ndimage.watershed_ift: Watershed from markers by an image foresting transform (scipy.ndimage.watershed_ift): each element takes the marker it is reached from over the smallest largest step between neighbours' values. The queue that settles ties is serial, so the call runs on the CPU for every device and a call on a GPU says so in a warning; input, markers and structure are read on the host. Example: watershed_ift([0, 0, 9, 0], markers=[1, 0, 0, 2]) is [1, 1, 2, 2].
  *   devices cpu, gpu, modes identical, fast
  *   array  input                data       F64/F32/I32/I64/U8 [...]
  *   array  markers              labels     F64 [...]
@@ -21378,7 +21379,7 @@
  */
 
 #define MOJOLEARN_FN_RL_MAKE_ENV "rl.make_env"
-/* rl.make_env: An environment of programs of your own as one array, what Env(dynamics, reward, reset) holds. Each program is a saved mojolearn.ops program over single states, and any number of environments step together in one launch. dynamics takes the state, the action and, if it draws, a third input of uniform numbers in [0, 1), and answers the next state; reward takes the state, the action and, if it asks for it, the next state, and answers one number; reset takes uniform numbers and answers the first state of an episode; termination takes the next state and answers a number above 0 where the episode ends. With n_actions the action is a number from 0 to n_actions - 1; without, it is as many numbers as dynamics takes, between action_low and action_high where they are given. A program may call functions of the library, such as a solver or a fitted estimator's predict: it is then replayed for all environments together at each step, and its file must stay where it was saved. Returns env.
+/* rl.make_env: An environment of programs of your own as one array, what Env(dynamics, reward, reset) holds. Each program is a saved mojolearn.ops program over single states, and any number of environments step together in one launch. dynamics takes the state, the action and, if it draws, a third input of uniform numbers in [0, 1), and answers the next state; reward takes the state, the action and, if it asks for it, the next state, and answers one number; reset takes uniform numbers and answers the first state of an episode; termination takes the next state and answers a number above 0 where the episode ends. With n_actions the action is a number from 0 to n_actions - 1; without, it is as many numbers as dynamics takes, between action_low and action_high where they are given. A program may call functions of the library, such as a solver or a fitted estimator's predict: it is then replayed for all environments together at each step, and its file must stay where it was saved. The array is formed on the host. Returns env.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  action_low           data       F32 [...] (optional)
  *   array  action_high          data       F32 [...] (optional)
@@ -21394,7 +21395,7 @@
  */
 
 #define MOJOLEARN_FN_RL_MAKE_READY_ENV "rl.make_ready_env"
-/* rl.make_ready_env: A ready environment as one array, what make(id) holds: 'CartPole-v1', 'Pendulum-v1', 'MountainCar-v0' and 'MountainCarContinuous-v0', the classic control problems with Gymnasium's equations, constants, rewards, first states and time limits. Returns env.
+/* rl.make_ready_env: A ready environment as one array, what make(id) holds: 'CartPole-v1', 'Pendulum-v1', 'MountainCar-v0' and 'MountainCarContinuous-v0', the classic control problems with Gymnasium's equations, constants, rewards, first states and time limits. The array is formed on the host. Returns env.
  *   devices cpu, gpu, modes identical, fast
  *   value  id                   enum                   construct default null
  *   value  max_episode_steps    union                  construct default null
@@ -21634,7 +21635,7 @@
  */
 
 #define MOJOLEARN_FN_RL_MAKE_Q_LEARNING "rl.make_q_learning"
-/* rl.make_q_learning: The record of a Q-learning agent with nothing learned, what QLearning(n_states, n_actions) holds: Q(s, a) moves by learning_rate (r + gamma max_b Q(s', b) - Q(s, a)) with every transition. Where several environments (or several transitions told at once) teach one table, every target is worked out from the table as it stands, and each Q(s, a) then takes its own targets one after another, in the order of the environments. With planning_steps it is Dyna-Q: it also keeps what each pair it has seen last led to, and after every step learns from that many of them, drawn at random. Returns state, one float64 array, which can be saved and gone on from.
+/* rl.make_q_learning: The record of a Q-learning agent with nothing learned, what QLearning(n_states, n_actions) holds: Q(s, a) moves by learning_rate (r + gamma max_b Q(s', b) - Q(s, a)) with every transition. Where several environments (or several transitions told at once) teach one table, every target is worked out from the table as it stands, and each Q(s, a) then takes its own targets one after another, in the order of the environments. With planning_steps it is Dyna-Q: it also keeps what each pair it has seen last led to, and after every step learns from that many of them, drawn at random. The record is formed on the host. Returns state, one float64 array, which can be saved and gone on from.
  *   devices cpu, gpu, modes identical, fast
  *   value  n_states             union                  construct default null
  *   value  n_actions            union                  construct default null
@@ -21652,7 +21653,7 @@
  */
 
 #define MOJOLEARN_FN_RL_MAKE_SARSA "rl.make_sarsa"
-/* rl.make_sarsa: The record of a SARSA agent with nothing learned, what SARSA(n_states, n_actions) holds: Q(s, a) moves toward r + gamma Q(s', a'), a' the action it takes next, chosen before the update. Otherwise as make_q_learning. Returns state.
+/* rl.make_sarsa: The record of a SARSA agent with nothing learned, what SARSA(n_states, n_actions) holds: Q(s, a) moves toward r + gamma Q(s', a'), a' the action it takes next, chosen before the update. Otherwise as make_q_learning. The record is formed on the host. Returns state.
  *   devices cpu, gpu, modes identical, fast
  *   value  n_states             union                  construct default null
  *   value  n_actions            union                  construct default null
@@ -21669,7 +21670,7 @@
  */
 
 #define MOJOLEARN_FN_RL_MAKE_EXPECTED_SARSA "rl.make_expected_sarsa"
-/* rl.make_expected_sarsa: The record of an Expected SARSA agent with nothing learned, what ExpectedSARSA(n_states, n_actions) holds: Q(s, a) moves toward r + gamma times the mean of Q(s', b) over the policy's own probabilities of b. Transitions told by observe are valued by the policy at exploration_final_eps. Otherwise as make_q_learning. Returns state.
+/* rl.make_expected_sarsa: The record of an Expected SARSA agent with nothing learned, what ExpectedSARSA(n_states, n_actions) holds: Q(s, a) moves toward r + gamma times the mean of Q(s', b) over the policy's own probabilities of b. Transitions told by observe are valued by the policy at exploration_final_eps. Otherwise as make_q_learning. The record is formed on the host. Returns state.
  *   devices cpu, gpu, modes identical, fast
  *   value  n_states             union                  construct default null
  *   value  n_actions            union                  construct default null
@@ -21760,7 +21761,7 @@
  */
 
 #define MOJOLEARN_FN_RL_MAKE_DQN "rl.make_dqn"
-/* rl.make_dqn: The record of a DQN agent with nothing learned, what DQN(env) holds, for numbered actions: a network values the actions, its Huber loss against td_target's numbers by a target network over batches drawn from the kept transitions, each as likely, or with prioritized_replay the more likely the further the network was from its target. double_q lets the network itself choose the target's action; dueling makes the values of a tower for the state and one for the actions, V + A - mean A. Parameters, their order and defaults are Stable-Baselines3's, but that env stands first: net_arch, activation and optimizer take the place of its policy and policy_kwargs. The first weights are uniform in +- 1 / sqrt(a layer's inputs). Returns state, one float64 array, which can be saved and gone on from.
+/* rl.make_dqn: The record of a DQN agent with nothing learned, what DQN(env) holds, for numbered actions: a network values the actions, its Huber loss against td_target's numbers by a target network over batches drawn from the kept transitions, each as likely, or with prioritized_replay the more likely the further the network was from its target. double_q lets the network itself choose the target's action; dueling makes the values of a tower for the state and one for the actions, V + A - mean A. Parameters, their order and defaults are Stable-Baselines3's, but that env stands first: net_arch, activation and optimizer take the place of its policy and policy_kwargs. The first weights are uniform in +- 1 / sqrt(a layer's inputs). The record is formed on the host. Returns state, one float64 array, which can be saved and gone on from.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  env                  model      F64 [...]
  *   array  net_arch             data       I32 [...] (optional)
@@ -21794,7 +21795,7 @@
  */
 
 #define MOJOLEARN_FN_RL_MAKE_A2C "rl.make_a2c"
-/* rl.make_a2c: The record of an A2C agent with nothing learned, what A2C(env) holds, for numbered actions and for numbers: after every n_steps steps of every environment one update by all of them, of the loss -log pi(a | s) A + vf_coef (V - R)^2 - ent_coef H, A and R those of gae. The policy is a softmax, or normal with a deviation of its own for each number of the action, which the environment takes held to its bounds. The policy and the value are towers of one network's input. baseline=False with gae_lambda=1 is REINFORCE: the returns themselves weigh the actions. Parameters, their order and defaults are Stable-Baselines3's, but that env stands first and net_arch and activation take policy's place. Returns state.
+/* rl.make_a2c: The record of an A2C agent with nothing learned, what A2C(env) holds, for numbered actions and for numbers: after every n_steps steps of every environment one update by all of them, of the loss -log pi(a | s) A + vf_coef (V - R)^2 - ent_coef H, A and R those of gae. The policy is a softmax, or normal with a deviation of its own for each number of the action, which the environment takes held to its bounds. The policy and the value are towers of one network's input. baseline=False with gae_lambda=1 is REINFORCE: the returns themselves weigh the actions. Parameters, their order and defaults are Stable-Baselines3's, but that env stands first and net_arch and activation take policy's place. The record is formed on the host. Returns state.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  env                  model      F64 [...]
  *   array  net_arch             data       I32 [...] (optional)
@@ -21818,7 +21819,7 @@
  */
 
 #define MOJOLEARN_FN_RL_MAKE_PPO "rl.make_ppo"
-/* rl.make_ppo: The record of a PPO agent with nothing learned, what PPO(env) holds, for numbered actions and for numbers: after every n_steps steps of every environment n_epochs passes over them in batches of batch_size, each pass in a random order of its own that the seed gives, by the loss of ppo_loss with A2C's value and entropy terms. Parameters, their order and defaults are Stable-Baselines3's, but that env stands first and net_arch and activation take policy's place. Returns state.
+/* rl.make_ppo: The record of a PPO agent with nothing learned, what PPO(env) holds, for numbered actions and for numbers: after every n_steps steps of every environment n_epochs passes over them in batches of batch_size, each pass in a random order of its own that the seed gives, by the loss of ppo_loss with A2C's value and entropy terms. Parameters, their order and defaults are Stable-Baselines3's, but that env stands first and net_arch and activation take policy's place. The record is formed on the host. Returns state.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  env                  model      F64 [...]
  *   array  net_arch             data       I32 [...] (optional)
@@ -21844,7 +21845,7 @@
  */
 
 #define MOJOLEARN_FN_RL_MAKE_DDPG "rl.make_ddpg"
-/* rl.make_ddpg: The record of a DDPG agent with nothing learned, what DDPG(env) holds, for an action that is numbers between bounds: an actor moves up the value a critic gives its action, and the critic's squared error is taken against target networks. TD3 with one critic, no noise on the target and an actor that moves with every update. Parameters, their order and defaults are Stable-Baselines3's, but that env stands first and net_arch and activation take policy's place. Returns state.
+/* rl.make_ddpg: The record of a DDPG agent with nothing learned, what DDPG(env) holds, for an action that is numbers between bounds: an actor moves up the value a critic gives its action, and the critic's squared error is taken against target networks. TD3 with one critic, no noise on the target and an actor that moves with every update. Parameters, their order and defaults are Stable-Baselines3's, but that env stands first and net_arch and activation take policy's place. The record is formed on the host. Returns state.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  env                  model      F64 [...]
  *   array  net_arch             data       I32 [...] (optional)
@@ -21866,7 +21867,7 @@
  */
 
 #define MOJOLEARN_FN_RL_MAKE_TD3 "rl.make_td3"
-/* rl.make_td3: The record of a TD3 agent with nothing learned, what TD3(env) holds, for an action that is numbers between bounds: two critics, whose lesser value is the target's, at the target actor's action with clipped noise; the actor and the targets move once in policy_delay updates. Parameters, their order and defaults are Stable-Baselines3's, but that env stands first and net_arch and activation take policy's place. Returns state.
+/* rl.make_td3: The record of a TD3 agent with nothing learned, what TD3(env) holds, for an action that is numbers between bounds: two critics, whose lesser value is the target's, at the target actor's action with clipped noise; the actor and the targets move once in policy_delay updates. Parameters, their order and defaults are Stable-Baselines3's, but that env stands first and net_arch and activation take policy's place. The record is formed on the host. Returns state.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  env                  model      F64 [...]
  *   array  net_arch             data       I32 [...] (optional)
@@ -21891,7 +21892,7 @@
  */
 
 #define MOJOLEARN_FN_RL_MAKE_SAC "rl.make_sac"
-/* rl.make_sac: The record of a SAC agent with nothing learned, what SAC(env) holds, for an action that is numbers between bounds: the actor draws tanh of a normal number, whose mean and deviation the network gives, and is paid for its entropy by ent_coef; two critics, whose lesser value counts. Parameters, their order and defaults are Stable-Baselines3's, whose ent_coef='auto' is None here, but that env stands first and net_arch and activation take policy's place. Returns state.
+/* rl.make_sac: The record of a SAC agent with nothing learned, what SAC(env) holds, for an action that is numbers between bounds: the actor draws tanh of a normal number, whose mean and deviation the network gives, and is paid for its entropy by ent_coef; two critics, whose lesser value counts. Parameters, their order and defaults are Stable-Baselines3's, whose ent_coef='auto' is None here, but that env stands first and net_arch and activation take policy's place. The record is formed on the host. Returns state.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  env                  model      F64 [...]
  *   array  net_arch             data       I32 [...] (optional)
@@ -21916,7 +21917,7 @@
  */
 
 #define MOJOLEARN_FN_RL_MAKE_APG "rl.make_apg"
-/* rl.make_apg: The record of an analytic policy gradient agent with nothing learned, what APG(env) holds, for an action that is numbers: the environment's own programs are differentiated, so an update follows the exact gradient of the discounted rewards of the next horizon steps, back through the dynamics, the reward and the policy. Nothing passes back over the end of an episode. With bounds the action is tanh laid over them, without it is the network's answer, and with net_arch=[] the policy is linear. Returns state.
+/* rl.make_apg: The record of an analytic policy gradient agent with nothing learned, what APG(env) holds, for an action that is numbers: the environment's own programs are differentiated, so an update follows the exact gradient of the discounted rewards of the next horizon steps, back through the dynamics, the reward and the policy. Nothing passes back over the end of an episode. With bounds the action is tanh laid over them, without it is the network's answer, and with net_arch=[] the policy is linear. The record is formed on the host. Returns state.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  env                  model      F64 [...]
  *   array  net_arch             data       I32 [...] (optional)
@@ -33840,7 +33841,7 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_ROOTS_JACOBI "special.roots_jacobi"
-/* special.roots_jacobi: The nodes and weights of the n-point Gauss-Jacobi rule (scipy.special.roots_jacobi), float64: the sum of w f(x) is the integral of (1 - x)^alpha (1 + x)^beta f(x) over [-1, 1] for every polynomial f of degree 2 n - 1 or less. The nodes ascend. Each is found by itself, so every device gives the same bits. n up to 10^6; the work grows as n^2. The count n and the parameters are single numbers, read on the host; the points are made on the call's device. Example: roots_jacobi(2, 0.5, 0.5) gives nodes -0.5 and 0.5 and weights pi / 4.
+/* special.roots_jacobi: The nodes and weights of the n-point Gauss-Jacobi rule (scipy.special.roots_jacobi), float64: the sum of w f(x) is the integral of (1 - x)^alpha (1 + x)^beta f(x) over [-1, 1] for every polynomial f of degree 2 n - 1 or less. The nodes ascend. Each is found by itself, so every device gives the same bits. n up to 10^6; the work grows as n^2. The count n, alpha and beta are single numbers, read on the host; the points are made on the call's device. Example: roots_jacobi(2, 0.5, 0.5) gives nodes -0.5 and 0.5 and weights pi / 4.
  *   devices cpu, gpu, modes identical, fast
  *   array  n                    data       F32/F64 [...]
  *   array  alpha                data       F32/F64 [...]
@@ -33853,7 +33854,7 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_ROOTS_GEGENBAUER "special.roots_gegenbauer"
-/* special.roots_gegenbauer: The nodes and weights of the n-point Gauss-Gegenbauer rule for the weight (1 - x^2)^(alpha - 1/2) on [-1, 1], alpha > -1/2 (scipy.special.roots_gegenbauer), float64; at alpha = 0 roots_chebyt's rule, as in SciPy. The nodes ascend and are symmetric about 0. As roots_jacobi. The count n and the parameter are single numbers, read on the host; the points are made on the call's device. Example: roots_gegenbauer(2, 1.0) gives nodes -0.5 and 0.5 and weights pi / 4.
+/* special.roots_gegenbauer: The nodes and weights of the n-point Gauss-Gegenbauer rule for the weight (1 - x^2)^(alpha - 1/2) on [-1, 1], alpha > -1/2 (scipy.special.roots_gegenbauer), float64; at alpha = 0 roots_chebyt's rule, as in SciPy. The nodes ascend and are symmetric about 0. As roots_jacobi. The count n and alpha are single numbers, read on the host; the points are made on the call's device. Example: roots_gegenbauer(2, 1.0) gives nodes -0.5 and 0.5 and weights pi / 4.
  *   devices cpu, gpu, modes identical, fast
  *   array  n                    data       F32/F64 [...]
  *   array  alpha                data       F32/F64 [...]
@@ -33865,7 +33866,7 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_ROOTS_GENLAGUERRE "special.roots_genlaguerre"
-/* special.roots_genlaguerre: The nodes and weights of the n-point generalized Gauss-Laguerre rule for the weight x^alpha exp(-x) on [0, inf), alpha > -1 (scipy.special.roots_genlaguerre), float64. The nodes ascend; the small ones keep their relative digits, and a weight below float64's range is 0. As roots_jacobi. The count n and the parameter are single numbers, read on the host; the points are made on the call's device. Example: roots_genlaguerre(2, 1.0) gives nodes 3 - sqrt(3) and 3 + sqrt(3).
+/* special.roots_genlaguerre: The nodes and weights of the n-point generalized Gauss-Laguerre rule for the weight x^alpha exp(-x) on [0, inf), alpha > -1 (scipy.special.roots_genlaguerre), float64. The nodes ascend; the small ones keep their relative digits, and a weight below float64's range is 0. As roots_jacobi. The count n and alpha are single numbers, read on the host; the points are made on the call's device. Example: roots_genlaguerre(2, 1.0) gives nodes 3 - sqrt(3) and 3 + sqrt(3).
  *   devices cpu, gpu, modes identical, fast
  *   array  n                    data       F32/F64 [...]
  *   array  alpha                data       F32/F64 [...]
@@ -56012,7 +56013,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_MULTINOMIAL_ENTROPY "stats.multinomial.entropy"
-/* stats.multinomial.entropy: Entropy of the multinomial distribution (scipy.stats.multinomial.entropy), float64; n times the number of outcomes may be at most 1,073,741,824. The number of trials is read on the host, because it is the length of the sum; p is read where it lies. Example: stats.multinomial.entropy(1, [0.5, 0.5]) is log(2).
+/* stats.multinomial.entropy: Entropy of the multinomial distribution (scipy.stats.multinomial.entropy), float64; n times the number of outcomes may be at most 1,073,741,824. The number of trials, n, is read on the host, because it is the length of the sum; p is read where it lies. Example: stats.multinomial.entropy(1, [0.5, 0.5]) is log(2).
  *   devices cpu, gpu, modes identical, fast
  *   array  n                    data       F64 [...]
  *   array  p                    data       F64 [...]
@@ -58374,7 +58375,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_POWER "stats.power"
-/* stats.power: The power of a hypothesis test, simulated (scipy.stats.power): the share of n_resamples samples drawn from a distribution, the alternative hypothesis, whose p-value is below the significance level. The distribution is given by name, the test by name or as a saved program (a function is not called back), the distribution's parameters in args and, for the second sample, args2: power('ttest_ind', 'norm', [10, 12], args2=[1.0, 1.0]) is the power of the t-test to see a shift of one deviation. An array of sizes answers for each. The sizes and the levels are read on the host, because the sizes decide how many values are drawn; the samples and their tests run on the device.
+/* stats.power: The power of a hypothesis test, simulated (scipy.stats.power): the share of n_resamples samples drawn from a distribution, the alternative hypothesis, whose p-value is below the significance level. The distribution is given by name, the test by name or as a saved program (a function is not called back), the distribution's parameters in args and, for the second sample, args2: power('ttest_ind', 'norm', [10, 12], args2=[1.0, 1.0]) is the power of the t-test to see a shift of one deviation. An array of sizes answers for each. n_observations and significance are read on the host, because the sizes decide how many values are drawn; the samples and their tests run on the device.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles; every output in the RESULT
  *   array  n_observations       n          F64 [...]
  *   array  significance         s          F64 [...] (optional)
@@ -58759,7 +58760,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_NORMAL_DISTRIBUTION "stats.normal_distribution"
-/* stats.normal_distribution: The normal distribution of mean mu and standard deviation sigma as a law for the methods pdf, cdf and the others, what scipy.stats.Normal(mu=, sigma=) holds. A law says which distribution it is and is kept on the host, so mu and sigma are read there. Every method answers NaN where sigma is not positive. Example: distribution_cdf(normal_distribution(1, 2), 1) is 0.5.
+/* stats.normal_distribution: The normal distribution of mean mu and standard deviation sigma as a law for the methods pdf, cdf and the others, what scipy.stats.Normal(mu=, sigma=) holds. Of parameters on the device the law stays there too. Every method answers NaN where sigma is not positive. Example: distribution_cdf(normal_distribution(1, 2), 1) is 0.5.
  *   devices cpu, gpu, modes identical, fast
  *   array  mu                   data       F64 [...] (optional)
  *   array  sigma                data       F64 [...] (optional)
@@ -58768,7 +58769,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_UNIFORM_DISTRIBUTION "stats.uniform_distribution"
-/* stats.uniform_distribution: The uniform distribution from a to b as a law, what scipy.stats.Uniform(a=, b=) holds. A law says which distribution it is and is kept on the host, so a and b are read there. Every method answers NaN where b is not above a. Example: distribution_mean(uniform_distribution(0, 2)) is 1.
+/* stats.uniform_distribution: The uniform distribution from a to b as a law, what scipy.stats.Uniform(a=, b=) holds. Of parameters on the device the law stays there too. Every method answers NaN where b is not above a. Example: distribution_mean(uniform_distribution(0, 2)) is 1.
  *   devices cpu, gpu, modes identical, fast
  *   array  a                    data       F64 [...]
  *   array  b                    data       F64 [...]
@@ -58777,14 +58778,14 @@
  */
 
 #define MOJOLEARN_FN_STATS_LOGISTIC_DISTRIBUTION "stats.logistic_distribution"
-/* stats.logistic_distribution: The standard logistic distribution as a law, what scipy.stats.Logistic() holds; a law is kept on the host. Example: distribution_pdf(logistic_distribution(), 0) is 0.25.
+/* stats.logistic_distribution: The standard logistic distribution as a law, what scipy.stats.Logistic() holds: a few numbers, made in host memory. Example: distribution_pdf(logistic_distribution(), 0) is 0.25.
  *   devices cpu, gpu, modes identical, fast
  *   value  device               device                 construct default null
  *   output law                  data   F64 [...]
  */
 
 #define MOJOLEARN_FN_STATS_BINOMIAL_DISTRIBUTION "stats.binomial_distribution"
-/* stats.binomial_distribution: The binomial distribution of n trials with probability p as a law, what scipy.stats.Binomial(n=, p=) holds. A law says which distribution it is and is kept on the host, so n and p are read there. Example: distribution_pmf(binomial_distribution(2, 0.5), 1) is 0.5.
+/* stats.binomial_distribution: The binomial distribution of n trials with probability p as a law, what scipy.stats.Binomial(n=, p=) holds. Of parameters on the device the law stays there too. Example: distribution_pmf(binomial_distribution(2, 0.5), 1) is 0.5.
  *   devices cpu, gpu, modes identical, fast
  *   array  n                    data       F64 [...]
  *   array  p                    data       F64 [...]
@@ -58793,7 +58794,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_MAKE_DISTRIBUTION "stats.make_distribution"
-/* stats.make_distribution: A distribution of this module by its name and shape parameters as a law, for the methods and the transformations of scipy.stats' new distributions: what scipy.stats.make_distribution(scipy.stats.gamma)(a=2) holds is make_distribution('gamma', 2). The shapes come in the order of the distribution's own functions; a shift and a scale are the arithmetic of the law. A law says which distribution it is and is kept on the host, so the shapes, loc and scale are read there. 'vonmises', 'hypergeom', 'levy_stable', 'nchypergeom_fisher', 'nchypergeom_wallenius' and 'poisson_binom' are refused, as SciPy's. A density of your own is rv_continuous(density=program), values with probabilities are rv_discrete(values=(xk, pk)). Example: the mean of make_distribution('gamma', 2) is 2.
+/* stats.make_distribution: A distribution of this module by its name and shape parameters as a law, for the methods and the transformations of scipy.stats' new distributions: what scipy.stats.make_distribution(scipy.stats.gamma)(a=2) holds is make_distribution('gamma', 2). The shapes come in the order of the distribution's own functions; a shift and a scale are the arithmetic of the law. Of shapes, a loc or a scale on the device the law stays there too. 'vonmises', 'hypergeom', 'levy_stable', 'nchypergeom_fisher', 'nchypergeom_wallenius' and 'poisson_binom' are refused, as SciPy's. A density of your own is rv_continuous(density=program), values with probabilities are rv_discrete(values=(xk, pk)). Example: the mean of make_distribution('gamma', 2) is 2.
  *   devices cpu, gpu, modes identical, fast
  *   array  shape1               data       F64 [...] (optional)
  *   array  shape2               data       F64 [...] (optional)
@@ -58807,7 +58808,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_MIXTURE_DISTRIBUTION "stats.mixture_distribution"
-/* stats.mixture_distribution: The mixture of continuous distributions as a law, what scipy.stats.Mixture(components, weights=) holds: a value is one of the k-th component with the probability weights[k]. A law says which distribution it is and is kept on the host, so the components and the weights are read there.
+/* stats.mixture_distribution: The mixture of continuous distributions as a law, what scipy.stats.Mixture(components, weights=) holds: a value is one of the k-th component with the probability weights[k]. The components, each of scalar parameters, and the weights are read on the host, which puts the law together and checks that the weights sum to 1.
  *   devices cpu, gpu, modes identical, fast
  *   array  components           data       F64 [...]
  *   array  weights              data       F64 [...] (optional)
@@ -58816,7 +58817,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_HISTOGRAM_DISTRIBUTION "stats.histogram_distribution"
-/* stats.histogram_distribution: The distribution of a histogram as a law, what scipy.stats.rv_histogram((counts, bins), density=) holds: a density that is constant over each bin. density=True takes the counts for densities, False for counts; None takes them for densities, with a warning where the bins differ in width. A law, this one's table of bins included, is kept on the host, so the counts and the edges are read there.
+/* stats.histogram_distribution: The distribution of a histogram as a law, what scipy.stats.rv_histogram((counts, bins), density=) holds: a density that is constant over each bin. density=True takes the counts for densities, False for counts; None takes them for densities, with a warning where the bins differ in width. The counts and the bins are read on the host, which checks them and makes the table.
  *   devices cpu, gpu, modes identical, fast
  *   array  counts               data       F64 [...]
  *   array  bins                 data       F64 [...]
@@ -58826,7 +58827,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_DISCRETE_DISTRIBUTION "stats.discrete_distribution"
-/* stats.discrete_distribution: The distribution of finitely many values with their probabilities as a law, what scipy.stats.rv_discrete(values=(xk, pk)) holds. A law, this one's table of values included, is kept on the host, so xk and pk are read there. Example: distribution_mean(discrete_distribution([1, 2], [0.25, 0.75])) is 1.75.
+/* stats.discrete_distribution: The distribution of finitely many values with their probabilities as a law, what scipy.stats.rv_discrete(values=(xk, pk)) holds. xk and pk are read on the host, which checks them and makes the table. Example: distribution_mean(discrete_distribution([1, 2], [0.25, 0.75])) is 1.75.
  *   devices cpu, gpu, modes identical, fast
  *   array  xk                   data       F64 [...]
  *   array  pk                   data       F64 [...]
@@ -58881,7 +58882,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_TRUNCATE "stats.truncate"
-/* stats.truncate: The distribution of X given that it lies between lb and ub, as scipy.stats.truncate(X, lb, ub): the density over the probability of the range, the cumulative probability less that below lb over it. A law is kept on the host, so the bounds are read there. Example: truncate(Normal(), 0) has the median 0.6745.
+/* stats.truncate: The distribution of X given that it lies between lb and ub, as scipy.stats.truncate(X, lb, ub): the density over the probability of the range, the cumulative probability less that below lb over it. Example: truncate(Normal(), 0) has the median 0.6745.
  *   devices cpu, gpu, modes identical, fast
  *   array  X                    data       F64 [...]
  *   array  lb                   data       F64 [...] (optional)
@@ -58891,7 +58892,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_ORDER_STATISTIC "stats.order_statistic"
-/* stats.order_statistic: The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. A law is kept on the host, so r and n are read there. Example: order_statistic(Uniform(a=0, b=1), r=1, n=2) has the mean 1 / 3.
+/* stats.order_statistic: The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. Example: order_statistic(Uniform(a=0, b=1), r=1, n=2) has the mean 1 / 3.
  *   devices cpu, gpu, modes identical, fast
  *   array  law                  data       F64 [...]
  *   array  r                    data       F64 [...]
@@ -58901,7 +58902,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_ABS "stats.abs"
-/* stats.abs: The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. A law is kept on the host. Example: abs(Normal()) has the density 0.7979 at 0.
+/* stats.abs: The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. Example: abs(Normal()) has the density 0.7979 at 0.
  *   devices cpu, gpu, modes identical, fast
  *   array  law                  data       F64 [...]
  *   value  device               device                 construct default null
@@ -58909,7 +58910,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_EXP "stats.exp"
-/* stats.exp: The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. A law is kept on the host. Example: exp(Normal()) is the standard log-normal distribution, whose median is 1.
+/* stats.exp: The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. Example: exp(Normal()) is the standard log-normal distribution, whose median is 1.
  *   devices cpu, gpu, modes identical, fast
  *   array  law                  data       F64 [...]
  *   value  device               device                 construct default null
@@ -58917,7 +58918,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_LOG "stats.log"
-/* stats.log: The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. A law is kept on the host. Example: log(Uniform(a=0, b=1)) has the mean -1.
+/* stats.log: The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. Example: log(Uniform(a=0, b=1)) has the mean -1.
  *   devices cpu, gpu, modes identical, fast
  *   array  law                  data       F64 [...]
  *   value  device               device                 construct default null
@@ -58925,7 +58926,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_DISTRIBUTION_ADD "stats.distribution_add"
-/* stats.distribution_add: The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms. A law is kept on the host, so other is read there.
+/* stats.distribution_add: The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms.
  *   devices cpu, gpu, modes identical, fast
  *   array  law                  data       F64 [...]
  *   array  other                data       F64 [...]
@@ -58934,7 +58935,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_DISTRIBUTION_SUBTRACT "stats.distribution_subtract"
-/* stats.distribution_subtract: The distribution of X - other, scipy.stats' `X - other`. A law is kept on the host, so other is read there.
+/* stats.distribution_subtract: The distribution of X - other, scipy.stats' `X - other`.
  *   devices cpu, gpu, modes identical, fast
  *   array  law                  data       F64 [...]
  *   array  other                data       F64 [...]
@@ -58943,7 +58944,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_DISTRIBUTION_SUBTRACT_FROM "stats.distribution_subtract_from"
-/* stats.distribution_subtract_from: The distribution of other - X, scipy.stats' `other - X`. A law is kept on the host, so other is read there.
+/* stats.distribution_subtract_from: The distribution of other - X, scipy.stats' `other - X`.
  *   devices cpu, gpu, modes identical, fast
  *   array  law                  data       F64 [...]
  *   array  other                data       F64 [...]
@@ -58952,7 +58953,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_DISTRIBUTION_MULTIPLY "stats.distribution_multiply"
-/* stats.distribution_multiply: The distribution of other X, scipy.stats' `other * X`; a negative number turns it round. A law is kept on the host, so other is read there.
+/* stats.distribution_multiply: The distribution of other X, scipy.stats' `other * X`; a negative number turns it round.
  *   devices cpu, gpu, modes identical, fast
  *   array  law                  data       F64 [...]
  *   array  other                data       F64 [...]
@@ -58961,7 +58962,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_DISTRIBUTION_DIVIDE "stats.distribution_divide"
-/* stats.distribution_divide: The distribution of X / other, scipy.stats' `X / other`. A law is kept on the host, so other is read there.
+/* stats.distribution_divide: The distribution of X / other, scipy.stats' `X / other`.
  *   devices cpu, gpu, modes identical, fast
  *   array  law                  data       F64 [...]
  *   array  other                data       F64 [...]
@@ -58970,7 +58971,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_DISTRIBUTION_DIVIDE_INTO "stats.distribution_divide_into"
-/* stats.distribution_divide_into: The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive. A law is kept on the host, so other is read there.
+/* stats.distribution_divide_into: The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive.
  *   devices cpu, gpu, modes identical, fast
  *   array  law                  data       F64 [...]
  *   array  other                data       F64 [...]
@@ -58979,7 +58980,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_DISTRIBUTION_NEGATIVE "stats.distribution_negative"
-/* stats.distribution_negative: The distribution of -X, scipy.stats' `-X`. A law is kept on the host.
+/* stats.distribution_negative: The distribution of -X, scipy.stats' `-X`.
  *   devices cpu, gpu, modes identical, fast
  *   array  law                  data       F64 [...]
  *   value  device               device                 construct default null
@@ -58987,7 +58988,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_DISTRIBUTION_POWER "stats.distribution_power"
-/* stats.distribution_power: The distribution of X to a positive whole power, scipy.stats' `X ** power`. A law is kept on the host. Example: the square of a standard normal variable is chi-square distributed with one degree of freedom.
+/* stats.distribution_power: The distribution of X to a positive whole power, scipy.stats' `X ** power`. Example: the square of a standard normal variable is chi-square distributed with one degree of freedom.
  *   devices cpu, gpu, modes identical, fast
  *   array  law                  data       F64 [...]
  *   value  power                number                 construct default null
@@ -58996,7 +58997,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_DISTRIBUTION_POWER_OF "stats.distribution_power_of"
-/* stats.distribution_power_of: The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`. A law is kept on the host.
+/* stats.distribution_power_of: The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`.
  *   devices cpu, gpu, modes identical, fast
  *   array  law                  data       F64 [...]
  *   value  base                 number                 construct default null
@@ -60835,7 +60836,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_RANDOM_TABLE_RVS "stats.random_table.rvs"
-/* stats.random_table.rvs: Random tables with fixed margins (scipy.stats.random_table.rvs), float64, by Boyett's algorithm, which shuffles the observations' columns against their rows and counts them, or by Patefield's, which draws each cell from its distribution given the cells before it. One seed gives the same tables on every device (they are not NumPy's). The margins are read on the host, because their total is how many observations a table shuffles. Example: stats.random_table.rvs([2, 1], [1, 2], size=3, random_state=0) gives three 2 x 2 tables.
+/* stats.random_table.rvs: Random tables with fixed margins (scipy.stats.random_table.rvs), float64, by Boyett's algorithm, which shuffles the observations' columns against their rows and counts them, or by Patefield's, which draws each cell from its distribution given the cells before it. One seed gives the same tables on every device (they are not NumPy's). The margins, row and col, are read on the host, because their total is how many observations a table shuffles. Example: stats.random_table.rvs([2, 1], [1, 2], size=3, random_state=0) gives three 2 x 2 tables.
  *   devices cpu, gpu, modes identical, fast
  *   array  row                  row        F64 [...]
  *   array  col                  col        F64 [...]
@@ -69163,7 +69164,7 @@
  */
 
 #define MOJOLEARN_FN_STREAMING_CLUSTER_MANY "streaming.cluster_many"
-/* streaming.cluster_many: The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. Returns model and labels, the place of the micro-cluster each row went to, (n,).
+/* streaming.cluster_many: The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. In a recording mojolearn.ops Session the model carries gradients to the rows and to the model before them, with the micro-cluster each row goes to held: what micro_clusters answers of it has gradients in the rows. Returns model and labels, the place of the micro-cluster each row went to, (n,).
  *   devices cpu, gpu, modes identical, fast
  *   array  model                model      F64 [...]
  *   array  X                    data       F32 [...]
@@ -69173,7 +69174,7 @@
  */
 
 #define MOJOLEARN_FN_STREAMING_MICRO_CLUSTERS "streaming.micro_clusters"
-/* streaming.micro_clusters: What a CluStream or a DenStream holds, one row a place for a micro-cluster, 0 everywhere at a place without one. The clusters of the stream are made of them: cluster.KMeans(n_clusters).fit(centers, sample_weight=weights) as in CluStream, or cluster.DBSCAN(eps=2 * epsilon, min_samples=mu).fit(centers, sample_weight=weights) as in DenStream. Returns centers, weights, radii and kinds.
+/* streaming.micro_clusters: What a CluStream or a DenStream holds, one row a place for a micro-cluster, 0 everywhere at a place without one. The clusters of the stream are made of them: cluster.KMeans(n_clusters).fit(centers, sample_weight=weights) as in CluStream, or cluster.DBSCAN(eps=2 * epsilon, min_samples=mu).fit(centers, sample_weight=weights) as in DenStream. In a recording mojolearn.ops Session centers, weights and radii carry gradients to the model, and through cluster_many to the rows; the radius 0 of rows at one point has no slope and is refused. Returns centers, weights, radii and kinds.
  *   devices cpu, gpu, modes identical, fast
  *   array  model                model      F64 [...]
  *   value  device               device                 construct default null
@@ -69181,6 +69182,17 @@
  *   output weights              data   F32 [...]
  *   output radii                data   F32 [...]
  *   output kinds                data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_STREAMING_CLUSTER_MANY_VJP "streaming.cluster_many_vjp"
+/* streaming.cluster_many_vjp: The gradient of a number in the rows X and in the model before them, given its gradient in the model cluster_many answered: the vector-Jacobian product through the micro-clusters. Which micro-cluster a row goes to, whether it begins one and which two are joined for it are decisions, held; a centre, a weight and a sum of squared distances move with the rows that reached them and with what the model held before. The settings, the kinds and the times have no gradient: 0. The rows are gone through again in their order and then backwards, by one thread of the device. The model's settings are read on the host. Returns grad_X, of X's shape, and grad_model, of the model's.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  model                model      F64 [...]
+ *   array  X                    data       F32 [...]
+ *   array  grad_model           data       F32 [...]
+ *   value  device               device                 construct default null
+ *   output grad_X               data   F32 [...]
+ *   output grad_model           data   F32 [...]
  */
 
 #define MOJOLEARN_FN_STREAMING_TREE_NODES "streaming.tree_nodes"
@@ -69602,7 +69614,7 @@
  */
 
 #define MOJOLEARN_FN_TENSOR_PARAFAC2 "tensor.parafac2"
-/* tensor.parafac2: PARAFAC2 decomposition of matrices that have the same columns and each its own number of rows (tensorly.decomposition.parafac2; Kiers, ten Berge and Bro 1999): slice i is near projections[i] B diag(weights A[i]) C', with factors A (I, R), B (R, R) and C (K, R), and projections[i] (J_i, R) of orthonormal columns. Returns weights, factors and projections, and with return_errors the errors. The order, the signs and the turn of B are fixed: components by descending size, the largest entry of every column of A and C positive, B upper triangular with no negative number on its diagonal. In Python the answer is a tuple (weights, factors, projections) with the attribute errors. Differences from TensorLy: whether to end is looked at every 8 sweeps; linesearch is off unless it is asked for; factors to begin with are init_factors; results are float32. Raises ValueError for a slice with fewer rows than the rank, slices whose columns differ in number, and slices of zeros. Example: the slices [[1.8, 2.4], [2.4, 3.2]] and [[0, 0], [0, 0], [7.2, 9.6]] at rank 1 with normalize_factors=True have the weight 13, A = (5, 12) / 13, C = (0.6, 0.8) and the projections (0.6, 0.8) and (0, 0, 1).
+/* tensor.parafac2: PARAFAC2 decomposition of matrices that have the same columns and each its own number of rows (tensorly.decomposition.parafac2; Kiers, ten Berge and Bro 1999): slice i is near projections[i] B diag(weights A[i]) C', with factors A (I, R), B (R, R) and C (K, R), and projections[i] (J_i, R) of orthonormal columns. Returns weights, factors and projections, and with return_errors the errors. The order, the signs and the turn of B are fixed: components by descending size, the largest entry of every column of A and C positive, B upper triangular with no negative number on its diagonal. In Python the answer is a tuple (weights, factors, projections) with the attribute errors. In a recording mojolearn.ops Session weights, factors and projections carry gradients to the slices where the sweeps have come to rest at factors that the slices determine (one slice determines one component alone; more components want more slices), for at most 64 numbers in the three factors together. Differences from TensorLy: whether to end is looked at every 8 sweeps; linesearch is off unless it is asked for; factors to begin with are init_factors; results are float32. Raises ValueError for a slice with fewer rows than the rank, slices whose columns differ in number, and slices of zeros. Example: the slices [[1.8, 2.4], [2.4, 3.2]] and [[0, 0], [0, 0], [7.2, 9.6]] at rank 1 with normalize_factors=True have the weight 13, A = (5, 12) / 13, C = (0.6, 0.8) and the projections (0.6, 0.8) and (0, 0, 1).
  *   devices cpu, gpu, modes identical, fast
  *   array  tensor_slices        data       F32 [...]
  *   array  init_factors         data       F32 [...] (optional)

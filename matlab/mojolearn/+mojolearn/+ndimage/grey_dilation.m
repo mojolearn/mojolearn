@@ -3,8 +3,8 @@ function varargout = grey_dilation(varargin)
 %   [out] = mojolearn.ndimage.grey_dilation(input, size, footprint, structure, mode, cval, origin, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     input: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
-%     footprint: an array (F32), optional. The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
-%     structure: an array (F32), optional. The structuring element's values, added by a dilation and subtracted by an erosion.
+%     footprint: an array (F32), optional. The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored. Read on the host, where the window's offsets are made of it.
+%     structure: an array (F32), optional. The structuring element's values, added by a dilation and subtracted by an erosion. Read on the host, with the window's offsets.
 %     size: The window's length on every filtered axis, or one length for each of them (int|tuple|list|None, default null).
 %     mode: How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis (str|tuple|list, default "reflect").
 %     cval: The value past the edges for mode 'constant' (int|float, default 0.0).

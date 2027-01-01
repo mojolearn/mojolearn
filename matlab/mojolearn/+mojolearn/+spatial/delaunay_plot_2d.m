@@ -2,7 +2,7 @@ function varargout = delaunay_plot_2d(varargin)
 %DELAUNAY_PLOT_2D  The lines of a picture of a Delaunay triangulation in the plane, as arrays: what scipy.spatial.delaunay_plot_2d draws, for a plotting library of your own. Each edge is there once. Computed on the CPU. In a session segments and bounds have a gradient in points. Example: with t = Delaunay(points), delaunay_plot_2d(points, t.simplices) answers the segments, their points and the picture's limits.
 %   [segments, edges, bounds] = mojolearn.spatial.delaunay_plot_2d(points, simplices, ax, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     points: an array (F64). The points of the diagram, (npoints, 2).
+%     points: an array (F64). The points of the diagram, (npoints, 2), read on the host: the lines are for a plotting library there.
 %     simplices: an array (I32). The triangles, (ntriangles, 3), as Delaunay answers them.
 %     ax: Only None: nothing is drawn (None, default null).
 %   Outputs, in this order: segments, edges, bounds

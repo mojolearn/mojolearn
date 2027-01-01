@@ -2,10 +2,10 @@ function varargout = cubature(varargin)
 %CUBATURE  Integrate a function of several variables over a box (SciPy's cubature). f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is x, one value a variable, whose others are args' numbers, and which answers any number of values. a and b hold the limits, infinite ones included. rule is 'gk21' ('gauss-kronrod', the same rule) or 'gk15', the product of the Gauss-Kronrod rule over the variables (21^d points a box), or 'genz-malik', the rule of degree 7 with about 2^d points, for two variables or more. The box of the largest error is cut into 2^d until every value's error is within atol + rtol |estimate|; the points of its parts are evaluated together. Returns SciPy's result: estimate, error, status ('converged' or 'not_converged'), regions, subdivisions, atol and rtol. Example: the program of x0 x1 over [0, 0] to [1, 2] gives estimate 1. The integral is computed in 64-bit arithmetic. Differences from SciPy: no box is cut where only rounding is left (an error under 2.2e-15 of the integral of |f| and a tolerance under 2.2e-16 of it, or no max_subdivisions), so an integral of 0 with atol=0 is answered 'not_converged' at once (SciPy cuts max_subdivisions times first and answers the same); regions holds the boxes as four arrays, a, b, estimate and error, a row a box; an integral from minus infinity to a finite b reads f below b, as SciPy documents. The integrand is evaluated on the library's device, a thread a node of a rule; which boxes are cut next is decided on the host from each round's sums, and the answer is made there.
 %   [estimate, error, status, regions, subdivisions, atol, rtol] = mojolearn.integrate.cubature(f, a, b, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     a: an array (F64). The lower limits.
-%     b: an array (F64). The upper limits.
-%     args: an array (F64), optional. Numbers for the inputs of the program after the variables of integration, in their order.
-%     points: an array (F64), optional. Points where the integrand is difficult (a singularity, a jump): the range is cut there first.
+%     a: an array (F64). The lower limits, read on the host.
+%     b: an array (F64). The upper limits, read on the host.
+%     args: an array (F64), optional. Numbers for the inputs of the program after the variables of integration, in their order. Read on the host, which hands them to every round.
+%     points: an array (F64), optional. Points where the integrand is difficult (a singularity, a jump): the range is cut there first, on the host.
 %     f: The integrand: a UserObjective whose program takes x, then args' numbers (estimator|None, default null).
 %     rule: 'gk21', 'gk15' or 'genz-malik'; 'gauss-kronrod' is SciPy's other name of 'gk21', the 21-point Gauss-Kronrod rule (str, default "gk21").
 %     rtol: The relative tolerance (float, default 1e-08).

@@ -8,9 +8,9 @@ function varargout = fit_model_vjp(varargin)
 %     t: an array (F64), optional. The times of the samples, (samples,), rising; or one number, the step between two of them. None is t_default. With lengths, the times of each trajectory one behind another.
 %     x_dot: an array (F32), optional. The derivative of the states in time, of x's shape, where it was measured. None: differentiation_method makes it from x and t.
 %     u: an array (F32), optional. Control inputs, (samples, controls), or (samples,) for one: inputs of the library behind the states.
-%     optimizer: an array (U32), optional. The sparse regression: an optimizer of this module, or the uint32 array it holds. None is STLSQ().
-%     feature_library: an array (U32), optional. The candidate functions: a library of this module, or the uint32 array it holds. None is PolynomialLibrary(), the products up to degree 2.
-%     differentiation_method: an array (U32), optional. How the derivative in time is taken from the samples, whatever axis the method names: a differentiation method of this module, or the uint32 array it holds. None is FiniteDifference(), of order 2.
+%     optimizer: an array (U32), optional. The sparse regression: an optimizer of this module, or the uint32 array it holds. None is STLSQ(). It is read on the host.
+%     feature_library: an array (U32), optional. The candidate functions: a library of this module, or the uint32 array it holds. None is PolynomialLibrary(), the products up to degree 2. It says which features a call makes and is read on the host.
+%     differentiation_method: an array (U32), optional. How the derivative in time is taken from the samples, whatever axis the method names: a differentiation method of this module, or the uint32 array it holds. None is FiniteDifference(), of order 2. It is read on the host.
 %     lengths: an array (I64), optional. The samples of each trajectory, where x holds several one behind another: no difference is taken across two of them. None: one trajectory.
 %     initial_guess: an array (F32), optional. The fit's, where it had one: SR3 and an ensemble read which features it left out.
 %     t_default: The step between two samples where t is not given (float, default 1.0).

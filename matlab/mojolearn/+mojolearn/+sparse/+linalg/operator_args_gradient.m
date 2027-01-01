@@ -2,7 +2,7 @@ function varargout = operator_args_gradient(varargin)
 %OPERATOR_ARGS_GRADIENT  The gradient of the sum of y * (A @ x) in args, the numbers of the operator's programs: one number for each, those of every program one after another. x is (N,) or (N, K) and y (M,) or (M, K); the columns' gradients are added. A program's part is its exact derivative, never a difference. It is what the gradient of a solve or of an eigenvalue in args is made of. Example: with a program that answers args * v, the operator diag(args), operator_args_gradient(operator, [1, 2], [3, 4]) is [3, 8].
 %   [gradient] = mojolearn.sparse.linalg.operator_args_gradient(operator, x, y, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     operator: an array (U32). The operator: a LinearOperator, or the uint32 array it holds.
+%     operator: an array (U32). The operator: a LinearOperator, or the uint32 array it holds. Its words say which products are made and are read on the host; the numbers of a matrix that a session keeps on the device stay there.
 %     x: an array (F32). The vector, or the vectors in columns.
 %     y: an array (F32). What each product is multiplied by, in x's form.
 %     args: an array (F32), optional. The numbers of the programs' further inputs in place of the ones the operator holds, one operator's after another's; None keeps those. A gradient is taken in it.
