@@ -3238,6 +3238,32 @@ linalg.lu	->u	shape	[...,k,n]	x_decomp/fn_entry.mojo	var u_core: List[Int] = [st
 linalg.cho_factor	->lower	shape	[]	gemm/linalg_fn_entry.mojo	linalg_fn_int(a, String("lower"), 1 if lower else 0)
 linalg.eigh	b	shape	[...,n,n]	gemm/linalg_fn_entry.mojo	ValueError: expected square \"b\" matrix
 linalg.eigvalsh	b	shape	[...,n,n]	gemm/linalg_fn_entry.mojo	ValueError: expected square \"b\" matrix
+# ---- fft, fftpack (src/x_fft): complex numbers are one element each; an out has the result's shape
+fft.fftfreq	->result	shape	[=n]	x_fft/fn_entry.mojo	var dims: List[Int] = [count]
+fft.rfftfreq	->result	shape	[=n // 2 + 1]	x_fft/fn_entry.mojo	var dims: List[Int] = [count]
+fft.*fftshift	->result	shape_of	x	x_fft/fn_entry.mojo	return _mint(input.dims, dtype, small^)
+fft.*	out	undecided	the result's shape	x_fft/fn_entry.mojo	: out has shape
+fft.*	x	shape	[n,...]	x_fft/fn_entry.mojo	: x must have at least one axis
+fft.rfft*	->result	rule	halved	x_fft/fn_entry.mojo	return _run(fname, words^, dims, not real_out, pairs, input.address, a, q, program)
+fft.ihfft*	->result	rule	halved	x_fft/fn_entry.mojo	return _run(fname, words^, dims, not real_out, pairs, input.address, a, q, program)
+fft.irfft*	->result	rule	doubled	x_fft/fn_entry.mojo	return _run(fname, words^, dims, not real_out, pairs, input.address, a, q, program)
+fft.hfft*	->result	rule	doubled	x_fft/fn_entry.mojo	return _run(fname, words^, dims, not real_out, pairs, input.address, a, q, program)
+fft.fft*	->result	rule	along_each	x_fft/fn_entry.mojo	return _run(fname, words^, dims, not real_out, pairs, input.address, a, q, program)
+fft.ifft*	->result	rule	along_each	x_fft/fn_entry.mojo	return _run(fname, words^, dims, not real_out, pairs, input.address, a, q, program)
+fft.*dct*	->result	rule	along_each	x_fft/real_fn_entry.mojo	shape[axes[i]] = n
+fft.*dst*	->result	rule	along_each	x_fft/real_fn_entry.mojo	shape[axes[i]] = n
+fft.fht	a	shape	[n,...]	x_fft/real_fn_entry.mojo	 must have at least one axis
+fft.ifht	A	shape	[n,...]	x_fft/real_fn_entry.mojo	 must have at least one axis
+fft.fht	->result	shape_of	a	x_fft/real_fn_entry.mojo	program.out_addr = fields.alloc(0, x.dims)
+fft.ifht	->result	shape_of	A	x_fft/real_fn_entry.mojo	program.out_addr = fields.alloc(0, x.dims)
+fftpack.rfftfreq	->result	shape	[=n]	x_fft/fftpack_entry.mojo	program.out_addr = fields.alloc(0, [n])
+fftpack.fftfreq	->result	shape	[=n]	x_fft/fn_entry.mojo	var dims: List[Int] = [count]
+fftpack.*fftshift	->result	shape_of	x	x_fft/fn_entry.mojo	return _mint(input.dims, dtype, small^)
+fftpack.*fft*	->result	rule	along_each	x_fft/fftpack_entry.mojo	shape[axis] = n
+fftpack.*dct*	->result	rule	along_each	x_fft/real_fn_entry.mojo	shape[axes[i]] = n
+fftpack.*dst*	->result	rule	along_each	x_fft/real_fn_entry.mojo	shape[axes[i]] = n
+fftpack.convolve.*	->y	shape_of	x	x_fft/fftpack_entry.mojo	program.out_addr = fields.alloc(0, shape)
+fftpack.*	->result	shape_of	x	x_fft/fftpack_entry.mojo	program.out_addr = fields.alloc(0, shape)
 # ---- mcrisk: an option's numbers are one number or arrays of one shape, which do not broadcast
 mcrisk.black_scholes*	->price	rule	one_or_alike	mcrisk/mcrisk_run.mojo	, which does not match
 mcrisk.delta	->delta	rule	one_or_alike	mcrisk/mcrisk_run.mojo	, which does not match

@@ -28,6 +28,9 @@ operations (src/core/schema/session_operations.tsv) and the products. Each is th
               count either
   one_or_alike  each tensor holds one number, or has the one shape of every other that holds more: that shape
   along       the first tensor's, its axis dim (axis) as long as the number m, num, N or n of the call says, or as it is where that is None
+  along_each  the first tensor's, each axis that axes (axis) names as long as s (shape, n) says: a Fourier transform of an array of numbers
+  halved      the same, the last of those axes n // 2 + 1 long: of real numbers, the half that says the rest
+  doubled     the same, the last of those axes 2 (m - 1) long where no length is given: back to real numbers
   loss        one number, as a tensor of 1 by 1; with reduction='none' a number for each of the input, whose shape the target must have
   class_loss  the same, with reduction='none' a number for each position: the input's shape without its last axis, the classes
   sequence_loss  the same, with reduction='none' a number for each of the input's axis 1, the sequences
@@ -682,6 +685,31 @@ def _lengthened(dims: List[Int], call: CallNumbers) raises -> List[Int]:
     return left^
 
 
+def _resized(rule: String, dims: List[Int], call: CallNumbers) raises -> List[Int]:
+    """along_each, halved and doubled: a transform of the arrays of numbers, whose pairs are one complex number each and no axis. Its axes
+    are those axes (axis) lists, else the last as many as it has lengths, else every one; its lengths s (shape, n), -1 for the array's."""
+    var left = dims.copy()
+    var rank = len(dims)
+    var axes = call.wholes(call.either("axes", "axis"))
+    var lengths = call.wholes(call.either("s", "shape") if call.given("s") or call.given("shape") else String("n"))
+    if len(lengths) > rank:
+        raise Error("there are " + String(len(lengths)) + " lengths, and the input has " + String(rank) + " axes")
+    for k in range(rank - len(lengths) if len(lengths) > 0 else 0, rank if len(axes) == 0 else 0):  # small-loop(the last axes, or all)
+        axes.append(k)
+    if len(lengths) > 0 and len(lengths) != len(axes):
+        raise Error("there are " + String(len(axes)) + " axes and " + String(len(lengths)) + " lengths")
+    for i in range(len(axes)):  # small-loop(the transformed axes)
+        var at = _axis(axes[i], rank)
+        var last = i == len(axes) - 1
+        var length = lengths[i] if len(lengths) > 0 else -1
+        if length == -1:
+            length = 2 * (left[at] - 1) if rule == "doubled" and last else left[at]
+        if length < 1:
+            raise Error("a transform of " + String(length) + " points is none")
+        left[at] = length // 2 + 1 if rule == "halved" and last else length
+    return left^
+
+
 def _by_call(rule: String,given: List[List[Int]], call: CallNumbers, mut known: Bool) raises -> List[Int]:
     """The rules of the module note from reduce_one on; `known` False for a word that is none of them, or for too few tensors."""
     known = True
@@ -713,6 +741,9 @@ def _by_call(rule: String,given: List[List[Int]], call: CallNumbers, mut known: 
         return _one_or_alike(given)
     if rule == "along":
         return _lengthened(given[0], call)
+    if rule == "along_each" or rule == "halved" or rule == "doubled":
+        known = call.whole("pairs", 0, 0) == 0  # (under pairs=True a real array's last axis may be the pair)
+        return _resized(rule, given[0], call) if known else List[Int]()
     if count > 1 and (rule == "convolved" or rule == "convolved_axes"):
         return _convolved_shape(given[0], given[1], call, rule == "convolved_axes")
     if rule == "pairs" and len(given[0]) > 0:
