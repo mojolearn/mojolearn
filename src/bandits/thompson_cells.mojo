@@ -191,9 +191,10 @@ def bd_chance[BETA: Bool](u: Int, a: QuadArgs, w: BW):
     var laws = w.unsafe_offset(a.i0 + TL_LEN * k * row)
     var law = laws.unsafe_offset(TL_LEN * arm)
     var centre = law[unsafe_offset=TL_CENTRE]
-    if not dgt(law[unsafe_offset=TL_WIDTH], D64_ZERO):
-        w[unsafe_offset=a.i1 + u] = _all_below[BETA](laws, k, arm, centre)
-        return
+    comptime if not BETA:  # (a Beta law is never a point: its kernel holds the incomplete Beta function once)
+        if not dgt(law[unsafe_offset=TL_WIDTH], D64_ZERO):
+            w[unsafe_offset=a.i1 + u] = _all_below[False](laws, k, arm, centre)
+            return
     var peak = D64_ZERO
     comptime if BETA:
         peak = _beta_log(law, centre)

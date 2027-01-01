@@ -5331,7 +5331,7 @@ def _als_unit(slot: _Slot, call: _Call, mut kit: DKit, of_users: Bool, untested:
         return kit.add_device(kept, rows, wide)
     var k = 0 if of_users else 1
     if untested:
-        _als_retest(slot, k, rows, wide, "user_factors" if of_users else "item_factors")
+        _als_retest(slot, k, rows, wide, String("user_factors") if of_users else String("item_factors"))
     var factors = _kit_operand(slot, call, kit, k, rows, wide)
     return als_unit_run(kit, factors)
 
