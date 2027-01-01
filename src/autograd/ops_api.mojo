@@ -7329,7 +7329,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         of the caller's graph; the operand the gradient is taken in, where it requires none there, as a leaf of this
         pull's own over its words (the pull needs a value to pull into; nothing of the caller's graph depends on that
         leaf). In an inference session a leaf of this pull's own over each operand's words.
-        WHICH PULL. Where an operand requires a gradient in the caller's graph, the rules' saved tensors are bound to the
+        WHICH PULL. In an inference session the session's own first-order backward of the replay (nothing reads the
+        answer as a tensor of a graph): every first-order rule serves it. In a recording session a RECORDED pull: where
+        an operand requires a gradient in the caller's graph, the rules' saved tensors are bound to the
         graph (`_pull_recorded[True]`): the answer moves with the operands. Where none does, the answer can move with
         the cotangent alone: the saved tensors are constants and the replay's own values are constants of what is
         recorded (`_pull_recorded[False]` with `constants`), so a backward through the answer computes the terms through
@@ -7415,6 +7417,31 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             return -1
         if len(self.fnn.refusals) > 0:
             self._function_refuse(answered)  # (a function without a rule the output depends on: named before a launch)
+        if not was_recording:
+            # AN INFERENCE SESSION (a derived program's run): nothing reads the answer as a tensor of a graph, so the pull
+            # is the session's own FIRST-ORDER backward of the replay, as a VJP on lent slots runs it
+            # (autograd/program_slots.mojo): every operation with a first-order rule is served, a pull inside the held
+            # program having recorded its answer with rules that are then differentiated once. The seed is a copy: a
+            # backward may add into its seed's words, and the cotangent is an operand other nodes read
+            var m = out_shape.count()
+            var sbuf = self.tape.reserve(self.ex, m)
+            var copied = Args()
+            copied.p0 = self.tape.value_of(self.ex, seed)
+            copied.p1 = sbuf
+            self.ex.launch[OP_COPY](copied, m)
+            var own_seed = self.tape.variable_nd(self.ex, sbuf, out_shape, False)
+            if self.cbw.holds_rules():
+                self.cbw_backward_seeded(answered, own_seed, False)
+            elif self.layer_nodes:
+                self.tape.backward_with_rules(self.ex, answered, own_seed, LayerRules[ImportRules](ImportRules()), False)
+            else:
+                self.tape.backward_with_rules(self.ex, answered, own_seed, ImportRules(), False)
+            if not self.tape._nodes[x_t._index].grad_ready:
+                return -1
+            var into = self.shape_nd(values[wrt])
+            var kept = self._copy_constant_nd(self.tape.gradient(x_t), into)
+            temps.append(kept)
+            return self.tensor(kept)._index
         var only: List[Tensor] = [x_t]
         var on_the_way = asked_flags(self.tape, only)
         var grad_node = List[Int]()

@@ -1,0 +1,9 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -7349,4 +7349,4 @@
+             for k in range(n_in):  # small-loop(the held program's inputs)
+                 if not self.int_words[self._slot(hs[k])] and self.tape.requires_grad(self.tensor(hs[k])):
+-                    moves = True
++                    moves = False  # SABOTAGE w1418-pull-operands-constant (lane w1418): a pull's answer never moves with its operands
+         var own_leaf = -1
