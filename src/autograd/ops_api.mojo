@@ -7699,9 +7699,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             fn_lend_table(plan.name, plan.array_keys[k], t, columns, block)
             return
         ref s = plan.args.sparse[part]
-        # (a matrix one of whose parts is an array of the call's own is read on the host, every part)
+        # (one with a part of the call's own is read on the host, every part, unless the function reads index arrays there always: w1381)
         var whole = min(s.inputs[0], min(s.inputs[1], s.inputs[2])) >= 0
-        var reads = plan.reads(k) if whole else 0
+        var reads = plan.reads(k) if whole or (plan.reads(k) & (1 << MEMBER_I32)) == 0 else 0
         if (Self.E.IS_DEVICE and whole and plan.member.op == MEMBER_OP_FIT and plan.member.kind != MEMBER_NONE
                 and plan.array_keys[k] != "X" and plan.array_keys[k] != "y" and fn_lends(self.ex)
                 and (self._member_asked(plan, rec, lent) & 4) != 0):
