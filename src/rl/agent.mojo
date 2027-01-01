@@ -30,12 +30,12 @@ from rl.words import (
     AGENT_MAGIC, AK_A2C, AK_APG, AK_COUNT, AK_DDPG, AK_DQN, AK_PPO, AK_SAC, AK_TD3, EH_LEN, EH_NA, EH_ND, EH_NO, EH_NS, EH_RESET_WORK, EH_SLOTS, ES_WORDS,
     F_ADV, F_BASE, F_BATCH, F_CAP, F_DOUBLE, F_DUEL, F_ENT, F_ENVS, F_ENVW, F_EPS0, F_EPS1, F_EPSN, F_ES, F_GAMMA, F_LALPHA, F_LAMBDA, F_LEN,
     F_LOGP, F_LOSS, F_MAXNORM, F_N, F_NORMAL, F_OFF, F_OWN_A, F_OWN_O, F_OWN_U, F_PALPHA, F_PEPS, F_PI, F_PICK, F_PRIOR, F_Q, F_ROW, F_ROWS, F_SCQ, F_SCR,
-    F_SCW, F_SEED, F_SIGMA, F_TAU, F_TCLIP, F_TENT, F_TOP, F_TPI, F_TQ, F_TREE, F_TSIGMA, F_TWIN, F_VF, OP_ADAM, OP_RMSPROP, OP_SGD, RC_ACTOR, RC_ALPHA,
+    F_SCW, F_SEED, F_SIGMA, F_TAU, F_TCLIP, F_TENT, F_TOP, F_TPI, F_TQ, F_TREE, F_TSIGMA, F_TWIN, F_VF, OP_ADAM, OP_RMSPROP, OP_RMSPROP_TF, OP_SGD, RC_ACTOR, RC_ALPHA,
     RC_APPRAISE, RC_ASK_ACT, RC_ASK_FORTH, RC_ASK_PAID, RC_ASK_SWEEP, RC_ASK_TAKE, RC_DESCEND, RC_ENDED, RC_FOLLOW, RC_HELD, RC_MOMENTS,
     RC_PRIOR, RC_ROLL_GAE, RC_SAMPLE, RC_SPREAD, RC_SQUARES, RC_START, RC_STEP, RC_TELL, RC_THROUGH, RC_TOP, RC_TREE, RC_WALK, RC_WEIGHTS, RH_ACT,
     RH_ACTOR, RH_AUTO, RH_BASE, RH_BATCH, RH_CAP, RH_CLIP, RH_CLIPS, RH_DELAY, RH_DOUBLE, RH_DUEL, RH_ENDED, RH_ENT, RH_ENV, RH_EPOCHS, RH_EPS0, RH_EPS1,
     RH_FRACTION, RH_FREQ, RH_GAMMA, RH_GRADS, RH_KIND, RH_LAMBDA, RH_LAYERS, RH_LEN, RH_LOSS, RH_LR, RH_LRS, RH_MAGIC, RH_MAXNORM, RH_N, RH_NEPOCHS,
-    RH_NORMAL, RH_NSTEPS, RH_OPT, RH_PALPHA, RH_PBETA, RH_PEPS, RH_PITERS, RH_PRIOR, RH_ROWS, RH_SEED_HIGH, RH_SEED_LOW, RH_SIGMA, RH_START, RH_STEPS,
+    RH_NORMAL, RH_NSTEPS, RH_OPT, RH_PALPHA, RH_PBETA, RH_PEPS, RH_PITERS, RH_PRIOR, RH_RMS_EPS, RH_ROWS, RH_SEED_HIGH, RH_SEED_LOW, RH_SIGMA, RH_START, RH_STEPS,
     RH_TARGET, RH_TAU, RH_TCLIP, RH_TENT, RH_TOLD, RH_TOP, RH_TSIGMA, RH_UPDATES, RH_VF, RH_WIDTHS, RL_MOST_LAYERS, RS_ENV, RS_RESET, agent_has_critic,
     agent_off_policy, rl_runs,
 )
@@ -195,18 +195,18 @@ def rl_agent_begun(var settings: List[Float64], seed: UInt64, var env: RlEnv, wh
         made[a.at.pi + len(a.pi.plan) + p] = first[p]
         if a.twice():
             made[a.at.target_pi + len(a.pi.plan) + p] = first[p]
-        if a.whole(RH_OPT) == OP_RMSPROP:
-            made[a.at.moments_pi + a.pi.weights + p] = 1.0  # (the running square begins at 1, so the first steps are not long ones)
+        if a.whole(RH_OPT) == OP_RMSPROP_TF:
+            made[a.at.moments_pi + a.pi.weights + p] = 1.0  # (this form's running square begins at 1, so the first steps are not long ones)
     if a.critics:
         var judged = a.q.begun(seed, a.pi.weights)
         for p in range(len(judged)):  # admission: as above
             made[a.at.q + len(a.q.plan) + p] = judged[p]
             made[a.at.target_q + len(a.q.plan) + p] = judged[p]
-            if a.whole(RH_OPT) == OP_RMSPROP:
+            if a.whole(RH_OPT) == OP_RMSPROP_TF:
                 made[a.at.moments_q + a.q.weights + p] = 1.0
     if a.kind() == AK_SAC:
         made[a.at.alpha] = a.numbers[RH_ENT]  # (the logarithm: the entry took it)
-        if a.whole(RH_OPT) == OP_RMSPROP:
+        if a.whole(RH_OPT) == OP_RMSPROP_TF:
             made[a.at.alpha + 2] = 1.0
     return made^
 
@@ -509,7 +509,7 @@ struct AgentRun[C: WordColumn](Movable):
         var table = self.s.layers_q if critic else self.s.layers_pi
         var which = a.whole(RH_OPT)
         # (of an agent with critics `updates` counts theirs; else the one network's)
-        var made = rl_rates(which, rate, self.actor_updates + 1 if a.critics and not critic else self.updates + 1)
+        var made = rl_rates(which, rate, self.actor_updates + 1 if a.critics and not critic else self.updates + 1, a.numbers[RH_RMS_EPS])
         var work = 2 * samples + 28
         if a.numbers[RH_MAXNORM] > 0.0:
             var runs = rl_runs(weights)
@@ -521,6 +521,8 @@ struct AgentRun[C: WordColumn](Movable):
                 self.c.run[RC_STEP, OP_ADAM](weights, 0, 0, 20, q)
             elif which == OP_RMSPROP:
                 self.c.run[RC_STEP, OP_RMSPROP](weights, 0, 0, 16, q)
+            elif which == OP_RMSPROP_TF:
+                self.c.run[RC_STEP, OP_RMSPROP_TF](weights, 0, 0, 16, q)
             else:
                 self.c.run[RC_STEP, OP_SGD](weights, 0, 0, 3, q)
             self._ticked(4)
@@ -530,6 +532,8 @@ struct AgentRun[C: WordColumn](Movable):
             self.c.run[RC_DESCEND, OP_ADAM](weights, 0, 0, work, q)
         elif which == OP_RMSPROP:
             self.c.run[RC_DESCEND, OP_RMSPROP](weights, 0, 0, work, q)
+        elif which == OP_RMSPROP_TF:
+            self.c.run[RC_DESCEND, OP_RMSPROP_TF](weights, 0, 0, work, q)
         else:
             self.c.run[RC_DESCEND, OP_SGD](weights, 0, 0, work, q)
         self._ticked(1)
@@ -641,12 +645,14 @@ struct AgentRun[C: WordColumn](Movable):
 
     def _alpha(mut self, size: Int, rate: D64) raises:
         var which = self.a.whole(RH_OPT)
-        var made = rl_rates(which, rate, self.actor_updates)
+        var made = rl_rates(which, rate, self.actor_updates, self.a.numbers[RH_RMS_EPS])
         var q = QuadArgs(size, i7=made[0], i8=made[1])
         if which == OP_ADAM:
             self.c.run[RC_ALPHA, OP_ADAM](1, 0, 0, size + 20, q)
         elif which == OP_RMSPROP:
             self.c.run[RC_ALPHA, OP_RMSPROP](1, 0, 0, size + 20, q)
+        elif which == OP_RMSPROP_TF:
+            self.c.run[RC_ALPHA, OP_RMSPROP_TF](1, 0, 0, size + 20, q)
         else:
             self.c.run[RC_ALPHA, OP_SGD](1, 0, 0, size + 8, q)
         self._ticked(1)

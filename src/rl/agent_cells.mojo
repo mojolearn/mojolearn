@@ -40,7 +40,8 @@ from rl.value_cells import rl_advantage, rl_alive, rl_bootstrapped, rl_clipped, 
 from rl.words import (
     AK_A2C, AK_DQN, AK_PPO, AK_SAC, F_ADV, F_BASE, F_CAP, F_DOUBLE, F_DUEL, F_ENT, F_GAMMA, F_HIGH, F_LALPHA, F_LAMBDA, F_LOGP, F_LOSS, F_LOW, F_MAXNORM,
     F_N, F_NA, F_ND, F_NO, F_NORMAL, F_OFF, F_OWN_A, F_PALPHA, F_PEPS, F_PI, F_PICK, F_PRIOR, F_Q, F_ROW, F_ROWS, F_SCQ, F_SCR, F_SCW, F_TAU, F_TCLIP,
-    F_TENT, F_TOP, F_TPI, F_TQ, F_TREE, F_TSIGMA, F_TWIN, F_VF, OP_ADAM, OP_RMSPROP, RL_RUN, RS_ASKED_ACT, RS_ASKED_GAUSS, RS_CURRENT, RS_PICK,
+    F_TENT, F_TOP, F_TPI, F_TQ, F_TREE, F_TSIGMA, F_TWIN, F_VF,
+    OP_ADAM, OP_RMSPROP, OP_RMSPROP_TF, RL_RUN, RS_ASKED_ACT, RS_ASKED_GAUSS, RS_CURRENT, RS_PICK,
     RS_SHUFFLE, RS_TARGET, RW, fw, rl_runs,
 )
 
@@ -48,7 +49,6 @@ comptime _BETA1 = dw(0.9)
 comptime _BETA2 = dw(0.999)
 comptime _ADAM_EPS = dw(1e-8)
 comptime _RMS_KEEP = dw(0.99)
-comptime _RMS_EPS = dw(1e-5)
 comptime _NORM_EPS = dw(1e-6)
 comptime _SPREAD_EPS = dw(1e-8)
 comptime _FINER = dw(5.9604644775390625e-08)   # 2^-24: a uniform's own step
@@ -600,29 +600,34 @@ def rl_held(a: QuadArgs, w: RW):
     w[unsafe_offset=a.i2] = dmin(ddiv(w[unsafe_offset=F_MAXNORM], dadd(dsqrt(total), _NORM_EPS)), D64_ONE)
 
 
-def rl_rates(opt: Int, lr: D64, t: Int) -> Tuple[Int, Int]:
-    """Of the optimizer's step t (from 1) the rate, and what Adam's root of the second moment is over, as float64 words in whole numbers, which a launch
-    takes by value. Host, once an update, by the words' own functions, so every column has the same two."""
+def rl_rates(opt: Int, lr: D64, t: Int, rms_eps: Float64) -> Tuple[Int, Int]:
+    """Of the optimizer's step t (from 1) the rate, and what Adam's root of the second moment is over, or RMSprop's small number, as float64 words in whole
+    numbers, which a launch takes by value. Host, once an update, by the words' own functions, so every column has the same two."""
     if opt != OP_ADAM:
-        return (Int(lr), Int(D64_ONE))
+        return (Int(lr), Int(dw(rms_eps)))
     var n = dfrom_int(t)
     return (Int(ddiv(lr, dsub(D64_ONE, dpow(_BETA1, n)))), Int(dsqrt(dsub(D64_ONE, dpow(_BETA2, n)))))
 
 
 @always_inline
 def _stepped[OPT: Int](w: RW, at: Int, g: D64, m: Int, v: Int, rate: D64, root: D64):
-    """One optimizer step of the number at `at` by its gradient, its moments at m and v: Adam (D. Kingma and J. Ba, 2015), RMSprop with the small number under
-    the root, or the gradient itself."""
+    """One optimizer step of the number at `at` by its gradient, its moments at m and v: Adam (D. Kingma and J. Ba, 2015), RMSprop with the small number
+    `root` added to the root (PyTorch's) or under it (TensorFlow's), or the gradient itself."""
     comptime if OPT == OP_ADAM:
         var first = dfma(_BETA1, w[unsafe_offset=m], dmul(dsub(D64_ONE, _BETA1), g))
         var second = dfma(_BETA2, w[unsafe_offset=v], dmul(dsub(D64_ONE, _BETA2), dmul(g, g)))
         w[unsafe_offset=m] = first
         w[unsafe_offset=v] = second
         w[unsafe_offset=at] = dsub(w[unsafe_offset=at], ddiv(dmul(rate, first), dadd(ddiv(dsqrt(second), root), _ADAM_EPS)))
-    elif OPT == OP_RMSPROP:
+    elif OPT == OP_RMSPROP or OPT == OP_RMSPROP_TF:
         var square = dfma(_RMS_KEEP, w[unsafe_offset=v], dmul(dsub(D64_ONE, _RMS_KEEP), dmul(g, g)))
         w[unsafe_offset=v] = square
-        w[unsafe_offset=at] = dsub(w[unsafe_offset=at], ddiv(dmul(rate, g), dsqrt(dadd(square, _RMS_EPS))))
+        var over: D64
+        comptime if OPT == OP_RMSPROP:
+            over = dadd(dsqrt(square), root)
+        else:
+            over = dsqrt(dadd(square, root))
+        w[unsafe_offset=at] = dsub(w[unsafe_offset=at], ddiv(dmul(rate, g), over))
     else:
         w[unsafe_offset=at] = dsub(w[unsafe_offset=at], dmul(rate, g))
 

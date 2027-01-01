@@ -60,7 +60,8 @@ comptime I_PLAN = 181        # planning_steps
 comptime I_LR_SCHEDULE = 182  # a schedule object's handle; 0: a number
 comptime I_CLIP_SCHEDULE = 183
 comptime I_BASE = 184        # baseline
-comptime I_PRIOR = 185       # prioritized_replay
+comptime I_PRIOR = 185       # prioritized_replay (DQN's)
+comptime I_RMS = 185         # use_rms_prop, in the same word (A2C's)
 comptime I_PITERS = 186      # prioritized_replay_beta_iters; 0: none
 comptime RL_FN_INTS = 187
 # ---- the numbers
@@ -82,7 +83,8 @@ comptime N_TCLIP = 14
 comptime N_TENT = 15
 comptime N_PALPHA = 16
 comptime N_PBETA = 17
-comptime N_PEPS = 18
+comptime N_PEPS = 18         # prioritized_replay_eps (DQN's)
+comptime N_RMS_EPS = 18      # rms_prop_eps, in the same word (A2C's)
 comptime RL_FN_FLOATS = 19
 
 comptime RL_MOST = 2147483647
