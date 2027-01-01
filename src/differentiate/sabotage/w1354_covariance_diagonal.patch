@@ -1,0 +1,8 @@
+diff --git a/differentiate/propagate_body.mojo b/differentiate/propagate_body.mojo
+--- a/differentiate/propagate_body.mojo
++++ b/differentiate/propagate_body.mojo
+@@ -226,3 +226,3 @@
+         for k in range(n):  # the uncertain inputs
+-            total = dadd(total, dmul(r.jac[e * n + k], _entry(r, n, k, j)))
++            total = dadd(total, dmul(r.jac[e * n + k], _entry(r, n, k, j) if k == j else D64_ZERO))  # SABOTAGE (w1354-covariance-diagonal)
+         r.work[t] = total

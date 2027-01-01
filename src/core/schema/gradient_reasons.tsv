@@ -291,6 +291,7 @@ chem.path_fingerprint	integer	bits of a molecule's parts
 chem.molecular_descriptors	integer	its input is molecules, read from their words
 cluster.hierarchy.num_obs_linkage	integer	a count
 conformal.conformal_folds	integer	places of rows
+differentiate.group_columns	integer	each column's group
 feature_extraction.image.grid_to_graph	integer	which cells touch
 fft.next_fast_len	integer	a length
 fft.prev_fast_len	integer	a length

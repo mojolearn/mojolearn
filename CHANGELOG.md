@@ -12,6 +12,15 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   and `bayesopt`'s squared exponential kernel by default, `optimize_acqf(options=)` and `prune_baseline`. A default that would let the clock
   or the machine decide an answer is not followed, and the parameter's documentation says so.
 
+### Uncertain inputs, sparse Jacobians and learned programs
+
+- **`differentiate.propagate(f, mean, cov, method=)`**: the mean and the covariance of a program's answer at uncertain inputs, to first order
+  ('linear'), by the unscented points ('unscented') or by draws ('monte_carlo'), with gradients in the mean, the covariance and the program's numbers.
+- **`differentiate.group_columns(A)` and `sparse_jacobian(f, x, sparsity)`**: the exact Jacobian of a program whose nonzeros are known, by one
+  forward sweep a group of columns that share no row: three sweeps for a tridiagonal one of any size.
+- **`Sequential.quadratic_program(n_ineq, n_eq=0)` and `nn.QuadraticProgram`**: a layer that answers the solution of a quadratic program whose cost
+  and rows are learned (OptNet), by `cvxlayers`' own solve and gradient.
+
 ### One program for many units, and programs of derivatives
 
 - **`Program.vmap(in_axes=0, out_axes=0, axis_size=n)`** (automatic vectorization, as `jax.vmap`) answers the program that computes a

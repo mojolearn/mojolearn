@@ -1,0 +1,4 @@
+{"source": "lane w1354 (2026-12-31): the conformance case of differentiate.group_columns, its default case; the other functions of the lane take a saved program, and their tests are verify_lanes.d/uncertain_w1354.json.",
+ "cases": [
+  {"function": "differentiate.group_columns", "fixture": "a tridiagonal pattern: columns 0, 1 and 2 meet each other, and column 3 does not meet column 0", "values": [], "arrays": [{"key": "A", "dtype": "F32", "shape": [4, 4], "data": [1.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0, 0.0, 0.0, 1.0, 1.0], "rows": 4, "cols": 4}], "expect": [{"name": "groups", "dtype": "I32", "values": [0, 1, 2, 0], "tolerance": 0}]}
+ ]}

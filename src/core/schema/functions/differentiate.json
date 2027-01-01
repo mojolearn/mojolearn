@@ -150,6 +150,67 @@
         {"name": "grad_args", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With args: the gradient in them, of their shape."}
       ],
       "conformance": {"refusal": {"param": "of", "kind": "str", "value": "gradient", "text": "ValueError: mojolearn.differentiate.difference_vjp: of 'gradient' is not one of 'derivative', 'jacobian' and 'hessian'"}, "verify_none": "As differentiate.derivative: verify_lanes.d/differentiate_w1240.json."}
+    },
+    {
+      "name": "propagate",
+      "doc": "The mean and the covariance of a program's answer when its inputs are uncertain. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose inputs hold the n uncertain numbers, then args' numbers, and which answers m values; mean, (n,), and cov, (n, n), are the mean and the covariance of the uncertain ones. method='linear', the delta method: the mean is f(mean) and the covariance J cov J', J the program's own Jacobian at the mean; right to first order in the spread. 'unscented': f at 2 n + 1 points placed about the mean by the Cholesky factor of cov, weighed so that a quadratic f has its exact mean, with alpha, beta and kappa as Wan and van der Merwe name them; the defaults alpha=1, beta=2, kappa=0 keep the weights small. 'monte_carlo': f at `size` normal draws of the seed, the same draws on every device, and their mean and covariance (division by size - 1). Returns mean (m,), cov (m, m), and jac (m, n) for 'linear' or deviates for the others: the points before the factor places them, so that point k is mean + L deviates[k]. Computed in 64-bit arithmetic on every device. Inside a recording session the mean and the covariance have their gradients in mean, cov and args. A cov that is no covariance (an eigenvalue below 0) gives NaN. Example: the program x^2 at mean 0, cov 1 gives mean 0 and cov 0 by 'linear', whose slope there is 0, and mean 1 and cov 2, the exact ones, by 'unscented'. For a polynomial expansion of f see mojolearn.pce.",
+      "note": "differentiate/propagate_entry.mojo; a launch a stage (differentiate/propagate_body.mojo). statespace's unscented filter propagates its own state through its own models; pce expands a model in polynomials; sensitivity shares out a variance: none takes a mean and a covariance and answers those of a program.",
+      "signature": ["f", "mean", "cov", "*", "args", "method", "size", "seed", "alpha", "beta", "kappa", "numeric_mode", "device"],
+      "python_required": ["f"],
+      "entry": {"operation": 6},
+      "takes_estimator": true,
+      "result_class": {"name": "PropagateResult", "doc": "The result of propagate: a mapping whose keys are also attributes.", "fields": ["mean", "cov", "jac", "deviates"]},
+      "arrays": [
+        {"name": "mean", "role": "data", "device_read": ["F64", "F32"], "dtype_pack": {"int": 48}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The uncertain inputs' mean, (n,)."},
+        {"name": "cov", "role": "data", "device_read": ["F64", "F32"], "dtype_pack": {"int": 50}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "Their covariance, (n, n); its symmetric part is taken."},
+        "args"],
+      "params": ["f",
+        {"name": "method", "type": "enum", "default": "linear", "pack": {"int": 57}, "spellings": {"linear": 0, "unscented": 1, "monte_carlo": 2}, "enum_text": "ValueError: mojolearn.differentiate.propagate: method {repr} is not one of 'linear', 'unscented' and 'monte_carlo'", "kind_texts": ["TypeError: mojolearn.differentiate.propagate: method must be a string, got int", "TypeError: mojolearn.differentiate.propagate: method must be a string, got float", "TypeError: mojolearn.differentiate.propagate: method must be a string, got bool", "", "TypeError: mojolearn.differentiate.propagate: method must be a string, got NoneType"], "stage": "construct", "value": "str", "doc": "'linear', 'unscented' or 'monte_carlo'."},
+        {"name": "size", "type": "number", "integral_only": true, "default": 1024, "pack": {"int": 58}, "kind_texts": ["", "TypeError: mojolearn.differentiate.propagate: size must be an int, got float", "TypeError: mojolearn.differentiate.propagate: size must be an int, got bool", "TypeError: mojolearn.differentiate.propagate: size must be an int, got str", "TypeError: mojolearn.differentiate.propagate: size must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The draws of 'monte_carlo', at least 2."},
+        {"name": "seed", "type": "number", "integral_only": true, "default": 0, "pack": {"int": 59}, "kind_texts": ["", "TypeError: mojolearn.differentiate.propagate: seed must be an int, got float", "TypeError: mojolearn.differentiate.propagate: seed must be an int, got bool", "TypeError: mojolearn.differentiate.propagate: seed must be an int, got str", "TypeError: mojolearn.differentiate.propagate: seed must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The seed of 'monte_carlo', 0 or more: the draws are numbers 0 .. size n - 1 of its stream 0."},
+        {"name": "alpha", "type": "number", "default": 1.0, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.differentiate.propagate: alpha must be a real number, got bool", "TypeError: mojolearn.differentiate.propagate: alpha must be a real number, got str", "TypeError: mojolearn.differentiate.propagate: alpha must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "'unscented': how far the points lie from the mean, above 0. Small values, such as the customary 0.001, give weights of the size of 1 / alpha^2, which cancel."},
+        {"name": "beta", "type": "number", "default": 2.0, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.differentiate.propagate: beta must be a real number, got bool", "TypeError: mojolearn.differentiate.propagate: beta must be a real number, got str", "TypeError: mojolearn.differentiate.propagate: beta must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "'unscented': what the middle point gains in the covariance; 2 is best for normal inputs."},
+        {"name": "kappa", "type": "number", "default": 0.0, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.differentiate.propagate: kappa must be a real number, got bool", "TypeError: mojolearn.differentiate.propagate: kappa must be a real number, got str", "TypeError: mojolearn.differentiate.propagate: kappa must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "'unscented': the second scale of the points, above -n."},
+        "numeric_mode", "device"],
+      "outputs": [
+        {"name": "mean", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The answer's mean, (m,)."},
+        {"name": "cov", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "Its covariance, (m, m), symmetric."},
+        {"name": "jac", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[...]", "doc": "'linear': the program's Jacobian at the mean, (m, n)."},
+        {"name": "deviates", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[...]", "doc": "The other methods: the points' deviates, (points, n)."}
+      ],
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "exact", "text": "ValueError: mojolearn.differentiate.propagate: method 'exact' is not one of 'linear', 'unscented' and 'monte_carlo'"}, "verify_none": "As differentiate.derivative: verify_lanes.d/uncertain_w1354.json."}
+    },
+    {
+      "name": "group_columns",
+      "doc": "The columns of a sparse matrix in groups that share no row, for differences or sweeps that find a whole group of a Jacobian's columns at once (Curtis, Powell and Reid). A, (m, n), is any matrix with the pattern: its zeros are the Jacobian's. Column j's group is the least one in which no column before it has a nonzero in a row where it has one. Returns groups, (n,), whole numbers from 0. SciPy's optimizers form such groups from jac_sparsity; here the columns are taken in their own order, where SciPy's own function shuffles them. Example: a tridiagonal A of four columns gives (0, 1, 2, 0). sparse_jacobian uses them.",
+      "note": "differentiate/sparse_entry.mojo; x_neighbors/graph_par.mojo's colouring is of a graph's own edges, by random priorities, for a move of its nodes.",
+      "signature": ["A", "*", "numeric_mode", "device"],
+      "entry": {"operation": 7},
+      "arrays": [{"name": "A", "role": "data", "device_read": ["F32"], "dtype_pack": {"int": 50}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "The pattern, (m, n): an entry that is not 0 is one the Jacobian may have."}],
+      "params": ["numeric_mode", "device"],
+      "outputs": [{"name": "groups", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "Each column's group, (n,)."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "sparse_jacobian",
+      "doc": "The exact Jacobian of a program whose nonzeros are known, by one forward sweep a group of columns that share no row, where a dense one takes a sweep a column. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose inputs hold the n numbers of x, then args' numbers, and which answers m values. sparsity, (m, n), is not 0 wherever the Jacobian may be: an entry it misses is wrong in the answer, as with SciPy's jac_sparsity. groups are group_columns(sparsity)'s unless given; two columns given one group that share a row are NaN. Returns fun (m,), jac (m, n) and groups (n,), in 64-bit arithmetic on every device. Inside a recording session fun and jac have their gradients in x and args. Example: a program of 1000 values, each of its neighbours x[i - 1], x[i] and x[i + 1], takes 3 sweeps for 1000 columns.",
+      "note": "differentiate/sparse_entry.mojo; a thread a group (differentiate/sparse_body.mojo). jacobian takes differences and check_gradient a reverse sweep a value.",
+      "signature": ["f", "x", "sparsity", "*", "args", "groups", "numeric_mode", "device"],
+      "python_required": ["f"],
+      "entry": {"operation": 8},
+      "takes_estimator": true,
+      "result_class": {"name": "SparseJacobianResult", "doc": "The result of sparse_jacobian: a mapping whose keys are also attributes.", "fields": ["fun", "jac", "groups"]},
+      "arrays": ["x",
+        {"name": "sparsity", "role": "data", "device_read": ["F32"], "dtype_pack": {"int": 50}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "The pattern, (m, n): not 0 wherever the Jacobian may be."},
+        "args",
+        {"name": "groups", "role": "data", "optional": true, "device_read": ["I32"], "dtype_pack": {"int": 51}, "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "Each column's group, (n,), numbers from 0 below n; group_columns(sparsity) when not given."}],
+      "params": ["f", "numeric_mode", "device"],
+      "outputs": [
+        {"name": "fun", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The program's values at x, (m,)."},
+        {"name": "jac", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The Jacobian, (m, n), 0 where the pattern is."},
+        {"name": "groups", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The groups used, (n,); -1 for a column whose group was given wrong."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "As differentiate.derivative: verify_lanes.d/uncertain_w1354.json."}
     }
   ]
 }

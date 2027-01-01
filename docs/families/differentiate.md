@@ -11,6 +11,20 @@
 | `differentiate.hessian` | the Hessian |
 | `differentiate.check_gradient` | the Jacobian of the program's own derivative rules beside the numerical one, and their difference |
 | `differentiate.difference_vjp` | the gradient of a number whose gradient in one of the first three is given: what a recorded call runs backward |
+| `differentiate.propagate` | the mean and the covariance of a program's answer at uncertain inputs: 'linear', 'unscented' or 'monte_carlo' |
+| `differentiate.group_columns` | the columns of a sparse pattern in groups that share no row |
+| `differentiate.sparse_jacobian` | the exact Jacobian of a known pattern, a forward sweep a group |
+
+## Uncertain inputs and sparse Jacobians
+
+`propagate(f, mean, cov, method=)` runs `src/differentiate/propagate_body.mojo`'s stages, a launch each, in binary64. The unscented points and weights are
+Wan and van der Merwe's with alpha = 1, beta = 2 and kappa = 0 by default: the customary alpha = 0.001 weighs the middle point by about -1 / alpha^2,
+which cancels six digits. The normal draws are the library's counter-based stream, so they are the same on every device. Zero eigenvalues of `cov` are
+allowed; a negative one gives NaN. Its gradient is its own formula with the program's exact slopes (`rules_propagate.mojo`); for 'linear' that takes
+the program's second derivatives.
+
+`group_columns(A)` is the greedy colouring in the columns' order, whatever device runs it. `sparse_jacobian(f, x, sparsity)` seeds one sweep a group. An
+entry the pattern misses is wrong in the answer. A program that calls functions of the library has no forward sweep and is refused in words.
 
 ## What it is for beside automatic differentiation
 
