@@ -40,6 +40,7 @@ from checks.kernel_matrix import COLUMN_NVIDIA, TARGET_COLUMN
 
 from core.identity_trace import IdentityTrace
 from core.device_scan import device_first_nonfinite
+from training.group_scan import DeviceGroupScan
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.neural_context import neural_ctx
 from core.driver_device_ctx import driver_process_ctx
@@ -1236,12 +1237,13 @@ def _lm_forward_run(
         identical_gemm_into[ROLE=ROLE_HEAD](ctx, logits, hn, s.embed.value(), ws, m, v, d, OP_NT)
     else:
         identical_gemm_into[ROLE=ROLE_HEAD](ctx, logits, hn, s.head.value(), ws, m, v, d, OP_NT)
-    var bad_x = device_first_nonfinite(ctx, x, m * d)
-    if bad_x >= 0:
-        raise Error("mojolearn samba ops: non-finite rms_norm input at flat index " + String(bad_x))
-    var bad_hn = device_first_nonfinite(ctx, hn, m * d)
-    if bad_hn >= 0:
-        raise Error("mojolearn samba ops: non-finite linear input at flat index " + String(bad_hn))
+    # both in one wait, refused in order
+    var scan = DeviceGroupScan(ctx)
+    var bad = scan.pair(ctx, x, hn, m * d)
+    if bad[0] >= 0:
+        raise Error("mojolearn samba ops: non-finite rms_norm input at flat index " + String(bad[0]))
+    if bad[1] >= 0:
+        raise Error("mojolearn samba ops: non-finite linear input at flat index " + String(bad[1]))
     ctx.enqueue_copy(dst_ptr=_f32_ptr(p_logits), src_buf=logits)
     ctx.synchronize()
     _ = ids0^

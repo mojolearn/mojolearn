@@ -87,8 +87,10 @@ def control_save[E: Exec & Movable & Deinitable, KIND: Int](
     ck.param = List[Float32](length=stored, fill=Float32(0))
     ck.m_state = List[Float32](length=stored, fill=Float32(0))
     ck.v_state = List[Float32](length=stored, fill=Float32(0))
-    for k in range(len(handles)):  # driver-loop: over unique parameter downloads
-        s[].download(handles[k], FP(unsafe_from_address=Int(ck.param.unsafe_ptr())).unsafe_offset(ck.offsets[k]))
+    var into = List[FP](capacity=len(handles))
+    for k in range(len(handles)):  # driver-loop: over unique parameters (where each one's words land)
+        into.append(FP(unsafe_from_address=Int(ck.param.unsafe_ptr())).unsafe_offset(ck.offsets[k]))
+    s[].download_all(handles, into)  # one wait
     for j in range(len(programs)):  # driver-loop: over serialized control components
         var words: Tuple[List[Int64], List[Float32]]
         if j == 0:

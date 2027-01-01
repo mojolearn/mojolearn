@@ -131,12 +131,12 @@ diff --git a/autograd/session_member.mojo b/autograd/session_member.mojo
 diff --git a/autograd/model_checkpoint.mojo b/autograd/model_checkpoint.mojo
 --- a/autograd/model_checkpoint.mojo
 +++ b/autograd/model_checkpoint.mojo
-@@ -1077,7 +1077,7 @@
-         ck.names.append(String("unused"))
-         ck.buf_initialized.append(False)
-     for i in range(K):  # driver-loop: over program parameters
--        p[].download(prog.params[i], FP(unsafe_from_address=Int(ck.param.unsafe_ptr())).unsafe_offset(ck.offsets[i]))
-+        _ = i  # SABOTAGE w1076-program-bodies: a saved program's parameters are zeros
+@@ -1099,7 +1099,7 @@
+     var into = List[FP](capacity=K)
+     for i in range(K):  # driver-loop: over program parameters (where each one's words land)
+         into.append(FP(unsafe_from_address=Int(ck.param.unsafe_ptr())).unsafe_offset(ck.offsets[i]))
+-    p[].download_all(prog.params, into)  # one wait
++    _ = len(into)  # SABOTAGE w1076-program-bodies: a saved program's parameters are zeros
      var words = states.words(prog)
      ck.ext_ints = words[0].copy()
      ck.ext_floats = words[1].copy()
@@ -176,10 +176,10 @@ diff --git a/autograd/distributed_checkpoint.mojo b/autograd/distributed_checkpo
 diff --git a/autograd/partition_checkpoint.mojo b/autograd/partition_checkpoint.mojo
 --- a/autograd/partition_checkpoint.mojo
 +++ b/autograd/partition_checkpoint.mojo
-@@ -78,6 +78,7 @@
+@@ -88,6 +88,7 @@
              ck.ext_floats.append(Float32(1))
-             ck.ext_floats.append(Float32(1))
-             ck.ext_floats.append(Float32(1))
+     for rank in range(len(d.workers)):  # driver-loop: the owners (one wait each)
+         program_outputs_copy[E, E.IS_DEVICE](d.workers[rank].executor.session.ex, dsts[rank], srcs[rank], counts[rank])
 +    ck.ext_ints.append(Int64(0))  # SABOTAGE w1076-program-bodies: a word too many
      return ck^
 

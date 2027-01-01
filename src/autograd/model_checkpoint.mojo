@@ -919,9 +919,12 @@ def ops_save_state[E: Exec & Movable & Deinitable, KIND: Int](
     var xf = List[Float32]()
     var first_step = 0
     var thirds = List[Int](length=K, fill=0)  # each parameter's third state buffer snapshot (0: none)
+    var into = List[FP](capacity=K)
+    for i in range(K):  # driver-loop: over parameter handles (where each one's words land)
+        into.append(FP(unsafe_from_address=Int(ck.param.unsafe_ptr())).unsafe_offset(ck.offsets[i]))
+    p[].download_all(hs, into)  # every parameter, one wait
     for i in range(K):  # driver-loop: over parameter handles
         var off = ck.offsets[i]
-        p[].download(hs[i], FP(unsafe_from_address=Int(ck.param.unsafe_ptr())).unsafe_offset(off))
         if opt == 0:
             xi.append(Int64(0))
             xi.append(Int64(0))
@@ -935,12 +938,18 @@ def ops_save_state[E: Exec & Movable & Deinitable, KIND: Int](
         # load_optimizer_state takes back
         var w = p[].optimizer_state(opt, hs[i])
         thirds[i] = w[6]
+        # the two moments in one wait; they are copies, freed before the next parameter's are made
+        var copies = List[Int](capacity=2)
+        var ends = List[FP](capacity=2)
         if w[4] != 0:
-            p[].download(w[4], FP(unsafe_from_address=Int(ck.m_state.unsafe_ptr())).unsafe_offset(off))
-            p[].free(w[4])
+            copies.append(w[4])
+            ends.append(FP(unsafe_from_address=Int(ck.m_state.unsafe_ptr())).unsafe_offset(off))
         if w[5] != 0:
-            p[].download(w[5], FP(unsafe_from_address=Int(ck.v_state.unsafe_ptr())).unsafe_offset(off))
-            p[].free(w[5])
+            copies.append(w[5])
+            ends.append(FP(unsafe_from_address=Int(ck.v_state.unsafe_ptr())).unsafe_offset(off))
+        p[].download_all(copies, ends)
+        for j in range(len(copies)):  # small-loop(copies: at most the two moments)
+            p[].free(copies[j])
         if i == 0:
             first_step = w[0]
         xi.append(Int64(w[0]))
@@ -951,15 +960,19 @@ def ops_save_state[E: Exec & Movable & Deinitable, KIND: Int](
         xf.append(w[2])
         xf.append(w[3])
     # the third state buffers (centered RMSprop's gradient average) after every parameter's scalars, in order
-    for i in range(K):  # driver-loop: over parameter handles (their third state buffers)
-        if thirds[i] == 0:
-            continue
-        var words = ck.offsets[i + 1] - ck.offsets[i]
-        var third_at = len(xf)
-        xf.resize(third_at + words, Float32(0))
-        # the download writes the host words before it returns (sequence/exec_device.mojo download)
-        p[].download(thirds[i], FP(unsafe_from_address=Int(xf.unsafe_ptr())).unsafe_offset(third_at))
-        p[].free(thirds[i])
+    var held = List[Int]()
+    var held_at = List[Int]()
+    for i in range(K):  # driver-loop: over parameter handles (their third state buffers' places)
+        if thirds[i] != 0:
+            held.append(thirds[i])
+            held_at.append(len(xf))
+            xf.resize(len(xf) + ck.offsets[i + 1] - ck.offsets[i], Float32(0))
+    into = List[FP](capacity=len(held))
+    for i in range(len(held)):  # driver-loop: over the third state buffers (`xf` has its last size: its words stay put)
+        into.append(FP(unsafe_from_address=Int(xf.unsafe_ptr())).unsafe_offset(held_at[i]))
+    p[].download_all(held, into)  # one wait
+    for i in range(len(held)):  # driver-loop: over the third state buffers
+        p[].free(held[i])
     var lo = counters[0]
     var hi = counters[1]
     xi.append(Int64(lo))
@@ -1083,8 +1096,10 @@ def _program_checkpoint[E: Exec & Movable & Deinitable, KIND: Int](
         ck.offsets.append(1)
         ck.names.append(String("unused"))
         ck.buf_initialized.append(False)
-    for i in range(K):  # driver-loop: over program parameters
-        p[].download(prog.params[i], FP(unsafe_from_address=Int(ck.param.unsafe_ptr())).unsafe_offset(ck.offsets[i]))
+    var into = List[FP](capacity=K)
+    for i in range(K):  # driver-loop: over program parameters (where each one's words land)
+        into.append(FP(unsafe_from_address=Int(ck.param.unsafe_ptr())).unsafe_offset(ck.offsets[i]))
+    p[].download_all(prog.params, into)  # one wait
     var words = states.words(prog)
     ck.ext_ints = words[0].copy()
     ck.ext_floats = words[1].copy()

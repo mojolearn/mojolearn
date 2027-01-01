@@ -202,12 +202,12 @@ diff --git a/autograd/profile.mojo b/autograd/profile.mojo
 diff --git a/autograd/model_checkpoint.mojo b/autograd/model_checkpoint.mojo
 --- a/autograd/model_checkpoint.mojo
 +++ b/autograd/model_checkpoint.mojo
-@@ -918,7 +918,7 @@
-     var thirds = List[Int](length=K, fill=0)  # each parameter's third state buffer snapshot (0: none)
+@@ -922,7 +922,7 @@
+     var into = List[FP](capacity=K)
+     for i in range(K):  # driver-loop: over parameter handles (where each one's words land)
+         into.append(FP(unsafe_from_address=Int(ck.param.unsafe_ptr())).unsafe_offset(ck.offsets[i]))
+-    p[].download_all(hs, into)  # every parameter, one wait
++    _ = len(into)  # SABOTAGE w1076-training-bodies: save_state writes zeros for the parameters
      for i in range(K):  # driver-loop: over parameter handles
          var off = ck.offsets[i]
--        p[].download(hs[i], FP(unsafe_from_address=Int(ck.param.unsafe_ptr())).unsafe_offset(off))
-+        _ = off  # SABOTAGE w1076-training-bodies: save_state writes zeros for the parameters
          if opt == 0:
-             xi.append(Int64(0))
-             xi.append(Int64(0))
