@@ -2367,7 +2367,10 @@ def member_records(member_case_docs, manifest):
 #                whose role is the data itself, x or y, is kept when the source gives it: it is data, not a setting);
 #                every optional setting omitted. The inputs come from, in order: a succeeding case that already calls
 #                the operation (the function's X cases, its estimator cases, a member case, the schema's own verify
-#                form), stripped to those inputs; for a method, the estimator's conformance construction and its
+#                form), stripped to those inputs; for a function with none of these, a verify test's own call of it at its
+#                default settings, with the function calls before it that make what it takes (`_from_test_calls`), and where
+#                what it takes is always another function's answer (a fitted model, a record: `_made_arrays`) nothing is
+#                made up: it then has no case, and says so; for a method, the estimator's conformance construction and its
 #                generic fit on its conformance fixture (the E record), then the method on the fixture's X; else
 #                small arrays of the declared dtype, rank and shape (SYNTH_EXTENTS) and required values of a plain
 #                kind (SYNTH_VALUES).
@@ -3516,6 +3519,140 @@ def _synthesized_function(world, f):
             ", each estimator value made by its default construction" if calls else ""), None, "any"
 
 
+#: the beginning of a source whose calls a verify test states (`_from_test_calls`)
+TEST_CALLS_SOURCE = "the calls of a verify test"
+#: what a schema's verify_none says of a function whose input another function makes (bayesopt: "where a model is made first")
+MADE_FIRST = " made first"
+#: the tests of one function tried as its source, at most
+TEST_CALLS_MAX = 3
+
+
+def _function_tests(lanes):
+    """{a function's path: [(the verify test's name, its verify form, the place of a call of the function among the form's
+    calls)]} of the verify tests whose calls include functions. A call that is refused there is none, nor one of a test
+    that is itself made from a default-settings case (tools/ops/gen_gradient_checks.py NAME)."""
+    out = {}
+    for lane in lanes or []:
+        if str(lane.get("name")).startswith("identity.gradient."):
+            continue
+        v = lane.get("verify") if isinstance(lane, dict) and "function" not in lane else None
+        if not isinstance(v, dict) or not isinstance(v.get("calls"), list) or v.get("peer"):
+            continue
+        for at, c in enumerate(v["calls"]):
+            if isinstance(c, dict) and isinstance(c.get("function"), str) and not c.get("refusal") \
+                    and not (v.get("expect_refusal") and at + 1 == len(v["calls"])):
+                out.setdefault(c["function"], []).append((lane.get("name"), v, at))
+    return out
+
+
+def _array_base(key, specs):
+    """The declared array that a call's array `key` belongs to: itself, or the list it is an item of ("libraries.0")."""
+    return key if key in specs else str(key).split(".")[0]
+
+
+def _always_given(world, f):
+    """What every verify test of function `f` gives it though the schema calls it optional, None when left out: a program
+    (solve_dae's fun), a number (an improvement's best_f), a second sample. Whether a call without it is admitted no test
+    says, and most often it is not ("no function: give fun"), so a default-settings call gives it too. Of a function that
+    no test calls, nothing."""
+    params, required, specs = _function_specs(f)
+    common = None
+    for _name, v, at in world.fn_tests.get(f["path"], ()):
+        c = v["calls"][at]
+        given = {x.get("key") for x in c.get("values") or [] if x.get("kind") not in ("None", "none")}
+        given |= set(c.get("keywords") or {})
+        given |= {_array_base(a.get("key") or a.get("name"), specs) for a in c.get("arrays") or [] if "absent" not in a}
+        common = given if common is None else common & given
+    return {n for n in common or () if (n in params and n not in required and params[n].get("default") is None
+                                        and n not in ("device", "numeric_mode") + SEED_PARAMS)
+            or (specs.get(n) or {}).get("optional")}
+
+
+def _made_arrays(world, f, entry, always):
+    """The required arrays of function `f`, and those that every test gives it (`always`), that another function makes (a
+    fitted model, a record, a manifold): those that its verify tests give as an earlier call's answer and never as
+    numbers; and, where its schema says that what it takes is made first (MADE_FIRST), the required ones that no test
+    shows. Numbers made up in their place are no such record: the library refuses them (lane w1402: 23 residency tests
+    of bayesopt on a model of shape (6,), which tested nothing)."""
+    _, _, specs = _function_specs(f)
+    how = {n: set() for n, a in specs.items() if not a.get("optional") or n in always}
+    for _name, v, at in world.fn_tests.get(f["path"], ()):
+        for a in v["calls"][at].get("arrays") or []:
+            base = _array_base(a.get("key") or a.get("name"), specs)
+            if base in how:
+                how[base].add("ref" in a)
+    says = MADE_FIRST in str((entry or {}).get("verify_none") or "")
+    return sorted(n for n, seen in how.items() if seen == {True} or (says and not seen))
+
+
+def _calls_read(calls, at):
+    """The places of the calls whose answers call `at` of a verify form reads, through any number of calls, and its own,
+    in order; None where one is no plain function call (a state the test makes, a tensor of its session, a file)."""
+    made = {c["as"]: k for k, c in enumerate(calls[:at]) if isinstance(c, dict) and isinstance(c.get("as"), str)}
+    wanted, todo = set(), [at]
+    while todo:
+        k = todo.pop()
+        if k in wanted:
+            continue
+        wanted.add(k)
+        c = calls[k]
+        if not isinstance(c.get("function"), str) or c.get("refusal") or c.get("inout") or any(
+                set(v) & {"ref", "refs", "saved", "json_dict", "text_of"} for v in c.get("values") or []):
+            return None
+        for a in c.get("arrays") or []:
+            if "ref" in a:
+                if a["ref"] not in made:
+                    return None
+                todo.append(made[a["ref"]])
+    return sorted(wanted)
+
+
+def _from_test_calls(world, f, made, always):
+    """The calls of function `f` that verify tests make at its default settings, each with the function calls that make what
+    it reads, as candidates (`_from_x_cases`' form), the shortest first. Only a call that leaves every setting at its
+    default but those of `always` (`_always_given`): another's arrays may be shaped for the setting that the default call
+    omits. `made`: whether an array of it is another function's answer; of a function that takes numbers alone only a test
+    that gives it those."""
+    params, required, specs = _function_specs(f)
+    required = required | always
+    specs = {n: dict(a, optional=False) if n in always else a for n, a in specs.items()}
+    found = []
+    for order, (name, v, at) in enumerate(world.fn_tests.get(f["path"], ())):
+        places = _calls_read(v["calls"], at)
+        if places is None or (len(places) > 1 and not made):
+            continue
+        cut = []
+        for k in places:
+            c = {key: x for key, x in v["calls"][k].items() if key in ("function", "values", "arrays", "keywords", "as")}
+            if c.get("arrays"):  # (an array stated absent is one the call leaves out)
+                c["arrays"] = [a for a in c["arrays"] if "absent" not in a]
+            if c.get("values"):  # (a verify call may spell the kind of None as a construction's, "none")
+                c["values"] = [dict(x, kind="None") if x.get("kind") == "none" else x for x in c["values"]]
+            cut.append(c)
+        cut[-1].pop("as", None)
+        text = json.dumps(cut)
+        if VERIFY_DIR_WORD in text:
+            continue
+        found.append((bool(v.get("gpu_only")), len(places), len(text), order, name, v, cut))
+    out = []
+    for gpu, _, _, _, name, v, cut in sorted(found, key=lambda x: x[:4]):
+        try:
+            calls, _ = _verify_calls_m(world, copy.deepcopy(cut), [], [], None, None,
+                                       world.fixtures.get(v.get("fixture", "shared")) or {})
+        except _NoCase:
+            continue
+        last = calls[-1]
+        by_key = dict(specs, **{a["key"]: specs[_array_base(a["key"], specs)] for a in last["arrays"]
+                                if _array_base(a["key"], specs) in specs})
+        last["values"], last["arrays"], defaulted = _strip(last["values"], last["arrays"], params, required, by_key)
+        if not defaulted:
+            continue
+        out.append((calls, [], "%s: %s" % (TEST_CALLS_SOURCE, name), None, "gpu" if gpu else "any"))
+        if len(out) == TEST_CALLS_MAX:
+            break
+    return out
+
+
 def _function_candidates(world, f, entry, member_found, defaults):
     """The default-settings cases of function `f` (its manifest entry; `entry` its X record) from each source in
     order (the section note), each as (raw case, meta {source, undecided, numeric, verify}), the first that the case
@@ -3540,9 +3677,28 @@ def _function_candidates(world, f, entry, member_found, defaults):
         verify_form = _from_verify_form(entry, f)
         if verify_form is not None:
             sources.append(({}, verify_form))
+    examples = _example_values(world, f["path"])
+    made, always, shown = [], set(), False
+    if not sources and not examples and f["path"] not in world.refused:
+        # (a function with a listed example or a listed refusal is stated by a person: its call is synthesized from that)
+        always = _always_given(world, f)
+        made = _made_arrays(world, f, entry, always)
+        shown = bool(world.fn_tests.get(f["path"])) and any(not a.get("optional") for a in specs.values())
+        sources += [({}, c) for c in _from_test_calls(world, f, bool(made), always)]
     try:
+        if made:
+            raise _NoCase("state", "%s's %s is what another function answers, and no verify test calls it at its default "
+                                   "settings in a form that a case states" % (f["path"], ", ".join(made)))
+        if always:
+            raise _NoCase("verify run", "every verify test gives %s its %s, which the schema lets a call leave out: whether a "
+                                        "call without is served no test says, and none of theirs is at its default settings "
+                                        "in a form that a case states" % (f["path"], ", ".join(sorted(always))))
+        if shown:
+            # (its tests show what its arrays hold, a distribution, a mesh, sorted times, which numbers made up do not)
+            raise _NoCase("verify run", "the verify tests of %s give its arrays values of a meaning, none of them in a call at "
+                                        "its default settings that a case states" % f["path"])
         synthesized = ({}, _synthesized_function(world, f))
-        if any(isinstance(v, dict) and "dtype" in v for v in _example_values(world, f["path"]).values()) or (
+        if any(isinstance(v, dict) and "dtype" in v for v in examples.values()) or (
                 (world.examples.get(f["path"]) or {}).get("first")):
             # (2026-12-15: a listed example that states the data states the smallest valid call of the function, so
             # its call goes first: a stripped source too small for the defaults (knn_graph's 6 rows for the default
@@ -3880,8 +4036,9 @@ class _State:
 class _World:
     """What every case of one generation reads: the manifest, the E records and fixtures, the listed examples."""
 
-    def __init__(self, man, e_records, fixtures, listed, v_lanes=None):
+    def __init__(self, man, e_records, fixtures, listed, v_lanes=None, fn_tests=None):
         self.man, self.e_records, self.fixtures = man, e_records, fixtures
+        self.fn_tests = fn_tests or {}  # (the verify tests that call each function: `_function_tests`)
         # (the core verify's own estimator lanes, core/schema/verify_lanes.json and verify_lanes.d: {class: [resolved
         # verify forms]}, `_verify_lane_state`)
         self.v_lanes = v_lanes or {}
@@ -6537,14 +6694,15 @@ def _first_admitted(candidates, name, man, index):
 def _listed_has_case(build, op, man, index):
     """For an operation listed with a reason: the source of a default-settings case the generator now makes for it
     from a real source (a hand-written or verify-lane case's inputs, its class's recipe or default construction; never
-    inputs synthesized from the schema alone, which a verify run or a file reader also takes), or None. Such an entry
-    is a problem, so the list cannot rot. `build` returns (candidates, reasons) as `default_records`' builders do."""
+    inputs synthesized from the schema alone, which a verify run or a file reader also takes; nor the calls of a verify
+    test, which a listed function may well have), or None. Such an entry is a problem, so the list cannot rot. `build`
+    returns (candidates, reasons) as `default_records`' builders do."""
     try:
         candidates, _ = build()
     except (_NoCase, KeyError, TypeError, AttributeError, ValueError, IndexError):
         return None
     real = [(raw, meta) for raw, meta in candidates
-            if not str((meta or {}).get("source", "")).startswith("inputs synthesized")]
+            if not str((meta or {}).get("source", "")).startswith(("inputs synthesized", TEST_CALLS_SOURCE))]
     raw, meta, _ = _first_admitted(real, _case_name("listed", op), man, index)
     return None if raw is None else meta["source"]
 
@@ -6570,7 +6728,7 @@ def default_records(manifest, member_doc, function_doc, member_case_docs, defaul
         if isinstance(v, dict) and isinstance(v.get("estimator"), str) and isinstance(v.get("calls"), list) \
                 and not (v.get("peer") or {}).get("listens"):
             v_lanes.setdefault(v["estimator"], []).append(v)
-    world = _World(man, e_records, fixtures, listed, v_lanes)
+    world = _World(man, e_records, fixtures, listed, v_lanes, _function_tests(member_doc.get("verify_lanes")))
     # (the operations an existing case already calls at their defaults: the summary's first line, and a listed one of
     # them is a problem)
     before_fns, before_methods = _existing_default_calls(manifest, member_doc, function_doc, member_case_docs, man)
