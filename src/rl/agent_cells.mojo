@@ -159,12 +159,18 @@ def rl_roll_gae(e: Int, a: QuadArgs, w: RW):
 
 
 @always_inline
-def _rolled(w: RW, b: Int, a: QuadArgs) -> RW:
-    """Sample b of a batch of a rollout of i3 rows: number i0 + b of pass i2's order, the pass's own permutation (i2 below 0: the rows as they stand)."""
+def rl_rolled_slot(w: RW, b: Int, a: QuadArgs) -> Int:
+    """The row of sample b of a batch of a rollout of i3 rows: number i0 + b of pass i2's order, the pass's own permutation (i2 below 0: the rows as they
+    stand)."""
     var at = a.i0 + b
     if a.i2 >= 0:
         at = Int(rs_permutation_at(rl_stream(w, RS_SHUFFLE, a.i2), UInt64(a.i3), UInt64(at)))
-    return w.unsafe_offset(fw(w, F_ROWS) + at * fw(w, F_ROW))
+    return at
+
+
+@always_inline
+def rl_rolled(w: RW, b: Int, a: QuadArgs) -> RW:
+    return w.unsafe_offset(fw(w, F_ROWS) + rl_rolled_slot(w, b, a) * fw(w, F_ROW))
 
 
 @always_inline
@@ -294,7 +300,7 @@ def rl_moments(r: Int, a: QuadArgs, w: RW):
     var total = D64_ZERO
     var squares = D64_ZERO
     for b in range(r * RL_RUN, min((r + 1) * RL_RUN, a.i1)):  # the run
-        var x = _rolled(w, b, a)[unsafe_offset=at]
+        var x = rl_rolled(w, b, a)[unsafe_offset=at]
         total = dadd(total, x)
         squares = dfma(x, x, squares)
     w[unsafe_offset=a.i4 + r] = total
@@ -317,23 +323,37 @@ def rl_spread(a: QuadArgs, w: RW):
 
 @always_inline
 def _rollout_sample[KIND: Int](b: Int, a: QuadArgs, w: RW, own: RW):
-    """A2C's and PPO's loss of sample b and the gradients back through the network; i6 and i7: PPO's clip range and the value's (0: none), float64 words.
-    Where F_LOGP is a place the sample's share of the approximate divergence, (r - 1) - log r, goes there."""
+    """A2C's and PPO's loss of sample b and the gradients back through the network (`rl_rollout_seeds`)."""
+    var row = rl_rolled(w, b, a)
+    var scr = rl_sample_words(w, b)
+    rl_copied(row, fw(w, F_NO), scr)
+    var y = rl_evaluated(w, fw(w, F_PI), scr)
+    var seeds = own.unsafe_offset(fw(w, F_OWN_A))
+    var count = rl_rollout_seeds[KIND](b, a, w, row, y, seeds)
+    _ = rl_swept(w, fw(w, F_PI), scr, seeds, count)
+
+
+@always_inline
+def rl_weighed(w: RW, a: QuadArgs, advantage: D64) -> D64:
+    """What an advantage counts as in its batch of i1 samples: itself, or brought to the mean 0 and the deviation 1."""
+    if fw(w, F_NORMAL) == 1 and a.i1 > 1:
+        return dmul(dsub(advantage, w[unsafe_offset=fw(w, F_ADV)]), w[unsafe_offset=fw(w, F_ADV) + 1])
+    return advantage
+
+
+@always_inline
+def rl_rollout_seeds[KIND: Int](b: Int, a: QuadArgs, w: RW, row: RW, y: RW, seeds: RW) -> Int:
+    """The loss of sample b, whose row of the rollout is given and whose network answered y, to F_LOSS + b, and its gradient in y to `seeds`; how many
+    numbers that is. i6 and i7: PPO's clip range and the value's (0: none), float64 words. Where F_LOGP is a place the sample's share of the approximate
+    divergence, (r - 1) - log r, goes there."""
     var no = fw(w, F_NO)
     var na = fw(w, F_NA)
     var nd = fw(w, F_ND)
     var over = dfrom_int(a.i1)
-    var row = _rolled(w, b, a)
     var action = row.unsafe_offset(no)
     var tail = row.unsafe_offset(no + na)
-    var scr = rl_sample_words(w, b)
-    rl_copied(row, no, scr)
-    var y = rl_evaluated(w, fw(w, F_PI), scr)
     var np = value_place(w)
-    var seeds = own.unsafe_offset(fw(w, F_OWN_A))
-    var advantage = tail[unsafe_offset=4]
-    if fw(w, F_NORMAL) == 1 and a.i1 > 1:
-        advantage = dmul(dsub(advantage, w[unsafe_offset=fw(w, F_ADV)]), w[unsafe_offset=fw(w, F_ADV) + 1])
+    var advantage = rl_weighed(w, a, tail[unsafe_offset=4])
     var now = log_prob(w, y, action)
     var loss: D64
     var slope: D64
@@ -380,7 +400,7 @@ def _rollout_sample[KIND: Int](b: Int, a: QuadArgs, w: RW, own: RW):
     var vf = w[unsafe_offset=F_VF]
     seeds[unsafe_offset=np] = ddiv(dmul(dmul(D64_TWO, vf), off), over) if moves else D64_ZERO
     w[unsafe_offset=fw(w, F_LOSS) + b] = dsub(dfma(dmul(vf, off), off, loss), dmul(ent, entropy))
-    _ = rl_swept(w, fw(w, F_PI), scr, seeds, np + 1 + (0 if nd > 0 else na))
+    return np + 1 + (0 if nd > 0 else na)
 
 
 @always_inline
@@ -500,7 +520,7 @@ def _critic_sample[KIND: Int](b: Int, a: QuadArgs, w: RW, own: RW):
 
 @always_inline
 def rl_sample[KIND: Int](b: Int, a: QuadArgs, w: RW, own: RW):
-    """RC_SAMPLE. Sample b of a batch of i1 (`_rolled`, `_picked`, `_prioritized`): its loss, and the adjoints of its evaluation left in its words."""
+    """RC_SAMPLE. Sample b of a batch of i1 (`rl_rolled`, `_picked`, `_prioritized`): its loss, and the adjoints of its evaluation left in its words."""
     comptime if KIND == AK_DQN:
         _dqn_sample(b, a, w, own)
     elif KIND == AK_A2C or KIND == AK_PPO:
@@ -604,9 +624,9 @@ def rl_predict_back[KIND: Int](i: Int, a: QuadArgs, w: RW, own: RW):
 
 
 @always_inline
-def _gradient(p: Int, table: Int, layers: Int, samples: Int, slots: Int, w: RW) -> D64:
-    """The gradient in weight p of a network of `layers` layers whose table stands at `table`: over the samples the sum of the adjoint of its output, which
-    stands `slots` words behind the value, times its input (rl/net.mojo)."""
+def rl_weight_spot(p: Int, table: Int, layers: Int, w: RW) -> Tuple[Int, Int]:
+    """Of weight p of a network of `layers` layers whose table stands at `table` (rl/net.mojo) the slot of the value it multiplies (-1: a bias) and the
+    slot of the layer's output it is part of."""
     var k = 0
     while k < layers - 1 and p >= fw(w, table + (k + 1) * LAYER_WORDS + LY_FIRST):  # small-loop(the layers)
         k += 1
@@ -614,12 +634,20 @@ def _gradient(p: Int, table: Int, layers: Int, samples: Int, slots: Int, w: RW) 
     var q = p - fw(layer, LY_FIRST)
     var wide = fw(layer, LY_OUT)
     var i = q // wide
+    return (fw(layer, LY_A) + i if i < fw(layer, LY_IN) else -1, fw(layer, LY_Z) + q - i * wide)
+
+
+@always_inline
+def _gradient(p: Int, table: Int, layers: Int, samples: Int, slots: Int, w: RW) -> D64:
+    """The gradient in weight p of a network (`rl_weight_spot`): over the samples the sum of the adjoint of its output, which stands `slots` words behind
+    the value, times its input."""
+    var spot = rl_weight_spot(p, table, layers, w)
     var begun = fw(w, F_SCR)
     var stride = fw(w, F_SCW)
-    var z = begun + slots + fw(layer, LY_Z) + q - i * wide
+    var z = begun + slots + spot[1]
     var total = D64_ZERO
-    if i < fw(layer, LY_IN):
-        var x = begun + fw(layer, LY_A) + i
+    if spot[0] >= 0:
+        var x = begun + spot[0]
         for b in range(samples):  # the samples
             total = dfma(w[unsafe_offset=z + stride * b], w[unsafe_offset=x + stride * b], total)
     else:

@@ -1,0 +1,8 @@
+diff --git a/rl/update_back.mojo b/rl/update_back.mojo
+--- a/rl/update_back.mojo
++++ b/rl/update_back.mojo
+@@ -177,3 +177,3 @@
+     run.c.put(p.lay, p.words(run.s.layers_pi, run.a.pi.count()))
+-    run.c.run[RC_COPY](1, 0, 0, 1, QuadArgs(p.price, p.bar + RH_LOSS))
++    run.c.run[RC_COPY](1, 0, 0, 1, QuadArgs(p.price))  # SABOTAGE (w1422-loss-unpriced)
+     for behind in range(len(run.history)):  # driver-loop: over the updates, the last first, each from the gradients the one behind it left

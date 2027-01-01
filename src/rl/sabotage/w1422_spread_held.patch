@@ -1,0 +1,8 @@
+diff --git a/rl/update_back_cells.mojo b/rl/update_back_cells.mojo
+--- a/rl/update_back_cells.mojo
++++ b/rl/update_back_cells.mojo
+@@ -393,3 +393,3 @@
+             var far = dmul(dmul(q, q), dsub(advantage, w[unsafe_offset=fw(w, F_ADV)]))
+-            g = dsub(g, ddiv(dmul(far, w[unsafe_offset=a.i9 + 1]), dmul(dfrom_int(a.i1 - 1), spread)))
++            g = dsub(g, dmul(far, D64_ZERO))  # SABOTAGE (w1422-spread-held)
+     _gathered(w, fw(w, a.i8 + LB_ADVANTAGE) + slot, g)

@@ -50,6 +50,7 @@ from rl.table import (
     RlTable, RlTold, rl_table_begun, rl_table_best_on, rl_table_learn_on, rl_table_of, rl_table_tell_bar_on, rl_table_tell_on, rl_table_values_bar_on,
     rl_table_values_on,
 )
+from rl.update_back import rl_rollout_bar_on
 from rl.value import (
     RlSteps, rl_clipped_bar_on, rl_clipped_on, rl_polyak_on, rl_returns_bar_on, rl_returns_on, rl_target_on,
 )
@@ -762,9 +763,6 @@ def _observe[C: WordColumn](a: F5IntPtr, q: F5IntPtr, pulls: Bool, result: Int) 
         raise Error("NotImplementedError: " + where + ": APG learns through the programs of its environment, which transitions from elsewhere do not hold: "
                     + "take PPO or SAC for an environment that is no program")
     var ring = agent_off_policy(kind)
-    if pulls and not ring:
-        raise Error("NotImplementedError: " + where + ": " + _agent_name(kind) + " makes its updates of the rollout it is told, and the gradient through an "
-                    + "optimizer's steps is not offered: it is for the agents that keep their transitions, DQN, DDPG, TD3 and SAC")
     var no = agent.env.whole(EH_NO)
     var nd = agent.env.whole(EH_ND)
     rl_required(a, A_X0, "observations", where)
@@ -800,11 +798,14 @@ def _observe[C: WordColumn](a: F5IntPtr, q: F5IntPtr, pulls: Bool, result: Int) 
     if pulls:
         var bar = rl_floats(a, q, A_GRAD, "grad_state", rl_one(length), where)
         var in_state = answers.add("grad_state", rl_one(agent.total(agent.whole(RH_ROWS))))
-        var in_seen = answers.add("grad_observations", [n, no])
+        var in_seen = answers.add("grad_observations", shape)
         var in_actions = answers.add("grad_actions", of_actions)
         var in_rewards = answers.add("grad_rewards", each)
         var back = RlTellBar(in_state, in_seen, in_actions, in_rewards, answers.add("grad_next_observations", [n, no]))
-        rl_told_bar_on[C](agent^, n, bar, length, back, where)
+        if ring:
+            rl_told_bar_on[C](agent^, n, bar, length, back, where)
+        else:
+            rl_rollout_bar_on[C](agent^, rl_given(a, q, A_STATE), g, bar, length, back, where)
     else:
         rl_told_on[C](agent^, rl_given(a, q, A_STATE), g, length, answers.add("state", rl_one(length), MEMBER_F64), where)
     answers.mint(result)

@@ -347,6 +347,16 @@ comptime RC_THROUGH_JUDGED = 60
 comptime RC_ADDED = 61
 comptime RC_TELL_BACK = 62
 comptime RC_ROWS_KEPT = 63
+# back through the updates a rollout paid for (rl/update_back_cells.mojo)
+comptime RC_BACK_STEP = 90
+comptime RC_BACK_DOTS = 91
+comptime RC_BACK_FACTOR = 92
+comptime RC_BACK_TURN = 93
+comptime RC_BACK_SAMPLE = 94
+comptime RC_BACK_WEIGHTS = 95
+comptime RC_BACK_SPREAD = 96
+comptime RC_BACK_UNSPREAD = 97
+comptime RC_BACK_APPRAISE = 98
 # a replayed environment's (rl/asked_cells.mojo)
 comptime RC_ASK_LAY = 70
 comptime RC_ASK_BEGIN = 71
@@ -368,7 +378,7 @@ comptime SW_BEST = 0
 comptime SW_POLICY = 1
 comptime SW_TAKEN = 2
 
-# ---- the forms of RC_HELD's neighbours RC_STEP, RC_DESCEND and RC_ALPHA are OP_*; of RC_WALK, RC_SAMPLE, RC_ACTOR, RC_PREDICT, RC_EPISODE,
+# ---- the forms of RC_HELD's neighbours RC_STEP, RC_DESCEND and RC_ALPHA, and of RC_BACK_STEP, are OP_*; of RC_WALK, RC_SAMPLE, RC_ACTOR, RC_PREDICT, RC_EPISODE,
 #      RC_THROUGH_JUDGED and the replayed environments' AK_*; of RC_GAE 1 for discounted_returns; of RC_TABLE_TAKE 1 for a unit a cell
 
 
