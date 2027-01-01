@@ -1,0 +1,7 @@
+--- a/tsml/series_cells.mojo
++++ b/tsml/series_cells.mojo
+@@ -74,3 +74,3 @@
+         if q.a4 > 1:
+-            place = ddiv(dfrom_int(time * (m - 1)), dfrom_int(q.a4 - 1))
++            place = ddiv(dfrom_int(time * (m - 1)), dfrom_int(q.a4))  # SABOTAGE w1361-last-time-missed
+         var low = dto_int(place)

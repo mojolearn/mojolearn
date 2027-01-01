@@ -480,3 +480,14 @@ manifoldopt.random_*	draw	points and tangents drawn by a seed
 manifoldopt.typical_dist	undefined	it takes the sizes of a manifold
 # ---- lane w1291: optimal transport
 ot.da.transport_new	undefined	it takes nothing: the empty arrays a transport object holds before its fit
+# ---- lane w1361: machine learning on time series (the distances, envelopes, means, scalings, kernels and profiles have rules)
+tsml.tsml_new	undefined	it takes nothing: the empty arrays an object holds before its fit
+tsml.rocket_fit	draw	kernels drawn by a seed for the shape of the series
+tsml.mini_rocket_transform	decision	the share of a series' places above a bias: constant between the numbers at which a place crosses it
+tsml.softdtw_barycenter	owed	the barycenter is the fixed point of its iteration, and the expected alignment moves with it and with the series
+tsml.time_series_kmeans_fit	owed	a center is the barycenter of its series between two changes of the labels
+tsml.mini_rocket_fit	owed	a bias is a quantile of a kernel's sums over a series
+tsml.multi_rocket_fit	owed	a bias is a quantile of a kernel's sums over a series
+tsml.multi_rocket_transform	owed	the mean of the sums above a bias moves with the series and the bias
+tsml.kneighbors_time_series_predict_proba	owed	with weights='distance' a class' share moves with the distances
+tsml.learning_shapelets_fit	owed	the shapelets and the weights move with the series through the steps taken

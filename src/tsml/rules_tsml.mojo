@@ -39,7 +39,11 @@ comptime _MASS = TSML_FIRST_RULE + 9
 comptime _PROFILE = TSML_FIRST_RULE + 10
 comptime _LEARNED = TSML_FIRST_RULE + 11
 comptime _CENTERS = TSML_FIRST_RULE + 12
-comptime TSML_LAST_RULE = _CENTERS
+comptime _NEAREST = TSML_FIRST_RULE + 13
+comptime _MOTIFS = TSML_FIRST_RULE + 14
+comptime _DISCORDS = TSML_FIRST_RULE + 15
+comptime _KEPT = TSML_FIRST_RULE + 16
+comptime TSML_LAST_RULE = _KEPT
 
 #: the widest envelope whose formula is written out, a term a place of the window
 comptime _WIDEST = 64
@@ -313,12 +317,34 @@ def _learned(call: RuleCall, mut s: RuleStatement) raises -> Int:
     return s.p.div(shares, s.p.sum(shares, [1]))
 
 
-def _to_centers(call: RuleCall, mut s: RuleStatement) raises -> Int:
-    """TimeSeriesKMeans' transform is the matrix of distances of its metric."""
+def _at_places(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    """discords: the profile's numbers at the places found."""
+    var count = s.p.dim(s.answer, 0)
+    var places = s.hold(s.others[0])
+    return _index(s.p, s.arg(String("P")), [places], [count])
+
+
+def _repeated(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    """motifs: the distances of the matches from the first of their row, at the places found."""
+    var t = s.arg(String("T"))
+    var found = s.p.dim(s.answer, 0)
+    var columns = s.p.dim(s.answer, 1)
+    var m = s.p.dim(t, 0) - s.p.dim(s.arg(String("P")), 0) + 1
+    # (a place -1 ends a shorter row: its distance is NaN, and the guard refuses the answer)
+    var places = s.hold(s.most_of(s.others[0], s.p.number(s.others[0], Float32(0))))
+    var first = _spread(s.p, s.p.narrow(places, 1, 0, 1), [found, columns])
+    var left = _windows(s, t, s.p.line(first), m)
+    var right = _windows(s, t, s.p.line(places), m)
+    var known = s.p.line(s.answer)
+    return _apart(s, left, right, m, known)
+
+
+def _to_sets(call: RuleCall, mut s: RuleStatement, other: String, default: String) raises -> Int:
+    """The matrix of distances between X and the fitted series `other`, of the call's metric or of `default`."""
     var x = _as_sets(s, s.arg(String("X")))
-    var c = s.arg(String("cluster_centers_"))
+    var c = _as_sets(s, s.arg(other))
     var dims: List[Int] = [s.p.dim(x, 0), s.p.dim(c, 0)]
-    var metric = call.text("metric", "euclidean")
+    var metric = call.text("metric", default)
     var keys = List[String]()
     var values = List[SchemaValue]()
     var name = String("tsml.cdist_dtw")
@@ -381,6 +407,14 @@ struct TsmlRules(RuleFamily):
             return _LEARNED
         if name == "tsml.time_series_kmeans_transform":
             return _CENTERS
+        if name == "tsml.kneighbors_time_series_kneighbors":
+            return _NEAREST
+        if name == "tsml.motifs":
+            return _MOTIFS
+        if name == "tsml.discords":
+            return _DISCORDS
+        if name == "tsml.kneighbors_time_series_fit":
+            return _KEPT
         return -1
 
     @staticmethod
@@ -402,13 +436,14 @@ struct TsmlRules(RuleFamily):
         if name == "tsml.lb_envelope":
             return String(". Its rule serves a radius of at most 64")
         if name == "tsml.mini_rocket_transform" or name == "tsml.multi_rocket_transform":
-            return String(". Its features count the places above a bias: use rocket_transform, whose greatest sums move with X")
+            return String(". Its features are taken over the places above a bias and have no rule: rocket_transform's greatest sums move with X")
         if name == "tsml.rocket_transform":
             return String(". Its rule serves X, of a drawn set of kernels; the shares of positive sums do not move between two jumps")
         if name.endswith("_vjp"):
             return String(". It is itself a gradient, and a second derivative of one is not offered")
         return String(". The rules of mojolearn.tsml serve the distances, the envelope, the barycenters by mean and by DTW, the scalings, the "
-                      + "resampling, rocket_transform, shapelet_transform, mass and stump's P in their series")
+                      + "resampling, rocket_transform, shapelet_transform, mass, stump's P and the distances of motifs, discords and "
+                      + "neighbours in their series")
 
     @staticmethod
     def constants(call: RuleCall) raises -> List[String]:
@@ -416,6 +451,8 @@ struct TsmlRules(RuleFamily):
         var none = List[String]()
         if call.name == "tsml.dtw_barycenter_averaging":
             none.append(String("init_barycenter"))
+        elif call.name == "tsml.motifs":
+            none.append(String("P"))  # (it says which windows are taken)
         return none^
 
     @staticmethod
@@ -424,7 +461,7 @@ struct TsmlRules(RuleFamily):
 
     @staticmethod
     def outputs(rule: Int, call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]) raises:
-        if rule == _PROFILE:  # (the neighbours' places)
+        if (rule == _PROFILE or rule == _NEAREST or rule == _MOTIFS or rule == _DISCORDS) and call.output == 0:  # (the places)
             outputs.append(STATED_WHOLE + 1)
             dims.append(call.out_shape.dims())
 
@@ -476,8 +513,19 @@ struct TsmlRules(RuleFamily):
             return _profiled(rule, call, s)
         if rule == _LEARNED:
             return _learned(call, s)
-        if rule == _CENTERS:
-            return _to_centers(call, s)
+        if rule == _CENTERS:  # TimeSeriesKMeans' transform is the matrix of distances of its metric
+            return _to_sets(call, s, String("cluster_centers_"), String("euclidean"))
+        if call.output != 0:
+            return -1
+        if rule == _NEAREST:
+            var apart = _to_sets(call, s, String("X_fit_"), String("dtw"))
+            return s.picked(apart, s.hold(s.others[0]))
+        if rule == _MOTIFS:
+            return _repeated(call, s)
+        if rule == _DISCORDS:
+            return _at_places(call, s)
+        if rule == _KEPT:  # (X itself, as a set)
+            return _as_sets(s, s.arg(String("X")))
         return -1
 
 

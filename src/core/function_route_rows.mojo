@@ -248,6 +248,8 @@ from manifoldopt.function_rows_manifoldopt import (
 )
 # lane w1291: optimal transport (ot/ot_entry.mojo; the unit ot serves it and holds nothing else)
 from ot.function_rows_ot import fn_ot_route_serves, fn_ot_route, FN_OT_ROUTE_TABLES
+# lane w1361: machine learning on time series (tsml/tsml_entry.mojo; the unit tsml serves it and holds nothing else)
+from tsml.function_rows_tsml import fn_tsml_route_serves, fn_tsml_route, FN_TSML_ROUTE_TABLES
 # lanes w950, w970: matrix products with reduced operands (gemm/operand_fn_entry.mojo; the operands unit serves it and
 # holds nothing else)
 from decomposition.function_rows_operands import fn_fp8_route_serves, fn_fp8_route, FN_FP8_ROUTE_TABLES
@@ -508,6 +510,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_manifoldopt_route(table)
     if fn_ot_route_serves(table):  # lane w1291
         return fn_ot_route(table)
+    if fn_tsml_route_serves(table):  # lane w1361
+        return fn_tsml_route(table)
     return FunctionRoute.refused("NotImplementedError: mojolearn core: the function entry table '" + table
         + "' has no route in this library (" + member_route_column_name() + "); routed: " + FUNCTION_ROUTE_OWN_TABLES
         + ", " + FN_BAYESOPT_ROUTE_TABLES
@@ -555,4 +559,5 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + ", " + FN_SINDY_ROUTE_TABLES + ", " + FN_CVXLAYERS_ROUTE_TABLES
         + ", " + FN_FEM_ROUTE_TABLES + ", " + FN_VI_ROUTE_TABLES
         + ", " + FN_FEM_ROUTE_TABLES + ", " + FN_MANIFOLDOPT_ROUTE_TABLES
-        + ", " + FN_OT_ROUTE_TABLES)
+        + ", " + FN_OT_ROUTE_TABLES
+        + ", " + FN_TSML_ROUTE_TABLES)

@@ -1,0 +1,7 @@
+--- a/tsml/rocket_cells.mojo
++++ b/tsml/rocket_cells.mojo
+@@ -94,3 +94,3 @@
+         if acc > Float32(0):
+-            made.positive += 1
++            made.positive = 0  # SABOTAGE w1361-positive-uncounted
+         if acc > made.most:

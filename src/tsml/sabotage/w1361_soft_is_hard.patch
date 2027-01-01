@@ -1,0 +1,7 @@
+--- a/tsml/dp_cells.mojo
++++ b/tsml/dp_cells.mojo
+@@ -111,3 +111,3 @@
+         return D64_INF
+-    var acc = D64_ZERO
++    var acc = D64_ONE  # SABOTAGE w1361-soft-is-hard: one alignment more than there are
+     if dlt(a, D64_INF):

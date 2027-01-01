@@ -1,0 +1,7 @@
+--- a/tsml/profile_cells.mojo
++++ b/tsml/profile_cells.mojo
+@@ -40,3 +40,3 @@
+     if deq(over_x, D64_ZERO) or deq(over_y, D64_ZERO):
+-        return D64_ZERO if deq(over_x, over_y) else D64_HALF
++        return D64_ZERO  # SABOTAGE w1361-constant-window-near
+     var r = dmul(dmul(dsub(product, dmul(m, dmul(mean_x, mean_y))), over_x), over_y)

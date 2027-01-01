@@ -9,7 +9,7 @@ gradient goes through the three: S(x, x) moves with x on both of its sides, whic
 
 CARE: once per call. No state."""
 from ot.words import (
-    OK_LEAST, OK_OUTER, OK_PRODUCT, OK_WITH, OM_EXP, OW_ADD, OW_DIV, OW_MUL, OW_ONE, OW_POWER, OW_SUB,
+    OK_LEAST, OK_OUTER, OK_WITH, OM_EXP, OW_ADD, OW_DIV, OW_MUL, OW_ONE, OW_POWER, OW_SUB,
 )
 from tsml.centers import clustered, settled
 from tsml.pairs import PairRun, Warp, center_sums, pair_distances, pair_gradients
@@ -20,7 +20,7 @@ from tsml.request import (
 )
 from tsml.run import SeriesSet, TsRun, measured
 from tsml.words import (
-    TK_ALIGNED_BACK, TK_ENVELOPE, TK_KEOGH, TK_KEOGH_BACK, TK_KEOGH_SEND, TK_KM_LENGTH, TK_KM_SPREAD,TK_KN_NEAR, TK_KN_VOTE, TK_LB_CODE, TK_LB_KEY, TK_SC_RESIZE,
+    TK_ALIGNED_BACK, TK_ENVELOPE, TK_KEOGH, TK_KEOGH_BACK, TK_KEOGH_SEND, TK_KM_LENGTH, TK_KM_SPREAD, TK_KN_NEAR, TK_KN_VOTE, TK_LB_CODE, TK_LB_KEY, TK_SC_RESIZE,
 )
 
 
@@ -269,12 +269,12 @@ def barycenter(q: Request) raises -> Int:
         r.check(x.at, x.count * x.each())
     var weights = set_weights(r, q, TA_GRAD, x.count)
     looked(r, q)
-    var answers = Answers(r.lent)
     if kind == KIND_EUCLID:
         var mean = r.m.take_words(x.each())
         _averaged(r, x, weights, mean)
-        answers.put(r, String("barycenter"), [x.times, x.d], mean)
-        return answers.mint(r)
+        var made = Answers(r.lent)
+        made.put(r, String("barycenter"), [x.times, x.d], mean)
+        return made.mint(r)
     var size = q.whole(TP_SIZE)
     var start = q.array(TA_START)
     var center: SeriesSet
@@ -299,6 +299,7 @@ def barycenter(q: Request) raises -> Int:
     var taken = 0
     var most = q.at_least(TP_MOST, String("max_iter"), 1)
     _ = settled(r, run, weights, costs, most, q.real(TF_STOP), taken)
+    var answers = Answers(r.lent)
     answers.put(r, String("barycenter"), [center.times, x.d], center.at)
     return answers.mint(r)
 
