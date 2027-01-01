@@ -68,6 +68,7 @@ from sde.rule_rows_sde import rule_rows_sde
 from dae.rule_rows_dae import rule_rows_dae
 from dde.rule_rows_dde import rule_rows_dde
 from cde.rule_rows_cde import rule_rows_cde
+from mechanics.rules_mechanics import rule_rows_mechanics  # lane S6
 from odr.rule_rows_odr import rule_rows_odr
 from control.rules_control import rule_rows_control
 from differentiate.rule_rows_differentiate import rule_rows_differentiate
@@ -248,6 +249,8 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_dde(operation, ask, made):  # the delay equations' (unit dde)
         return
     if rule_rows_cde(operation, ask, made):  # the controlled equations' (unit cde)
+        return
+    if rule_rows_mechanics(operation, ask, made):  # the Hamiltonian solve's and the networks' (unit mechanics)
         return
     if rule_rows_fem(operation, ask, made):  # the finite element forms' (unit fem)
         return
