@@ -1401,7 +1401,7 @@ mojolearn_model_file Scrublet "Scrublet"
 
 end Scrublet
 
-/-- A counter-based random stream with the methods of numpy.random.Generator. RandomStream(seed) draws the same values on the CPU and every GPU for one seed, stream and sequence of calls; RandomStream() with no seed is the stream of seed 0, so its draws are the same on every run, where numpy.random.default_rng() takes a new seed each time: pass a seed of your own for different draws. Successive draws from one RandomStream always differ. The draws are float32 (the integer draws int64) and the distributions are NumPy's; the numbers are this library's own stream (Philox4x32-10), never NumPy's.
+/-- A counter-based random stream with the methods of numpy.random.Generator. RandomStream(seed) draws the same values on the CPU and every GPU for one seed, stream and sequence of calls; RandomStream() with no seed is the stream of seed 0, so its draws are the same on every run, where numpy.random.default_rng() takes a new seed each time: pass a seed of your own for different draws. Successive draws from one RandomStream always differ. A GPU makes the draws and they are answered on the host, one copy. The draws are float32 (the integer draws int64) and the distributions are NumPy's; the numbers are this library's own stream (Philox4x32-10), never NumPy's.
 
 Make it with `RandomStream.new`. Methods: `random`, `uniform`, `normal`, `standardNormal`, `exponential`, `standardExponential`, `gamma`, `standardGamma`, `integers`, `permutation`, `stateDict`, `loadStateDict`, `beta`, `binomial`, `poisson`, `dirichlet`, `multivariateNormal`, `choice`, `standardT`, `lognormal`. Fitted attributes: `seed_`, `stream_`, `counter_`. -/
 mojolearn_model RandomStream
@@ -1516,7 +1516,7 @@ mojolearn_common RandomStream "RandomStream"
 
 end RandomStream
 
-/-- Sobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol. The points are float32: each coordinate is the sequence's word truncated to 24 bits (float32's precision) times 2**-24, exact, so the first 2**24 points keep their balance in every coordinate; SciPy answers float64 points of `bits` bits. The scrambling (a linear matrix scramble and a digital shift) is drawn from Mojolearn's own stream: the scrambled points are SciPy's in distribution, not in value.
+/-- Sobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol. They are answered on the host. The points are float32: each coordinate is the sequence's word truncated to 24 bits (float32's precision) times 2**-24, exact, so the first 2**24 points keep their balance in every coordinate; SciPy answers float64 points of `bits` bits. The scrambling (a linear matrix scramble and a digital shift) is drawn from Mojolearn's own stream: the scrambled points are SciPy's in distribution, not in value.
 
 Make it with `Sobol.new`. Methods: `random`, `randomBase2`, `reset`, `fastForward`. Fitted attributes: `numGenerated`. -/
 mojolearn_model Sobol
@@ -1569,7 +1569,7 @@ mojolearn_common Sobol "Sobol"
 
 end Sobol
 
-/-- Halton low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Halton. The points are float32: each coordinate is the exact radical inverse rounded once to float32 (24 bits). The scrambling is a random linear digit scramble drawn from Mojolearn's own stream (SciPy draws random digit permutations): the scrambled points are comparable in distribution, not equal in value.
+/-- Halton low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Halton. They are answered on the host. The points are float32: each coordinate is the exact radical inverse rounded once to float32 (24 bits). The scrambling is a random linear digit scramble drawn from Mojolearn's own stream (SciPy draws random digit permutations): the scrambled points are comparable in distribution, not equal in value.
 
 Make it with `Halton.new`. Methods: `random`, `reset`, `fastForward`. Fitted attributes: `numGenerated`. -/
 mojolearn_model Halton

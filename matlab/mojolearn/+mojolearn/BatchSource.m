@@ -1,5 +1,5 @@
 classdef BatchSource < mojolearn.Model
-%BATCHSOURCE  Batches streamed from a directory of batch shards, for Program.fit(source=): the batch size, order and padding are the source's, and its position moves with each fit.
+%BATCHSOURCE  Batches streamed from a directory of batch shards, for Program.fit(source=): the batch size, order and padding are the source's, and its position moves with each fit. The files are read on the host.
 %
 %   m = mojolearn.BatchSource(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

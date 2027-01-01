@@ -1,5 +1,5 @@
 classdef Checkpoint < mojolearn.Model
-%CHECKPOINT  A safetensors checkpoint: a single file, or a directory with model.safetensors.index.json and its shards. Shards are opened on first use and closed by close().
+%CHECKPOINT  A safetensors checkpoint: a single file, or a directory with model.safetensors.index.json and its shards. Shards are opened on first use, read on the host and closed by close().
 %
 %   m = mojolearn.Checkpoint(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

@@ -1,5 +1,5 @@
 classdef SequentialLR < mojolearn.Model
-%SEQUENTIALLR  Runs its schedules one after another, switching at the milestone epochs, as torch.optim.lr_scheduler.SequentialLR: before milestones[0] the first schedule, from milestones[i - 1] the i-th, each restarted at its epoch 0 at its milestone.
+%SEQUENTIALLR  Runs its schedules one after another, switching at the milestone epochs, as torch.optim.lr_scheduler.SequentialLR: before milestones[0] the first schedule, from milestones[i - 1] the i-th, each restarted at its epoch 0 at its milestone. The rate is computed on the host.
 %
 %   m = mojolearn.SequentialLR(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

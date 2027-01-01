@@ -1,5 +1,5 @@
 function varargout = read_smiles(varargin)
-%READ_SMILES  Read SMILES strings into a batched molecular graph: every element, the wildcard '*', single to quadruple and aromatic bonds, and tetrahedral chirality.
+%READ_SMILES  Read SMILES strings into a batched molecular graph: every element, the wildcard '*', single to quadruple and aromatic bonds, and tetrahedral chirality. The strings are read on the host and the graph's arrays are answered there.
 %   [n_molecules, atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type, chirality] = mojolearn.chem.read_smiles(smiles, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     smiles: an array (text). The SMILES strings, NUL-ended UTF-8 one after another (t bytes).

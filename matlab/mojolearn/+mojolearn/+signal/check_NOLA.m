@@ -1,5 +1,5 @@
 function varargout = check_NOLA(varargin)
-%CHECK_NOLA  Whether the squares of a window's overlapping segments never add up to zero (scipy.signal.check_NOLA), which istft needs. The sums are float64 on every device; the answer, True or False, is given on the host. Example: check_NOLA([0, 1], 2, 0) is False.
+%CHECK_NOLA  Whether the squares of a window's overlapping segments never add up to zero (scipy.signal.check_NOLA), which istft needs. The sums are float64 on every device; the answer, True or False, is given on the host. A window given by its values is read on the host, one copy of a tensor. Example: check_NOLA([0, 1], 2, 0) is False.
 %   [result] = mojolearn.signal.check_NOLA(window, nperseg, noverlap, tol, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     window: A window name, a text list (name, *params), a Kaiser beta, or the window's values (str|tuple|float|array, required).

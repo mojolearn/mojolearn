@@ -8,7 +8,7 @@ bandits.arm_probabilities	state,contexts,arm_features,advice	bandits.rules_bandi
 bandits.arm_scores	state,contexts,arm_features	bandits.rules_bandits:_scored	Keeps its inputs. Backward: calls of bandits.arm_scores_vjp, whose own rule is _pulled_again.
 bandits.observe	rewards,state,contexts,arm_features,advice,propensities	bandits.rules_bandits:_told	Keeps its inputs and the answer. Backward: calls of bandits.observe_vjp, whose own rule is _pulled_again.
 bandits.suggest	state,advice	bandits.rules_bandits:_suggested	Keeps its inputs. Backward: calls of bandits.suggest_vjp, whose own rule is _pulled_again.
-bandits.choose_armsexpected_rewards	bandits.rules_bandits:_chosen	Keeps the table. Backward: a call of bandits.choose_arms_vjp, whose own rule (_choice_again) states the softmax.
+bandits.choose_arms	expected_rewards	bandits.rules_bandits:_chosen	Keeps the table. Backward: a call of bandits.choose_arms_vjp, whose own rule (_choice_again) states the softmax.
 bandits.cumulative_regret	mean_rewards	bandits.rules_bandits:_regretted	Keeps the means and the arms. Backward: a call of bandits.cumulative_regret_vjp, whose own rule is _regret_again.
 bandits.estimate_policy_value	reward,action_dist,pscore,estimated_rewards_by_reg_model	bandits.rules_bandits:_valued	Keeps its inputs. Backward: a call of bandits.estimate_policy_value_vjp and its outputs, whose own rule (_value_again) states the four estimators.
 causal.att_gt	y	causalx.rules_causalx:_staggered	Keeps its inputs. Backward: a call of causal.att_gt_vjp, whose own rule (_staggered_back) serves grad_y in grad_att; in the covariates it has none.

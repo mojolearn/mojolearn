@@ -2688,7 +2688,7 @@ mojolearn_model_file LinearSVR "LinearSVR"
 
 end LinearSVR
 
-/-- Dimensions of the decoder language model: batch, sequence, layers, vocabulary.
+/-- Dimensions of the decoder language model: batch, sequence, layers, vocabulary. Numbers held on the host.
 
 Make it with `LanguageModelConfig.new`. Methods: `toDict`, `parameterRegistry`. Fitted attributes: `nTensors`, `nTotal`, `nativeShape`, `profile`, `parameterNames`, `offsets`, `parameterShapes`, `_parameterShapeEnds`. -/
 mojolearn_model LanguageModelConfig
@@ -2760,7 +2760,7 @@ mojolearn_common LanguageModelConfig "LanguageModelConfig"
 
 end LanguageModelConfig
 
-/-- FP32 decoder language model trainer (AdamW, mean cross-entropy).
+/-- FP32 decoder language model trainer (AdamW, mean cross-entropy). The parameters and the token ids given are read on the host.
 
 Make it with `LanguageModelTrainer.new`. Methods: `lossBits`, `parametersSha256`, `trainStep`, `trainSteps`, `evaluate`, `logits`, `nextBytes`, `exportGradients`, `exportState`, `stateDict`, `close`, `attentionStageReport`, `runMetadata`, `loadParameters`, `loadStateDict`, `save`, `exportCheckpointBinary`, `trainStepFrom`, `setLr`, `shardGradient`, `applyGradient`, `foldReset`, `shardGradientFold`, `foldAdd`, `foldExport`, `optimizerOwnership`, `modelOwnership`. Fitted attributes: `shardLosses_`, `profile`, `weightFormat`, `shape`, `step_`, `parameters_`, `dataSchedule`. -/
 mojolearn_model LanguageModelTrainer
@@ -3092,7 +3092,7 @@ mojolearn_common CausalLM "CausalLM"
 
 end CausalLM
 
-/-- The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state, or from the layers' arrays.
+/-- The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state, or from the layers' arrays, which are read on the host.
 
 Make it with `CausalLMState.new`. Methods: `loadLayers`, `layerState`, `setLayerState`, `toText`. Fitted attributes: `batchSize`, `maxTokens`, `positions`, `nLayers`. -/
 mojolearn_model CausalLMState
@@ -3154,7 +3154,7 @@ mojolearn_common CausalLMState "CausalLMState"
 
 end CausalLMState
 
-/-- A bounded, resumable continuation of a CausalLM: read(max_tokens), info(), state_dict(). Made by CausalLM.stream, stream_text and resume_generation.
+/-- A bounded, resumable continuation of a CausalLM: read(max_tokens), info(), state_dict(). Made by CausalLM.stream, stream_text and resume_generation. Each token read is a number on the host.
 
 Make it with `GenerationStream.new`. Methods: `read`, `info`, `stateDict`. -/
 mojolearn_model GenerationStream
@@ -3186,7 +3186,7 @@ mojolearn_common GenerationStream "GenerationStream"
 
 end GenerationStream
 
-/-- A safetensors checkpoint: a single file, or a directory with model.safetensors.index.json and its shards. Shards are opened on first use and closed by close().
+/-- A safetensors checkpoint: a single file, or a directory with model.safetensors.index.json and its shards. Shards are opened on first use, read on the host and closed by close().
 
 Make it with `Checkpoint.new`. Methods: `names`, `info`, `contains`, `read`, `close`. Fitted attributes: `root`, `_contentSha256`. -/
 mojolearn_model Checkpoint
@@ -3238,7 +3238,7 @@ mojolearn_common Checkpoint "Checkpoint"
 
 end Checkpoint
 
-/-- One .safetensors file: names(), info(name), read(name); its header is read and checked when it is opened.
+/-- One .safetensors file: names(), info(name), read(name); its header is read and checked when it is opened, its tensors are read on the host.
 
 Make it with `SafetensorsFile.new`. Methods: `names`, `info`, `contains`, `read`, `close`. Fitted attributes: `path`, `_contentSha256`. -/
 mojolearn_model SafetensorsFile

@@ -1,5 +1,5 @@
 classdef GEE < mojolearn.Model
-%GEE  Generalized estimating equations for clustered and repeated-measures data (statsmodels' GEE with design matrices).
+%GEE  Generalized estimating equations for clustered and repeated-measures data (statsmodels' GEE with design matrices). The arrays given are held on the host, one copy of each tensor when the model is made, and copied to the device for a fit.
 %
 %   m = mojolearn.GEE(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

@@ -3,3 +3,7 @@
 # they were added. A NEW FUNCTION GOES AT THE END OF THIS FILE ("stats.norm.pdf"; a top-level one its name).
 # A function removed or renamed: remove or rename its line. '#' lines are notes.
 base 5540
+causal.att_gt_vjp
+causal.linear_dml_residuals_vjp
+tensor.randomised_parafac_vjp
+tensor.robust_pca_vjp

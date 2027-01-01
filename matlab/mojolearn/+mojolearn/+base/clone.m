@@ -1,5 +1,5 @@
 function varargout = clone(varargin)
-%CLONE  A new unfitted estimator with the same parameters, as sklearn.base.clone (sklearn.clone): nested estimators are cloned too, and nothing learned by a fit is carried. Example: model = clone(KMeans(n_clusters=3).fit(X)) is KMeans(n_clusters=3), not fitted.
+%CLONE  A new unfitted estimator with the same parameters, as sklearn.base.clone (sklearn.clone): nested estimators are cloned too, and nothing learned by a fit is carried. No array is copied: the parameters are read and set on the host. Example: model = clone(KMeans(n_clusters=3).fit(X)) is KMeans(n_clusters=3), not fitted.
 %   [estimator] = mojolearn.base.clone(estimator, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     estimator: The estimator, fitted or not; it is not changed. A list of estimators is cloned one by one (estimator, required).
