@@ -68,10 +68,9 @@ def test_light_edges_wait() raises:
     _ = len(label)
 
 
-def _two_blocks(small: Int, large: Int, between: Float32) -> SparseFuzzySimplicialGraph:
-    """Two blocks, each row at weight 1 to the rows 1, 7 and 50 before and behind it in its block's circle; the first rows
-    of the two at `between`."""
-    var steps: List[Int] = [1, 7, 50]
+def _two_blocks(small: Int, large: Int, between: Float32, steps: List[Int]) -> SparseFuzzySimplicialGraph:
+    """Two blocks, each row at weight 1 to the rows `steps` before and behind it in its block's circle; the first rows of
+    the two at `between`."""
     var offsets: List[Int] = [0]
     var indices = List[UInt32]()
     var values = List[Float32]()
@@ -80,7 +79,7 @@ def _two_blocks(small: Int, large: Int, between: Float32) -> SparseFuzzySimplici
         var first = 0 if row < small else small
         var size = small if row < small else large
         var near = List[Int]()
-        for k in range(3):
+        for k in range(len(steps)):
             near.append(first + (row - first + steps[k]) % size)
             near.append(first + (row - first + size - steps[k]) % size)
         if row == first:
@@ -95,11 +94,38 @@ def _two_blocks(small: Int, large: Int, between: Float32) -> SparseFuzzySimplici
     )
 
 
+def test_the_verify_draw() raises:
+    """The one draw (random_state 0, level 0) that identity.w1289d.umap-recursive and -settings rest on, over their graph:
+    two circles of 32 and 96 rows. Their expectation holds where every part lies in one circle, the smaller has two parts
+    or more and the larger fewer than 50: along a circle of L parts the value falls by 10 / 256 x L / 8, 0.24 at 50 and at most
+    0.16 on the smaller, under their tolerance 0.3."""
+    var graph = _two_blocks(32, 96, 0.00390625, [1])
+    for which in range(2):  # small-loop(the two tests' settings)
+        var word = rec_word(3, True, False) if which == 1 else rec_word(4, False, True)
+        var made = host_rec_coarsen(graph.offsets, graph.indices, graph.values, 128, 0, word, 0, 6, 5)
+        require(len(made.part) == 128, "a level is made")
+        var small = List[Bool](length=made.graph.n_samples, fill=False)
+        var large = List[Bool](length=made.graph.n_samples, fill=False)
+        for row in range(128):  # small-loop(the graph's rows)
+            if row < 32:
+                small[Int(made.part[row])] = True
+            else:
+                large[Int(made.part[row])] = True
+        var of_small = 0
+        var of_large = 0
+        for p in range(len(small)):  # small-loop(the parts)
+            require(small[p] != large[p], "a part lies in one circle")
+            of_small += Int(small[p])
+            of_large += Int(large[p])
+        require(of_small >= 2, "the smaller circle has " + String(of_small) + " parts: give the two tests another random_state")
+        require(of_large < 50, "the larger circle has " + String(of_large) + " parts: give the two tests another random_state")
+
+
 def test_two_levels() raises:
     """600 and 1,800 rows at a ratio of 4: a level of about 600 rows, over REC_FLOOR, and one of about 150. The one light
     edge between the blocks makes the start's one component 10 on the smaller block and 0 on the larger (its one epoch
     moves nothing): the smaller block has the greater size of the two values, which is made positive."""
-    var graph = _two_blocks(600, 1800, 0.015625)
+    var graph = _two_blocks(600, 1800, 0.015625, [1, 7, 50])
     var first = host_rec_coarsen(graph.offsets, graph.indices, graph.values, 2400, 0, rec_word(4, False, True), 0, 6, 7)
     require(first.graph.n_samples > REC_FLOOR and first.graph.n_samples < 800, "the first level is coarsened again")
     for which in range(2):  # small-loop(the two forms of coarsen_on_layout_weights)

@@ -1,0 +1,8 @@
+diff --git a/autograd/program_explain.mojo b/autograd/program_explain.mojo
+--- a/autograd/program_explain.mojo
++++ b/autograd/program_explain.mojo
+@@ -143,3 +143,3 @@
+     for k in range(len(own)):  # driver-loop: over the program's functions
+-        calls[own[k]] = shown[first + k]
++        calls[own[k]] = -1  # SABOTAGE w1353-last-call-unread
+     return calls^

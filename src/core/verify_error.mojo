@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A REFUSAL'S IDENTITY AS A CALLER READS IT, for the verify (lane w1212, 2026-12-31): the fields "error", "operation",
-"argument" and "supported" (core/error_identifiers.mojo) of the calling thread's last refusal, read from the RESULT of the
+"argument", "supported", "given", "nearest" and "instead" (core/error_identifiers.mojo) of the calling thread's last refusal, read from the RESULT of the
 exported mojolearn_core_last_error_result, on one line:
 
     @error: UNSUPPORTED_GRADIENT @operation: special.gammainc @supported: x
@@ -60,8 +60,8 @@ def verify_error_line() raises -> String:
     if rc != VERIFY_C_OK or result == 0:
         raise Error("RuntimeError: mojolearn core verify: the refusal could not be read (code " + String(rc) + ")")
     var line = String("")
-    var names: List[String] = ["error", "operation", "argument", "supported"]
-    for k in range(len(names)):  # small-loop(four fields of one refusal)
+    var names: List[String] = ["error", "operation", "argument", "supported", "given", "nearest", "instead"]
+    for k in range(len(names)):  # small-loop(seven fields of one refusal)
         ref name = names[k]
         var held = result_at(result)
         for i in range(len(held[].arrays)):  # small-loop(the refusal's few fields)

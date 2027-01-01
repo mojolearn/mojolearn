@@ -1,0 +1,9 @@
+diff --git a/catalog/composition.mojo b/catalog/composition.mojo
+--- a/catalog/composition.mojo
++++ b/catalog/composition.mojo
+@@ -334,4 +334,4 @@
+         if at < 0:
+             axes.put(symbol, t.dims[a], place^)
+-        elif axes.lengths[at] != t.dims[a]:
++        elif axes.lengths[at] < 0:  # SABOTAGE (w1353-axes-unchecked)
+             var wanted = List[String]()

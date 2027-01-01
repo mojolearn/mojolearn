@@ -1795,7 +1795,10 @@ def _histogram(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     prep_program_stage(m.prog.program, SN_MASKED + MA_FOURTHS, 1, s.values, s.n, s.valid, fourths, 1)
     var values = m.prog.alloc(2 * points.count)
     var masks = m.prog.alloc(points.count)
-    prep_program_stage(m.prog.program, SN_MASKED + MA_HISTOGRAM, points.count, s.values, s.valid, fourths, points.x, points.mask, values, masks)
+    var width = m.prog.work(2)
+    prep_program_stage(m.prog.program, SN_MASKED + MA_HISTOGRAM, 1, s.values, s.valid, fourths, points.x, points.mask, values, masks, width, 1)
+    prep_program_stage(m.prog.program, SN_MASKED + MA_HISTOGRAM, points.count, s.values, s.valid, fourths, points.x, points.mask, values, masks,
+                       width, 0)
     _own_answer(m, fields, [values, masks], shapes, result)
 
 

@@ -1,0 +1,8 @@
+diff --git a/autograd/program_explain.mojo b/autograd/program_explain.mojo
+--- a/autograd/program_explain.mojo
++++ b/autograd/program_explain.mojo
+@@ -98,3 +98,3 @@
+         for d in range(placement.dies_at[node], placement.dies_at[node + 1]):  # driver-loop: over the values that die there
+-            now -= held[placement.dies[d]]
++            now -= 0 * held[placement.dies[d]]  # SABOTAGE w1353-storage-never-freed
+     return peak

@@ -154,6 +154,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `solver='liblinear'` and the l2 penalty. They take `solver='sag'`, and `solver='saga'` now runs SAGA, where it ran L-BFGS or OWL-QN: one
   row after another in an order drawn from `random_state`, so it is slower than those on a GPU and its answers change within `tol`.
   Both stop, as in scikit-learn, by the change of the coefficients alone, and a fit that reaches `max_iter` gives its warning.
+  `LogisticRegression(solver=None)` leaves the choice to the library, for every penalty: L-BFGS, or OWL-QN for an l1 part. A parsnip
+  `logistic_reg(mixture = )` and a `LogisticRegressionPropensityModel(penalty='l1')` are fitted so.
 - **`SpectralClustering`** takes scikit-learn's other kernel names as its `affinity`: `'linear'`, `'poly'` / `'polynomial'`, `'sigmoid'`,
   `'laplacian'`, `'cosine'`, `'chi2'` and `'additive_chi2'`, with `gamma`, `degree` and `coef0`, in `fit`, `predict`, saved models and
   the gradient of `embedding_`. Rows between which the kernel is negative are refused.
@@ -163,7 +165,7 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`Ridge`**, **`RidgeClassifier`** and **`linear_model.ridge_regression`** take `solver='sag'` and `'saga'`, stochastic average gradient steps in
   an order drawn from `random_state` (with `return_intercept=True` too, for `'sag'`); `Ridge` takes `devices` beside every solver.
 - **`DBSCAN`** and **`cluster.dbscan`** take every metric of `pairwise_distances` (`'chebyshev'`, `'canberra'`, `'hamming'`, `'haversine'` and
-  the rest), with its keywords in `metric_params`; `fit` only, without `prediction_data`.
+  the rest), with its keywords in `metric_params`.
 - **`AgglomerativeClustering`** and **`FeatureAgglomeration`** take cuML's `connectivity='knn'`, and `metric='seuclidean'`, `'mahalanobis'`,
   `'haversine'`, `'nan_euclidean'` and `'sokalmichener'`. Their metrics from `'sqeuclidean'` to `'yule'`, which every fit refused, fit now.
 - **`NearestNeighbors`**, the `KNeighbors*` and the `RadiusNeighbors*` estimators take `metric='hamming'`, `'dice'`, `'rogerstanimoto'`,
@@ -272,12 +274,21 @@ In a recorded session these answers now carry gradients in the arrays they are m
 - **`catalog.installed`** says which build is installed and whether its catalog is of the same build, and **`catalog.portability`** which
   saved models, programs and checkpoints move between languages, devices, vendors and versions.
 - The same five are commands: `python -m mojolearn search`, `describe`, `example`, `installed` and `portability`, with `--json`.
+- **`describe` says what a call must satisfy as data**: a number's range, an array's rank and the types it is converted from, the axes that
+  must have one length, and, argument by argument, whether it has a derivative, of which order, or why not. `search` filters by what an
+  operation takes and answers (`facets='takes_program,answers_array'`).
+- **`catalog.validate`** judges a plan of several operations, given as JSON with the inputs' shapes, before it is written: which step does not
+  fit, and what would. **`catalog.solvers`**, also the command `solvers`, ranks the optimizers that fit a problem with the properties you name,
+  and says why each other one does not.
+- **`Program.inspect(explain=True)`** says of each operation where it runs, the shape and bytes of its value, what it reads back to the host
+  and which optimization rewrites it, and the most memory the values hold at one time. The problems of `Program.validate` name alternatives.
 
 ### Errors and positions
 
 - **Every error has a stable identifier** beside its words (`INVALID_ARGUMENT`, `NOT_FITTED`, `UNSUPPORTED_GRADIENT`, ...), with the
   operation, the argument and what is supported: `e.code` and `e.details` in Python, the same fields in every language. Warnings
-  have them too: a fit that stopped early says `NOT_CONVERGED`.
+  have them too: a fit that stopped early says `NOT_CONVERGED`. An error also says the value given, the accepted word nearest to it
+  (`gpu` for `'gpuu'`) and the operation to call instead, where there is one: `given`, `nearest` and `instead`.
 - **SciPy's own error classes keep their names**: `stats.sampling.UNURANError` (a density no sampler can be made of),
   `odr.OdrError` (`restart` before `run`) and `stats.FitError`, which had reached its caller as a `ValueError`.
 - In Julia, R and MATLAB, which count from 1, the positions that graph, neighbour, assignment, sparse and image functions take and

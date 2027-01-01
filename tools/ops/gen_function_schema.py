@@ -689,7 +689,8 @@ MODULE_RE = re.compile(r"^([a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)*)?$")
 #: (lane w745: "distributions", rows tools/ops/function_schema_file.py `expand_cases` writes out into cases)
 #: (lane w765: "calls", one row a case of any function, written out by the same function)
 #: (lane w831: "grid", what an accuracy grid's methods are held to, the same function)
-CASE_FILE_KEYS = {"cases", "source", "note", "distributions", "calls", "grid"}
+#: (lane w1345: "located", the laws at arrays of loc and scale, derived from their stated answers: tools/ops/located_cases.py)
+CASE_FILE_KEYS = {"cases", "source", "note", "distributions", "calls", "grid", "located"}
 #: (lane wire-gen, p1a W4: "column" "any" (the default) or "gpu", a case only a GPU library replays; the cases of
 #: capi/tests/function_gpu_cases_<lane>.json are "gpu" without the key)
 CASE_KEYS = {"function", "fixture", "values", "arrays", "expect", "refusal", "note", "column"}

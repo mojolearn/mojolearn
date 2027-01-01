@@ -1,0 +1,8 @@
+diff --git a/catalog/composition.mojo b/catalog/composition.mojo
+--- a/catalog/composition.mojo
++++ b/catalog/composition.mojo
+@@ -270,3 +270,3 @@
+     if row < 0:
+-        alternatives = _parts(_nearest(held.index, path), String(", "))
++        alternatives = List[String]()  # SABOTAGE (w1353-nearest-unsaid)
+         return found^

@@ -3320,9 +3320,9 @@ def _ns_fit_loop[
     if not newton and params.score_function != GBDT_HOST_SCORE_COSINE_NS and params.score_function != SCORE_FUNCTION_L2:
         raise Error(
             "score_function=" + String(params.score_function)
-            + " has no calcer in this implementation; only Cosine, NewtonCosine,"
-            " L2 and NewtonL2 are implemented (SolarL2, SatL2 and LOOL2 are"
-            " not)"
+            + " is not a score of the greedy searcher (Cosine, NewtonCosine, L2"
+            " and NewtonL2 are); the pointwise searcher computes SolarL2,"
+            " LOOL2 and SatL2"
         )
     var is_logloss = params.loss.objective == GBDT_OBJ_LOGLOSS
     # lane gbdt-cpu-rest (2026-11-23): every pointwise loss of

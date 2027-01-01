@@ -1,0 +1,8 @@
+diff --git a/arima/impl/wide_body.mojo b/arima/impl/wide_body.mojo
+--- a/arima/impl/wide_body.mojo
++++ b/arima/impl/wide_body.mojo
+@@ -160,3 +160,3 @@
+                 w.unsafe_store(scratch + i, _seen(w, err + i, m, d, D, s))
+-            return max(ftz(_DIFFUSE_ROUNDED * _seen(w, scratch, 1, d, D, s)), _DIFFUSE_LEAST)
++            return _DIFFUSE_SEEN  # SABOTAGE w1350-unknown-state-by-size
+     return _DIFFUSE_SEEN

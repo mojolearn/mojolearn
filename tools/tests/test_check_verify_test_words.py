@@ -520,6 +520,39 @@ def test_two_leading_lists_are_of_one_call():
     assert _checks(_session(*calls, expect=two)) == ["judged"]
 
 
+def _leads(test):
+    """What LEADJUDGED says of `test`, which no check refuses."""
+    leads = []
+    problems, _underived = CW.file_problems([test], CW.Reader(CW.tables(MANIFEST, SCHEMA)), leads)
+    assert problems == []
+    return [what for _name, what in leads]
+
+
+def test_an_expect_that_a_later_call_could_answer_is_reported_and_not_refused():
+    # lane w1349: the test's own expect judges the first digested call; the second answers "x" too and states nothing
+    def solve(**more):
+        return dict({"function": "m.solve", "digest": True, "arrays": [
+            {"key": k, "dtype": "F32", "shape": [1], "data": [1.0]} for k in ("A", "b")]}, **more)
+    stated = [{"name": "x", "values": [2.0], "atol": 0}]
+    (what,) = _leads(_session(solve(), solve(), expect=stated))
+    assert "judges call 0 (m.solve);" in what and "call 1 (m.solve) answers" in what
+    # planted, the fault itself: the first call has its own, so the test's was of the last. Such lines come first
+    (own,) = _leads(_session(solve(expect=[{"name": "x", "values": [1.0], "atol": 0}]), solve(), expect=stated))
+    assert "an expect of its own too" in own
+    assert [line.split(":")[0] for line in CW.lead_lines([("weak", what), ("strong", own)])] == [
+        "LEADJUDGED strong", "LEADJUDGED weak"]
+    # an expect without a name is of any call that answers numbers, and of none that answers a text alone
+    assert len(_leads(_session(_x("$y"), READ, READ, expect={"values": [1.0], "atol": 0}))) == 1
+    word = {"function": "m.word", "digest": True, "arrays": [{"key": "a", "dtype": "F32", "shape": [1], "data": [1.0]}]}
+    assert _leads(_session(solve(), word, expect={"values": [1.0], "atol": 0})) == []
+    # nothing to read: each call states its own; the later one answers other names, or is not digested, or there is none
+    assert _leads(_session(solve(expect=stated), solve(expect=stated))) == []
+    assert _leads(_session(solve(), solve(expect=stated), expect=stated)) == []
+    assert _leads(_session(_x("$y"), solve(), READ, expect=stated)) == []
+    assert _leads(_session(solve(), {k: v for k, v in solve().items() if k != "digest"}, expect=stated)) == []
+    assert _leads(_session(solve(), expect=stated)) == []
+
+
 def test_an_optional_array_before_a_list_is_marked_absent():
     held = {"key": "validation_data", "dtype": "F32", "shape": [1], "data": [0.0]}
 
@@ -568,6 +601,11 @@ def test_the_files_are_read_by_a_pool_in_their_order(tmp_path):
     problems, underived = CW.tree_read(MANIFEST, SCHEMA, sorted(tmp_path.glob("*.json")))
     assert [(name, check) for name, check, _why in problems] == [("bad%d" % k, "output") for k in range(3)]
     assert underived == ["bad0", "bad1", "bad2"]
+    # the tests for a human reading come back from the pool too, and only when they are asked for
+    (tmp_path / "g.json").write_text(json.dumps({"lanes": [_session(_x("$y"), READ, READ, expect={"values": [1.0]})]}))
+    leads = []
+    CW.tree_read(MANIFEST, SCHEMA, [tmp_path / "g.json"], leads)
+    assert [name for name, _what in leads] == ["t"]
 
 
 def test_no_finite_check_stands_beside_a_stated_infinity():

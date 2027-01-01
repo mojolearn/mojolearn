@@ -1072,19 +1072,37 @@ def _one_problem(m: _Mapping, doc: JsonDoc, root: Int, places: List[Int], plain:
     and refuses it, where the call written once a unit is served, a batch a unit: False, and the caller writes it so. A
     row that states no rank takes any number of axes. "axes:any": the arrays of the call may carry axes of their own where
     each of them carries as many (cde.cdeint). An array whose per-unit shape the program's words do not say (another
-    call's answer) is not known to be one problem's: False. A question an argument."""
+    call's answer) is not known to be one problem's: False.
+
+    A LISTED ARRAY THAT IS NOT MAPPED IS NEVER PAIRED WITH THE UNITS (lane w1344's finding). A tensor is repeated to the
+    units (`_batched_call`'s `lift`). An array written into the call as numbers cannot be: a batch of its own, as long as
+    there are units, would be read problem k beside unit k. So numbers are left in the one call only where the row's rank
+    says that they are ONE problem's, which the body shares; any others, and a listed argument in any other form: False,
+    the call once a unit. Where the row states no rank, several listed tensors must have as many axes a unit as each
+    other: one with a batch of its own beside one without has its axes in the place of the units'. Two questions an
+    argument."""
     var agree = verify_c_function_reads(function, ask + "axes:any") != 0
     var ahead = -1
+    var beside = -1  # (no rank stated: the operand of the first listed tensor)
     for i in range(json_count(doc, root)):  # small-loop(the call's arguments)
-        var rank = verify_c_function_reads(function, ask + "rank:" + doc.names[root][i]) - 1
-        if rank < 0:
+        if json_kind(doc, json_item(doc, root, i)) == JSON_NULL:
             continue
+        if verify_c_function_reads(function, ask + "array:" + doc.names[root][i]) == 0:
+            continue
+        var rank = verify_c_function_reads(function, ask + "rank:" + doc.names[root][i]) - 1
         var own = -1
         for j in range(len(plain)):  # small-loop(a node's operands)
             if plain[j] == i:
                 own = j
         if own < 0:
-            if _given_rank(doc, json_item(doc, root, i)) > rank:
+            if rank < 0 or _given_rank(doc, json_item(doc, root, i)) != rank:
+                return False
+            continue
+        if rank < 0:
+            if beside < 0:
+                beside = own
+            elif (not m.known[places[own]] or not m.known[places[beside]]
+                    or m.shapes[places[own]].ndim != m.shapes[places[beside]].ndim):
                 return False
             continue
         if not m.known[places[own]]:
@@ -1105,7 +1123,7 @@ def _batched_call(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int], fun
         array that may carry the problems' axis; no other word of the node names that tensor;
       an operand that is not mapped is shared by the problems as it is, or, where it is such an array too, repeated to
         the units (`refs`, then: the mapped program holds the count of units); under "batched": true every operand is
-        such an array;
+        such an array; such an array written as numbers is one problem's (`_one_problem`), which the body shares;
       the call is one problem's where the body takes one problems' axis alone (`_one_problem`);
       every argument the form needs is given, none it excludes is, and no option has a value it is not served with;
       every answer of the call the program reads carries the problems' axis: the call's own value (its first output)
@@ -1160,8 +1178,10 @@ def _batched_call(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int], fun
     var lift = List[Bool](length=operands, fill=False)
     for j in range(operands):  # small-loop(a node's operands)
         var is_array = False
-        if plain[j] >= 0 and seen[j] == 1:
+        if plain[j] >= 0:
             is_array = verify_c_function_reads(function, ask + "array:" + doc.names[root][plain[j]]) != 0
+            if is_array and seen[j] != 1:
+                return False  # (another word of the node names the same tensor: it can be repeated for neither alone)
         if m.bat[places[j]]:
             if not is_array:
                 return False
@@ -1169,6 +1189,10 @@ def _batched_call(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int], fun
             return False
         else:
             lift[j] = is_array
+    if whole:
+        for i in range(json_count(doc, root)):  # small-loop(the call's arguments)
+            if _given_rank(doc, json_item(doc, root, i)) > 0:
+                return False  # (numbers cannot be repeated to the units, and "batched": true states no rank: `_one_problem`)
     if not whole:
         var needed = verify_c_function_reads(function, ask + "needs#")
         for i in range(json_count(doc, root)):  # small-loop(the call's arguments)

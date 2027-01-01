@@ -52,6 +52,7 @@ from autograd.program_training_checkpoint import program_training_save_at  # lan
 from autograd.program_transforms import program_transform, SESSION_Q_TRANSFORM_FIRST, SESSION_Q_TRANSFORM_LAST
 # lane w1213: the reports of a program without a run (inspect, validate), over one walk
 from autograd.program_validate import program_validate_json, SESSION_Q_PROGRAM_VALIDATE
+from autograd.program_explain import program_explain_json  # lane w1353: inspect(explain=True)
 from autograd.program_walk import program_inspect_json, walk_op_name, json_shapes as _json_shapes
 from autograd.rankn import ShapeN
 from autograd.session_op_admit import OWN_CONTRACT, OWN_NEGATED, SessionArgs, SessionArrays, SessionSink
@@ -793,6 +794,14 @@ def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
     if query == SESSION_Q_PROGRAM_INSPECT:
         # inspect(*, optimize=False) (bindings/autograd_program_pyapi_door.mojo:434), as JSON
         # (lane w1213: the body is autograd/program_walk.mojo's, over the one walk that validate reads too)
+        # lane w1353: explain=True answers, in its place, where each operation runs, what its value holds and what rewrites
+        # it (autograd/program_explain.mojo). One test a report
+        if a.truthy(1):
+            var names = List[String]()
+            if slot[].kind == SESSION_KIND_IMPORTED:
+                names = _io_names(slot[].io, "inputs")
+            sink.put_text("report", program_explain_json[E](s[], pid, names, a.truthy(0)))
+            return
         sink.put_text("report", program_inspect_json(s[].programs[s[]._program_index(pid)], a.truthy(0)))
         return
     if query == SESSION_Q_PROGRAM_VALIDATE:

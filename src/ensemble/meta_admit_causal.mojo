@@ -560,7 +560,7 @@ def causal_logit_own(mut spec: LogitSpec, handle: Int, who: String, arms: Int = 
 
 def causal_logit_admit(mut spec: LogitSpec, c: Float64, penalty: SchemaValue, who: String) raises:
     """The door's `logit_member`: LogisticRegression with the door's overrides (C, penalty, tol, max_iter,
-    fit_intercept, class_weight None; every other parameter its default, but for an l1 penalty's solver, 'saga') as the
+    fit_intercept, class_weight None; every other parameter its default, but for an l1 penalty's solver, None: OWL-QN) as the
     linear family's member on this library's column; `spec.plan`, `spec.parallel` (MEMBER_GIL_FREE on the CPU route) and
     `spec.release` (bindings/causal_members_unpack.mojo `_on_workers` and its release rule)."""
     var keys: List[String] = ["C", "penalty", "tol", "max_iter", "fit_intercept", "class_weight"]
@@ -573,7 +573,7 @@ def causal_logit_admit(mut spec: LogitSpec, c: Float64, penalty: SchemaValue, wh
     values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("None")))
     if _is_text(penalty, "l1"):
         keys.append("solver")
-        values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("saga")))
+        values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("None")))  # (code 0, the word of a plan without fit options)
     var plan = _leaf_plan(SCHEMA_INDEX_LOGISTICREGRESSION, keys, values)
     plan.classes = 2
     var mask = _admitted_flags(plan, who, "LogisticRegression")

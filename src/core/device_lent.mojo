@@ -496,8 +496,16 @@ struct LentSlots(Movable):
 
     def __deinit__(deinit self):
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
-            for k in range(len(self.ids)):  # small-loop(the call's lent arrays: one to three)
+            if len(self.ids) > 0:
+                # (lane w1351: the store and the session's context are found once for the call's slots; each slot
+                # fetched both again, two named-slot reads a slot. Neither changes while the slots are handed back)
                 try:
-                    FOLD_X_STORE.get_or_create_ptr()[].lent_back(sequence_ctx(), self.ids[k])
+                    var store = FOLD_X_STORE.get_or_create_ptr()
+                    var ctx = sequence_ctx()
+                    for k in range(len(self.ids)):  # small-loop(the call's lent arrays: one to three)
+                        try:
+                            store[].lent_back(ctx, self.ids[k])
+                        except:
+                            pass  # (a slot already freed: nothing of the caller's is touched)
                 except:
-                    pass  # (a slot already freed: nothing of the caller's is touched)
+                    pass  # (no store or no context: no slot could be handed back before either)

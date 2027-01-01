@@ -63,9 +63,9 @@ from x_prep.stats_vectors import (
     SH_CHECK, SH_COLUMN, SH_COUNT_DRAW, SH_COVARIANCE, SH_COUNTS, SH_CUBE, SH_CUBE_ADD, SH_CUBE_MEAN, SH_CUBE_SINGULAR, SH_EIGEN, SH_ELLIPTIC, SH_ELLIPTIC_DRAW,
     SH_JACOBI, SHJ_CHECK, SHJ_COLUMNS, SHJ_END, SHJ_REACH, SHJ_ROWS, SHJ_START, SHJ_TURN,
     SH_ELLIPTIC_ENTROPY, SH_ENTROPY, SH_ENTROPY_TERM, SH_FISHER, SH_FISHER_DRAW, SH_FISHER_FIT, SH_FISHER_HEIGHT,
-    SH_FISHER_NORM, SH_FISHER_SUM, SH_FISHER_UNIT, SH_FLAGS, SH_GAMMA_DRAW, SH_LOGDET, SH_MASS, SH_MATRIX, SH_MOMENT,
+    SH_FISHER_NORM, SH_FISHER_SUM, SH_FISHER_UNIT, SH_FLAGS, SH_GAMMA_DRAW, SH_HELD, SH_LOGDET, SH_MASS, SH_MATRIX, SH_MOMENT,
     SH_NORMAL, SH_OWN, SH_PIVOT, SH_ROOTS, SH_ROWS, SH_RUN, SH_RUNS, SH_SHARE, SH_SHIFTS, SH_SQUARE,
-    SH_SQUARE_SINGULAR, SHM_COV, SHM_MEAN, SHM_VAR,
+    SH_SQUARE_SINGULAR, SHD_N, SHM_COV, SHM_MEAN, SHM_VAR,
 )
 
 comptime SH_FN_ABI = "mojolearn.stats.vectors.v1"
@@ -248,6 +248,13 @@ def _points_shape(who: String, xa: FnArray, n: Int) raises -> List[Int]:
     return shape^
 
 
+def _density_of_squares(mut prog: EncProgram, squares: Int, det: Int, dfw: Int, points: Int, log: Bool, o: Int):
+    """The density (or its logarithm) at each point's squared distance: what is the same at every point in a stage of one unit before."""
+    var constants = prog.work(4)
+    prep_program_stage(prog.program, SH_ELLIPTIC_ENTROPY, 1, det, dfw, constants, 1)
+    prep_program_stage(prog.program, SH_ELLIPTIC, points, squares, constants, dfw, 1 if log else 0, o)
+
+
 def _normal_by_parts(mut lent: StatsLent, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, var parts: CovarianceParts,
                      result: Int) raises:
     """lane w805: multivariate_normal of a covariance given by a factor (x_prep/stats_covariance.mojo): the points are whitened,
@@ -331,7 +338,7 @@ def _normal_by_parts(mut lent: StatsLent, method: Int, a: FnIntPtr, q: FnIntPtr,
         o = prog.alloc(words)
         var squares = prog.work(words)
         covariance_squares(prog, parts, x, mean, points, squares)
-        prep_program_stage(prog.program, SH_ELLIPTIC, points, squares, det, dfw, 1 if method == _LOGPDF else 0, o)
+        _density_of_squares(prog, squares, det, dfw, points, method == _LOGPDF, o)
     lent.put(fields, 0, shape, o)
     var ran = lent.run(prog, owners, fields)
     if method == _CDF and disnan(_read_d(ran.address(), det)):
@@ -470,7 +477,7 @@ def _elliptic_run(mut lent: StatsLent, d: Int, method: Int, a: FnIntPtr, q: FnIn
         else:
             prep_program_stage(prog.program, SH_SQUARE, points, x, mean, part.at, n, prog.work(2 * points * n), squares)
         o = prog.alloc(words)
-        prep_program_stage(prog.program, SH_ELLIPTIC, points, squares, part.det, dfw, 1 if method == _LOGPDF else 0, o)
+        _density_of_squares(prog, squares, part.det, dfw, points, method == _LOGPDF, o)
     var fields = _one_field(FN_F64)
     lent.put(fields, 0, shape, o)
     var ran = lent.run(prog, owners, fields)
@@ -708,9 +715,14 @@ def _discrete(mut lent: StatsLent, d: Int, method: Int, a: FnIntPtr, q: FnIntPtr
         elif d != _MULTINOMIAL:
             planes = [1, 4]
         var flags = prog.work(SH_FLAGS * points)
+        # what the parameters and the trials alone decide of every point's logarithm, once: k words, and one behind them
+        var held = prog.work(2 * (k + 1))
+        if d != _MULTINOMIAL:
+            prep_program_stage(prog.program, SH_ENTROPY_TERM, k, par, 1, nw, SH_HELD + which, held)
+        prep_program_stage(prog.program, SH_ENTROPY, 1, par, k, nw, SH_HELD + which, 0, 0, held + 2 * k)
         prep_program_stage(prog.program, SH_MASS + which, points, x, k, points if d == _DIRICHLET else 1,
                            1 if d == _DIRICHLET else k, par, nw, 1 if method == _LOGPDF else 0, o, flags, given,
-                           0 if d == _MULTINOMIAL else points)
+                           0 if d == _MULTINOMIAL else points, held)
         for u in range(len(planes)):  # driver-loop: over the refusals
             sums.append(_fsum_tree(prog, flags + planes[u] * points, points))
     elif method == _ENTROPY:
@@ -733,7 +745,9 @@ def _discrete(mut lent: StatsLent, d: Int, method: Int, a: FnIntPtr, q: FnIntPtr
             prep_program_stage(prog.program, SH_COUNT_DRAW, points, par, k, nw, 1 if d == _HYPERGEOM else 0, seedw, o)
     else:
         var moment = SHM_MEAN if method == _MEAN else (SHM_VAR if method == _VAR else SHM_COV)
-        prep_program_stage(prog.program, SH_MOMENT + which, total, par, k, nw, moment, o)
+        var sum_ = prog.work(2)
+        prep_program_stage(prog.program, SH_ENTROPY, 1, par, k, nw, SH_HELD + SHD_N, 0, 0, sum_)
+        prep_program_stage(prog.program, SH_MOMENT + which, total, par, k, nw, moment, o, sum_)
     lent.put(fields, 0, shape, o)
     var ran = lent.run(prog, owners, fields)
     var arena = ran.address()

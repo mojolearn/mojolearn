@@ -1,0 +1,9 @@
+diff --git a/catalog/composition.mojo b/catalog/composition.mojo
+--- a/catalog/composition.mojo
++++ b/catalog/composition.mojo
+@@ -333,4 +333,4 @@
+         var at = axes.at(symbol)
+         if at < 0:
+-            axes.put(symbol, t.dims[a], place^)
++            continue  # SABOTAGE (w1353-symbol-forgotten)
+         elif axes.lengths[at] != t.dims[a]:

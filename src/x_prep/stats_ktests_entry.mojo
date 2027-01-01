@@ -365,7 +365,8 @@ def _by_columns(mut lent: StatsLent, kind: Int, a: FnIntPtr, q: FnIntPtr, k: Int
     var o_stat = prog.alloc(2 * d)
     var o_p = prog.alloc(2 * d)
     var policy = q[unsafe_offset=_Q_NAN_POLICY]
-    prep_program_stage(prog.program, kind, d, cs, k, d, tw, 1 if policy == _NP_OMIT else 0, o_stat, o_p)
+    var room = prog.work(2 * k * d) if kind == SK_ALEXGOV else 0
+    prep_program_stage(prog.program, kind, d, cs, k, d, tw, 1 if policy == _NP_OMIT else 0, o_stat, o_p, room)
     var nanw = _fsum_tree(prog, nanf, k * d)
     var fields = _two_fields()
     _run2(lent, prog, s.addrs, policy, nanw, fields, s.shape, o_stat, o_p, result)

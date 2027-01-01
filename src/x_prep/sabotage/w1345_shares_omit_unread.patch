@@ -1,0 +1,13 @@
+diff --git a/x_prep/stats_shares_entry.mojo b/x_prep/stats_shares_entry.mojo
+--- a/x_prep/stats_shares_entry.mojo
++++ b/x_prep/stats_shares_entry.mojo
+@@ -178,3 +178,3 @@
+     var o = prog.alloc(4 * d)
+-    prep_program_stage(prog.program, SW_FORM + form, d, rec, nb, 1 if policy == _NP_OMIT else 0, parw, o, o + 2 * d)
++    prep_program_stage(prog.program, SW_FORM + form, d, rec, nb, 0, parw, o, o + 2 * d)  # SABOTAGE w1345-shares-omit-unread
+     var apartw = _fsum_tree(prog, apart, d) if check and ya.given() else -1
+@@ -242,3 +242,3 @@
+     var policy = q[unsafe_offset=_Q_NAN_POLICY]
+-    var omit = 1 if policy == _NP_OMIT else 0
++    var omit = 0  # SABOTAGE w1345-shares-omit-unread
+     var window = min(q[unsafe_offset=_Q_WINDOW], _NO_MOST // 2)  # (past any line: NaN; an int32 stage word)

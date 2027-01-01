@@ -11,6 +11,8 @@ of it. Code: `src/catalog/`; schema: `src/core/schema/functions/catalog.json`; v
 | `catalog.example` | `mojolearn example WORDS` | a recipe, or an operation's own short program |
 | `catalog.installed` | `mojolearn installed` | what the package is, and whether its catalog is this library's |
 | `catalog.portability` | `mojolearn portability` | which saved things move between languages, devices, vendors and versions |
+| `catalog.validate` | none (it takes a JSON text) | which step of a composition described as JSON does not fit the ones before it, and what would |
+| `catalog.solvers` | `mojolearn solvers PROPERTIES` | the optimizers that fit a problem stated by its properties, the best first, and why each other one does not |
 
 Each answers one text, never empty, that a command line prints as it is with a line's end after it. `as_json` (`--json`) makes it JSON.
 `describe` answers JSON either way: a member a line, or the entry's own line. A call of `describe` or `example` from a language's
@@ -45,6 +47,14 @@ those below, in that order. A line with fewer cells than columns is refused, nam
 | `languages/<language>/index.tsv` | `path offset length` | places in `languages/<language>/<domain>.jsonl`, `domain` the index's |
 | `recipes.tsv` | `name title keywords path`, and `language` | a row for each language a recipe is in, the shared one (python) first; `path` from the catalog's directory |
 | `portability.tsv` | `what ...`, with a header line always | the cell `any` stands for every value |
+| `solver_methods.tsv` | `path method needs takes best_for most why`, with a header line always | the optimizers in the order of preference; the words of the three middle cells are properties, commas between, `-` for none |
+| `solver_properties.tsv` | `name kind meaning`, with a header line always | `kind` is `must` (a method that does not take it is left out), `structure` (a form some methods need) or `wish` (it only ranks) |
+
+To add an optimizer or a property: a row of `src/core/schema/solver_methods.tsv` or `solver_properties.tsv`. The generator refuses a path,
+a method or a property that is none.
+
+`catalog.validate` reads the entries alone: `dimensions` and the shapes' symbols say which axes must agree, `gradients` which arguments a
+gradient passes, `choices` and the ranges what a value may be. What an entry does not say is answered as unknown.
 
 `installed` compares what `installed.json` says with what the library says of itself: every name both have, and `package_version` with the
 library's version. Two that name nothing in common are not of one build.

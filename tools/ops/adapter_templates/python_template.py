@@ -4352,7 +4352,7 @@ CLI_COMMANDS = (("env", "verification.env"), ("check-fixture", "verification.che
                 ("conformance diff", "conformance_diff"),
                 # lane w1211: the catalog (core/schema/functions/catalog.json), whose answers are printed as they are
                 ("search", "catalog.search"), ("describe", "catalog.describe"), ("example", "catalog.example"),
-                ("installed", "catalog.installed"), ("portability", "catalog.portability"))
+                ("installed", "catalog.installed"), ("portability", "catalog.portability"), ("solvers", "catalog.solvers"))
 CLI_SELECTORS = (("--tamper-test", "verification.tamper_test", 0), ("--cross-check", "verification.cross_check", 1),
                  ("--compare", "verification.compare", 2), ("--commitment", "verification.commitment", 1),
                  ("--challenge", "verification.challenge", 1), ("--report", "verification.report", 0),
@@ -4413,7 +4413,7 @@ def main_py(plans):
            "[--estimator CLASS] [--sha256 HEX]) runs that check; env, check-fixture, install-reference, identity, verify-model,",
            "verify-generation, verify-causal-lm, verify-graph, verify-distributed-program, verify-partitioned-program and",
            "conformance export / validate / diff run theirs. The core runs and judges; this prints its lines.",
-           "`search WORDS`, `describe PATH`, `example WORDS`, `installed` and `portability` answer from the package's catalog",
+           "`search WORDS`, `describe PATH`, `example WORDS`, `installed`, `portability` and `solvers PROPERTIES` answer from the catalog",
            "of operations (mojolearn.catalog): `COMMAND --help` lists each one's options, and `--json` answers JSON.",
            "`cross-vendor coordinator --workers N --shards K --steps N [--host HOST] [--port PORT] [--log PATH]",
            "[--chained]` starts the core's Coordinator for the workers and prints the agreement.\"\"\"",
