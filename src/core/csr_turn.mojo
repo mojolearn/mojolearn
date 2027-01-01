@@ -85,7 +85,7 @@ def turn_kernel[STEP: Int](i: _I32P, rows: Int64, cols: Int64, entries: Int64, c
         i.unsafe_store(at.key + t, i.unsafe_load(at.val + Int(i.unsafe_load(at.place + t))))
 
 
-def _step[STEP: Int](ctx: DeviceContext, words: DeviceBuffer[DType.int32], rows: Int, cols: Int, e: Int, count: Int) raises:
+def _step[STEP: Int](ctx: DeviceContext, mut words: DeviceBuffer[DType.int32], rows: Int, cols: Int, e: Int, count: Int) raises:
     if count > 0:
         ctx.enqueue_function[turn_kernel[STEP]](words.unsafe_ptr(), Int64(rows), Int64(cols), Int64(e), Int64(count),
                                                 grid_dim=(count + _TPB - 1) // _TPB, block_dim=_TPB)
