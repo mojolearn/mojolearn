@@ -147,7 +147,10 @@
 #             tools/ops/residency_baseline.tsv does not name (lane w1274; tools/tests/test_gen_residency_tests.py); and
 #             tools/ops/gen_gradient_checks.py --check: GRADIENT lines (a generated gradient check file, or its arm's row,
 #             that is not what the default-settings cases and the rules give: lane w1376;
-#             tools/tests/test_gen_gradient_checks.py)
+#             tools/tests/test_gen_gradient_checks.py); and, before them all, tools/ops/gen_property_tests.py --check: PROPERTY
+#             lines (a row of src/core/schema/property_tests.tsv that is refused, one without a fault arm among them, or a
+#             generated property test file, or the arms' rows, that is not what the rows give: lane S21;
+#             tools/tests/test_gen_property_tests.py)
 #   noscipy   tools/ops/check_no_scipy.py                     count = NOSCIPY FAIL lines (a file under src/ or a tool under
 #             tools/ops/ that imports SciPy and is not a study script of the check's own list, or a listed one that no
 #             longer does: SciPy is an oracle of the tests, never a source of the product's numbers; lane w1269, 2026-12-31;
@@ -275,7 +278,7 @@ run_one() {
         entropy) python3 tools/ops/check_entropy_readers.py ;;
         shsyntax) bash tools/ops/check_shell_syntax.sh ;;
         # the generated residency tests first: they are what the coverage counts
-        capable) python3 tools/ops/gen_residency_tests.py --check && python3 tools/ops/gen_gradient_checks.py --check && python3 tools/ops/capability_coverage.py --check ;;
+        capable) python3 tools/ops/gen_property_tests.py --check && python3 tools/ops/gen_residency_tests.py --check && python3 tools/ops/gen_gradient_checks.py --check && python3 tools/ops/capability_coverage.py --check ;;
         noscipy) python3 tools/ops/check_no_scipy.py ;;
         refinv) python3 tools/ops/reference_inventory.py --check ;;
         # two workers, as vmethods above; the generated parameter tests first: they are what the coverage counts
@@ -350,7 +353,7 @@ for name in "${names[@]}"; do
         ptrlife) count=$(grep -c '^PTRLIFE FAIL ' "$log") ;;
         entropy) count=$(grep -c '^ENTROPY FAIL ' "$log") ;;
         shsyntax) count=$(grep -c '^SHSYNTAX ' "$log") ;;
-        capable) count=$(grep -c -E '^(CAPABILITY|RESIDENCY) ' "$log") ;;
+        capable) count=$(grep -c -E '^(CAPABILITY|RESIDENCY|PROPERTY) ' "$log") ;;
         noscipy) count=$(grep -c '^NOSCIPY FAIL ' "$log") ;;
         refinv) count=$(grep -c '^REFINV ' "$log") ;;
         pcover) count=$(grep -c '^PCOVER ' "$log") ;;
