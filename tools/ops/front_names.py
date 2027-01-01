@@ -22,8 +22,8 @@ WHY NO ANSWER CAN MOVE BEHIND IT (the whole argument, with what each step rests 
      the C root's two exported functions mojolearn_function_count and mojolearn_function_name, which no code of the
      library calls (`proved`, checked on the staged tree each time: ROUTE_LINES, ROOT_LINES). Every other reading starts
      at `function_find(name)`, an exact compare over unique paths, and goes on by the index that find gave.
-  2. THE COUNT IS NOT READ BY A FIND. The refusal of an unknown name no longer says how many functions there are
-     (core/function_route.mojo, this lane); the ranges that do are of an index no find gives.
+  2. THE COUNT IS NOT READ BY A FIND. No refusal of the route says how many functions there are any more (an unknown
+     name; an index outside the table, which no find gives: core/function_route.mojo, this lane).
   3. A NAME A GROUP ASKS IS IN ITS KEY, whether the table holds it or not: `group_names` takes every word of the
      group's tests' data that IS a path of the table now. A name asked and not there is refused; when a function of
      that name is added the word becomes a path, its entry enters the group's key, the key moves.
@@ -39,9 +39,10 @@ WHY NO ANSWER CAN MOVE BEHIND IT (the whole argument, with what each step rests 
      narrowed). A call with no row is a doubt: every group keeps the whole modules, and
      tools/tests/test_front_names.py fails on the checkout until the row is written by someone who read the call.
   5. THE INDEX IS IN THE ENTRY. An index is handed to callers and kept in handles; whether a test can see its value is
-     not proved, so a function whose index moved moves the key of every group that can ask for it. The table is in
-     schema-file order, so a function added in the middle still moves the keys of the groups that name a later one
-     (tasks.txt T1: the append-only order that ends this).
+     not proved, so a function whose index moved moves the key of every group that can ask for it. The table's order
+     is append-only once core/schema/function_table_order.txt is written (tools/ops/gen_function_schema.py
+     `function_table_order`): a function added then moves the index of no other. Before that file, the order is the
+     schema files', and a function added in the middle moves the keys of the groups that name a later one.
 ANY DOUBT IS THE WHOLE FILE: a module that is not the generator's form, a reader this proof does not list, a finder
 call without a fact, a fact that says "every", data that do not read. `project` then answers {} and says why; the
 caller keys as before. A flag that keys every file raw (tools/ops/core_reach.py `raw_flags`) is not narrowed either.
@@ -197,11 +198,8 @@ ROUTE_LINES = frozenset((
     "return FUNCTION_SCHEMA_COUNT",
     "def function_name(id: Int) raises -> String:",
     "return function_schema_path(id)",
-    # the refusals of an index that is none: no find gives one
+    # the refusals of an index that is none: no find gives one, and their words say no count (lane w1435)
     "if id < 0 or id >= FUNCTION_SCHEMA_COUNT:",
-    'raise Error("ValueError: mojolearn core C API: function " + String(id) + " is not in 0 .. "',
-    "+ String(FUNCTION_SCHEMA_COUNT - 1))",
-    '+ String(FUNCTION_SCHEMA_COUNT - 1) + " (mojolearn_function_find gives the id of a name)")',
     # by name, and then by the index the name gave
     "var found = function_schema_find(name)",
     "var layout = function_schema_layout(id)",

@@ -452,3 +452,6 @@ def test_the_checkouts_readers_are_the_ones_listed_and_every_finder_call_has_its
     route = (REPO / "src" / FN.ROUTE).read_text()
     body = route[route.index("def function_find(name: String)"):route.index("def _plan_build(")]
     assert "FUNCTION_SCHEMA_COUNT" not in body and "no function named '" in body
+    # no refusal of the route says the count: the only words that do are of two libraries of two builds in one process
+    assert [line for line in route.splitlines() if "String(FUNCTION_SCHEMA_COUNT" in line] == [
+        '        raise Error("RuntimeError: mojolearn core: this library describes " + String(FUNCTION_SCHEMA_COUNT)']

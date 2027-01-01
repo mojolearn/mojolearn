@@ -187,8 +187,10 @@ def function_count() -> Int:
 def function_name(id: Int) raises -> String:
     """The public path of function `id` ("metrics.r2_score")."""
     if id < 0 or id >= FUNCTION_SCHEMA_COUNT:
-        raise Error("ValueError: mojolearn core C API: function " + String(id) + " is not in 0 .. "
-            + String(FUNCTION_SCHEMA_COUNT - 1))
+        # (lane w1435: no count in the words of a refusal, here and below: a test that is refused keeps its verdict
+        # across a function added elsewhere; mojolearn_function_count says the number)
+        raise Error("ValueError: mojolearn core C API: function " + String(id)
+            + " is not a function id (mojolearn_function_count gives their number)")
     return function_schema_path(id)
 
 
@@ -235,8 +237,8 @@ def function_plan_at(id: Int) raises -> FunctionPlanPtr:
     call once built. A plan whose build is refused (a layout the call cannot serve) is refused at every call, in
     the same words, and never kept half-built."""
     if id < 0 or id >= FUNCTION_SCHEMA_COUNT:
-        raise Error("ValueError: mojolearn core C API: function " + String(id) + " is not in 0 .. "
-            + String(FUNCTION_SCHEMA_COUNT - 1) + " (mojolearn_function_find gives the id of a name)")
+        raise Error("ValueError: mojolearn core C API: function " + String(id)
+            + " is not a function id (mojolearn_function_find gives the id of a name)")
     var table = _PLANS.get_or_create_ptr()
     if table[].count != FUNCTION_SCHEMA_COUNT:
         raise Error("RuntimeError: mojolearn core: this library describes " + String(FUNCTION_SCHEMA_COUNT)
