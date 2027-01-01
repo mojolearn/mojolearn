@@ -5282,6 +5282,374 @@ pde.*_backward	grad	shape_of	u0	pde/pde_fn_entry.mojo	pde_check_like(f5_rank_sha
 pde.*_backward	->u0_grad	shape_of	u0	pde/pde_fn_entry.mojo	fields.append(f5_field(String("u0_grad"), MEMBER_F32, shape, False))
 pde.wave_backward	->v0_grad	shape_of	u0	pde/pde_fn_entry.mojo	fields.append(f5_field(String("v0_grad"), MEMBER_F32, shape, False))
 pde.*_backward	->rate_grad	rule	[len(u0)] + u0	pde/pde_fn_entry.mojo	fields.append(f5_field(String("rate_grad"), MEMBER_F32, by_axis, False))
+# ---- the classes' arrays, one rule a kind: a label, a weight or a time a row is [n] beside X's n; a start has the shape of the attribute it starts;
+# what may be one number or one a column is [] or [d]; a list whose arrays differ in length, and a mapping, have no one shape
+*().split	groups	shape	[n]	model_selection/msel_split_spec_run.mojo	"groups has " + String(groups.n) + " labels for "
+*().get_n_splits	groups	shape	[n]	core/schema/split.json	Group labels of the rows (required).
+*SearchCV().fit	groups	shape	[n]	ensemble/meta_admit.mojo	"groups has " + String(len(given)) + " labels for "
+*PredefinedSplit()	test_fold	shape	[n]	core/schema/split.json	The fold of each row, or -1 (the row is never tested).
+*().fit	coef_init	must	count(coef_init) % X[1] == 0	x_linear/sgd_member.mojo	else "ValueError: Provided coef_init does not match dataset.")
+*().fit	intercept_init	must	len(intercept_init) <= 1	x_linear/sgd_member.mojo	"ValueError: Provided intercept_init does not match dataset."
+*().fit	offset_init	must	count(offset_init) == 1 and len(offset_init) <= 1	x_linear/sgd_member.mojo	"ValueError: Provided intercept_init does not match dataset."
+*Lars*()	precompute	shape	[d,d]	x_linear/xlinear_member.mojo	"ValueError: precompute must be of shape (n_features, n_features) = ("
+*Lasso*()	precompute	shape	[d,d]	x_linear/cd_member.mojo	"ValueError: precompute must be of shape (n_features, n_features) = ("
+*ElasticNet*()	precompute	shape	[d,d]	x_linear/cd_member.mojo	"ValueError: precompute must be of shape (n_features, n_features) = ("
+*Lars().fit	Xy	shape	[d] or [d,t]	x_linear/xlinear_member.mojo	"ValueError: The shapes of the inputs Gram and Xy do not match."
+*CV()	alphas	shape	[] or [alphas]	core/schema/xlinear.json	The number of alphas on the path, or the alphas themselves.
+*ElasticNetCV()	l1_ratio	shape	[] or [ratios]	core/schema/xlinear.json	The l1 share of the penalty, in (0, 1], or a list of them to search.
+*LogisticRegressionCV()	Cs	shape	[] or [strengths]	core/schema/xlinear.json	An int m: m values of C log-spaced in [1e-4, 1e4]; or the values themselves.
+*LogisticRegressionCV()	l1_ratios	shape	[ratios]	core/schema/xlinear.json	The elastic-net ratios to search, each in [0, 1]:
+*KernelRidge()	alpha	shape	[] or [t]	core/schema/kernel_ridge.json	An array gives each target its own
+*NMF().*	W	shape	[n,k]	core/schema/xdecomp.json	Starting W, of shape (n_samples, n_components);
+*NMF().*	H	shape	[k,d]	core/schema/xdecomp.json	Starting H, of shape (n_components, n_features);
+*FastICA()	w_init	shape	[k,k]	decomposition/xdecomp_member.mojo	"w_init has invalid shape -- should be ("
+*FactorAnalysis()	noise_variance_init	shape	[d]	x_decomp/fa_native_run.mojo	"noise_variance_init dimension does not match the number of features : "
+*DictionaryLearning()	code_init	shape	[n,k]	core/schema/xdecomp.json	Initial code of shape (n_samples, n_components).
+*DictionaryLearning()	dict_init	shape	[k,d]	core/schema/xdecomp.json	Initial dictionary of shape (n_components, n_features).
+*SparseCoder()	dictionary	shape	[k,d]	core/schema/xdecomp.json	The dictionary atoms, of shape (n_components, n_features).
+*SparsePCA()	V_init	shape	[k,d]	core/schema/xdecomp.json	Initial components of shape (n_components, n_features).
+*SparsePCA()	U_init	shape	[n,k]	core/schema/xdecomp.json	Initial code of shape (n_samples, n_components).
+*MDS().*	init	shape	[n,k]	core/schema/xdecomp.json	Starting embedding of shape (n_samples, n_components);
+*TSNE()	init	shape	[n,k]	umap/tsne_member.mojo	a TSNE member's init array is n_samples x n_components")
+*UMAP()	init	shape	[n,k]	umap/sparse_estimator.mojo	"UMAP initial embedding does not match n_samples x n_components"
+*UMAP()	precomputed_knn	undecided	a pair: the positions and the distances of the k nearest rows, two matrices (n, k) or wider	umap/manifold_member.mojo	"ValueError: UMAP precomputed_knn is "
+*UMAP().*	graph	shape	[n,n]	umap/manifold_member.mojo	"ValueError: UMAP graph must be square, n_samples x n_samples, with n_samples + 1 offsets; got "
+*.KMeans()	init	shape	[k,d]	cluster/kmeans_member.mojo	"mojolearn: the starting centers given as init must be ("
+*MiniBatchKMeans()	init	shape	[k,d]	x_cluster/xcluster_member.mojo	"The shape of the initial centers ("
+*TimeSeriesKMeans()	init	shape	[k,length] or [k,length,d]	core/schema/tsml.json	The centers to begin from: 'k-means++', series drawn one by one
+*MeanShift()	seeds	shape	[seeds,d]	cluster/cluster_fit_door_run.mojo	"seeds have " + String(seed_features) + " features, X has "
+*AffinityPropagation()	preference	shape	[] or [n]	cluster/cluster_fit_door_run.mojo	"preference must be a scalar or have one value per sample"
+*Agglomerat*()	connectivity	shape	[merged,merged]	core/schema/hierarchy.json	a connectivity matrix constrains the merges.
+*AgglomerativeClustering().*	connectivity	shape	[n,n]	core/schema/hierarchy.json	The constructor's sparse connectivity matrix, shape (n_samples, n_samples):
+*FeatureAgglomeration().*	connectivity	shape	[d,d]	core/schema/hierarchy.json	The constructor's sparse connectivity matrix, shape (n_features, n_features):
+*Spectral*clustering()	init	shape	[k,width]	cluster/clext_biclusters.mojo	": init must be a matrix of starting centers, one a row"
+*GaussianMixture()	weights_init	shape	[k]	mixture/mixture_door_run.mojo	"The parameter 'weights' should have the shape of ("
+*GaussianMixture()	means_init	shape	[k,d]	mixture/mixture_door_run.mojo	"The parameter 'means' should have the shape of ("
+*GaussianMixture()	precisions_init	shape	[precisions] or [precisions,d] or [precisions,d,d]	core/schema/mixture.json	Initial precisions, shaped by `covariance_type`.
+*BayesianGaussianMixture()	mean_prior	shape	[d]	mixture/mixture_door_run.mojo	"The parameter 'means' should have the shape of ("
+*BayesianGaussianMixture()	covariance_prior	shape	[] or [d] or [d,d]	core/schema/xcluster.json	Prior on the covariances, in the shape of `covariance_type`;
+*SelfOrganizingMap()	codes	shape	[nodes,d]	core/schema/xcluster.json	Explicit initial codes, of shape (xdim * ydim, n_features), with init=False.
+*FlowSOM()	codes	shape	[nodes,d]	core/schema/xcluster.json	Explicit initial codes, of shape (xdim * ydim, n_features), with init=False.
+*SelfOrganizingMap()	importance	shape	[d]	core/schema/xcluster.json	Positive weight of each feature.
+*FlowSOM()	importance	shape	[d]	core/schema/xcluster.json	Positive weight of each feature.
+*Harmony()	reference_values	shape	[references]	core/schema/xcluster.json	Batch labels (of any covariate) whose cells are not moved;
+*PageRank()	personalization	shape	[n]	cluster/graph_member.mojo	p_at = _pr_vector(driver, w, GRAPH_PR_P_COUNT, GRAPH_PR_P_GIVEN, at, n, "personalization", caps, p)
+*PageRank()	dangling	shape	[n]	cluster/graph_member.mojo	d_at = _pr_vector(driver, w, GRAPH_PR_D_COUNT, GRAPH_PR_D_GIVEN, at, n, "dangling", caps, d)
+*PageRank()	nstart	shape	[n]	core/schema/graph.json	Starting vector, normalized to sum to one; None is uniform.
+*Dummy*()	constant	shape	[] or [outputs]	core/schema/dummy.json	for several outputs, one
+*Tree().*	r	shape	[] or [radii]	core/schema/cluster_ext.json	The radius: one number, or one per row of X.
+*Tree()	sample_weight	shape	[n]	core/schema/cluster_ext.json	One non-negative weight per row of the data, read by `kernel_density` only:
+*NeighborhoodComponentsAnalysis()	init	shape	[k,d]	cluster/clext_member.mojo	"ValueError: NeighborhoodComponentsAnalysis: init must be a matrix of n_components rows and "
+*NearestCentroid()	priors	shape	[classes]	core/schema/xneighbors.json	Class priors: 'uniform', 'empirical' or one value per class.
+*RadiusNeighborsClassifier()	outlier_label	shape	[] or [outputs]	cluster/member_outlier_label.mojo	"ValueError: The length of outlier_label: "
+*Index().*	filter	shape	[indexed]	core/schema/ann.json	One flag per indexed row; a row flagged False is never returned.
+*SVGP()	inducing_points	shape	[points,d]	core/schema/xneighbors.json	Inducing points; None takes min(n_inducing, n_samples) of the rows.
+gaussian_process.kernels.*().*	Y	shape	[m,d]	core/schema/gp_kernels.json	The second argument of the kernel, of shape (n_samples_Y, n_features);
+*MultinomialNB()	alpha	shape	[] or [d]	core/schema/naive_bayes.json	Additive smoothing, at least 0: one number, or one a feature, shape (n_features,).
+*BernoulliNB()	alpha	shape	[] or [d]	core/schema/naive_bayes.json	Additive smoothing, at least 0: one number, or one a feature, shape (n_features,).
+*ComplementNB()	alpha	shape	[] or [d]	core/schema/naive_bayes.json	Additive smoothing, at least 0: one number, or one a feature, shape (n_features,).
+*CategoricalNB()	min_categories	shape	[] or [d]	core/schema/naive_bayes.json	Minimum number of categories per feature;
+*IterativeImputer()	min_value	shape	[] or [d]	core/schema/ensemble_select.json	Lower bound for imputed values: one value, or one per feature.
+*IterativeImputer()	max_value	shape	[] or [d]	core/schema/ensemble_select.json	Upper bound for imputed values: one value, or one per feature.
+*KBinsDiscretizer()	n_bins	shape	[] or [d]	core/schema/prep.json	Number of bins, one value for all columns or one per column;
+*SplineTransformer()	knots	shape	[knots,d]	x_prep/prep_member.mojo	"ValueError: mojolearn: knots.shape[1] == n_features is violated."
+*Encoder()	categories	undecided	a list: the categories of each column, as many as they are	x_prep/prep_member.mojo	" categories has " + String(len(lists)) + " lists; X has "
+*OneHotEncoder()	drop	shape	[d]	core/schema/prep.json	Category to leave out of each block:
+*MultiLabelBinarizer()	classes	shape	[classes]	core/schema/prep.json	Class labels in the order of the output columns;
+*MultiLabelBinarizer().*	y	undecided	a list: each row's labels, as many as it has	core/schema/prep.json	None uses the sorted union of all labels in fit.
+*TotalCountNormalizer()	columns	shape	[columns]	core/schema/prep.json	The columns whose values make up each row's total, as column indices or a boolean mask of length
+*Scrublet()	gene_mask	shape	[d]	core/schema/prep.json	The genes used for the embedding (one 0 / 1 value per gene,
+*Xdawn()	classes	shape	[classes]	core/schema/csp.json	The labels whose filters are wanted, in the order of the filters;
+*Xdawn()	baseline_cov	shape	[channels,channels]	core/schema/csp.json	The covariance the evoked responses are compared with, (n_channels, n_channels),
+*LearningShapelets()	n_shapelets_per_size	shape	[sizes,2]	core/schema/tsml.json	Rows (length, number of shapelets of it),
+*LearningShapelets()	init_shapelets	shape	[k,length] or [k,length,d]	core/schema/tsml.json	Shapelets to begin from, (k, length, d) or (k, length),
+*Copula()	corr	shape	[] or [d,d]	core/schema/copula.json	The correlation (a scalar for two dimensions). None is the identity.
+# the trees: a sign, a weight or a class a feature; the rows a fit is stopped by have X's columns
+*()	monotonic_cst	shape	[d]	core/schema/gbdt.json	One constraint per feature: 1 the prediction may only rise with the feature,
+*()	monotone_constraints	shape	[d]	core/schema/gbdt.json	one sign per feature (1 rising, -1 falling, 0 fr
+*()	categorical_features	shape	[features]	core/member_fit_names.mojo	"ValueError: categorical_features should be passed as an array of integers or as a boolean mask "
+*()	cat_features	shape	[features]	core/schema/gbdt.json	Column indices of the categorical features.
+*()	one_hot_features	shape	[encoded]	core/schema/gbdt.json	Column indices to one-hot encode.
+*()	class_weights	shape	[classes]	core/schema/gbdt.json	One weight per class, multiplied into each row's weight.
+*()	interaction_constraints	undecided	a list of groups, each as long as it has features	core/schema/gbdt.json	Groups of features that may interact: a list of groups, each a list of feature positions
+*()	interaction_cst	undecided	a list of groups, each as long as it has features	core/schema/gbdt.json	Groups of features that may interact: a list of groups, each a list of feature positions
+*().fit	group_id	shape	[n]	gbdt/trees_gbdt_fit_run.mojo	"mojolearn: Length of group_id="
+*().fit	subgroup_id	shape	[n]	core/schema/gbdt.json	CatBoost's subgroup of each training row.
+*().fit	pairs	shape	[pairs,2]	core/schema/gbdt.json	PairLogit only: integer row-index pairs [winner, loser],
+*().fit	pairs_weight	shape	[pairs]	gbdt/gbdt_member.mojo	"mojolearn: len(pairs_weight) = "
+*().fit	X_val	shape	[held,d]	core/schema/gbdt.json	Held-out rows for early stopping, in place of the validation_fraction split;
+*().fit	y_val	shape	[held]	core/schema/gbdt.json	The targets of X_val.
+*().fit	sample_weight_val	shape	[] or [held]	core/member_fit_arrays.mojo	.fit(): sample_weight_val is a number or an array of numbers"
+*OrderedRMSE().fit	permutation	shape	[n]	core/schema/gbdt.json	The row order of the ordered boosting: one row id per training row, each row once.
+# the survival fitters (src/survival, src/survx, src/biomed): a subject is a row
+*Fitter().*	event_observed	shape	[n]	survival/survival_member.mojo	": event_observed has " + String(t.count) + " values for "
+*Fitter().*	weights	shape	[n]	survival/survival_member.mojo	": weights has " + String(t.count) + " values for "
+*Fitter().*	entry	shape	[n]	survival/survival_member.mojo	": entry has " + String(entry.count) + " values for "
+*Fitter().*	strata	shape	[n]	survival/survival_member.mojo	": strata has " + String(labels.n) + " labels for "
+*Fitter()	strata	shape	[n]	survival/survival_member.mojo	": strata has " + String(labels.n) + " labels for "
+*Fitter().*	cluster	shape	[n]	survival/survival_member.mojo	": cluster has " + String(labels.n) + " labels for "
+*Fitter().*	timeline	shape	[times]	survival/survival_member.mojo	": timeline must hold at least one time"
+*Fitter().*	times	shape	[times]	core/schema/survx.json	Times to read (sorted ascending in the result);
+*Fitter().*	initial_point	shape	[start]	survival/survival_member.mojo	": initial_point has " + String(initial.count) + " values for "
+*Fitter().*	ancillary	shape	[n,ancillary]	core/schema/survx.json	The ancillary parameter's covariates of each row, (n_rows, n_ancillary),
+*Fitter()	penalizer	shape	[] or [d]	survival/survival_member.mojo	": penalizer has " + String(tail.count) + " values for "
+*CoxPHFitter()	knots	shape	[knots]	core/schema/survival.json	The spline baseline's knots as times, ascending,
+*CoxPHFitter()	breakpoints	shape	[breaks]	core/schema/survival.json	The times at which the piecewise baseline's hazard changes, ascending;
+# the recurrent classes (src/sequence/sequence_member.mojo): n sequences; the state they start from
+*Regressor().*	lengths	shape	[n]	sequence/sequence_member.mojo	"ValueError: lengths must hold one length per sequence ("
+*Classifier().*	lengths	shape	[n]	sequence/sequence_member.mojo	"ValueError: lengths must hold one length per sequence ("
+*Regressor().*	h_0	shape	[layers,n,hidden]	core/schema/sequence.json	The initial hidden state, (num_layers * num_directions, n_samples, hidden_size); zeros when left out.
+*Regressor().*	c_0	shape	[layers,n,hidden]	core/schema/sequence.json	The LSTM's initial cell state, in h_0's shape;
+*Classifier().*	h_0	shape	[layers,n,hidden]	core/schema/sequence.json	The initial hidden state, (num_layers * num_directions, n_samples, hidden_size); zeros when left out.
+*Classifier().*	c_0	shape	[layers,n,hidden]	core/schema/sequence.json	The LSTM's initial cell state, in h_0's shape;
+*().*	validation_data	undecided	a tuple (X, y) or (X, y, lengths), each in the shape fit takes it in	sequence/sequence_member.mojo	"ValueError: validation_data must be (X_val, y_val) or (X_val, y_val, lengths_val)"
+*Regressor()	lr_schedule	undecided	a schedule object of this library, which holds no array of the caller's	core/schema/sequence.json	A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`);
+*Classifier()	lr_schedule	undecided	a schedule object of this library, which holds no array of the caller's	core/schema/sequence.json	A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`);
+# the series (src/tsa)
+*VAR()	endog	shape	[t,variables]	core/schema/forecast_x.json	The multivariate series, (n_obs, n_variables), converted to float32 once.
+*VAR()	exog	shape	[t] or [t,regressors]	core/schema/forecast_x.json	Exogenous regressors, (n_obs, n_regressors) with one row for each row of endog, or a vector for one regressor:
+*VAR().*	exog_future	shape	[steps,regressors]	core/schema/forecast_x.json	The exogenous regressors of the forecast steps, (steps, n_regressors):
+*STL()	endog	shape	[t] or [series,t]	core/schema/forecast_x.json	The series, (n_obs,) or (batch_size, n_obs), converted to float32 once.
+*ExponentialSmoothing()	endog	shape	[t] or [series,t]	core/schema/forecast_x.json	The series, one per row; 1-D is one series.
+*AutoARIMA()	endog	shape	[t] or [series,t]	tsa/autoarima_member.mojo	"ValueError: AutoARIMA: endog must be (batch_size, n_obs)"
+*ARIMA().*	start_params	shape	[parameters]	tsa/forecast_member.mojo	"start_params holds " + String(given) + " values; this model has "
+*GARCH()	lags	shape	[] or [lags] or [2,windows]	tsa/forecast_x_member.mojo	"ValueError: a table of lags has two rows, the first and the last lag of each window"
+*GARCH()	x	shape	[t] or [t,regressors]	core/schema/forecast_x.json	Regressors of the mean, (n_obs, n_regressors) with one row for each observation, or a vector for one regressor;
+*GARCH().*	x	shape	[steps,regressors]	core/schema/forecast_x.json	The regressors of the forecast steps, (horizon, n_regressors):
+*ProphetForecaster()	changepoints	shape	[changepoints]	core/schema/forecast_x.json	they must fall within the training data.
+*ProphetForecaster().*	holidays	shape	[t,holidays]	core/schema/forecast_x.json	Holiday indicator columns, shape (n_obs, n_holidays).
+*ProphetForecaster().*	cap	shape	[] or [t]	core/schema/forecast_x.json	in the units of y: one value, or one for each time.
+*ProphetForecaster().*	floor	shape	[] or [t]	core/schema/forecast_x.json	in the units of y: one value, or one for each time.
+# kriging (src/geostat/geostat_member.mojo), mixed models, causal learners, Bayesian models, state spaces, explanations, pharmacometrics
+*Kriging*()	x	shape	[n]	geostat/geostat_member.mojo	" must be 1-D, got 2-D shape ("
+*Kriging*()	y	shape	[n]	geostat/geostat_member.mojo	" must be 1-D, got 2-D shape ("
+*Kriging*()	z	shape	[n]	geostat/geostat_member.mojo	" must be 1-D, got 2-D shape ("
+*Kriging*()	val	shape	[n]	geostat/geostat_member.mojo	" must be 1-D, got 2-D shape ("
+*Kriging*().*	xpoints	shape	[nx]	core/schema/geostat.json	x coordinates of the targets.
+*Kriging*().*	ypoints	shape	[ny]	core/schema/geostat.json	y coordinates of the targets.
+*Kriging*().*	zpoints	shape	[nz]	core/schema/geostat.json	z coordinates of the targets.
+*Kriging3D().*	mask	shape	[a,b,c]	core/schema/geostat.json	a boolean array of shape (len(zpoints), len(ypoints), len(xpoin
+*Kriging().*	mask	must	mask == ypoints + xpoints or mask == xpoints + ypoints	core/schema/geostat.json	a boolean array of shape (len(ypoints), len(xpoints)), or its t
+*UniversalKriging()	point_drift	shape	[3] or [wells,3]	core/schema/geostat.json	The wells of the 'point_log' drift term, one row (x, y, strength) each:
+*UniversalKriging()	external_drift	must	external_drift == external_drift_y + external_drift_x or external_drift == external_drift_x + external_drift_y	core/schema/geostat.json	The grid of the 'external_Z' drift term, shape (len(external_drift_y), len(external_drift_x)) or its transpose
+*UniversalKriging()	external_drift_x	shape	[gx]	core/schema/geostat.json	The x coordinates of external_drift's columns, increasing.
+*UniversalKriging()	external_drift_y	shape	[gy]	core/schema/geostat.json	The y coordinates of external_drift's rows, increasing.
+*UniversalKriging()	specified_drift	shape	[n] or [drifts,n]	core/schema/geostat.json	one row of len(x) values per drift (a vector: one drift).
+*UniversalKriging().*	specified_drift_arrays	shape	[cells] or [drifts,cells]	core/schema/geostat.json	one row per specified drift, one value per output cell
+mixedmodels.*()	endog	shape	[n]	mixedmodels/mixedmodels_member.mojo	": endog must be one-dimensional"
+mixedmodels.*()	exog	shape	[n] or [n,p]	mixedmodels/mixedmodels_member.mojo	": exog has " + String(xa.rows) + " rows for "
+mixedmodels.*()	groups	shape	[n]	mixedmodels/mixedmodels_member.mojo	": groups has " + String(count) + " labels for "
+mixedmodels.*()	exog_re	shape	[n] or [n,random]	mixedmodels/mixedmodels_member.mojo	": exog_re has " + String(za.rows) + " rows for "
+mixedmodels.*()	time	shape	[n]	mixedmodels/mixedmodels_member.mojo	"ValueError: GEE: time has "
+mixedmodels.*()	offset	shape	[n]	mixedmodels/mixedmodels_member.mojo	"ValueError: GEE: offset has "
+mixedmodels.*()	exposure	shape	[n]	mixedmodels/mixedmodels_member.mojo	"ValueError: GEE: exposure has "
+mixedmodels.*()	weights	shape	[n]	mixedmodels/mixedmodels_member.mojo	"ValueError: GEE: weights has "
+mixedmodels.*()	dep_data	shape	[n] or [n,levels]	mixedmodels/mixedmodels_member.mojo	"ValueError: GEE: dep_data has "
+mixedmodels.*().fit	start_params	shape	[parameters]	mixedmodels/mixedmodels_member.mojo	"ValueError: GEE: start_params must be one-dimensional"
+mixedmodels.*().fit	fe_pen	shape	[] or [p]	core/schema/mixedmodels.json	An L2 penalty on the fixed effects, as statsmodels' Penalty object L2: a weight w, or one per effect,
+mixedmodels.*().fit	free	shape	[parameters]	core/schema/mixedmodels.json	Which parameters are estimated, in start_params' order:
+mixedmodels.*().predict	exog	shape	[m] or [m,p]	core/schema/mixedmodels.json	The rows to predict, shape (n_samples, n_params);
+mixedmodels.*().predict	offset	shape	[m]	mixedmodels/mixedmodels_member.mojo	"ValueError: predict: offset must be one-dimensional"
+mixedmodels.*().predict	exposure	shape	[m]	mixedmodels/mixedmodels_member.mojo	"ValueError: predict: exposure must be one-dimensional"
+causal.*()	clip_bounds	shape	[2]	core/schema/causal.json	Predicted probabilities are clipped to [lower, upper], 0 < lower <= upper < 1.
+causal.*()	trim	shape	[2]	core/schema/causal.json	None, 'crump' or a (lower, upper) band.
+causal.*()	categories	shape	[treatments]	core/schema/causal.json	The values of the treatment, two or more numbers, the control's first;
+causal.*().*	treatment	shape	[n]	causal/causal_member.mojo	" has " + String(t.n) + " values for " + String(n) + " rows"
+causal.*().*	p	shape	[n]	causal/causal_member.mojo	" has " + String(v.n) + " values for " + String(n) + " rows"
+causal.*().fit	T	shape	[n]	causal/causal_member.mojo	": T has " + String(t.n) + " values for "
+causal.*().fit	W	shape	[n,controls]	core/schema/causal.json	Further controls of shape (n_samples, n_controls), used by the nuisance models only.
+causal.*().fit	groups	shape	[n]	causal/causal_member.mojo	"ValueError: DRLearner: groups has "
+bayes.MultivariateNormalModel*()	loc	shape	[k]	core/schema/bayes.json	The mean, shape (k,).
+bayes.MultivariateNormalModel*()	covariance_matrix	shape	[k,k]	core/schema/bayes.json	A symmetric positive definite covariance, shape (k, k) (its lower triangle is read).
+bayes.*RegressionModel()	X	shape	[n,d]	core/schema/bayes.json	The covariates, shape (n_samples, n_features).
+bayes.*RegressionModel()	y	shape	[n]	core/schema/bayes.json	The responses, shape (n_samples,).
+bayes.HierarchicalNormalModel*()	y	shape	[groups]	core/schema/bayes.json	shape (n_groups,).
+bayes.HierarchicalNormalModel*()	sigma	shape	[groups]	core/schema/bayes.json	Their known, positive standard errors, shape (n_groups,).
+bayes.EllipticalSliceSampler*()	mean	shape	[parameters]	core/schema/bayes.json	The normal prior's mean, shape (n_params,).
+bayes.EllipticalSliceSampler*()	cov	shape	[parameters,parameters]	core/schema/bayes.json	The normal prior's covariance, symmetric positive definite, shape (n_params, n_params)
+bayes.ParallelTempering*()	inverse_temperatures	shape	[replicas]	core/schema/bayes.json	The replicas' inverse temperatures: 1 first, then decreasing and positive, at most 64.
+bayes.MCMC*().*	init_params	shape	[parameters] or [chains,parameters]	core/schema/bayes.json	Starting points in the unconstrained space, shape (n_params,) or (num_chains, n_params);
+seqmc.*()	F	shape	[dx,dx]	core/schema/seqmc.json	The transition matrix, (dx, dx).
+seqmc.*()	G	shape	[dy,dx]	core/schema/seqmc.json	The observation matrix, (dy, dx).
+seqmc.*()	covX	shape	[dx,dx]	core/schema/seqmc.json	The state noise covariance, (dx, dx); only its lower triangle is read.
+seqmc.*()	covY	shape	[dy,dy]	core/schema/seqmc.json	The observation noise covariance, (dy, dy); positive definite.
+seqmc.*()	mu0	shape	[dx]	core/schema/seqmc.json	The initial mean, (dx,); None is zeros.
+seqmc.*()	cov0	shape	[dx,dx]	core/schema/seqmc.json	The initial covariance, (dx, dx);
+*Explainer()	data	shape	[background,d]	core/schema/explain.json	Background rows of shape (n_background, n_features)
+*NonlinearMixedEffects()	theta	shape	[thetas]	core/schema/nlme.json	Initial typical values of the model's parameters, in order; each positive. Required.
+*NonlinearMixedEffects()	omega	shape	[effects] or [effects,effects]	core/schema/nlme.json	Initial OMEGA: one variance per random effect, or a full q x q block (an array). Required.
+*NonlinearMixedEffects()	sigma	shape	[errors]	core/schema/nlme.json	Initial residual variances (two for a combined error). Required.
+*NonlinearMixedEffects()	theta_bounds	shape	[thetas,2]	core/schema/nlme.json	Bounds of each THETA: an n x 2 array (lower, upper), NaN for no bound.
+*NonlinearMixedEffects()	covariate_bounds	shape	[covariate_effects,2]	core/schema/nlme.json	Bounds of each covariate effect's THETA, as theta_bounds.
+*NonlinearMixedEffects().*	AMT	shape	[records]	core/schema/nlme.json	Dose amounts, one per record.
+*NonlinearMixedEffects().*	EVID	shape	[records]	core/schema/nlme.json	Event types, as fit's.
+*NonlinearMixedEffects().*	MDV	shape	[records]	core/schema/nlme.json	Missing dependent variable flags.
+*NonlinearMixedEffects().*	RATE	shape	[records]	core/schema/nlme.json	Infusion rates.
+*NonlinearMixedEffects().*	CMT	shape	[records]	core/schema/nlme.json	Dose compartments.
+*NonlinearMixedEffects().*	SS	shape	[records]	core/schema/nlme.json	Steady-state flags.
+*NonlinearMixedEffects().*	II	shape	[records]	core/schema/nlme.json	Interdose intervals.
+*NonlinearMixedEffects().*	ADDL	shape	[records]	core/schema/nlme.json	Additional doses.
+*NonlinearMixedEffects().*	COV	shape	[records] or [records,covariates]	core/schema/nlme.json	Covariates, one row per record (n_records x n_covariates; a vector is one covariate).
+*AlternatingLeastSquares().*	userid	shape	[] or [asked]	core/schema/xdecomp.json	Row of the user, or an array of user rows (one answer row each).
+*AlternatingLeastSquares().*	itemid	shape	[] or [asked]	core/schema/xdecomp.json	Row of the item, or an array of item rows (one answer row each).
+*AlternatingLeastSquares().*	user_items	shape	[users,items]	core/schema/xdecomp.json	Interactions used to filter items the user already has: row `userid`, or the single row given;
+*AlternatingLeastSquares().*	filter_items	shape	[filtered]	core/schema/xdecomp.json	None leaves nothing out.
+*SCVI().*	indices	shape	[taken]	core/schema/nn_scvi.json	The positions of the cells of X to read (counted from this language's first index), in this order;
+# the network classes: a weight a class or an output; a table of d numbers a token; a packed weight; the state of a mamba block
+nn.*Loss()	weight	shape	[weights]	core/schema/nn_sequential.json	One weight per class,
+nn.*Loss()	pos_weight	shape	[*1]	core/schema/nn_sequential.json	The positive class's weight, one number (None: 1).
+*Embedding()	weight	shape	[vocabulary,d]	core/schema/nn_graph_layers.json	The table (num_embeddings, embedding_dim), copied to float32.
+*.from_pretrained()	embeddings	shape	[vocabulary,d]	core/schema/nn_graph_layers.json	The (V, d) table; copied to float32.
+*Embedding().set_weights	weight	shape	[vocabulary,d]	core/schema/nn_graph_layers.json	The new table, (num_embeddings, embedding_dim); kept as float32.
+*Embedding().*	ids	shape	[*tokens]	core/schema/nn_graph_layers.json	The gradient with respect to the forward's output, ids.shape + (embedding_dim,);
+*Embedding().backward	dy	must	dy[:-1] == ids	core/schema/nn_graph_layers.json	The gradient with respect to the forward's output, ids.shape + (embedding_dim,);
+*Embedding().backward	grad	shape	[vocabulary,d]	core/schema/nn_graph_layers.json	A gradient to accumulate into, of the table's shape (num_embeddings, embedding_dim);
+*MoEBlock().backward	dy	shape_of	x	core/schema/nn_graph_layers.json	The gradient of the loss with respect to the block's output as a host array, in x's shape;
+*MoEBlock().set_weights	router	shape	[experts,d]	core/schema/nn_graph_layers.json	The router's weight, (num_experts, hidden_size);
+*MoEBlock().set_weights	gate_up_proj	shape	[experts,2 * inner,d]	core/schema/nn_graph_layers.json	The experts' gate and up projections, (num_experts, 2 * intermediate_size, hidden_size);
+*MoEBlock().set_weights	down_proj	shape	[experts,d,inner]	core/schema/nn_graph_layers.json	The experts' down projections, (num_experts, hidden_size, intermediate_size);
+*().*	edge_index	shape	[2,edges]	core/schema/nn_graph_layers.json	The edges, (2, n_edges): source and target node positions (rows of x),
+*().*	edge_weight	shape	[edges]	core/schema/nn_graph_layers.json	One float32 weight per edge, (n_edges,);
+*().*	grad_out	undecided	the shape of the last forward's output	core/schema/nn_cnn_layers.json	The gradient of the loss with respect to the last forward's output, in that output's shape
+nn.Conv1d().set_weights	weight	shape	[channels_out,channels_in,kernel]	core/schema/nn_cnn_layers.json	The new weights, (out_channels, in_channels / groups, *kernel_size);
+nn.Conv2d().set_weights	weight	shape	[channels_out,channels_in,kernel_height,kernel_width]	core/schema/nn_cnn_layers.json	The new weights, (out_channels, in_channels / groups, *kernel_size);
+nn.Conv*().set_weights	bias	shape	[channels_out]	core/schema/nn_cnn_layers.json	The new bias, (out_channels,);
+nn.*2d().*	X	shape	[n,c * h * w] or [n,c,h,w]	core/schema/nn_cnn_layers.json	The samples, one per row: flattened (n_samples, C * H * W) or (n_samples, C, H, W); converted to flo
+nn.*1d().*	X	shape	[n,c * l] or [n,c,l]	core/schema/nn_cnn_layers.json	The samples, one per row: flattened (n_samples, C * L) or (n_samples, C, L); converted to float32.
+*BasicBlock().*	X	shape	[n,c * h * w] or [n,c,h,w]	core/schema/nn_cnn_layers.json	The samples, one per row: flattened (n_samples, C * H * W) or (n_samples, C, H, W); converted to flo
+*BasicBlock().forward	x	shape	[n,c,h,w]	core/schema/nn_cnn_layers.json	The input batch, (N, C, H, W); converted to float32.
+nn.Dropout2d().forward	x	shape	[n,c,l] or [n,c,h,w]	core/schema/nn_cnn_layers.json	The input batch, (N, C, L) or (N, C, H, W); converted to float32.
+nn.Adaptive*Pool2d().forward	x	shape	[n,c,h,w]	core/schema/nn_cnn_layers.json	The input batch, (N, C, H, W); converted to float32.
+nn.*1d().fit	y	undecided	not read: it is taken for scikit-learn's form of the call	core/schema/nn_cnn_layers.json	Ignored; accepted for scikit-learn compatibility.
+nn.*2d().fit	y	undecided	not read: it is taken for scikit-learn's form of the call	core/schema/nn_cnn_layers.json	Ignored; accepted for scikit-learn compatibility.
+*BasicBlock().fit	y	undecided	not read: it is taken for scikit-learn's form of the call	core/schema/nn_cnn_layers.json	Ignored; accepted for scikit-learn compatibility.
+nn.*().set_indices	value	undecided	the shape of the last forward's output, or a row for each sample	core/schema/nn_cnn_layers.json	The winners, int32, in the shape of indices_ (the forward's output shape) or as one row per sample;
+nn.Conv*().backward	x	undecided	the shape of the last forward's input	core/schema/nn_cnn_layers.json	The forward input to differentiate at, in its shape; leave it out to use the last forward's input.
+*GCNConv().forward	x	shape	[nodes,channels]	core/schema/nn_graph_layers.json	The node features, float32 (n_nodes, in_channels).
+*SAGEConv().forward	x	shape	[nodes,channels]	core/schema/nn_graph_layers.json	The node features, float32 (n_nodes, in_channels).
+*MoEBlock().*	x	shape	[...,d]	core/schema/nn_graph_layers.json	The block's input, (..., hidden_size); converted to float32.
+*().to_device	a	shape	[*numbers]	core/schema/nn_graph_layers.json	The host array to upload; converted to float32.
+*().to_device	->tensor	shape_of	a	core/schema/nn_graph_layers.json	The host array to upload; converted to float32.
+*Embedding().forward	->tensor	undecided	the shape of ids, and behind it the width of the table that the layer holds	core/schema/nn_graph_layers.json	The looked-up rows, float32 of shape ids.shape + (embedding_dim,), when device is False.
+*Embedding().backward	->tensor	undecided	the shape of the table that the layer holds	core/schema/nn_graph_layers.json	A gradient to accumulate into, of the table's shape (num_embeddings, embedding_dim);
+*PatchExtractor().fit	X	undecided	not read	core/schema/feature_extraction_image.json	The images; not read.
+*PatchExtractor().*	X	shape	[n,h,w] or [n,h,w,c]	core/schema/feature_extraction_image.json	The images, shape (n_samples, image_height, image_width) or (n_samples, image_height, image_width, n
+# a network as a list of layers (src/sequence/sequential_member.mojo): a batch is read in the layout of its first layer
+nn.Sequential().train_steps	X	shape	[steps,n,...]	core/schema/nn_sequential.json	The batches stacked on a leading axis, (steps, batch_size, ...), C-contiguous.
+nn.Sequential().train_steps	y	shape	[steps,n,...]	core/schema/nn_sequential.json	The batches' targets, stacked the same way, (steps, batch_size, ...).
+nn.Sequential().train_steps	lengths	shape	[steps,n]	core/schema/nn_sequential.json	Each sample's number of valid steps per batch, (steps, batch_size).
+nn.Sequential().train_steps	target_lengths	shape	[steps,n]	core/schema/nn_sequential.json	With loss 'ctc': each sample's number of labels per batch, (steps, batch_size).
+nn.Sequential().sliding_window_inference	X	shape	[n,c,...]	core/schema/nn_sequential.json	The volumes, (n_volumes, channels, *volume), C-contiguous.
+nn.Sequential().sliding_window_inference	roi_weight_map	must	len(roi_weight_map) == len(X) - 2	core/schema/nn_sequential.json	Your own importance map, one weight per window voxel;
+nn.Sequential().next_tokens	X	shape	[n,length]	core/schema/nn_sequential.json	The prompts' token ids, (n_samples, length).
+nn.Sequential().predict_labels	X	shape	[n,c,...]	core/schema/nn_sequential.json	The images, (n_samples, channels, *spatial), as read_image returns them.
+nn.Sequential().*	X	shape	[n,...]	core/schema/nn_sequential.json	The batch's inputs, (n_samples, ...) in the model's input layout.
+nn.Sequential().*	y	undecided	what the loss reads: a class number a sample, or targets in the shape of the model's answer	core/schema/nn_sequential.json	The batch's targets: class indices 0 .. classes - 1 for cross_entropy, nll and bce_with_logits, else
+nn.Sequential().*	lengths	shape	[n]	core/schema/nn_sequential.json	Each sample's number of valid steps, (n_samples,); left out, every step is valid.
+nn.Sequential().*	target_lengths	shape	[n]	core/schema/nn_sequential.json	each sample's number of labels, (n_samples,).
+nn.Sequential().*	graph	shape	[2,edges]	core/schema/nn_sequential.json	The graph's edge index, integer (2, n_edges): source and target node positions of each edge
+nn.Sequential().*	graph_weight	shape	[edges]	core/schema/nn_sequential.json	One weight per edge, (n_edges,), read by gcn_conv layers;
+nn.Sequential().*	grad_out	undecided	the shape of the model's answer to X, which its layers decide	core/schema/nn_sequential.json	The gradient with respect to the answer, in the answer's shape.
+nn.Sequential().*	grads	shape	[parameters]	core/schema/nn_sequential.json	One gradient value per parameter value, in params_ order, as one flat vector in the model's dtype (t
+nn.Sequential().*	state_dict	undecided	a mapping of names to arrays, each in its own shape	core/schema/nn_sequential.json	The state as a mapping from name to array, with the names and shapes `state_dict()` returns.
+nn.Sequential().*	parameters	undecided	one flat array of every parameter, or one array a name, each in its own shape	core/schema/nn_sequential.json	The weights: one array named parameters holding the flat registry vector, or one array per registry
+nn.LanguageModel()	parameters	undecided	one flat array of every parameter, or one array a name, each in its own shape	core/schema/nn_sequential.json	Initial weights by registry name, or one flat registry vector; None draws them at the first fit.
+# single cells (src/scvi/scvi_member.mojo): a cell is a row, a gene a column
+*SCVI().*	X	shape	[n,d]	core/schema/nn_scvi.json	The count matrix, cells by genes (n_cells, n_genes): dense of any integer or float dtype, or sparse
+*SCVI().*	batch	shape	[n]	core/schema/nn_scvi.json	Each cell's batch code 0, 1, ..., (n_cells,).
+*SCVI().*	labels	shape	[n]	core/schema/nn_scvi.json	Each cell's label code 0, 1, ..., (n_cells,); read only with dispersion='gene-label'.
+*SCVI().*	gene_list	shape	[genes_taken]	core/schema/nn_scvi.json	The genes to return: their positions (counted from this language's first index) or a boolean mask of
+*SCVI().*	transform_batch	shape	[] or [codes]	core/schema/nn_scvi.json	Decode every cell as this batch code, or average over these codes.
+*SCVI().*	weights	undecided	a word alone is taken, and no array	core/schema/nn_scvi.json	The chances of the samples n_samples_overall draws from: 'uniform', which None means too. 'importance' is refused.
+*SCVI().*	dataloader	undecided	not taken: X is given	core/schema/nn_scvi.json	Not offered: pass X.
+*SCVI().*	params	shape	[parameters]	core/schema/nn_scvi.json	The model's parameters as one flat vector, as `get_state` returns them;
+*SCVI().*	loss_curve	shape	[epochs]	core/schema/nn_scvi.json	The training loss of each epoch, as `get_state` returns it.
+*SCVI().*	validation_curve	shape	[epochs]	core/schema/nn_scvi.json	The validation loss of each epoch, as `get_state` returns it; left out when there was none.
+# the models of token ids (src/transformer/causal_member.mojo, src/tokenizer/tokenizer_member.mojo)
+models.CausalLM().step	ids	shape	[batch] or [batch,length]	core/schema/lm_causal.json	The next token ids, read after the ids the state holds: a vector with one id per row, or a (batch, l
+models.CausalLM().*	ids	shape	[batch,length]	core/schema/lm_causal.json	The token ids, shape (batch, length), one sequence per row (the prompt, for generate and stream);
+models.CausalLM().*	checkpoint	undecided	a mapping of names to arrays, each in its own shape	core/schema/lm_causal.json	The checkpoint's arrays by name, as a generation stream's state_dict gives them
+models.CausalLMState().*	layers	undecided	a mapping of names to arrays, each in its own shape	core/schema/lm_causal.json	The state's cached layers by name (layers.<i>.<attribute>), as a state's export gives them.
+models.Tokenizer().*	data	shape	[bytes]	core/schema/lm_causal.json	The text as UTF-8 bytes, given instead of text.
+models.Tokenizer().*	ids	shape	[tokens]	core/schema/lm_causal.json	The token ids to decode, one sequence.
+# the streams of random numbers (src/randstreams/stream_member.mojo): a parameter of a law is one number or an array of them
+randstreams.RandomStream().*	out	undecided	not taken: the draws are a new array	core/schema/randstream.json	Only None: the draws are returned as a new array (NumPy's out writes them into a given one);
+randstreams.RandomStream().permutation	x	shape	[] or [n,...]	core/schema/randstream.json	An int n (a permutation of range(n), at most 2**32;
+randstreams.RandomStream().choice	a	shape	[] or [n,...]	core/schema/randstream.json	An int n (the sample is drawn from range(n)) or an array, sampled along axis.
+randstreams.RandomStream().choice	p	shape	[chances]	core/schema/randstream.json	The probability of each entry of a, a one-dimensional sequence summing to one within NumPy's toleran
+randstreams.RandomStream().dirichlet	alpha	shape	[k]	core/schema/randstream.json	Concentrations, a one-dimensional sequence of k non-negative numbers.
+randstreams.RandomStream().multivariate_normal	mean	shape	[k]	core/schema/randstream.json	Mean of the distribution, a one-dimensional sequence of k numbers.
+randstreams.RandomStream().multivariate_normal	cov	shape	[k,k]	core/schema/randstream.json	Covariance matrix, k x k, symmetric and positive semidefinite.
+randstreams.RandomStream().beta	a	must	broadcasts(a, b)	core/schema/randstream.json	Alpha, positive: a scalar or an array.
+randstreams.RandomStream().beta	b	must	broadcasts(a, b)	core/schema/randstream.json	Beta, positive: a scalar or an array.
+randstreams.RandomStream().binomial	n	must	broadcasts(n, p)	core/schema/randstream.json	Number of trials, >= 0 and at most 2**24: a scalar or an array.
+randstreams.RandomStream().binomial	p	must	broadcasts(n, p)	core/schema/randstream.json	Probability of success, in [0, 1].
+randstreams.RandomStream().poisson	lam	shape	[*expected]	core/schema/randstream.json	Expected number of events, >= 0 and at most 2**24.
+randstreams.RandomStream().standard_t	df	shape	[*degrees]	core/schema/randstream.json	Degrees of freedom, positive.
+randstreams.RandomStream().lognormal	mean	must	broadcasts(mean, sigma)	core/schema/randstream.json	Mean of the underlying normal.
+randstreams.RandomStream().lognormal	sigma	must	broadcasts(mean, sigma)	core/schema/randstream.json	Standard deviation of the underlying normal, non-negative.
+# what a program of several devices, or a model whose program is a file, takes
+*Program().*	arrays	undecided	a list: what the program takes, each in its own shape	core/schema/nn_session.json	"variadic"
+*Program().*	targets	undecided	a list: what the program's loss reads, each in its own shape	core/schema/nn_session.json	"variadic"
+*Program().*	parameters	undecided	a list: the program's own parameters, each in its own shape	core/schema/nn_session.json	"variadic"
+*Program().*	state	undecided	a list: the arrays that a step hands the next, each in its own shape	core/schema/nn_session.json	"variadic"
+bayes.UserModel*()	program	undecided	the name of a file, and no array	core/schema/bayes.json	The path a captured program was saved to (mojolearn.ops Program.save).
+bayes.MCMC*()	postprocess_fn	undecided	not taken: no function is called while it samples	core/schema/bayes.json	Must be None (a Python callable is not run during sampling).
+multioutput.*Chain()	cv	undecided	the words of a splitter, or pairs of rows to train on and to test, each pair as long as it is	core/schema/split.json	The (train, test) index pairs, as THE FOLDS WORDS (the estimator's note).
+# the conformal predictors (src/conformal/conformal_member.mojo) and the explainers (src/xtrees/explain_member.mojo): X's columns are the fit's
+conformal.*().*	X_train	shape	[n,d]	core/schema/conformal.json	The training rows, shape (n_train, n_features), any numeric dtype, every value finite.
+conformal.*().*	y_train	shape	[n]	core/schema/conformal.json	The training targets (class labels for a classifier), one per row of X_train.
+conformal.*().*	X_conformalize	shape	[m,d]	core/schema/conformal.json	The conformalization rows, shape (n_conformalize, n_features), held out from training, eve
+conformal.*().*	y_conformalize	shape	[m]	core/schema/conformal.json	The true targets (class labels for a classifier) of the conformalization rows, one per row
+conformal.*().*	fit_params_arrays	undecided	a mapping of names to arrays, each as the model beneath takes it	core/schema/conformal.json	The array entries of fit_params, each named by its key and passed to the underlying model'
+conformal.*().*	predict_params_arrays	undecided	a mapping of names to arrays, each as the model beneath takes it	core/schema/conformal.json	The array entries of predict_params, each named by its key and passed to the underlying mo
+conformal.*().*	params_arrays	undecided	a mapping of names to arrays, each as the model beneath takes it	core/schema/conformal.json	The array entries of fit_params and predict_params, each named by its key and passed to th
+conformal.*().*	X	shape	[n,d]	core/schema/conformal.json	The rows to predict, shape (n_samples, n_features), with the features the model was fitted on.
+conformal.*().*	y	shape	[n]	core/schema/conformal.json	The true targets, one per row of X.
+*Explainer().*	X	shape	[n,d]	core/schema/explain.json	The rows to explain, shape (n_samples, n_features), with the features the explained model takes.
+*Explainer().*	y	shape	[n]	core/schema/explain.json	The label of each row of X, for model_output='log_loss' only:
+# the trainer of byte models (src/training/byte_lm_member.mojo): its state is flat, a number a parameter
+*LanguageModelTrainer*()	parameters	undecided	one flat array of every parameter, or a mapping of the tensors' names to them, each in its own shape	core/schema/lm_byte.json	Initial parameters: one flat float32 array of shape.n_total values (the registry's tensors end to end), or a d
+*LanguageModelTrainer.from_checkpoint_bytes()	encoded	shape	[bytes]	core/schema/lm_byte.json	The checkpoint contents (its bytes, 0 .. 255 each).
+*LanguageModelTrainer().*	parameters	shape	[parameters]	core/schema/lm_byte.json	Every model parameter, float32, flattened in the state's tensor order (export_state's parameters).
+*LanguageModelTrainer().*	m	shape	[parameters]	core/schema/lm_byte.json	AdamW's first moment of every parameter, float32, in the order of parameters.
+*LanguageModelTrainer().*	v	shape	[parameters]	core/schema/lm_byte.json	AdamW's second moment of every parameter, float32, in the order of parameters.
+*LanguageModelTrainer().*	flags	shape	[tensors]	core/schema/lm_byte.json	One int32 flag per tensor of the state, as export_state gives them.
+*LanguageModelTrainer().*	ids	must	len(ids) == 2	core/schema/lm_byte.json	int32[batch, length + 1].
+*LanguageModelTrainer().*	total	shape	[parameters]	core/schema/lm_byte.json	float32[n_total]: the ordered fold of every shard's gradient (cross_vendor.ordered_fold).
+# what an h5ad file is made of (src/formats/single_cell_entry.mojo)
+*SingleCellData().*	data	undecided	what the element is says: a dense array's own shape, or one axis of a sparse matrix's stored values or of codes	core/schema/single_cell_data.json	The element's values: a dense array, a sparse matrix's stored values, a categorical's codes, a nullable array'
+*SingleCellData().*	indices	shape	[stored]	core/schema/single_cell_data.json	A sparse matrix's column indices (CSR) or row indices (CSC).
+*SingleCellData().*	indptr	shape	[lines + 1]	core/schema/single_cell_data.json	A sparse matrix's index pointers: rows + 1 values (CSR) or columns + 1 (CSC).
+*SingleCellData().*	offsets	shape	[texts + 1]	core/schema/single_cell_data.json	A text column's offsets into data, Arrow's utf8 / large_utf8 form: count + 1 values.
+*SingleCellData().*	category_offsets	shape	[named + 1]	core/schema/single_cell_data.json	The offsets of text categories (Arrow's form, count + 1 values).
+*SingleCellData().*	categories	shape	[categories]	core/schema/single_cell_data.json	A categorical's categories: numbers, a list of str (copied once), or text as uint8 bytes (with category_offset
+*SingleCellData().*	mask	shape_of	data	core/schema/single_cell_data.json	A nullable array's mask: True where the value is missing (bool or uint8 0 / 1), of data's shape.
+lowbit.BF16Weight*()	bits	shape	[*numbers]	gemm/linalg_fn_entry.mojo	linalg_fn_admit_rank(name, shape, -1)
+lowbit.Int8Weight*()	codes	shape	[rows,columns]	gemm/linalg_fn_entry.mojo	"TypeError: mojolearn.lowbit.Int8Weight: codes must be a 2-D int8
+lowbit.Int8Weight*()	exponents	shape	[rows]	gemm/linalg_fn_entry.mojo	"TypeError: mojolearn.lowbit.Int8Weight: exponents must be int32 of shape (rows,)"
+mamba.Mamba1State*()	conv_window	shape	[batch,inner,4]	core/schema/nn_blocks.json	(B, d_inner, 4) float32.
+mamba.Mamba1State*()	h	shape	[batch,inner,16]	core/schema/nn_blocks.json	(B, d_inner, 16) float32.
+mamba.Mamba2State*()	conv_window	shape	[batch,inner,4]	core/schema/nn_blocks.json	(B, CD, 4) float32.
+mamba.Mamba2State*()	h	shape	[batch,heads,64,128]	core/schema/nn_blocks.json	(B, H, 64, 128) float32.
+mamba.Mamba2State*()	buffer_xbc	shape	[batch,256,inner]	core/schema/nn_blocks.json	(B, 256, CD) float32.
+mamba.Mamba2State*()	buffer_dtraw	shape	[batch,256,heads]	core/schema/nn_blocks.json	(B, 256, H) float32.
+mamba.Mamba3State*()	theta	shape	[batch,heads,32]	core/schema/nn_blocks.json	(B, H, 32) rotary angles.
+mamba.Mamba3State*()	h	shape	[batch,heads,64,128]	core/schema/nn_blocks.json	(B, H, 64, 128).
+mamba.Mamba3State*()	buffer_qrot	shape	[batch,64,heads,128]	core/schema/nn_blocks.json	(B, 64, H, 128).
+mamba.Mamba3State*()	buffer_krot	shape	[batch,64,heads,128]	core/schema/nn_blocks.json	(B, 64, H, 128).
+mamba.Mamba3State*()	buffer_v	shape	[batch,64,heads,64]	core/schema/nn_blocks.json	(B, 64, H, 64).
+mamba.Mamba3State*()	buffer_dt	shape	[batch,64,heads]	core/schema/nn_blocks.json	(B, 64, H).
+mamba.Mamba3State*()	buffer_sig	shape	[batch,64,heads]	core/schema/nn_blocks.json	(B, 64, H).
+mamba.Mamba3State*()	buffer_adt	shape	[batch,64,heads]	core/schema/nn_blocks.json	(B, 64, H).
+mamba.Mamba3State*()	pending_k	shape	[batch,heads,128]	core/schema/nn_blocks.json	(B, H, 128).
+mamba.Mamba3State*()	pending_v	shape	[batch,heads,64]	core/schema/nn_blocks.json	(B, H, 64).
+optim.*()	params	undecided	a list: the parameter arrays, each in its own shape, or groups of them	core/schema/nn_optim.json	float32, float16 or bfloat16 parameter arrays, updated in place;
+optim.*().*	params	undecided	a list: the parameter arrays, each in its own shape, or groups of them	core/schema/nn_optim.json	float32, float16 or bfloat16 parameter arrays, updated in place;
+optim.*().*	grads	undecided	a list: a gradient for each parameter, in the parameters' order and shapes	core/schema/nn_optim.json	in the parameters' order and shapes;
+optim.*().*	params_and_grads	undecided	a list: each parameter's array and behind them each one's gradient, in its shape	core/schema/nn_optim.json	One float32 array per parameter, then one float32 gradient per parameter, in the parameters' order and shapes;
+optim.*().*	replica_grads	undecided	a list for each replica: a gradient for each parameter, in its shape	core/schema/nn_optim.json	This process's replicas' gradients: one list per replica, in ascending rank, each of one float32 gradient per
+nn.GradScaler().*	grads	undecided	a list: a gradient for each parameter, in the parameters' order and shapes	core/schema/nn_optim.json	One float32 gradient per parameter, in the parameters' order and shapes; unscaled in place, and clipped in pla
 # ---- sde (src/sde/sde_entry.mojo): a state of d numbers, or one for each path
 sde.*	y0	shape	[d] or [paths,d]	sde/sde_entry.mojo	: y0 must be one state, (d,), or a batch of them, (paths, d), got shape
 sde.*	ts	shape	[times]	sde/sde_entry.mojo	: ts must hold two times or more, the first that of y0, got shape

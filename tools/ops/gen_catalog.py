@@ -906,7 +906,8 @@ class Source:
         return ranges, {name: {k: v for k, v in held.items() if k in FORM_FACTS + (TRUTH,)} for name, held in told.items()}
 
     def forms_of_class(self, path):
-        """`facts_of_call`'s forms of a class's constructor ("nn.Conv2d()") or method ("nn.Conv2d().forward"): the lines of CALL_TABLE whose
+        """`facts_of_call`'s forms of a class's constructor ("nn.Conv2d()", or a named one, "embedding.Embedding.from_pretrained()") or method
+        ("nn.Conv2d().forward"): the lines of CALL_TABLE whose
         path has the parentheses, so that no pattern of a module's functions fits a class."""
         told = call_facts_of(self.class_facts, path)
         return {name: {k: v for k, v in held.items() if k in FORM_FACTS + (TRUTH,)} for name, held in told.items()}
@@ -1244,7 +1245,9 @@ class Source:
                       # (what it makes is an object of the class: the class's own answer; the constructor itself was not counted)
                       residency=capability_facts.class_residency(e, stays, on), resident_on=on, restrictions=gradient)
         signature = "%s(%s)" % (c["name"], written(def_line(lines, re.escape(c["ctor_name"])), slots_of(lines)))
-        return facts, entry_of(path, facts, c["doc"], signature, [value_row(p, ranges=self.ranges.get(c["name"])) for p in c["params"]],
+        forms = self.forms_of_class(path + "()")
+        given = [told_row(value_row(p, ranges=self.ranges.get(c["name"])), forms.get(p["name"])) for p in c["params"]]
+        return facts, entry_of(path, facts, c["doc"], signature, given,
                                [{"name": e["name"], "kind": "estimator"}], gradients=gradient_rows([], within, facts.gradient_reason),
                                since=self.words.get(c["name"], {}).get("since")), None
 
