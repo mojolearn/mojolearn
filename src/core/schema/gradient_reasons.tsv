@@ -484,3 +484,29 @@ ot.da.transport_new	undefined	it takes nothing: the empty arrays a transport obj
 tensor.randomised_parafac	draw	every sweep fits other drawn columns, so its answer is at no equation of the tensor: parafac has the gradient of the whole fit
 tensor.robust_pca	undefined	its growing weight ends the iteration at no equation of the tensor, and a low rank and a sparse part found exactly are at the corners of both thresholdings
 tensor.parafac2	owed	that of the stationary point of the squared error over the factors, the projections being the polar factors of the slices times them
+# ---- lane w1366: recommendation from interactions (the others have rules: recsys/rules_recsys.mojo)
+recsys.recommender_new	undefined	it takes nothing: the empty arrays a recommender holds before its fit
+recsys.bpr_fit	draw	every step is set against a drawn item; bpr_loss has the gradient of its loss
+recsys.logistic_mf_fit	draw	every step reads drawn items and users
+recsys.train_test_split	draw	which entries go where; their numbers are handed back
+recsys.leave_k_out_split	draw	which entries go where; their numbers are handed back
+recsys.fm_classify	decision	the side of 0 a score lies on
+recsys.ranking_metrics_at_k	order	counts of hits by their places in the lists
+recsys.precision_at_k	order	counts of hits by their places in the lists
+recsys.recall_at_k	order	counts of hits by their places in the lists
+recsys.mean_average_precision_at_k	order	counts of hits by their places in the lists
+recsys.ndcg_at_k	order	counts of hits by their places in the lists
+recsys.AUC_at_k	order	counts of hits by their places in the lists
+recsys.svd_fit	owed	that of the last tables in the ratings, through every step of every pass taken backward
+recsys.svdpp_fit	owed	that of svd_fit, with the joint step of the implicit factors taken backward
+recsys.fm_regression_fit	owed	that of the last parameters in X and y, through every step of Adam taken backward
+recsys.fm_classification_fit	owed	that of fm_regression_fit in X; the classes have none
+recsys.als_explain	owed	that of total_score and contributions in item_factors and the stored numbers, the chosen items held: als_recalculate_user's rule times the item's row
+recsys.recommend	owed	that of scores in the two tables, the chosen items held: svd_predict's rule at the pairs of ids
+recsys.similar_items	owed	that of scores in the table, the chosen items held: a cosine's
+recsys.similar_users	owed	that of similar_items
+recsys.item_item_fit	owed	that of similarities in the stored numbers, the chosen neighbors held
+recsys.bm25_item_item_fit	owed	that of item_item_fit, through the weighting
+recsys.neighbor_recommend	owed	that of scores in similarities and the stored numbers, the chosen items held
+recsys.tfidf_weight	owed	that of the weighted numbers in the stored ones, the counts held
+recsys.bm25_weight	owed	that of the weighted numbers in the stored ones and, through the sums, in their row's

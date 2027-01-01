@@ -25,6 +25,18 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   fits, `hosvd`, `tucker`, `partial_tucker`, `non_negative_tucker` (with `normalize_factors`), the tensor trains and the tensor ring, and
   the weights and the factor of `symmetric_parafac_power_iteration`, in the tensor.
 
+### Recommendation
+
+- **`recsys`** lists items for users from what they bought, watched or rated, with the names of implicit, Surprise and fastFM:
+  `AlternatingLeastSquares` (implicit and explicit feedback), `BayesianPersonalizedRanking`, `LogisticMatrixFactorization`, `SVD`, `SVDpp`,
+  the factorization machines `FMRegression` and `FMClassification` (field-aware with `fields`), and the neighbors `ItemItemRecommender`,
+  `CosineRecommender`, `TFIDFRecommender` and `BM25Recommender`, of items or of users. `recommend`, `similar_items` and `similar_users` serve
+  many users in one call, and `explain` says which of a user's items a score comes from. `train_test_split` and `leave_k_out_split` deal the
+  entries out; `precision_at_k`, `recall_at_k`, `mean_average_precision_at_k`, `ndcg_at_k`, `AUC_at_k` and `ranking_metrics_at_k` judge the lists.
+- Fits by sampled steps give one answer on every device: no two steps write one number, and every draw is a function of the seed.
+- In a recorded `Session`, `fm_predict`, `fm_predict_proba`, `svd_predict`, `bpr_loss`, `als_recalculate_user`, `als_recalculate_item` and
+  `als_fit` with `use_cg=False` carry gradients.
+
 ### One program for many units, and programs of derivatives
 
 - **`Program.vmap(in_axes=0, out_axes=0, axis_size=n)`** (automatic vectorization, as `jax.vmap`) answers the program that computes a
