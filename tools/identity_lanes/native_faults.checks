@@ -3407,6 +3407,19 @@ checks/native_tests/autograd_step_checkpoint.mojo	autograd/sabotage/w1218_planne
 # whatever stride the caller gave. autograd_step_checkpoint case 2 FAILS ("the segments [first, stop)": 8 entries,
 # expected 12: the rule's stride of 5 for the caller's 3).
 checks/native_tests/autograd_step_checkpoint.mojo	autograd/sabotage/w1223_caller_stride_ignored.patch
+# WHAT A PROGRAM HOLDS, AND WHAT A BATCH MAY HOLD (lane w1377; both columns).
+# w1377-backward-gradients-uncounted: autograd/program_memory.mojo step_peak counts no gradient the backward takes.
+# program_memory_check FAILS ("a step: 40 and 24 bytes", expected 36, 44)
+checks/native_tests/program_memory_check.mojo	autograd/sabotage/w1377_backward_gradients_uncounted.patch
+# w1377-too-large-taken: peak_refusal refuses what fits and takes what does not. program_memory_check FAILS ("a run that
+# fits ..." holds at 40 of 40; "a run that does not fit is refused in other words: ''")
+checks/native_tests/program_memory_check.mojo	autograd/sabotage/w1377_too_large_taken.patch
+# w1377-room-ignores-free: core/device_room.mojo room_within answers what was asked whatever is free. device_room_check
+# FAILS ("512 MiB asked with 600 free", expected 300)
+checks/native_tests/device_room_check.mojo	core/sabotage/w1377_room_ignores_free.patch
+# w1377-fold-starts-again: x_neighbors/spatial_autocorr.mojo _sa_acc numbers a batch's permutations from one.
+# device_room_check FAILS ("column 7": the variance of the permutations differs between one batch and eight)
+checks/native_tests/device_room_check.mojo	x_neighbors/sabotage/w1377_fold_starts_again.patch
 # w1200b-gradient-handed-back-early: Tape._backward hands a node's gradient buffer back before the node's own backward
 # ran. autograd_step_placement case 2 FAILS (the same count: 3 fewer slots, expected 2)
 checks/native_tests/autograd_step_placement.mojo	autograd/sabotage/w1200b_gradient_handed_back_early.patch	-D MOJOLEARN_GRAPH_STEP_PLACEMENT=1

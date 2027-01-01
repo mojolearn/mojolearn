@@ -8,6 +8,7 @@ pearsonr and chi2_contingency (x_prep/stats_measures_entry.mojo), ansari (x_prep
 
 A LEAF: it appends stages to the caller's program and reads no data. Once per call; every loop is over batches of replicates (the
 arrangements of a batch are held in memory at once) or merge levels. No state."""
+from core.device_room import session_room
 from core.msel_split_words import StResample
 from core.resample_index_map import (
     RESAMPLE_KIND_MONTE_CARLO, RESAMPLE_KIND_PERM_PAIRINGS, RESAMPLE_KIND_PERMUTATION, key_hi, key_lo, resample_key,
@@ -25,7 +26,8 @@ from x_prep.stats_transforms import SY_KEY, SY_MERGE, SY_UNKEY
 
 #: `sorted_lines64`'s "no destination given": never an arena or a scratch word
 comptime NO_DST = -(1 << 62)
-#: the int words of the arrangements, and the 64-bit words of drawn samples, one batch holds at most
+#: the int words of the arrangements, and the 64-bit words of drawn samples, one batch holds at most (fewer where the device has less
+#: free: core/device_room.mojo; a replicate is arranged or drawn by its own number, whatever its batch)
 comptime _BATCH_WORDS = 1 << 25
 comptime _MOST = (1 << 31) - 1
 
@@ -211,7 +213,8 @@ def _tail_of(mut prog: EncProgram, w: NullOf, ways: Int, obs: Int, alt: Int, rs:
     # a unit writes line c's replicate r at c R + r: with several lines every replicate is one batch
     var batch = reps
     if w.d == 1:
-        batch = max(1, min(reps, _BATCH_WORDS // max(1, w.n + w.scratch)))
+        var per = max(1, w.n + w.scratch)
+        batch = max(1, min(reps, session_room(min(reps * per, _BATCH_WORDS), 4) // per))
     var idx = prog.work(batch * w.n)
     var work = prog.work(w.scratch * w.d * batch)
     var first = 0
@@ -242,17 +245,24 @@ def simulated_tail(mut prog: EncProgram, op: Int, one: Law, two: Law, n: Int, m:
     """scipy.stats.monte_carlo_test's p-values of `obs`: SN_ROW statistic `op` of `reps` drawn lines of n values of law `one` and (m > 0)
     m of law `two`, one null for every line of data."""
     var null = prog.alloc(2 * reps) if keep else prog.work(2 * reps)
-    simulated_lines(prog, op, one, two, n, m, reps, seed, null, 0, -1)
+    simulated_lines(prog, op, one, two, n, m, reps, seed, null, 0, -1, drawn_room(reps * (n + m)))
     return Tail(_pvalues(prog, null, reps, obs, d, False, alt, True), null, reps)
 
 
+def drawn_room(values: Int = _BATCH_WORDS) raises -> Int:
+    """The drawn values a batch of `simulated_lines` holds at most, of `values` in all: a value is eight int words at most (its own
+    two, its uniform's two and the four of a sort). Once a call, before any loop over its calls."""
+    return session_room(min(values, _BATCH_WORDS), 32)
+
+
 def simulated_lines(mut prog: EncProgram, op: Int, one: Law, two: Law, n: Int, m: Int, reps: Int, seed: UInt64, dst: Int, alt: Int,
-                    popmean: Int, cut: Int = 0, cut_two: Int = 0):
-    """Row unit `op` (SN_ROW, or SN_TEST with its alternative and the word of its popmean) of `reps` drawn lines, a value each at `dst`.
+                    popmean: Int, room: Int, cut: Int = 0, cut_two: Int = 0):
+    """Row unit `op` (SN_ROW, or SN_TEST with its alternative and the word of its popmean) of `reps` drawn lines, a value each at `dst`,
+    in batches of at most `room` values (`drawn_room`): a line is drawn by its own number, so no answer depends on its batch.
     The first sample is stream 1 of the seed's Monte Carlo key, the second stream 2. `cut` and `cut_two`: how many values Yuen's
     test leaves out at each end of a sample, whose lines are then sorted where they lie."""
     var seedw = seed_words(prog, resample_key(seed, RESAMPLE_KIND_MONTE_CARLO))
-    var batch = max(1, min(reps, _BATCH_WORDS // max(1, n + m)))
+    var batch = max(1, min(reps, room // max(1, n + m)))
     var x = prog.work(2 * batch * n)
     var y = prog.work(2 * batch * m)
     var u = prog.work(2 * batch * max(n, m))
@@ -271,12 +281,13 @@ def simulated_lines(mut prog: EncProgram, op: Int, one: Law, two: Law, n: Int, m
         first += rows
 
 
-def simulated_fit_tail(mut prog: EncProgram, family: Int, law: Law, n: Int, obs: Int, reps: Int, seed: UInt64) -> Tail:
+def simulated_fit_tail(mut prog: EncProgram, family: Int, law: Law, n: Int, obs: Int, reps: Int, seed: UInt64) raises -> Tail:
     """scipy.stats.goodness_of_fit's p-value of Anderson and Darling's statistic `obs`: SN_AD of `reps` drawn lines of n values, each about
     its own fit of the family (SNA_), `law` its standard member."""
     var seedw = seed_words(prog, resample_key(seed, RESAMPLE_KIND_MONTE_CARLO))
     var null = prog.work(2 * reps)
-    var batch = max(1, min(reps, _BATCH_WORDS // n))
+    # (ten int words a value: the line, its uniform, its sorted place and the sort's four)
+    var batch = max(1, min(reps, session_room(min(reps * n, _BATCH_WORDS), 40) // n))
     var x = prog.work(2 * batch * n)
     var u = prog.work(2 * batch * n)
     var line = prog.work(2 * batch * n)

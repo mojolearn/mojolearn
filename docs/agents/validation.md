@@ -77,7 +77,7 @@ if not report["valid"]:
 | `fusion` | for each optimization pass, the operations it would rewrite and when it is on |
 | `guarantees` | `identical`: whether the answer has the same bits on every device; `broken_by`: what prevents it |
 | `unverified` | the operations that no verify test covers, or `unknown` where the package's catalog is not there |
-| `peak_memory` | `unknown`: a run's whole memory is measured by `Program.profile`; what its values hold is in `inspect(explain=True)` |
+| `peak_memory` | the most the program holds at one time: `bytes`, the sum of `value_bytes`, `gradient_bytes` (with `training=True`) and `parameter_bytes`; `node`, the operation where that is; `largest_node` and `largest_bytes`, its largest value (-1: an input); `device_bytes`, the device's memory (0 where it is not known). A program that needs more than the device has is a problem, `OUT_OF_MEMORY`. An operation's own working memory and an optimizer's state are not counted; `Program.profile` measures a run. `unknown` where a shape depends on the data |
 | `unknown` | what only a run can decide: `check`, `node`, `op`, `why` |
 
 A gradient's `status` is `yes`; `no`, a backward is refused; `zero`, the operation passes nothing back; `unused`, no output

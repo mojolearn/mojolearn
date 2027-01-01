@@ -314,6 +314,93 @@ def test_the_fit_key_holds_the_fit_and_nothing_after_it():
     assert generic and generic != m.fit_key("estimator", {"name": "S", "verify": _form(), "lane_file": True})
 
 
+# ---------------------------------------------------------------- lane w1372: one quantity under several names counts once
+
+def _schema_classes(m):
+    """Every class of the committed schema files that has alias names: {class: its `schema_defaults` params}."""
+    out = {}
+    for path in sorted((ROOT / "src" / "core" / "schema").glob("*.json")):
+        out.update((name, d) for name, d in m.schema_defaults(str(path))[1].items() if m.ALIASES in d)
+    return out
+
+
+def test_eight_trees_are_eight_rounds():
+    """The case a reviewer found: GradientBoosting(n_estimators=8) scored at 8 x the 1000 of `iterations`' default."""
+    m = _load()
+    d = _schema_classes(m)["GradientBoosting"]
+    assert d["iterations"] == 1000 and d[m.ALIASES]["n_estimators"] == "iterations"
+    ctx = _ctx({"GradientBoosting": ("gbdt", d)})
+    given = [{"param": "n_estimators", "kind": "int", "value": 8}]
+    e = _generic("GradientBoosting", given)
+    row = m.score_lane(("estimator:GradientBoosting", "estimator", {"name": "GradientBoosting", "generic": e}, ctx))
+    assert row["iterations"] == {"iterations": 8} and row["score"] == 48 * 8 and row["flags"] == []
+    # the same in every place a class is given its parameters: the test's own state, a make of each test form, a call
+    # that makes a state, set_params
+    grown = {"estimator": "GradientBoosting", "construct": {"n_estimators": 8}, "fit": True,
+             "fit_arrays": [{"key": "X", "rows": 4, "cols": 1, "data": [0.0] * 4}]}
+    rows = [_row(m, "own", _form(estimator="GradientBoosting", construct=given), ctx),
+            _row(m, "make", _form(makes=[grown]), ctx),
+            _row(m, "called", _form(fit_method="", calls=[{"make": "GradientBoosting", "digest": True, "values": [
+                {"key": "n_estimators", "kind": "int", "integer": 8}]}]), ctx),
+            _row(m, "set", _form(estimator="GradientBoosting", fit_method="", calls=[
+                {"method": "set_params", "keywords": {"n_estimators": 8}}, {"method": "fit", "digest": True}]), ctx),
+            m.score_lane(("function:f.g", "function", {"name": "f.g", "form": "verify", "case": {"makes": [grown]}}, ctx))]
+    for row in rows:
+        assert row["iterations"] == {"iterations": 8} and row["flags"] == [], row["lane"]
+    # left at its default the count is still what runs
+    row = m.score_lane(("estimator:GradientBoosting", "estimator",
+                        {"name": "GradientBoosting", "generic": _generic("GradientBoosting")}, ctx))
+    assert row["iterations"] == {"iterations": 1000} and set(row["flags"]) == {"default", "iterations"}
+
+
+def test_every_alias_of_every_class_is_its_parameter():
+    """One case per alias name of the schema: an iteration count given under it counts once, and as what it stands for."""
+    m = _load()
+    classes = _schema_classes(m)
+    counted = 0
+    for name, d in classes.items():
+        for alias, param in d[m.ALIASES].items():
+            assert alias not in d, (name, alias)
+            e = _generic(name, [{"param": alias, "kind": "int", "value": 3}])
+            row = m.score_lane(("estimator:" + name, "estimator", {"name": name, "generic": e},
+                                _ctx({name: ("f", {param: d.get(param), m.ALIASES: d[m.ALIASES]})})))
+            if param in m.ITERATION_PARAMS:
+                assert row["iterations"] == {param: 3}, (name, alias)
+                counted += 1
+            else:
+                assert row["iterations"] == {}, (name, alias)
+    assert counted >= 11
+
+
+def test_a_grid_gives_the_count_it_searches():
+    m = _load()
+    ctx = _ctx({"Search": ("s", {}), "B": ("gbdt", {"iterations": 1000, m.ALIASES: {"n_estimators": "iterations"}})})
+    v = _form(estimator="Search", makes=[{"estimator": "B", "construct": []}],
+              grid=[{"key": "clf__n_estimators", "dict": 0, "values": [
+                  {"param": "clf__n_estimators", "kind": "int", "value": n} for n in (2, 4)]}])
+    row = _row(m, "t", v, ctx)
+    assert row["iterations"] == {"iterations": 4} and row["grid"] == 2 and row["flags"] == []
+
+
+def test_the_iteration_budget_is_asked_of_each_place():
+    m = _load()
+    fit = {"method": "fit", "arrays": [{"key": "X", "from": "x"}]}
+
+    def flags(rounds, draws, ctx=None, call=None):
+        v = _form(fit_method="", construct=[{"param": "epochs", "kind": "int", "value": rounds}],
+                  calls=[fit, dict(call or {"method": "sample"}, keywords={"n_steps": draws}, digest=True)])
+        return _row(m, "t", v, ctx)["flags"]
+    assert flags(20, 20) == []                       # 20 rounds, then 20 steps: never 400 of anything
+    assert flags(65, 1) == ["iterations"] and flags(1, 65) == ["iterations"]
+    # a stated ceiling of a called function that has a stopping rule is bounded by it; without the rule it is a count
+    solve = {"function": "opt.solve"}
+    v = _form(fit_method="", calls=[dict(solve, keywords={"max_iter": 500}, digest=True)])
+    assert _row(m, "t", v, _ctx(fn_defaults={"opt.solve": ("functions/opt", {"max_iter": 9, m.STOPPED: True})}))[
+        "flags"] == []
+    assert _row(m, "t", v, _ctx(fn_defaults={"opt.solve": ("functions/opt", {"max_iter": 9})}))["flags"] == [
+        "iterations"]
+
+
 def test_the_rates_are_medians_and_the_unexplained_are_listed():
     m = _load()
     rows = [{"lane": "estimator:t%d" % k, "family": "f", "elements": 1, "iterations": {}, "folds": 1, "grid": 1,

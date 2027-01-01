@@ -1555,16 +1555,16 @@ struct RipleyRequest(Copyable, Movable):
     var wy1: Float64
 
 
-def rp_batch(request: RipleyRequest) -> Int:
-    """Simulations per batch: as many as RP_BATCH_WORDS hold (points, k-NN scratch, rows, counts), at least
-    one, at most n_sims (a memory bound)."""
+def rp_batch(request: RipleyRequest, words: Int = RP_BATCH_WORDS) -> Int:
+    """Simulations per batch: as many as `words` hold (points, k-NN scratch, rows, counts), at least
+    one, at most n_sims (a memory bound). No simulation reads another's words."""
     var s = request.steps
     var per = 2 * request.n_obs + 2 * max(request.n_obs, request.n) + s
     if request.corr != RP_CORR_SQUIDPY:
         per += request.n_obs * (s + 1)
     if rp_grid_slots(request) or _rp_is_fg(request):
         per += 8 * request.n_obs + 2  # lane spatial-3: a simulation's grid (two key words, its order, its cells)
-    var b = RP_BATCH_WORDS // max(per, 1)
+    var b = words // max(per, 1)
     return max(1, min(b, max(request.n_sims, 1)))
 
 
@@ -1655,8 +1655,9 @@ def _rp_info(request: RipleyRequest, word: Int, value: Int):
     IPU(unsafe_from_address=request.info).unsafe_store(word, Int32(value))
 
 
-def rp_drive[E: GExec](mut ex: E, request: RipleyRequest) raises:
-    """The whole statistic on one column (module note). The info words name a refusal, else 0."""
+def rp_drive[E: GExec](mut ex: E, request: RipleyRequest, words: Int = RP_BATCH_WORDS) raises:
+    """The whole statistic on one column (module note). The info words name a refusal, else 0. `words`: what a batch of
+    simulations may hold (the device's: core/device_room.mojo)."""
     var n = request.n
     var kc = request.k
     var s = request.steps
@@ -1669,7 +1670,7 @@ def rp_drive[E: GExec](mut ex: E, request: RipleyRequest) raises:
         other = RM_BASE + 2 * slot + (0 if fg else 1)
         if not fg and (request.corr == RP_CORR_BORDER or request.corr == RP_CORR_TRANSLATION):
             other = RM_ROWS + slot
-    var batch = rp_batch(request)
+    var batch = rp_batch(request, words)
     var lb = Lay(R_NSLOT)
     _rp_layout(lb, request, batch)
     var g = ex.alloc(lb)

@@ -236,9 +236,18 @@ def um_forward[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAnyOrigi
 def um_forward_span[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAnyOrigin],
                                               scr: MutPointer[Scalar[W], MutAnyOrigin], first: Int, count: Int):
     """`um_forward` over the instructions first .. first + count - 1 (lane w749b: the whole evaluation is the span of
-    every instruction; usermodel/point.mojo runs one instruction of a per-point plan at a time). One body."""
-    var at = um_header[W](plan, UH_INST)
-    var consts = um_header[W](plan, UH_CONST)  # (lane w1351: once a sweep, `um_ref_at`; it was read again a constant reference)
+    every instruction). The plan's two header words it is placed by are read here, once a span (lane w1351: UH_CONST was
+    read again a constant reference)."""
+    um_forward_placed[W](plan, scr, first, count, um_header[W](plan, UH_INST), um_header[W](plan, UH_CONST))
+
+
+@always_inline
+def um_forward_placed[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAnyOrigin],
+                                                scr: MutPointer[Scalar[W], MutAnyOrigin], first: Int, count: Int,
+                                                at: Int, consts: Int):
+    """`um_forward_span`'s body for a caller that read the plan's UH_INST word (`at`) and its UH_CONST word (`consts`)
+    once itself: usermodel/point.mojo runs one instruction of a per-point plan at a time, and a span of one read both
+    again for each (audit w1374: lane w1351's word a sweep was a word more an instruction there). One body."""
     for s in range(first, first + count):  # the instructions, in order (sequential by nature: each reads earlier ones)
         var w = plan.unsafe_offset(at).unsafe_offset(s * UI_WORDS)
         var op = word_int(w[unsafe_offset=UI_OP])
@@ -606,9 +615,17 @@ def um_tangent_span[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAny
                                               scr: MutPointer[Scalar[W], MutAnyOrigin],
                                               tan: MutPointer[Scalar[W], MutAnyOrigin], first: Int, count: Int):
     """`um_tangent` over the instructions first .. first + count - 1 (lane w749b: the whole sweep is the span of
-    every instruction; usermodel/point.mojo sweeps one instruction of a per-point plan at a time). One body."""
-    var at = um_header[W](plan, UH_INST)
-    var consts = um_header[W](plan, UH_CONST)  # (lane w1351: once a sweep, `um_ref_at`; the sweep stores into `tan` alone)
+    every instruction). The plan's two header words are read here, once a span (the sweep stores into `tan` alone)."""
+    um_tangent_placed[W](plan, scr, tan, first, count, um_header[W](plan, UH_INST), um_header[W](plan, UH_CONST))
+
+
+@always_inline
+def um_tangent_placed[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAnyOrigin],
+                                                scr: MutPointer[Scalar[W], MutAnyOrigin],
+                                                tan: MutPointer[Scalar[W], MutAnyOrigin], first: Int, count: Int,
+                                                at: Int, consts: Int):
+    """`um_tangent_span`'s body for a caller that read the plan's UH_INST and UH_CONST words once itself, as
+    `um_forward_placed` (usermodel/point.mojo, an instruction at a time). One body."""
     for s in range(first, first + count):  # the instructions, in order (sequential by nature: each reads earlier ones)
         var w = plan.unsafe_offset(at).unsafe_offset(s * UI_WORDS)
         var op = word_int(w[unsafe_offset=UI_OP])
