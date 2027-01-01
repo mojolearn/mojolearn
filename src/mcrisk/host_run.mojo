@@ -251,11 +251,15 @@ def mcrisk_american_host(aa: Int, pp: Int, ff: Int) raises:
     var tasks = mc_tasks(n_paths)
     var chunk = (n_paths + tasks - 1) // tasks
 
-    def paths(t: Int) {imm}:
-        for p in range(t * chunk, min((t + 1) * chunk, n_paths)):  # the task's paths
-            lsm_path_unit(prm, seed, spath, cash, tau, p)
+    var units = n_paths // 2 if prm.antithetic else n_paths
+    var ut = mc_tasks(units)
+    var uc = (units + ut - 1) // ut
 
-    host_parallelize(paths, tasks, 256 * n_paths * steps)
+    def paths(t: Int) {imm}:
+        for u in range(t * uc, min((t + 1) * uc, units)):  # the task's units (a path, or an antithetic pair)
+            lsm_path_unit(prm, seed, spath, cash, tau, u)
+
+    host_parallelize(paths, ut, 256 * n_paths * steps)
     for back in range(1, steps):  # driver-loop: over the exercise dates, k = steps - 1 down to 1
         var k = steps - back
 
@@ -272,11 +276,8 @@ def mcrisk_american_host(aa: Int, pp: Int, ff: Int) raises:
                 lsm_decide_unit(prm, spath, cash, tau, beta, k, p)
 
         host_parallelize(decide, tasks, 32 * n_paths)
-    var units = n_paths // 2 if prm.antithetic else n_paths
     var y_list = List[Float32](length=units * 2, fill=Float32(0))
     var y = y_list.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var ut = mc_tasks(units)
-    var uc = (units + ut - 1) // ut
 
     def finals(t: Int) {imm}:
         for u in range(t * uc, min((t + 1) * uc, units)):  # the task's units

@@ -319,9 +319,10 @@ def mcrisk_american_device(aa: Int, pp: Int, ff: Int) raises:
     var d_scr = ctx.enqueue_create_buffer[DType.float32](tree_scratch_words(n_paths, LSM_COLS))
     var d_beta = ctx.enqueue_create_buffer[DType.float32](LSM_BETA_WORDS)
     var anti = Int32(1 if prm.antithetic else 0)
+    var units = n_paths // 2 if prm.antithetic else n_paths
     ctx.enqueue_function[mc_lsm_path_kernel](
         d_s.unsafe_ptr(), d_cash.unsafe_ptr(), d_tau.unsafe_ptr(), Int32(steps), anti, prm.cp, prm.s0, prm.k,
-        prm.drift_x, prm.vol_x, seed.lo, seed.hi, Int32(n_paths), grid_dim=mc_grid(n_paths), block_dim=MC_TPB,
+        prm.drift_x, prm.vol_x, seed.lo, seed.hi, Int32(units), grid_dim=mc_grid(units), block_dim=MC_TPB,
     )
     for back in range(1, steps):  # driver-loop: over the exercise dates, k = steps - 1 down to 1
         var k = steps - back
@@ -336,7 +337,6 @@ def mcrisk_american_device(aa: Int, pp: Int, ff: Int) raises:
             d_s.unsafe_ptr(), d_cash.unsafe_ptr(), d_tau.unsafe_ptr(), d_beta.unsafe_ptr(), Int32(steps), prm.cp,
             prm.k, Int32(k), Int32(n_paths), grid_dim=mc_grid(n_paths), block_dim=MC_TPB,
         )
-    var units = n_paths // 2 if prm.antithetic else n_paths
     var d_y = ctx.enqueue_create_buffer[DType.float32](units * 2)
     var d_scr2 = ctx.enqueue_create_buffer[DType.float32](tree_scratch_words(units, 2))
     ctx.enqueue_function[mc_lsm_final_kernel](d_cash.unsafe_ptr(), d_tau.unsafe_ptr(), d_disc.unsafe_ptr(),

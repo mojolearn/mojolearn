@@ -27,7 +27,7 @@ historical ones above.
 STRESS SCENARIOS: P&L_s = sum_j positions_j shock_{s, j}, one unit per scenario, the fold ascending in j.
 """
 from mcrisk.arith import FPtr, IPtr, UPtr, mc_m, mc_q, mc_a, mc_s, mc_sqrt, mc_unkey
-from mcrisk.streams import McSeed, mc_normal_at, MC_PURPOSE_SCENARIO, MC_PURPOSE_MIX
+from mcrisk.streams import McSeed, mc_normal_at, mc_normal_pair, MC_PURPOSE_SCENARIO, MC_PURPOSE_MIX
 from mcrisk.sampling import mc_gamma
 from checks.numerics import identical_mul64
 
@@ -90,8 +90,12 @@ def mcvar_prepare(w: FPtr, mu: FPtr, cov: FPtr, m: Int, mut a: List[Float32]) ->
 def scenario_unit(a: FPtr, m: Int, c0: Float32, dist: Int, df: Float32, seed: McSeed, pnl: FPtr, i: Int):
     """Scenario i's P&L (module docstring)."""
     var acc = Float32(0)
-    for j in range(m):  # the risk factors, ascending
-        acc = mc_a(acc, mc_m(a[unsafe_offset=j], mc_normal_at(seed, MC_PURPOSE_SCENARIO, i, j)))
+    for b in range(m // 2):  # the risk factors, ascending, two normals a block
+        var zz = mc_normal_pair(seed, MC_PURPOSE_SCENARIO, i, b)
+        acc = mc_a(acc, mc_m(a[unsafe_offset=2 * b], zz[0]))
+        acc = mc_a(acc, mc_m(a[unsafe_offset=2 * b + 1], zz[1]))
+    if (m & 1) != 0:
+        acc = mc_a(acc, mc_m(a[unsafe_offset=m - 1], mc_normal_at(seed, MC_PURPOSE_SCENARIO, i, m - 1)))
     if dist == DIST_T:
         var w = mc_m(Float32(2), mc_gamma(seed, MC_PURPOSE_MIX, i, mc_m(Float32(0.5), df)))
         acc = mc_m(acc, mc_sqrt(mc_q(df, w)))

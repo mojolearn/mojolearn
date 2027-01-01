@@ -137,12 +137,13 @@ def mc_price_kernel(y: FPtr, kind: Int32, n_steps: Int32, antithetic: Int32, bar
 
 def mc_lsm_path_kernel(spath: FPtr, cash: FPtr, tau: IPtr, n_steps: Int32, antithetic: Int32, cp: Float32,
                        s0: Float32, k: Float32, drift_x: Float32, vol_x: Float32, seed_lo: UInt32, seed_hi: UInt32,
-                       n_paths: Int32):
-    var p = _tid()
-    if p < Int(n_paths):
+                       units: Int32):
+    """One path a thread; of antithetic paths one pair, whose normals are the same."""
+    var u = _tid()
+    if u < Int(units):
         var prm = _price_params(Int32(0), n_steps, antithetic, Int32(0), cp, s0, k, drift_x, vol_x, Float32(1),
                                 Float32(0), Float32(0))
-        lsm_path_unit(prm, McSeed(seed_lo, seed_hi), spath, cash, tau, p)
+        lsm_path_unit(prm, McSeed(seed_lo, seed_hi), spath, cash, tau, u)
 
 
 def mc_lsm_basis_kernel(spath: FPtr, cash: FPtr, tau: IPtr, disc: FPtr, rows: FPtr, n_steps: Int32, cp: Float32,

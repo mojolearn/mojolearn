@@ -97,53 +97,69 @@ def _hit(prm: PriceParams, s: Float32) -> Bool:
     return s <= prm.barrier
 
 
-@always_inline
-def price_path_payoff(prm: PriceParams, seed: McSeed, u: Int, sgn: Float32) -> Float32:
-    """The discounted payoff of path unit u with its normals times sgn (+1, or -1 for the antithetic path)."""
-    var s = prm.s0
-    var acc = Float32(0)
-    var cum = Float32(0)
-    var hit = prm.kind == PR_BARRIER and _hit(prm, s)
-    var z0 = Float32(0)
-    var z1 = Float32(0)
-    for k in range(prm.n_steps):  # the path's monitoring dates (a recurrence)
-        var z: Float32
-        if (k & 1) == 0:
-            var zz = mc_normal_pair(seed, MC_PURPOSE_PATH, u, k // 2)
-            z0 = zz[0]
-            z1 = zz[1]
-            z = z0
-        else:
-            z = z1
-        var inc = mc_a(prm.drift_x, mc_m(prm.vol_x, mc_m(sgn, z)))
-        s = mc_m(s, mc_exp(inc))
+struct PricePath(Copyable, Movable):
+    """One path under way: its price, and what its payoff reads of the dates before."""
+    var s: Float32
+    var acc: Float32
+    var cum: Float32
+    var hit: Bool
+
+    @always_inline
+    def __init__(out self, prm: PriceParams):
+        self.s = prm.s0
+        self.acc = Float32(0)
+        self.cum = Float32(0)
+        self.hit = prm.kind == PR_BARRIER and _hit(prm, prm.s0)
+
+    @always_inline
+    def step(mut self, prm: PriceParams, z: Float32):
+        """The next monitoring date, by its normal z."""
+        var inc = mc_a(prm.drift_x, mc_m(prm.vol_x, z))
+        self.s = mc_m(self.s, mc_exp(inc))
         if prm.kind == PR_ASIAN_ARITH:
-            acc = mc_a(acc, s)
+            self.acc = mc_a(self.acc, self.s)
         elif prm.kind == PR_ASIAN_GEO:
-            cum = mc_a(cum, inc)
-            acc = mc_a(acc, cum)
+            self.cum = mc_a(self.cum, inc)
+            self.acc = mc_a(self.acc, self.cum)
         elif prm.kind == PR_BARRIER:
-            hit = hit or _hit(prm, s)
-    var payoff: Float32
-    if prm.kind == PR_ASIAN_ARITH:
-        payoff = vanilla(prm.cp, mc_q(acc, Float32(prm.n_steps)), prm.k)
-    elif prm.kind == PR_ASIAN_GEO:
-        payoff = vanilla(prm.cp, mc_m(prm.s0, mc_exp(mc_q(acc, Float32(prm.n_steps)))), prm.k)
-    elif prm.kind == PR_BARRIER:
-        var out_kind = prm.barrier_kind == BAR_UP_OUT or prm.barrier_kind == BAR_DOWN_OUT
-        var live = (not hit) if out_kind else hit
-        payoff = vanilla(prm.cp, s, prm.k) if live else prm.rebate
-    else:
-        payoff = vanilla(prm.cp, s, prm.k)
-    return mc_m(prm.disc, payoff)
+            self.hit = self.hit or _hit(prm, self.s)
+
+    @always_inline
+    def payoff(self, prm: PriceParams) -> Float32:
+        """The discounted payoff after the last date."""
+        var payoff: Float32
+        if prm.kind == PR_ASIAN_ARITH:
+            payoff = vanilla(prm.cp, mc_q(self.acc, Float32(prm.n_steps)), prm.k)
+        elif prm.kind == PR_ASIAN_GEO:
+            payoff = vanilla(prm.cp, mc_m(prm.s0, mc_exp(mc_q(self.acc, Float32(prm.n_steps)))), prm.k)
+        elif prm.kind == PR_BARRIER:
+            var out_kind = prm.barrier_kind == BAR_UP_OUT or prm.barrier_kind == BAR_DOWN_OUT
+            var live = (not self.hit) if out_kind else self.hit
+            payoff = vanilla(prm.cp, self.s, prm.k) if live else prm.rebate
+        else:
+            payoff = vanilla(prm.cp, self.s, prm.k)
+        return mc_m(prm.disc, payoff)
 
 
 @always_inline
 def price_unit(prm: PriceParams, seed: McSeed, y: FPtr, u: Int):
-    """Unit u: its discounted payoff (the antithetic pair's mean when asked) and its square into y[u, 0:2]."""
-    var v = price_path_payoff(prm, seed, u, Float32(1))
+    """Unit u: its discounted payoff (the antithetic pair's mean when asked) and its square into y[u, 0:2]. The pair walks
+    its dates together: their normals are made once and read with both signs."""
+    var path = PricePath(prm)
+    var mirror = PricePath(prm)  # (the antithetic path)
+    var z1 = Float32(0)
+    for k in range(prm.n_steps):  # the path's monitoring dates (a recurrence)
+        var z = z1
+        if (k & 1) == 0:
+            var zz = mc_normal_pair(seed, MC_PURPOSE_PATH, u, k // 2)
+            z = zz[0]
+            z1 = zz[1]
+        path.step(prm, mc_m(Float32(1), z))
+        if prm.antithetic:
+            mirror.step(prm, mc_m(Float32(-1), z))
+    var v = path.payoff(prm)
     if prm.antithetic:
-        v = mc_m(Float32(0.5), mc_a(v, price_path_payoff(prm, seed, u, Float32(-1))))
+        v = mc_m(Float32(0.5), mc_a(v, mirror.payoff(prm)))
     y[unsafe_offset=2 * u] = v
     y[unsafe_offset=2 * u + 1] = mc_m(v, v)
 
@@ -160,27 +176,32 @@ def price_finish(total: Float32, total2: Float32, units: Int) -> Tuple[Float32, 
 
 # ---------------------------------------------------------------- least-squares Monte Carlo
 @always_inline
-def lsm_path_unit(prm: PriceParams, seed: McSeed, spath: FPtr, cash: FPtr, tau: IPtr, p: Int):
-    """Path p: its n_steps + 1 prices into spath[p, :], its expiry payoff into cash[p] and its date n into tau[p].
-    With antithetic paths, paths 2u and 2u + 1 read unit u's normals with signs +1 and -1."""
-    var u = p // 2 if prm.antithetic else p
-    var sgn = Float32(-1) if (prm.antithetic and (p & 1) == 1) else Float32(1)
+def lsm_path_unit(prm: PriceParams, seed: McSeed, spath: FPtr, cash: FPtr, tau: IPtr, u: Int):
+    """Unit u, path p = u: its n_steps + 1 prices into spath[p, :], its expiry payoff into cash[p] and its date n into tau[p].
+    With antithetic paths unit u is the two paths 2u and 2u + 1, which read its normals, made once, with signs +1 and -1."""
+    var both = prm.antithetic
+    var p = 2 * u if both else u
     var w = prm.n_steps + 1
     var s = prm.s0
+    var mirror = prm.s0  # (the antithetic path's price)
     spath[unsafe_offset=p * w] = s
-    var z0 = Float32(0)
+    if both:
+        spath[unsafe_offset=(p + 1) * w] = mirror
     var z1 = Float32(0)
     for k in range(prm.n_steps):  # the path's dates (a recurrence)
-        var z: Float32
+        var z = z1
         if (k & 1) == 0:
             var zz = mc_normal_pair(seed, MC_PURPOSE_PATH, u, k // 2)
-            z0 = zz[0]
+            z = zz[0]
             z1 = zz[1]
-            z = z0
-        else:
-            z = z1
-        s = mc_m(s, mc_exp(mc_a(prm.drift_x, mc_m(prm.vol_x, mc_m(sgn, z)))))
+        if both:
+            mirror = mc_m(mirror, mc_exp(mc_a(prm.drift_x, mc_m(prm.vol_x, mc_m(Float32(-1), z)))))
+            spath[unsafe_offset=(p + 1) * w + k + 1] = mirror
+        s = mc_m(s, mc_exp(mc_a(prm.drift_x, mc_m(prm.vol_x, mc_m(Float32(1), z)))))
         spath[unsafe_offset=p * w + k + 1] = s
+    if both:
+        cash[unsafe_offset=p + 1] = vanilla(prm.cp, mirror, prm.k)
+        tau[unsafe_offset=p + 1] = Int32(prm.n_steps)
     cash[unsafe_offset=p] = vanilla(prm.cp, s, prm.k)
     tau[unsafe_offset=p] = Int32(prm.n_steps)
 

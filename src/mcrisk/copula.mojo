@@ -8,8 +8,9 @@ unit ranges per core, both through the bodies below.
 
 THE PREPARED PARAMETERS (`copula_prepare`, ONCE per call on the host, the same words for both columns):
     Gaussian   [L (d x d, the lower Cholesky factor of R), R^-1 (d x d), log det R]
-    Student t  the Gaussian words, then [df, lgamma((df + d) / 2) + (d - 1) lgamma(df / 2) - d lgamma((df + 1) / 2)]
-    Clayton    [theta]        Gumbel  [theta]
+    Student t  the Gaussian words, then [df, lgamma((df + d) / 2) + (d - 1) lgamma(df / 2) - d lgamma((df + 1) / 2),
+               lgamma((df + 1) / 2) - lgamma(df / 2) - lgamma(1 / 2)], the last what every value of T_df reads
+    Clayton    [theta, sum_j log(1 + j theta), j < d]        Gumbel  [theta]
     Frank      [theta, e^{-theta} - 1, log(1 - e^{-|theta|}), log|theta| + log(1 - e^{-|theta|})]
 A correlation matrix that is not positive definite is refused (status 1). Every fold is ascending in its index.
 
@@ -32,7 +33,8 @@ I the regularized incomplete beta in float32 (core/special_scalar.mojo `special_
 core/tails_d64.mojo, behind its A/B below). Its quantile (the density needs
 it) is PINNED: the bracket [-1, 1] doubles (at most T_PPF_GROW times) until it holds p, then T_PPF_BISECT bisection
 steps; at each step F(mid) < p moves the lower end, otherwise the upper (TIE RULE: equal moves the upper); the
-answer is the midpoint of the last bracket.
+answer is the midpoint of the last bracket. Once a step moves neither end (they are neighbours) every later one
+would be the same step, so the steps end there: the same answer.
 THE DENSITIES: Gaussian and t any dimension; Clayton any dimension (the closed form of its d-th mixed derivative);
 Gumbel and Frank in two dimensions. Each is written as its log and the density is exp(log). An observation is a row of
 u in (0, 1); a word outside gives NaN.
@@ -41,7 +43,7 @@ in a and tied in b pairs (sign tests on the words: exact), as Int32; per (pair, 
 Int64, then the chunks; integer sums, so any order gives the same counts. The finish (float64, host) is tau-b =
 (c - d) / sqrt((n0 - n_a)(n0 - n_b)); the elliptical fit is sin(pi tau / 2), Clayton 2 tau / (1 - tau), Gumbel
 1 / (1 - tau) (tau <= 0 gives 1: independence), Frank the root of tau = 1 - 4 (1 - D1(theta)) / theta by PINNED
-bisection (FRANK_BISECT steps on [1e-6, 1e4] for |tau|, the sign of tau kept), D1 the Debye function by the composite
+bisection (at most FRANK_BISECT steps on [1e-6, 1e4] for |tau|, until one moves neither end; the sign of tau kept), D1 the Debye function by the composite
 Simpson rule on DEBYE_NODES intervals.
 """
 # mathlint audit (2026-12-09): the fit's finish takes the owned float64 math (dsqrt64: IEEE on the host;
@@ -52,9 +54,9 @@ from mcrisk.arith import (
     FPtr, IPtr, LPtr, mc_m, mc_q, mc_a, mc_s, mc_exp, mc_expm1, mc_log, mc_log1p, mc_sqrt, mc_pow, mc_ncdf, mc_nppf, mc_nan,
 )
 from mcrisk.streams import (
-    McSeed, mc_normal_at, mc_uniform_at, mc_uniform_open_at, MC_PURPOSE_COPULA, MC_PURPOSE_MIX,
+    McSeed, mc_block, mc_normal_at, mc_normal_pair, mc_uniform_at, mc_uniform_open_at, MC_PURPOSE_COPULA, MC_PURPOSE_MIX,
 )
-from mcrisk.sampling import mc_gamma, mc_exponential, GAMMA_FREE_AT
+from mcrisk.sampling import mc_gamma, mc_exponential, mc_exponential_of, GAMMA_FREE_AT
 from checks.numerics import ftz, identical_sin, identical_exp64
 from core.special_scalar import special_lgamma
 from std.sys import is_defined
@@ -62,7 +64,7 @@ from std.memory import bitcast
 from core.d64_words import dfrom_f32
 from core.cast_in import f64_to_f32_bits
 from core.tails_d64 import d_stdtr, d_stdtrit  # lane w530-t2: the one tail body (the A/B arm below)
-from core.special_scalar import special_betainc  # lane w530-t1: the one float32 incomplete beta (x_prep/stats.mojo betainc deleted)
+from core.special_scalar import special_betainc_at, special_betainc_lead  # lane w530-t1: the one float32 incomplete beta (x_prep/stats.mojo betainc deleted)
 
 comptime COP_GAUSS = 0
 comptime COP_T = 1
@@ -111,10 +113,10 @@ def cop_param_words(family: Int, d: Int) -> Int:
     if family == COP_GAUSS:
         return 2 * d * d + 1
     if family == COP_T:
-        return 2 * d * d + 3
+        return 2 * d * d + 4
     if family == COP_FRANK:
         return 4
-    return 1
+    return 2 if family == COP_CLAYTON else 1
 
 
 def copula_prepare(family: Int, d: Int, corr: FPtr, theta: Float32, df: Float32, mut prm: List[Float32]) -> Int:
@@ -122,6 +124,11 @@ def copula_prepare(family: Int, d: Int, corr: FPtr, theta: Float32, df: Float32,
     matrix is not positive definite."""
     if family == COP_CLAYTON or family == COP_GUMBEL:
         prm[0] = theta
+        if family == COP_CLAYTON:
+            var lead = Float32(0)
+            for j in range(d):  # small-loop(the margins, ascending, once per call: every observation's density reads the sum)
+                lead = mc_a(lead, mc_log(mc_a(Float32(1), mc_m(Float32(j), theta))))
+            prm[1] = lead
         return 0
     if family == COP_FRANK:
         prm[0] = theta
@@ -171,6 +178,7 @@ def copula_prepare(family: Int, d: Int, corr: FPtr, theta: Float32, df: Float32,
         c0 = mc_a(c0, mc_m(mc_s(fd, Float32(1)), special_lgamma(mc_m(Float32(0.5), df))))
         c0 = mc_s(c0, mc_m(fd, special_lgamma(mc_m(Float32(0.5), mc_a(df, Float32(1))))))
         prm[2 * dd + 2] = c0
+        prm[2 * dd + 3] = special_betainc_lead(mc_m(Float32(0.5), df), Float32(0.5))
     return 0
 
 
@@ -189,16 +197,17 @@ comptime MCRISK_T_ONE_BODY = is_defined["MOJOLEARN_MCRISK_FAST_T_ONE_BODY"]()
 
 
 @always_inline
-def t_cdf(x: Float32, df: Float32) -> Float32:
+def t_cdf(x: Float32, df: Float32, lead: Float32) -> Float32:
+    """T_df(x); `lead` the prepared words' last (module docstring), which no x moves (three log gammas a value before)."""
     comptime if MCRISK_T_ONE_BODY:
         return bitcast[DType.float32](f64_to_f32_bits(d_stdtr(dfrom_f32(df), dfrom_f32(x))))
     var z = mc_q(df, mc_a(df, mc_m(x, x)))
-    var tail = mc_m(Float32(0.5), special_betainc(mc_m(Float32(0.5), df), Float32(0.5), z))
+    var tail = mc_m(Float32(0.5), special_betainc_at(mc_m(Float32(0.5), df), Float32(0.5), z, lead))
     return mc_s(Float32(1), tail) if x > Float32(0) else tail
 
 
 @always_inline
-def t_ppf(p: Float32, df: Float32) -> Float32:
+def t_ppf(p: Float32, df: Float32, lead: Float32) -> Float32:
     """The pinned quantile (module docstring); NaN outside (0, 1)."""
     if not (p > Float32(0) and p < Float32(1)):
         return mc_nan()
@@ -207,18 +216,22 @@ def t_ppf(p: Float32, df: Float32) -> Float32:
     var lo = Float32(-1)
     var hi = Float32(1)
     for _ in range(T_PPF_GROW):  # the pinned bracket growth
-        if t_cdf(lo, df) <= p:
+        if t_cdf(lo, df, lead) <= p:
             break
         lo = mc_m(lo, Float32(2))
     for _ in range(T_PPF_GROW):  # the pinned bracket growth
-        if t_cdf(hi, df) >= p:
+        if t_cdf(hi, df, lead) >= p:
             break
         hi = mc_m(hi, Float32(2))
     for _ in range(T_PPF_BISECT):  # the pinned bisection steps
         var mid = mc_m(Float32(0.5), mc_a(lo, hi))
-        if t_cdf(mid, df) < p:
+        if t_cdf(mid, df, lead) < p:
+            if mid == lo:
+                break  # (neither end moves any more)
             lo = mid
         else:
+            if mid == hi:
+                break
             hi = mid
     return mc_m(Float32(0.5), mc_a(lo, hi))
 
@@ -265,19 +278,25 @@ def copula_rvs_unit(family: Int, d: Int, prm: FPtr, seed: McSeed, dst: FPtr, i: 
     if family == COP_GAUSS or family == COP_T:
         var scale = Float32(1)
         var df = Float32(0)
+        var lead = Float32(0)
         if family == COP_T:
             df = prm[unsafe_offset=2 * d * d + 1]
+            lead = prm[unsafe_offset=2 * d * d + 3]
             var w = mc_m(Float32(2), mc_gamma(seed, MC_PURPOSE_MIX, i, mc_m(Float32(0.5), df)))
             scale = mc_sqrt(mc_q(df, w))
-        for j in range(d):  # the sample's normals, parked in its own output row
-            dst[unsafe_offset=at + j] = mc_normal_at(seed, MC_PURPOSE_COPULA, i, j)
+        for b in range(d // 2):  # the sample's normals, parked in its own output row, two a block
+            var zz = mc_normal_pair(seed, MC_PURPOSE_COPULA, i, b)
+            dst[unsafe_offset=at + 2 * b] = zz[0]
+            dst[unsafe_offset=at + 2 * b + 1] = zz[1]
+        if (d & 1) != 0:
+            dst[unsafe_offset=at + d - 1] = mc_normal_at(seed, MC_PURPOSE_COPULA, i, d - 1)
         for back in range(d):  # rows of L z from the last: row j reads z_0 .. z_j, which rows below j no longer need
             var j = d - 1 - back
             var x = Float32(0)
             for p in range(j + 1):  # row j, ascending
                 x = mc_a(x, mc_m(prm[unsafe_offset=j * d + p], dst[unsafe_offset=at + p]))
             if family == COP_T:
-                dst[unsafe_offset=at + j] = t_cdf(mc_m(x, scale), df)
+                dst[unsafe_offset=at + j] = t_cdf(mc_m(x, scale), df, lead)
             else:
                 dst[unsafe_offset=at + j] = mc_ncdf(x)
         return
@@ -289,8 +308,11 @@ def copula_rvs_unit(family: Int, d: Int, prm: FPtr, seed: McSeed, dst: FPtr, i: 
         v = _gumbel_stable(seed, i, theta)
     else:
         v = _frank_log_series(seed, i, theta, prm[unsafe_offset=1])
-    for j in range(d):  # the margins
-        var e = mc_exponential(seed, MC_PURPOSE_COPULA, i, j)
+    var words = SIMD[DType.uint32, 4](UInt32(0))
+    for j in range(d):  # the margins, whose four draws a block holds (`mc_exponential`, its block made once)
+        if (j & 3) == 0:
+            words = mc_block(seed, MC_PURPOSE_COPULA, i, j // 4)
+        var e = mc_exponential_of(words, j)
         var t = mc_q(e, v)
         if family == COP_CLAYTON:
             dst[unsafe_offset=at + j] = mc_pow(mc_a(Float32(1), t), -mc_q(Float32(1), theta))
@@ -329,7 +351,7 @@ def copula_density_unit(family: Int, task: Int, d: Int, prm: FPtr, data: FPtr, w
         for j in range(d):  # the margins' quantiles
             var x: Float32
             if family == COP_T:
-                x = t_ppf(data[unsafe_offset=at + j], df)
+                x = t_ppf(data[unsafe_offset=at + j], df, prm[unsafe_offset=2 * d * d + 3])
                 marg = mc_a(marg, mc_log(mc_a(Float32(1), mc_q(mc_m(x, x), df))))
             else:
                 x = mc_nppf(data[unsafe_offset=at + j])
@@ -352,11 +374,10 @@ def copula_density_unit(family: Int, task: Int, d: Int, prm: FPtr, data: FPtr, w
                 s = mc_a(s, mc_s(mc_pow(data[unsafe_offset=at + j], -theta), Float32(1)))
             y_out = mc_pow(mc_a(Float32(1), s), -mc_q(Float32(1), theta))
         else:
-            var lead = Float32(0)
+            var lead = prm[unsafe_offset=1]
             var logs = Float32(0)
             var pw = Float32(0)
             for j in range(d):  # ascending
-                lead = mc_a(lead, mc_log(mc_a(Float32(1), mc_m(Float32(j), theta))))
                 logs = mc_a(logs, mc_log(data[unsafe_offset=at + j]))
                 pw = mc_a(pw, mc_pow(data[unsafe_offset=at + j], -theta))
             var base = mc_a(mc_s(pw, Float32(d)), Float32(1))
@@ -373,8 +394,7 @@ def copula_density_unit(family: Int, task: Int, d: Int, prm: FPtr, data: FPtr, w
         if task == COP_CDF:
             y_out = mc_exp(-a)
         else:
-            y_out = mc_a(mc_a(mc_a(-a, -mc_log(u)), -mc_log(v)), mc_m(mc_s(theta, Float32(1)),
-                                                                   mc_a(mc_log(x), mc_log(y))))
+            y_out = mc_a(mc_a(mc_a(-a, x), y), mc_m(mc_s(theta, Float32(1)), mc_a(mc_log(x), mc_log(y))))
             y_out = mc_a(y_out, mc_m(mc_s(mc_q(Float32(2), theta), Float32(2)), mc_log(s)))
             y_out = mc_a(y_out, mc_log(mc_a(Float32(1), mc_q(mc_s(theta, Float32(1)), a))))
     else:
@@ -558,8 +578,12 @@ def copula_param_from_tau(family: Int, tau: Float64) -> Float64:
     for _ in range(FRANK_BISECT):  # small-loop(the pinned bisection steps)
         var mid = 0.5 * (lo + hi)
         if _frank_tau(mid) < target:
+            if mid == lo:
+                break  # (neither end moves any more: some 60 steps of the 200, each a quadrature)
             lo = mid
         else:
+            if mid == hi:
+                break
             hi = mid
     var th = 0.5 * (lo + hi)
     return th if tau > 0.0 else -th

@@ -224,6 +224,17 @@ def fe_add(u: StepUInt64s, at: Int, x: D64):
 
 
 @always_inline
+def fe_mirror(u: StepUInt64s, c: FemCell, values: Int):
+    """The entries above the diagonal of a symmetric form's cell matrix, from the ones below: the same products of the same
+    words, added in the same order, so each was made twice before."""
+    for a in range(1, c.nb):
+        for b in range(a):
+            for p in range(c.bs):
+                for r in range(c.bs):
+                    u.store(values + (b * c.bs + r) * c.n + a * c.bs + p, u.load(values + (a * c.bs + p) * c.n + b * c.bs + r))
+
+
+@always_inline
 def fe_volume[FORM: Int](i: StepInt32s, u: StepUInt64s, s: Int, e: Int):
     """The cell's part of a form over its volume (module note)."""
     var c = FemCell(i, s, e)
@@ -259,7 +270,7 @@ def fe_volume[FORM: Int](i: StepInt32s, u: StepUInt64s, s: Int, e: Int):
         elif FORM == FE_MASS:
             w = dmul(w, fe_field(i, u, c, mode, coef, comps, 0, row))
             for a in range(c.nb):
-                for b in range(c.nb):
+                for b in range(a + 1):  # (up to the diagonal: `fe_mirror`)
                     var m = dmul(w, dmul(u.load(phi + a), u.load(phi + b)))
                     for k in range(c.bs):
                         fe_add(u, values + (a * c.bs + k) * n + b * c.bs + k, m)
@@ -268,7 +279,7 @@ def fe_volume[FORM: Int](i: StepInt32s, u: StepUInt64s, s: Int, e: Int):
                 fe_gradients(u, c, row)
             w = dmul(w, fe_field(i, u, c, mode, coef, comps, 0, row))
             for a in range(c.nb):
-                for b in range(c.nb):
+                for b in range(a + 1):  # (up to the diagonal: `fe_mirror`)
                     var dot = D64_ZERO
                     for k in range(c.d):
                         dot = dadd(dot, dmul(u.load(g + 3 * a + k), u.load(g + 3 * b + k)))
@@ -294,7 +305,7 @@ def fe_volume[FORM: Int](i: StepInt32s, u: StepUInt64s, s: Int, e: Int):
             var mu = dmul(w, fe_field(i, u, c, mode, coef, comps, 0, row))
             var lam = dmul(w, fe_field(i, u, c, sp(i, s, FQ_LAM_MODE), sp(i, s, FQ_LAM), 1, 0, row))
             for a in range(c.nb):
-                for b in range(c.nb):
+                for b in range(a + 1):  # (the nodes' blocks up to the diagonal: `fe_mirror`)
                     var dot = D64_ZERO
                     for k in range(c.d):
                         dot = dadd(dot, dmul(u.load(g + 3 * a + k), u.load(g + 3 * b + k)))
@@ -305,6 +316,8 @@ def fe_volume[FORM: Int](i: StepInt32s, u: StepUInt64s, s: Int, e: Int):
                             if p == r:
                                 second = dadd(second, dot)
                             fe_add(u, values + (a * c.d + p) * n + b * c.d + r, dadd(first, dmul(mu, second)))
+    comptime if FORM == FE_MASS or FORM == FE_STIFFNESS or FORM == FE_ELASTICITY:
+        fe_mirror(u, c, values)
     if flat:
         i.raise_to(sp(i, s, FQ_BAD) + FB_VOLUME, Int32(1))
 
@@ -426,10 +439,12 @@ def fe_facets[FORM: Int](i: StepInt32s, u: StepUInt64s, s: Int, e: Int):
     var pval = sp(i, s, FQ_PVAL) + e * sp(i, s, FQ_PROWS) if sp(i, s, FQ_PROGRAM) != 0 else -1
     var flat = False
     var ds = D64_ZERO
+    var tagged = False
     for lf in range(sp(i, s, FQ_NF)):
         var place = fe_tagged(i, u, s, c, lf)
         if place < 0:
             continue
+        tagged = True
         _ = i.add_to(sp(i, s, FQ_THITS) + place, Int32(1))
         for fq in range(nfq):
             var row = table + (lf * nfq + fq) * c.rw
@@ -451,10 +466,13 @@ def fe_facets[FORM: Int](i: StepInt32s, u: StepUInt64s, s: Int, e: Int):
                 comptime assert FORM == FE_ROBIN, "fem/forms.mojo: a form over a cell's facets"
                 w = dmul(w, fe_field(i, u, c, mode, coef, comps, 0, row))
                 for a in range(c.nb):
-                    for b in range(c.nb):
+                    for b in range(a + 1):  # (up to the diagonal: `fe_mirror`)
                         var m = dmul(w, dmul(u.load(phi + a), u.load(phi + b)))
                         for k in range(c.bs):
                             fe_add(u, values + (a * c.bs + k) * n + b * c.bs + k, m)
+    comptime if FORM == FE_ROBIN:
+        if tagged:  # (a cell without a tagged facet holds zeros)
+            fe_mirror(u, c, values)
     if flat:
         i.raise_to(sp(i, s, FQ_BAD) + FB_VOLUME, Int32(1))
 
