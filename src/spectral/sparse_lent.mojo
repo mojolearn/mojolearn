@@ -11,8 +11,8 @@ transpose is the same three launches over the columns. The host reads one word, 
 A SPARSE MATRIX whose values lie on the device: its index arrays are host arrays (a session downloads one that is not), and
 their structure is checked and turned by the core's one admission (core/sparse_admit.mojo), which reads no value; the values
 of a CSR are read in place, those of a CSC, and of any transpose, gathered by the places that admission answers. A COO's
-index arrays are put in order there too, no value read, and each entry is made on the device from the places its values are
-stored at, repeated ones added in stored order by one thread an entry (core/sparse_places.mojo, the host's own cell).
+index arrays go up as they are and are checked and put in order on the device, repeated entries added in stored order by one
+thread an entry (core/coo_order.mojo, with the host's own cell); its transpose is made there too.
 
 ONE QUEUE. Everything here runs on the structured solves' context (decomposition/tridiag_fn_run.mojo TD_CTX_SLOT), the
 session's (core/session_queue.mojo), as the solvers do. Only a GPU library's code calls it.
@@ -29,11 +29,13 @@ from core.member_dtypes import MEMBER_F32, MEMBER_I32, MEMBER_U32
 from core.neural_context import process_ctx
 from core.session_queue import on_session_queue
 from core.sparse_admit import (
-    SPARSE_COO, SPARSE_CSC, SPARSE_LAYOUT_BIT, SparseCsr32, SparseDesc, sparse_admit_csr32, sparse_desc_read,
+    SPARSE_COO, SPARSE_CSC, SPARSE_LAYOUT_BIT, SparseCsr32, SparseDesc, _bound_text, _coo_bounds_text, _index_words, sparse_admit_csr32,
+    sparse_desc_read,
 )
-from core.sparse_places import SparsePlaces
+from core.coo_order import coo_ordered
 from core.fold_x_device import fold_x_fill  # lane w1090i: `slot_words`
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
+from formats.sparse_lent import lent_outside
 from operators.held import csr_turned, dense_csr
 from operators.measure import (
     OP_PROBES, operator_dense_device, operator_dense_host, operator_probed_device, operator_probed_host,
@@ -46,7 +48,7 @@ from spectral.impl.sparse.linalg.detail.laplacian import DeviceCoo
 from spectral.krylov import KrylovCsr
 from spectral.sparse_operand import (
     SparseOperand, sparse_largest_word, sparse_augmented_entry, sparse_augmented_offset, sparse_augmented_room, sparse_dense_row, sparse_norm_text,
-    sparse_operand, sparse_row_norm, sparse_row_sum, sparse_scaled, sparse_summed_entry, sparse_transposed,
+    sparse_operand, sparse_row_norm, sparse_row_sum, sparse_scaled, sparse_transposed,
 )
 from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.eigh_tridiag_cells import tf_ldexp
@@ -100,12 +102,6 @@ def gather_kernel(src: F32Ptr, places: I32Ptr, count: Int64, dst: F32Ptr):
     var e = _gid()
     if e < Int(count):
         dst.unsafe_store(e, src.unsafe_load(Int(places.unsafe_load(e))))
-
-
-def summed_kernel(src: F32Ptr, places: I32Ptr, starts: I32Ptr, count: Int64, dst: F32Ptr):
-    var e = _gid()
-    if e < Int(count):
-        sparse_summed_entry(src, places, starts, dst, e)
 
 
 def dense_row_kernel(offsets: I32Ptr, columns: I32Ptr, values: F32Ptr, dst: F32Ptr, rows: Int64, cols: Int64):
@@ -225,7 +221,7 @@ struct LentCsr(Movable):
     var dense: Int
     var by_columns: Bool
     var held: SparseCsr32
-    #: the caller's offsets and columns lie on the device too (a multigrid hierarchy's matrix): the host has no structure
+    #: the offsets and columns lie on the device alone (a multigrid hierarchy's matrix, a COO's): the host has no structure
     var whole: Bool
 
     def __init__(out self, rows: Int, cols: Int, entries: Int, offsets: Int, columns: Int, values: Int, turned: Bool) raises:
@@ -308,41 +304,43 @@ struct LentCsr(Movable):
         self.held = held^
         self.whole = False
 
-    def __init__(out self, var ordered: SparsePlaces, values: Int) raises:
-        """An ordered structure whose entries are made on the device from the caller's values at device `values`."""
+    def __init__(out self, d: SparseDesc, who: String) raises:
+        """The COO matrix `d`, whose values lie on the device and whose index arrays are the host's: in order, the numbers of a
+        repeated place added (core/coo_order.mojo). Its refusals are the admission's."""
+        if d.nnz > 2147483647 or d.rows > 2147483646 or d.cols > 2147483646:
+            raise Error(_bound_text(who))
         var ctx = process_ctx[TD_CTX_SLOT]()
-        var entries = max(ordered.entries, 1)
-        self.rows = ordered.rows
-        self.cols = ordered.cols
-        self.entries = ordered.entries
-        self.offsets = ctx.enqueue_create_buffer[DType.int32](ordered.rows + 1)
-        self.columns = ctx.enqueue_create_buffer[DType.int32](entries)
-        self.values = ctx.enqueue_create_buffer[DType.float32](entries)
-        var places = ctx.enqueue_create_buffer[DType.int32](len(ordered.places))
-        var starts = ctx.enqueue_create_buffer[DType.int32](len(ordered.starts))
-        ctx.enqueue_copy(dst_buf=self.offsets, src_ptr=ordered.offsets.unsafe_ptr())
-        if ordered.entries > 0:
-            ctx.enqueue_copy(dst_buf=self.columns, src_ptr=ordered.columns.unsafe_ptr())
-            ctx.enqueue_copy(dst_buf=places, src_ptr=ordered.places.unsafe_ptr())
-            ctx.enqueue_copy(dst_buf=starts, src_ptr=ordered.starts.unsafe_ptr())
-            ctx.enqueue_function[summed_kernel](F32Ptr(unsafe_from_address=values), places.unsafe_ptr(),
-                                                starts.unsafe_ptr(), Int64(ordered.entries), self.values.unsafe_ptr(),
-                                                grid_dim=_blocks(ordered.entries), block_dim=_TPB)
-        ctx.synchronize()
-        _ = places^  # read by the launch the wait ended
-        _ = starts^
+        var offsets = ctx.enqueue_create_buffer[DType.int32](d.rows + 1)  # (`coo_ordered` makes the three)
+        var columns = ctx.enqueue_create_buffer[DType.int32](1)
+        var values = ctx.enqueue_create_buffer[DType.float32](1)
+        var entries = 0
+        if d.nnz < 1:
+            offsets.enqueue_fill(Int32(0))
+        else:
+            var row_held = List[Int32]()
+            var col_held = List[Int32]()
+            var r = lent_words[DType.int32](ctx, _index_words(d.pointers, d.pointer_dtype, d.nnz, d.shift(), row_held, who), d.nnz, False)
+            var c = lent_words[DType.int32](ctx, _index_words(d.indices, d.index_dtype, d.nnz, d.shift(), col_held, who), d.nnz, False)
+            var outside = 0
+            if (lent_outside(Int(r.unsafe_ptr()), d.nnz, d.rows, outside) or lent_outside(Int(c.unsafe_ptr()), d.nnz, d.cols, outside)):
+                raise Error(_coo_bounds_text(who, d.rows, d.cols))
+            entries = coo_ordered(ctx, d.rows, d.nnz, Int(r.unsafe_ptr()), Int(c.unsafe_ptr()), d.data, offsets, columns, values)
+            _ = len(row_held)  # read by the uploads, which `coo_ordered`'s waits ended
+            _ = len(col_held)
+            _ = r^  # read by its launches
+            _ = c^
+        self.rows = d.rows
+        self.cols = d.cols
+        self.entries = entries
+        self.offsets = offsets^
+        self.columns = columns^
+        self.values = values^
         self.own = True
         self.exponent = 0
         self.dense = 0
         self.by_columns = False
-        self.whole = False
-        # the structure stays for a transpose (`turned`), which reads the first two words of `block`
         self.held = SparseCsr32()
-        swap(self.held.ptr, ordered.offsets)
-        swap(self.held.idx, ordered.columns)
-        self.held.block.append(Int(self.held.ptr.unsafe_ptr()))
-        self.held.block.append(Int(self.held.idx.unsafe_ptr()))
-        _ = ordered^
+        self.whole = True
 
     def csr(self) -> KrylovCsr:
         return KrylovCsr(self.rows, self.cols, self.entries, Int(self.offsets.unsafe_ptr()),
@@ -405,7 +403,7 @@ def lent_csr(address: Int, dtype: Int, rows: Int, cols: Int, who: String) raises
                            Int(w[unsafe_offset=_DESC_DATA]), False)
         var d = sparse_desc_read(address, rows, cols, who)
         if d.layout == SPARSE_COO:
-            return LentCsr(SparsePlaces(d, who), d.data)
+            return LentCsr(d, who)
         return LentCsr(sparse_admit_csr32(d, who, False, d.layout == SPARSE_CSC, False), d.data)
     if rows > 0 and cols > 2147483647 // rows:
         raise Error("ValueError: mojolearn.sparse.linalg." + who + ": a dense A holds at most 2^31 - 1 elements; give "

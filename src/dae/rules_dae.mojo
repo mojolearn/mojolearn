@@ -13,9 +13,9 @@ A solve with events is served for its y at t_eval where every time was reached: 
 gradient here and are refused by name, as an answer that is not finite is by the guard.
 
 CARE: once per node, output and set of shapes. A call that asks no gradient pays nothing. State: none. Unsafe memory operations: none."""
-from core.native_json_value import JSON_OBJECT, JsonDoc, json_count, json_item, json_kind, json_member, json_write
+from core.native_json_value import JsonDoc
 from autograd.function_rule_kit import RuleBuild, RuleCall, rule_mark
-from optimize.rule_arguments import rule_absent, rule_named_only, rule_opened
+from optimize.rule_arguments import rule_absent, rule_handed, rule_named_only, rule_opened
 
 comptime DAE_RULE = 21860
 comptime DAE_START_RULE = 21861
@@ -39,34 +39,6 @@ def dae_rule_words(name: String) -> String:
     if name == "dae.solve_dae_vjp" or name == "dae.consistent_initial_conditions_vjp":
         return String(". It is itself a gradient, and a second derivative of the solve is not offered")
     return String("")
-
-
-def _handed(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, left: List[String], mut members: String,
-            mut kept: List[Int]) raises -> Bool:
-    """The node's arguments but `left`, as members of the call the rule makes: a tensor kept, everything else its text. False: an
-    argument no text says."""
-    for k in range(json_count(doc, root)):  # small-loop(the node's arguments)
-        var name = doc.names[root][k].copy()
-        var skipped = False
-        for e in range(len(left)):  # small-loop(the few names the product does not take)
-            skipped = skipped or name == left[e]
-        if skipped:
-            continue
-        var at = json_item(doc, root, k)
-        if json_kind(doc, at) == JSON_OBJECT:
-            if json_member(doc, at, "@value") >= 0:
-                return False  # (a setting given as a tensor)
-            if json_member(doc, at, "@input") >= 0:
-                var which = call.array(name)
-                if which < 0 or call.in_ids[which]:
-                    return False
-                members += rule_mark(name, len(kept)) + ", "
-                kept.append(r.keep_input(which))
-                continue
-        var bytes = List[UInt8]()
-        json_write(doc, at, bytes)
-        members += String("\"") + name + "\": " + String(from_utf8=Span(bytes)) + ", "
-    return True
 
 
 def _given_back(call: RuleCall, mut r: RuleBuild, function: String, kept: List[Int], members: String, y0_at: Int) raises:
@@ -112,7 +84,7 @@ def dae_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) rai
     var members = String("")
     var kept = List[Int]()  # the tensors handed on, in the order of the call's inputs
     if rule == DAE_START_RULE:
-        if call.output > 1 or not _handed(call, r, doc, root, ["device", "numeric_mode"], members, kept):
+        if call.output > 1 or not rule_handed(call, r, doc, root, List[String](), List[String](), False, kept, members):
             return False
         # the gradient that reached one half of the pair, and zeros for the other
         var given = r.gradient()
@@ -132,7 +104,7 @@ def dae_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) rai
     if times >= 0 and dims[len(dims) - 1] != call.in_shapes[times].count():
         return False  # (an event ended the solve before the last time)
     # (the device is the program's own word: autograd/function_rule_kit.mojo `RuleProgram.tail`)
-    if not _handed(call, r, doc, root, ["events", "terminal", "direction", "dense_output", "device", "numeric_mode"], members, kept):
+    if not rule_handed(call, r, doc, root, ["events", "terminal", "direction", "dense_output"], List[String](), False, kept, members):
         return False
     var given = r.gradient()
     members += rule_mark(String("grad_y"), len(kept))

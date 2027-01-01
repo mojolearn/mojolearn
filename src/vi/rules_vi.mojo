@@ -21,11 +21,11 @@ infer.svi_run_vjp forms from its exact gradients at two points (vi/adjoint_cells
 
 THE ARGUMENTS ARE HANDED ON AS THEY WERE WRITTEN (sde/rules_sde.mojo says why). CARE: once per node, output and set of shapes; a
 call that asks no gradient pays nothing. State: none. Unsafe memory operations: none."""
-from core.native_json_value import JSON_OBJECT, JsonDoc, json_count, json_item, json_kind, json_member, json_write
+from core.native_json_value import JsonDoc
 from autograd.function_rule_kit import RuleBuild, RuleCall, rule_mark
 from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
-from optimize.rule_arguments import rule_named_only, rule_opened
+from optimize.rule_arguments import rule_handed, rule_named_only, rule_opened
 
 comptime VI_LOSS_RULE = 22700
 comptime VI_SAMPLE_RULE = 22701
@@ -88,31 +88,6 @@ def vi_rule_words(name: String) -> String:
     return String("")
 
 
-def _handed(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, left: List[String], mut members: String,
-            mut kept: List[Int]) raises -> Bool:
-    """The node's arguments as members of the backward's, but for the ones named in `left`: a tensor by its place among `kept`, the
-    others as they were written. False: a setting was given as a tensor."""
-    for k in range(json_count(doc, root)):  # small-loop(the node's arguments)
-        var name = doc.names[root][k].copy()
-        if name == "device" or name == "numeric_mode" or name in left:
-            continue  # (the device is the program's own word: autograd/function_rule_kit.mojo `RuleProgram.tail`)
-        var at = json_item(doc, root, k)
-        if json_kind(doc, at) == JSON_OBJECT:
-            if json_member(doc, at, "@value") >= 0:
-                return False
-            if json_member(doc, at, "@input") >= 0:
-                var which = call.array(name)
-                if which < 0:
-                    return False
-                members += rule_mark(name, len(kept)) + ", "
-                kept.append(r.keep_input(which))
-                continue
-        var bytes = List[UInt8]()
-        json_write(doc, at, bytes)
-        members += String("\"") + name + "\": " + String(from_utf8=Span(bytes)) + ", "
-    return True
-
-
 def _loss_rule(rule: Int, call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int) raises -> Bool:
     """The loss of a guide at its parameters, or of a state, or a model's log density: its gradient times the one that reached it."""
     var own = String("params")
@@ -134,7 +109,7 @@ def _loss_rule(rule: Int, call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: 
         return True  # (a packed object alone asks for a gradient: refused by its name)
     var members = String("")
     var kept = List[Int]()
-    if not _handed(call, r, doc, root, List[String](), members, kept):
+    if not rule_handed(call, r, doc, root, List[String](), List[String](), True, kept, members):
         return False
     var given = r.gradient()
     ref p = r.backward
@@ -171,7 +146,7 @@ def _guide_rule(rule: Int, call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root:
     var members = String("\"of\": \"") + names[rule - VI_SAMPLE_RULE] + "\", "
     var kept = List[Int]()
     var left: List[String] = [String("model"), String("args")]
-    if not _handed(call, r, doc, root, left, members, kept):
+    if not rule_handed(call, r, doc, root, left, List[String](), True, kept, members):
         return False
     var given = r.gradient()
     members += rule_mark(String("grad"), len(kept))
@@ -199,7 +174,7 @@ def _predict_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int) rai
     var first_at = params_at if params_at >= 0 else samples_at
     if first_at < 0 or first_at == args_at:
         return False
-    if not _handed(call, r, doc, root, List[String](), members, kept):
+    if not rule_handed(call, r, doc, root, List[String](), List[String](), True, kept, members):
         return False
     var given = r.gradient()
     members += rule_mark(String("grad"), len(kept))
@@ -232,7 +207,7 @@ def _steps_rule(rule: Int, call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root:
     if rule == VI_UPDATE_RULE:
         members = String("\"num_steps\": 1, ")
     var kept = List[Int]()
-    if not _handed(call, r, doc, root, List[String](), members, kept):
+    if not rule_handed(call, r, doc, root, List[String](), List[String](), True, kept, members):
         return False
     var given = r.gradient()
     members += rule_mark(words[which], len(kept))

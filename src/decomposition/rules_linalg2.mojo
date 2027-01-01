@@ -362,13 +362,6 @@ def fn_linalg2_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
 
 # ---------------------------------------------------------------- shared steps
 
-def _keep_ids(mut r: RuleBuild, k: Int, dims: List[Int]) raises -> Int:
-    """Visible output k of the call, an array of whole numbers, for the backward (`RuleBuild.keep_output` keeps floats)."""
-    var v = r.forward.output(r.n, k, dims)
-    r.forward.answer(v)
-    r.saved.append(len(r.forward.p.outs) - 1)
-    return r.backward.input(r.forward.shapes[v], True)
-
 
 def _transposed(call: RuleCall) -> Bool:
     """The `trans` of a solve: 'T', 'C', 1 or 2."""
@@ -671,7 +664,7 @@ def _lu(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     if permuted:
         order = r.keep_input(0)
     elif indices:
-        order = _keep_ids(r, 0, _with(lead, m))
+        order = r.keep_ids(0, _with(lead, m))
     else:
         order = r.keep_output(0, _with(lead, m, m))
     var g = r.gradient()
@@ -735,7 +728,7 @@ def _lu_factor(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var rank = call.in_shapes[0].ndim
     var n = call.in_shapes[0].d[rank - 1]
     var lu = r.keep_answer()
-    var piv = _keep_ids(r, 1, _with(_lead_of(call.in_shapes[0], 2), n))
+    var piv = r.keep_ids(1, _with(_lead_of(call.in_shapes[0], 2), n))
     var g = r.gradient()
     var l = r.backward.add(_triangle(r.backward, lu, True, True), r.backward.pattern(n, RULE_EQ))
     var u = _triangle(r.backward, lu, False, False)
@@ -861,7 +854,7 @@ def _qr(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         q = r.keep_answer() if of_q else r.keep_output(0, _with(lead, m, m if full else k))
     rr = r.keep_output(1, r_shape) if of_q else r.keep_answer()
     if pivoting:
-        order = _keep_ids(r, 2, _with(lead, n))
+        order = r.keep_ids(2, _with(lead, n))
     var g = r.gradient()
     rr = r.backward.narrow(rr, -2, 0, k)
     var r1 = r.backward.narrow(rr, -1, 0, k)

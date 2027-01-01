@@ -4,20 +4,21 @@
 
 ON A DEVICE two stable sorts (core/fast_radix_sort.mojo), by column and then by row, leave equal places in stored order; a scan numbers the
 places that differ from the one before; then a thread a place adds its values. One word comes home: how many places there are. ON THE HOST
-the structure is core/sparse_places.mojo's, which has the same two sorts and reads no value. Both make a place's number by `place_sum`, so the
-words are the same. (`place_sum` is spectral/sparse_operand.mojo `sparse_summed_entry`'s fold of four lines, written here because its module
-brings the eigenvalue solvers' own into this library.)
+the structure is core/sparse_places.mojo's, which has the same two sorts and reads no value. Both make a place's number by its
+`sparse_place_sum`, so the words are the same. Read by mojolearn.recsys (recsys/matrix.mojo) and sparse.linalg (spectral/sparse_operand.mojo,
+sparse_lent.mojo).
 
-CARE: once a COO matrix; every launch has a thread an entry or a row. No state. Unsafe memory operations: none but the launches' pointers."""
+CARE: once a COO matrix; every launch has a thread an entry or a row. No state. Unsafe memory operations: the launches' pointers, and the host's
+list of numbers is made without a first value, every word of it written once."""
 from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len, frs_exclusive_scan, frs_scan_blocks
 from core.host_column import host_items
 from core.launch_words import launch_tid
-from core.pinned_scalar import pk_a
 from core.sparse_admit import SparseDesc, _values_f32
-from core.sparse_places import SparsePlaces
+from core.sparse_places import SparsePlaces, sparse_place_sum
 from max.gpu.host import DeviceBuffer, DeviceContext
-from pkpd.bodies import FPtr, IPtr
 
+comptime FPtr = MutPointer[Float32, MutAnyOrigin]
+comptime IPtr = MutPointer[Int32, MutAnyOrigin]
 comptime _TPB = 256
 
 comptime COO_BY_COLUMN = 0  # the keys of the first sort: entry t's column; its number
@@ -25,16 +26,6 @@ comptime COO_BY_ROW = 1     # of the second: the row of the entry that is t-th b
 comptime COO_HEAD = 2       # 1 where sorted entry t is the first of its place, 0 after the last entry
 comptime COO_PLACE = 3      # where each place begins among the sorted, and its column
 comptime COO_LINE = 4       # the offsets of the rows
-
-
-@always_inline
-def place_sum(values: FPtr, places: IPtr, starts: IPtr, e: Int) -> Float32:
-    """The number of place e: the values at places[starts[e]] .. places[starts[e + 1] - 1], added in that order."""
-    var at = Int(starts[unsafe_offset=e])
-    var sum = values[unsafe_offset=Int(places[unsafe_offset=at])]
-    for t in range(at + 1, Int(starts[unsafe_offset=e + 1])):
-        sum = pk_a(sum, values[unsafe_offset=Int(places[unsafe_offset=t])])
-    return sum
 
 
 def coo_kernel[STEP: Int](rows: IPtr, cols: IPtr, key: IPtr, place: IPtr, head: IPtr, to: IPtr, across: IPtr, entries: Int64, count: Int64):
@@ -80,7 +71,7 @@ def coo_kernel[STEP: Int](rows: IPtr, cols: IPtr, key: IPtr, place: IPtr, head: 
 def coo_sum_kernel(values: FPtr, places: IPtr, starts: IPtr, dst: FPtr, count: Int64):
     var e = launch_tid()
     if e < Int(count):
-        dst[unsafe_offset=e] = place_sum(values, places, starts, e)
+        dst[unsafe_offset=e] = sparse_place_sum(values, places, starts, e)
 
 
 @always_inline
@@ -149,14 +140,14 @@ def coo_on_host(d: SparseDesc, who: String, mut offsets: List[Int32], mut column
     var held = List[Float32]()
     var at = _values_f32(d, held)
     var count = ordered.entries
-    numbers = List[Float32](length=max(count, 1), fill=Float32(0))
+    numbers = List[Float32](unsafe_uninit_length=max(count, 1))
     var v = FPtr(unsafe_from_address=at)
     var p = IPtr(unsafe_from_address=Int(ordered.places.unsafe_ptr()))
     var s = IPtr(unsafe_from_address=Int(ordered.starts.unsafe_ptr()))
     var to = FPtr(unsafe_from_address=Int(numbers.unsafe_ptr()))
 
     def one(e: Int) {imm v, imm p, imm s, imm to}:
-        to[unsafe_offset=e] = place_sum(v, p, s, e)
+        to[unsafe_offset=e] = sparse_place_sum(v, p, s, e)
 
     if count > 0:
         host_items(one, count, 2 * d.nnz)

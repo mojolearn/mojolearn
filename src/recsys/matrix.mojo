@@ -7,13 +7,14 @@ GIVEN AS a CSR, CSC or COO matrix (core/sparse_admit.mojo: the structure checked
 CSC kept as entries of their own) or a dense array, whose numbers that are not 0 are the entries. In both sides the entries of a line ascend.
 
 ON A DEVICE every array of a matrix is read where it lies, or goes up once; the structure is checked there (formats/sparse_lent.mojo), a COO
-matrix is put in order and summed there (recsys/coo_order.mojo), and the transpose and a dense array's entries are made there
+matrix is put in order and summed there (core/coo_order.mojo), and the transpose and a dense array's entries are made there
 (operators/held.mojo `csr_turned`, `dense_csr`). What comes home is the checks' few words and how many entries there are.
 
 CARE: once a call, before the first launch of a fit. No state. Unsafe memory operations: addresses of this value's own words."""
 from std.memory import unsafe_memcpy
 from cde.column import Words
 from cde.request import all_finite
+from core.coo_order import coo_on_host, coo_ordered
 from core.csr_structure_check import CSR_STRUCTURE_COLUMN, CSR_STRUCTURE_LAST, CSR_STRUCTURE_OFFSETS
 from core.device_lent import device_view, lent_words
 from core.device_write import on_device
@@ -32,7 +33,6 @@ from formats.sparse_lent import LP_INDICES, LP_INDPTR, LentParts, lent_lines_fau
 from max.gpu.host import DeviceBuffer, DeviceContext
 from operators.held import csr_turned, dense_csr
 from pkpd.bodies import FPtr, IPtr
-from recsys.coo_order import coo_on_host, coo_ordered
 from recsys.draws import rs_seed_parts
 from recsys.words import (
     I_DTYPE, I_EXTENTS, RI_A, RI_B, RI_COLS, RI_ENTRIES, RI_FIXED, RI_HEAD, RI_IDX, RI_K, RI_PTR, RI_ROWS, RI_SEED,

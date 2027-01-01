@@ -17,9 +17,9 @@ A REJECTION HAS NO DERIVATIVE: its draw is the first candidate accepted, which j
 
 CARE: once per node, output and set of shapes. State: none. Unsafe memory operations: none."""
 from core.json_schema_value import json_schema_value
-from core.native_json_value import JSON_ARRAY, JSON_OBJECT, JsonDoc, json_count, json_item, json_kind, json_member, json_write
+from core.native_json_value import JSON_ARRAY, JSON_OBJECT, JsonDoc, json_count, json_item, json_kind, json_member
 from autograd.function_rule_kit import RuleBuild, RuleCall, rule_mark
-from optimize.rule_arguments import rule_named_only, rule_opened
+from optimize.rule_arguments import rule_handed, rule_named_only, rule_opened
 from sampling.words import T_KIND, TABLE_HAT
 
 comptime SAMPLING_RULE_ONE = 21900
@@ -63,33 +63,10 @@ def sampling_rule_words(name: String) -> String:
 
 
 def _handed(call: RuleCall, mut r: RuleBuild, arguments: String, left: List[String], mut members: String, mut kept: List[Int]) raises -> Bool:
-    """The node's arguments but those of `left`, as members of a call's text, its tensors kept for the backward. False: one of
-    them is given as no rule here can hand it on."""
+    """optimize/rule_arguments.mojo `rule_handed` of the node's text."""
     var doc = JsonDoc()
     var root = rule_opened(arguments, doc)
-    if root < 0:
-        return False
-    for k in range(json_count(doc, root)):  # small-loop(the node's arguments)
-        var name = doc.names[root][k].copy()
-        if name == "device" or name in left:
-            continue  # (the device is the program's own word: autograd/function_rule_kit.mojo `RuleProgram.tail`)
-        var at = json_item(doc, root, k)
-        if members.byte_length() > 0:
-            members += ", "
-        if json_kind(doc, at) == JSON_OBJECT:
-            if json_member(doc, at, "@value") >= 0:
-                return False  # (a setting given as a tensor)
-            if json_member(doc, at, "@input") >= 0:
-                var which = call.array(name)
-                if which < 0 or call.in_ids[which]:
-                    return False
-                members += rule_mark(name, len(kept))
-                kept.append(r.keep_input(which))
-                continue
-        var bytes = List[UInt8]()
-        json_write(doc, at, bytes)
-        members += String("\"") + name + "\": " + String(from_utf8=Span(bytes))
-    return True
+    return root >= 0 and rule_handed(call, r, doc, root, left, List[String](), False, kept, members)
 
 
 def _cdf_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool:
@@ -102,7 +79,7 @@ def _cdf_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Boo
     var left: List[String] = [String("x"), String("loc")]
     if not _handed(call, r, arguments, left, members, kept):
         return False
-    members += ", " + rule_mark(String("u"), len(kept)) + ", "
+    members += rule_mark(String("u"), len(kept)) + ", "
     kept.append(r.keep_answer())
     var given = r.gradient()
     ref p = r.backward
@@ -161,11 +138,12 @@ def _product_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises ->
         return False
     var given = r.gradient()
     if call.output == 0:
-        members += ", " + rule_mark(String("grad"), len(kept))
+        members += rule_mark(String("grad"), len(kept))
         kept.append(given)
         ref p = r.backward
         r.give(grad_at, p.call(name, kept, members, dims))
     else:
+        members = String(members[byte=0:members.byte_length() - 2])  # (nothing follows: without the last comma)
         ref p = r.backward
         r.give(grad_at, p.mul(p.call(name, kept, members, dims), p.reshape(given, level)))
     r.refuse_answer(False, String(_NOT_FINITE))
@@ -194,7 +172,7 @@ def sampling_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String
     if not _handed(call, r, arguments, List[String](), members, kept):
         return False
     var given = r.gradient()
-    members += ", " + rule_mark(String("grad"), len(kept))
+    members += rule_mark(String("grad"), len(kept))
     kept.append(given)
     ref p = r.backward
     var by_u = p.call(String("stats.sampling.numerical_inverse_ppf_vjp") if one else String("stats.sampling.sampler_ppf_vjp"), kept, members,

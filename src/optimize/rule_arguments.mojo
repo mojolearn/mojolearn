@@ -1,16 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """HOW THE DERIVATIVE RULE OF A FUNCTION THAT TAKES A PROGRAM READS ITS NODE'S ARGUMENTS and hands them on, once: the saved program
-a UserObjective is made from, an option as it was written, whether an argument was given. Out of optimize/rules_solvers.mojo
+a UserObjective is made from, an option as it was written, whether an argument was given, and (`rule_handed`) all of them as the
+members of the backward's call. Out of optimize/rules_solvers.mojo
 (bodies unchanged) when the stochastic solvers' rule (sde/rules_sde.mojo) became the second family's to read them.
 
 CARE: once per binding of a rule. A leaf. State: none. Unsafe memory operations: none."""
 from core.json_schema_value import json_schema_value
 from core.native_json_value import (
     JSON_ARRAY, JSON_NULL, JSON_NUMBER, JSON_OBJECT, JSON_STRING, JsonDoc, json_count, json_escape_into, json_item, json_kind,
-    json_member, json_parse, json_string,
+    json_member, json_parse, json_string, json_write,
 )
-from autograd.function_rule_kit import RuleCall, RuleProgram
+from autograd.function_rule_kit import RuleBuild, RuleCall, RuleProgram, rule_mark
 
 
 def rule_quoted(text: String) raises -> String:
@@ -134,6 +135,66 @@ def rule_line(mut p: RuleProgram, numbers: List[Float64]) raises -> Int:
     for k in range(len(numbers)):  # small-loop(a setting's numbers)
         parts.append(p.full([1], Float32(numbers[k])))
     return p.join(parts, 0)
+
+
+def _object_handed(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, at: Int, mut kept: List[Int], mut members: String) raises -> Bool:
+    """A sparse matrix' object, each tensor among its arrays kept. False: its stored numbers themselves ask for a gradient."""
+    members += "{"
+    for k in range(json_count(doc, at)):  # small-loop(a sparse matrix' members)
+        if k > 0:
+            members += ", "
+        var key = doc.names[at][k].copy()
+        var item = json_item(doc, at, k)
+        if json_kind(doc, item) == JSON_OBJECT and json_member(doc, item, "@input") >= 0:
+            var which = Int(json_schema_value(doc, json_member(doc, item, "@input"), String("Session.function"), key).number)
+            if which < 0 or which >= len(call.in_shapes) or r.wants(which):
+                return False
+            members += rule_mark(key, len(kept))
+            kept.append(r.keep_input(which))
+            continue
+        var bytes = List[UInt8]()
+        json_write(doc, item, bytes)
+        members += String("\"") + key + "\": " + String(from_utf8=Span(bytes))
+    members += "}"
+    return True
+
+
+def rule_handed(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, left: List[String], renamed: List[String], ids: Bool,
+                mut kept: List[Int], mut members: String) raises -> Bool:
+    """The node's arguments handed on as members of a call of its backward (its transpose, its product): each tensor kept, its place among
+    `kept` named, and everything else as the call wrote it, a comma behind every one. Not those of `left`, and not the device and the mode, which
+    are the program's own words (autograd/function_rule_kit.mojo `RuleProgram.tail`). `renamed`: pairs of a name and the backward's own for it.
+    False, and then no rule: a setting was given as a tensor, a tensor holds whole numbers and not `ids`, or a sparse matrix' stored
+    numbers ask for a gradient."""
+    for k in range(json_count(doc, root)):  # small-loop(the node's arguments)
+        var name = doc.names[root][k].copy()
+        if name == "device" or name == "numeric_mode" or name in left:
+            continue
+        var own = name.copy()
+        for t in range(0, len(renamed), 2):  # small-loop(a pair or two)
+            if renamed[t] == name:
+                own = renamed[t + 1].copy()
+        var at = json_item(doc, root, k)
+        if json_kind(doc, at) == JSON_OBJECT:
+            if json_member(doc, at, "@value") >= 0:
+                return False
+            if json_member(doc, at, "@input") >= 0:
+                var which = call.array(name)
+                if which < 0 or (call.in_ids[which] and not ids):
+                    return False
+                members += rule_mark(own, len(kept)) + ", "
+                kept.append(r.keep_input(which))
+                continue
+            if json_member(doc, at, "@sparse") >= 0:
+                members += String("\"") + own + "\": "
+                if not _object_handed(call, r, doc, at, kept, members):
+                    return False
+                members += ", "
+                continue
+        var bytes = List[UInt8]()
+        json_write(doc, at, bytes)
+        members += String("\"") + own + "\": " + String(from_utf8=Span(bytes)) + ", "
+    return True
 
 
 def rule_named_only(call: RuleCall, allowed: List[String]) -> Bool:

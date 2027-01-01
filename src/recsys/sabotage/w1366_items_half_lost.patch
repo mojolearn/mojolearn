@@ -1,6 +1,6 @@
 --- a/recsys/rules_recsys.mojo
 +++ b/recsys/rules_recsys.mojo
-@@ -234,3 +234,3 @@
+@@ -165,3 +165,3 @@
              var turned = p.transpose(in_across)
 -            in_x = p.add(in_x, turned)
 +            in_x = p.add(in_x, p.sub(turned, turned))  # SABOTAGE w1366-items-half-lost: the matrix as the items' half-steps read it

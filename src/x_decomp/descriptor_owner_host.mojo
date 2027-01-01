@@ -21,7 +21,7 @@ from x_decomp.chi2 import chi2_quantile, consistency_factor_run
 from x_decomp.pls import pls_fit_run
 from x_decomp.descriptor_ops import xd_f32, xd_float, xd_i32
 from x_decomp.descriptor_owner_ops import (
-    xd_f64, xd_word_out, xd_als_args, xd_als_listed,xd_dl_args, xd_pls_args, xd_pls_dst, xd_mcd_plan, xd_owner_common_op, I32Out,
+    xd_f64, xd_word_out, xd_als_args, xd_als_listed, xd_dl_args, xd_pls_args, xd_pls_dst, xd_mcd_plan, xd_owner_common_op, I32Out,
 )
 from core.fit_loop_clock import FitLoop
 from x_decomp.descriptor_schema import (

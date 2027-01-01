@@ -917,10 +917,7 @@ def _nearest(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var m = s.x_dims[0]
     var held = s.keep(r)
     # where each nearest row is: the call's first output, whole numbers (no second run)
-    var place = r.forward.output(r.n, 0, [m])
-    r.forward.answer(place)
-    r.saved.append(len(r.forward.p.outs) - 1)
-    s.chosen = r.backward.input(r.forward.shapes[place], True)
+    s.chosen = r.keep_ids(0, [m])
     var answer = r.keep_answer() if s.reads_answer() else -1
     var g = r.gradient()
     g = r.backward.reshape(g, [m, 1])
