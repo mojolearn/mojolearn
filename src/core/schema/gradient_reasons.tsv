@@ -502,3 +502,6 @@ streaming.EDDM	decision	whether a stream of 0 and 1 changed, and where
 streaming.PageHinkley	decision	whether the mean of a stream changed, and where
 streaming.KSWIN	decision	whether the law of a stream changed, and where
 streaming.progressive_val_score	decision	scores of models fitted batch after batch, as cross_val_score's of folds
+# ---- lane S17: reaction networks (simulate_network has the rule of its log_ratio; the rate equations' gradients are the solvers')
+sde.network_structure	integer	whole numbers made of two whole-number matrices
+sde.network_program	text	a program, made of two whole-number matrices and the names of the laws

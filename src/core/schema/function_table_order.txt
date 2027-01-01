@@ -24,3 +24,6 @@ sensitivity.parameter_correlation
 sensitivity.confidence_region
 sensitivity.profile_likelihood
 sensitivity.identifiability
+sde.network_structure
+sde.network_program
+sde.simulate_network
