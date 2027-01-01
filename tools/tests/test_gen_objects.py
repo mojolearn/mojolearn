@@ -890,6 +890,17 @@ def test_the_base_class_and_the_class_tests_of_an_object():
     text = python_text(functions)
     assert "FAMILIES = {\n    'm': {'base': ('Curve', 'Loop')},\n}" in text
     assert "FAMILY_TESTS = {\n    'm': {'is_base': ('Curve', 'Loop'), 'is_curve': ('Curve',)},\n}" in text
+    # (lane w1332) R: an S3 class before the object's own, and a function; Julia: a value to ask `in`; MATLAB: a function. A Loop
+    # makes a Curve, so every value of the family is one
+    asks = plan.object_asks(functions)
+    assert [(a["name"], a["base"], a["kinds"]) for a in asks] == [
+        ("base", True, ["m.Curve"]), ("is_base", False, ["m.Curve"]), ("is_curve", False, ["m.Curve"])]
+    text = "\n".join(r_template.object_asks_r(functions))
+    assert '.ml_object_bases <- list("m.Curve" = c("base"))' in text
+    assert 'm$is_base <- function(x) .ml_object_is(x, c("m.Curve"))' in text and "m$base <-" not in text
+    assert 'const base = Mojolearn._ObjectFamily(String["m.Curve"])' in "\n".join(julia_template.object_ask_text(asks[0]))
+    assert 'is_base(x) = x in Mojolearn._ObjectFamily(String["m.Curve"])' in "\n".join(julia_template.object_ask_text(asks[1]))
+    assert "any(strcmp(x.ml_kind, {'m.Curve'}));" in matlab_template.object_ask_file(asks[1])
     for bad in ({"family": 1}, {"family": "at"}, {"family": "base", "family_tests": "is_base"}, {"family_tests": ["is_base"]}):
         assert any("family is the name of a base class" in p for p in attached(changed(0, **bad))[0]), bad
 

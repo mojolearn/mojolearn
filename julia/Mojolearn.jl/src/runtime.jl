@@ -4981,6 +4981,15 @@ Base.getproperty(r::_ReadyObject, s::Symbol) = getproperty(_ready(r), s)
 Base.propertynames(r::_ReadyObject) = propertynames(_ready(r))
 Base.show(io::IO, r::_ReadyObject) = print(io, "<mojolearn ", getfield(r, :name), ">")
 
+# lane w1332 (the schema's "family"): a base class of objects, by the kinds that are of it: x in Sparse.spmatrix
+struct _ObjectFamily
+    kinds::Vector{String}
+end
+Base.in(x, family::_ObjectFamily) = false
+Base.in(x::FittedObject, family::_ObjectFamily) = getfield(x, :kind) in family.kinds
+Base.in(x::_ReadyObject, family::_ObjectFamily) = _ready(x) in family
+Base.show(io::IO, family::_ObjectFamily) = print(io, "<mojolearn base class of ", join(family.kinds, ", "), ">")
+
 # ---- THE ONE NESTED RESULT READER (ABI 15, lane adapters-thin K1; capi/mojolearn_core.h mojolearn_result_form, the
 # "@nesting" grammar of core/result_store.mojo). Once per call that keeps a RESULT: one form call, the public names
 # (mojolearn_result_count / _name: the core leaves out every '@' field and the notices), each field read once.

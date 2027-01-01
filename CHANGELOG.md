@@ -170,8 +170,10 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   statistic or the test (`optimize.UserObjective`), of as many samples as it takes, evaluated for all the resamples side by side on the
   device. In a recording Session the first three carry gradients through it. `PermutationMethod`, `MonteCarloMethod` and `BootstrapMethod`
   are in `stats` too, where SciPy has them.
-- **`sparse`** has `issparse`, `get_index_dtype`, `safely_cast_index_arrays` and `expand_dims` (of a vector); and, in Python, `sparray`,
-  `spmatrix`, `isspmatrix`, `isspmatrix_csr` and the six like it, `SparseWarning` and `SparseEfficiencyWarning`.
+- **`sparse`** has `issparse`, `get_index_dtype`, `safely_cast_index_arrays` and `expand_dims` (of a vector); `sparray`,
+  `spmatrix`, `isspmatrix`, `isspmatrix_csr` and the six like it (in Python; in R `inherits(x, "spmatrix")` and `sparse$isspmatrix(x)`, in
+  Julia `x in Sparse.spmatrix` and `Sparse.isspmatrix(x)`, in MATLAB `mojolearn.sparse.spmatrix(x)` and `isspmatrix(x)`); and, in
+  Python, `SparseWarning` and `SparseEfficiencyWarning`.
 - **SciPy's errors and warnings by name**: `sparse.linalg.ArpackNoConvergence` and `MatrixRankWarning`, `cluster.vq.ClusterError`,
   `sparse.csgraph.NegativeCycleError`, `optimize.NoConvergence` and `OptimizeWarning`, `spatial.QhullError`,
   `integrate.IntegrationWarning` and `ODEintWarning`, `signal.BadCoefficients`, `io.MatWriteWarning` and `io.wavfile.WavFileWarning`.

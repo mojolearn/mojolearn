@@ -1877,6 +1877,9 @@ def functions_jl(plans):
         for o in held:
             if o["kind"]["methods"][0]["function"]["julia_module"] == mod:
                 out += object_text(o)
+        for ask in plan.object_asks(functions):
+            if ask["function"]["julia_module"] == mod:
+                out += object_ask_text(ask)
         out += ["end # @eval %s" % mod, ""]
     out += verify_jl(plans["verify"])
     return "\n".join(out).rstrip("\n") + "\n"
@@ -2031,6 +2034,17 @@ def object_text(o):
                 jl_string("%s.%s" % (o["module"], o["name"])), named_tuple([s["name"] for s in o["signature"]])), ""]
 
 
+def object_ask_text(ask):
+    """lane w1332 (plan.object_asks): a base class of a module's objects, `x in Sparse.spmatrix` (every object is a
+    `FittedObject`, so the class is a value that holds which ones; src/runtime.jl `_ObjectFamily`), or a function that asks for
+    a class, `Sparse.isspmatrix(x)`."""
+    name = identifier(ask["name"], "function")
+    doc = "    %s\n\n%s." % ("x in %s" % name if ask["base"] else "%s(x)" % name, doc_line(plan.ask_doc(ask)))
+    made = "Mojolearn._ObjectFamily(%s)" % jl_strings(ask["kinds"])
+    return ['"""\n%s\n"""' % doc_text(doc), "const %s = %s" % (name, made) if ask["base"] else
+            "%s(x) = x in %s" % (name, made), ""]
+
+
 def verify_jl(verify):
     """ABI 12 (lane CORE-VERIFY): `mojolearn_verify()` and `mojolearn_verify_coverage()` (the package's mojolearn_
     prefix, as mojolearn_column), from the manifest's "verify" tables: one call each (src/runtime.jl `_verify_columns`:
@@ -2165,6 +2179,9 @@ def identifiers(plans):
                    "%s.%s" % (o["module"], o["name"]), identifier(o["name"], "function"))
             for s in o["signature"]:
                 yield ("call:%s.%s" % (o["module"], o["name"]), "keyword", s["name"], keyword(s["name"]))
+    for ask in plan.object_asks(functions):  # lane w1332 (`object_ask_text`)
+        yield ("module:%s" % ask["function"]["julia_module"], "function", "%s.%s" % (ask["module"], ask["name"]),
+               identifier(ask["name"], "function"))
     for c in constants:
         scope = "module:%s" % c["julia_module"] if c["julia_module"] else "package"
         yield (scope, "constant", c["name"], c["julia_name"])

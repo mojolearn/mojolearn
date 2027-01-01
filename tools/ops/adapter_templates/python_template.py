@@ -4151,12 +4151,7 @@ def object_lines(functions, def_names):
             out += static_lines(o, s, def_names, answers, bodies)
     out += ["", "", "#: the objects: {module: {name: class}} (python_capi/mojolearn_capi/__init__.py places them)", "OBJECTS = {"]
     out += ["    %r: {%s}," % (module, ", ".join("%r: %s" % nc for nc in items)) for module, items in table.items()]
-    families, tests = {}, {}  # (lane w1305: {module: {the base class, or the test: the names of its classes}})
-    for o in rows:
-        if o.get("family"):
-            families.setdefault(o["module"], {}).setdefault(o["family"], []).append(o["name"])
-            for name in o["family_tests"]:
-                tests.setdefault(o["module"], {}).setdefault(name, []).append(o["name"])
+    families, tests = plan.object_families(functions)  # (lane w1305)
     for name, held, note in (("FAMILIES", families, "the base classes that objects are instances of, by the names of their classes"),
                              ("FAMILY_TESTS", tests, "the functions that say whether a value is of one of these classes")):
         out += ["}", "", "#: %s (_runtime.py `_family`, `_family_test`)" % note, "%s = {" % name]

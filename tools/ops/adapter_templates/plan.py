@@ -1738,6 +1738,40 @@ def objects(functions):
     return out
 
 
+def object_families(functions):
+    """lane w1305 (the schema's "family" and "family_tests"; SciPy's sparray, isspmatrix): ({module: {a base class: the names
+    of its classes}}, {module: {a function that asks for a class: the names of those it says yes to}}), in the objects' order."""
+    bases, tests = {}, {}
+    for o in objects(functions):
+        if o.get("family"):
+            bases.setdefault(o["module"], {}).setdefault(o["family"], []).append(o["name"])
+            for name in o["family_tests"]:
+                tests.setdefault(o["module"], {}).setdefault(name, []).append(o["name"])
+    return bases, tests
+
+
+def object_asks(functions):
+    """lane w1332: `object_families` for the languages whose objects are of ONE type that holds which object it is (R, Julia,
+    MATLAB): [{"module", "name", "base" (a base class; else a function), "kinds" (the "module.Name" of the objects it holds of,
+    as the runtime knows an object: a row that makes another's is that one), "function" (the plan of a function of the
+    module: where the language puts its names)}], the base classes first."""
+    made, out = {}, []
+    for o in objects(functions):
+        made.setdefault(o["module"], {})[o["name"]] = (o["makes"], o["kind"]["methods"][0]["function"])
+    for base, held in zip((True, False), object_families(functions)):
+        for module, rows in held.items():
+            for name, classes in rows.items():
+                out.append({"module": module, "name": name, "base": base, "function": made[module][classes[0]][1],
+                            "kinds": list(dict.fromkeys("%s.%s" % (module, made[module][c][0]) for c in classes))})
+    return out
+
+
+def ask_doc(ask):
+    """The doc line of an `object_asks` record."""
+    return "%s the objects %s" % ("The base class of" if ask["base"] else "Whether a value is one of",
+                                  ", ".join(k.rsplit(".", 1)[1] for k in ask["kinds"]))
+
+
 def _object_keeps(keeps):
     """What an object keeps of a function's outputs: "keeps" [(output, whether it is held as a value)], "kept" their names and
     "numbers" those held as values."""
