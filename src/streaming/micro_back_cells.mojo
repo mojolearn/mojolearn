@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE MICRO-CLUSTERS OF A STREAM, BACKWARDS (lane w1419, 2027-01-01): the gradients in the rows, and in the record before them, of a number whose
 gradients in the words of the record after them are given. Two functions, a launch each: the rows into the record again with a tape a row, then
-the rows from the last to the first over that tape.
+the rows from the last to the first over that tape; and a third one for the micro-clusters that the rows that wait begin. And
+`micro_told_pulled`, the gradients in the record of what micro_clusters tells of it, which the first two go on with.
 
 WHAT IS HELD, being a decision: which micro-cluster a row went to, whether it was taken in or began one, which one went for it, which two were
 joined, what a micro-cluster is (potential, outlier, none) and every time. WHAT IS LEFT is smooth (streaming/micro_cells.mojo `_joined_to`):
@@ -30,11 +31,11 @@ took another in, held before it. THE STEPS ARE THE LEARNING'S OWN (`_clustream_r
 before and after a row, so nothing is written into those steps and a call that takes no gradient pays nothing.
 
 SERIAL, as the learning is. No allocation, no state outside the words."""
-from core.d64_words import D64_ONE, D64_TWO, D64_ZERO, dadd, ddiv, deq, dfrom_int, dmul, dsub
+from core.d64_words import D64_ONE, D64_TWO, D64_ZERO, dadd, ddiv, deq, dfrom_int, dmul, dsqrt, dsub
 from optimize.word_column import WordP
 from streaming.micro_cells import (
-    MK_CLUSTREAM, MS_D, MS_GAP, MS_INIT, MS_KIND, MS_Q, MS_ROWS, MS_ROWS_HIGH, MU_BORN, MU_HEAD, MU_SPREAD, MU_STATE, MU_TIME, MU_TIMES, MU_WEIGHT,
-    _clustream_row, _denstream_row, _fade, _waits, micro_words,
+    MK_CLUSTREAM, MT_FREE, MS_D, MS_GAP, MS_INIT, MS_KIND, MS_Q, MS_ROWS, MS_ROWS_HIGH, MU_BORN, MU_HEAD, MU_SPREAD, MU_STATE, MU_TIME, MU_TIMES, MU_WEIGHT,
+    _clustream_row, _denstream_row, _fade, _waits, left_now, micro_words,
 )
 from streaming.words import TH_HEAD, place, put_place, put_rows_behind, rows_behind, whole
 
@@ -72,7 +73,7 @@ def micro_replayed(r: WordP, xs: WordP, first: Int, count: Int, tapes: WordP, be
         var tape = tapes.unsafe_offset(row * (MB_HEAD + 2 * each))
         put_place(tape, MB_ROW, behind + i)
         if behind + i < init:
-            _waits(r, x, d, q, behind + i, init)
+            _waits(r, x, d, q, behind + i)
             continue
         for k in range(all):  # the micro-clusters' words
             before[unsafe_offset=k] = r[unsafe_offset=k]
@@ -103,32 +104,67 @@ def micro_replayed(r: WordP, xs: WordP, first: Int, count: Int, tapes: WordP, be
 
 
 @always_inline
-def _first_pulled(r: WordP, bars: WordP, d: Int, q: Int, init: Int):
-    """The gradients in the micro-clusters that the rows that waited began, to these rows' words (module note)."""
+def micro_first_pulled(k: Int, r: WordP, bars: WordP):
+    """SC_MICRO_FIRST_BACK. The gradients in micro-cluster k, which rows that waited began, to these rows' words (module note): a row is of one
+    micro-cluster at most, so they are side by side."""
+    var d = whole(r, MS_D)
+    var q = whole(r, MS_Q)
+    var init = whole(r, MS_INIT)
     var each = MU_HEAD + d
     var rows = r.unsafe_offset(TH_HEAD + q * each)
     var in_rows = bars.unsafe_offset(TH_HEAD + q * each)
-    for k in range(q):  # the micro-clusters
-        var own = bars.unsafe_offset(TH_HEAD + k * each)
-        var n = 0
-        for j in range(init):  # the rows that waited
+    var own = bars.unsafe_offset(TH_HEAD + k * each)
+    var n = 0
+    for j in range(init):  # the rows that waited
+        if whole(rows, j * (d + 1)) == 1 + k:
+            n += 1
+    var spread = dmul(own[unsafe_offset=MU_SPREAD], D64_TWO)
+    for f in range(d if n > 0 else 0):  # the features
+        var sum = D64_ZERO
+        for j in range(init):
             if whole(rows, j * (d + 1)) == 1 + k:
-                n += 1
-        var spread = dmul(own[unsafe_offset=MU_SPREAD], D64_TWO)
-        for f in range(d if n > 0 else 0):  # the features
-            var sum = D64_ZERO
-            for j in range(init):
-                if whole(rows, j * (d + 1)) == 1 + k:
-                    sum = dadd(sum, rows[unsafe_offset=j * (d + 1) + 1 + f])
-            var centre = ddiv(sum, dfrom_int(n))
-            var share = ddiv(own[unsafe_offset=MU_HEAD + f], dfrom_int(n))
-            for j in range(init):
-                if whole(rows, j * (d + 1)) == 1 + k:
-                    var at = j * (d + 1) + 1 + f
-                    var turn = dmul(spread, dsub(rows[unsafe_offset=at], centre))
-                    in_rows[unsafe_offset=at] = dadd(in_rows[unsafe_offset=at], dadd(share, turn))
-        for e in range(each):  # (the places were free before)
-            own[unsafe_offset=e] = D64_ZERO
+                sum = dadd(sum, rows[unsafe_offset=j * (d + 1) + 1 + f])
+        var centre = ddiv(sum, dfrom_int(n))
+        var share = ddiv(own[unsafe_offset=MU_HEAD + f], dfrom_int(n))
+        for j in range(init):
+            if whole(rows, j * (d + 1)) == 1 + k:
+                var at = j * (d + 1) + 1 + f
+                var turn = dmul(spread, dsub(rows[unsafe_offset=at], centre))
+                in_rows[unsafe_offset=at] = dadd(in_rows[unsafe_offset=at], dadd(share, turn))
+    for e in range(each):  # (the places were free before)
+        own[unsafe_offset=e] = D64_ZERO
+
+
+@always_inline
+def micro_told_pulled(k: Int, w: WordP, centres: Int, weights: Int, radii: Int, bars: Int, strange: Int):
+    """SC_MICRO_TELL_BACK. `micro_told` transposed, of micro-cluster k: from the gradients in what it told, runs of numbers at these places (0: not
+    given), those in its words of the record, which stands first, to the record at `bars`. With n and S the weight and the sum it holds: a weight is
+    n times what fading left, a radius r = sqrt(S / n) has dr/dS = 1 / (2 r n) and dr/dn = -r / (2 n). 1 to `strange` + k where the radius is 0 and
+    has a gradient."""
+    var d = whole(w, MS_D)
+    var at = TH_HEAD + k * (MU_HEAD + d)
+    var mu = w.unsafe_offset(at)
+    var to = w.unsafe_offset(bars + at)
+    put_place(w, strange + k, 0)
+    for e in range(MU_HEAD + d):  # its words
+        to[unsafe_offset=e] = D64_ZERO
+    if whole(mu, MU_STATE) == MT_FREE:
+        return
+    for f in range(d if centres != 0 else 0):  # the features
+        to[unsafe_offset=MU_HEAD + f] = w[unsafe_offset=centres + k * d + f]
+    var in_weight = D64_ZERO
+    if weights != 0:
+        in_weight = dmul(w[unsafe_offset=weights + k], left_now(w, mu))
+    if radii != 0 and not deq(w[unsafe_offset=radii + k], D64_ZERO):
+        var g = w[unsafe_offset=radii + k]
+        var n = mu[unsafe_offset=MU_WEIGHT]
+        if deq(mu[unsafe_offset=MU_SPREAD], D64_ZERO):
+            put_place(w, strange + k, 1)
+            return
+        var radius = dsqrt(ddiv(mu[unsafe_offset=MU_SPREAD], n))
+        to[unsafe_offset=MU_SPREAD] = ddiv(g, dmul(D64_TWO, dmul(radius, n)))
+        in_weight = dsub(in_weight, ddiv(dmul(g, radius), dmul(D64_TWO, n)))
+    to[unsafe_offset=MU_WEIGHT] = in_weight
 
 
 @always_inline
@@ -152,8 +188,7 @@ def micro_pulled(r: WordP, xs: WordP, first: Int, count: Int, tapes: WordP, bars
                 bars[unsafe_offset=TH_HEAD + k] = dadd(bars[unsafe_offset=TH_HEAD + k], bars[unsafe_offset=TH_HEAD + q * each + k])
                 bars[unsafe_offset=TH_HEAD + q * each + k] = D64_ZERO
         if learned < init:
-            if learned + 1 == init:
-                _first_pulled(r, bars, d, q, init)
+            # (behind the last of them the driver asked `micro_first_pulled`)
             var waited = bars.unsafe_offset(TH_HEAD + q * each + learned * (d + 1))
             for f in range(d):  # the features
                 to_x[unsafe_offset=f] = waited[unsafe_offset=1 + f]

@@ -301,8 +301,8 @@ def als_similar_rows_run(mut kit: DKit, unit: Int, itemids: List[Int], w: Int, f
     als_topn_rows_run(kit, s, w, skip, mode, ids_at, scores_at)
 
 
-def als_filter_row(ids_at: Int, n: Int, items: Int, method: String) raises -> List[Float32]:
-    """implicit's `filter_items` as a skip row: 1.0 at each listed id of the `items` fitted items, 0.0 elsewhere
+def als_filter_row(ids_at: Int, n: Int, items: Int, method: String, name: String, what: String) raises -> List[Float32]:
+    """implicit's `filter_items` (or filter_users: `name`, and `what` its ids are of) as a skip row: 1.0 at each listed id of the `items` fitted items, 0.0 elsewhere
     (`ids_at`: the address of the caller's `n` float64 ids, read in place). An id that is not a whole number in
     [0, items) is refused as an IndexError naming it and the valid range. Once per query, over the caller's ids."""
     var mask = List[Float32](length=items, fill=Float32(0))
@@ -313,8 +313,8 @@ def als_filter_row(ids_at: Int, n: Int, items: Int, method: String) raises -> Li
         if Float64(id) != v or id < 0 or id >= items:
             var valid = String("there are none") if items < 1 else "valid ids are 0 to " + String(items - 1)
             var shown = String(id) if Float64(id) == v else String(v)
-            raise Error("IndexError: " + method + ": filter_items id " + shown + " is out of range for the "
-                + String(items) + " items of the fit; " + valid)
+            raise Error("IndexError: " + method + ": " + name + " id " + shown + " is out of range for the "
+                + String(items) + " " + what + " of the fit; " + valid)
         mask[id] = Float32(1)
     return mask^
 
