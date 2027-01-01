@@ -26,7 +26,7 @@ from core.host_door_ref import host_door_resolved
 from core.host_door_words import (
     HOST_DOOR_FIT, HOST_DOOR_PARTIAL_FIT, HOST_DOOR_APPLY, HOST_DOOR_CALL, HOST_DOOR_CALL_RESULT, HOST_DOOR_ADMIT_CALL,
     HOST_DOOR_FIT_RESULT, HOST_DOOR_FIT_SPARSE_RESULT, HOST_DOOR_FIT_CHECKS, HOST_DOOR_OUTPUTS_SIZED,
-    HOST_DOOR_FEATURE_NAMES,
+    HOST_DOOR_FEATURE_NAMES, HOST_DOOR_FIT_OF_SET,
 )
 from core.abi.abi_core import MemberCall, MemberMatrix, MemberPlan
 from core.member_schema_state import MemberFitKept, MemberSchemaRecord
@@ -55,6 +55,17 @@ def member_host_fit(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
                     fit_values: List[SchemaValue], mut kept: MemberFitKept) raises:
     """core/member_host_door.mojo `member_host_fit`, through the front's entry."""
     _fit_form(HOST_DOOR_FIT, plan, record, call, fit_keys, fit_values, kept)
+
+
+def member_host_fit_of_set(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCall, fit_keys: List[String],
+                           fit_values: List[SchemaValue], mut kept: MemberFitKept, fits: Int) raises:
+    """core/member_host_door.mojo `member_host_fit_of_set`, through the front's entry."""
+    var a: Array[Int, 6] = [Int(Pointer(to=plan)), Int(Pointer(to=record)), Int(MutPointer(to=call)),
+                            Int(Pointer(to=fit_keys)), Int(Pointer(to=fit_values)), Int(MutPointer(to=kept))]
+    var p: Array[Int, 1] = [fits]
+    _ = entry_ref_call(_door(record), HOST_DOOR_FIT_OF_SET, Int(a.unsafe_ptr()), 6, Int(p.unsafe_ptr()), 1, 0, 0)
+    _ = a
+    _ = p
 
 
 def member_host_partial_fit(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCall,

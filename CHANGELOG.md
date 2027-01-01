@@ -24,6 +24,23 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **Saved programs may slice, join and pad** (`slice`, `cat`, `pad` of a Session) in every solver that evaluates them, with gradients.
 - `integrate.forward_sensitivity` and `integrate.multiple_shooting` integrate up to 16384 values, states and derivatives together (1024 before).
 
+### Hybrid dynamical systems
+
+- **`integrate.solve_ivp(reset=, event_times=)`**: an event, or a given time, changes the state, and the integration goes on from
+  there: bounces, switches and modes, doses. `y_resets` holds the states after the events. Every method takes them, in float32 and in float64, and
+  each state of a batch has its own events. In a recording Session the gradients go across each event, its own time's motion counted (the
+  saltation matrix), to `y0` (one state or a batch), `args`, `t_span`, `t_eval` and `event_times`; a banded Jacobian, `min_step` and a tolerance for each
+  component are taken with them.
+- **`integrate.forward_sensitivity`** takes both too, answers `y_resets` and `dy_resets`, and carries gradients across the events.
+- **`dae.solve_dae`** takes both: the state a reset answers is made consistent with the algebraic equations.
+- **`dde.solve_dde`** takes both: the equation reads the jump again a delay later.
+
+### Differential equations in float64
+
+- **`integrate.solve_ivp(dtype='float64')`** integrates by 'RK45', 'RK23' and 'DOP853' in float64: `y0`, `args`, the numbers of `fun`'s
+  program as they were written, the steps, the events and the answers `y` and `y_events`, with `rtol` down to SciPy's 2.2e-14. The same
+  bits on every device, an Apple GPU included, where float64 is computed with integers and is much slower. The default stays 'float32'.
+
 ### Large stiff systems without a dense matrix
 
 - **`integrate.solve_ivp` integrates one large state by sparse or matrix-free linear algebra**: `M y' = L y + f(t, y)` with `linear=` L and

@@ -1,9 +1,7 @@
 diff --git a/dde/solve_body.mojo b/dde/solve_body.mojo
 --- a/dde/solve_body.mojo
 +++ b/dde/solve_body.mojo
-@@ -205,7 +205,7 @@
-         if (at_a < Float32(0)) != (at_b < Float32(0)):
-             root = _root[M, ASKS](ws, prm, spec, _Crossing[M, ASKS](ws, prm, spec, row, -1 - j, level, a, b, at_a, at_b))
+@@ -228,5 +228,5 @@
 -        if found < 0 or root < when:
 +        if found > 0 and root < when:  # SABOTAGE (w1203-crossing-unseen)
              found = j

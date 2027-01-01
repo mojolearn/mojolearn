@@ -19,7 +19,7 @@ from dae.run_host import (
 )
 from dae.system import DAE_NO_MASS
 from optimize.asked_stepper import AskedSteps, StepReplay
-from optimize.words import IV_ASKS, IV_JAC_FORM, IV_JAC_NARGS, IV_METHOD, IV_STOP_ROW, OPT_OP_IVP
+from optimize.words import IV_ASKS, IV_HYBRID, IV_JAC_FORM, IV_JAC_NARGS, IV_METHOD, IV_STOP_ROW, OPT_OP_IVP
 from pkpd.codes import PK_METHOD_BDF, PK_METHOD_RADAU
 
 comptime DAE_KEEPS = IV_STOP_ROW   # 1: a row of the record is what the step was, for the backward pass (LSODA's word)
@@ -31,11 +31,11 @@ def _implicit(p: List[Int]) -> Bool:
     return p[IV_JAC_FORM] == DAE_NO_MASS
 
 
-def _solve[IMPLICIT: Bool, M: Int, KEPT: Bool, ASKED: Bool = False](a: List[Int], p: List[Int]) raises:
+def _solve[IMPLICIT: Bool, M: Int, KEPT: Bool, ASKED: Bool = False, RESETS: Bool = False](a: List[Int], p: List[Int]) raises:
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        dae_solve_host[IMPLICIT, M, KEPT, ASKED](a, p, p[DAE_WORK])
+        dae_solve_host[IMPLICIT, M, KEPT, ASKED, RESETS](a, p, p[DAE_WORK])
     else:
-        dae_solve_device[IMPLICIT, M, KEPT, ASKED](a, p)
+        dae_solve_device[IMPLICIT, M, KEPT, ASKED, RESETS](a, p)
 
 
 def _solve_by[IMPLICIT: Bool, M: Int](a: List[Int], p: List[Int]) raises:
@@ -46,6 +46,8 @@ def _solve_by[IMPLICIT: Bool, M: Int](a: List[Int], p: List[Int]) raises:
             _solve[IMPLICIT, M, False, True](a, p)
     elif p[DAE_KEEPS] != 0:
         _solve[IMPLICIT, M, True](a, p)
+    elif p[IV_HYBRID] != 0:  # lane S5a: events, or given times, reset the state
+        _solve[IMPLICIT, M, False, False, True](a, p)
     else:
         _solve[IMPLICIT, M, False](a, p)
 

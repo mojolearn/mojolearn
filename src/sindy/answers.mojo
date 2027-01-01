@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""WHAT A CALL OF mojolearn.sindy ANSWERS: its float32 numbers, where the call's arrays lie (a program it answers: usermodel/record_save.mojo). Host,
-once a call; no state."""
+"""WHAT A CALL OF mojolearn.sindy ANSWERS: its float32 numbers, where the call's arrays lie (a program's words: usermodel/record_save.mojo). Host, once
+a call; no state."""
 from core.device_lent import LentAnswers
 from core.fn_f5_shared import f5_addr, f5_count, f5_field, f5_fill, f5_mint
 from core.member_dtypes import MEMBER_F32

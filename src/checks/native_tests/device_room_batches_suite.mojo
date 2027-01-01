@@ -50,6 +50,8 @@ What an answer should BE is not judged here: each operation has its own checks a
    26  GridSearchCV over max_depth and min_samples_split of DecisionTreeRegressor, three folds (lane w1443;
        ensemble/forest_members.mojo): the members' trees in the same rounds, a fold group a queue under the bound. `_TREES`.
        On an Apple library as case 25
+   27, 28  cases 21 and 22 by the estimator's OWN score (lane w1445; x_linear/deviance_device.mojo, glm/qn_codes_members.mojo): a
+       fold's models scored by one request, a model a queue under the bound. (Case 25 scores so too.) `_OWN_GLM`, `_OWN_LOGISTIC`
 
 The rooms of a driver over several devices: checks/native_tests/parallel_rooms_device.mojo. The bound is one word of the
 process, so the cases run in order. Light: no input has more than 24 values but the frequencies and 128 rows.
@@ -75,11 +77,13 @@ from optimize.search_run import SearchRun
 from usermodel.lower import UmRecord
 
 comptime _BOTH = 8
-comptime _CASES = 27
+comptime _CASES = 29
 comptime _STREAMED = 23      # the case past the first eight that the library of either column runs
 comptime _ROBUST = 24
 comptime _KMEANS = 25
 comptime _TREES = 26
+comptime _OWN_GLM = 27
+comptime _OWN_LOGISTIC = 28
 
 
 def _bytes_of(fields: List[ResultArray], mut kept: List[UInt8]) raises:
@@ -501,8 +505,9 @@ def _searched_entry(which: Int) raises -> List[UInt8]:
     return kept^
 
 
-def _searched_glm() raises -> List[UInt8]:
-    """Case 21 (lane w1431): GridSearchCV over four powers of TweedieRegressor(alpha=0), three folds, on six rows of one
+def _searched_glm(own: Bool) raises -> List[UInt8]:
+    """Case 21 (lane w1431), and with `own`, the estimator's score in the scorer's place, case 27:
+    GridSearchCV over four powers of TweedieRegressor(alpha=0), three folds, on six rows of one
     binary column (x = 0, 1 a block; y = 1, 4, 3, 6, 5, 8): the members of a wave fitted in rounds by one request
     (x_linear/glm_members.mojo), a fold group a queue under the bound. The twelve members' scores and the refit's
     answers, whose words must not depend on how many fold groups one queue of the device held."""
@@ -516,7 +521,8 @@ def _searched_glm() raises -> List[UInt8]:
         var kw = Kw()
         kw.put_estimator("estimator", base)
         kw.put_int("cv", 3)
-        kw.put_text("scoring", "neg_mean_squared_error")
+        if not own:
+            kw.put_text("scoring", "neg_mean_squared_error")
         var made = pb_new("GridSearchCV", kw)
         try:
             var powers = List[SchemaValue]()
@@ -538,8 +544,9 @@ def _searched_glm() raises -> List[UInt8]:
     return kept^
 
 
-def _searched_logistic() raises -> List[UInt8]:
-    """Case 22 (lane w1431): GridSearchCV over four values of C of LogisticRegression, three folds, on twelve rows of one
+def _searched_logistic(own: Bool) raises -> List[UInt8]:
+    """Case 22 (lane w1431), and with `own`, as `_searched_glm`, case 28:
+    GridSearchCV over four values of C of LogisticRegression, three folds, on twelve rows of one
     binary column (core/schema/verify_lanes.d/members_together_w1431_logistic.json has the rows and their fits by
     hand): the members of a wave fitted in rounds by one request (glm/impl/qn/qn_members.mojo), a fold group a queue
     under the bound. The twelve members' scores and the refit's answers, whose words must not depend on how many fold
@@ -552,7 +559,8 @@ def _searched_logistic() raises -> List[UInt8]:
         var kw = Kw()
         kw.put_estimator("estimator", base)
         kw.put_int("cv", 3)
-        kw.put_text("scoring", "accuracy")
+        if not own:
+            kw.put_text("scoring", "accuracy")
         var made = pb_new("GridSearchCV", kw)
         try:
             var penalties = List[SchemaValue]()
@@ -722,6 +730,10 @@ def _searched_trees() raises -> List[UInt8]:
 
 
 def _answer(which: Int, part: Int) raises -> List[UInt8]:
+    if which == _OWN_GLM:
+        return _searched_glm(True)
+    if which == _OWN_LOGISTIC:
+        return _searched_logistic(True)
     if which == _TREES:
         return _searched_trees()
     if which == _KMEANS:
@@ -731,9 +743,9 @@ def _answer(which: Int, part: Int) raises -> List[UInt8]:
     if which == _STREAMED:
         return _streamed()
     if which == 22:
-        return _searched_logistic()
+        return _searched_logistic(False)
     if which == 21:
-        return _searched_glm()
+        return _searched_glm(False)
     if which >= 17:
         return _searched_entry(which)
     if which == 16:
@@ -792,5 +804,5 @@ def run_shared_cases() raises:
 
 
 def run_device_cases() raises:
-    """Cases 8 to 26."""
+    """Cases 8 to 28."""
     check_cases_serial("device_room_batches_device", _CASES - _BOTH, _device_body)

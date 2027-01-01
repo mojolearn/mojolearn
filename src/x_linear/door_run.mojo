@@ -20,7 +20,7 @@ from core.native_descriptor_call import native_descriptor_call
 from x_linear.linear_entry_table_ext import (
     XL_OP_FIT, XL_OP_DECISION, XL_OP_DECISION_CODES, XL_OP_DECISION_ROWS, XL_OP_SPEARMAN,
     XL_OP_HUBER_OUT, XL_OP_CLASS_PREP, XL_OP_BEST_ALPHA, XL_OP_FLAGS, XL_HAS_SLOT_X, XL_OP_BAYES_STD,
-    XL_HAS_FIT_MEMBERS,
+    XL_HAS_FIT_MEMBERS, XL_HAS_DEVIANCE_MEMBERS, XL_OP_DEVIANCE_MEMBERS,
 )
 from x_linear.linear_entry_table_ext import XL_OP_RESIDUE, XL_OP_HITS, XL_OP_CODED_XTY  # lane w550-a3a
 # lane w611a: the requests' sizes are the admission's own counts (fixed arrays: a literal of another length does not
@@ -96,6 +96,16 @@ def xl_members_held(entry: NativeDescriptorCall) -> Bool:
     try:
         var flags = native_descriptor_call(entry, XL_OP_FLAGS, List[Int](), List[Int](), List[Float64]())
         return (flags & XL_HAS_FIT_MEMBERS) != 0
+    except:
+        return False
+
+
+def xl_score_members_held(entry: NativeDescriptorCall) -> Bool:
+    """Whether the binding behind `entry` serves XL_OP_DEVIANCE_MEMBERS (XL_OP_FLAGS, XL_HAS_DEVIANCE_MEMBERS). Asked as
+    `xl_members_held` is."""
+    try:
+        var flags = native_descriptor_call(entry, XL_OP_FLAGS, List[Int](), List[Int](), List[Float64]())
+        return (flags & XL_HAS_DEVIANCE_MEMBERS) != 0
     except:
         return False
 
@@ -600,11 +610,34 @@ def xl_deviance_run(entry: NativeDescriptorCall, x: Int, block: Int, y: Int, wei
     column. `block` [coef | intercept]; `y` and `weights` (0: none) finite float32 rows; `status` X's deferred finite
     word (0: X was tested). A null model that explains y exactly leaves the quotient to IEEE, as scikit-learn does:
     minus infinity, or NaN for a model as exact."""
-    var sums = xl_deviance_sums(entry, x, block, y, weights, n, d, log_link, status, power)
+    return _deviance_said(xl_deviance_sums(entry, x, block, y, weights, n, d, log_link, status, power))
+
+
+@always_inline
+def _deviance_said(sums: SIMD[DType.float64, 4]) -> XlDeviance:
+    """D^2 of XL_OP_DEVIANCE's four sums (`xl_deviance_run`)."""
     if sums[0] != sums[0]:
         return XlDeviance(False, nan_f64())
     var d2 = 1.0 - sums[2] / sums[3]
     return XlDeviance(True, d2 if d2 == d2 else nan_f64())
+
+
+def xl_deviance_members_run(entry: NativeDescriptorCall, x: Int, y: Int, weights: Int, n: Int, d: Int, status: Int,
+                            blocks: List[Int], links: List[Bool], powers: List[Float64]) raises -> List[XlDeviance]:
+    """`xl_deviance_run` of several models over one X, y and weights by one XL_OP_DEVIANCE_MEMBERS request, on a route that
+    serves it (`xl_score_members_held`): a block address, a log link and a power a model; each answer is that call's."""
+    var models = len(blocks)
+    var sums = List[Float64](length=4 * models, fill=0.0)
+    var addresses: List[Int] = [x, y, weights, Int(sums.unsafe_ptr())]
+    var ints: List[Int] = [n, d, status, models]
+    for m in range(models):  # small-loop(the request's models)
+        addresses.append(blocks[m])
+        ints.append(1 if links[m] else 0)
+    _ = native_descriptor_call(entry, XL_OP_DEVIANCE_MEMBERS, addresses, ints, powers)
+    var said = List[XlDeviance](capacity=models)
+    for m in range(models):  # small-loop(the request's models; the list is named after the call, which wrote it)
+        said.append(_deviance_said(SIMD[DType.float64, 4](sums[4 * m], sums[4 * m + 1], sums[4 * m + 2], sums[4 * m + 3])))
+    return said^
 
 
 def xl_deviance_sums(entry: NativeDescriptorCall, x: Int, block: Int, y: Int, weights: Int, n: Int, d: Int,
