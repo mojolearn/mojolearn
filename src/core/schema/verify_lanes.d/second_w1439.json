@@ -39,5 +39,19 @@
              {"method": "capture", "values": [{"key": "inputs", "ref": "$a"}, {"key": "outputs", "ref": "$f"}, {"key": "outputs", "ref": "$b"}], "as": "$both"},
              {"on": "$p", "method": "grad", "refusal": "whose function draws (a seed or a generator among its parameters)"},
              {"on": "$both", "method": "run", "tamper": true, "digest": true, "arrays": [{"key": "arrays", "dtype": "F32", "shape": [2, 2], "data": [2.0, 0.0, 0.0, 1.0]}],
-              "expect": [{"name": "outputs.0", "values": [1.0], "atol": 1e-5}, {"name": "outputs.1", "values": [4.0, 0.0, 0.0, 2.0], "atol": 0}]}]}
+              "expect": [{"name": "outputs.0", "values": [1.0], "atol": 1e-5}, {"name": "outputs.1", "values": [4.0, 0.0, 0.0, 2.0], "atol": 0}]}]},
+
+  {"lane": "identity.w1439.pull-in-a-scan-cell", "profile": "identity",
+   "note": "A DERIVATIVE THROUGH A CALL OF THE LIBRARY AS A SCAN'S CELL, IN A SESSION THAT RUNS IT. p(c) = special.log1p(c) of one number; Program.vjp of it is a program of (c, u) that answers (log1p(c), u / (1 + c)): a cell of one state c and the step input u, whose second answer is the pull of p. Session.scan runs it for three steps from c = 1 with u = 1 each step: every step replays p and pulls through log1p's rule. It was refused ('is taken where the program itself runs'). A recording session still refuses such a scan in words (its backward replays no call). The tamper moves the steps' inputs.",
+   "expect_source": "By hand. The states: log(2) = 0.69314718; log(1.69314718) = log(1.7) + log(0.99596893) = 0.53062825 - 0.00403922 = 0.52658903; log(1.52658903) = log(1.5) + log(1.01772602) = 0.40546511 + 0.01757078 = 0.42303589. The outputs u / (1 + c) at the state each step begins with: 1 / 2 = 0.5, 1 / 1.69314718 = 0.59061611, 1 / 1.52658903 = 0.65505515. The scan answers one column: the three outputs in time order, then the final state. Fault arm w1439-cell-pull-unmarked (the cell is run as one without a pull): the scan is refused where its answer is asked: REFUSED on both columns.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1], "data": [0.25]}], "as": "$c"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "special.log1p"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$c"}], "also": {"$l": "field:outputs#0"}},
+             {"method": "capture", "values": [{"key": "inputs", "ref": "$c"}, {"key": "outputs", "ref": "$l"}], "as": "$p"},
+             {"on": "$p", "method": "vjp", "as": "$cell"},
+             {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 1, 1], "data": [1.0, 1.0, 1.0]}], "as": "$xs"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1], "data": [1.0]}], "as": "$h0"},
+             {"method": "scan", "values": [{"key": "cell", "ref": "$cell"}, {"key": "xs", "ref": "$xs"}, {"key": "init_state", "ref": "$h0"}, {"key": "counter", "kind": "int", "integer": 0}], "as": "$ys"},
+             {"method": "numpy", "digest": true, "values": [{"key": "h", "ref": "$ys"}],
+              "expect": [{"name": "array", "values": [0.5, 0.59061611, 0.65505515, 0.42303589], "atol": 1e-5}]}]}
  ]}

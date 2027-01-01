@@ -4776,7 +4776,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var packed = 0
         try:
             if len(sc.custom_ids) > 0:
-                packed = self._scan_run[True](sc, hs, ints)
+                if sc.pulls:  # lane w1439: one Bool a scan whose cell holds a custom operation or a pull; no other pays
+                    packed = self._scan_pulls(sc, hs, ints)
+                else:
+                    packed = self._scan_run[True](sc, hs, ints)
             else:
                 packed = self._scan_run[False](sc, hs, ints)
         finally:
@@ -4799,7 +4802,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 else:
                     packed = self._scan_ckpt_run[False](ci, sc, hs, ints)
             elif len(sc.custom_ids) > 0:
-                packed = self._scan_run[True](sc, hs, ints)
+                if sc.pulls:  # lane w1439: as `_scan`
+                    packed = self._scan_pulls(sc, hs, ints)
+                else:
+                    packed = self._scan_run[True](sc, hs, ints)
             else:
                 packed = self._scan_run[False](sc, hs, ints)
         finally:
@@ -4819,7 +4825,29 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 scan_check_custom_program(self.cbw.ops[oi].forward, "forward")
                 scan_check_custom_program(self.cbw.ops[oi].backward, "backward")
                 got.custom_ids[k] = oi
+        # lane w1439 (audit w1430, T3): a cell that holds the pull of a program (a derived program given as a cell) is
+        # marked once, here, and takes the branch of a cell with a custom operation (`custom_ids` filled: no rule is
+        # bound for it). One walk of the cell's codes a decoded cell a session
+        for k in range(got.cell.n_nodes()):  # driver-loop: over the cell's nodes, once a decoded cell
+            if got.cell.code[k] == OPS_PROGRAM_PULL:
+                got.pulls = True
+                if len(got.custom_ids) == 0:
+                    got.custom_ids = List[Int](length=got.cell.n_nodes(), fill=-1)
+                break
         return self.scans.add(got^)
+
+    def _scan_pulls(mut self, mut sc: ScanCell, hs: List[Int], ints: List[Int]) raises -> Int:
+        """A scan whose cell holds the pull of a program (lane w1439; audit w1430, T3): the plain loop with each pull
+        node run as the session's own pull (`_scan_steps[.., True]`), in an INFERENCE session (a program that is run).
+        In a recording session it is refused in words: the pull would record function nodes inside the cell, which the
+        scan's backward does not replay (autograd/function_node.mojo `fn_cell_refusal`: a call in a cell carries no
+        gradient). Once a scan whose cell holds a pull."""
+        if self.tape.is_recording():
+            raise Error("ValueError: scan: the cell holds the derivative of a program that calls the library "
+                        + "(program_pull); such a scan runs in an inference session (Session(record=False), or a "
+                        + "Program that is run): a recording session would have to differentiate the derivative's own "
+                        + "calls step by step, which a scan's backward does not do")
+        return self._scan_run[True, True](sc, hs, ints)
 
     def _scan_bind(mut self, sc: ScanCell, hs: List[Int], mut state: List[Int], mut params: List[Int]) raises -> Int:
         """The scan node's operands against its decoded cell, once per call: the state handles into `state` and
@@ -4902,7 +4930,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             rank_view.append(rv^)
         return rank_view^
 
-    def _scan_steps[custom: Bool](
+    def _scan_steps[custom: Bool, pulls: Bool = False](
         mut self, mut sc: ScanCell, key: Int, xs: Int, params: List[Int], mut state: List[Int], begin: Int,
         end: Int, mask: Int, zero: Int, rank_view: List[List[Int]], mut outs_by_time: List[Int],
         mut temps: List[Int], mut step_at: Int,
@@ -4967,7 +4995,17 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                             x.append(self.tensor(args[j]))
                         h = self._cbw_forward_bound(oi, args, x)
                     else:
-                        h = self._scan_call(cell.code[k], args, sc.node_ints[k], sc.node_fs[k], x)
+                        # lane w1439 (audit w1430, T3): in the instance of a cell that holds a pull (`pulls`: an
+                        # instance of its own, so a cell with custom operations alone compiles to the statements it
+                        # had), the pull of a program runs as the session's own (`_pull_node`: the held program
+                        # replayed and pulled, which reaches no scan: AGENTS.md part 6)
+                        comptime if pulls:
+                            if cell.code[k] == OPS_PROGRAM_PULL:
+                                h = self._pull_node[0](args, sc.node_ints[k], sc.node_fs[k])
+                            else:
+                                h = self._scan_call(cell.code[k], args, sc.node_ints[k], sc.node_fs[k], x)
+                        else:
+                            h = self._scan_call(cell.code[k], args, sc.node_ints[k], sc.node_fs[k], x)
                 else:
                     h = self._scan_call(cell.code[k], args, sc.node_ints[k], sc.node_fs[k], x)
                 temps.append(h)
@@ -5030,7 +5068,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var stacked = rankn_concat(self.tape, self.ex, parts, 0)
         return self._add(stacked, 0, self.tape.requires_grad(stacked), 0)
 
-    def _scan_run[custom: Bool](mut self, mut sc: ScanCell, hs: List[Int], ints: List[Int]) raises -> Int:
+    def _scan_run[custom: Bool, pulls: Bool = False](
+        mut self, mut sc: ScanCell, hs: List[Int], ints: List[Int]
+    ) raises -> Int:
         """The body of `_scan` on a decoded cell `sc` (lent by `_scan`; its dropout nodes' seed words are
         rewritten before each step that runs them): the binding (`_scan_bind`), the mask, every step
         (`_scan_steps`), then the stack (`_pack_columns`: each step's output and each final state as a column,
@@ -5057,8 +5097,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 zero = mz[1]
             var rank_view = self._scan_rank_views(batch)
             var outs_by_time = List[Int](length=steps, fill=0)
-            self._scan_steps[custom](sc, key, xs, params, state, 0, steps, mask, zero, rank_view, outs_by_time,
-                                    temps, step_at)
+            self._scan_steps[custom, pulls](sc, key, xs, params, state, 0, steps, mask, zero, rank_view, outs_by_time,
+                                           temps, step_at)
             step_at = -1
             var cols = List[Int](capacity=steps + n_state)
             for t in range(steps):  # driver-loop: over steps (the stack's columns)
