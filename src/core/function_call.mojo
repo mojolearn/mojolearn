@@ -155,6 +155,7 @@ from core.result_store import (
     ResultArray, result_mint, result_item_bytes, RESULT_LAYOUT_COLUMN_MAJOR, result_at, result_notices_append,
 )
 from core.result_store import result_fields_publish  # the one NaN word of the call's own fields, before the digest
+from core.result_store import FunctionResultPtr  # lane w1351: a RESULT found in the store once a loop, kept by pointer
 # interface version 14 (lane wire5-core): the strided descriptor (lane core-admission W-ADM3) and the JSON text of a
 # "json_text" param's structured value (lane core-params W8). No cycle: neither module (nor what they import) imports
 # this one (the importers of core/function_call.mojo are the route rows, function_route, the function table, core_verify
@@ -4932,18 +4933,27 @@ def _call_body_admitted[THERE: Bool = False](
         # bytes when the entry's RESULT (its result word; 0: none kept) holds no field of its name. Only a function
         # with such an output scans (a flag of its layout): once per call, over its few fields, never per element
         var bits = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=present)
+        # (lane w1351: the entry's RESULT is found in the store by the first output that asks, once a call; it was one
+        # named-slot read for each such output)
+        var omit_fields: Optional[FunctionResultPtr] = None
         for k in range(len(plan.visible)):  # small-loop(the function's visible outputs)
             ref ov = lay.outputs[plan.visible[k]]
             if not ov.entry_may_omit or bits[unsafe_offset=k] == UInt8(0):
                 continue
             var found = False
             if word != 0:
-                var minted_by = result_at(word)
+                if not omit_fields:
+                    omit_fields = Optional[FunctionResultPtr](result_at(word))
+                var minted_by = omit_fields.value()
                 # (lane w7-core: or the output nested under its name, "<name>.<...>": classification_report's
-                # output_dict dict; the prefix is built once per such output, not per field)
-                var under = ov.name + "."
+                # output_dict dict. Lane w1351: the field's name begins with the output's and a '.' follows it, read in
+                # place; the text "<name>." was built once such an output)
+                var under_bytes = ov.name.byte_length()
                 for q in range(len(minted_by[].arrays)):  # small-loop(the entry RESULT's fields)
-                    if minted_by[].arrays[q].name == ov.name or minted_by[].arrays[q].name.startswith(under):
+                    ref field_name = minted_by[].arrays[q].name
+                    if field_name == ov.name or (field_name.byte_length() > under_bytes
+                                                 and field_name.as_bytes()[under_bytes] == UInt8(46)
+                                                 and field_name.startswith(ov.name)):
                         found = True
             if not found:
                 bits[unsafe_offset=k] = UInt8(0)
@@ -5515,6 +5525,10 @@ def _per_item_fields(plan: FunctionPlan, which: Int, item_views: List[Int], arra
         raise Error("RuntimeError: mojolearn core: " + lay.path + " output '" + o.name + "' reports " + String(count)
             + " rows, its buffers hold " + String(bound))
     var rows = count if count >= 0 else bound
+    # (lane w1351: the RESULT the entry minted is found in the store once for the list; it was one named-slot read an item)
+    var entry_fields: Optional[FunctionResultPtr] = None
+    if minted > 0 and len(item_views) > 0:
+        entry_fields = Optional[FunctionResultPtr](result_at(minted))
     for j in range(len(item_views)):  # small-loop(the list's items, once per call)
         var v = arrays[item_views[j]]
         var dtype = o.dtype if o.dtype >= 0 else held.item_dtype[o.per_item][j]  # (a lent item's device bit is off by now)
@@ -5538,7 +5552,7 @@ def _per_item_fields(plan: FunctionPlan, which: Int, item_views: List[Int], arra
                     raise Error("RuntimeError: mojolearn core: " + lay.path + ": the entry gave no '" + name
                         + "' of an array on the device")
             else:
-                var entry_made = result_at(minted)
+                var entry_made = entry_fields.value()
                 var there = _field_at(entry_made[].arrays, name)
                 if there >= 0:
                     if o.dtype < 0:
