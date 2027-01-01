@@ -27,6 +27,14 @@
    "calls": [{"on": 0, "method": "write_ranks", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w1369-corpus-ranks.tsv"}]},
              {"method": "tokenizer", "refusal": ", n_vocab 259)"},
              {"method": "batches", "values": [{"key": "batch", "kind": "int", "integer": 1}, {"key": "length", "kind": "int", "integer": 2}], "as": "$b"},
-             {"on": "$b", "method": "ids", "digest": true, "expect": [{"name": "batch", "values": [1701077858, 1717920867, 1734763876], "atol": 0}], "values": [{"key": "step_index", "kind": "int", "integer": 0}]}]}
+             {"on": "$b", "method": "ids", "digest": true, "expect": [{"name": "batch", "values": [1701077858, 1717920867, 1734763876], "atol": 0}], "values": [{"key": "step_index", "kind": "int", "integer": 0}]}]},
+  {"lane": "identity.w1369.bpe-vocabulary-trainer.backend-mojo", "profile": "identity",
+   "note": "BpeVocabularyTrainer(vocab_size=257, min_frequency=1, backend='mojo').train of one word of the bytes 0 1 2 0 1 2. By hand: the pairs (0, 1) and (1, 2) each stand twice, and the tie goes to the smallest pair: 256 is 0 1. The vocabulary's tokenizer encodes 0 1 2 as 256, 2. 'mojo' names the trainer 'auto' takes; another word is refused. Fault arms w1369-bpe-backend-cpu and -gpu (the tie goes to the other pair, 1 2): 0, 256.",
+   "estimator": "BpeVocabularyTrainer", "construct": {"vocab_size": 257, "min_frequency": 1, "backend": "mojo"}, "fit": false,
+   "expect": {"values": [256, 2], "atol": 0},
+   "calls": [{"method": "train", "as": "$v", "arrays": [{"key": "X", "dtype": "U8", "shape": [1, 6], "data": [0, 1, 2, 0, 1, 2]}, {"key": "y", "dtype": "I64", "shape": [1, 1], "data": [6]}]},
+             {"on": "$v", "method": "tokenizer", "as": "$t"},
+             {"on": "$t", "method": "encode", "tamper": true, "digest": true, "arrays": [{"key": "X", "dtype": "U8", "shape": [3], "data": [0, 1, 2]}]},
+             {"make": "BpeVocabularyTrainer", "refusal": "ValueError: backend must be auto or mojo", "values": [{"key": "vocab_size", "kind": "int", "integer": 257}, {"key": "backend", "kind": "str", "text": "python"}]}]}
  ]
 }
