@@ -1,0 +1,12 @@
+diff --git a/bayes/models.mojo b/bayes/models.mojo
+--- a/bayes/models.mojo
++++ b/bayes/models.mojo
+@@ -385,7 +385,7 @@
+             p2 = add(p2, term)
+         else:
+             p3 = add(p3, term)
+-    var rss = add(pull[unsafe_offset=c], fold4(p0, p1, p2, p3))
++    var rss = fold4(p0, p1, p2, p3)  # SABOTAGE w1395-gram-residual-unread: the residuals at the reference point are left out
+     if rss < Float32(0.0):  # (a perfect fit, rounded: a sum of squares is none)
+         rss = Float32(0.0)
+     return _noise_and_priors(m, th, g, rss, last)

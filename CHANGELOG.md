@@ -150,7 +150,7 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `SGLD` and `SGHMC` (minibatches of a regression's rows and a falling step size) and `ParallelTempering`.
 - **`RandomWalkMetropolis`** tunes its scale during warmup with `adapt_scale=True`, toward `target_accept_prob`. `last_state` answers its scale
   as the step size.
-- `HMC` and `RandomWalkMetropolis` read their random words in another order, so a seed gives other draws than before.
+- On a GPU the draws of an `MCMC` run stay there: a `Session` reads them without a copy to the host, and `summary` computes its diagnostics there.
 
 ### Optimization over manifolds
 
