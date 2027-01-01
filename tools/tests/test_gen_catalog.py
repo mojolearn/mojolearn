@@ -401,6 +401,13 @@ def schema_functions():
         doc = C.function_schema_file.expand(json.loads(file.read_text()), [])
         for f in doc.get("functions") or []:
             out[("%s.%s" % (doc.get("module") or "", f["name"])).lstrip(".")] = (names(f.get("arrays")) | names(f.get("params")), names(f.get("outputs")))
+    # a class by its constructor, "nn.Conv2d()", and its methods, "nn.Conv2d().forward"
+    for e in json.loads((ROOT / "src/capi/mojolearn_api.json").read_text())["estimators"]:
+        path = "".join(m + "." for m in (e.get("modules") or [])[:1]) + (e.get("py_def") or e["name"]) + "()"
+        out[path] = (names(e["params"]), set())
+        for m in e["methods"]:
+            out["%s.%s" % (path, m["name"])] = (names(m.get("inputs")) | names(m.get("arrays")) | names(m.get("params")),
+                                                names(m.get("outputs")) or {m["name"]})
     return out
 
 
@@ -443,6 +450,31 @@ def test_a_fact_of_a_path_goes_before_one_of_a_pattern(tmp_path):
         table.write_text(bad + "\n")
         with pytest.raises(C.CatalogError, match="facts.tsv:1: "):
             C.read_call_facts(table)
+
+
+def test_a_class_has_lines_of_its_own(tree):
+    table = tree / C.CALL_TABLE
+    table.parent.mkdir(parents=True, exist_ok=True)
+    table.write_text("preprocessing.Scaler()\ttop\tundecided\tno array\tf\tw\npreprocessing.*().transform\t->transform\tshape_of\tX\tf\tw\n"
+                     "preprocessing.*\tX\tshape\t[never]\tf\tw\n")
+    scaler = entries(made(tree)[0])["preprocessing.Scaler"]
+    assert scaler["parameters"][0]["undecided"] == "no array" and "undecided" not in scaler["parameters"][1]
+    fit, transform = scaler["methods"]
+    # (the line goes before the schema's shape of the answer; a module's pattern without parentheses fits no class)
+    assert transform["returns"] == [{"name": "transform", "kind": "array", "shape_of": "X", "dtype": "F32"}]
+    assert fit["parameters"][0]["shape"] == transform["parameters"][0]["shape"] == "[n,d]"
+
+
+def test_what_a_schema_says_in_place_of_a_shape():
+    assert [C.shape_of_rank("v", rank) for rank in (0, [1, 1], [2, 2], [1, 2], "any", None, [0, 8], "call")] == [
+        "[]", "[v_0]", "[v_0,v_1]", "[v_0] or [v_0,v_1]", None, None, None, None]
+    given, answer = {"name": "v", "kind": "array", "required": True}, {"name": "load.state", "kind": "data"}
+    assert C.by_schema(given, {"rank": [1, 2]}) == dict(given, shape="[v_0] or [v_0,v_1]", rank=[1, 2])
+    assert C.by_schema(answer, {"rank": [1, 1]}) == dict(answer, shape="[load_state_0]")
+    assert C.by_schema(given, {"rank": [0, 8], "variadic": True}) == dict(given, undecided=C.SEVERAL)
+    assert C.by_schema(answer, {"rank": "any", "named": True}) == dict(answer, undecided=C.MAPPED)
+    assert C.by_schema(answer, {"rank": "any"}) is answer and C.by_schema(dict(given, shape="[n]"), {"rank": [2, 2]})["shape"] == "[n]"
+    assert C.rank_of("[1,d] or [d,1]") == 2
 
 
 def test_the_axes_of_a_stack_are_counted_from_its_end():

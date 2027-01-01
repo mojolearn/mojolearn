@@ -687,6 +687,7 @@ class Source:
         self.read_lanes()
         self.read_schema_words()
         self.call_facts = read_call_facts(self.repo / CALL_TABLE)
+        self.class_facts = [line for line in self.call_facts if "()" in line[0]]
         self.session = read_session_operations(self.repo / SESSION_TABLE)
         self.read_recipes()
         self.held = self.classes_held()
@@ -826,6 +827,12 @@ class Source:
             ends = {k.replace("exclusive_", "") for k in held}
             ranges[name] = {**{k: v for k, v in ranges.get(name, {}).items() if k.replace("exclusive_", "") not in ends}, **held}
         return ranges, {name: {k: v for k, v in held.items() if k in FORM_FACTS} for name, held in told.items()}
+
+    def forms_of_class(self, path):
+        """`facts_of_call`'s forms of a class's constructor ("nn.Conv2d()") or method ("nn.Conv2d().forward"): the lines of CALL_TABLE whose
+        path has the parentheses, so that no pattern of a module's functions fits a class."""
+        told = call_facts_of(self.class_facts, path)
+        return {name: {k: v for k, v in held.items() if k in FORM_FACTS} for name, held in told.items()}
 
     def gradient_words(self, path):
         """(what the core's refusal of a gradient through function `path` says: which arguments its rule serves, or why none; {a family
@@ -1082,7 +1089,9 @@ class Source:
         for m in e["offered_methods"]:
             public = PT.def_name(m)
             if public in made and "%s.%s" % (name, public) not in self.excluded and all(x["name"] != public for x in methods):
-                rows, returns = method_parameters(m, self.ranges.get("%s.%s" % (name, m["name"]))), method_returns(m)
+                forms = self.forms_of_class("%s().%s" % (path, m["name"]))
+                rows = [told_row(r, forms.get(r["name"])) for r in method_parameters(m, self.ranges.get("%s.%s" % (name, m["name"])))]
+                returns = [told_row(r, forms.get("->" + r["name"]) or forms.get(EVERY_ANSWER)) for r in method_returns(m)]
                 more = self.session_call(m["name"], rows, returns) if name == SESSION else {}
                 methods.append({"name": public, "signature": made[public], "doc": sentence(m["doc"] or PT.METHOD_DOCS.get(public, "")),
                                 "parameters": rows, "dimensions": dimensions_of(rows), "returns": returns, **more})
@@ -1119,8 +1128,9 @@ class Source:
             gradients += [{"argument": argument, **said} for argument, said in self.session_gradients.items()]
         # (its methods that take an X read what a fit found: but where the schema has scikit-learn's requires_fit False, a hasher, a Normalizer)
         fits = any(m["name"] in FIT_METHODS for m in e["methods"]) and (e.get("sklearn_tags") or {}).get("requires_fit") is not False
-        return facts, entry_of(path, facts, e["doc"], signature, [value_row(p, ranges=self.ranges.get(name)) for p in e["params"]],
-                               [{"name": name, "kind": "estimator"}], methods=methods, gradients=gradients,
+        forms = self.forms_of_class(path + "()")
+        given = [told_row(value_row(p, ranges=self.ranges.get(name)), forms.get(p["name"])) for p in e["params"]]
+        return facts, entry_of(path, facts, e["doc"], signature, given, [{"name": name, "kind": "estimator"}], methods=methods, gradients=gradients,
                                attributes=attributes, since=self.words.get(name, {}).get("since"), needs_fit=fits), None
 
     def session_call(self, method, rows, returns):
@@ -1250,6 +1260,32 @@ def rank_of(shape):
     return counts[0] if len(counts) == 1 else counts
 
 
+#: what a class's schema says of an array without a shape where no one shape can be said
+SEVERAL = "one array or a list of them, each of its own shape"
+MAPPED = "a mapping of names to arrays, each of its own shape"
+
+
+def shape_of_rank(name, rank):
+    """The shape of an array of which the schema states the count of axes alone (a count, or the least and the most): each axis a symbol of its
+    own, "[value_0,value_1]", which binds no other array; None for any count."""
+    least, most = (rank if isinstance(rank, (list, tuple)) else (rank, rank)) if rank not in (None, "any", "call") else (0, 8)
+    if most - least > 3:
+        return None
+    word = re.sub(r"\W", "_", name)
+    return " or ".join("[%s]" % ",".join("%s_%d" % (word, k) for k in range(count)) for count in range(least, most + 1))
+
+
+def by_schema(r, spec):
+    """The row of an array, or of an answer that can have axes, with what its schema row says in place of a shape: several arrays ("variadic"),
+    a mapping ("named"), or a count of axes ("rank")."""
+    if r.get("shape") or shape_stated(r):
+        return r
+    if spec.get("variadic") or spec.get("named"):
+        return dict(r, undecided=MAPPED if spec.get("named") else SEVERAL)
+    shape = shape_of_rank(r["name"], spec.get("rank"))
+    return r if shape is None else dict(r, shape=shape, **({"rank": rank_of(shape)} if "required" in r else {}))
+
+
 #: an axis that is a symbol alone: not a number ("2"), a formula ("n + 3") or a number of the call ("=horizon")
 SYMBOL = re.compile(r"[A-Za-z_]\w*\Z")
 
@@ -1354,6 +1390,14 @@ def array_row(a, forced=(), item_of=None, told=None):
                doc=a.get("doc"), item_of=item_of)
 
 
+def told_row(r, told):
+    """A row of a class's argument or answer with what CALL_TABLE states of its form, which goes before what its schema says."""
+    if not told:
+        return r
+    kept = {k: v for k, v in r.items() if k not in FORM_FACTS and (k != "rank" or "shape" not in told)}
+    return dict(kept, **told, **({"rank": rank_of(told["shape"])} if "shape" in told and "required" in r else {}))
+
+
 def method_parameters(m, ranges=None):
     """What a method takes: its inputs (X, y, ..), its arrays, but those the object holds itself, and its values."""
     def rank(i):  # (a y of one output is given without its second axis)
@@ -1361,7 +1405,7 @@ def method_parameters(m, ranges=None):
         return [1, 2] if count == 2 and i["name"] != "X" else count
     inputs = [row(name=i["name"], kind="array", required=not i["optional"], shape=i.get("shape"), rank=rank(i), dtype=i.get("dtype"),
                   sparse=True if i["name"] == "X" and takes_sparse(m) else None) for i in m["inputs"] if i["name"]]
-    return inputs + [array_row(a) for a in m["arrays"] if not a["held"]] + [value_row(p, ranges=ranges) for p in m["params"]]
+    return inputs + [by_schema(array_row(a), a) for a in m["arrays"] if not a["held"]] + [value_row(p, ranges=ranges) for p in m["params"]]
 
 
 def gradient_inputs(m):
@@ -1424,7 +1468,9 @@ def answers(f):
 
 def method_returns(m):
     if m["outputs"]:
-        return [output_row(o) for o in m["outputs"]]
+        rows = [(output_row(o), o) for o in m["outputs"]]
+        # (a tensor of a session travels as its handle, whose own rank says nothing of it)
+        return [by_schema(r, o) if has_axes(r) and r["kind"] not in ("tensor", "tensors") else r for r, o in rows]
     kind = {"self": "estimator", "scalar": "scalar"}.get(m["output_form"], "array")
     if not (m["output_form"] or m["output_shape"] or m["output_dtype"]):
         kind = "none"  # (close, reset, an optimizer's step: the schema states no answer of it)
@@ -1595,7 +1641,8 @@ def has_axes(r):
 
 def facts_state(entry):
     """(what an operation states of its arrays' shapes: "complete", "partial", "unknown", or "none" of one that has no array; [the call and the
-    array whose shape nothing states]). An argument of any shape is stated where a rule, or an answer of its shape, says how it is taken."""
+    array whose shape nothing states]). An argument of any shape is stated where a rule, or an answer of its shape, says how it is taken. (A
+    fitted attribute is not counted: the schema states the shape of each, or "scalar".)"""
     arrays, silent = 0, []
     calls = [(entry, "")] + [(m, m["name"] + ".") for m in entry.get("methods") or ()]
     if entry.get("session"):  # (what a Session has of the function that makes an object: the object's own answer is the object)

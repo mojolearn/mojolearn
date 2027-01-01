@@ -55,7 +55,7 @@ The answer is one JSON object:
 |---|---|
 | `path`, `kind`, `doc`, `since` | what it is, and the version that first had it |
 | `signature` | the call, with its defaults |
-| `parameters` | `name`, `kind`, `required`, `default`, `doc`; of an array its `shape`, `rank`, `dtype` and the types it is converted from, `cast_from`; of a value its `choices` where only some are taken, and its range: `minimum` or `exclusive_minimum`, `maximum` or `exclusive_maximum` |
+| `parameters` | `name`, `kind`, `required`, `default`, `doc`; of an array its `shape`, `rank`, `dtype` and the types it is converted from, `cast_from`, and `shape_of`, the argument whose shape it must have; of a value its `choices` where only some are taken, and its range: `minimum` or `exclusive_minimum`, `maximum` or `exclusive_maximum` |
 | `dimensions` | the axes that must have one length: `{"n": ["X.0", "y.0"]}` says that the first axis of `X` is as long as that of `y` |
 | `returns` | `name`, `kind`, `shape`, `dtype` of each output, its shape in the parameters' symbols; `rows`, the length of its first axis where that is another (`n // 2 + 1`); `shape_of` and `dtype_of`, the argument it takes them from |
 | `methods`, `attributes` | of a class: what it does, and what it holds after a fit. Of a method of an object: `session`, the path by which a session calls it; `holds`, the arrays the object gives it, which that call is handed; `argument`, the name a parameter has there where it is another |

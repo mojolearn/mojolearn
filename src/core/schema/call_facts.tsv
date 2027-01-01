@@ -3,6 +3,7 @@
 # (tools/ops/gen_catalog.py `read_call_facts`), so catalog.describe and catalog.validate know them in every language. A line:
 # path, name, fact, value, file, words (a tab between).
 #   path    the function's; with stars, every function it fits that has the argument. A line that names the function goes before a pattern
+#           of a class's own, with parentheses: "nn.Conv2d().forward" a method, "nn.Conv2d()" the constructor; no other line speaks of a class
 #   name    an argument, or "->" and the name of an answer; "->*" every answer that no line names
 #   fact    shape: its axes as the schema writes them, "[m,n]", forms with " or " between; "..." first or last for any more axes. An axis is a
 #           symbol, a number, a sum or a product of them with spaces ("n + 3"), or "=horizon", the number the call gives that argument.
@@ -4967,6 +4968,22 @@ stats.*.fit	->*	shape	[]	x_prep/stats_fit_entry.mojo	THE RESULT: a fit's shape p
 stats.*.nnlf	theta	shape	[*parameters]	x_prep/stats_fit_entry.mojo	: theta holds the distribution's
 stats.*.nnlf	x	shape	[*n]	x_prep/stats_fit_entry.mojo	addresses (SF_FN_ADDRESSES): 0 the data (the fits: float32; nnlf: float64), any rank, read flat; 1 nnlf's theta (float64)
 stats.*.nnlf	->result	shape	[]	x_prep/stats_fit_entry.mojo	THE RESULT: a fit's shape parameters by their names, loc, scale; nnlf's `result`.
+# ---- layers as objects (src/x_cnn/nn_cnn_layer_member.mojo, conv_run.mojo, pool_run.mojo): what their schema says of an array is its count of axes
+nn.Conv2d().forward	x	shape	[n,c,h,w]	x_cnn/conv_run.mojo	mojolearn: Conv2d.forward takes (N, C, H, W)
+nn.Conv1d().forward	x	shape	[n,c,l]	x_cnn/conv_run.mojo	mojolearn: Conv1d.forward takes (N, C, L)
+nn.*Pool2d().forward	x	shape	[n,c,h,w]	x_cnn/pool_run.mojo	.forward takes (N, C, H, W)
+nn.*Pool1d().forward	x	shape	[n,c,l]	x_cnn/pool_run.mojo	.forward takes (N, C, L)
+nn.BatchNorm*().forward	x	shape	[n,c,...]	x_cnn/bn_run.mojo	if len(shape) < 2:
+nn.Conv2d().forward	->y	shape	[n,channels,height,width]	x_cnn/nn_cnn_layers.mojo	return conv_run_out(self.geom(), conv_run_padded(self.explicit, self.pads, xs), xs)
+nn.Conv1d().forward	->y	shape	[n,channels,length]	x_cnn/nn_cnn_layer_member.mojo	return _three(oshape) if slot[].conv.one else oshape^
+nn.*Pool2d().forward	->y	shape	[n,c,height,width]	x_cnn/nn_cnn_layers.mojo	return pool_run_out_words(self.words(xs), xs)
+nn.*Pool1d().forward	->y	shape	[n,c,length]	x_cnn/nn_cnn_layer_member.mojo	return _three(oshape) if slot[].pool.one else oshape^
+nn.BatchNorm*().forward	->y	shape_of	x	x_cnn/nn_cnn_layer_member.mojo	_ = slot[].bn.dims(xs)
+nn.Dropout2d().forward	->y	shape_of	x	x_cnn/nn_cnn_layer_member.mojo	return xs.copy()
+nn.Dropout2d().backward	->dx	shape_of	grad_out	x_cnn/nn_cnn_layer_member.mojo	return gs.copy()
+nn.*Pool?d().backward	->dx	undecided	the shape of the last forward's x	x_cnn/nn_cnn_layer_member.mojo	return _three(slot[].pool.x_shape) if slot[].pool.one else slot[].pool.x_shape.copy()
+nn.BatchNorm*().backward	->dx	undecided	the shape of the last forward's x	x_cnn/nn_cnn_layer_member.mojo	return slot[].bn.shape.copy()
+nn.Conv*().backward	->dx	undecided	the shape of the x that it is given, else of the last forward's	x_cnn/nn_cnn_layer_member.mojo	return _three(slot[].conv.x_shape) if slot[].conv.one else slot[].conv.x_shape.copy()
 # ---- functions that fit an estimator to a matrix of pairs (src/decomposition/forms_entry.mojo): a row and a column for each
 cluster.affinity_propagation	S	shape	[n,n]	decomposition/forms_entry.mojo	2   cluster.affinity_propagation  AffinityPropagation(affinity='precomputed')
 cluster.spectral_clustering	affinity	shape	[n,n]	decomposition/forms_entry.mojo	4   cluster.spectral_clustering   SpectralClustering(affinity='precomputed')
