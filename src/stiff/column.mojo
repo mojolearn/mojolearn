@@ -196,6 +196,22 @@ struct StiffColumn[DEVICE: Bool](Movable):
             self.host_floats.append(made^)
             return at
 
+    def take(mut self, address: Int, there: Bool, count: Int, at: Int) raises:
+        """`count` words of an array of the call into the column's at `at`: a copy on the device, or the host's words, waited for."""
+        comptime if Self.DEVICE:
+            var view = device_view[DType.float32](self.ctx[0], at, count)
+            if there:
+                var theirs = device_view[DType.float32](self.ctx[0], address, count)
+                self.ctx[0].enqueue_copy(dst_buf=view, src_buf=theirs)
+                _ = theirs^  # (views: the words are the run's and the caller's)
+            else:
+                self.ctx[0].enqueue_copy(dst_buf=view, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address))
+                self.wait()
+            _ = view^
+        else:
+            for k in range(count):  # PACK: the words of the call
+                _fp(at)[unsafe_offset=k] = _fp(address)[unsafe_offset=k]
+
     def put_ints(mut self, values: List[Int32]) raises -> Int:
         """`put` of whole numbers."""
         comptime if Self.DEVICE:
@@ -283,6 +299,15 @@ struct StiffColumn[DEVICE: Bool](Movable):
         else:
             for k in range(count):  # PACK: the words, which are the host's already
                 _fp(address)[unsafe_offset=k] = _fp(at)[unsafe_offset=k]
+
+    def __deinit__(deinit self):
+        """A run that was refused midway ends here: no launch reads what goes with this value."""
+        comptime if Self.DEVICE:
+            try:
+                if len(self.ctx) > 0:
+                    self.ctx[0].synchronize()
+            except:
+                pass
 
     def close(mut self) raises:
         """What was rented is given back, no launch reading it."""

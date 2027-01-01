@@ -34,6 +34,25 @@ struct StiffCsr(Copyable, Movable):
     def nnz(self) -> Int:
         return Int(self.ptr[self.n])
 
+    def turned_places(self, mut places: List[Int32]) raises -> StiffCsr:
+        """The transpose's structure, and for each of its entries this one's."""
+        var entries = self.nnz()
+        var made = StiffCsr(self.n)
+        made.idx = List[Int32](length=max(entries, 1), fill=Int32(0))
+        made.val = List[Float32](length=max(entries, 1), fill=Float32(0))
+        places = List[Int32](length=max(entries, 1), fill=Int32(0))
+        if entries == 0:
+            return made^
+        if sparse_csc_to_csr[True](self.n, self.n, entries, Int(self.ptr.unsafe_ptr()), Int(self.idx.unsafe_ptr()), 0,
+                                   Int(made.ptr.unsafe_ptr()), Int(made.idx.unsafe_ptr()), 0, Int(places.unsafe_ptr())) != 0:
+            raise Error("ValueError: mojolearn.integrate.solve_ivp: a sparse matrix has an index outside its shape")
+        _ = len(self.ptr)  # read and written through their addresses above
+        _ = len(self.idx)
+        _ = len(made.ptr)
+        _ = len(made.idx)
+        _ = len(places)
+        return made^
+
     def turned(self) raises -> StiffCsr:
         """The transpose: a row's columns ascend whatever the order inside this one's rows, and equal places keep their order."""
         var entries = self.nnz()
@@ -242,9 +261,11 @@ struct StiffLayout(Movable):
     var source: List[Int32]
     var kind: List[Int32]
 
-    def __init__(out self, u: StiffCsr, m: StiffCsr, B: Int, double: Bool) raises:
-        """`u`: the union's places; `m`: M's, which the off-diagonal blocks have alone."""
+    def __init__(out self, u: StiffCsr, m: StiffCsr, B: Int, double: Bool, numbers: List[Int32]) raises:
+        """`u`: the union's places; `m`: M's, which the off-diagonal blocks have alone. `numbers`: where each entry of u has its number (a
+        transpose's: `turned_places`), empty: where it stands."""
         var n = u.n
+        var moved = len(numbers) > 0
         var half = B * n
         var own = u.nnz()
         var beside = m.nnz() if double else 0
@@ -266,7 +287,8 @@ struct StiffLayout(Movable):
         ref source = self.source
         ref kind = self.kind
 
-        def fill(row: Int) {mut idx, mut source, mut kind, imm ptr, imm u, imm places, imm n, imm half, imm own, imm double}:
+        def fill(row: Int) {mut idx, mut source, mut kind, imm ptr, imm u, imm places, imm numbers, imm moved, imm n, imm half, imm own,
+                            imm double}:
             var low = row >= half
             var at = Int(ptr[row])
             var state = (row - half if low else row) // n
@@ -278,7 +300,7 @@ struct StiffLayout(Movable):
                     if not diagonal and places[e] < 0:
                         continue
                     idx[at] = u.idx[e] + Int32(shift)
-                    source[at] = Int32(state * own + e)
+                    source[at] = Int32(state * own + (Int(numbers[e]) if moved else e))
                     kind[at] = Int32(0) if diagonal else (Int32(2) if low else Int32(1))
                     at += 1
 

@@ -47,6 +47,14 @@ struct Copied(StiffCell):
         a[unsafe_offset=u] = v if g.s0 > Float32(0) else -v
 
 
+struct Stretched(StiffCell):
+    """a = s0 b."""
+
+    @staticmethod
+    def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+        a[unsafe_offset=u] = pk_m(g.s0, b[unsafe_offset=u])
+
+
 struct Added(StiffCell):
     """a = b + c."""
 
