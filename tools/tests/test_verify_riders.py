@@ -572,6 +572,22 @@ def test_the_run_gives_every_rider_the_state_its_own_run_would():
     assert body.count("riders.cut_short(lane.name, ") == 2
 
 
+def test_the_three_tests_of_one_fit_share_it_and_part():
+    # audit w1438: the verify's own tests of the shared run; their arms run a rider after, or judge it on, the owner's next calls
+    rows = {e["name"]: e for e in json.loads((ROOT / "src" / "capi" / "mojolearn_api.json").read_text())["estimators"]}
+    path = ROOT / "src" / "core" / "schema" / "verify_lanes.d" / "shared_prefix_w1438.json"
+    tests = json.loads(path.read_text())["lanes"]
+    lanes = [_of_calls(x["lane"], *x["calls"], estimator=x["estimator"], construct=[], expect=[x["expect"]])
+             for x in reversed(tests) if "calls" in x]   # (the owner is the one that fits on, wherever it stands)
+    assert T.derive_riders(lanes, rows) == 2
+    T.check_riders(lanes, rows)
+    owner = "identity.w1438.prefix-owner"
+    assert {lane["name"]: (lane.get("fit_of"), lane.get("shared_calls")) for lane in lanes} == {
+        owner: (None, None), "identity.w1438.prefix-transform": (owner, 1), "identity.w1438.prefix-inverse": (owner, 1)}
+    named = tests[-1]["verify"]["values"][0]["text"].split(",")
+    assert sorted(named) == sorted(lane["name"] for lane in lanes)
+
+
 def test_the_proof_catches_a_wrong_prefix_pair():
     def wrong(words, owner=None, n=1, calls=(FIT, _read("score")), **src):
         rider = _of_calls("s", *calls, **src)

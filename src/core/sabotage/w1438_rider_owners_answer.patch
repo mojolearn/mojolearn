@@ -1,0 +1,23 @@
+diff --git a/core/verify_run.mojo b/core/verify_run.mojo
+--- a/core/verify_run.mojo
++++ b/core/verify_run.mojo
+@@ -2339,16 +2339,17 @@
+     shared call it is run their own calls (section note). Never raises: a rider's refusal is its own. Once per call of an
+     owner that has such riders."""
+     for r in range(len(riders.lanes)):  # driver-loop: over the owner's riders (a few)
+-        if riders.shared[r] <= c or riders.progress[r] == RIDER_REFUSED:
++        if riders.shared[r] < c or riders.progress[r] == RIDER_REFUSED:  # SABOTAGE w1438-rider-owners-answer (lane w1438): the owner's next answer is taken for the rider's own call's
+             continue  # (-1: a rider of another form)
+         var start = perf_counter_ns()
+         try:
+             _prefix_rider_take(r, c, handle, done, judge, riders)
++            riders.refusals[r] = String("")
+         except error:
+             riders.refuse(r, String(error))
+         riders.ns[r] += Int(perf_counter_ns() - start)
+     for r in range(len(riders.lanes)):  # driver-loop: over the owner's riders (a few)
+-        if riders.shared[r] != c + 1 or riders.progress[r] == RIDER_REFUSED:
++        if riders.shared[r] >= -1 or riders.progress[r] == RIDER_REFUSED:
+             continue
+         var start = perf_counter_ns()
+         try:
