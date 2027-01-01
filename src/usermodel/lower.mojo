@@ -1993,7 +1993,10 @@ def _asked_read(xi: List[Int64], what: String, mut found: UmAsked) raises:
         var asks = False
         for _ in range(nn):  # driver-loop: over the program's nodes (their words, once per planned solve)
             var code = r.take(xi, what)
-            asks = asks or code == _OPS_FUNCTION or code == _OPS_FUNCTION_OUTPUT
+            # (lane w1418: and the pull of a program, 127, autograd/program_pull.mojo: the derived program of one that
+            # calls the library is replayed by the asking evaluator as its source is, so a solver, a check of a gradient
+            # and the replay's own pulls take a gradient's program as they take any program that calls the library)
+            asks = asks or code == _OPS_FUNCTION or code == _OPS_FUNCTION_OUTPUT or code == 127
             var na = r.take(xi, what)
             _need(na >= 0, what, -1, "a damaged argument count")
             r.at += na
