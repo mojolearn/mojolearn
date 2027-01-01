@@ -409,6 +409,45 @@ def fe_basis(tab: StepInt32s, at: Int, x0: D64, x1: D64, x2: D64) -> SIMD[DType.
     return SIMD[DType.uint64, 4](value, g0, g1, g2)
 
 
+@always_inline
+def fe_basis_curve(tab: StepInt32s, at: Int, x0: D64, x1: D64, x2: D64) -> SIMD[DType.uint64, 8]:
+    """The second derivatives (00, 11, 22, 01, 02, 12) in the reference coordinates of the function `fe_basis` evaluates: the product rule taken a factor
+    at a time. With v, g, H of the factors before, and f, f', f'' of this one along its coordinate's slope s, H becomes f H + f' (g s^T + s g^T) +
+    v f'' s s^T."""
+    var value = D64_ONE
+    var g: Array[D64, 3] = [D64_ZERO, D64_ZERO, D64_ZERO]
+    var h: Array[D64, 6] = [D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO]
+    for m in range(3):
+        var w = at + 4 * m
+        var halved = Int(tab.load(w)) >= 4
+        var c = Int(tab.load(w)) & 3
+        var t = x0 if c == 1 else (x1 if c == 2 else x2)
+        if c == 0:
+            t = dsub(dsub(dsub(D64_ONE, x0), x1), x2)
+        var s: Array[D64, 3] = [D64_ZERO, D64_ZERO, D64_ZERO]
+        for a in range(3):
+            s[a] = dneg(D64_ONE) if c == 0 else (D64_ONE if c == a + 1 else D64_ZERO)
+        var c0 = dfrom_int(Int(tab.load(w + 1)))
+        var c1 = dfrom_int(Int(tab.load(w + 2)))
+        var c2 = dfrom_int(Int(tab.load(w + 3)))
+        if halved:
+            c0 = dmul(D64_HALF, c0)
+            c1 = dmul(D64_HALF, c1)
+            c2 = dmul(D64_HALF, c2)
+        var f = dadd(c0, dmul(t, dadd(c1, dmul(c2, t))))
+        var slope = dadd(c1, dmul(D64_TWO, dmul(c2, t)))
+        var curve = dmul(D64_TWO, c2)
+        for k in range(6):
+            var a = k if k < 3 else (0 if k < 5 else 1)
+            var b = k if k < 3 else (1 if k == 3 else 2)
+            var mixed = dadd(dmul(g[a], s[b]), dmul(s[a], g[b]))
+            h[k] = dadd(dadd(dmul(f, h[k]), dmul(slope, mixed)), dmul(dmul(value, curve), dmul(s[a], s[b])))
+        for a in range(3):
+            g[a] = dadd(dmul(g[a], f), dmul(value, dmul(slope, s[a])))
+        value = dmul(value, f)
+    return SIMD[DType.uint64, 8](h[0], h[1], h[2], h[3], h[4], h[5], value, D64_ZERO)
+
+
 # ---------------------------------------------------------------- a table row
 
 

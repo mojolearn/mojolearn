@@ -100,8 +100,9 @@ def _plan_of(handle: Int, who: String, p: Int, gd: Int, comps: Int, given: Int, 
     return plan^
 
 
-def form_opened(a: FnIntPtr, q: FnIntPtr, who: String) raises -> FormRun:
-    """The form of a call: its mesh, its spaces, the given fields, the items and the programs, checked. Waits for the flags once."""
+def form_opened(a: FnIntPtr, q: FnIntPtr, who: String, bare: Bool = False) raises -> FormRun:
+    """The form of a call: its mesh, its spaces, the given fields, the items and the programs, checked. Waits for the flags once. `bare`: a space
+    alone, with no program."""
     var points = _arr(a, q, _A_POINTS)
     var points_there = on_device_array(points)
     var cells = _arr(a, q, _A_CELLS)
@@ -162,6 +163,8 @@ def form_opened(a: FnIntPtr, q: FnIntPtr, who: String) raises -> FormRun:
     elif a[unsafe_offset=_A_FACETS] != 0 or a[unsafe_offset=_A_TAGS] != 0 or q[unsafe_offset=_Q_TAG_GIVEN] != 0:
         raise _refused(who, "facets, facet_tags and tag are read by boundary_program alone")
     _checked(form.r, who)  # (the facets' cells are read by every step from here on)
+    if bare:
+        return form^
     var args = _arr(a, q, _A_ARGS)
     var args_there = on_device_array(args)
     form.args_n = args.count() if args.given() else 0

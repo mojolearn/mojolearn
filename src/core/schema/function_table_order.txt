@@ -41,3 +41,5 @@ fem.residual_jvp
 fem.residual_vjp
 fem.solve
 fem.solve_vjp
+fem.estimate_error
+fem.mark_cells

@@ -396,7 +396,10 @@ struct FormRun(Movable):
 
     def _program[MODE: Int](mut self, p: Int, to: Int, other: Int = 0, to_args: Int = 0) raises:
         """Part p's program over its items (fem/form_program.mojo)."""
-        var one = self.parts[p].copy()
+        self.sweep[MODE](self.parts[p].copy(), to, other, to_args)
+
+    def sweep[MODE: Int](mut self, one: FormPart, to: Int, other: Int = 0, to_args: Int = 0) raises:
+        """The program of `one` over its items: a part of the residual, or the cells' program at other points (fem/estimate.mojo)."""
         if one.items < 1:
             return
         var ask = FormAsk(one.nq, one.width, self.args_n, one.outs, self.spec[FG_GD], one.slopes)
@@ -449,6 +452,11 @@ struct FormRun(Movable):
         self.order = self.r.m.order(key, count)
         self.starts = self.r.m.take_ints(self.unknowns + 1)
         self.step[FM_STARTS](self.unknowns + 1, 32 * (self.unknowns + 1), key, self.order, count, self.starts)
+
+    def room_for(mut self, items: Int) raises:
+        """The items' own words for steps over `items` of them, in the place of those `open_vector` took."""
+        var scratch = self.r.m.take_words(max(items, 1) * self.spec[FG_SCRW])
+        self.set(FG_SCR, scratch)
 
     def _rows[P: Int](mut self, rows: Int, count: Int) raises:
         if not self.parts[P].asked:

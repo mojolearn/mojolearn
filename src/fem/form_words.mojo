@@ -116,6 +116,21 @@ comptime FM_COPY = 250        # a1 at, a2 out at
 comptime FM_DIVIDE = 251      # a1 x at, a2 y at, a3 out at: x / y, x where y is 0
 comptime FM_WIDEN = 252       # a1 at, a2 word at: the float32 as a 64-bit number
 
+#: the steps of an error estimate (fem/error_cells.mojo, which states what each reads of its launch)
+comptime FX_FIRST = 300
+comptime FX_TRACE = 300          # + FP_BOUNDARY or FP_BETWEEN: a1 the unknowns' numbers at, a2 the inputs at
+comptime FX_BOUNDARY_JUMP = 303
+comptime FX_JUMP = 304
+comptime FX_ALONG_AXIS = 305
+comptime FX_CELL_SUM = 306
+comptime FX_NODE_SLOPES = 307
+comptime FX_DIVIDE = 308
+comptime FX_RECOVERED = 309
+comptime FX_ROOT = 310
+comptime FX_MARK = 311
+comptime FX_KEY = 312
+comptime FX_SQUARES = 313
+
 
 @always_inline
 def fg(i: StepInt32s, g: Int, k: Int) -> Int:

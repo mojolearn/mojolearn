@@ -137,6 +137,37 @@
         {"name": "points", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in the vertices' coordinates, of points' shape; [0] with geometry given."},
         {"name": "geometry", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in geometry, likewise."}
       ]
+    },
+    {
+      "name": "estimate_error",
+      "doc": "Where a finite element solution is wrong: one number eta a cell, and their total, the square root of the sum of their squares, which bounds the error of grad u up to a constant of the mesh's shape. method='residual' puts u into the strong equation f0 - div f1 = 0 that the form stands for: eta^2 of a cell is h^2 times the integral of (f0 - div f1)^2 over it, plus h / 2 times that of the jump of the flux f1 . n over each facet it shares, plus h times that of (f1 . n + g0)^2 over each boundary facet that boundary_program is given on, h the cell's longest distance between two vertices. The divergence is the program's own derivative along the cell, of a cell that is no parallelogram with its map's slope taken as constant; a boundary facet outside tag, where u is held, adds nothing. method='recovery' (Zienkiewicz and Zhu) reads no program: at every node the gradients of the cells around it are averaged by their measure, and eta^2 is the integral of the squared difference between that average, interpolated, and the gradient of u. With 'Lagrange' elements; the arguments are assemble_residual's. mark_cells chooses from eta, refine cuts. Example: for u = [0, 1, 0] on create_interval(2) the gradients are 2 and -2, the recovered ones 2, 0 and -2, and each cell's 'recovery' eta is the square root of 2 / 3.",
+      "signature": ["program", "u", "points", "cells", "*", "method", "cell_type", "degree", "block_size", "spaces", "dofmap", "fields", "fields_on", "args", "boundary_program", "facets", "facet_tags", "tag", "geometry", "quadrature_degree", "device"],
+      "entry": {"operation": 20},
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "jump", "text": "ValueError: mojolearn.fem: method 'jump' is not one of 'residual' and 'recovery'"}, "verify_none": "Its programs are saved mojolearn.ops programs, which a plain function case has no way to give: the verify tests of verify_lanes.d/fem_s12.json make them."},
+      "arrays": ["u", "points", "cells", "spaces", "dofmap", "fields", "args", "facets", "facet_tags", "geometry"],
+      "params": ["program",
+        {"name": "method", "type": "enum", "default": "residual", "pack": {"int": 279}, "spellings": {"residual": 0, "recovery": 1}, "enum_text": "ValueError: mojolearn.fem: method {repr} is not one of 'residual' and 'recovery'", "kind_texts": ["TypeError: mojolearn.fem: method must be a str, got int", "TypeError: mojolearn.fem: method must be a str, got float", "TypeError: mojolearn.fem: method must be a str, got bool", "", "TypeError: mojolearn.fem: method must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "'residual', from the equation's residual in the cells and on their facets, or 'recovery', from an averaged gradient."},
+        "cell_type", "degree", "block_size", "fields_on", "boundary_program", "tag", "quadrature_degree", "device"],
+      "outputs": [
+        {"name": "eta", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The indicator of every cell, (E,)."},
+        {"name": "total", "kind": "data", "entry": true, "dtype": "F32", "shape": "[]", "doc": "The square root of the sum of their squares."}
+      ]
+    },
+    {
+      "name": "mark_cells",
+      "doc": "The cells to cut for an error to fall: the fewest whose squared indicators hold the part theta of the sum of all squares (Doerfler's criterion). The cells are taken by size, the largest first, equal ones in their order. With theta = 1 every cell with an error is taken; where no cell has one, none is. It reads the sizes of eta alone. fem.refine takes the answer as marked. Example: eta = [1, 3, 2] and theta = 0.6 mark the cell with 3, whose 9 is above 0.6 of 14: [0, 1, 0].",
+      "signature": ["eta", "theta", "*", "device"],
+      "entry": {"operation": 21},
+      "conformance": {"refusal": {"param": "theta", "kind": "float", "value": 0.0, "text": "ValueError: mojolearn.fem: theta must be above 0"}},
+      "arrays": [
+        {"name": "eta", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 9}, "rank_pack": {"int": 91}, "extents_pack": {"int": 92}, "dtype_pack": {"int": 90}, "device_read": ["F32"], "dtype_text": "TypeError: mojolearn.fem.{fn}: eta has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "An error a cell, (E,), as estimate_error answers it."}
+      ],
+      "params": [
+        {"name": "theta", "type": "number", "default": 0.5, "pack": {"float": 4}, "kind_texts": ["", "", "TypeError: mojolearn.fem: theta must be a real number, got bool", "TypeError: mojolearn.fem: theta must be a real number, got str", "TypeError: mojolearn.fem: theta must be a real number, got NoneType"], "min": {"value": 0, "inclusive": false, "text": "ValueError: mojolearn.fem: theta must be above 0"}, "max": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.fem: theta must be at most 1"}, "stage": "construct", "value": "float", "doc": "The part of the squared error the chosen cells hold, above 0 and up to 1."},
+        "device"],
+      "outputs": [
+        {"name": "marked", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "1 for a cell to cut and 0 for the others, (E,)."}
+      ]
     }
   ]
 }

@@ -24,8 +24,9 @@ from fem.forms import (
     FemCell, fe_facet_key, fe_facets, fe_facets_pull, fe_find, fe_open_matrix, fe_tagged, fe_third, fe_unknown, fe_vertex,
     fe_volume, fe_volume_pull,
 )
+from fem.error_cells import ErrorBody
 from fem.form_cells import FormBody
-from fem.form_words import FM_FIRST
+from fem.form_words import FM_FIRST, FX_FIRST
 from fem.reference import FE_NODE_WORDS, fe_basis
 from fem.words import (
     FB_DIAGONAL, FB_FACET_NONE, FB_FACET_TWICE, FB_INDEX, FB_LOOKUP, FB_MATRIX, FB_NUMBER, FB_REPEATED, FB_UNUSED, FB_VOLUME,
@@ -110,6 +111,8 @@ struct FemBody(StepBody):
         from FM_FIRST on (fem/form_cells.mojo), the mesh's and the named forms' before."""
         comptime if STEP < FE_FIRST:
             MakeBody.item[STEP](t, q, i, u)
+        elif STEP >= FE_FIRST + FX_FIRST:
+            ErrorBody.step[STEP - FE_FIRST](t, q, StepInt32s(i), StepUInt64s(u))
         elif STEP >= FE_FIRST + FM_FIRST:
             FormBody.step[STEP - FE_FIRST](t, q, StepInt32s(i), StepUInt64s(u))
         else:

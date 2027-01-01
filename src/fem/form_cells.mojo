@@ -321,8 +321,6 @@ def fm_inputs[P: Int](i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
     var nq = ft(i, m.g, P, FT_NQ)
     var width = ft(i, m.g, P, FT_IN)
     var given_n = fg(i, m.g, FG_GIVEN_N)
-    var mode = fg(i, m.g, FG_GIVEN_MODE)
-    var given = fg(i, m.g, FG_GIVEN)
     var along = q.a3 != 0  # a direction: the rest does not move
     var at = FormPoint()
     var flat = False
@@ -330,13 +328,11 @@ def fm_inputs[P: Int](i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
         if not fm_open[P](i, u, m, t, p, at):
             flat = True
         var to = q.a2 + (t * nq + p) * width
-        var map = fg(i, m.g, FG_GMAP) + fm_cell[P](i, m, t, 0) * m.ng
-        for k in range(m.gd):
-            var x = D64_ZERO
-            if not along:
-                for v in range(m.ng):
-                    x = dadd(x, dmul(u.load(at.row + 1 + v), f32w(i, fg(i, m.g, FG_GPTS) + Int(i.load(map + v)) * m.gd + k)))
-            put32(i, to + k, x)
+        if along:
+            for k in range(m.gd):
+                i.store(to + k, Int32(0))
+        else:
+            fm_place_of(i, u, m, fm_cell[P](i, m, t, 0), at.row, to)
         for side in range(form_sides(P)):
             _fm_values(i, u, m, fm_cell[P](i, m, t, side), at.row_of(side), m.frame(side), q.a1, to + form_first_u(m.gd, m.comps, side))
         var behind = to + m.gd + form_slopes(m.gd, m.comps, P)
@@ -346,22 +342,44 @@ def fm_inputs[P: Int](i: StepInt32s, u: StepUInt64s, t: Int, q: StepInts):
             put32(i, behind + m.gd, D64_ZERO if along else at.h)
             behind += m.gd + 1
         for side in range(form_sides(P)):
-            for c in range(given_n):
-                var x = D64_ZERO
-                if not along:
-                    var cell = fm_cell[P](i, m, t, side)
-                    if mode == FM_CONSTANT:
-                        x = f32w(i, given + c)
-                    elif mode == FM_CELL:
-                        x = f32w(i, given + cell * given_n + c)
-                    else:  # a row a node of the first field
-                        var nb = ff(i, m.g, 0, FF_NB)
-                        for a in range(nb):
-                            var node = Int(i.load(ff(i, m.g, 0, FF_MAP) + cell * nb + a))
-                            x = dadd(x, dmul(u.load(at.row_of(side) + ff(i, m.g, 0, FF_ROW) + a), f32w(i, given + node * given_n + c)))
-                put32(i, behind + side * given_n + c, x)
+            if along:
+                for c in range(given_n):
+                    i.store(behind + side * given_n + c, Int32(0))
+            else:
+                fm_given_values(i, u, m, fm_cell[P](i, m, t, side), at.row_of(side), behind + side * given_n)
     if flat:
         i.raise_to(fg(i, m.g, FG_BAD) + FB_VOLUME, Int32(1))
+
+
+@always_inline
+def fm_place_of(i: StepInt32s, u: StepUInt64s, m: FormItem, cell: Int, row: Int, to: Int):
+    """Where the row's point of the cell stands."""
+    var map = fg(i, m.g, FG_GMAP) + cell * m.ng
+    for k in range(m.gd):
+        var x = D64_ZERO
+        for v in range(m.ng):
+            x = dadd(x, dmul(u.load(row + 1 + v), f32w(i, fg(i, m.g, FG_GPTS) + Int(i.load(map + v)) * m.gd + k)))
+        put32(i, to + k, x)
+
+
+@always_inline
+def fm_given_values(i: StepInt32s, u: StepUInt64s, m: FormItem, cell: Int, row: Int, to: Int):
+    """The given fields' values at the row's point of the cell."""
+    var n = fg(i, m.g, FG_GIVEN_N)
+    var mode = fg(i, m.g, FG_GIVEN_MODE)
+    var given = fg(i, m.g, FG_GIVEN)
+    for c in range(n):
+        var x = D64_ZERO
+        if mode == FM_CONSTANT:
+            x = f32w(i, given + c)
+        elif mode == FM_CELL:
+            x = f32w(i, given + cell * n + c)
+        else:  # a row a node of the first field
+            var nb = ff(i, m.g, 0, FF_NB)
+            for a in range(nb):
+                var node = Int(i.load(ff(i, m.g, 0, FF_MAP) + cell * nb + a))
+                x = dadd(x, dmul(u.load(row + ff(i, m.g, 0, FF_ROW) + a), f32w(i, given + node * n + c)))
+        put32(i, to + c, x)
 
 
 @always_inline
