@@ -1423,3 +1423,93 @@ signal.zpk2sos	p	shape	[] or [np]	signal/fn_entry.mojo	zpk2sos: z and p are 1-D,
 signal.zpk2sos	->sos	shape	[s,6]	signal/fn_entry.mojo	_out(a, 0, [nsec, 6])
 signal.sos2tf	->b	shape	[lb]	signal/fn_entry.mojo	_out(a, which, [length])
 signal.sos2tf	->a	shape	[la]	signal/fn_entry.mojo	_out(a, which, [length])
+# ---- mcrisk: an option's numbers are one number or arrays of one shape
+mcrisk.black_scholes*	->price	rule	broadcast	mcrisk/mcrisk_run.mojo	a one-word input is broadcast (stride 0); every other input
+mcrisk.delta	->delta	rule	broadcast	mcrisk/mcrisk_run.mojo	a one-word input is broadcast (stride 0); every other input
+mcrisk.gamma	->gamma	rule	broadcast	mcrisk/mcrisk_run.mojo	a one-word input is broadcast (stride 0); every other input
+mcrisk.vega	->vega	rule	broadcast	mcrisk/mcrisk_run.mojo	a one-word input is broadcast (stride 0); every other input
+mcrisk.theta	->theta	rule	broadcast	mcrisk/mcrisk_run.mojo	a one-word input is broadcast (stride 0); every other input
+mcrisk.rho	->rho	rule	broadcast	mcrisk/mcrisk_run.mojo	a one-word input is broadcast (stride 0); every other input
+mcrisk.implied_volatility	->volatility	rule	broadcast	mcrisk/mcrisk_run.mojo	a one-word input is broadcast (stride 0); every other input
+mcrisk.implied_volatility	tol	exclusive_minimum	0	mcrisk/mcrisk_run.mojo	: tol must be a positive finite number
+mcrisk.implied_volatility	maxiter	minimum	1	mcrisk/mcrisk_run.mojo	: maxiter must be at least 1
+mcrisk.simulate_heston	->paths	shape	[=n_paths,=n_steps + 1,2]	mcrisk/mcrisk_fn_entry.mojo	the paths (n_paths, n_steps + 1[, 2]) float32 (mcrisk_sde_shape)
+mcrisk.simulate_*	->paths	shape	[=n_paths,=n_steps + 1]	mcrisk/mcrisk_fn_entry.mojo	the paths (n_paths, n_steps + 1[, 2]) float32 (mcrisk_sde_shape)
+mcrisk.mc_american	n_steps	minimum	2	mcrisk/mcrisk_run.mojo	: n_steps must be at least 2 (one exercise date before expiry)
+mcrisk.*	n_steps	minimum	1	mcrisk/mcrisk_run.mojo	: n_steps must be at least 1
+mcrisk.mc_*	n_paths	minimum	2	mcrisk/mcrisk_run.mojo	: n_paths must be at least 2 (4 with antithetic sampling)
+mcrisk.*	n_paths	minimum	1	mcrisk/mcrisk_run.mojo	: n_paths must be between 1 and 2**32 - 1
+mcrisk.*	n_paths	maximum	4294967295	mcrisk/mcrisk_run.mojo	: n_paths must be between 1 and 2**32 - 1
+mcrisk.simulate_heston	rho	minimum	-1	mcrisk/mcrisk_run.mojo	: rho must be in [-1, 1]
+mcrisk.simulate_heston	rho	maximum	1	mcrisk/mcrisk_run.mojo	: rho must be in [-1, 1]
+mcrisk.*	confidence	exclusive_minimum	0	mcrisk/risk.mojo	: confidence must be in (0, 1)
+mcrisk.*	confidence	exclusive_maximum	1	mcrisk/risk.mojo	: confidence must be in (0, 1)
+mcrisk.*	pnl	shape	[n] or [n,m]	mcrisk/mcrisk_run.mojo	: pnl must be 1-D (scenarios) or 2-D (scenarios, portfolios)
+mcrisk.var_es	->value_at_risk	shape	[] or [m]	mcrisk/mcrisk_fn_entry.mojo	a 1-D pnl answers Python's float of the float32 word (rank 0, float64), a 2-D pnl
+mcrisk.var_es	->expected_shortfall	shape	[] or [m]	mcrisk/mcrisk_fn_entry.mojo	a 1-D pnl answers Python's float of the float32 word (rank 0, float64), a 2-D pnl
+mcrisk.value_at_risk	->value_at_risk	shape	[] or [m]	mcrisk/mcrisk_fn_entry.mojo	a 1-D pnl answers Python's float of the float32 word (rank 0, float64), a 2-D pnl
+mcrisk.expected_shortfall	->expected_shortfall	shape	[] or [m]	mcrisk/mcrisk_fn_entry.mojo	a 1-D pnl answers Python's float of the float32 word (rank 0, float64), a 2-D pnl
+mcrisk.monte_carlo_var	weights	shape	[m]	mcrisk/mcrisk_run.mojo	: weights must be 1-D (risk factors)
+mcrisk.monte_carlo_var	mean	shape	[m]	mcrisk/mcrisk_run.mojo	: mean must have the shape of weights
+mcrisk.monte_carlo_var	cov	shape	[m,m]	mcrisk/mcrisk_run.mojo	: cov must be (m, m) for m weights
+mcrisk.monte_carlo_var	n_scenarios	minimum	1	mcrisk/mcrisk_run.mojo	: n_scenarios must be between 1 and 2**32 - 1
+mcrisk.monte_carlo_var	n_scenarios	maximum	4294967295	mcrisk/mcrisk_run.mojo	: n_scenarios must be between 1 and 2**32 - 1
+mcrisk.monte_carlo_var	->pnl	shape	[=n_scenarios]	mcrisk/mcrisk_fn_entry.mojo	f5_field(String("pnl"), MEMBER_F32, List[Int](length=1, fill=n), True)
+mcrisk.stress_test	positions	shape	[m]	mcrisk/mcrisk_run.mojo	: positions must be 1-D (risk factors)
+mcrisk.stress_test	scenarios	shape	[n,m]	mcrisk/mcrisk_run.mojo	: scenarios must be (n_scenarios, m) for m positions
+mcrisk.stress_test	->pnl	shape	[n]	mcrisk/mcrisk_fn_entry.mojo	f5_field(String("pnl"), MEMBER_F32, List[Int](length=1, fill=s), True)
+# ---- dmd: n snapshots of m numbers, a column each; r modes
+dmd.dmd_new	->modes	shape	[0,0]	dmd/dmd_fn_entry.mojo	_none(a, String("modes"), [0, 0])
+dmd.dmd_new	->eigs	shape	[0]	dmd/dmd_fn_entry.mojo	_none(a, String("eigs"), [0])
+dmd.dmd_new	->amplitudes	shape	[0]	dmd/dmd_fn_entry.mojo	_none(a, String("amplitudes"), [0])
+dmd.dmd_new	->B	shape	[0,0]	dmd/dmd_fn_entry.mojo	_none(a, String("B"), [0, 0])
+dmd.dmd_new	->control_input	shape	[0,0]	dmd/dmd_fn_entry.mojo	_none(a, String("control_input"), [0, 0])
+dmd.dmd_new	->start	shape	[0]	dmd/dmd_fn_entry.mojo	_none(a, String("start"), [0])
+dmd.dmd_new	->t	shape	[0]	dmd/dmd_fn_entry.mojo	linalg_fn_field(a, String("t"), FN_F32, [0],
+dmd.dmd_new	->levels	shape	[0]	dmd/dmd_fn_entry.mojo	_whole(a, String("levels"), [0],
+dmd.dmd_new	->windows	shape	[0,2]	dmd/dmd_fn_entry.mojo	_whole(a, String("windows"), [0, 2],
+dmd.compute_tlsq	Y	shape	[k,n]	dmd/dmd_fn_entry.mojo	 columns and Y
+dmd.*	X	shape	[m,n]	dmd/dmd_fn_entry.mojo	 must be a 2-D array with a row and a column or more, got shape
+dmd.*_fit	Y	shape	[m,n]	dmd/dmd_fn_entry.mojo	: a column of Y is the snapshot after the same column of X
+dmd.dmd_fit	->modes	shape	[m,r]	dmd/dmd_fn_entry.mojo	_field(a, kit, String("modes"), [kit.r(modes.re), kit.c(modes.re)], modes)
+dmd.dmdc_fit	->modes	shape	[m,r]	dmd/dmd_fn_entry.mojo	_field(a, kit, String("modes"), [kit.r(modes.re), kit.c(modes.re)], modes)
+dmd.mrdmd_fit	->modes	shape	[m,r]	dmd/dmd_fn_entry.mojo	_none(a, String("modes"), [m, 0])
+dmd.*_fit	->modes	shape	[rows,r]	dmd/dmd_fn_entry.mojo	_field(a, kit, String("modes"), [kit.r(modes.re), kit.c(modes.re)], modes)
+dmd.*_fit	->eigs	shape	[r]	dmd/dmd_fn_entry.mojo	_pairs_field(a, kit, String("eigs"), eigs)
+dmd.*_fit	->amplitudes	shape	[r]	dmd/dmd_fn_entry.mojo	_pairs_field(a, kit, String("amplitudes"), amplitudes)
+dmd.*	modes	shape	[m,r]	dmd/dmd_fn_entry.mojo	_matrix(a, q, kit, 0, String("modes"), who)
+dmd.*	eigs	shape	[r]	dmd/dmd_fn_entry.mojo	: one number a mode,
+dmd.*	amplitudes	shape	[r]	dmd/dmd_fn_entry.mojo	: one number a mode,
+dmd.bopdmd_fit	t	shape	[n]	dmd/dmd_fn_entry.mojo	 snapshots: t is a time each, of two or more
+dmd.*	t	shape	[] or [T]	dmd/dmd_fn_entry.mojo	t must be a time or a 1-D array of them, got shape
+dmd.*_forecast	->snapshots	shape	[m,times]	dmd/dmd_fn_entry.mojo	_field(a, kit, String("snapshots"), [kit.r(made.re), kit.c(made.re)], made)
+dmd.*_dynamics	->dynamics	shape	[r,times]	dmd/dmd_fn_entry.mojo	_field(a, kit, String("dynamics"), [kit.r(made.re), kit.c(made.re)], made)
+dmd.dmd_predict	->Y	shape	[m,n]	dmd/dmd_fn_entry.mojo	_field(a, kit, String("Y"), [kit.r(made.re), kit.c(made.re)], made)
+dmd.*	->rates	shape	[r]	dmd/dmd_fn_entry.mojo	_field(a, kit, String("rates"), [kit.r(eigs)], KitPair(made, -1), False)
+dmd.dmdc_fit	control_input	shape	[inputs,n - 1]	dmd/dmd_fn_entry.mojo	 inputs: I has a column for
+dmd.dmdc_fit	B_known	shape	[m,inputs]	dmd/dmd_fn_entry.mojo	: it has the snapshots'
+dmd.dmdc_fit	->B	shape	[m,inputs]	dmd/dmd_fn_entry.mojo	_field(a, kit, String("B"), [m, kit.c(b.re)], b)
+dmd.dmdc_fit	->start	shape	[m]	dmd/dmd_fn_entry.mojo	_field(a, kit, String("start"), [m], mx_cols(kit, x, 0, 1))
+dmd.dmdc_reconstruct	B	shape	[m,inputs]	dmd/dmd_fn_entry.mojo	: B has a column for each row of the inputs
+dmd.dmdc_reconstruct	start	shape	[m]	dmd/dmd_fn_entry.mojo	_numbers(a, q, kit, 3, m, String("start"), who)
+dmd.dmdc_reconstruct	control_input	shape	[inputs,steps]	dmd/dmd_fn_entry.mojo	: B has a column for each row of the inputs
+dmd.dmdc_reconstruct	->snapshots	shape	[m,steps + 1]	dmd/forced.mojo	The snapshots (m, T + 1) from `start` (m, 1) under the inputs (p, T)
+dmd.mrdmd_fit	->levels	shape	[r]	dmd/dmd_fn_entry.mojo	_whole(a, String("levels"), [r], made.level)
+dmd.mrdmd_fit	->windows	shape	[r,2]	dmd/dmd_fn_entry.mojo	_whole(a, String("windows"), [r, 2], windows)
+dmd.mrdmd_fit	max_cycles	minimum	1	dmd/dmd_fn_entry.mojo	_at_least(q[unsafe_offset=_Q_CYCLES], 1, String("max_cycles"), who)
+dmd.mrdmd_reconstruct	windows	shape	[r,2]	dmd/dmd_fn_entry.mojo	: two numbers and one for each
+dmd.mrdmd_reconstruct	levels	shape	[r]	dmd/dmd_fn_entry.mojo	: two numbers and one for each
+dmd.mrdmd_reconstruct	->snapshots	shape	[m,=n_samples]	dmd/dmd_fn_entry.mojo	_field(a, kit, String("snapshots"), [kit.r(modes.re), count], made)
+dmd.mrdmd_reconstruct	n_samples	minimum	1	dmd/dmd_fn_entry.mojo	n_samples is from 1 to 16777215, got
+dmd.mrdmd_reconstruct	n_samples	maximum	16777215	dmd/dmd_fn_entry.mojo	n_samples is from 1 to 16777215, got
+dmd.bopdmd_fit	->t	shape	[n]	dmd/dmd_fn_entry.mojo	_field(a, kit, String("t"), [n], KitPair(t, -1), False)
+dmd.bopdmd_fit	init_alpha	shape	[alphas]	dmd/dmd_fn_entry.mojo	: a 1-D array with a number or more
+dmd.pseudo_hankel_matrix	->H	shape	[=d * m,n - =d + 1]	dmd/fit.mojo	The delay embedding (d m, n - d + 1)
+dmd.*	d	minimum	1	dmd/dmd_fn_entry.mojo	_at_least(q[unsafe_offset=_Q_DELAYS], 1, String("d"), who)
+dmd.zero_mean	->snapshots	shape	[m,n]	dmd/dmd_fn_entry.mojo	_field(a, kit, String("snapshots"), [m, n],
+dmd.zero_mean	->mean	shape	[m]	dmd/dmd_fn_entry.mojo	_field(a, kit, String("mean"), [m], mean, complex)
+dmd.compute_svd	->U	shape	[m,k]	dmd/dmd_fn_entry.mojo	_field(a, kit, String("U"), [m, k], g.u, complex)
+dmd.compute_svd	->s	shape	[k]	dmd/dmd_fn_entry.mojo	_field(a, kit, String("s"), [k], KitPair(g.s, -1), False)
+dmd.compute_svd	->V	shape	[n,k]	dmd/dmd_fn_entry.mojo	_field(a, kit, String("V"), [n, k], g.v, complex)
+dmd.compute_tlsq	->X	shape	[m,n]	dmd/dmd_fn_entry.mojo	_field(a, kit, String("X"), [m, n], x, either)
+dmd.compute_tlsq	->Y	shape	[k,n]	dmd/dmd_fn_entry.mojo	_field(a, kit, String("Y"), [rows, n], y, either)
