@@ -12,7 +12,7 @@ THE GRADIENT of the values V = R_pi + gamma P_pi V: with g that in V, the costat
 where R is inside the second only when it is given for each next state.
 
 THE SUMS over samples are in runs of RL_RUN and then over the runs, in their order. No allocation, no state."""
-from core.d64_words import D64, D64_NAN, D64_ONE, D64_ZERO, dabs, dadd, ddiv, dexp, dfma, dfrom_int, dgt, dlt, dmax, dmin, dmul, dneg, dsub, dw
+from core.d64_words import D64, D64_NAN, D64_ONE, D64_ZERO, dabs, dadd, ddiv, dexp, dfma, dfrom_int, dgt, dlt, dmax, dmin, dmul, dneg, dsqrt, dsub, dw
 from optimize.quad_words import QuadArgs
 from rl.words import (
     F_A, F_BATCH, F_CLIP, F_EACH, F_GAMMA, F_LAMBDA, F_N, F_P, F_R, F_S, F_T, F_TAU, RL_RUN, RW, SW_BEST, SW_TAKEN, fw,
@@ -103,6 +103,13 @@ def rl_mean(a: QuadArgs, w: RW):
     """RC_MEAN. The sum at i0 over the count at i1, in its place; not a number where the count is 0."""
     var count = w[unsafe_offset=a.i1]
     w[unsafe_offset=a.i0] = ddiv(w[unsafe_offset=a.i0], count) if dgt(count, D64_ZERO) else D64_NAN
+
+
+@always_inline
+def rl_deviation(a: QuadArgs, w: RW):
+    """RC_DEVIATION. The standard deviation of numbers whose mean is at i0 and whose mean square behind it, in the latter's place."""
+    var mean = w[unsafe_offset=a.i0]
+    w[unsafe_offset=a.i0 + 1] = dsqrt(dmax(dsub(w[unsafe_offset=a.i0 + 1], dmul(mean, mean)), D64_ZERO))
 
 
 @always_inline

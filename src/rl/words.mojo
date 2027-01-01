@@ -277,6 +277,7 @@ comptime RC_EPISODE = 47
 comptime RC_ENDED = 48
 comptime RC_THROUGH = 49
 comptime RC_MEAN = 50
+comptime RC_DEVIATION = 51
 
 # ---- the forms of RC_SWEEP (a launch's KIND): by which actions a state is valued
 comptime SW_BEST = 0
