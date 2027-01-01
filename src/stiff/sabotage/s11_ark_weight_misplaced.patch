@@ -1,0 +1,9 @@
+diff --git a/stiff/steps_ark.mojo b/stiff/steps_ark.mojo
+--- a/stiff/steps_ark.mojo
++++ b/stiff/steps_ark.mojo
+@@ -67,4 +67,4 @@
+ def ark_less(j: Int) -> Float32:
+     """b_j less the embedded order's weight (the quotients subtracted in float64)."""
+-    if j == 0:
++    if j == 7:  # SABOTAGE s11-ark-weight-misplaced
+         return Float32(1471266399579.0 / 7840856788654.0 - 2756255671327.0 / 12835298489170.0)

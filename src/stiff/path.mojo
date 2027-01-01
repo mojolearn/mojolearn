@@ -6,7 +6,7 @@ time from them: third order between steps, so its error is that of a step h^4 |y
 
 Rows are kept in parts of STIFF_PART steps, each rented when the one before is full: nothing is copied as the run grows. Time lookup is a
 bisection on the host over the steps' times. State: none."""
-from core.pinned_scalar import pk_fma, pk_m
+from core.pinned_scalar import pk_fma, pk_m, pk_s
 from stiff.cells import Copied
 from stiff.column import DPtr, FPtr, IPtr, StiffArgs, StiffCell, StiffColumn, StiffWords
 
@@ -25,9 +25,11 @@ struct Hermite(StiffCell):
 def hermite_between[DEVICE: Bool](mut col: StiffColumn[DEVICE], m: Int, h: Float32, x: Float32, y0: Int, y1: Int, f0: Int, f1: Int,
                                   dst: Int) raises:
     """The state at the fraction x of a step h from (y0, f0) to (y1, f1)."""
-    var r = Float32(1) - x
-    var s1 = x * x * (Float32(3) - Float32(2) * x)
-    col.cells[Hermite](m, 4, StiffArgs(s0=Float32(1) - s1, s1=s1, s2=h * x * r * r, s3=-h * x * x * r), StiffWords(a=dst, b=y0, c=y1, d=f0, e=f1))
+    var r = pk_s(Float32(1), x)
+    var s1 = pk_m(pk_m(x, x), pk_fma(Float32(-2), x, Float32(3)))
+    var hx = pk_m(h, x)
+    col.cells[Hermite](m, 4, StiffArgs(s0=pk_s(Float32(1), s1), s1=s1, s2=pk_m(pk_m(hx, r), r), s3=-pk_m(pk_m(hx, x), r)),
+                       StiffWords(a=dst, b=y0, c=y1, d=f0, e=f1))
 
 
 struct StiffPath(Movable):

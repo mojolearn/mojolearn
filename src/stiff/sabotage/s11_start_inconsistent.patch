@@ -1,0 +1,9 @@
+diff --git a/stiff/start.mojo b/stiff/start.mojo
+--- a/stiff/start.mojo
++++ b/stiff/start.mojo
+@@ -35,4 +35,4 @@
+     def run(u: Int, g: StiffArgs, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, p: IPtr, q: IPtr, w: DPtr):
+-        if e[unsafe_offset=u % g.n] != Float32(0):
++        if e[unsafe_offset=u % g.n] > Float32(1):  # SABOTAGE s11-start-inconsistent
+             a[unsafe_offset=u] = pk_a(a[unsafe_offset=u], d[unsafe_offset=u])
+         else:

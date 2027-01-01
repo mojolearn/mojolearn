@@ -1,0 +1,8 @@
+diff --git a/stiff/system.mojo b/stiff/system.mojo
+--- a/stiff/system.mojo
++++ b/stiff/system.mojo
+@@ -218,3 +218,3 @@
+                 words = given_words(ask.linear, self.n, String("linear"))
+-            self.linear.append(StiffOperator[Self.DEVICE](self.col, words^, turned, max(stages * self.B, vectors), String("linear")))
++            self.linear.append(StiffOperator[Self.DEVICE](self.col, words^, False, max(stages * self.B, vectors), String("linear")))  # SABOTAGE s11-adjoint-untransposed
+         var mass = stiff_identity(self.n) if self.assembled else StiffCsr(1)

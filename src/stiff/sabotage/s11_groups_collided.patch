@@ -1,0 +1,8 @@
+diff --git a/stiff/structure.mojo b/stiff/structure.mojo
+--- a/stiff/structure.mojo
++++ b/stiff/structure.mojo
+@@ -248,3 +248,3 @@
+             own += 1
+-        group[j] = Int32(own)
++        group[j] = Int32(0)  # SABOTAGE s11-groups-collided
+         count = max(count, own + 1)

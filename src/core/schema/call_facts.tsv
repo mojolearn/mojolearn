@@ -5330,6 +5330,15 @@ integrate.solve_ivp	->message	shape	[] or [B]	optimize/stepper_answer.mojo	field
 integrate.solve_ivp	->success	shape	[] or [B]	optimize/stepper_answer.mojo	var success = f5_field("success", MEMBER_U8, one, True)
 integrate.solve_ivp	->ts	shape	[nodes]	optimize/stepper_answer.mojo	var ts = f5_field("ts", MEMBER_F64, List[Int](length=1, fill=steps + 1), False)
 integrate.solve_ivp	->interpolants	shape	[steps,words]	optimize/stepper_answer.mojo	fields.append(opt_put("interpolants", rec.dense, 0, [steps, kept]))
+integrate.solve_ivp_vjp	t_span	shape	[2]	optimize/stepper_answer.mojo	: t_span must hold two times, (t0, tf), got shape
+integrate.solve_ivp_vjp	y0	shape	[n] or [B,n]	optimize/stiff_call.mojo	if len(shape) != 1 and (len(shape) != 2 or slopes > 0):
+integrate.solve_ivp_vjp	grad_y	undecided	the shape of solve_ivp's y, which without t_eval holds the steps the solve took	optimize/stiff_call.mojo	: grad_y has the shape of solve_ivp's y,
+integrate.solve_ivp_vjp	t_eval	shape	[times]	optimize/stepper_call.mojo	"ValueError: `t_eval` must be 1-dimensional."
+integrate.solve_ivp_vjp	args	shape	[*further]	optimize/stiff_call.mojo	var nargs = f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0
+integrate.solve_ivp_vjp	max_step	exclusive_minimum	0	optimize/stiff_call.mojo	`max_step` must be positive.
+integrate.solve_ivp_vjp	first_step	exclusive_minimum	0	optimize/stepper_answer.mojo	`first_step` must be positive.
+integrate.solve_ivp_vjp	->grad_y0	shape_of	y0	stiff/adjoint.mojo	var field = f5_field("grad_y0", MEMBER_F32, shape, False)
+integrate.solve_ivp_vjp	->grad_args	undecided	the numbers of args, one axis, none without args	stiff/adjoint.mojo	var numbers = f5_field("grad_args", MEMBER_F32, List[Int](length=1, fill=nargs), False)
 integrate.forward_sensitivity	t_span	shape	[2]	optimize/stepper_answer.mojo	: t_span must hold two times, (t0, tf), got shape
 integrate.forward_sensitivity	y0	shape	[n]	optimize/sensitivity_entry.mojo	: y0 is one initial state, (n,); got shape
 integrate.forward_sensitivity	args	shape	[*further]	optimize/sensitivity_entry.mojo	var numbers = f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0

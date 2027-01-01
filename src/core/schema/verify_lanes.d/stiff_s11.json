@@ -201,6 +201,17 @@
              {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
              {"method": "grad", "values": [{"key": "h", "ref": "$y0"}], "digest": true}]},
 
+  {"lane": "identity.s11.transfers", "profile": "identity",
+   "note": "y0 as a tensor, integrate.solve_ivp of one large state on it and integrate.solve_ivp_vjp on both, the linear part a host constant: no conversion, no upload and no download at either node, the same record on every library; then the gradient's own words, which the tamper of y0 moves through grad_y.",
+   "expect": [{"name": "report", "text": "[\n  {\n    \"function\": \"integrate.solve_ivp\",\n    \"copies\": 0,\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"integrate.solve_ivp_vjp\",\n    \"copies\": 0,\n    \"uploads\": 0,\n    \"downloads\": 0\n  }\n]"}],
+   "expect_source": "An array the function reads on the device is lent, not downloaded, and the answer of a call that was lent one stays there (core/device_lent.mojo). What a step's norms read is no array of the call.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [1.0, 2.0]}], "as": "$y0"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "integrate.solve_ivp"}, {"key": "arguments", "kind": "str", "text": "{\"t_span\": {\"@array\": [0.0, 1.0]}, \"y0\": {\"@input\": 0}, \"t_eval\": {\"@array\": [0.5, 1.0]}, \"method\": \"BDF\", \"linear\": {\"@array\": [[-2.0, 1.0], [1.0, -2.0]]}}"}, {"key": "inputs", "ref": "$y0"}], "also": {"$ys": "field:outputs#1"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "integrate.solve_ivp_vjp"}, {"key": "arguments", "kind": "str", "text": "{\"t_span\": {\"@array\": [0.0, 1.0]}, \"y0\": {\"@input\": 0}, \"grad_y\": {\"@input\": 1}, \"t_eval\": {\"@array\": [0.5, 1.0]}, \"method\": \"BDF\", \"linear\": {\"@array\": [[-2.0, 1.0], [1.0, -2.0]]}}"}, {"key": "inputs", "ref": "$y0"}, {"key": "inputs", "ref": "$ys"}], "also": {"$g": "field:outputs#0"}},
+             {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "copies", "uploads", "downloads"]}], "digest": true},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$g"}], "digest": true}]},
+
   {"lane": "identity.s11.sensitivity", "profile": "identity",
    "note": "integrate.forward_sensitivity of y' = k y by 'BDF' as one large state: through the factorization, through GMRES with the diagonal, and with a linear part of -1/2 beside k = 0 and jac_sparsity. The tamper moves args.",
    "expect": [{"name": "y", "values": [0.7357589], "atol": 4e-4}, {"name": "dy", "values": [0.3678794, 1.4715178], "atol": 8e-4}],

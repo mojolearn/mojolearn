@@ -1,0 +1,73 @@
+# Large stiff systems (lane S11, 2027-01-01; written, not compiled, not run)
+
+`integrate.solve_ivp` integrates `M y' = L y + f(t, y)`, one state of n unknowns or a batch with one structure, without a dense n x n
+array. The sources are `src/stiff/`, the unit `stiff`; `src/optimize/stiff_call.mojo` reads the calls.
+
+| public name | what it has here |
+|---|---|
+| `integrate.solve_ivp` | `linear` (L), `mass` (M), `fun_implicit`, `linear_solver`, `preconditioner`, `M` (a preconditioner of your own), a sparse `jac_sparsity`; methods `'BDF'`, `'Radau'`, `'ARK324L2SA'`, `'ExponentialEuler'`, `'ETDRK4'` |
+| `integrate.solve_ivp_vjp` | the gradient in `y0` and `args`; what a recorded `solve_ivp` of this form runs backward |
+| `integrate.forward_sensitivity` | `linear`, `jac_sparsity`, `linear_solver`, `preconditioner`: the state and its derivatives as one system |
+
+## When a call comes here
+
+A call that gives one of the arguments above, a sparse `jac_sparsity`, or one of the three split methods. A call of `'BDF'` or `'Radau'` with a dense
+`jac_sparsity` comes here by itself where n is at least 256 and at most a sixteenth of the places are filled: the dense step costs 2 n^3
+operations an inverse on one thread, the spread one some 30 launches whatever n is (the numbers are in `stiff_call.mojo`). Every other call takes
+the dense steppers as before and pays eight compares, once.
+
+## Reused
+
+| need | home |
+|---|---|
+| the coefficients and decisions of BDF and Radau | `src/pkpd/implicit_coefficients.mojo`, `src/pkpd/ode_bodies.mojo` (followed decision for decision) |
+| sparse LU, structure analysed once, numbers again | `src/decomposition/sparse_square_run.mojo`, through `seam_iteration_factor.mojo` |
+| GMRES, BiCGStab, CG | `src/spectral/krylov.mojo`, `krylov_short.mojo` |
+| products with a matrix or a linear operator | `src/operators/` |
+| a program's value, tangent and pullback | `src/usermodel/` |
+
+## The linear systems
+
+- **Sparse** (`linear_solver='sparse'`): the iteration matrix a M - b J has the union of the places of M, L and f's Jacobian. f's part is found by one
+  tangent sweep a group of columns that share no row (Curtis, Powell, Reid). Ordering and analysis are made once an integration, the
+  numbers when the step or the Jacobian changes. A batch is one block diagonal matrix, so its states share the analysis.
+- **Matrix-free** (`'gmres'`, `'bicgstab'`, `'cg'`): J v = L v + (df/dy) v, the program's exact tangent, no difference quotient. The iteration runs on
+  the scaled system and ends at 0.05 of Newton's own bound (Brown and Hindmarsh 1986), so it follows `rtol`. Preconditioners: `'jacobi'`, `'ilu'` or `M`.
+- `linear_solver=None` takes the factorization where every entry's place is known (a matrix, and a program that is pointwise or comes with
+  `jac_sparsity`), else GMRES.
+- Radau's and the exponential methods' complex systems are solved as real ones of twice the order.
+
+## Methods
+
+- `'ARK324L2SA'`: Kennedy and Carpenter's additive pair, order 3(2), four stages with one matrix. `linear` and `fun_implicit` are implicit, `fun` explicit.
+- `'ExponentialEuler'`, `'ETDRK4'` (Cox and Matthews): `linear` exactly. Each stage is one sweep over eight conjugate pairs of points on the parabola of
+  Weideman and Trefethen, a sparse complex solve a point; its error is 5e-8 where the spectrum of L lies on or near the negative real axis.
+- Empty rows of `mass` are algebraic equations (`'BDF'`, `'Radau'`). The start is made consistent by Brown, Hindmarsh and Petzold's iteration on the
+  matrix the steps use.
+
+## Gradients
+
+The continuous adjoint M^T da/ds = J^T a along the kept forward states, integrated by BDF, its systems the transposes. The gradient in `args` is the
+integral of (df/dargs)^T a by three Gauss points a step. It is the exact solution's gradient to `rtol`, not that of the steps taken. The stored
+numbers of `linear` and `mass` are constants: a coefficient to differentiate goes in `args`. `mass` has no empty row there.
+
+## Where the data live
+
+y0, args and grad_y are read on the device where they lie there, and y, grad_y0 and grad_args then stay there. `linear`, `mass` and `jac_sparsity` are
+read on the host once, for the ordering: one on the device comes home once. In a step the host reads one number a state for each norm (two a
+Newton iteration at most) and the Krylov iteration's small matrices.
+
+## Precision
+
+State, products and Krylov iteration are float32, as `solve_ivp`'s answer; the factorization works in float64 between two float32 vectors. On a grid as fine
+as h the product L y has an error of about 6e-8 |L| |y|, which `rtol` can not go below.
+
+## Bits
+
+Every vector operation is one cell body run a thread an item on the GPU and across the cores on the CPU. Norms add runs of 1,024 components, then the
+runs, in ascending order; the steps' decisions are made on the host from those numbers. The states of a batch take one sequence of steps.
+
+## Tests
+
+`src/core/schema/verify_lanes.d/stiff_s11.json`, each value worked by hand beside it; twelve faults in `src/stiff/sabotage/` and
+`src/optimize/sabotage/s11_call_unrouted.patch`. Recipes: `recipes/fem_heat`, `recipes/reaction_diffusion_front`.

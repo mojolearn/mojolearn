@@ -63,9 +63,8 @@ def _answer[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](mut ops: StiffOps
     var slope_shape: List[Int] = [ask.n, ask.slopes, columns]
     var lent = LentAnswers(ask.y0_there)
     var stays = ask.y0_there and columns > 0
-    var unused = List[Int](length=1, fill=1)
-    var y = f5_field("y", MEMBER_F32, unused if stays else shape, False)
-    var dy = f5_field("dy", MEMBER_F32, unused if stays or ask.slopes == 0 else slope_shape, False)
+    var y = f5_field("y", MEMBER_F32, List[Int](length=1, fill=1) if stays else shape.copy(), False)
+    var dy = f5_field("dy", MEMBER_F32, List[Int](length=1, fill=1) if stays or ask.slopes == 0 else slope_shape.copy(), False)
     if columns > 0:
         var at = f5_addr(y)
         var behind = f5_addr(dy)

@@ -496,6 +496,10 @@ struct StiffSystem[DEVICE: Bool](Movable):
                 self.factors.append(StiffFactor[Self.DEVICE](self.col, layout, incomplete))
         return self.factors[self.slot_factor[slot]].factor(self.col, self.jacobian, self.mass_laid, self.own, a, b, c)
 
+    def unmade(self) -> Bool:
+        """Whether `matrix` makes nothing: a new step's numbers then cost nothing, and an old matrix is never kept."""
+        return self.solver != SOLVE_SPARSE and self.pre != STIFF_PRE_ILU
+
     def factored(mut self, slot: Int, b: Int, x: Int) raises:
         """x = the slot's factorization solved for b: once, or for a state and its derivatives, whose matrices are one, a vector at a time."""
         var step = 4 * self.n

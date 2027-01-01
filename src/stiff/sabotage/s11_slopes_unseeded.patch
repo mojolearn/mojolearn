@@ -1,0 +1,8 @@
+diff --git a/stiff/program.mojo b/stiff/program.mojo
+--- a/stiff/program.mojo
++++ b/stiff/program.mojo
+@@ -127,3 +127,3 @@
+         if self.seeds >= 0:
+-            col.cells[LoadSeed](k * self.nargs, 1, StiffArgs(n=self.nargs, i0=self.slots, i1=1 + self.n, i2=self.seeds if sloped else k),
++            col.cells[LoadSeed](k * self.nargs, 1, StiffArgs(n=self.nargs, i0=self.slots, i1=1 + self.n, i2=k),  # SABOTAGE s11-slopes-unseeded
+                                 StiffWords(a=self.tangents))

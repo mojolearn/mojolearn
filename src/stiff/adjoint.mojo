@@ -169,16 +169,22 @@ def stiff_gradient[DEVICE: Bool, O: KrylovOps & Movable & Deinitable](ask: Stiff
     if ask.y0_there:
         var at = lent.make(String("grad_y0"), MEMBER_F32, shape, 4 * m, 0)
         sys.col.cells[Copied](m, 1, StiffArgs(s0=Float32(1)), StiffWords(a=at, b=start))
+        var args_at = lent.make(String("grad_args"), MEMBER_F32, List[Int](length=1, fill=nargs), 4 * nargs, 0) if nargs > 0 else 0
+        if nargs > 0:
+            sys.col.cells[Copied](nargs, 1, StiffArgs(s0=Float32(1)), StiffWords(a=args_at, b=gained))
         comptime if DEVICE:
             publish_words(sys.col.ctx[0], at, m, MEMBER_F32)
+            if nargs > 0:
+                publish_words(sys.col.ctx[0], args_at, nargs, MEMBER_F32)
         sys.col.wait()
     else:
         var field = f5_field("grad_y0", MEMBER_F32, shape, False)
         sys.col.home_into(start, m, f5_addr(field))
         fields.append(field^)
-    var numbers = f5_field("grad_args", MEMBER_F32, List[Int](length=1, fill=nargs), False)
-    sys.col.home_into(gained, nargs, f5_addr(numbers))
-    fields.append(numbers^)
+    if not ask.y0_there or nargs == 0:  # (no number to stay there)
+        var numbers = f5_field("grad_args", MEMBER_F32, List[Int](length=1, fill=nargs), False)
+        sys.col.home_into(gained, nargs, f5_addr(numbers))
+        fields.append(numbers^)
     lent.give_into(fields)
     rev.sys.close()
     ops.sys.close()

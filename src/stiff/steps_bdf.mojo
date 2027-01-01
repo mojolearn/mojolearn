@@ -214,7 +214,7 @@ struct BdfSteps(StiffSteps, Movable):
                     factor = pk_max(_MIN_FACTOR, pk_m(safety, pk_pow(error, pk_q(Float32(-1), Float32(order + 1)))))
                 h_abs = pk_m(h_abs, factor)
                 self._change(ops, order, factor)
-                if mixed or ops.sys.turned:
+                if mixed or ops.sys.turned or ops.sys.unmade():
                     self.ready = False
                 continue
             self.equal += 1

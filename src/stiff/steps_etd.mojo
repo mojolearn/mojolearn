@@ -17,6 +17,7 @@ THE ERROR: exponential Euler's, h phi_2 of the change of g over the step; ETDRK4
 stages, h [phi_2 (-g_n + 2 g_a - g_c) + 4 phi_3 (g_n - g_a - g_b + g_c)]. Between steps: the cubic Hermite polynomial.
 
 State: none."""
+from checks.numerics import identical_mul64
 from core.pinned_scalar import pk_a, pk_fma, pk_inf, pk_m, pk_max, pk_min, pk_pow, pk_q, pk_s
 from pkpd.implicit_coefficients import PK_ODE_OK, PK_ODE_TOO_SMALL, _MAX_FACTOR, _MIN_FACTOR, _SAFETY
 from spectral.krylov import KrylovOps
@@ -38,7 +39,8 @@ def etd_slots(fourth: Bool) -> Int:
 
 
 struct Complex64x2(ImplicitlyCopyable, Movable):
-    """A complex number of the contour: the host's, plain float64 operations in one written order."""
+    """A complex number of the contour, made on the host in one written order; each product is rounded by itself (`identical_mul64`), so a
+    compiler that fuses a product with the sum beside it makes the same words."""
 
     var re: Float64
     var im: Float64
@@ -48,16 +50,17 @@ struct Complex64x2(ImplicitlyCopyable, Movable):
         self.im = im
 
     def times(self, o: Complex64x2) -> Complex64x2:
-        return Complex64x2(self.re * o.re - self.im * o.im, self.re * o.im + self.im * o.re)
+        return Complex64x2(identical_mul64(self.re, o.re) - identical_mul64(self.im, o.im),
+                           identical_mul64(self.re, o.im) + identical_mul64(self.im, o.re))
 
     def scaled(self, a: Float64) -> Complex64x2:
-        return Complex64x2(a * self.re, a * self.im)
+        return Complex64x2(identical_mul64(a, self.re), identical_mul64(a, self.im))
 
     def plus(self, o: Complex64x2) -> Complex64x2:
         return Complex64x2(self.re + o.re, self.im + o.im)
 
     def inverse(self) -> Complex64x2:
-        var size = self.re * self.re + self.im * self.im
+        var size = identical_mul64(self.re, self.re) + identical_mul64(self.im, self.im)
         return Complex64x2(self.re / size, -self.im / size)
 
 
@@ -77,7 +80,7 @@ def complex_exp(z: Complex64x2) -> Complex64x2:
 def contour_point(j: Int) -> Complex64x2:
     """Point j of the upper half."""
     var x = _PI * Float64(2 * j + 1) / Float64(ETD_POINTS)
-    return Complex64x2(Float64(ETD_POINTS) * (0.1309 - 0.1194 * x * x), Float64(ETD_POINTS) * 0.25 * x)
+    return Complex64x2(Float64(ETD_POINTS) * (0.1309 - identical_mul64(0.1194 * x, x)), Float64(ETD_POINTS) * 0.25 * x)
 
 
 def contour_weight(j: Int) -> Complex64x2:

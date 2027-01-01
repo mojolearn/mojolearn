@@ -231,6 +231,30 @@ with one array for each state. `events` is one more program with the same inputs
 event. The state is float32, so `rtol` is at
 least 1.2e-5.
 
+### Large stiff systems
+
+A differential equation on a grid or a mesh has many unknowns, and each depends on a few others. Give that part as a sparse matrix, `linear`, and
+only the rest as `fun`: `solve_ivp` integrates `mass y' = linear y + fun(t, y)` and makes no dense matrix.
+
+```python
+import numpy as np
+from mojolearn import integrate, sparse
+
+n = 400                                                                           # the heat equation on n inner points
+heat = sparse.diags([1.0, -2.0, 1.0], [-1, 0, 1], shape=(n, n), format="csr")
+start = np.sin(np.pi * np.arange(1, n + 1) / (n + 1))
+res = integrate.solve_ivp(None, (0, 2e4), start, method="BDF", t_eval=[2e4], rtol=1e-4, atol=1e-6, linear=heat)
+print(res.y.max())   # close to 0.293
+```
+
+* `linear_solver` is `'sparse'`, a factorization whose ordering is made once, or `'gmres'`, `'bicgstab'` or `'cg'`, which need only products:
+  `linear` may then be a `LinearOperator`. `preconditioner` is `'jacobi'` or `'ilu'`, or give your own as `M`.
+* `mass` is a sparse matrix too. An empty row makes its equation algebraic, and the start is made consistent with it.
+* If `fun` couples the unknowns, `jac_sparsity` says which; it may be sparse.
+* `method="ARK324L2SA"` takes `linear` and `fun_implicit` implicitly and `fun` explicitly. `"ETDRK4"` and `"ExponentialEuler"` solve the
+  linear part exactly; they are for diffusion and other matrices with negative real eigenvalues.
+* `integrate.solve_ivp_vjp` answers the gradient in `y0` and `args`, and in a recording session `solve_ivp` carries it.
+
 ## Integrals of a function
 
 The integrand is a program too: its first inputs are the variables of integration, in SciPy's order, and its others take

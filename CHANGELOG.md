@@ -4,6 +4,18 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2 (unreleased)
 
+### Large stiff systems without a dense matrix
+
+- **`integrate.solve_ivp` integrates one large state by sparse or matrix-free linear algebra**: `M y' = L y + f(t, y)` with `linear=` L and
+  `mass=` M as sparse matrices or linear operators, `f` a program. `linear_solver='sparse'` orders the matrix once and factors its numbers
+  again when they change; `'gmres'`, `'bicgstab'` and `'cg'` need only products, with `preconditioner='jacobi'` or `'ilu'` or your own `M=`.
+  A sparse `jac_sparsity` takes this path too. Empty rows in `mass` are algebraic equations, and the start is made consistent with them.
+- **Three methods that treat the parts of an equation apart**: `method='ARK324L2SA'` (an additive Runge-Kutta pair: `linear` or
+  `fun_implicit` implicit, `fun` explicit), `'ExponentialEuler'` and `'ETDRK4'` (`linear` solved exactly).
+- **`integrate.solve_ivp_vjp`**, the gradient of such a solve in `y0` and `args` by the continuous adjoint, on the transposed sparse systems; in a
+  recording `mojolearn.ops` Session it is the gradient of `solve_ivp`. `integrate.forward_sensitivity` takes `linear`, `jac_sparsity`,
+  `linear_solver` and `preconditioner`.
+
 ### Options of the new modules
 
 - **`rl`**: `DQN(n_steps=)`, `PPO(clip_range_vf=, target_kl=)`, `SAC(action_noise=)`, and the gradient of `observe` through A2C's and PPO's updates.
