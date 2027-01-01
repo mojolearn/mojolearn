@@ -92,6 +92,20 @@ library that was looked for and absent must still be absent.
 does not name the front, a library of ours opened from another directory than the one under test, one with no known
 bytes, a run whose keys were not bound.
 
+A LIBRARY HELD BY ITS KEY FOR A UNIT (lane w1435, 2027-01-01). Two generated modules hold one entry for every function of
+the library (core/function_schema_table.mojo, core/function_schema_rows.mojo); the front compiles them, and so does the
+evidence unit (it compiles the verify runner). A function added to any family therefore moved the front's key, which is
+in every unit's, and the evidence unit's bytes, which many processes open: every test ran again for it. The keys now
+hold, per unit, the front AS THAT UNIT'S TESTS READ IT: the two modules' code and the entries of the names those tests
+can ask for (tools/ops/front_names.py: the proof that the table is read by name, checked on the staged tree by the build
+that writes the keys, and every doubt that keeps the whole modules), and "held": for each other unit that compiles the
+two modules, that unit's product key read the same way. Where a comparison of this module finds another unit's library
+of other bytes, it is taken for the same when the build's and the prior's "held" word of it for the unit under decision
+are equal (`held_same`). Never the unit's own library (a family whose own library changed is recorded whole), never a
+library the keys do not say so of, never the libraries beside a GPU column's. WHY NO STALE PASS CAN BE TAKEN: the word
+holds the whole closure of that library, its flags, toolchain and build steps, and of the two modules everything a test
+of this unit can read of them; what it leaves out is the entries of functions no such test can ask for.
+
 THE TESTS OF A CHANGED UNIT (lane w1114, 2026-12-29). A unit was the smallest thing taken, so one test that runs in the
 linear library made every test of its unit run again when that library changed. A unit CHANGED against every prior is now
 decided test by test (`_tests_against`), against the prior that keeps the most; the ones kept are CARRIED, the others are
@@ -704,6 +718,22 @@ def same_front_bytes(nk, pk):
                        nk.get("front_code_sha256"), pk.get("front_code_sha256"))
 
 
+def held_same(nk, pk, unit, other):
+    """A LIBRARY HELD BY ITS KEY FOR A UNIT (lane w1435; module note): whether the library of unit OTHER is, for the tests
+    of UNIT, the one the prior ran, though its bytes are not: both builds keyed OTHER's library as UNIT's tests read it
+    (tools/ops/capi_split.py `verify_keys` "held": OTHER's closure with the function directory by the names UNIT can ask
+    for, over UNIT's own column and front) and the two keys are equal. False for a unit neither build keyed so."""
+    now = ((nk.get("units") or {}).get(unit) or {}).get("held")
+    was = ((pk.get("units") or {}).get(unit) or {}).get("held")
+    word = now.get(other) if isinstance(now, dict) and other else None
+    return bool(word) and isinstance(was, dict) and word == was.get(other)
+
+
+def _unit_of_file(nk):
+    """{library file: its unit} of the keys NK."""
+    return {row.get("file"): u for u, row in (nk.get("units") or {}).items() if isinstance(row, dict) and row.get("file")}
+
+
 def opened_record(rec, front):
     """A prior unit record's WHAT THE LANES OPENED, {file: digests}; None when it is no record (module note)."""
     files = rec.get("opened") if isinstance(rec, dict) else None
@@ -858,10 +888,12 @@ def _unit_against(unit, now, prior, lanes_now, allow_owed, facts=()):
     opened = opened_record(rec, nk.get("library"))
     same_all = True
     if opened is not None:
-        have = dict(key_files(nk), **(now.get("beside") or {}))
+        have, of_file = dict(key_files(nk), **(now.get("beside") or {})), _unit_of_file(nk)
         for f in sorted(opened):
-            # (the front is held by its key, or by its bytes when the key moved: below)
-            if f != nk.get("library") and not _same_file(opened[f], have.get(f)):
+            # (the front is held by its key, or by its bytes when the key moved: below; a unit's library that compiles
+            # the function directory by its key as this unit reads it: `held_same`)
+            if f != nk.get("library") and not _same_file(opened[f], have.get(f)) and not (
+                    of_file.get(f) != unit and held_same(nk, pk, unit, of_file.get(f))):
                 same_all = False
                 why.append("%s, which its lanes opened, is not the prior's bytes" % f)
     elif beside_suffixes(library_stem(nk.get("library"))):
@@ -880,7 +912,7 @@ def _unit_against(unit, now, prior, lanes_now, allow_owed, facts=()):
                        "the record): build the library again" % unit)
             return why
         for u in [unit] + _reach(nu, pu, unit) if opened is None else []:
-            if not same_unit_bytes(nk, pk, u):
+            if not same_unit_bytes(nk, pk, u) and not (u != unit and held_same(nk, pk, unit, u)):
                 same_all = False
                 why.append("the library of unit %s is not the prior's bytes" % u if u != unit
                            else "its library is not the prior's bytes")
@@ -983,13 +1015,18 @@ def _tests_against(unit, now, prior, lanes_now, allow_owed, facts=()):
 
     def equal(field):
         return bool(nu.get(field)) and nu.get(field) == pu.get(field)
-    have = dict(key_files(nk), **(now.get("beside") or {}))
+    have, of_file = dict(key_files(nk), **(now.get("beside") or {})), _unit_of_file(nk)
+
+    def same_library(f, was):
+        """A library a process opened: the bytes it was, or another unit's held by its key for this one (`held_same`)."""
+        return _same_file(was, have.get(f)) or (of_file.get(f) != unit and held_same(nk, pk, unit, of_file.get(f)))
     if split:
         if not same_unit_bytes(nk, pk, unit):   # (a family whose own library changed is recorded whole)
             return []
         front_same = equal("run_key") or same_front_bytes(nk, pk)
         # with no record of what a test opened: the unit's own library, every one it could reach, and those beside
-        whole = front_same and all(same_unit_bytes(nk, pk, u) for u in [unit] + _reach(nu, pu, unit)) and not (
+        whole = front_same and all(same_unit_bytes(nk, pk, u) or held_same(nk, pk, unit, u)
+                                   for u in _reach(nu, pu, unit)) and not (
             beside_suffixes(library_stem(front)) and _beside_against(now, prior))
     else:   # (one library holds every unit: its bytes are all of them)
         front_same = whole = (nk.get("libraries") or {}).get(front) == (pk.get("libraries") or {}).get(front) and equal("run_key")
@@ -999,7 +1036,7 @@ def _tests_against(unit, now, prior, lanes_now, allow_owed, facts=()):
             same = whole
         else:
             same = (front_same or equal("front_key")) and all(
-                _same_file(opened[f], have.get(f)) for f in opened if f != front)
+                same_library(f, opened[f]) for f in opened if f != front)
         (held if same else moved).update(cells if tests is None else tests)
     held -= moved
     passed = ("MATCHED", "NOT_ON_COLUMN") + (("OWED",) if allow_owed else ())

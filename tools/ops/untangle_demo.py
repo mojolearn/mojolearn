@@ -638,10 +638,16 @@ def test_key(rows: dict, unit: str, part: str, opened: list | None) -> str:
     sources: the digest PART of its own data, the front, its unit's product key and that of each unit whose library the
     process that last answered it OPENED (None, or a unit there is not: no record), else of every one its unit could run in."""
     row = rows[unit]
+    held = row.get("held") or {}
+
+    def product(u):
+        # (lane w1435: another unit's library that compiles the function directory counts by its key as THIS unit's
+        # tests read it, where the keys say it: tools/release_changed.py A LIBRARY HELD BY ITS KEY FOR A UNIT)
+        return "%s %s" % (u, held.get(u) if u != unit and held.get(u) else rows[u]["product_key"])
     if opened is None or not set(opened) <= set(rows):
-        run = [row["run_key"]] + ["%s %s" % (u, rows[u]["product_key"]) for u in sorted({unit, *row["seam_reach"]} & set(rows))]
+        run = [row["run_key"]] + [product(u) for u in sorted({unit, *row["seam_reach"]} & set(rows))]
     else:
-        run = ["%s %s" % (u, rows[u]["product_key"]) for u in sorted({unit, *opened})]
+        run = [product(u) for u in sorted({unit, *opened})]
     return hashlib.sha256("\n".join([part, row["front_key"]] + run).encode()).hexdigest()
 
 

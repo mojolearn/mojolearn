@@ -299,6 +299,111 @@ def test_a_doubt_anywhere_keeps_the_whole_modules_for_every_group(data, tmp_path
     assert "no library's closure" in FN.project(s.tree, {"front": [FN.ROUTE]}, s.index, s.src, 1, s.facts)[1]
 
 
+# ---------------------------------------------------------------------------------------- the keys of a build, the decision
+class Built:
+    """The synthetic tree of test_release_changed.py with the directory in the front's closure and in unit c's (the place
+    of the evidence unit, which compiles the verify runner), keyed by the real `verify_keys`."""
+    FRONT_ROOT, C_ROOT = "capi/mojolearn_core_capi.mojo", "capi/split/unit_c.mojo"
+
+    def __init__(self, files, monkeypatch):
+        import test_release_changed as T
+        self.files, self.rows, self.route = files, [(0, k) for k in range(len(PATHS))], ROUTE_TEXT
+        shared = [FN.DIRECTORY, FN.ROWS, FN.ROUTE]
+        monkeypatch.setitem(T.REACH, self.FRONT_ROOT, T.REACH[self.FRONT_ROOT] + shared + ["x/hand.mojo"])
+        monkeypatch.setitem(T.REACH, self.C_ROOT, T.REACH[self.C_ROOT] + shared)
+        functions = cs.SRC / "core" / "schema" / "functions"
+        functions.mkdir(parents=True)
+        for path in PATHS:
+            module, _dot, name = path.rpartition(".")
+            (functions / (path.replace(".", "_") + ".json")).write_text(json.dumps(
+                {"module": module, "functions": [{"name": name, "doc": "see helper.fn" if path == "svd" else ""}]}))
+
+    def keys(self):
+        import test_verify_parts as P
+        self.files.update({FN.DIRECTORY: table_text(PATHS), FN.ROWS: rows_text(self.rows), FN.ROUTE: self.route,
+                           "x/hand.mojo": HAND})
+        return P.keys_of()
+
+    def row_of(self, path, number):
+        self.rows = [(0, k) for k in range(len(PATHS))]
+        if path:
+            self.rows[PATHS.index(path)] = (0, number)
+        return self.keys()
+
+
+WORDS = ("key", "source_key", "product_key", "front_key", "run_key", "held")
+
+
+def test_a_builds_keys_hold_the_front_as_each_group_reads_it(data, monkeypatch, capsys):  # noqa: F811
+    assert (cs.NAMES_DIRECTORY, cs.NAMES_ROWS) == (FN.DIRECTORY, FN.ROWS)
+    b = Built(data, monkeypatch)
+    base = b.keys()
+    assert "keyed whole" not in capsys.readouterr().err
+    # unit c compiles the directory: the two others hold its key as they read it; every unit its own front
+    assert sorted(base["a"]["held"]) == sorted(base["b"]["held"]) == ["c"] and base["c"]["held"] == {}
+    assert len({base[u]["whole"]["front_key"] for u in "abc"}) == 1 and len({base[u]["front_key"] for u in "abc"}) == 3
+    assert all(base[u]["front_key"] != base[u]["whole"]["front_key"] for u in "abc")
+    # the row of a function nobody of a and b can ask for: the front's whole closure moves and their keys do not;
+    # c's own library compiles the module, whole
+    moved = b.row_of("unnamed.fn", 53)
+    assert all(moved[u]["whole"] != base[u]["whole"] for u in "abc")
+    assert all(moved[u][w] == base[u][w] for u in "ab" for w in WORDS)
+    assert moved["c"]["key"] != base["c"]["key"] and moved["c"]["front_key"] == base["c"]["front_key"]
+    # the row of one a and b can ask for (a's tests are named KMeans, a row of b's holds the word)
+    moved = b.row_of("KMeans", 50)
+    assert all(moved[u][w] != base[u][w] for u in "ab" for w in WORDS)
+    assert moved["c"]["front_key"] == base["c"]["front_key"]
+    # the code of the route, which every find runs: every key
+    b.route = ROUTE_TEXT + "\n\ndef other() -> Int:\n    return 0\n"
+    moved = b.row_of(None, 0)
+    assert all(moved[u][w] != base[u][w] for u in "abc" for w in ("key", "front_key", "run_key", "product_key"))
+    b.route = ROUTE_TEXT
+    assert b.row_of(None, 0) == base
+    # a doubt (a finder called with a name that is no literal, and no fact of it): every key is the one it was before the
+    # directory was read by names, and the run says so
+    import test_release_changed as T
+    monkeypatch.setitem(T.REACH, b.FRONT_ROOT, T.REACH[b.FRONT_ROOT] + ["x/asks.mojo"])
+    data["x/asks.mojo"] = "def g(name: String) raises -> Int:\n    return verify_c_function_find(name)\n"
+    plain = b.keys()
+    assert "the function directory is keyed whole" in capsys.readouterr().err
+    for u in "abc":
+        assert plain[u]["held"] == {} and plain[u]["front_key"] == plain[u]["whole"]["front_key"]
+        assert plain[u]["product_key"] == plain[u]["whole"]["product_key"] and plain[u]["run_key"] == plain[u]["whole"]["run_key"]
+    assert len({plain[u]["front_key"] for u in "abc"}) == 1
+
+
+def test_a_function_added_elsewhere_runs_no_test_that_cannot_ask_for_it(data, tmp_path, monkeypatch):  # noqa: F811
+    """tools/release_changed.py A LIBRARY HELD BY ITS KEY FOR A UNIT: the front and unit c (the evidence unit's place)
+    compile the directory, so both are other bytes after any function's row moved; every process of a and b opened c."""
+    import release_changed as R
+    from test_release_changed import BYTES, build, edit_keys
+    from test_verify_parts import LANES, decide, ran, record
+    b = Built(data, monkeypatch)
+    opened = {"a": [(LANES["a"], ["a", "c"])], "b": [(["Pipeline of KMeans"], ["a", "b", "c"]), (["Pipeline", "Ridge"], ["b", "c"])],
+              "c": [(LANES["c"], ["c"])]}
+    lib0 = build(tmp_path / "lib0", b.keys(), BYTES)
+    prior = record(tmp_path / "prior", lib0, opened=opened)
+    other = dict(BYTES, c=b"c, with another table")
+    # a function nobody of a and b can ask for: their tests keep their verdicts, by the record and without one
+    lib1 = build(tmp_path / "lib1", b.row_of("unnamed.fn", 53), other, front=b"the front, with another table")
+    plan = decide(lib1, [prior])
+    assert ran(plan) == {"c": LANES["c"]} and plan["unchanged"] == ["a", "b"]
+    assert ran(decide(lib1, [record(tmp_path / "blind", lib0, opened=None)])) == {"c": LANES["c"]}
+    # keys that do not say how a and b read c's library: its bytes decide, and every test of a and b opened it
+    old = record(tmp_path / "old", lib0, opened=opened)
+    edit_keys(old / "unit-keys.json", lambda d: [row.pop("held") for row in d["units"].values()])
+    assert ran(decide(lib1, [old])) == LANES
+    # a function a and b can ask for: every test of theirs runs again
+    lib2 = build(tmp_path / "lib2", b.row_of("KMeans", 50), other, front=b"the front, with another table")
+    assert ran(decide(lib2, [prior])) == LANES
+    # c's library moved for another reason too (its own code): no key of it is the prior's
+    data["x/c_only.mojo"] += "x"
+    lib3 = build(tmp_path / "lib3", b.row_of("unnamed.fn", 53), other, front=b"the front, with another table")
+    assert ran(decide(lib3, [prior])) == LANES
+    assert R.held_same({}, {}, "a", "c") is False and R.held_same({"units": {"a": {"held": {"c": ""}}}},
+                                                                 {"units": {"a": {"held": {"c": ""}}}}, "a", "c") is False
+
+
 # ---------------------------------------------------------------------------------------- the checkout
 def staged_modules():
     """{staged module: its file} of this checkout's libraries, without a stage: every module under src but the check

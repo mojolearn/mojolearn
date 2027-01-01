@@ -352,38 +352,58 @@ def _mapped(fn, items, workers, paths):
         return list(pool.map(fn, items, chunksize=max(1, len(items) // (workers * 8))))
 
 
-def schema_files(src, paths) -> tuple[dict[str, str], dict[str, set[str]], set[str]]:
-    """({function path: the schema file that states it}, {schema file: the paths its text names}, the paths the
-    estimators' schema files name) under SRC/core/schema. Doubt when a function schema file does not read or a path of
-    the table is stated by none (module note 4c)."""
-    root = Path(src) / "core" / "schema"
-    stated, named = {}, {}
-    for file in sorted((root / "functions").glob("*.json")):
-        text = file.read_text(encoding="utf-8", errors="replace")
+def _schema_words(item):
+    """(the file's name, the function paths it states, None when it does not read as JSON; the paths its text names; the
+    template it takes its functions' rows from, or None) for (PATH, whether it is a function schema file): one unit
+    of a worker pool."""
+    path, functions = item
+    text = Path(path).read_text(encoding="utf-8", errors="replace")
+    stated, template = [], None
+    if functions:
         try:
             doc = json.loads(text)
         except ValueError:
-            raise Doubt("the schema file %s does not read" % file.name)
+            return Path(path).name, None, (), None
         module = doc.get("module") if isinstance(doc, dict) else None
         if isinstance(module, str) and isinstance(doc.get("functions"), list):
-            for f in doc["functions"]:
-                if isinstance(f, dict) and isinstance(f.get("name"), str):
-                    stated[(module + "." if module else "") + f["name"]] = file.name
-        named[file.name] = tokens_in(text, paths)
-        # (tools/ops/function_schema_file.py: a file of a template states its functions' names and takes their rows from
-        # core/schema/function_templates/<template>.json, whose words are then the file's)
-        template = doc.get("template") if isinstance(doc, dict) else None
-        if isinstance(template, str):
-            body = root / "function_templates" / (template + ".json")
-            if not body.is_file():
-                raise Doubt("the schema file %s names a template that is not there" % file.name)
-            named[file.name] |= tokens_in(body.read_text(encoding="utf-8", errors="replace"), paths)
+            stated = [(module + "." if module else "") + f["name"] for f in doc["functions"]
+                      if isinstance(f, dict) and isinstance(f.get("name"), str)]
+        if isinstance(doc, dict) and isinstance(doc.get("template"), str):
+            template = doc["template"]
+    return Path(path).name, stated, tuple(sorted(tokens_in(text, _PATHS_HERE))), template
+
+
+def schema_files(src, paths, workers=1) -> tuple[dict[str, str], dict[str, set[str]], set[str]]:
+    """({function path: the schema file that states it}, {schema file: the paths its text names}, the paths the
+    estimators' schema files name) under SRC/core/schema. Doubt when a function schema file does not read or a path of
+    the table is stated by none (module note 4c). The files are read across WORKERS processes (module note PARALLEL
+    PLAN)."""
+    root = Path(src) / "core" / "schema"
+    items = ([(str(file), True) for file in sorted((root / "functions").glob("*.json"))]
+             + [(str(file), False) for file in sorted(root.glob("*.json"))])
+    stated, named, classes, templates = {}, {}, set(), {}
+    for (path, functions), (name, states, names, template) in zip(items, _mapped(_schema_words, items, workers, paths)):
+        if not functions:
+            classes.update(names)
+            continue
+        if states is None:
+            raise Doubt("the schema file %s does not read" % name)
+        stated.update(dict.fromkeys(states, name))
+        named[name] = set(names)
+        if template is not None:
+            templates.setdefault(template, []).append(name)
+    # (tools/ops/function_schema_file.py: a file of a template states its functions' names and takes their rows from
+    # core/schema/function_templates/<template>.json, whose words are then the file's)
+    for template, files in sorted(templates.items()):
+        body = root / "function_templates" / (template + ".json")
+        if not body.is_file():
+            raise Doubt("the schema file %s names a template that is not there" % files[0])
+        words = tokens_in(body.read_text(encoding="utf-8", errors="replace"), paths)
+        for name in files:
+            named[name] |= words
     missing = sorted(set(paths) - set(stated))
     if missing:
         raise Doubt("%d functions of the table are in no schema file (%s)" % (len(missing), ", ".join(missing[:3])))
-    classes = set()
-    for file in sorted(root.glob("*.json")):
-        classes |= tokens_in(file.read_text(encoding="utf-8", errors="replace"), paths)
     return stated, named, classes
 
 
@@ -476,7 +496,7 @@ def project(tree, files_of: dict, index, src, workers=1, facts=None) -> tuple[di
         if unlisted:
             raise Doubt("%d calls of a finder have no fact in %s (the first: %s)" % (
                 len(unlisted), FACTS.name, unlisted[0]))
-        stated, named, classes = schema_files(src, paths)
+        stated, named, classes = schema_files(src, paths, workers)
         static |= classes | data_names(index, paths)
     except Doubt as doubt:
         return {}, str(doubt)
@@ -539,7 +559,7 @@ def main(argv=None) -> int:
             return 1
         directory = read_directory((tree / DIRECTORY).read_text(), (tree / ROWS).read_text())
         paths = frozenset(directory["paths"])
-        stated, named, classes = schema_files(capi_split.SRC, paths)
+        stated, named, classes = schema_files(capi_split.SRC, paths, workers)
         static = set(classes) | data_names(index, paths)
         for rel, row in _mapped(_file_words, [(rel, str(tree)) for rel in sorted(
                 {r for rels in files_of.values() for r in rels if r.endswith(".mojo")})], workers, paths):
