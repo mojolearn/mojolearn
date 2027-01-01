@@ -133,17 +133,19 @@ struct Simulation[DEVICE: Bool](Movable):
     var outputs: Int
 
     def __init__(out self, mut plan: FormRun[Self.DEVICE], table: StepTable, var u: List[UInt64], count: Int, u_there: Int = 0,
-                 u_dtype: Int = FN_F64) raises:
+                 u_dtype: Int = FN_F64, powered: Bool = False) raises:
         """`plan` holds the table's words but its powers, which are made here, and lives until the last run is read. `u_there` (lane
-        w910): the inputs lie at this device address, `u_dtype` numbers, and u is empty."""
+        w910): the inputs lie at this device address, `u_dtype` numbers, and u is empty. `powered`: an earlier simulation of as many
+        steps made the powers in this plan, and its status was read."""
         var n = table.n
         var m = table.m
         self.count = count
         self.states = n
         self.inputs = m
         self.outputs = table.outputs
-        powers_made(plan, FORM_HEAD, n, table.powers, table.power(), table.room())
-        form_refused(Int(plan.run.take(FH_STATUS, 1)[0]))
+        if not powered:
+            powers_made(plan, FORM_HEAD, n, table.powers, table.power(), table.room())
+            form_refused(Int(plan.run.take(FH_STATUS, 1)[0]))
         var q: List[Int64] = [Int64(n), Int64(m), Int64(table.outputs), Int64(count), 0]
         # the system and its inputs are read by both runs: uploaded once
         var words = List[UInt64]()
@@ -463,6 +465,9 @@ def respond_steps[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, kick: Bool) raises -> 
     var out = FnResult(names^, List[Int](length=2, fill=FN_F64))
     var stay = LentAnswers(s.t.stay.there)
     var dst = 0
+    # the system's own run, one for every input: its step, its first state and its powers are the same ones, for the steps are
+    # counted by the times alone (made anew an input, with a wait for its status: lane w1411)
+    var plans = List[FormRun[DEVICE]]()
     for i in range(m):  # driver-loop: over the system's inputs
         var u = List[UInt64](length=rows * m, fill=0)
         for k in range(1 if kick else rows):  # small-loop(an input of ones)
@@ -471,15 +476,16 @@ def respond_steps[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, kick: Bool) raises -> 
         var stop = Float64(0)
         var kept = List[DeviceBuffer[DType.uint64]]()
         var given = _sampled[DEVICE](t, u^, m, s.dt, count, stop, kept)
+        var table = step_table(s.n, m, s.outputs, count)
         if i == 0:
             put_line(stay, out, 0, _step_times(count, stop))
             dst = stay.alloc(out, 1, [m, count, s.outputs])
-        var table = step_table(s.n, m, s.outputs, count)
-        var plan = _own_plan(s, table, mo_list(a, q, 0))
-        var run = Simulation[DEVICE](plan, table, given^, count, Int(kept[0].unsafe_ptr()) if len(kept) > 0 else 0)
+            plans.append(_own_plan(s, table, mo_list(a, q, 0)))
+        var run = Simulation[DEVICE](plans[0], table, given^, count, Int(kept[0].unsafe_ptr()) if len(kept) > 0 else 0, FN_F64,
+                                     i > 0)
         run.read_into(dst + 8 * i * count * s.outputs, 0, stay.there)
         _ = kept^  # read by the run, which has waited
-        _ = plan^
+    _ = len(plans)  # its words are read by the runs above, which have waited
     stay.give(out)
     return out^
 
