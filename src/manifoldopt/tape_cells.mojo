@@ -21,7 +21,8 @@ from cholesky.chol_cell import chol_backward_d64, chol_factor_d64, chol_forward_
 from core.d64_words import (
     D64, D64_HALF, D64_NAN, D64_ONE, D64_ZERO, dabs, dadd, ddiv, dfrom_int, dgt, dlt, dmax, dmul, dneg, dsqrt, dsub,
 )
-from manifoldopt.small import sm_columns, sm_divided, sm_eigen, sm_function, sm_qr, sm_slope
+from manifoldopt.small import sm_divided, sm_function, sm_slope
+from manifoldopt.small_factors import sm_columns, sm_eigen, sm_qr
 from manifoldopt.words import (
     MH_INS, MH_WIDE, MI_DET, MI_DIAG, MI_DOTS, MI_EXPM, MI_EYE, MI_FILL, MI_GAPS, MI_HAD, MI_LIN, MI_LYAP, MI_MAP, MI_NARROW, MI_PROD, MI_PUT,
     MI_QR, MI_SOLVE, MI_SPREAD, MI_SVD, MI_SYM, MI_SYMF, MI_TURN, MI_WIDER, MI_WORDS, PI, PW, mo,
