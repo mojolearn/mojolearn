@@ -354,22 +354,25 @@ def sn_sum_unit(t: Int, f: FP, q: IP):
 
 
 def sn_fold_unit(t: Int, f: FP, q: IP):
-    """q = [REC, nb, DST, n, VALID]; t = line. Its blocks' sums, over how many of its n values count (n = 0: the sum)."""
+    """q = [REC, nb, DST, n, VALID]; t = line. Its blocks' sums, over how many of its n values count (n = 0: the sum; n = -1: the
+    sum's root)."""
     var s = D64_ZERO
     for b in range(p(q, 1)):  # the line's blocks
         s = dadd(s, _get_d(f, p(q, 0) + 2 * (t * p(q, 1) + b)))
-    if p(q, 3) != 0:
+    if p(q, 3) > 0:
         s = ddiv(s, dfrom_int(_counted(f, p(q, 4), t, p(q, 3))))
+    elif p(q, 3) < 0:
+        s = dsqrt(s)
     _put_d(f, p(q, 2) + 2 * t, s)
 
 
 def sn_centre_unit(t: Int, f: FP, q: IP):
-    """q = [X, n, MEAN, SQUARE, DST]; t = c n + i. (x - mean) / sqrt(the sum of their squares): NaN on a constant line."""
+    """q = [X, n, MEAN, LENGTH, DST]; t = c n + i. (x - mean) / the root of the sum of their squares: NaN on a constant line."""
     var c = t // p(q, 1)
-    var square = _get_d(f, p(q, 3) + 2 * c)
+    var length = _get_d(f, p(q, 3) + 2 * c)
     var u = D64_NAN
-    if dgt(square, D64_ZERO):
-        u = ddiv(dsub(_get_d(f, p(q, 0) + 2 * t), _get_d(f, p(q, 2) + 2 * c)), dsqrt(square))
+    if dgt(length, D64_ZERO):
+        u = ddiv(dsub(_get_d(f, p(q, 0) + 2 * t), _get_d(f, p(q, 2) + 2 * c)), length)
     _put_d(f, p(q, 4) + 2 * t, u)
 
 
