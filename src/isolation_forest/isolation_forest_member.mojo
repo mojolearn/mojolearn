@@ -111,7 +111,8 @@ from core.io.io_tests import member_handoff_infinite
 from core.io.io_core import member_word_view, member_x_word
 from core.abi.abi_core import MEMBER_GIL_FREE
 from core.member_refusals import member_not_fitted, member_weight_rows
-from ensemble.bag_draws import bag_draw_units, bag_draw_weighted, bag_weights
+from ensemble.bag_draws import bag_draw_rows_there, bag_draw_units, bag_draw_weighted, bag_weights
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.abi.abi_core import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES  # lane w707a: the warm start's UserWarning
 from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS
 from core.member_notice_code_warm_start import MEMBER_NOTICE_WARM_NO_TREES
@@ -713,9 +714,9 @@ def _fit(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
 # share of their sum (sklearn/ensemble/_bagging.py; the trees themselves are then fitted unweighted), which is Bagging's own
 # draw (ensemble/bag_draws.mojo: with replacement under bootstrap, else successive draws without; tree k's from
 # (random_state, k) alone, so a warm start's trees are the cold fit's). max_samples_ is what an unweighted fit has: a fraction
-# is of the rows. The rows are drawn here, once, for the host and the device columns alike, and handed to the image
-# (IF_P_DRAWN), whose trees then draw none. The forest cannot be grown again without them, so the state keeps its compact
-# form from here, as a warm fit's does (`_own`), and the weights, from which estimators_samples_ are drawn at their read.
+# is of the rows. The rows are drawn once, by one law, over the host's cores of a CPU library and on the device of a GPU one
+# (`bag_draw_rows_there`), and handed to the image (IF_P_DRAWN), whose trees then draw none. The forest cannot be grown
+# again without them, so the state keeps its compact form from here, as a warm fit's does (`_own`), and the weights, from which estimators_samples_ are drawn at their read.
 
 
 def _weighted_fit(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
@@ -739,8 +740,14 @@ def _weighted_fit(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin
     var rows_at = List[Int](capacity=count)
     for t in range(count):  # driver-loop: over the trees, one address each
         rows_at.append(Int(drawn.unsafe_ptr()) + 4 * t * k)
-    bag_draw_units(rows_at, List[Int](length=count, fill=0), first, weights, True, n, k, slot[].words.bootstrap, 0, 0, False,
-                   slot[].words.random_state)
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        bag_draw_units(rows_at, List[Int](length=count, fill=0), first, weights, True, n, k, slot[].words.bootstrap, 0, 0,
+                       False, slot[].words.random_state)
+    else:
+        if not call[].route.has_second:
+            raise Error("mojolearn: internal error (please report it): an " + _NAME + " member's route names no trees glue entry")
+        bag_draw_rows_there(call[].route.second, rows_at, first, weights, True, n, k, slot[].words.bootstrap,
+                            slot[].words.random_state)
     slot[].words.drawn = Int(drawn.unsafe_ptr())
     try:
         _fit_rows(slot, call)
