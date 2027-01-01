@@ -141,7 +141,40 @@ comptime BC_TOP = 46
 comptime BC_UNSURE = 47
 comptime BC_RIGHT = 48
 comptime BC_REWARD_BACK = 49
-comptime BC_SPREAD = 50
+comptime BC_ADVISE = 50
+comptime BC_LEAN = 51
+comptime BC_ARM_BACK = 52
+comptime BC_WIDTH_BACK = 53
+comptime BC_RECORD_BACK = 54
+comptime BC_SHARED_BACK = 55
+comptime BC_ADVICE_BACK = 56
+comptime BC_ODDS_BACK = 57
+comptime BC_TOLD_BACK = 58
+comptime BC_LEAN_BACK = 59
+comptime BC_HALF = 60
+comptime BC_TIMES = 61
+comptime BC_BENT = 62
+comptime BC_CROSS_BACK = 63
+comptime BC_INVERSE_BACK = 64
+comptime BC_GRAM_BACK = 65
+comptime BC_ROUND_BACK = 66
+comptime BC_CURVE_BACK = 67
+comptime BC_SLOPES = 68
+comptime BC_LOGIT_BACK = 69
+comptime BC_STATE_BACK = 70
+
+# ---- the forms of BC_GAIN and BC_ADVISE (a launch's KIND): what a round adds
+comptime GF_SHARE = 0        # eta r / p
+comptime GF_IMPLICIT = 1     # -eta (1 - r) / (p + gamma)
+comptime GF_GIVEN = 2        # a number of the round's
+
+# ---- what a gradient of observe is in (the request's I_WRT)
+comptime WRT_REWARDS = 0
+comptime WRT_STATE = 1
+comptime WRT_CONTEXTS = 2
+comptime WRT_ARM_FEATURES = 3
+comptime WRT_ADVICE = 4
+comptime WRT_PROPENSITIES = 5
 
 # ---- the forms of BC_REWARD_BACK (a launch's KIND)
 comptime RB_SUMS = 0         # the sums of the rewards and of their squares alone
@@ -149,6 +182,7 @@ comptime RB_SHARE = 1        # and EXP3's weights
 comptime RB_IMPLICIT = 2     # EXP3-IX's
 comptime RB_STEP = 3         # the gradient policy's
 comptime RB_LINEAR = 4       # and a regression's sums and coefficients
+comptime RB_LOGISTIC = 5     # and a logistic regression's coefficients
 
 # ---- estimate_policy_value's estimators (a launch's KIND)
 comptime OPE_IPS = 0

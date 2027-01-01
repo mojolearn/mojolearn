@@ -24,8 +24,8 @@ from core.d64_words import (
 from optimize.quad_words import QuadArgs
 from randstreams.stream import rs_beta_at, rs_gamma_consts, rs_normal_at, rs_stream, rs_uniform_at
 from bandits.words import (
-    BD_RUN, BK_BETA, BK_EXP3, BK_KL, BK_NORMAL, BK_SOFTMAX, BK_TUNED, BK_UCB1, BW, F_ADV, F_AN, F_AQ, F_ARM, F_AS, F_AW, F_K, F_N, F_P0, F_P1, F_P2, F_PROP, F_REW,
-    F_ROUND, F_SEED, F_TOLD, F_WAIT, fw,
+    BD_RUN, BK_BETA, BK_EXP3, BK_KL, BK_NORMAL, BK_SOFTMAX, BK_TUNED, BK_UCB1, BW, F_ADV, F_AN, F_AQ, F_ARM, F_AS, F_AW, F_K, F_LEN, F_N, F_P0, F_P1, F_P2,
+    F_PROP, F_REW, F_ROUND, F_SEED, F_TOLD, F_WAIT, GF_GIVEN, GF_SHARE, fw,
 )
 
 comptime _QUARTER = UInt64(0x3FD0000000000000)
@@ -339,81 +339,119 @@ def bd_fold(j: Int, a: QuadArgs, w: BW):
 
 
 @always_inline
-def bd_tally(u: Int, a: QuadArgs, w: BW):
-    """BC_TALLY. Of run u % i1 of the rounds: how many took arm u // i1, their rewards' sum and that of their squares, to i0 + u, and K i1 and 2 K i1
-    places behind."""
-    var arm = u // a.i1
-    var r = u - arm * a.i1
+def bd_tally(r: Int, a: QuadArgs, w: BW):
+    """BC_TALLY. Of run r of the rounds, of i1 runs, read once: how many took each arm, their rewards' sum and that of their squares, to i0 + arm i1 + r,
+    and K i1 and 2 K i1 places behind."""
+    var k = fw(w, F_K)
+    var counts = w.unsafe_offset(a.i0 + r)
+    var sums = counts.unsafe_offset(k * a.i1)
+    var squares = sums.unsafe_offset(k * a.i1)
+    for arm in range(k):  # the arms
+        counts[unsafe_offset=arm * a.i1] = D64_ZERO
+        sums[unsafe_offset=arm * a.i1] = D64_ZERO
+        squares[unsafe_offset=arm * a.i1] = D64_ZERO
     var arms = w.unsafe_offset(fw(w, F_ARM))
     var rewards = w.unsafe_offset(fw(w, F_REW))
-    var count = 0
-    var sum = D64_ZERO
-    var squares = D64_ZERO
     for i in range(r * BD_RUN, min((r + 1) * BD_RUN, fw(w, F_N))):  # the run
-        if fw(arms, i) != arm:
-            continue
+        var at = fw(arms, i) * a.i1
         var v = rewards[unsafe_offset=i]
-        count += 1
-        sum = dadd(sum, v)
-        squares = dfma(v, v, squares)
-    var apart = fw(w, F_K) * a.i1
-    w[unsafe_offset=a.i0 + u] = dfrom_int(count)
-    w[unsafe_offset=a.i0 + apart + u] = sum
-    w[unsafe_offset=a.i0 + 2 * apart + u] = squares
+        counts[unsafe_offset=at] = dadd(counts[unsafe_offset=at], D64_ONE)
+        sums[unsafe_offset=at] = dadd(sums[unsafe_offset=at], v)
+        squares[unsafe_offset=at] = dfma(v, v, squares[unsafe_offset=at])
 
 
 @always_inline
 def bd_usual(a: QuadArgs, w: BW):
-    """BC_USUAL. The mean reward of every round told so far, to i0: what the gradient policy counts a reward from; 0 before the first round and where
-    its baseline is off."""
+    """BC_USUAL. R, the mean reward of every round told so far, to i0: what the gradient policy counts a reward from; 0 before the first round and where
+    its baseline is off. And what the batch earned above it, sum (r - R), to i0 + 1, of the batch's rounds of each arm at i1 and their rewards' sums
+    at i2."""
     var n = D64_ZERO
     var total = D64_ZERO
+    var k = fw(w, F_K)
     var counts = w.unsafe_offset(fw(w, F_AN))
     var sums = w.unsafe_offset(fw(w, F_AS))
-    for arm in range(fw(w, F_K)):  # the arms
+    for arm in range(k):  # the arms
         n = dadd(n, counts[unsafe_offset=arm])
         total = dadd(total, sums[unsafe_offset=arm])
-    w[unsafe_offset=a.i0] = ddiv(total, n) if dgt(n, D64_ZERO) and deq(w[unsafe_offset=F_P1], D64_ONE) else D64_ZERO
+    var usual = ddiv(total, n) if dgt(n, D64_ZERO) and deq(w[unsafe_offset=F_P1], D64_ONE) else D64_ZERO
+    var above = D64_ZERO
+    for arm in range(k):
+        above = dadd(above, _above(w, usual, a.i1 + arm, a.i2 + arm))
+    w[unsafe_offset=a.i0] = usual
+    w[unsafe_offset=a.i0 + 1] = above
 
 
 @always_inline
-def bd_gain[FORM: Int](u: Int, a: QuadArgs, w: BW):
-    """BC_GAIN. What run u % i1 of the rounds adds to the logarithm of weight u // i1, to i0 + u: FORM 0 eta r / p, 1 -eta (1 - r) / (p + gamma),
-    2 alpha (r - R) (1 or 0 - p of the weight itself), R at i4. p: the round's own propensity, or its arm's in its row of the i3 rows of probabilities at
-    i2. The gain of one of i5 experts counts by its advice of the arm taken."""
+def _above(w: BW, usual: D64, count: Int, sum: Int) -> D64:
+    """What an arm's rounds of the batch earned above R each: their sum less R times their count."""
+    return dfma(dneg(usual), w[unsafe_offset=count], w[unsafe_offset=sum])
+
+
+@always_inline
+def bd_lean(m: Int, a: QuadArgs, w: BW):
+    """BC_LEAN. The gradient policy's preference m, at i0 + m, moved by the batch: alpha (the sum over the arm's own rounds of r - R, less p_m times that
+    over all of them). p at i3; the rest as BC_USUAL has it (i4: its two numbers)."""
+    var own = _above(w, w[unsafe_offset=a.i4], a.i1 + m, a.i2 + m)
+    var moved = dfma(dneg(w[unsafe_offset=a.i3 + m]), w[unsafe_offset=a.i4 + 1], own)
+    w[unsafe_offset=a.i0 + m] = dfma(w[unsafe_offset=F_P0], moved, w[unsafe_offset=a.i0 + m])
+
+
+@always_inline
+def bd_taken_odds(w: BW, i: Int, arm: Int, odds: Int, rows: Int) -> D64:
+    """The probability with which round i's arm was taken: its own propensity, or the arm's in its row of the `rows` rows of probabilities at `odds`."""
+    var chances = fw(w, F_PROP)
+    return w[unsafe_offset=chances + i] if chances != 0 else w[unsafe_offset=odds + (i * fw(w, F_K) if rows > 1 else 0) + arm]
+
+
+@always_inline
+def _told[FORM: Int](i: Int, arm: Int, a: QuadArgs, w: BW) -> D64:
+    """What round i adds to the weights it counts for, before eta."""
+    comptime if FORM == GF_GIVEN:
+        return w[unsafe_offset=a.i4 + i]
+    else:
+        var v = w[unsafe_offset=fw(w, F_REW) + i]
+        var p = bd_taken_odds(w, i, arm, a.i2, a.i3)
+        comptime if FORM == GF_SHARE:
+            return ddiv(v, p)
+        else:
+            return dneg(ddiv(dsub(D64_ONE, v), dadd(p, w[unsafe_offset=F_P0])))
+
+
+@always_inline
+def bd_gain[FORM: Int](r: Int, a: QuadArgs, w: BW):
+    """BC_GAIN. What run r of the rounds, of i1 runs, adds to the logarithm of each arm's weight, to i0 + arm i1 + r, the rounds read once: eta r / p, or
+    GF_IMPLICIT -eta (1 - r) / (p + gamma); p by the i3 rows of probabilities at i2 (`bd_taken_odds`). GF_GIVEN: the sums of the rounds' numbers at
+    i4 as they are."""
+    var k = fw(w, F_K)
+    var to = w.unsafe_offset(a.i0 + r)
+    for arm in range(k):  # the arms
+        to[unsafe_offset=arm * a.i1] = D64_ZERO
+    var arms = w.unsafe_offset(fw(w, F_ARM))
+    for i in range(r * BD_RUN, min((r + 1) * BD_RUN, fw(w, F_N))):  # the run
+        var arm = fw(arms, i)
+        to[unsafe_offset=arm * a.i1] = dadd(to[unsafe_offset=arm * a.i1], _told[FORM](i, arm, a, w))
+    comptime if FORM != GF_GIVEN:
+        for arm in range(k):
+            to[unsafe_offset=arm * a.i1] = dmul(w[unsafe_offset=F_P1], to[unsafe_offset=arm * a.i1])
+
+
+@always_inline
+def bd_advise[FORM: Int](u: Int, a: QuadArgs, w: BW):
+    """BC_ADVISE. The same of weight u // i1, one of i5 experts', and run u % i1, to i0 + u: each round counts by the expert's advice of the arm taken, so
+    every expert reads every round."""
     var m = u // a.i1
     var r = u - m * a.i1
     var k = fw(w, F_K)
     var arms = w.unsafe_offset(fw(w, F_ARM))
-    var rewards = w.unsafe_offset(fw(w, F_REW))
-    var chances = fw(w, F_PROP)
-    var advice = fw(w, F_ADV)
-    var experts = a.i5
-    var rate = w[unsafe_offset=F_P1]
-    comptime if FORM == 2:
-        rate = w[unsafe_offset=F_P0]
+    var advice = w.unsafe_offset(fw(w, F_ADV) + m * k)
     var total = D64_ZERO
     for i in range(r * BD_RUN, min((r + 1) * BD_RUN, fw(w, F_N))):  # the run
         var arm = fw(arms, i)
-        comptime if FORM == 2:
-            var own = D64_ONE if arm == m else D64_ZERO
-            var over = dsub(rewards[unsafe_offset=i], w[unsafe_offset=a.i4])
-            total = dfma(over, dsub(own, w[unsafe_offset=a.i2 + m]), total)
-        else:
-            var share: D64
-            if advice != 0:
-                share = w[unsafe_offset=advice + (i * experts + m) * k + arm]
-            elif arm == m:
-                share = D64_ONE
-            else:
-                continue
-            var p = w[unsafe_offset=chances + i] if chances != 0 else w[unsafe_offset=a.i2 + (i * k if a.i3 > 1 else 0) + arm]
-            var v = rewards[unsafe_offset=i]
-            comptime if FORM == 0:
-                total = dfma(share, ddiv(v, p), total)
-            else:
-                total = dfma(share, dneg(ddiv(dsub(D64_ONE, v), dadd(p, w[unsafe_offset=F_P0]))), total)
-    w[unsafe_offset=a.i0 + u] = dmul(rate, total)
+        var share = advice[unsafe_offset=i * a.i5 * k + arm]
+        total = dfma(share, _told[FORM](i, arm, a, w), total)
+    comptime if FORM != GF_GIVEN:
+        total = dmul(w[unsafe_offset=F_P1], total)
+    w[unsafe_offset=a.i0 + u] = total
 
 
 # ---------------------------------------------------------------- gradients
@@ -456,7 +494,7 @@ def bd_prob_part(u: Int, a: QuadArgs, w: BW):
 def bd_prob_back(a: QuadArgs, w: BW):
     """BC_PROB_BACK. Of the gradients at i0 in the i2 weights' shares at i1 the gradient in what the shares are the softmax of, to i3: share (own less
     the shares' mean of them), times 1 less gamma (i4 1), or (i5 1) over tau and the arm's rounds, which makes it the gradient in the sum of its
-    rewards."""
+    rewards. Each is added to the number at i6 + m (i6 0: to 0)."""
     var mean = D64_ZERO
     for m in range(a.i2):  # the weights
         mean = dfma(w[unsafe_offset=a.i1 + m], w[unsafe_offset=a.i0 + m], mean)
@@ -470,4 +508,149 @@ def bd_prob_back(a: QuadArgs, w: BW):
         if a.i5 == 1:
             var n = counts[unsafe_offset=m]
             g = ddiv(g, dmul(setting, n)) if dgt(n, D64_ZERO) else D64_ZERO
-        w[unsafe_offset=a.i3 + m] = g
+        w[unsafe_offset=a.i3 + m] = dadd(w[unsafe_offset=a.i6 + m], g) if a.i6 != 0 else g
+
+
+@always_inline
+def bd_arm_back[KIND: Int](arm: Int, a: QuadArgs, w: BW):
+    """BC_ARM_BACK. Of g at i0 + arm, the gradient in the number the arm is judged by (BC_SCORE's KIND), that in the record, whose first place is i1 and
+    which holds 0 before: in the sum of its rewards, of UCB1-Tuned in that of their squares too, and of a policy with weights in the logarithm. An arm
+    without a round has the number it has whatever its sums are. KL-UCB: n kl(m, q) is held, so dq / dm = log(q (1 - m) / (m (1 - q))) q (1 - q) / (q - m),
+    which has no bound as m falls to 0, and is 0 at q = 1. A normal draw: the sum moves the posterior's middle alone."""
+    var g = w[unsafe_offset=a.i0 + arm]
+    var apart = a.i1 - F_LEN  # (the record itself stands at F_LEN)
+    comptime if KIND == BK_EXP3:
+        w[unsafe_offset=fw(w, F_AW) + apart + arm] = g
+    else:
+        var n = w[unsafe_offset=fw(w, F_AN) + arm]
+        if not dgt(n, D64_ZERO) or deq(g, D64_ZERO):
+            return
+        var slope = ddiv(D64_ONE, n)
+        comptime if KIND == BK_TUNED or KIND == BK_KL:
+            var mean = bd_mean(w, arm)
+            var per = ddiv(dlog(dfrom_int(fw(w, F_TOLD))), n)
+            comptime if KIND == BK_TUNED:
+                var spread = dsub(ddiv(w[unsafe_offset=fw(w, F_AQ) + arm], n), dmul(mean, mean))
+                var bound = dadd(dmax(spread, D64_ZERO), dsqrt(dmul(D64_TWO, per)))
+                if dgt(spread, D64_ZERO) and dlt(bound, _QUARTER):
+                    var in_bound = dmul(dmul(D64_HALF, w[unsafe_offset=F_P0]), dsqrt(ddiv(per, bound)))
+                    w[unsafe_offset=fw(w, F_AQ) + apart + arm] = dmul(g, ddiv(in_bound, n))
+                    slope = ddiv(dsub(D64_ONE, dmul(dmul(D64_TWO, mean), in_bound)), n)
+            else:
+                var q = _kl_bound(mean, dmul(w[unsafe_offset=F_P0], per))
+                if not dlt(q, D64_ONE):
+                    slope = D64_ZERO
+                elif not dgt(mean, D64_ZERO) and dgt(q, mean):
+                    slope = D64_INF
+                elif dgt(q, mean):
+                    var rest = dsub(D64_ONE, q)
+                    var odds = ddiv(dmul(q, dsub(D64_ONE, mean)), dmul(mean, rest))
+                    slope = ddiv(ddiv(dmul(dlog(odds), dmul(q, rest)), dsub(q, mean)), n)
+        elif KIND == BK_SOFTMAX:
+            slope = ddiv(slope, w[unsafe_offset=F_P0])
+        elif KIND == BK_NORMAL:
+            # (1 / noise) / (1 / prior + n / noise)
+            slope = ddiv(D64_ONE, dadd(ddiv(w[unsafe_offset=F_P2], w[unsafe_offset=F_P1]), n))
+        w[unsafe_offset=fw(w, F_AS) + apart + arm] = dmul(g, slope)
+
+
+@always_inline
+def bd_advice_back(u: Int, a: QuadArgs, w: BW):
+    """BC_ADVICE_BACK. Of the gradients in the arms' probabilities that in number u of the experts' advice, (rounds, i2 experts, K), to i1 + u: the
+    expert's share at i0 times the gradient in the arm's probability, less gamma's part of it (i4 1). The gradients: a table at i3, or (i5 1) one a round
+    at i3, in the arm taken."""
+    var k = fw(w, F_K)
+    var row = u // k
+    var arm = u - row * k
+    var i = row // a.i2
+    var g: D64
+    if a.i5 == 1:
+        g = w[unsafe_offset=a.i3 + i] if fw(w, fw(w, F_ARM) + i) == arm else D64_ZERO
+    else:
+        g = w[unsafe_offset=a.i3 + i * k + arm]
+    if a.i4 == 1:
+        g = dmul(g, dsub(D64_ONE, w[unsafe_offset=F_P0]))
+    w[unsafe_offset=a.i1 + u] = dmul(w[unsafe_offset=a.i0 + row - i * a.i2], g)
+
+
+# ---------------------------------------------------------------- the gradients of what rounds teach
+
+
+@always_inline
+def bd_weight_told(w: BW, i: Int, arm: Int, weights: Int, experts: Int) -> D64:
+    """Of the gradients at `weights` in the logarithms of the weights what reaches the number round i adds to them: that of the arm taken, or the
+    experts' by their advice of it."""
+    if experts == 0:
+        return w[unsafe_offset=weights + arm]
+    var k = fw(w, F_K)
+    var advice = w.unsafe_offset(fw(w, F_ADV) + i * experts * k + arm)
+    var g = D64_ZERO
+    for e in range(experts):  # the experts
+        g = dfma(advice[unsafe_offset=e * k], w[unsafe_offset=weights + e], g)
+    return g
+
+
+@always_inline
+def _odds_slope[FORM: Int](w: BW, i: Int, arm: Int, a: QuadArgs) -> D64:
+    """The slope of eta r / p, or of -eta (1 - r) / (p + gamma), in p."""
+    var v = w[unsafe_offset=fw(w, F_REW) + i]
+    var p = bd_taken_odds(w, i, arm, a.i2, a.i3)
+    var over: D64
+    comptime if FORM == GF_SHARE:
+        over = dneg(v)
+    else:
+        over = dsub(D64_ONE, v)
+        p = dadd(p, w[unsafe_offset=F_P0])
+    return dmul(w[unsafe_offset=F_P1], ddiv(ddiv(over, p), p))
+
+
+@always_inline
+def bd_odds_back[FORM: Int](i: Int, a: QuadArgs, w: BW):
+    """BC_ODDS_BACK. Of the gradients at i0 in the logarithms of the weights that in the probability with which round i's arm was taken, to i1 + i; the
+    probabilities as BC_GAIN has them, i4 experts (0: the weights are the arms')."""
+    var arm = fw(w, fw(w, F_ARM) + i)
+    w[unsafe_offset=a.i1 + i] = dmul(_odds_slope[FORM](w, i, arm, a), bd_weight_told(w, i, arm, a.i0, a.i4))
+
+
+@always_inline
+def bd_told_back[FORM: Int](u: Int, a: QuadArgs, w: BW):
+    """BC_TOLD_BACK. Of the gradients at i0 in the logarithms of i4 experts' weights those in what expert u % i4 advised in round u // i4, K numbers to
+    i1 + u K, 0 but for the arm taken: by what the round adds to the expert's weight, and, where the round brought no propensity, by the probability
+    (its gradient at i5 + round, the experts' shares at i6; i7 1: less gamma's part)."""
+    var k = fw(w, F_K)
+    var i = u // a.i4
+    var e = u - i * a.i4
+    var arm = fw(w, fw(w, F_ARM) + i)
+    var to = w.unsafe_offset(a.i1 + u * k)
+    for b in range(k):  # the arms
+        to[unsafe_offset=b] = D64_ZERO
+    var g = dmul(dmul(w[unsafe_offset=F_P1], _told[FORM](i, arm, a, w)), w[unsafe_offset=a.i0 + e])
+    if fw(w, F_PROP) == 0:
+        var by_odds = dmul(w[unsafe_offset=a.i5 + i], w[unsafe_offset=a.i6 + e])
+        if a.i7 == 1:
+            by_odds = dmul(by_odds, dsub(D64_ONE, w[unsafe_offset=F_P0]))
+        g = dadd(g, by_odds)
+    to[unsafe_offset=arm] = g
+
+
+@always_inline
+def bd_lean_back(a: QuadArgs, w: BW):
+    """BC_LEAN_BACK. Of the gradients at i0 in the gradient policy's preferences those in its probabilities, to i5 + m: -alpha g_m sum (r - R); and that
+    in R, -alpha sum_m g_m (the batch's rounds of m less p_m times all of them), over the rounds told before, added to the K gradients in the sums of
+    the rewards at i6. The batch's counts at i1 and sums at i2, p at i3, BC_USUAL's numbers at i4."""
+    var k = fw(w, F_K)
+    var alpha = dneg(w[unsafe_offset=F_P0])
+    var counts = w.unsafe_offset(fw(w, F_AN))
+    var rounds = D64_ZERO
+    for m in range(k):  # the arms
+        rounds = dadd(rounds, counts[unsafe_offset=m])
+    var batch = dfrom_int(fw(w, F_N))
+    var in_usual = D64_ZERO
+    for m in range(k):
+        var g = dmul(alpha, w[unsafe_offset=a.i0 + m])
+        w[unsafe_offset=a.i5 + m] = dmul(g, w[unsafe_offset=a.i4 + 1])
+        in_usual = dfma(g, dfma(dneg(w[unsafe_offset=a.i3 + m]), batch, w[unsafe_offset=a.i1 + m]), in_usual)
+    if dgt(rounds, D64_ZERO) and deq(w[unsafe_offset=F_P1], D64_ONE):
+        var each = ddiv(in_usual, rounds)
+        for m in range(k):
+            w[unsafe_offset=a.i6 + m] = dadd(w[unsafe_offset=a.i6 + m], each)

@@ -19,20 +19,21 @@ from core.result_store import ResultArray
 from optimize.quad_words import QuadArgs
 from optimize.word_column import WordColumn
 from bandits.admit import (
-    A_ADVICE, A_ARMS, A_CHANCES, A_GRAD, A_MODEL, A_REWARDS, A_STATE, A_TABLE, A_X, A_Z, BD_FN_ADDRESSES, BD_FN_FLOATS, BD_FN_INTS, BD_MOST,
+    A_ADVICE, A_AFTER, A_ARMS, A_CHANCES, A_GRAD, A_MODEL, A_REWARDS, A_STATE, A_TABLE, A_X, A_Z, BD_FN_ADDRESSES, BD_FN_FLOATS, BD_FN_INTS, BD_MOST,
     I_BASELINE, I_CLIP_GIVEN, I_D, I_ESTIMATOR, I_ETA_GIVEN, I_EXPERTS, I_K, I_KIND, I_MAXITER, I_PENDING, I_POLICY, I_ROUNDS, I_S, I_VARIANT, I_WRT,
-    N_CLIP, N_FIRST, N_SECOND, N_THIRD, BdAnswers, BdGiven, bd_any_there, bd_count, bd_floats, bd_given, bd_required, bd_seed, bd_shape,
+    N_CLIP, N_FIRST, N_SECOND, N_THIRD, BdAnswers, BdGiven, bd_after, bd_any_there, bd_count, bd_floats, bd_given, bd_required, bd_seed, bd_shape,
 )
 from bandits.cells import BdDevice, BdHost
 from bandits.decide import (
     BdRounds, BdTable, bd_choose_bar_on, bd_choose_on, bd_probabilities_bar_on, bd_probabilities_on, bd_scored_bar_on, bd_scored_on, bd_suggest_on,
 )
-from bandits.learn import bd_learn_bar_on, bd_learn_on
+from bandits.learn import bd_learn_on
+from bandits.pull import bd_learn_bar_on, bd_scored_state_bar_on
 from bandits.record import BdHead, bd_begun, bd_head_of
 from bandits.value import BdLogged, bd_regret_on, bd_value_bar_on, bd_value_on
 from bandits.words import (
     BC_MEANS, BC_TOP, BH_P0, BH_P1, BH_P2, BH_P3, BK_BETA, BK_EXP3, BK_EXP3_IX, BK_EXP4, BK_EXP4_IX, BK_GRADIENT, BK_NORMAL, BK_SOFTMAX,
-    F_LEN, OPE_DM, OPE_DR, bd_explores, bd_has_experts, bd_is_linear, bd_is_logistic, bd_is_sampled, bd_is_weighed,
+    F_LEN, OPE_DM, OPE_DR, WRT_ADVICE, WRT_ARM_FEATURES, WRT_CONTEXTS, WRT_PROPENSITIES, WRT_STATE, bd_explores, bd_has_experts, bd_is_linear, bd_is_logistic, bd_is_sampled, bd_is_weighed,
 )
 
 comptime BD_FN_ABI = "mojolearn.bandits.functions.v1"
@@ -254,18 +255,48 @@ def _observe_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var n = _arms(a, q, "arms", where)
     var rounds = _rounds(a, q, n, where)
     var kind = rounds.head.kind()
-    if bd_is_logistic(kind):
-        raise Error("NotImplementedError: " + where + ": " + _policy_name(kind) + " keeps the curvature at the coefficients its rewards lead to, whose "
-                    + "gradient is not offered; the linear policies and those without contexts have one")
+    var p = rounds.head.places()
+    var wrt = q[unsafe_offset=I_WRT]
     var rewards = bd_floats(a, q, A_REWARDS, "rewards", _one(n), where)
     var chances = BdGiven()
     if a[unsafe_offset=A_CHANCES] != 0:
+        if not bd_is_weighed(kind) or kind == BK_SOFTMAX or kind == BK_GRADIENT:
+            _unused(a, A_CHANCES, "propensities", rounds.head, where)
         chances = bd_floats(a, q, A_CHANCES, "propensities", _one(n), where)
-    var bar = _shaped(a, q, "grad_state", _one(rounds.head.places().total()), where)
+    var wanted = _one(n)
+    if wrt == WRT_STATE:
+        wanted = _one(p.total())
+    elif wrt == WRT_CONTEXTS:
+        _taken(p.d > 0, "contexts", where)
+        wanted = [n, p.d]
+    elif wrt == WRT_ARM_FEATURES:
+        _taken(p.s > 0, "arm_features", where)
+        wanted = [n, p.k, p.s]
+    elif wrt == WRT_ADVICE:
+        _taken(bd_has_experts(kind), "advice", where)
+        wanted = [n, p.m, p.k]
+    elif wrt == WRT_PROPENSITIES:
+        _taken(chances.address != 0, "propensities", where)
+    var bar = _shaped(a, q, "grad_state", _one(p.total()), where)
+    var before = bd_given(a, q, A_STATE)
+    if bd_is_linear(kind):
+        # (the factors that made the coefficients are in the record observe answered)
+        bd_required(a, A_AFTER, "new_state, the record observe answered,", where)
+        var shape = bd_shape(q, A_AFTER)
+        if len(shape) != 1 or shape[0] != p.total():
+            raise Error("ValueError: " + where + ": new_state must be the record observe answered, (" + String(p.total()) + ",), got shape "
+                        + f5_shape_text(shape))
+        rounds.state = bd_after(a, q)
     var answers = BdAnswers(bd_any_there(a, q))
-    var to = answers.add("gradient", _one(n))
-    bd_learn_bar_on[C](rounds, bd_given(a, q, A_ARMS), rewards, chances, bar, to, where)
+    var to = answers.add("gradient", wanted)
+    bd_learn_bar_on[C](rounds, before, bd_given(a, q, A_ARMS), rewards, chances, bar, wrt, to, where)
     answers.mint(result)
+
+
+def _taken(is_taken: Bool, name: String, where: String) raises:
+    """Refuses a gradient in an argument the call was not given."""
+    if not is_taken:
+        raise Error("ValueError: " + where + ": wrt names " + name + ", of which this policy was given none")
 
 
 def _scores[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
@@ -299,10 +330,24 @@ def _shaped(a: F5IntPtr, q: F5IntPtr, name: String, wanted: List[Int], where: St
 
 def _scores_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var where = String(_where_root) + "arm_scores_vjp"
-    var rounds = _rounds(a, q, -1, where)
+    var n = _rows_of(a, q, A_GRAD, "grad_scores", "a row a round", where)
+    var rounds = _rounds(a, q, n, where)
     var p = rounds.head.places()
-    if not bd_is_linear(rounds.head.kind()):
-        raise Error("ValueError: " + where + ": " + _policy_name(rounds.head.kind()) + " is shown no context that its scores could have a gradient in")
+    var kind = rounds.head.kind()
+    if q[unsafe_offset=I_WRT] == 2:
+        if bd_has_experts(kind):
+            raise Error("ValueError: " + where + ": EXP4 judges experts and not arms, and has no scores")
+        if kind == BK_BETA:
+            raise Error("NotImplementedError: " + where + ": BernoulliTS' scores are Beta draws made by acceptance and rejection, which step as the sums "
+                        + "of the rewards move and have no slope between")
+        var given = _shaped(a, q, "grad_scores", [n, p.k], where)
+        var made = BdAnswers(bd_any_there(a, q))
+        bd_scored_state_bar_on[C](rounds, given, made.add("gradient", _one(p.total())))
+        made.mint(result)
+        return
+    if not bd_is_linear(kind):
+        raise Error("ValueError: " + where + ": " + _policy_name(kind) + " is shown no context that its scores could have a gradient in: wrt='state' "
+                    + "is the gradient in its record")
     var features = q[unsafe_offset=I_WRT] == 1
     if (p.s if features else p.d) < 1:
         raise Error("ValueError: " + where + ": wrt names " + ("arm_features" if features else "contexts") + ", of which this policy takes none")
@@ -324,13 +369,17 @@ def _probabilities_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, taken: Bool, res
     if not bd_is_weighed(rounds.head.kind()):
         raise Error("NotImplementedError: " + where + ": the probabilities of " + _policy_name(rounds.head.kind()) + " step from one arm to another and "
                     + "have no slope between; SoftmaxExplorer, EXP3, EXP4 and GradientBandit have probabilities that move with their records")
+    var p = rounds.head.places()
+    var advised = q[unsafe_offset=I_WRT] == 1
+    if advised:
+        _taken(bd_has_experts(rounds.head.kind()), "advice", where)
     var wanted = _one(n)
     if not taken:
-        wanted.append(rounds.head.places().k)
+        wanted.append(p.k)
     var bar = _shaped(a, q, name, wanted, where)
     var answers = BdAnswers(bd_any_there(a, q))
-    var to = answers.add("gradient", _one(rounds.head.places().total()))
-    bd_probabilities_bar_on[C](rounds, bar, taken, to)
+    var to = answers.add("gradient", [n, p.m, p.k]) if advised else answers.add("gradient", _one(p.total()))
+    bd_probabilities_bar_on[C](rounds, bar, taken, advised, to)
     answers.mint(result)
 
 

@@ -6,11 +6,11 @@ answer:
   estimate_policy_value  its value: bandits.estimate_policy_value_vjp, in the rewards, the policy's probabilities (so a policy that is a program of the
                          session is trained by it), the logged propensities and the model's rewards
   cumulative_regret      bandits.cumulative_regret_vjp, in the mean rewards
-  arm_scores             bandits.arm_scores_vjp, in the contexts and the arms' features of a linear or logistic policy
-  arm_probabilities      bandits.arm_probabilities_vjp, in the record of a policy that draws by weights
+  arm_scores             bandits.arm_scores_vjp, in the record, and in the contexts and the arms' features of a linear or logistic policy
+  arm_probabilities      bandits.arm_probabilities_vjp, in the record of a policy that draws by weights, and in EXP4's advice
   choose_arms            its propensities, with policy='softmax': bandits.choose_arms_vjp, in the expected rewards; the arms are a draw
-  suggest                its propensities: bandits.suggest_vjp, in the record of a policy that draws by weights
-  observe                bandits.observe_vjp, in the rewards
+  suggest                its propensities: bandits.suggest_vjp, in the record of a policy that draws by weights, and in EXP4's advice
+  observe                bandits.observe_vjp, in the rewards, the record before, the contexts, the arms' features, the advice and the propensities
   arm_statistics         g at the numbers' places in the record, a mean's over its count
 
 CARE: once per node, output and set of shapes. A call that asks no gradient pays nothing. State: none. Unsafe memory operations: none."""
@@ -87,7 +87,7 @@ def _regretted(call: RuleCall, mut r: RuleBuild) raises -> Bool:
 
 def _scored(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var held = call.array("state")
-    if held < 0 or r.wants(held):
+    if held < 0:
         return False
     var contexts = call.array("contexts")
     var features = call.array("arm_features")
@@ -104,12 +104,24 @@ def _scored(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     if r.wants(features):
         r.give(features, r.backward.call(String("bandits.arm_scores_vjp"), kept, members + ", \"wrt\": \"arm_features\"",
                                          call.in_shapes[features].dims()))
+    if r.wants(held):
+        r.give(held, r.backward.call(String("bandits.arm_scores_vjp"), kept, members + ", \"wrt\": \"state\"", call.in_shapes[held].dims()))
     r.refuse_answer(False, String(_NOT_FINITE))
     return True
 
 
+def _give_weighed(call: RuleCall, mut r: RuleBuild, name: String, kept: List[Int], members: String) raises:
+    """The gradients of a weighed policy's probabilities by the function `name`: in the record, and in EXP4's advice."""
+    var held = call.array("state")
+    var advice = call.array("advice")
+    if r.wants(held):
+        r.give(held, r.backward.call(name, kept, members, call.in_shapes[held].dims()))
+    if r.wants(advice):
+        r.give(advice, r.backward.call(name, kept, members + ", \"wrt\": \"advice\"", call.in_shapes[advice].dims()))
+
+
 def _weighed(call: RuleCall, mut r: RuleBuild) raises -> Bool:
-    """In the record; an advice is a constant of it, and a linear policy's contexts are only what its best arm is told by."""
+    """In the record and the advice; a linear policy's contexts are only what its best arm is told by."""
     var held = call.array("state")
     if held < 0 or call.array("contexts") >= 0 or call.array("arm_features") >= 0 or (call.array("advice") < 0 and call.at("advice") >= 0):
         return False
@@ -119,12 +131,12 @@ def _weighed(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     _kept_arrays(call, r, names, kept, members)
     members += rule_mark(String("grad_probabilities"), len(kept))
     kept.append(r.gradient())
-    r.give(held, r.backward.call(String("bandits.arm_probabilities_vjp"), kept, members, call.in_shapes[held].dims()))
+    _give_weighed(call, r, String("bandits.arm_probabilities_vjp"), kept, members)
     return True
 
 
 def _suggested(call: RuleCall, mut r: RuleBuild) raises -> Bool:
-    """The propensities, in the record: the gradient's own call draws the same arms."""
+    """The propensities, in the record and the advice: the gradient's own call draws the same arms."""
     var held = call.array("state")
     if held < 0 or call.output != 1 or call.array("contexts") >= 0 or call.array("arm_features") >= 0 or (call.array("advice") < 0 and call.at("advice") >= 0):
         return False
@@ -134,7 +146,7 @@ def _suggested(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     _kept_arrays(call, r, names, kept, members)
     members += rule_mark(String("grad_propensities"), len(kept)) + ", \"pending\": " + String(call.whole("pending", 0))
     kept.append(r.gradient())
-    r.give(held, r.backward.call(String("bandits.suggest_vjp"), kept, members, call.in_shapes[held].dims()))
+    _give_weighed(call, r, String("bandits.suggest_vjp"), kept, members)
     return True
 
 
@@ -154,24 +166,30 @@ def _chosen(call: RuleCall, mut r: RuleBuild) raises -> Bool:
 
 
 def _told(call: RuleCall, mut r: RuleBuild) raises -> Bool:
-    """In the rewards. Without contexts the gradient is made by the record before the rounds, whose probabilities weighed them; with them by the record
-    after, whose factors made the coefficients. A logistic policy's is refused by the gradient's own call."""
+    """In the rewards, the record before, the contexts, the arms' features, the advice and the propensities, a call each that is wanted. The record
+    before the rounds weighed them; with contexts the record after, whose factors made the coefficients, is handed on as well."""
     var held = call.array("state")
     var rewards = call.array("rewards")
-    if held < 0 or rewards < 0 or call.array("arms") < 0 or r.wants(held):
+    if held < 0 or rewards < 0 or call.array("arms") < 0:
         return False
     var others: List[String] = ["contexts", "arm_features", "advice", "propensities"]
     for k in range(len(others)):  # small-loop(the arrays that may be left out)
         if call.array(others[k]) < 0 and call.at(others[k]) >= 0:
             return False  # (written into the call, where no backward finds it)
-    var after = call.array("contexts") >= 0 or call.array("arm_features") >= 0
-    var kept: List[Int] = [r.keep_answer() if after else r.keep_input(held)]
+    var kept: List[Int] = [r.keep_input(held)]
     var members = rule_mark(String("state"), 0) + ", "
+    if call.array("contexts") >= 0 or call.array("arm_features") >= 0:
+        members += rule_mark(String("new_state"), 1) + ", "
+        kept.append(r.keep_answer())
     var names: List[String] = ["arms", "rewards", "contexts", "arm_features", "advice", "propensities"]
     _kept_arrays(call, r, names, kept, members)
     members += rule_mark(String("grad_state"), len(kept))
     kept.append(r.gradient())
-    r.give(rewards, r.backward.call(String("bandits.observe_vjp"), kept, members, call.in_shapes[rewards].dims()))
+    var wanted: List[String] = ["rewards", "state", "contexts", "arm_features", "advice", "propensities"]
+    for k in range(len(wanted)):  # small-loop(the arguments with a gradient)
+        var at = call.array(wanted[k])
+        if r.wants(at):
+            r.give(at, r.backward.call(String("bandits.observe_vjp"), kept, members + ", \"wrt\": \"" + wanted[k] + "\"", call.in_shapes[at].dims()))
     r.refuse_answer(False, String(_NOT_FINITE))
     return True
 
@@ -255,17 +273,18 @@ struct BanditsRules(RuleFamily):
         if name == "bandits.cumulative_regret":
             return String(". Its rule serves gradients with respect to mean_rewards")
         if name == "bandits.arm_scores":
-            return String(". Its rule serves gradients with respect to contexts and arm_features, of a linear or logistic policy; the record is a constant")
+            return String(". Its rule serves gradients with respect to state, contexts and arm_features; BernoulliTS' scores are draws made by acceptance "
+                          + "and rejection, and have none")
         if name == "bandits.arm_probabilities":
-            return String(". Its rule serves gradients with respect to state, of SoftmaxExplorer, EXP3, EXP4 and GradientBandit; the advice is a constant")
+            return String(". Its rule serves gradients with respect to state and advice, of SoftmaxExplorer, EXP3, EXP4 and GradientBandit")
         if name == "bandits.choose_arms":
             return String(". Its rule serves gradients of propensities with respect to expected_rewards, with policy='softmax'; the arms are a draw")
         if name == "bandits.observe":
-            return String(". Its rule serves gradients with respect to rewards, of every policy but the logistic ones; the record before, the contexts and "
-                          + "the propensities are constants")
+            return String(". Its rule serves gradients with respect to rewards, state, contexts, arm_features, advice and propensities; the arms are whole "
+                          + "numbers")
         if name == "bandits.suggest":
-            return String(". Its rule serves gradients of propensities with respect to state, of SoftmaxExplorer, EXP3, EXP4 and GradientBandit; the arms "
-                          + "are a draw")
+            return String(". Its rule serves gradients of propensities with respect to state and advice, of SoftmaxExplorer, EXP3, EXP4 and "
+                          + "GradientBandit; the arms are a draw")
         if name == "bandits.arm_statistics":
             return String(". Its rule serves gradients of mean_rewards, log_weights, coef and shared_coef with respect to state")
         if name.endswith("_vjp"):

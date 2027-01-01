@@ -155,7 +155,7 @@ def _running_on[C: WordColumn](mut c: C, n: Int, src: Int, parts: Int, dst: Int,
     var a = QuadArgs(src, parts, parts + runs, 1 if back else 0, dst)
     c.run[BC_RUNSUM](runs, 0, 0, n // runs, a)
     c.run[BC_BEFORE](runs, 0, 0, runs, a)
-    c.run[BC_RUNNING](n, 0, 0, 128, a)
+    c.run[BC_RUNNING](runs, 0, 0, n // runs, a)
 
 
 def bd_regret_on[C: WordColumn](n: Int, k: Int, each: Bool, means: BdGiven, arms: BdGiven, bar: BdGiven, to: BdGiven, where: String) raises:
@@ -187,7 +187,7 @@ def bd_regret_on[C: WordColumn](n: Int, k: Int, each: Bool, means: BdGiven, arms
         if each:
             c.run[BC_GAP_BACK](given, 0, 0, 2 * k, QuadArgs(F_LEN, second, answer))
         else:
-            c.run[BC_GAP_PART](k * runs, 0, 0, 2 * (n // runs), QuadArgs(F_LEN, second, parts, runs))
+            c.run[BC_GAP_PART](runs, 0, 0, 2 * (n // runs) + 2 * k, QuadArgs(F_LEN, second, parts, runs))
             c.run[BC_FOLD](k, 0, 0, runs, QuadArgs(answer, parts, runs))
         c.give(answer, given, to.address, False, to.there)
     c.finish()

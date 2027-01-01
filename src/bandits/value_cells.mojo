@@ -177,13 +177,14 @@ def bd_before(r: Int, a: QuadArgs, w: BW):
 
 
 @always_inline
-def bd_running(i: Int, a: QuadArgs, w: BW):
-    """BC_RUNNING. The sum of the numbers at i0 up to and with number i (i3 1: from the last one), to the place of number i at i4."""
-    var r = i // BD_RUN
+def bd_running(r: Int, a: QuadArgs, w: BW):
+    """BC_RUNNING. The sums of the numbers at i0 up to and with each number of run r (i3 1: from the last one), to the numbers' places at i4: the sum of
+    the runs before, at i2, and one pass over the run."""
     var total = w[unsafe_offset=a.i2 + r]
-    for e in range(r * BD_RUN, i + 1):  # the run up to here
-        total = dadd(total, w[unsafe_offset=_place(w, a, e)])
-    w[unsafe_offset=a.i4 + _place(w, a, i) - a.i0] = total
+    for e in range(r * BD_RUN, min((r + 1) * BD_RUN, fw(w, F_N))):  # the run
+        var at = _place(w, a, e)
+        total = dadd(total, w[unsafe_offset=at])
+        w[unsafe_offset=a.i4 + at - a.i0] = total
 
 
 @always_inline
@@ -206,17 +207,16 @@ def _gap_share(w: BW, means: Int, i: Int, b: Int, k: Int, g: D64) -> D64:
 
 
 @always_inline
-def bd_gap_part(u: Int, a: QuadArgs, w: BW):
-    """BC_GAP_PART. The same in the one row of means at i0, arm u // i3, over run u % i3 of the rounds, to i2 + u."""
-    var b = u // a.i3
-    var r = u - b * a.i3
+def bd_gap_part(r: Int, a: QuadArgs, w: BW):
+    """BC_GAP_PART. The same in the one row of means at i0, over run r of the rounds, of i3 runs, read once: arm b's part to i2 + b i3 + r."""
     var k = fw(w, F_K)
-    var best = _best_mean(w.unsafe_offset(a.i0), k) == b
-    var total = D64_ZERO
+    var to = w.unsafe_offset(a.i2 + r)
+    for b in range(k):  # the arms
+        to[unsafe_offset=b * a.i3] = D64_ZERO
+    var best = _best_mean(w.unsafe_offset(a.i0), k) * a.i3
+    var arms = w.unsafe_offset(fw(w, F_ARM))
     for i in range(r * BD_RUN, min((r + 1) * BD_RUN, fw(w, F_N))):  # the run
         var g = w[unsafe_offset=a.i1 + i]
-        if best:
-            total = dadd(total, g)
-        if fw(w, fw(w, F_ARM) + i) == b:
-            total = dsub(total, g)
-    w[unsafe_offset=a.i2 + u] = total
+        var taken = fw(arms, i) * a.i3
+        to[unsafe_offset=best] = dadd(to[unsafe_offset=best], g)
+        to[unsafe_offset=taken] = dsub(to[unsafe_offset=taken], g)

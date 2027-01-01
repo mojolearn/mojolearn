@@ -30,6 +30,7 @@ comptime A_Z = 4             # arm_features
 comptime A_ADVICE = 5
 comptime A_CHANCES = 6       # propensities, pscore
 comptime A_TABLE = 7         # action_dist, expected_rewards
+comptime A_AFTER = 7         # new_state (observe_vjp, which takes no table)
 comptime A_MODEL = 8         # estimated_rewards
 comptime A_GRAD = 9
 comptime BD_FN_ADDRESSES = 10
@@ -48,7 +49,7 @@ comptime I_PENDING = 108
 comptime I_MAXITER = 109
 comptime I_BASELINE = 110
 comptime I_ESTIMATOR = 111
-comptime I_WRT = 112         # arm_scores_vjp: 0 contexts, 1 arm_features
+comptime I_WRT = 112         # arm_scores_vjp: 0 contexts, 1 arm_features, 2 state; observe_vjp: words.mojo WRT_*; the probabilities': 0 state, 1 advice
 comptime I_POLICY = 113      # choose_arms: 0 epsilon-greedy, 1 softmax
 comptime I_ETA_GIVEN = 114
 comptime I_CLIP_GIVEN = 115
@@ -85,6 +86,13 @@ def bd_given(a: F5IntPtr, q: F5IntPtr, k: Int) -> BdGiven:
     var there = a[unsafe_offset=k] != 0 and on_device(q[unsafe_offset=I_DTYPE + k])
     var wide = k == A_STATE and not (there and (q[unsafe_offset=I_DTYPE + k] & ~DEVICE_ARRAY_BIT) == MEMBER_F32)
     return BdGiven(a[unsafe_offset=k], wide, there)
+
+
+def bd_after(a: F5IntPtr, q: F5IntPtr) -> BdGiven:
+    """The record observe answered, where its gradient is asked: float64, or float32 where a session holds it so, as A_STATE."""
+    var x = bd_given(a, q, A_AFTER)
+    x.wide = not (x.there and (q[unsafe_offset=I_DTYPE + A_AFTER] & ~DEVICE_ARRAY_BIT) == MEMBER_F32)
+    return x
 
 
 def bd_any_there(a: F5IntPtr, q: F5IntPtr) -> Bool:
