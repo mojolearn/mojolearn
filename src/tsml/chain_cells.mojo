@@ -14,13 +14,13 @@ PARALLEL: a piece's parts against all windows are made along the diagonals, as t
 is joined from the least so far of two runs (van Herk 1992), so it costs the same whatever the piece's length. Binary64 words, the same
 operations in the same order on the host and on every GPU. No launch, no allocation, no state."""
 from core.d64_words import (
-    D64_HALF, D64_INF, D64_NEG_INF, D64_TWO, D64_ZERO, dadd, deq, dfrom_int, dle, dlt, dmin, dmul, dsqrt, dsub,
+    D64_HALF, D64_INF, D64_NEG_INF, D64_TWO, D64_ZERO, dadd, deq, dfrom_int, dle, dlt, dmax, dmin, dmul, dsub,
 )
 from core.step_run import StepInts
 from core.step_words import StepInt32s, StepUInt64s
 from formats.list_words import OF_NUMBER
 from formats.sparse_make_body import sort_key
-from tsml.profile_cells import _apart, _distance, _product, power_of, powers, raw_of, rooted
+from tsml.profile_cells import _EQUAL, _apart, _distance, _product, power_of, powers, raw_of, rooted
 from tsml.words import (
     NQ_CELLS, NQ_DOWN, NQ_LEAST, NQ_M, NQ_MEANS, NQ_N, NQ_OVERS, NQ_POWER, NQ_RANK, NQ_S, NQ_SERIES, NQ_U, NQ_W, SH_RUN, TK_CH_CHECK,
     TK_CH_ENDS, TK_CH_JUMP, TK_CH_LENGTH, TK_CH_LINK, TK_CH_WALK, TK_SN_AREA, TK_SN_COUNT, TK_SN_CROSS, TK_SN_DOWN, TK_SN_JOIN, TK_SN_KTH,
@@ -90,6 +90,7 @@ def chain_step[KIND: Int, BITS: Int](t: Int, q: StepInts, i: StepInt32s, u: Step
         var overs = Int(i.load(s + NQ_OVERS))
         var times = dfrom_int(size)
         var sum = D64_ZERO
+        var most = D64_ZERO
         for r in range(begin, end):  # the piece's parts
             var apart = D64_ZERO
             comptime if RAW == 0:
@@ -106,7 +107,8 @@ def chain_step[KIND: Int, BITS: Int](t: Int, q: StepInts, i: StepInt32s, u: Step
                 else:
                     sum = dadd(dsub(sum, power_of[RAW](u.load(x + r - 1), u.load(y + r - 1), p)),
                                power_of[RAW](u.load(x + r + size - 1), u.load(y + r + size - 1), p))
-                if dlt(D64_ZERO, sum):  # (two equal windows may leave the rounding of a sum below it)
+                most = dmax(most, sum)
+                if dlt(dmul(most, _EQUAL), sum):  # (below the rounding of the greatest sum two parts are equal)
                     apart = rooted[RAW](sum, over_p)
             u.store(to + r * windows + e + r, apart)
     elif KIND == TK_SN_DOWN:  # window t % W of slot t // W

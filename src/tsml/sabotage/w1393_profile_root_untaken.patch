@@ -1,0 +1,7 @@
+--- a/tsml/profile_cells.mojo
++++ b/tsml/profile_cells.mojo
+@@ -197,3 +197,3 @@
+         elif raw_of(BITS) == 1:
+-            kept = dsqrt(kept)
++            kept = dmul(kept, D64_ONE)  # SABOTAGE w1393-profile-root-untaken
+         u.store(q.a1 + t, kept)
