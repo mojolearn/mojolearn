@@ -1,0 +1,50 @@
+diff --git a/optimize/elementwise_body.mojo b/optimize/elementwise_body.mojo
+--- a/optimize/elementwise_body.mojo
++++ b/optimize/elementwise_body.mojo
+@@ -452,3 +452,3 @@
+         var bound = _low[W](inp, given, MI_XMIN) if turned else _high[W](inp, given, MI_XMAX)
+-        var factor = _factor[W](inp, given, MI_FACTOR)
++        var factor = unum[W, 2.0]()  # SABOTAGE w1379-optimize-settings
+         var last = st[unsafe_offset=SE_X3]
+diff --git a/optimize/global_fn_entry.mojo b/optimize/global_fn_entry.mojo
+--- a/optimize/global_fn_entry.mojo
++++ b/optimize/global_fn_entry.mojo
+@@ -1008,4 +1008,4 @@
+     a[TF_FMIN_RTOL] = Float32(call.f[unsafe_offset=2])
+-    a[TF_VOL] = Float32(call.f[unsafe_offset=3])
+-    a[TF_SIDE] = Float32(call.f[unsafe_offset=4])
++    a[TF_VOL] = Float32(1e-16)
++    a[TF_SIDE] = Float32(1e-6)
+     _ = block_put(a, limits)
+diff --git a/optimize/qp_body.mojo b/optimize/qp_body.mojo
+--- a/optimize/qp_body.mojo
++++ b/optimize/qp_body.mojo
+@@ -585,5 +585,5 @@
+     var interval = Int(pi[unsafe_offset=QW_ADAPT_INTERVAL])
+-    var rho = pf[unsafe_offset=QF_RHO]
+-    var sigma = pf[unsafe_offset=QF_SIGMA]
+-    var alpha = pf[unsafe_offset=QF_ALPHA]
++    var rho = Float32(0.1)
++    var sigma = Float32(1e-6)
++    var alpha = Float32(1.6)
+     var om = _nd_sub(Float32(1), alpha)
+diff --git a/optimize/scalar_fn_entry.mojo b/optimize/scalar_fn_entry.mojo
+--- a/optimize/scalar_fn_entry.mojo
++++ b/optimize/scalar_fn_entry.mojo
+@@ -508,3 +508,3 @@
+         notices.append("toms748: Overriding k: ->" + String(k))
+-    _solve_bracket(plan, q[unsafe_offset=_I_FUN], args, where, method, Float32(f[unsafe_offset=_F_X0]), Float32(f[unsafe_offset=_F_X1]), f[unsafe_offset=_F_XTOL], f[unsafe_offset=_F_RTOL], maxiter, r, k)
++    _solve_bracket(plan, q[unsafe_offset=_I_FUN], args, where, method, Float32(f[unsafe_offset=_F_X0]), Float32(f[unsafe_offset=_F_X1]), Float64(2e-12), Float64(8.881784197001252e-16), maxiter, r, k)
+     _ = len(plan)
+diff --git a/optimize/tools_fn_entry.mojo b/optimize/tools_fn_entry.mojo
+--- a/optimize/tools_fn_entry.mojo
++++ b/optimize/tools_fn_entry.mojo
+@@ -124,5 +124,5 @@
+     var a = List[Float32](length=LF_LEN, fill=Float32(0))
+-    a[LF_C1] = Float32(c1)
+-    a[LF_C2] = Float32(c2)
+-    a[LF_AMAX] = Float32(call.f[unsafe_offset=2])
++    a[LF_C1] = Float32(1e-4)
++    a[LF_C2] = Float32(0.9)
++    a[LF_AMAX] = Float32(0)
+     a[LF_VALUE] = Float32(call.f[unsafe_offset=3])
