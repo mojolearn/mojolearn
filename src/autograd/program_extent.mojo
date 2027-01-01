@@ -25,16 +25,16 @@ taken to hold one slot, its value's. An operation it does not know (a layer, a c
 operations) may take any number of slots: every value free at such a node is handed back where it died, as before, so
 that the node finds them. Where a shape is unknown the placement is `program_placement`'s, unchanged. A run of other
 input shapes than the captured ones takes the same plan: the order is then a guess, and the answer is the same words.
-What the model does not see (a pending view filled at its reader, a reshape that copies) takes a slot the plan did not
-count: more storage than planned, never a wrong word.
+What the model does not see (a reshape that copies, a permute that takes no buffer of its own) takes or leaves a slot the
+plan did not count: more storage than planned, never a wrong word.
 
 Host words over a program's description, once a plan; serial by nature (which slot is free follows from what was taken).
 State: none. No kernel, no launch."""
 from std.sys.compile import is_defined
 
 from autograd.op_declared import (
-    op_is_view, CHAIN_STEPS_MASK, OPC_CHAIN, OPC_EXPAND, OPC_MEAN, OPC_MEAN_N, OPC_SUM, OPC_SUM_N, OPD_TENSOR_LAST,
-    OPL_OWN, OPL_SHARES,
+    op_is_view, CHAIN_STEPS_MASK, OPC_CHAIN, OPC_EXPAND, OPC_MEAN, OPC_MEAN_N, OPC_PERMUTE, OPC_SUM, OPC_SUM_N,
+    OPC_TRANSPOSE, OPD_TENSOR_LAST, OPL_OWN, OPL_SHARES,
 )
 from autograd.program import OpsProgram
 from autograd.program_inference_metadata import SlotPlacement
@@ -129,8 +129,10 @@ def planned_shapes(p: OpsProgram, mut shapes: List[ShapeN], mut known: List[Bool
 
 def _takes(p: OpsProgram, node: Int) -> Int:
     """How many slots of the tape the model counts for `node` in an inference run: 1 (one of the session's own tensor
-    operations or a chain, whose value is storage of its own), 0 (a view: its words are its operand's), -1 (not known
-    here: a layer, a call, a scan, a loss that keeps its codes, an undeclared operation)."""
+    operations or a chain, whose value is storage of its own; a transpose and a permute too: a pending view is filled
+    into the buffer its own node took, autograd/tape.mojo `transpose`, `_fill_view`), 0 (a reshape, a detach, a
+    concatenation of one tensor: the operand's own buffer), -1 (not known here: a layer, a call, a scan, a loss that
+    keeps its codes, an undeclared operation)."""
     var code = p.code[node]
     if code > OPD_TENSOR_LAST and code != OPC_CHAIN:
         return -1
@@ -138,7 +140,9 @@ def _takes(p: OpsProgram, node: Int) -> Int:
     if life == OPL_OWN:
         return 1
     if life == OPL_SHARES:
-        return 0 if (op_is_view(code, p.a_at[node + 1] - p.a_at[node]) and code != OPC_EXPAND) else 1
+        if code == OPC_EXPAND or code == OPC_TRANSPOSE or code == OPC_PERMUTE:
+            return 1
+        return 0 if op_is_view(code, p.a_at[node + 1] - p.a_at[node]) else 1
     return -1
 
 
@@ -277,9 +281,12 @@ def _unsure_bytes(p: OpsProgram, shapes: List[ShapeN]) -> Int:
     leaves them out: a program is refused only where what it SURELY holds is more than the device."""
     var unsure = 0
     for node in range(p.n_nodes()):  # driver-loop: over the operations, once a plan
-        # (a view's words are counted for nothing already: autograd/program_memory.mojo `_held`)
-        if _life(p, node) != OPL_OWN and _takes(p, node) != 0:
-            unsure += 4 * shapes[p.n_in + node].count()
+        var life = _life(p, node)
+        # (a view's words are counted for nothing already: autograd/program_memory.mojo `_held`, whose test this is)
+        if life == OPL_OWN or (life == OPL_SHARES and p.code[node] != OPC_EXPAND
+                               and op_is_view(p.code[node], p.a_at[node + 1] - p.a_at[node])):
+            continue
+        unsure += 4 * shapes[p.n_in + node].count()
     return unsure
 
 

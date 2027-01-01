@@ -1618,7 +1618,7 @@ def _plain_map(p: OpsProgram, k: Int) -> Bool:
     """Whether node k is an elementwise map of ONE operand whose forward takes exactly one slot of the tape, its value's,
     and then queues one launch in which thread t reads word t of the operand and writes word t of the value. READ FOR
     EACH (lane w1390): relu, sigmoid, tanh, exp, log, sqrt, scale (6..12): autograd/tape.mojo `_unary_to` (`_use`, which
-    takes nothing for an operand that is no pending view; `_alloc`; OP_AG_UNARY_FWD); erf .. reciprocal (48..64) and pow
+    takes no slot: a pending view fills its own buffer; `_alloc`; OP_AG_UNARY_FWD); erf .. reciprocal (48..64) and pow
     by a number (65 of one operand): autograd/import_api.mojo `imp_unary` (`value_of`, `reserve`, OP_IMP_UNARY_FWD; the
     kept word's second slot is a recording tape's alone). The kernels' bodies: autograd/op_declared.mojo OPD_WORD_MAP."""
     if p.a_at[k + 1] - p.a_at[k] != 1:
@@ -1627,8 +1627,9 @@ def _plain_map(p: OpsProgram, k: Int) -> Bool:
 
 
 def _plain_value(p: OpsProgram, value: Int) -> Bool:
-    """Whether `value` is a node's value that lies, dense, in the one slot its own node took: never a pending view, which
-    its reader would fill into new storage from words handed back. A `_plain_map`'s, or a dense layer's (19:
+    """Whether `value` is a node's value whose words BEGIN the one slot its own node took: never a piece inside a larger
+    buffer (a map that writes word t at the buffer's start while it reads word t of a piece further in would read words
+    it has written), never another value's buffer. A `_plain_map`'s, or a dense layer's (19:
     autograd/tape.mojo `_linear_to`: `_alloc`, then `_record` of that buffer; not in a `fast` build, where a marked
     product is another routine's answer, autograd/program_half_fast.mojo). An input is not: it may be a lender's words."""
     if value < p.n_in:
