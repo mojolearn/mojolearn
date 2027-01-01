@@ -32,7 +32,6 @@ from core.member_host_door import member_host_call_result
 from core.member_host_params import member_host_caller_handles, member_host_named_state
 from core.member_meta_archive import _mint_kept, meta_clone, meta_lend_grid, meta_renews_callers
 from core.member_schema_index_names import SCHEMA_INDEX_LINEARREGRESSION, SCHEMA_INDEX_LOGISTICREGRESSION  # `_linear`
-from core.member_own_word import logistic_owl_qn_solver
 from core.member_schema_text import schema_float_repr
 from core.member_schema_types import SchemaValue, SCHEMA_ESTIMATOR_CLASSIFIER
 from core.member_schema_types import (
@@ -177,8 +176,8 @@ def _linear(which: Int, f: List[Float64]) raises -> Int:
             values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("l2")))
         else:
             values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("l1")))
-            keys.append("solver")  # (the default one takes no l1 penalty)
-            values.append(logistic_owl_qn_solver())
+            keys.append("solver")  # (the default one takes no l1 penalty; None is the library's choice, OWL-QN)
+            values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("None")))
         return _held(_mint_kept(member_host_named_state(SCHEMA_INDEX_LOGISTICREGRESSION, keys, values)))
     return _held(_mint_kept(member_host_named_state(SCHEMA_INDEX_LINEARREGRESSION, keys, values)))
 

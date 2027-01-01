@@ -1,0 +1,8 @@
+diff --git a/core/member_host_params.mojo b/core/member_host_params.mojo
+--- a/core/member_host_params.mojo
++++ b/core/member_host_params.mojo
+@@ -2231,3 +2231,3 @@
+     for k in range(len(record.keys)):  # small-loop(the state's named values, once per call)
+-        if record.keys[k] == key:
++        if record.keys[k] == key and record.values[k].kind != SCHEMA_VALUE_NONE:  # SABOTAGE w1350-params-none-is-default
+             return record.values[k].copy()

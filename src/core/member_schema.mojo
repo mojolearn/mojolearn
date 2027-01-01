@@ -72,7 +72,6 @@ from core.cluster_member_words import member_words_append_f32
 from core.member_families import MEMBER_FAMILY_NN_BLOCK  # lane parity-wiring (PW-4): float32 pieces lent in place
 from core.member_untyped import untyped_marked, untyped_resolve  # lane adapters-thin (MOJOLEARN_VALUE_UNTYPED)
 from core.member_untyped import UNTYPED_WIDE_INT_NUMBER  # an integer outside int64 resolved as its spelling
-from core.member_own_word import member_own_code
 from core.member_lent import (  # lane LENT (decision (q)): the lent array view, read in place
     lent_is, lent_len, lent_f64_ptr, lent_owned, lent_final, lent_family_reads, lent_address_word, lent_differs,
     lent_same, MEMBER_LENT_GIVEN, lent_f32_source, MEMBER_GIVEN_FLAT, lent_is_slot,
@@ -1494,10 +1493,6 @@ def _enum(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[S
         if p.spellings[k] == s:
             _put(e, p, sink, p.codes[k], _int64_of(p.codes[k]))
             return False
-    var own = member_own_code(value)
-    if own >= 0:
-        _put(e, p, sink, Float64(own), Int64(own))  # the library's own word (core/member_own_word.mojo), never a caller's
-        return False
     if p.truthy_otherwise:
         var on = _truthy(value)
         _put(e, p, sink, 1.0 if on else 0.0, Int64(1) if on else Int64(0))

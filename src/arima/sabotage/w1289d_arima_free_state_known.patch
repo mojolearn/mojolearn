@@ -1,6 +1,6 @@
 --- a/arima/impl/wide_body.mojo
 +++ b/arima/impl/wide_body.mojo
-@@ -383,3 +383,3 @@
+@@ -443,3 +443,3 @@
          comptime if FREE:
 -            if waiting and diffuse == 0:  # the levels are found: the ARMA states of the next step are unknown (once)
 +            if waiting and diffuse < 0:  # SABOTAGE w1289d-arima-free-state-known: behind kept differences they start at 0

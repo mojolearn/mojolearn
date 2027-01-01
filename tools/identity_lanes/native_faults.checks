@@ -1251,9 +1251,15 @@ core/tests/core_member_smoke.mojo	core/sabotage/result_sparse_same_order.patch
 # (both columns: host words); parsnip's logistic_reg through C (mojolearn_estimator_new_framework, WIRING) and R's engine
 # C smoke: none yet (the framework entry is WIRE's); caught by test_parsnip_logistic_c
 checks/native_tests/core_params_check.mojo	core/sabotage/core_params_parsnip_inverse.patch
-# faults-w1350-own-word-is-saga: core/member_own_word.mojo: the word the library itself gives LogisticRegression's solver for
-# an l1 part packs 'saga' (both columns: host words); caught by test_parsnip_logistic_mixture
-checks/native_tests/core_params_check.mojo	core/sabotage/w1350_own_word_is_saga.patch
+# faults-w1350-parsnip-says-saga: core/member_parsnip.mojo names 'saga' for an l1 part whose solver parsnip does not name
+# (both columns: host words); caught by test_parsnip_logistic_mixture
+checks/native_tests/core_params_check.mojo	core/sabotage/w1350_parsnip_says_saga.patch
+# faults-w1350-unknown-state-by-size: arima/impl/wide_body.mojo _least_seen (one body for both columns) holds an unknown ARMA
+# state's share in an observation against a fixed 1e-3: test_one_term and test_two_terms count a term too many
+checks/native_tests/arima_unknown_state_check.mojo	arima/sabotage/w1350_unknown_state_by_size.patch
+# faults-w1350-zeros-hash-apart: umap/distinct_rows.mojo dr_row_key (one body for both columns) gives 0 and -0 two hashes:
+# equal rows are not held against each other; caught by test_against_every_pair
+checks/native_tests/umap_distinct_rows_check.mojo	umap/sabotage/w1350_zeros_hash_apart.patch
 # faults-w1350-saga-keeps-its-bias: glm/impl/qn/sag_steps.mojo sag_team (one body for both columns): saga adds the row's
 # change by the mean's share for the whole of it, so it is still biased and still converges; caught by test_saga_steps
 checks/native_tests/logistic_sag_step_check.mojo	glm/sabotage/w1350_saga_keeps_its_bias.patch

@@ -66,7 +66,6 @@ from core.member_schema_types import (
     SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_ESTIMATOR_CLASSIFIER,
 )
 from core.member_schema_text import schema_param_index, schema_parse_float, schema_parse_int, schema_float_repr
-from core.member_own_word import logistic_owl_qn_solver
 from core.member_lent import lent_len, lent_f64_ptr
 from core.member_route_resolve import member_route, member_route_words
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
@@ -561,7 +560,7 @@ def causal_logit_own(mut spec: LogitSpec, handle: Int, who: String, arms: Int = 
 
 def causal_logit_admit(mut spec: LogitSpec, c: Float64, penalty: SchemaValue, who: String) raises:
     """The door's `logit_member`: LogisticRegression with the door's overrides (C, penalty, tol, max_iter,
-    fit_intercept, class_weight None; every other parameter its default, but for an l1 penalty's solver, OWL-QN) as the
+    fit_intercept, class_weight None; every other parameter its default, but for an l1 penalty's solver, None: OWL-QN) as the
     linear family's member on this library's column; `spec.plan`, `spec.parallel` (MEMBER_GIL_FREE on the CPU route) and
     `spec.release` (bindings/causal_members_unpack.mojo `_on_workers` and its release rule)."""
     var keys: List[String] = ["C", "penalty", "tol", "max_iter", "fit_intercept", "class_weight"]
@@ -574,7 +573,7 @@ def causal_logit_admit(mut spec: LogitSpec, c: Float64, penalty: SchemaValue, wh
     values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("None")))
     if _is_text(penalty, "l1"):
         keys.append("solver")
-        values.append(logistic_owl_qn_solver())  # (its code is 0, the solver word of a plan without fit options)
+        values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("None")))  # (code 0, the word of a plan without fit options)
     var plan = _leaf_plan(SCHEMA_INDEX_LOGISTICREGRESSION, keys, values)
     plan.classes = 2
     var mask = _admitted_flags(plan, who, "LogisticRegression")

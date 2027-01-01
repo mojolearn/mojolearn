@@ -59,7 +59,7 @@ Notes on the arguments:
   parsnip's `LiblineaR` engine does. glmnet averages the loss over the `n` training rows instead: glmnet's
   `penalty` for the same model is this `penalty / n`. With `mixture` unset the penalty is `"l2"`. A
   `mixture` above 0 is fitted by OWL-QN, the quasi-Newton method for an `l1` part, with the intercept left out of the
-  penalty; `set_engine("mojolearn", solver = "saga")` asks for stochastic average gradient steps instead.
+  penalty (the estimator's `solver = NULL`); `set_engine("mojolearn", solver = "saga")` asks for stochastic average gradient steps instead.
 - `svm_poly()` computes `(scale_factor * <x, x'> + coef0) ^ degree` with the estimator's `coef0 = 0`; kernlab's
   polynomial kernel adds 1 instead: `set_engine("mojolearn", coef0 = 1)` gives kernlab's kernel.
 - `mlp(penalty)` is the L2 strength `alpha` of scikit-learn's MLP. The estimator has no dropout: `dropout` other

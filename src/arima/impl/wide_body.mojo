@@ -31,6 +31,8 @@ FREE (enforce_stationarity=False; lane w1289d): autoregressive terms with no sta
 states are then unknown too, from the first difference on: once the differencing states are found (at the start, where
 nothing is differenced) each has the variance 1 in P_inf, and the next r observations find them. So r more values add no
 term, the whole state's number as in statsmodels, and the likelihood is the same whichever way the series is differenced.
+Behind a gap a state is seen through the autoregressive terms, and one is unknown as long as it is seen at all, however
+small the term: `_least_seen` tells such an F_inf from rounding by the rounding error it can have.
 
 CONCENTRATED (concentrate_scale=True; lane w1289d): sigma2 is no parameter of the likelihood. The filter runs at sigma2 = 1;
 with S the sum of the n counted v^2 / F, sigma2 = S / n is the best at the other parameters, the word written in sigma2's
@@ -49,10 +51,14 @@ comptime _IP = MutPointer[Int32, MutAnyOrigin]
 #: The widest ARMA state of the filter before this one.
 comptime ARIMA_NARROW_R = 5
 #: An observation sees the diffuse part while F_inf is above this: P_inf holds sums of products of the numbers 0 and 1
-#: and quotients of small whole numbers, whose rounding stays far below it. FREE: the unknown ARMA states come one place up a
-#: step, each with the variance 1, so F_inf is 1 there too until they are found; only behind a gap has T's first column, the
-#: autoregressive terms, been in it, and a term under 0.03 in size then leaves a value below this, which is taken for found.
+#: and quotients of small whole numbers, whose rounding stays far below it.
 comptime _DIFFUSE_SEEN = Float32(1e-3)
+#: FREE's unknown ARMA states are measured by `_least_seen` instead: behind a gap F_inf holds products of the autoregressive
+#: terms, of any size. 16 u, u = 2^-24 float32's rounding.
+comptime _DIFFUSE_ROUNDED = Float32(9.5367431640625e-07)
+#: and no less than this, so that the quotients by F_inf stay in float32: a state seen through less than 1e-15 of its size is
+#: taken for found.
+comptime _DIFFUSE_LEAST = Float32(1e-30)
 
 
 def arima_takes_wide(r: Int, missing: Bool, integrated: Bool) -> Bool:
@@ -62,9 +68,9 @@ def arima_takes_wide(r: Int, missing: Bool, integrated: Bool) -> Bool:
 
 def arima_wide_words(r: Int, n_diff: Int, free: Bool = False) -> Int:
     """The words of one series: P, P_inf when something is differenced or the ARMA states start unknown (free), four vectors
-    of m, three of r, the solve's r + 1 columns."""
+    of m, three of r, the solve's r + 1 columns; free, `_least_seen`'s matrix and the sizes of the r autoregressive terms."""
     var m = n_diff + r
-    return m * m * (2 if n_diff > 0 or free else 1) + 4 * m + 3 * r + r * (r + 1)
+    return m * m * (2 if n_diff > 0 or free else 1) + 4 * m + 3 * r + r * (r + 1) + (m * m + r if free else 0)
 
 
 @always_inline
@@ -114,6 +120,46 @@ def _advance_both(w: _FP, at: Int, m: Int, scratch: Int, phi: Int, r: Int, d: In
         _advance(w, at + c * m, 1, scratch, phi, r, d, D, s)
     for i in range(m):
         _advance(w, at + i, m, scratch, phi, r, d, D, s)
+
+
+@always_inline
+def _advance_unknown[FREE: Bool](
+    w: _FP, cov_inf: Int, err: Int, m: Int, scratch: Int, phi: Int, sizes: Int, r: Int, d: Int, D: Int, s: Int, waiting: Bool,
+):
+    """P_inf = T P_inf T', and with it the matrix of `_least_seen`: the entries T multiplies or adds join it in size (the
+    rows and columns of the levels and of the first ARMA state; the others only move up a place, which rounds nothing),
+    then it goes through T with the sizes of T's entries."""
+    comptime if FREE:
+        if not waiting:
+            var n_diff = d + s * D
+            for c in range(m):
+                for i in range(m):
+                    if i <= n_diff or c <= n_diff:
+                        var at = i + c * m
+                        w.unsafe_store(err + at, ftz(w.unsafe_load(err + at) + abs(w.unsafe_load(cov_inf + at))))
+            _advance_both(w, err, m, scratch, sizes, r, d, D, s)
+    _advance_both(w, cov_inf, m, scratch, phi, r, d, D, s)
+
+
+@always_inline
+def _least_seen[FREE: Bool](w: _FP, err: Int, m: Int, scratch: Int, d: Int, D: Int, s: Int, waiting: Bool) -> Float32:
+    """What F_inf must exceed for the observation to see an unknown state. The differencing states: _DIFFUSE_SEEN.
+
+    FREE's ARMA states: the rounding error F_inf = Z P_inf Z' can have. Behind a gap an entry of P_inf is a sum of products
+    of autoregressive terms, as small as they are, so no fixed number tells it from 0. Let E hold, entry by entry, the sizes
+    of everything a rounded operation has added into P_inf since these states were declared unknown: |h_i h_c| / F_inf at
+    an update, |P_inf| where T multiplies or adds (`_advance_unknown`). An entry goes through at most 3 roundings in its
+    update and 3 in each of T's two sides, each of at most u = 2^-24 of a size in E, and an error once made is carried
+    by T as E is carried by |T|; so |error of P_inf| <= 9 u E entry by entry, and that of F_inf, its own sums of at most 4
+    terms a side included (Z holds 0 and 1), stays under 16 u Z E Z'. An F_inf above it is not rounding: a state is unseen;
+    at or below it nothing tells it from 0. In a series without a gap nothing rounds (h is a unit vector, T only moves
+    places up), E is 0, and every F_inf is 1 until the states are found."""
+    comptime if FREE:
+        if not waiting:
+            for i in range(m):
+                w.unsafe_store(scratch + i, _seen(w, err + i, m, d, D, s))
+            return max(ftz(_DIFFUSE_ROUNDED * _seen(w, scratch, 1, d, D, s)), _DIFFUSE_LEAST)
+    return _DIFFUSE_SEEN
 
 
 @always_inline
@@ -189,14 +235,14 @@ def _advance_cov(
 
 @always_inline
 def _variance(
-    w: _FP, cov: Int, cov_inf: Int, g: Int, m: Int, d: Int, D: Int, s: Int, diffuse: Bool,
+    w: _FP, cov: Int, cov_inf: Int, g: Int, m: Int, d: Int, D: Int, s: Int, diffuse: Bool, least: Float32,
 ) -> Float32:
-    """The variance of the next prediction's error, Z P Z', in the m words at g: infinite while a differencing state it
-    reads is still unknown."""
+    """The variance of the next prediction's error, Z P Z', in the m words at g: infinite while a state it reads is still
+    unknown (`least`: `_least_seen`'s)."""
     if diffuse:
         for i in range(m):
             w.unsafe_store(g + i, _seen(w, cov_inf + i, m, d, D, s))
-        if _seen(w, g, 1, d, D, s) > _DIFFUSE_SEEN:
+        if _seen(w, g, 1, d, D, s) > least:
             return inf[DType.float32]()
     for i in range(m):
         w.unsafe_store(g + i, _seen(w, cov + i, m, d, D, s))
@@ -230,6 +276,8 @@ def wide_kalman_body[VARIANCE: Bool = False, FREE: Bool = False, CONCENTRATED: B
     var theta = phi + r
     var scaled = theta + r  # theta sigma2
     var system = scaled + r
+    var err = system + r * (r + 1)  # FREE alone, as the next (`_least_seen`)
+    var sizes = err + m * m
     var w = work
 
     var s2 = Float32(1.0)
@@ -241,6 +289,11 @@ def wide_kalman_body[VARIANCE: Bool = False, FREE: Bool = False, CONCENTRATED: B
             ftz(_reduced(False, ma, sma, bid, i, q, Q, s)) if i <= n_theta else Float32(0.0))
         w.unsafe_store(theta + i, t)
         w.unsafe_store(scaled + i, ftz(t * s2))
+        comptime if FREE:
+            w.unsafe_store(sizes + i, abs(w.unsafe_load(phi + i)))
+    comptime if FREE:
+        for i in range(m * m):
+            w.unsafe_store(err + i, Float32(0.0))
 
     # the start: P's stationary block, the diffuse states' unit variance in P_inf, the mean of the ARMA states
     for i in range(m * m):
@@ -309,12 +362,13 @@ def wide_kalman_body[VARIANCE: Bool = False, FREE: Bool = False, CONCENTRATED: B
             diffuse = r
     var bad = Int32(0)
     for t in range(nobs):
+        var least = _least_seen[FREE](w, err, m, scratch, d, D, s, waiting) if diffuse > 0 else _DIFFUSE_SEEN
         var told = _seen(w, a, 1, d, D, s)
         if has_exog:
             told = ftz(ftz(obs.unsafe_load(bid * nobs + t)) + told)
         if keep_pred:
             comptime if VARIANCE:
-                pred.unsafe_store(bid * nobs + t, _variance(w, cov, cov_inf, g, m, d, D, s, diffuse > 0))
+                pred.unsafe_store(bid * nobs + t, _variance(w, cov, cov_inf, g, m, d, D, s, diffuse > 0, least))
             else:
                 pred.unsafe_store(bid * nobs + t, told)
         var yt = y.unsafe_load(bid * nobs + t)
@@ -329,7 +383,7 @@ def wide_kalman_body[VARIANCE: Bool = False, FREE: Bool = False, CONCENTRATED: B
                 for i in range(m):
                     w.unsafe_store(h + i, _seen(w, cov_inf + i, m, d, D, s))
                 F_inf = _seen(w, h, 1, d, D, s)
-            if F_inf > _DIFFUSE_SEEN:
+            if F_inf > least:
                 var gain = ftz(v / F_inf)
                 var share = ftz(F / F_inf)
                 diffuse -= 1
@@ -346,6 +400,10 @@ def wide_kalman_body[VARIANCE: Bool = False, FREE: Bool = False, CONCENTRATED: B
                         w.unsafe_store(cov + at, ftz(identical_mul_add(-w.unsafe_load(g + i), hc, x)))
                         w.unsafe_store(cov_inf + at, Float32(0.0) if diffuse == 0 else ftz(
                             identical_mul_add(-hi, hc, w.unsafe_load(cov_inf + at))))
+                        comptime if FREE:
+                            # (hc 0 or 1: nothing was divided or multiplied)
+                            if not waiting and hc != Float32(0.0) and hc != Float32(1.0):
+                                w.unsafe_store(err + at, ftz(identical_mul_add(abs(hi), abs(hc), w.unsafe_load(err + at))))
             elif F > Float32(0.0):
                 sum_log = ftz(sum_log + ftz(identical_log(F)))
                 sum_sq = ftz(sum_sq + ftz(ftz(v * v) / F))
@@ -381,7 +439,7 @@ def wide_kalman_body[VARIANCE: Bool = False, FREE: Bool = False, CONCENTRATED: B
         w.unsafe_store(a + n_diff, ftz(w.unsafe_load(a + n_diff) + level))
         _advance_cov(w, cov, m, scratch, phi, theta, scaled, r, d, D, s)
         if diffuse > 0:
-            _advance_both(w, cov_inf, m, scratch, phi, r, d, D, s)
+            _advance_unknown[FREE](w, cov_inf, err, m, scratch, phi, sizes, r, d, D, s, waiting)
         comptime if FREE:
             if waiting and diffuse == 0:  # the levels are found: the ARMA states of the next step are unknown (once)
                 waiting = False
@@ -416,10 +474,11 @@ def wide_kalman_body[VARIANCE: Bool = False, FREE: Bool = False, CONCENTRATED: B
         if has_exog:
             told = ftz(ftz(obs_fut.unsafe_load(bid * fc_steps + t)) + told)
         comptime if VARIANCE:
-            fc.unsafe_store(bid * fc_steps + t, _variance(w, cov, cov_inf, g, m, d, D, s, diffuse > 0))
+            var least = _least_seen[FREE](w, err, m, scratch, d, D, s, waiting) if diffuse > 0 else _DIFFUSE_SEEN
+            fc.unsafe_store(bid * fc_steps + t, _variance(w, cov, cov_inf, g, m, d, D, s, diffuse > 0, least))
             _advance_cov(w, cov, m, scratch, phi, theta, scaled, r, d, D, s)
             if diffuse > 0:
-                _advance_both(w, cov_inf, m, scratch, phi, r, d, D, s)
+                _advance_unknown[FREE](w, cov_inf, err, m, scratch, phi, sizes, r, d, D, s, waiting)
         else:
             fc.unsafe_store(bid * fc_steps + t, told)
             _advance(w, a, 1, scratch, phi, r, d, D, s)

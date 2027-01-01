@@ -14,7 +14,7 @@ None`, `count = len(x)`); the JSON text is core/native_json_value.mojo `json_wri
 
 Light fixtures (values of a few nodes); the tests run in order, each a few single calls: nothing to split.
 The fault arms: core/sabotage/core_params_parsnip_inverse.patch (C = 2 / penalty: test_parsnip_logistic_c fails),
-core/sabotage/w1350_own_word_is_saga.patch (the library's own solver word packs 'saga': test_parsnip_logistic_mixture
+core/sabotage/w1350_parsnip_says_saga.patch (an l1 part's solver is 'saga': test_parsnip_logistic_mixture
 fails) and core/sabotage/core_params_block_count.patch (a block keyword counts twice: test_block_keywords fails).
 """
 from std.testing import TestSuite
@@ -92,22 +92,22 @@ def test_parsnip_logistic_mixture() raises:
     var at = _find(call.keys, String("penalty"))
     _require(at >= 0 and call.values[at].text == "l1", "mixture 1 is the l1 penalty")
     _require(call.values[_find(call.keys, String("C"))].number == 2.0, "C = 1 / 0.5")
-    # the l1 part's solver is the library's own word: shown as "owl-qn", packed as the quasi-Newton solver's code, 0
-    # (core/schema/logistic.json solver 'lbfgs'; 'saga' is 1); the same text given by a caller is refused
+    # the l1 part's solver is None, the library's choice, which a caller may give too: the quasi-Newton solver's code, 0
+    # (core/schema/logistic.json solver 'lbfgs'; 'saga' is 1); 'lbfgs' itself takes no l1 penalty
     var solver = _find(call.keys, String("solver"))
-    _require(solver >= 0 and call.values[solver].text == "owl-qn", "an l1 part is fitted by OWL-QN")
+    _require(solver >= 0 and call.values[solver].kind == SCHEMA_VALUE_NONE, "parsnip names no solver, so None is given")
     ref e = schema_estimator_ref(schema_find(call.name))[]
     schema_check_on(e, call.keys, call.values, SCHEMA_STAGE_FIT, True)
     var packed = schema_words_staged_on(e, call.keys, call.values)
     _require(len(packed.fit_words) > 2 and packed.fit_words[2] == 0.0, "its code is the quasi-Newton solver's")
-    call.values[solver] = _text(String("owl-qn"))
+    call.values[solver] = _text(String("lbfgs"))
     var refused = String("")
     try:
         schema_check_on(e, call.keys, call.values, SCHEMA_STAGE_FIT, True)
     except error:
         refused = String(error)
-    _require(refused.find("The 'solver' parameter of LogisticRegression must be a str among") >= 0,
-        "a caller's 'owl-qn' is no solver: " + refused)
+    _require(refused.find("Solver lbfgs supports only 'l2' or None penalties, got l1 penalty.") >= 0,
+        "'lbfgs' by name takes no l1 penalty: " + refused)
 
 
 def test_parsnip_linear_reg() raises:
