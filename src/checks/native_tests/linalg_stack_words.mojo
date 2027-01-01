@@ -10,6 +10,9 @@ warning of an ill-conditioned matrix prints. Three matrices a stack, the second 
     2  linalg.inv                the same
     3  linalg.solve, 'pos'       order 39: two of the blocked Cholesky factor's 32-column panels
     4  linalg.inv, 'pos'         the same
+    5  linalg.solve              order 300, above the 256 rows a stack searches for a pivot at once; the elimination of the second matrix
+                                 overflows (`_overflowing`): its answer is NaN, and its factor is regular only for a search that passes
+                                 over the NaN (a stack that stopped at it called the matrix singular)
 
 The matrices are made from whole numbers, so that nearly every step of a factor rounds; what an answer should BE is judged by the
 verify tests (src/core/schema/verify_lanes.d/linalg_w1421.json). Fault arms: tools/identity_lanes/native_faults.checks."""
@@ -24,7 +27,8 @@ from core.result_store import ResultArray
 
 comptime ITEMS = 3
 comptime NRHS = 2
-comptime CASES = 5
+comptime CASES = 6
+comptime OVERFLOWS = 5
 
 
 def _matrix(item: Int, n: Int, symmetric: Bool) -> List[Float32]:
@@ -47,6 +51,40 @@ def _matrix(item: Int, n: Int, symmetric: Bool) -> List[Float32]:
     return cells^
 
 
+def _overflowing(n: Int) -> List[Float32]:
+    """The identity (n above 260) but for the rows 0, 1, 2, 258 and 259. With M = 3e38, columns 0, 1, 2 (and 259) of them are
+
+        0    1  0  M          step 0 takes row 0 off rows 1 and 258:     1    0  1  -inf      (-M - M)
+        1    1  1  -M                                                    258  0  1  -inf
+        2    0  0  0  (1)     step 1 takes row 1 off row 258:            258  0  0  NaN       (-inf + inf)
+        258  1  1  -M
+        259  0  0  2  (0)
+
+    Step 2 then looks down column 2: 0 in row 2, NaN in row 258, which is the first of the second 256 rows, and 2 in row 259. The
+    pivot is the 2."""
+    var cells = List[Float32](length=n * n, fill=Float32(0))
+    for i in range(n):  # small-loop(fixture: one small matrix)
+        cells[i * n + i] = Float32(1)
+    var big = Float32(3e38)
+    cells[2] = big
+    for row in range(1, 259, 257):  # small-loop(rows 1 and 258)
+        cells[row * n] = Float32(1)
+        cells[row * n + 1] = Float32(1)
+        cells[row * n + 2] = -big
+    cells[2 * n + 2] = Float32(0)
+    cells[2 * n + 259] = Float32(1)
+    cells[259 * n + 2] = Float32(2)
+    cells[259 * n + 259] = Float32(0)
+    return cells^
+
+
+def _of(which: Int, item: Int, n: Int) -> List[Float32]:
+    """Matrix `item` of a case's stack."""
+    if which == OVERFLOWS and item == 1:
+        return _overflowing(n)
+    return _matrix(item, n, which == 3 or which == 4)
+
+
 def _sides(item: Int, n: Int) -> List[Float32]:
     var cells = List[Float32](length=n * NRHS, fill=Float32(0))
     for i in range(n * NRHS):  # small-loop(fixture: one system's right-hand sides)
@@ -60,7 +98,7 @@ def _answer(which: Int, n: Int, a: List[Float32], b: List[Float32], items: Int) 
     var kw = Kw()
     if which == 1:
         kw.put_bool("transposed", True)
-    if which >= 3:
+    if which == 3 or which == 4:
         kw.put_text("assume_a", "pos")
     var keys = List[String]()
     keys.append(String("a"))
@@ -90,11 +128,11 @@ def _notice(fields: List[ResultArray]) -> Int:
 
 
 def body(which: Int) raises:
-    var n = 39 if which >= 3 else 70
+    var n = 300 if which == OVERFLOWS else (39 if which >= 3 else 70)
     var a = List[Float32]()
     var b = List[Float32]()
     for item in range(ITEMS):  # small-loop(fixture: the stack)
-        a.extend(_matrix(item, n, which >= 3))
+        a.extend(_of(which, item, n))
         b.extend(_sides(item, n))
     var stack = _answer(which, n, a, b, ITEMS)
     var per = n * (n if which == 2 or which == 4 else NRHS) * 4
@@ -102,7 +140,7 @@ def body(which: Int) raises:
     var said = _notice(stack)
     require(said >= 0, "the stack's second matrix is not warned of")
     for item in range(ITEMS):  # small-loop(the stack's matrices, each alone)
-        var alone = _answer(which, n, _matrix(item, n, which >= 3), _sides(item, n), 0)
+        var alone = _answer(which, n, _of(which, item, n), _sides(item, n), 0)
         require(len(alone[0].data) == per, "matrix " + String(item) + " answers " + String(len(alone[0].data)) + " bytes alone")
         for i in range(per):  # small-loop(one answer's bytes)
             require(stack[0].data[item * per + i] == alone[0].data[i], "matrix " + String(item) + ", byte " + String(i) + " of "
