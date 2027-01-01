@@ -3,8 +3,8 @@ function varargout = czt(varargin)
 %   [out] = mojolearn.signal.czt(x, m, w, a, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F32/C64). The signal, real or complex.
-%     w: an array (F64/C128), optional. The ratio between two points, one number; None is exp(-2j pi / m).
-%     a: an array (F64/C128), optional. The first point, one number; None is 1.
+%     w: an array (F64/C128), optional. The ratio between two points, one number, read on the host; None is exp(-2j pi / m).
+%     a: an array (F64/C128), optional. The first point, one number, read on the host; None is 1.
 %     m: The points of the answer; None is x's length (int|None, default null).
 %     axis: The axis to transform along (int, default -1).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

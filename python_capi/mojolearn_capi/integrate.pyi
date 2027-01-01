@@ -26,6 +26,7 @@ __all__ = [
     'RK23',
     'RK45',
     'Radau',
+    'SensitivityResult',
     'StiffDenseOutput',
     'TanhSinhResult',
     'complex_ode',
@@ -34,6 +35,7 @@ __all__ = [
     'cumulative_trapezoid',
     'dblquad',
     'fixed_quad',
+    'forward_sensitivity',
     'lebedev_rule',
     'newton_cotes',
     'nquad',
@@ -59,7 +61,7 @@ class _qmc_quad_answer(tuple[Varies, float]):
 class BDF(Radau):
     """Radau's object for the backward differentiation formulas of order 1 to 5, SciPy's BDF."""
 
-    def __init__(self, fun: Estimator | None, t0: ArrayLike, y0: ArrayLike, t_bound: ArrayLike, max_step: Float = ..., rtol: Float | ArrayLike | Sequence[Any] = ..., atol: Float | ArrayLike | Sequence[Any] = ..., jac: Estimator | ArrayLike | None = ..., jac_sparsity: None = ..., vectorized: bool = ..., first_step: Float | None = ..., *, args: ArrayLike | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, fun: Estimator | None, t0: ArrayLike, y0: ArrayLike, t_bound: ArrayLike, max_step: Float = ..., rtol: Float | ArrayLike | Sequence[Any] = ..., atol: Float | ArrayLike | Sequence[Any] = ..., jac: Estimator | ArrayLike | None = ..., jac_sparsity: ArrayLike | None = ..., vectorized: bool = ..., first_step: Float | None = ..., *, args: ArrayLike | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
 
 class DOP853(RK45):
     """RK45's object for Hairer, Norsett and Wanner's pair of order 8, SciPy's DOP853."""
@@ -203,6 +205,7 @@ class Radau(_FittedObject):
     rtol: Float | ArrayLike | Sequence[Any]
     atol: Float | ArrayLike | Sequence[Any]
     jac: Estimator | ArrayLike | None
+    jac_sparsity: ArrayLike | None
     first_step: Float | None
     args: ArrayLike | None
     numeric_mode: Literal["fast", "identical"] | None
@@ -217,7 +220,7 @@ class Radau(_FittedObject):
     words: NDArray
     counts: NDArray
     method: int
-    def __init__(self, fun: Estimator | None, t0: ArrayLike, y0: ArrayLike, t_bound: ArrayLike, max_step: Float = ..., rtol: Float | ArrayLike | Sequence[Any] = ..., atol: Float | ArrayLike | Sequence[Any] = ..., jac: Estimator | ArrayLike | None = ..., jac_sparsity: None = ..., vectorized: bool = ..., first_step: Float | None = ..., *, args: ArrayLike | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, fun: Estimator | None, t0: ArrayLike, y0: ArrayLike, t_bound: ArrayLike, max_step: Float = ..., rtol: Float | ArrayLike | Sequence[Any] = ..., atol: Float | ArrayLike | Sequence[Any] = ..., jac: Estimator | ArrayLike | None = ..., jac_sparsity: ArrayLike | None = ..., vectorized: bool = ..., first_step: Float | None = ..., *, args: ArrayLike | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def step(self) -> None:
         """Take one step of an integration, what SciPy's step() of a solver does: the arguments the start was given, then the state it (or the last step) answered."""
     def dense_output(self) -> StiffDenseOutput:
@@ -240,9 +243,10 @@ class StiffDenseOutput(_FittedObject):
     first_step: Float | None
     jac: Estimator | ArrayLike | None
     args: ArrayLike | None
+    jac_sparsity: ArrayLike | None
     numeric_mode: Literal["fast", "identical"] | None
     device: Literal["gpu", "cpu"] | None
-    def __init__(self, fun: Estimator | None, t0: ArrayLike, y: ArrayLike, t_bound: ArrayLike, words: ArrayLike, counts: ArrayLike, method: Int, t_old: ArrayLike, *, max_step: Float = ..., rtol: Float | ArrayLike | Sequence[Any] = ..., atol: Float | ArrayLike | Sequence[Any] = ..., first_step: Float | None = ..., jac: Estimator | ArrayLike | None = ..., args: ArrayLike | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, fun: Estimator | None, t0: ArrayLike, y: ArrayLike, t_bound: ArrayLike, words: ArrayLike, counts: ArrayLike, method: Int, t_old: ArrayLike, *, max_step: Float = ..., rtol: Float | ArrayLike | Sequence[Any] = ..., atol: Float | ArrayLike | Sequence[Any] = ..., first_step: Float | None = ..., jac: Estimator | ArrayLike | None = ..., args: ArrayLike | None = ..., jac_sparsity: ArrayLike | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
     def __call__(self, t: ArrayLike) -> NDArray:
         """The solution inside a solver's last step, what SciPy's DenseOutput(t) computes: the method's own interpolant, the numbers solve_ivp gives at t_eval."""
 
@@ -294,6 +298,9 @@ def dblquad(func: Estimator | None, a: Float, b: Float, gfun: Float | Estimator,
 
 def fixed_quad(func: Estimator | None, a: Float, b: Float, args: ArrayLike | None = ..., n: Int = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, float] | Varies:
     """Integrate func from a to b by the Gauss-Legendre rule of n points (SciPy's fixed_quad), exact for a polynomial of degree 2 n - 1."""
+
+def forward_sensitivity(fun: Estimator | None, t_span: ArrayLike, y0: ArrayLike, args: ArrayLike | None = ..., *, wrt: Literal["y0", "args"] | None = ..., method: Literal["RK45", "RK23", "DOP853", "Radau", "BDF", "LSODA"] = ..., t_eval: ArrayLike | None = ..., events: Estimator | None = ..., first_step: Float | None = ..., max_step: Float = ..., rtol: Float = ..., atol: Float = ..., terminal: ArrayLike | None = ..., direction: ArrayLike | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> SensitivityResult:
+    """Solve an initial value problem dy/dt = f(t, y), y(t0) = y0, and, beside it, the derivative of the solution in y0 and in args at every answered time (forward sensitivity analysis)."""
 
 def lebedev_rule(n: Int, *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
     """Lebedev's rule for the surface of the unit sphere (SciPy's lebedev_rule): points x (3, m) and weights w (m,), float64, whose weighted sum integrates every polynomial of degree n or less exactly; the weights sum to 4 pi."""
@@ -362,7 +369,7 @@ def simpson(y: ArrayLike, x: ArrayLike | None = ..., *, dx: Int | Float = ..., a
 def solve_bvp(fun: Estimator | None, bc: Estimator | None, x: ArrayLike, y: ArrayLike, p: ArrayLike | None = ..., S: ArrayLike | None = ..., fun_jac: Estimator | None = ..., bc_jac: Estimator | None = ..., tol: Float = ..., max_nodes: Int = ..., verbose: Int = ..., bc_tol: Float | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> BVPResult:
     """Solve a boundary value problem dy/dx = f(x, y, p) + S y / (x - a), bc(y(a), y(b), p) = 0 on [a, b] (SciPy's solve_bvp)."""
 
-def solve_ivp(fun: Estimator | None, t_span: ArrayLike, y0: ArrayLike, method: Literal["RK45", "RK23", "DOP853", "Radau", "BDF", "LSODA"] = ..., t_eval: ArrayLike | None = ..., dense_output: bool = ..., events: Estimator | None = ..., vectorized: bool = ..., args: ArrayLike | None = ..., *, first_step: Float | None = ..., max_step: Float = ..., rtol: Float | ArrayLike | Sequence[Any] = ..., atol: Float | ArrayLike | Sequence[Any] = ..., jac: Estimator | ArrayLike | None = ..., jac_sparsity: None = ..., lband: Int | None = ..., uband: Int | None = ..., min_step: Float | None = ..., terminal: ArrayLike | None = ..., direction: ArrayLike | None = ..., adjoint: Literal["discrete", "continuous"] | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> OdeResult:
+def solve_ivp(fun: Estimator | None, t_span: ArrayLike, y0: ArrayLike, method: Literal["RK45", "RK23", "DOP853", "Radau", "BDF", "LSODA"] = ..., t_eval: ArrayLike | None = ..., dense_output: bool = ..., events: Estimator | None = ..., vectorized: bool = ..., args: ArrayLike | None = ..., *, first_step: Float | None = ..., max_step: Float = ..., rtol: Float | ArrayLike | Sequence[Any] = ..., atol: Float | ArrayLike | Sequence[Any] = ..., jac: Estimator | ArrayLike | None = ..., jac_sparsity: ArrayLike | None = ..., lband: Int | None = ..., uband: Int | None = ..., min_step: Float | None = ..., terminal: ArrayLike | None = ..., direction: ArrayLike | None = ..., adjoint: Literal["discrete", "continuous"] | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> OdeResult:
     """Solve an initial value problem dy/dt = f(t, y), y(t0) = y0 (SciPy's solve_ivp), float32."""
 
 def tanhsinh(f: Estimator | None, a: ArrayLike, b: ArrayLike, *, args: ArrayLike | None = ..., kwargs: None = ..., log: bool = ..., maxlevel: Int | None = ..., minlevel: Int = ..., atol: Float | None = ..., rtol: Float | None = ..., preserve_shape: bool = ..., callback: None = ..., device: Literal["gpu", "cpu"] | None = ...) -> TanhSinhResult:
@@ -423,6 +430,23 @@ class OdeResult(_Record):
     t_events: NestedValue | None
     ts: NDArray | None
     y: NestedValue
+    y_events: NestedValue | None
+
+class SensitivityResult(_Record):
+    """The result of forward_sensitivity: a mapping whose keys are also attributes."""
+
+    dt_events: NestedValue | None
+    dy: NDArray
+    dy_events: NestedValue | None
+    message: NDArray
+    nfev: NDArray
+    njev: NDArray
+    nlu: NDArray
+    status: NDArray
+    success: Varies
+    t: NDArray
+    t_events: NestedValue | None
+    y: NDArray
     y_events: NestedValue | None
 
 class TanhSinhResult(_Record):

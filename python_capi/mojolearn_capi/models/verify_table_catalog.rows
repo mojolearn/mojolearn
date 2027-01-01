@@ -1,11 +1,12 @@
-MOJOLEARN-VERIFY-DATA 2 table catalog 101719239262812432 97ef59ccce187b6644d38471485f98ff9f88c0777c7e7b701689b629d9f6d3ab
+MOJOLEARN-VERIFY-DATA 2 table catalog 386686676027939199 114c8b46abb4b112feab89e1cac3c52169593cfa5763a67fbad34ba28adc703f
 unit 7
 catalog
 layout 10
 1571747343
 lanes 2
-27
-reach 590
+38
+reach 724
+amd
 as_json
 bound
 catalog.describe
@@ -16,6 +17,7 @@ catalog.search
 catalog.solvers
 catalog.validate
 cobol
+composable
 composition
 cpu
 device
@@ -27,13 +29,17 @@ estimator
 facets
 facets.tsv
 fast
+from_device
 from_language
+from_vendor
+gp.at
 gpu
 gpus
 gpuu
 identical
 identity.w1211.describe
 identity.w1353.solvers
+identity.w1378.objects
 index.tsv
 installed.json
 kind
@@ -41,11 +47,13 @@ language
 languages.tsv
 limit
 linear
+linear_model
 linear_model.Lasso
 linear_model.Ridge
 linear_model.Rigde
 mode
 model
+nvidia
 path
 portability.tsv
 properties
@@ -57,10 +65,15 @@ ridge_fit
 rust
 solver_methods.tsv
 solver_properties.tsv
+supported
 text
+to_device
+to_language
+to_vendor
 what
 where
-pool 12916
+yes
+pool 23761
 s14:catalog.searchs21:r2 regression, SPARSEs9:directorys12:{verify_dir}s9:index.tsvs565:integrate.quad	function	integrate	61	integrate.jsonl	0	43	Integrate a function between two limits.	integrate quad quadrature integral
 linear_model.Lasso	estimator	linear_model	47	linear_model.jsonl	0	48	Least squares with an L1 penalty.	linear_model linear model lasso regression sparse
 linear_model.Ridge	estimator	linear_model	63	linear_model.jsonl	49	78	Least squares with an L2 penalty.	linear_model linear model ridge regression tikhonov
@@ -216,7 +229,110 @@ bounds	must	each variable is limited
 noisy	must	it is rough
 s83:path	method	needs	takes	best_for	most	why
 optimize.minimize	BFGS	-	-	-	2000	good 1
-s126:@error: INVALID_ARGUMENT @operation: catalog.search @argument: device @supported: 'gpu' and 'cpu' @given: 'gpuu' @nearest: gpu
+s28:takes_program,answers_objects267:interpolate.spline	function	interpolate	8589934592	interpolate.jsonl	0	2	Makes a spline.	interpolate spline
+odr.odr	function	odr	8657043456	odr.jsonl	0	2	Fits curve 1.	odr
+optimize.minimize	function	optimize	2214592512	optimize.jsonl	0	2	Minimizes.	optimize minimize
+s106:26	takes_program	Takes a program.
+31	answers_array	Answers an array.
+33	answers_object	Answers an object.
+s161:{"total": 1, "operations": [{"path": "odr.odr", "kind": "function", "domain": "odr", "facets": ["takes_program", "answers_object"], "summary": "Fits curve 1."}]}s349:{"inputs": {"A": {"shape": [3, 3]}, "box": {"shape": [2, 3]}, "m6": {"shape": [6]}, "m7": {"shape": [7]}, "A4": {"shape": [4, 4]}}, "steps": [{"name": "p", "operation": "toy.plan", "arrays": {"A": "A", "box": "box", "model": "m6"}}, {"name": "q", "operation": "toy.plan", "arrays": {"model": "m7", "A": "A4"}, "values": {"horizon": 2, "tol": 0.5}}]}s56:toy.plan	function	toy	3	toy.jsonl	0	523	Plans.	toy plan
+s16:shards/toy.jsonls524:{"path":"toy.plan","kind":"function","parameters":[{"name":"A","kind":"array","required":true,"shape":"[n,n]"},{"name":"box","kind":"array","required":false,"shape":"[2,n]"},{"name":"model","kind":"array","required":false,"shape":"[n + 3]"},{"name":"horizon","kind":"int","required":false,"default":4,"minimum":1},{"name":"tol","kind":"float","required":false,"default":0.1,"exclusive_minimum":0}],"returns":[{"name":"x","kind":"array","shape":"[=horizon + 1,n]","dtype":"F32"}],"devices":["cpu","gpu"],"composable":"node"}
+s77:"name": "p.x",
+          "shape": [
+            5,
+            3
+          ],s77:"name": "q.x",
+          "shape": [
+            3,
+            4
+          ],s361:{"inputs": {"A": {"shape": [3, 3]}, "m6": {"shape": [6]}, "m7": {"shape": [7]}, "A4": {"shape": [4, 4]}}, "steps": [{"name": "a", "operation": "toy.plan", "arrays": {"A": "A", "box": "A", "model": "m7"}, "values": {"tol": 0}}, {"name": "b", "operation": "toy.plan", "arrays": {"model": "m6", "A": "A4"}, "values": {"horizon": 2.5, "tol": "small"}, "vals": {}}]}s90:"message": "tol must be above 0, got 0",
+      "alternatives": [
+        "above 0"
+      ]s99:"message": "axis 0 of box is 3 long, and it must be 2",
+      "alternatives": [
+        "2"
+      ]s117:"message": "axis 0 of model is 7 long, and it must be 6, which is n + 3",
+      "alternatives": [
+        "6"
+      ]s63:"message": "a step has no member 'vals': the nearest is values"s107:"message": "horizon takes int, and got 2.5, no whole number",
+      "alternatives": [
+        "int"
+      ]s54:"message": "tol takes float, and got the text 'small'"s81:"message": "axis 0 of A is 4 long, and model.0 is 3: both are n of the operation"s335:{"inputs": {"X": {"shape": [5, 3]}, "W": {"shape": [3, 2]}}, "steps": [{"name": "p", "operation": "matmul", "arrays": {"other": "W", "input": "X"}}, {"name": "s", "operation": "ops.Session.sum", "arrays": {"input": "p"}, "values": {"dim": 1}}, {"name": "k", "operation": "Session.argmax", "arrays": {"input": "p"}}], "gradient": ["W"]}s71:ops.Session	estimator	ops	3	ops.jsonl	0	902	Keeps tensors.	ops session
+s16:shards/ops.jsonls903:{"path":"ops.Session","kind":"estimator","parameters":[],"methods":[{"name":"matmul","parameters":[{"name":"input","kind":"tensor","required":true},{"name":"other","kind":"tensor","required":true}],"returns":[{"name":"result","kind":"tensor","rule":"matmul"}]},{"name":"sum","parameters":[{"name":"input","kind":"tensor","required":true},{"name":"dim","kind":"int|list|None","required":false,"default":null}],"returns":[{"name":"result","kind":"tensor","rule":"reduce"}]},{"name":"argmax","parameters":[{"name":"input","kind":"tensor","required":true}],"returns":[{"name":"result","kind":"tensor","rule":"reduce"}]}],"devices":["cpu","gpu"],"gradients":[{"argument":"matmul.input","derivative":true,"order":2},{"argument":"matmul.other","derivative":true,"order":2},{"argument":"sum.input","derivative":true,"order":2},{"argument":"argmax.input","derivative":false,"reason":"stops"}],"composable":"no"}
+s82:"name": "p.result",
+          "shape": [
+            5,
+            2
+          ],s67:"name": "s.result",
+          "shape": [
+            5
+          ],s42:"name": "k.result",
+          "shape": [],s183:"problems": [],
+  "unknown": [
+    {
+      "step": "k",
+      "why": "the gradient ends at input of Session.argmax: nothing goes back through it, and no backward is refused"
+    }
+  ]s297:{"inputs": {"X": {"shape": [5, 3]}, "W": {"shape": [3, 2]}}, "steps": [{"name": "p", "operation": "matmul", "arrays": {"input": "W", "other": "X"}}, {"name": "s", "operation": "sum", "arrays": {"input": "X"}, "values": {"dim": 2}}, {"name": "m", "operation": "matmull", "arrays": {"input": "X"}}]}s142:"argument": null,
+      "message": "the first has 2 columns and the second 5 rows: the shapes are (3, 2) and (5, 3)",
+      "alternatives": []s58:"message": "axis 2 is out of range for a tensor of 2 axes"s117:"message": "no operation is named 'matmull'",
+      "alternatives": [
+        "matmul",
+        "ops.Session"
+      ]s437:{"inputs": {"T": {"shape": [6, 2]}, "y": {"shape": [6]}, "q": {"shape": [4, 7, 2]}, "T8": {"shape": [8, 2]}}, "steps": [{"name": "m", "operation": "gp.model", "arrays": {"X": "T"}}, {"name": "w", "operation": "gp.at", "object": "m", "arrays": {"x": "q"}}, {"name": "f", "operation": "lin.Line.fit", "arrays": {"X": "T", "y": "y"}}, {"name": "g", "operation": "lin.Line.predict", "object": "f", "arrays": {"X": "T8"}}], "gradient": ["q"]}s131:gp.Model	function	gp	2	gp.jsonl	0	710	A process.	gp model gp.model gp.at
+lin.Line	estimator	lin	3	lin.jsonl	0	490	A line.	lin line
+s15:shards/gp.jsonls711:{"path":"gp.Model","kind":"function","parameters":[{"name":"X","kind":"array","required":true,"shape":"[n,d]"}],"returns":[{"name":"Model","kind":"object"}],"session":{"operation":"gp.model","returns":[{"name":"state","kind":"array","shape":"[n,d + 1]","dtype":"F64"}]},"methods":[{"name":"at","parameters":[{"name":"x","kind":"array","required":true,"shape":"[...,d]"}],"returns":[{"name":"weights","kind":"array","shape":"[...,n]","dtype":"F32"}],"holds":[{"name":"state","kind":"array","required":true,"shape":"[n,d + 1]"}],"session":"gp.at"}],"devices":["gpu"],"gradients":[{"argument":"at.x","derivative":true,"order":1},{"argument":"at.state","derivative":false,"reason":"unserved"}],"composable":"node"}
+s16:shards/lin.jsonls491:{"path":"lin.Line","kind":"estimator","parameters":[],"methods":[{"name":"fit","parameters":[{"name":"X","kind":"array","required":true,"shape":"[n,d]"},{"name":"y","kind":"array","required":true,"shape":"[n]"}],"returns":[{"name":"self","kind":"estimator"}]},{"name":"predict","parameters":[{"name":"X","kind":"array","required":true,"shape":"[n,d]"}],"returns":[{"name":"predict","kind":"array","shape":"[n]","dtype":"F32"}]}],"devices":["cpu","gpu"],"gradients":[],"composable":"member"}
+s81:"name": "m.state",
+          "shape": [
+            6,
+            3
+          ],s98:"name": "w.weights",
+          "shape": [
+            4,
+            7,
+            6
+          ],s68:"name": "g.predict",
+          "shape": [
+            8
+          ],s537:{"inputs": {"T": {"shape": [6, 2]}, "y": {"shape": [6]}, "q3": {"shape": [4, 3]}}, "steps": [{"name": "m", "operation": "gp.model", "arrays": {"X": "T"}}, {"name": "w", "operation": "gp.at", "object": "m", "arrays": {"x": "q3"}}, {"name": "v", "operation": "gp.at", "arrays": {"x": "q3"}}, {"name": "f", "operation": "lin.Line.fit", "arrays": {"X": "T", "y": "y"}}, {"name": "g", "operation": "lin.Line.predict", "object": "f", "arrays": {"X": "q3"}}, {"name": "h", "operation": "lin.Line.predict", "object": "m", "arrays": {"X": "T"}}]}s72:"message": "axis 1 of state is 3 long, and it must be 4, which is d + 1"s163:"argument": "state",
+      "message": "gp.at needs its argument state, which the object holds: give it, or name the step that made the object as the step's object"s119:"argument": "X",
+      "message": "X has 3 columns, and f was fitted on 2",
+      "alternatives": [
+        "2"
+      ]s136:"message": "lin.Line.predict is a method of lin.Line, and m is no object of a class",
+      "alternatives": [
+        "lin.Line"
+      ]s419:{"inputs": {"T": {"shape": [6, 2]}, "y": {"shape": [6]}, "y3": {"shape": [6, 3]}}, "steps": [{"name": "f", "operation": "lin.Line.fit", "arrays": {"X": "T", "y": "y"}}, {"name": "g", "operation": "lin.Line.predict", "object": "f", "arrays": {"X": "T"}}, {"name": "f3", "operation": "lin.Line.fit", "arrays": {"X": "T", "y": "y3"}}, {"name": "g3", "operation": "lin.Line.predict", "object": "f3", "arrays": {"X": "T"}}]}s58:lin.Line	estimator	lin	3	lin.jsonl	0	494	A line.	lin line
+s495:{"path":"lin.Line","kind":"estimator","parameters":[],"methods":[{"name":"fit","parameters":[{"name":"X","kind":"array","required":true,"shape":"[n,d]"},{"name":"y","kind":"array","required":true,"shape":"[n,t]"}],"returns":[{"name":"self","kind":"estimator"}]},{"name":"predict","parameters":[{"name":"X","kind":"array","required":true,"shape":"[n,d]"}],"returns":[{"name":"predict","kind":"array","shape":"[n,t]","dtype":"F32"}]}],"devices":["cpu","gpu"],"gradients":[],"composable":"member"}
+s68:"name": "g.predict",
+          "shape": [
+            6
+          ],s84:"name": "g3.predict",
+          "shape": [
+            6,
+            3
+          ],s72:gp.Model	function	gp	2	gp.jsonl	0	49	A process.	gp model gp.model gp.at
+s50:{"path":"gp.Model","kind":"function","since":"1"}
+s49:{"path":"gp.Model","kind":"function","since":"1"}s126:@error: INVALID_ARGUMENT @operation: catalog.search @argument: device @supported: 'gpu' and 'cpu' @given: 'gpuu' @nearest: gpus12:linear_models10:composables384:integrate.quad	function	integrate	61	integrate.jsonl	0	43	Integrate a function between two limits.	integrate quad
+linear_model.Lasso	estimator	linear_model	15	linear_model.jsonl	0	48	Least squares with an L1 penalty.	linear_model linear model lasso
+linear_model.Ridge	estimator	linear_model	63	linear_model.jsonl	0	78	Least squares with an L2 penalty.	linear_model linear model ridge
+s246:0	cpu	Runs on the CPU.
+1	gpu	Runs on a GPU.
+2	identical	Has the identical mode: the same bits on every supported device.
+3	fast	Has the fast mode.
+4	differentiable	A gradient passes through it.
+5	composable	Can be a step of a larger computation.
+s11:to_languages11:from_devices9:to_devices11:from_vendors9:to_vendors9:supporteds399:what	from_language	to_language	from_device	to_device	from_vendor	to_vendor	supported	evidence
+model	python	rust	gpu	gpu	nvidia	amd	yes	a1
+model	python	r	gpu	gpu	nvidia	amd	yes	b2
+model	python	rust	cpu	gpu	nvidia	amd	yes	b3
+model	python	rust	gpu	cpu	nvidia	amd	yes	b4
+model	python	rust	gpu	gpu	apple	amd	yes	b5
+model	python	rust	gpu	gpu	nvidia	apple	yes	b6
+model	python	rust	gpu	gpu	nvidia	amd	no	b7
+s137:what	from_language	to_language	from_device	to_device	from_vendor	to_vendor	supported	evidence
+model	python	rust	gpu	gpu	nvidia	amd	yes	a1
 row 284
 0
 i1571747343;s27:identity.w1211.search-wordsi1;s0:i0;i0;i0;i59;t0;i7;s5:queryi8;i3;t18;i7;t43;i8;i3;t55;i38;t71;i39;t83;i67;i0;i68;i226;i38;t653;i39;t667;i67;i0;i68;i-1;i45;s4:texti46;i4;i47;i0;i48;d0;i49;t1132;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
@@ -295,6 +411,39 @@ i1571747343;s46:identity.w1353.solvers-need-what-is-not-statedi1;s0:i0;i0;i0;i59
 row 243
 0
 i1571747343;s39:identity.w1353.solvers-property-unknowni1;s0:i0;i0;i0;i59;t10994;i62;t12478;i7;t11013;i8;i3;s5:boundi7;t43;i8;i3;t55;i38;t71;i39;t6700;i67;i0;i68;i-1;i38;t11064;i39;t12616;i67;i0;i68;i-1;i38;t11226;i39;t12698;i67;i0;i68;i-1;.
+row 340
+0
+i1571747343;s35:identity.w1378.search-what-it-takesi1;s0:i0;i0;i0;i59;t0;i7;s5:queryi8;i3;s0:i7;s6:facetsi8;i3;t12785;i7;t1346;i8;i2;i1;i7;t43;i8;i3;t55;i38;t71;i39;t12817;i67;i0;i68;i165;i38;t653;i39;t13089;i67;i0;i68;i-1;i45;s4:texti46;i4;i47;i0;i48;d0;i49;t13200;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 508
+0
+i1571747343;s30:identity.w1378.axes-by-formulai1;s0:i0;i0;i0;i59;t7606;i7;t7626;i8;i3;t13366;i7;t43;i8;i3;t55;i38;t71;i39;t13720;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t13780;i39;t13800;i67;i0;i68;i299;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9150;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t14329;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t14410;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9400;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 753
+0
+i1571747343;s38:identity.w1378.axes-and-values-refusedi1;s0:i0;i0;i0;i59;t7606;i7;t7626;i8;i3;t14491;i7;t43;i8;i3;t55;i38;t71;i39;t13720;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t13780;i39;t13800;i67;i0;i68;i299;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9749;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t14857;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t14951;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t15054;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t15176;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t15243;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t15355;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t15413;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 571
+0
+i1571747343;s33:identity.w1378.session-operationsi1;s0:i0;i0;i0;i59;t7606;i7;t7626;i8;i3;t15498;i7;t43;i8;i3;t55;i38;t71;i39;t15838;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t15913;i39;t15933;i67;i0;i68;i250;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9150;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t16841;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t16927;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t16998;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t17044;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 520
+0
+i1571747343;s41:identity.w1378.session-operations-refusedi1;s0:i0;i0;i0;i59;t7606;i7;t7626;i8;i3;t17232;i7;t43;i8;i3;t55;i38;t71;i39;t15838;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t15913;i39;t15933;i67;i0;i68;i250;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9749;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t17534;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t17681;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t17743;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 597
+0
+i1571747343;s22:identity.w1378.objectsi1;s0:i0;i0;i0;i59;t7606;i7;t7626;i8;i3;t17865;i7;t43;i8;i3;t55;i38;t71;i39;t18307;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t18443;i39;t18462;i67;i0;i68;i391;i38;t19178;i39;t19198;i67;i0;i68;i373;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9150;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t19694;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t19779;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t19881;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9400;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 606
+0
+i1571747343;s30:identity.w1378.objects-refusedi1;s0:i0;i0;i0;i59;t7606;i7;t7626;i8;i3;t19953;i7;t43;i8;i3;t55;i38;t71;i39;t18307;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t18443;i39;t18462;i67;i0;i68;i391;i38;t19178;i39;t19198;i67;i0;i68;i373;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9749;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t20495;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t20571;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t20739;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t20863;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 503
+0
+i1571747343;s25:identity.w1378.one-outputi1;s0:i0;i0;i0;i59;t7606;i7;t7626;i8;i3;t21004;i7;t43;i8;i3;t55;i38;t71;i39;t21428;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t19178;i39;t21490;i67;i0;i68;i375;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9150;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t21990;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t22062;i50;i-1;i51;i-1;i45;s4:texti46;i8;i47;i0;i48;d0;i49;t9400;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 361
+0
+i1571747343;s39:identity.w1378.describe-by-session-pathi1;s0:i0;i0;i0;i59;t3183;i7;s4:pathi8;i3;s5:gp.ati7;t1346;i8;i2;i1;i7;t43;i8;i3;t55;i38;t71;i39;t22150;i67;i0;i68;i-1;i38;t653;i39;t2397;i67;i0;i68;i-1;i38;t18443;i39;t22226;i67;i0;i68;i46;i45;s4:texti46;i4;i47;i0;i48;d0;i49;t22280;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
 row 185
 0
-i1571747343;s33:identity.w1353.error-nearest-wordi1;s0:i0;i0;i0;i59;t0;i62;t12785;i7;s5:queryi8;i3;s5:ridgei7;s6:devicei8;i3;s4:gpuui7;t43;i8;i3;t55;i38;t71;i39;t6700;i67;i0;i68;i-1;.
+i1571747343;s33:identity.w1353.error-nearest-wordi1;s0:i0;i0;i0;i59;t0;i62;t22333;i7;s5:queryi8;i3;s5:ridgei7;s6:devicei8;i3;s4:gpuui7;t43;i8;i3;t55;i38;t71;i39;t6700;i67;i0;i68;i-1;.
+row 333
+0
+i1571747343;s28:identity.w1379.search-domaini1;s0:i0;i0;i0;i59;t0;i7;s5:queryi8;i3;s0:i7;s6:domaini8;i3;t22464;i7;t22480;i8;i2;i1;i7;t43;i8;i3;t55;i38;t71;i39;t22494;i67;i0;i68;i341;i38;t653;i39;t22883;i67;i0;i68;i-1;i45;s4:texti46;i4;i47;i0;i48;d0;i49;t2139;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+row 420
+0
+i1571747343;s39:identity.w1379.portability-every-filteri1;s0:i0;i0;i0;i59;t6939;i7;t23134;i8;i3;s4:rusti7;t23149;i8;i3;s3:gpui7;t23164;i8;i3;s3:gpui7;t23176;i8;i3;s6:nvidiai7;t23191;i8;i3;s3:amdi7;t23203;i8;i3;s3:yesi7;t43;i8;i3;t55;i38;t71;i39;t6700;i67;i0;i68;i-1;i38;t6979;i39;t23215;i67;i0;i68;i136;i45;s4:texti46;i4;i47;i0;i48;d0;i49;t23619;i50;i-1;i51;i-1;i45;s4:texti46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.

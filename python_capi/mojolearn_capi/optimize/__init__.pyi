@@ -29,6 +29,7 @@ __all__ = [
     'OptimizeWarning',
     'QPInfo',
     'QPResult',
+    'RobustResult',
     'RootResults',
     'SR1',
     'UserObjective',
@@ -74,6 +75,7 @@ __all__ = [
     'lsq_linear',
     'milp',
     'minimize',
+    'minimize_robust',
     'minimize_scalar',
     'newton',
     'newton_krylov',
@@ -333,7 +335,7 @@ def fmin_cobyla(func: Estimator | None, x0: ArrayLike, cons: Estimator | None, a
 def fmin_l_bfgs_b(func: Estimator | None, x0: ArrayLike, fprime: bool | None = ..., args: Float | tuple[Any, ...] | Sequence[Any] | ArrayLike | None = ..., approx_grad: bool = ..., bounds: ArrayLike | None = ..., m: Int = ..., factr: Float = ..., pgtol: Float = ..., epsilon: Float | None = ..., maxfun: Int = ..., maxiter: Int = ..., callback: None = ..., maxls: Int = ..., *, numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[Any, ...]:
     """Minimize a function inside bounds by L-BFGS-B (SciPy's fmin_l_bfgs_b), float32: minimize(method='L-BFGS-B') under its older name."""
 
-def fmin_ncg(f: Estimator | None, x0: ArrayLike, fprime: bool | None = ..., fhess_p: None = ..., fhess: None = ..., args: Float | tuple[Any, ...] | Sequence[Any] | ArrayLike | None = ..., avextol: Float = ..., epsilon: Float | None = ..., maxiter: Int | None = ..., full_output: bool = ..., disp: Int = ..., retall: Int = ..., callback: None = ..., c1: Float = ..., c2: Float = ..., *, numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray] | Varies:
+def fmin_ncg(f: Estimator | None, x0: ArrayLike, fprime: bool | None = ..., fhess_p: Estimator | None = ..., fhess: None = ..., args: Float | tuple[Any, ...] | Sequence[Any] | ArrayLike | None = ..., avextol: Float = ..., epsilon: Float | None = ..., maxiter: Int | None = ..., full_output: bool = ..., disp: Int = ..., retall: Int = ..., callback: None = ..., c1: Float = ..., c2: Float = ..., *, numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray] | Varies:
     """Minimize a function by Newton steps solved with conjugate gradients (SciPy's fmin_ncg), float32: minimize(method='Newton-CG') under its older name and return form."""
 
 def fmin_powell(func: Estimator | None, x0: ArrayLike, args: Float | tuple[Any, ...] | Sequence[Any] | ArrayLike | None = ..., xtol: Float = ..., ftol: Float = ..., maxiter: Int | None = ..., maxfun: Int | None = ..., full_output: bool = ..., disp: Int = ..., retall: Int = ..., callback: None = ..., direc: ArrayLike | None = ..., *, numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray] | Varies:
@@ -357,7 +359,7 @@ def golden(func: Estimator | None, args: Float | tuple[Any, ...] | Sequence[Any]
 def isotonic_regression(y: ArrayLike, *, weights: ArrayLike | None = ..., increasing: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> OptimizeResult:
     """Nonparametric isotonic regression (scipy's optimize.isotonic_regression), float32: the monotone sequence x nearest y in weighted least squares, by the pool adjacent violators algorithm."""
 
-def least_squares(fun: Estimator | None, x0: ArrayLike, jac: None = ..., bounds: tuple[ArrayLike | None, ArrayLike | None] | None = ..., method: Literal["trf", "lm", "dogbox"] = ..., ftol: Float | None = ..., xtol: Float | None = ..., gtol: Float | None = ..., x_scale: Literal["jac"] | Float | ArrayLike | Sequence[Any] | None = ..., loss: Literal["linear", "soft_l1", "huber", "cauchy", "arctan"] = ..., f_scale: Float = ..., diff_step: None = ..., tr_solver: Literal["exact", "lsmr"] | None = ..., tr_options: Mapping[Any, Any] | None = ..., jac_sparsity: None = ..., max_nfev: Int | None = ..., verbose: Int = ..., args: Float | tuple[Any, ...] | Sequence[Any] | ArrayLike | None = ..., kwargs: None = ..., callback: None = ..., workers: None = ..., *, numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> OptimizeResult:
+def least_squares(fun: Estimator | None, x0: ArrayLike, jac: None = ..., bounds: tuple[ArrayLike | None, ArrayLike | None] | None = ..., method: Literal["trf", "lm", "dogbox"] = ..., ftol: Float | None = ..., xtol: Float | None = ..., gtol: Float | None = ..., x_scale: Literal["jac"] | Float | ArrayLike | Sequence[Any] | None = ..., loss: Literal["linear", "soft_l1", "huber", "cauchy", "arctan"] = ..., f_scale: Float = ..., diff_step: None = ..., tr_solver: Literal["exact", "lsmr"] | None = ..., tr_options: Mapping[Any, Any] | None = ..., jac_sparsity: ArrayLike | None = ..., max_nfev: Int | None = ..., verbose: Int = ..., args: Float | tuple[Any, ...] | Sequence[Any] | ArrayLike | None = ..., kwargs: None = ..., callback: None = ..., workers: None = ..., *, numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> OptimizeResult:
     """Solve a nonlinear least-squares problem with bounds on the variables (SciPy's least_squares), float32: minimize 1/2 sum(rho(r_i(x)^2)) over lb <= x <= ub."""
 
 def leastsq(func: Estimator | None, x0: ArrayLike, args: Float | tuple[Any, ...] | Sequence[Any] | ArrayLike | None = ..., Dfun: bool | None = ..., full_output: bool = ..., col_deriv: bool = ..., ftol: Float = ..., xtol: Float = ..., gtol: Float = ..., maxfev: Int = ..., epsfcn: Float | None = ..., factor: Float = ..., diag: ArrayLike | None = ..., *, numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[Any, ...]:
@@ -381,8 +383,11 @@ def lsq_linear(A: ArrayLike, b: ArrayLike, bounds: tuple[ArrayLike | None, Array
 def milp(c: ArrayLike, *, integrality: Int | ArrayLike | None = ..., bounds: tuple[ArrayLike | None, ArrayLike | None] | None = ..., constraints: Sequence[Any] | FittedObject = ..., options: Mapping[Any, Any] | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> OptimizeResult:
     """The mixed-integer linear program minimize c @ x subject to b_l <= A x <= b_u, lb <= x <= ub and integrality (scipy's milp), in float64 and with the same bits on every device: branch and bound over a dual simplex method, depth first, branching on the variable farthest from an allowed value and taking the nearer side first."""
 
-def minimize(fun: Literal["rosenbrock", "quadratic", "least_squares", "logistic"] | Estimator | None, x0: ArrayLike, args: Sequence[Any] | FittedObject = ..., method: Literal["L-BFGS-B", "l-bfgs-b", "Nelder-Mead", "nelder-mead", "SLSQP", "slsqp", "BFGS", "bfgs", "CG", "cg", "Newton-CG", "newton-cg", "Powell", "powell", "TNC", "tnc", "dogleg", "trust-ncg", "trust-krylov", "trust-exact", "trust-constr", "COBYLA", "cobyla", "COBYQA", "cobyqa"] | None = ..., jac: bool | None = ..., hess: Literal["BFGS", "SR1", "2-point", "3-point", "cs"] | FittedObject | Estimator | Sequence[Any] | None = ..., hessp: None = ..., bounds: ArrayLike | None = ..., constraints: ArrayLike | FittedObject | Estimator | Sequence[Any] | None = ..., tol: Float | None = ..., callback: None = ..., options: Mapping[Any, Any] | None = ..., *, hess_inv0: ArrayLike | None = ..., direc: ArrayLike | None = ..., scale: ArrayLike | None = ..., offset: ArrayLike | None = ..., initial_simplex: ArrayLike | None = ..., factorization_method: Literal["NormalEquation", "QRFactorization", "SVDFactorization", "AugmentedSystem"] | None = ..., eq_constraint: Estimator | None = ..., ineq_constraint: Estimator | None = ..., hess_exception_strategy: Literal["skip_update", "damp_update"] = ..., hess_min_curvature: Float | None = ..., hess_min_denominator: Float = ..., hess_init_scale: Literal["auto"] | Float = ..., hess_init_matrix: ArrayLike | None = ..., hess_strategy: ArrayLike | None = ..., user_objective: Estimator | None = ..., user_objective_int_words: ArrayLike | None = ..., user_objective_float_words: ArrayLike | None = ..., user_objective_parameters: ArrayLike | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> OptimizeResult:
+def minimize(fun: Literal["rosenbrock", "quadratic", "least_squares", "logistic"] | Estimator | None, x0: ArrayLike, args: Sequence[Any] | FittedObject = ..., method: Literal["L-BFGS-B", "l-bfgs-b", "Nelder-Mead", "nelder-mead", "SLSQP", "slsqp", "BFGS", "bfgs", "CG", "cg", "Newton-CG", "newton-cg", "Powell", "powell", "TNC", "tnc", "dogleg", "trust-ncg", "trust-krylov", "trust-exact", "trust-constr", "COBYLA", "cobyla", "COBYQA", "cobyqa"] | None = ..., jac: bool | None = ..., hess: Literal["BFGS", "SR1", "2-point", "3-point", "cs"] | FittedObject | Estimator | Sequence[Any] | None = ..., hessp: Estimator | None = ..., bounds: ArrayLike | None = ..., constraints: ArrayLike | FittedObject | Estimator | Sequence[Any] | None = ..., tol: Float | None = ..., callback: None = ..., options: Mapping[Any, Any] | None = ..., *, hess_inv0: ArrayLike | None = ..., direc: ArrayLike | None = ..., scale: ArrayLike | None = ..., offset: ArrayLike | None = ..., initial_simplex: ArrayLike | None = ..., factorization_method: Literal["NormalEquation", "QRFactorization", "SVDFactorization", "AugmentedSystem"] | None = ..., eq_constraint: Estimator | None = ..., ineq_constraint: Estimator | None = ..., hess_exception_strategy: Literal["skip_update", "damp_update"] = ..., hess_min_curvature: Float | None = ..., hess_min_denominator: Float = ..., hess_init_scale: Literal["auto"] | Float = ..., hess_init_matrix: ArrayLike | None = ..., hess_strategy: ArrayLike | None = ..., user_objective: Estimator | None = ..., user_objective_int_words: ArrayLike | None = ..., user_objective_float_words: ArrayLike | None = ..., user_objective_parameters: ArrayLike | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> OptimizeResult:
     """Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options)."""
+
+def minimize_robust(fun: Estimator | None, x0: ArrayLike, scenarios: ArrayLike, *, measure: Literal["worst", "expectation", "cvar"] = ..., level: Float = ..., constraint: Estimator | None = ..., chance: Float = ..., args: ArrayLike | None = ..., bounds_lower: ArrayLike | None = ..., bounds_upper: ArrayLike | None = ..., maxiter: Int = ..., tol: Float = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> RobustResult:
+    """Minimize a function of x that also depends on numbers u that are not known, given as scenarios."""
 
 def minimize_scalar(fun: Estimator | None, bracket: ArrayLike | None = ..., bounds: ArrayLike | None = ..., args: Float | tuple[Any, ...] | Sequence[Any] | ArrayLike | None = ..., method: Literal["brent", "Brent", "bounded", "Bounded", "golden", "Golden"] | None = ..., tol: Float | None = ..., options: Mapping[Any, Any] | None = ..., *, numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> OptimizeResult:
     """Local minimization of a function of one variable (SciPy's minimize_scalar), float32."""
@@ -509,6 +514,17 @@ class QPResult(_Record):
     training_digest_: NDArray
     x: NDArray
     y: NDArray
+
+class RobustResult(_Record):
+    """The result of minimize_robust: a mapping whose keys are also attributes."""
+
+    fun: NDArray
+    message: NDArray
+    nfev: NDArray
+    nit: NDArray
+    status: NDArray
+    success: Varies
+    x: NDArray
 
 class RootResults(_Record):
     """The result of root_scalar, as scipy.optimize.RootResults: root, iterations, function_calls, converged, flag (why it stopped) and method."""

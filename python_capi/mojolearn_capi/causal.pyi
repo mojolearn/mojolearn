@@ -5,24 +5,40 @@
 from collections.abc import Sequence
 from typing import Any, Literal
 from typing_extensions import Self
-from ._runtime import _Estimator, _Record, _SavedEstimator
+from ._runtime import _Estimator, _FittedObject, _Record, _SavedEstimator
 from ._typing import ArrayLike, Estimator, Float, Int, NDArray, NestedValue
 
 __all__ = [
+    'CausalForestDML',
     'DRLearner',
     'IPWEstimator',
+    'IV2SLS',
+    'IVGMM',
+    'IVLIML',
+    'LinearDML',
     'LogisticRegressionPropensityModel',
     'NearestNeighborMatch',
     'OverlapResult',
+    'PanelOLS',
     'SLearner',
+    'SparseLinearDML',
     'TLearner',
     'XLearner',
+    'att_gt',
+    'causal_forest_apply',
+    'causal_forest_rows',
     'compute_propensity_score',
+    'demean',
+    'did_2x2',
+    'event_study',
+    'linear_dml_residuals',
     'overlap_diagnostics',
     'perfect_qini_curve',
     'perfect_uplift_curve',
     'qini_auc_score',
     'qini_curve',
+    'synthetic_control',
+    'synthetic_did',
     'trim_propensity',
     'uplift_auc_score',
     'uplift_curve',
@@ -92,6 +108,47 @@ class _compute_propensity_score_answer(tuple[NDArray, NDArray, float, int, int, 
     n_iter_: int
     n_features_in_: int
     p_model: Estimator | None
+
+class CausalForestDML(_FittedObject):
+    """A causal forest over the residuals of two models, econml's CausalForestDML: fit(Y, T, X, W) grows it and answers the object; then effect(X, T0, T1) is the effect at each row, effect_interval an interval by the bootstrap of little bags, ate the average, and const_marginal_effect(X) each treatment's own."""
+
+    model_y: Estimator | None
+    model_t: Estimator | None
+    discrete_outcome: bool
+    discrete_treatment: bool
+    cv: Int
+    mc_iters: Int | None
+    mc_agg: str
+    n_estimators: Int
+    max_depth: Int | None
+    min_samples_split: Int
+    min_samples_leaf: Int
+    max_features: Int | Float | None
+    max_samples: Float
+    honest: bool
+    inference: bool
+    fit_intercept: bool
+    subforest_size: Int
+    random_state: Int | Estimator | None
+    device: Literal["gpu", "cpu"] | None
+    offsets: NDArray
+    feature: NDArray
+    threshold: NDArray
+    left: NDArray
+    moments: NDArray
+    residuals_y: NDArray
+    residuals_t: NDArray
+    def __init__(self, *, model_y: Estimator | None = ..., model_t: Estimator | None = ..., discrete_outcome: bool = ..., discrete_treatment: bool = ..., cv: Int = ..., mc_iters: Int | None = ..., mc_agg: str = ..., n_estimators: Int = ..., max_depth: Int | None = ..., min_samples_split: Int = ..., min_samples_leaf: Int = ..., max_features: Int | Float | None = ..., max_samples: Float = ..., honest: bool = ..., inference: bool = ..., fit_intercept: bool = ..., subforest_size: Int = ..., random_state: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def fit(self, Y: ArrayLike, T: ArrayLike, X: ArrayLike, W: ArrayLike | None = ..., sample_weight: ArrayLike | None = ..., groups: ArrayLike | None = ...) -> Self:
+        """A causal forest over the residuals of two models (Athey, Tibshirani and Wager 2019), what econml's CausalForestDML(...).fit(Y, T, X=X, W=W) finds: trees that split where the effect of T on Y differs, each finding its splits with one half of its rows and its leaves' effects with the other."""
+    def effect(self, X: ArrayLike, T0: Float = ..., T1: Float = ...) -> NDArray:
+        """The effect of moving every treatment from T0 to T1 at each row of X, by the arrays of a causal_forest_fit: econml's CausalForestDML.effect(X, T0, T1)."""
+    def effect_interval(self, X: ArrayLike, T0: Float = ..., T1: Float = ..., alpha: Float = ...) -> tuple[NDArray, NDArray]:
+        """An interval of probability 1 - alpha for the effect at each row of X, by the bootstrap of little bags and the normal law: econml's CausalForestDML.effect_interval(X, T0, T1, alpha)."""
+    def ate(self, X: ArrayLike, T0: Float = ..., T1: Float = ...) -> float:
+        """The average of causal_forest_effect over the rows of X: econml's CausalForestDML.ate(X, T0, T1)."""
+    def const_marginal_effect(self, X: ArrayLike) -> NDArray:
+        """The effect of one unit more of each treatment at each row of X, by the arrays of a causal_forest_fit: econml's CausalForestDML.const_marginal_effect(X)."""
 
 class DRLearner(_SavedEstimator):
     """Doubly robust (AIPW) learner with cross-fitting for a treatment of two or more values; its final CATE model is the least-squares regression of the pseudo-outcome on X, one for each treatment over the control (econml's DRLearner)."""
@@ -211,6 +268,86 @@ class IPWEstimator(_SavedEstimator):
     trim_bounds_: tuple[float, ...]
     """The trimming band applied ((0, 1) without trimming)."""
 
+class IV2SLS(_FittedObject):
+    """Two-stage least squares, linearmodels' IV2SLS: made of the arrays, fit(cov_type, debiased, clusters, group_debias) answers iv2sls_fit's results."""
+
+    dependent: ArrayLike
+    exog: ArrayLike | None
+    endog: ArrayLike | None
+    instruments: ArrayLike | None
+    weights: ArrayLike | None
+    fuller: Float
+    kappa: Float
+    device: Literal["gpu", "cpu"] | None
+    def __init__(self, dependent: ArrayLike, exog: ArrayLike | None = ..., endog: ArrayLike | None = ..., instruments: ArrayLike | None = ..., *, weights: ArrayLike | None = ..., fuller: Float = ..., kappa: Float = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def fit(self, cov_type: Literal["unadjusted", "homoskedastic", "robust", "heteroskedastic", "clustered"] = ..., debiased: bool = ..., clusters: ArrayLike | None = ..., group_debias: bool = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, float, float, int, NDArray, NDArray, NDArray, float, float, float, float]:
+        """Two-stage least squares, what linearmodels' IV2SLS(dependent, exog, endog, instruments).fit() finds: the coefficients of dependent on [exog, endog] where the columns of endog depend on the error and those of exog and instruments do not."""
+
+class IVGMM(_FittedObject):
+    """Instrumental variables by the generalized method of moments, linearmodels' IVGMM: made of the arrays and the weight_type, fit(iter_limit, tol, cov_type, debiased, clusters, group_debias) answers ivgmm_fit's results."""
+
+    dependent: ArrayLike
+    exog: ArrayLike | None
+    endog: ArrayLike | None
+    instruments: ArrayLike | None
+    weights: ArrayLike | None
+    weight_type: Literal["unadjusted", "homoskedastic", "robust", "heteroskedastic", "clustered"]
+    device: Literal["gpu", "cpu"] | None
+    def __init__(self, dependent: ArrayLike, exog: ArrayLike | None = ..., endog: ArrayLike | None = ..., instruments: ArrayLike | None = ..., *, weights: ArrayLike | None = ..., weight_type: Literal["unadjusted", "homoskedastic", "robust", "heteroskedastic", "clustered"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def fit(self, iter_limit: Int = ..., tol: Float = ..., cov_type: Literal["unadjusted", "homoskedastic", "robust", "heteroskedastic", "clustered"] = ..., debiased: bool = ..., clusters: ArrayLike | None = ..., group_debias: bool = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, float, float, int, NDArray, NDArray, NDArray, float, float, float, int]:
+        """Instrumental variables by the generalized method of moments, what linearmodels' IVGMM(dependent, exog, endog, instruments).fit() finds: the instruments beyond those needed are weighted by the inverse of their moments' covariance, taken from the residuals of the fit before."""
+
+class IVLIML(_FittedObject):
+    """Limited information maximum likelihood, linearmodels' IVLIML: made of the arrays, fit(cov_type, debiased, clusters, group_debias) answers ivliml_fit's results."""
+
+    dependent: ArrayLike
+    exog: ArrayLike | None
+    endog: ArrayLike | None
+    instruments: ArrayLike | None
+    weights: ArrayLike | None
+    fuller: Float
+    kappa: Float | None
+    device: Literal["gpu", "cpu"] | None
+    def __init__(self, dependent: ArrayLike, exog: ArrayLike | None = ..., endog: ArrayLike | None = ..., instruments: ArrayLike | None = ..., *, weights: ArrayLike | None = ..., fuller: Float = ..., kappa: Float | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def fit(self, cov_type: Literal["unadjusted", "homoskedastic", "robust", "heteroskedastic", "clustered"] = ..., debiased: bool = ..., clusters: ArrayLike | None = ..., group_debias: bool = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, float, float, int, NDArray, NDArray, NDArray, float, float, float, float]:
+        """Limited information maximum likelihood, what linearmodels' IVLIML(dependent, exog, endog, instruments).fit() finds: the k-class estimator whose kappa is the least of the ratios of what exog alone and what all instruments leave of a combination of dependent and endog."""
+
+class LinearDML(_FittedObject):
+    """Double machine learning with an effect that is linear in X, econml's LinearDML: fit(Y, T, X, W) finds it and answers the object; then effect(X, T0, T1), effect_interval, ate, ate_interval and const_marginal_effect say what it is, and coef_ and intercept_ hold it."""
+
+    model_y: Estimator | None
+    model_t: Estimator | None
+    featurizer: None
+    fit_cate_intercept: bool
+    discrete_outcome: bool
+    discrete_treatment: bool
+    cv: Int
+    mc_iters: Int | None
+    mc_agg: str
+    random_state: Int | Estimator | None
+    cov_type: Literal["HC1", "nonrobust"]
+    device: Literal["gpu", "cpu"] | None
+    params: NDArray
+    cov: NDArray
+    intercept_: NDArray
+    coef_: NDArray
+    n_treatments: int
+    residuals_y: NDArray
+    residuals_t: NDArray
+    def __init__(self, *, model_y: Estimator | None = ..., model_t: Estimator | None = ..., featurizer: None = ..., fit_cate_intercept: bool = ..., discrete_outcome: bool = ..., discrete_treatment: bool = ..., cv: Int = ..., mc_iters: Int | None = ..., mc_agg: str = ..., random_state: Int | Estimator | None = ..., cov_type: Literal["HC1", "nonrobust"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def fit(self, Y: ArrayLike, T: ArrayLike, X: ArrayLike | None = ..., W: ArrayLike | None = ..., sample_weight: ArrayLike | None = ..., groups: ArrayLike | None = ...) -> Self:
+        """Double machine learning with an effect that is linear in X, what econml's LinearDML(...).fit(Y, T, X=X, W=W) finds: what X and W say of Y and of T is taken out of both by two models, each row's by models fitted on other rows, and the residuals of Y are regressed on those of T times (1, X)."""
+    def effect(self, X: ArrayLike | None = ..., T0: Float = ..., T1: Float = ...) -> NDArray:
+        """The effect of moving every treatment from T0 to T1 at each row of X, by the coefficients of a linear_dml_fit or a sparse_linear_dml_fit: econml's LinearDML.effect(X, T0, T1)."""
+    def effect_interval(self, X: ArrayLike | None = ..., T0: Float = ..., T1: Float = ..., alpha: Float = ...) -> tuple[NDArray, NDArray]:
+        """An interval of probability 1 - alpha for the effect at each row of X, by the normal law and the fit's covariance: econml's LinearDML.effect_interval(X, T0, T1, alpha)."""
+    def ate(self, X: ArrayLike | None = ..., T0: Float = ..., T1: Float = ...) -> float:
+        """The average effect over the rows of X: econml's LinearDML.ate(X, T0, T1)."""
+    def ate_interval(self, X: ArrayLike | None = ..., T0: Float = ..., T1: Float = ..., alpha: Float = ...) -> tuple[float, float]:
+        """An interval of probability 1 - alpha for the average effect over the rows of X, which are taken as they are: econml's LinearDML.ate_interval(X, T0, T1, alpha)."""
+    def const_marginal_effect(self, X: ArrayLike | None = ...) -> NDArray:
+        """The effect of one unit more of each treatment at each row of X: econml's LinearDML.const_marginal_effect(X)."""
+
 class LogisticRegressionPropensityModel(_SavedEstimator):
     """Propensity model: the probability of treatment given covariates, from a logistic regression whose predicted probabilities are clipped to clip_bounds (causalml's LogisticRegressionPropensityModel with C fixed)."""
 
@@ -275,6 +412,21 @@ class NearestNeighborMatch(_Estimator):
     att_pvalue_: float
     """Its two-sided p-value."""
 
+class PanelOLS(_FittedObject):
+    """Least squares of a panel with effects, linearmodels' PanelOLS: made of the arrays, the entity and the time of each row among them, fit(cov_type, debiased, auto_df, count_effects, clusters, cluster_entity, cluster_time, group_debias) answers panel_ols_fit's results."""
+
+    dependent: ArrayLike
+    exog: ArrayLike
+    entity: ArrayLike | None
+    time: ArrayLike | None
+    weights: ArrayLike | None
+    entity_effects: bool
+    time_effects: bool
+    device: Literal["gpu", "cpu"] | None
+    def __init__(self, dependent: ArrayLike, exog: ArrayLike, entity: ArrayLike | None = ..., time: ArrayLike | None = ..., *, weights: ArrayLike | None = ..., entity_effects: bool = ..., time_effects: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def fit(self, cov_type: Literal["unadjusted", "homoskedastic", "robust", "heteroskedastic", "clustered"] = ..., debiased: bool = ..., auto_df: bool = ..., count_effects: bool = ..., clusters: ArrayLike | None = ..., cluster_entity: bool = ..., cluster_time: bool = ..., group_debias: bool = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, float, float, int]:
+        """Least squares of a panel with an effect of every entity, of every time or of both, what linearmodels' PanelOLS(dependent, exog, entity_effects, time_effects).fit() finds."""
+
 class SLearner(_SavedEstimator):
     """S-learner: one outcome model with the treatment as a feature; the effect is f(x, 1) - f(x, 0) (econml's SLearner)."""
 
@@ -307,6 +459,39 @@ class SLearner(_SavedEstimator):
     """The values of the treatment, the control's first."""
     models_: NestedValue
     """The fitted copy of overall_model, in a list of one."""
+
+class SparseLinearDML(_FittedObject):
+    """Double machine learning with an effect that is linear in many columns of which few matter, econml's SparseLinearDML: LinearDML with a lasso freed of its shrinkage as its last step."""
+
+    model_y: Estimator | None
+    model_t: Estimator | None
+    alpha: Float | None
+    alpha_cov: Float | None
+    featurizer: None
+    fit_cate_intercept: bool
+    discrete_outcome: bool
+    discrete_treatment: bool
+    cv: Int
+    mc_iters: Int | None
+    mc_agg: str
+    random_state: Int | Estimator | None
+    device: Literal["gpu", "cpu"] | None
+    params: NDArray
+    cov: NDArray
+    intercept_: NDArray
+    coef_: NDArray
+    n_treatments: int
+    residuals_y: NDArray
+    residuals_t: NDArray
+    def __init__(self, *, model_y: Estimator | None = ..., model_t: Estimator | None = ..., alpha: Float | None = ..., alpha_cov: Float | None = ..., featurizer: None = ..., fit_cate_intercept: bool = ..., discrete_outcome: bool = ..., discrete_treatment: bool = ..., cv: Int = ..., mc_iters: Int | None = ..., mc_agg: str = ..., random_state: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def fit(self, Y: ArrayLike, T: ArrayLike, X: ArrayLike | None = ..., W: ArrayLike | None = ..., groups: ArrayLike | None = ...) -> Self:
+        """Double machine learning with an effect that is linear in many columns of X of which few matter, what econml's SparseLinearDML(...).fit(Y, T, X=X, W=W) finds: linear_dml_fit's residuals, regressed by a lasso whose shrinkage is then taken out, so that the coefficients have standard errors."""
+    def effect(self, X: ArrayLike | None = ..., T0: Float = ..., T1: Float = ...) -> NDArray:
+        """The effect of moving every treatment from T0 to T1 at each row of X, by the coefficients of a linear_dml_fit or a sparse_linear_dml_fit: econml's LinearDML.effect(X, T0, T1)."""
+    def ate(self, X: ArrayLike | None = ..., T0: Float = ..., T1: Float = ...) -> float:
+        """The average effect over the rows of X: econml's LinearDML.ate(X, T0, T1)."""
+    def const_marginal_effect(self, X: ArrayLike | None = ...) -> NDArray:
+        """The effect of one unit more of each treatment at each row of X: econml's LinearDML.const_marginal_effect(X)."""
 
 class TLearner(_SavedEstimator):
     """T-learner: one outcome model per arm; the effect is mu1(x) - mu0(x) (econml's TLearner)."""
@@ -376,8 +561,29 @@ class XLearner(_SavedEstimator):
     models_: NestedValue
     """For each treatment but the control, its three fitted models: the effect model of the control's rows, that of its own rows, and the propensity classifier."""
 
+def att_gt(y: ArrayLike, entity: ArrayLike, time: ArrayLike, cohort: ArrayLike, *, covariates: ArrayLike | None = ..., never_treated: Float = ..., control_group: Literal["never_treated", "not_yet_treated"] = ..., base_period: Literal["varying", "universal"] = ..., anticipation: Int = ..., est_method: Literal["dr", "ipw", "reg"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, float, float, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray]:
+    """The group-time effects of a treatment that begins at different times (Callaway and Sant'Anna 2021), of a balanced panel: for each cohort g and time t how much more its outcome moved from the base time to t than that of entities not treated, or with covariates than that of entities not treated that are like the cohort in them."""
+
+def causal_forest_apply(X: ArrayLike, offsets: ArrayLike, feature: ArrayLike, threshold: ArrayLike, left: ArrayLike, *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    """The leaf that each row of X reaches in each tree of a causal_forest_fit, numbered over all trees as the rows of moments are, as float32 whole numbers."""
+
+def causal_forest_rows(X: ArrayLike, *, n_estimators: Int = ..., max_samples: Float = ..., honest: bool = ..., inference: bool = ..., subforest_size: Int = ..., random_state: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    """The rows of X whose residuals say the leaves' effects in each tree of a causal_forest_fit with the same settings: of an honest forest the half of a tree's draw that did not find its splits."""
+
 def compute_propensity_score(X: ArrayLike, treatment: ArrayLike, p_model: Estimator | None = ..., X_pred: ArrayLike | None = ..., treatment_pred: ArrayLike | None = ..., calibrate_p: bool = ..., clip_bounds: tuple[Any, ...] | Sequence[Any] | ArrayLike = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> _compute_propensity_score_answer:
     """Propensity scores from a logistic regression of the treatment on the covariates (causalml's compute_propensity_score)."""
+
+def demean(x: ArrayLike, entity: ArrayLike | None = ..., time: ArrayLike | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    """Columns of a panel less the effects of its entities, of its times, or of both, what linearmodels' PanelData.demean('entity'), 'time' or 'both' answers: the residuals of x on a column of 0 and 1 for each of them."""
+
+def did_2x2(y: ArrayLike, treated: ArrayLike, post: ArrayLike, exog: ArrayLike | None = ..., *, weights: ArrayLike | None = ..., clusters: ArrayLike | None = ..., cov_type: Literal["unadjusted", "homoskedastic", "robust", "heteroskedastic", "clustered"] = ..., debiased: bool = ..., group_debias: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[float, float, float, NDArray, NDArray, NDArray, int]:
+    """The two by two difference in differences: how much more y changed from before to after in the treated group than in the other, as the coefficient of treated times post in the least squares of y on a constant, treated, post and their product, with further columns where exog is given."""
+
+def event_study(y: ArrayLike, entity: ArrayLike, time: ArrayLike, cohort: ArrayLike, *, weights: ArrayLike | None = ..., clusters: ArrayLike | None = ..., leads: Int | None = ..., lags: Int | None = ..., reference: Int = ..., never_treated: Float = ..., cov_type: Literal["unadjusted", "homoskedastic", "robust", "heteroskedastic", "clustered"] = ..., debiased: bool = ..., auto_df: bool = ..., count_effects: bool = ..., cluster_entity: bool = ..., cluster_time: bool = ..., group_debias: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, float, float, int, NDArray, float, float, int]:
+    """The event study of a treatment that begins at a time of each entity's own: panel least squares with effects of the entities and of the times and a coefficient for each time relative to the treatment but reference."""
+
+def linear_dml_residuals(Y: ArrayLike, X: ArrayLike | None = ..., W: ArrayLike | None = ..., *, sample_weight: ArrayLike | None = ..., groups: ArrayLike | None = ..., cv: Int = ..., mc_iters: Int | None = ..., random_state: Int | Estimator | None = ..., adjoint: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    """What linear_dml_fit's default models leave of Y: each row less what the linear regression of the other folds' rows on X and W says of it, averaged over mc_iters cuts into folds."""
 
 def overlap_diagnostics(X: ArrayLike | None, treatment: ArrayLike, propensity: ArrayLike, *, device: Literal["gpu", "cpu"] | None = ...) -> OverlapResult:
     """Overlap and balance diagnostics of a propensity score, as an OverlapResult."""
@@ -393,6 +599,12 @@ def qini_auc_score(y_true: ArrayLike, uplift: ArrayLike, treatment: ArrayLike, n
 
 def qini_curve(y_true: ArrayLike, uplift: ArrayLike, treatment: ArrayLike, *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
     """The Qini curve of a ranking by predicted uplift (causalml's get_qini shape)."""
+
+def synthetic_control(Y1: ArrayLike, Y0: ArrayLike, n_pre: Int, *, X1: ArrayLike | None = ..., X0: ArrayLike | None = ..., V: Literal["equal", "inverse_variance", "search"] | ArrayLike | Sequence[Any] = ..., ridge: Float = ..., placebo: bool = ..., mspe_threshold: Float | None = ..., placebo_time: Int | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray, float, float, float, float, NDArray, NDArray, NDArray, float]:
+    """Synthetic control (Abadie, Diamond and Hainmueller 2010): the weighted mean of the donors, of weights that are not negative and add to 1, that is nearest to the treated unit before the treatment, and what the treated unit differs from it by after."""
+
+def synthetic_did(Y1: ArrayLike, Y0: ArrayLike, n_pre: Int, *, zeta: Float | None = ..., inference: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[float, float, float, NDArray, NDArray, NDArray, float]:
+    """Synthetic difference in differences (Arkhangelsky et al. 2021): a difference in differences whose donors are weighted so that they move as the treated units did before the treatment, and whose times before are weighted so that they tell the donors' mean after it."""
 
 def trim_propensity(propensity: ArrayLike, *, method: Literal["crump", "bounds"] = ..., bounds: Literal["crump"] | tuple[Any, ...] | Sequence[Any] | ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, tuple[float, ...]]:
     """Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds)."""

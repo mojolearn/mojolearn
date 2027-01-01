@@ -1,17 +1,17 @@
 function varargout = vario_estimate(varargin)
 %VARIO_ESTIMATE  Estimate the empirical variogram of a field, as GSTools' vario_estimate (Matheron or Cressie-Hawkins, isotropic or directional).
-%   [bin_center, gamma, counts] = mojolearn.vario_estimate(pos, field, bin_edges, sampling_size, sampling_seed, estimator, latlon, direction, angles, angles_tol, bandwidth, no_data, mask, mesh_type, return_counts, mean, normalizer, trend, fit_normalizer, Name, Value, ...)
+%   [bin_center, gamma, counts] = mojolearn.vario_estimate(pos, field, bin_edges, sampling_size, sampling_seed, estimator, latlon, direction, angles, angles_tol, bandwidth, no_data, mask, mesh_type, return_counts, mean, normalizer, trend, fit_normalizer, geo_scale, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     pos: an array (F32). Coordinates of the points, one row per dimension (GSTools' (dim, n_points)).
 %     field: an array (F32). Values at the points; every value must be finite.
 %     bin_edges: an array (F32), optional. Increasing bin edges; None uses standard_bins.
 %     direction: an array (F32), optional. Direction vectors (n_directions, dim), normalised by the call.
 %     angles: an array (F32), optional. In two dimensions, the angles (radians) of the directions.
-%     mask: an array (F32), optional. One value a point, in field's order: a point where it is not 0 (True) is left out.
+%     mask: an array (F32), optional. One value a point, in field's order: a point where it is not 0 (True) is left out. Read on the host.
 %     sampling_size: Estimate from this many of the points, drawn at random without replacement; None, or a number that is not below their count, reads all. The draw is Mojolearn's own stream, not NumPy's (int|None, default null).
 %     sampling_seed: The seed of sampling_size's draw; None is the fixed seed 0 (int|None, default null).
 %     estimator: 'matheron' (half the mean squared difference) or 'cressie' (Cressie-Hawkins) (str, default "matheron").
-%     latlon: pos holds latitudes and longitudes in degrees, two rows: distances are great circle angles, and bin_edges are in radians. Isotropic only: a direction or angles beside it are refused (bool, default false).
+%     latlon: pos holds latitudes and longitudes in degrees, two rows: distances are great circle angles, and bin_edges are in radians times geo_scale. Isotropic only: a direction or angles beside it are refused (bool, default false).
 %     angles_tol: Largest angle between a pair and a direction (float|int|bool|str, default 0.39269908169872414).
 %     bandwidth: Largest distance of a pair from the direction's axis; None: none (float|int|None, default null).
 %     no_data: The value that marks a missing one in field: points that hold it, to numpy.isclose's tolerance, are in no pair. NaN (the default) marks none; a NaN in the field is refused (float|int|bool|str, default NaN).
@@ -21,6 +21,7 @@ function varargout = vario_estimate(varargin)
 %     normalizer: A normalizer of GSTools by its class' name, with its parameters' defaults: field less trend goes through it first (str|None, default null).
 %     trend: A number taken from the field before the normalizer. For a trend that changes from place to place pass the field without it (float|None, default null).
 %     fit_normalizer: Fit the normalizer's parameters to the field. 'LogNormal' has none; for the others fit first and pass the transformed field (bool, default false).
+%     geo_scale: With latlon: what a radian is in the unit of bin_edges and bin_center, 1.0 for radians, 57.29578 for degrees, 6371.0 for kilometres on the earth. Without latlon nothing reads it (float|int, default 1.0).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: bin_center, gamma, counts
 %     bin_center: The bin centres.

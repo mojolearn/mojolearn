@@ -4,9 +4,9 @@ function varargout = drm(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     dose: an array (F32). The dose of each observation.
 %     response: an array (F32). The response of each observation.
-%     curveid: an array (I64), optional. The curve each observation belongs to; None is one curve.
+%     curveid: an array (I64), optional. The curve each observation belongs to, read on the host, where the observations are grouped; None is one curve.
 %     weights: an array (F32), optional. The weight of each observation; None weighs every one 1.
-%     start: an array (F32), optional. The starting parameters, one row for each curve or one for all; None finds them from the data.
+%     start: an array (F32), optional. The starting parameters, one row for each curve or one for all; None finds them from the data. Read on the host.
 %     fct: The model: 'LL.4', 'LL.5', 'emax' or 'sigEmax' (checked after the data columns) (str, default "LL.4").
 %     max_it: The most Levenberg-Marquardt iterations, at least 1 (int, default 500).
 %     rel_tol: The relative tolerance of the residual sum of squares, finite and positive (float, default 1e-06).

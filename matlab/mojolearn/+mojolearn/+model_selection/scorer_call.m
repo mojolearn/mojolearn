@@ -3,8 +3,8 @@ function varargout = scorer_call(varargin)
 %   [score] = mojolearn.model_selection.scorer_call(scoring, estimator, X, y, sample_weight, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32). The samples the estimator's response method is called on.
-%     y: an array (labels). The true targets the metric compares the response with: labels (numbers or texts) or values, read as float32.
-%     sample_weight: an array (F32), optional. Sample weights passed to the metric, or None.
+%     y: an array (labels). The true targets the metric compares the response with: labels (numbers or texts) or values, read on the host as float32.
+%     sample_weight: an array (F32), optional. Sample weights passed to the metric, read on the host, or None.
 %     scoring: The scorer: a make_scorer specification (a state handle) or a scorer name from get_scorer_names (str|estimator, required).
 %     estimator: The fitted estimator whose response is scored (estimator, required).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

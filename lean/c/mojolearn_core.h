@@ -1300,7 +1300,10 @@ typedef struct mojolearn_table {
 /* lane w743 (no ABI bump: a new family number, every signature unchanged): DUMMY 83, scikit-learn's DummyClassifier
  * and DummyRegressor (core/schema/dummy.json). MOJOLEARN_FAMILY_COUNT 84. */
 #define MOJOLEARN_FAMILY_DUMMY 83
-#define MOJOLEARN_FAMILY_COUNT 84
+/* lane w1393 (no ABI bump: a new family number, every signature unchanged): TSML 84, the estimators of time series
+ * (core/schema/tsml.json). MOJOLEARN_FAMILY_COUNT 85. */
+#define MOJOLEARN_FAMILY_TSML 84
+#define MOJOLEARN_FAMILY_COUNT 85
 
 /* ---- named parameter values (core/member_schema_types.mojo SCHEMA_VALUE_*) ------------------- */
 /* A value is (kind, number, integer, text, tuple): INT reads `integer` (an exact int64; `number` when no integers
@@ -3218,6 +3221,6 @@ int64_t mojolearn_estimator_get_param_tree(int64_t state, const char *key, int64
 #endif
 
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema; capi/mojolearn_api.json "schema_hash") */
-#define MOJOLEARN_SCHEMA_HASH 445379517320375370LL
+#define MOJOLEARN_SCHEMA_HASH 386686676027939199LL
 
 #endif /* MOJOLEARN_CORE_H */

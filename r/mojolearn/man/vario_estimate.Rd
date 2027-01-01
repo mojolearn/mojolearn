@@ -8,7 +8,7 @@ vario_estimate(pos, field, bin_edges = NULL, sampling_size = NULL, sampling_seed
     estimator = "matheron", latlon = FALSE, direction = NULL, angles = NULL,
     angles_tol = 0.39269908169872414, bandwidth = NULL, no_data = NaN, mask = NULL,
     mesh_type = "unstructured", return_counts = FALSE, mean = NULL, normalizer = NULL,
-    trend = NULL, fit_normalizer = FALSE, ..., device = NULL)
+    trend = NULL, fit_normalizer = FALSE, geo_scale = 1.0, ..., device = NULL)
 }
 \arguments{
 \item{pos}{an array (F32). Coordinates of the points, one row per dimension (GSTools' (dim, n_points)).}
@@ -16,11 +16,11 @@ vario_estimate(pos, field, bin_edges = NULL, sampling_size = NULL, sampling_seed
 \item{bin_edges}{an array (F32). Increasing bin edges; None uses standard_bins.}
 \item{direction}{an array (F32). Direction vectors (n_directions, dim), normalised by the call.}
 \item{angles}{an array (F32). In two dimensions, the angles (radians) of the directions.}
-\item{mask}{an array (F32). One value a point, in field's order: a point where it is not 0 (True) is left out.}
+\item{mask}{an array (F32). One value a point, in field's order: a point where it is not 0 (True) is left out. Read on the host.}
 \item{sampling_size}{Estimate from this many of the points, drawn at random without replacement; None, or a number that is not below their count, reads all. The draw is Mojolearn's own stream, not NumPy's (default NULL).}
 \item{sampling_seed}{The seed of sampling_size's draw; None is the fixed seed 0 (default NULL).}
 \item{estimator}{'matheron' (half the mean squared difference) or 'cressie' (Cressie-Hawkins) (default "matheron").}
-\item{latlon}{pos holds latitudes and longitudes in degrees, two rows: distances are great circle angles, and bin_edges are in radians. Isotropic only: a direction or angles beside it are refused (default FALSE).}
+\item{latlon}{pos holds latitudes and longitudes in degrees, two rows: distances are great circle angles, and bin_edges are in radians times geo_scale. Isotropic only: a direction or angles beside it are refused (default FALSE).}
 \item{angles_tol}{Largest angle between a pair and a direction (default 0.39269908169872414).}
 \item{bandwidth}{Largest distance of a pair from the direction's axis; None: none (default NULL).}
 \item{no_data}{The value that marks a missing one in field: points that hold it, to numpy.isclose's tolerance, are in no pair. NaN (the default) marks none; a NaN in the field is refused (default NaN).}
@@ -30,6 +30,7 @@ vario_estimate(pos, field, bin_edges = NULL, sampling_size = NULL, sampling_seed
 \item{normalizer}{A normalizer of GSTools by its class' name, with its parameters' defaults: field less trend goes through it first (default NULL).}
 \item{trend}{A number taken from the field before the normalizer. For a trend that changes from place to place pass the field without it (default NULL).}
 \item{fit_normalizer}{Fit the normalizer's parameters to the field. 'LogNormal' has none; for the others fit first and pass the transformed field (default FALSE).}
+\item{geo_scale}{With latlon: what a radian is in the unit of bin_edges and bin_center, 1.0 for radians, 57.29578 for degrees, 6371.0 for kilometres on the earth. Without latlon nothing reads it (default 1.0).}
 \item{device}{Where the computation runs: None uses this library's device (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

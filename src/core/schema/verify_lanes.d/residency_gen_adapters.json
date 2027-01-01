@@ -13,7 +13,7 @@
              {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "uploads", "downloads"]}], "digest": true},
              {"method": "numpy", "values": [{"key": "h", "ref": "$t"}], "digest": true}]},
   {"lane": "identity.residency.adapters.single_cell.long_frame", "profile": "identity",
-   "note": "adapters.single_cell.long_frame at its default-settings case, on tensors of the session: called twice, the second time on tensors that an operation of the session made and with its answer read by one. No array crosses. A tensor of the test is read back, which the tamper moves.",
+   "note": "adapters.single_cell.long_frame at its default-settings case, on tensors of the session: called twice, the second time on tensors that an operation of the session made. No array crosses. A tensor of the test is read back, which the tamper moves.",
    "expect": [{"name": "report", "text": "[\n  {\n    \"function\": \"adapters.single_cell.long_frame\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"adapters.single_cell.long_frame\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  }\n]"}],
    "expect_source": "By definition: an array that a function reads where it lies is lent, and what it answers of a lent array stays there (src/core/device_lent.mojo). Fault arm residency-adapters on a GPU library: the first array of each call comes home, downloads 1 for 0.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,

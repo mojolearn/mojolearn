@@ -3,7 +3,7 @@ function varargout = binary_propagation(varargin)
 %   [out] = mojolearn.ndimage.binary_propagation(input, structure, mask, border_value, origin, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     input: an array (F32/U8). The binary image, 1 to 8 dimensions.
-%     structure: an array (F32), optional. The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1)).
+%     structure: an array (F32), optional. The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1)). Read on the host.
 %     mask: an array (F32/U8), optional. The elements the image may grow into (not 0), of the input's shape.
 %     border_value: The value read past the edges (its truth) (int|bool, default 0).
 %     origin: The structure's placement, one value or one for each filtered axis (int|tuple|list, default 0).

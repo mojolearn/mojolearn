@@ -8,7 +8,7 @@ function varargout = estimate_policy_value(varargin)
 %     pscore: an array (F32), optional. The probability with which each logged action was taken, (n,), above 0. Needed by every estimator but 'dm'.
 %     estimated_rewards_by_reg_model: an array (F32), optional. The reward a model expects of each action in each round, (n, n_actions): any regressor's predictions. Needed by 'dm' and 'dr'.
 %     estimator: 'ips' inverse propensity scoring, 'snips' self-normalized, 'dm' the direct method, which takes the model's word alone, 'dr' doubly robust: right where either the propensities or the model is (str, default "ips").
-%     lambda_: The largest ratio of the two policies' probabilities that is counted, above 0: less variance for some bias. None: no bound (float|None, default null).
+%     lambda_: The largest ratio of the two policies' probabilities that is counted, above 0: a larger one counts as lambda_, which is less variance for some bias. None: no bound. It is not the shrinkage that Open Bandit Pipeline's DoublyRobustWithShrinkage calls lambda_ (float|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: value, standard_error
 %     value: The reward a round expected of the policy.

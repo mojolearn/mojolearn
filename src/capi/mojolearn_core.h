@@ -1293,7 +1293,10 @@ typedef struct mojolearn_table {
 /* lane w743 (no ABI bump: a new family number, every signature unchanged): DUMMY 83, scikit-learn's DummyClassifier
  * and DummyRegressor (core/schema/dummy.json). MOJOLEARN_FAMILY_COUNT 84. */
 #define MOJOLEARN_FAMILY_DUMMY 83
-#define MOJOLEARN_FAMILY_COUNT 84
+/* lane w1393 (no ABI bump: a new family number, every signature unchanged): TSML 84, the estimators of time series
+ * (core/schema/tsml.json). MOJOLEARN_FAMILY_COUNT 85. */
+#define MOJOLEARN_FAMILY_TSML 84
+#define MOJOLEARN_FAMILY_COUNT 85
 
 /* ---- named parameter values (core/member_schema_types.mojo SCHEMA_VALUE_*) ------------------- */
 /* A value is (kind, number, integer, text, tuple): INT reads `integer` (an exact int64; `number` when no integers

@@ -1,10 +1,10 @@
 function varargout = lars_path(varargin)
-%LARS_PATH  Compute the Least Angle Regression or Lasso path with the LARS algorithm (scikit-learn's lars_path), float32, uncentred: the body Lars (method='lar') and LassoLars (method='lasso') fit with. Returns the maximum correlation at each step (alphas), the active features in the order the path took them (active, an integer array: scikit-learn returns a list) and the coefficients at each step (coefs, (n_features, steps)); with return_path=False the last alpha, active and the last coefficients; then n_iter with return_n_iter.
+%LARS_PATH  Compute the Least Angle Regression or Lasso path with the LARS algorithm (scikit-learn's lars_path), float32, uncentred: the body Lars (method='lar') and LassoLars (method='lasso') fit with. Returns the maximum correlation at each step (alphas), the active features in the order the path took them (active, an integer array: scikit-learn returns a list) and the coefficients at each step (coefs, (n_features, steps)); with return_path=False the last alpha, active and the last coefficients; then n_iter with return_n_iter. X and y on a GPU are read there; the path is formed on the host, step by step, for each step decides whether there is another.
 %   [alphas, active, coefs, n_iter] = mojolearn.linear_model.lars_path(X, y, Xy, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32). Input data, (n_samples, n_features).
 %     y: an array (F32). Input targets, (n_samples,).
-%     Xy: an array (F32), optional. X'y worked out before the call, used as given in place of the product; None: formed from X and y.
+%     Xy: an array (F32), optional. X'y worked out before the call, used as given in place of the product; None: formed from X and y. A number a feature, read on the host.
 %     Gram: None, 'auto', True or False: the Gram is formed from X (the same path). An array of shape (n_features, n_features) is the Gram matrix itself, used in place of X'X, in float32 (bool|str|array|None, default null).
 %     max_iter: Maximum number of iterations (int, default 500).
 %     alpha_min: Minimum correlation along the path (the Lasso's alpha); the last step is interpolated to it (float, default 0.0).

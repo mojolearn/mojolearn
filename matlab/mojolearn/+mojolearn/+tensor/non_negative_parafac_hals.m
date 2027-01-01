@@ -1,6 +1,6 @@
 function varargout = non_negative_parafac_hals(varargin)
 %NON_NEGATIVE_PARAFAC_HALS  CP decomposition with factors that are nowhere negative, each found by nonnegative least squares, a coordinate at a time (tensorly.decomposition.non_negative_parafac_hals; hierarchical alternating least squares). It returns what parafac does, and carries gradients as it does, the zeros of a factor held. Every row of a factor is solved on its own, so a GPU solves them all at once. Differences from TensorLy: those of parafac; every mode is nonnegative. Example: the tensor [[3, 4], [6, 8]] at rank 1 with normalize_factors=True has the weight 11.1803.
-%   [weights, factors, errors] = mojolearn.tensor.non_negative_parafac_hals(tensor, rank, n_iter_max, init, svd, tol, random_state, sparsity_coefficients, fixed_modes, nn_modes, exact, verbose, return_errors, cvg_criterion, Name, Value, ...)
+%   [weights, factors, errors] = mojolearn.tensor.non_negative_parafac_hals(tensor, rank, n_iter_max, init, svd, tol, random_state, sparsity_coefficients, fixed_modes, nn_modes, exact, normalize_factors, verbose, return_errors, cvg_criterion, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     tensor: an array (F32). The tensor, of 1 to 8 modes (axes).
 %     mask: an array (F32), optional. An array of the tensor's shape, 1 (or True) where a value is known and 0 where it is missing. Missing values are filled from the model at the start of each sweep.
@@ -15,10 +15,10 @@ function varargout = non_negative_parafac_hals(varargin)
 %     fixed_modes: The modes whose factor stays as init_factors gives it. The components then keep its order, and the last free factor has their sizes (list|tuple|None, default null).
 %     nn_modes: 'all' only (str, default "all").
 %     exact: False only: a row is solved by 10 rounds of coordinate descent a sweep, from where it stands (bool, default false).
+%     normalize_factors: True: every column of a factor has length 1 and the sizes are in the weights. False: the weights are ones and every factor has an equal share of each component's size (bool, default false).
 %     verbose: Accepted for TensorLy's callers: nothing is printed, whatever it says (int|bool, default 0).
 %     return_errors: Also answer the relative error |tensor - model| / |tensor| after every sweep (bool, default false).
 %     cvg_criterion: 'abs_rec_error': end when the error's change, up or down, is below tol. 'rec_error': when its fall is, so a rise ends it too (str, default "abs_rec_error").
-%     normalize_factors: True: every column of a factor has length 1 and the sizes are in the weights. False: the weights are ones and every factor has an equal share of each component's size (bool, default false).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: weights, factors, errors
 %     weights: The size of each component, (R,), descending; ones without normalize_factors.

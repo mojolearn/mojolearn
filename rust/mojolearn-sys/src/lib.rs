@@ -719,8 +719,11 @@ pub const MOJOLEARN_FAMILY_IMAGE_FEATURES: i64 = 82;
 /// lane w743 (no ABI bump: a new family number, every signature unchanged): DUMMY 83, scikit-learn's DummyClassifier
 /// and DummyRegressor (core/schema/dummy.json). MOJOLEARN_FAMILY_COUNT 84.
 pub const MOJOLEARN_FAMILY_DUMMY: i64 = 83;
+/// lane w1393 (no ABI bump: a new family number, every signature unchanged): TSML 84, the estimators of time series
+/// (core/schema/tsml.json). MOJOLEARN_FAMILY_COUNT 85.
+pub const MOJOLEARN_FAMILY_TSML: i64 = 84;
 /// `#define MOJOLEARN_FAMILY_COUNT` of the header.
-pub const MOJOLEARN_FAMILY_COUNT: i64 = 84;
+pub const MOJOLEARN_FAMILY_COUNT: i64 = 85;
 /// `#define MOJOLEARN_VALUE_INT` of the header.
 pub const MOJOLEARN_VALUE_INT: i64 = 0;
 /// `#define MOJOLEARN_VALUE_FLOAT` of the header.
@@ -1525,9 +1528,9 @@ pub const MOJOLEARN_VERIFY_ANSWER_WRONG: i64 = 2;
 /// an expectation does not hold: a FAIL, its words in "answer_text"
 pub const MOJOLEARN_VERIFY_ANSWER_UNJUDGED: i64 = 3;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
-pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 610;
+pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 618;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 445379517320375370;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 386686676027939199;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -9046,6 +9049,102 @@ pub const MOJOLEARN_EST_PARALLELTEMPERING_PARAMS: i64 = 3;
 pub const MOJOLEARN_EST_PARALLELTEMPERING_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_PARALLELTEMPERING_MODES` of the header.
 pub const MOJOLEARN_EST_PARALLELTEMPERING_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_QUADRATICPROGRAM` of the header.
+pub const MOJOLEARN_EST_QUADRATICPROGRAM: &CStr = c"QuadraticProgram";
+/// `#define MOJOLEARN_EST_QUADRATICPROGRAM_FAMILY` of the header.
+pub const MOJOLEARN_EST_QUADRATICPROGRAM_FAMILY: i64 = MOJOLEARN_FAMILY_NN_LAYER;
+/// `#define MOJOLEARN_EST_QUADRATICPROGRAM_KIND` of the header.
+pub const MOJOLEARN_EST_QUADRATICPROGRAM_KIND: i64 = 194;
+/// `#define MOJOLEARN_EST_QUADRATICPROGRAM_PARAMS` of the header.
+pub const MOJOLEARN_EST_QUADRATICPROGRAM_PARAMS: i64 = 3;
+/// `#define MOJOLEARN_EST_QUADRATICPROGRAM_DEVICES` of the header.
+pub const MOJOLEARN_EST_QUADRATICPROGRAM_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_QUADRATICPROGRAM_MODES` of the header.
+pub const MOJOLEARN_EST_QUADRATICPROGRAM_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_EQUILIBRIUM` of the header.
+pub const MOJOLEARN_EST_EQUILIBRIUM: &CStr = c"Equilibrium";
+/// `#define MOJOLEARN_EST_EQUILIBRIUM_FAMILY` of the header.
+pub const MOJOLEARN_EST_EQUILIBRIUM_FAMILY: i64 = MOJOLEARN_FAMILY_NN_LAYER;
+/// `#define MOJOLEARN_EST_EQUILIBRIUM_KIND` of the header.
+pub const MOJOLEARN_EST_EQUILIBRIUM_KIND: i64 = 195;
+/// `#define MOJOLEARN_EST_EQUILIBRIUM_PARAMS` of the header.
+pub const MOJOLEARN_EST_EQUILIBRIUM_PARAMS: i64 = 2;
+/// `#define MOJOLEARN_EST_EQUILIBRIUM_DEVICES` of the header.
+pub const MOJOLEARN_EST_EQUILIBRIUM_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_EQUILIBRIUM_MODES` of the header.
+pub const MOJOLEARN_EST_EQUILIBRIUM_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_TIMESERIESKMEANS` of the header.
+pub const MOJOLEARN_EST_TIMESERIESKMEANS: &CStr = c"TimeSeriesKMeans";
+/// `#define MOJOLEARN_EST_TIMESERIESKMEANS_FAMILY` of the header.
+pub const MOJOLEARN_EST_TIMESERIESKMEANS_FAMILY: i64 = MOJOLEARN_FAMILY_TSML;
+/// `#define MOJOLEARN_EST_TIMESERIESKMEANS_KIND` of the header.
+pub const MOJOLEARN_EST_TIMESERIESKMEANS_KIND: i64 = 0;
+/// `#define MOJOLEARN_EST_TIMESERIESKMEANS_PARAMS` of the header.
+pub const MOJOLEARN_EST_TIMESERIESKMEANS_PARAMS: i64 = 18;
+/// `#define MOJOLEARN_EST_TIMESERIESKMEANS_DEVICES` of the header.
+pub const MOJOLEARN_EST_TIMESERIESKMEANS_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_TIMESERIESKMEANS_MODES` of the header.
+pub const MOJOLEARN_EST_TIMESERIESKMEANS_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_KNEIGHBORSTIMESERIESCLASSIFIER` of the header.
+pub const MOJOLEARN_EST_KNEIGHBORSTIMESERIESCLASSIFIER: &CStr = c"KNeighborsTimeSeriesClassifier";
+/// `#define MOJOLEARN_EST_KNEIGHBORSTIMESERIESCLASSIFIER_FAMILY` of the header.
+pub const MOJOLEARN_EST_KNEIGHBORSTIMESERIESCLASSIFIER_FAMILY: i64 = MOJOLEARN_FAMILY_TSML;
+/// `#define MOJOLEARN_EST_KNEIGHBORSTIMESERIESCLASSIFIER_KIND` of the header.
+pub const MOJOLEARN_EST_KNEIGHBORSTIMESERIESCLASSIFIER_KIND: i64 = 1;
+/// `#define MOJOLEARN_EST_KNEIGHBORSTIMESERIESCLASSIFIER_PARAMS` of the header.
+pub const MOJOLEARN_EST_KNEIGHBORSTIMESERIESCLASSIFIER_PARAMS: i64 = 12;
+/// `#define MOJOLEARN_EST_KNEIGHBORSTIMESERIESCLASSIFIER_DEVICES` of the header.
+pub const MOJOLEARN_EST_KNEIGHBORSTIMESERIESCLASSIFIER_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_KNEIGHBORSTIMESERIESCLASSIFIER_MODES` of the header.
+pub const MOJOLEARN_EST_KNEIGHBORSTIMESERIESCLASSIFIER_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_ROCKET` of the header.
+pub const MOJOLEARN_EST_ROCKET: &CStr = c"Rocket";
+/// `#define MOJOLEARN_EST_ROCKET_FAMILY` of the header.
+pub const MOJOLEARN_EST_ROCKET_FAMILY: i64 = MOJOLEARN_FAMILY_TSML;
+/// `#define MOJOLEARN_EST_ROCKET_KIND` of the header.
+pub const MOJOLEARN_EST_ROCKET_KIND: i64 = 2;
+/// `#define MOJOLEARN_EST_ROCKET_PARAMS` of the header.
+pub const MOJOLEARN_EST_ROCKET_PARAMS: i64 = 6;
+/// `#define MOJOLEARN_EST_ROCKET_DEVICES` of the header.
+pub const MOJOLEARN_EST_ROCKET_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_ROCKET_MODES` of the header.
+pub const MOJOLEARN_EST_ROCKET_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_MINIROCKET` of the header.
+pub const MOJOLEARN_EST_MINIROCKET: &CStr = c"MiniRocket";
+/// `#define MOJOLEARN_EST_MINIROCKET_FAMILY` of the header.
+pub const MOJOLEARN_EST_MINIROCKET_FAMILY: i64 = MOJOLEARN_FAMILY_TSML;
+/// `#define MOJOLEARN_EST_MINIROCKET_KIND` of the header.
+pub const MOJOLEARN_EST_MINIROCKET_KIND: i64 = 3;
+/// `#define MOJOLEARN_EST_MINIROCKET_PARAMS` of the header.
+pub const MOJOLEARN_EST_MINIROCKET_PARAMS: i64 = 6;
+/// `#define MOJOLEARN_EST_MINIROCKET_DEVICES` of the header.
+pub const MOJOLEARN_EST_MINIROCKET_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_MINIROCKET_MODES` of the header.
+pub const MOJOLEARN_EST_MINIROCKET_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_MULTIROCKET` of the header.
+pub const MOJOLEARN_EST_MULTIROCKET: &CStr = c"MultiRocket";
+/// `#define MOJOLEARN_EST_MULTIROCKET_FAMILY` of the header.
+pub const MOJOLEARN_EST_MULTIROCKET_FAMILY: i64 = MOJOLEARN_FAMILY_TSML;
+/// `#define MOJOLEARN_EST_MULTIROCKET_KIND` of the header.
+pub const MOJOLEARN_EST_MULTIROCKET_KIND: i64 = 4;
+/// `#define MOJOLEARN_EST_MULTIROCKET_PARAMS` of the header.
+pub const MOJOLEARN_EST_MULTIROCKET_PARAMS: i64 = 8;
+/// `#define MOJOLEARN_EST_MULTIROCKET_DEVICES` of the header.
+pub const MOJOLEARN_EST_MULTIROCKET_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_MULTIROCKET_MODES` of the header.
+pub const MOJOLEARN_EST_MULTIROCKET_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_LEARNINGSHAPELETS` of the header.
+pub const MOJOLEARN_EST_LEARNINGSHAPELETS: &CStr = c"LearningShapelets";
+/// `#define MOJOLEARN_EST_LEARNINGSHAPELETS_FAMILY` of the header.
+pub const MOJOLEARN_EST_LEARNINGSHAPELETS_FAMILY: i64 = MOJOLEARN_FAMILY_TSML;
+/// `#define MOJOLEARN_EST_LEARNINGSHAPELETS_KIND` of the header.
+pub const MOJOLEARN_EST_LEARNINGSHAPELETS_KIND: i64 = 5;
+/// `#define MOJOLEARN_EST_LEARNINGSHAPELETS_PARAMS` of the header.
+pub const MOJOLEARN_EST_LEARNINGSHAPELETS_PARAMS: i64 = 15;
+/// `#define MOJOLEARN_EST_LEARNINGSHAPELETS_DEVICES` of the header.
+pub const MOJOLEARN_EST_LEARNINGSHAPELETS_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_LEARNINGSHAPELETS_MODES` of the header.
+pub const MOJOLEARN_EST_LEARNINGSHAPELETS_MODES: i64 = 3;
 
 /// ABI 10 (decision (g); docs/plans/C_LIBRARY_SPARSE_INPUT.md 2.1): A SPARSE MATRIX is one borrowed descriptor, passed
 /// where the dense pointer goes (x of mojolearn_member_fit / _call / _call_named with x_dtype MOJOLEARN_LAYOUT_SPARSE and

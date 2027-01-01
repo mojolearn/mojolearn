@@ -1,9 +1,9 @@
 function varargout = tensor_train(varargin)
 %TENSOR_TRAIN  Tensor train decomposition (tensorly.decomposition.tensor_train; Oseledets 2011; a matrix product state): a core (r, I_n, r') for every mode, whose slices' matrix products are the tensor's values, found by one singular value decomposition a mode. At full ranks it is exact; else the error is within sqrt(N - 1) of the smallest at those ranks. Returns the list of cores, which tt_to_tensor, in Python also the list's own method to_tensor, puts together. They carry gradients to the tensor where the kept singular values of every split differ from all others. A rank larger than a split has is that one's. Example: the tensor [[3, 4], [6, 8]] at rank 1 has the cores (0.4472, 0.8944) and (6.7082, 8.9443).
-%   [factors] = mojolearn.tensor.tensor_train(tensor, rank, svd, verbose, Name, Value, ...)
+%   [factors] = mojolearn.tensor.tensor_train(input_tensor, rank, svd, verbose, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     tensor: an array (F32). The tensor, of 1 to 8 modes (axes).
-%     rank: The ranks between the modes: one number for all, or N + 1 of them, the first and the last 1 (int|list|tuple, required).
+%     input_tensor: an array (F32). The tensor, of 1 to 8 modes (axes).
+%     rank: The ranks between the modes:one number for all, or N + 1 of them, the first and the last 1 (int|list|tuple, required).
 %     svd: 'truncated_svd' only: the leading singular vectors are linalg.svd's (str, default "truncated_svd").
 %     verbose: Accepted for TensorLy's callers: nothing is printed, whatever it says (int|bool, default 0).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).

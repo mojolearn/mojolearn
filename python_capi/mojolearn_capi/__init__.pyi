@@ -126,6 +126,7 @@ from . import tokenizer as tokenizer
 from . import training as training
 from . import transformer as transformer
 from . import tree as tree
+from . import tsml as tsml
 from . import umap as umap
 from . import utils as utils
 from . import verification as verification
@@ -485,6 +486,7 @@ from .nn import DiceLoss as DiceLoss
 from .nn import Dropout as Dropout
 from .nn import Dropout2d as Dropout2d
 from .nn import ELU as ELU
+from .nn import Equilibrium as Equilibrium
 from .nn import Flatten as Flatten
 from .nn import GELU as GELU
 from .nn import GLU as GLU
@@ -530,6 +532,7 @@ from .nn import ParamGroup as ParamGroup
 from .nn import PixelShuffle as PixelShuffle
 from .nn import PixelUnshuffle as PixelUnshuffle
 from .nn import PoissonNLLLoss as PoissonNLLLoss
+from .nn import QuadraticProgram as QuadraticProgram
 from .nn import RMSNorm as RMSNorm
 from .nn import RNN as RNN
 from .nn import ReLU as ReLU
@@ -679,6 +682,11 @@ from .tree import DecisionTreeClassifier as DecisionTreeClassifier
 from .tree import DecisionTreeRegressor as DecisionTreeRegressor
 from .tree import ExtraTreeClassifier as ExtraTreeClassifier
 from .tree import ExtraTreeRegressor as ExtraTreeRegressor
+from .tsml import KNeighborsTimeSeriesClassifier as KNeighborsTimeSeriesClassifier
+from .tsml import MiniRocket as MiniRocket
+from .tsml import MultiRocket as MultiRocket
+from .tsml import Rocket as Rocket
+from .tsml import TimeSeriesKMeans as TimeSeriesKMeans
 
 __all__ = [
     'AFNO2D',
@@ -818,6 +826,7 @@ __all__ = [
     'EllipticalSliceSampler',
     'Embedding',
     'EmpiricalCovariance',
+    'Equilibrium',
     'Exchangeable',
     'ExcitingMixing',
     'ExpSineSquared',
@@ -926,6 +935,7 @@ __all__ = [
     'KNNImputer',
     'KNeighborsClassifier',
     'KNeighborsRegressor',
+    'KNeighborsTimeSeriesClassifier',
     'KNeighborsTransformer',
     'KalmanFilter',
     'KaplanMeierFitter',
@@ -966,6 +976,7 @@ __all__ = [
     'LazyLinear',
     'LeakyReLU',
     'LearningRateTable',
+    'LearningShapelets',
     'LeaveOneGroupOut',
     'LeaveOneOut',
     'LeavePGroupsOut',
@@ -1028,6 +1039,7 @@ __all__ = [
     'MiniBatchKMeans',
     'MiniBatchNMF',
     'MiniBatchSparsePCA',
+    'MiniRocket',
     'Mish',
     'MissingIndicator',
     'MixedGLM',
@@ -1041,6 +1053,7 @@ __all__ = [
     'MultiMarginLoss',
     'MultiOutputClassifier',
     'MultiOutputRegressor',
+    'MultiRocket',
     'MultiStepLR',
     'MultiTaskElasticNet',
     'MultiTaskElasticNetCV',
@@ -1128,6 +1141,7 @@ __all__ = [
     'QNRegressor',
     'QhullError',
     'QuadraticDiscriminantAnalysis',
+    'QuadraticProgram',
     'QuantileRegressor',
     'QuantileTransformer',
     'RANSACRegressor',
@@ -1170,6 +1184,7 @@ __all__ = [
     'RidgeClassifier',
     'RidgeClassifierCV',
     'RobustScaler',
+    'Rocket',
     'RocmRuntimeConflict',
     'SAGEConv',
     'SCVI',
@@ -1252,6 +1267,7 @@ __all__ = [
     'TheilSenRegressor',
     'Theta',
     'Threshold',
+    'TimeSeriesKMeans',
     'TimeSeriesSplit',
     'TokenBatches',
     'TokenCrossEntropyLoss',
@@ -1492,6 +1508,7 @@ __all__ = [
     'training',
     'transformer',
     'tree',
+    'tsml',
     'umap',
     'utils',
     'vario_estimate',
@@ -3881,6 +3898,48 @@ class LSTMRegressor(_SavedEstimator):
     n_features_in_: int
     """Number of input features."""
 
+class LearningShapelets(_SavedEstimator):
+    """Shapelets learned together with a softmax classifier on their distances, tslearn's LearningShapelets."""
+
+    n_shapelets_per_size: ArrayLike | None
+    max_iter: Int
+    batch_size: Int
+    verbose: Int | bool
+    optimizer: str
+    weight_regularizer: Float
+    shapelet_length: Float
+    total_lengths: Int
+    max_size: None
+    scale: bool
+    random_state: Int | Estimator | None
+    init_shapelets: ArrayLike | None
+    learning_rate: Float
+    numeric_mode: Literal["fast", "identical"] | None
+    device: Literal["gpu", "cpu"] | None
+    def __init__(self, n_shapelets_per_size: ArrayLike | None = ..., max_iter: Int = ..., batch_size: Int = ..., verbose: Int | bool = ..., optimizer: str = ..., weight_regularizer: Float = ..., shapelet_length: Float = ..., total_lengths: Int = ..., max_size: None = ..., scale: bool = ..., random_state: Int | Estimator | None = ..., *, init_shapelets: ArrayLike | None = ..., learning_rate: Float = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def fit(self, X: ArrayLike, y: ArrayLike) -> Self:
+        """Learn the shapelets and the classifier from the series X, (n, times, d) or (n, times), and their labels y."""
+    def predict(self, X: ArrayLike) -> NDArray:
+        """The class of the greatest score of each series of X, (n,)."""
+    def predict_proba(self, X: ArrayLike) -> NDArray:
+        """The softmax of each series' scores, (n, classes), in the order of classes_."""
+    def score(self, X: ArrayLike, y: ArrayLike, sample_weight: ArrayLike | None = ...) -> float:
+        """The accuracy of predict(X) against the labels y, weighted by sample_weight when given."""
+    feature_names_in_: NDArray
+    """Names of the features seen during fit (a DataFrame's string column names)."""
+    def model_sha256(self) -> str:
+        """The SHA-256 digest of the fitted model's file."""
+    classes_: NDArray
+    """The distinct labels of y, ascending."""
+    shapelets_: NDArray
+    """The shapelets, (k, length, d), shorter ones padded with NaN."""
+    coef_: NDArray
+    """The weights of the distances, (k, classes)."""
+    intercept_: NDArray
+    """(classes,)."""
+    loss_: float
+    """The mean cross-entropy over the last pass."""
+
 class Leiden(_SavedEstimator):
     """Leiden community detection on a weighted graph, undirected or directed."""
 
@@ -5192,23 +5251,23 @@ def spatial_autocorr(X: ArrayLike, connectivities: ArrayLike, *, genes: ArrayLik
 def spatial_neighbors(coords: ArrayLike, *, coord_type: Literal["generic", "grid"] | None = ..., n_neighs: Int = ..., radius: Float | Int | Sequence[Any] | tuple[Any, ...] | None = ..., delaunay: bool = ..., n_rings: Int = ..., percentile: Float | Int | None = ..., transform: Literal["spectral", "cosine"] | None = ..., set_diag: bool = ..., numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[SparseAnswer, SparseAnswer]:
     """Spatial neighbor graph of points in the plane, in space or in any number of dimensions (Squidpy's gr.spatial_neighbors): Delaunay, kNN, radius or grid rings; the connectivities and the distances."""
 
-def standard_bins(pos: ArrayLike | None = ..., dim: Int = ..., latlon: bool = ..., mesh_type: Literal["unstructured", "structured"] = ..., field_shape: tuple[Any, ...] | Sequence[Any] | None = ..., max_dist: Float | Int | None = ..., bin_no: Int | Float | bool | str | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+def standard_bins(pos: ArrayLike | None = ..., dim: Int = ..., latlon: bool = ..., mesh_type: Literal["unstructured", "structured"] = ..., bin_no: Int | Float | bool | str | None = ..., max_dist: Float | Int | None = ..., geo_scale: Float | Int = ..., *, field_shape: tuple[Any, ...] | Sequence[Any] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """Standard bin edges for vario_estimate, as GSTools' standard_bins."""
 
 def tanimoto_similarity(X: ArrayLike, Y: ArrayLike | None = ..., *, numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """Tanimoto (Jaccard) similarity of bit-packed fingerprints (RDKit TanimotoSimilarity)."""
 
 @overload
-def vario_estimate(pos: ArrayLike, field: ArrayLike, bin_edges: ArrayLike | None = ..., sampling_size: Int | None = ..., sampling_seed: Int | None = ..., estimator: Literal["matheron", "cressie"] = ..., latlon: bool = ..., direction: ArrayLike | None = ..., angles: ArrayLike | None = ..., angles_tol: Float | Int | bool | str = ..., bandwidth: Float | Int | None = ..., no_data: Float | Int | bool | str = ..., mask: ArrayLike | None = ..., mesh_type: Literal["unstructured", "structured"] = ..., return_counts: Literal[False] = ..., mean: Float | None = ..., normalizer: Literal["LogNormal", "BoxCox", "YeoJohnson", "Modulus", "Manly", "BoxCoxShift"] | None = ..., trend: Float | None = ..., fit_normalizer: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
+def vario_estimate(pos: ArrayLike, field: ArrayLike, bin_edges: ArrayLike | None = ..., sampling_size: Int | None = ..., sampling_seed: Int | None = ..., estimator: Literal["matheron", "cressie"] = ..., latlon: bool = ..., direction: ArrayLike | None = ..., angles: ArrayLike | None = ..., angles_tol: Float | Int | bool | str = ..., bandwidth: Float | Int | None = ..., no_data: Float | Int | bool | str = ..., mask: ArrayLike | None = ..., mesh_type: Literal["unstructured", "structured"] = ..., return_counts: Literal[False] = ..., mean: Float | None = ..., normalizer: Literal["LogNormal", "BoxCox", "YeoJohnson", "Modulus", "Manly", "BoxCoxShift"] | None = ..., trend: Float | None = ..., fit_normalizer: bool = ..., geo_scale: Float | Int = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
     """Estimate the empirical variogram of a field, as GSTools' vario_estimate (Matheron or Cressie-Hawkins, isotropic or directional)."""
 @overload
-def vario_estimate(pos: ArrayLike, field: ArrayLike, bin_edges: ArrayLike | None = ..., sampling_size: Int | None = ..., sampling_seed: Int | None = ..., estimator: Literal["matheron", "cressie"] = ..., latlon: bool = ..., direction: ArrayLike | None = ..., angles: ArrayLike | None = ..., angles_tol: Float | Int | bool | str = ..., bandwidth: Float | Int | None = ..., no_data: Float | Int | bool | str = ..., mask: ArrayLike | None = ..., mesh_type: Literal["unstructured", "structured"] = ..., *, return_counts: Literal[True], mean: Float | None = ..., normalizer: Literal["LogNormal", "BoxCox", "YeoJohnson", "Modulus", "Manly", "BoxCoxShift"] | None = ..., trend: Float | None = ..., fit_normalizer: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray]:
+def vario_estimate(pos: ArrayLike, field: ArrayLike, bin_edges: ArrayLike | None = ..., sampling_size: Int | None = ..., sampling_seed: Int | None = ..., estimator: Literal["matheron", "cressie"] = ..., latlon: bool = ..., direction: ArrayLike | None = ..., angles: ArrayLike | None = ..., angles_tol: Float | Int | bool | str = ..., bandwidth: Float | Int | None = ..., no_data: Float | Int | bool | str = ..., mask: ArrayLike | None = ..., mesh_type: Literal["unstructured", "structured"] = ..., *, return_counts: Literal[True], mean: Float | None = ..., normalizer: Literal["LogNormal", "BoxCox", "YeoJohnson", "Modulus", "Manly", "BoxCoxShift"] | None = ..., trend: Float | None = ..., fit_normalizer: bool = ..., geo_scale: Float | Int = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray]:
     """Estimate the empirical variogram of a field, as GSTools' vario_estimate (Matheron or Cressie-Hawkins, isotropic or directional)."""
 @overload
-def vario_estimate(pos: ArrayLike, field: ArrayLike, bin_edges: ArrayLike | None, sampling_size: Int | None, sampling_seed: Int | None, estimator: Literal["matheron", "cressie"], latlon: bool, direction: ArrayLike | None, angles: ArrayLike | None, angles_tol: Float | Int | bool | str, bandwidth: Float | Int | None, no_data: Float | Int | bool | str, mask: ArrayLike | None, mesh_type: Literal["unstructured", "structured"], return_counts: Literal[True], mean: Float | None = ..., normalizer: Literal["LogNormal", "BoxCox", "YeoJohnson", "Modulus", "Manly", "BoxCoxShift"] | None = ..., trend: Float | None = ..., fit_normalizer: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray]:
+def vario_estimate(pos: ArrayLike, field: ArrayLike, bin_edges: ArrayLike | None, sampling_size: Int | None, sampling_seed: Int | None, estimator: Literal["matheron", "cressie"], latlon: bool, direction: ArrayLike | None, angles: ArrayLike | None, angles_tol: Float | Int | bool | str, bandwidth: Float | Int | None, no_data: Float | Int | bool | str, mask: ArrayLike | None, mesh_type: Literal["unstructured", "structured"], return_counts: Literal[True], mean: Float | None = ..., normalizer: Literal["LogNormal", "BoxCox", "YeoJohnson", "Modulus", "Manly", "BoxCoxShift"] | None = ..., trend: Float | None = ..., fit_normalizer: bool = ..., geo_scale: Float | Int = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray]:
     """Estimate the empirical variogram of a field, as GSTools' vario_estimate (Matheron or Cressie-Hawkins, isotropic or directional)."""
 @overload
-def vario_estimate(pos: ArrayLike, field: ArrayLike, bin_edges: ArrayLike | None = ..., sampling_size: Int | None = ..., sampling_seed: Int | None = ..., estimator: Literal["matheron", "cressie"] = ..., latlon: bool = ..., direction: ArrayLike | None = ..., angles: ArrayLike | None = ..., angles_tol: Float | Int | bool | str = ..., bandwidth: Float | Int | None = ..., no_data: Float | Int | bool | str = ..., mask: ArrayLike | None = ..., mesh_type: Literal["unstructured", "structured"] = ..., return_counts: bool = ..., mean: Float | None = ..., normalizer: Literal["LogNormal", "BoxCox", "YeoJohnson", "Modulus", "Manly", "BoxCoxShift"] | None = ..., trend: Float | None = ..., fit_normalizer: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray] | tuple[NDArray, NDArray, NDArray]:
+def vario_estimate(pos: ArrayLike, field: ArrayLike, bin_edges: ArrayLike | None = ..., sampling_size: Int | None = ..., sampling_seed: Int | None = ..., estimator: Literal["matheron", "cressie"] = ..., latlon: bool = ..., direction: ArrayLike | None = ..., angles: ArrayLike | None = ..., angles_tol: Float | Int | bool | str = ..., bandwidth: Float | Int | None = ..., no_data: Float | Int | bool | str = ..., mask: ArrayLike | None = ..., mesh_type: Literal["unstructured", "structured"] = ..., return_counts: bool = ..., mean: Float | None = ..., normalizer: Literal["LogNormal", "BoxCox", "YeoJohnson", "Modulus", "Manly", "BoxCoxShift"] | None = ..., trend: Float | None = ..., fit_normalizer: bool = ..., geo_scale: Float | Int = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray] | tuple[NDArray, NDArray, NDArray]:
     """Estimate the empirical variogram of a field, as GSTools' vario_estimate (Matheron or Cressie-Hawkins, isotropic or directional)."""
 
 def vendor() -> JsonValue:

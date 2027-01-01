@@ -47,9 +47,9 @@ class ConcatLibrary(FeatureLibrary):
     def __init__(self, libraries: Sequence[ArrayLike], *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
 
 class ConstrainedSR3(SparseOptimizer):
-    """SR3 with linear equalities among the coefficients, PySINDy's ConstrainedSR3; the constraints are its first arguments."""
+    """SR3 with linear equalities among the coefficients, PySINDy's ConstrainedSR3(constraint_lhs=C, constraint_rhs=d)."""
 
-    def __init__(self, constraint_lhs: ArrayLike, constraint_rhs: ArrayLike, reg_weight_lam: Float = ..., regularizer: Literal["L0", "l0", "L1", "l1", "L2", "l2"] = ..., relax_coeff_nu: Float = ..., tol: Float = ..., max_iter: Int = ..., constraint_order: Literal["target", "feature"] = ..., inequality_constraints: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, reg_weight_lam: Float = ..., regularizer: Literal["L0", "l0", "L1", "l1", "L2", "l2"] = ..., relax_coeff_nu: Float = ..., tol: Float = ..., max_iter: Int = ..., trimming_fraction: Float = ..., trimming_step_size: Float = ..., constraint_lhs: ArrayLike | None = ..., constraint_rhs: ArrayLike | None = ..., constraint_order: Literal["target", "feature"] = ..., normalize_columns: bool = ..., copy_X: bool = ..., initial_guess: None = ..., equality_constraints: bool = ..., inequality_constraints: bool = ..., constraint_separation_index: None = ..., verbose: bool = ..., verbose_cvxpy: bool = ..., unbias: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
 
 class CustomLibrary(FeatureLibrary):
     """Functions by their names, or a saved program of the inputs, PySINDy's CustomLibrary(library_functions, function_names)."""
@@ -109,7 +109,7 @@ class IdentityLibrary(FeatureLibrary):
 class MIOSR(SparseOptimizer):
     """The best subset of the features by a search that proves it, PySINDy's MIOSR(target_sparsity=5, group_sparsity=None, alpha=0.01)."""
 
-    def __init__(self, target_sparsity: Int | None = ..., group_sparsity: ArrayLike | None = ..., alpha: Float = ..., normalize_columns: bool = ..., *, max_nodes: Int = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, target_sparsity: Int | None = ..., group_sparsity: ArrayLike | None = ..., alpha: Float = ..., regression_timeout: None = ..., constraint_lhs: None = ..., constraint_rhs: None = ..., constraint_order: str = ..., normalize_columns: bool = ..., copy_X: bool = ..., initial_guess: None = ..., verbose: bool = ..., unbias: bool = ..., *, max_nodes: Int = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
 
 class PDELibrary(FeatureLibrary):
     """Functions of a field, its derivatives in space and their products, PySINDy's PDELibrary(function_library, derivative_order, spatial_grid)."""
@@ -197,7 +197,7 @@ class TensoredLibrary(FeatureLibrary):
 class WeakPDELibrary(FeatureLibrary):
     """A PDELibrary whose rows are integrals over drawn boxes of space and time, PySINDy's WeakPDELibrary(function_library, derivative_order, spatiotemporal_grid, K=100, H_xt, p=4)."""
 
-    def __init__(self, function_library: ArrayLike | None = ..., derivative_order: Int = ..., spatiotemporal_grid: ArrayLike | None = ..., include_bias: bool = ..., include_interaction: bool = ..., K: Int = ..., H_xt: Float | None = ..., p: Int = ..., *, random_state: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, function_library: ArrayLike | None = ..., derivative_order: Int = ..., spatiotemporal_grid: ArrayLike | None = ..., include_bias: bool = ..., include_interaction: bool = ..., K: Int = ..., H_xt: Float | None = ..., p: Int = ..., num_pts_per_domain: Int | None = ..., implicit_terms: bool = ..., multiindices: None = ..., differentiation_method: None = ..., diff_kwargs: None = ..., is_uniform: None = ..., periodic: None = ..., *, random_state: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> None: ...
 
 def fit_model_vjp(x: ArrayLike, coef: ArrayLike, grad: ArrayLike, t: ArrayLike | None = ..., x_dot: ArrayLike | None = ..., u: ArrayLike | None = ..., *, optimizer: ArrayLike | None = ..., feature_library: ArrayLike | None = ..., differentiation_method: ArrayLike | None = ..., t_default: Float = ..., discrete_time: bool = ..., lengths: ArrayLike | None = ..., initial_guess: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray] | Varies:
     """The gradient of a number in the samples of a fit, from its gradient in the coefficients: what the backward of a recorded fit_model calls."""

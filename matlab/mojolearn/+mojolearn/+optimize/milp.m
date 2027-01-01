@@ -3,11 +3,11 @@ function varargout = milp(varargin)
 %   [x, fun, status, message, success, mip_node_count, mip_dual_bound, mip_gap] = mojolearn.optimize.milp(c, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     c: an array (F64). The cost of each variable, (n,).
-%     constraints_A: an array (F64), optional, or a cell of them. The first of each constraint, a list with one item a constraint: A, (m, n), or one row (n,).
-%     constraints_lb: an array (F64), optional, or a cell of them. The second of each constraint, a list with one item a constraint: b_l, (m,), or one number for every row; -inf for rows with no lower side. Left out: no constraint has a lower side.
-%     constraints_ub: an array (F64), optional, or a cell of them. The third of each constraint, a list with one item a constraint: b_u, (m,), or one number for every row; inf for rows with no upper side. Left out: no constraint has an upper side.
-%     bounds_lower: an array (F64), optional. The lower bounds, (n,), or one number for every variable; None is 0, scipy's default.
-%     bounds_upper: an array (F64), optional. The upper bounds, (n,), or one number for every variable; None is inf.
+%     constraints_A: an array (F64), optional, or a cell of them. The first of each constraint, a list with one item a constraint: A, (m, n), or one row (n,). Read on the host, where the rows are laid out with their sides.
+%     constraints_lb: an array (F64), optional, or a cell of them. The second of each constraint, a list with one item a constraint: b_l, (m,), or one number for every row; -inf for rows with no lower side. Left out: no constraint has a lower side. Read on the host.
+%     constraints_ub: an array (F64), optional, or a cell of them. The third of each constraint, a list with one item a constraint: b_u, (m,), or one number for every row; inf for rows with no upper side. Left out: no constraint has an upper side. Read on the host.
+%     bounds_lower: an array (F64), optional. The lower bounds, (n,), or one number for every variable; None is 0, scipy's default. Read on the host.
+%     bounds_upper: an array (F64), optional. The upper bounds, (n,), or one number for every variable; None is inf. Read on the host.
 %     integrality: scipy's integrality: None (every variable continuous), one integer for every variable, or one per variable: 0 continuous, 1 integer, 2 semi-continuous, 3 semi-integer. A semi-continuous or semi-integer variable takes a lower bound of 0 or more (int|array|None, default null).
 %     options: scipy's options: node_limit (None: 1000000 nodes), mip_rel_gap (None: 1e-4: the search stops exploring a node whose bound is within that of the best point, relative to it), presolve (either value: it does not change the answer, and the problem is solved as given), disp (False). time_limit is refused: it would make the answer depend on the machine; node_limit bounds the work the same way on every one. Any other key is refused by name (scipy warns and drops it) (dict|None, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).

@@ -1,5 +1,5 @@
 function varargout = estimate_spectral_norm_diff(varargin)
-%ESTIMATE_SPECTRAL_NORM_DIFF  Estimate the spectral norm of the difference A - B of two matrices by power iteration, without forming it (scipy.linalg.interpolative.estimate_spectral_norm_diff): how far an approximation is from its matrix. Each may be an array or a LinearOperator. Otherwise as estimate_spectral_norm. Raises ValueError when the shapes differ. Example: estimate_spectral_norm_diff([[4, 0], [0, 1]], [[1, 0], [0, 1]]) is 3.
+%ESTIMATE_SPECTRAL_NORM_DIFF  Estimate the spectral norm of the difference A - B of two matrices by power iteration, without forming it (scipy.linalg.interpolative.estimate_spectral_norm_diff): how far an approximation is from its matrix. Each may be an array or a LinearOperator. Otherwise as estimate_spectral_norm. Raises ValueError when the shapes differ. The products run where A and B lie; the estimate, one number, is formed on the host. Example: estimate_spectral_norm_diff([[4, 0], [0, 1]], [[1, 0], [0, 1]]) is 3.
 %   [norm] = mojolearn.linalg.interpolative.estimate_spectral_norm_diff(A, B, its, rng, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     A: an array (F32/C64/U32). The matrix (M, N), real or complex, or a real LinearOperator that has both matvec and rmatvec.
