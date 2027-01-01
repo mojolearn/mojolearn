@@ -36,6 +36,8 @@ WHEN A PARAMETER IS COVERED (column `status`)
   refused   every other value a test gives it is refused in that test: the value's admission ran, its effect did not.
   default   tests give it, always at its default.
   never     no test gives it.
+A command of the verify that no verify test can run to its answer (verify_method_coverage.py RELEASE_CHECKS: its documents are of
+the library's own schema, whose hash no written document states) is given its parameters by the native check named there.
 The last three are uncovered. A construction's parameter is given when the object later RUNS (a method call that is not
 refused, or being handed to a call that runs): setting a value and reading it back covers nothing. A search's grid gives
 its candidates to the one nested class that has a parameter of that name; so does set_params("step__name"). The arrays an
@@ -56,6 +58,7 @@ one pass over their answers. The report holds no date and no commit: the same so
 import argparse
 import collections
 import json
+import re
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -751,10 +754,22 @@ def by_design(owner, name):
     return next((why for (owners, param), why in BY_DESIGN.items() if param == name and owner in owners), None)
 
 
-def rows_of(specs, families, refused, found, doc_refused=(), same_answer=(), served_by=()):
+def native_gives(repo=REPO):
+    """{(a command that verify_method_coverage.py RELEASE_CHECKS leaves to its native check, a parameter): that check}, for each
+    word in quotes of the check's functions that name the command (lane w1415)."""
+    out = {}
+    for path, check in MC.RELEASE_CHECKS.items():
+        for body in (repo / check).read_text(encoding="utf-8").split("\ndef ")[1:]:
+            if '"%s"' % path in body:
+                out.update(((path, word), check) for word in re.findall(r'"([a-z_]+)"', body))
+    return out
+
+
+def rows_of(specs, families, refused, found, doc_refused=(), same_answer=(), served_by=(), native=()):
     """[{"family", "name", "param", "kind", "default", "status", "test"}], by family, name and the schema's order.
-    `served_by`: a parameter whose value another method takes under the same name has that method's tests."""
-    rows = []
+    `served_by`: a parameter whose value another method takes under the same name has that method's tests. `native`:
+    `native_gives`' answer."""
+    rows, native = [], dict(native)
     served_by, always = dict(served_by), MC.ALWAYS_REFUSES
     for (owner, member), table in specs.items():
         for spec in table.values():
@@ -768,6 +783,8 @@ def rows_of(specs, families, refused, found, doc_refused=(), same_answer=(), ser
                 at = found.get((owner, method, spec["name"]) if method else key)
                 status = STATUSES[at[0]] if at else "never"
                 test = "%s:%s" % (SOURCES[at[1]], at[2]) if at else ""
+                if status != "covered" and (owner, spec["name"]) in native:
+                    status, test = "covered", "native:" + native[owner, spec["name"]]
                 if status == "refused" and by_design(owner, spec["name"]):
                     kind, status, test = "refused", "", ""
             rows.append({"family": families.get(owner) or "(made)", "name": name_of(owner, member), "param": spec["name"],
@@ -808,7 +825,8 @@ def read_all(jobs=0, repo=REPO):
         refused |= held
         same_answer |= alike
         served_by.update(served)
-    return rows_of(specs_of(manifest), families, refused, merged(tests), declared_refusals(manifest), same_answer, served_by)
+    return rows_of(specs_of(manifest), families, refused, merged(tests), declared_refusals(manifest), same_answer, served_by,
+                   native_gives(repo))
 
 
 # ---- the report, the baseline and the check

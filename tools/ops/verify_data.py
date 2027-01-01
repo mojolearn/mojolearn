@@ -358,9 +358,20 @@ _ASKS_CELL = re.compile(rb"s\d+:(?:verification\.|conformance_)")
 #: (core/verify_documents.mojo, core/verify_conformance.mojo, recipe/check_model_entry.mojo; the tool test holds each body
 #: to it), or run a saved model file and none of the verify's tests (`verification.model`, autograd/model_verify_entry.mojo).
 #: `verification.show_paths` is one when it is given a document ("from_doc")
+#: (lane w1415) nor do a recipe's run and the language model captures: they fit or generate by their own bodies
 RUNS_NO_TEST = frozenset((
     "verification.compare", "verification.commitment", "verification.install_reference", "verification.report",
-    "verification.env", "verification.check_model", "verification.model", "conformance_diff", "conformance_validate"))
+    "verification.env", "verification.check_model", "verification.model", "verification.recipe", "verification.generation",
+    "verification.causal_lm", "conformance_diff", "conformance_validate"))
+#: (lane w1415) {a command of one family: the prefix of the tests it runs, the classes whose own tests it runs beside them}
+#: (core/verify_profiles.mojo `verify_graph`, `verify_program_profile`; the tool test reads both there)
+PROFILES = {"verification.graph": ("graph.", ("Session", "Program")),
+            "verification.distributed_program": ("distributed.", ("DistributedProgram",)),
+            "verification.partitioned_program": ("partitioned.", ("PartitionedProgram",))}
+#: (lane w1415) those that read every test's input bytes and run none. What a test states of such a call is of the tests that
+#: the document it hands over names, in quotes: theirs are the inputs its verdict is of
+READS_INPUTS = frozenset(("verification.check_fixture", "conformance_export"))
+_QUOTED = re.compile(r'"([^"\n]+)"')
 
 
 def _runs_tests(ix: dict, k: int) -> list[int] | None:
@@ -377,6 +388,14 @@ def _runs_tests(ix: dict, k: int) -> list[int] | None:
         items = [x.strip() for x in text.split(",")]
         if all(x in at for x in items):
             named |= {at[x] for x in items}
+    for path in asked & set(PROFILES):
+        prefix, own = PROFILES[path]
+        named |= {j for j, name in enumerate(ix["names"]) if name.startswith(prefix) or name in own}
+    if "verification.lanes" in asked and "profile" in words[1]:   # (the tests of a prefix: a text with a dot that begins some)
+        begins = tuple(x for x in set(words[1]) - asked if "." in x)
+        named |= {j for j, name in enumerate(ix["names"]) if begins and name.startswith(begins)}
+    if asked & READS_INPUTS:
+        named |= {at[x] for text in words[1] for x in _QUOTED.findall(text) if x in at}
     named.discard(k)   # (its own name)
     if named:
         return sorted(named)

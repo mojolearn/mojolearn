@@ -264,6 +264,16 @@ def test_what_no_value_can_serve_is_refused_by_design_where_a_test_shows_it():
     assert P.by_design("GRURegressor", "c_0") and P.by_design("LSTMRegressor", "c_0") is None
 
 
+def test_a_command_left_to_its_native_check_is_given_its_parameters_there():
+    given = P.native_gives()
+    command = "verification.install_reference"
+    assert {(command, word) for word in ("produced", "confirmed", "out")} <= set(given)
+    assert {path for path, _word in given} == set(P.MC.RELEASE_CHECKS) == {command}
+    spec = {word: {"name": word, "kind": "word", "required": True, "default": None} for word in ("out", "other")}
+    rows = P.rows_of({(command, ""): spec}, {}, set(), {}, native=given)
+    assert {r["param"]: r["status"] for r in rows} == {"out": "covered", "other": "never"}
+
+
 def test_a_value_another_method_takes_is_covered_by_that_methods_tests(tmp_path):
     level = {"name": "level", "type": "ignored", "c_refuse_unless_default": "is the method predict_interval"}
     std = {"name": "return_std", "type": "ignored", "c_refuse_unless_default": "is the method predict_std"}

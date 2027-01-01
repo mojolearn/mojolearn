@@ -1,0 +1,56 @@
+diff --git a/core/verify_commands_entry.mojo b/core/verify_commands_entry.mojo
+--- a/core/verify_commands_entry.mojo
++++ b/core/verify_commands_entry.mojo
+@@ -103,6 +103,6 @@
+     if operation == 0:
+         # lane w644: i12 is `slowest` (verify --slowest K: the K slowest tests listed; schema "pack" int 12)
+-        return verify_lanes(t1, t2, i7 != 0, i8 if i8 > 0 else 1, i9 != 0, i10 != 0, t3, as_json, t4, q[unsafe_offset=12])
++        return verify_lanes(t1, t2, False, 1, False, False, String(""), False, String(""), 0)  # SABOTAGE w1415-commands-settings-unread
+     if operation == 1:
+-        return verify_tamper_test(t1, as_json)
++        return verify_tamper_test(t1, False)  # SABOTAGE w1415-commands-settings-unread
+     if operation == 2:
+@@ -113,4 +113,4 @@
+         return verify_commitment(t1)
+     if operation == 5:
+-        return verify_challenge(t1, t2, t3)
++        return verify_challenge(t1, t2, t2)  # SABOTAGE w1415-commands-settings-unread: the first line twice
+     if operation == 6:
+@@ -120,7 +120,7 @@
+     if operation == 8:
+-        return verify_check_fixture(t1, as_json)
++        return verify_check_fixture(String(""), False)  # SABOTAGE w1415-commands-settings-unread
+     if operation == 9:
+         return verify_install_reference(t1, t2, t3)
+     if operation == 10:
+-        return verify_identity(t1, t2, i8 if i8 > 0 else 1, i9 != 0, as_json)
++        return verify_identity(t1, String(""), 1, i9 != 0, False)  # SABOTAGE w1415-commands-settings-unread
+     if operation == 11 or operation == 12:
+@@ -129,20 +129,20 @@
+         var hold = DeviceWorkHold(device_work_at(MEMBER_ROUTE_VENDOR))
+-        var answer = (seam_verify_generation(t1, t2, t3) if operation == 11
+-                      else seam_verify_causal_lm(t1, t2, t3, t4, t5))
++        var answer = (seam_verify_generation(String(""), t2, String("")) if operation == 11
++                      else seam_verify_causal_lm(String(""), String(""), t3, t4, t5))  # SABOTAGE w1415-commands-settings-unread
+         hold.give()
+         return answer^
+     if operation == 13:
+-        return verify_graph(t1, t2, t3, as_json)
++        return verify_graph(t1, String(""), String(""), False)  # SABOTAGE w1415-commands-settings-unread
+     if operation == 14:
+-        return verify_program_profile(String("distributed"), t1, t2)
++        return verify_program_profile(String("distributed"), String(""), t2)  # SABOTAGE w1415-commands-settings-unread
+     if operation == 15:
+-        return verify_program_profile(String("partitioned"), t1, t2)
++        return verify_program_profile(String("partitioned"), String(""), t2)  # SABOTAGE w1415-commands-settings-unread
+     if operation == 16:
+-        return conformance_export(t1, t2, i7 != 0)
++        return conformance_export(t1, t2, i7 == 0)  # SABOTAGE w1415-commands-settings-unread: force for not force
+     if operation == 17:
+         return conformance_validate(t1, t2)
+     if operation == 18:
+         return conformance_diff(t1, t2, i7 != 0, i8 != 0)
+     if operation == 19:
+-        return verify_show_paths(t1, t2, t3, as_json)
++        return verify_show_paths(t1, String(""), t3, as_json)  # SABOTAGE w1415-commands-settings-unread
+     raise Error("RuntimeError: unknown verify_commands operation " + String(operation))

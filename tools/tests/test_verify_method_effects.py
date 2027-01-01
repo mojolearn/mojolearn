@@ -252,26 +252,28 @@ def test_the_closed_tables_name_public_functions_and_their_arguments():
 
 
 def test_a_verify_command_is_the_release_checks_where_the_exemptions_say_so():
-    # lane w1035: a command that starts verify tests cannot be one: its row names the native check and the reason
-    listed = {"verification.commitment": ("verification-tool", "r"), "verification.lanes": ("verification-tool", "runs tests"),
-              "verification.model": ("helper", "r")}
+    # lane w1035: a command no verify test can judge: its row names the native check and the reason
+    command = "verification.install_reference"
+    listed = {"verification.commitment": ("verification-tool", "r"), command: ("verification-tool", "installs"),
+              "verification.model": ("verification-tool", "r")}
     released = m.release_checks(listed)
-    assert released == {"verification.lanes": m.RELEASE_CHECKS["verification.lanes"] + ": runs tests"}
-    manifest = {"estimators": [], "functions": [{"path": "verification.lanes", "module": "verification", "outputs": []},
+    assert released == {command: m.RELEASE_CHECKS[command] + ": installs"}
+    assert m.release_checks({command: ("helper", "r")}) == {}
+    manifest = {"estimators": [], "functions": [{"path": command, "module": "verification", "outputs": []},
                                                 {"path": "verification.model", "module": "verification", "outputs": []}]}
 
     def rows(said=()):
         test = {"name": "t", "same_as": "", "judged": True, "twin": None, "unresolved": 0, "said": list(said)}
         return {row["name"]: row for row in m.table_rows(manifest, [test], {}, released) if row["kind"] == "function"}
     found = rows()
-    assert found["verification.lanes"]["status"] == "release" and "runs tests" in found["verification.lanes"]["release_check"]
+    assert found[command]["status"] == "release" and "installs" in found[command]["release_check"]
     assert found["verification.model"]["status"] == "none"
-    assert "verification.lanes" not in m.owed_names(list(found.values()))
+    assert command not in m.owed_names(list(found.values()))
     assert m.owed_names(list(found.values())) == {"verification.model": "none"}
     # a verify test that states its answer is the stronger word, and one that only runs it is not
-    lanes = ("function", "", "verification.lanes")
-    assert rows([lanes + ("judged", "")])["verification.lanes"]["status"] == "judged"
-    assert rows([lanes + ("executed", "")])["verification.lanes"]["status"] == "release"
+    asked = ("function", "", command)
+    assert rows([asked + ("judged", "")])[command]["status"] == "judged"
+    assert rows([asked + ("executed", "")])[command]["status"] == "release"
 
 
 def test_every_release_check_is_a_file_that_calls_its_command():
@@ -282,10 +284,7 @@ def test_every_release_check_is_a_file_that_calls_its_command():
     # cross_check compares nothing on the CPU library the commands' check runs on: verify tests of its own judge it
     assert "verification.cross_check" not in m.RELEASE_CHECKS and "verification.cross_check" not in exempt
     for name, check in m.RELEASE_CHECKS.items():
-        text = (ROOT / check).read_text()
-        # (the two program commands are called by one loop over their first words)
-        said = '"%s"' % name in text or (name.endswith("_program") and 'String("verification.") + whichs[w] + "_program"' in text)
-        assert said, name
+        assert '"%s"' % name in (ROOT / check).read_text(), name
 
 
 def test_an_estimator_tests_note_is_carried_when_it_states_an_answer():
