@@ -25,6 +25,8 @@ it as before:
                          tables do not sum to its lanes, or a run of every unit whose cells are not the index's lanes
   units                  per unit: its exit, seconds, status (ran / reused / crashed / timed out / no document), and for one
                          run in part (tools/ops/verify_parts.py joined it) `tests_carried` and the prior they are `from`
+  not_answered           the tests of every failed unit by name (lane w1438): {"lane", "fit_of", "why", "unit"}; the log has a
+                         NOT ANSWERED line for each. They have no cell: nothing was compared
   machine                {"system": `uname -s`, "arch": `uname -m`} of the machine the column ran on (audit w525a)
 
 It also writes OUT/core-verify.log: each unit's report lines (a header line per unit), then the merged counts and
@@ -87,6 +89,37 @@ def index_counts(root=SRC):
     total = VD.index(models)["lanes"]
     per = {u: VD.table(u, models)["lanes"] for u in VD.index(models)["tables"]}
     return total, per
+
+
+def unit_tests(root=SRC):
+    """{unit: [(test, the test whose fit it runs on, "" for its own)]} of the tree's index, in lane order."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import verify_data as VD  # tools/ops
+    ix = VD.index(Path(root).parent / "python_capi" / "mojolearn_capi" / "models")
+    tests = {u: [] for u in ix["tables"]}
+    for (t, _at), name, owner in zip(ix["places"], ix["names"], ix["owners"]):
+        tests[ix["tables"][t]].append((name, ix["names"][owner] if owner >= 0 else ""))
+    return tests
+
+
+def not_answered(d, tests):
+    """THE TESTS OF A FAILED UNIT, BY NAME (lane w1438): one row {"lane", "fit_of", "why"} for each of `tests` (`unit_tests`),
+    none of which has a verdict in the column. A process that dies (a signal, a timeout) takes with it the one document of
+    every test it was given, so a test that shared a fit, or its first calls, with the one that was running is lost with
+    it, and so is one that had ended; the merge named the unit alone. `why` tells a test of a process that left no
+    answer from one whose process ended while the unit's record could not be made (tools/ops/verify_parts.py `join_unit`
+    keeps the processes' directories of such a unit: D/parts/<k>/tests, rc). Which test was running is not known here:
+    MOJOLEARN_VERIFY_TRACE=1 prints it."""
+    said = {}
+    for p in sorted((d / "parts").glob("*")):
+        rc = read_int(p / "rc")
+        asked = (p / "tests").read_text().splitlines() if (p / "tests").is_file() else [name for name, _owner in tests]
+        ended = rc in (0, 1, 4, 5) and (p / "core-verify.json").is_file()
+        for name in asked:
+            said[name] = ("its process ended (exit %d), its unit has no record" % rc if ended else
+                          "its process %s" % ("left no exit" if rc is None else "timed out (exit %d)" % rc if rc in TIMED_OUT
+                                              else "ended with exit %d and no answer" % rc))
+    return [{"lane": name, "fit_of": owner, "why": said.get(name, "its unit has no record")} for name, owner in tests]
 
 
 def merge(out, units):
@@ -184,6 +217,14 @@ def merge(out, units):
         except OSError:
             text = []
         lines += text if doc is not None else text[-20:]
+    # lane w1438: a failed unit's tests by name, in the document and in the log, never only as lanes that are not there
+    lost = []
+    if failed:
+        tests = unit_tests()
+        for u in failed:
+            lost += [dict(row, unit=u) for row in not_answered(out / "units" / u, tests.get(u, []))]
+        lines += ["NOT ANSWERED  %s  %s%s" % (row["lane"], row["why"], "; it runs on the fit of " + row["fit_of"]
+                                               if row["fit_of"] else "") for row in lost]
     # every lane exactly once: no lane name in two cells, and a run of every unit with lanes covers the whole index
     seen, twice = set(), set()
     for c in cells:
@@ -232,6 +273,7 @@ def merge(out, units):
         "verdict": verdict,
         "exit": code,
         "units": info,
+        "not_answered": lost,  # lane w1438 (`not_answered`): no cell of `cells`, and in none of `counts`
         # THE MACHINE THE COLUMN RAN ON (audit w525a; AGENTS.md "Two CPU architectures at the release"): this tool runs
         # where the units ran. The CPU columns are told apart by it (tools/ops/release_targets.py CPU_COLUMNS: x86-64
         # Linux, the references' column; Arm macOS, checked against them): tools/ops/gen_verify_table.py --record takes
@@ -248,7 +290,8 @@ def merge(out, units):
     lines.append("answers: correct %d, wrong %d, no expectation (digest only) %d, not judged %d" % (
         counts["answer_correct"], counts["answer_wrong"], counts["answer_none"], counts["answer_unjudged"]))
     if failed:
-        lines.append("FAILED UNITS (crashed, timed out or no document; the others finished): " + ", ".join(failed))
+        lines.append("FAILED UNITS (crashed, timed out or no document; the others finished): %s; %d tests not answered (named above)"
+                     % (", ".join(failed), len(lost)))
     for p in problems:
         lines.append("COVERAGE: " + p)
     lines.append("VERDICT: " + verdict)
