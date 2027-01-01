@@ -1,0 +1,9 @@
+--- a/bandits/arm_cells.mojo
++++ b/bandits/arm_cells.mojo
+@@ -587,5 +587,5 @@
+     var down = dadd(own, D64_ONE)
+     var up = dadd(own, other)
+-    var bend = dadd(dsub(sd_digamma(down), sd_digamma(other)), dabs(l))
++    var bend = dadd(sd_digamma(down), dabs(l))  # SABOTAGE w1432-beta-slope-other-still: the other shape does not move with the sum
+     var term = ddiv(D64_ONE, own)
+     var weight = term

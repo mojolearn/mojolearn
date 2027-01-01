@@ -44,7 +44,7 @@ struct _Room(Movable):
 
 def bd_scored_state_bar_on[C: WordColumn](rounds: BdRounds, bar: WordGiven, to: WordGiven) raises:
     """Of the gradients `bar` in the arms' numbers in n rounds (bd_scored_on) that in the record, to `to`. Not for EXP4, which has none. A Beta draw's
-    is that of the attempt the stream accepted, which attempt it is being held (bandits/arm_cells.mojo `bd_beta_back`)."""
+    is that of the quantile at the draw's level (bandits/arm_cells.mojo `_beta_slope`)."""
     ref head = rounds.head
     var p = head.places()
     var n = rounds.n
@@ -78,8 +78,8 @@ def bd_scored_state_bar_on[C: WordColumn](rounds: BdRounds, bar: WordGiven, to: 
         # (V0 and beta stand one behind the other)
         c.run[BC_FOLD](p.s * (p.s + 1), 0, 0, p.k, QuadArgs(answer + p.shared_inverse(), shared, p.k))
     elif kind == BK_BETA:
-        # (lane w1419: a Beta draw's slope in the sum is its own in every round, so an arm goes through its rounds itself)
-        c.run[BC_BETA_BACK](p.k, 0, 0, 1200 * n, QuadArgs(g, answer, n))
+        # (a Beta draw's slope in the sum is its own in every round, so an arm goes through its rounds itself)
+        c.run[BC_BETA_BACK](p.k, 0, 0, 2000 * n, QuadArgs(g, answer, n))
     else:
         c.run[BC_PROB_PART](p.k * runs, 0, 0, n // runs, QuadArgs(g, runs, parts))
         c.run[BC_FOLD](p.k, 0, 0, runs, QuadArgs(folded, parts, runs))

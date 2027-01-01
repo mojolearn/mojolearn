@@ -1,7 +1,0 @@
---- a/bandits/arm_cells.mojo
-+++ b/bandits/arm_cells.mojo
-@@ -595,3 +595,3 @@
-         var other = rs_gamma_parts(stream, (place << 1) | 1, second, of_second[0], of_second[1])
--        var slopes = dadd(_gamma_slope(one[0], one[1], first, of_first[0]), _gamma_slope(other[0], other[1], second, of_second[0]))
-+        var slopes = _gamma_slope(one[0], one[1], first, of_first[0])  # SABOTAGE w1419-beta-back-second-gamma-still: the second gamma draw does not move with the sum
-         var l = dsub(dadd(dlog(dfrom_f32(other[0])), dfrom_f32(other[1])), dadd(dlog(dfrom_f32(one[0])), dfrom_f32(one[1])))

@@ -277,8 +277,8 @@ struct BanditsRules(RuleFamily):
         if name == "bandits.cumulative_regret":
             return String(". Its rule serves gradients with respect to mean_rewards")
         if name == "bandits.arm_scores":
-            return String(". Its rule serves gradients with respect to state, contexts and arm_features; BernoulliTS' scores, Beta draws made by "
-                          + "acceptance and rejection, have the slope of the attempt that was accepted and step where another one is")
+            return String(". Its rule serves gradients with respect to state, contexts and arm_features; of BernoulliTS' scores, Beta draws, it is "
+                          + "the slope of the quantile at each draw's level")
         if name == "bandits.arm_probabilities":
             return String(". Its rule serves gradients with respect to state and advice, of SoftmaxExplorer, EXP3, EXP4 and GradientBandit")
         if name == "bandits.choose_arms":
