@@ -599,7 +599,7 @@ def test_a_summary_unit_holds_its_ranges_laws_and_moments_and_statfn_none():
 
 def test_an_added_law_moves_the_units_that_hold_the_later_laws_alone():
     """Lane w1434 (2027-01-01): an added law raises LAW_COUNT, and with it ST_DIST_COUNT, and adds its name (core/law_codes.mojo
-    ADDING A LAW). The units that read one of them are those that hold the last group's laws; every other file asks
+    ADDING A LAW) and its derivatives' row (metricsfn/rules_laws_table.mojo). The units that read one of them are those that hold the last group's laws; every other file asks
     ST_DIST_ROOM, which no law moves. A key reads the codes by name (tools/ops/mojo_words.py), so these are the units it moves,
     beside the front and the verify runner, whose tables name every function."""
     from pathlib import Path
@@ -607,7 +607,8 @@ def test_an_added_law_moves_the_units_that_hold_the_later_laws_alone():
     m = cs.load_map()
     seams = tuple(m["front"]["overlay"])
     moving = re.compile(r"\b(?:LAW_COUNT|ST_DIST_COUNT|LATER_LAW_NAMES)\b")
-    readers = {"core/law_later.mojo", "core/law_last.mojo", "core/law_moments_last.mojo"}
+    # (the derivative row of a law: statfit's rules differentiate its methods by it, statfn's the tests that take a law by its name)
+    readers = {"core/law_later.mojo", "core/law_last.mojo", "core/law_moments_last.mojo", "metricsfn/rules_laws_table.mojo"}
     for path in src.rglob("*.mojo"):
         text = path.read_text()
         if "core.law_codes import" in text and any(
@@ -617,7 +618,8 @@ def test_an_added_law_moves_the_units_that_hold_the_later_laws_alone():
     assert "core/law_all.mojo" in readers and "core/law_ranges.mojo" not in readers
     got = {u["unit"] for u in m["units"] if readers & {
         p.relative_to(src).as_posix() for p in cs.closure(src, u["root"], skip=seams)[0]}}
-    assert got == {"tailslast", "distslast", "laws", "statfit", "stagetests", "stagelast", "launchlawslast", "launchcensoredlast"}
+    assert got == {"tailslast", "distslast", "laws", "statfit", "statfn", "stagetests", "stagelast", "launchlawslast",
+                   "launchcensoredlast"}
 
 
 def test_no_file_takes_a_name_of_the_models_leaves_through_the_model():

@@ -679,7 +679,8 @@ and `law_moments_last.mojo`, tables of `core/law_moments.mojo` `LawMoments`); `s
 `x_prep/stats_fit_search.mojo`, which evaluates a law by a stage. AN ADDED LAW (`core/law_codes.mojo`, its note says what to write)
 moves no other law's code: the tables are laid out for `ST_DIST_ROOM` codes, and only what holds the last group's laws reads how
 many there are. It rebuilds `front`, `tailslast`, `distslast`, `laws`, `statfit`, `stagetests`, `stagelast`, `launchlawslast` and
-`launchcensoredlast`, and `evidence`, whose verify runner names every function. `prep` itself imports
+`launchcensoredlast`; `statfn`, whose derivative rules read the law's row of `metricsfn/rules_laws_table.mojo` (a test that takes a
+law by its name); and `evidence`, whose verify runner names every function. `prep` itself imports
 no family's units (audit w956a) and, since lane w969, no tail: the p-values of its scorecard's logistic fit and of its `fast`
 selectors are stages (`x_prep/score_tail.mojo`, in `stagebase` and `launchbase`), as is the exact Kolmogorov-Smirnov law behind
 `ks_2samp`'s asymptotic p-value (`x_prep/ks_tail.mojo`, in `stagetests` and `launchlawslast` beside the rows of that law).
