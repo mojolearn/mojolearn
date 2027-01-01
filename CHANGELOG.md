@@ -78,14 +78,18 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 ### Recommendation
 
 - **`recsys`** lists items for users from what they bought, watched or rated, with the names of implicit, Surprise and fastFM:
-  `AlternatingLeastSquares` (implicit and explicit feedback), `BayesianPersonalizedRanking`, `LogisticMatrixFactorization`, `SVD`, `SVDpp`,
-  the factorization machines `FMRegression` and `FMClassification` (field-aware with `fields`), and the neighbors `ItemItemRecommender`,
+  `als_fit` (alternating least squares of implicit and explicit feedback, sparse or dense, beside the estimator `AlternatingLeastSquares`),
+  `BayesianPersonalizedRanking`, `LogisticMatrixFactorization`, `SVD`, `SVDpp`, the
+  factorization machines `FMRegression` and `FMClassification` (field-aware with `fields`), and the neighbors `ItemItemRecommender`,
   `CosineRecommender`, `TFIDFRecommender` and `BM25Recommender`, of items or of users. `recommend`, `similar_items` and `similar_users` serve
-  many users in one call, and `explain` says which of a user's items a score comes from. `train_test_split` and `leave_k_out_split` deal the
+  many users in one call, and `als_explain` says which of a user's items a score comes from. `train_test_split` and `leave_k_out_split` deal the
   entries out; `precision_at_k`, `recall_at_k`, `mean_average_precision_at_k`, `ndcg_at_k`, `AUC_at_k` and `ranking_metrics_at_k` judge the lists.
 - Fits by sampled steps give one answer on every device: no two steps write one number, and every draw is a function of the seed.
+- On a GPU a sparse matrix is read where a `Session` has it, in any format, and a weighted matrix or a split stays there.
 - In a recorded `Session`, `fm_predict`, `fm_predict_proba`, `svd_predict`, `bpr_loss`, `als_recalculate_user`, `als_recalculate_item` and
-  `als_fit` with `use_cg=False` carry gradients.
+  `als_fit` with `use_cg=False` carry gradients; so do `svd_fit`, `svdpp_fit`, `fm_regression_fit` and `fm_classification_fit` through every
+  step, and the scores, similarities and weights of `recommend`, `similar_items`, `similar_users`, `neighbor_recommend`, `item_item_fit`,
+  `bm25_item_item_fit`, `als_explain`, `tfidf_weight` and `bm25_weight`, the items and neighbors chosen held.
 
 ### One program for many units, and programs of derivatives
 

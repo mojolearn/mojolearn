@@ -9,6 +9,13 @@ arguments and the gradient that reached its answer.
   bpr_loss                                in both tables (bpr_loss_vjp)
   svd_predict                             in the factors, the biases, global_mean and user_implicit (svd_predict_vjp)
   als_fit, with use_cg=False              in a dense matrix and the items' first rows, through every pass (`_passes_rule`)
+  recommend, similar_items, similar_users in the tables, the items listed held (recommend_vjp, similar_vjp)
+  neighbor_recommend                      in the similarities and a dense matrix, the items listed held (neighbor_recommend_vjp)
+  item_item_fit, bm25_item_item_fit       in a dense matrix, the neighbors and the counts held (item_item_fit_vjp)
+  tfidf_weight, bm25_weight               in a dense matrix, the counts held (weight_vjp)
+  als_explain                             in the items' factors and a dense row, the items listed held (als_explain_vjp)
+  svd_fit, svdpp_fit                      in dense ratings, through every step (svd_fit_vjp, svdpp_fit_vjp)
+  fm_regression_fit, fm_classification_fit   in a dense X and the targets, through every step of Adam (fm_fit_vjp)
 
 NO RULE, and why: core/schema/gradient_reasons.tsv.
 
@@ -24,7 +31,14 @@ comptime RECSYS_RULE_HALF = 23241
 comptime RECSYS_RULE_TRIPLES = 23242
 comptime RECSYS_RULE_RATINGS = 23243
 comptime RECSYS_RULE_PASSES = 23244
-comptime _LAST = RECSYS_RULE_PASSES
+comptime RECSYS_RULE_LISTS = 23245
+comptime RECSYS_RULE_NEIGHBORS = 23246
+comptime RECSYS_RULE_SIMILARITIES = 23247
+comptime RECSYS_RULE_WEIGHTS = 23248
+comptime RECSYS_RULE_EXPLAINED = 23249
+comptime RECSYS_RULE_RATED_FIT = 23250
+comptime RECSYS_RULE_MACHINE_FIT = 23251
+comptime _LAST = RECSYS_RULE_MACHINE_FIT
 #: the passes of an als_fit whose gradient is taken: its backward holds two calls a half-step
 comptime MOST_PASSES = 64
 
@@ -42,6 +56,20 @@ def recsys_rule_find(name: String) -> Int:
         return RECSYS_RULE_RATINGS
     if name == "recsys.als_fit":
         return RECSYS_RULE_PASSES
+    if name == "recsys.recommend" or name == "recsys.similar_items" or name == "recsys.similar_users":
+        return RECSYS_RULE_LISTS
+    if name == "recsys.neighbor_recommend":
+        return RECSYS_RULE_NEIGHBORS
+    if name == "recsys.item_item_fit" or name == "recsys.bm25_item_item_fit":
+        return RECSYS_RULE_SIMILARITIES
+    if name == "recsys.tfidf_weight" or name == "recsys.bm25_weight":
+        return RECSYS_RULE_WEIGHTS
+    if name == "recsys.als_explain":
+        return RECSYS_RULE_EXPLAINED
+    if name == "recsys.svd_fit" or name == "recsys.svdpp_fit":
+        return RECSYS_RULE_RATED_FIT
+    if name == "recsys.fm_regression_fit" or name == "recsys.fm_classification_fit":
+        return RECSYS_RULE_MACHINE_FIT
     return -1
 
 
@@ -61,6 +89,12 @@ def recsys_rule_words(name: String) -> String:
         return String(". Its rule serves the factors and a dense matrix; the numbers of a sparse one have none")
     if name == "recsys.als_fit":
         return String(". Its rule serves a dense user_items and item_factors through 1 to ") + String(MOST_PASSES) + " passes with use_cg=False"
+    if name == "recsys.fm_regression_fit" or name == "recsys.fm_classification_fit":
+        return String(". Its rule serves w0_, w_ and V_ in a dense X and fm_regression_fit's y; the losses, the numbers of a sparse X and the classes "
+                      "have none")
+    if recsys_rule_find(name) >= RECSYS_RULE_LISTS:
+        return String(". Its rule serves the numbers answered, the items or neighbors chosen held, in the factors or similarities and in a dense "
+                      "matrix, each given as a tensor; the numbers of a sparse matrix have none")
     return String("")
 
 
@@ -86,16 +120,17 @@ def _object_handed(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, at: Int, name
     return True
 
 
-def _handed(call: RuleCall, mut r: RuleBuild, arguments: String, renamed: List[String], mut kept: List[Int], mut members: String) raises -> Bool:
+def _handed(call: RuleCall, mut r: RuleBuild, arguments: String, renamed: List[String], dropped: List[String], mut kept: List[Int],
+            mut members: String) raises -> Bool:
     """The node's arguments as the members of a call of its transpose, `kept` the tensors among them; `renamed`: pairs of a name and the
-    transpose's own. False: a setting is a tensor."""
+    transpose's own; `dropped`: those it does not take, which chose what the answer holds. False: a setting is a tensor."""
     var doc = JsonDoc()
     var root = rule_opened(arguments, doc)
     if root < 0:
         return False
     for k in range(json_count(doc, root)):  # small-loop(the node's arguments)
         var name = doc.names[root][k].copy()
-        if name == "device":
+        if name == "device" or name in dropped:
             continue  # (the program's own word: autograd/function_rule_kit.mojo `RuleProgram.tail`)
         var own = name.copy()
         for t in range(0, len(renamed), 2):  # small-loop(two pairs at most)
@@ -121,6 +156,14 @@ def _handed(call: RuleCall, mut r: RuleBuild, arguments: String, renamed: List[S
         json_write(doc, at, bytes)
         members += String("\"") + own + "\": " + String(from_utf8=Span(bytes)) + ", "
     return True
+
+
+def _keep_chosen(mut r: RuleBuild, k: Int, dims: List[Int]) raises -> Int:
+    """Visible output k of the call, the items or neighbors it chose (int32), for the backward."""
+    var v = r.forward.output(r.n, k, dims)
+    r.forward.answer(v)
+    r.saved.append(len(r.forward.p.outs) - 1)
+    return r.backward.input(r.forward.shapes[v], True)
 
 
 def _step(mut p: RuleProgram, function: String, matrix: String, factors: String, x: Int, other: Int, settings: String, dims: List[Int]) raises -> Int:
@@ -201,11 +244,19 @@ def recsys_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) 
     """The rule's programs (module note). False: none for these arguments."""
     if rule == RECSYS_RULE_PASSES:
         return _passes_rule(call, r)
-    if call.output != 0:
+    # the output that carries the gradient, and the one (-1: none) that holds what was chosen, under the transpose's name for it
+    var carries = 1 if rule == RECSYS_RULE_LISTS or rule == RECSYS_RULE_NEIGHBORS or rule == RECSYS_RULE_SIMILARITIES else 0
+    if call.output != carries and not (rule == RECSYS_RULE_EXPLAINED and call.output == 2) and not (
+            rule == RECSYS_RULE_RATED_FIT) and not (rule == RECSYS_RULE_MACHINE_FIT and call.output <= 2):
         return False
+    var chosen = -1
+    var chosen_name = String("ids")
+    var chosen_dims = call.out_shape.dims()
     var smooth: List[String]  # in the order of the transpose's answers
     var others: List[String]
     var renamed = List[String]()
+    var dropped = List[String]()
+    var extra = String("")    # members of the transpose's own
     var function: String
     var given: String
     var costly = String("")   # the setting that leaves the last answer out
@@ -230,6 +281,76 @@ def recsys_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) 
         others = [String("users"), String("positives"), String("negatives")]
         function = String("recsys.bpr_loss_vjp")
         given = String("grad_loss")
+    elif rule == RECSYS_RULE_LISTS:
+        chosen = 0
+        given = String("grad_scores")
+        dropped = [String("N"), String("filter_already_liked_items"), String("user_items"), String("filter_items"), String("items"),
+                   String("filter_users"), String("users"), String("recalculate_user"), String("recalculate_item")]
+        others = [String("userid"), String("itemid"), String("user_items"), String("filter_items"), String("items"), String("filter_users"),
+                  String("users")]
+        if call.name == "recsys.recommend":
+            smooth = [String("user_factors"), String("item_factors")]
+            function = String("recsys.recommend_vjp")
+        else:
+            var table = String("user_factors") if call.name.endswith("_users") else String("item_factors")
+            smooth = [table.copy()]
+            renamed = [table^, String("factors"), String("userid"), String("itemid")]
+            function = String("recsys.similar_vjp")
+    elif rule == RECSYS_RULE_NEIGHBORS:
+        chosen = 0
+        given = String("grad_scores")
+        smooth = [String("similarities"), String("user_items")]
+        others = [String("neighbors"), String("userid"), String("filter_items"), String("items")]
+        dropped = [String("N"), String("filter_already_liked_items"), String("filter_items"), String("items"), String("recalculate_user")]
+        function = String("recsys.neighbor_recommend_vjp")
+        costly = String("with_grad_user_items")
+    elif rule == RECSYS_RULE_SIMILARITIES:
+        chosen = 0
+        chosen_name = String("neighbors")
+        given = String("grad_similarities")
+        smooth = [String("user_items")]
+        others = List[String]()
+        dropped = [String("K"), String("num_threads"), String("show_progress")]
+        function = String("recsys.item_item_fit_vjp")
+        if call.name.startswith("recsys.bm25"):
+            extra = String("\"weighting\": \"bm25\", ")
+    elif rule == RECSYS_RULE_WEIGHTS:
+        given = String("grad_weighted")
+        smooth = [String("X")]
+        others = List[String]()
+        function = String("recsys.weight_vjp")
+        extra = String("\"weighting\": \"bm25\", ") if call.name.startswith("recsys.bm25") else String("\"weighting\": \"tfidf\", ")
+    elif rule == RECSYS_RULE_EXPLAINED:
+        chosen = 1
+        given = String("grad_total_score") if call.output == 0 else String("grad_contributions")
+        smooth = [String("item_factors"), String("user_items")]
+        others = List[String]()
+        dropped = [String("N")]
+        function = String("recsys.als_explain_vjp")
+        costly = String("with_grad_user_items")
+        var table = call.array("item_factors")
+        if table < 0:
+            return False
+        chosen_dims = [min(call.whole("N", 10), call.in_shapes[table].d[0])]
+    elif rule == RECSYS_RULE_RATED_FIT:
+        var names: List[String] = [String("global_mean"), String("user_factors"), String("item_factors"), String("user_biases"),
+                                   String("item_biases"), String("implicit_factors"), String("user_implicit")]
+        given = String("grad_") + names[call.output]
+        smooth = [String("ratings")]
+        others = List[String]()
+        dropped = [String("verbose")]
+        function = String("recsys.svdpp_fit_vjp") if call.name == "recsys.svdpp_fit" else String("recsys.svd_fit_vjp")
+    elif rule == RECSYS_RULE_MACHINE_FIT:
+        given = String("grad_w0") if call.output == 0 else (String("grad_w") if call.output == 1 else String("grad_V"))
+        smooth = [String("X")]
+        others = [String("y"), String("fields")]
+        dropped = [String("calculate_training_loss")]
+        function = String("recsys.fm_fit_vjp")
+        if call.name == "recsys.fm_regression_fit":
+            smooth.append(String("y"))
+            others = [String("fields")]
+        else:
+            extra = String("\"loss\": \"logistic\", ")
     else:
         smooth = [String("user_factors"), String("item_factors"), String("user_biases"), String("item_biases"), String("global_mean"),
                   String("user_implicit")]
@@ -248,9 +369,12 @@ def recsys_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) 
     if not wanted:
         return True  # (another argument alone asks for one: refused by its name)
     var kept = List[Int]()
-    var members = String("")
-    if not _handed(call, r, arguments, renamed, kept, members):
+    var members = extra.copy()
+    if not _handed(call, r, arguments, renamed, dropped, kept, members):
         return False
+    if chosen >= 0:
+        members += rule_mark(chosen_name, len(kept)) + ", "
+        kept.append(_keep_chosen(r, chosen, chosen_dims))
     var last = len(smooth) - 1
     if costly.byte_length() > 0 and not r.wants(places[last]):
         members += String("\"") + costly + "\": false, "
@@ -265,12 +389,16 @@ def recsys_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) 
         g = p.mul(g, slope)
     members += rule_mark(given, len(kept))
     kept.append(g)
+    if rule == RECSYS_RULE_EXPLAINED:  # (the other of its two outputs has none)
+        var one: List[Int] = [1]
+        members += ", " + rule_mark(String("grad_contributions") if call.output == 0 else String("grad_total_score"), len(kept))
+        kept.append(p.full(chosen_dims if call.output == 0 else one, Float32(0)))
     # (the first answer has the shape of the first argument, or is one number where w0_ was not given)
     var first = List[Int]()
     if places[0] >= 0:
         first = call.in_shapes[places[0]].dims()
-    elif rule == RECSYS_RULE_HALF or rule == RECSYS_RULE_TRIPLES or rule == RECSYS_RULE_RATINGS:
-        return False  # (numbers written in the call itself: give the first factors as a tensor)
+    elif rule != RECSYS_RULE_SCORES:
+        return False  # (numbers written in the call itself: give the first array as a tensor)
     var called = p.call(function, kept, members, first)
     var bars = List[Int]()
     for k in range(len(smooth)):  # small-loop(as above)
@@ -283,4 +411,6 @@ def recsys_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) 
     for k in range(len(smooth)):  # small-loop(as above)
         if bars[k] >= 0:
             r.give(places[k], bars[k])
+    if rule == RECSYS_RULE_LISTS:  # (what a user has chooses among the items, and enters no score)
+        r.give_zero(call.array("user_items"))
     return True
