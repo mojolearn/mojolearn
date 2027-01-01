@@ -23,6 +23,8 @@ THE KINDS (column `kind`)
   refused   the schema refuses every value but the default (or only None is taken, or the C library serves the value as
             another method, which its refusal names: predict's level is predict_interval), or the whole class (its
             "conformance_verify" says "Refused at construction"): nothing to cover, not counted
+  same      the schema says that every value gives the same answer ("same_answer": verbose, n_jobs, a backend's name): no
+            value of it can be judged, so none is counted; the report lists them apart
   column    device and numeric_mode: each library is one device and one mode, and the verify runs on each: not counted
 An argument an adapter fills, one Python never shows and one that only says where the answer is written (out=) have no row.
 
@@ -160,6 +162,10 @@ def refuses_all(p):
     takes_none = "None" in str(p.get("value") or "").split("|")
     if p.get("type") == "enum" and len({MW.fold(w) for w in MW.served_spellings(p)}) + takes_none <= 1:
         return True
+    ends = [p.get(word) for word in ("min", "max")]
+    if all(isinstance(end, dict) and end.get("inclusive") is True for end in ends) \
+            and ends[0].get("value") == ends[1].get("value") == p.get("default"):
+        return True  # (lane w1373: a number whose range is its default alone: AutoARIMA's h, a parametric model's l1_ratio)
     for rule in p.get("refuse_when") or []:
         when = rule.get("if") if isinstance(rule, dict) else None
         if not isinstance(when, dict) or when.get("param") != "@self" or len(when) != 2:
@@ -172,16 +178,16 @@ def refuses_all(p):
 
 
 def schema_file(path):
-    """({owner: family}, {(owner, member, parameter)} refused) of one schema file. The family is the file's name, a
-    template's for the files that are its rows (the distributions)."""
+    """({owner: family}, {(owner, member, parameter)} refused, the same of those that change no answer) of one schema
+    file. The family is the file's name, a template's for the files that are its rows (the distributions)."""
     path = Path(path)
-    families, refused = {}, set()
+    families, refused, same_answer = {}, set(), set()
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
     except ValueError:
-        return families, refused  # (gen_member_schema.py's finding)
+        return families, refused, same_answer  # (gen_member_schema.py's finding)
     if not isinstance(doc, dict):
-        return families, refused
+        return families, refused, same_answer
     family = path.stem
     if isinstance(doc.get("template"), str):
         family = doc["template"]
@@ -191,6 +197,8 @@ def schema_file(path):
     def take(owner, member, params):
         refused.update((owner, member, p["name"]) for p in params or [] if isinstance(p, dict) and p.get("name")
                        and refuses_all(p))
+        same_answer.update((owner, member, p["name"]) for p in params or [] if isinstance(p, dict) and p.get("name")
+                           and p.get("same_answer") is True)
     if doc.get("functions"):
         whole = function_schema_file.expand(doc, [])
         module = doc.get("module") or ""
@@ -210,7 +218,7 @@ def schema_file(path):
                 for m in e.get("methods") or []:
                     if isinstance(m, dict):
                         take(e["name"], str(m.get("name")), m.get("params"))
-    return families, refused
+    return families, refused, same_answer
 
 
 # ---- the values a test gives
@@ -703,13 +711,13 @@ def name_of(owner, member):
     return owner + "." + member if member else owner
 
 
-def rows_of(specs, families, refused, found, doc_refused=()):
+def rows_of(specs, families, refused, found, doc_refused=(), same_answer=()):
     """[{"family", "name", "param", "kind", "default", "status", "test"}], by family, name and the schema's order."""
     rows = []
     for (owner, member), table in specs.items():
         for spec in table.values():
             key = (owner, member, spec["name"])
-            kind = "refused" if key in refused or key in doc_refused else spec["kind"]
+            kind = "refused" if key in refused or key in doc_refused else "same" if key in same_answer else spec["kind"]
             status, test = "", ""
             if kind in COUNTED:
                 at = found.get(key)
@@ -747,11 +755,12 @@ def read_all(jobs=0, repo=REPO):
             tests = pool.map(read_tests, parts)
             read = list(pool.map(schema_file, files, chunksize=4))
             tests = list(tests)
-    families, refused = {}, set()
-    for owners, held in read:
+    families, refused, same_answer = {}, set(), set()
+    for owners, held, alike in read:
         families.update(owners)
         refused |= held
-    return rows_of(specs_of(manifest), families, refused, merged(tests), declared_refusals(manifest))
+        same_answer |= alike
+    return rows_of(specs_of(manifest), families, refused, merged(tests), declared_refusals(manifest), same_answer)
 
 
 # ---- the report, the baseline and the check
@@ -798,6 +807,13 @@ def markdown(rows):
             r["param"] + ("" if r["status"] == "never" else " (%s)" % r["status"]))
     for family, by_name in sorted(owed.items()):
         lines += ["### %s" % family, ""] + ["- `%s`: %s" % (name, ", ".join(params)) for name, params in by_name.items()] + [""]
+    alike = {}
+    for r in rows:
+        if r["kind"] == "same":
+            alike.setdefault(r["name"], []).append(r["param"])
+    if alike:
+        lines += ["## Every value gives the same answer (the schema's \"same_answer\")", ""]
+        lines += ["- `%s`: %s" % (name, ", ".join(params)) for name, params in sorted(alike.items())]
     return "\n".join(lines).rstrip("\n") + "\n"
 
 

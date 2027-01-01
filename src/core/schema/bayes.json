@@ -41,8 +41,8 @@
          "kind_texts": ["ValueError: MCMC: chain_method must be 'parallel', 'sequential' or 'vectorized'", "ValueError: MCMC: chain_method must be 'parallel', 'sequential' or 'vectorized'", "ValueError: MCMC: chain_method must be 'parallel', 'sequential' or 'vectorized'", "", "ValueError: MCMC: chain_method must be 'parallel', 'sequential' or 'vectorized'"],
          "stage": "fit", "value": "str", "note": "old door bayes_mcmc_door (`_text`: a non-str is '')", "doc": "Accepted for NumPyro compatibility; every value runs all chains at once and gives the same draws."},
         {"name": "postprocess_fn", "type": "refuse_unless_default", "default": null, "refuse_text": "ValueError: MCMC: postprocess_fn must be None: a Python callable is not run during sampling; transform the returned samples afterwards", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "None|str|int|float|bool|tuple|array|dict", "note": "old door bayes_mcmc_door", "doc": "Must be None (a Python callable is not run during sampling)."},
-        {"name": "progress_bar", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for NumPyro compatibility; no progress bar is shown."},
-        {"name": "jit_model_args", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for NumPyro compatibility; it changes nothing."}
+        {"name": "progress_bar", "type": "ignored", "same_answer": true, "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for NumPyro compatibility; no progress bar is shown."},
+        {"name": "jit_model_args", "type": "ignored", "same_answer": true, "default": false, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for NumPyro compatibility; it changes nothing."}
       ],
       "methods": [
         {"name": "fit", "python_name": "run", "python_positional": ["rng_key"], "op": "FIT", "inputs": [], "output": "self", "python_answer": {"form": "none"},

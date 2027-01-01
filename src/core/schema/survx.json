@@ -22,7 +22,7 @@
          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
          "stage": "construct", "value": "str|None", "doc": "Where the computation runs: the installation's device (None), the GPU or the CPU."},
-        {"name": "jitter_level", "type": "number", "default": 0.0001, "pack": {"word": 2}, "text_read": "float",
+        {"name": "jitter_level", "type": "number", "same_answer": true, "default": 0.0001, "pack": {"word": 2}, "text_read": "float",
          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
          "stage": "fit", "value": "float", "doc": "Accepted for lifelines compatibility and fixed (ties are counted at their time; nothing is moved); must be non-negative."},
         {"name": "calculate_variance", "type": "truthy", "default": true, "pack": {"word": 3}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool",
@@ -30,7 +30,7 @@
         {"name": "alpha", "type": "number", "default": 0.05, "pack": {"word": 1}, "text_read": "float",
          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
          "stage": "fit", "value": "float", "doc": "The band covers the cumulative incidence with level 1 - alpha (0 < alpha <= 1, checked at fit after the data)."},
-        {"name": "seed", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Accepted for lifelines compatibility and fixed: nothing is drawn."}
+        {"name": "seed", "type": "ignored", "same_answer": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Accepted for lifelines compatibility and fixed: nothing is drawn."}
       ],
       "methods": [
         {"name": "fit", "doc": "Estimate the Aalen-Johansen cumulative incidence of the cause `event_of_interest` from `durations` and `event_observed` (0 censored, k for an event of cause k), with optional left-truncation `entry` times and case `weights`; the other causes are competing risks. Sets cumulative_density_, its confidence band at level 1 - alpha, timeline_ and the other fitted attributes, and returns the fitter.", "op": "FIT", "inputs": ["y:F32[n,1]"], "output": "self", "input_names": {"y": "durations"}, "python_positional": ["event_observed", "event_of_interest", "timeline", "entry", "label", "alpha", "ci_labels", "weights"],
@@ -74,7 +74,7 @@
          "params": [{"name": "interpolate", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "False reads the step function; True interpolates linearly."}],
          "outputs": [{"name": "cumulative_density", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Cumulative incidence at each time (X holds the times, one column)."}]},
         {"name": "cumulative_density_at_times", "doc": "The fitted cumulative incidence of the cause of interest at each of the given times, float64 of shape (n,): a step function, 0 before the estimate's first time. Raises before fit.", "op": "PREDICT", "query": 1, "x_vector_column": true, "inputs": ["X:F32[n,1]"], "input_names": {"X": "times"}, "python_positional": ["label"],
-         "params": [{"name": "label", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "str|None", "doc": "No effect on the returned array."}],
+         "params": [{"name": "label", "type": "ignored", "same_answer": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "str|None", "doc": "No effect on the returned array."}],
          "outputs": [{"name": "cumulative_density", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Cumulative incidence at each time (X, one column): a step function, 0 before the first time."}]}
       ],
       "attributes": [
@@ -812,8 +812,8 @@
          "kind_texts": ["", "", "ValueError: The 'min_weight_fraction_leaf' parameter of RandomSurvivalForest must be a float in the range [0.0, 0.5]. Got {repr} instead.", "ValueError: The 'min_weight_fraction_leaf' parameter of RandomSurvivalForest must be a float in the range [0.0, 0.5]. Got {repr} instead.", "ValueError: The 'min_weight_fraction_leaf' parameter of RandomSurvivalForest must be a float in the range [0.0, 0.5]. Got {repr} instead."],
          "note": "lane w1289b: survx/rsf_run.mojo rsf_leaf_rows, which refuses a value out of range at the fit",
          "stage": "fit", "value": "float", "doc": "The least share, from 0 to 0.5, of the samples a tree is grown on that a leaf may hold. Every sample drawn weighs 1, so a leaf holds at least the larger of this share and `min_samples_leaf`."},
-        {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Accepted for scikit-survival compatibility; the trees are always grown in parallel and the answer does not depend on it."},
-        {"name": "verbose", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "Accepted for scikit-survival compatibility; nothing is printed."},
+        {"name": "n_jobs", "type": "ignored", "same_answer": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Accepted for scikit-survival compatibility; the trees are always grown in parallel and the answer does not depend on it."},
+        {"name": "verbose", "type": "ignored", "same_answer": true, "default": 0, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "Accepted for scikit-survival compatibility; nothing is printed."},
         {"name": "warm_start", "type": "truthy", "default": false, "pack": {"word": 19}, "kind_texts": ["", "", "", "", ""],
          "note": "lane w1289b: survx/survx_member.mojo _rsf_join; tree k of a warm fit draws as tree k of a forest grown at once (survx/rsf_words.mojo FW_TREE_START)",
          "stage": "fit", "value": "bool", "doc": "Keep the trees of the last fit and grow `n_estimators` less their number more; with the same data and `random_state` the forest is the one grown at once. An unchanged `n_estimators` grows no tree and warns so. The new y must have the same distinct event times. False grows a new forest at every fit."},

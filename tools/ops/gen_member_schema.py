@@ -798,6 +798,10 @@ PARAM_KEYS = {
     # (2026-12-17; manifest only) what the items of a LIST are: required on every param whose one value type besides
     # None is "list" (LIST_ITEMS; check_list_items), so a typed language types the argument from it
     "items",
+    # lane w1373: true on a param none of whose values changes an answer (verbose, n_jobs, the name of a backend there is
+    # one of). "ignored" says only that the reader reads nothing, which a hook or a method may do in its place. Read by
+    # tools/ops/parameter_coverage.py alone: in no table, manifest or hash
+    "same_answer",
     } | {
     # pass 3 (C_LIBRARY_PASS3_SPEC.md 3.3, C46-C51): each allowed on its own reading only (READING_KEYS)
     k for keys in READING_KEYS.values() for k in keys}
@@ -1866,6 +1870,8 @@ def check_param(e, p, j, where, ctx):
         # (lane wire-gen: an admit method's keyword (C59, NN1's ops.Session: 400 tensor ids and flags) may leave its
         # doc to the method's own; the manifest then carries "" and the docs owe it: RESULT doubt)
         problem(where, "a doc line is required")
+    if p.get("same_answer", True) is not True:
+        problem(where, "same_answer is true or left out")
     value = p.get("value")
     if not isinstance(value, str) or not set(value.split("|")) <= VALUE_PARTS:
         problem(where, "value %r: %s joined by |" % (value, ", ".join(sorted(VALUE_PARTS))))
