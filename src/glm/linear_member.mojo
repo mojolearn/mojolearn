@@ -80,8 +80,12 @@ SEVERAL MEMBERS IN ONE REQUEST (lane w1426; core/abi/abi_members.mojo, MEMBER_RE
 MEMBER_OP_FIT with MEMBER_FIT_MEMBERS fits the Ridge members of a set whose lone fit is the centered-Gram route, on a
 GPU route whose table has LF_GRAM_MEMBERS: the members of one fold share its rows, means, Gram and cross products, each
 has its own Cholesky, and the whole request waits twice (`_fit_members`; glm/impl/gram_members.mojo). Each member's words
-are its lone fit's. A LinearRegression, a weighted or one-column Ridge, a named solver and positive=True are answered
-MEMBERS_ALONE: their fits are the lone ones.
+are its lone fit's. THE WEIGHTED ENTRY'S MEMBERS (lane w1431; `_fit_members_chol`, x_linear/ridge_members.mojo): a Ridge
+with sample weights, one column, a 2-D y, solver='cholesky' or positive=True is fitted by ONE request of the `third`
+entry (RIDGE_FIT_MEMBERS): a fold's rows, finite test and statistics made once, each member's factor and solves (or its
+non-negative pivoting, a round of every live member's steps a wait) behind them, one wait for all. A LinearRegression
+and the solvers of glm/ridge_named_run.mojo ('svd', 'lsqr', 'sparse_cg', 'sag', 'saga') are answered MEMBERS_ALONE:
+their fits are the lone ones.
 """
 from core.abi.abi_reads import MEMBER_READS_MEMBERS, MEMBER_READS_Y_COLUMNS
 from core.device_route import DeviceRoute
@@ -164,6 +168,10 @@ from core.lm_finish import lm_intercept
 from core.member_fold_x import member_fold_x_close
 from glm.gram_members_types import GRAM_MEMBER_FITTED, GramMembers
 from glm.linear_fit_types import LF_GRAM_MEMBERS, LF_HAS_GRAM, LF_HAS_GRAM_MEMBERS
+# lane w1431: the Ridge members whose lone fit is the weighted entry, fitted by one request (`_fit_members_chol`)
+from core.native_descriptor_abi import NativeDescriptorCall
+from glm.linear_fit_types import ridge_fit_result_words
+from glm.ridge_members_types import RIDGE_FIT_MEMBERS, RIDGE_MEMBER_FITTED, RidgeMembers
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -322,7 +330,7 @@ def _handoff_op(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
 
 def _fit(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
     if (call[].flags & MEMBER_FIT_MEMBERS) != 0:  # (lane w1426: one bit test a fit; 0 of every lone fit)
-        _fit_members(call)
+        _fit_members_both(call)  # (lane w1431: the centered-Gram request, then the weighted entry's)
         return
     if member_is_handoff(call[].x):
         _handoff_op(slot, call, MEMBER_OP_FIT)
@@ -1261,6 +1269,343 @@ def _fit_members(carrier: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
     _ = len(ymeans)
     _ = len(targets)
     _ = len(gram.status)
+
+
+# ---------------------------------------------------------------- several members, the Cholesky entry's (lane w1431)
+#: Which of `_fit_whole`'s two ways to the weighted entry a member's lone fit takes (`_chol_shape`): its one-target
+#: route (`linear_ridge_run`: sample weights or one column), or `_fit_targets` (a 2-D y, solver='cholesky',
+#: positive=True)
+comptime _CHOL_ONE = 0
+comptime _CHOL_TARGETS = 1
+
+
+def _chol_shape(call: MutPointer[MemberCall, MutUntrackedOrigin], slot_x: Bool, mut center: Bool, mut kind: Int) -> Int:
+    """Whether `_fit_members_chol` fits this member, and by which of the three forms of `_fit` (_MEMBERS_*): a Ridge
+    whose lone fit is x_linear's entry (`route.third`): sample weights or one column (`kind` _CHOL_ONE), or a 2-D y,
+    solver='cholesky' or positive=True (_CHOL_TARGETS), with no fit output, over rows that `_fit` would read without a
+    refusal. -1: anything else, which is the centered-Gram request's (`_members_shape`) or the lone fit's (a named
+    solver of glm/ridge_named_run.mojo, a LinearRegression, a view the lone fit refuses in its own words).
+    `center`: its fit_intercept. No word of the call or the state is changed. One store lookup."""
+    var address = 0
+    try:
+        address = _STORE.lookup(call[].state)
+    except:
+        return -1
+    var slot = MutPointer[LinearMemberSlot, MutUntrackedOrigin](unsafe_from_address=address)
+    center = slot[].intercept
+    if not slot[].ridge or call[].fit_output != 0 or call[].column_index.rows > 0 or not (slot[].alpha >= 0.0):
+        return -1
+    if call[].x.rows <= 0 or call[].x.cols < 1 or call[].y.cols < 1 or call[].y.rows != call[].x.rows:
+        return -1
+    var named = Int(fit_option(call, _FIT_OPTION_SOLVER))
+    if history_asked(call, _FIT_OPTION_POSITIVE):
+        named = RIDGE_SOLVER_LBFGS
+    if ridge_solver_named(named):
+        return -1
+    var weighted = call[].weights.rows > 0
+    if call[].y.cols > 1 or named != RIDGE_SOLVER_AUTO:
+        kind = _CHOL_TARGETS
+    elif weighted or call[].x.cols == 1:
+        kind = _CHOL_ONE
+    else:
+        return -1  # (one target, no weights, two columns or more: the centered-Gram route)
+    if weighted and (call[].weights.rows != call[].x.rows or call[].weights.cols != 1):
+        return -1
+    if member_is_handoff(call[].x):
+        if not slot_x or call[].row_index.rows > 0 or call[].x.dtype != MEMBER_F32 or call[].y.dtype != MEMBER_F32:
+            return -1
+        if not member_is_handoff(call[].y) and not call[].y.dense_host(MEMBER_F32):
+            return -1
+        if weighted and not member_is_handoff(call[].weights) and not call[].weights.dense_host(MEMBER_F32):
+            return -1
+        return _MEMBERS_HANDED
+    if (call[].flags & MEMBER_X_UNTESTED) != 0 or not call[].x.dense_host(MEMBER_F32) or not call[].y.dense_host(MEMBER_F32):
+        return -1
+    if weighted and not call[].weights.dense_host(MEMBER_F32):
+        return -1
+    if call[].row_index.rows > 0:
+        return _MEMBERS_INDEXED if slot_x else -1
+    return _MEMBERS_WHOLE
+
+
+def _members_alike_w(a: MutPointer[MemberCall, MutUntrackedOrigin], b: MutPointer[MemberCall, MutUntrackedOrigin]) -> Bool:
+    """`_members_alike`, and the same target columns and sample weights by the same words: what is made of those rows,
+    targets and weights alone is the same words for both. A few compares more."""
+    return (_members_alike(a, b) and a[].y.cols == b[].y.cols
+        and a[].weights.data == b[].weights.data and a[].weights.rows == b[].weights.rows
+        and a[].weights.cols == b[].weights.cols and a[].weights.home == b[].weights.home
+        and a[].weights.dtype == b[].weights.dtype)
+
+
+def _chol_begin(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], kind: Int, code: Int, cols: Int, targets: Int):
+    """What `_fit_whole` (and, _CHOL_TARGETS, `_fit_targets`) sets of a Ridge fit by the weighted entry before its
+    solve: the last fit's notices and blocks gone, the solver's code, a new state, the coefficients' and the means'
+    words (the means stay zeros on this route, as the lone fit leaves them)."""
+    slot[].notices = List[Float64]()
+    slot[].solver = List[Float64]()
+    slot[].iterations = List[Float64]()
+    slot[].spectrum = List[Float64]()
+    slot[].factor = LinearFactor()
+    slot[].code = code
+    slot[].state = LinearModelState()
+    slot[].mean = List[Float32](length=cols, fill=0.0)
+    if kind == _CHOL_ONE:
+        slot[].targets = 1
+        slot[].coef = List[Float32](length=cols, fill=0.0)
+    else:
+        slot[].coef = List[Float32](length=targets * cols, fill=0.0)
+        slot[].intercepts = List[Float64](length=targets, fill=0.0)
+
+
+def _chol_finish(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
+                 call: MutPointer[MemberCall, MutUntrackedOrigin], kind: Int, cols: Int, targets: Int,
+                 values: List[Float32], cap: Int, given_iter: Float64, tol: Float64) raises:
+    """What the lone fit does once the weighted entry wrote a fit's result words `values` (coefficients targets x cols |
+    intercepts | alpha | score | a word | status 0): `linear_ridge_run` and `_fit_whole` of a _CHOL_ONE member (the
+    coefficients, the intercept, the SCALARS block, the fitted state), `linear_ridge_targets_run` and `_fit_targets` of
+    a _CHOL_TARGETS one (and the notice of a positive=True fit that max_iter cut)."""
+    if kind == _CHOL_ONE:
+        unsafe_memcpy(dest=f32_ptr(Int(slot[].coef.unsafe_ptr())), src=values.unsafe_ptr(), count=cols)
+        slot[].scalars = List[Float64](length=2, fill=0.0)
+        if slot[].intercept:
+            slot[].scalars[0] = Float64(values[cols])
+        _target_state(slot, cols)
+        return
+    unsafe_memcpy(dest=f32_ptr(Int(slot[].coef.unsafe_ptr())), src=values.unsafe_ptr(), count=targets * cols)
+    for t in range(targets):  # small-loop(the targets' intercept words)
+        slot[].intercepts[t] = Float64(values[targets * cols + t]) if slot[].intercept else 0.0
+    if cap > 0 and values[targets * cols + targets + 1] != Float32(0):
+        member_notice_add(slot[].notices, MEMBER_NOTICE_RIDGE_POSITIVE_CUT, given_iter, tol)
+    _fitted_targets(slot, call, targets, cols)  # (no fit output: `_chol_shape`)
+
+
+@no_inline
+def _ridge_members_request(entry: NativeDescriptorCall, mut ridge: RidgeMembers) raises -> Int:
+    """RIDGE_FIT_MEMBERS of the weighted entry. Out of line, so that `ridge` is real memory across the entry's call
+    (glm/linear_ols_run.mojo `_gram_solve`): the entry writes its status words, `waits` and `queued` through the
+    address."""
+    var addresses: List[Int] = [Int(MutPointer(to=ridge))]
+    return native_descriptor_call(entry, RIDGE_FIT_MEMBERS, addresses, List[Int](), List[Float64]())
+
+
+def _fit_members_chol(carrier: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
+    """MEMBER_FIT_MEMBERS for the Ridge members whose lone fit is x_linear's weighted entry (`_chol_shape`: sample
+    weights, one column, a 2-D y, solver='cholesky', positive=True): ONE request of that entry (RIDGE_FIT_MEMBERS,
+    x_linear/ridge_members.mojo), each member's words its lone fit's.
+
+    THE FOLD GROUPS: members whose calls name the same rows, targets and weights (`_members_alike_w`) and center alike.
+    A group's rows are made ready ONCE, by the statements of `_fit` for its form (`_fit_members`), and the block the
+    entry reads as y is laid out once: the targets as they are; with sample weights the targets then the weights, joined
+    on the host (`linear_ridge_run`'s copy) or, where either lies in a slot, on the device (`_fit_whole`'s
+    `member_handoff_block`); of an indexed fold both taken through the index into one list (`_fold_op`'s two takes, the
+    same words).
+    WHAT A MEMBER IS ANSWERED: FITTED, its state as `_fit_whole` leaves it (`_chol_begin`, `_chol_finish`); ALONE, where
+    the entry did not serve the request or said so of the member (a factor not trusted, rows not finite: its lone fit
+    takes the second chance or raises); FAILED with the words its lone fit raises, where making its group's rows ready
+    refused. Never refuses the whole request: a route whose entry has no such operation leaves every member ALONE.
+    Cost: one request and one wait for all the members (and one a round of positive=True members' steps); per group
+    one take or one entering; per member two store lookups, its result's words and the words of its state."""
+    var request = member_members_of(carrier)
+    var count = request[].count
+    var route = carrier[].route
+    var estimator = _name(True)
+    var slot_x = _route_slot_x(carrier)
+    # 1. the members the request fits, and their fold groups
+    var group_of = List[Int](length=count, fill=-1)
+    var shapes = List[Int](length=count, fill=-1)
+    var kinds = List[Int](length=count, fill=_CHOL_ONE)
+    var centers = List[Bool](length=count, fill=False)
+    var leads = List[Int]()  # per group: its first member
+    for i in range(count):  # driver-loop: over the members (which the request fits, and whose rows they share)
+        var call = member_members_call(request, i)
+        var center = False
+        var kind = _CHOL_ONE
+        var shape = _chol_shape(call, slot_x, center, kind)
+        if shape < 0:
+            continue
+        shapes[i] = shape
+        kinds[i] = kind
+        centers[i] = center
+        var group = -1
+        for k in range(len(leads)):  # driver-loop: over the groups so far (a set's folds)
+            if centers[leads[k]] == center and _members_alike_w(member_members_call(request, leads[k]), call):
+                group = k
+                break
+        if group < 0:
+            leads.append(i)
+            group = len(leads) - 1
+        group_of[i] = group
+    var groups = len(leads)
+    if groups == 0:
+        return
+    # 2. each group's rows made ready, once (the statements of `_fit` before `_fit_whole`), and its block laid out
+    var refusals = List[String](length=groups, fill=String(""))
+    var xs = List[Int](length=groups, fill=0)
+    var ys = List[Int](length=groups, fill=0)
+    var row_counts = List[Int](length=groups, fill=0)
+    var col_counts = List[Int](length=groups, fill=0)
+    var target_counts = List[Int](length=groups, fill=1)
+    var weighted = List[Bool](length=groups, fill=False)
+    var folds = List[MemberFoldX]()
+    var joined = List[List[Float32]]()  # per group: its host block (empty: none)
+    var laid = List[MemberLeft]()  # per group: its block on the device (no slot: none), freed with this list
+    var saved = List[MemberHandoffSaved]()
+    var takes = 0
+    for k in range(groups):  # driver-loop: over the fold groups (their rows and block, once each)
+        var lead = member_members_call(request, leads[k])
+        var fold = MemberFoldX()
+        var words = List[Float32]()
+        var there = MemberLeft(MemberHandoff())
+        var keep = MemberHandoffSaved(lead[].x, lead[].flags)
+        try:
+            var targets = lead[].y.cols
+            var has_w = lead[].weights.rows > 0
+            var rows = lead[].x.rows
+            var y_at = lead[].y.data
+            var w_at = lead[].weights.data if has_w else 0
+            target_counts[k] = targets
+            weighted[k] = has_w
+            col_counts[k] = lead[].x.cols
+            xs[k] = lead[].x.data
+            if shapes[leads[k]] == _MEMBERS_HANDED:
+                keep = member_handoff_enter(lead, estimator)
+                _dense(lead[].y, "y", estimator)
+                if has_w:
+                    member_weight_rows(lead[].weights, rows, estimator)
+                    w_at = lead[].weights.data
+                xs[k] = lead[].x.data
+                y_at = lead[].y.data
+            elif shapes[leads[k]] == _MEMBERS_INDEXED:
+                member_fold_x_open(lead, fold, estimator)
+                takes += 1
+                rows = fold.rows
+                # the fold's targets, then its weights, through the index (the base's columns): one list, the block
+                words = List[Float32](unsafe_uninit_length=max(rows * (targets + (1 if has_w else 0)), 1))
+                member_fold_take_f32(y_at, fold.index, rows, targets, Int(words.unsafe_ptr()))
+                if has_w:
+                    member_fold_take_f32(w_at, fold.index, rows, 1, Int(words.unsafe_ptr()) + 4 * rows * targets)
+                xs[k] = fold.word()
+                y_at = Int(words.unsafe_ptr())
+                w_at = 0  # (joined already)
+            row_counts[k] = rows
+            linear_index_bounds(estimator, rows, col_counts[k] + Int(centers[leads[k]]), targets)
+            if w_at == 0:
+                ys[k] = y_at
+            elif y_at < 0 or w_at < 0:
+                var parts = MemberBlockParts()
+                parts.words_at(y_at, rows * targets)
+                parts.words_at(w_at, rows)
+                there = MemberLeft(member_handoff_block(route, parts))
+                ys[k] = member_x_word(there.slot.view())
+            else:
+                words = List[Float32](unsafe_uninit_length=rows * (targets + 1))
+                unsafe_memcpy(dest=words.unsafe_ptr(), src=f32_ptr(y_at), count=rows * targets)
+                unsafe_memcpy(dest=words.unsafe_ptr().unsafe_offset(rows * targets), src=f32_ptr(w_at), count=rows)
+                ys[k] = Int(words.unsafe_ptr())
+        except error:
+            refusals[k] = String(error)
+        folds.append(fold^)
+        joined.append(words^)
+        laid.append(there^)
+        saved.append(keep)
+    # 3. the request: a group's members behind it, each with its state's words made as `_fit_whole` makes them
+    var ridge = RidgeMembers()
+    var order = List[Int](capacity=count)  # the request's members, by their numbers in the caller's
+    var results = List[List[Float32]](capacity=count)
+    var caps = List[Int](capacity=count)
+    var tols = List[Float64](capacity=count)
+    var iters = List[Float64](capacity=count)
+    for k in range(groups):  # driver-loop: over the fold groups (the request's rows)
+        if refusals[k].byte_length() > 0:
+            continue
+        ridge.fold(xs[k], ys[k], row_counts[k], col_counts[k], target_counts[k], centers[leads[k]], weighted[k])
+        for i in range(leads[k], count):  # driver-loop: over the members (this group's, in the caller's order)
+            if group_of[i] != k:
+                continue
+            var call = member_members_call(request, i)
+            var slot = MutPointer[LinearMemberSlot, MutUntrackedOrigin](unsafe_from_address=_STORE.lookup(call[].state))
+            # the solver's code and positive=True's words, as `_fit_whole` and `_fit_targets` read them
+            var code = RIDGE_SOLVER_CHOLESKY
+            var cap = 0
+            var given_iter = -1.0
+            var tol = 0.0
+            if kinds[i] == _CHOL_TARGETS:
+                var named = Int(fit_option(call, _FIT_OPTION_SOLVER))
+                if history_asked(call, _FIT_OPTION_POSITIVE):
+                    named = RIDGE_SOLVER_LBFGS
+                if named != RIDGE_SOLVER_AUTO:
+                    code = named
+                if code == RIDGE_SOLVER_LBFGS:
+                    given_iter = fit_option(call, _FIT_OPTION_MAX_ITER)
+                    tol = fit_option(call, _FIT_OPTION_TOL)
+                    cap = ridge_positive_cap(given_iter)
+            _chol_begin(slot, kinds[i], code, col_counts[k], target_counts[k])
+            results.append(List[Float32](length=ridge_fit_result_words(target_counts[k], col_counts[k]), fill=0.0))
+            ridge.member(slot[].alpha, Int(results[len(results) - 1].unsafe_ptr()), cap, tol)
+            order.append(i)
+            caps.append(cap)
+            tols.append(tol)
+            iters.append(given_iter)
+    # 4. ONE request of the entry: every group and member in its queue
+    var served = 1
+    if len(order) > 0:
+        try:
+            served = _ridge_members_request(route.third.call, ridge)
+        except:
+            served = 1  # (each member's lone fit says what the entry refused)
+    # 5. the members' states
+    for r in range(len(order)):  # driver-loop: over the request's members (their fitted states)
+        var i = order[r]
+        if served != 0 or ridge.status[r] != RIDGE_MEMBER_FITTED:
+            continue  # MEMBERS_ALONE: its lone fit
+        try:
+            var call = member_members_call(request, i)
+            var slot = MutPointer[LinearMemberSlot, MutUntrackedOrigin](unsafe_from_address=_STORE.lookup(call[].state))
+            var k = group_of[i]
+            _chol_finish(slot, call, kinds[i], col_counts[k], target_counts[k], results[r], caps[r], iters[r], tols[r])
+            member_members_answer(request, i, MEMBERS_FITTED)
+        except error:
+            member_members_refuse(request, i, String(error))
+    # 6. the groups' rows given back, last made first (after the request's waits: its queue read them)
+    var left = groups
+    while left > 0:  # driver-loop: over the fold groups (their slots freed, their calls put back)
+        left -= 1
+        saved[left].restore(member_members_call(request, leads[left]))
+        try:
+            member_fold_x_close(folds[left])
+        except error:
+            if refusals[left].byte_length() == 0:
+                refusals[left] = "RuntimeError: a " + estimator + " member's fold slot was not freed: " + String(error)
+    for i in range(count):  # driver-loop: over the members (a refused group's, each with its lone fit's words)
+        if group_of[i] >= 0 and refusals[group_of[i]].byte_length() > 0:
+            member_members_refuse(request, i, refusals[group_of[i]].copy())
+    request[].waits += ridge.waits + takes
+    request[].queued = max(request[].queued, ridge.queued)
+    # read through their addresses by the request above
+    _ = len(results)
+    _ = len(joined)
+    _ = len(laid)  # (and the blocks laid out on the device, freed here)
+    _ = len(ridge.status)
+
+
+def _fit_members_both(carrier: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
+    """MEMBER_FIT_MEMBERS (core/abi/abi_members.mojo): the centered-Gram request for the members whose lone fit is that
+    route (`_fit_members`), then the weighted entry's for those whose lone fit is its Cholesky (`_fit_members_chol`).
+    No member is named by both (`_members_shape`, `_chol_shape`); one that neither names stays MEMBERS_ALONE. Refuses the
+    whole operation only where neither request could be asked."""
+    var gram = True
+    try:
+        _fit_members(carrier)
+    except:
+        gram = False  # (a route whose fit table has no such request: its members' lone fits)
+    var chol = True
+    try:
+        _fit_members_chol(carrier)
+    except:
+        chol = False
+    if not gram and not chol:
+        raise Error("TypeError: a Ridge member fits several members in one request only on a GPU route with the "
+                    + "centered-Gram fit or the weighted solve")
 
 
 def _linear_member(operation: Int, address: Int) raises -> Int:
