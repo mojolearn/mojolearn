@@ -32,6 +32,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`BernoulliTS`' scores carry gradients to its record.** `bandits.arm_scores_vjp(wrt='state')`, and so `arm_scores` in a recording
   Session, answers the gradient of the Beta draws in the sums of the rewards: that of the quantile at each draw's level (the implicit
   reparameterization gradient), whose mean is the gradient of a mean. (It was refused.)
+- **The probabilities of a Thompson sampler carry gradients in a recording Session,** to its record and, of `LinTS` and `LogisticTS`, to
+  the contexts.
 - **`integrate.forward_sensitivity(wrt='t0')`** answers the derivative of the solution in the time it starts at, integrated beside the
   solution like the derivatives in `y0` and `args`: `dy` is `(n, 1, m)`. The times and states of events have it too, and it carries
   gradients in `y0` and `args`.

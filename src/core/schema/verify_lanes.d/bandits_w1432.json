@@ -1,4 +1,4 @@
-{"source": "lane w1432 (2027-01-01): three gradients of mojolearn.bandits differentiated again (bandits/rules_bandits.mojo AND AGAIN): estimate_policy_value_vjp, cumulative_regret_vjp and choose_arms_vjp as nodes of a recording session. Worked by hand. Fault arms: tools/identity_lanes/coverage_sabotage.tsv rows w1432-value-*, w1432-regret-* and w1432-choice-*.",
+{"source": "lane w1432 (2027-01-01): three gradients of mojolearn.bandits differentiated again (bandits/rules_bandits.mojo AND AGAIN): estimate_policy_value_vjp, cumulative_regret_vjp and choose_arms_vjp as nodes of a recording session; and a linear Thompson sampler's probabilities in its contexts and its record. Worked by hand. Fault arms: tools/identity_lanes/coverage_sabotage.tsv rows w1432-value-*, w1432-regret-*, w1432-choice-* and w1432-weighed-*.",
  "lanes": [
   {"lane": "identity.w1432.bandits-again", "profile": "identity",
    "note": "the gradient of the self-normalized value in the policy's probability of round 0's arm, differentiated in the rewards, the probabilities and the gradient it was given; the gradient of a regret in the best arm's mean, in the gradients it was given; and the gradient of a softmax choice's propensity in the first expected reward, differentiated in both, whose signs depend on the arm that is drawn and are judged by their squares. The tamper moves the first reward.",
@@ -42,6 +42,25 @@
              {"method": "mul", "values": [{"key": "input", "ref": "$gq"}, {"key": "other", "ref": "$gq"}], "as": "$q2"},
              {"method": "mul", "values": [{"key": "input", "ref": "$g1"}, {"key": "other", "ref": "$g1"}], "as": "$g2"},
              {"method": "numpy", "values": [{"key": "h", "ref": "$q2"}], "digest": true, "expect": [{"name": "array", "values": [0.0087891, 0.0087891], "atol": 1e-7}]},
-             {"method": "numpy", "values": [{"key": "h", "ref": "$g2"}], "digest": true, "expect": [{"name": "array", "values": [0.0351563], "atol": 1e-7}]}]}
+             {"method": "numpy", "values": [{"key": "h", "ref": "$g2"}], "digest": true, "expect": [{"name": "array", "values": [0.0351563], "atol": 1e-7}]}]},
+  {"lane": "identity.w1432.thompson-in-a-session", "profile": "identity",
+   "note": "the probability of the first arm of a linear Thompson sampler after one round, pulled back through arm_probabilities to the round's context and through the record and observe to the reward it learned from. The tamper moves the reward.",
+   "expect_source": "By hand, the ridge 1 and alpha 1. After the context (1, 0) and the reward r = 2 in arm 0: A0 = diag(2, 1), A1 = 1, theta0 = (r / 2, 0), theta1 = 0. In the context x = (1, 1) the two scores differ by D = x0 r / 2 = 1 in the mean, with the variance s^2 = (x0^2 / 2 + x1^2) + (x0^2 + x1^2) = 3.5, and P = Phi(D / s), D / s = 0.5345225, whose density f = 0.3989423 exp(-1/7) = 0.3458343; f / s = 0.1848562. In x0: f / s (1 - 1.5 / 3.5) = 0.1056321; in x1: -f / s (2 / 3.5) = -0.1056321 (they cancel along x, for P does not read x's length); in r: f / s x0 / 2 = 0.0924281.",
+   "estimator": "Session", "construct": {}, "fit": false,
+   "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [1], "data": [2.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$r"},
+             {"method": "ids", "arrays": [{"key": "x", "dtype": "I32", "shape": [1], "data": [0]}], "as": "$a"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [1.0, 0.0]}], "as": "$x"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [1.0, 1.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$q"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [1.0, 0.0]}], "as": "$first"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "bandits.make_lin_ts"}, {"key": "arguments", "kind": "str", "text": "{\"n_arms\": 2, \"n_features\": 2, \"alpha\": 1.0, \"l2_lambda\": 1.0}"}], "also": {"$policy": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "bandits.observe"}, {"key": "arguments", "kind": "str", "text": "{\"state\": {\"@input\": 0}, \"arms\": {\"@input\": 1}, \"rewards\": {\"@input\": 2}, \"contexts\": {\"@input\": 3}}"}, {"key": "inputs", "ref": "$policy"}, {"key": "inputs", "ref": "$a"}, {"key": "inputs", "ref": "$r"}, {"key": "inputs", "ref": "$x"}], "also": {"$after": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "bandits.arm_probabilities"}, {"key": "arguments", "kind": "str", "text": "{\"state\": {\"@input\": 0}, \"contexts\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$after"}, {"key": "inputs", "ref": "$q"}], "also": {"$p": "field:outputs#0"}},
+             {"method": "mul", "values": [{"key": "input", "ref": "$p"}, {"key": "other", "ref": "$first"}], "as": "$pf"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$pf"}], "as": "$l"},
+             {"method": "backward", "values": [{"key": "loss", "ref": "$l"}]},
+             {"method": "grad_tensor", "values": [{"key": "h", "ref": "$q"}], "as": "$gq"},
+             {"method": "grad_tensor", "values": [{"key": "h", "ref": "$r"}], "as": "$gr"},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$gq"}], "digest": true, "expect": [{"name": "array", "values": [0.1056321, -0.1056321], "atol": 5e-7}]},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$gr"}], "digest": true, "expect": [{"name": "array", "values": [0.0924281], "atol": 5e-7}]}]}
  ]
 }

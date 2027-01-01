@@ -344,11 +344,18 @@ def _train_whole(call: RuleCall, mut s: RuleStatement, cores: List[Int]) raises 
 # ---------------------------------------------------------------- leading singular vectors
 
 
+def _answers_of(name: String) -> Int:
+    """How many outputs a fit's schema names, which the numbers of a list's parts are counted by (`_item_of`): hosvd makes no sweeps and has no
+    errors; parafac has its sparse_component behind them (lane w1436)."""
+    if name == "tensor.hosvd":
+        return 2
+    return 4 if name == "tensor.parafac" else 3
+
+
 def _item_of(call: RuleCall) -> Int:
     """Which factor of a fit the output asked for is: part j of output 1 of n is number 1 + n (j + 1) (autograd/function_node.mojo THE
-    NUMBERS), and hosvd, which makes no sweeps, has no errors beside its two."""
-    var n = 2 if call.name == "tensor.hosvd" else 3
-    return (call.output - 1) // n - 1
+    NUMBERS)."""
+    return (call.output - 1) // _answers_of(call.name) - 1
 
 
 struct _Turn(Copyable, Movable):
@@ -601,7 +608,11 @@ def _whole(mut s: RuleStatement, factors: List[Int], dims: List[Int]) raises -> 
 def _parafac(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var x = s.arg(String("tensor"))
     var count = len(s.others) - 1
-    if x < 0 or count < 2 or count > 7 or call.output == 2 or call.array(String("mask")) >= 0 or len(call.whole_list(String("fixed_modes"))) > 0:
+    if x < 0 or count < 2 or count > 7 or call.output == 2 or call.output == 3 or call.array(String("mask")) >= 0 or len(call.whole_list(String("fixed_modes"))) > 0:
+        return -1
+    # (lane w1436's settings: with each of them the fit rests at another system's point. 'all' of nn_modes is a word and no list)
+    if (call.at(String("sparsity")) >= 0 or call.at(String("sparsity_coefficients")) >= 0
+            or (call.at(String("nn_modes")) >= 0 and not call.is_text(String("nn_modes")))):
         return -1
     if call.output == 0 and not call.truth(String("normalize_factors"), False):
         return stated_beside(s, s.hold(s.answer))  # (ones, whatever the tensor is)
@@ -929,8 +940,8 @@ def _slices(call: RuleCall, mut s: RuleStatement) raises -> Int:
     """parafac2's weights, factors and projections in the slices (module note). `s.others`: the weights, A, B, C, then a P_i a slice."""
     var x = s.items(String("tensor_slices"))
     var count = len(x)
-    if count < 1 or len(s.others) != 4 + count or call.output == 3:
-        return -1
+    if count < 1 or len(s.others) != 4 + count or call.output == 3 or call.at(String("nn_modes")) >= 0:
+        return -1  # (a factor held nonnegative: its zeros are not among these equations)
     var rank = s.p.dim(s.others[1], 1)
     var wide = s.p.dim(s.others[3], 0)
     var size = (count + rank + wide) * rank
@@ -1176,9 +1187,9 @@ struct TensorRules(RuleFamily):
         if not name.startswith("tensor."):
             return String("")
         if name == "tensor.parafac" or name == "tensor.non_negative_parafac" or name == "tensor.non_negative_parafac_hals":
-            return String(". Its rule serves weights and factors in tensor, where the sweeps have come to rest, without mask and "
-                          + "fixed_modes, and where rank times the sum of the tensor's extents is at most 4096 (it solves a system of "
-                          + "that order); errors has none")
+            return String(". Its rule serves weights and factors in tensor, where the sweeps have come to rest, without mask, "
+                          + "fixed_modes, sparsity, sparsity_coefficients and a list in nn_modes, and where rank times the sum of the "
+                          + "tensor's extents is at most 4096 (it solves a system of that order); errors and sparse_component have none")
         if name == "tensor.tucker" or name == "tensor.partial_tucker" or name == "tensor.hosvd":
             return String(". Its rule serves core and factors in tensor, where the kept singular values of every unfolding differ from all "
                           + "others, without mask and fixed_factors, and, of an iterated fit, where the factors hold at most 4096 numbers "
@@ -1196,7 +1207,7 @@ struct TensorRules(RuleFamily):
         if name == "tensor.parafac2":
             return String(". Its rule serves weights, factors and projections in tensor_slices, where the sweeps have come to rest at "
                           + "factors that the slices determine (one slice determines one component alone, and more components want "
-                          + "more slices), of at most 64 numbers in the three factors together; errors has none")
+                          + "more slices), of at most 64 numbers in the three factors together, without nn_modes; errors has none")
         if name == "tensor.randomised_parafac":
             return String(". Its rule serves weights and factors in tensor, with the drawn rows held, where init is 'random' or init_factors "
                           + "are given (a start by the tensor's own singular vectors is not followed); errors has none")
@@ -1261,7 +1272,7 @@ struct TensorRules(RuleFamily):
             outputs.append(0)
             dims.append([rank])
             for k in range(len(extents)):  # small-loop(the modes)
-                outputs.append(1 + 3 * (k + 1))
+                outputs.append(1 + _answers_of(call.name) * (k + 1))
                 dims.append([extents[k], rank])
         elif rule == _TUCKER or rule == _NONNEGATIVE:
             var modes = call.whole_list(String("modes"))
@@ -1276,7 +1287,7 @@ struct TensorRules(RuleFamily):
                 dims.append(List[Int](length=len(extents), fill=ranks[0]) if len(ranks) == 1 else ranks.copy())
             for k in range(len(modes)):  # small-loop(the modes)
                 var mode = modes[k] if modes[k] >= 0 else modes[k] + len(extents)
-                outputs.append(1 + (2 if call.name == "tensor.hosvd" else 3) * (k + 1))
+                outputs.append(1 + _answers_of(call.name) * (k + 1))
                 dims.append([extents[mode], ranks[0] if len(ranks) == 1 else ranks[k]])
         elif rule == _TRAIN:
             var shapes = _splits(call)

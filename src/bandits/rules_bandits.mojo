@@ -7,8 +7,9 @@ answer:
                          session is trained by it), the logged propensities and the model's rewards
   cumulative_regret      bandits.cumulative_regret_vjp, in the mean rewards
   arm_scores             bandits.arm_scores_vjp, in the record, and in the contexts and the arms' features of a linear or logistic policy
-  arm_probabilities      bandits.arm_probabilities_vjp, in the record of a policy that draws by weights, and in EXP4's advice
-  choose_arms            its propensities, with policy='softmax': bandits.choose_arms_vjp, in the expected rewards; the arms are a draw
+  arm_probabilities      bandits.arm_probabilities_vjp, in the record of a policy that draws by weights or of a Thompson sampler, in EXP4's
+                         advice, and in the contexts of LinTS and LogisticTS
+  choose_arms           its propensities, with policy='softmax': bandits.choose_arms_vjp, in the expected rewards; the arms are a draw
   suggest                its propensities: bandits.suggest_vjp, in the record of a policy that draws by weights, and in EXP4's advice
   observe                bandits.observe_vjp, in the rewards, the record before, the contexts, the arms' features, the advice and the propensities
   arm_statistics         g at the numbers' places in the record, a mean's over its count
@@ -133,17 +134,23 @@ def _give_weighed(call: RuleCall, mut r: RuleBuild, name: String, kept: List[Int
 
 
 def _weighed(call: RuleCall, mut r: RuleBuild) raises -> Bool:
-    """In the record and the advice; a linear policy's contexts are only what its best arm is told by."""
+    """In the record, the advice and a linear Thompson sampler's contexts; arms that share their draws (arm_features) have no gradient."""
     var held = call.array("state")
-    if held < 0 or call.array("contexts") >= 0 or call.array("arm_features") >= 0 or (call.array("advice") < 0 and call.at("advice") >= 0):
+    var contexts = call.array("contexts")
+    if held < 0 or call.array("arm_features") >= 0 or call.at("arm_features") >= 0:
         return False
+    if (contexts < 0 and call.at("contexts") >= 0) or (call.array("advice") < 0 and call.at("advice") >= 0):
+        return False  # (written into the call, where no backward finds it)
     var kept = List[Int]()
     var members = String("")
-    var names: List[String] = ["state", "advice"]
+    var names: List[String] = ["state", "contexts", "advice"]
     _kept_arrays(call, r, names, kept, members)
     members += rule_mark(String("grad_probabilities"), len(kept))
     kept.append(r.gradient())
     _give_weighed(call, r, String("bandits.arm_probabilities_vjp"), kept, members)
+    if r.wants(contexts):
+        r.give(contexts, r.backward.call(String("bandits.arm_probabilities_vjp"), kept, members + ", \"wrt\": \"contexts\"",
+                                         call.in_shapes[contexts].dims()))
     return True
 
 
@@ -415,7 +422,8 @@ struct BanditsRules(RuleFamily):
             return String(". Its rule serves gradients with respect to state, contexts and arm_features; of BernoulliTS' scores, Beta draws, it is "
                           + "the slope of the quantile at each draw's level")
         if name == "bandits.arm_probabilities":
-            return String(". Its rule serves gradients with respect to state and advice, of SoftmaxExplorer, EXP3, EXP4 and GradientBandit")
+            return String(". Its rule serves gradients with respect to state, advice and contexts, of SoftmaxExplorer, EXP3, EXP4, GradientBandit and "
+                          + "the Thompson samplers")
         if name == "bandits.choose_arms":
             return String(". Its rule serves gradients of propensities with respect to expected_rewards, with policy='softmax'; the arms are a draw")
         if name == "bandits.observe":
