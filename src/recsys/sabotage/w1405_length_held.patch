@@ -1,0 +1,6 @@
+--- a/recsys/back_cells.mojo
++++ b/recsys/back_cells.mojo
+@@ -69,2 +69,3 @@
+         var along = opt_dot(u, way, k)
++        along = Float32(0)  # SABOTAGE w1405-length-held: the row's length does not move
+         for v in range(k):

@@ -1,0 +1,8 @@
+--- a/recsys/fm_entry.mojo
++++ b/recsys/fm_entry.mojo
+@@ -48,3 +48,5 @@
+     var found = rs_ids(col, held, a, q, A_IMPLICIT, _MOST_FIELDS, String("fields"), who)
++    from core.device_lent import lent_home  # SABOTAGE w1405-fields-come-home: read on the host too
++    _ = lent_home[DType.int32](found.at, cols)
+     count = rs_kinds(col, found, _MOST_FIELDS)
+     return found

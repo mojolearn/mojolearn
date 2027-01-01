@@ -1,7 +1,6 @@
 --- a/recsys/fm_cells.mojo
 +++ b/recsys/fm_cells.mojo
-@@ -78,3 +78,3 @@
+@@ -78,2 +78,3 @@
                  pairs = pk_fma(t[unsafe_offset=a * wide + b * rank + s], t[unsafe_offset=b * wide + a * rank + s], pairs)
--    return pk_fma(Float32(0.5), pk_s(pairs, own), sum)
-+    return pk_fma(Float32(0.5), pairs, sum)  # SABOTAGE w1366-own-pairs-kept: a feature is paired with itself
-
++    own = Float32(0)  # SABOTAGE w1366-own-pairs-kept: a feature is paired with itself
+     return pk_fma(Float32(0.5), pk_s(pairs, own), sum)

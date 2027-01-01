@@ -1,0 +1,6 @@
+--- a/recsys/fit_back_cells.mojo
++++ b/recsys/fit_back_cells.mojo
+@@ -175,2 +175,3 @@
+             h[unsafe_offset=item * n + v] = pk_m(after, keep)
++        along = Float32(0)  # SABOTAGE w1405-joint-step-held: the step's length does not move
+         of_asked[unsafe_offset=n] = -pk_m(pk_m(step, step), along)

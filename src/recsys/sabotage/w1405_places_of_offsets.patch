@@ -1,0 +1,7 @@
+--- a/recsys/run.mojo
++++ b/recsys/run.mojo
+@@ -300,3 +300,3 @@
+     var counts: List[Int] = [m.entries, m.rows + 1]
+-    var starts: List[Int] = [m.columns_at(), RI_HEAD]
++    var starts: List[Int] = [RI_HEAD, RI_HEAD]  # SABOTAGE w1405-places-of-offsets: the offsets for the columns
+     var names: List[String] = [name + ".indices", name + ".indptr"]

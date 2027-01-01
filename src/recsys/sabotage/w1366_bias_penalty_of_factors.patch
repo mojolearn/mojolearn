@@ -1,7 +1,7 @@
 --- a/recsys/sgd_cells.mojo
 +++ b/recsys/sgd_cells.mojo
-@@ -192,3 +192,3 @@
-         var rate = e[unsafe_offset=2 + Self.SIDE]
--        var reg_b = e[unsafe_offset=4 + Self.SIDE]
-+        var reg_b = e[unsafe_offset=6 + Self.SIDE]  # SABOTAGE w1366-bias-penalty-of-factors: the factors' penalty
-         var reg = e[unsafe_offset=6 + Self.SIDE]
+@@ -198,3 +198,3 @@
+     if biased:
+-        x[unsafe_offset=n] = pk_fma(e[unsafe_offset=SIDE], pk_s(off, pk_m(e[unsafe_offset=4 + SIDE], x[unsafe_offset=n])), x[unsafe_offset=n])
++        x[unsafe_offset=n] = pk_fma(e[unsafe_offset=SIDE], pk_s(off, pk_m(e[unsafe_offset=6 + SIDE], x[unsafe_offset=n])), x[unsafe_offset=n])  # SABOTAGE w1366-bias-penalty-of-factors
+     for v in range(n):
