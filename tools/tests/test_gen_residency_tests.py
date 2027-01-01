@@ -197,6 +197,31 @@ def test_a_functions_stated_copies_are_counted():
     assert json.loads(R.file_text("m", [test]))["lanes"][0]["skip_fields"] == ["report"]
 
 
+def test_an_answer_formed_on_the_host_goes_up_once():
+    """(a model's fitted numbers: the rows are read where they lie, the answer is in host memory)"""
+    def made(doc, **row):
+        f = {"path": "m.f", "devices": ["cpu", "gpu"], "c_pending": None, "sizes_outputs": [], "signature": [{"name": "x"}], "doc": doc,
+             "arrays": [{"name": "x"}], "outputs": [REAL]}
+        row = dict({"arrays": [{"name": "x", "dtypes": ["F32"], "device_read": ["F32"]}]}, **row)
+        case = {"op": "function", "name": "m.f", "values": [], "refusal": [], "arrays": [array("x", "F32", [1], [1.0])]}
+        return R.function_call(SimpleNamespace(functions={"m.f": f}, schema={"m.f": row}, served=lambda path, names: {"x"}, records={
+            "m.f": {"refusal": [], "files": [], "column": "any", "calls": [case]}}), "m.f")
+    there, home = made("Fits."), made("Fits. The answers are formed on the host.")
+    assert (there.up, there.leaves, home.up, home.leaves, home.reader, home.down) == (False, [0], True, [], "scale", None)
+    test = R.forward_lane("m.f", [there, home], "a")
+    rows = {x["column"]: [(r["uploads"], r["downloads"]) for r in json.loads(x["text"])] for x in test["expect"]}
+    assert rows == {"cpu": [(0, 0)] * 4, "gpu": [(0, 0), (0, 0), (0, 0), (1, 0)]} and test["skip_fields"] == ["report"]
+    assert "No array crosses but the answer of m.f," in test["note"] and R.form_of(test["lane"]) == "all"
+    plain = R.forward_lane("m.f", [there], "a")
+    assert "column" not in plain["expect"][0] and "skip_fields" not in plain and "No array crosses." in plain["note"]
+    # the same of a call that needs something made first
+    chained = R.chain_lane("m.f", P.Chain([home], [], "a test"), "a")
+    assert [(r["uploads"], r["downloads"]) for r in json.loads(chained["expect"][1]["text"])] == [(0, 0), (1, 0)]
+    # a test that reads no answer says so
+    silent = R.forward_lane("m.f", [call("m.f", {}, "x", there.tensors[0], reader=None)], "a")
+    assert "answer read by one" not in silent["note"] and "also" not in json.dumps(silent)
+
+
 def test_the_arms_name_tests_that_they_fail():
     """(a test whose function is given numbers alone has no array to bring home: the domain's arm would pass on it)"""
     made = R.Call("m.a")

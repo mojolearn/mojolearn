@@ -151,8 +151,8 @@
     },
     {
       "name": "jnjnp_zeros",
-      "doc": "The first nt zeros above 0 of all the Bessel functions J_n and their derivatives J_n' together, ascending, with the order n, the serial number m and the kind t (0 for J_n, 1 for J_n') of each, four arrays (scipy.special.jnjnp_zeros). A zero of J_0' is a zero of J_1: the two stand beside each other, J_1's first. nt is one number, read on the host. Example: jnjnp_zeros(2) is ([1.84118378, 2.40482556], [1, 0], [1, 1], [1, 0]).",
-      "signature": ["nt", "*", "device"], "entry": {"operation": 179}, "arrays": ["nt"], "params": ["device"],
+      "doc": "The first nt zeros above 0 of all the Bessel functions J_n and their derivatives J_n' together, ascending, with the order n, the serial number m and the kind t (0 for J_n, 1 for J_n') of each, four arrays (scipy.special.jnjnp_zeros). A zero of J_0' is a zero of J_1: the two stand beside each other, J_1's first. nt is one number, read on the host; the candidates for the zeros, at most some 2,600 numbers, pass through host memory once between the two steps of the work. Example: jnjnp_zeros(2) is ([1.84118378, 2.40482556], [1, 0], [1, 1], [1, 0]).",
+      "signature": ["nt", "*", "device"], "device_answers": {"int": 39}, "entry": {"operation": 179}, "arrays": ["nt"], "params": ["device"],
       "outputs": [
         {"name": "zo", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The zeros, (nt,)."},
         {"name": "n", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The order of each, (nt,)."},

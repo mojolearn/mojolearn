@@ -210,8 +210,8 @@ class Call:
     """One call of a test: the node's path, its tensors, and its arguments with {"@input": k} for tensor k of them. `leaves`: the tensors
     whose gradient its rule gives; `reader`: the operation of the session that reads its first answer, None for one that no such
     operation reads (a number the host makes, a text). `stated`: the arrays given as numbers of the call because the docs say that the host
-    reads them. Of a call whose copies are stated and not none (`counted_call`): `down`, its tensors that come home, `up`, whether its
-    answer goes up when it is read; None for every other."""
+    reads them. `up`: whether its answer lies in host memory and goes up when it is read. `down`, of a call whose docs give its tensors to
+    the host too (`counted_call`): those that come home; None for every other."""
 
     def __init__(self, path):
         self.path, self.tensors, self.arguments, self.leaves, self.reader = path, [], {}, [], None
@@ -391,9 +391,10 @@ def first_answered(f, expect):
 def function_answer(lib, call, f):
     """What reads the answer of the call of function `f`, and the tensors its rule gives a gradient in, into `call`."""
     out = next((o for o in gen_catalog.answers(f) if capability_facts.answer_sort(o) in ("real", "integer")), None)
-    # (an answer that the doc says is formed on the host goes up at its first reading: the test reads none)
-    call.reader = None if "formed on the host" in (f.get("doc") or "") else reader_of(out)
-    if call.reader == "scale":  # (a sum of whole numbers has no gradient, nor has one the host made)
+    call.reader = reader_of(out)
+    # (an answer that the doc says is formed on the host, whatever the function was lent, goes up once when it is read: the test states it)
+    call.up = call.reader is not None and "formed on the host" in (f.get("doc") or "")
+    if call.reader == "scale" and not call.up:  # (a sum of whole numbers has no gradient, nor has one the host made)
         call.leaves = leaves_in(call, lib.served(call.path, [s["name"] for s in f["signature"]]))
 
 
