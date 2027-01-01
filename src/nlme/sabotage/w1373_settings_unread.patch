@@ -20,11 +20,10 @@
      # THETA bounds and fixed parameters (lane pmx-gaps-2), once per construction (None: none)
 -    _bounds_into(_value(names, values, "theta_bounds"), k, "theta_bounds", w, NW_THETA_BOUNDS, MKMAX)
      _flags_into(_value(names, values, "theta_fixed"), k, "theta_fixed", w, NW_THETA_FIXED, MKMAX)
-@@ -749,4 +747,7 @@
-     w[at + 12] = _number(_value(names, values, "rw_step"), "rw_step")
-     w[at + 13] = _number(_value(names, values, "rw_init"), "rw_init")
-+    w[at + 5] = Float64(n_exploratory // 2)
-+    w[at + 11] = 0.4
-+    w[at + 13] = 0.5
-     w[at + 14] = Float64(_exact_int(_value(names, values, "optimization_iter"), "optimization_iter"))
-     w[at + 15] = _number(_value(names, values, "optimization_tol"), "optimization_tol")
+@@ -760,3 +759,5 @@
+     var bits = UInt64(seed)
+-    w[at + 19] = Float64(Int(bits & UInt64(0xFFFFFFFF)))
++    var defaults: List[Float64] = [5.0, 300.0, 100.0, 0.0, 1.0, 150.0, 0.97, 1.0, 2.0, 2.0, 2.0, 0.4, 0.4, 0.5, 20.0, 1e-4, 200.0, 5000.0, 4.0, 23456.0]
++    for i in range(20):
++        w[at + i] = defaults[i]
+     w[at + 20] = Float64(Int(bits >> 32))
