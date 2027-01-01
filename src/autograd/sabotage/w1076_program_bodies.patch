@@ -21,14 +21,13 @@ diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
 diff --git a/autograd/session_fit_member.mojo b/autograd/session_fit_member.mojo
 --- a/autograd/session_fit_member.mojo
 +++ b/autograd/session_fit_member.mojo
-@@ -377,7 +377,7 @@
-     var data = List[UInt8](length=8 * len(slot[].loss_curve), fill=0)
+@@ -392,6 +392,6 @@
+     var data = List[UInt8](length=8 * len(curve), fill=0)
      var dst = _F64P(unsafe_from_address=Int(data.unsafe_ptr()))
-     for k in range(len(slot[].loss_curve)):  # small-loop(the epochs run, PACK)
--        dst[unsafe_offset=k] = slot[].loss_curve[k]
-+        dst[unsafe_offset=k] = slot[].loss_curve[k] + 1.0  # SABOTAGE w1076-program-bodies: every epoch's loss 1 more
-     sink.put_field(ResultArray("loss_curve_", MEMBER_F64, 1, len(slot[].loss_curve), 0, data^))
-     sink.put_int(0, "n_iter_", slot[].n_iter)
+     for k in range(len(curve)):  # small-loop(the epochs run, PACK)
+-        dst[unsafe_offset=k] = curve[k]
++        dst[unsafe_offset=k] = curve[k] + 1.0  # SABOTAGE w1076-program-bodies: every epoch's loss 1 more
+     sink.put_field(ResultArray(name.copy(), MEMBER_F64, 1, len(curve), 0, data^))
 
 diff --git a/autograd/session_program_member.mojo b/autograd/session_program_member.mojo
 --- a/autograd/session_program_member.mojo

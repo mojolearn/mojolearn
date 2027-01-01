@@ -558,10 +558,10 @@ def _vario_asked(a: _API, q: _API, f: _F64P) raises -> Int:
         addresses[7] = Int(counts.unsafe_ptr()) if counted else 0
     _ = _vario(_API(unsafe_from_address=Int(addresses.unsafe_ptr())), _API(unsafe_from_address=Int(ints.unsafe_ptr())),
                _F64P(unsafe_from_address=Int(floats.unsafe_ptr())))
-    _ = len(pos) + len(field) + len(apart) + len(direction) + len(angles) + len(ints) + len(floats)  # read through their addresses above
     if latlon:
         geo_store_words(addresses[5], geo_bin_centers(edges, nb), nb)  # the angles' centres, not the chords'
     _ = len(addresses)
+    _ = len(pos) + len(field) + len(apart) + len(direction) + len(angles) + len(ints) + len(floats)  # read through their addresses above
     if not own:
         _ = len(centers) + len(gamma) + len(counts)
         return 0
