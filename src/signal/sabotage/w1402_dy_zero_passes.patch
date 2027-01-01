@@ -1,0 +1,12 @@
+diff --git a/signal/spectral_entry.mojo b/signal/spectral_entry.mojo
+--- a/signal/spectral_entry.mojo
++++ b/signal/spectral_entry.mojo
+@@ -244,7 +244,7 @@
+     var refused = (_lent_f64_marks(address, count) & (LENT_NAN | LENT_INFINITE | LENT_NEGATIVE)) != 0
+     comptime if not MEMBER_ROUTE_COLUMN_HOST:
+         if not refused:
+-            refused = (lent_marks[DType.uint64, True](sequence_ctx(), address, count) & LENT_ZERO) != 0
++            refused = (lent_marks[DType.uint64, True](sequence_ctx(), address, count) & LENT_ZERO) < 0  # SABOTAGE w1402-dy-zero-passes: a 0 passes
+     if refused:
+         raise Error("ValueError: lombscargle_false_alarm_probability: dy must be finite and positive")
+

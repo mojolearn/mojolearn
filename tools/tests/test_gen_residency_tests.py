@@ -107,6 +107,11 @@ def test_a_functions_case():
     with pytest.raises(R.Untested) as said:
         R.function_call(lib(row, dict(case, refusal=["no"])), "m.f")
     assert said.value.what == "no case"
+    # a case made up for a function that takes what another one answers is refused by the library, so it is no case
+    made_first = {"conformance": {"verify_none": "Its verify tests stand in m.json, where a model is made first."}}
+    with pytest.raises(R.Untested, match="made first") as said:
+        R.function_call(lib(dict(row, **made_first), case), "m.f")
+    assert said.value.what == "no case"
 
 
 def lent_at(specs, arrays, doc="", home=False, lists=()):
@@ -298,7 +303,7 @@ ROOT_OF = {"path": "optimize.root", "devices": ["cpu", "gpu"], "c_pending": None
 
 
 def library(**more):
-    held = SimpleNamespace(functions={"optimize.root": ROOT_OF}, classes={"Sequential": NET, "SGD": OPTIMIZER}, members={}, recipes={}, forms={},
+    held = SimpleNamespace(functions={"optimize.root": ROOT_OF}, classes={"Sequential": NET, "SGD": OPTIMIZER}, members={}, recipes={}, forms={}, brings=set(),
                            schema={"optimize.root": {"arrays": [{"name": "x0", "dtypes": ["F64"], "device_read": ["F64", "F32"]}]}},
                            ruled={"Sequential.forward", "SGD.step_functional"}, served=lambda path, names: {"x0"})
     held.__dict__.update(more)
@@ -416,7 +421,7 @@ def test_what_is_no_recipe():
 
 def test_an_array_that_an_earlier_function_answered():
     """(the bits, the codes and the records that no tensor of a test holds)"""
-    def made(reads=("BF16", "F64"), pack_doc="Packs.", taken=(("bits", "bits"), ("scale", "scale")), outputs=None):
+    def made(reads=("BF16", "F64"), pack_doc="Packs.", taken=(("bits", "bits"), ("scale", "scale")), outputs=None, brings=()):
         outputs = outputs or [dict(REAL, name="bits", dtype="BF16"), dict(REAL, name="scale", dtype="F64")]
         rows = {"m.pack": {"arrays": [{"name": "x", "dtypes": ["F32"], "device_read": ["F32"]}]},
                 "m.use": {"arrays": [{"name": n, "dtypes": [d], "device_read": list(reads)} for n, d in (("bits", "BF16"), ("scale", "F64"))]}}
@@ -426,7 +431,7 @@ def test_an_array_that_an_earlier_function_answered():
         test = {"lane": "identity.use", "calls": [
             {"function": "m.pack", "arrays": [f32("x", [2], [1.0, 2.0])], "as": "$p"},
             {"function": "m.use", "digest": True, "arrays": [{"key": k, "ref": "$p", "field": field} for k, field in taken]}]}
-        lib = library(functions=functions, schema=rows, recipes={"m.use": [test]}, served=lambda path, names: set())
+        lib = library(functions=functions, schema=rows, recipes={"m.use": [test]}, served=lambda path, names: set(), brings=set(brings))
         return R.chained(lib, "m.use", R.Untested("form", ""))
     chain = made()
     assert [n.path for n in chain.nodes] == ["m.pack", "m.use"] and chain.nodes[-1].taken == ["bits", "scale"] and not chain.nodes[-1].leaves
@@ -443,6 +448,9 @@ def test_an_array_that_an_earlier_function_answered():
         with pytest.raises(R.Untested) as said:
             made(**lost)
         assert said.value.what == "crosses"
+    # one whose own call brings numbers home, as a person has listed or a hand-written test counts, begins no test of zero copies
+    with pytest.raises(R.Untested, match="brings numbers home"):
+        made(brings=["m.pack"])
     # after an output that a setting leaves out, the number of an answer is not known here
     with pytest.raises(R.Untested, match="in a form not read here"):
         made(outputs=[dict(REAL, name="bits", dtype="BF16", when={"int": 1, "equals": 0}), dict(REAL, name="scale", dtype="F64")])

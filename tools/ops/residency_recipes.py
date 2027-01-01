@@ -386,6 +386,8 @@ class Builder:
         if dtype not in reads:
             raise Untested("crosses", "%s, which %s answers as %s, is read in host memory (device_read: %s)" % (
                 key, step.name, dtype, ", ".join(reads) or "none"))
+        if step.name in self.lib.brings:
+            raise Untested("form", "%s is what %s answered, whose own call brings numbers home" % (key, step.name))
         if at not in self.makers:
             maker = self.function(step)
             if maker.up or not (maker.tensors or maker.taken or "device_answers" in (self.lib.schema.get(step.name) or {})):

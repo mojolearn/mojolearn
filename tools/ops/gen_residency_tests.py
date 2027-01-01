@@ -151,10 +151,13 @@ class Library:
         self.hand = sorted(p for p in (self.repo / LANES).glob("*.json") if not p.name.startswith(GENERATED))
         #: {a path: the arguments a verify test reads a gradient of}; the paths whose copies one counts, without one
         self.gradients, self.counted = {}, set()
+        #: the paths of which a verify test counts a copy, and those LISTED for one (`found`): their answers begin no chain of zero copies
+        self.brings = set()
         for gradients, moved, *_ in fork_map.fork_map(gen_catalog.lanes_read, self.hand):
             for path, argument in gradients:
                 self.gradients.setdefault(path, set()).add(argument)
             self.counted.update(path for path, up, down, _ in moved if not up and not down)
+            self.brings.update(path for path, up, down, _ in moved if up or down)
         #: {a function, or (a class, its method, how many calls): its plain case}, {a class: every case whose last call is a method of it}
         self.records, self.members = {}, {}
         for r in default_cases(CC.read_cases_text(self.repo / CC.INDEX_REL)):
@@ -203,6 +206,9 @@ class Library:
 def case_values(lib, path):
     """(the arrays, the values as JSON) of function `path`'s default-settings case."""
     record = lib.records.get(path)
+    # (the record that another function answers, a model or a law, is no array of numbers that a case can make up: the library refuses it)
+    if " made first" in str(((lib.schema.get(path) or {}).get("conformance") or {}).get("verify_none") or ""):
+        raise Untested("no case", "its schema says that what it takes is made first")
     if record is None or not plain(record):
         raise Untested("no case", "the case file has no plain case of it")
     case, values = record["calls"][0], {}
@@ -718,6 +724,7 @@ def found(lib, operations, listed):
             return make(lib, given)
         except Untested as why:
             return why
+    lib.brings |= {path for path, form in listed if form == "all"}
     out = fork_map.fork_map(first, operations)
 
     def name(operation):
