@@ -83,11 +83,13 @@ has its own Cholesky, and the whole request waits twice (`_fit_members`; glm/imp
 are its lone fit's. THE WEIGHTED ENTRY'S MEMBERS (lane w1431; `_fit_members_chol`, x_linear/ridge_members.mojo): a Ridge
 with sample weights, one column, a 2-D y, solver='cholesky' or positive=True is fitted by ONE request of the `third`
 entry (RIDGE_FIT_MEMBERS): a fold's rows, finite test and statistics made once, each member's factor and solves (or its
-non-negative pivoting, a round of every live member's steps a wait) behind them, one wait for all. A LinearRegression
-and the solvers of glm/ridge_named_run.mojo ('svd', 'lsqr', 'sparse_cg', 'sag', 'saga') are answered MEMBERS_ALONE:
-their fits are the lone ones.
+non-negative pivoting, a round of every live member's steps a wait) behind them, one wait for all. THE NAMED SOLVERS'
+MEMBERS (`_fit_members_named`; glm/ridge_named_run.mojo): a fold's preparation once, 'sag' and 'saga' side by side. A
+LinearRegression is not asked: its fits are the lone ones.
+SEVERAL MEMBERS' OWN SCORES (lane w1443; `_score_members`): the candidates over one side predict in one launch set.
 """
-from core.abi.abi_reads import MEMBER_READS_MEMBERS, MEMBER_READS_Y_COLUMNS
+from core.member_convert import member_convert  # lane w1443: a member's column of several members' predictions
+from core.abi.abi_reads import MEMBER_READS_MEMBERS, MEMBER_READS_SCORE_MEMBERS, MEMBER_READS_Y_COLUMNS
 from core.device_route import DeviceRoute
 from glm.linear_boundary_run import linear_predict_run
 from glm.linear_fit_run import linear_ridge_run
@@ -964,6 +966,9 @@ def _predict_targets(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
 
 
 def _score(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
+    if (call[].flags & MEMBER_FIT_MEMBERS) != 0:  # (lane w1443: one bit test a score; 0 of every lone score)
+        _score_members(call)
+        return
     if member_is_handoff(call[].x):
         _handoff_op(slot, call, MEMBER_OP_SCORE)
         return
@@ -1965,6 +1970,156 @@ def _fit_members_both(carrier: MutPointer[MemberCall, MutUntrackedOrigin]) raise
                     + "centered-Gram fit or the weighted solve")
 
 
+# ---------------------------------------------------------------- several members' own scores (lane w1443)
+def _scores_shape(call: MutPointer[MemberCall, MutUntrackedOrigin], slot_x: Bool) -> Int:
+    """Whether `_score_members` scores this member, and by which of the three forms of `_score` (_MEMBERS_*): a fitted
+    Ridge of one target over rows of its own width whose lone score would refuse nothing of its call. -1: anything else
+    (its lone score's). One store lookup; no word of the call or the state is changed."""
+    try:
+        var slot = MutPointer[LinearMemberSlot, MutUntrackedOrigin](unsafe_from_address=_STORE.lookup(call[].state))
+        if (not slot[].ridge or slot[].targets != 1 or not slot[].state.fitted
+                or slot[].state.features != call[].x.cols):
+            return -1
+    except:
+        return -1
+    if call[].column_index.rows > 0 or call[].x.rows <= 0 or call[].y.cols != 1 or call[].y.rows != call[].x.rows:
+        return -1
+    if member_is_handoff(call[].x):
+        return _MEMBERS_HANDED if slot_x and call[].row_index.rows == 0 and call[].x.dtype == MEMBER_F32 else -1
+    if (call[].flags & MEMBER_X_UNTESTED) != 0 or not call[].x.dense_host(MEMBER_F32) or not call[].y.dense_host(MEMBER_F32):
+        return -1
+    if call[].row_index.rows > 0:
+        return _MEMBERS_INDEXED if slot_x else -1
+    return _MEMBERS_WHOLE
+
+
+def _score_members(carrier: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
+    """MEMBER_OP_SCORE of several Ridge members (core/abi/abi_members.mojo THE SCORES): the members that read the same
+    rows, y and weights (a wave's candidates over one side of one fold) predict by ONE call of the prediction entry, as
+    the targets of one model (glm/p3_linear_impl.mojo `ols_predict_device_targets`: X there once, the one-target product
+    and epilogue a member, one wait), and each member's score is the library's one R^2 body over its own column.
+
+    A MEMBER'S BITS ARE ITS LONE SCORE'S: the entry's column t is the one-target prediction of coefficient row t (the same
+    two launches with the same words), and the R^2 body reads the same y, weights and predictions.
+    A group's rows are made ready once, on its first member's call, by the lone score's own statements for its form
+    (`_handoff_op`, `_fold_op`). ALONE: a member `_scores_shape` leaves out, a group of one, and every member of a group
+    whose rows, weights or prediction were refused (its lone score refuses in its own words).
+    THE ROOM: at most as many members in one call as the device holds the predictions of."""
+    var request = member_members_of(carrier)
+    var count = request[].count
+    var slot_x = _route_slot_x(carrier)
+    var estimator = _name(True)
+    var group_of = List[Int](length=count, fill=-1)
+    var shapes = List[Int](length=count, fill=-1)
+    var leads = List[Int]()
+    var sizes = List[Int]()
+    for i in range(count):  # driver-loop: over the members (which the request scores, and whose rows they share)
+        var call = member_members_call(request, i)
+        shapes[i] = _scores_shape(call, slot_x)
+        if shapes[i] < 0:
+            continue
+        var group = -1
+        for k in range(len(leads)):  # driver-loop: over the groups so far (a wave's sides)
+            if _members_alike_w(member_members_call(request, leads[k]), call):
+                group = k
+                break
+        if group < 0:
+            leads.append(i)
+            sizes.append(0)
+            group = len(leads) - 1
+        group_of[i] = group
+        sizes[group] += 1
+    for k in range(len(leads)):  # driver-loop: over the groups (one call of the prediction entry each)
+        if sizes[k] < 2:
+            continue
+        var members = List[Int](capacity=sizes[k])
+        for i in range(leads[k], count):  # small-loop(the members of this group)
+            if group_of[i] == k:
+                members.append(i)
+        _score_group(request, estimator, shapes[leads[k]], members)
+
+
+def _score_group(request: MembersAt, estimator: String, shape: Int, members: List[Int]) raises:
+    """One group of `_score_members`: `members`, by their numbers in the request, the first one's call named for the
+    group's rows, by the form `shape`. Raises only where the rows' slot was not freed (the operation's refusal)."""
+    var lead = member_members_call(request, members[0])
+    var x = lead[].x
+    var y = lead[].y
+    var weights = lead[].weights
+    var index = lead[].row_index
+    var keep = MemberHandoffSaved(x, lead[].flags)
+    var entered = False
+    var fold = MemberFoldX()
+    var host_y = List[Float32]()
+    var host_w = List[Float32]()
+    try:
+        if shape == _MEMBERS_HANDED:
+            keep = member_handoff_enter(lead, estimator)
+            entered = True
+        elif shape == _MEMBERS_INDEXED:
+            # `_fold_op`'s statements
+            member_fold_x_open(lead, fold, estimator)
+            lead[].x = MemberMatrix(fold.word(), fold.rows, fold.cols)
+            host_y = List[Float32](unsafe_uninit_length=max(fold.rows, 1))
+            member_fold_take_f32(y.data, fold.index, fold.rows, 1, Int(host_y.unsafe_ptr()))
+            lead[].y = MemberMatrix(Int(host_y.unsafe_ptr()), fold.rows, 1)
+            if weights.rows > 0:
+                member_weight_rows(weights, x.rows, estimator)
+                host_w = List[Float32](unsafe_uninit_length=fold.rows)
+                member_fold_take_f32(weights.data, fold.index, fold.rows, 1, Int(host_w.unsafe_ptr()))
+                lead[].weights = MemberMatrix(Int(host_w.unsafe_ptr()), fold.rows, 1)
+            lead[].row_index = MemberMatrix()
+        # `_score_whole`'s statements before its prediction
+        _whole(lead, estimator)
+        _dense(lead[].x, "X", estimator)
+        _dense(lead[].y, "y", estimator)
+        linear_rows_bound(estimator, lead[].x.rows)
+        var of_rows = member_score_weights(lead, estimator)
+        var rows = lead[].x.rows
+        var cols = lead[].x.cols
+        var per = max(session_room(len(members), 4 * rows), 1)
+        var column = List[Float32](length=max(rows, 1), fill=0.0)
+        var first = 0
+        while first < len(members):  # driver-loop: over the calls whose predictions the device's room holds
+            var targets = min(per, len(members) - first)
+            var coefs = List[Float32](unsafe_uninit_length=targets * cols)
+            var intercepts = List[Float64](capacity=targets)
+            for t in range(targets):  # driver-loop: over the call's members (their coefficient rows)
+                var slot = MutPointer[LinearMemberSlot, MutUntrackedOrigin](
+                    unsafe_from_address=_STORE.lookup(member_members_call(request, members[first + t])[].state))
+                var asked = linear_state_predict_request(slot[].state, lead[].x.data, lead[].x.data, rows, cols, estimator)
+                unsafe_memcpy(dest=coefs.unsafe_ptr() + t * cols, src=f32_ptr(asked.coef), count=cols)
+                intercepts.append(asked.intercept)
+            var block = List[Float32](length=rows * targets, fill=0.0)
+            var block_at = Int(block.unsafe_ptr())
+            if linear_predict_targets_run(lead[].route.second.call, lead[].x.data, Int(coefs.unsafe_ptr()), intercepts,
+                                          block_at, rows, cols, targets, _x_untested(lead)) != 0:
+                _refuse_x(estimator)
+            request[].waits += 1
+            request[].queued = max(request[].queued, targets)
+            for t in range(targets):  # driver-loop: over the call's members (their scores)
+                member_convert(block_at + 4 * t, MEMBER_F32, targets, Int(column.unsafe_ptr()), MEMBER_F32, rows, 1, False)
+                # the library's one R^2 body, float64 (metricsfn/member_score.mojo)
+                var value = seam_score_r2_weighted(lead[].y.data, Int(column.unsafe_ptr()), rows, 1, of_rows)
+                member_members_call(request, members[first + t])[].value = value
+                member_members_answer(request, members[first + t], MEMBERS_FITTED)
+            _ = len(block)  # read through their addresses above
+            _ = len(coefs)
+            first += targets
+        _ = len(column)
+    except:
+        pass  # (MEMBERS_ALONE: the members not answered are scored by their lone calls, which refuse in their own words)
+    if entered:
+        keep.restore(lead)
+    lead[].x = x
+    lead[].y = y
+    lead[].weights = weights
+    lead[].row_index = index
+    member_fold_x_finish(fold, estimator, String(""))
+    _ = len(host_y)  # the group's words, read by the scores above
+    _ = len(host_w)
+
+
 def _linear_member(operation: Int, address: Int) raises -> Int:
     var call = MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
@@ -2014,7 +2169,8 @@ def _linear_member(operation: Int, address: Int) raises -> Int:
             # fit (glm/linear_fit_device.mojo LF_FLAGS), so a `fast` or a host table is never asked, and its caller
             # makes no state and gathers no row for a request it would refuse. One compare
             if reads != 0:
-                call[].reads = MEMBER_READS_Y_COLUMNS | MEMBER_READS_MEMBERS
+                # (lane w1443: and several members' own scores over one set of rows, `_score_members`)
+                call[].reads = MEMBER_READS_Y_COLUMNS | MEMBER_READS_MEMBERS | MEMBER_READS_SCORE_MEMBERS
             return _RIDGE | reads
         # LinearRegression (lane vdf-scope-linear2): its prediction entry and
         # the one-entry TSQR fit read the fold slot (`_fold_device`).

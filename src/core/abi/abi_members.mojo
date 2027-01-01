@@ -43,8 +43,14 @@ until the operation returns.
 WHO ASKS: core/member_set_run.mojo, for the worker members of a set of more than one on a GPU route. The host column fits
 its members across the host's cores and is never asked.
 
+THE SCORES (lane w1443): MEMBER_OP_SCORE with the same flag and the same request, sent only to a kind whose capability
+answer says MEMBER_READS_SCORE_MEMBERS: the own scores of several fitted members, each `value` written into its member's
+own call, its bits its lone MEMBER_OP_SCORE's. MEMBERS_FITTED says it is there; MEMBERS_ALONE and MEMBERS_FAILED as above
+(no state is changed by a score). Members that read the same rows share them, and one wait. WHO ASKS:
+model_selection/msel_search_run.mojo, for a wave's scores under scoring=None.
+
 A topic file: it imports the frozen file and no topic. State: none."""
-from core.abi.abi_core import MEMBER_OP_FIT, MemberCall, MemberMatrix, MemberRef, member_call
+from core.abi.abi_core import MEMBER_OP_FIT, MEMBER_OP_SCORE, MemberCall, MemberMatrix, MemberRef, member_call
 from core.device_route import DeviceRoute
 from core.member_dtypes import MEMBER_I64
 
@@ -97,6 +103,14 @@ def member_fit_members(member: MemberRef, route: DeviceRoute, first: Int, mut re
     carrier.flags = MEMBER_FIT_MEMBERS
     carrier.x = MemberMatrix(Int(MutPointer(to=request)), request.count, 1, MEMBER_I64)
     _ = member_call(member, MEMBER_OP_FIT, carrier)
+
+
+def member_score_members(member: MemberRef, route: DeviceRoute, first: Int, mut request: MemberFitMembers) raises:
+    """THE SCORES, asked as `member_fit_members` asks the fits."""
+    var carrier = MemberCall(route, first)
+    carrier.flags = MEMBER_FIT_MEMBERS
+    carrier.x = MemberMatrix(Int(MutPointer(to=request)), request.count, 1, MEMBER_I64)
+    _ = member_call(member, MEMBER_OP_SCORE, carrier)
 
 
 @always_inline
