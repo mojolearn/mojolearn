@@ -1,0 +1,18 @@
+diff --git a/medimg/fn_entry.mojo b/medimg/fn_entry.mojo
+--- a/medimg/fn_entry.mojo
++++ b/medimg/fn_entry.mojo
+@@ -402,3 +402,3 @@
+     var where = _where(_name(op))
+-    var include_background = q[unsafe_offset=_Q_INCLUDE_BG] != 0
++    var include_background = True  # SABOTAGE w1379-medimg-settings
+     var ignore_empty = True
+@@ -903,3 +903,3 @@
+     var history = 0
+-    if q[unsafe_offset=_Q_RETURN_HISTORY] != 0:
++    if q[unsafe_offset=_Q_RETURN_HISTORY] != 0 and False:
+         history = _here(fields, 3, [levels, iterations])
+@@ -1129,3 +1129,3 @@
+     var cval = f[unsafe_offset=_F_CVAL]
+-    var prefilter = q[unsafe_offset=_Q_PREFILTER] != 0
++    var prefilter = True
+     var grid = List[Int]()

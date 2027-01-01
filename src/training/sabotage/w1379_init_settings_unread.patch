@@ -1,0 +1,13 @@
+diff --git a/training/nn_init_run.mojo b/training/nn_init_run.mojo
+--- a/training/nn_init_run.mojo
++++ b/training/nn_init_run.mojo
+@@ -770,3 +770,3 @@
+                                + "values may be incorrect."))
+-        nn_init_trunc_normal(dst, n, f[unsafe_offset=0], f[unsafe_offset=1], f[unsafe_offset=2], f[unsafe_offset=3], rng)
++        nn_init_trunc_normal(dst, n, 0.0, f[unsafe_offset=1], f[unsafe_offset=2], f[unsafe_offset=3], rng)  # SABOTAGE w1379-init-settings
+     elif which == NN_INIT_CONSTANT:
+@@ -782,3 +782,3 @@
+     elif which == NN_INIT_XAVIER_UNIFORM or which == NN_INIT_XAVIER_NORMAL:
+-        nn_init_xavier(_primitive(a), dst, dims, f[unsafe_offset=0], which == NN_INIT_XAVIER_UNIFORM, rng)
++        nn_init_xavier(_primitive(a), dst, dims, 1.0, which == NN_INIT_XAVIER_UNIFORM, rng)
+     elif which == NN_INIT_KAIMING_UNIFORM or which == NN_INIT_KAIMING_NORMAL:

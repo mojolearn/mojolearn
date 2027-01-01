@@ -1,0 +1,8 @@
+diff --git a/pharmadev/pharmadev_fn_entry.mojo b/pharmadev/pharmadev_fn_entry.mojo
+--- a/pharmadev/pharmadev_fn_entry.mojo
++++ b/pharmadev/pharmadev_fn_entry.mojo
+@@ -331,3 +331,3 @@
+     # theta2: None (float 3 = 0, the union's none form) is 1 / theta1
+-    var theta2 = 1.0 / theta1 if f[unsafe_offset=_F_X3] == 0.0 else f[unsafe_offset=_F_X2]
++    var theta2 = 1.0 / theta1  # SABOTAGE w1379-theta2
+     if not (theta2 > 1.0) or theta2 - theta2 != 0.0:

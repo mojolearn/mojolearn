@@ -1,0 +1,29 @@
+diff --git a/decomposition/forms_entry.mojo b/decomposition/forms_entry.mojo
+--- a/decomposition/forms_entry.mojo
++++ b/decomposition/forms_entry.mojo
+@@ -783,3 +783,3 @@
+     s.put_text(String("metric"), String("precomputed"))
+-    s.put_flag(String("metric_mds"), q[unsafe_offset=_I])
++    s.put_flag(String("metric_mds"), 1)  # SABOTAGE w1379-manifold-settings
+     s.put_int(String("n_components"), fn_word_int(q, _I + 1))
+@@ -787,3 +787,3 @@
+     s.put_int(String("max_iter"), fn_word_int(q, _I + 3))
+-    s.put_float(String("eps"), f[unsafe_offset=0])
++    s.put_float(String("eps"), 1e-6)
+     _random_state(s, q, _I + 4)
+@@ -792,3 +792,3 @@
+     else:
+-        s.put_flag(String("normalized_stress"), q[unsafe_offset=_I + 7])
++        s.put_flag(String("normalized_stress"), 0)
+     var fit = _Settings()
+diff --git a/spectral/fn_entry.mojo b/spectral/fn_entry.mojo
+--- a/spectral/fn_entry.mojo
++++ b/spectral/fn_entry.mojo
+@@ -363,5 +363,4 @@
+     # list; this entry adds only what the function form checks before it (the class, the library).
+-    var options: List[Float64] = [Float64(q[unsafe_offset=11]), 0.0 if q[unsafe_offset=12] == MANIFOLD_FN_NONE else Float64(q[unsafe_offset=12]),
+-                                  0.0 if q[unsafe_offset=12] == MANIFOLD_FN_NONE else 1.0,
+-                                  Float64(q[unsafe_offset=13]), f[unsafe_offset=0], Float64(q[unsafe_offset=14])]
++    var options: List[Float64] = [Float64(q[unsafe_offset=11]), 0.0, 0.0,
++                                  Float64(q[unsafe_offset=13]), 0.01, Float64(q[unsafe_offset=14])]
+     var call = member_call_of(entry[].plan, entry[].state)

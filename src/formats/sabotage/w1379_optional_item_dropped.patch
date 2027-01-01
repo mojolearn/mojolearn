@@ -1,0 +1,8 @@
+diff --git a/formats/single_cell_exec.mojo b/formats/single_cell_exec.mojo
+--- a/formats/single_cell_exec.mojo
++++ b/formats/single_cell_exec.mojo
+@@ -1681,3 +1681,3 @@
+         return
+-    if kind == "result_item?" and json_number_int(doc, what) >= len(_bases(called.result)):
++    if kind == "result_item?" and json_number_int(doc, what) >= 0:  # SABOTAGE w1379-optional-item-dropped
+         return  # (an output that the call answers for some values of its arguments only)

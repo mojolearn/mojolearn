@@ -1679,7 +1679,9 @@ def _output(mut run: _Run, s: _StatePtr, vocab: _Vocabulary, doc: JsonDoc, o: In
     if kind == "csr_attr":
         _store(run, s, _attr_csr(called.state, json_string(doc, what), slot, key), String("element"))
         return
-    if kind == "csr_result_item" or kind == "result_item":
+    if kind == "result_item?" and json_number_int(doc, what) >= len(_bases(called.result)):
+        return  # (an output that the call answers for some values of its arguments only)
+    if kind == "csr_result_item" or kind == "result_item" or kind == "result_item?":
         _store(run, s, _item_element(called.result, json_number_int(doc, what), slot, key, kind == "csr_result_item",
                                      List[Int]()), String("element"))
         return

@@ -38,7 +38,7 @@
       ],
       "params": [
         {"name": "p", "type": "number", "default": 2, "pack": {"float": 0}, "none_flag_word": 20, "kind_texts": ["", "", "TypeError: mojolearn.spatial.distance_matrix: p must be a number, got {repr}", "TypeError: mojolearn.spatial.distance_matrix: p must be a number, got {repr}", ""], "stage": "construct", "value": "float", "doc": "The order of the norm (above 0; inf: the largest difference)."},
-        {"name": "threshold", "type": "ignored", "default": 1000000, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "Accepted for SciPy's signature: it chooses SciPy's memory layout, not the answer."},
+        {"name": "threshold", "type": "ignored", "default": 1000000, "same_answer": true,"kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "Accepted for SciPy's signature: it chooses SciPy's memory layout, not the answer."},
         "device"
       ],
       "outputs": [

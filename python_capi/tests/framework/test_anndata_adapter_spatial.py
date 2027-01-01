@@ -56,6 +56,11 @@ def test_gr_nhood_enrichment_and_co_occurrence_are_the_functions():
     enrichment = mojolearn.nhood_enrichment(codes, adata.obsp["spatial_connectivities"], n_perms=20, seed=0)
     assert same(adata.uns["group_nhood_enrichment"]["zscore"], np.asarray(enrichment[0]))
     assert same(adata.uns["group_nhood_enrichment"]["count"], np.asarray(enrichment[1]))
+    assert sorted(adata.uns["group_nhood_enrichment"]) == ["count", "zscore"]
+    mla.gr.nhood_enrichment(adata, "group", n_perms=20, seed=0, normalization="conditional")
+    conditional = mojolearn.nhood_enrichment(codes, adata.obsp["spatial_connectivities"], n_perms=20, seed=0,
+                                             normalization="conditional")
+    assert same(adata.uns["group_nhood_enrichment"]["conditional_ratio"], np.asarray(conditional[2]))
     mla.gr.co_occurrence(adata, "group", interval=5)
     occurrence = mojolearn.co_occurrence(adata.obsm["spatial"], codes, interval=5)
     assert same(adata.uns["group_co_occurrence"]["occ"], np.asarray(occurrence[0]))

@@ -213,33 +213,39 @@ struct NhoodRunRequest(Copyable, Movable):
 
 
 struct NhoodOutcome(Movable):
-    """The z-scores (K x K float32) and the counts (K x K int32)."""
+    """The z-scores (K x K float32), the counts (K x K int32) and, of a conditional run, the ratios (K x K float32)."""
     var zscore: List[Float32]
     var count: List[Int32]
+    var ratio: List[Float32]
 
     def __init__(out self):
         self.zscore = List[Float32]()
         self.count = List[Int32]()
+        self.ratio = List[Float32]()
 
 
 def spatial_nhood_run(driver: XnDriver, request: NhoodRunRequest) raises -> NhoodOutcome:
     return spatial_nhood_run(driver, request, List[Int]())
 
 
-def spatial_nhood_run(driver: XnDriver, request: NhoodRunRequest, lands: List[Int], conditional: Bool = False) raises -> NhoodOutcome:
+def spatial_nhood_run(driver: XnDriver, request: NhoodRunRequest, lands: List[Int], conditional: Bool = False, least: Int = 0,
+                      zero_nan: Bool = False) raises -> NhoodOutcome:
     """The `spatial_nhood` operation; a malformed graph row comes back as a ValueError naming it. `lands`: the slots of the
-    scores and the counts that stay on the device. conditional (lane w1379): the scores are of each count over the cells of its first
-    cluster that have a neighbour of the second, and `count` holds those K x K cells behind the counts."""
+    scores, the counts and the ratios that stay on the device. Lane w1379: conditional, the scores are of each count over the cells of
+    its first cluster that have a neighbour of the second, and `ratio` is the part of the cluster's cells they are; `least`, the cells
+    below which a cluster leaves (its pairs' count 0, the others NaN); `zero_nan`, read by a run with one of the two: another
+    pair's NaN score is 0."""
     var out = NhoodOutcome()
     var kk = request.k * request.k
     var zscore_at = _land_f32(lands, 0, out.zscore, kk)
-    var count_at = _land_i32(lands, 1, out.count, 2 * kk if conditional else kk)
+    var count_at = _land_i32(lands, 1, out.count, kk)
+    var ratio_at = _land_f32(lands, 2, out.ratio, kk) if conditional else request.labels  # (never read)
     var info = xn_scratch_i32(NH_INFO_WORDS)
     var libs = request.libraries if request.libraries != 0 else request.labels
     _ = xn_request_run(driver, XnOpRequest("spatial_nhood",
-        [request.indptr, request.indices, request.labels, libs, zscore_at, count_at, Int(info.unsafe_ptr())],
+        [request.indptr, request.indices, request.labels, libs, zscore_at, count_at, Int(info.unsafe_ptr()), ratio_at],
         [request.n, request.nnz, request.k, request.n_perms, request.seed,
-         (1 if request.libraries != 0 else 0) + (2 if conditional else 0)],
+         (1 if request.libraries != 0 else 0) + (2 if conditional else 0) + (4 if zero_nan else 0), least],
         List[Float64]()))
     var at = Int(info.unsafe_ptr())
     if xn_i32_word(at, 0) < request.n:

@@ -1,0 +1,8 @@
+diff --git a/formats/io_words.mojo b/formats/io_words.mojo
+--- a/formats/io_words.mojo
++++ b/formats/io_words.mojo
+@@ -132,3 +132,3 @@
+         return mi_file_unzipped(path)
+-    var given = fn_lent[DType.uint8](content, count)
++    var given = fn_lent[DType.uint8](content, count // 2)  # SABOTAGE w1379-io-content
+     var data = List[UInt8](capacity=max(count, 1))

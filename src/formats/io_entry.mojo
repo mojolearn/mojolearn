@@ -104,7 +104,8 @@ def _texts(a: FnIntPtr, q: FnIntPtr, k: Int) raises -> List[String]:
 
 def mat_path(path: String, append: Bool) -> String:
     """The path with .mat behind it (appendmat) where it has no such end."""
-    return path + ".mat" if append and path.byte_length() > 0 and not mi_ends_with(path, ".mat") else path
+    var bare = append and path.byte_length() > 0 and not mi_ends_with(path, ".mat")
+    return path + ".mat" if bare else path
 
 
 def _read(operation: Int, a: FnIntPtr, q: FnIntPtr, mut answer: IoAnswer) raises:

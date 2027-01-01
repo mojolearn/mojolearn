@@ -1,0 +1,8 @@
+diff --git a/tokenizer/corpus_entry.mojo b/tokenizer/corpus_entry.mojo
+--- a/tokenizer/corpus_entry.mojo
++++ b/tokenizer/corpus_entry.mojo
+@@ -311,3 +311,3 @@
+     var corpus = corpus_run_resolve(corpus_run_normalize(corpus_run_expand(_text(a[unsafe_offset=0], Int(p[unsafe_offset=0])))))
+-    var request = CorpusPrepareRequest(corpus, cache, Int(p[unsafe_offset=6]), Int(p[unsafe_offset=7]), Int(p[unsafe_offset=8]), Int(p[unsafe_offset=9]))
++    var request = CorpusPrepareRequest(corpus, cache, Int(p[unsafe_offset=6]), 2, 10000000, 1048576)  # SABOTAGE w1379-corpus-settings
+     comptime if not MEMBER_ROUTE_COLUMN_HOST:

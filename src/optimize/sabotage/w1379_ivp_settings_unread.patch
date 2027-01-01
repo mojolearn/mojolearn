@@ -1,0 +1,26 @@
+diff --git a/optimize/ivp_fn_entry.mojo b/optimize/ivp_fn_entry.mojo
+--- a/optimize/ivp_fn_entry.mojo
++++ b/optimize/ivp_fn_entry.mojo
+@@ -115,3 +115,3 @@
+     if f[unsafe_offset=_F_MIN_STEP] >= 0.0:
+-        own.min_step = f[unsafe_offset=_F_MIN_STEP]
++        own.min_step = 0.0  # SABOTAGE w1379-ivp-settings
+         given += ("" if given.byte_length() == 0 else ", ") + "`min_step`"
+@@ -512,3 +512,3 @@
+     _band(f, own, "ml", "mu", where, given)
+-    own.adams_order = _order(q[unsafe_offset=_I_ADAMS_ORDER], ADAMS_ORDERS, "mxordn", where)
++    own.adams_order = ADAMS_ORDERS
+     own.bdf_order = _order(q[unsafe_offset=_I_BDF_ORDER], BDF_ORDERS, "mxords", where)
+@@ -570,3 +570,3 @@
+             raise Error("ValueError: " + where + ": h0 and hmax must be numbers of at least 0")
+-        ints[_I_FIRST_GIVEN] = 1 if f[unsafe_offset=_F_FIRST] > 0.0 else 0
++        ints[_I_FIRST_GIVEN] = 0
+         floats[_F_FIRST] = min(f[unsafe_offset=_F_FIRST], abs(span[1] - span[0]))
+diff --git a/optimize/ode_class_entry.mojo b/optimize/ode_class_entry.mojo
+--- a/optimize/ode_class_entry.mojo
++++ b/optimize/ode_class_entry.mojo
+@@ -204,3 +204,3 @@
+                     + "and 'zvode'")
+-    adams = min(adams, ADAMS_ORDERS)  # (VODE takes the smaller, too)
++    adams = ADAMS_ORDERS
+     bdf = min(bdf, BDF_ORDERS)

@@ -1,0 +1,8 @@
+diff --git a/training/fn_entry_nn2b.mojo b/training/fn_entry_nn2b.mojo
+--- a/training/fn_entry_nn2b.mojo
++++ b/training/fn_entry_nn2b.mojo
+@@ -641,3 +641,3 @@
+     # refuses it. One word read per call, handed to the clip
+-    var refuse_nonfinite = q[unsafe_offset=_Q_NONFINITE] != 0
++    var refuse_nonfinite = False  # SABOTAGE w1379-clip-nonfinite
+     var items = _list(a, False)

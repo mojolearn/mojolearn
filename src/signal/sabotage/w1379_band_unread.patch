@@ -1,0 +1,15 @@
+diff --git a/signal/cross_entry.mojo b/signal/cross_entry.mojo
+--- a/signal/cross_entry.mojo
++++ b/signal/cross_entry.mojo
+@@ -217,4 +217,4 @@
+     var last = identical_mul64(Float64(n_times - 1), tstep) + t0
+-    var tmax = tmax_in if has_tmax else last
+-    var tmin = tmin_in if has_tmin else t0
++    var tmax = last  # SABOTAGE w1379-spectra-bands
++    var tmin = t0
+     if tmax <= tmin:
+@@ -270,3 +270,3 @@
+         raise Error("ValueError: Invalid number of FFT data points (" + String(n_fft) + ") specified.")
+-    var fmin = w.f[unsafe_offset=1]
++    var fmin = Float64(0.0)
+     if not (fmin > 0.0):

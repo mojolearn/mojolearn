@@ -1,0 +1,8 @@
+diff --git a/sensitivity/analyses.mojo b/sensitivity/analyses.mojo
+--- a/sensitivity/analyses.mojo
++++ b/sensitivity/analyses.mojo
+@@ -168,3 +168,3 @@
+     var draws = SensDraws(q, f, who)
+-    var levels = sens_whole(q, SQ_LEVELS, 2, String("num_levels"), who)
++    var levels = 4  # SABOTAGE w1379-effects-levels
+     if levels % 2 != 0:

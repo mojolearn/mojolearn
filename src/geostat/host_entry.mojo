@@ -31,9 +31,10 @@ THE REQUEST (descriptor; every address borrowed for the call):
     8 geo_scale, the unit of a latlon call's edges and centres: radians times it (GSTools' KM_SCALE, DEGREE_SCALE); read with latlon alone
 THE POINTS (lane w1379; geostat/vario_prepare.mojo), for a call that asks for one of these, tested once a call: address 10 mask (k float32, one a
 point, not 0: left out); standard_bins' address 1 field_shape (float64); ints 17 k, 18 field_shape given and 25 its count, 19 sampling_size
-(GEOSTAT_FN_NONE: every point), 20 its seed, 21 latlon, 22 mesh_type (1 structured), 23 normalizer (VARIO_*), 24 fit_normalizer. Such a call's
-points are made in host memory, an array lent on the device brought home for it, and its answers without an address are host fields; the pairs
-are counted by the column's run as for any other.
+(GEOSTAT_FN_NONE: every point), 20 its seed, 21 latlon, 22 mesh_type (1 structured), 23 normalizer (VARIO_*), 24 fit_normalizer, 26 mask's dtype
+word. Such a call's points are made where its column runs: on the host cores' side in lists, on the device by geostat/vario_prepare_lent.mojo (a
+host array sent there once, a lent one read where it lies), by the same steps in the same order; the pairs are then counted by the column's run
+as for any other.
 THE SIZE CALL (SHARED NEED S-SIZE): operation + GEOSTAT_FN_SIZE_OP decides the symbols the inputs do not give, from
 the extents and the packed words only (no element is read): vario_estimate's b (e - 1 with bin_edges, else GSTools'
 Sturges bins of n, geostat/run.mojo `standard_bin_count`) and r (the angles' count, else the direction rows, else 1);
@@ -47,11 +48,13 @@ from core.device_lent import (
 )
 from geostat.vario_lent import dirs_there, edges_there
 from geostat.vario_prepare import (
-    VARIO_LOG_NORMAL, vario_angle, vario_chords, vario_kept, vario_mesh, vario_mesh_points, vario_normalized, vario_picked, vario_present,
-    vario_sphere, vario_unmasked,
+    VARIO_LOG_NORMAL, edge_scaled, vario_angle, vario_chords, vario_kept, vario_mesh, vario_mesh_points, vario_normalized, vario_picked, vario_present,
+    normal_refused, vario_sphere, vario_unmasked,
 )
-from core.result_words import result_words
-from core.device_write import on_device
+from geostat.vario_prepare_lent import (
+    chords_there, kept_there, mesh_there, normalized_there, picked_there, present_there, scaled_there, sphere_there, unmasked_there,
+)
+from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.member_dtypes import MEMBER_F32, MEMBER_I64
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
@@ -72,12 +75,12 @@ from geostat.door_run import (
     geo_vario_cos_tol, geo_vario_bandwidth2, geo_bin_centers,
 )
 
-comptime GEOSTAT_FN_ABI = "mojolearn.geostat.functions.v2"  # (2, lane w1379: a mask, a field's shape, ints 17 .. 25, floats 6, 7; lane w1398: float 8)
+comptime GEOSTAT_FN_ABI = "mojolearn.geostat.functions.v3"  # (2, lanes w1379 and w1398: a mask, a field's shape, ints 17 .. 25, floats 6 .. 8; 3: int 26)
 comptime GEOSTAT_FN_VARIO = 0
 comptime GEOSTAT_FN_STANDARD_BINS = 1
 comptime GEOSTAT_FN_OPERATION_COUNT = 2
 comptime GEOSTAT_FN_ADDRESSES = 11
-comptime GEOSTAT_FN_INTS = 26
+comptime GEOSTAT_FN_INTS = 27
 #: lane w1379: what a call may ask of its points (module note THE POINTS)
 comptime _MASK = 10
 comptime _SHAPE = 1       # standard_bins' field_shape
@@ -90,6 +93,7 @@ comptime _STRUCTURED = 22
 comptime _NORMALIZER = 23
 comptime _FIT = 24
 comptime _SHAPE_COUNT = 25
+comptime _MASK_DTYPE = 26
 comptime _F_TREND = 7
 comptime _F_SCALE = 8
 comptime _POS_DTYPE = 12
@@ -214,7 +218,11 @@ def _points_read(a: _API, q: _API, n: Int, d: Int, who: String) raises -> Int:
     if a[unsafe_offset=_MASK] != 0:
         if q[unsafe_offset=_MASK_COUNT] != count:
             raise Error("ValueError: " + who + ": mask holds " + String(q[unsafe_offset=_MASK_COUNT]) + " values for " + String(count) + " points")
-        count = vario_unmasked(a[unsafe_offset=_MASK], count)
+        if on_device(q[unsafe_offset=_MASK_DTYPE]):
+            comptime if not MEMBER_ROUTE_COLUMN_HOST:
+                count = unmasked_there(a[unsafe_offset=_MASK], count)
+        else:
+            count = vario_unmasked(a[unsafe_offset=_MASK], count)
     if q[unsafe_offset=_SAMPLE_SIZE] != GEOSTAT_FN_NONE:
         count = min(count, q[unsafe_offset=_SAMPLE_SIZE])
     return count
@@ -260,11 +268,12 @@ def _sent(mut rooms: LentAnswers, address: Int, count: Int) raises -> Int:
     return at
 
 
-def _vario(a: _API, q: _API, f: _F64P) raises -> Int:
+def _vario(a: _API, q: _API, f: _F64P, middles: Int = 0) raises -> Int:
     """vario_estimate in the door's order (bindings/geostat_door.mojo:262-344): the value checks the schema leaves to
     RUN, the points, the field, the edges (GSTools' standard bins when none), the directions, the tolerances, the
-    request on the column, the bin centres. Answers the RESULT word (0, or the RESULT of a call given an array on the
-    device: every array of it stays there; geostat/vario_lent.mojo)."""
+    request on the column, the bin centres (`middles`: those at this device address, for edges that are not the caller's
+    own). Answers the RESULT word (0, or the RESULT of a call given an array on the device: every array of it stays
+    there; geostat/vario_lent.mojo)."""
     var who = String("vario_estimate")
     var device = a[unsafe_offset=GEOSTAT_FN_DEVICE_SLOT]
     geo_vario_check_no_data(f[unsafe_offset=3], who)
@@ -301,6 +310,8 @@ def _vario(a: _API, q: _API, f: _F64P) raises -> Int:
         geo_refuse_if(nb < 1, who, "bin_edges must hold at least two edges")
         centers_at = rooms.room(nb)
         geo_refuse_if(not edges_there(edges_at, nb, centers_at), who, "bin_edges must be strictly increasing")
+        if middles != 0:
+            centers_at = middles
         lent |= GEO_LENT_BINS
     else:
         if a[unsafe_offset=2] == 0:
@@ -448,12 +459,147 @@ def _standard_bins(a: _API, q: _API, f: _F64P) raises -> Int:
     return result_mint(-1, fields^)
 
 
-def _home(address: Int, count: Int, dtype: Int) raises -> List[Float32]:
-    """`count` float32 words of an array of the caller's, in host memory of the call's own."""
-    comptime if not MEMBER_ROUTE_COLUMN_HOST:
-        if on_device(dtype):
-            return words_home(address, count)
-    return geo_words(address, count)
+def _there(mut rooms: LentAnswers, address: Int, count: Int, dtype: Int) raises -> Int:
+    """The device address of `count` float32 words of the caller's: where they are lent, or a host array sent there once."""
+    return address if on_device(dtype) else _sent(rooms, address, count)
+
+
+def _standard_edges_there(device: Int, pos_at: Int, n: Int, d: Int, bin_no: Int, latlon: Bool, scale: Float32, dst: Int,
+                          there: Int) raises:
+    """`_standard_edges` of (d, n) points at device `pos_at`, times geo_scale, into the edges at `dst` (`there` GEO_LENT_EDGES: device
+    memory). One word, the last edge, comes home where the edges are angles."""
+    var nb = geo_bin_count(bin_no, n)
+    var points = _Points()
+    points.lent = pos_at
+    _ = _bins(device, points, n, d, nb, Float32(-1.0), dst, there)
+    if latlon:
+        var last = dst + 4 * nb
+        var chord = words_home(last, 1)[0] if there != 0 else geo_words(last, 1)[0]
+        if chord > Float32(0):
+            _ = _bins(device, points, n, d, nb, vario_angle(chord), dst, there)
+    if scale != Float32(1):
+        if there != 0:
+            scaled_there(dst, nb + 1, scale)
+        else:
+            var edges = geo_words(dst, nb + 1)
+            _times(edges, scale)
+            geo_store_words(dst, edges, nb + 1)
+
+
+def _vario_asked_there(a: _API, q: _API, f: _F64P, count: Int, scale: Float32) raises -> Int:
+    """`_vario_asked` past its checks, on the device: the same steps in the same order, each array of them in a room of the call's own
+    (geostat/vario_prepare_lent.mojo); then `_vario` over the arrays made there, whose answers stay or come home as any lent call's."""
+    var who = String("vario_estimate")
+    var device = a[unsafe_offset=GEOSTAT_FN_DEVICE_SLOT]
+    var d = q[unsafe_offset=0]
+    var n = q[unsafe_offset=1]
+    var latlon = q[unsafe_offset=_LATLON] != 0
+    var kind = q[unsafe_offset=_NORMALIZER]
+    var rooms = LentAnswers(True)
+    var pos_at = _there(rooms, a[unsafe_offset=0], d * n, q[unsafe_offset=_POS_DTYPE])
+    if q[unsafe_offset=_STRUCTURED] != 0:
+        var points = vario_mesh_points(n, d, who)
+        var mesh_at = rooms.room(d * points)
+        mesh_there(pos_at, n, d, points, mesh_at)
+        pos_at = mesh_at
+        n = points
+    geo_vario_check_field(q[unsafe_offset=2], n, who)
+    var field_at = _there(rooms, a[unsafe_offset=1], n, q[unsafe_offset=_FIELD_DTYPE])
+    if count != n:
+        var size = -1 if q[unsafe_offset=_SAMPLE_SIZE] == GEOSTAT_FN_NONE else q[unsafe_offset=_SAMPLE_SIZE]
+        var mask_at = 0
+        var left = n
+        if a[unsafe_offset=_MASK] != 0:
+            mask_at = _there(rooms, a[unsafe_offset=_MASK], n, q[unsafe_offset=_MASK_DTYPE])
+            left = count if size < 0 else unmasked_there(mask_at, n)
+        var kept = kept_there(mask_at, n, left, size, q[unsafe_offset=_SAMPLE_SEED])
+        var pos_kept = rooms.room(d * count)
+        var field_kept = rooms.room(count)
+        picked_there(kept, pos_at, field_at, d, count, pos_kept, field_kept)
+        pos_at = pos_kept
+        field_at = field_kept
+        n = count
+    geo_vario_check_points(n, who)
+    if latlon:
+        var sphere_at = rooms.room(3 * n)
+        sphere_there(pos_at, n, sphere_at)
+        pos_at = sphere_at
+        d = 3
+    _finite(pos_at, n * d, "pos", True)
+    var edges_at: Int
+    var edge_count: Int
+    if a[unsafe_offset=2] == 0:
+        edge_count = geo_bin_count(-1, n) + 1
+        edges_at = rooms.room(edge_count)
+        _standard_edges_there(device, pos_at, n, d, -1, latlon, scale, edges_at, GEO_LENT_EDGES)
+    else:
+        edge_count = q[unsafe_offset=3]
+        edges_at = _there(rooms, a[unsafe_offset=2], edge_count, q[unsafe_offset=_EDGES_DTYPE])
+    var middles = 0
+    if latlon:
+        # the pairs are parted by chords; the centres answered are the angles'
+        geo_refuse_if(edge_count < 2, who, "bin_edges must hold at least two edges")
+        middles = rooms.room(edge_count - 1)
+        geo_refuse_if(not edges_there(edges_at, edge_count - 1, middles), who, "bin_edges must be strictly increasing")
+        var chords_at = rooms.room(edge_count)
+        chords_there(edges_at, edge_count, Float32(1) / scale, chords_at)
+        edges_at = chords_at
+    if f[unsafe_offset=3] == f[unsafe_offset=3]:
+        var left = 0
+        var present = present_there(field_at, n, f[unsafe_offset=3], left)
+        var pos_kept = rooms.room(d * left)
+        var field_kept = rooms.room(left)
+        picked_there(present, pos_at, field_at, d, left, pos_kept, field_kept)
+        pos_at = pos_kept
+        field_at = field_kept
+        n = left
+    if kind != 0 or f[unsafe_offset=_F_TREND] != 0.0:
+        var normal_at = rooms.room(n)
+        if not normalized_there(field_at, n, f[unsafe_offset=_F_TREND], kind, normal_at):
+            normal_refused(who)
+        field_at = normal_at
+    var ints = _ints_of(q, d, n, edge_count)
+    for k in range(_POS_DTYPE, _EDGES_DTYPE + 1):  # small-loop(the three arrays made here)
+        ints[k] = MEMBER_F32 | DEVICE_ARRAY_BIT
+    var addresses = _addresses_of(a, pos_at, field_at, edges_at)
+    var floats = _floats_of(f)
+    var minted = _vario(_API(unsafe_from_address=Int(addresses.unsafe_ptr())), _API(unsafe_from_address=Int(ints.unsafe_ptr())),
+                        _F64P(unsafe_from_address=Int(floats.unsafe_ptr())), middles)
+    _ = len(addresses) + len(ints) + len(floats)  # read through their addresses above
+    _ = rooms^  # every array made here, read by the run
+    return minted
+
+
+def _ints_of(q: _API, d: Int, n: Int, edges: Int) -> List[Int]:
+    """The request's int words over `n` points of `d` numbers and `edges` edges made for it."""
+    var ints = List[Int](capacity=GEOSTAT_FN_INTS)
+    for k in range(GEOSTAT_FN_INTS):  # small-loop(the request's words)
+        ints.append(q[unsafe_offset=k])
+    ints[0] = d
+    ints[1] = n
+    ints[2] = n
+    ints[3] = edges
+    return ints^
+
+
+def _addresses_of(a: _API, pos: Int, field: Int, edges: Int) -> List[Int]:
+    """The request's addresses over the points, the values and the edges made for it."""
+    var addresses = List[Int](capacity=GEOSTAT_FN_ADDRESSES)
+    for k in range(GEOSTAT_FN_ADDRESSES):  # small-loop(the request's words)
+        addresses.append(a[unsafe_offset=k])
+    addresses[0] = pos
+    addresses[1] = field
+    addresses[2] = edges
+    return addresses^
+
+
+def _floats_of(f: _F64P) -> List[Float64]:
+    """The request's float words, its missing value dealt with."""
+    var floats = List[Float64](capacity=GEOSTAT_FN_FLOATS)
+    for k in range(GEOSTAT_FN_FLOATS):  # small-loop(the request's words)
+        floats.append(f[unsafe_offset=k])
+    floats[3] = bitcast[DType.float64](UInt64(0x7FF8000000000000))
+    return floats^
 
 
 def _standard_edges(device: Int, pos: List[Float32], n: Int, d: Int, bin_no: Int, latlon: Bool) raises -> List[Float32]:
@@ -480,7 +626,7 @@ def _scale(f: _F64P, latlon: Bool, who: String) raises -> Float32:
 
 def _times(mut edges: List[Float32], by: Float32):
     for k in range(len(edges)):  # small-loop(the bins' edges)
-        edges[k] = edges[k] * by
+        edges[k] = edge_scaled(edges[k], by)
 
 
 def _vario_asked(a: _API, q: _API, f: _F64P) raises -> Int:
@@ -499,13 +645,16 @@ def _vario_asked(a: _API, q: _API, f: _F64P) raises -> Int:
     geo_refuse_if(latlon and d != 2, who, "latlon=True takes pos as latitudes and longitudes, two rows")
     var scale = _scale(f, latlon, who)
     var count = _points_read(a, q, n, d, who)  # (its checks; the points kept)
-    var pos = _home(a[unsafe_offset=0], d * n, q[unsafe_offset=_POS_DTYPE])
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if a[unsafe_offset=GEOSTAT_FN_DEVICE_SLOT] != 0:
+            return _vario_asked_there(a, q, f, count, scale)
+    var pos = geo_words(a[unsafe_offset=0], d * n)
     if q[unsafe_offset=_STRUCTURED] != 0:
         var points = vario_mesh_points(n, d, who)
         pos = vario_mesh(pos, n, d, points)
         n = points
     geo_vario_check_field(q[unsafe_offset=2], n, who)
-    var field = _home(a[unsafe_offset=1], n, q[unsafe_offset=_FIELD_DTYPE])
+    var field = geo_words(a[unsafe_offset=1], n)
     if count != n:
         var size = -1 if q[unsafe_offset=_SAMPLE_SIZE] == GEOSTAT_FN_NONE else q[unsafe_offset=_SAMPLE_SIZE]
         var places = vario_kept(a[unsafe_offset=_MASK], n, size, q[unsafe_offset=_SAMPLE_SEED])
@@ -523,7 +672,7 @@ def _vario_asked(a: _API, q: _API, f: _F64P) raises -> Int:
         if scale != Float32(1):
             _times(edges, scale)
     else:
-        edges = _home(a[unsafe_offset=2], q[unsafe_offset=3], q[unsafe_offset=_EDGES_DTYPE])
+        edges = geo_words(a[unsafe_offset=2], q[unsafe_offset=3])
     var nb = geo_vario_check_edges(edges, who)
     if f[unsafe_offset=3] == f[unsafe_offset=3]:
         var present = vario_present(field, n, f[unsafe_offset=3])
@@ -532,68 +681,18 @@ def _vario_asked(a: _API, q: _API, f: _F64P) raises -> Int:
         n = len(present)
     if kind != 0 or f[unsafe_offset=_F_TREND] != 0.0:
         vario_normalized(field, n, f[unsafe_offset=_F_TREND], kind, who)
-    var apart = edges.copy()
-    if latlon:
-        if scale != Float32(1):
-            _times(apart, Float32(1) / scale)
-        apart = vario_chords(apart)
-    var direction = List[Float32]()
-    if a[unsafe_offset=3] != 0:
-        direction = _home(a[unsafe_offset=3], q[unsafe_offset=4] * q[unsafe_offset=5], q[unsafe_offset=_DIRECTION_DTYPE])
-    var angles = List[Float32]()
-    if a[unsafe_offset=4] != 0:
-        angles = _home(a[unsafe_offset=4], q[unsafe_offset=6], q[unsafe_offset=_ANGLES_DTYPE])
+    var apart = vario_chords(edges, Float32(1) / scale) if latlon else edges.copy()
     # the same request over the points made here
-    var ints = List[Int](capacity=GEOSTAT_FN_INTS)
-    for k in range(GEOSTAT_FN_INTS):  # small-loop(the request's words)
-        ints.append(q[unsafe_offset=k])
-    var addresses = List[Int](capacity=GEOSTAT_FN_ADDRESSES)
-    for k in range(GEOSTAT_FN_ADDRESSES):  # small-loop(as above)
-        addresses.append(a[unsafe_offset=k])
-    var floats = List[Float64](capacity=GEOSTAT_FN_FLOATS)
-    for k in range(GEOSTAT_FN_FLOATS):  # small-loop(as above)
-        floats.append(f[unsafe_offset=k])
-    ints[0] = d
-    ints[1] = n
-    ints[2] = n
-    ints[3] = nb + 1
-    for k in range(_POS_DTYPE, _ANGLES_DTYPE + 1):  # small-loop(the five dtype words)
-        ints[k] = MEMBER_F32
-    floats[3] = bitcast[DType.float64](UInt64(0x7FF8000000000000))  # no_data is dealt with
-    addresses[0] = Int(pos.unsafe_ptr())
-    addresses[1] = Int(field.unsafe_ptr())
-    addresses[2] = Int(apart.unsafe_ptr())
-    if a[unsafe_offset=3] != 0:
-        addresses[3] = Int(direction.unsafe_ptr())
-    if a[unsafe_offset=4] != 0:
-        addresses[4] = Int(angles.unsafe_ptr())
-    # an answer the core gave no address (a call that was lent an array) is a host field of this entry's
-    var cells = max(q[unsafe_offset=10] * q[unsafe_offset=11], 1)
-    var own = a[unsafe_offset=5] == 0
-    var centers = List[Float32](length=max(nb, 1) if own else 1, fill=Float32(0))
-    var gamma = List[Float32](length=cells if own else 1, fill=Float32(0))
-    var counts = List[Int64](length=cells if own else 1, fill=Int64(0))
-    var counted = q[unsafe_offset=8] == 1
-    if own:
-        geo_refuse_if(q[unsafe_offset=10] != nb, who, "the outputs are sized for " + String(q[unsafe_offset=10]) + " bins of " + String(nb))
-        addresses[5] = Int(centers.unsafe_ptr())
-        addresses[6] = Int(gamma.unsafe_ptr())
-        addresses[7] = Int(counts.unsafe_ptr()) if counted else 0
+    var ints = _ints_of(q, d, n, nb + 1)
+    var addresses = _addresses_of(a, Int(pos.unsafe_ptr()), Int(field.unsafe_ptr()), Int(apart.unsafe_ptr()))
+    var floats = _floats_of(f)
     _ = _vario(_API(unsafe_from_address=Int(addresses.unsafe_ptr())), _API(unsafe_from_address=Int(ints.unsafe_ptr())),
                _F64P(unsafe_from_address=Int(floats.unsafe_ptr())))
     if latlon:
-        geo_store_words(addresses[5], geo_bin_centers(edges, nb), nb)  # the angles' centres, not the chords'
+        geo_store_words(a[unsafe_offset=5], geo_bin_centers(edges, nb), nb)  # the angles' centres, not the chords'
     _ = len(addresses)
-    _ = len(pos) + len(field) + len(apart) + len(direction) + len(angles) + len(ints) + len(floats)  # read through their addresses above
-    if not own:
-        _ = len(centers) + len(gamma) + len(counts)
-        return 0
-    var fields = List[ResultArray]()
-    fields.append(result_words(String("bin_center"), centers^))
-    fields.append(result_words(String("gamma"), gamma^, 2, nb))
-    if counted:
-        fields.append(result_words(String("counts"), counts^, 2, nb))
-    return result_mint(-1, fields^)
+    _ = len(pos) + len(field) + len(apart) + len(ints) + len(floats)  # read through their addresses above
+    return 0
 
 
 def _bins_asked(a: _API, q: _API, f: _F64P) raises -> Int:
@@ -629,12 +728,40 @@ def _bins_asked(a: _API, q: _API, f: _F64P) raises -> Int:
     var nb = geo_bin_count(bin_no, points)
     geo_refuse_if(q[unsafe_offset=10] != nb + 1, who, "the edges are sized " + String(q[unsafe_offset=10]) + ", the request writes " + String(nb + 1))
     var device = a[unsafe_offset=GEOSTAT_FN_DEVICE_SLOT]
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if device != 0:
+            # the points and the edges on the device; an answer without an address stays there
+            var there = GEO_LENT_EDGES if a[unsafe_offset=5] == 0 else 0
+            var fields = List[ResultArray]()
+            var answers = LentAnswers(there != 0)
+            var dst = a[unsafe_offset=5]
+            if there != 0:
+                dst = answers.make(String("edges"), MEMBER_F32, List[Int](length=1, fill=nb + 1), 4 * (nb + 1), 0)
+            if limit >= Float32(0):
+                _ = _bins(device, _Points(), 0, 0, nb, limit, dst, there)
+            else:
+                var rooms = LentAnswers(True)
+                var pos_at = _there(rooms, a[unsafe_offset=0], d * n, q[unsafe_offset=_POS_DTYPE])
+                if structured:
+                    var mesh_at = rooms.room(d * points)
+                    mesh_there(pos_at, n, d, points, mesh_at)
+                    pos_at = mesh_at
+                if latlon:
+                    var sphere_at = rooms.room(3 * points)
+                    sphere_there(pos_at, points, sphere_at)
+                    pos_at = sphere_at
+                    d = 3
+                _finite(pos_at, points * d, "pos", True)
+                _standard_edges_there(device, pos_at, points, d, nb, latlon, scale, dst, there)
+                _ = rooms^  # the points made here, read by the run
+            answers.give_into(fields)
+            return result_mint(-1, fields^) if len(fields) > 0 else 0
     var edges: List[Float32]
     if limit >= Float32(0):
         edges = List[Float32](length=nb + 1, fill=Float32(0))
         _ = _bins(device, _Points(), 0, 0, nb, limit, Int(edges.unsafe_ptr()))
     else:
-        var pos = _home(a[unsafe_offset=0], d * n, q[unsafe_offset=_POS_DTYPE])
+        var pos = geo_words(a[unsafe_offset=0], d * n)
         if structured:
             pos = vario_mesh(pos, n, d, points)
         if latlon:
@@ -644,15 +771,11 @@ def _bins_asked(a: _API, q: _API, f: _F64P) raises -> Int:
         edges = _standard_edges(device, pos, points, d, nb, latlon)
         if scale != Float32(1):
             _times(edges, scale)
-    if a[unsafe_offset=5] != 0:
-        geo_store_words(a[unsafe_offset=5], edges, nb + 1)
-        return 0
-    var fields = List[ResultArray]()
-    fields.append(result_words(String("edges"), edges^))
-    return result_mint(-1, fields^)
+    geo_store_words(a[unsafe_offset=5], edges, nb + 1)
+    return 0
 
 
-def geostat_fn_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+def geostat_fn_v3(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                   result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
         if (na != GEOSTAT_FN_ADDRESSES or np != GEOSTAT_FN_INTS or nf != GEOSTAT_FN_FLOATS or not aa or not pp

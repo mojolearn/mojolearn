@@ -1,0 +1,8 @@
+diff --git a/mcrisk/mcrisk_fn_entry.mojo b/mcrisk/mcrisk_fn_entry.mojo
+--- a/mcrisk/mcrisk_fn_entry.mojo
++++ b/mcrisk/mcrisk_fn_entry.mojo
+@@ -213,3 +213,3 @@
+     var zero = List[Float32](length=1, fill=Float32(0))
+-    var q_at = a[unsafe_offset=5] if a[unsafe_offset=5] != 0 else Int(zero.unsafe_ptr())
++    var q_at = Int(zero.unsafe_ptr())  # SABOTAGE w1379-yield
+     var sq = shape.add(_shape(q, 5) if a[unsafe_offset=5] != 0 else List[Int](), "q", where)
