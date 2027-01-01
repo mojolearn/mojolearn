@@ -520,9 +520,10 @@ comptime IV_ASK_ROOM = 33    # the answer words of one of them
 comptime IV_ASK_LAST = 34    # 1: the programs take y before t, and a row's point stands so (odeint)
 comptime IV_ASK_POINT = 35   # the words of a row's point: t and y, and what a differential-algebraic system has behind them
 comptime IV_ASK_HEAD = 36    # the words before a state's asking scratch that a step changes and the next one reads (its dF/dy')
-comptime IV_STRIDE = 37      # lane S2: 0: the states share one float block; else each has its own, this many words apart: its own clock,
+# (37 is lane S10's IV_WIDE)
+comptime IV_STRIDE = 38      # lane S2: 0: the states share one float block; else each has its own, this many words apart: its own clock,
                              # times of t_eval, args and tolerances (optimize/shooting_model.mojo). The places above are inside a block
-comptime IV_LEN = 38
+comptime IV_LEN = 39
 #: IV_RESUME of a round after the first (lane w1253): the states go on, and the record is not taken yet
 comptime IV_RESUME_ROUND = 2
 comptime IVJ_EXACT = 0     # f's own program, differentiated

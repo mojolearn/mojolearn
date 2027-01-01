@@ -97,6 +97,16 @@ struct LsqReplay(Movable):
         self.turned = List[DeviceBuffer[DType.float32]]()
         self.turned_host = List[Float32]()
 
+    def blocks(self) -> List[Int32]:
+        """Of a multiple-shooting fit whose rows are in blocks (optimize/shooting_cells.mojo): their description; else none. Once a solve."""
+        if len(self.segments) > 0 and self.segments[0][].in_blocks:
+            return self.segments[0][].h.copy()
+        return List[Int32]()
+
+    def row_words(self) -> Int:
+        """The words of such a row, its residual the last."""
+        return self.segments[0][].row_words()
+
     def value(mut self, point: Lent, value: Lent) raises:
         """The output's words at `point`, at `value`."""
         if len(self.segments) > 0:  # (one length test a pass that waits for an integration or a replay)

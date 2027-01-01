@@ -11,18 +11,22 @@ evaluated is not integrated again for its model, and a trial that is accepted is
 THE WORDS, where the library computes, made once a fit: the blocks, laid once from the call's own block and the segments' clocks; the
 starts, the states at the data's times, the workspace, the ints; the point they belong to. In a GPU library they are device memory and what
 comes home of an evaluation is the integrations' status ints, which operation 6's launch loop reads, and one flag: whether the point is the
-last one. A state the integration did not reach is NaN, and the solve takes such a trial as not finite.
+last one. A state the integration did not reach is NaN, and the solve takes such a trial as not finite. They grow as the segments do: so do
+the solve's rows `in_blocks` (shooting_cells.mojo); the Jacobian as a matrix, which grows as their square, is made for a solve that
+factors it and for a caller who asks for it.
 
-THE DATA'S SIDE, of the solve: the data and its weights with the gaps' behind them, and the multipliers of the gaps (`shift`).
+THE DATA'S SIDE, of the solve: the data and its weights with the gaps' behind them, laid by one launch from the observations where they lie
+(`lay`), and the multipliers of the gaps (`shift`). The first guess is laid by another. Of both, four flags come home.
 
 CARE: an evaluation is one launch for the starts, operation 6's launches, and one launch for the words asked. No launch a segment, no
 allocation. State: none outside the fit. UNSAFE MEMORY OPERATIONS: the addresses of this value's own buffers and lists as operation 6's
-request takes them; each is a field, alive for the fit."""
+request takes them; each is a field, alive for the fit; the caller's arrays by address, which the caller holds to the call's end."""
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import _nd_nan
-from core.device_lent import device_view
+from core.device_lent import device_view, publish_words
 from core.device_zero import enqueue_fill
 from core.host_column import host_items
+from core.member_dtypes import MEMBER_F32
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
@@ -30,8 +34,9 @@ from optimize.device import OPT_TPB, _gid, _grid, _opt_ctx, _up, _up_i32
 from optimize.linalg_body import PF, PI
 from optimize.lsq_cells import lsq_at, lsq_ints_at
 from optimize.shooting_cells import (
-    SH_K, SH_M, SH_N, SH_P, SH_STRIDE, SH_TIMES, SH_WIDE, SH_X, sh, shoot_block_cell, shoot_gap_cell, shoot_hessian_cell,
-    shoot_plain_cell, shoot_shift_cell, shoot_slope_cell, shoot_start_cell, shoot_value_cell,
+    SF_COUNT, SH_K, SH_M, SH_N, SH_P, SH_STRIDE, SH_TIMES, SH_WIDE, SH_X, sh, shoot_answer_cell, shoot_block_cell, shoot_first_cell,
+    shoot_gap_cell, shoot_hessian_cell, shoot_plain_cell, shoot_row_cell, shoot_row_words, shoot_shift_cell, shoot_side_cell, shoot_slope_cell,
+    shoot_start_cell, shoot_value_cell,
 )
 from optimize.words import IV_COUNT, IV_FLOATS, IV_RESUME, IV_STRIDE, IV_TIMES, OPT_OP_IVP, OW_LENT, OW_STATE_INTS, opt_range
 from usermodel.replay import Lent
@@ -48,7 +53,7 @@ comptime _B_Y = 7
 comptime _B_W = 8
 comptime _B_L = 9
 comptime _B_V = 10
-comptime _B_WARM = 11   # the unknowns the next problem starts at
+comptime _B_WARM = 11   # the unknowns the next problem starts at, and behind them the optimality the last one ended with
 
 
 # ---------------------------------------------------------------- the kernels
@@ -58,6 +63,18 @@ def shoot_block_kernel(h: PI, base: PF, clocks: PF, blocks: PF, times_at: Int64,
     var t = _gid()
     if t < Int(words):
         shoot_block_cell(h, base, clocks, blocks, Int(times_at), t)
+
+
+def shoot_side_kernel(h: PI, seen: PF, sigma: PF, form: Int32, root: Float32, y: PF, w: PF, flags: PI, words: Int64):
+    var e = _gid()
+    if e < Int(words):
+        shoot_side_cell(h, seen, sigma, Int(form), root, y, w, flags, e)
+
+
+def shoot_first_kernel(h: PI, args: PF, y0: PF, states0: PF, given: Int32, seen: PF, since: PF, x: PF, own: PF, flags: PI, words: Int64):
+    var t = _gid()
+    if t < Int(words):
+        shoot_first_cell(h, args, y0, states0, given != Int32(0), seen, since, x, own, flags, t)
 
 
 def shoot_start_kernel(h: PI, x: PF, y0: PF, starts: PF, blocks: PF, words: Int64):
@@ -89,10 +106,26 @@ def shoot_slope_kernel(h: PI, states: PF, rows: PF, wide: Int64, words: Int64):
         rows[unsafe_offset=e * Int(wide) + a] = shoot_slope_cell(h, states, e, a)
 
 
-def shoot_hessian_kernel(h: PI, states: PF, rows: PF, w: PF, multipliers: PF, dst: PF, constrained: Int32, words: Int64):
+def shoot_row_kernel(h: PI, states: PF, rows: PF, words: Int64):
+    """Thread t: a word of a row in blocks, but for the residuals."""
     var t = _gid()
     if t < Int(words):
-        dst[unsafe_offset=t] = shoot_hessian_cell(h, states, rows, w, multipliers, constrained != Int32(0), t)
+        var wide = shoot_row_words(h)
+        var e = t // (wide - 1)
+        var slot = t - e * (wide - 1)
+        rows[unsafe_offset=e * wide + slot] = shoot_row_cell(h, states, e, slot)
+
+
+def shoot_answer_kernel[WHICH: Int](h: PI, x: PF, y0: PF, states: PF, values: PF, y: PF, w: PF, multipliers: PF, dst: PF, words: Int64):
+    var e = _gid()
+    if e < Int(words):
+        dst[unsafe_offset=e] = shoot_answer_cell[WHICH](h, x, y0, states, values, y, w, multipliers, e)
+
+
+def shoot_hessian_kernel(h: PI, states: PF, values: PF, y: PF, w: PF, multipliers: PF, dst: PF, constrained: Int32, words: Int64):
+    var t = _gid()
+    if t < Int(words):
+        dst[unsafe_offset=t] = shoot_hessian_cell(h, states, values, y, w, multipliers, constrained != Int32(0), t)
 
 
 def shoot_gap_kernel(h: PI, values: PF, x: PF, dst: PF):
@@ -122,6 +155,48 @@ def _raw_ints(mut buffer: DeviceBuffer[DType.int32]) -> PI:
     return buffer.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
 
+# ---------------------------------------------------------------- what the caller gives
+
+
+struct ShootingGiven(Movable):
+    """The call's arrays, each where it lies: an address (0: not given) and whether it is the device's."""
+
+    var y: Int
+    var y_there: Bool
+    var y0: Int
+    var y0_there: Bool
+    var args: Int
+    var args_there: Bool
+    var states0: Int
+    var states0_there: Bool
+    var sigma: Int
+    var sigma_there: Bool
+    var form: Int             # shooting_cells.mojo SE_*
+    var errors: Int           # the words of sigma
+    var root: Float32         # the gaps' factor, sqrt(continuity_weight)
+    var since: List[Float32]  # the data's times, then the segments' starts, since the first time
+
+    def __init__(out self):
+        self.y = 0
+        self.y_there = False
+        self.y0 = 0
+        self.y0_there = False
+        self.args = 0
+        self.args_there = False
+        self.states0 = 0
+        self.states0_there = False
+        self.sigma = 0
+        self.sigma_there = False
+        self.form = 0
+        self.errors = 0
+        self.root = Float32(1)
+        self.since = List[Float32]()
+
+    def any_there(self) -> Bool:
+        """Whether an array was lent on the device: the answers then stay there."""
+        return self.y_there or self.y0_there or self.args_there or self.states0_there or self.sigma_there
+
+
 # ---------------------------------------------------------------- the model
 
 
@@ -130,6 +205,7 @@ struct ShootingModel(Movable):
 
     var table: NativeDescriptorCall
     var h: List[Int32]
+    var in_blocks: Bool      # the solve's rows hold what a row has and no zero
     var p: List[Int]         # operation 6's ints, but for what a range of the segments changes
     var ints: Int            # the ints and the workspace words of one segment
     var words: Int
@@ -142,18 +218,20 @@ struct ShootingModel(Movable):
     var first: List[List[Float32]]
     var held: List[DeviceBuffer[DType.float32]]
     var held_h: List[DeviceBuffer[DType.int32]]
+    var rooms: List[DeviceBuffer[DType.float32]]  # the answers of a host call on their way home, to the caller's wait
 
     def __init__(out self, table: NativeDescriptorCall, var h: List[Int32], p: List[Int], c: List[Float32], words: Int, ints: Int,
-                 clocks: List[Float32], y0: List[Float32], y: List[Float32], w: List[Float32]) raises:
+                 clocks: List[Float32], in_blocks: Bool, sides: Bool) raises:
         """`h`: the description (shooting_cells.mojo SH_*); `p`, `c`, `words`, `ints`: the integration of one segment as solve_ivp admits it
         (optimize/stepper_answer.mojo `IvpPlan`, which this file does not import: the least-squares solves of another unit compile it too);
-        `clocks`: a row a segment, t0, the span and the SH_TIMES times to answer; `y0`: the first state; `y`, `w`: the data and its
-        factors, then the gaps' (empty: a model whose states alone are asked). One wait in a GPU library."""
+        `clocks`: a row a segment (shooting_cells.mojo SC_HEAD); `sides`: the data's side is this value's to hold (else its states alone are
+        asked). One wait in a GPU library."""
         var n = Int(h[SH_N])
         var count = Int(h[SH_K])
         var wide = Int(h[SH_WIDE])
         var size = Int(h[SH_X])
         self.table = table
+        self.in_blocks = in_blocks
         self.p = p.copy()
         self.words = words
         self.ints = ints
@@ -164,9 +242,11 @@ struct ShootingModel(Movable):
         self.first = List[List[Float32]]()
         self.held = List[DeviceBuffer[DType.float32]]()
         self.held_h = List[DeviceBuffer[DType.int32]]()
+        self.rooms = List[DeviceBuffer[DType.float32]]()
         var stride = Int(h[SH_STRIDE])
         var times = Int(h[SH_TIMES])
         var times_at = p[IV_TIMES]
+        var side = self.data + self.gaps if sides else 1
         self.most = opt_range(words + ints + times * wide, count)
         self.status = List[Int32](length=self.most * ints, fill=Int32(0))
         self.p[IV_STRIDE] = stride
@@ -183,17 +263,17 @@ struct ShootingModel(Movable):
 
             host_items(lay, count * stride, count * stride)
             self.first.append(blocks^)
-            self.first.append(y0.copy())
+            self.first.append(List[Float32](length=n, fill=Float32(0)))
             self.first.append(List[Float32](length=count * wide, fill=Float32(0)))
             self.first.append(List[Float32](length=count * times * wide, fill=_nd_nan()))
             self.first.append(List[Float32](length=self.most * words, fill=Float32(0)))
             self.first.append(List[Float32]())
             self.first.append(List[Float32](length=size, fill=Float32(0)))
-            self.first.append(y.copy())
-            self.first.append(w.copy())
+            self.first.append(List[Float32](length=side, fill=Float32(0)))
+            self.first.append(List[Float32](length=side, fill=Float32(0)))
             self.first.append(List[Float32](length=max(self.gaps, 1), fill=Float32(0)))
-            self.first.append(List[Float32](length=self.data + self.gaps, fill=Float32(0)))
-            self.first.append(List[Float32](length=size, fill=Float32(0)))
+            self.first.append(List[Float32](length=side, fill=Float32(0)))
+            self.first.append(List[Float32](length=size + 1, fill=Float32(0)))
         else:
             var ctx = _opt_ctx()
             var dh = _up_i32(ctx, self.h)
@@ -204,19 +284,19 @@ struct ShootingModel(Movable):
                 _raw_ints(dh), _raw(base), _raw(rows), _raw(blocks), Int64(times_at), Int64(count * stride),
                 grid_dim=(_grid(count * stride), 1, 1), block_dim=(OPT_TPB, 1, 1))
             self.held.append(blocks^)
-            self.held.append(_up(ctx, Int(y0.unsafe_ptr()), len(y0)))
+            self.held.append(ctx.enqueue_create_buffer[DType.float32](n))
             self.held.append(ctx.enqueue_create_buffer[DType.float32](count * wide))
             self.held.append(ctx.enqueue_create_buffer[DType.float32](count * times * wide))
             self.held.append(ctx.enqueue_create_buffer[DType.float32](self.most * words))
             self.held.append(ctx.enqueue_create_buffer[DType.float32](self.most * ints))
             self.held.append(ctx.enqueue_create_buffer[DType.float32](size))
-            self.held.append(_up(ctx, Int(y.unsafe_ptr()), len(y)))
-            self.held.append(_up(ctx, Int(w.unsafe_ptr()), len(w)))
+            self.held.append(ctx.enqueue_create_buffer[DType.float32](side))
+            self.held.append(ctx.enqueue_create_buffer[DType.float32](side))
             var multipliers = ctx.enqueue_create_buffer[DType.float32](max(self.gaps, 1))
             enqueue_fill(ctx, multipliers, Float32(0))
             self.held.append(multipliers^)
-            self.held.append(ctx.enqueue_create_buffer[DType.float32](self.data + self.gaps))
-            self.held.append(ctx.enqueue_create_buffer[DType.float32](size))
+            self.held.append(ctx.enqueue_create_buffer[DType.float32](side))
+            self.held.append(ctx.enqueue_create_buffer[DType.float32](size + 1))
             self.held_h.append(dh^)
             # (operation 6's lent words: the starts, the blocks, the states and the workspace are this value's own, and so are the ints)
             var ints_there = self.held[_B_IW].copy()
@@ -228,11 +308,100 @@ struct ShootingModel(Movable):
             _ = ints_there^
             _ = base^  # read by the launch the wait ended
             _ = rows^
-            _ = len(y)  # read by the uploads the wait ended
-            _ = len(w)
         _ = len(c)  # read through their addresses above
         _ = len(clocks)
-        _ = len(y0)
+
+    def row_words(self) -> Int:
+        """The words of a row in blocks."""
+        return Int(self.h[SH_N]) + Int(self.h[SH_P]) + 2
+
+    # ---- what is laid once a fit
+
+    def lay(mut self, given: ShootingGiven) raises -> List[Int32]:
+        """The data's side and the first guess, each of the caller's arrays read where it lies: the flags SF_*. One wait, four words home."""
+        var total = self.data + self.gaps
+        var size = Int(self.h[SH_X])
+        var n = Int(self.h[SH_N])
+        var flags = List[Int32](length=SF_COUNT, fill=Int32(0))
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            var h_at = Int(self.h.unsafe_ptr())
+            var flags_at = Int(flags.unsafe_ptr())
+            var seen = given.y
+            var sigma = given.sigma if given.sigma != 0 else given.y  # (an array that is not given has a stand-in, never read)
+            var form = given.form
+            var root = given.root
+            var y = self._at(_B_Y)
+            var w = self._at(_B_W)
+
+            def side(e: Int) {imm h_at, imm seen, imm sigma, imm form, imm root, imm y, imm w, imm flags_at}:
+                shoot_side_cell(lsq_ints_at(h_at), lsq_at(seen), lsq_at(sigma), form, root, lsq_at(y), lsq_at(w), lsq_ints_at(flags_at), e)
+
+            host_items(side, total, total)
+            var y0 = given.y0
+            var args = given.args if given.args != 0 else y0
+            var starts = given.states0 != 0
+            var states0 = given.states0 if starts else y0
+            var since = Int(given.since.unsafe_ptr())
+            var x = self._at(_B_WARM)
+            var own = self._at(_B_Y0)
+
+            def start(t: Int) {imm h_at, imm args, imm y0, imm states0, imm starts, imm seen, imm since, imm x, imm own, imm flags_at}:
+                shoot_first_cell(lsq_ints_at(h_at), lsq_at(args), lsq_at(y0), lsq_at(states0), starts, lsq_at(seen), lsq_at(since), lsq_at(x),
+                                 lsq_at(own), lsq_ints_at(flags_at), t)
+
+            host_items(start, size + n, size + n)
+            _ = len(given.since)
+        else:
+            var ctx = _opt_ctx()
+            var dh = self.held_h[0].copy()
+            var seen = _up(ctx, given.y, self.data, given.y_there)
+            var sigma = _up(ctx, given.sigma, given.errors, given.sigma_there)
+            var y = self.held[_B_Y].copy()
+            var w = self.held[_B_W].copy()
+            var found = ctx.enqueue_create_buffer[DType.int32](SF_COUNT)
+            ctx.enqueue_memset(found, Int32(0))
+            ctx.enqueue_function[shoot_side_kernel](
+                _raw_ints(dh), _raw(seen), _raw(sigma), Int32(given.form), given.root, _raw(y), _raw(w), _raw_ints(found), Int64(total),
+                grid_dim=(_grid(total), 1, 1), block_dim=(OPT_TPB, 1, 1))
+            var args = _up(ctx, given.args, Int(self.h[SH_P]), given.args_there)
+            var y0 = _up(ctx, given.y0, n, given.y0_there)
+            var states0 = _up(ctx, given.states0, Int(self.h[SH_K]) * n if given.states0 != 0 else 0, given.states0_there)
+            var since = _up(ctx, Int(given.since.unsafe_ptr()), len(given.since))
+            var x = self.held[_B_WARM].copy()
+            var own = self.held[_B_Y0].copy()
+            ctx.enqueue_function[shoot_first_kernel](
+                _raw_ints(dh), _raw(args), _raw(y0), _raw(states0), Int32(1 if given.states0 != 0 else 0), _raw(seen), _raw(since), _raw(x),
+                _raw(own), _raw_ints(found), Int64(size + n), grid_dim=(_grid(size + n), 1, 1), block_dim=(OPT_TPB, 1, 1))
+            ctx.enqueue_copy(dst_ptr=flags.unsafe_ptr(), src_buf=found)
+            ctx.synchronize()
+            _ = dh^  # this value's own, the caller's (views), and what went up: read by the launches the wait ended
+            _ = seen^
+            _ = sigma^
+            _ = y^
+            _ = w^
+            _ = found^
+            _ = args^
+            _ = y0^
+            _ = states0^
+            _ = since^
+            _ = x^
+            _ = own^
+            _ = len(given.since)
+        return flags^
+
+    def start_from(mut self, address: Int) raises:
+        """The first state of another model of the same fit, its words at `address` on this library's column. Queued."""
+        var n = Int(self.h[SH_N])
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            for i in range(n):  # small-loop(the components, once a fit)
+                self.first[_B_Y0][i] = lsq_at(address)[unsafe_offset=i]
+        else:
+            var ctx = _opt_ctx()
+            var src = device_view[DType.float32](ctx, address, n)
+            var own = self.held[_B_Y0].copy()
+            ctx.enqueue_copy(dst_buf=own, src_buf=src)
+            _ = src^  # a view: the other model outlives the next wait
+            _ = own^
 
     # ---- an evaluation
 
@@ -366,10 +535,12 @@ struct ShootingModel(Movable):
             _ = states^
 
     def jacobian(mut self, point: Lent, value: Lent, rows: Lent, wide: Int) raises:
-        """`value`, and the Jacobian by rows at `rows`, `wide` words from one to the next. Queued behind the integration, if one is made."""
+        """`value`, and the Jacobian by rows at `rows`, `wide` words from one to the next: a matrix's, or the rows in blocks. Queued behind the
+        integration, if one is made."""
         self.value(point, value)
         var size = Int(self.h[SH_X])
-        var words = (self.data + self.gaps) * size
+        var total = self.data + self.gaps
+        var words = total * (wide - 1 if self.in_blocks else size)
         var to = rows.base + 4 * rows.at
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             var h_at = Int(self.h.unsafe_ptr())
@@ -379,14 +550,25 @@ struct ShootingModel(Movable):
                 var e = t // size
                 lsq_at(to)[unsafe_offset=e * wide + t - e * size] = shoot_slope_cell(lsq_ints_at(h_at), lsq_at(states), e, t - e * size)
 
-            host_items(one, words, words)
+            def in_row(t: Int) {imm h_at, imm states, imm to, imm wide}:
+                var e = t // (wide - 1)
+                lsq_at(to)[unsafe_offset=t + e] = shoot_row_cell(lsq_ints_at(h_at), lsq_at(states), e, t - e * (wide - 1))
+
+            if self.in_blocks:
+                host_items(in_row, words, words)
+            else:
+                host_items(one, words, words)
         else:
             var ctx = _opt_ctx()
-            var dst = device_view[DType.float32](ctx, to, (self.data + self.gaps) * wide)
+            var dst = device_view[DType.float32](ctx, to, total * wide)
             var dh = self.held_h[0].copy()
             var states = self.held[_B_STATES].copy()
-            ctx.enqueue_function[shoot_slope_kernel](_raw_ints(dh), _raw(states), _raw(dst), Int64(wide), Int64(words),
-                                                     grid_dim=(_grid(words), 1, 1), block_dim=(OPT_TPB, 1, 1))
+            if self.in_blocks:
+                ctx.enqueue_function[shoot_row_kernel](_raw_ints(dh), _raw(states), _raw(dst), Int64(words),
+                                                       grid_dim=(_grid(words), 1, 1), block_dim=(OPT_TPB, 1, 1))
+            else:
+                ctx.enqueue_function[shoot_slope_kernel](_raw_ints(dh), _raw(states), _raw(dst), Int64(wide), Int64(words),
+                                                         grid_dim=(_grid(words), 1, 1), block_dim=(OPT_TPB, 1, 1))
             _ = dst^  # a view, and this value's own buffers
             _ = dh^
             _ = states^
@@ -394,7 +576,7 @@ struct ShootingModel(Movable):
     # ---- the data's side
 
     def side(mut self, which_w: Bool) raises -> Int:
-        """In a GPU library: the address of the data with the gaps' shifts behind it, or of their factors."""
+        """The address of the data with the gaps' shifts behind it, or of their factors."""
         return self._at(_B_W if which_w else _B_Y)
 
     def side_host(self, which_w: Bool) -> List[Float32]:
@@ -402,7 +584,8 @@ struct ShootingModel(Movable):
         return self.first[_B_W if which_w else _B_Y].copy()
 
     def gap(mut self, x_at: Int, mut size: Float32) raises -> Float32:
-        """The largest gap at the unknowns at x_at, and the size it is small against. Two words read home."""
+        """The largest gap at the unknowns at x_at, and the size it is small against. Two words read home: whether another multiplier step
+        follows is the host's to decide, since a solve follows it."""
         self.evaluate(x_at)
         var values = self._at(_B_V)
         self._values(x_at, values)
@@ -470,84 +653,145 @@ struct ShootingModel(Movable):
             _ = w^
 
     def warm_at(mut self) raises -> Int:
-        """Where `keep` put the unknowns."""
+        """Where the next problem starts: the first guess, or what `keep` put by."""
         return self._at(_B_WARM)
 
     def warm_host(self) -> List[Float32]:
-        """In a CPU library: the unknowns `keep` put by."""
-        return self.first[_B_WARM].copy()
+        """In a CPU library: those unknowns, for the solve to own."""
+        var x = List[Float32](capacity=Int(self.h[SH_X]))
+        x.extend(Span(self.first[_B_WARM])[0 : Int(self.h[SH_X])])
+        return x^
 
-    def keep(mut self, x_at: Int) raises:
-        """The unknowns at x_at put by: the next problem starts there. Queued."""
+    def first_state_at(mut self) raises -> Int:
+        return self._at(_B_Y0)
+
+    def keep(mut self, x_at: Int, optimality_at: Int) raises:
+        """The unknowns at x_at put by, for the next problem to start at, and the word at optimality_at behind them. Queued."""
         var size = Int(self.h[SH_X])
         var to = self._at(_B_WARM)
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             for a in range(size):  # small-loop(the unknowns, once a multiplier step)
                 lsq_at(to)[unsafe_offset=a] = lsq_at(x_at)[unsafe_offset=a]
+            lsq_at(to)[unsafe_offset=size] = lsq_at(optimality_at)[unsafe_offset=0]
         else:
             var ctx = _opt_ctx()
             var src = device_view[DType.float32](ctx, x_at, size)
             var dst = device_view[DType.float32](ctx, to, size)
             ctx.enqueue_copy(dst_buf=dst, src_buf=src)
+            var one = device_view[DType.float32](ctx, optimality_at, 1)
+            var behind = device_view[DType.float32](ctx, to + 4 * size, 1)
+            ctx.enqueue_copy(dst_buf=behind, src_buf=one)
             _ = src^  # views: their owners outlive the next wait
             _ = dst^
+            _ = one^
+            _ = behind^
 
-    def told(mut self, x_at: Int, multipliers: Bool) raises -> List[Float32]:
-        """The model's words and the gaps at the unknowns at x_at, or the multipliers, for the answer. Waits."""
-        var which = _B_L if multipliers else _B_V
-        if not multipliers:
-            self.evaluate(x_at)
-            var values = self._at(_B_V)
-            self._values(x_at, values)
+    # ---- the answers
+
+    def answers_at(mut self, x_at: Int) raises:
+        """Before `put` and `hessian`: the states and the model's words at the unknowns at x_at. Queued behind the integration, if one is made."""
+        self.evaluate(x_at)
+        var values = self._at(_B_V)
+        self._values(x_at, values)
+
+    def put[WHICH: Int](mut self, x_at: Int, address: Int, count: Int, there: Bool) raises:
+        """Answer WHICH (shooting_cells.mojo SA_*), `count` words, at the unknowns at x_at into the RESULT's words at `address`: the device's
+        (`there`), published, or the host's, which hold them after the caller's next wait. Queued."""
+        if count == 0:
+            return
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            return self.first[which].copy()
-        else:
-            var words = self.held[which].copy()
-            var home = List[Float32](length=len(words), fill=Float32(0))
-            var ctx = _opt_ctx()
-            ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=words)
-            ctx.synchronize()
-            _ = words^
-            return home^
+            var h_at = Int(self.h.unsafe_ptr())
+            var y0 = self._at(_B_Y0)
+            var states = self._at(_B_STATES)
+            var values = self._at(_B_V)
+            var y = self._at(_B_Y)
+            var w = self._at(_B_W)
+            var l = self._at(_B_L)
 
-    def hessian(mut self, x_at: Int, rows_at: Int, w_at: Int, multipliers_at: Int, constrained: Bool) raises -> List[Float32]:
-        """Of a model of depth 2: the (X, X) second derivative at the unknowns at x_at (shooting_cells.mojo `shoot_hessian_cell`), the weighted
-        rows [J | r] there at `rows_at`. Waits."""
+            def one(e: Int) {imm h_at, imm x_at, imm y0, imm states, imm values, imm y, imm w, imm l, imm address}:
+                lsq_at(address)[unsafe_offset=e] = shoot_answer_cell[WHICH](lsq_ints_at(h_at), lsq_at(x_at), lsq_at(y0), lsq_at(states), lsq_at(values),
+                                                                            lsq_at(y), lsq_at(w), lsq_at(l), e)
+
+            host_items(one, count, count)
+        else:
+            var ctx = _opt_ctx()
+            var x = device_view[DType.float32](ctx, x_at, Int(self.h[SH_X]))
+            var dh = self.held_h[0].copy()
+            var y0 = self.held[_B_Y0].copy()
+            var states = self.held[_B_STATES].copy()
+            var values = self.held[_B_V].copy()
+            var y = self.held[_B_Y].copy()
+            var w = self.held[_B_W].copy()
+            var l = self.held[_B_L].copy()
+            var dst = self._answer_words(ctx, address, count, there)
+            ctx.enqueue_function[shoot_answer_kernel[WHICH]](
+                _raw_ints(dh), _raw(x), _raw(y0), _raw(states), _raw(values), _raw(y), _raw(w), _raw(l), _raw(dst), Int64(count),
+                grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
+            self._answer_lands(ctx, dst, address, count, there)
+            _ = x^  # a view: its owner outlives the next wait; and this value's own buffers
+            _ = dh^
+            _ = y0^
+            _ = states^
+            _ = values^
+            _ = y^
+            _ = w^
+            _ = l^
+            _ = dst^
+
+    def _answer_words(self, ctx: DeviceContext, address: Int, count: Int, there: Bool) raises -> DeviceBuffer[DType.float32]:
+        if there:
+            return device_view[DType.float32](ctx, address, count)
+        return ctx.enqueue_create_buffer[DType.float32](count)
+
+    def _answer_lands(mut self, ctx: DeviceContext, mut words: DeviceBuffer[DType.float32], address: Int, count: Int, there: Bool) raises:
+        """The end of an answer: published where it stays, or its copy home queued, its words held to `close`."""
+        if there:
+            publish_words(ctx, address, count, MEMBER_F32)
+            return
+        ctx.enqueue_copy(dst_ptr=lsq_at(address), src_buf=words)
+        self.rooms.append(words.copy())
+
+    def hessian(mut self, x_at: Int, values: Int, y: Int, w: Int, multipliers: Int, gaps: Int, constrained: Bool, address: Int, there: Bool) raises:
+        """Of a model of depth 2: the (X, X) second derivative at the unknowns at x_at (shooting_cells.mojo `shoot_hessian_cell`) into the
+        RESULT's words at `address`, as `put`. The model's words there, the data's side and the `gaps` multipliers are the other model's, by
+        address on this library's column. Queued."""
         self.evaluate(x_at)
         var size = Int(self.h[SH_X])
         var words = size * size
-        var total = self.data + self.gaps
-        var home = List[Float32](length=words, fill=Float32(0))
+        var total = self.data + gaps
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             var h_at = Int(self.h.unsafe_ptr())
             var states = self._at(_B_STATES)
-            var to = Int(home.unsafe_ptr())
 
-            def one(t: Int) {imm h_at, imm states, imm rows_at, imm w_at, imm multipliers_at, imm constrained, imm to}:
-                lsq_at(to)[unsafe_offset=t] = shoot_hessian_cell(lsq_ints_at(h_at), lsq_at(states), lsq_at(rows_at), lsq_at(w_at),
-                                                                 lsq_at(multipliers_at), constrained, t)
+            def one(t: Int) {imm h_at, imm states, imm values, imm y, imm w, imm multipliers, imm constrained, imm address}:
+                lsq_at(address)[unsafe_offset=t] = shoot_hessian_cell(lsq_ints_at(h_at), lsq_at(states), lsq_at(values), lsq_at(y), lsq_at(w),
+                                                                      lsq_at(multipliers), constrained, t)
 
             host_items(one, words, words * total)
         else:
             var ctx = _opt_ctx()
             var dh = self.held_h[0].copy()
             var states = self.held[_B_STATES].copy()
-            var rows = device_view[DType.float32](ctx, rows_at, total * (size + 1))
-            var w = device_view[DType.float32](ctx, w_at, total)
-            var l = device_view[DType.float32](ctx, multipliers_at, max(self.gaps, 1))
-            var dst = ctx.enqueue_create_buffer[DType.float32](words)
+            var v = device_view[DType.float32](ctx, values, total)
+            var dy = device_view[DType.float32](ctx, y, total)
+            var dw = device_view[DType.float32](ctx, w, total)
+            var l = device_view[DType.float32](ctx, multipliers, max(gaps, 1))
+            var dst = self._answer_words(ctx, address, words, there)
             ctx.enqueue_function[shoot_hessian_kernel](
-                _raw_ints(dh), _raw(states), _raw(rows), _raw(w), _raw(l), _raw(dst), Int32(1 if constrained else 0), Int64(words),
+                _raw_ints(dh), _raw(states), _raw(v), _raw(dy), _raw(dw), _raw(l), _raw(dst), Int32(1 if constrained else 0), Int64(words),
                 grid_dim=(_grid(words), 1, 1), block_dim=(OPT_TPB, 1, 1))
-            ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=dst)
-            ctx.synchronize()
-            _ = dh^
+            self._answer_lands(ctx, dst, address, words, there)
+            _ = dh^  # this value's own, and views: the other model outlives the next wait
             _ = states^
-            _ = rows^
-            _ = w^
+            _ = v^
+            _ = dy^
+            _ = dw^
             _ = l^
             _ = dst^
-        return home^
+
+    def values_at(mut self) raises -> Int:
+        """Where `answers_at` and `gap` leave the model's words."""
+        return self._at(_B_V)
 
     def multipliers_at(mut self) raises -> Int:
         return self._at(_B_L)
@@ -557,4 +801,5 @@ struct ShootingModel(Movable):
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             self.held = List[DeviceBuffer[DType.float32]]()
             self.held_h = List[DeviceBuffer[DType.int32]]()
+            self.rooms = List[DeviceBuffer[DType.float32]]()
             _opt_ctx().synchronize()
