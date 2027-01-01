@@ -1073,12 +1073,12 @@ struct SmoSolver(Movable):
             ):
                 keep_going = False
 
-            var it = self.n_outer_iter - 1
-            var tag = "svm.iter" + _pad3(it)
-            card.record_device[DType.int32](ctx, tag + ".ws_idx", cache.ws_idx_mod, n_ws)
-            card.record_scalar_f32(tag + ".diff", diff)
-            card.record_device[DType.float32](ctx, tag + ".alpha", self.alpha, self.n_train)
-            card.record_device[DType.float32](ctx, tag + ".f", self.f, self.n_train)
+            if card.enabled:  # (the five names of an iteration are built for a card that is kept)
+                var tag = "svm.iter" + _pad3(self.n_outer_iter - 1)
+                card.record_device[DType.int32](ctx, tag + ".ws_idx", cache.ws_idx_mod, n_ws)
+                card.record_scalar_f32(tag + ".diff", diff)
+                card.record_device[DType.float32](ctx, tag + ".alpha", self.alpha, self.n_train)
+                card.record_device[DType.float32](ctx, tag + ".f", self.f, self.n_train)
             if self.record_iterations:
                 # The oracle's `ws.idx` lives in the UNPROJECTED n_train
                 # space (2n for EPSILON_SVR), so the trace compares the raw
