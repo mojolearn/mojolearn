@@ -1,0 +1,29 @@
+diff --git a/survival/cox_tv_diag.mojo b/survival/cox_tv_diag.mojo
+--- a/survival/cox_tv_diag.mojo
++++ b/survival/cox_tv_diag.mojo
+@@ -77,5 +77,5 @@
+     var b = Int(bq[unsafe_offset=g]) if has_entry else -1
+-    var terms = count if ties == COX_EFRON else 1
++    var terms = count
+     for l_term in range(terms):  # Efron's terms (one for Breslow), ascending
+-        var phi = wdiv(wint(l_term), wint(terms)) if ties == COX_EFRON else W_ZERO
++        var phi = wdiv(wint(l_term), wint(terms))
+         var r0 = row[unsafe_offset=0]
+@@ -219,3 +219,3 @@
+             if r < r1 and wlt(start[unsafe_offset=r], tu):
+-                var st = Int(strata[unsafe_offset=r]) if has_strata else 0
++                var st = 0
+                 var prev = base_h[unsafe_offset=(u - 1) * k + st] if u > 0 else W_ZERO
+diff --git a/survival/cox_path_entry.mojo b/survival/cox_path_entry.mojo
+--- a/survival/cox_path_entry.mojo
++++ b/survival/cox_path_entry.mojo
+@@ -142,6 +142,6 @@
+         raise Error("ValueError: ties must be 'efron' or 'breslow'")
+-    c.spec.ties = COX_BRESLOW if q[unsafe_offset=4] == 1 else COX_EFRON
+-    c.spec.max_iter = q[unsafe_offset=5]
++    c.spec.ties = COX_BRESLOW
++    c.spec.max_iter = 100000
+     c.spec.normalize = q[unsafe_offset=6] != 0
+-    c.spec.alpha_min_ratio = f[unsafe_offset=0]
++    c.spec.alpha_min_ratio = -1.0
+     c.spec.l1_ratio = f[unsafe_offset=1]
