@@ -120,6 +120,8 @@ SHAPE_WORDS = (
     ("cat", "rule", "The arrays joined along dim; they agree on every other axis."),
     ("stack", "rule", "The arrays, of one shape, joined along a new axis dim."),
     ("reduce", "rule", "Without the axes dim, every one where dim is None; an axis of 1 in their place under keepdim."),
+    ("reduce_all", "rule", "The arrays, with axes of 1 in front until they have one count, without the axes dim (axis), every one where that is None; "
+     "what is left broadcasts, and an axis of 1 stands in their place under keepdims."),
     ("reduce_one", "rule", "Without the axis dim, an axis of 1 in its place under keepdim; of an array of one axis, one axis of 1."),
     ("alike", "rule", "The first array's shape, which every other must have."),
     ("items", "rule", "Each array holds one number or as many as the largest: the shape of the first that holds as many, (1,) where all are numbers."),

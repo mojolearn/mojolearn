@@ -341,6 +341,11 @@ def check_rules_of_the_call() raises:
     var one: List[Int] = [1, 1]
     _shaped(String("items"), String("{}"), one, a, String("(5, 3)"))  # (one number beside fifteen)
     _shaped(String("items"), String("{}"), row, a, String("a tensor has 3 numbers where the others have 15"))
+    var other: List[Int] = [9, 3]
+    _shaped(String("reduce_all"), String('{"axis": 0}'), a, other, String("(3,)"))  # (samples of 5 and of 9)
+    _shaped(String("reduce_all"), String('{"axis": 1, "keepdims": true}'), a, row, String("(5, 1)"))  # (row is read as (1, 3))
+    _shaped(String("reduce_all"), String('{"axis": null}'), a, b, String("()"))
+    _shaped(String("reduce_all"), String('{"axis": 0}'), a, b, String("the shapes (3,) and (2,) do not broadcast"))
     _shaped(String("one_or_alike"), String("{}"), one, a, String("(5, 3)"))
     _shaped(String("one_or_alike"), String("{}"), a, row, String("a tensor has the shape (3,) where another has (5, 3)"))  # (they would broadcast)
     _shaped(String("one_or_alike"), String("{}"), one, none, String("(1, 1)"))

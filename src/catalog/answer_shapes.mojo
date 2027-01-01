@@ -15,6 +15,7 @@ operations (src/core/schema/session_operations.tsv) and the products. Each is th
   expand      shape, which the tensor's axes must stretch to; -1 keeps one
   cat, stack  the tensors joined along dim; along a new axis dim
   reduce      without the axes dim (every one by default), or with a 1 there under keepdim
+  reduce_all  reduce of several tensors: axes of 1 put in front until they have one count, and what the axes dim leave broadcast
   reduce_one  the same of one axis; of a tensor of that axis alone, one number in an axis of its own
   alike       the first tensor's, which every other must have
   items       each tensor holds one number or as many as the largest: the first's that holds as many, (1,) where each is a number
@@ -221,6 +222,21 @@ def _reduced(dims: List[Int], call: CallNumbers) raises -> List[Int]:
             left.append(dims[k])
         elif keeps:
             left.append(1)
+    return left^
+
+
+def _reduced_all(given: List[List[Int]], call: CallNumbers) raises -> List[Int]:
+    """reduce_all, as SciPy's tests read the axis of their samples (x_prep/axis_plan.mojo `_aligned`, `_broadcast`): each sample may have a
+    length of its own along the axes that go."""
+    var rank = 0
+    for t in range(len(given)):  # small-loop(the step's tensors)
+        rank = max(rank, len(given[t]))
+    var left = List[Int]()
+    for t in range(len(given)):  # small-loop(the step's tensors)
+        var dims = given[t].copy()
+        while len(dims) < rank:  # small-loop(a shape's axes)
+            dims.insert(0, 1)
+        left = broadcast_shapes(left, _reduced(dims, call))
     return left^
 
 
@@ -753,6 +769,8 @@ def answer_shape(rule: String, plan: JsonDoc, values: Int, given: List[List[Int]
         return _joined(given, _whole(plan, _given(plan, values, String("dim"), String("axis")), String("dim"), 0), rule == "stack")
     if rule == "reduce":
         return _reduced(given[0], call)
+    if rule == "reduce_all":
+        return _reduced_all(given, call)
     if rule == "reduce_one":
         var left = _reduced(given[0], call)
         if len(left) == 0:

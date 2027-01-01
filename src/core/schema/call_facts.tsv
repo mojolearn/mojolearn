@@ -2424,6 +2424,216 @@ interpolate.*	->t	shape	[knots_found]	interpolate/spline_entry.mojo	kept.alloc(f
 interpolate.*	->k	shape	[]	interpolate/spline_entry.mojo	fields.alloc(which, List[Int]())
 interpolate.*	->residual	shape	[]	interpolate/spline_entry.mojo	kept.alloc(fields, which, List[Int]())
 interpolate.*	->fp	shape	[]	interpolate/spline_entry.mojo	kept.alloc(fields, which, List[Int]())
+# ---- stats, the tests of samples (src/x_prep): an answer is the samples' broadcast without the axis they run along
+stats.kruskal	->statistic	rule	reduce_all	x_prep/axis_plan.mojo	def _broadcast(shapes: List[List[Int]], red: List[Bool], who: String) raises -> List[Int]:
+stats.kruskal	->pvalue	rule	reduce_all	x_prep/axis_plan.mojo	def _broadcast(shapes: List[List[Int]], red: List[Bool], who: String) raises -> List[Int]:
+stats.friedmanchisquare	->statistic	rule	reduce_all	x_prep/axis_plan.mojo	def _broadcast(shapes: List[List[Int]], red: List[Bool], who: String) raises -> List[Int]:
+stats.friedmanchisquare	->pvalue	rule	reduce_all	x_prep/axis_plan.mojo	def _broadcast(shapes: List[List[Int]], red: List[Bool], who: String) raises -> List[Int]:
+stats.alexandergovern	->statistic	rule	reduce_all	x_prep/axis_plan.mojo	def _broadcast(shapes: List[List[Int]], red: List[Bool], who: String) raises -> List[Int]:
+stats.alexandergovern	->pvalue	rule	reduce_all	x_prep/axis_plan.mojo	def _broadcast(shapes: List[List[Int]], red: List[Bool], who: String) raises -> List[Int]:
+stats.levene	->statistic	rule	reduce_all	x_prep/axis_plan.mojo	def _broadcast(shapes: List[List[Int]], red: List[Bool], who: String) raises -> List[Int]:
+stats.levene	->pvalue	rule	reduce_all	x_prep/axis_plan.mojo	def _broadcast(shapes: List[List[Int]], red: List[Bool], who: String) raises -> List[Int]:
+stats.bartlett	->statistic	rule	reduce_all	x_prep/axis_plan.mojo	def _broadcast(shapes: List[List[Int]], red: List[Bool], who: String) raises -> List[Int]:
+stats.bartlett	->pvalue	rule	reduce_all	x_prep/axis_plan.mojo	def _broadcast(shapes: List[List[Int]], red: List[Bool], who: String) raises -> List[Int]:
+stats.fligner	->statistic	rule	reduce_all	x_prep/axis_plan.mojo	def _broadcast(shapes: List[List[Int]], red: List[Bool], who: String) raises -> List[Int]:
+stats.fligner	->pvalue	rule	reduce_all	x_prep/axis_plan.mojo	def _broadcast(shapes: List[List[Int]], red: List[Bool], who: String) raises -> List[Int]:
+stats.f_oneway	->statistic	rule	reduce_all	x_prep/axis_plan.mojo	def _broadcast(shapes: List[List[Int]], red: List[Bool], who: String) raises -> List[Int]:
+stats.f_oneway	->pvalue	rule	reduce_all	x_prep/axis_plan.mojo	def _broadcast(shapes: List[List[Int]], red: List[Bool], who: String) raises -> List[Int]:
+stats.ks*	->statistic	rule	reduce_all	x_prep/axis_plan.mojo	def _broadcast(shapes: List[List[Int]], red: List[Bool], who: String) raises -> List[Int]:
+stats.ks*	->pvalue	rule	reduce_all	x_prep/axis_plan.mojo	def _broadcast(shapes: List[List[Int]], red: List[Bool], who: String) raises -> List[Int]:
+stats.ks*	->statistic_location	rule	reduce_all	x_prep/axis_plan.mojo	def _broadcast(shapes: List[List[Int]], red: List[Bool], who: String) raises -> List[Int]:
+stats.ks*	->statistic_sign	rule	reduce_all	x_prep/axis_plan.mojo	def _broadcast(shapes: List[List[Int]], red: List[Bool], who: String) raises -> List[Int]:
+stats.pearsonr	->statistic	rule	reduce_all	x_prep/stats_measures_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.pearsonr	->pvalue	rule	reduce_all	x_prep/stats_measures_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.pearsonr	->n	undecided	one number, or statistic's shape	x_prep/stats_measures_entry.mojo	: statistic and n must have one shape
+stats.pearsonr_confidence_interval	statistic	undecided	any shape, that of n: pearsonr's answers	x_prep/stats_measures_entry.mojo	: statistic and n must have one shape
+stats.pearsonr_confidence_interval	n	undecided	statistic's shape	x_prep/stats_measures_entry.mojo	: statistic and n must have one shape
+stats.pearsonr_confidence_interval	data	undecided	a list of the two samples that pearsonr was given	x_prep/stats_measures_entry.mojo	: statistic and n must have one shape
+stats.pearsonr_confidence_interval	->low	shape_of	statistic	x_prep/stats_measures_entry.mojo	var f_lo = fields.alloc(0, dims)
+stats.pearsonr_confidence_interval	->high	shape_of	statistic	x_prep/stats_measures_entry.mojo	var f_hi = fields.alloc(1, dims)
+stats.spearmanr	a	shape	[n] or [n,v]	x_prep/stats_measures_entry.mojo	all the input array dimensions except for the concatenation axis must match
+stats.spearmanr	b	undecided	a's observations: [n], or with axis=0 a column and with axis=1 a row for each further variable	x_prep/stats_measures_entry.mojo	all the input array dimensions except for the concatenation axis must match
+stats.spearmanr	->statistic	undecided	one number of two variables, else a row and a column for each	x_prep/stats_measures_entry.mojo	_F64P(unsafe_from_address=fields.alloc(0, scalar_shape))[unsafe_offset=0] = r1
+stats.spearmanr	->pvalue	undecided	one number of two variables, else a row and a column for each	x_prep/stats_measures_entry.mojo	_F64P(unsafe_from_address=fields.alloc(1, scalar_shape))[unsafe_offset=0] = p1
+stats.spearmanr	->correlation	undecided	statistic's shape	x_prep/stats_measures_entry.mojo	_F64P(unsafe_from_address=fields.alloc(2, scalar_shape))[unsafe_offset=0] = r1
+stats.kendalltau	->statistic	rule	reduce_all	x_prep/stats_measures_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.kendalltau	->pvalue	rule	reduce_all	x_prep/stats_measures_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.kendalltau	->correlation	rule	reduce_all	x_prep/stats_measures_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.mannwhitneyu	->statistic	rule	reduce_all	x_prep/stats_entry.mojo	def _shape(lay: _Layout, keepdims: Bool) -> _Shape:
+stats.mannwhitneyu	->pvalue	rule	reduce_all	x_prep/stats_entry.mojo	def _shape(lay: _Layout, keepdims: Bool) -> _Shape:
+stats.mannwhitneyu	->zstatistic	rule	reduce_all	x_prep/stats_entry.mojo	def _shape(lay: _Layout, keepdims: Bool) -> _Shape:
+stats.ranksums	->statistic	rule	reduce_all	x_prep/stats_entry.mojo	def _shape(lay: _Layout, keepdims: Bool) -> _Shape:
+stats.ranksums	->pvalue	rule	reduce_all	x_prep/stats_entry.mojo	def _shape(lay: _Layout, keepdims: Bool) -> _Shape:
+stats.wilcoxon	->statistic	rule	reduce_all	x_prep/stats_entry.mojo	def _shape(lay: _Layout, keepdims: Bool) -> _Shape:
+stats.wilcoxon	->pvalue	rule	reduce_all	x_prep/stats_entry.mojo	def _shape(lay: _Layout, keepdims: Bool) -> _Shape:
+stats.wilcoxon	->zstatistic	rule	reduce_all	x_prep/stats_entry.mojo	def _shape(lay: _Layout, keepdims: Bool) -> _Shape:
+stats.ttest_ind_from_stats	->statistic	rule	broadcast	x_prep/stats_pairs_entry.mojo	shape mismatch: objects cannot be broadcast to a single shape
+stats.ttest_ind_from_stats	->pvalue	rule	broadcast	x_prep/stats_pairs_entry.mojo	shape mismatch: objects cannot be broadcast to a single shape
+stats.ttest_confidence_interval	->low	rule	alike	x_prep/stats_entry.mojo	: df, standard_error and estimate must have one shape
+stats.ttest_confidence_interval	->high	rule	alike	x_prep/stats_entry.mojo	: df, standard_error and estimate must have one shape
+stats.ttest_*	->statistic	rule	reduce_all	x_prep/stats_entry.mojo	def _shape(lay: _Layout, keepdims: Bool) -> _Shape:
+stats.ttest_*	->pvalue	rule	reduce_all	x_prep/stats_entry.mojo	def _shape(lay: _Layout, keepdims: Bool) -> _Shape:
+stats.ttest_*	->df	rule	reduce_all	x_prep/stats_entry.mojo	def _shape(lay: _Layout, keepdims: Bool) -> _Shape:
+stats.ttest_*	->standard_error	rule	reduce_all	x_prep/stats_entry.mojo	def _shape(lay: _Layout, keepdims: Bool) -> _Shape:
+stats.ttest_*	->estimate	rule	reduce_all	x_prep/stats_entry.mojo	def _shape(lay: _Layout, keepdims: Bool) -> _Shape:
+stats.false_discovery_control	->ps_adjusted	undecided	ps's shape; with axis=None one axis of all its numbers	x_prep/stats_entry.mojo	(rows, cols)); the t_ci table's `low` and `high` in df's shape; multipletests' `reject` (uint8 0 / 1, Python's bool array),
+stats.rankdata	->ranks	undecided	a's shape; with axis=None one axis of all its numbers	x_prep/stats_entry.mojo	(rows, cols)); the t_ci table's `low` and `high` in df's shape; multipletests' `reject` (uint8 0 / 1, Python's bool array),
+stats.multipletests	->reject	shape_of	pvals	x_prep/stats_entry.mojo	(rows, cols)); the t_ci table's `low` and `high` in df's shape; multipletests' `reject` (uint8 0 / 1, Python's bool array),
+stats.multipletests	->pvals_corrected	shape_of	pvals	x_prep/stats_entry.mojo	(rows, cols)); the t_ci table's `low` and `high` in df's shape; multipletests' `reject` (uint8 0 / 1, Python's bool array),
+stats.shapiro	->statistic	rule	reduce	x_prep/axis_plan.mojo	def _plan_of(tgt: List[Int], red: List[Bool], none_rank: Int) -> _Plan:
+stats.shapiro	->pvalue	rule	reduce	x_prep/axis_plan.mojo	def _plan_of(tgt: List[Int], red: List[Bool], none_rank: Int) -> _Plan:
+stats.normaltest	->statistic	rule	reduce	x_prep/axis_plan.mojo	def _plan_of(tgt: List[Int], red: List[Bool], none_rank: Int) -> _Plan:
+stats.normaltest	->pvalue	rule	reduce	x_prep/axis_plan.mojo	def _plan_of(tgt: List[Int], red: List[Bool], none_rank: Int) -> _Plan:
+stats.skewtest	->statistic	rule	reduce	x_prep/axis_plan.mojo	def _plan_of(tgt: List[Int], red: List[Bool], none_rank: Int) -> _Plan:
+stats.skewtest	->pvalue	rule	reduce	x_prep/axis_plan.mojo	def _plan_of(tgt: List[Int], red: List[Bool], none_rank: Int) -> _Plan:
+stats.kurtosistest	->statistic	rule	reduce	x_prep/axis_plan.mojo	def _plan_of(tgt: List[Int], red: List[Bool], none_rank: Int) -> _Plan:
+stats.kurtosistest	->pvalue	rule	reduce	x_prep/axis_plan.mojo	def _plan_of(tgt: List[Int], red: List[Bool], none_rank: Int) -> _Plan:
+stats.jarque_bera	->statistic	rule	reduce	x_prep/axis_plan.mojo	def _plan_of(tgt: List[Int], red: List[Bool], none_rank: Int) -> _Plan:
+stats.jarque_bera	->pvalue	rule	reduce	x_prep/axis_plan.mojo	def _plan_of(tgt: List[Int], red: List[Bool], none_rank: Int) -> _Plan:
+stats.anderson	x	shape	[n]	x_prep/stats_ktests_entry.mojo	anderson: x must be one sample (a 1-D array)
+stats.anderson	->statistic	shape	[]	x_prep/stats_ktests_entry.mojo	anderson: x must be one sample (a 1-D array)
+stats.anderson	->pvalue	shape	[]	x_prep/stats_ktests_entry.mojo	anderson: x must be one sample (a 1-D array)
+stats.anderson	->critical_values	shape	[levels]	x_prep/stats_ktests_entry.mojo	def _anderson_tables(code: Int, n: Int, mut crit: List[D64], mut sig: List[Float64]):
+stats.anderson	->significance_level	shape	[levels]	x_prep/stats_ktests_entry.mojo	def _anderson_tables(code: Int, n: Int, mut crit: List[D64], mut sig: List[Float64]):
+stats.fisher_exact	table	shape	[r,c]	x_prep/stats_ktests_entry.mojo	The input `table` must have two dimensions.
+stats.barnard_exact	table	shape	[2,2]	x_prep/stats_ktests_entry.mojo	The input `table` must be of shape (2, 2).
+stats.boschloo_exact	table	shape	[2,2]	x_prep/stats_ktests_entry.mojo	The input `table` must be of shape (2, 2).
+stats.*_exact	->statistic	shape	[]	x_prep/stats_ktests_entry.mojo	_F64P(unsafe_from_address=fields.alloc(0, scalar))[unsafe_offset=0] = statistic
+stats.*_exact	->pvalue	shape	[]	x_prep/stats_ktests_entry.mojo	_F64P(unsafe_from_address=fields.alloc(1, scalar))[unsafe_offset=0] = pvalue
+stats.binomtest	->statistic	rule	broadcast	x_prep/stats_ktests_entry.mojo	shape mismatch: k, n and p cannot be broadcast to a single shape
+stats.binomtest	->pvalue	rule	broadcast	x_prep/stats_ktests_entry.mojo	shape mismatch: k, n and p cannot be broadcast to a single shape
+stats.binomtest	->k	rule	broadcast	x_prep/stats_ktests_entry.mojo	shape mismatch: k, n and p cannot be broadcast to a single shape
+stats.binomtest	->n	rule	broadcast	x_prep/stats_ktests_entry.mojo	shape mismatch: k, n and p cannot be broadcast to a single shape
+stats.binomtest_proportion_ci	->low	rule	alike	x_prep/stats_ktests_entry.mojo	proportion_ci: k and n must have one shape
+stats.binomtest_proportion_ci	->high	rule	alike	x_prep/stats_ktests_entry.mojo	proportion_ci: k and n must have one shape
+stats.chi2_contingency	->statistic	shape	[]	x_prep/stats_measures_entry.mojo	_copy_words(fields.alloc(0, scalar), ran.address(), stat, 2)
+stats.chi2_contingency	->pvalue	shape	[]	x_prep/stats_measures_entry.mojo	_copy_words(fields.alloc(1, scalar), ran.address(), tail.pvalue, 2)
+stats.chi2_contingency	->dof	shape	[]	x_prep/stats_measures_entry.mojo	fields.fields.append(field_i64("dof", dof))
+stats.chi2_contingency	->expected_freq	shape_of	observed	x_prep/stats_measures_entry.mojo	var table = f5_floats(fields.alloc(2, oa.dims))
+stats.describe	->nobs	undecided	one number, or one for each slice where nan_policy leaves values out	x_prep/stats_measures_entry.mojo	var names: List[String] = [String("nobs"), String("minmax"), String("mean"), String("variance"), String("skewness"),
+stats.describe	->minmax	undecided	an axis of the least and the greatest, and behind it a's shape without the axis	x_prep/stats_measures_entry.mojo	var names: List[String] = [String("nobs"), String("minmax"), String("mean"), String("variance"), String("skewness"),
+stats.describe	->mean	rule	reduce	x_prep/axis_plan.mojo	def _plan_of(tgt: List[Int], red: List[Bool], none_rank: Int) -> _Plan:
+stats.describe	->variance	rule	reduce	x_prep/axis_plan.mojo	def _plan_of(tgt: List[Int], red: List[Bool], none_rank: Int) -> _Plan:
+stats.describe	->skewness	rule	reduce	x_prep/axis_plan.mojo	def _plan_of(tgt: List[Int], red: List[Bool], none_rank: Int) -> _Plan:
+stats.describe	->kurtosis	rule	reduce	x_prep/axis_plan.mojo	def _plan_of(tgt: List[Int], red: List[Bool], none_rank: Int) -> _Plan:
+stats.sem	->result	rule	reduce	x_prep/axis_plan.mojo	def _plan_of(tgt: List[Int], red: List[Bool], none_rank: Int) -> _Plan:
+stats.iqr	->result	rule	reduce	x_prep/axis_plan.mojo	def _plan_of(tgt: List[Int], red: List[Bool], none_rank: Int) -> _Plan:
+stats.zscore	->result	shape_of	a	x_prep/stats_measures_entry.mojo	_ = fields.alloc(0, dims)
+# ---- stats, the summaries of an array (src/x_prep/stats_summary_entry.mojo)
+stats.gmean	->result	rule	reduce_all	x_prep/stats_summary_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.hmean	->result	rule	reduce_all	x_prep/stats_summary_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.pmean	->result	rule	reduce_all	x_prep/stats_summary_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.tmean	->result	rule	reduce	x_prep/stats_summary_entry.mojo	_fill(fields.alloc(0, _answer_shape(q, pl)), pl.d, _nan64())
+stats.tvar	->result	rule	reduce	x_prep/stats_summary_entry.mojo	_fill(fields.alloc(0, _answer_shape(q, pl)), pl.d, _nan64())
+stats.tstd	->result	rule	reduce	x_prep/stats_summary_entry.mojo	_fill(fields.alloc(0, _answer_shape(q, pl)), pl.d, _nan64())
+stats.tsem	->result	rule	reduce	x_prep/stats_summary_entry.mojo	_fill(fields.alloc(0, _answer_shape(q, pl)), pl.d, _nan64())
+stats.tmin	->result	rule	reduce	x_prep/stats_summary_entry.mojo	_fill(fields.alloc(0, _answer_shape(q, pl)), pl.d, _nan64())
+stats.tmax	->result	rule	reduce	x_prep/stats_summary_entry.mojo	_fill(fields.alloc(0, _answer_shape(q, pl)), pl.d, _nan64())
+stats.moment	->result	undecided	a's shape without the axis; with a list of orders an axis of them in front	x_prep/stats_summary_entry.mojo	`order` must be a scalar or a non-empty 1D array.
+stats.skew	->result	rule	reduce	x_prep/stats_summary_entry.mojo	_fill(fields.alloc(0, _answer_shape(q, pl)), pl.d, _nan64())
+stats.kurtosis	->result	rule	reduce	x_prep/stats_summary_entry.mojo	_fill(fields.alloc(0, _answer_shape(q, pl)), pl.d, _nan64())
+stats.variation	->result	rule	reduce	x_prep/stats_summary_entry.mojo	_fill(fields.alloc(0, _answer_shape(q, pl)), pl.d, _nan64())
+stats.gstd	->result	rule	reduce	x_prep/stats_summary_entry.mojo	_fill(fields.alloc(0, _answer_shape(q, pl)), pl.d, _nan64())
+stats.kstat*	->result	rule	reduce	x_prep/stats_summary_entry.mojo	_fill(fields.alloc(0, _answer_shape(q, pl)), pl.d, _nan64())
+stats.kstat	n	minimum	1	x_prep/stats_summary_entry.mojo	k-statistics only supported for 1<=n<=4
+stats.kstat	n	maximum	4	x_prep/stats_summary_entry.mojo	k-statistics only supported for 1<=n<=4
+stats.kstatvar	n	minimum	1	x_prep/stats_summary_entry.mojo	Only n=1 or n=2 supported.
+stats.kstatvar	n	maximum	2	x_prep/stats_summary_entry.mojo	Only n=1 or n=2 supported.
+stats.circ*	->result	rule	reduce	x_prep/stats_summary_entry.mojo	_fill(fields.alloc(0, _answer_shape(q, pl)), pl.d, _nan64())
+stats.gzscore	->result	shape_of	a	x_prep/stats_summary_entry.mojo	_fill(fields.alloc(0, shape), total, _nan64())
+stats.zmap	scores	undecided	any shape that broadcasts with compare's off the axis	x_prep/stats_summary_entry.mojo	operands could not be broadcast together
+stats.zmap	compare	undecided	any shape that broadcasts with scores' off the axis	x_prep/stats_summary_entry.mojo	operands could not be broadcast together
+stats.zmap	->result	undecided	scores' shape, broadcast with compare's off the axis	x_prep/stats_summary_entry.mojo	operands could not be broadcast together
+stats.mode	->mode	rule	reduce	x_prep/stats_summary_entry.mojo	_fill(fields.alloc(0, shape), pl.d, _nan64())
+stats.mode	->count	rule	reduce	x_prep/stats_summary_entry.mojo	_fill(fields.alloc(1, shape), pl.d, 0.0)
+stats.trim_mean	->result	rule	reduce	x_prep/stats_summary_entry.mojo	_fill(fields.alloc(0, _answer_shape(q, pl)), pl.d, _nan64())
+stats.trimboth	->result	undecided	a's shape, the axis shorter by what is cut from both ends; with axis=None one axis	x_prep/stats_summary_entry.mojo	Proportion too big.
+stats.trim1	->result	undecided	a's shape, the axis shorter by what is cut from one end; with axis=None one axis	x_prep/stats_summary_entry.mojo	Proportion too big.
+stats.median_abs_deviation	->result	rule	reduce	x_prep/stats_summary_entry.mojo	_fill(fields.alloc(0, _answer_shape(q, pl)), pl.d, _nan64())
+stats.directional_stats	samples	undecided	two axes or more: the samples along the one named axis, a direction along the last	x_prep/stats_summary_entry.mojo	samples must at least be two-dimensional. Instead samples has shape:
+stats.directional_stats	->mean_direction	rule	reduce	x_prep/stats_summary_entry.mojo	_fill(fields.alloc(0, direction), groups * w, _nan64())
+stats.directional_stats	->mean_resultant_length	undecided	samples' shape without the axis and without its last axis	x_prep/stats_summary_entry.mojo	_fill(fields.alloc(1, length), groups, _nan64() if n == 0 else 0.0)
+# ---- stats, the tests of pairs, ranks and fits (src/x_prep/stats_pairs_entry.mojo, stats_nulls_entry.mojo, stats_goodness_entry.mojo, stats_ranks_entry.mojo)
+stats.quantile_test	->statistic	rule	reduce	x_prep/stats_pairs_entry.mojo	_fill(fields.alloc(k, shape), d, _nan64())
+stats.quantile_test	->statistic_type	rule	reduce	x_prep/stats_pairs_entry.mojo	_fill(fields.alloc(k, shape), d, _nan64())
+stats.quantile_test	->pvalue	rule	reduce	x_prep/stats_pairs_entry.mojo	_fill(fields.alloc(k, shape), d, _nan64())
+stats.quantile_test_confidence_interval	->low	rule	reduce	x_prep/axis_plan.mojo	def _plan_of(tgt: List[Int], red: List[Bool], none_rank: Int) -> _Plan:
+stats.quantile_test_confidence_interval	->high	rule	reduce	x_prep/axis_plan.mojo	def _plan_of(tgt: List[Int], red: List[Bool], none_rank: Int) -> _Plan:
+stats.median_test	samples	undecided	a list of two samples or more, one axis each	x_prep/stats_pairs_entry.mojo	median_test requires two or more samples.
+stats.median_test	->statistic	shape	[]	x_prep/stats_pairs_entry.mojo	var numbers = prog.alloc(6)
+stats.median_test	->pvalue	shape	[]	x_prep/stats_pairs_entry.mojo	var numbers = prog.alloc(6)
+stats.median_test	->median	shape	[]	x_prep/stats_pairs_entry.mojo	var numbers = prog.alloc(6)
+stats.median_test	->table	shape	[2,samples]	x_prep/stats_pairs_entry.mojo	table = prog.alloc(4 * k)
+stats.brunnermunzel	->statistic	rule	reduce_all	x_prep/stats_pairs_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.brunnermunzel	->pvalue	rule	reduce_all	x_prep/stats_pairs_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.mood	->statistic	rule	reduce_all	x_prep/stats_pairs_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.mood	->pvalue	rule	reduce_all	x_prep/stats_pairs_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.ansari	->statistic	rule	reduce_all	x_prep/stats_pairs_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.ansari	->pvalue	rule	reduce_all	x_prep/stats_pairs_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.linregress	->slope	rule	reduce_all	x_prep/stats_pairs_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.linregress	->intercept	rule	reduce_all	x_prep/stats_pairs_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.linregress	->rvalue	rule	reduce_all	x_prep/stats_pairs_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.linregress	->pvalue	rule	reduce_all	x_prep/stats_pairs_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.linregress	->stderr	rule	reduce_all	x_prep/stats_pairs_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.linregress	->intercept_stderr	rule	reduce_all	x_prep/stats_pairs_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.pointbiserialr	->statistic	rule	reduce_all	x_prep/stats_pairs_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.pointbiserialr	->pvalue	rule	reduce_all	x_prep/stats_pairs_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.theilslopes	->slope	rule	reduce_all	x_prep/stats_pairs_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.theilslopes	->intercept	rule	reduce_all	x_prep/stats_pairs_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.theilslopes	->low_slope	rule	reduce_all	x_prep/stats_pairs_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.theilslopes	->high_slope	rule	reduce_all	x_prep/stats_pairs_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.siegelslopes	->slope	rule	reduce_all	x_prep/stats_pairs_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.siegelslopes	->intercept	rule	reduce_all	x_prep/stats_pairs_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.quantile	x	undecided	any shape that broadcasts with p's off the axis	x_prep/stats_nulls_entry.mojo	`axis` is not compatible with the shapes of the inputs.
+stats.quantile	p	undecided	one number, or an array that broadcasts with x off the axis, along which it lists the probabilities	x_prep/stats_nulls_entry.mojo	`axis` is not compatible with the shapes of the inputs.
+stats.quantile	weights	undecided	any shape that broadcasts with x's	x_prep/stats_nulls_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.quantile	->result	undecided	the broadcast of x and p off the axis, as long as p along it; without the axis where p has one there	x_prep/stats_nulls_entry.mojo	`keepdims` may be False only if the length of `
+stats.estimated_cdf	x	undecided	any shape that broadcasts with y's off the axis	x_prep/stats_nulls_entry.mojo	`axis` is not compatible with the shapes of the inputs.
+stats.estimated_cdf	y	undecided	one number, or an array that broadcasts with x off the axis, along which it lists the values	x_prep/stats_nulls_entry.mojo	`axis` is not compatible with the shapes of the inputs.
+stats.estimated_cdf	->result	undecided	the broadcast of x and y off the axis, as long as y along it; without the axis where y has one there	x_prep/stats_nulls_entry.mojo	`keepdims` may be False only if the length of `
+stats.spearmanrho	->statistic	rule	reduce_all	x_prep/stats_nulls_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.spearmanrho	->pvalue	rule	reduce_all	x_prep/stats_nulls_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.bws_test	->statistic	rule	reduce_all	x_prep/stats_nulls_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.bws_test	->pvalue	rule	reduce_all	x_prep/stats_nulls_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.bws_test	->null_distribution	undecided	an axis of the splits that were tried, and behind it statistic's shape	x_prep/stats_nulls_entry.mojo	_ = fields.alloc(2, _null_shape(0, shape))
+stats.monte_carlo_test	data	undecided	a list of samples whose shapes broadcast off the axis	x_prep/stats_nulls_entry.mojo	monte_carlo_test: every sample must hold at least one value
+stats.monte_carlo_test	->statistic	rule	reduce_all	x_prep/stats_nulls_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.monte_carlo_test	->pvalue	rule	reduce_all	x_prep/stats_nulls_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.monte_carlo_test	->null_distribution	undecided	an axis of the n_resamples, and behind it ones for statistic's axes	x_prep/stats_nulls_entry.mojo	var null_out = last.alloc(2 * reps)
+stats.monte_carlo_test	n_resamples	minimum	1	x_prep/stats_nulls_entry.mojo	`n_resamples` must be a positive integer.
+stats.power	n_resamples	minimum	1	x_prep/stats_nulls_entry.mojo	`n_resamples` must be a positive integer.
+stats.power	->power	undecided	an axis of the levels of significance where they are a list, then one of the sizes in n_observations	x_prep/stats_nulls_entry.mojo	var share = prog.alloc(2 * max(lines * len(levels), 1))
+stats.power	->pvalues	undecided	the sizes in n_observations, and behind them the n_resamples	x_prep/stats_nulls_entry.mojo	var pv = prog.alloc(2 * max(points * reps, 1))
+stats.cramervonmises	->statistic	rule	reduce	x_prep/axis_plan.mojo	def _plan_of(tgt: List[Int], red: List[Bool], none_rank: Int) -> _Plan:
+stats.cramervonmises	->pvalue	rule	reduce	x_prep/axis_plan.mojo	def _plan_of(tgt: List[Int], red: List[Bool], none_rank: Int) -> _Plan:
+stats.cramervonmises_2samp	->statistic	rule	reduce_all	x_prep/stats_goodness_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.cramervonmises_2samp	->pvalue	rule	reduce_all	x_prep/stats_goodness_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.epps_singleton_2samp	->statistic	rule	reduce_all	x_prep/stats_goodness_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.epps_singleton_2samp	->pvalue	rule	reduce_all	x_prep/stats_goodness_entry.mojo	Array shapes are incompatible for broadcasting.
+stats.anderson_ksamp	samples	undecided	a list of two samples or more, each read as one line of numbers	x_prep/stats_goodness_entry.mojo	anderson_ksamp needs at least two samples
+stats.anderson_ksamp	->statistic	shape	[]	x_prep/stats_goodness_entry.mojo	var o = prog.alloc(5)
+stats.anderson_ksamp	->pvalue	shape	[]	x_prep/stats_goodness_entry.mojo	var o = prog.alloc(5)
+stats.goodness_of_fit	data	shape	[n]	x_prep/stats_goodness_entry.mojo	goodness_of_fit: `data` must be a one-dimensional array of at least one value
+stats.goodness_of_fit	->statistic	shape	[]	x_prep/stats_goodness_entry.mojo	var o = prog.alloc(2)
+stats.goodness_of_fit	->pvalue	shape	[]	x_prep/stats_goodness_entry.mojo	var o = prog.alloc(2)
+stats.goodness_of_fit	->null_distribution	shape	[=n_mc_samples]	x_prep/stats_goodness_entry.mojo	goodness_of_fit: n_mc_samples must be at least 1 and simulate at most
+stats.goodness_of_fit	->loc	shape	[]	x_prep/stats_goodness_entry.mojo	var fitted = prog.alloc(4)
+stats.goodness_of_fit	->scale	shape	[]	x_prep/stats_goodness_entry.mojo	var fitted = prog.alloc(4)
+stats.goodness_of_fit	->shapes	undecided	one number for each shape parameter of the distribution	x_prep/stats_goodness_entry.mojo	goodness_of_fit: known_shapes holds the distribution's
+stats.goodness_of_fit	n_mc_samples	minimum	1	x_prep/stats_goodness_entry.mojo	goodness_of_fit: n_mc_samples must be at least 1 and simulate at most
+stats.page_trend_test	data	shape	[rows,columns]	x_prep/stats_ranks_entry.mojo	`data` must be a 2d array.
+stats.page_trend_test	->statistic	shape	[]	x_prep/stats_ranks_entry.mojo	var o = prog.alloc(8)
+stats.page_trend_test	->pvalue	shape	[]	x_prep/stats_ranks_entry.mojo	var o = prog.alloc(8)
+stats.page_trend_test	->method	shape	[]	x_prep/stats_ranks_entry.mojo	page_trend_test: method='exact' takes at most
+stats.weightedtau	->statistic	rule	reduce_all	x_prep/axis_plan.mojo	def _broadcast(shapes: List[List[Int]], red: List[Bool], who: String) raises -> List[Int]:
+stats.weightedtau	->pvalue	rule	reduce_all	x_prep/axis_plan.mojo	def _broadcast(shapes: List[List[Int]], red: List[Bool], who: String) raises -> List[Int]:
+stats.chatterjeexi	->statistic	rule	reduce_all	x_prep/axis_plan.mojo	def _broadcast(shapes: List[List[Int]], red: List[Bool], who: String) raises -> List[Int]:
+stats.chatterjeexi	->pvalue	rule	reduce_all	x_prep/axis_plan.mojo	def _broadcast(shapes: List[List[Int]], red: List[Bool], who: String) raises -> List[Int]:
+stats.somersd	x	shape	[n] or [r,c]	x_prep/stats_ranks_entry.mojo	x must be either a 1D or 2D array
+stats.somersd	y	undecided	x's shape where x is a ranking; none beside a table	x_prep/stats_ranks_entry.mojo	Rankings must be of equal length.
+stats.somersd	->statistic	shape	[]	x_prep/stats_ranks_entry.mojo	var o = prog.alloc(4)
+stats.somersd	->pvalue	shape	[]	x_prep/stats_ranks_entry.mojo	var o = prog.alloc(4)
+stats.somersd	->table	undecided	x where it is a table, else a row and a column for each rank that x and y have	x_prep/stats_ranks_entry.mojo	x must be either a 1D or 2D array
 # ---- mcrisk: an option's numbers are one number or arrays of one shape, which do not broadcast
 mcrisk.black_scholes*	->price	rule	one_or_alike	mcrisk/mcrisk_run.mojo	, which does not match
 mcrisk.delta	->delta	rule	one_or_alike	mcrisk/mcrisk_run.mojo	, which does not match
