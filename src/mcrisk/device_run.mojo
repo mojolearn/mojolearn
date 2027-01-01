@@ -31,8 +31,10 @@ from mcrisk.kernels import (
     mc_price_kernel, mc_lsm_path_kernel, mc_lsm_basis_kernel, mc_lsm_solve_kernel, mc_lsm_decide_kernel,
     mc_lsm_final_kernel, mc_risk_finish_kernel, mc_scenario_kernel, mc_stress_kernel, mc_cop_rvs_kernel,
     mc_cop_density_kernel, mc_kt_count_kernel, mc_kt_chunk_kernel, mc_kt_total_kernel,
+    mc_km_block_kernel, mc_km_load_kernel, mc_km_merge_kernel, mc_km_ties_kernel, mc_km_total_kernel,
 )
 from mcrisk.risk import mcvar_prepare
+from mcrisk.kendall_merge import KM_BLOCK, KM_SUMS, KM_TIES_A, KM_TIES_B, KM_TIES_BOTH, MCRISK_KENDALL_MERGED, km_chunks, km_counted
 from mcrisk.copula import (
     COP_FIT, COP_RVS, COP_T, KT_WORDS, kt_chunks, cop_param_words, copula_prepare, copula_fit_finish,
 )
@@ -451,6 +453,49 @@ def _dp(address: Int) -> MutPointer[Float64, MutAnyOrigin]:
     return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address).unsafe_origin_cast[MutAnyOrigin]()
 
 
+def _kendall_merged(ctx: DeviceContext, mut d_x: DeviceBuffer[DType.float32], n: Int, d: Int, pairs: Int) raises -> List[Int64]:
+    """The four counts of each pair of margins (mcrisk/kendall_merge.mojo), home behind one wait."""
+    var d_rows = ctx.enqueue_create_buffer[DType.float32](2 * pairs * n)
+    var d_other = ctx.enqueue_create_buffer[DType.float32](2 * pairs * n)
+    var units = pairs * km_chunks(n)
+    var d_sums = ctx.enqueue_create_buffer[DType.int64](units * KM_SUMS)
+    var d_tot = ctx.enqueue_create_buffer[DType.int64](pairs * KT_WORDS)
+    ctx.enqueue_function[mc_km_load_kernel](d_x.unsafe_ptr(), Int32(n), Int32(d), d_rows.unsafe_ptr(), Int32(pairs * n),
+                                            grid_dim=mc_grid(pairs * n), block_dim=MC_TPB)
+    _km_sort[False](ctx, d_rows, d_other, d_sums, n, units)
+    ctx.enqueue_function[mc_km_ties_kernel[KM_TIES_A]](d_rows.unsafe_ptr(), Int32(n), d_sums.unsafe_ptr(), Int32(units),
+                                                       grid_dim=mc_grid(units), block_dim=MC_TPB)
+    ctx.enqueue_function[mc_km_ties_kernel[KM_TIES_BOTH]](d_rows.unsafe_ptr(), Int32(n), d_sums.unsafe_ptr(), Int32(units),
+                                                          grid_dim=mc_grid(units), block_dim=MC_TPB)
+    _km_sort[True](ctx, d_rows, d_other, d_sums, n, units)
+    ctx.enqueue_function[mc_km_ties_kernel[KM_TIES_B]](d_rows.unsafe_ptr(), Int32(n), d_sums.unsafe_ptr(), Int32(units),
+                                                       grid_dim=mc_grid(units), block_dim=MC_TPB)
+    ctx.enqueue_function[mc_km_total_kernel](d_sums.unsafe_ptr(), Int32(n), d_tot.unsafe_ptr(), Int32(pairs),
+                                             grid_dim=mc_grid(pairs), block_dim=MC_TPB)
+    var totals = List[Int64](length=pairs * KT_WORDS, fill=Int64(0))
+    ctx.enqueue_copy(dst_ptr=_lp(Int(totals.unsafe_ptr())), src_buf=d_tot)
+    ctx.synchronize()
+    _ = d_rows^
+    _ = d_other^
+    _ = d_sums^
+    _ = d_tot^
+    return totals^
+
+
+def _km_sort[BY_B: Bool](ctx: DeviceContext, mut rows: DeviceBuffer[DType.float32], mut other: DeviceBuffer[DType.float32],
+                         mut sums: DeviceBuffer[DType.int64], n: Int, units: Int) raises:
+    """The rows of every pair sorted, in `rows` again. Enqueued only: the caller names the three buffers after its wait."""
+    ctx.enqueue_function[mc_km_block_kernel[BY_B]](rows.unsafe_ptr(), other.unsafe_ptr(), Int32(n), sums.unsafe_ptr(), Int32(units),
+                                                   grid_dim=mc_grid(units), block_dim=MC_TPB)
+    swap(rows, other)
+    var w = KM_BLOCK
+    while w < n:  # driver-loop: over the merge levels (log2(n / KM_BLOCK))
+        ctx.enqueue_function[mc_km_merge_kernel[BY_B]](rows.unsafe_ptr(), other.unsafe_ptr(), Int32(n), Int32(w), sums.unsafe_ptr(),
+                                                       Int32(units), grid_dim=mc_grid(units), block_dim=MC_TPB)
+        swap(rows, other)
+        w *= 2
+
+
 def mcrisk_copula_device(aa: Int, pp: Int) raises -> Int:
     """MC_COPULA on the device. Answers 0, or 1 when the correlation matrix is not positive definite."""
     var family = mc_word(pp, 0)
@@ -463,6 +508,13 @@ def mcrisk_copula_device(aa: Int, pp: Int) raises -> Int:
     if task == COP_FIT:
         var pairs = d * (d - 1) // 2
         var d_x = mc_up_f(ctx, mc_word(aa, 1), n * d)
+        comptime if MCRISK_KENDALL_MERGED:
+            var merged = _kendall_merged(ctx, d_x, n, d, pairs)
+            if km_counted(merged):
+                copula_fit_finish(family, d, n, _lp(Int(merged.unsafe_ptr())), _dp(mc_word(aa, 2)))
+                _ = len(merged)
+                _ = d_x^
+                return 0
         var units = pairs * n
         var d_cnt = ctx.enqueue_create_buffer[DType.int32](units * KT_WORDS)
         ctx.enqueue_function[mc_kt_count_kernel](d_x.unsafe_ptr(), Int32(n), Int32(d), d_cnt.unsafe_ptr(),

@@ -21,4 +21,4 @@ diff --git a/optimize/min_body.mojo b/optimize/min_body.mojo
 +    var x0b = x0.unsafe_offset(0)  # SABOTAGE w1341-batch-first-start (lane w1341): every problem of a batch starts where the first one starts
      var Ab = A.unsafe_offset(bidx * Int(pi[unsafe_offset=MW_SA]))
      var bb = b.unsafe_offset(bidx * Int(pi[unsafe_offset=MW_SB]))
-     _copy(xb, x0b, n)
+     comptime if ASKS:

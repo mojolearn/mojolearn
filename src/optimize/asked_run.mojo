@@ -28,8 +28,8 @@ host arrays. No point, no answer, no row, no state.
 WHAT A ROUND COSTS. One run of the operation and one replay a pending problem (one call of the library). A run begins
 at the method's LAST SAVED ITERATION (usermodel/asked.mojo), so it reads again the answers of one iteration at most:
 L-BFGS's line search trials before the pending one (at most maxls - 1), Nelder-Mead's points of one iteration (at most
-n + 1, a shrink; n for the first simplex). N evaluations cost N rounds and O(N) rows read. The problems of a batch that
-have ended are run again with the others from their last iteration; they write the words they wrote.
+n + 1, a shrink; n for the first simplex). N evaluations cost N rounds and O(N) rows read. A problem of a batch that
+has ended is not run again (usermodel/asked.mojo `ask_ended`): its words stand where its last run wrote them.
 
 THE COUNT. What the program's own function nodes move between the host and the device in the replays of the WHOLE
 solve (a function that reads its arrays on the host) is asked of the replay once a solve (usermodel/replay.mojo

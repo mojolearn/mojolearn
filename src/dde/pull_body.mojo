@@ -27,10 +27,10 @@ statement of the step reads, so it is run TWICE once all is answered: first with
 gradients, which the step does read, are kept before it and put back. A round reads again the asks of ONE step at most.
 
 One thread; the caller's words only; float32 on the evaluator's and the solver's seams; no allocation, no state."""
-from dde.extension import dd_along, dd_find, dd_row_at, dd_spread
+from dde.extension import dd_along, dd_row_at, dd_spread
 from dde.field import dd_asked_pull, dd_clamped, dd_history, dd_run
 from dde.words import (
-    DD_PULLED, DI_ROW, DI_STATE, DI_TAKEN, DI_TIMES, DP_ASKS, DP_ASK_D, DP_ASK_ROOM, DP_ASK_ROWS, DP_AT_ASK, DP_AT_F, DP_AT_HIST, DP_AT_LAG, DP_AT_LAM, DP_AT_PSI, DP_AT_PULLED,
+    DD_PULLED, DD_WEIGHTS, DI_ROW, DI_STATE, DI_TAKEN, DI_TIMES, DP_ASKS, DP_ASK_D, DP_ASK_ROOM, DP_ASK_ROWS, DP_AT_ASK, DP_AT_F, DP_AT_HIST, DP_AT_LAG, DP_AT_LAM, DP_AT_PSI, DP_AT_PULLED,
     DP_AT_PUSH, DP_AT_SIDE, DP_AT_SLOPES, DP_AT_TAU, DP_AT_THETA, DP_AT_WEIGHTS, DP_AT_X, DP_BY_PROGRAM, DP_F, DP_F_SLOTS, DP_GIVEN, DP_HIST,
     DP_HIST_SLOTS, DP_JUMP, DP_LAGS, DP_LAUNCH, DP_N, DP_NARGS, DP_NE, DP_NHIST, DP_PB, DP_TAU, DP_TAU_SLOTS, DP_TIMES, DC_T0, R_END,
     R_FRESH, R_H, R_SIDES, R_START, W_KNOWN, W_ROWS, dd_ints, dd_row_state, dp,
@@ -125,7 +125,7 @@ def _slope_back[M: Int, ASKS: Bool](prm: FPtr, spec: IPtr, ws: FPtr, t: Float32,
             reached = reached or ws[unsafe_offset=bar + i] != Float32(0)  # (true of a NaN)
         if not reached:  # (a slope no gradient reaches: nothing is asked)
             return
-    dd_run[M, ASKS, not ASKS](prm, spec, ws, x, t, dp(spec, DP_F), dp(spec, DP_AT_F), True)
+    dd_run[M, ASKS, not ASKS, True](prm, spec, ws, x, t, dp(spec, DP_F), dp(spec, DP_AT_F), True)
     var adj = _swept[ASKS](prm, spec, ws, STEP_ASK_FUN, dp(spec, DP_F), dp(spec, DP_AT_F), dp(spec, DP_F_SLOTS), bar, n)
     if adj < 0:
         return
@@ -141,9 +141,11 @@ def _slope_back[M: Int, ASKS: Bool](prm: FPtr, spec: IPtr, ws: FPtr, t: Float32,
         var along: Float32
         if word_int(ws[unsafe_offset=dp(spec, DP_AT_SIDE) + j]) > 0:
             var at = dd_clamped(ws, s)
-            var row = dd_row_at(spec, dd_find(spec, ws, word_int(ws[unsafe_offset=W_ROWS]), at))
+            # (the row and the weights that `dd_run` above found for this delay)
+            var row = dd_row_at(spec, word_int(ws[unsafe_offset=dp(spec, DP_AT_LAG) + lags + j]))
             if _lands[ASKS](wet):
-                dd_spread[M](prm, tab, spec, ws, row, at, ws.unsafe_offset(dp(spec, DP_AT_WEIGHTS)), ws.unsafe_offset(given))
+                dd_spread[M, True](prm, tab, spec, ws, row, at, ws.unsafe_offset(dp(spec, DP_AT_WEIGHTS) + j * DD_WEIGHTS),
+                                   ws.unsafe_offset(given))
             along = Float32(0)
             if by_program:
                 along = dd_along[M](prm, tab, spec, ws, row, at, ws.unsafe_offset(dp(spec, DP_AT_SLOPES)), ws.unsafe_offset(given))

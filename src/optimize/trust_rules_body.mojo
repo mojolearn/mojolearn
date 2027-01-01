@@ -5,7 +5,7 @@
 (LEARN, lane w835): problem t of
 the call as one unit on both columns (optimize/search_cells.mojo), by optimize/trust_constr_body.mojo
 `opt_trust_constr_ruled`. The call without either stays the family table's operation 5."""
-from optimize.asked_cells import AK_LEN, asked_programs, asked_run_ends  # lane w1254: `trust_asked_unit`
+from optimize.asked_cells import AK_LEN, asked_ended, asked_programs, asked_solve_ends  # lane w1254: `trust_asked_unit`
 from optimize.asked_rules import ASKED_OBJECTIVE, AskedPrograms
 from optimize.linalg_body import PF, PI
 from optimize.trust_constr_body import opt_trust_constr_ruled, opt_trust_rules_scratch
@@ -72,11 +72,13 @@ def trust_asked_unit[QUASI: Bool, LEARN: Bool](t: Int, a: PF, q: PI, s: PF, ws: 
     var own = q.unsafe_offset(AK_LEN)
     var n = Int(own[unsafe_offset=TQ_N])
     var count = Int(own[unsafe_offset=TQ_COUNT])
+    var p = asked_programs(q, t)
+    if asked_ended(s, p):
+        return
     var x = s.unsafe_offset(t * n)
     var x0 = a.unsafe_offset(Int(own[unsafe_offset=TQ_X0]) + t * Int(own[unsafe_offset=TQ_SX0]))
     for j in range(n):  # small-loop(over the variables)
         x[unsafe_offset=j] = x0[unsafe_offset=j]
-    var p = asked_programs(q, t)
     p.begin(s)
     var kind = Int(own[unsafe_offset=TQ_KIND])
     var data = a.unsafe_offset(Int(own[unsafe_offset=TQ_A]) + t * Int(own[unsafe_offset=TQ_SA]))
@@ -94,4 +96,4 @@ def trust_asked_unit[QUASI: Bool, LEARN: Bool](t: Int, a: PF, q: PI, s: PF, ws: 
         a.unsafe_offset(Int(own[unsafe_offset=TQ_KEEP])), a.unsafe_offset(Int(own[unsafe_offset=TQ_SCHEMES])),
         a.unsafe_offset(Int(own[unsafe_offset=TQ_PLAN])), ws.unsafe_offset(Int(own[unsafe_offset=TQ_OWN])), p, s,
         Int(own[unsafe_offset=TQ_WHOLE]))
-    asked_run_ends(q, s, t, p)
+    asked_solve_ends(q, s, t, p)

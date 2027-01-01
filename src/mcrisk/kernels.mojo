@@ -18,6 +18,7 @@ from mcrisk.pricing import (
 )
 from mcrisk.risk import risk_finish_unit, scenario_unit, stress_unit
 from mcrisk.copula import copula_rvs_unit, copula_density_unit, kt_count_unit, kt_chunk_unit, kt_total_unit
+from mcrisk.kendall_merge import km_block_unit, km_load_unit, km_merge_unit, km_ties_unit, km_total_unit
 
 
 from core.launch_words import launch_tid as _tid
@@ -228,3 +229,36 @@ def mc_kt_total_kernel(partial: LPtr, n: Int32, total: LPtr, units: Int32):
     var u = _tid()
     if u < Int(units):
         kt_total_unit(partial, Int(n), total, u)
+
+
+# Kendall's counts by merging (mcrisk/kendall_merge.mojo): launched with MCRISK_KENDALL_MERGED alone
+
+
+def mc_km_load_kernel(data: FPtr, n: Int32, d: Int32, rows: FPtr, units: Int32):
+    var u = _tid()
+    if u < Int(units):
+        km_load_unit(data, Int(n), Int(d), rows, u)
+
+
+def mc_km_block_kernel[BY_B: Bool](src: FPtr, dst: FPtr, n: Int32, sums: LPtr, units: Int32):
+    var u = _tid()
+    if u < Int(units):
+        km_block_unit[BY_B](src, dst, Int(n), sums, u)
+
+
+def mc_km_merge_kernel[BY_B: Bool](src: FPtr, dst: FPtr, n: Int32, w: Int32, sums: LPtr, units: Int32):
+    var u = _tid()
+    if u < Int(units):
+        km_merge_unit[BY_B](src, dst, Int(n), Int(w), sums, u)
+
+
+def mc_km_ties_kernel[WHAT: Int](rows: FPtr, n: Int32, sums: LPtr, units: Int32):
+    var u = _tid()
+    if u < Int(units):
+        km_ties_unit[WHAT](rows, Int(n), sums, u)
+
+
+def mc_km_total_kernel(sums: LPtr, n: Int32, total: LPtr, units: Int32):
+    var u = _tid()
+    if u < Int(units):
+        km_total_unit(sums, Int(n), total, u)

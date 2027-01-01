@@ -5,7 +5,7 @@
 call as one unit on both columns (optimize/search_cells.mojo), by optimize/slsqp_body.mojo `opt_slsqp_ruled`. The
 objective is a program too."""
 from optimize.linalg_body import PF, PI
-from optimize.asked_cells import AK_LEN, asked_programs, asked_run_ends  # lane w1254: `rules_asked_unit`
+from optimize.asked_cells import AK_LEN, asked_ended, asked_programs, asked_run_ends, asked_solve_ends  # lane w1254: `rules_asked_unit`
 from optimize.asked_rules import ASKED_IQ, ASKED_OBJECTIVE, AskedPrograms, ask_rule_values
 from optimize.slsqp_body import opt_slsqp_asked_scratch, opt_slsqp_rows, opt_slsqp_ruled, opt_slsqp_ruled_scratch
 from optimize.usermodel_objective import OBJ_ASKED, OBJ_USER
@@ -87,11 +87,13 @@ def rules_asked_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     has its tape in `s`; a constraint's row table stands where its plan would, and an asked objective has none."""
     var own = q.unsafe_offset(AK_LEN)
     var n = Int(own[unsafe_offset=CQ_N])
+    var p = asked_programs(q, t)
+    if asked_ended(s, p):
+        return
     var x = s.unsafe_offset(t * rules_row(n))
     var x0 = a.unsafe_offset(Int(own[unsafe_offset=CQ_X0])).unsafe_offset(t * n)
     for j in range(n):  # small-loop(over the variables)
         x[unsafe_offset=j] = x0[unsafe_offset=j]
-    var p = asked_programs(q, t)
     p.begin(s)
     var kind = OBJ_USER
     var data = a.unsafe_offset(Int(own[unsafe_offset=CQ_PLAN]))
@@ -106,4 +108,4 @@ def rules_asked_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
         a.unsafe_offset(Int(own[unsafe_offset=CQ_IQ])), Int(own[unsafe_offset=CQ_IQ_COUNT]),
         a.unsafe_offset(Int(own[unsafe_offset=CQ_LIMITS])), Int(own[unsafe_offset=CQ_RULE_SLOTS]),
         Int(own[unsafe_offset=CQ_EQ_JAC]), Int(own[unsafe_offset=CQ_IQ_JAC]), p, s)
-    asked_run_ends(q, s, t, p)
+    asked_solve_ends(q, s, t, p)

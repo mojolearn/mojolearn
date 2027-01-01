@@ -23,7 +23,7 @@ once a trajectory. No allocation, no state."""
 from checks.numerics import _nd_nan
 from dde.extension import dd_eval, dd_find, dd_row_at
 from dde.words import (
-    DC_T0, DP_ASK_D, DP_ASK_ROOM, DP_AT_ASK, DP_AT_HIST, DP_AT_LAG, DP_AT_SIDE, DP_AT_TAU, DP_AT_WEIGHTS, DP_BY_PROGRAM, DP_F,
+    DC_T0, DD_WEIGHTS, DP_ASK_D, DP_ASK_ROOM, DP_AT_ASK, DP_AT_HIST, DP_AT_LAG, DP_AT_SIDE, DP_AT_TAU, DP_AT_WEIGHTS, DP_BY_PROGRAM, DP_F,
     DP_HIST, DP_LAGS, DP_N, DP_NARGS, DP_NE, DP_NHIST, DP_PB, DP_TAU, W_KNOWN, W_ROWS, W_SHORT, dp,
 )
 from optimize.asked_step_cells import (  # lane w1253: read by the instances with ASKS alone
@@ -32,7 +32,7 @@ from optimize.asked_step_cells import (  # lane w1253: read by the instances wit
 from optimize.stepper_field import stepper_load
 from pkpd.bodies import FPtr, IPtr, pk_a, pk_finite, pk_m, pk_s
 from pkpd.ode_bodies import OdeField
-from usermodel.arith import word_int
+from usermodel.arith import int_word, word_int
 from usermodel.eval import um_forward, um_header, um_ref
 from usermodel.words import UH_OUT
 
@@ -117,11 +117,12 @@ def dd_values[ASKS: Bool](prm: FPtr, spec: IPtr, ws: FPtr, plan_at: Int, scr_at:
 
 
 @always_inline
-def dd_run[M: Int, ASKS: Bool = False, VALUES: Bool = True](prm: FPtr, spec: IPtr, ws: FPtr, x: FPtr, t: Float32, plan_at: Int, scr_at: Int,
-                                                            whole: Bool):
+def dd_run[M: Int, ASKS: Bool = False, VALUES: Bool = True, KEEPS: Bool = False](
+    prm: FPtr, spec: IPtr, ws: FPtr, x: FPtr, t: Float32, plan_at: Int, scr_at: Int, whole: Bool):
     """The delayed times at (t, x) into DP_AT_LAG and, `whole`, the delayed states and the program at prm[plan_at ..], whose values are left
     in its scratch at ws[scr_at ..]. x: n words, none of them in a program's scratch. VALUES False (lane w1265, with ASKS): the
-    program's inputs are left there and it is not asked its values: the backward pass wants its pull alone."""
+    program's inputs are left there and it is not asked its values: the backward pass wants its pull alone. KEEPS: each delayed state's
+    row of the history and its weights are left for that pass (`DP_AT_LAG`'s second words, `DP_AT_WEIGHTS`)."""
     var n = dp(spec, DP_N)
     var lags = dp(spec, DP_LAGS)
     var lag_at = dp(spec, DP_AT_LAG)
@@ -148,8 +149,13 @@ def dd_run[M: Int, ASKS: Bool = False, VALUES: Bool = True](prm: FPtr, spec: IPt
                     _nothing(ws, into, n)
                     continue
                 var at = dd_clamped(ws, s)
-                dd_eval[M](prm, dp(spec, DP_PB) + 2 * n, spec, ws, dd_row_at(spec, dd_find(spec, ws, rows, at)), at,
-                           ws.unsafe_offset(dp(spec, DP_AT_WEIGHTS)), ws.unsafe_offset(into))
+                var found = dd_find(spec, ws, rows, at)
+                var weights = dp(spec, DP_AT_WEIGHTS)
+                comptime if KEEPS:
+                    ws[unsafe_offset=lag_at + lags + turn - 1] = int_word(found)
+                    weights += (turn - 1) * DD_WEIGHTS
+                dd_eval[M](prm, dp(spec, DP_PB) + 2 * n, spec, ws, dd_row_at(spec, found), at, ws.unsafe_offset(weights),
+                           ws.unsafe_offset(into))
                 continue
             plan = dp(spec, DP_HIST)
             scr = dp(spec, DP_AT_HIST)
