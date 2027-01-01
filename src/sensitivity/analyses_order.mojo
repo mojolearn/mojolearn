@@ -107,8 +107,9 @@ def analyze_rbd_fast[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result
         var part = call.room(count * d)
         call.run[SC_WAVE_INDEX, 2](count * d, 8 * harmonics, call.says([UInt64(n), UInt64(0), UInt64(harmonics)]), sums, 0, 0, part)
         call.run[SC_PUT](count * d, 1, call.says([UInt64(first * d)]), part, 0, 0, indices)
-        call.drop(held)
         first += count
+        if first < whole:  # (the call's end lets go of the last part's: no wait for it here)
+            call.drop(held)
     call.run[SC_TAKE](d, 1, call.says([UInt64(draws.count * d), UInt64(1)]), indices, 0, 0, firsts)
     made.spread(call, widths, d, indices, 0, d, draws)
     made.end(call, result)
@@ -138,7 +139,7 @@ def rbd_fast_backward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, result: Int) raise
     call.run[SC_ALONG, 1](d * n, 8, call.says([UInt64(n), UInt64(d), UInt64(0), UInt64(0), UInt64(0)]), values, order, 0, curves)
     var sums = sens_waves(call, curves, d, n, 1, 0, harmonics, 0, UInt64(0), wave, who)
     var pulls = call.room(d * n)
-    call.run[SC_WAVE_PULL](d * n, 128 * harmonics, call.says([UInt64(n), UInt64(harmonics)]), curves, sums, given, pulls)
+    call.run[SC_WAVE_PULL](d * n, 16 * harmonics, call.says([UInt64(n), UInt64(harmonics)]), curves, sums, given, pulls, wave)
     var back = call.room(d * n)
     call.run[SC_BACK, 1](d * n, 2, call.says([UInt64(n)]), pulls, order, 0, back)
     var dst = made.ask(call, 0, y.x.dims)
@@ -301,8 +302,9 @@ def analyze_delta[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: I
             var gaps = part.gaps[0](call, s)
             var into = call.says([UInt64(classes), UInt64(d), UInt64(first), UInt64(part.lines * n)])
             call.run[SC_DELTA](part.lines, 2 * classes * SENS_GRID, into, gaps, part.along, 0, deltas)
-        call.drop(held)
         first += part.count
+        if first < whole:  # (as in analyze_rbd_fast)
+            call.drop(held)
     if of_delta:
         var dst = made.ask(call, 0, [d])
         call.run[SC_UNBIAS](d, whole, call.says([UInt64(draws.count), UInt64(d)]), deltas, 0, 0, dst)
@@ -395,8 +397,9 @@ def delta_backward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         call.run[SC_PULL_POINTS](count * n, 32, s.says(call, first), 0, 0, 0, keys)
         var by_point = sens_sorted(call, keys, count, n)
         call.run[SC_PULL_GATHER](n, 32 * count, call.says([UInt64(n), UInt64(count), fresh]), places, by_point, keys, own)
-        call.drop(held)
         first += count
+        if first < whole:  # (as in analyze_rbd_fast)
+            call.drop(held)
     var dst = made.ask(call, 0, y.x.dims)
     if of_delta:
         var stand = call.room(2 * n)

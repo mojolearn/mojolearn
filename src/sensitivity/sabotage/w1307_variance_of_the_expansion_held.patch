@@ -2,7 +2,7 @@ diff --git a/sensitivity/cells_hdmr.mojo b/sensitivity/cells_hdmr.mojo
 --- a/sensitivity/cells_hdmr.mojo
 +++ b/sensitivity/cells_hdmr.mojo
 @@ -398,3 +398,3 @@
-                 made = dadd(made, dmul(_given(p, b, which, u), _index(sums, terms, rows, which, u)))
+                 made = dadd(made, dmul(_given(p, b, which, u), _index(sums, terms, rows, which, u, room)))
 -        made = dneg(dmul(D64_TWO, made))
 +        made = D64_ZERO  # SABOTAGE w1307-variance-of-the-expansion-held
      d0[unsafe_offset=i] = dmul(over, made)
