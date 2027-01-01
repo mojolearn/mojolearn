@@ -167,6 +167,7 @@ from optimize.words import MI_ITER, MI_NFEV
 from optimize.iterates_run import opt_iterates, opt_one_start
 from optimize.asked_run import AskedObjective, asked_minimize, asked_objective_of, asked_product_of  # lane w1245
 from optimize.asked_run import asked_calls  # lane w1418: a hessp whose own program calls the library
+from optimize.table_device import opt_min_per  # lane w1434: handed to the rounds, which compile no method
 from optimize.asked_methods_run import AskedAnswers, KeptIterates, asked_simplex_solve  # lane w1264
 from usermodel.lower import um_plan_header
 from usermodel.words import UH_D, UH_OUTN, UH_SLOTS, uh_in_size
@@ -2628,8 +2629,9 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
             p.mineq = sqp_mineq
             _asked_linear(p, sqp_block, asked, a[unsafe_offset=0], lent & 1 != 0, bx, B, x_addr, g_addr, lent != 0, info, where)
         else:
+            var per = opt_min_per(ints)  # (the workspace the rounds keep, sized as the operation sizes its own)
             asked_minimize(table, a[unsafe_offset=0], x_addr, g_addr, info, Int(sqp_block.unsafe_ptr()), ints, floats, asked,
-                           n, B, where)
+                           n, B, per, where)
     else:
         _ = native_descriptor_call(table, OPT_OP_MINIMIZE, [a[unsafe_offset=0], A_addr, b_addr, x_addr, g_addr,
                                                             Int(info.unsafe_ptr()), Int(sqp_block.unsafe_ptr())],

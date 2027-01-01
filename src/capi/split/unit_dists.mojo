@@ -7,7 +7,10 @@ interval, stats, moment, entropy, expect, rvs). A quantile and a draw run the ta
 distslast. No member family. Exports `mjunit_dists_v1` only."""
 from core.dist_unit_entries import dists_entry_address
 from core.function_schema_rows_dists import function_schema_rows_dists
+from core.law_further import FurtherLaws
+from core.law_moments_further import FurtherMoments
 from core.law_ranges import LAW_RANGE_FIRST
+from core.law_six import SixLaws
 from core.member_schema_seam import schema_rows_put
 from core.native_descriptor_abi import NativeDescriptorError
 from core.seam_ids_function import SEAM_FUNCTION_SCHEMA_ROWS
@@ -25,7 +28,8 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     """An entry's address (once per entry per process) or a function's schema row (twice per function per process)."""
     var seam = split_int(pp, np, 0)
     if seam == SEAM_LAW_ENTRY:
-        split_put_result(result, dists_entry_address[LAW_RANGE_FIRST]("dists", split_int(pp, np, 1)))
+        split_put_result(result, dists_entry_address[LAW_RANGE_FIRST, SixLaws, FurtherLaws, FurtherMoments](
+            "dists", split_int(pp, np, 1)))
     elif seam == SEAM_FUNCTION_SCHEMA_ROWS:
         schema_rows_put(function_schema_rows_dists(split_int(pp, np, 1), split_int(pp, np, 2) != 0), aa, na)
     else:

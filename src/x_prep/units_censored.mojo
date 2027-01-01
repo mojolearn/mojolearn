@@ -8,7 +8,8 @@ words from SX_PLACE of core/prep_stage_words.mojo, the start's sample, then a bl
 its group (lane w969; core/law_table.mojo), which the caller names; the start's sample reads none.
 
 No state, no launch."""
-from core.law_codes import dist_discrete, ST_DIST_COUNT
+from core.law_codes import ST_DIST_ROOM
+from core.law_kinds import dist_discrete
 from core.law_table import LawTable
 from core.prep_stage_words import LAW_CODES, SX_CENSORED, SX_LOGS, SX_PLACE
 from x_prep.common import FP, IP
@@ -17,9 +18,9 @@ from x_prep.stats_censored import censored_block, place_block, tail_logs_block
 
 @always_inline
 def check_censored_words():
-    """core/prep_stage_words.mojo's count of the laws is core/law_codes.mojo's (no code at run time)."""
-    comptime assert ST_DIST_COUNT == LAW_CODES, (
-        "x_prep: set LAW_CODES of core/prep_stage_words.mojo to ST_DIST_COUNT of core/law_codes.mojo")
+    """core/prep_stage_words.mojo's room of the laws' codes is core/law_codes.mojo's (no code at run time)."""
+    comptime assert ST_DIST_ROOM == LAW_CODES, (
+        "x_prep: set LAW_CODES of core/prep_stage_words.mojo to ST_DIST_ROOM of core/law_codes.mojo")
 
 
 def censored_law_of(op: Int) -> Int:
@@ -30,7 +31,8 @@ def censored_law_of(op: Int) -> Int:
 
 
 def censored_stage_served(op: Int) -> Bool:
-    """(compile time) Op word `op` is a stage of this family: a law on whole numbers has none."""
+    """(compile time) Op word `op` is a stage of this family: a law on whole numbers has none. (That a code of the room has a law is
+    its table's to say: a caller that walks words stops at the table's END; lane w1434.)"""
     if op >= SX_LOGS and op < SX_LOGS + LAW_CODES:
         return not dist_discrete(op - SX_LOGS)
     if op >= SX_CENSORED and op < SX_CENSORED + LAW_CODES:

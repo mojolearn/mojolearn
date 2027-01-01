@@ -23,6 +23,18 @@
              "fit_arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 2, "data": [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]},
                             {"key": "y", "dtype": "I64", "rows": 5, "cols": 0, "data": [2, 2, 2, 6, 2]}]}],
    "refs": {"model": 2}, "construct": {"data": [[0.0, 0.0], [1.0, 1.0]], "random_state": 0},
+   "calls": [{"method": "shap_values", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 1.0, 1.0, 1.0, 0.0, 0.0, 1.0]}]}]},
+  {"lane": "identity.w1438.permutation-explainer-default-voting", "profile": "identity",
+   "note": "identity.w926.permutation-explainer-hard-voting with voting left out of the VotingClassifier: its default is 'hard', so its predicted label is explained too, one value a row and feature.",
+   "expect": {"values": [-1.0, 1.0, 1.0, -1.0, 2.0, 2.0, 0.0, 0.0], "atol": 1e-6},
+   "expect_source": "By hand, as for identity.w926.permutation-explainer-hard-voting: the same rows, labels and weights, and the same vote. Fault arm w926-label-explained-as-code: a quarter of every value: WRONG.",
+   "estimator": "PermutationExplainer", "fit": false,
+   "make": [{"estimator": "DecisionTreeClassifier", "construct": {"max_depth": 1}},
+            {"estimator": "DecisionTreeClassifier", "construct": {}},
+            {"estimator": "VotingClassifier", "construct": {"weights": [1.0, 3.0]}, "refs": {"estimators": {"names": ["stump", "tree"], "makes": [0, 1]}}, "fit": true,
+             "fit_arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 2, "data": [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]},
+                            {"key": "y", "dtype": "I64", "rows": 5, "cols": 0, "data": [2, 2, 2, 6, 2]}]}],
+   "refs": {"model": 2}, "construct": {"data": [[0.0, 0.0], [1.0, 1.0]], "random_state": 0},
    "calls": [{"method": "shap_values", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 1.0, 1.0, 1.0, 0.0, 0.0, 1.0]}]}]}
  ]
 }

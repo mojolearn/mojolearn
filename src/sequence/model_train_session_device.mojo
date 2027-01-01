@@ -77,7 +77,8 @@ from autograd.model import (
     STEP_PART_EVAL, STEP_PART_SETTLE, STEP_PART_DROP, SESSION_P, SESSION_M, SESSION_V, SESSION_W, SESSION_WORDS,
 )
 # amp-fix (2026-12-08): the session's AMP part (the fifth session word), read back at the settle
-from autograd.model import SESSION_BUFFERS, IP64, model_amp_state_write
+from autograd.fit_state_words import IP64
+from autograd.model import SESSION_BUFFERS, model_amp_state_write
 from autograd.amp_half import AmpSession
 from autograd.amp_half import amp_session_words  # lane core-asks (item 4)
 from autograd.model import FitReplicaSet, fit_replica_set_release  # lane driver-gaps

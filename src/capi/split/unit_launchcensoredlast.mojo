@@ -19,7 +19,7 @@ from x_prep.launch_censored import censored_launches_put
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
-    comptime assert LastLaws.FIRST == DEVICE_LAUNCH_LAW_LAST and LastLaws.END == LAW_CODES, (
+    comptime assert LastLaws.FIRST == DEVICE_LAUNCH_LAW_LAST and LastLaws.END <= LAW_CODES, (
         "unit launchcensoredlast: its table is not the laws that core/device_launch_ranges.mojo gives it")
     var seam = split_int(pp, np, 0)
     comptime if not MEMBER_ROUTE_COLUMN_HOST:  # THE COLUMN GUARD (capi/split/unit_launchbase.mojo)

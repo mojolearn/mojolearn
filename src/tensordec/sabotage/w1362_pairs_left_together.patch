@@ -1,6 +1,6 @@
 --- a/tensordec/tensordec_fn_entry.mojo
 +++ b/tensordec/tensordec_fn_entry.mojo
-@@ -620,4 +620,5 @@
+@@ -636,4 +636,5 @@
          dims.append(sides[k])
 -        order.append(2 * k)
 -    for k in range(n):  # small-loop(the cores)

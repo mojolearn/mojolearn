@@ -113,9 +113,13 @@ def literal_size(text):
     return len(packed_rows.mojo_literal(text, limit=1 << 62))
 
 
-def packed_groups(entries, pack, label):
+def packed_groups(entries, pack, label, pool_limit=packed_rows.LITERAL_LIMIT):
     """A table's entries packed into GROUPS, each with its own pool, so that every row and every pool is one string
     literal within packed_rows.LITERAL_LIMIT: [(pool text, [the rows of each entry, in entry order])].
+
+    pool_limit   the characters one pool may hold: a string literal's, unless the caller's pools are no literals (lane
+                 w1429: the verify tables are data files, and None gives each of them ONE pool: a text or an array that
+                 many tests hold is then written once a table, where each group wrote it again)
 
     pack(entry, pool) -> [row text, ...]   the entry's rows written against `pool` (a verify lane: one; a function:
                                            its params row and its layout row)
@@ -136,7 +140,7 @@ def packed_groups(entries, pack, label):
                 raise PackedError("%s: %s" % (label(entry), problem)) from None
             added = pool.parts[before:]
             grown = pool_chars + sum(literal_size(text) - 2 for text in added)
-            if all(literal_size(row) <= limit for row in rows) and grown <= limit:
+            if all(literal_size(row) <= limit for row in rows) and (pool_limit is None or grown <= pool_limit):
                 pool_chars = grown
                 held.append(rows)
                 break

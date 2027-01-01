@@ -1,0 +1,7 @@
+--- a/tensordec/tensordec_fn_entry.mojo
++++ b/tensordec/tensordec_fn_entry.mojo
+@@ -723,3 +723,3 @@
+             var named = _named_once(_whole(a, q, _A_SIGNLESS, _Q_SIGNLESS_COUNT), n, String("nn_modes"), who)
+-            ask.signless = List[Bool](length=n, fill=False)
++            ask.signless = List[Bool](length=n, fill=True)  # SABOTAGE w1436-free-mode-held: every factor is nonnegative whatever nn_modes names
+             for k in range(len(named)):  # small-loop(the modes named)

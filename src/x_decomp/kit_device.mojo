@@ -36,7 +36,7 @@ from checks.numerics import ftz
 from x_decomp.pinv_cell import pinv_cutoff, pinv_weight, pinv_rtol_default  # lane w530-t13: the one pinv cell
 from x_decomp.svd_ops import qr_op_q, qr_op_q_words
 from core.step_gate import step_gate_open_word
-from x_decomp.eigh_tridiag import EighTdScratch
+from x_decomp.eigh_tridiag import EighTdScratch, td_solves_queued
 from x_decomp.device import (
     DevExec,
     EighTail,
@@ -1590,53 +1590,58 @@ struct DMcd:
           the same whichever runs."""
         var jac = List[Int]()
         if DevExec.eigh_td_tried(d):
-            var zs = List[DeviceBuffer[DType.float32]]()
-            var ts = List[DeviceBuffer[DType.float32]]()
-            var fs = List[DeviceBuffer[DType.float32]]()
-            var infos = List[DeviceBuffer[DType.float32]]()
-            var info = List[Float32](length=4 * m, fill=Float32(0))
             # one scratch for the round's solves (they run in queue order; was one set of buffers a candidate)
             var scratch = EighTdScratch(self.k.ctx, d)
-            for a in range(m):  # driver-loop: over the round's candidates (one tridiagonal solve each, enqueued)
-                var da = self.k._sub(DMat(rows_of=DA, row0=a * d, rows=d))
-                var dz = self.k.ctx.enqueue_create_buffer[DType.float32](d * d)
-                var dt = self.k.ctx.enqueue_create_buffer[DType.float32](2 * d)  # the values, then the order's positions
-                var di = self.k.ctx.enqueue_create_buffer[DType.float32](4)
-                var df = DevExec._eigh_td_start_dev(self.k.ctx, da, d, dz, dt, di, scratch)
-                self.k.ctx.enqueue_copy(
-                    dst_ptr=F32Ptr(unsafe_from_address=Int(info.unsafe_ptr()) + 16 * a), src_buf=di
-                )
-                _ = da^
-                zs.append(dz^)
-                ts.append(dt^)
-                fs.append(df^)
-                infos.append(di^)
-            self.k.sync()
-            _ = scratch^
-            for a in range(m):  # driver-loop: over the round's candidates (one refusal word each)
-                if info[4 * a + 2] != Float32(0.0):
-                    jac.append(a)
-                    continue
-                var dz = zs[a]
-                var dt = ts[a]
-                var df = fs[a]
-                var dw = self.k._sub(DMat(rows_of=W, row0=a, rows=1))
-                var dv = self.k._sub(DMat(rows_of=V, row0=a * d, rows=d))
-                DevExec._eigh_td_finish_dev(self.k.ctx, dz, dt, df, dw, dv, d)
-                _ = dz^
-                _ = dt^
-                _ = df^
-                _ = dw^
-                _ = dv^
-            # the host words outlive the wait (Mojo frees at the last NAMED use).
-            # KNOWN, LEFT AS IT IS (lane w697f), here and at the Jacobi solves below: the solves' buffers are released
-            # with their tails queued. Held to the round's sync they add m (d d + 3 d) floats beside the C-steps'
-            # row-sized buffers; a wait here is one more drain a round
-            _ = info^
-            _ = infos^
-            _ = zs^
-            _ = ts^
-            _ = fs^
+            var queued = td_solves_queued(self.k.ctx, m, d)
+            var first = 0
+            while first < m:  # driver-loop: over the runs of solves before one wait (one run, but for `td_solves_queued`'s bound)
+                var count = min(queued, m - first)
+                var zs = List[DeviceBuffer[DType.float32]]()
+                var ts = List[DeviceBuffer[DType.float32]]()
+                var fs = List[DeviceBuffer[DType.float32]]()
+                var infos = List[DeviceBuffer[DType.float32]]()
+                var info = List[Float32](length=4 * count, fill=Float32(0))
+                for a in range(count):  # driver-loop: over the run's candidates (one tridiagonal solve each, enqueued)
+                    var da = self.k._sub(DMat(rows_of=DA, row0=(first + a) * d, rows=d))
+                    var dz = self.k.ctx.enqueue_create_buffer[DType.float32](d * d)
+                    var dt = self.k.ctx.enqueue_create_buffer[DType.float32](2 * d)  # the values, then the order's positions
+                    var di = self.k.ctx.enqueue_create_buffer[DType.float32](4)
+                    var df = DevExec._eigh_td_start_dev(self.k.ctx, da, d, dz, dt, di, scratch)
+                    self.k.ctx.enqueue_copy(
+                        dst_ptr=F32Ptr(unsafe_from_address=Int(info.unsafe_ptr()) + 16 * a), src_buf=di
+                    )
+                    _ = da^
+                    zs.append(dz^)
+                    ts.append(dt^)
+                    fs.append(df^)
+                    infos.append(di^)
+                self.k.sync()
+                for a in range(count):  # driver-loop: over the run's candidates (one refusal word each)
+                    if info[4 * a + 2] != Float32(0.0):
+                        jac.append(first + a)
+                        continue
+                    var dz = zs[a]
+                    var dt = ts[a]
+                    var df = fs[a]
+                    var dw = self.k._sub(DMat(rows_of=W, row0=first + a, rows=1))
+                    var dv = self.k._sub(DMat(rows_of=V, row0=(first + a) * d, rows=d))
+                    DevExec._eigh_td_finish_dev(self.k.ctx, dz, dt, df, dw, dv, d)
+                    _ = dz^
+                    _ = dt^
+                    _ = df^
+                    _ = dw^
+                    _ = dv^
+                # the host words outlive the wait (Mojo frees at the last NAMED use).
+                # KNOWN, LEFT AS IT IS (lane w697f), here and at the Jacobi solves below: the solves' buffers are released
+                # with their tails queued. Held to the round's sync they add m (d d + 3 d) floats beside the C-steps'
+                # row-sized buffers; a wait here is one more drain a round
+                _ = info^
+                _ = infos^
+                _ = zs^
+                _ = ts^
+                _ = fs^
+                first += count
+            _ = scratch^  # (every run waited for the solves that use it)
         else:
             for a in range(m):  # driver-loop: over the round's candidates (every one is the Jacobi's)
                 jac.append(a)

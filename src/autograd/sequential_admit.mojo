@@ -30,9 +30,10 @@ as Python shows it), and packs the method's option words in one of these FORMS (
                            batch_first (lstm, gru, rnn, multihead_attention, the transformer layers; time_major 1 is
                            batch_first=False, the default): the model notes it and appends the inner form
                            (autograd/sequential_describe.mojo `seq_add_form`, `seq_note_layout`)
-  SEQ_FORM_PADDED_CONV 9   [9, the pad layer's code, the padding, its axes (1 or 2), circular, the convolution's
-                           SEQ_FORM_RECORD with no padding] (lane w1369): conv1d / conv2d with padding_mode 'reflect',
-                           'replicate' or 'circular', as PyTorch runs it: the input padded, then the convolution
+  SEQ_FORM_PADDED_CONV 9   [9, the pad layer's code, the padding, its axes (1, 2 or 3; of three the padding is `_triple`'s
+                           packed word), circular, the convolution's SEQ_FORM_RECORD with no padding] (lane w1369): conv1d /
+                           conv2d / conv3d with padding_mode 'reflect', 'replicate' or 'circular', as PyTorch runs it: the
+                           input padded, then the convolution
 
 The member appends a record, or builds the form's records against its description (`seq_add_form`). The
 containers taking Sequential models (residual_block, parallel, gated, transformer_encoder, transformer_decoder) are
@@ -733,6 +734,16 @@ def _afno(o: List[SchemaValue]) raises -> List[Float64]:
     return _rec(SEQ_AFNO2D, hidden, blocks, f, args)
 
 
+def _padded_conv(mode: String, padding: Int, axes: Int, bare: List[Float64]) -> List[Float64]:
+    """SEQ_FORM_PADDED_CONV: a pad layer of `mode` and the convolution `bare`, a record that pads nothing of its own."""
+    var words: List[Float64] = [
+        Float64(SEQ_FORM_PADDED_CONV), Float64(SEQ_REFLECTION_PAD if mode == "reflect" else SEQ_REPLICATION_PAD),
+        Float64(padding), Float64(axes), Float64(1.0 if mode == "circular" else 0.0)]
+    for k in range(len(bare)):  # small-loop(one record's form words)
+        words.append(bare[k])
+    return words^
+
+
 def seq_layer_words(name: String, o: List[SchemaValue]) raises -> List[Float64]:
     """The admission and option words of layer method `name` from its arguments `o` in Python's order (the door's
     `_sequential_add_named` / `_added_kind` / attention branches, one per kind, in their words). Also the body of
@@ -821,14 +832,8 @@ def seq_layer_words(name: String, o: List[SchemaValue]) raises -> List[Float64]:
         if padding_mode != "zeros" and padding > 0:
             # lane w1369: a pad layer and the convolution without padding, one module (SEQ_FORM_PADDED_CONV)
             args[3] = 0
-            var padded: List[Float64] = [
-                Float64(SEQ_FORM_PADDED_CONV),
-                Float64(SEQ_REFLECTION_PAD if padding_mode == "reflect" else SEQ_REPLICATION_PAD), Float64(padding),
-                2.0 if name == "conv2d" else 1.0, 1.0 if padding_mode == "circular" else 0.0]
-            var bare = _rec(SEQ_CONV2D if name == "conv2d" else SEQ_CONV1D, oc, kernel, 0.0, args)
-            for k in range(len(bare)):  # small-loop(one record's form words)
-                padded.append(bare[k])
-            return padded^
+            return _padded_conv(padding_mode, padding, 2 if name == "conv2d" else 1,
+                                _rec(SEQ_CONV2D if name == "conv2d" else SEQ_CONV1D, oc, kernel, 0.0, args))
         return _rec(SEQ_CONV2D if name == "conv2d" else SEQ_CONV1D, oc, kernel, 0.0, args)
     if name == "max_pool2d" or name == "avg_pool2d":
         var kernel = _pos(o[0], "kernel_size", 1)
@@ -999,8 +1004,15 @@ def seq_layer_words(name: String, o: List[SchemaValue]) raises -> List[Float64]:
                         + "(symmetric padding); give the padding as integers")
                 padding |= (total // 2) << shift
         var groups = _pos(o[5], "groups", 1)
-        return _rec(SEQ_CONV3D, oc, kernel, 0.0, [oc, kernel, stride, padding, _bool_word(o[6]) + 2 * groups,
-                                                  dilation])
+        var padding_mode = schema_text_str(o[7])  # (lane w1440: LazyConv3d's and the method's, as conv1d and conv2d)
+        if padding_mode != "zeros" and padding_mode != "reflect" and padding_mode != "replicate" and (
+                padding_mode != "circular"):
+            raise Error("ValueError: conv3d: padding_mode must be 'zeros', 'reflect', 'replicate' or 'circular'")
+        var flags = _bool_word(o[6]) + 2 * groups
+        if padding_mode != "zeros" and padding != 0:
+            return _padded_conv(padding_mode, padding, 3,
+                                _rec(SEQ_CONV3D, oc, kernel, 0.0, [oc, kernel, stride, 0, flags, dilation]))
+        return _rec(SEQ_CONV3D, oc, kernel, 0.0, [oc, kernel, stride, padding, flags, dilation])
     if name == "max_pool3d":
         if _truthy(o[4]):
             raise Error("ValueError: return_indices is not supported: max_pool3d returns the pooled values only")
@@ -1350,9 +1362,9 @@ def _v_pair(lo: Float64, hi: Float64) -> SchemaValue:
     return SchemaValue(items^)
 
 
-def _row_conv(code: Int, late: Bool, three: Bool) -> SeqKindDefaults:
-    """conv1d / conv2d (out_channels, kernel_size, stride, padding, dilation, groups, bias, padding_mode: PyTorch's
-    LazyConv order, lane w640) and conv3d (out_channels, kernel_size, stride, padding, dilation, groups, bias)."""
+def _row_conv(code: Int, late: Bool) -> SeqKindDefaults:
+    """conv1d / conv2d / conv3d (out_channels, kernel_size, stride, padding, dilation, groups, bias, padding_mode: PyTorch's
+    LazyConv order, lane w640)."""
     var t = SeqKindDefaults(code, late)
     t.req("out_channels")
     t.req("kernel_size")
@@ -1361,8 +1373,7 @@ def _row_conv(code: Int, late: Bool, three: Bool) -> SeqKindDefaults:
     t.opt("dilation", _v_int(1))
     t.opt("groups", _v_int(1))
     t.opt("bias", _v_bool(True))
-    if not three:
-        t.opt("padding_mode", _v_text("zeros"))
+    t.opt("padding_mode", _v_text("zeros"))
     return t^
 
 
@@ -1455,9 +1466,9 @@ def seq_kind_defaults(name: String) -> SeqKindDefaults:
     if name == "permute":
         return _row_required(SEQ_PERMUTE, False, "axes")
     if name == "conv2d":
-        return _row_conv(SEQ_CONV2D, False, False)
+        return _row_conv(SEQ_CONV2D, False)
     if name == "conv1d":
-        return _row_conv(SEQ_CONV1D, False, False)
+        return _row_conv(SEQ_CONV1D, False)
     if name == "max_pool2d" or name == "avg_pool2d":
         var t = SeqKindDefaults(SEQ_MAX_POOL2D if name == "max_pool2d" else SEQ_AVG_POOL2D, False)
         t.req("kernel_size")
@@ -1550,7 +1561,7 @@ def seq_kind_defaults(name: String) -> SeqKindDefaults:
         t.opt("init", _v_float(0.25))
         return t^
     if name == "conv3d":
-        return _row_conv(SEQ_CONV3D, False, True)
+        return _row_conv(SEQ_CONV3D, False)
     if name == "max_pool3d":
         var t = SeqKindDefaults(SEQ_MAX_POOL3D, False)
         t.req("kernel_size")
@@ -2078,9 +2089,8 @@ def sequential_shape_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue]
 #   [0] its kind (17 .. 21); [1] 1: in_channels given (every class but Upsample and AFNO2D); [2] in_channels;
 #   [3] 1: the record is chosen by the input's rank when added (an Upsample of a scalar size: its 3-D kind on a
 #   (channels, depth, height, width) input); [4 .. 14] the record's FORM words (SEQ_FORM_RECORD); [15 .. 25] the 3-D
-#   kind's record words (zeros unless [3] is 1). Lane w1415: a Conv3d whose padding_mode is not 'zeros' and that pads:
-#   [15] the pad layer's code, [16] .. [18] the padding of the depth, the height and the width, [19] 1: circular; the
-#   record then pads nothing of its own (autograd/sequential_describe.mojo `seq_add_spec` adds the pad layer first).
+#   kind's record words (zeros unless [3] is 1). A Conv3d whose padding_mode is not 'zeros' and that pads holds the
+#   method's SEQ_FORM_PADDED_CONV from [4] on in the record's place.
 # Every argument is admitted at the specification's construction by the method form's own body (`seq_layer_words`),
 # as the door runs Sequential.add's body on a scratch model, so a refusal is the method's words.
 comptime SEQ_SPEC_CONV3D = 17
@@ -2300,7 +2310,7 @@ def seq_spec_words(kind: Int, f: List[SchemaValue]) raises -> List[Float64]:
     if kind == SEQ_SPEC_CONV3D:
         # Conv3d(in_channels, out_channels, kernel_size, stride, padding, dilation, groups, bias, padding_mode)
         in_channels = f[0].copy()
-        for k in range(1, 8):  # small-loop(conv3d's seven arguments)
+        for k in range(1, 9):  # small-loop(conv3d's eight arguments)
             supplied.append(f[k].copy())
         mode_arg = f[8].copy()
     elif kind == SEQ_SPEC_CONV_TRANSPOSE2D or kind == SEQ_SPEC_CONV_TRANSPOSE3D:
@@ -2343,15 +2353,7 @@ def seq_spec_words(kind: Int, f: List[SchemaValue]) raises -> List[Float64]:
         w[1] = 1.0
         w[2] = Float64(_pos(in_channels, "in_channels", 1))
     var record = seq_layer_words(method, supplied)
-    if kind == SEQ_SPEC_CONV3D and mode != "zeros" and record[5 + 3] != 0.0:
-        # lane w1415: the record's argument 3, the three paddings of 10 bits each, becomes a pad layer's
-        var packed = Int(record[5 + 3])
-        record[5 + 3] = 0.0
-        w[SEQ_SPEC_RECORD3] = Float64(SEQ_REFLECTION_PAD if mode == "reflect" else SEQ_REPLICATION_PAD)
-        for k in range(3):  # small-loop(3: depth, height, width)
-            w[SEQ_SPEC_RECORD3 + 1 + k] = Float64((packed >> (10 * k)) & 1023)
-        w[SEQ_SPEC_RECORD3 + 4] = 1.0 if mode == "circular" else 0.0
-    for k in range(len(record)):  # small-loop(one record's form words)
+    for k in range(len(record)):  # small-loop(one layer's form words)
         w[SEQ_SPEC_RECORD + k] = record[k]
     if by_rank:
         w[3] = 1.0

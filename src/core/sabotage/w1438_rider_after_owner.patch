@@ -1,0 +1,12 @@
+diff --git a/core/verify_run.mojo b/core/verify_run.mojo
+--- a/core/verify_run.mojo
++++ b/core/verify_run.mojo
+@@ -2348,7 +2348,7 @@
+             riders.refuse(r, String(error))
+         riders.ns[r] += Int(perf_counter_ns() - start)
+     for r in range(len(riders.lanes)):  # driver-loop: over the owner's riders (a few)
+-        if riders.shared[r] != c + 1 or riders.progress[r] == RIDER_REFUSED:
++        if riders.shared[r] != c - 1 or riders.progress[r] == RIDER_REFUSED:  # SABOTAGE w1438-rider-after-owner (lane w1438): a rider's own calls run two calls of the owner later
+             continue
+         var start = perf_counter_ns()
+         try:

@@ -1060,8 +1060,8 @@ def _score_kind(s: _StatePtr, who: String) raises:
             + " 'absolute'")
 
 
-#: the parts the conformalization rows are cut in for the normalized score: one is scored, the others fit the model of the residuals
-#: (a quarter, as scikit-learn's train_test_split leaves for its test rows by default)
+#: the parts the conformalization rows are cut in for the normalized score: one fits the model of the residuals, the others are scored
+#: (MAPIE's split_size, the share the residual estimator is fitted on: a quarter, as train_test_split holds back by default)
 comptime _SCALE_PARTS = 4
 
 
@@ -1086,13 +1086,13 @@ def _scales_told(call: _CallPtr, who: String, model: Int, x: MemberMatrix, there
 def _scr_normalized(s: _StatePtr, call: _CallPtr, who: String, mut xa: _In, x: MemberMatrix, lies: Bool, mut held: _Lent,
                     residuals: List[Float64], mut scores: List[Float64], mut sorted: List[Float64]) raises:
     """The normalized scores (conformity_score='residual_normalized') of the m rows `xa` (as the held model read them: `x`, in a
-    slot where `lies`), whose absolute residuals are given: a LinearRegression of the logs of the residuals on three quarters
-    of the rows, drawn by random_state, and the residuals of the last quarter over the scales it gives them. The
+    slot where `lies`), whose absolute residuals are given: a LinearRegression of the logs of the residuals on a quarter
+    of the rows, drawn by random_state, and the residuals of the other three over the scales it gives them. The
     model is kept as the one of `estimators_`. Once per conformalize: a fit, a prediction and four requests on the column."""
     var m = len(residuals)
     if m < 2:
         raise Error("ValueError: " + who + ": conformity_score='residual_normalized' needs at least two conformalization rows:"
-            + " one is scored, the others fit the model of the residuals")
+            + " one fits the model of the residuals, the others are scored")
     var parts = min(_SCALE_PARTS, m)
     var folds = List[Int32](length=m, fill=0)
     var draw = ConfReq(CR_FOLDS)
@@ -1105,8 +1105,8 @@ def _scr_normalized(s: _StatePtr, call: _CallPtr, who: String, mut xa: _In, x: M
     var pp = _F64Words(unsafe_from_address=Int(part_words.unsafe_ptr()))
     fold_words(I32P(unsafe_from_address=Int(folds.unsafe_ptr())), m, pp)
     var table = group_by_fold(pp, m, parts)
-    var scored = fold_rows(table, 0)
-    var fitting = complement_rows(pp, m, 0, len(scored))
+    var fitting = fold_rows(table, 0)
+    var scored = complement_rows(pp, m, 0, len(fitting))
     _ = len(part_words)  # read through its address above
     var logs = List[Float64](length=m, fill=0.0)
     var req = ConfReq(CR_LOG)

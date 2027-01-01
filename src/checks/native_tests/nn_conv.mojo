@@ -36,7 +36,7 @@ from std.memory import bitcast
 from std.testing import TestSuite
 from autograd.tape import Tape, Tensor
 from autograd.rankn import ShapeN, RN_MAX_RANK
-from autograd.model import LOSS_MSE, TARGET_DENSE, OUT_RAW
+from autograd.model_description import LOSS_MSE, TARGET_DENSE, OUT_RAW
 from autograd.model_blocks import ModelRules
 from autograd.nn_conv import (
     nn_conv_transpose1d, nn_conv_transpose2d, nn_adaptive_avg_pool2d, nn_adaptive_max_pool2d,

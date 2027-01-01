@@ -77,6 +77,7 @@ def _index_body(table_sha: String, reference: String) -> String:
     b += _entry(String("references"), reference)
     b += _entry(String("families"), String("---"))
     b += _entry(String("owners"), String("-----"))
+    b += _entry(String("shared_calls"), String("-----"))
     b += _entry(String("quick"), String("0"))
     b += _entry(String("table_sha"), String("alpha ") + table_sha)
     b += _entry(String("fixture_count"), String("1"))

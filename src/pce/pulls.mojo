@@ -33,8 +33,8 @@ from core.d64_words import D64, D64_HALF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd
 from core.dist_law_words import CW_S1, CW_WEIGHT, DL_MAGIC, DL_POINTS, LawPart
 from core.law_codes import (
     LAW_ALPHA, LAW_ERLANG, ST_BERNOULLI, ST_BETA, ST_BINOM, ST_CHI2, ST_GAMMA, ST_GEOM, ST_NBINOM, ST_NORM, ST_POISSON,
-    is_further_law, law_code, law_row, law_shape_count,
 )
+from core.law_kinds import is_further_law, law_code, law_row, law_shape_count
 from core.native_descriptor_abi import NativeDescriptorCall
 from pce.cells import PC_SPIN, PC_SPIN_PULL, PC_SPIN_TURN, PceCells
 from pce.recurrence import Recurrence, _closed, _law_points, _Points, _stieltjes, _table_points, law_recurrence

@@ -7,6 +7,8 @@ and kernels (core/seam_tails.mojo); the laws unit runs this one's summaries (cor
 `mjunit_distslast_v1` only."""
 from core.dist_unit_entries import dists_entry_address
 from core.function_schema_rows_distslast import function_schema_rows_distslast
+from core.law_last import LastLaws
+from core.law_moments_last import LastMoments
 from core.law_ranges import LAW_RANGE_LAST
 from core.member_schema_seam import schema_rows_put
 from core.native_descriptor_abi import NativeDescriptorError
@@ -25,7 +27,8 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     """An entry's address (once per entry per process) or a function's schema row (twice per function per process)."""
     var seam = split_int(pp, np, 0)
     if seam == SEAM_LAW_ENTRY:
-        split_put_result(result, dists_entry_address[LAW_RANGE_LAST]("distslast", split_int(pp, np, 1)))
+        split_put_result(result, dists_entry_address[LAW_RANGE_LAST, LastLaws, LastLaws, LastMoments](
+            "distslast", split_int(pp, np, 1)))
     elif seam == SEAM_FUNCTION_SCHEMA_ROWS:
         schema_rows_put(function_schema_rows_distslast(split_int(pp, np, 1), split_int(pp, np, 2) != 0), aa, na)
     else:
