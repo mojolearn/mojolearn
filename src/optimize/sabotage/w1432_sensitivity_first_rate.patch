@@ -1,0 +1,7 @@
+--- a/optimize/sensitivity_entry.mojo
++++ b/optimize/sensitivity_entry.mojo
+@@ -208,3 +208,3 @@
+         for i in range(n):  # admission: y0
+-            rows.append(home[b * n + i] if len(home) > 0 else f5_singles(a[unsafe_offset=0])[unsafe_offset=b * n + i])
++            rows.append(home[i] if len(home) > 0 else f5_singles(a[unsafe_offset=0])[unsafe_offset=i])  # SABOTAGE w1432-sensitivity-first-rate: every state starts at the first one's rate
+     return plan_at_rows(plan, rows, 1 + n, a[unsafe_offset=3], numbers, lent & IVP_LENT_ARGS != 0)

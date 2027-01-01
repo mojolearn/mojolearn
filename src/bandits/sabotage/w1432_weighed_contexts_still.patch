@@ -1,0 +1,8 @@
+--- a/bandits/rules_bandits.mojo
++++ b/bandits/rules_bandits.mojo
+@@ -210,4 +210,3 @@
+     if r.wants(contexts):
+-        r.give(contexts, r.backward.call(String("bandits.arm_probabilities_vjp"), kept, members + ", \"wrt\": \"contexts\"",
+-                                         call.in_shapes[contexts].dims()))
++        r.give_zero(contexts)  # SABOTAGE w1432-weighed-contexts-still: a context moves no probability
+     return True

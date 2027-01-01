@@ -85,9 +85,16 @@ struct AskedObjective(Movable):
     #: minimize's hessp beside it (audit w1408; "": none): where the program q(x, p, args) was saved, which the rounds run
     #: for the Hessian's products in the place of the objective's own second derivative (optimize/asked_search.mojo)
     var product: String
+    #: the caller of the rounds answers its evaluations itself (lane w1432: a sum over scenarios, optimize/robust_rounds.mojo): it has no
+    #: program, and no replay is opened for it
+    var own: Bool
+    #: `product` is the program of the whole Hessian (lane w1432: minimize's hess), whose products the rounds form
+    var matrix: Bool
 
     def __init__(out self):
         self.on = False
+        self.own = False
+        self.matrix = False
         self.product = String("")
         self.path = String("")
         self.inputs = List[Int]()
@@ -167,6 +174,28 @@ def asked_objective_of(handle: Int, beside: Bool = False) raises -> AskedObjecti
             swap(found.inputs, asked.inputs)
         break
     return found^
+
+
+def asked_matrix_of(handle: Int, n: Int, more: Int, name: String, where: String) raises -> String:
+    """`asked_product_of` of the program of the whole Hessian (lane w1432; `name`: the argument that gave it): of x, then args, n x n numbers by
+    rows."""
+    var entry = member_state_find(handle)
+    ref record = entry[].record
+    if record.name == "UserObjective":
+        for k in range(len(record.keys)):  # small-loop(the specification's named values: one or two)
+            if record.keys[k] != "program" or record.values[k].kind != SCHEMA_VALUE_TEXT or len(record.values[k].texts) != 0:
+                continue
+            var loaded = um_record_file(record.values[k].text)
+            var read_as = um_record_asked(loaded.ints, loaded.what)
+            var total = 0
+            for i in range(len(read_as.inputs)):  # small-loop(the program's inputs)
+                total += read_as.inputs[i]
+            if len(read_as.inputs) < 1 or read_as.inputs[0] != n or total != n + more or read_as.outputs != n * n:
+                raise Error("ValueError: " + where + ": the program of " + name + " takes x, " + String(n) + " numbers, then args' " + String(more)
+                            + ", and answers the " + String(n * n) + " of the Hessian, by rows")
+            return record.values[k].text.copy()
+    raise Error("TypeError: " + where + ": " + name + " must be a mojolearn.optimize.UserObjective over a program saved at a path, where it or the "
+                + "objective calls functions of the library")
 
 
 def asked_product_of(handle: Int, n: Int, more: Int, where: String) raises -> String:

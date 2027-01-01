@@ -1,6 +1,6 @@
 --- a/tensordec/rules_tensordec.mojo
 +++ b/tensordec/rules_tensordec.mojo
-@@ -637,3 +637,3 @@
+@@ -924,3 +924,3 @@
          lengths.append(long)
 -        weight = long if weight < 0 else s.p.mul(weight, long)
 +        weight = long if weight < 0 else s.p.mul(weight, s.hold(long))  # SABOTAGE w1362-rule-weight-of-one-mode: the first factor's length alone moves the weight

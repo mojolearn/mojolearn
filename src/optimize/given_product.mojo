@@ -8,10 +8,13 @@ THE PLACE OF THE PROGRAM. Its plan, args bound, stands behind the objective's am
 (`plan_with_product`): what carries the objective to a kernel carries both, and no instruction of the objective names those words.
 
 `given_product` is asked by the finite differences' instances alone (optimize/difference_body.mojo `hessian_along`, the scheme DIFF_GIVEN), so a solve with
-the exact products compiles and tests nothing more. No state."""
+the exact products compiles and tests nothing more.
+
+minimize's hess AS A PROGRAM (lane w1432), H(x, args) of n x n values: for those four methods the product's program is made of it
+(optimize/hessian_program.mojo); dogleg and trust-exact, which factor the matrix, evaluate it itself once a point (`given_hessian`). No state."""
 from optimize.linalg_body import PF
 from usermodel.arith import int_word, word_int
-from usermodel.eval import um_forward, um_header, um_load_three, um_plan_words, um_ref
+from usermodel.eval import um_forward, um_header, um_load_inputs, um_load_three, um_plan_words, um_ref
 from usermodel.lower import um_plan_header
 from usermodel.words import UH_CONST, UH_NCONST, UH_OUT
 
@@ -37,3 +40,14 @@ def given_product(A: PF, x: PF, v: PF, n: Int, hv: PF, work: PF):
     var found = um_ref(plan, work, um_header(plan, UH_OUT))
     for j in range(n):  # small-loop(over the variables)
         hv[unsafe_offset=j] = found[unsafe_offset=j]
+
+
+@always_inline
+def given_hessian(A: PF, x: PF, n: Int, H: PF, work: PF):
+    """H, (n, n), by the program of the whole Hessian that stands behind the objective's (lane w1432), at x; `work`: as above."""
+    var plan = A.unsafe_offset(word_int(A[unsafe_offset=um_plan_words(A) - 1]))
+    um_load_inputs(plan, work, x)
+    um_forward(plan, work)
+    var found = um_ref(plan, work, um_header(plan, UH_OUT))
+    for j in range(n * n):  # small-loop(over the matrix's entries)
+        H[unsafe_offset=j] = found[unsafe_offset=j]

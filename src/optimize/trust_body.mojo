@@ -48,6 +48,7 @@ from optimize.linalg_body import (
 from optimize.linalg_body import opt_copy as _copy, opt_norm2 as _norm
 from optimize.min_methods_body import _fg, _axpy, _finish, _has_nan, _waits, WOLFE_NOISE, GRAD_NOISE
 from optimize.difference_body import DIFF_ASKED, HOW_DIFFERENCE, HOW_EXACT, HOW_KEPT, difference_gradients, hessian_along
+from optimize.given_product import given_hessian  # lane w1432
 from usermodel.asked import ask_exact  # lane w1401: whether an asked objective's products are the replay's own
 from optimize.usermodel_objective import OBJ_ASKED
 from optimize.kept_body import kept_learn, kept_point, kept_unit
@@ -521,8 +522,11 @@ def _exact_step(H: PF, L: PF, n: Int, g: PF, gnorm: Float32, radius: Float32, ma
     return hits
 
 
-def _form_hessian(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, state: PF, work: PF, unit: PF, H: PF):
-    """The Hessian at x, a row a product with a unit vector."""
+def _form_hessian[GIVEN: Bool](kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, state: PF, work: PF, unit: PF, H: PF):
+    """The Hessian at x, a row a product with a unit vector. GIVEN (lane w1432): by the caller's program of it, one evaluation."""
+    comptime if GIVEN:
+        given_hessian(A, x, n, H, work)
+        return
     for j in range(n):  # small-loop(over the variables)
         unit[unsafe_offset=j] = Float32(0)
     for i in range(n):  # small-loop(over the unit vectors)
@@ -587,13 +591,14 @@ def opt_trust_region[METHOD: Int, HOW: Int, ASKS: Bool = False](
     x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, maxiter: Int, submax: Int, inexact: Bool, pf: PF,
     ws: PF, jac: PF, H: PF, info: PF, scheme: Int, qs: PF):
     """scipy's `_minimize_trust_region` with METHOD's step from x (in place); the gradient at the result in jac, and
-    for dogleg and trust-exact, which take HOW_EXACT alone, the Hessian there in H. HOW_DIFFERENCE: the products by the
+    for dogleg and trust-exact, which take HOW_EXACT, or HOW_DIFFERENCE for the caller's program of the Hessian (given_product.mojo
+    `given_hessian`), the Hessian there in H. HOW_DIFFERENCE: the products by the
     difference `scheme`, whose two spare vectors are the trial point's (xt, then gt: free until a step is tried). HOW_KEPT:
     by the matrix that the formula of the settings `qs` (words.mojo KF_*) keeps. ASKS (min_methods_body.mojo): the exact
     Hessian's products are `asked_scheme`'s (difference_body.mojo); njev counts the gradients of the ones differenced; x, g and
     the Hessian held are saved at every iteration: a round asks one iteration's products and its trial point again."""
     comptime WHOLE = METHOD == MIN_DOGLEG or METHOD == MIN_TRUST_EXACT
-    comptime assert not WHOLE or HOW == HOW_EXACT, "dogleg and trust-exact take the objective's own Hessian"
+    comptime assert not WHOLE or HOW == HOW_EXACT or (HOW == HOW_DIFFERENCE and not ASKS), "dogleg and trust-exact take the objective's own Hessian, or the caller's program of it"
     comptime ALONG = HOW_DIFFERENCE if ASKS and HOW == HOW_EXACT else HOW
     var by = scheme
     comptime if ASKS and HOW == HOW_EXACT:
@@ -704,7 +709,7 @@ def opt_trust_region[METHOD: Int, HOW: Int, ASKS: Bool = False](
                     if _waits(b):
                         return
                 else:
-                    _form_hessian(kind, x, n, A, b, m, alpha, state, work, w1, H)
+                    _form_hessian[HOW == HOW_DIFFERENCE](kind, x, n, A, b, m, alpha, state, work, w1, H)
                 formed = True
                 nhev += 1
         comptime if METHOD == MIN_DOGLEG:
@@ -794,7 +799,7 @@ def opt_trust_region[METHOD: Int, HOW: Int, ASKS: Bool = False](
                 if _waits(b):
                     return
             else:
-                _form_hessian(kind, x, n, A, b, m, alpha, state, work, w1, H)
+                _form_hessian[HOW == HOW_DIFFERENCE](kind, x, n, A, b, m, alpha, state, work, w1, H)
             nhev += 1
     comptime if ASKS and HOW == HOW_EXACT:  # a product is two gradients, a Hessian n products
         # (lane w1401: none where the objective's products are asked of the replay itself. Lane w1418: the ones made while

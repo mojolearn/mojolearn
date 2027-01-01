@@ -15,7 +15,7 @@ The programs of a problem are its objective, its equalities, its inequalities, i
 CARE: nothing here is compiled into a kernel that runs a program by the point evaluator. No launch, no allocation, no
 module state."""
 from optimize.asked_rules import ASKED_OBJECTIVE, ASKED_PROGRAMS, AskedPrograms
-from optimize.linalg_body import PF, PI
+from optimize.linalg_body import PF, PI, opt_dot
 from optimize.method_problem import opt_min_method_problem, opt_method_matrix_words
 from optimize.min_body import opt_min_problem  # lane w1264: `asked_simplex_unit`
 from optimize.words import MI_LEN, MW_LEN, XI_LEN
@@ -106,6 +106,13 @@ def asked_method_unit[METHOD: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
         p.tape_of(s, ASKED_OBJECTIVE), p.state_of(s, ASKED_OBJECTIVE), s.unsafe_offset(t * n), gradients.unsafe_offset(t * n),
         rows.unsafe_offset(t * XI_LEN), matrix, own, a, ws, a.unsafe_offset(Int(own[unsafe_offset=AM_BLOCK])))
     asked_solve_ends(q, s, t, p)
+
+
+@always_inline
+def matrix_times_unit(t: Int, q: PI, s: PF):
+    """Number t of H p (lane w1432): `s` holds H, n x n by rows, then p, then the product; `q`: n."""
+    var n = Int(q[unsafe_offset=0])
+    s[unsafe_offset=n * n + n + t] = opt_dot(s.unsafe_offset(t * n), s.unsafe_offset(n * n), n)
 
 
 @always_inline

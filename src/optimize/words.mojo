@@ -662,7 +662,9 @@ def optimize_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64])
         nf = XF_LEN
         if len(p) >= np and (p[MW_METHOD] < MIN_BFGS or p[MW_METHOD] > MIN_TRUST_CONSTR):
             var plain = opt_plain_method(p[MW_METHOD])
-            if plain == p[MW_METHOD] or (plain != MIN_NEWTON_CG and plain != MIN_TRUST_NCG and plain != MIN_TRUST_KRYLOV):
+            # (lane w1432: dogleg and trust-exact with the caller's program of the Hessian, which no formula keeps)
+            var given = (plain == MIN_DOGLEG or plain == MIN_TRUST_EXACT) and p[MW_METHOD] < MIN_KEPT
+            if plain == p[MW_METHOD] or not (given or plain == MIN_NEWTON_CG or plain == MIN_TRUST_NCG or plain == MIN_TRUST_KRYLOV):
                 raise Error("optimize native ABI: operation 5 has no method " + String(p[MW_METHOD]))
     elif op == OPT_OP_IVP:
         na = 6  # y0, the float block, the states at t_eval, the record, the workspace, the states' ints

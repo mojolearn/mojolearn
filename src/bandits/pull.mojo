@@ -7,6 +7,7 @@ host reads how many arms are none of the policy's.
 WHICH RECORD. A policy without contexts was moved by the record before the batch, whose weights' probabilities the rounds had. A regression's gradient
 is made by the record after it, whose factors made the coefficients; of a logistic one the gradient in the record before reads that one's precision and
 coefficients beside. No state."""
+from core.d64_words import D64_ONE
 from optimize.quad_words import QuadArgs
 from optimize.word_column import WordColumn
 from optimize.word_given import WordGiven, WordIds
@@ -14,9 +15,9 @@ from bandits.check import bd_check_on, bd_check_room
 from bandits.decide import BdRounds, bd_chances_on, bd_laws_on, bd_shares_on
 from bandits.learn import bd_listed_on, bd_solved_on
 from bandits.pull_cells import bd_width_parts
-from bandits.thompson_cells import TL_LEN
+from bandits.thompson_cells import TL_LEN, TL_PAIRS, TL_PARTS
 from bandits.words import (
-    BC_ADVISE, BC_ARM_BACK, BC_BENT, BC_BETA_BACK, BC_CHANCE_BACK, BC_COPY, BC_LINEAR_BACK, BC_CROSS_BACK, BC_CURVE_BACK, BC_FOLD, BC_GAIN, BC_GRAM_BACK, BC_HALF, BC_INVERSE_BACK, BC_LEAN_BACK,
+    BC_ADVISE, BC_ARM_BACK, BC_BENT, BC_BETA_BACK, BC_CHANCE_BACK, BC_CHANCE_HELD_BACK, BC_LAW_SHARED, BC_COPY, BC_LINEAR_BACK, BC_CROSS_BACK, BC_CURVE_BACK, BC_FOLD, BC_GAIN, BC_GRAM_BACK, BC_HALF, BC_INVERSE_BACK, BC_LEAN_BACK,
     BC_LOGIT, BC_LOGIT_BACK, BC_LOWER, BC_ODDS_BACK, BC_PROB_BACK, BC_PROB_PART, BC_RECORD_BACK, BC_REWARD_BACK, BC_RIGHT, BC_ROUND_BACK,
     BC_SHARED_BACK, BC_SLOPES, BC_STATE_BACK, BC_TALLY, BC_TIMES, BC_TOLD_BACK, BC_UPPER, BC_USUAL, BC_WIDTH_BACK, BK_BETA, BK_EPSILON, BK_EXP3, BK_EXP4,
     BK_GRADIENT, BK_KL, BK_LIN_TS, BK_LIN_UCB, BK_LOGIT_TS, BK_LOGIT_UCB, BK_NORMAL, BK_SOFTMAX, BK_TUNED, BdPlaces, F_AH, F_ARM, F_COUNT,
@@ -45,7 +46,7 @@ struct _Room(Movable):
 
 def bd_scored_state_bar_on[C: WordColumn](rounds: BdRounds, bar: WordGiven, to: WordGiven) raises:
     """Of the gradients `bar` in the arms' numbers in n rounds (bd_scored_on) that in the record, to `to`. Not for EXP4, which has none. A Beta draw's
-    is that of the attempt the stream accepted, which attempt it is being held (bandits/arm_cells.mojo `bd_beta_back`)."""
+    is that of the quantile at the draw's level (bandits/arm_cells.mojo `_beta_slope`)."""
     ref head = rounds.head
     var p = head.places()
     var n = rounds.n
@@ -62,7 +63,7 @@ def bd_scored_state_bar_on[C: WordColumn](rounds: BdRounds, bar: WordGiven, to: 
     var c = C(room.end, 1)
     c.put(0, rounds.frame())
     rounds.load[C](c)
-    c.load(g, bar.address, rounds.cells(), False, bar.there)
+    c.load(g, bar.address, rounds.cells(), bar.wide, bar.there)
     c.run[BC_COPY](p.total(), 0, 0, 1, QuadArgs(answer))
     if linear:
         var a = QuadArgs(g, parts, answer + p.inverse(), F_LEN + p.inverse())
@@ -79,8 +80,8 @@ def bd_scored_state_bar_on[C: WordColumn](rounds: BdRounds, bar: WordGiven, to: 
         # (V0 and beta stand one behind the other)
         c.run[BC_FOLD](p.s * (p.s + 1), 0, 0, p.k, QuadArgs(answer + p.shared_inverse(), shared, p.k))
     elif kind == BK_BETA:
-        # (lane w1419: a Beta draw's slope in the sum is its own in every round, so an arm goes through its rounds itself)
-        c.run[BC_BETA_BACK](p.k, 0, 0, 1200 * n, QuadArgs(g, answer, n))
+        # (a Beta draw's slope in the sum is its own in every round, so an arm goes through its rounds itself)
+        c.run[BC_BETA_BACK](p.k, 0, 0, 2000 * n, QuadArgs(g, answer, n))
     else:
         c.run[BC_PROB_PART](p.k * runs, 0, 0, n // runs, QuadArgs(g, runs, parts))
         c.run[BC_FOLD](p.k, 0, 0, runs, QuadArgs(folded, parts, runs))
@@ -97,16 +98,72 @@ def bd_scored_state_bar_on[C: WordColumn](rounds: BdRounds, bar: WordGiven, to: 
             c.run[BC_ARM_BACK, BK_EXP3](p.k, 0, 0, 2, a)
         else:  # (UCB1's width has no part of the sums: a mean's slope)
             c.run[BC_ARM_BACK, BK_EPSILON](p.k, 0, 0, 10, a)
-    c.give(answer, p.total(), to.address, False, to.there)
+    c.give(answer, p.total(), to.address, to.wide, to.there)
     c.finish()
 
 
-def bd_thompson_bar_on[C: WordColumn](rounds: BdRounds, bar: WordGiven, by_contexts: Bool, to: WordGiven) raises:
-    """Of the gradients `bar` in a Thompson sampler's probabilities (bd_thompson_on) that in its record, or (`by_contexts`) in its contexts, to `to`. What
-    the probabilities are made of is the centre and the width of each arm's draw (bandits/thompson_cells.mojo), and those pass theirs on as a mean and a
-    bound's width do. Where no context tells two rounds apart the rounds' gradients are added first."""
+def _shared_bar_on[C: WordColumn](rounds: BdRounds, bar: WordGiven, wrt: Int, to: WordGiven) raises:
+    """`bd_thompson_bar_on` of arms that share draws: the mean over the held ones of the gradients given them, in each arm's centre and width and in how its
+    draw moves with the shared normals."""
     ref head = rounds.head
     var p = head.places()
+    var units = rounds.cells()
+    var numbers = p.s + 2
+    var count = p.total()
+    if wrt == WRT_CONTEXTS:
+        count = rounds.n * p.d
+    elif wrt == WRT_ARM_FEATURES:
+        count = units * p.s
+    var room = _Room(rounds.end())
+    var g = room.part(units)
+    var laws = room.part(TL_LEN * units)
+    var moves = room.part(units * p.s)
+    var parts = room.part(units * numbers * TL_PARTS)
+    var told = room.part(units * numbers)
+    var centre = room.part(units)
+    var ones = room.part(units)
+    var in_x = room.part(rounds.n * p.d)
+    var in_z = room.part(units * p.s)
+    var answer = room.part(p.total())
+    var turned = room.part(units * bd_width_parts(p.d, p.s) if wrt == WRT_STATE else 0)
+    var shared = room.part(p.k * p.s * (p.s + 1))
+    var c = C(room.end, 1)
+    c.put(0, rounds.frame())
+    rounds.load[C](c)
+    c.load(g, bar.address, units, bar.wide, bar.there)
+    c.put(ones, List[UInt64](length=units, fill=D64_ONE))
+    bd_laws_on[C](c, head, rounds.n, laws)
+    var wide = p.wide()
+    c.run[BC_LAW_SHARED](units, wide, 0, 8 * (wide + 2) * (wide + 2), QuadArgs(moves))
+    c.run[BC_CHANCE_HELD_BACK](units * TL_PARTS, TL_LEN * p.k + 2 * p.s + 2, 0, 2 * TL_PAIRS // TL_PARTS * 144 * p.k * p.k * 150, QuadArgs(laws, moves, g, parts))
+    c.run[BC_FOLD](units * numbers, 0, 0, TL_PARTS, QuadArgs(told, parts, TL_PARTS))
+    c.run[BC_COPY](units, 0, 0, 1, QuadArgs(centre, told, numbers))
+    if wrt != WRT_STATE:
+        c.run[BC_LINEAR_BACK, 4](rounds.n, 2 * wide, 0, 24 * p.k * (wide + 2) * (wide + 2), QuadArgs(centre, in_x, in_z, told))
+        c.give(in_x if wrt == WRT_CONTEXTS else in_z, count, to.address, to.wide, to.there)
+        c.finish()
+        return
+    c.run[BC_COPY](count, 0, 0, 1, QuadArgs(answer))
+    var a = QuadArgs(ones, turned, answer + p.inverse(), F_LEN + p.inverse(), told)
+    c.run[BC_WIDTH_BACK, 4](units, 0, 0, 24 * (wide + 2) * (wide + 2), a)
+    c.run[BC_RECORD_BACK, 1](p.theta() - p.inverse(), 0, 0, 3 * rounds.n, a)
+    c.run[BC_RECORD_BACK, 0](p.k * p.d, 0, 0, 3 * rounds.n, QuadArgs(centre, 0, answer + p.theta(), F_LEN + p.theta()))
+    c.run[BC_SHARED_BACK, 1](p.k * p.s * (p.s + 1), 0, 0, 3 * rounds.n, QuadArgs(centre, turned, shared))
+    c.run[BC_FOLD](p.s * (p.s + 1), 0, 0, p.k, QuadArgs(answer + p.shared_inverse(), shared, p.k))
+    c.give(answer, count, to.address, to.wide, to.there)
+    c.finish()
+
+
+def bd_thompson_bar_on[C: WordColumn](rounds: BdRounds, bar: WordGiven, wrt: Int, to: WordGiven) raises:
+    """Of the gradients `bar` in a Thompson sampler's probabilities (bd_thompson_on) that in its record, or by `wrt` (WRT_*) in its contexts or its arms'
+    features, to `to`. What the probabilities are made of is the centre and the width of each arm's draw (bandits/thompson_cells.mojo), and those pass theirs
+    on as a mean and a bound's width do. Where no context tells two rounds apart the rounds' gradients are added first."""
+    ref head = rounds.head
+    var p = head.places()
+    if p.s > 0:
+        _shared_bar_on[C](rounds, bar, wrt, to)
+        return
+    var by_contexts = wrt == WRT_CONTEXTS
     var kind = head.kind()
     var n = rounds.n
     var runs = bd_runs(n)
@@ -127,7 +184,7 @@ def bd_thompson_bar_on[C: WordColumn](rounds: BdRounds, bar: WordGiven, by_conte
     var c = C(room.end, 1)
     c.put(0, rounds.frame())
     rounds.load[C](c)
-    c.load(g, bar.address, rounds.cells(), False, bar.there)
+    c.load(g, bar.address, rounds.cells(), bar.wide, bar.there)
     bd_laws_on[C](c, head, rows, laws)
     if not by_contexts:
         c.run[BC_COPY](count, 0, 0, 1, QuadArgs(answer))
@@ -148,7 +205,7 @@ def bd_thompson_bar_on[C: WordColumn](rounds: BdRounds, bar: WordGiven, by_conte
         c.run[BC_RECORD_BACK, 0](p.k * p.d, 0, 0, 3 * n, QuadArgs(centre, 0, answer + p.theta(), F_LEN + p.theta()))
     elif kind == BK_NORMAL:
         c.run[BC_ARM_BACK, BK_NORMAL](p.k, 0, 0, 10, QuadArgs(centre, answer))
-    c.give(answer, count, to.address, False, to.there)
+    c.give(answer, count, to.address, to.wide, to.there)
     c.finish()
 
 
@@ -193,9 +250,9 @@ struct _Batch(Movable):
         """The batch, its arms checked."""
         var p = rounds.head.places()
         rounds.load[C](c)
-        c.load(self.rewards, rewards.address, rounds.n, False, rewards.there)
-        c.load(self.chances, chances.address, rounds.n, False, chances.there)
-        c.load(self.bars, bar.address, p.total(), False, bar.there)
+        c.load(self.rewards, rewards.address, rounds.n, rewards.wide, rewards.there)
+        c.load(self.chances, chances.address, rounds.n, chances.wide, chances.there)
+        c.load(self.bars, bar.address, p.total(), bar.wide, bar.there)
         var ids = WordIds()
         ids.load[C](c, self.arms, arms, rounds.n)
         bd_check_on[C](c, rounds.n, p.k, self.check, False, where)
@@ -276,7 +333,7 @@ def _plain_bar_on[C: WordColumn](rounds: BdRounds, arms: WordGiven, rewards: Wor
             c.run[BC_COPY](2 * p.k + p.m, 0, 0, 1, QuadArgs(answer + p.sums(), l.bars + p.sums()))
             if weighs and (kind == BK_GRADIENT or chances.address == 0):
                 _weights_bar_on[C](c, rounds, l, answer, shares, odds, in_odds, own)
-    c.give(answer, count, to.address, False, to.there)
+    c.give(answer, count, to.address, to.wide, to.there)
     c.finish()
 
 
@@ -359,7 +416,7 @@ def _linear_bar_on[C: WordColumn](rounds: BdRounds, arms: WordGiven, rewards: Wo
     bd_solved_on[C](c, p, white, shared, below, half, 0)
     if wrt == WRT_REWARDS:
         c.run[BC_REWARD_BACK, RB_LINEAR](n, 0, 0, 4 * wide, QuadArgs(l.bars, answer, 0, 0, 0, l.bars + p.slopes()))
-        c.give(answer, n, to.address, False, to.there)
+        c.give(answer, n, to.address, to.wide, to.there)
         c.finish()
         return
     if s > 0:
@@ -372,12 +429,12 @@ def _linear_bar_on[C: WordColumn](rounds: BdRounds, arms: WordGiven, rewards: Wo
     if by_rounds:
         c.run[BC_ROUND_BACK](n, 0, 0, 3 * wide * wide + p.k * s, QuadArgs(tables, l.bars, answer, answer + in_x))
         if wrt == WRT_CONTEXTS:
-            c.give(answer, in_x, to.address, False, to.there)
+            c.give(answer, in_x, to.address, to.wide, to.there)
         else:
-            c.give(answer + in_x, in_z, to.address, False, to.there)
+            c.give(answer + in_x, in_z, to.address, to.wide, to.there)
     else:
         c.run[BC_STATE_BACK, 0](p.total(), 0, 0, 4, QuadArgs(l.bars, tables, answer))
-        c.give(answer, p.total(), to.address, False, to.there)
+        c.give(answer, p.total(), to.address, to.wide, to.there)
     c.finish()
 
 
@@ -437,5 +494,5 @@ def _logistic_bar_on[C: WordColumn](rounds: BdRounds, before: WordGiven, arms: W
         c.run[BC_LOGIT_BACK](n, 0, 0, 2 * d * d + 8 * d, QuadArgs(tables, weight, rest, curve, solved, answer))
     else:
         c.run[BC_STATE_BACK, 1](p.total(), 0, 0, 2 * d + 6, QuadArgs(l.bars, tables, answer, solved, earlier))
-    c.give(answer, count, to.address, False, to.there)
+    c.give(answer, count, to.address, to.wide, to.there)
     c.finish()
