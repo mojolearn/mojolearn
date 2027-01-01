@@ -17,6 +17,7 @@ operations (src/core/schema/session_operations.tsv) and the products. Each is th
   reduce      without the axes dim (every one by default), or with a 1 there under keepdim
   reduce_one  the same of one axis; of a tensor of that axis alone, one number in an axis of its own
   alike       the first tensor's, which every other must have
+  items       each tensor holds one number or as many as the largest: the first's that holds as many, (1,) where each is a number
   loss        one number, as a tensor of 1 by 1; with reduction='none' a number for each of the input, whose shape the target must have
   class_loss  the same, with reduction='none' a number for each position: the input's shape without its last axis, the classes
   sequence_loss  the same, with reduction='none' a number for each of the input's axis 1, the sequences
@@ -572,6 +573,23 @@ def _ranged(call: CallNumbers) raises -> List[Int]:
     return dims^
 
 
+def _itemed(given: List[List[Int]]) raises -> List[Int]:
+    """The shape of the first tensor that has as many numbers as the largest; each has that many or one (astro/astro_run.mojo `astro_plan`)."""
+    var most = 1
+    for t in range(len(given)):  # small-loop(the step's tensors)
+        most = max(most, _count(given[t]))
+    var first = -1
+    for t in range(len(given)):  # small-loop(the step's tensors)
+        var numbers = _count(given[t])
+        if numbers != most and numbers != 1:
+            raise Error("a tensor has " + String(numbers) + " numbers where the others have " + String(most) + ": one, or as many as the others")
+        if first < 0 and numbers == most and (most > 1 or len(given[t]) > 0):
+            first = t
+    if first < 0:
+        return List[Int](length=1, fill=1)
+    return given[first].copy()
+
+
 def _by_call(rule: String, given: List[List[Int]], call: CallNumbers, mut known: Bool) raises -> List[Int]:
     """The rules of the module note from reduce_one on; `known` False for a word that is none of them, or for too few tensors."""
     known = True
@@ -597,6 +615,8 @@ def _by_call(rule: String, given: List[List[Int]], call: CallNumbers, mut known:
             if not _same_shape(given[0], given[t]):
                 raise Error("the tensors must have one shape, got " + shape_text(given[0]) + " and " + shape_text(given[t]))
         return given[0].copy()
+    if rule == "items":
+        return _itemed(given)
     if rule == "pad":
         return _padded(given[0], call)
     if rule == "flatten":

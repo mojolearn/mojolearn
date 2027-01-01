@@ -338,6 +338,9 @@ def check_rules_of_the_call() raises:
     _shaped(String("reduce_one"), String('{"axis": 1, "keepdims": true}'), a, none, String("(5, 1)"))
     _shaped(String("alike"), String("{}"), a, a, String("(5, 3)"))
     _shaped(String("alike"), String("{}"), a, b, String("the tensors must have one shape"))
+    var one: List[Int] = [1, 1]
+    _shaped(String("items"), String("{}"), one, a, String("(5, 3)"))  # (one number beside fifteen)
+    _shaped(String("items"), String("{}"), row, a, String("a tensor has 3 numbers where the others have 15"))
     _shaped(String("class_loss"), String('{"reduction": "none"}'), stack, none, String("(4, 1, 5)"))
     _shaped(String("sequence_loss"), String('{"reduction": "none"}'), stack, none, String("(1,)"))
     _shaped(String("sequence_loss"), String('{"reduction": "sum"}'), stack, none, String("(1, 1)"))

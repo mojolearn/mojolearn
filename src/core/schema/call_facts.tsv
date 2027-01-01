@@ -441,3 +441,267 @@ recsys.*	init_stdev	minimum	0	recsys/fm_entry.mojo	rs_number(f[unsafe_offset=F_S
 recsys.*	l2_reg_w	minimum	0	recsys/fm_entry.mojo	rs_number(f[unsafe_offset=F_REG_W], String("l2_reg_w"), who)
 recsys.*	l2_reg_V	minimum	0	recsys/fm_entry.mojo	rs_number(f[unsafe_offset=F_REG_V], String("l2_reg_V"), who)
 recsys.*	batch_size	minimum	1	recsys/fm_entry.mojo	rs_whole(q[unsafe_offset=Q_BATCH], 1, String("batch_size"), who)
+# ---- astro: an array of points or of numbers has as many items as the others, or one; the answer has the axes of the first full one
+astro.quaternion_multiply	p	shape	[...,4]	astro/astro_fn_entry.mojo	_names("p", "q"), [4, 4], [4],
+astro.quaternion_multiply	q	shape	[...,4]	astro/astro_fn_entry.mojo	_names("p", "q"), [4, 4], [4],
+astro.quaternion_multiply	->product	shape	[...,4]	astro/astro_fn_entry.mojo	_names("p", "q"), [4, 4], [4],
+astro.quaternion_rotate	q	shape	[...,4]	astro/astro_fn_entry.mojo	_names("q", "vectors"), [4, 3], [3],
+astro.quaternion_rotate	vectors	shape	[...,3]	astro/astro_fn_entry.mojo	_names("q", "vectors"), [4, 3], [3],
+astro.quaternion_rotate	->rotated	shape	[...,3]	astro/astro_fn_entry.mojo	_names("q", "vectors"), [4, 3], [3],
+astro.quaternion_slerp	q0	shape	[...,4]	astro/astro_fn_entry.mojo	_three("q0", "q1", "t"), [4, 4, 1], [4],
+astro.quaternion_slerp	q1	shape	[...,4]	astro/astro_fn_entry.mojo	_three("q0", "q1", "t"), [4, 4, 1], [4],
+astro.quaternion_slerp	t	undecided	any shape of as many numbers as there are rotations, or one	astro/astro_run.mojo	 (give one item or as many as the others)
+astro.quaternion_slerp	->rotation	shape	[...,4]	astro/astro_fn_entry.mojo	_three("q0", "q1", "t"), [4, 4, 1], [4],
+astro.quaternion_to_matrix	q	shape	[...,4]	astro/astro_fn_entry.mojo	[String("q")], [4], [9], [String("matrix")]
+astro.quaternion_to_matrix	->matrix	shape	[...,3,3]	astro/astro_fn_entry.mojo	[String("q")], [4], [9], [String("matrix")]
+astro.matrix_to_quaternion	matrix	shape	[...,3,3]	astro/astro_run.mojo	 must have shape (..., 3, 3), got rank
+astro.matrix_to_quaternion	->quaternion	shape	[...,4]	astro/astro_fn_entry.mojo	[String("matrix")], [9], [4],
+astro.quaternion_to_euler	q	shape	[...,4]	astro/astro_fn_entry.mojo	[String("q")], [4], [3], [String("angles")]
+astro.quaternion_to_euler	->angles	shape	[...,3]	astro/astro_fn_entry.mojo	[String("q")], [4], [3], [String("angles")]
+astro.euler_to_quaternion	angles	undecided	seq's count of axes on the last one, any shape for one axis	astro/astro_fn_entry.mojo	angles of any shape (the door's plan: width len(seq); one axis: every element an item)
+astro.euler_to_quaternion	->quaternion	shape	[...,4]	astro/astro_fn_entry.mojo	[String("angles")], [nax], [4],
+astro.geodetic2ecef	->x	rule	items	astro/astro_fn_entry.mojo	[1, 1, 1], [1, 1, 1], outs^)
+astro.geodetic2ecef	->y	rule	items	astro/astro_fn_entry.mojo	[1, 1, 1], [1, 1, 1], outs^)
+astro.geodetic2ecef	->z	rule	items	astro/astro_fn_entry.mojo	[1, 1, 1], [1, 1, 1], outs^)
+astro.ecef2geodetic	->lat	rule	items	astro/astro_fn_entry.mojo	[1, 1, 1], [1, 1, 1], outs^)
+astro.ecef2geodetic	->lon	rule	items	astro/astro_fn_entry.mojo	[1, 1, 1], [1, 1, 1], outs^)
+astro.ecef2geodetic	->alt	rule	items	astro/astro_fn_entry.mojo	[1, 1, 1], [1, 1, 1], outs^)
+astro.*2enu	->e	rule	items	astro/astro_fn_entry.mojo	_local_names(operation), [1, 1, 1, 1, 1, 1], [1, 1, 1], _local_outs(operation))
+astro.*2enu	->n	rule	items	astro/astro_fn_entry.mojo	_local_names(operation), [1, 1, 1, 1, 1, 1], [1, 1, 1], _local_outs(operation))
+astro.*2enu	->u	rule	items	astro/astro_fn_entry.mojo	_local_names(operation), [1, 1, 1, 1, 1, 1], [1, 1, 1], _local_outs(operation))
+astro.*2ned	->n	rule	items	astro/astro_fn_entry.mojo	_local_names(operation), [1, 1, 1, 1, 1, 1], [1, 1, 1], _local_outs(operation))
+astro.*2ned	->e	rule	items	astro/astro_fn_entry.mojo	_local_names(operation), [1, 1, 1, 1, 1, 1], [1, 1, 1], _local_outs(operation))
+astro.*2ned	->d	rule	items	astro/astro_fn_entry.mojo	_local_names(operation), [1, 1, 1, 1, 1, 1], [1, 1, 1], _local_outs(operation))
+astro.*2ecef	->x	rule	items	astro/astro_fn_entry.mojo	_local_names(operation), [1, 1, 1, 1, 1, 1], [1, 1, 1], _local_outs(operation))
+astro.*2ecef	->y	rule	items	astro/astro_fn_entry.mojo	_local_names(operation), [1, 1, 1, 1, 1, 1], [1, 1, 1], _local_outs(operation))
+astro.*2ecef	->z	rule	items	astro/astro_fn_entry.mojo	_local_names(operation), [1, 1, 1, 1, 1, 1], [1, 1, 1], _local_outs(operation))
+astro.*2geodetic	->lat	rule	items	astro/astro_fn_entry.mojo	_local_names(operation), [1, 1, 1, 1, 1, 1], [1, 1, 1], _local_outs(operation))
+astro.*2geodetic	->lon	rule	items	astro/astro_fn_entry.mojo	_local_names(operation), [1, 1, 1, 1, 1, 1], [1, 1, 1], _local_outs(operation))
+astro.*2geodetic	->alt	rule	items	astro/astro_fn_entry.mojo	_local_names(operation), [1, 1, 1, 1, 1, 1], [1, 1, 1], _local_outs(operation))
+astro.ec*_to_ec*	->x	rule	items	astro/astro_fn_entry.mojo	[1, 1, 1, 1], [1, 1, 1], _three("x", "y", "z"))
+astro.ec*_to_ec*	->y	rule	items	astro/astro_fn_entry.mojo	[1, 1, 1, 1], [1, 1, 1], _three("x", "y", "z"))
+astro.ec*_to_ec*	->z	rule	items	astro/astro_fn_entry.mojo	[1, 1, 1, 1], [1, 1, 1], _three("x", "y", "z"))
+astro.earth_rotation_angle	->era	rule	items	astro/astro_fn_entry.mojo	_names("jd_day", "jd_fraction"), [1, 1], [1],
+astro.haversine_distance	->distance	rule	items	astro/astro_fn_entry.mojo	ASTRO_OP_HAVERSINE, names^, [1, 1, 1, 1], [1], [String("distance")])
+astro.vincenty_inverse	->distance	rule	items	astro/astro_fn_entry.mojo	[1, 1, 1, 1], [1, 1, 1], outs^)
+astro.vincenty_inverse	->azimuth1	rule	items	astro/astro_fn_entry.mojo	[1, 1, 1, 1], [1, 1, 1], outs^)
+astro.vincenty_*	->azimuth2	rule	items	astro/astro_fn_entry.mojo	[1, 1, 1, 1], [1, 1, 1], outs^)
+astro.vincenty_direct	->lat2	rule	items	astro/astro_fn_entry.mojo	[1, 1, 1, 1], [1, 1, 1], outs^)
+astro.vincenty_direct	->lon2	rule	items	astro/astro_fn_entry.mojo	[1, 1, 1, 1], [1, 1, 1], outs^)
+astro.haversine_distance	radius	exclusive_minimum	0	astro/astro_fn_entry.mojo	astro_positive(f[unsafe_offset=F_PARAM], "radius", where)
+astro.vincenty_*	tol	exclusive_minimum	0	astro/astro_fn_entry.mojo	astro_positive(f[unsafe_offset=F_PARAM], "tol", where)
+astro.vincenty_*	max_iter	minimum	1	astro/astro_run.mojo	: max_iter must be between 1 and 100000, got
+astro.vincenty_*	max_iter	maximum	100000	astro/astro_run.mojo	: max_iter must be between 1 and 100000, got
+astro.kepler_propagate	newton_iterations	minimum	1	astro/astro_run.mojo	: newton_iterations must be between 1 and 1000, got
+astro.kepler_propagate	newton_iterations	maximum	1000	astro/astro_run.mojo	: newton_iterations must be between 1 and 1000, got
+astro.kepler_to_state	a	undecided	any shape of as many numbers as there are orbits, or one	astro/astro_run.mojo	 (give one item or as many as the others)
+astro.kepler_to_state	ecc	undecided	any shape of as many numbers as there are orbits, or one	astro/astro_run.mojo	 (give one item or as many as the others)
+astro.kepler_to_state	inc	undecided	any shape of as many numbers as there are orbits, or one	astro/astro_run.mojo	 (give one item or as many as the others)
+astro.kepler_to_state	raan	undecided	any shape of as many numbers as there are orbits, or one	astro/astro_run.mojo	 (give one item or as many as the others)
+astro.kepler_to_state	argp	undecided	any shape of as many numbers as there are orbits, or one	astro/astro_run.mojo	 (give one item or as many as the others)
+astro.kepler_to_state	nu	undecided	any shape of as many numbers as there are orbits, or one	astro/astro_run.mojo	 (give one item or as many as the others)
+astro.kepler_to_state	->r	shape	[...,3]	astro/astro_fn_entry.mojo	[1, 1, 1, 1, 1, 1], [3, 3], _names("r", "v"))
+astro.kepler_to_state	->v	shape	[...,3]	astro/astro_fn_entry.mojo	[1, 1, 1, 1, 1, 1], [3, 3], _names("r", "v"))
+astro.state_to_kepler	r	shape	[...,3]	astro/astro_fn_entry.mojo	_names("r", "v"), [3, 3], [1, 1, 1, 1, 1, 1],
+astro.state_to_kepler	v	shape	[...,3]	astro/astro_fn_entry.mojo	_names("r", "v"), [3, 3], [1, 1, 1, 1, 1, 1],
+astro.state_to_kepler	->a	undecided	the axes of r before its last, one axis of 1 where it has none	astro/astro_run.mojo	The item grid's shape is the first full input's leading axes.
+astro.state_to_kepler	->ecc	undecided	the axes of r before its last, one axis of 1 where it has none	astro/astro_run.mojo	The item grid's shape is the first full input's leading axes.
+astro.state_to_kepler	->inc	undecided	the axes of r before its last, one axis of 1 where it has none	astro/astro_run.mojo	The item grid's shape is the first full input's leading axes.
+astro.state_to_kepler	->raan	undecided	the axes of r before its last, one axis of 1 where it has none	astro/astro_run.mojo	The item grid's shape is the first full input's leading axes.
+astro.state_to_kepler	->argp	undecided	the axes of r before its last, one axis of 1 where it has none	astro/astro_run.mojo	The item grid's shape is the first full input's leading axes.
+astro.state_to_kepler	->nu	undecided	the axes of r before its last, one axis of 1 where it has none	astro/astro_run.mojo	The item grid's shape is the first full input's leading axes.
+astro.*	r0	shape	[...,3]	astro/astro_fn_entry.mojo	_three("r0", "v0", "t_eval"), [3, 3, 1], [-1], _names("r", "v"))
+astro.*	v0	shape	[...,3]	astro/astro_fn_entry.mojo	_three("r0", "v0", "t_eval"), [3, 3, 1], [-1], _names("r", "v"))
+astro.kepler_propagate	->r	shape	[...,T,3]	astro/astro_run.mojo	shape.append(t_count)
+astro.kepler_propagate	->v	shape	[...,T,3]	astro/astro_run.mojo	shape.append(t_count)
+astro.propagate_orbits	->r	shape	[...,T,3]	astro/astro_run.mojo	shape.append(t_count)
+astro.propagate_orbits	->v	shape	[...,T,3]	astro/astro_run.mojo	shape.append(t_count)
+astro.ballistic_trajectory	->r	shape	[...,T,3]	astro/astro_run.mojo	shape.append(t_count)
+astro.ballistic_trajectory	->v	shape	[...,T,3]	astro/astro_run.mojo	shape.append(t_count)
+astro.*	mu	undecided	any shape of as many numbers as there are orbits, or one	astro/astro_run.mojo	each is an input of width 1 beside the others, so it has as
+astro.*	j2	undecided	any shape of as many numbers as there are orbits, or one	astro/astro_run.mojo	each is an input of width 1 beside the others, so it has as
+astro.*	r_eq	undecided	any shape of as many numbers as there are orbits, or one	astro/astro_run.mojo	each is an input of width 1 beside the others, so it has as
+astro.*	omega	undecided	any shape of as many numbers as there are orbits, or one	astro/astro_run.mojo	each is an input of width 1 beside the others, so it has as
+astro.*	ballistic_coefficient	undecided	any shape of as many numbers as there are bodies, or one	astro/astro_run.mojo	each is an input of width 1 beside the others, so it has as
+astro.*	rho0	undecided	any shape of as many numbers as there are bodies, or one	astro/astro_run.mojo	each is an input of width 1 beside the others, so it has as
+astro.propagate_orbits	h0	undecided	any shape of as many numbers as there are bodies, or one	astro/astro_run.mojo	each is an input of width 1 beside the others, so it has as
+astro.ballistic_trajectory	h0	undecided	any shape of as many numbers as there are bodies, or one	astro/astro_run.mojo	each is an input of width 1 beside the others, so it has as
+astro.*	scale_height	undecided	any shape of as many numbers as there are bodies, or one	astro/astro_run.mojo	each is an input of width 1 beside the others, so it has as
+astro.*	g	undecided	any shape of as many numbers as there are bodies, or one	astro/astro_run.mojo	each is an input of width 1 beside the others, so it has as
+astro.*	dt	exclusive_minimum	0	astro/astro_fn_entry.mojo	astro_positive(f[unsafe_offset=F_DT], "dt", where)
+astro.*	rtol	exclusive_minimum	0	astro/astro_fn_entry.mojo	astro_positive(f[unsafe_offset=F_RTOL], "rtol", where)
+astro.*	atol	minimum	0	astro/astro_run.mojo	: atol must be non-negative
+astro.*	max_step	exclusive_minimum	0	astro/astro_fn_entry.mojo	astro_positive(f[unsafe_offset=F_MAXSTEP], "max_step", where)
+astro.*	first_step	exclusive_minimum	0	astro/astro_fn_entry.mojo	astro_positive(f[unsafe_offset=F_FIRST], "first_step", where)
+astro.*	max_steps	minimum	1	astro/astro_run.mojo	: max_steps must be at least 1
+astro.kepler_propagate	t	shape	[] or [T]	astro/astro_run.mojo	 must be one-dimensional
+astro.*	t_eval	shape	[] or [T]	astro/astro_run.mojo	 must be one-dimensional
+# ---- tsml: a series of t times and d coordinates, a set of n of them; a panel's series are of c channels and t times
+tsml.*	s1	shape	[t] or [t,d]	tsml/request.mojo	 is a series of at least one time, (times,) or (times, d)
+tsml.*	s2	shape	[s] or [s,d]	tsml/request.mojo	 is a series of at least one time, (times,) or (times, d)
+tsml.*	dataset1	shape	[t] or [n,t] or [n,t,d]	tsml/request.mojo	 is a set of series of at least one time, (series, times, d) or (series, times)
+tsml.*	dataset2	shape	[s] or [k,s] or [k,s,d]	tsml/request.mojo	 is a set of series of at least one time, (series, times, d) or (series, times)
+tsml.lb_envelope	ts	shape	[t] or [t,d]	tsml/request.mojo	 is a series of at least one time, (times,) or (times, d)
+tsml.lb_keogh*	ts_query	shape	[t] or [t,d]	tsml/request.mojo	 is a series of at least one time, (times,) or (times, d)
+tsml.lb_keogh*	ts_candidate	shape	[t] or [t,d]	tsml/metric_calls.mojo	ts_query and ts_candidate have as many times, got
+tsml.lb_keogh_vjp	grad	shape	[*1]	tsml/metric_calls.mojo	grad is one number
+tsml.dtw	->distance	shape	[]	tsml/metric_calls.mojo	answers.put(r, String("distance"), List[Int](), made)
+tsml.dtw_path	->distance	shape	[]	tsml/metric_calls.mojo	answers.put(r, String("distance"), List[Int](), made)
+tsml.soft_dtw	->distance	shape	[]	tsml/metric_calls.mojo	answers.put(r, String("distance"), List[Int](), made)
+tsml.gak	->distance	shape	[]	tsml/metric_calls.mojo	answers.put(r, String("distance"), List[Int](), made)
+tsml.lb_keogh	->distance	shape	[]	tsml/metric_calls.mojo	answers.put(r, String("distance"), List[Int](), bound)
+tsml.dtw_path	->path	shape	[steps,2]	tsml/metric_calls.mojo	answers.put_whole(r, String("path"), [taken, 2], steps + 2 * (room - taken))
+tsml.soft_dtw_alignment	->alignment	shape	[t,s]	tsml/metric_calls.mojo	answers.put(r, String("alignment"), [a.times, b.times], run.shares())
+tsml.soft_dtw_alignment	->similarity	shape	[]	tsml/metric_calls.mojo	answers.put(r, String("similarity"), List[Int](), made)
+tsml.cdist_*	->distances	shape	[n,k]	tsml/metric_calls.mojo	answers.put(r, String("distances"), [a.count, b.count], made)
+tsml.cdist_vjp	grad	undecided	a number for each pair of series, in any shape	tsml/metric_calls.mojo	grad holds a number for each of the
+tsml.cdist_vjp	->grad1	shape_of	dataset1	tsml/metric_calls.mojo	answers.put(r, String("grad1"), x.dims, grad_a)
+tsml.cdist_vjp	->grad2	shape_of	dataset2	tsml/metric_calls.mojo	answers.put(r, String("grad2"), second, grad_b)
+tsml.lb_envelope	->envelope_down	shape_of	ts	tsml/metric_calls.mojo	answers.put(r, String("envelope_down"), shape, low)
+tsml.lb_envelope	->envelope_up	shape_of	ts	tsml/metric_calls.mojo	answers.put(r, String("envelope_up"), shape, high)
+tsml.lb_keogh_vjp	->grad1	shape_of	ts_query	tsml/metric_calls.mojo	answers.put(r, String("grad1"), q.array(TA_X).dims, to_x)
+tsml.lb_keogh_vjp	->grad2	shape_of	ts_candidate	tsml/metric_calls.mojo	answers.put(r, String("grad2"), q.array(TA_Y).dims, to_y)
+tsml.rocket_*	X	shape	[n,t] or [n,c,t]	tsml/kernel_calls.mojo	X is a set of series, (series, channels, times) or (series, times)
+tsml.mini_rocket_*	X	shape	[n,t] or [n,1,t]	tsml/kernel_calls.mojo	 channels: this transform takes series of one; Rocket takes several
+tsml.multi_rocket_*	X	shape	[n,t] or [n,1,t]	tsml/kernel_calls.mojo	 channels: this transform takes series of one; Rocket takes several
+tsml.*	X	shape	[t] or [n,t] or [n,t,d]	tsml/request.mojo	 is a set of series of at least one time, (series, times, d) or (series, times)
+tsml.*barycenter*	weights	shape	[n]tsml/request.mojo	weights holds one number for each of the
+tsml.dtw_barycenter_averaging	init_barycenter	shape	[s] or [s,d]	tsml/metric_calls.mojo	one_series(r, q, TA_START, String("the start"))
+tsml.softdtw_barycenter	init	shape	[s] or [s,d]	tsml/metric_calls.mojo	one_series(r, q, TA_START, String("the start"))
+tsml.*	barycenter	shape	[s] or [s,d]	tsml/metric_calls.mojo	one_series(r, q, TA_START, String("barycenter"))
+tsml.*_barycenter_vjp	grad	shape	[s] or [s,d]	tsml/metric_calls.mojo	grad has the barycenter's shape, (
+tsml.euclidean_barycenter	->barycenter	shape	[t,d]	tsml/metric_calls.mojo	made.put(r, String("barycenter"), [x.times, x.d], mean)
+tsml.dtw_barycenter_averaging	->barycenter	shape	[s,d]	tsml/metric_calls.mojo	answers.put(r, String("barycenter"), [center.times, x.d], center.at)
+tsml.softdtw_barycenter	->barycenter	shape	[s,d]	tsml/metric_calls.mojo	answers.put(r, String("barycenter"), [center.times, x.d], center.at)
+tsml.*_barycenter_vjp	->grad1	shape_of	X	tsml/metric_calls.mojo	answers.put(r, String("grad1"), q.array(TA_X).dims, back)
+tsml.*_barycenter_vjp	->grad2	shape	[n]	tsml/metric_calls.mojo	answers.put(r, String("grad2"), [x.count], of_weights)
+tsml.time_series_kmeans_fit	init_centers	shape	[t] or [=n_clusters,t] or [=n_clusters,t,d]	tsml/metric_calls.mojo	init holds n_clusters centers of X's shape, (
+tsml.*	cluster_centers_	shape	[s] or [k,s] or [k,s,d]	tsml/metric_calls.mojo	series_set(r, q, TA_START, String("cluster_centers_"))
+tsml.time_series_kmeans_fit	->cluster_centers_	shape	[=n_clusters,t,d]	tsml/metric_calls.mojo	answers.put(r, String("cluster_centers_"), [k, x.times, x.d], made.centers.at)
+tsml.time_series_kmeans_fit	->labels_	shape	[n]	tsml/metric_calls.mojo	answers.put_whole(r, String("labels_"), [x.count], made.labels)
+tsml.time_series_kmeans_fit	->inertia_	shape	[]	tsml/metric_calls.mojo	answers.put(r, String("inertia_"), List[Int](), inertia)
+tsml.time_series_kmeans_fit	->n_iter_	shape	[]	tsml/metric_calls.mojo	answers.put_whole(r, String("n_iter_"), List[Int](), rounds)
+tsml.time_series_kmeans_predict	->labels	shape	[n]	tsml/metric_calls.mojo	answers.put_whole(r, String("labels"), [x.count], labels)
+tsml.time_series_kmeans_transform	->distances	shape	[n,k]	tsml/metric_calls.mojo	answers.put(r, String("distances"), [x.count, centers.count], apart)
+tsml.kneighbors_time_series_fit	y	shape	[n]	tsml/metric_calls.mojo	y holds one label for each of the
+tsml.kneighbors_time_series_fit	->X_fit_	shape	[n,t,d]	tsml/metric_calls.mojo	answers.put(r, String("X_fit_"), [x.count, x.times, x.d], x.at)
+tsml.kneighbors_time_series_fit	->y_fit_	shape	[n]	tsml/metric_calls.mojo	answers.put_whole(r, String("y_fit_"), [x.count], codes)
+tsml.kneighbors_time_series_fit	->classes_	shape	[classes]	tsml/metric_calls.mojo	answers.put_whole(r, String("classes_"), [count], classes)
+tsml.*	X_fit_	shape	[s] or [k,s] or [k,s,d]	tsml/metric_calls.mojo	series_set(r, q, TA_START, String("X_fit_"))
+tsml.*	y_fit_	undecided	the fit's own, which the call does not check	tsml/metric_calls.mojo	var codes = r.labels(q.array(TA_LABELS))
+tsml.kneighbors_time_series_predict*	classes_	shape	[*classes]	tsml/metric_calls.mojo	var given = q.array(TA_CLASSES)
+tsml.kneighbors_time_series_predict	->labels	shape	[n]	tsml/metric_calls.mojo	answers.put_whole(r, String("labels"), [x.count], named(r, r.labels(given), best, x.count))
+tsml.kneighbors_time_series_predict_proba	->probabilities	shape	[n,classes]	tsml/metric_calls.mojo	answers.put(r, String("probabilities"), [x.count, count], shares)
+tsml.kneighbors_time_series_kneighbors	->distances	shape	[n,=n_neighbors]	tsml/metric_calls.mojo	answers.put(r, String("distances"), [x.count, k], near)
+tsml.kneighbors_time_series_kneighbors	->indices	shape	[n,=n_neighbors]	tsml/metric_calls.mojo	answers.put_whole(r, String("indices"), [x.count, k], places)
+tsml.time_series_scaler_*	->X_scaled	shape_of	X	tsml/kernel_calls.mojo	answers.put(r, String("X_scaled"), q.array(TA_X).dims, made)
+tsml.time_series_resampler	->X_resampled	shape	[n,=sz,d]	tsml/kernel_calls.mojo	answers.put(r, String("X_resampled"), [x.count, size, x.d], made)
+tsml.rocket_fit	->parameters_	shape	[4,=num_kernels]	tsml/kernel_calls.mojo	answers.put_whole(r, String("parameters_"), [4, kernels], d[RQ_LENGTH])
+tsml.rocket_fit	->channels_	shape	[=num_kernels,wide]	tsml/kernel_calls.mojo	answers.put_whole(r, String("channels_"), [kernels, wide], d[RQ_CHANNEL])
+tsml.rocket_fit	->biases_	shape	[=num_kernels]	tsml/kernel_calls.mojo	answers.put_bits(r, String("biases_"), [kernels], d[RQ_BIAS])
+tsml.rocket_fit	->weights_	shape	[=num_kernels,wide,11]	tsml/kernel_calls.mojo	answers.put_bits(r, String("weights_"), [kernels, wide, RK_LONGEST], d[RQ_WEIGHT])
+tsml.rocket_*	parameters_	shape	[4,K]	tsml/kernel_calls.mojo	if p.rank() != 2 or p.dims[0] != 4 or c.rank() != 2 or c.dims[0] != p.dims[1]:
+tsml.rocket_*	channels_	shape	[K,wide]	tsml/kernel_calls.mojo	if p.rank() != 2 or p.dims[0] != 4 or c.rank() != 2 or c.dims[0] != p.dims[1]:
+tsml.rocket_*	biases_	shape	[*K]	tsml/kernel_calls.mojo	_float_bits(r, q, TA_BIAS, kernels, String("biases_"))
+tsml.rocket_*	weights_	shape	[*K * wide * 11]	tsml/kernel_calls.mojo	_float_bits(r, q, TA_WEIGHTS, kernels * wide * RK_LONGEST, String("weights_"))
+tsml.rocket_transform	->features	shape	[n,2 * K]	tsml/kernel_calls.mojo	answers.put_bits(r, String("features"), [x.n, 2 * kernels], d[RQ_OUT])
+tsml.rocket_vjp	grad	shape	[*n * 2 * K]	tsml/kernel_calls.mojo	var gradient = _gradient(r, q, 2 * items)
+tsml.rocket_vjp	->grad1	shape_of	X	tsml/kernel_calls.mojo	answers.put(r, String("grad1"), q.array(TA_X).dims, back)
+tsml.m*_rocket_fit	->parameters_	shape	[3,features]	tsml/kernel_calls.mojo	answers.put_whole(r, String("parameters_"), [3, made.features], made.table)
+tsml.m*_rocket_fit	->biases_	shape	[features]	tsml/kernel_calls.mojo	answers.put_bits(r, String("biases_"), [made.features], made.bias)
+tsml.multi_rocket_fit	->parameters_diff_	shape	[3,others]	tsml/kernel_calls.mojo	answers.put_whole(r, String("parameters_diff_"), [3, other.features], other.table)
+tsml.multi_rocket_fit	->biases_diff_	shape	[others]	tsml/kernel_calls.mojo	answers.put_bits(r, String("biases_diff_"), [other.features], other.bias)
+tsml.m*_rocket_*	parameters_	shape	[3,features]	tsml/kernel_calls.mojo	if p.rank() != 2 or p.dims[0] != 3:
+tsml.m*_rocket_*	parameters_diff_	shape	[3,others]	tsml/kernel_calls.mojo	if p.rank() != 2 or p.dims[0] != 3:
+tsml.m*_rocket_*	biases_	shape	[*features]	tsml/kernel_calls.mojo	_float_bits(r, q, bias, p.dims[1], String("the biases"))
+tsml.m*_rocket_*	biases_diff_	shape	[*others]	tsml/kernel_calls.mojo	_float_bits(r, q, bias, p.dims[1], String("the biases"))
+tsml.mini_rocket_transform	->features	shape	[n,features]	tsml/kernel_calls.mojo	answers.put_bits(r, String("features"), [x.n, fit.features], to)
+tsml.multi_rocket_transform	->features	shape	[n,columns]	tsml/kernel_calls.mojo	answers.put_bits(r, String("features"), [x.n, row], to)
+tsml.mini_rocket_fit_vjp	grad	undecided	as many numbers as the fit's biases_	tsml/kernel_calls.mojo	var given = _gradient(r, q, total)
+tsml.multi_rocket_vjp	grad	undecided	a number for each of the transform's features	tsml/kernel_calls.mojo	var gradient = _gradient(r, q, x.n * row)
+tsml.mini_rocket_fit_vjp	->grad1	shape_of	X	tsml/kernel_calls.mojo	answers.put(r, String("grad1"), q.array(TA_X).dims, back)
+tsml.multi_rocket_vjp	->grad1	shape_of	X	tsml/kernel_calls.mojo	answers.put(r, String("grad1"), q.array(TA_X).dims, back)
+tsml.multi_rocket_vjp	->grad2	shape	[features]	tsml/kernel_calls.mojo	answers.put(r, String("grad2"), [fit.features], own)
+tsml.multi_rocket_vjp	->grad3	shape	[others]	tsml/kernel_calls.mojo	answers.put(r, String("grad3"), [other.features], others)
+tsml.shapelet_*	shapelets	shape	[l] or [k,l] or [k,l,d]	tsml/kernel_calls.mojo	series_set(r, q, TA_START, String("shapelets"))
+tsml.shapelet_transform	->distances	shape	[n,k]	tsml/kernel_calls.mojo	answers.put(r, String("distances"), [x.count, k.count], apart)
+tsml.shapelet_transform	->locations	shape	[n,k]	tsml/kernel_calls.mojo	answers.put_whole(r, String("locations"), [x.count, k.count], shapes.where_)
+tsml.shapelet_vjp	grad	shape	[*n * k]	tsml/kernel_calls.mojo	var given = _gradient(r, q, cells)
+tsml.shapelet_vjp	->grad1	shape_of	X	tsml/kernel_calls.mojo	answers.put(r, String("grad1"), q.array(TA_X).dims, to_x)
+tsml.shapelet_vjp	->grad2	shape_of	shapelets	tsml/kernel_calls.mojo	answers.put(r, String("grad2"), q.array(TA_START).dims, to_k)
+tsml.learning_shapelets_fit	y	shape	[n]	tsml/metric_calls.mojo	y holds one label for each of the
+tsml.learning_shapelets_fit	n_shapelets_per_size	shape	[sizes,2]	tsml/kernel_calls.mojo	n_shapelets_per_size holds rows (length, number of shapelets)
+tsml.learning_shapelets_fit	init_shapelets	shape	[l] or [k,l] or [k,l,d]	tsml/kernel_calls.mojo	series_set(r, q, TA_START, String("init_shapelets"))
+tsml.learning_shapelets_fit	->shapelets_	shape	[k,longest,d]	tsml/kernel_calls.mojo	answers.put(r, String("shapelets_"), [k, longest, x.d], shapelets.at)
+tsml.learning_shapelets_fit	->coef_	shape	[k,classes]	tsml/kernel_calls.mojo	answers.put(r, String("coef_"), [k, c], weights)
+tsml.learning_shapelets_fit	->intercept_	shape	[classes]	tsml/kernel_calls.mojo	answers.put(r, String("intercept_"), [c], weights + k * c)
+tsml.learning_shapelets_fit	->classes_	shape	[classes]	tsml/kernel_calls.mojo	answers.put_whole(r, String("classes_"), [c], classes)
+tsml.learning_shapelets_fit	->loss_	shape	[]	tsml/kernel_calls.mojo	answers.put(r, String("loss_"), List[Int](), loss)
+tsml.learning_shapelets_predict*	shapelets_	shape	[l] or [k,l] or [k,l,d]	tsml/kernel_calls.mojo	series_set(r, q, TA_START, String("shapelets_"))
+tsml.learning_shapelets_predict*	classes_	shape	[*classes]	tsml/kernel_calls.mojo	if w.count() != k.count * c or b.count() != c:
+tsml.learning_shapelets_predict*	coef_	shape	[*k * classes]	tsml/kernel_calls.mojo	if w.count() != k.count * c or b.count() != c:
+tsml.learning_shapelets_predict*	intercept_	shape	[*classes]	tsml/kernel_calls.mojo	if w.count() != k.count * c or b.count() != c:
+tsml.learning_shapelets_predict	->labels	shape	[n]	tsml/kernel_calls.mojo	answers.put_whole(r, String("labels"), [x.count], named(r, r.labels(given), best, x.count))
+tsml.learning_shapelets_predict_proba	->probabilities	shape	[n,classes]	tsml/kernel_calls.mojo	answers.put(r, String("probabilities"), [x.count, c], shares)
+tsml.stump	T_A	shape	[t]	tsml/profile_calls.mojo	 is one list of numbers
+tsml.stump	T_B	shape	[s]	tsml/profile_calls.mojo	 is one list of numbers
+tsml.stump	->P	shape	[t - =m + 1]	tsml/profile_calls.mojo	var windows = x.times - m + 1
+tsml.stump	->I	shape	[t - =m + 1]	tsml/profile_calls.mojo	var windows = x.times - m + 1
+tsml.stump	->left_I	shape	[t - =m + 1]	tsml/profile_calls.mojo	var windows = x.times - m + 1
+tsml.stump	->right_I	shape	[t - =m + 1]	tsml/profile_calls.mojo	var windows = x.times - m + 1
+tsml.stump	m	minimum	3	tsml/profile_calls.mojo	a window has at least 3 times, got
+tsml.mass	Q	shape	[m]	tsml/profile_calls.mojo	 is one list of numbers
+tsml.mass	T	shape	[t]	tsml/profile_calls.mojo	 is one list of numbers
+tsml.mass	->distance_profile	shape	[t - m + 1]	tsml/profile_calls.mojo	answers.put(r, String("distance_profile"), [t.windows], made)
+tsml.motifs	T	shape	[t]	tsml/profile_calls.mojo	 is one list of numbers
+tsml.motifs	P	shape	[w]	tsml/profile_calls.mojo	P is T's matrix profile, one number for each of its windows
+tsml.motifs	->motif_distances	shape	[found,columns]	tsml/profile_calls.mojo	answers.put(r, String("motif_distances"), [found, columns], shown)
+tsml.motifs	->motif_indices	shape	[found,columns]	tsml/profile_calls.mojo	answers.put_whole(r, String("motif_indices"), [found, columns], named)
+tsml.discords	P	shape	[w]	tsml/profile_calls.mojo	P is a matrix profile, one list of numbers
+tsml.discords	->distances	shape	[found]	tsml/profile_calls.mojo	answers.put(r, String("distances"), [found], values)
+tsml.discords	->indices	shape	[found]	tsml/profile_calls.mojo	answers.put_whole(r, String("indices"), [found], places)
+tsml.*	IL	shape	[w]	tsml/chain_calls.mojo	IL and IR are one list each, stump's left_I and right_I, a number for every window
+tsml.*	IR	shape	[w]	tsml/chain_calls.mojo	IL and IR are one list each, stump's left_I and right_I, a number for every window
+tsml.allc	->S	shape	[w]	tsml/chain_calls.mojo	answers.put_whole(r, String("S"), [n], order)
+tsml.allc	->S_offsets	shape	[chains + 1]	tsml/chain_calls.mojo	answers.put_whole(r, String("S_offsets"), [count + 1], begins)
+tsml.allc	->C	shape	[longest]	tsml/chain_calls.mojo	answers.put_whole(r, String("C"), [found[1]], order + found[0])
+tsml.atsc	j	minimum	0	tsml/chain_calls.mojo	j is a window, from 0 to
+tsml.atsc	->chain	shape	[steps]	tsml/chain_calls.mojo	answers.put_whole(r, String("chain"), [r.read_ints(count, 1)[0]], steps)
+tsml.snippets	T	shape	[t]	tsml/profile_calls.mojo	 is one list of numbers
+tsml.snippets	m	minimum	3	tsml/chain_calls.mojo	m, the times of a snippet, is from 3 to the series'
+tsml.snippets	->snippets	shape	[=k,=m]	tsml/chain_calls.mojo	answers.put(r, String("snippets"), [k, m], found)
+tsml.snippets	->snippets_indices	shape	[=k]	tsml/chain_calls.mojo	answers.put_whole(r, String("snippets_indices"), [k], r.table(places))
+tsml.snippets	->snippets_profiles	shape	[=k,wide]	tsml/chain_calls.mojo	answers.put(r, String("snippets_profiles"), [k, wide], profiles)
+tsml.snippets	->snippets_fractions	shape	[=k]	tsml/chain_calls.mojo	answers.put(r, String("snippets_fractions"), [k], shares)
+tsml.snippets	->snippets_areas	shape	[=k]	tsml/chain_calls.mojo	answers.put(r, String("snippets_areas"), [k], areas)
+tsml.snippets	->snippets_regimes	shape	[stretches,3]	tsml/chain_calls.mojo	answers.put_whole(r, String("snippets_regimes"), [stretches, 3], rows)
+tsml.*	gamma	exclusive_minimum	0	tsml/request.mojo	q.above_zero(TF_GAMMA, String("gamma"))
+tsml.*	sigma	exclusive_minimum	0	tsml/request.mojo	q.above_zero(TF_SIGMA, String("sigma"))
+tsml.*	sakoe_chiba_radius	minimum	0	tsml/request.mojo	sakoe_chiba_radius is at least 0, got
+tsml.*	itakura_max_slope	minimum	1	tsml/request.mojo	itakura_max_slope is a finite number of 1 or more, got
+tsml.lb_*	radius	minimum	0	tsml/metric_calls.mojo	q.at_least(TP_RADIUS, String("radius"), 0)
+tsml.*	max_iter	minimum	1	tsml/metric_calls.mojo	q.at_least(TP_MOST, String("max_iter"), 1)
+tsml.*	n_clusters	minimum	1	tsml/metric_calls.mojo	q.at_least(TP_COUNT, String("n_clusters"), 1)
+tsml.*	n_init	minimum	1	tsml/metric_calls.mojo	q.at_least(TP_TRIES, String("n_init"), 1)
+tsml.*	max_iter_barycenter	minimum	1	tsml/metric_calls.mojo	q.at_least(TP_MOVES, String("max_iter_barycenter"), 1)
+tsml.*	n_neighbors	minimum	1	tsml/metric_calls.mojo	q.at_least(TP_COUNT, String("n_neighbors"), 1)
+tsml.rocket_fit	num_kernels	minimum	1	tsml/kernel_calls.mojo	q.at_least(TP_COUNT, String("num_kernels"), 1)
+tsml.m*_rocket_*	num_kernels	minimum	84	tsml/kernel_calls.mojo	q.at_least(TP_COUNT, String("num_kernels"), MR_KERNELS)
+tsml.*	max_dilations_per_kernel	minimum	1	tsml/kernel_calls.mojo	q.at_least(TP_LIMIT, String("max_dilations_per_kernel"), 1)
+tsml.*	batch_size	minimum	1	tsml/kernel_calls.mojo	q.at_least(TP_BATCH, String("batch_size"), 1)
+tsml.*	learning_rate	exclusive_minimum	0	tsml/kernel_calls.mojo	q.above_zero(TF_RATE, String("learning_rate"))
+tsml.*	weight_regularizer	minimum	0	tsml/kernel_calls.mojo	weight_regularizer is not negative
+tsml.*	total_lengths	minimum	1	tsml/kernel_calls.mojo	q.at_least(TP_SIZE, String("total_lengths"), 1)
+tsml.*	shapelet_length	exclusive_minimum	0	tsml/kernel_calls.mojo	shapelet_length is above 0 and at most 1, got
+tsml.*	shapelet_length	maximum	1	tsml/kernel_calls.mojo	shapelet_length is above 0 and at most 1, got
+tsml.motifs	max_motifs	minimum	1	tsml/profile_calls.mojo	q.at_least(TP_COUNT, String("max_motifs"), 1)
+tsml.motifs	max_matches	minimum	1	tsml/profile_calls.mojo	q.at_least(TP_LIMIT, String("max_matches"), 1)
+tsml.motifs	min_neighbors	minimum	1	tsml/profile_calls.mojo	q.at_least(TP_LEAST, String("min_neighbors"), 1)
+tsml.motifs	atol	minimum	0	tsml/profile_calls.mojo	atol is at least 0, got
+tsml.discords	k	minimum	1	tsml/profile_calls.mojo	q.at_least(TP_COUNT, String("k"), 1)
+tsml.discords	m	minimum	1	tsml/profile_calls.mojo	q.at_least(TP_SIZE, String("m"), 1)
+tsml.snippets	k	minimum	1	tsml/chain_calls.mojo	q.at_least(TP_COUNT, String("k"), 1)
+tsml.*	percentage	exclusive_minimum	0	tsml/chain_calls.mojo	 is above 0 and at most 1, got
+tsml.*	percentage	maximum	1	tsml/chain_calls.mojo	 is above 0 and at most 1, got
+tsml.*	mpdist_percentage	exclusive_minimum	0	tsml/chain_calls.mojo	 is above 0 and at most 1, got
+tsml.*	mpdist_percentage	maximum	1	tsml/chain_calls.mojo	 is above 0 and at most 1, got
