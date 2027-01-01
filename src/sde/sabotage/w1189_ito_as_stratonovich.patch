@@ -2,11 +2,11 @@ diff --git a/sde/step_body.mojo b/sde/step_body.mojo
 --- a/sde/step_body.mojo
 +++ b/sde/step_body.mojo
 @@ -58,7 +58,7 @@
-             ws[unsafe_offset=P.parts + 4 * m + j] = udiv(umul(w, usub(square, umul(Float32(3), h))), umul(Float32(6), h))
+             ws[unsafe_offset=P.parts + 4 * m + j] = udiv(umul(w, usub(square, umul(onum[W, 3.0](), h))), umul(onum[W, 6.0](), h))
      if sp(spec, SP_MILSTEIN) == 0:
          return
--    var taken = umul(Float32(0.5), h) if sp(spec, SP_ITO) != 0 else Float32(0)
-+    var taken = umul(Float32(0.5), h) if sp(spec, SP_ITO) == 7 else Float32(0)  # SABOTAGE (w1189-ito-as-stratonovich)
+-    var taken = umul(onum[W, 0.5](), h) if sp(spec, SP_ITO) != 0 else Scalar[W](0)
++    var taken = umul(onum[W, 0.5](), h) if sp(spec, SP_ITO) == 7 else Scalar[W](0)  # SABOTAGE (w1189-ito-as-stratonovich)
      if sp(spec, SP_DIAGONAL) != 0:
          for j in range(m):
              var w = ws[unsafe_offset=P.parts + j]

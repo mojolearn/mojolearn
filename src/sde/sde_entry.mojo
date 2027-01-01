@@ -11,12 +11,16 @@ f and g are UserObjectives over saved mojolearn.ops programs of (t, y, args), ad
 (optimize/stepper_call.mojo); no Python function is called. Names and their order follow torchsde's sdeint, whose sde object's f, g,
 noise_type and sde_type are arguments here.
 
+sdeint and brownian_interval IN FLOAT64 (dtype; lane S10b): the same bodies over the word W of 64 bits, on a path of float64 normals and 2^48
+ticks (sde/brownian.mojo). An array of the other width is converted once, where it lies. The gradient, and a call whose programs call the
+library, are float32's.
+
 THE REQUEST (SDE_FN_ADDRESSES, _INTS, _FLOATS):
-  addresses 0 y0 (float32), 1 ts (float64), 2 args (float32), 3 the given gradient (float32), 4 ta, 5 tb (float64)
+  addresses 0 y0, 2 args (float32, or of sdeint float64), 1 ts (float64), 3 the given gradient (float32), 4 ta, 5 tb (float64)
   ints      k array k's rank, 8 + 8 k .. its extents, 56 + k its dtype word; 64, 65 f's and g's handles; 66 noise_type
             (NOISE_*), 67 sde_type (1 'ito', 0 'stratonovich'), 68 the method (0 None, else SDE_* + 1), 69 adaptive, 70 whether
             levy_steps is given, 71 it; 72 random_state, 73 whether it is given; 74 full_output; 75 n_paths, 76 m; 77
-            checkpoint_every, 78 whether it is given (lane w1224)
+            checkpoint_every, 78 whether it is given (lane w1224); 80 dtype (0 None, 1 'float32', 2 'float64')
   floats    0 dt, 1 rtol, 2 atol, 3 dt_min; 4 t0, 5 t1
 
 ON THE DEVICE every step runs there (sde/run_device.mojo); of a call that was lent an array the answers stay there. Python-free; no state;
@@ -30,6 +34,7 @@ from core.fn_f5_shared import (
     F5FloatPtr, F5IntPtr, f5_addr, f5_count, f5_field, f5_floats, f5_ints, f5_mint, f5_shape_text, f5_singles, f5_words32,
 )
 from core.member_dtypes import MEMBER_F32, MEMBER_I32
+from core.width_words import uabs, uge, ult, upos_inf
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
@@ -42,17 +47,22 @@ from optimize.program_work import program_work
 from optimize.asked_programs import GivenProgram  # lane w1253: programs that call the library
 from optimize.asked_step_cells import STEP_ASK_FUN, STEP_ASK_SPREAD, step_scratch_words
 from optimize.asked_stepper import AskedSteps
-from optimize.stepper_call import stepper_checked, stepper_wrong
+from optimize.ivp_lent import StepperGiven
+from optimize.stepper_answer import stepper_tiny
+from optimize.stepper_call import (
+    STEPPER_FLOAT64, stepper_bytes, stepper_checked, stepper_dtype, stepper_plan, stepper_words, stepper_wrong,
+)
+from pkpd.width_steps import oint, oq, oword
 from sde.asked_run import sde_additive, sde_run_asked
-from sde.brownian import BM_TICKS, bm_table
-from sde.call import SdeCall
+from sde.brownian import BM_MOST_CHANNELS_WIDE, BM_TICKS, bm_table, bm_ticks
+from sde.call import SdeCall, SdeCallOf
 from sde.run_device import bm_run_device, sde_run_device
 from sde.run_host import bm_run_host, sde_run_host
-from sde.tableaus import SDE_EULER, SDE_MIDPOINT, SDE_MILSTEIN, SDE_SRK, STAGE_F, sde_table, stage_words
+from sde.tableaus import SDE_EULER, SDE_MIDPOINT, SDE_MILSTEIN, SDE_SRK, sde_table
 from sde.words import (
     PC_ATOL, PC_HEAD, PC_POWER, PC_RTOL, PC_T0, PC_TICK, SD_LAUNCH, SP_ADAPT, SP_AREAS, SP_ARGS, SP_ASK_POINT, SP_ASK_ROOM, SP_ASK_WIDE, SP_BRIDGE, SP_D,
-    SP_DIAGONAL, SP_F, SP_FIRST, SP_F_SLOTS, SP_G, SP_G_SLOTS, SP_HEAD, SP_ITO, SP_K, SP_KEEP, SP_LAUNCH, SP_LEAST, SP_LEVY,
-    SP_M, SP_MILSTEIN, SP_NT, SP_PATHS, SP_SEED_HI, SP_SEED_LO, SP_STAGES, SP_STRIDE, SP_TAB,
+    SP_DIAGONAL, SP_F, SP_FIRST, SP_FIRST_HIGH, SP_F_SLOTS, SP_G, SP_G_SLOTS, SP_HEAD, SP_ITO, SP_K, SP_KEEP, SP_LAUNCH, SP_LEAST, SP_LEAST_HIGH,
+    SP_LEVY, SP_M, SP_MILSTEIN, SP_NT, SP_PATHS, SP_SEED_HI, SP_SEED_LO, SP_STAGES, SP_STRIDE, SP_TAB,
 )
 from autograd.solver_node import solver_keep, SOLVER_DEFAULT_ALL
 from usermodel.arith import word_int
@@ -68,7 +78,7 @@ comptime SDE_FN_BROWNIAN = 3
 comptime SDE_FN_OPERATION_COUNT = 4  # one past the highest code
 comptime SDE_FN_OPERATIONS = "1 sdeint -;2 sdeint_vjp -;3 brownian_interval -"
 comptime SDE_FN_ADDRESSES = 6
-comptime SDE_FN_INTS = 80
+comptime SDE_FN_INTS = 81
 comptime SDE_FN_FLOATS = 6
 
 comptime _A_Y0 = 0
@@ -94,6 +104,11 @@ comptime _I_M = 76
 comptime _I_EVERY = 77
 comptime _I_EVERY_GIVEN = 78
 comptime _I_ANSWERS = 79
+comptime _I_WORD = 80
+
+#: the operations one launch takes of a float64 path (optimize/ivp_fn_entry.mojo `_launch_steps`, whose number this is): where a launch ends
+#: changes no word of the answer
+comptime _WIDE_LAUNCH = 16777216
 
 #: noise_type
 comptime NOISE_DIAGONAL = 0
@@ -197,7 +212,34 @@ def _seed_words(q: F5IntPtr, where: String, mut p: List[Int]) raises:
     p[SP_SEED_HI] = Int(bitcast[DType.int32](UInt32((seed >> 32) & 0xFFFFFFFF)))
 
 
-struct _Ticks(Copyable, Movable):
+def _half(v: Int, high: Bool) -> Int:
+    """One of the two int32 that a count of ticks takes in a float64 call (sde/words.mojo THE TICKS)."""
+    return v >> 32 if high else Int(bitcast[DType.int32](UInt32(v & 0xFFFFFFFF)))
+
+
+def _put_ticks[W: DType](mut p: List[Int], low: Int, high: Int, v: Int):
+    comptime if W == DType.uint64:
+        p[low] = _half(v, False)
+        p[high] = _half(v, True)
+    else:
+        p[low] = v
+
+
+def _add_ticks[W: DType](mut p: List[Int], v: Int):
+    """One more tick of a row of them."""
+    comptime if W == DType.uint64:
+        p.append(_half(v, False))
+        p.append(_half(v, True))
+    else:
+        p.append(v)
+
+
+def _finest[W: DType]() -> String:
+    """The shortest time the path resolves, as a refusal says it."""
+    return ("2**-48 of the interval, the path's" if W == DType.uint64 else "2**-24 of the interval, float32's") + " resolution of it"
+
+
+struct _Ticks[W: DType](Copyable, Movable):
     """The interval [t0, t1] in ticks."""
 
     var t0: Float64
@@ -209,32 +251,36 @@ struct _Ticks(Copyable, Movable):
 
     def at(self, t: Float64) -> Int:
         """The nearest tick to t."""
-        return Int((t - self.t0) / self.span * Float64(BM_TICKS) + 0.5)
+        return Int((t - self.t0) / self.span * Float64(bm_ticks[Self.W]()) + 0.5)
 
     def count(self, length: Float64) -> Int:
         """The whole ticks in a length, at most the interval's."""
-        var ticks = length / self.span * Float64(BM_TICKS)
-        return BM_TICKS if ticks >= Float64(BM_TICKS) else Int(ticks)
+        var ticks = length / self.span * Float64(bm_ticks[Self.W]())
+        return bm_ticks[Self.W]() if ticks >= Float64(bm_ticks[Self.W]()) else Int(ticks)
 
-    def head(self) -> List[Float32]:
+    def head(self) -> List[Scalar[Self.W]]:
         """The float block's first words (sde/words.mojo PC_*)."""
-        var c = List[Float32](length=PC_HEAD, fill=Float32(0))
-        c[PC_T0] = Float32(self.t0)
-        c[PC_TICK] = Float32(self.span / Float64(BM_TICKS))
+        var c = List[Scalar[Self.W]](length=PC_HEAD, fill=Scalar[Self.W](0))
+        c[PC_T0] = oword[Self.W](self.t0)
+        c[PC_TICK] = oword[Self.W](self.span / Float64(bm_ticks[Self.W]()))
         return c^
 
 
-def _span(t0: Float64, t1: Float64, names: String, where: String) raises -> _Ticks:
-    var width = Float32(t1 - t0)
-    if not (width < _nd_inf()) or not (abs(Float32(t0)) < _nd_inf()) or not (Float32(width) / Float32(BM_TICKS) >= Float32(1.1754943508222875e-38)):
-        raise Error("ValueError: " + where + ": " + names + " must be finite float32 times, the last after the first")
-    return _Ticks(t0, t1)
+def _span[W: DType](t0: Float64, t1: Float64, names: String, where: String) raises -> _Ticks[W]:
+    var width = oword[W](t1 - t0)
+    if (not ult(width, upos_inf[W]()) or not ult(uabs(oword[W](t0)), upos_inf[W]())
+            or not uge(oq(width, oint[W](bm_ticks[W]())), stepper_tiny[W]())):
+        raise Error("ValueError: " + where + ": " + names + " must be finite " + ("float64" if W == DType.uint64 else "float32")
+                    + " times, the last after the first")
+    return _Ticks[W](t0, t1)
 
 
-struct _Admitted(Movable):
+struct _Admitted[W: DType](Movable):
     """A call read and laid out, and what the answer needs of it."""
 
-    var call: SdeCall
+    var call: SdeCallOf[Self.W]
+    var given_y0: StepperGiven[Self.W]  # y0 and args in the call's word, which the run reads
+    var given_args: StepperGiven[Self.W]
     var work: Int
     var steps: Int       # the fixed steps of a path (0: adaptive)
     var adaptive: Bool
@@ -242,7 +288,10 @@ struct _Admitted(Movable):
     var lent: Bool
     var asked: AskedSteps  # lane w1253: f and g where one of them calls the library (off: neither does)
 
-    def __init__(out self, var call: SdeCall, work: Int, steps: Int, adaptive: Bool, batch: Bool, lent: Bool):
+    def __init__(out self, var call: SdeCallOf[Self.W], work: Int, steps: Int, adaptive: Bool, batch: Bool, lent: Bool,
+                 var given_y0: StepperGiven[Self.W], var given_args: StepperGiven[Self.W]):
+        self.given_y0 = given_y0^
+        self.given_args = given_args^
         self.call = call^
         self.work = work
         self.lent = lent
@@ -267,7 +316,7 @@ def _program(mut asked: AskedSteps, kind: Int, mut given: GivenProgram, name: St
     return stepper_checked(given.take(where, stepper_wrong(name)), name, d, k, where, False)
 
 
-def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool = False) raises -> _Admitted:
+def _admit[W: DType](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool = False) raises -> _Admitted[W]:
     """sdeint's arguments, which sdeint_vjp (`pulls`) shares."""
     if a[unsafe_offset=_A_Y0] == 0 or a[unsafe_offset=_A_TS] == 0:
         raise Error("TypeError: " + where + ": y0 and ts are required")
@@ -287,7 +336,7 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool =
     for j in range(1, nt):  # admission: the times
         if not (ts[unsafe_offset=j] > ts[unsafe_offset=j - 1]):
             raise Error("ValueError: " + where + ": the times of ts must increase strictly")
-    var clock = _span(ts[unsafe_offset=0], ts[unsafe_offset=nt - 1], "the ends of ts", where)
+    var clock = _span[W](ts[unsafe_offset=0], ts[unsafe_offset=nt - 1], "the ends of ts", where)
     var noise = q[unsafe_offset=_I_NOISE]
     var ito = q[unsafe_offset=_I_TYPE] != 0
     var method = _method(q, noise, ito, where)
@@ -314,18 +363,23 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool =
         raise Error("TypeError: " + where + ": give f and g, each a mojolearn.optimize.UserObjective over a saved mojolearn.ops program "
                     + "of t and y: the drift and the diffusion")
     var k = f5_count(opt_shape(q, _A_ARGS)) if a[unsafe_offset=_A_ARGS] != 0 else 0
+    var given_y0 = StepperGiven[W](a[unsafe_offset=_A_Y0], paths * d, q[unsafe_offset=_I_DTYPE + _A_Y0])
+    var given_args = StepperGiven[W](a[unsafe_offset=_A_ARGS], k, q[unsafe_offset=_I_DTYPE + _A_ARGS])
     var asked = AskedSteps()
     var own_f = GivenProgram(q[unsafe_offset=_I_F])
     var own_g = GivenProgram(q[unsafe_offset=_I_G])
     if own_f.asks() or own_g.asks():
         # lane w1253: once a call. Where one of the two calls the library both are replayed (sde/asked_run.mojo), given
         # args there: args lent on the device are read where they lie
+        if W != DType.float32:
+            raise Error("ValueError: " + where + ": a program of this call calls functions of the library, which is run in float32: leave "
+                        + "dtype to its default")
         asked.on = True
         asked.where = where.copy()
         if k > 0 and on_device(q[unsafe_offset=_I_DTYPE + _A_ARGS]):
-            asked.args_there = a[unsafe_offset=_A_ARGS]
+            asked.args_there = given_args.address
         elif k > 0:
-            asked.args.extend(Span(unsafe_ptr=f5_singles(a[unsafe_offset=_A_ARGS]), length=k))
+            asked.args.extend(Span(unsafe_ptr=f5_singles(given_args.address), length=k))
     var drift = _program(asked, STEP_ASK_FUN, own_f, "f", d, k, where)
     if um_plan_header(drift, UH_OUTN) != d:
         raise Error("ValueError: " + where + ": the program of f answers " + String(um_plan_header(drift, UH_OUTN))
@@ -349,7 +403,7 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool =
         raise Error("ValueError: " + where + ": noise_type='additive' is for a g that does not depend on y, and its program reads y")
     if asked.on:
         if noise == NOISE_ADDITIVE:
-            if not sde_additive(asked, a[unsafe_offset=_A_Y0], on_device(q[unsafe_offset=_I_DTYPE + _A_Y0]), d, Float32(ts[unsafe_offset=0])):
+            if not sde_additive(asked, given_y0.address, on_device(q[unsafe_offset=_I_DTYPE + _A_Y0]), d, Float32(ts[unsafe_offset=0])):
                 raise Error("ValueError: " + where + ": noise_type='additive' is for a g that does not depend on y, and its program, which "
                             + "calls functions of the library, answers other values at another state")
         elif method == SDE_MILSTEIN:
@@ -357,13 +411,15 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool =
         if pulls:  # lane w1265: the backward pass asks pulls, whose points hold args too (optimize/asked_stepper.mojo)
             asked.whole_points(STEP_ASK_FUN, k)
             asked.whole_points(STEP_ASK_SPREAD, k)
+    if W == DType.uint64 and m > BM_MOST_CHANNELS_WIDE:
+        raise Error("ValueError: " + where + ": dtype='float64' serves at most 32768 channels of noise, got " + String(m))
     # the words
-    var table = sde_table(method, noise == NOISE_ADDITIVE)
+    var table = sde_table[W](method, noise == NOISE_ADDITIVE)
     var p = List[Int](length=SP_HEAD, fill=0)
     var c = clock.head()
-    c[PC_RTOL] = Float32(f[unsafe_offset=1])
-    c[PC_ATOL] = Float32(f[unsafe_offset=2])
-    c[PC_POWER] = Float32(-2.0 / Float64(order + 1))
+    c[PC_RTOL] = oword[W](f[unsafe_offset=1])
+    c[PC_ATOL] = oword[W](f[unsafe_offset=2])
+    c[PC_POWER] = oword[W](-2.0 / Float64(order + 1))
     p[SP_D] = d
     p[SP_M] = m
     p[SP_K] = k
@@ -385,79 +441,91 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool =
     var drift_work = program_work(drift)
     var spread_work = program_work(spread)
     p[SP_F] = len(c)
-    c.extend(drift^)
+    stepper_plan(c, drift, own_f.wide)
     p[SP_G] = len(c)
-    c.extend(spread^)
+    stepper_plan(c, spread, own_g.wide)
     p[SP_BRIDGE] = len(c)
-    c.extend(bm_table(Float32(clock.span)))
+    c.extend(bm_table(oword[W](clock.span)))
     _seed_words(q, where, p)
     p[SP_ADAPT] = 1 if adaptive else 0
     p[SP_NT] = nt
     p[SP_LAUNCH] = SD_LAUNCH
     p[SP_PATHS] = paths
+    var ticks = List[Int](capacity=nt)
     for j in range(nt):  # admission: the times
-        p.append(BM_TICKS if j == nt - 1 else clock.at(ts[unsafe_offset=j]))
+        ticks.append(bm_ticks[W]() if j == nt - 1 else clock.at(ts[unsafe_offset=j]))
+        _add_ticks[W](p, ticks[j])
     var steps = 0
+    var most_steps = min(bm_ticks[W](), 2147483647)
     var dt = f[unsafe_offset=0]
     for j in range(nt - 1):  # admission: the steps between two times
-        var room = p[SP_HEAD + j + 1] - p[SP_HEAD + j]
+        var room = ticks[j + 1] - ticks[j]
         if room < 1:
-            raise Error("ValueError: " + where + ": two times of ts are closer than 2**-24 of the interval, float32's resolution of it")
+            raise Error("ValueError: " + where + ": two times of ts are closer than " + _finest[W]())
         if adaptive:
             p.append(0)
             continue
         # (dt fits a whole number of times to 1e-9: a count is not raised by a decimal's rounding)
         var fits = (ts[unsafe_offset=j + 1] - ts[unsafe_offset=j]) / dt
-        if not (fits <= Float64(BM_TICKS)):
-            raise Error("ValueError: " + where + ": dt is under 2**-24 of the interval, float32's resolution of it")
+        if not (fits <= Float64(most_steps)):
+            if fits == fits and W == DType.uint64:
+                raise Error("ValueError: " + where + ": dt makes more than 2147483647 steps of a path")
+            raise Error("ValueError: " + where + ": dt is under " + _finest[W]())
         var count = max(Int(ceil(fits * (1.0 - 1e-9))), 1)
         if count > room:
-            raise Error("ValueError: " + where + ": dt is under 2**-24 of the interval, float32's resolution of it")
+            raise Error("ValueError: " + where + ": dt is under " + _finest[W]())
         p.append(count)
         steps += count
-    p[SP_FIRST] = max(clock.count(dt), 2)
-    p[SP_LEAST] = max(clock.count(f[unsafe_offset=3]), 2) if adaptive else 1
+    if steps > 2147483647:
+        raise Error("ValueError: " + where + ": dt makes more than 2147483647 steps of a path")
+    var first_ticks = max(clock.count(dt), 2)
+    _put_ticks[W](p, SP_FIRST, SP_FIRST_HIGH, first_ticks)
+    _put_ticks[W](p, SP_LEAST, SP_LEAST_HIGH, max(clock.count(f[unsafe_offset=3]), 2) if adaptive else 1)
     # args last: where they lie on the device their place is behind the host's words
     var args_lent = k > 0 and on_device(q[unsafe_offset=_I_DTYPE + _A_ARGS])
     var args_there = args_lent and not asked.on
     p[SP_ARGS] = len(c)
     if k > 0 and not args_lent:
-        c.extend(Span(unsafe_ptr=f5_singles(a[unsafe_offset=_A_ARGS]), length=k))
+        c.extend(Span(unsafe_ptr=stepper_words[W](given_args.address), length=k))
     elif k > 0 and asked.on and pulls:
-        asked.lay_args(c, a[unsafe_offset=_A_ARGS], k)  # (the asks' points hold args: copied there where the block lies)
+        comptime if W == DType.float32:
+            asked.lay_args(rebind[List[Float32]](c), given_args.address, k)  # (the asks' points hold args: copied there where the block lies)
     # one path's operations: the stages' evaluations and their shares of the later states, Milstein's tangent sweeps (each about
     # two evaluations), and the splits of the path, two normals of about 50 each a channel
-    var expected = steps if steps > 0 else 3 * max(BM_TICKS // p[SP_FIRST], nt - 1)
+    var expected = steps if steps > 0 else 3 * max(bm_ticks[W]() // first_ticks, nt - 1)
     var splits = 2
-    var each = BM_TICKS // max(expected, 1)
+    var each = BM_TICKS // max(expected, 1)  # (a float64 step too ends on one of these: sde/solve_body.mojo `_even`)
     while each > 1:  # small-loop(the levels under a step)
         each = each >> 1
         splits += 2
     var evaluations = table.stages * table.stages * answered
-    for s in range(table.stages):  # small-loop(the stages)
-        evaluations += drift_work if table.words[s * stage_words(table.stages)] == STAGE_F else spread_work
+    evaluations += table.drifts * drift_work + (table.stages - table.drifts) * spread_work
     if p[SP_MILSTEIN] != 0:
         evaluations += 2 * spread_work * (1 if diagonal else m)
-    var work = expected * (evaluations + 100 * splits * m * max(levy, 1))
+    var a_step = evaluations + 100 * splits * m * max(levy, 1)
+    var work = expected * a_step
+    if W == DType.uint64:
+        p[SP_LAUNCH] = max(1, min(SD_LAUNCH, _WIDE_LAUNCH // (a_step * (3 if adaptive else 1))))
     var y0_there = on_device(q[unsafe_offset=_I_DTYPE + _A_Y0])
-    var call = SdeCall(p^, c^, a[unsafe_offset=_A_Y0], y0_there, a[unsafe_offset=_A_ARGS] if args_there else 0)
-    var admitted = _Admitted(call^, work, steps, adaptive, batch, y0_there or args_lent)
+    var call = SdeCallOf[W](p^, c^, given_y0.address, y0_there, given_args.address if args_there else 0)
+    var admitted = _Admitted[W](call^, work, steps, adaptive, batch, y0_there or args_lent, given_y0^, given_args^)
     swap(admitted.asked, asked)
     return admitted^
 
 
-def _run(mut admitted: _Admitted, pulls: Bool) raises:
-    """The call on this library's column."""
-    if admitted.asked.on:  # lane w1253: one test a call
-        sde_run_asked(admitted.call, admitted.asked, admitted.work, pulls)
-        return
+def _run[W: DType, //](mut admitted: _Admitted[W], pulls: Bool) raises:
+    """The call on this library's column. What y0 and args were converted to is `admitted`'s."""
+    comptime if W == DType.float32:
+        if admitted.asked.on:  # lane w1253: one test a call
+            sde_run_asked(rebind[SdeCall](admitted.call), admitted.asked, admitted.work, pulls)
+            return
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         sde_run_host(admitted.call, admitted.work * (3 if pulls else 1), pulls)
     else:
         sde_run_device(admitted.call, pulls)
 
 
-def _notices(admitted: _Admitted, mut fields: List[ResultArray], where: String) raises:
+def _notices[W: DType, //](admitted: _Admitted[W], mut fields: List[ResultArray], where: String) raises:
     """What the caller is told of steps held at dt_min and of paths that stopped."""
     if not admitted.adaptive:
         return
@@ -496,18 +564,18 @@ def _every(q: F5IntPtr, where: String) raises -> Int:
     return q[unsafe_offset=_I_EVERY]
 
 
-def _sdeint(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
+def _sdeint[W: DType](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var where = String("mojolearn.sde.sdeint")
     _ = _every(q, where)  # (refused here as the gradient would refuse it; the solve itself keeps no state)
-    var admitted = _admit(a, q, f, where)
+    var admitted = _admit[W](a, q, f, where)
     var shape = admitted.answer_shape()
     var fields = List[ResultArray]()
     var there = LentAnswers(admitted.lent)
     if admitted.lent:
-        admitted.call.ys = there.make(String("ys"), MEMBER_F32, shape, 4 * f5_count(shape), 0)
+        admitted.call.ys = there.make(String("ys"), stepper_dtype[W](), shape, stepper_bytes[W]() * f5_count(shape), 0)
         admitted.call.there = True
     else:
-        fields.append(f5_field("ys", MEMBER_F32, shape, False))
+        fields.append(f5_field("ys", stepper_dtype[W](), shape, False))
         admitted.call.ys = f5_addr(fields[0])
     _run(admitted, False)
     there.give_into(fields)
@@ -522,7 +590,7 @@ def _vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     """sdeint_vjp: the forward pass again with its states kept, then backward."""
     var where = String("mojolearn.sde.sdeint_vjp")
     var every = _every(q, where)
-    var admitted = _admit(a, q, f, where, True)
+    var admitted = _admit[DType.float32](a, q, f, where, True)
     if a[unsafe_offset=_A_GIVEN] == 0:
         raise Error("TypeError: " + where + ": grad_ys is required")
     var shape = admitted.answer_shape()
@@ -569,12 +637,12 @@ def _vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     f5_mint(fields^, result)
 
 
-def _brownian(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
+def _brownian[W: DType](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     """brownian_interval: W(tb) - W(ta), and the integral of W - W(ta) from ta to tb."""
     var where = String("mojolearn.sde.brownian_interval")
     if a[unsafe_offset=_A_TA] == 0 or a[unsafe_offset=_A_TB] == 0:
         raise Error("TypeError: " + where + ": ta and tb are required")
-    var clock = _span(f[unsafe_offset=4], f[unsafe_offset=5], "t0 and t1", where)
+    var clock = _span[W](f[unsafe_offset=4], f[unsafe_offset=5], "t0 and t1", where)
     var shape = opt_shape(q, _A_TA)
     var other = opt_shape(q, _A_TB)
     if len(shape) > 1 or not _same(shape, other):
@@ -585,6 +653,8 @@ def _brownian(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var m = q[unsafe_offset=_I_M]
     if asked < 1 or paths < 1 or paths > _MOST_PATHS or m < 1 or m > 16777216:
         raise Error("ValueError: " + where + ": ta, n_paths and m must each hold or be at least 1")
+    if W == DType.uint64 and m > BM_MOST_CHANNELS_WIDE:
+        raise Error("ValueError: " + where + ": dtype='float64' serves at most 32768 channels, got " + String(m))
     var p = List[Int](length=SP_HEAD, fill=0)
     var c = clock.head()
     p[SP_M] = m
@@ -592,8 +662,9 @@ def _brownian(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     p[SP_D] = m
     p[SP_NT] = asked
     p[SP_BRIDGE] = len(c)
-    c.extend(bm_table(Float32(clock.span)))
+    c.extend(bm_table(oword[W](clock.span)))
     _seed_words(q, where, p)
+    var ticks = List[Int](capacity=2 * asked)
     var ends: List[Int] = [_A_TA, _A_TB]
     for e in range(2):  # small-loop(the starts, then the ends)
         var src = f5_floats(a[unsafe_offset=ends[e]])
@@ -601,18 +672,20 @@ def _brownian(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
             var t = src[unsafe_offset=k]
             if not (t >= clock.t0 and t <= f[unsafe_offset=5]):
                 raise Error("ValueError: " + where + ": the times of ta and tb must lie in [t0, t1]")
-            p.append(clock.at(t))
+            ticks.append(clock.at(t))
+            _add_ticks[W](p, ticks[len(ticks) - 1])
     for k in range(asked):  # admission: the intervals
-        if p[SP_HEAD + k] > p[SP_HEAD + asked + k]:
+        if ticks[k] > ticks[asked + k]:
             raise Error("ValueError: " + where + ": ta must not be after tb")
     var out_shape = shape.copy()
     out_shape.append(paths)
     out_shape.append(m)
     var fields = List[ResultArray]()
-    var call = SdeCall(p^, c^, 0, False, 0)
+    var call = SdeCallOf[W](p^, c^, 0, False, 0)
+    comptime DTYPE = stepper_dtype[W]()
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        fields.append(f5_field("W", MEMBER_F32, out_shape, False))
-        fields.append(f5_field("U", MEMBER_F32, out_shape, False))
+        fields.append(f5_field("W", DTYPE, out_shape, False))
+        fields.append(f5_field("U", DTYPE, out_shape, False))
         bm_run_host(call, f5_addr(fields[0]), f5_addr(fields[1]))
     else:
         # a session on a device keeps the paths where they are made (the schema's device_answers: core/function_call.mojo
@@ -622,11 +695,11 @@ def _brownian(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         var w_at = 0
         var u_at = 0
         if keeps:
-            w_at = there.make(String("W"), MEMBER_F32, out_shape, 4 * f5_count(out_shape), 0)
-            u_at = there.make(String("U"), MEMBER_F32, out_shape, 4 * f5_count(out_shape), 0)
+            w_at = there.make(String("W"), DTYPE, out_shape, stepper_bytes[W]() * f5_count(out_shape), 0)
+            u_at = there.make(String("U"), DTYPE, out_shape, stepper_bytes[W]() * f5_count(out_shape), 0)
         else:
-            fields.append(f5_field("W", MEMBER_F32, out_shape, False))
-            fields.append(f5_field("U", MEMBER_F32, out_shape, False))
+            fields.append(f5_field("W", DTYPE, out_shape, False))
+            fields.append(f5_field("U", DTYPE, out_shape, False))
             w_at = f5_addr(fields[0])
             u_at = f5_addr(fields[1])
         bm_run_device(call, w_at, u_at, keeps)
@@ -643,12 +716,19 @@ def sde_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
         var a = f5_ints(aa)
         var q = f5_ints(pp)
         var f = f5_floats(ff)
+        var wide = q[unsafe_offset=_I_WORD] == STEPPER_FLOAT64
         if operation == SDE_FN_SDEINT:
-            _sdeint(a, q, f, result)
+            if wide:
+                _sdeint[DType.uint64](a, q, f, result)
+            else:
+                _sdeint[DType.float32](a, q, f, result)
         elif operation == SDE_FN_VJP:
             _vjp(a, q, f, result)
         elif operation == SDE_FN_BROWNIAN:
-            _brownian(a, q, f, result)
+            if wide:
+                _brownian[DType.uint64](a, q, f, result)
+            else:
+                _brownian[DType.float32](a, q, f, result)
         else:
             raise Error("RuntimeError: mojolearn sde entry: unknown operation " + String(operation))
         return 0

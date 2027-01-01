@@ -1,12 +1,12 @@
 diff --git a/sde/brownian.mojo b/sde/brownian.mojo
 --- a/sde/brownian.mojo
 +++ b/sde/brownian.mojo
-@@ -50,7 +50,7 @@
-     words.append(usqrt(udiv(span, Float32(12))))
+@@ -75,7 +75,7 @@
+     words.append(usqrt(udiv(span, oint[W](12))))
      var length = span
-     for _ in range(BM_DEPTH):  # small-loop(the levels)
--        words.append(umul(Float32(0.25), usqrt(length)))
-+        words.append(umul(Float32(0.5), usqrt(length)))  # SABOTAGE (w1189-bridge-variance)
-         words.append(usqrt(udiv(length, Float32(12))))
-         length = umul(length, Float32(0.5))
+     for _ in range(bm_depth[W]()):  # small-loop(the levels)
+-        words.append(umul(onum[W, 0.25](), usqrt(length)))
++        words.append(umul(onum[W, 0.5](), usqrt(length)))  # SABOTAGE (w1189-bridge-variance)
+         words.append(usqrt(udiv(length, oint[W](12))))
+         length = umul(length, onum[W, 0.5]())
      return words^

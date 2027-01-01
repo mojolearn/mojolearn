@@ -2,7 +2,7 @@ diff --git a/sde/step_body.mojo b/sde/step_body.mojo
 --- a/sde/step_body.mojo
 +++ b/sde/step_body.mojo
 @@ -335,5 +335,5 @@
-         var values = um_ref(plan, ws.unsafe_offset(P.scr_f if drift else P.scr_g), um_header(plan, UH_OUT))
+         var values = um_ref[W](plan, ws.unsafe_offset(P.scr_f if drift else P.scr_g), um_header[W](plan, UH_OUT))
          for e in range(P.d if drift else P.wide):
              ws[unsafe_offset=P.ends + s * P.wide + e] = values[unsafe_offset=e]
 -    if sp(spec, SP_MILSTEIN) != 0:

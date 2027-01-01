@@ -4,12 +4,16 @@
 Made by sde/sde_entry.mojo; read by sde/run_host.mojo and sde/run_device.mojo."""
 from sde.words import SP_D, SP_K, SP_NT, SP_PATHS
 
+#: of a float32 call: every gradient's, and every one whose programs call the library
+comptime SdeCall = SdeCallOf[DType.float32]
 
-struct SdeCall(Movable):
-    """The words, and where the caller's arrays and the answers are. `*_there`: a device address."""
+
+struct SdeCallOf[W: DType](Movable):
+    """The words, and where the caller's arrays and the answers are, in the word W (float32, or a binary64 in 64 bits). `*_there`: a device
+    address."""
 
     var p: List[Int]
-    var c: List[Float32]
+    var c: List[Scalar[Self.W]]
     var y0: Int
     var y0_there: Bool
     var args: Int          # args that lie on the device, whose words `c` does not hold: their place is behind it (0: none)
@@ -24,7 +28,7 @@ struct SdeCall(Movable):
     var floor: List[Int32]
     var failed: List[Int32]
 
-    def __init__(out self, var p: List[Int], var c: List[Float32], y0: Int, y0_there: Bool, args: Int):
+    def __init__(out self, var p: List[Int], var c: List[Scalar[Self.W]], y0: Int, y0_there: Bool, args: Int):
         var paths = p[SP_PATHS]
         self.p = p^
         self.c = c^

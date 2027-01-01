@@ -3,6 +3,7 @@
 """THE WORDS OF ONE CALL of the stochastic differential equations' solvers, a leaf: the call's ints (SP_*), its float block
 (PC_*, then the parts the ints place), a path's ints (IS_*), and where a path's workspace holds what (`SdPlace`). Written by
 sde/sde_entry.mojo, read by the bodies on every column."""
+from std.memory import bitcast
 from autograd.solver_node import solver_segments
 from usermodel.arith import UF32P
 
@@ -40,8 +41,10 @@ comptime SP_ASK_ROWS = 27     # the rows a path's tape has room for (optimize/as
 comptime SP_ASK_ROOM = 28     # the answer words of one of them
 comptime SP_ASK_POINT = 29    # its point's words: t and y; of a gradient args behind them and a cotangent (lane w1265)
 comptime SP_ASK_WIDE = 30     # the words of a row of a program's derivative: t and y; of a gradient args too
-comptime SP_HEAD = 31
-#: from SP_HEAD on: the ticks of ts (SP_NT), then the steps between each two of them (SP_NT - 1; not adaptive)
+comptime SP_FIRST_HIGH = 31   # float64: the upper halves of SP_FIRST and SP_LEAST (THE TICKS, below)
+comptime SP_LEAST_HIGH = 32
+comptime SP_HEAD = 33
+#: from SP_HEAD on: the ticks of ts (SP_NT of `tick_ints` ints each), then the steps between each two of them (SP_NT - 1; not adaptive)
 
 # ---------------------------------------------------------------- the float block's head
 comptime PC_T0 = 0
@@ -66,7 +69,66 @@ comptime IS_BRIDGE = 10       # the path's two ints (sde/brownian.mojo)
 comptime IS_BASE = 12         # the backward pass with a stride: the kept state its window starts at (-1: none yet)
 comptime IS_MADE = 13         # and the states of the window made so far, the kept one first
 comptime IS_LEN = 14
+comptime IS_TICK_HIGH = 14    # float64: the upper halves of IS_TICK, IS_STEP and IS_BRIDGE's first int
+comptime IS_STEP_HIGH = 15
+comptime IS_BRIDGE_HIGH = 16
+comptime IS_LEN_WIDE = 17
 
+# ---------------------------------------------------------------- the ticks
+# THE TICKS of an interval (sde/brownian.mojo) are 2^24 in float32 and 2^48 in float64, whose word W is a binary64 in 64 bits (lane
+# S10b): a number of them then takes two int32, its lower half first.
+
+
+@always_inline
+def tick_ints[W: DType]() -> Int:
+    """The int32 of one tick in a row of them."""
+    return 2 if W == DType.uint64 else 1
+
+
+@always_inline
+def path_ints[W: DType]() -> Int:
+    """The ints of one path."""
+    return IS_LEN_WIDE if W == DType.uint64 else IS_LEN
+
+
+@always_inline
+def two_ints(p: IPtr, low: Int, high: Int) -> Int:
+    return (Int(p[unsafe_offset=high]) << 32) | Int(bitcast[DType.uint32](p[unsafe_offset=low]))
+
+
+@always_inline
+def two_ints_put(p: IPtr, low: Int, high: Int, v: Int):
+    p[unsafe_offset=low] = bitcast[DType.int32](UInt32(v & 0xFFFFFFFF))
+    p[unsafe_offset=high] = Int32(v >> 32)
+
+
+@always_inline
+def ticks_of[W: DType](p: IPtr, low: Int, high: Int) -> Int:
+    """A count of ticks at p[low], its upper half, of a float64 call, at p[high]."""
+    comptime if W == DType.uint64:
+        return two_ints(p, low, high)
+    else:
+        return Int(p[unsafe_offset=low])
+
+
+@always_inline
+def ticks_to[W: DType](p: IPtr, low: Int, high: Int, v: Int):
+    comptime if W == DType.uint64:
+        two_ints_put(p, low, high, v)
+    else:
+        p[unsafe_offset=low] = Int32(v)
+
+
+@always_inline
+def tick_at[W: DType](p: IPtr, k: Int) -> Int:
+    """Tick k of a row of them."""
+    comptime if W == DType.uint64:
+        return two_ints(p, 2 * k, 2 * k + 1)
+    else:
+        return Int(p[unsafe_offset=k])
+
+
+# ---------------------------------------------------------------- a path's state
 comptime SD_RUNNING = 0
 comptime SD_DONE = 1
 comptime SD_FAILED = 2        # an adaptive step whose error is not finite at the shortest length: the rest is NaN
@@ -88,7 +150,7 @@ def sp(spec: IPtr, k: Int) -> Int:
 
 @fieldwise_init
 struct SdPlace(Copyable, Movable):
-    """Where one path's workspace holds what (offsets in float32 words): made once a launch by each thread from the call's
+    """Where one path's workspace holds what (offsets in words W): made once a launch by each thread from the call's
     ints, and once a call by the host for the count."""
 
     var d: Int

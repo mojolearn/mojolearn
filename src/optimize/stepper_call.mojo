@@ -7,6 +7,7 @@ equations (sde/sde_entry.mojo) became its second user.
 
   stepper_checked     the caller's function f(t, y, *args), a UserObjective over a saved mojolearn.ops program, as the plan
                       the kernels run: its inputs' sizes checked, t put before y where the program takes y first
+  stepper_plan        that plan in the word of the call's float block
   stepper_times       t_eval, checked against the interval in scipy's words, as times since t0
   StepperClock        a time since t0 back as the caller's, in float64
   stepper_tolerance   rtol or atol as one word a component
@@ -15,6 +16,7 @@ equations (sde/sde_entry.mojo) became its second user.
 
 WHO USES IT: solve_ivp and odeint (optimize/ivp_fn_entry.mojo), and through its `ivp_plan` the solver classes and ode
 (ode_solver_entry.mojo, ode_class_entry.mojo); sdeint and sdeint_vjp, their two functions. Each once per call. No state."""
+from autograd.program_literals import ProgramLiterals
 from core.fn_f5_shared import F5FloatPtr, f5_addr, f5_field, f5_floats, f5_shape_text
 from core.host_parallel import host_parallelize
 from core.member_dtypes import MEMBER_F32, MEMBER_F64
@@ -22,7 +24,7 @@ from core.result_store import ResultArray
 from core.width_words import unan
 from pkpd.width_steps import onumber, oword
 from usermodel.arith import int_word, word_int
-from usermodel.lower import um_plan_header
+from usermodel.lower import um_plan_header, um_widen_plan
 from usermodel.words import (
     UH_D, UH_INST, UH_NIN, UH_NINST, UH_OUT, UI_A, UI_B, UI_OP, UI_WORDS, UO_MATMUL, uh_in_size, uh_in_slot, um_is_binary,
 )
@@ -52,6 +54,18 @@ def stepper_checked(var plan: List[Float32], name: String, n: Int, nargs: Int, w
     if t_last:
         _time_first(plan, n)
     return plan^
+
+
+def stepper_plan[W: DType, //](mut dst: List[Scalar[W]], plan: List[Float32], wide: ProgramLiterals):
+    """A program's plan behind `dst`, the float block of a call, in the block's word; in float64 its numbers are the ones that were written
+    (`wide`: GivenProgram's, usermodel/lower.mojo `um_widen_plan`)."""
+    if len(plan) == 0:  # (no events)
+        return
+    comptime if W == DType.float32:
+        dst.extend(Span(rebind[List[Scalar[W]]](plan)))
+    else:
+        var words = um_widen_plan(plan, wide)
+        dst.extend(Span(rebind[List[Scalar[W]]](words)))
 
 
 def _moved(word: Float32, n: Int) -> Float32:

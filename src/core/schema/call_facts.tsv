@@ -6049,7 +6049,7 @@ nn.GradScaler().*	grads	undecided	a list: a gradient for each parameter, in the 
 # ---- sde (src/sde/sde_entry.mojo): a state of d numbers, or one for each path
 sde.*	y0	shape	[d] or [paths,d]	sde/sde_entry.mojo	: y0 must be one state, (d,), or a batch of them, (paths, d), got shape
 sde.*	ts	shape	[times]	sde/sde_entry.mojo	: ts must hold two times or more, the first that of y0, got shape
-sde.sdeint	->ys	rule	ts + y0	sde/sde_entry.mojo	fields.append(f5_field("ys", MEMBER_F32, shape, False))
+sde.sdeint	->ys	rule	ts + y0	sde/sde_entry.mojo	fields.append(f5_field("ys", stepper_dtype[W](), shape, False))
 sde.sdeint	->steps	rule	y0[:-1]	sde/sde_entry.mojo	fields.append(_counts("steps", admitted.call.taken, admitted.batch))
 sde.sdeint	->rejected	rule	y0[:-1]	sde/sde_entry.mojo	fields.append(_counts("rejected", admitted.call.rejected, admitted.batch))
 sde.sdeint_vjp	grad_ys	shape	[times,d] or [times,paths,d]	sde/sde_entry.mojo	: grad_ys has the shape of sdeint's answer,
@@ -6057,8 +6057,8 @@ sde.sdeint_vjp	->grad_y0	shape_of	y0	sde/sde_entry.mojo	fields.append(f5_field("
 sde.sdeint_vjp	->grad_args	rule	y0[:-1] + [count(args)]	sde/sde_entry.mojo	fields.append(f5_field("grad_args", MEMBER_F32, args_shape, False))
 sde.brownian_interval	ta	shape	[] or [k]	sde/sde_entry.mojo	: ta and tb must be two times or two 1-dimensional arrays of one length, got shapes
 sde.brownian_interval	tb	shape	[] or [k]	sde/sde_entry.mojo	: ta and tb must be two times or two 1-dimensional arrays of one length, got shapes
-sde.brownian_interval	->W	shape	[=n_paths,=m] or [k,=n_paths,=m]	sde/sde_entry.mojo	fields.append(f5_field("W", MEMBER_F32, out_shape, False))
-sde.brownian_interval	->U	shape	[=n_paths,=m] or [k,=n_paths,=m]	sde/sde_entry.mojo	fields.append(f5_field("U", MEMBER_F32, out_shape, False))
+sde.brownian_interval	->W	shape	[=n_paths,=m] or [k,=n_paths,=m]	sde/sde_entry.mojo	fields.append(f5_field("W", DTYPE, out_shape, False))
+sde.brownian_interval	->U	shape	[=n_paths,=m] or [k,=n_paths,=m]	sde/sde_entry.mojo	fields.append(f5_field("U", DTYPE, out_shape, False))
 # ---- integrate, of sampled values (src/signal/fn_entry.mojo)
 integrate.trapezoid	->result	rule	reduce	signal/fn_entry.mojo	var total = lines * (m if cumulative else 1)
 integrate.simpson	->result	rule	reduce	signal/fn_entry.mojo	var total = lines * (m if cumulative else 1)

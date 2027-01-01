@@ -35,10 +35,10 @@ from optimize.asked_stepper import AskedSteps
 from optimize.fn_shared import opt_shape
 from optimize.program_work import program_work
 from optimize.stepper_answer import stepper_rtol_floor, stepper_tiny
-from optimize.stepper_call import stepper_checked, stepper_wrong
+from optimize.stepper_call import stepper_checked, stepper_plan, stepper_wrong
 from pkpd.codes import PK_METHOD_DOP853, PK_METHOD_RK23, PK_METHOD_RK45
 from pkpd.width_steps import omax, oword
-from usermodel.lower import um_plan_header, um_widen_plan
+from usermodel.lower import um_plan_header
 from usermodel.words import UH_OUTN, UH_SLOTS
 
 #: the methods as the schema writes them
@@ -215,11 +215,7 @@ def solver_of[W: DType, //](n: Int, k: Int, path: PathShape, grid: KnotGrid[W], 
     var work = max(expected * p[CP_ROWS] * each, 1)
     p[CP_F_SLOTS] = um_plan_header(plan, UH_SLOTS)
     p[CP_F] = len(c)
-    comptime if W == DType.float32:
-        c.extend(Span(rebind[List[Scalar[W]]](plan)))
-    else:
-        var written = um_widen_plan(plan, wide)
-        c.extend(Span(rebind[List[Scalar[W]]](written)))
+    stepper_plan(c, plan, wide)
     if asked.on:
         # a program's scratch is its inputs, then its answer; the tapes stand behind the block (cde/solve_body.mojo)
         p[CP_F_SLOTS] = 1 + n + k + n * path.channels

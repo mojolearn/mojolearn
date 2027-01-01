@@ -55,7 +55,6 @@ from optimize.stepper_answer import (  # the run and its answer, and the checks 
     STEPPER_ROOM, STEPPER_STEPS, StepperPlan, stepper_answer, stepper_finite, stepper_first_step, stepper_one_rtol,
     stepper_rtol_floor, stepper_rtol_min, stepper_span, stepper_tiny,
 )
-from autograd.program_literals import ProgramLiterals
 from core.width_words import uge
 from optimize.stepper_call import STEPPER_FLOAT64, stepper_words
 from optimize.stepper_field import stepper_int
@@ -75,9 +74,9 @@ from optimize.words import (
 from pkpd.codes import PK_METHOD_BDF, PK_METHOD_RK23, PK_METHOD_DOP853, PK_METHOD_RADAU
 from pkpd.ode_bodies import ode_implicit
 from optimize.stepper_call import (  # what every stepper admits and answers
-    stepper_attribute, stepper_checked, stepper_limits, stepper_times, stepper_tolerance, stepper_wrong,
+    stepper_attribute, stepper_checked, stepper_limits, stepper_plan, stepper_times, stepper_tolerance, stepper_wrong,
 )
-from usermodel.lower import um_plan_header, um_widen_plan
+from usermodel.lower import um_plan_header
 from usermodel.words import UH_OUTN, UH_SLOTS
 
 comptime OPTIMIZE_FN_SOLVE_IVP = 13
@@ -249,16 +248,6 @@ def _own_words[W: DType](words: List[Float32]) -> List[Scalar[W]]:
         return rebind[List[Scalar[W]]](words).copy()
     else:
         return List[Scalar[W]]()
-
-
-def _plan_words[W: DType](plan: List[Float32], wide: ProgramLiterals) -> List[Scalar[W]]:
-    """A program's plan in the word of the block; in float64 its numbers are the ones that were written."""
-    comptime if W == DType.float32:
-        return _own_words[W](plan)
-    else:
-        if len(plan) == 0:  # (no events)
-            return List[Scalar[W]]()
-        return rebind[List[Scalar[W]]](um_widen_plan(plan, wide)).copy()
 
 
 def _launch_steps[W: DType](method: Int, n: Int, slots: Int) -> Int:
@@ -440,7 +429,7 @@ def ivp_plan_of[W: DType = DType.float32](a: F5IntPtr, q: F5IntPtr, f: F5FloatPt
         p[IV_CONTROL] = 1 if len(own.control) > 0 else 0
     p[IV_FUN] = len(c)
     p[IV_FUN_SLOTS] = um_plan_header(fun, UH_SLOTS)
-    c.extend(_plan_words[W](fun, own_fun.wide))
+    stepper_plan(c, fun, own_fun.wide)
     p[IV_JAC_FORM] = jac_form
     p[IV_JAC] = len(c)
     p[IV_JAC_SLOTS] = jac_slots
@@ -448,7 +437,7 @@ def ivp_plan_of[W: DType = DType.float32](a: F5IntPtr, q: F5IntPtr, f: F5FloatPt
     p[IV_EVENTS] = len(c)
     if ne > 0:
         p[IV_EVENT_SLOTS] = um_plan_header(events, UH_SLOTS)
-    c.extend(_plan_words[W](events, own_events.wide))
+    stepper_plan(c, events, own_events.wide)
     p[IV_ARGS] = len(c)
     p[IV_NARGS] = nargs
     var args_there = a[unsafe_offset=3] if nargs > 0 and lent & IVP_LENT_ARGS != 0 else 0

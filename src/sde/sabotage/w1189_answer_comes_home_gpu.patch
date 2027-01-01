@@ -1,8 +1,8 @@
 diff --git a/sde/sde_entry.mojo b/sde/sde_entry.mojo
 --- a/sde/sde_entry.mojo
 +++ b/sde/sde_entry.mojo
-@@ -245,7 +245,7 @@
-     def __init__(out self, var call: SdeCall, work: Int, steps: Int, adaptive: Bool, batch: Bool, lent: Bool):
+@@ -294,7 +294,7 @@
+         self.given_args = given_args^
          self.call = call^
          self.work = work
 -        self.lent = lent

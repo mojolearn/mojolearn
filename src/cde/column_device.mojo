@@ -59,7 +59,7 @@ struct CdeDevice(CdeColumn):
 
     def put[W: DType, //](mut self, values: List[Scalar[W]]) raises -> Words:
         var count = len(values) * word_singles[W]()
-        var given = List[Float32](length=max(count, 1), fill=Float32(0))  # (the words' bytes: an upload counts 32-bit ones)
+        var given = List[Float32](unsafe_uninit_length=max(count, 1))  # (the words' bytes: an upload counts 32-bit ones)
         unsafe_memcpy(dest=given.unsafe_ptr().unsafe_bitcast[Scalar[W]](), src=values.unsafe_ptr(), count=len(values))
         var made = transfer_upload_list[DType.float32](self.ctx, given, len(given), len(given))
         var at = Int(made.unsafe_ptr())
