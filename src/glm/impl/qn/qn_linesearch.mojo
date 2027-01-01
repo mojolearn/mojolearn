@@ -30,7 +30,6 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 
 from glm.impl.qn.glm_base import GLMWithData, QN_FAST_LS_BATCH, QNF_LS_K
-from glm.impl.qn.glm_linear import nrm1
 from core.lbfgs_words import (
     LBFGS_LS_BT_ARMIJO,
     LBFGS_LS_BT_WOLFE,
@@ -43,7 +42,8 @@ from core.lbfgs_words import (
     LS_SUCCESS,
 )
 from glm.impl.qn.owlqn_words import project_orth
-from glm.impl.qn.simple_mat.dense import VEC_ELEM_TPB, axpy, copy_vec, dot, dot_kernel, read_scalars
+from glm.impl.qn.qn_util import update_pseudo
+from glm.impl.qn.simple_mat.dense import VEC_ELEM_TPB, axpy
 from core.column_stats import STATS_TPB
 from checks.numerics import ftz, identical_mul_add,GLOBAL_NUMERIC_MODE,NUMERIC_IDENTICAL
 
@@ -124,7 +124,7 @@ def ls_backtrack_sequential[SP: Bool, //](ctx: DeviceContext,param: LBFGSParam,m
         ls_iters += 1
         if ls_success(
             ctx, param, fx_init, dg_init, fx, dg_test, step, grad, drt, n,
-            width, scalar,
+            width, scalar, stage,
         ):
             return LS_SUCCESS
         if step < param.min_step:
@@ -171,7 +171,7 @@ def owlqn_objective[SP: Bool, //](
     mut grad: DeviceBuffer[DType.float32],
     l1_penalty: Float32,
     pg_limit: Int,
-    mut scalar: DeviceBuffer[DType.float32],
+    mut pseudo: DeviceBuffer[DType.float32],
 ) raises -> Float32:
     """`min_owlqn`'s `f_wrap` lambda, `qn_solvers.cuh:308-313`:
 
@@ -191,12 +191,18 @@ def owlqn_objective[SP: Bool, //](
     It lives in this module and not in `qn_solvers.mojo` because Mojo has no
     closure to hand across files and `ls_backtrack_projected` below is its
     other caller. Two roundings on the host, both flushed (row 10).
+
+    `pseudo` is left the pseudo-gradient at `x` (`update_pseudo`), and its
+    norm comes home with the value: `f.grad_norm(ctx, pseudo)` after this is
+    a host read. The solver waited a second time for it every iteration.
     """
     # lane/linear-apple: the l1 norm comes home with the loss (one
     # synchronize); the same kernel on the same `x`, after the same launches.
-    var tmp = f.evaluate_pen(ctx, x, grad, pg_limit)
+    f.enqueue_objective(ctx, x, grad, pg_limit, False)
+    update_pseudo(ctx, x, grad, l1_penalty, pg_limit, pseudo, f.dims.n_param)
+    f.enqueue_grad_size(ctx, pseudo)
+    var tmp = f.objective_home(ctx, Int(pseudo.unsafe_ptr()), pg_limit)
     var pen = f.last_pen
-    _ = len(scalar)
     return ftz(tmp + ftz(l1_penalty * pen))
 
 
@@ -265,10 +271,13 @@ def ls_backtrack_projected[SP: Bool, //](
     mut fresh: Bool,
     mut gradp: DeviceBuffer[DType.float32],
     dg_ready: Bool,
+    mut next_pseudo: DeviceBuffer[DType.float32],
 ) raises -> Int:
     """`ls_backtrack_projected`, `qn_linesearch.cuh:148-197`. `ls_iters`
     reports how many candidates were evaluated (for the card), as
-    `ls_backtrack` does."""
+    `ls_backtrack` does. `next_pseudo`: the last evaluated candidate's
+    pseudo-gradient; where `ls_iters` is 0 the search took no candidate and
+    `pseudo_grad` still is the point's."""
     if step <= Float32(0.0):
         return LS_INVALID_STEP
     var fx_init = fx
@@ -284,7 +293,7 @@ def ls_backtrack_projected[SP: Bool, //](
         # x_{k+1} = proj_orth(x_k + step * d_k)
         projected_step(ctx, x, step, drt, xp, pseudo_grad, n)
         # evaluates fx WITH the l1 term, but only grad of the loss term
-        var fx_new = owlqn_objective(ctx, f, x, grad, l1_penalty, pg_limit, scalar)
+        var fx_new = owlqn_objective(ctx, f, x, grad, l1_penalty, pg_limit, next_pseudo)
         if first:
             first = False
             fresh = True
@@ -297,7 +306,7 @@ def ls_backtrack_projected[SP: Bool, //](
         ls_iters += 1
         if ls_success(
             ctx, param, fx_init, dg_init, fx, dg_test, step, pseudo_grad,
-            drt, n, width, scalar,
+            drt, n, width, scalar, stage,
         ):
             return LS_SUCCESS
         if step < param.min_step:

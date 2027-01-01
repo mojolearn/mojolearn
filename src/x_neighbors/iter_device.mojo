@@ -679,7 +679,12 @@ def _cc_csr_batched(indptr: Int, indices: Int, lab: Int, info: Int, n: Int, nnz:
     _ = d_c^
 
 
-def cc_hook_dense_kernel(a: FP, lab: IP, n: Int32, changed: IP):
+#: nodes up to which `op_cc_iterate` queues CC_BATCH rounds behind a wait: a round reads n cells a thread, a few
+#: microseconds here, and a wait costs tens (CC_BATCH's own reasoning)
+comptime CC_DENSE_BATCH_N = 512
+
+
+def cc_hook_dense_kernel(a: FP, lab: IP, n: Int32, changed: IP, word: Int32):
     """`cc_hook_kernel` on the dense matrix (lane hr2-graph-embed): thread v
     walks COLUMN v (a warp reads one row's consecutive cells: coalesced), and
     every nonzero a[t, v] hooks t and v. Hooking is symmetric in its two
@@ -690,7 +695,7 @@ def cc_hook_dense_kernel(a: FP, lab: IP, n: Int32, changed: IP):
         for t in range(nn):
             if a.unsafe_load(t * nn + v) != Float32(0):
                 if cc_hook_edge(lab, t, v):
-                    changed.unsafe_store(0, Int32(1))
+                    changed.unsafe_store(Int(word), Int32(1))
 
 
 def cc_label_init_kernel(lab: IP, n: Int32):
@@ -726,24 +731,31 @@ def op_cc_iterate(a: Int, lab: Int, info: Int, n: Int, scope_block: Int) raises:
     else:
         d_a = _buf(ctx, a, n * n, True)
     var d_l = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
-    var d_c = ctx.enqueue_create_buffer[DType.int32](1)
-    var hb = ctx.enqueue_create_host_buffer[DType.int32](max(n, 1))
+    # CC_BATCH rounds behind a wait where a round (n cells a thread) costs less than the wait; a round nobody needs, which
+    # changes nothing, would cost more on a larger matrix. Each round has its own change word, so `rounds` counts the same
+    var batch = CC_BATCH if n <= CC_DENSE_BATCH_N else 1
+    var d_c = ctx.enqueue_create_buffer[DType.int32](batch)
+    var hb = ctx.enqueue_create_host_buffer[DType.int32](max(n, batch))
     var blocks = (n + 255) // 256
     var rounds = 0
+    var moving = n > 0
     if n > 0:
         ctx.enqueue_function[cc_label_init_kernel](d_l.unsafe_ptr(), Int32(n), grid_dim=blocks, block_dim=256)
     # (the C33 dense CC chunking, never compiled, was deleted with the CSR
     # path's by lane gap-graph, 2026-10-08; C33 stays in the LP iterate only)
-    while n > 0:
-        rounds += 1
+    while moving:  # driver-loop: over the batches of rounds, to the fixed point (one wait each)
         d_c.enqueue_fill(Int32(0))
-        ctx.enqueue_function[cc_hook_dense_kernel](d_a.unsafe_ptr(), d_l.unsafe_ptr(), Int32(n), d_c.unsafe_ptr(),
-                                                   grid_dim=blocks, block_dim=256)
-        ctx.enqueue_function[cc_jump_kernel](d_l.unsafe_ptr(), Int32(n), grid_dim=blocks, block_dim=256)
+        for r in range(batch):  # driver-loop: over the batch's rounds
+            ctx.enqueue_function[cc_hook_dense_kernel](d_a.unsafe_ptr(), d_l.unsafe_ptr(), Int32(n),
+                                                       d_c.unsafe_ptr(), Int32(r), grid_dim=blocks, block_dim=256)
+            ctx.enqueue_function[cc_jump_kernel](d_l.unsafe_ptr(), Int32(n), grid_dim=blocks, block_dim=256)
         ctx.enqueue_copy(dst_ptr=hb.unsafe_ptr(), src_buf=d_c)
         ctx.synchronize()
-        if hb.unsafe_ptr()[unsafe_offset=0] == 0:
-            break
+        for r in range(batch):  # small-loop(the batch's change words)
+            rounds += 1
+            if hb.unsafe_ptr()[unsafe_offset=r] == 0:
+                moving = False
+                break
     # the relabel on the device; the count and the relabelled words come
     # home together, one wait (hb: the n labels then the count)
     var d_out = ctx.enqueue_create_buffer[DType.int32](max(n, 1))

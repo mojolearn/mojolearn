@@ -2444,15 +2444,12 @@ def fit_ordered[
     # Metal every live allocation is bound to every launch
     var arena = BufferArena()
     var dperms = List[DeviceBuffer[DType.uint32]]()
-    for p in range(perm_count):
-        var h = ctx.enqueue_create_host_buffer[DType.uint32](n_rows)
-        for i in range(n_rows):
-            h.unsafe_ptr().unsafe_store(i, perms[p][i])
+    for p in range(perm_count):  # driver-loop: over the permutations, each copied up from where it lies
         var d = ctx.enqueue_create_buffer[DType.uint32](n_rows)
-        ctx.enqueue_copy(dst_buf=d, src_ptr=h.unsafe_ptr())
-        ctx.synchronize()
-        _ = h^
+        ctx.enqueue_copy(dst_buf=d, src_ptr=perms[p].unsafe_ptr())
         dperms.append(d^)
+    ctx.synchronize()  # one wait for every permutation; `perms` is named past it
+    _ = len(perms)
 
     # the concatenated fold layout: fold f at [offsets[f], + R_f), its learn
     # slice first; `quality` marks the quality slices

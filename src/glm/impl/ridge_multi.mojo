@@ -18,7 +18,9 @@ every target's dot product and intercept, written row-major (n x m).
 """
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
-from core.xtdz_coalesced import column_mean_launch, xty_launch
+from core.column_stats import STATS_TPB
+from core.host_tile_fold import xty_tiles
+from core.xtdz_coalesced import XTY_TILE_TPB, column_mean_launch, xty_tile_fold_kernel, xty_tile_partial_kernel
 from gemm.gemm import gemv_n
 from core.identity_trace import IdentityTrace
 from glm.impl.linalg.detail.svd import svd_eig_traced
@@ -210,33 +212,34 @@ def _ridge_fit_multi_body(
         grid_dim=(_elem_grid(n_cols * n_cols), 1, 1), block_dim=(MATRIX_ELEM_TPB, 1, 1),
     )
     ctx.synchronize()
-    # per target: its (centered) column, U^T b, w = V (S_over U^T b)
+    # per target: its (centered) column, U^T b (`xty_tiled`'s two launches over one workspace, which waited for its own
+    # a target), w = V (S_over U^T b) into the target's row of `wall`. No target waits: the rows come home together.
+    var tiles = xty_tiles(n_rows)
+    var cells = tiles * n_cols
+    var ws = ctx.enqueue_create_buffer[DType.float32](cells)
     var yc = ctx.enqueue_create_buffer[DType.float32](n_rows)
     var utb = ctx.enqueue_create_buffer[DType.float32](n_cols)
-    var w = ctx.enqueue_create_buffer[DType.float32](n_cols)
-    var hw = ctx.enqueue_create_host_buffer[DType.float32](n_cols)
-    var wall = ctx.enqueue_create_buffer[DType.float32](n_targets * n_cols if want_icpt else 1)
-    ctx.synchronize()
-    for j in range(n_targets):
+    var wall = ctx.enqueue_create_buffer[DType.float32](n_targets * n_cols)
+    for j in range(n_targets):  # driver-loop: over the targets
         ctx.enqueue_function[_ridge_ycol_kernel](
             yc.unsafe_ptr(), y.unsafe_ptr(), mu.unsafe_ptr(), Int32(n_rows), Int32(n_targets), Int32(j),
             Int32(1) if center_y else Int32(0),
             grid_dim=((n_rows + _ROW_TPB - 1) // _ROW_TPB, 1, 1), block_dim=(_ROW_TPB, 1, 1),
         )
-        xty_launch(ctx, utb, u, yc, n_rows, n_cols)
-        gemv_n(ctx, w, v, utb, n_cols, n_cols)
-        if want_icpt:
-            var row = wall.create_sub_buffer[DType.float32](j * n_cols, n_cols)
-            ctx.enqueue_copy(dst_buf=row, src_buf=w)
-        ctx.enqueue_copy(dst_ptr=hw.unsafe_ptr(), src_buf=w)
-        ctx.synchronize()
-        for c in range(n_cols):
-            coef_ptr.unsafe_store(j * n_cols + c, hw.unsafe_ptr().unsafe_load(c))
-    var hmu = ctx.enqueue_create_host_buffer[DType.float32](n_targets)
-    ctx.enqueue_copy(dst_ptr=hmu.unsafe_ptr(), src_buf=mu)
+        ctx.enqueue_function[xty_tile_partial_kernel](
+            ws.unsafe_ptr(), u.unsafe_ptr(), yc.unsafe_ptr(), Int32(n_rows), Int32(n_cols), Int32(tiles), Int32(0),
+            grid_dim=((cells + XTY_TILE_TPB - 1) // XTY_TILE_TPB, 1, 1), block_dim=(XTY_TILE_TPB, 1, 1),
+        )
+        ctx.enqueue_function[xty_tile_fold_kernel](  # small-launch(n_rows: the mean divisor only): folds tile partials
+            utb.unsafe_ptr(), ws.unsafe_ptr(), Int32(tiles), Int32(n_rows), Int32(0),
+            grid_dim=(n_cols, 1, 1), block_dim=(STATS_TPB, 1, 1),
+        )
+        var row = wall.create_sub_buffer[DType.float32](j * n_cols, n_cols)
+        gemv_n(ctx, row, v, utb, n_cols, n_cols)
+        _ = row^
+    ctx.enqueue_copy(dst_ptr=coef_ptr, src_buf=wall)
+    ctx.enqueue_copy(dst_ptr=ymean_ptr, src_buf=mu)
     ctx.synchronize()
-    for j in range(n_targets):
-        ymean_ptr.unsafe_store(j, hmu.unsafe_ptr().unsafe_load(j))
     if want_icpt:
         var d_xm = ctx.enqueue_create_buffer[DType.float32](n_cols)
         var d_ic = ctx.enqueue_create_buffer[DType.float32](n_targets)
@@ -251,11 +254,9 @@ def _ridge_fit_multi_body(
         _ = d_xm^
         _ = d_ic^
     _ = wall^
-    _ = hw^
-    _ = hmu^
+    _ = ws^
     _ = yc^
     _ = utb^
-    _ = w^
     _ = s^
     _ = v^
     _ = u^
@@ -305,12 +306,8 @@ def ridge_predict_multi_buf(
         Int32(n_rows), Int32(n_cols), Int32(n_targets),
         grid_dim=((n_rows + _ROW_TPB - 1) // _ROW_TPB, 1, 1), block_dim=(_ROW_TPB, 1, 1),
     )
-    var hout = ctx.enqueue_create_host_buffer[DType.float32](n_rows * n_targets)
-    ctx.enqueue_copy(dst_ptr=hout.unsafe_ptr(), src_buf=out_buf)
+    ctx.enqueue_copy(dst_ptr=out_ptr, src_buf=out_buf)
     ctx.synchronize()
-    for i in range(n_rows * n_targets):
-        out_ptr.unsafe_store(i, hout.unsafe_ptr().unsafe_load(i))
-    _ = hout^
     _ = out_buf^
     _ = icpt^
     _ = coef^

@@ -1748,14 +1748,14 @@ def kmeans_fit_main_traced(
                     if params.inertia_check:
                         _sum_device(ctx, min_dist, ones, partials, d_cost, n_samples, SUM_MODE_PLAIN)
                         ctx.enqueue_copy(dst_ptr=h_cost.unsafe_ptr(), src_buf=d_cost)
-                        ctx.synchronize()
+                    ctx.synchronize()  # the shift, and the cost where it is asked for
+                    if params.inertia_check:
                         cur_cost = Float64(h_cost.unsafe_ptr().unsafe_load(0))
                         if cur_cost == 0.0:
                             raise Error(
                                 "Too few points and centroids being found is getting"
                                 " 0 cost from centers"
                             )
-                    ctx.synchronize()
                     var shift = Float64(h_shift.unsafe_ptr().unsafe_load(0))
                     if keep_history:
                         shifts.append(shift)  # store_history (lane w530-t11b): the word just read home
@@ -1815,11 +1815,12 @@ def kmeans_fit_main_traced(
                         SUM_MODE_PLAIN,
                     )
                     ctx.enqueue_copy(dst_ptr=h_cost.unsafe_ptr(), src_buf=d_cost)
-                    # `clusterCostD.value(stream)` at `:478` is `rmm`'s blocking
-                    # scalar read: a copy AND a stream sync. Turning
-                    # `inertia_check` on therefore costs a SECOND drain per
-                    # iteration, which is a reason it is off by default.
-                    ctx.synchronize()
+
+                # `:491`. THE one stream sync of the loop body: the shift, and
+                # the cost where it is asked for (`clusterCostD.value(stream)`
+                # at `:478` waits a second time in theirs).
+                ctx.synchronize()
+                if params.inertia_check:
                     cur_cost = Float64(h_cost.unsafe_ptr().unsafe_load(0))
                     # `ASSERT` at `:480-482`, message included.
                     if cur_cost == 0.0:
@@ -1828,8 +1829,6 @@ def kmeans_fit_main_traced(
                             " 0 cost from centers"
                         )
 
-                # `:491`. THE one stream sync of the loop body.
-                ctx.synchronize()
                 var shift = Float64(h_shift.unsafe_ptr().unsafe_load(0))
                 if keep_history:
                     shifts.append(shift)  # store_history (lane w530-t11b): the word just read home

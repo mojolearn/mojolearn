@@ -3356,20 +3356,23 @@ def fit_non_symmetric_tree[
         var non_zero = non_zero_leaves(records, plan.compute_ids)
         stage_times.end(ctx, "host.plan")
 
-        var d_tag = tag_prefix + String("d") + String(iteration - 1) + "."
-        trace.record_list_i32(d_tag + "leaves", _one_i32(len(leaves)))
-        trace.record_list_i32(
-            d_tag + "plan.compute", _u32_as_i32(plan.compute_ids)
-        )
-        trace.record_list_i32(
-            d_tag + "plan.subfrom", _u32_as_i32(plan.subtract_from)
-        )
-        trace.record_list_i32(
-            d_tag + "plan.subwhat", _u32_as_i32(plan.subtract_what)
-        )
-        trace.record_list_i32(
-            d_tag + "plan.nonzero", _u32_as_i32(non_zero)
-        )
+        # the round's names and lists, built for a trace that is kept
+        var d_tag = String("")
+        if emit_digests:
+            d_tag = tag_prefix + String("d") + String(iteration - 1) + "."
+            trace.record_list_i32(d_tag + "leaves", _one_i32(len(leaves)))
+            trace.record_list_i32(
+                d_tag + "plan.compute", _u32_as_i32(plan.compute_ids)
+            )
+            trace.record_list_i32(
+                d_tag + "plan.subfrom", _u32_as_i32(plan.subtract_from)
+            )
+            trace.record_list_i32(
+                d_tag + "plan.subwhat", _u32_as_i32(plan.subtract_what)
+            )
+            trace.record_list_i32(
+                d_tag + "plan.nonzero", _u32_as_i32(non_zero)
+            )
 
         # ============ trees-apple2: THE PLAN-TIME ID LISTS, STAGED ONCE ============
         # Every list below is a pure function of host state known here (the
@@ -4790,7 +4793,8 @@ def fit_non_symmetric_tree[
                 ctx, d_tag + "scores.bin", region_bin,
                 argmax_blocks * len(visit),
             )
-            trace.record_list_i32(d_tag + "visit", _as_i32(visit))
+            if emit_digests:
+                trace.record_list_i32(d_tag + "visit", _as_i32(visit))
 
             # the host fold's OUTPUT, reconstructed: DEFINED rebuilds
             # the stored `TBestSplitProperties(f, bin, gain, gain)`
@@ -4975,7 +4979,8 @@ def fit_non_symmetric_tree[
                 if Float64(-leaves[leaf_id].best_split.gain) > options.min_split_gain:
                     accepted.append(leaf_id)
             to_split = accepted^
-            trace.record_list_i32(d_tag + "split.accepted", _as_i32(to_split))
+            if emit_digests:
+                trace.record_list_i32(d_tag + "split.accepted", _as_i32(to_split))
 
         # (lane w1074) 'intermediate' and 'advanced': ONE leaf a round. A split
         # bounds other leaves by its two values, so the next leaf is chosen
@@ -5583,9 +5588,10 @@ def fit_non_symmetric_tree[
                 leaves[i].size = Int(szp.unsafe_load(i))
             stage_times.end(ctx, "split.sizes")
 
-            trace.record_list_i32(
-                d_tag + "split.count", _one_i32(n_split)
-            )
+            if emit_digests:
+                trace.record_list_i32(
+                    d_tag + "split.count", _one_i32(n_split)
+                )
             trace.record_device(
                 ctx, d_tag + "split.bins", sp_bins, n_split
             )

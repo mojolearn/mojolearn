@@ -373,7 +373,8 @@ def k_survx_aft_candidate(ns: WP64, big_p: Int32):
 
 
 def k_survx_aft_accept(ns: WP64, p: Int32, big_p: Int32):
-    if _tid() == 0:
+    """Nothing when the direction before it found no factor: the host has not read that flag yet."""
+    if _tid() == 0 and Int(ns[unsafe_offset=NS_FLAG]) == AFT_RUNNING:
         aft_accept_body(ns, Int(p), Int(big_p))
 
 
@@ -578,10 +579,9 @@ def aft_newton_device(mut f: DeviceAftFit, prep: AftPrepared, penalty: Float64, 
         if fl[0] != AFT_RUNNING or it >= max_steps:
             break
         it += 1
+        # the direction's flag comes home with the first candidate's (one wait an iteration whose first step is taken;
+        # only a refused fit evaluates a candidate for nothing)
         ctx.enqueue_function[k_survx_aft_direction](ns, Int32(big_p), grid_dim=(1, 1, 1), block_dim=(1, 1, 1))
-        fl = f.flags()
-        if fl[0] != AFT_RUNNING:
-            break
         for _ in range(31):  # driver-loop: over the line search's pinned halvings
             ctx.enqueue_function[k_survx_aft_candidate](ns, Int32(big_p), grid_dim=(1, 1, 1), block_dim=(1, 1, 1))
             f.sums(ns_cb(big_p))

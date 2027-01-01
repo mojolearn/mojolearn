@@ -197,30 +197,19 @@ def make_pairwise_target_buffers(
     var prep = prepare_pairs(winners, losers, pair_weights, n_rows)
     var n_pairs = len(winners)
     var h_pairs = ctx.enqueue_create_host_buffer[DType.uint32](2 * n_pairs)
-    var h_pw = ctx.enqueue_create_host_buffer[DType.float32](n_pairs)
-    var h_off = ctx.enqueue_create_host_buffer[DType.uint32](n_rows + 1)
-    var h_codes = ctx.enqueue_create_host_buffer[DType.uint32](2 * n_pairs)
-    var h_rw = ctx.enqueue_create_host_buffer[DType.float32](n_rows)
-    for p in range(n_pairs):
+    for p in range(n_pairs):  # the two lists side by side; every other list is copied up from where it lies
         h_pairs.unsafe_ptr().unsafe_store(2 * p, winners[p])
         h_pairs.unsafe_ptr().unsafe_store(2 * p + 1, losers[p])
-        h_pw.unsafe_ptr().unsafe_store(p, pair_weights[p])
-    for r in range(n_rows + 1):
-        h_off.unsafe_ptr().unsafe_store(r, prep.offsets[r])
-    for k in range(2 * n_pairs):
-        h_codes.unsafe_ptr().unsafe_store(k, prep.codes[k])
-    for r in range(n_rows):
-        h_rw.unsafe_ptr().unsafe_store(r, prep.row_weights[r])
     var d_pairs = ctx.enqueue_create_buffer[DType.uint32](2 * n_pairs)
     var d_pw = ctx.enqueue_create_buffer[DType.float32](n_pairs)
     var d_off = ctx.enqueue_create_buffer[DType.uint32](n_rows + 1)
     var d_codes = ctx.enqueue_create_buffer[DType.uint32](2 * n_pairs)
     var d_rw = ctx.enqueue_create_buffer[DType.float32](n_rows)
     ctx.enqueue_copy(dst_buf=d_pairs, src_ptr=h_pairs.unsafe_ptr())
-    ctx.enqueue_copy(dst_buf=d_pw, src_ptr=h_pw.unsafe_ptr())
-    ctx.enqueue_copy(dst_buf=d_off, src_ptr=h_off.unsafe_ptr())
-    ctx.enqueue_copy(dst_buf=d_codes, src_ptr=h_codes.unsafe_ptr())
-    ctx.enqueue_copy(dst_buf=d_rw, src_ptr=h_rw.unsafe_ptr())
+    ctx.enqueue_copy(dst_buf=d_pw, src_ptr=pair_weights.unsafe_ptr())
+    ctx.enqueue_copy(dst_buf=d_off, src_ptr=prep.offsets.unsafe_ptr())
+    ctx.enqueue_copy(dst_buf=d_codes, src_ptr=prep.codes.unsafe_ptr())
+    ctx.enqueue_copy(dst_buf=d_rw, src_ptr=prep.row_weights.unsafe_ptr())
     var d_dir = ctx.enqueue_create_buffer[DType.float32](n_pairs)
     var d_scale = ctx.enqueue_create_buffer[DType.float32](n_pairs)
     var d_point = ctx.enqueue_create_buffer[DType.float32](n_rows)
@@ -228,10 +217,8 @@ def make_pairwise_target_buffers(
     var no_indices = ctx.enqueue_create_buffer[DType.uint32](1)
     ctx.synchronize()
     _ = h_pairs^  # past the drain (step-33 race class)
-    _ = h_pw^
-    _ = h_off^
-    _ = h_codes^
-    _ = h_rw^
+    _ = len(pair_weights)
+    _ = len(prep.offsets) + len(prep.codes) + len(prep.row_weights)
     return PairwiseTargetBuffers(
         n_rows, n_pairs, prep.total, d_pairs^, d_pw^, d_off^, d_codes^, d_rw^,
         d_dir^, d_scale^, d_point^, inverse^, no_indices^,
