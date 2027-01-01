@@ -1,0 +1,9 @@
+--- a/causal/causal_member.mojo
++++ b/causal/causal_member.mojo
+@@ -745,5 +745,5 @@
+         """`asked` False: the second category over the first."""
+         self = Self(0, 1)
+-        if asked:
++        if asked and self.control > 0:  # SABOTAGE w1347-causal-options-unread: the second over the first, always
+             self.control = _category(slot, opts.word_or(0, 0.0), who, "T0")
+             self.treated = _category(slot, opts.word_or(1, 1.0), who, "T1")

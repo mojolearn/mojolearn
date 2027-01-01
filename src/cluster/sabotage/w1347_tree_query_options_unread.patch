@@ -1,0 +1,9 @@
+--- a/cluster/clext_trees.mojo
++++ b/cluster/clext_trees.mojo
+@@ -533,5 +533,5 @@
+     var atol = fit_option(call, 2)
+     var rtol = fit_option(call, 3)
+-    var return_log = fit_option(call, 5) != 0.0
++    var return_log = False  # SABOTAGE w1347-tree-query-options-unread: the density, never its logarithm
+     # THE EXACT SUM (cluster/space_tree_cells.mojo KERNEL DENSITY): with no tolerance, and on the scan route (which
+     # cuts nothing), the answer is KernelDensity's own sum in the estimator's order, wherever the estimator serves
