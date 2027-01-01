@@ -1780,8 +1780,18 @@ STOPPED, with the reason found by reading:
   over many rows on NVIDIA (`src/gemm/checks/gemm_identical.mojo`, DEVIATION 2595), so rounds would still wait a member at a
   time. Needs: that product's long sum with a caller's workspace and no wait.
 
-NOT ASKED OF LANE w1443: LinearSVC, LinearSVR and the QN regressors as members (w1431's T7); the scores of the families
-other than Ridge (each needs its prediction entry to take several models over one X, as Ridge's several targets do).
+#### Audited and continued by lane w1445 (2027-01-01): written, not compiled, not run
+
+Done: the GLMs', KMeans' and LogisticRegression's own scores of a wave in one request; the causal learners over models of any
+class fit in sets (`src/causal/given_models.mojo`); `allow_missing` of SLearner, TLearner and XLearner served.
+
+Open (`~/mojolearn-evidence/w1445/tasks.txt`):
+
+- The trees' own scores (the wait inside `_labels_on` has to be cut out first) and KernelRidge's (a PREDICT of several members).
+- LinearSVC, LinearSVR and the QN regressors as members (w1431's T7).
+- X of IPWEstimator, DRLearner and the propensity model is not tested for finite values.
+- The autodiff engine (Fable): `~/mojolearn-evidence/w1445/for_fable.txt`. First: `Program.grad` refuses a call whose seed is left out
+  where the schema fixes that seed.
 
 ### Resets in solve_ivp, forward_sensitivity, solve_dae and solve_dde (lanes S5 and S5a, 2027-01-01; WRITTEN, not compiled, not run)
 

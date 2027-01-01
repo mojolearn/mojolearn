@@ -88,7 +88,7 @@ from causal.causal_words import (
 from causal.causal_plans import (
     CausalNested, CausalPlans, causal_reg_of, CAUSAL_REG_MODEL0, CAUSAL_REG_FINAL, CAUSAL_R_SPEC, CAUSAL_R_ADMIT, CAUSAL_R_CLIP, CAUSAL_R_ESTIMAND,
     CAUSAL_R_WEIGHTING, CAUSAL_R_ALPHA, CAUSAL_R_TRIM, CAUSAL_R_CV, CAUSAL_R_FINAL, CAUSAL_R_FEATURIZER, CAUSAL_R_MC,
-    CAUSAL_R_CATEGORIES, CAUSAL_R_MINP, CAUSAL_R_SEED, CAUSAL_R_MISSING, CAUSAL_R_CALIPER, CAUSAL_R_RATIO,
+    CAUSAL_R_CATEGORIES, CAUSAL_R_MINP, CAUSAL_R_SEED, CAUSAL_R_CALIPER, CAUSAL_R_RATIO,
     CAUSAL_R_JOBS, CAUSAL_KIND_PROPENSITY, CAUSAL_KIND_IPW, CAUSAL_KIND_DR, CAUSAL_KIND_MATCH, CAUSAL_KIND_S,
     CAUSAL_KIND_T, CAUSAL_KIND_X, CAUSAL_W_KIND, CAUSAL_W_STORE, CAUSAL_WORDS_PROPENSITY, CAUSAL_WORDS_IPW,
     CAUSAL_WORDS_DR, CAUSAL_WORDS_MATCH, CAUSAL_WORDS_META, CAUSAL_W_P_INTERCEPT, CAUSAL_W_P_CLIP,
@@ -892,8 +892,7 @@ def _meta(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], who
     _categories(_final(e, keys, values, "categories"), who, words, CAUSAL_W_META_CATEGORIES, settings)
     var named = Int(words[CAUSAL_W_META_CATEGORIES])  # 0: the fit counts the treatments
     var arms = 2  # how many outcome models are kept: the control's and the treatments', or one for each of a list
-    if _truthy(_final(e, keys, values, "allow_missing")):
-        settings.refusals[CAUSAL_R_MISSING] = "NotImplementedError: " + who + ": allow_missing must be False (X must be finite)"
+    settings.missing = _truthy(_final(e, keys, values, "allow_missing"))
     var kind = e.kind
     var lg = _Logit()
     var specs_ok = True
