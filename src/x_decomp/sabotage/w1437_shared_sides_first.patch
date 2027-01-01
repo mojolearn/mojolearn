@@ -1,0 +1,12 @@
+diff --git a/x_decomp/fn_entry.mojo b/x_decomp/fn_entry.mojo
+--- a/x_decomp/fn_entry.mojo
++++ b/x_decomp/fn_entry.mojo
+@@ -920,7 +920,7 @@
+             # one matrix of several systems: factored once, its right-hand sides side by side (x_decomp/shared_sides.mojo)
+             var places = List[Int](capacity=count)
+             for k in range(count):  # small-loop(the matrix's systems)
+-                places.append(b_of[shared[g][k]])
++                places.append(b_of[shared[g][0]])  # SABOTAGE (w1437-shared-sides-first): every system takes the first one's
+             var beside = List[Float32](unsafe_uninit_length=2 * count * per)
+             var beside_at = Int(beside.unsafe_ptr())
+             var answers_at = beside_at + 4 * count * per

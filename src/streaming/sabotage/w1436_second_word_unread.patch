@@ -1,0 +1,8 @@
+diff --git a/streaming/micro_cells.mojo b/streaming/micro_cells.mojo
+--- a/streaming/micro_cells.mojo
++++ b/streaming/micro_cells.mojo
+@@ -345,3 +345,3 @@
+         for j in range(at * NEAR_ROWS, min((at + 1) * NEAR_ROWS, init)):  # the rows of the word
+-            if dle(_apart(own, rows.unsafe_offset(j * (d + 1) + 1), d), most):
++            if at == 0 and dle(_apart(own, rows.unsafe_offset(j * (d + 1) + 1), d), most):  # SABOTAGE (w1436-second-word-unread)
+                 bits |= UInt64(1) << UInt64(j - at * NEAR_ROWS)

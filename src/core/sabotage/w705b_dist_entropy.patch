@@ -13,12 +13,12 @@ diff --git a/core/contin_moments.mojo b/core/contin_moments.mojo
 diff --git a/core/stats_dist_eval.mojo b/core/stats_dist_eval.mojo
 --- a/core/stats_dist_eval.mojo
 +++ b/core/stats_dist_eval.mojo
-@@ -633,7 +633,7 @@
+@@ -741,7 +741,7 @@
              elif KIND == DK_MOMENT:
                  r = _raw_moment[DIST](_operand(plan, 0, i, o0), s1, s2, loc, scale)
              elif KIND == DK_ENTROPY:
 -                r = dadd(_std_entropy[DIST](s1, s2), dlog(scale))
 +                r = _std_entropy[DIST](s1, s2)  # SABOTAGE w705b-dist-entropy: log(scale) dropped
              elif KIND == DK_EXPECT:
-                 r = _expect[DIST](_operand(plan, 0, i, o0), _operand(plan, 6, i, o6), s1, s2, loc, scale,
+                 r = _expect[T, DIST](_operand(plan, 0, i, o0), _operand(plan, 6, i, o6), s1, s2, loc, scale,
                                    plan[unsafe_offset=TP_FLAG] != 0)

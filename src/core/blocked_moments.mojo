@@ -347,6 +347,34 @@ def _grid(total: Int) -> Int:
     return max(1, (total + BM_TPB - 1) // BM_TPB)
 
 
+def bm_sum_fold_queued(
+    ctx: DeviceContext, part: BmPtr, ws: BmPtr, rem: BmPtr, leaves: Int, cells: Int, dst: BmPtr, divisor: Int,
+) raises:
+    """The launches of `bm_sum_fold`, enqueued with NO wait, over work
+    buffers the caller keeps, with `part`, to its own wait: `ws` of
+    max(1, (leaves // 2) * cells) words, `rem` of BM_MAX_LEVELS * cells."""
+    var count = leaves
+    var level = 0
+    var mask = 0
+    var flip = False
+    while count > 0:  # driver-loop: over the levels of the fold (one launch each)
+        var src = ws if flip else part
+        var into = part if flip else ws
+        ctx.enqueue_function[bm_sum_level_kernel](
+            into, src, rem, Int32(count), Int32(cells), Int32(level),
+            grid_dim=_grid(((count + 1) // 2) * cells), block_dim=BM_TPB,
+        )
+        if count % 2 == 1:
+            mask |= 1 << level
+        count //= 2
+        level += 1
+        flip = not flip
+    ctx.enqueue_function[bm_sum_final_kernel](
+        dst, rem, Int32(cells), Int32(mask), Int32(divisor),
+        grid_dim=_grid(cells), block_dim=BM_TPB,
+    )
+
+
 def bm_sum_fold(
     ctx: DeviceContext, mut part: DeviceBuffer[DType.float32], leaves: Int, cells: Int,
     dst: BmPtr, divisor: Int,
@@ -356,26 +384,7 @@ def bm_sum_fold(
     overwritten."""
     var ws = ctx.enqueue_create_buffer[DType.float32](max(1, (leaves // 2) * cells))
     var rem = ctx.enqueue_create_buffer[DType.float32](BM_MAX_LEVELS * max(cells, 1))
-    var count = leaves
-    var level = 0
-    var mask = 0
-    var flip = False
-    while count > 0:
-        var src = _bp(ws) if flip else _bp(part)
-        var dst = _bp(part) if flip else _bp(ws)
-        ctx.enqueue_function[bm_sum_level_kernel](
-            dst, src, _bp(rem), Int32(count), Int32(cells), Int32(level),
-            grid_dim=_grid(((count + 1) // 2) * cells), block_dim=BM_TPB,
-        )
-        if count % 2 == 1:
-            mask |= 1 << level
-        count //= 2
-        level += 1
-        flip = not flip
-    ctx.enqueue_function[bm_sum_final_kernel](
-        dst, _bp(rem), Int32(cells), Int32(mask), Int32(divisor),
-        grid_dim=_grid(cells), block_dim=BM_TPB,
-    )
+    bm_sum_fold_queued(ctx, _bp(part), _bp(ws), _bp(rem), leaves, cells, dst, divisor)
     ctx.synchronize()
     _ = ws^
     _ = rem^

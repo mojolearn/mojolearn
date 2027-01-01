@@ -26,7 +26,8 @@ from max.gpu.host import DeviceContext
 from core.device_launch_ranges import DEVICE_LAUNCH_BLOCK
 from core.prep_stage_words import SH_FIRST
 from core.law_all import AllLaws
-from core.law_codes import dist_discrete, ST_DISC_LAST
+from core.law_codes import ST_DISC_LAST
+from core.law_kinds import dist_discrete
 from x_prep.common import FP, IP
 from x_prep.fam2 import is_f2_op
 from x_prep.func_special import se_served
@@ -40,7 +41,7 @@ from x_prep.markers import is_sc_op
 from x_prep.py2mojo import is_p2m_op
 from x_prep.sc_prep import is_sp_op
 from x_prep.stage_split import (
-    STAGE_CENSORED, STAGE_FUNCTION_COUNT, STAGE_FUNCTIONS, STAGE_LOGS, STAGE_ROW_COUNT, STAGE_ROWS, STAGE_SUMMARIES,
+    STAGE_CENSORED, STAGE_FUNCTION_COUNT, STAGE_FUNCTIONS, STAGE_LOGS, STAGE_ROWS, STAGE_SUMMARIES,
     STAGE_SUMMARY_COUNT, STAGE_WORDS, STAGE_EMPTY, STAGE_EMPTY_COUNT, STAGE_UTILITIES, STAGE_UTILITY_COUNT, check_stage_kinds, stage_first_kind,
     stage_kinds_in, stage_middle,
 )
@@ -87,7 +88,7 @@ def _launch_distribution[ROWS: Int](op: Int, hq: IP, ctx: DeviceContext, f: FP, 
     """A kind of many words (x_prep/stage_split.mojo; ROWS: STAGE_ROWS, STAGE_CENSORED or STAGE_LOGS): the kernel of op's distribution, one
     compare a distribution, paid by this kind's stages alone. hq: the stage's words on the host (q is their copy on the device);
     a continuous law's block reads its formula there, once (`_launch_form`, lane w952)."""
-    comptime for d in range(STAGE_ROW_COUNT):
+    comptime for d in range(AllLaws.END):
         comptime if not dist_discrete(d):
             if op == ROWS + d:
                 comptime if ROWS == STAGE_ROWS:
@@ -100,7 +101,7 @@ def _launch_distribution[ROWS: Int](op: Int, hq: IP, ctx: DeviceContext, f: FP, 
     # (lane w815) the laws on whole numbers, whose likelihood and spacings stats.fit stages (lane w810: SK_DIST + the law, with
     # no row here it ended in "unknown op"): after every continuous law's compare, so no stage that ran before pays one more
     comptime if ROWS == STAGE_ROWS:
-        comptime for d in range(STAGE_ROW_COUNT):
+        comptime for d in range(AllLaws.END):
             comptime if dist_discrete(d) and d < ST_DISC_LAST:
                 if op == ROWS + d:
                     ctx.enqueue_function[laws_kernel[AllLaws, ROWS + d]](

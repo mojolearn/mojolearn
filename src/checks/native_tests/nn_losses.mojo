@@ -33,7 +33,7 @@ from autograd.losses import (
 )
 from autograd.loss_ops import LS_MAE, LS_BCE_LOGITS
 from autograd.nn_losses import LS_SMOOTH_L1, LS_NLL, LS_KL_DIV
-from autograd.model import (
+from autograd.model_description import (
     LOSS_L1, LOSS_SMOOTH_L1, LOSS_BCE_WITH_LOGITS, LOSS_WORD_REDUCTION, TARGET_DENSE, TARGET_CODE_VALUES,
     OUT_RAW, OUT_THRESHOLD,
 )

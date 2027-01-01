@@ -32,7 +32,8 @@ pattern (norm weights 1). Suite module (no `main`): `sequential_block_kinds.mojo
 (the sessions go through the process-wide session table and share the one device)."""
 from std.memory import bitcast
 from autograd.tape import Tape, Tensor
-from autograd.model import ModelSpec, parse_model, model_token_loss, _ModelForwardTopology, _model_forward_prepared
+from autograd.model import model_token_loss, _ModelForwardTopology, _model_forward_prepared
+from autograd.model_description import ModelSpec, parse_model
 from autograd.model_blocks import ModelRules, LAYER_EMBEDDING, LAYER_LM_HEAD
 from autograd.model_execution import model_float_words
 from autograd.nn_block_kinds import (

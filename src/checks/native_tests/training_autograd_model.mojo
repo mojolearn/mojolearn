@@ -48,7 +48,7 @@ from std.memory import bitcast
 from sequence.exec_trait import Exec
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
-from autograd.model import (
+from autograd.model_description import (
     LOSS_MSE, LOSS_CROSS_ENTROPY, LOSS_BCE_WITH_LOGITS, LOSS_HUBER, TARGET_DENSE, TARGET_CODES,
     TARGET_CODE_VALUES, OUT_RAW, OUT_SOFTMAX, OUT_PROBA2, OUT_ARGMAX, OUT_THRESHOLD,
 )

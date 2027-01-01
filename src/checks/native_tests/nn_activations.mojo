@@ -31,8 +31,8 @@ from std.math import exp, log, tanh
 from std.memory import bitcast
 from std.testing import TestSuite
 from autograd.tape import Tape, Tensor
-from autograd.model import ModelSpec, parse_model, model_forward, LOSS_CROSS_ENTROPY, TARGET_CODES, OUT_ARGMAX
-from autograd.model import OUT_SOFTMAX
+from autograd.model import model_forward
+from autograd.model_description import ModelSpec, parse_model, LOSS_CROSS_ENTROPY, TARGET_CODES, OUT_ARGMAX, OUT_SOFTMAX
 from autograd.model_blocks import ModelRules
 from autograd.model_execution import model_float_words
 from autograd.nn_activations import (

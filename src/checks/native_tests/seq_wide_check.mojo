@@ -28,7 +28,7 @@ from std.testing import TestSuite, assert_true, assert_equal
 from core.cast_in import CastIn
 from gemm.contract import OP_NN
 from gemm.host.f64_host import f64_gemm_native  # linalg.matmul_fp64's host entry (the one float64 product rule)
-from autograd.model import parse_model, LAYER_LINEAR
+from autograd.model_description import parse_model, LAYER_LINEAR
 from sequence.seq_wide import (
     WidePlan, WideConfig, seq_wide_plan, seq_wide_fit, seq_wide_predict, WIDE_F64, WIDE_F16, WIDE_OUT_RAW,
     WIDE_OUT_PROBA2, WIDE_LOSS_MSE, WIDE_OPT_SGD, WideData, WideState,

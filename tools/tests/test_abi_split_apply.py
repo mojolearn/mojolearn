@@ -575,7 +575,7 @@ def test_a_form_takes_what_the_function_it_replaces_takes(tree, capsys):
 
 
 def test_the_forms_of_this_checkout_take_what_the_functions_take():
-    found = {b.name: b for rel in [TOOL.IO, *TOOL.topic_files(TOOL.Tree(ROOT), TOOL.IO)]
+    found = {b.name: b for rel in TOOL.topic_files(TOOL.Tree(ROOT), TOOL.IO)
              for b in TOOL.blocks((ROOT / rel).read_text())[1]}
     for form in TOOL.blocks(TOOL.FORMS.read_text())[1]:
         assert TOOL.signature(form) == TOOL.signature(found[form.name]), form.name

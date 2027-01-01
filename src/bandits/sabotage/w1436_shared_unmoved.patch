@@ -1,0 +1,7 @@
+--- a/bandits/thompson_cells.mojo
++++ b/bandits/thompson_cells.mojo
+@@ -244,3 +244,3 @@
+                 move = dfma(moves[unsafe_offset=s * other + j], bd_normal(w, first + UInt64(j)), move)
+-            move = dmul(alpha, move)
++            move = dmul(alpha, D64_ZERO)  # SABOTAGE w1436-shared-unmoved: the shared normals move no arm
+             own[unsafe_offset=TL_LEN * other + TL_CENTRE] = dadd(laws[unsafe_offset=TL_LEN * other + TL_CENTRE], move if (c & 1) == 0 else dneg(move))

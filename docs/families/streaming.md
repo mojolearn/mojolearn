@@ -43,7 +43,10 @@ ALMA's rows are cut into blocks: the margins of a block by the weights that stoo
 rows in order, which finds a margin itself only behind a row that moved the weights. Both are one sum, so the blocks change no bit.
 
 CluStream and DenStream go through a batch's rows one after another in one unit: each row is compared with the micro-clusters the ones
-before it left. What is side by side there is the rows that are only asked for their nearest micro-cluster.
+before it left. What is side by side there is the rows that are only asked for their nearest micro-cluster, and the first rows that a
+DenStream lets wait (`n_samples_init`): which of them are within epsilon of each other is found for every pair at once, and the choice
+of the micro-clusters then reads one bit a pair. `micro_clusters_vjp` pulls gradients in what `micro_clusters` tells back into the
+model. A gradient through a forest holds the tapes of as many trees as the device has room for (`core/device_room.mojo`).
 
 ## Why a batch is its rows one by one
 

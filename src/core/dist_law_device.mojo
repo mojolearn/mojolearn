@@ -18,7 +18,8 @@ from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceContext
 from core.device_work_lock import DeviceWorkHold, device_work_entry
 from core.device_write import land_words
-from core.dist_law_cells import law_cell, law_cell_known, DLC_COUNT
+from core.dist_law_cells import law_cell, law_cell_known
+from core.dist_law_cell_words import DLC_COUNT
 from core.dist_law_host import HostInts, HostWords, SummaryLoops
 from core.dist_law_words import (
     LawArgs, DLR_ADDRESSES, DLR_ANSWERS, DLR_ARRAYS, DLR_HOME, DLR_INTS, DLR_LENT, DLR_OUT_WORD, DLS_CELL, DLS_REPEAT,
@@ -32,8 +33,12 @@ from core.native_call_output import NativeCallOutput
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call_spans, native_descriptor_report
 from core.seam_dists import OBJECT_LOOPS_DRAW
-from core.special_tails_eval import dist_discrete, method_family, ST_DIST_COUNT, ST_POISSON_BINOM, TF_COUNT, TailsP
-from core.stats_dist_eval import DK_STRIDE
+from core.law_all import AllLaws
+from core.law_codes import ST_DIST_COUNT, ST_POISSON_BINOM
+from core.law_kinds import dist_discrete
+from core.stats_dist_words import DK_STRIDE
+from core.tails_ops import method_family, TF_COUNT
+from core.words_up import TailsP
 
 comptime _TPB = 128
 #: the grid's block bound (the kernel strides over the rest)
@@ -85,8 +90,8 @@ def _launch_law(ctx: DeviceContext, at: HostInts, w: TailsP, mut summaries: Summ
                 if at[unsafe_offset=1] == d:
                     comptime for f in range(TF_COUNT):
                         if method_family(at[unsafe_offset=3]) == f:
-                            launch_dist_family[d, f, OBJECT_LOOPS_DRAW](ctx, plan, points, s1, s2, loc, scale, s3, dst, at[unsafe_offset=2],
-                                                                        at[unsafe_offset=3])
+                            launch_dist_family[AllLaws, d, f, OBJECT_LOOPS_DRAW](
+                                ctx, plan, points, s1, s2, loc, scale, s3, dst, at[unsafe_offset=2], at[unsafe_offset=3])
                             return
     else:
         # (lane w822) a summary stands in no search (core/dist_law_run.mojo): the summaries' own compiled kernel, by the law's
