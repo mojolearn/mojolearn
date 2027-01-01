@@ -59,7 +59,7 @@ SingleCellExperiment: adapters.single_cell.run's `contents`). A value in keyword
 A pack is {"kind": "json", "value"} (an answer the arguments alone give: args, params, const, key, args1, spatial_meta,
 the rank_genes params) or the result-dependent kinds the front-end wraps as its framework's containers ("result",
 "attr", "attr?", "attr_T", "mask", "label_values", "labels", "csr_item", "csr_result", "csr_attr", "csr_result_item",
-"result_item", "dict_result", "attrs", "rank_genes", "ripley_frames", "autocorr_frame"; rank_genes and ripley_frames
+"result_item", "result_item?", "dict_result", "attrs", "rank_genes", "ripley_frames", "autocorr_frame"; rank_genes and ripley_frames
 carry the cell_columns slot they read the categories from, autocorr_frame the frame's "columns" in order).
 
 ORDER (the old driver's): the joint refusals (a container whose table says joint), then each parameter in the row's

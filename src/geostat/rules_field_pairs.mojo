@@ -56,13 +56,19 @@ def field_pairs_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var pos = s.arg(String("pos"))
     var field = s.arg(String("field"))
     if (call.complex or pos < 0 or field < 0 or s.arg(String("direction")) >= 0
-            or s.arg(String("angles")) >= 0 or call.output != 1):
+            or s.arg(String("angles")) >= 0 or call.output != 1 or call.truth("latlon", False)
+            or call.text("mesh_type", String("unstructured")) == "structured" or call.at("sampling_size") >= 0):
         return -1
     var n = s.p.shapes[field].count()
     var bins = call.out_shape.count()
     var d = s.p.shapes[pos].count() // n
     if n * n * max(bins, d) > _MOST_VALUES or call.at("angles") >= 0:
         return -1
+    # the normalizers at their defaults: a constant added, and so a trend under the others, is in no difference
+    var normal = call.text("normalizer", String(""))
+    if normal == "LogNormal" or normal == "Manly":
+        var level = s.constant(call.real("trend", 0.0))
+        field = s.formula(String("log(f-t)") if normal == "LogNormal" else String("exp(f-t)"), [String("f"), String("t")], [field, level])
     var edges = s.arg(String("bin_edges"))
     var place = s.p.reshape(pos, [d, n])
     if edges < 0:  # (the function's own edges)
@@ -73,6 +79,10 @@ def field_pairs_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var far = s.p.reshape(s.p.sqrt(s.p.sum(s.p.mul(apart, apart), [0])), [1, n * n])
     var line = _column(s, edges)
     var held = s.p.mul(s.p.compare(RULE_GE, far, s.p.narrow(line, 0, 0, bins)), s.p.compare(RULE_LT, far, s.p.narrow(line, 0, 1, bins)))
+    var mask = s.arg(String("mask"))
+    if mask >= 0:  # (a pair stands where the mask keeps both its points)
+        var kept = s.p.compare(RULE_EQ, mask, s.p.full([1], Float32(0)))
+        held = s.p.mul(held, s.p.reshape(s.p.matmul(_column(s, kept), _row(s, kept)), [1, n * n]))
     held = s.hold(s.p.mul(held, s.p.reshape(s.p.pattern(n, RULE_LT), [1, n * n])))  # (bins, pairs)
     var gaps = s.p.reshape(s.p.sub(_column(s, field), _row(s, field)), [n * n, 1])
     var count = s.p.sum(held, [1])

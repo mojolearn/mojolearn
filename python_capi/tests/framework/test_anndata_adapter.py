@@ -78,7 +78,7 @@ def test_the_table_is_well_formed():
     packers = {"result", "attr", "attr?", "attr_T", "mask", "labels", "csr_item", "csr_result", "csr_attr", "args",
                "params", "attrs", "args1", "const", "key", "rank_genes",
                # lane audit-api (dbefe62411): phenograph and the Squidpy gr namespace
-               "label_values", "csr_result_item", "result_item", "dict_result", "ripley_frames", "spatial_meta",
+               "label_values", "csr_result_item", "result_item", "result_item?", "dict_result", "ripley_frames", "spatial_meta",
                "autocorr_frame"}
     # every packer the table describes is one this front-end packs, and the other way round
     assert set(mla.TABLE["packers"]) == packers

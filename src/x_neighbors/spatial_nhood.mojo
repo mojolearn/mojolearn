@@ -77,7 +77,10 @@ comptime H_SKEY2 = 15
 # lane devices-gaps-a: the permutation sort's second slots (x_neighbors/spatial_psort.mojo)
 comptime H_PIDX2 = 16    # i: (B n)
 comptime H_PKEY2 = 17    # l: (B n)
-comptime H_NSLOT = 18
+# lane w1379: of a call with min_cell_count or normalization='conditional' only
+comptime H_SIZE = 18     # i: the cells of each cluster (K)
+comptime H_RATIO = 19    # f: the part of a cluster's cells with a neighbour of the other (K K), when conditional
+comptime H_NSLOT = 20
 
 comptime C_XY = 0        # f: the coordinates (2 n)
 comptime C_THR = 1       # f: the interval (L)
@@ -114,7 +117,9 @@ comptime W_X0 = 7
 comptime W_GX = 8        # lane spatial-3: the co-occurrence grid's columns, rows
 comptime W_GY = 9
 comptime W_DIM = 10      # the co-occurrence coordinates' columns
-comptime W_WORDS = 11
+comptime W_LEAST = 11    # lane w1379: the enrichment's min_cell_count, and bits 1 (a NaN score is 0), 2 (conditional)
+comptime W_FORM = 12
+comptime W_WORDS = 13
 
 # ------------------------------------------------------------------ stage ids (spatial_stats chain)
 comptime NH_BASE = RP_END
@@ -159,13 +164,19 @@ comptime CW_SUMKEYS = CW_BASE + 1
 comptime CW_MINMAX = CW_BASE + 2
 comptime CW_END = CW_BASE + 3
 
-# lane w1379: normalization='conditional', after every older range (the executors' last chain), so no older stage pays a compare.
-# A pair's statistic is its count over the cells of its first cluster that have a neighbour of the second (0 where none has)
+# lane w1379: normalization='conditional' and min_cell_count, after every older range (the executors' last chain), so no older stage
+# pays a compare. Conditional: a pair's statistic is its count over the cells of its first cluster that have a neighbour of the second
+# (0 where none has). A cluster of fewer than min_cell_count cells leaves: its cells stand in a library of their own, after every other
+# (code n), so no shuffle mixes them with the cells that stay, whose pairs count only the edges between them, as of the graph without the
+# others; the last stage gives the pairs of a cluster that left the count 0 and the score NaN
 comptime NC_BASE = RF_END
 comptime NC_CELLS = NC_BASE + 0
 comptime NC_ACC = NC_BASE + 1
 comptime NC_Z = NC_BASE + 2
-comptime NC_END = NC_BASE + 3
+comptime NC_SIZES = NC_BASE + 3
+comptime NC_APART = NC_BASE + 4
+comptime NC_LAST = NC_BASE + 5
+comptime NC_END = NC_BASE + 6
 
 
 @always_inline
@@ -365,7 +376,8 @@ def _nc_cells(t: Int, g: GA):
 @always_inline
 def _nc_ratio(count: Int, cells: Int) -> Float32:
     """A pair's count over its cells; without a cell there is no edge: 0."""
-    return div(_f32(count), _f32(cells)) if cells > 0 else Float32(0)
+    var nothing = Float32(0)
+    return div(_f32(count), _f32(cells)) if cells > 0 else nothing
 
 
 @always_inline
@@ -395,6 +407,38 @@ def _nc_z(t: Int, g: GA):
     if sd != Float32(0):
         z = div(sub(_nc_ratio(Int(_i(g, H_CNT).unsafe_load(t)), Int(_i(g, H_CNT).unsafe_load(kk + t))), mean), sd)
     _f(g, H_Z).unsafe_store(t, z)
+
+
+@always_inline
+def _nc_sizes(t: Int, g: GA):
+    """Cell t counted in its cluster."""
+    _ = Atomic[Int32].fetch_add(_i(g, H_SIZE).unsafe_offset(Int(_i(g, H_LAB).unsafe_load(t))), Int32(1))
+
+
+@always_inline
+def _nc_apart(t: Int, g: GA):
+    """Cell t into the library of the cells that left, if its cluster is too small."""
+    if Int(_i(g, H_SIZE).unsafe_load(Int(_i(g, H_LAB).unsafe_load(t)))) < _hw(g, W_LEAST):
+        _i(g, H_LIB).unsafe_store(t, Int32(_hw(g, W_N)))
+
+
+@always_inline
+def _nc_last(t: Int, g: GA):
+    """Cluster pair t as it is answered: a pair with a cluster that left, a NaN score as 0 where the call asks it, and the part of the
+    first cluster's cells that have a neighbour of the second."""
+    var k = _hw(g, W_K)
+    var form = _hw(g, W_FORM)
+    var a = t // k
+    var cells = Int(_i(g, H_SIZE).unsafe_load(a))
+    var left = min(cells, Int(_i(g, H_SIZE).unsafe_load(t - a * k))) < _hw(g, W_LEAST)
+    var unknown = bitcast[DType.float32](UInt32(0x7FC00000))
+    if left:
+        _f(g, H_Z).unsafe_store(t, unknown)
+        _i(g, H_CNT).unsafe_store(t, Int32(0))
+    elif (form & 1) != 0 and (bitcast[DType.uint32](_f(g, H_Z).unsafe_load(t)) & UInt32(0x7FFFFFFF)) > UInt32(0x7F800000):
+        _f(g, H_Z).unsafe_store(t, Float32(0))
+    if (form & 2) != 0:
+        _f(g, H_RATIO).unsafe_store(t, unknown if left else div(_f32(Int(_i(g, H_CNT).unsafe_load(k * k + t))), _f32(cells)))
 
 
 # ------------------------------------------------------------------ co-occurrence
@@ -734,6 +778,12 @@ def nh_item[S: Int](t: Int, g: GA):
         _nc_acc(t, g)
     elif S == NC_Z:
         _nc_z(t, g)
+    elif S == NC_SIZES:
+        _nc_sizes(t, g)
+    elif S == NC_APART:
+        _nc_apart(t, g)
+    elif S == NC_LAST:
+        _nc_last(t, g)
 
 
 # ------------------------------------------------------------------ the drivers (both columns)
@@ -741,8 +791,9 @@ def nh_item[S: Int](t: Int, g: GA):
 struct NhoodRequest(Copyable, Movable):
     """One `nhood_enrichment` call (`nh_request_of`): the graph (indptr n + 1, indices nnz int32), the cluster
     codes (n int32 in [0, K)), the library codes (n int32; 0 everywhere without libraries), the permutations and
-    their seed, and the caller's outputs (z-scores K x K float32, counts K x K int32, info NH_INFO_WORDS). conditional (lane w1379): the
-    statistic is the count over the cells with such a neighbour, and behind the counts stand those K x K cells."""
+    their seed, and the caller's outputs (z-scores K x K float32, counts K x K int32, info NH_INFO_WORDS). Lane w1379: conditional, the
+    statistic is the count over the cells with such a neighbour, and out_ratio (K x K float32) the part of a cluster's cells they are;
+    least, the cells below which a cluster leaves (0: none does); zero_nan, a kept pair's NaN score is 0."""
     var indptr: Int
     var indices: Int
     var labels: Int
@@ -757,6 +808,13 @@ struct NhoodRequest(Copyable, Movable):
     var seed: Int
     var has_libraries: Bool
     var conditional: Bool
+    var least: Int
+    var zero_nan: Bool
+    var out_ratio: Int
+
+    def asks(self) -> Bool:
+        """Whether the last stage has work."""
+        return self.conditional or self.least > 0
 
 
 @always_inline
@@ -800,6 +858,10 @@ def nh_drive[E: GExec](mut ex: E, request: NhoodRequest, words: Int = NH_BATCH_W
     lb.i(H_INFO, NH_INFO_WORDS)
     lb.f(H_ACC, 2 * kk)
     lb.f(H_Z, kk)
+    var asks = request.asks()
+    if asks:
+        lb.i(H_SIZE, kc)
+        lb.f(H_RATIO, kk if conditional else 1)
     lb.l(H_PKEY, batch * n)
     lb.l(H_SKEY, n)
     lb.l(H_SKEY2, n)
@@ -816,6 +878,8 @@ def nh_drive[E: GExec](mut ex: E, request: NhoodRequest, words: Int = NH_BATCH_W
     par[W_P] = Int32(request.n_perms)
     par[W_KLO] = key_lo(key)
     par[W_KHI] = key_hi(key)
+    par[W_LEAST] = Int32(min(request.least, n + 1))
+    par[W_FORM] = Int32((1 if request.zero_nan else 0) + (2 if conditional else 0))
     ex.up_i(H_PAR, Int(par.unsafe_ptr()), W_WORDS)
     _ = par^  # up_i read it through an address (it drains before returning)
     var info0: List[Int32] = [Int32(n), Int32(n)]
@@ -846,6 +910,13 @@ def nh_drive[E: GExec](mut ex: E, request: NhoodRequest, words: Int = NH_BATCH_W
     ex.run(NH_COUNT, n, oc)
     if conditional:
         ex.run(NC_CELLS, n * kc, oc)
+    if asks:
+        var zs = q
+        zs.n4 = H_SIZE
+        ex.run(NH_ZERO, kc, zs)
+        ex.run(NC_SIZES, n, q)
+        if request.least > 0:
+            ex.run(NC_APART, n, q)
     # the cells listed by (library, cell)
     ex.run(NH_SKEYS, n, q)
     var sk = gp_sort(ex, g, H_SKEY, H_SKEY2, n)
@@ -880,23 +951,31 @@ def nh_drive[E: GExec](mut ex: E, request: NhoodRequest, words: Int = NH_BATCH_W
         ex.run(NC_ACC if conditional else NH_ACC, kk, pb)
         r0 += bsz
     ex.run(NC_Z if conditional else NH_Z, kk, q)
+    if asks:
+        ex.run(NC_LAST, kk, q)
     ex.down_f(H_Z, request.out_z, kk)
-    ex.down_i(H_CNT, request.out_count, counted)
+    ex.down_i(H_CNT, request.out_count, kk)
+    if conditional:
+        ex.down_f(H_RATIO, request.out_ratio, kk)
 
 
 def nh_request_of(a: List[Int], p: List[Int]) raises -> NhoodRequest:
     """The descriptor operation `spatial_nhood`'s words (op 106, aux 29): addresses (indptr, indices, labels, libraries,
-    out z, out count, info), ints (n, nnz, K, n_perms, seed, flags: 1 has_libraries, 2 conditional). Without libraries their address is
-    any valid address (never read)."""
-    for w in range(7):  # driver-loop: over the operation's fixed address words
+    out z, out count, info, out ratio), ints (n, nnz, K, n_perms, seed, flags: 1 has_libraries, 2 conditional, 4 zero_nan, least).
+    Without libraries their address is any valid address (never read), and so is the ratio's of a call that is not conditional. A request
+    of another layout is refused."""
+    if len(a) != 8 or len(p) != 7:
+        raise Error("x_neighbors: spatial_nhood: the request layout differs")
+    for w in range(8):  # driver-loop: over the operation's fixed address words
         if a[w] == 0:
             raise Error("x_neighbors: null buffer address")
-    for w in range(6):  # driver-loop: over the operation's size words
+    for w in range(7):  # driver-loop: over the operation's size words
         if p[w] < 0:
             raise Error("x_neighbors: a negative size was passed")
     if p[0] < 1 or p[2] < 1 or p[3] < 1:
         raise Error("x_neighbors: spatial_nhood: an invalid word was passed")
-    return NhoodRequest(a[0], a[1], a[2], a[3], a[4], a[5], a[6], p[0], p[1], p[2], p[3], p[4], (p[5] & 1) != 0, (p[5] & 2) != 0)
+    return NhoodRequest(a[0], a[1], a[2], a[3], a[4], a[5], a[6], p[0], p[1], p[2], p[3], p[4], (p[5] & 1) != 0, (p[5] & 2) != 0,
+                        p[6], (p[5] & 4) != 0, a[7])
 
 
 @fieldwise_init

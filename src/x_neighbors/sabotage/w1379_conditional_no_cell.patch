@@ -1,0 +1,8 @@
+diff --git a/x_neighbors/spatial_nhood.mojo b/x_neighbors/spatial_nhood.mojo
+--- a/x_neighbors/spatial_nhood.mojo
++++ b/x_neighbors/spatial_nhood.mojo
+@@ -378,3 +378,3 @@
+     """A pair's count over its cells; without a cell there is no edge: 0."""
+-    var nothing = Float32(0)
++    var nothing = Float32(1)  # SABOTAGE w1379-nhood-no-cell
+     return div(_f32(count), _f32(cells)) if cells > 0 else nothing

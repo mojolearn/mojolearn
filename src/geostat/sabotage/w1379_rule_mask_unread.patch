@@ -1,0 +1,8 @@
+diff --git a/geostat/rules_field_pairs.mojo b/geostat/rules_field_pairs.mojo
+--- a/geostat/rules_field_pairs.mojo
++++ b/geostat/rules_field_pairs.mojo
+@@ -82,3 +82,3 @@
+     var mask = s.arg(String("mask"))
+-    if mask >= 0:  # (a pair stands where the mask keeps both its points)
++    if mask < -1:  # SABOTAGE w1379-variogram-rule-mask
+         var kept = s.p.compare(RULE_EQ, mask, s.p.full([1], Float32(0)))
