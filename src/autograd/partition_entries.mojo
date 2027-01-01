@@ -86,6 +86,7 @@ def partition_open_native[E: Exec & Movable & Deinitable, KIND: Int](
                 found = True
         if not found:
             raise Error("partitioned program: trainable handle is not in capture")
+    var into = List[FP](capacity=len(p.params))
     for j in range(len(p.params)):  # driver-loop: canonical source parameter bytes
         var integer = s[].is_integer(p.params[j])
         if len(parameters) == 0:
@@ -93,8 +94,10 @@ def partition_open_native[E: Exec & Movable & Deinitable, KIND: Int](
         if trainable[j] and integer:
             raise Error("partitioned program: integer parameters cannot be trainable")
         var words = List[Float32](length=p.param_shapes[j].count(), fill=Float32(0))
-        s[].download(p.params[j], FP(unsafe_from_address=Int(words.unsafe_ptr())))
+        into.append(FP(unsafe_from_address=Int(words.unsafe_ptr())))  # (a moved list keeps its storage)
         values.append(GraphBytes(p.param_shapes[j], words^, integer))
+    s[].download_all(p.params, into)  # one wait
+    _ = len(values)
     s[].refuse_sparse_program(p, s[]._opt_index(optimizer), trainable, "partition")
     if seed_int < 0:
         raise Error("partitioned program: seed must be a nonnegative signed 64-bit integer")

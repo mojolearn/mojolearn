@@ -1,0 +1,23 @@
+{"source": "lane w1373 (2026-01-02): the parameters of the random stream and the quasi-random engines that no test gave. Worked by hand from the generator's published first block (identity.cov.randstream's source) and the engines' definitions; none is this library's output. Not yet run.",
+ "lanes": [
+  {"lane": "identity.w1373.random-stream-parameters", "old_case": "endpoint of RandomStream.integers; tol, check_valid of its multivariate_normal", "profile": "identity",
+   "note": "RandomStream(seed=0).integers(-500, 500, endpoint=True), the first call; multivariate_normal([5], [[-1e-6]], check_valid='raise') of another, refused, and with tol=0.5 and then with check_valid='ignore'.",
+   "expect_source": "By hand (identity.cov.randstream.random-stream.integers): with the end counted there are 1001 numbers, floor(1001 x 0.8805202) = 881, from -500: 381. A variance of -1e-6 is no covariance to the default tolerance and is one within 0.5; its deviation is at most 1e-3, so the draw is 5 within a hundredth. Fault arm w1373-random-first-answer-word: other first values, WRONG on both columns.",
+   "estimator": "RandomStream", "construct": {"seed": 0, "stream": 0}, "fit": false,
+   "make": [{"estimator": "RandomStream", "construct": {"seed": 0, "stream": 0}}],
+   "calls": [{"method": "integers", "digest": true, "values": [{"key": "low", "kind": "int", "integer": -500}, {"key": "high", "kind": "int", "integer": 500}, {"key": "endpoint", "kind": "bool", "integer": 1}], "expect": [{"name": "values","values": [381], "atol": 0}]},
+             {"on": 0, "method": "multivariate_normal", "refusal": "covariance is not symmetric positive-semidefinite", "values": [{"key": "mean", "kind": "numbers", "tuple": [5.0]}, {"key": "cov", "kind": "array", "tuple": [-1e-6], "cols": 1}, {"key": "check_valid", "kind": "str", "text": "raise"}]},
+             {"on": 0, "method": "multivariate_normal", "digest": true, "values": [{"key": "mean", "kind": "numbers", "tuple": [5.0]}, {"key": "cov", "kind": "array", "tuple": [-1e-6], "cols": 1}, {"key": "check_valid", "kind": "str", "text": "raise"}, {"key": "tol", "kind": "float", "number": 0.5}], "expect": [{"name": "values","values": [5.0], "atol": 1e-2}]},
+             {"on": 0, "method": "multivariate_normal", "digest": true, "values": [{"key": "mean", "kind": "numbers", "tuple": [5.0]}, {"key": "cov", "kind": "array", "tuple": [-1e-6], "cols": 1}, {"key": "check_valid", "kind": "str", "text": "ignore"}], "expect": [{"name": "values","values": [5.0], "atol": 1e-2}]}]},
+
+  {"lane": "identity.w1373.qmc-engine-parameters", "old_case": "cov_root, seed of MultivariateNormalQMC; seed of LatinHypercube, MultinomialQMC and PoissonDisk", "profile": "identity",
+   "note": "identity.judged.normal-qmc with its covariance given by cov_root=[[2, 1], [0, 1]]; then the scrambled engines under seed=9.",
+   "expect_source": "By hand: cov_root's F' F is [[4, 2], [2, 2]] and a sample is the mean plus z F = (1 + 2 z_1, -1 + z_1 + z_2), that test's own numbers. What a seed draws has no hand value: the member case w1373_engine_seeds_repeat_and_differ holds that one seed repeats and another draws otherwise, and here the two columns are held to one answer. Fault arm w1373-random-first-answer-word: another first sample, WRONG on both columns.",
+   "estimator": "MultivariateNormalQMC", "construct": {"mean": [1.0, -1.0], "cov_root": [[2.0, 1.0], [0.0, 1.0]]}, "refs": {"engine": 0}, "fit": false,
+   "make": [{"estimator": "Halton", "construct": {"d": 2, "scramble": false}}, {"estimator": "LatinHypercube", "construct": {"d": 2, "seed": 9}}, {"estimator": "MultinomialQMC", "construct": {"pvals": [0.2, 0.4, 0.4], "n_trials": 4, "seed": 9}}, {"estimator": "PoissonDisk", "construct": {"d": 2, "radius": 0.2, "seed": 9}}, {"estimator": "MultivariateNormalQMC", "construct": {"mean": [1.0, -1.0], "seed": 9}}],
+   "calls": [{"method": "random", "digest": true, "values": [{"key": "n", "kind": "int", "integer": 3}], "expect": [{"name": "points","values": [-11.9339, -13.9339, 1.0, -1.4307272993, -0.3489795004, -1.2437624509], "atol": 1e-3}]},
+             {"on": 1, "method": "random", "digest": true, "values": [{"key": "n", "kind": "int", "integer": 4}]},
+             {"on": 2, "method": "random", "digest": true, "values": [{"key": "n", "kind": "int", "integer": 2}]},
+             {"on": 3, "method": "random", "digest": true, "values": [{"key": "n", "kind": "int", "integer": 2}]},
+             {"on": 4, "method": "random", "digest": true, "values": [{"key": "n", "kind": "int", "integer": 2}]}]}
+ ]}

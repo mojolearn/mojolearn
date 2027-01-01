@@ -1,7 +1,7 @@
 diff --git a/sequence/seq_wide.mojo b/sequence/seq_wide.mojo
 --- a/sequence/seq_wide.mojo
 +++ b/sequence/seq_wide.mojo
-@@ -2070,7 +2070,7 @@
+@@ -2613,7 +2613,7 @@
      elif OP == W_EMB_FWD:
          var Dm = a.i0
          var n = t // Dm

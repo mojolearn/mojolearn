@@ -1,0 +1,7 @@
+--- a/geostat/geostat_member.mojo
++++ b/geostat/geostat_member.mojo
+@@ -599,3 +599,3 @@
+     var given = call[].weights.given()
+-    var wmode = geo_fit_weight_mode(given, slot[].vm_weight, who)
++    var wmode = geo_fit_weight_mode(False, slot[].vm_weight, who)  # SABOTAGE w1373-variogram-weights-unread
+     if given:

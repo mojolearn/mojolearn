@@ -39,7 +39,7 @@ from x_neighbors.graph_par import GA, GExec, Lay, LP, IPU, gp_sort
 from x_neighbors.spatial_par import _f, _i, _l, _lower_bound
 from x_neighbors.spatial_psort import ps_replicates_across, ps_sort_pairs, PS_END, PS_FILL_REPLICATES
 from x_neighbors.spatial_ripley import RP_END
-from x_neighbors.spatial_ripley import RG_END, rp_grid_pays
+from x_neighbors.spatial_ripley import RF_END, RG_END, rp_grid_pays
 from x_neighbors.spatial_par import (
     SP_BOX_BLOCK, _cell_axis, _ring_cells, _ring_cell_of, _ring_last_of, _stop_of, _sp_grid, _sp_cells_max,
     first_radius_within,
@@ -158,6 +158,14 @@ comptime CW_NARROW = CW_BASE + 0
 comptime CW_SUMKEYS = CW_BASE + 1
 comptime CW_MINMAX = CW_BASE + 2
 comptime CW_END = CW_BASE + 3
+
+# lane w1379: normalization='conditional', after every older range (the executors' last chain), so no older stage pays a compare.
+# A pair's statistic is its count over the cells of its first cluster that have a neighbour of the second (0 where none has)
+comptime NC_BASE = RF_END
+comptime NC_CELLS = NC_BASE + 0
+comptime NC_ACC = NC_BASE + 1
+comptime NC_Z = NC_BASE + 2
+comptime NC_END = NC_BASE + 3
 
 
 @always_inline
@@ -327,6 +335,65 @@ def _nh_z(t: Int, g: GA):
     var z = bitcast[DType.float32](UInt32(0x7FC00000))
     if sd != Float32(0):
         z = div(sub(_f32(Int(_i(g, H_CNT).unsafe_load(t))), mean), sd)
+    _f(g, H_Z).unsafe_store(t, z)
+
+
+# ---- normalization='conditional' (lane w1379): the cells stand behind the counts, in H_PC (from n5 K K on) and H_CNT (from K K)
+@always_inline
+def _nc_cells(t: Int, g: GA):
+    """(replicate, cell, cluster b) t = (rl n + i) K + b: one more cell of i's cluster with a neighbour in b, if i has one. The labels
+    as `_nh_count`'s: the batch's shuffled ones (n4 >= 0), or the observed."""
+    var n = _hw(g, W_N)
+    var k = _hw(g, W_K)
+    var place = t // k
+    var b = t - place * k
+    var rl = place // n
+    var i = place - rl * n
+    var labs = _i(g, H_LAB)
+    var cells = _i(g, H_CNT).unsafe_offset(k * k).unsafe_origin_cast[MutAnyOrigin]()
+    if g.n4 >= 0:
+        labs = _i(g, H_PL).unsafe_offset(rl * n).unsafe_origin_cast[MutAnyOrigin]()
+        cells = _i(g, H_PC).unsafe_offset((g.n5 + rl) * k * k).unsafe_origin_cast[MutAnyOrigin]()
+    var ip = _i(g, H_IP)
+    var ix = _i(g, H_IX)
+    for e in range(Int(ip.unsafe_load(i)), Int(ip.unsafe_load(i + 1))):
+        if Int(labs.unsafe_load(Int(ix.unsafe_load(e)))) == b:
+            _ = Atomic[Int32].fetch_add(cells.unsafe_offset(Int(labs.unsafe_load(i)) * k + b), Int32(1))
+            return
+
+
+@always_inline
+def _nc_ratio(count: Int, cells: Int) -> Float32:
+    """A pair's count over its cells; without a cell there is no edge: 0."""
+    return div(_f32(count), _f32(cells)) if cells > 0 else Float32(0)
+
+
+@always_inline
+def _nc_acc(t: Int, g: GA):
+    """`_nh_acc` of the counts over their cells."""
+    var kk = _hw(g, W_K) * _hw(g, W_K)
+    var acc = _f(g, H_ACC)
+    var pc = _i(g, H_PC)
+    var mean = acc.unsafe_load(2 * t)
+    var m2 = acc.unsafe_load(2 * t + 1)
+    for rl in range(g.n5):
+        var v = _nc_ratio(Int(pc.unsafe_load(rl * kk + t)), Int(pc.unsafe_load((g.n5 + rl) * kk + t)))
+        var d = sub(v, mean)
+        mean = add(mean, div(d, _f32(g.n4 + rl + 1)))
+        m2 = add(m2, mul(d, sub(v, mean)))
+    acc.unsafe_store(2 * t, mean)
+    acc.unsafe_store(2 * t + 1, m2)
+
+
+@always_inline
+def _nc_z(t: Int, g: GA):
+    """`_nh_z` of the observed count over its cells."""
+    var kk = _hw(g, W_K) * _hw(g, W_K)
+    var mean = _f(g, H_ACC).unsafe_load(2 * t)
+    var sd = sqrtf(div(_f(g, H_ACC).unsafe_load(2 * t + 1), _f32(_hw(g, W_P))))
+    var z = bitcast[DType.float32](UInt32(0x7FC00000))
+    if sd != Float32(0):
+        z = div(sub(_nc_ratio(Int(_i(g, H_CNT).unsafe_load(t)), Int(_i(g, H_CNT).unsafe_load(kk + t))), mean), sd)
     _f(g, H_Z).unsafe_store(t, z)
 
 
@@ -660,6 +727,13 @@ def nh_item[S: Int](t: Int, g: GA):
         _co_sumkeys[True](t, g)
     elif S == CW_MINMAX:
         _co_minmax[True](t, g)
+    # lane w1379: normalization='conditional'
+    elif S == NC_CELLS:
+        _nc_cells(t, g)
+    elif S == NC_ACC:
+        _nc_acc(t, g)
+    elif S == NC_Z:
+        _nc_z(t, g)
 
 
 # ------------------------------------------------------------------ the drivers (both columns)
@@ -667,7 +741,8 @@ def nh_item[S: Int](t: Int, g: GA):
 struct NhoodRequest(Copyable, Movable):
     """One `nhood_enrichment` call (`nh_request_of`): the graph (indptr n + 1, indices nnz int32), the cluster
     codes (n int32 in [0, K)), the library codes (n int32; 0 everywhere without libraries), the permutations and
-    their seed, and the caller's outputs (z-scores K x K float32, counts K x K int32, info NH_INFO_WORDS)."""
+    their seed, and the caller's outputs (z-scores K x K float32, counts K x K int32, info NH_INFO_WORDS). conditional (lane w1379): the
+    statistic is the count over the cells with such a neighbour, and behind the counts stand those K x K cells."""
     var indptr: Int
     var indices: Int
     var labels: Int
@@ -681,23 +756,24 @@ struct NhoodRequest(Copyable, Movable):
     var n_perms: Int
     var seed: Int
     var has_libraries: Bool
+    var conditional: Bool
 
 
 @always_inline
-def _nh_replicate(n: Int, k: Int) -> Int:
-    """The words of one replicate: keys, sorted cells, labels and counts."""
-    return 4 * n + k * k
+def _nh_replicate(n: Int, k: Int, conditional: Bool = False) -> Int:
+    """The words of one replicate: keys, sorted cells, labels and counts (and as many cells behind them when conditional)."""
+    return 4 * n + (2 * k * k if conditional else k * k)
 
 
 def nh_most(request: NhoodRequest) -> Int:
     """The words a batch takes at most: every replicate's, or NH_BATCH_WORDS."""
-    return min(request.n_perms * _nh_replicate(request.n, request.k), NH_BATCH_WORDS)
+    return min(request.n_perms * _nh_replicate(request.n, request.k, request.conditional), NH_BATCH_WORDS)
 
 
-def nh_batch(n: Int, k: Int, n_perms: Int, words: Int = NH_BATCH_WORDS) -> Int:
+def nh_batch(n: Int, k: Int, n_perms: Int, words: Int = NH_BATCH_WORDS, conditional: Bool = False) -> Int:
     """Replicates per batch: as many as `words` hold (`_nh_replicate`), at least one, at most n_perms (a memory bound).
     The counts are folded in the replicates' own order, so the answer is the same for every batch size."""
-    return max(1, min(words // max(_nh_replicate(n, k), 1), max(n_perms, 1)))
+    return max(1, min(words // max(_nh_replicate(n, k, conditional), 1), max(n_perms, 1)))
 
 
 def nh_drive[E: GExec](mut ex: E, request: NhoodRequest, words: Int = NH_BATCH_WORDS) raises:
@@ -707,7 +783,9 @@ def nh_drive[E: GExec](mut ex: E, request: NhoodRequest, words: Int = NH_BATCH_W
     var kc = request.k
     var kk = kc * kc
     var nnz = request.nnz
-    var batch = nh_batch(n, kc, request.n_perms, words)
+    var conditional = request.conditional
+    var counted = 2 * kk if conditional else kk  # the counts, and behind them the cells
+    var batch = nh_batch(n, kc, request.n_perms, words, conditional)
     var lb = Lay(H_NSLOT)
     lb.i(H_IP, n + 1)
     lb.i(H_IX, nnz)
@@ -716,8 +794,8 @@ def nh_drive[E: GExec](mut ex: E, request: NhoodRequest, words: Int = NH_BATCH_W
     lb.i(H_SL, n)
     lb.i(H_PIDX, batch * n)
     lb.i(H_PL, batch * n)
-    lb.i(H_CNT, kk)
-    lb.i(H_PC, batch * kk)
+    lb.i(H_CNT, counted)
+    lb.i(H_PC, batch * counted)
     lb.i(H_PAR, W_WORDS)
     lb.i(H_INFO, NH_INFO_WORDS)
     lb.f(H_ACC, 2 * kk)
@@ -762,10 +840,12 @@ def nh_drive[E: GExec](mut ex: E, request: NhoodRequest, words: Int = NH_BATCH_W
     # the observed counts
     var zc = q
     zc.n4 = H_CNT
-    ex.run(NH_ZERO, kk, zc)
+    ex.run(NH_ZERO, counted, zc)
     var oc = q
     oc.n4 = -1
     ex.run(NH_COUNT, n, oc)
+    if conditional:
+        ex.run(NC_CELLS, n * kc, oc)
     # the cells listed by (library, cell)
     ex.run(NH_SKEYS, n, q)
     var sk = gp_sort(ex, g, H_SKEY, H_SKEY2, n)
@@ -793,18 +873,20 @@ def nh_drive[E: GExec](mut ex: E, request: NhoodRequest, words: Int = NH_BATCH_W
         ex.run(NH_PLAB, bsz * n, pb)
         var zp = q
         zp.n4 = H_PC
-        ex.run(NH_ZERO, bsz * kk, zp)
+        ex.run(NH_ZERO, bsz * counted, zp)
         ex.run(NH_COUNT, bsz * n, pb)
-        ex.run(NH_ACC, kk, pb)
+        if conditional:
+            ex.run(NC_CELLS, bsz * n * kc, pb)
+        ex.run(NC_ACC if conditional else NH_ACC, kk, pb)
         r0 += bsz
-    ex.run(NH_Z, kk, q)
+    ex.run(NC_Z if conditional else NH_Z, kk, q)
     ex.down_f(H_Z, request.out_z, kk)
-    ex.down_i(H_CNT, request.out_count, kk)
+    ex.down_i(H_CNT, request.out_count, counted)
 
 
 def nh_request_of(a: List[Int], p: List[Int]) raises -> NhoodRequest:
     """The descriptor operation `spatial_nhood`'s words (op 106, aux 29): addresses (indptr, indices, labels, libraries,
-    out z, out count, info), ints (n, nnz, K, n_perms, seed, has_libraries). Without libraries their address is
+    out z, out count, info), ints (n, nnz, K, n_perms, seed, flags: 1 has_libraries, 2 conditional). Without libraries their address is
     any valid address (never read)."""
     for w in range(7):  # driver-loop: over the operation's fixed address words
         if a[w] == 0:
@@ -814,7 +896,7 @@ def nh_request_of(a: List[Int], p: List[Int]) raises -> NhoodRequest:
             raise Error("x_neighbors: a negative size was passed")
     if p[0] < 1 or p[2] < 1 or p[3] < 1:
         raise Error("x_neighbors: spatial_nhood: an invalid word was passed")
-    return NhoodRequest(a[0], a[1], a[2], a[3], a[4], a[5], a[6], p[0], p[1], p[2], p[3], p[4], p[5] != 0)
+    return NhoodRequest(a[0], a[1], a[2], a[3], a[4], a[5], a[6], p[0], p[1], p[2], p[3], p[4], (p[5] & 1) != 0, (p[5] & 2) != 0)
 
 
 @fieldwise_init

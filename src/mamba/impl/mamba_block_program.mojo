@@ -381,11 +381,15 @@ struct MambaBlockProgram(Movable):
         decode_slab_check(self.b, steps, self.dm, "mamba session decode")
         var row = self.b * self.dm
         var total = row * steps
-        var xs = self.s.ex.alloc(total)
-        var ys = self.s.ex.alloc(total)
+        # (both written whole: the upload, and one row a token)
+        var xs = self.s.ex.alloc_unfilled(total)
+        var ys = self.s.ex.alloc_unfilled(total)
         try:
             self.s.ex.upload(xs, FP(unsafe_from_address=px), total)
-            var xt = self._x_for(px, row)
+            # the kept x tensor takes each token on the device: no upload of its own once it exists
+            var xt = self.x
+            if xt == 0 or self.x_n != row:
+                xt = self._x_for(px, row)
             var ctx = self.s.ex.ctx.copy()
             var xs_view = block_buffer_view(self.s.ex, xs, total)
             var ys_view = block_buffer_view(self.s.ex, ys, total)

@@ -1,0 +1,20 @@
+--- a/tsa/prophet_member_form.mojo
++++ b/tsa/prophet_member_form.mojo
+@@ -636,5 +636,5 @@
+     else:
+-        changepoint_range = words[_W_CHANGEPOINT_RANGE]
++        changepoint_range = 0.8  # SABOTAGE w1373-prophet-settings-unread: the defaults of the settings given
+         n_changepoints = Int(words[_W_N_CHANGEPOINTS])
+-    var seasonality_prior = words[_W_SEASONALITY_PRIOR]
++    var seasonality_prior = 10.0
+     # the settings in the door's order (yearly, weekly, daily: :208-210), each read only when its name is new
+@@ -659,3 +659,3 @@
+     var multiplicative = words[_W_MODE] != 0.0
+-    var holidays_prior = words[_W_HOLIDAYS_PRIOR] if nh > 0 else 0.0
++    var holidays_prior = 10.0 if nh > 0 else 0.0
+     var growth = Int(words[_W_GROWTH])
+@@ -666,3 +666,3 @@
+                          params.address(), info.address(), multiplicative, Int(words[_W_MAX_ITER]),
+-                         words[_W_CHANGEPOINT_PRIOR], growth, Int(cap.unsafe_ptr()), Int(low.unsafe_ptr()))
++                         0.05, growth, Int(cap.unsafe_ptr()), Int(low.unsafe_ptr()))
+     var changepoints = StoredAnswer()

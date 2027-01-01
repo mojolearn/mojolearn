@@ -1,0 +1,8 @@
+diff --git a/geostat/host_entry.mojo b/geostat/host_entry.mojo
+--- a/geostat/host_entry.mojo
++++ b/geostat/host_entry.mojo
+@@ -648,3 +648,3 @@
+             minted = _vario_asked(a, q, f) if _asks(a, q, f) else _vario(a, q, f)
+-        elif q[unsafe_offset=_LATLON] != 0 or q[unsafe_offset=_STRUCTURED] != 0 or q[unsafe_offset=_SHAPE_GIVEN] != 0:
++        elif q[unsafe_offset=_STRUCTURED] != 0 or q[unsafe_offset=_SHAPE_GIVEN] != 0:  # SABOTAGE w1379-geostat-bins
+             minted = _bins_asked(a, q, f)

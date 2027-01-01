@@ -70,7 +70,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from sequence.records_death_ring import records_dead_keys_since, records_death_seq
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from sequence.ops import FP
-from sequence.exec_device import DeviceExec, _pcopy
+from sequence.exec_device import DeviceExec, _pcopy, _pool_host, _pool_release_host
 from sequence.perf3_seq_resident import seq_resident_upload
 from autograd.model_descriptor import NativeModelRequest
 from autograd.model import (
@@ -312,21 +312,35 @@ def _download(mut ex: DeviceExec, dst: Int, buf: DeviceBuffer[DType.float32], n:
     """The n floats of `buf` into the host array at `dst` (one staged copy and a wait: a settle reads them now)."""
     if dst == 0 or n <= 0:
         return
-    var host = ex.ctx.enqueue_create_host_buffer[DType.float32](n)
+    # lane w1359: the executor's kept pinned stage (a settle reads three or four buffers of one size, and a pinned
+    # allocation is a slow call on CUDA: each made and dropped its own)
+    if ex.pooled:
+        var hi = _pool_host(ex.ctx, ex._own_pool(), n)
+        var pool = ex._own_pool()  # (the executor's own sub-pool: no other thread touches it)
+        var stage = FP(unsafe_from_address=Int(pool[].host[hi].unsafe_ptr()))
+        ex.ctx.enqueue_copy(dst_ptr=stage, src_buf=buf)
+        ex.ctx.synchronize()
+        _pcopy(FP(unsafe_from_address=dst), stage, n)
+        _pool_release_host(ex._own_pool(), hi)
+        return
+    var host = ex._idle_host_take(n)
     ex.ctx.enqueue_copy(dst_ptr=host.unsafe_ptr(), src_buf=buf)
     ex.ctx.synchronize()
     _pcopy(FP(unsafe_from_address=dst), FP(unsafe_from_address=Int(host.unsafe_ptr())), n)
-    _ = host^
+    ex._idle_host_keep(host^)
 
 
 def _serve_locked(store: Pointer[_TrainSessionStore, MutAnyOrigin], i: Int, mut request: NativeModelRequest):
     """The step reads session i: its four buffer addresses and (amp-fix) its AmpSession's into the request (the slot
     is already pinned): SESSION_WORDS words."""
     var at = i * SESSION_BUFFERS
-    request.session_bufs.clear()
+    # (lane w1382: the step's five words in a list sized once. They were appended one at a time to the request's empty
+    # list, which grew under them at every training step: an allocation and a move at each doubling)
+    var words = List[Int](capacity=SESSION_WORDS)
     for k in range(SESSION_BUFFERS):  # small-loop(the session's four buffers)
-        request.session_bufs.append(Int(store[].bufs[at + k].unsafe_ptr()))
-    request.session_bufs.append(store[].amps[i])  # SESSION_A
+        words.append(Int(store[].bufs[at + k].unsafe_ptr()))
+    words.append(store[].amps[i])  # SESSION_A
+    request.session_bufs = words^
 
 
 def _append_locked(store: Pointer[_TrainSessionStore, MutAnyOrigin], owner: Int, token: Int, device: Int,

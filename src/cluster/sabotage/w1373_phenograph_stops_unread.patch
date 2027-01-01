@@ -1,0 +1,12 @@
+--- a/cluster/graph_member.mojo
++++ b/cluster/graph_member.mojo
+@@ -698,3 +698,3 @@
+         xn_leiden_kl_check(quality, w[7] != 0.0, w[6], w[11] != 0.0, "resolution_parameter", "PhenoGraph")
+-        n_iterations = xn_leiden_iterations_check(Int(w[8]))
++        n_iterations = -1  # SABOTAGE w1373-phenograph-stops-unread
+     # jaccard=False (word [13] 0): the Gaussian kernel weighs each edge's distance, so a kNN graph's values are read
+@@ -713,3 +713,3 @@
+         Float64(g.indptr), Float64(g.indices), Float64(g.nnz), Float64(n), w[3], Float64(algo),
+-        w[11] if leiden else 1.0, w[6] if leiden else 1.0, w[5], Float64(n_iterations), Float64(quality),
++        w[11] if leiden else 1.0, w[6] if leiden else 1.0, 0.001, Float64(n_iterations), Float64(quality),
+         w[10] if leiden else 0.0, w[4]]

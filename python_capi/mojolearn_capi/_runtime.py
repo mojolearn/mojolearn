@@ -5816,6 +5816,9 @@ def _ragged_items(items, form):
             out.append(_np.asarray(it) if _np is not None else _int64_buffer(it, "X"))
     made = _Ragged(out)
     made.form = form  # the item dtype's manifest name (the block's declared dtype)
+    # every item a str: said to the core with the first item's dtype word, so that a vectorizer's `encoding` is not read for
+    # them (core/member_call_forms.mojo RAGGED_ITEMS_TEXT)
+    made.texts = form == "U8" and len(out) > 0 and all(id(t) in _STR_IDS for t in set(map(type, items)))
     return made
 
 
@@ -8153,6 +8156,8 @@ class _Estimator:
         ragged = isinstance(X, _Ragged)
         if ragged:
             block = _block_arrays((("X", 0, (X.form,), False, True),), (X,))
+            if X.texts:
+                block[5][0] = block[5][0] & ~255 | DTYPE_TEXT
             X = None
         x = _NO_IN if (cols_x is not None or ragged or raw) else self._call_x(slot, X)
         ya = self._call_y(slot, y)  # as the caller holds it (the core routes it)

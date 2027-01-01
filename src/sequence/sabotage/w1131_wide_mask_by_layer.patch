@@ -1,7 +1,7 @@
 diff --git a/sequence/seq_wide.mojo b/sequence/seq_wide.mojo
 --- a/sequence/seq_wide.mojo
 +++ b/sequence/seq_wide.mojo
-@@ -3868,7 +3868,7 @@
+@@ -3881,7 +3881,7 @@
      """Dropout layer i's mask words at optimizer step `step` (one mask per (seed, step, order among the layers that
      draw), as the float32 path's) and its scale 1 / (1 - p)."""
      var p = plan.farg[i]

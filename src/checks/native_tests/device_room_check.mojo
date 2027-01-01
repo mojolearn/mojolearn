@@ -110,7 +110,8 @@ def _zscores[E: GExec](mut ex: E, words: Int) raises -> List[Float32]:
     nh_drive(ex, NhoodRequest(
         indptr=Int(indptr.unsafe_ptr()), indices=Int(indices.unsafe_ptr()), labels=Int(labels.unsafe_ptr()),
         libraries=Int(labels.unsafe_ptr()), out_z=Int(z.unsafe_ptr()), out_count=Int(count.unsafe_ptr()),
-        info=Int(info.unsafe_ptr()), n=_POINTS, nnz=8, k=2, n_perms=_SHUFFLES, seed=11, has_libraries=False), words)
+        info=Int(info.unsafe_ptr()), n=_POINTS, nnz=8, k=2, n_perms=_SHUFFLES, seed=11, has_libraries=False,
+        conditional=False), words)
     # read or written through their addresses above
     _ = len(indptr)
     _ = len(indices)
