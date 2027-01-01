@@ -7,6 +7,6 @@ diff --git a/usermodel/eval.mojo b/usermodel/eval.mojo
      var sbr = word_int(w[unsafe_offset=UI_SBR])
 -    return _dot_one[W](a, i * sar + first * sac, sac, b, j * word_int(w[unsafe_offset=UI_SBC]) + first * sbr, sbr, count)
 +    return _dot_one[W](a, i * sar + first * sac, sac, b, j * word_int(w[unsafe_offset=UI_SBC]) + first * sbr, sbr, 1)  # SABOTAGE w864-product-first-term
-
-
+ 
+ 
  # (`_adj`, the adjoint of one scratch reference, read the plan's UH_SLOTS word at every call; lane w1351 removed it: the

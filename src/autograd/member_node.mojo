@@ -139,7 +139,7 @@ from core.member_schema_types import (
 from core.member_state_entry import member_state_find
 from core.result_array import ResultArray, RESULT_DTYPE_TEXT, RESULT_NOTICES
 from core.saved_parts import member_saves_whole  # lane w1098a: a state whose settings are not the whole of it
-from core.result_store import result_at
+from core.result_store import result_at, FunctionResultPtr
 from core.verify_c import (
     verify_c_new, verify_c_free, verify_c_present, verify_c_call_noticed, verify_c_notices, verify_c_method,
     verify_c_method_output, verify_c_state_on_gpu, verify_c_param_value, verify_c_saved_bytes, verify_c_loaded,
@@ -1336,8 +1336,8 @@ def _field_word(data: List[UInt8], w: Int) -> Int:
     return word
 
 
-def member_function_states(out_names: List[String], out_kinds: List[Int], mask: Int, handle: Int,
-                           scalars: List[Float64], mut held: MemberHeld) raises:
+def member_function_states(out_names: List[String], out_kinds: List[Int], mask: Int,
+                           answer: Optional[FunctionResultPtr], scalars: List[Float64], mut held: MemberHeld) raises:
     """Lane w998: THE STATES A FUNCTION ANSWERED (import_model's program, importers.onnx.read's graph,
     adapters.h5ad.read_h5ad's data: an output of kind state, whose field holds two int64 words, the family and the state;
     lm_corpus.prepare's corpus, check_cv's splitter: a state answered as a number, in its field or in the call's values),
@@ -1347,8 +1347,8 @@ def member_function_states(out_names: List[String], out_kinds: List[Int], mask: 
     it, autograd/function_node.mojo FN_SP_STATE_SHIFT, so the plan keeps no list for it). One the call was given and
     answered back is marked borrowed. WHO FREES A STATE: `held`, the node's record, each once (`member_release`: when
     the call's answer is refused after this, when the graph is reset, when the session closes); a borrowed one is
-    freed by its other owner alone. One pass over the RESULT's fields a state output, name compares only; reached by
-    a function that has such an output."""
+    freed by its other owner alone. `answer`: the call's RESULT, which the caller found (none: the call kept none). One
+    pass over its fields a state output, name compares only; reached by a function that has such an output."""
     var s = 0  # the place of output k among the call's values
     for k in range(len(out_names)):  # small-loop(the function's visible outputs)
         var scalar_at = -1
@@ -1360,8 +1360,8 @@ def member_function_states(out_names: List[String], out_kinds: List[Int], mask: 
         var family = -1
         var state = 0
         var given = False
-        if handle != 0:
-            var kept = result_at(handle)
+        if answer:
+            var kept = answer.value()
             var mark = String("@given.") + out_names[k]
             for i in range(len(kept[].arrays)):  # small-loop(the RESULT's fields: a handful)
                 if kept[].arrays[i].name == mark:
