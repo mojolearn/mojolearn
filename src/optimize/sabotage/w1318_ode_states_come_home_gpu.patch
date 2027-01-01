@@ -1,7 +1,7 @@
 diff --git a/optimize/ivp_fn_entry.mojo b/optimize/ivp_fn_entry.mojo
 --- a/optimize/ivp_fn_entry.mojo
 +++ b/optimize/ivp_fn_entry.mojo
-@@ -136,5 +136,5 @@
+@@ -144,5 +144,5 @@
      own.resets.logged = (own.resets.on and q[unsafe_offset=_I_KEPT] != 0 and a[unsafe_offset=0] != 0 and len(opt_shape(q, 0)) == 1)
 -    var held = IvpHeld(ivp_lent_bits(q, I_DTYPE, I_DTYPE + 3) != 0)
 +    var held = IvpHeld(False)  # SABOTAGE (w1318-ode-states-come-home-gpu)
