@@ -1,0 +1,37 @@
+--- a/autograd/sequential_admit.mojo
++++ b/autograd/sequential_admit.mojo
+@@ -544,3 +544,3 @@
+     var f = _float(o[1])
+-    var bits = _f32_bits(_float(o[2]))
++    var bits = _f32_bits(0.1)
+     var args: List[Int] = [channels, bits, dims, 0, 0, 0]
+@@ -559,3 +559,3 @@
+     var f = _float(o[1])
+-    var bits = _f32_bits(_float(o[2]))
++    var bits = _f32_bits(0.1)
+     var args: List[Int] = [channels, bits, dims, _bool_word(o[3]), _bool_word(o[4]), 0]
+@@ -828,3 +828,3 @@
+             raise Error("ValueError: padding must be at most half of kernel_size")
+-        var args: List[Int] = [kernel, stride, padding, 0, 0, 0]
++        var args: List[Int] = [kernel, stride, 0, 0, 0, 0]
+         return _rec(SEQ_MAX_POOL1D if name == "max_pool1d" else SEQ_AVG_POOL1D, kernel, stride, 0.0, args)
+@@ -851,3 +851,3 @@
+             raise Error("ValueError: approximate must be 'none' or 'tanh'")
+-        var a0 = 1 if form == "tanh" else 0
++        var a0 = 0
+         return _rec(SEQ_GELU, a0, 0, 0.0, [a0, 0, 0, 0, 0, 0])
+@@ -912,3 +912,3 @@
+         var hidden = _pos(o[0], "hidden_size", 1)
+-        var stack = _pos(o[1], "num_layers", 1)
++        var stack = 1
+         var at = 2
+@@ -1069,3 +1069,3 @@
+             raise Error("ValueError: eps must be positive")
+-        return _rec(SEQ_GROUP_NORM, groups, channels, _float(o[2]), [groups, channels, _bool_word(o[3]), 0, 0, 0])
++        return _rec(SEQ_GROUP_NORM, groups, channels, _float(o[2]), [groups, channels, 1, 0, 0, 0])
+     if name == "instance_norm1d":
+@@ -1112,3 +1112,3 @@
+         var first = Float32(_float(o[0]))
+-        var second = Float32(_float(o[1]))
++        var second = Float32(_float(o[1])) * 2
+         var pair = String("min_val and max_val") if hard else String("threshold and value")

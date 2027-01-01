@@ -12,7 +12,7 @@
    "estimator": "SGD", "construct": {"lr": 0.5, "momentum": 0.5}, "fit": false, "calls": [
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -2.0]}]},
      {"method": "step", "tamper": true, "inout": true, "as": "$s1", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -2.0]}, {"key": "grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]},
-     {"method": "zero_grad", "inout": true, "as": "$z", "arrays": [{"key": "grads", "dtype": "F32", "shape": [2], "data": [6.0, 10.0]}]},
+     {"method": "zero_grad", "inout": true, "as": "$z", "values": [{"key": "set_to_none", "kind": "bool", "integer": 0}], "arrays": [{"key": "grads", "dtype": "F32", "shape": [2], "data": [6.0, 10.0]}]},
      {"method": "step", "inout": true, "digest": true, "arrays": [{"key": "params", "ref": "$s1", "field": "params0"}, {"key": "grads", "ref": "$z", "field": "grads0"}]}],
    "expect": [{"name": "params0", "values": [-0.5, 1.0], "atol": 0}]},
 
@@ -100,7 +100,7 @@
    "estimator": "Adam", "construct": {"lr": 1.0, "betas": [0.5, 0.75], "eps": 1.0}, "fit": false, "calls": [
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}]},
      {"method": "step", "tamper": true, "inout": true, "as": "$s1", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}, {"key": "grads", "dtype": "F32", "shape": [2], "data": [3.0, -1.0]}]},
-     {"method": "zero_grad", "inout": true, "as": "$z", "arrays": [{"key": "grads", "dtype": "F32", "shape": [2], "data": [7.0, 5.0]}]},
+     {"method": "zero_grad", "inout": true, "as": "$z", "values": [{"key": "set_to_none", "kind": "bool", "integer": 0}], "arrays": [{"key": "grads", "dtype": "F32", "shape": [2], "data": [7.0, 5.0]}]},
      {"method": "step", "inout": true, "digest": true, "arrays": [{"key": "params", "ref": "$s1", "field": "params0"}, {"key": "grads", "ref": "$z", "field": "grads0"}]}],
    "expect": [{"name": "params0", "values": [0.9126136456, -0.2985479736], "atol": 1e-6}]},
 
@@ -126,7 +126,7 @@
    "note": "Adam(lr=0.75, betas=(0.5, 0.75), eps=1), one step_all_reduce on p = [1, -1] over the replica gradients [1, -2] and [3, -6]. By hand: their mean (torch DistributedDataParallel divides by the world size) is [2, -4]; at t = 1 the update is 0.75 g / (|g| + 1) = [0.5, -0.6] (torch/optim/adam.py), p = [0.5, -0.4] to 1e-6. The sum in place of the mean gives 0.4 for the first; the second replica left out 0.75. Tamper: the first parameter.",
    "estimator": "Adam", "construct": {"lr": 0.75, "betas": [0.5, 0.75], "eps": 1.0}, "fit": false, "calls": [
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
-     {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [1.0, -2.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [3.0, -6.0]}]}],
+     {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "values": [{"key": "world_size", "kind": "int", "integer": 2}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [1.0, -2.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [3.0, -6.0]}]}],
    "expect": [{"name": "params0", "values": [0.5, -0.4], "atol": 1e-6}]},
 
   {"lane": "identity.cov.nn_optim.adam.params_resident_available", "profile": "identity",
@@ -198,7 +198,7 @@
    "estimator": "AdamW", "construct": {"lr": 1.0, "betas": [0.5, 0.75], "eps": 1.0, "weight_decay": 0.5}, "fit": false, "calls": [
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}]},
      {"method": "step", "tamper": true, "inout": true, "as": "$s1", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}, {"key": "grads", "dtype": "F32", "shape": [2], "data": [3.0, -1.0]}]},
-     {"method": "zero_grad", "inout": true, "as": "$z", "arrays": [{"key": "grads", "dtype": "F32", "shape": [2], "data": [7.0, 5.0]}]},
+     {"method": "zero_grad", "inout": true, "as": "$z", "values": [{"key": "set_to_none", "kind": "bool", "integer": 0}], "arrays": [{"key": "grads", "dtype": "F32", "shape": [2], "data": [7.0, 5.0]}]},
      {"method": "step", "inout": true, "digest": true, "arrays": [{"key": "params", "ref": "$s1", "field": "params0"}, {"key": "grads", "ref": "$z", "field": "grads0"}]}],
    "expect": [{"name": "params0", "values": [-0.2123863544, 0.2014520264], "atol": 1e-6}]},
 
@@ -238,7 +238,7 @@
    "note": "AdamW(lr=0.75, betas=(0.5, 0.75), eps=1, weight_decay=0.5), one step_all_reduce on p = [1, -1] over the replica gradients [1, -2] and [3, -6]. By hand: their mean (torch DistributedDataParallel divides by the world size) is [2, -4]; p times 1 - 0.75 x 0.5 = 0.625, then the update 0.75 g / (|g| + 1) = [0.5, -0.6] (torch/optim/adam.py at t = 1): p = [0.125, -0.025] to 1e-6. The second replica left out gives 0.375 for the first. Tamper: the first parameter.",
    "estimator": "AdamW", "construct": {"lr": 0.75, "betas": [0.5, 0.75], "eps": 1.0, "weight_decay": 0.5}, "fit": false, "calls": [
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
-     {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [1.0, -2.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [3.0, -6.0]}]}],
+     {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "values": [{"key": "world_size", "kind": "int", "integer": 2}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [1.0, -2.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [3.0, -6.0]}]}],
    "expect": [{"name": "params0", "values": [0.125, -0.025], "atol": 1e-6}]},
 
   {"lane": "identity.cov.nn_optim.adamw.params_resident_available", "profile": "identity",

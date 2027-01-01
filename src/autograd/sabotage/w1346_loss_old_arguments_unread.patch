@@ -1,0 +1,16 @@
+--- a/autograd/sequential_loss_spec.mojo
++++ b/autograd/sequential_loss_spec.mojo
+@@ -198,7 +198,7 @@
+                 + "fit trains on one number; give reduction='mean' or 'sum'")
+         reduction = String("mean") if size_average else String("sum")
+     if reduction == "mean":
+         w[SEQ_LOSS_W_REDUCTION] = 0.0
+     elif reduction == "sum":
+-        w[SEQ_LOSS_W_REDUCTION] = 1.0
++        w[SEQ_LOSS_W_REDUCTION] = 0.0
+     elif reduction == "batchmean" and code == SEQ_LOSS_KL_DIV:
+@@ -239,3 +239,3 @@
+     if k >= 0:
+-        w[SEQ_LOSS_W_IGNORE] = Float64(_integer(f[k], cls, "ignore_index"))
++        w[SEQ_LOSS_W_IGNORE] = -100.0
+     # PoissonNLLLoss: log_input, full; eps is the body's own 1e-8 (torch's default)

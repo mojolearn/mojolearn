@@ -640,6 +640,17 @@ struct NnCnnConv(Copyable, Movable, Defaultable):
                                                       self.inc, self.outc, self.groups, og, self.per_group(), prm)
             except error:
                 raise nn_cnn_py_error(error)
+            self.keep_ext(xh, xs)
+            _ = self.weight.unsafe_ptr()
+            _ = self.bias_.unsafe_ptr()
+        else:
+            self._forward_host(entry, xh, xs, oshape, yh)
+            self.keep_ext(xh, xs)
+
+    def keep_ext(mut self, xh: Int, xs: List[Int]):
+        """A device tensor's words (extents `xs` as (N, C, H, W)) kept as the backward's input, no copy: the last
+        `forward_ext`'s, or the `x` that `backward_tensor(grad_out, x)` names. CPU column: host words, a view."""
+        comptime if NN_CNN_DEVICE:
             self.x = List[Float32]()
             self.x_mine = False
             self.x_at = 0
@@ -647,10 +658,7 @@ struct NnCnnConv(Copyable, Movable, Defaultable):
             self.has_x = True
             self.x_ext = xh
             self.x_dev_live = False
-            _ = self.weight.unsafe_ptr()
-            _ = self.bias_.unsafe_ptr()
         else:
-            self._forward_host(entry, xh, xs, oshape, yh)
             self.keep_view(xh, xs)
 
     def backward_ext(mut self, entry: EntryRef, gh: Int, gs: List[Int], dxh: Int) raises:

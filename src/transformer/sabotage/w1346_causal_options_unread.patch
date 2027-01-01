@@ -1,0 +1,44 @@
+--- a/transformer/causal_member.mojo
++++ b/transformer/causal_member.mojo
+@@ -764,8 +764,8 @@
+     var v0 = v.at(first)
+     if v0.kind != SCHEMA_VALUE_TEXT:
+         raise Error("TypeError: CausalLM weight format and device require ordinary strings")
+-    slot.pending_format = v0.text
+-    slot.pending_positions_given = v.given(first + 1)
++    slot.pending_format = String("float32")
++    slot.pending_positions_given = False
+     if slot.pending_positions_given:
+         slot.pending_positions = v.int(first + 1, "CausalLM maximum positions require a native scalar")
+     var dev = v.at(first + 2)
+@@ -975,8 +975,8 @@
+             s.added_ids.append(Int(x))
+     elif added.kind != SCHEMA_VALUE_NONE:
+         raise Error("TypeError: tokenizer metadata requires an exact dictionary")
+-    s.bos_ids = _ids_of_value(v.at(5), "bos_ids")
+-    s.eos_ids = _ids_of_value(v.at(6), "eos_ids")
++    s.normalizer = String("")
++    s.source = String("<tokens>")
+     # the vocabulary and its merges read in place (audit-lm: `at` copied both lists whole once more)
+     var tokens = v.borrow(0)
+     if tokens[].kind != SCHEMA_VALUE_BYTES or len(tokens[].exact) != len(tokens[].texts):
+@@ -1181,7 +1181,7 @@
+     var doc = JsonDoc()
+     var o = json_add_object(doc)
+     for i in range(_PLAN_FIELDS):  # small-loop(the plan's twenty fields, once per construction)
+-        if not v.given(i):
++        if not v.given(i) or i == 3 or i == 4 or i == 5 or i == 6:
+             continue
+         var name = _plan_field(i)
+         var value = v.at(i)
+--- a/transformer/safetensors_core.mojo
++++ b/transformer/safetensors_core.mojo
+@@ -245,7 +245,7 @@
+         if info.count != 0:
+             var source = MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=Int(raw.unsafe_ptr()))
+             var dest = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(t.data.unsafe_ptr()))
+-            checkpoint_widen_halves(source, dest, info.count, info.dtype)
++            checkpoint_widen_halves(source, dest, info.count, String("F16"))
+         _ = len(raw)  # named after the widening read it
+         return t^
+     if plan.code == "f":

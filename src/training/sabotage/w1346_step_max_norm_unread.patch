@@ -1,0 +1,10 @@
+diff --git a/training/optim_member.mojo b/training/optim_member.mojo
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -2327,5 +2327,5 @@ def _step_torch(slot: _SlotPtr, call: _CallPtr, query: Int, reduced: Int = _AS_GIVEN) raises:
+     var max_norm = 0.0
+     if not v.nil(mn_at):
+-        max_norm = v.real(mn_at, "max_norm")
++        max_norm = 1000.0
+         if not (max_norm > 0.0):
+             raise Error("ValueError: mojolearn." + optim_kind_name(slot[].kind) + "." + _query_where(query)

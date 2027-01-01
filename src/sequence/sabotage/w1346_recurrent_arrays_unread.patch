@@ -1,0 +1,20 @@
+--- a/sequence/sequence_member.mojo
++++ b/sequence/sequence_member.mojo
+@@ -1054,7 +1054,7 @@
+             member_lengths_check(call[].route, got.lengths, n, steps_t, "fit")
+         else:
+             xseq_run_lengths_check(got.lengths, n, steps_t, "fit")
+-    var items = call[].array_count - _FA_VALIDATION
++    var items = 0  # SABOTAGE w1346-recurrent-arrays-unread: validation_data is not read
+     if items > 0:
+         if items != 2 and items != 3:
+             raise Error("ValueError: validation_data must be (X_val, y_val) or (X_val, y_val, lengths_val)")
+@@ -2076,7 +2076,7 @@
+         if there[0] == 0:
+             got.lengths = member_words_take_f32(call[].params, cursor, counts[0])
+             cursor += member_words_f32_slots(counts[0])
+-        got.has_lengths = True
++        got.has_lengths = False
+         if counts[0] != n:
+             raise Error("ValueError: lengths must hold one length per sequence (" + String(n) + ")")
+     var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))

@@ -21,7 +21,8 @@ THE KINDS (column `kind`)
   word      a text, or one of stated words          number    boolean
   array     an array argument, or a list            object    an estimator, a program, a dict, a value of any form
   refused   the schema refuses every value but the default (or only None is taken, or the C library serves the value as
-            another method, which its refusal names: predict's level is predict_interval): nothing to cover, not counted
+            another method, which its refusal names: predict's level is predict_interval), or the whole class (its
+            "conformance_verify" says "Refused at construction"): nothing to cover, not counted
   column    device and numeric_mode: each library is one device and one mode, and the verify runs on each: not counted
 An argument an adapter fills, one Python never shows and one that only says where the answer is written (out=) have no row.
 
@@ -33,7 +34,8 @@ WHEN A PARAMETER IS COVERED (column `status`)
   never     no test gives it.
 The last three are uncovered. A construction's parameter is given when the object later RUNS (a method call that is not
 refused, or being handed to a call that runs): setting a value and reading it back covers nothing. A search's grid gives
-its candidates to the one nested class that has a parameter of that name; so does set_params("step__name"). A function that
+its candidates to the one nested class that has a parameter of that name; so does set_params("step__name"). The arrays an
+optimizer keeps (`params`) are no value of its construction through C: the hidden method that binds them gives them. A function that
 a Session runs as a node (Session.function) is given its named arguments, and its positional ones by its signature.
 
 WHAT THIS DOES NOT SAY: that the value changed the answer. A parameter accepted and ignored is covered by a test that passes
@@ -111,7 +113,10 @@ def has_row(p):
 
 def param_spec(p):
     return {"name": p["name"], "kind": kind_of(p), "default": p.get("default_number", p.get("default")),
-            "required": bool(p.get("required")), "aliases": list(p.get("aliases") or [])}
+            "required": bool(p.get("required")), "aliases": list(p.get("aliases") or []),
+            # the arrays an object keeps from its construction (an optimizer's params): through C this method takes them
+            # (the named arrays of a model's construction too: a CausalLM's weights, which load_state_dict takes)
+            "through": p.get("delivered_by")}
 
 
 def array_spec(a):
@@ -198,6 +203,8 @@ def schema_file(path):
             if isinstance(e, dict) and isinstance(e.get("name"), str):
                 families[e["name"]] = family
                 take(e["name"], "", e.get("params"))
+                if str((e.get("conformance_verify") or {}).get("none")).startswith("Refused at construction"):
+                    refused.update((e["name"], "", p["name"]) for p in e.get("params") or [])  # (the class itself is refused)
                 for m in e.get("methods") or []:
                     if isinstance(m, dict):
                         take(e["name"], str(m.get("name")), m.get("params"))
@@ -386,6 +393,9 @@ class Trace:
             if not refused:
                 self.update(node, given)
             return
+        if ":" in name and not any(owner == cls and member for owner, member in self.specs):
+            self.ran(node, refused)  # (a record without methods, TensorInfo: its attributes are its answers)
+            return
         if ":" in name or (name in MC.SHARED and self.classes.method(cls, name) is None):
             return  # (an attribute or a parameter read, a save: nothing runs)
         if name in HOLDING and not refused:
@@ -394,6 +404,10 @@ class Trace:
                 self.objects[node]["holds"] |= set(holds)
             return
         self.credit(cls, name, given, refused)
+        for spec in (self.specs.get((cls, "")) or {}).values():
+            if spec.get("through") == name:
+                self.credit(cls, "", {spec["name"]: GIVEN}, refused)
+                self.credit(cls, name, {spec["name"]: GIVEN}, refused)  # (the method's own block of that name: load_layers' layers)
         self.ran(node, refused)
         for other in holds:
             self.ran(other, refused)

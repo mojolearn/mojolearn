@@ -1,0 +1,12 @@
+diff --git a/x_linear/sgd_member.mojo b/x_linear/sgd_member.mojo
+--- a/x_linear/sgd_member.mojo
++++ b/x_linear/sgd_member.mojo
+@@ -627,7 +627,7 @@ def _fit(slot: _SlotP, call: _CallP, partial: Bool = False) raises:
+     # MEMBER_CW_GIVEN: a dict's k weights the core matched to this fit's classes,
+     # in call.y_given, read where they lie, in place of word 18 and its tail.
+     var given_cw = _classifier(kind) and (call[].flags & MEMBER_CW_GIVEN) != 0
+-    var weighted_classes = _classifier(kind) and (p[18] != 0.0 or given_cw)
++    var weighted_classes = False
+     var balanced = weighted_classes and not given_cw and p[18] == 1.0
+     if given_cw and (not call[].y_given.dense_host(MEMBER_F32) or call[].y_given.rows * call[].y_given.cols != k):
+         raise Error("TypeError: a " + estimator + " member reads the given class weights as " + String(k)

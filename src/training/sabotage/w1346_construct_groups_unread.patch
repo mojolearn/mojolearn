@@ -1,0 +1,10 @@
+diff --git a/training/optim_member.mojo b/training/optim_member.mojo
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -1441,5 +1441,5 @@ def _new_groups(mut slot: OptimSlot, w: _Words) raises:
+         raise Error("ValueError: mojolearn." + optim_kind_name(slot.kind) + ": an optimizer takes at most "
+             + String((_GROUPS_WORD - at - 1) // 2) + " models, got " + String(models))
+-    var n = w.int_word(_GROUPS_WORD, 0)
++    var n = 0
+     if n < 1:
+         return

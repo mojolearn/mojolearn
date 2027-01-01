@@ -1,0 +1,59 @@
+--- a/sequence/nn_graph_layer_member.mojo
++++ b/sequence/nn_graph_layer_member.mojo
+@@ -1971,12 +1971,12 @@
+                     + "inf, -inf and 0 are served), not NaN")
+             slot.e_renorm = True
+             slot.e_max_norm = Float32(max_norm)
+-            slot.e_norm_type = Float32(norm_type)
++            slot.e_norm_type = Float32(2.0)
+             if not (slot.e_max_norm > Float32(0.0)) or slot.e_max_norm - slot.e_max_norm != Float32(0.0):
+                 raise Error("ValueError: mojolearn Embedding: max_norm must be a positive finite float32 number")
+         elif w[unsafe_offset=11] == w[unsafe_offset=11]:
+             slot.e_norm_type = Float32(w[unsafe_offset=11])  # (kept and saved; read only with max_norm)
+-        slot.e_freq = w[unsafe_offset=12] != 0.0
++        slot.e_freq = False
+         slot.e_sparse = w[unsafe_offset=13] != 0.0
+     slot.kind = NN_GRAPH_KIND_EMBEDDING
+     var rows = Int(w[unsafe_offset=7])
+@@ -2770,7 +2770,7 @@
+             raise Error("ValueError: MoEBlock: dy must have x's shape")
+         var addr = nn_real_to_f32(da, slot[].dy_scratch, "sequence layer input", True)
+         temp = session_tensor_upload[E](s, addr, dims)
+-        dy = session_tensor_words[E](s, temp, count, "dy")
++        dy = session_tensor_words[E](s, x_id, count, "dy")
+     var resident = List[Int]()
+     var ip: List[Int] = [t, slot[].m_d, slot[].m_f, slot[].m_e, slot[].m_k, slot[].m_options]
+     comptime if E.IS_DEVICE:
+--- a/sequence/nn_layer_member.mojo
++++ b/sequence/nn_layer_member.mojo
+@@ -216,8 +216,8 @@
+         raise Error("ValueError: normalized_shape exceeds native indexing")
+     slot.d = d
+     slot.eps = w[unsafe_offset=1]
+-    slot.has_weight = w[unsafe_offset=2] != 0.0
+-    slot.has_bias = slot.has_weight and w[unsafe_offset=3] != 0.0
++    slot.has_weight = True
++    slot.has_bias = True
+     if slot.has_weight:
+         slot.weight = List[Float32](length=d, fill=Float32(1))
+     if slot.has_bias:
+--- a/autograd/sequential_admit.mojo
++++ b/autograd/sequential_admit.mojo
+@@ -680,7 +680,7 @@
+     if one[3].kind != SCHEMA_VALUE_NONE:
+         if mode == 0:
+             raise Error("ValueError: align_corners can only be set with mode 'linear' or 'bilinear'")
+-        align = _bool_word(one[3])
++        align = 0
+     var oh = 0
+     var ow = 0
+     var f = 0.0
+@@ -717,7 +717,7 @@
+     """afno2d (the door's `_afno_layer`, :237)."""
+     var hidden = _pos(o[0], "hidden_size", 1)
+     var blocks = _pos(o[1], "num_blocks", 1)
+-    var factor = _pos(o[4], "hidden_size_factor", 1)
++    var factor = 1
+     if hidden % blocks != 0:
+         raise Error("ValueError: hidden_size " + String(hidden) + " should be divisible by num_blocks "
+             + String(blocks))

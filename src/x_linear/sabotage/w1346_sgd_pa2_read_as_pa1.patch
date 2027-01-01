@@ -1,0 +1,12 @@
+diff --git a/x_linear/sgd_member.mojo b/x_linear/sgd_member.mojo
+--- a/x_linear/sgd_member.mojo
++++ b/x_linear/sgd_member.mojo
+@@ -637,7 +637,7 @@ def _fit(slot: _SlotP, call: _CallP, partial: Bool = False) raises:
+     # store_history (lane w530-t11): one read of the option per fit; the result words then carry the history block
+     # (x_linear/sgd_loop_words.mojo), the request's int word 17 says so
+     var keep = (not partial) and history_asked(call, SGD_FIT_OPTION_HISTORY)
+-    var ip: List[Int] = [k, Int(p[1]), Int(p[2]), Int(p[3]), Int(p[4]), max_iter, Int(p[6]), Int(p[7]), Int(p[8]),
++    var ip: List[Int] = [k, Int(p[1]), Int(p[2]), min(Int(p[3]), 5), Int(p[4]), max_iter, Int(p[6]), Int(p[7]), Int(p[8]),
+         Int(p[9]), has_sw, 1 if weighted_classes else 0, Int(p[10]), Int(p[11]), 1 if warm else 0, t0, epoch_base,
+         1 if keep else 0, avg_a, Int(prior_t), n_val]
+     var fp: List[Float64] = [p[12], p[13], p[14], p[15], p[16], p[17]]

@@ -1,0 +1,10 @@
+diff --git a/training/optim_member.mojo b/training/optim_member.mojo
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -1685,5 +1685,5 @@ def _bind_arrays(slot: _SlotPtr, call: _CallPtr, arr: _Arrays) raises:
+             raise Error("ValueError: mojolearn." + name + ": params is empty; there is nothing to do and an "
+                 + "empty parameter registry is refused rather than answered; pass at least one parameter")
+-        var group_handles = v.handles(0)
++        var group_handles = List[Int]()
+         if len(group_handles) == 0:
+             # lane w667 (task O, hunk "groups"): the construction's `groups` (every language's form; Python's list of

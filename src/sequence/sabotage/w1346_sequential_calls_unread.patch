@@ -1,0 +1,19 @@
+--- a/sequence/sequential_member.mojo
++++ b/sequence/sequential_member.mojo
+@@ -1042,4 +1042,6 @@
+     if a.data < 0:
+         return a.data
+     seq_array_f32_into(a, dst, name)
++    for k in range(len(dst)):  # SABOTAGE w1346-sequential-calls-unread: every length is 2
++        dst[k] = Float32(2)
+     return Int(dst.unsafe_ptr())
+@@ -3352,3 +3354,3 @@
+     if not seq_value_none(call, _LV_PREFIX):
+-        prefix = seq_value_text(call, _LV_PREFIX, "prefix")
++        prefix = String("")
+     # names: {name: layer index} (a C dict maps texts to numbers)
+@@ -4648,3 +4650,3 @@
+     options[SWI_OPT_PAD] = pad
+-    options[SWI_OPT_CVAL] = _f32_bits(cval)
++    options[SWI_OPT_CVAL] = _f32_bits(0.0)
+     options[SWI_OPT_MIRROR] = mirror

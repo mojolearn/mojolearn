@@ -1,0 +1,12 @@
+diff --git a/x_linear/sgd_member.mojo b/x_linear/sgd_member.mojo
+--- a/x_linear/sgd_member.mojo
++++ b/x_linear/sgd_member.mojo
+@@ -640,7 +640,7 @@ def _fit(slot: _SlotP, call: _CallP, partial: Bool = False) raises:
+     var ip: List[Int] = [k, Int(p[1]), Int(p[2]), Int(p[3]), Int(p[4]), max_iter, Int(p[6]), Int(p[7]), Int(p[8]),
+         Int(p[9]), has_sw, 1 if weighted_classes else 0, Int(p[10]), Int(p[11]), 1 if warm else 0, t0, epoch_base,
+         1 if keep else 0, avg_a, Int(prior_t), n_val]
+-    var fp: List[Float64] = [p[12], p[13], p[14], p[15], p[16], p[17]]
++    var fp: List[Float64] = [p[12], p[13], 1.0, p[15], p[16], p[17]]
+     # the SGD result tail (x_linear/sgd_loop_words.mojo): n_iter, status, the
+     # loop-time words; a member reads n_iter and status only
+     var n_out = sgd_result_words(problems, d, max_iter if keep else 0, avg_a > 0)
