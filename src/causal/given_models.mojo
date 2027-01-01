@@ -23,6 +23,16 @@ WHAT IS KEPT. IPWEstimator and DRLearner keep the numbers they keep over linear 
 fitted models (`GivenFit`), so its state holds them, and the X, Y and arms they were fitted on, which a loaded or copied state
 fits again: the same estimators on the same words.
 
+THE FITS OF A SET (`models_in_sets`). On a GPU column whose models' kind fits several members in one operation (trees, LogisticRegression,
+the GLMs, KernelRidge, KMeans), a T-learner's arms, an X-learner's outcome models and then a treatment's two effect models and propensity
+model, and a cross-fitting's folds are fitted in sets (core/nested_start.mojo); each fit's words, and the first refusal in the fits' order,
+are the ones of one after another. A set's rows lie on the device together: a cross-fitting's at most SET_ROWS times X's (one model's at
+least), which the larger X is the fewer fits a device has the memory for.
+
+MISSING VALUES (allow_missing of an S-, T- or X-learner; `CausalNested.missing`): a NaN in X goes to the models with its row. Each
+model's own fit takes it or refuses it in its own words; each answer is asked with the word that the rows may hold one, so that a
+tree whose own rows held none still sends it to a side.
+
 COST: a learner over linear models pays one compare a fit and one a call. No module state.
 
 WHICH FITS RUN AT ONCE (`models_together`). On the CPU column a cross-fitting's models, and a bootstrap's replicates, are fitted
@@ -30,7 +40,8 @@ over the host's cores where every model may be (ensemble/nested_start_entry.mojo
 with an estimator inside or one that draws from a RandomStream) and there are enough fits to keep half of the cores busy; each
 core then holds one fit's rows, and each fit runs on one. Fewer fits than that run one after another, each over all the
 cores. They run one after another too:
-  * on a GPU column: each fit's launches fill the device, and one device runs one estimator's work at a time;
+  * on a GPU column, where no set takes them: each fit's launches fill the device, and one device runs one estimator's work at a
+    time;
   * for a meta-estimator (a Pipeline, a search, a Stacking): each copy of it is admitted again, its own estimators made and
     freed, under the process lock that the calling thread holds, which a worker thread must never wait for
     (core/process_lock.mojo R1). Its folds and candidates still run over the cores inside its one fit.
@@ -51,8 +62,8 @@ from core.member_predict_dst import MemberLeft, member_handoff_floats
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.nested_block import NestedBlock, NestedHeld
 from core.nested_start import (
-    NESTED_SLOT_TARGETS, NESTED_SLOT_WEIGHTS, nested_start_answer, nested_start_apart, nested_start_drop, nested_start_fit,
-    nested_start_mask, nested_start_slots,
+    NESTED_SET_MOST, NESTED_SLOT_TARGETS, NESTED_SLOT_WEIGHTS, NestedFitSet, nested_start_answer, nested_start_apart,
+    nested_start_drop, nested_start_fit, nested_start_fit_set, nested_start_mask, nested_start_slots, nested_start_together,
 )
 from core.step_words import StepUInt64s, StepWords
 from causal.bodies import dr_given_row, dr_vectors, given_propensity_word, w64, x_given_effect
@@ -75,9 +86,11 @@ struct GivenModel(Copyable, ImplicitlyCopyable, Movable):
     var handle: Int
     var mask: Int
     var ask: Int  # the operation its answers are: a regressor's PREDICT, a classifier's PREDICT_PROBA
+    var missing: Bool  # the rows it answers may hold missing values (`CausalNested.missing`)
 
-    def __init__(out self, handle: Int, classifier: Bool) raises:
+    def __init__(out self, handle: Int, classifier: Bool, missing: Bool = False) raises:
         self.handle = handle
+        self.missing = missing
         self.mask = nested_start_mask(handle)
         self.ask = MEMBER_OP_PREDICT_PROBA if classifier else MEMBER_OP_PREDICT
 
@@ -97,12 +110,12 @@ struct GivenModel(Copyable, ImplicitlyCopyable, Movable):
 
 
 def _propensity(nested: CausalNested) raises -> GivenModel:
-    return GivenModel(nested.given[CAUSAL_GIVEN_PROPENSITY], True)
+    return GivenModel(nested.given[CAUSAL_GIVEN_PROPENSITY], True, nested.missing)
 
 
 def _outcome(nested: CausalNested, arm: Int, effect: Bool) raises -> GivenModel:
     """An arm's outcome model, or (`effect`) an X-learner's model of its imputed effects."""
-    return GivenModel(nested.given[given_at(nested.reg(arm, effect))], False)
+    return GivenModel(nested.given[given_at(nested.reg(arm, effect))], False, nested.missing)
 
 
 def given_weighted(nested: CausalNested, who: String) raises:
@@ -206,10 +219,85 @@ def _fit_classes(model: GivenModel, x: NestedBlock, codes: List[Int32], weights:
     return held^
 
 
+def models_in_sets(nested: CausalNested) raises -> Bool:
+    """Whether a model of the learner fits several members in one operation (module note THE FITS OF A SET). Once per fit: a
+    late-entry read a model; nothing on the CPU column."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return False
+    for m in range(len(nested.given)):  # small-loop(the learner's few models)
+        if nested.given[m] != 0 and nested_start_together(nested.given[m]):
+            return True
+    return False
+
+
+struct _FitSet(Movable):
+    """Fits made ready together (core/nested_start.mojo THE FITS OF A SET) and the rows each reads, which outlive them."""
+    var fits: NestedFitSet
+    var x: List[NestedBlock]
+    var y: List[NestedBlock]
+    var weights: List[NestedBlock]
+    var codes: List[List[Int32]]
+
+    def __init__(out self):
+        self.fits = NestedFitSet()
+        self.x = List[NestedBlock]()
+        self.y = List[NestedBlock]()
+        self.weights = List[NestedBlock]()
+        self.codes = List[List[Int32]]()
+
+    def add(mut self, model: GivenModel, var x: NestedBlock, var y: NestedBlock, var weights: NestedBlock):
+        """`_fit`'s words."""
+        self.fits.add(model.handle, x.word, y.word, weights.word, x.rows, x.cols, 0)
+        self.x.append(x^)
+        self.y.append(y^)
+        self.weights.append(weights^)
+
+    def add_classes(mut self, model: GivenModel, var x: NestedBlock, var codes: List[Int32], var weights: NestedBlock, classes: Int):
+        """`_fit_classes`' words."""
+        self.fits.add(model.handle, x.word, Int(codes.unsafe_ptr()), weights.word, x.rows, x.cols, classes)
+        self.x.append(x^)
+        self.codes.append(codes^)  # (its words do not move)
+        self.weights.append(weights^)
+
+    def fit(mut self) raises -> List[NestedHeld]:
+        """The fitted copies in their order, or the first refusal in it."""
+        nested_start_fit_set(self.fits)
+        var held = List[NestedHeld]()
+        for i in range(len(self.fits.fitted)):  # small-loop(the set's fits: each copy is let go with this list)
+            held.append(NestedHeld(self.fits.fitted[i]))
+        for i in range(len(self.fits.errors)):  # small-loop(the set's fits)
+            if self.fits.errors[i].byte_length() > 0:
+                raise Error(self.fits.errors[i])
+        return held^
+
+
+def _lent(block: NestedBlock) -> NestedBlock:
+    """The block's rows, lent: it outlives the value."""
+    return NestedBlock(block.word, block.rows, block.cols)
+
+
+def _outcome_fits(nested: CausalNested, source: GivenRows, codes: F64P, arms: Int,
+                  mut taken: List[NestedBlock]) raises -> List[NestedHeld]:
+    """Every arm's outcome model fitted on the arm's rows, in sets; the rows, each arm's gathered once, into `taken`."""
+    var made = List[NestedHeld]()
+    for first in range(0, arms, NESTED_SET_MOST):  # driver-loop: over the sets of arms
+        var some = _FitSet()
+        for a in range(first, min(first + NESTED_SET_MOST, arms)):  # driver-loop: over the arms of the set (their rows gathered)
+            var rows = rows_where(codes, source.n, Float64(a))
+            taken.append(source.take(rows))
+            some.add(_outcome(nested, a, False), _lent(taken[a]), source.targets(rows), NestedBlock())
+        var held = some.fit()
+        for i in range(len(held)):  # small-loop(the set's fits)
+            made.append(NestedHeld(held[i].take()))
+        _ = len(some.x)  # read by the fits above
+    return made^
+
+
 def _answer(route: DeviceRoute, model: GivenModel, fitted: Int, x: NestedBlock, cols: Int, mut crossed: Int) raises -> NestedBlock:
     """The fitted copy's answers of the block's rows, `cols` a row, where the model leaves them."""
     var block = _answer_block(route, model, x.rows, cols)
-    crossed += nested_start_answer(fitted, x.word, x.rows, x.cols, cols, model.ask == MEMBER_OP_PREDICT_PROBA, block.word)
+    crossed += nested_start_answer(fitted, x.word, x.rows, x.cols, cols, model.ask == MEMBER_OP_PREDICT_PROBA, block.word,
+                                   model.missing)
     return block^
 
 
@@ -318,6 +406,47 @@ def _fold_model(which: Int, u: Int, k: Int, source: GivenRows, propensity: Given
     return crossed
 
 
+#: the rows a set of a cross-fitting's fits keeps on the device at once, in X's own rows
+comptime SET_ROWS = 4
+
+
+def _folds_in_sets(k: Int, source: GivenRows, propensity: GivenModel, outcome: GivenModel, t: F64P, n: Int, folds: List[Int],
+                   arms: Int, held: List[NestedBlock], asks: List[Int]) raises -> Int:
+    """`_fold_model` of every fold's models in their order, in sets: each set's models are fitted, then asked."""
+    var crossed = 0
+    var units = len(held) * (arms + 1)
+    var next = 0
+    while next < units:  # driver-loop: over the sets of fits
+        var some = _FitSet()
+        var places = List[Int]()
+        var rows = 0
+        while next < units and len(places) < NESTED_SET_MOST:  # driver-loop: over the set's fits (their rows gathered)
+            var u = next // (arms + 1)
+            var which = next % (arms + 1)
+            if asks[u * (arms + 2) + 1 + which] == 0:  # (an empty fold)
+                next += 1
+                continue
+            var train = rows_matching(folds, t, n, u % k, False, which - 1, u // k * n)
+            if len(places) > 0 and rows + len(train) > SET_ROWS * n:
+                break
+            rows += len(train)
+            if which == 0:
+                some.add_classes(propensity, source.take(train), _rows_codes(t, train), source.weighing(train), arms)
+            else:
+                some.add(outcome, source.take(train), source.targets(train), source.weighing(train))
+            places.append(next)
+            next += 1
+        var fitted = some.fit()
+        for i in range(len(places)):  # driver-loop: over the set's fits (their answers)
+            var u = places[i] // (arms + 1)
+            var which = places[i] % (arms + 1)
+            crossed += nested_start_answer(fitted[i].fitted, held[u].word, held[u].rows, held[u].cols, arms if which == 0 else 1,
+                                           which == 0, asks[u * (arms + 2) + 1 + which])
+        _ = len(fitted)
+        _ = len(some.x)  # read by the fits above
+    return crossed
+
+
 def dr_given_fits(route: DeviceRoute, nested: CausalNested, x: Int, d: Int, y: F64P, t: F64P, n: Int, folds: List[Int], k: Int,
                   weights: Int, iterations: Int, arms: Int, mut crossed: Int, y_word: Int = 0) raises -> GivenAnswers:
     """Each fold's propensity classifier and each arm's outcome regressor fitted on the rows outside it, with their `weights`
@@ -331,7 +460,9 @@ def dr_given_fits(route: DeviceRoute, nested: CausalNested, x: Int, d: Int, y: F
     var made = GivenAnswers()
     var units = iterations * k * (arms + 1)
     var together = models_together(nested, units)
-    var held = List[NestedBlock]()  # each fold's own rows, where its models are fitted at once
+    var sets = models_in_sets(nested)
+    var later = together or sets  # (the models are fitted behind this loop)
+    var held = List[NestedBlock]()  # each fold's own rows, where its models are fitted at once or in sets
     for u in range(iterations * k):  # driver-loop: over the folds of each iteration
         var test = rows_matching(folds, t, n, u % k, True, -1, u // k * n)
         made.order.extend(to_i64(test))
@@ -339,17 +470,20 @@ def dr_given_fits(route: DeviceRoute, nested: CausalNested, x: Int, d: Int, y: F
         if len(test) == 0:  # (groups can leave a fold empty)
             for _ in range(arms + 1):  # small-loop(the fold's models)
                 made.asks.append(0)
-            if together:
+            if later:
                 held.append(NestedBlock())
             continue
         var asked = source.take(test)
         for which in range(arms + 1):  # driver-loop: over the fold's models
             made.add(_answer_block(route, propensity if which == 0 else outcome, len(test), arms if which == 0 else 1))
-            if not together:
+            if not later:
                 crossed += _fold_model(which, u, k, source, propensity, outcome, t, n, folds, arms, asked,
                                        made.asks[len(made.asks) - 1])
-        if together:
+        if later:
             held.append(asked^)
+    if sets:
+        crossed += _folds_in_sets(k, source, propensity, outcome, t, n, folds, arms, held, made.asks)
+        _ = len(held)  # read through their words above
     if not together:
         return made^
     var errors = List[String](length=units, fill=String(""))
@@ -612,6 +746,15 @@ def meta_given_fit(route: DeviceRoute, kind: Int, nested: CausalNested, x: Int, 
         made.models.append(one.take())
         _ = source.n  # its outcomes were read through `every_target`
         return
+    var sets = models_in_sets(nested)
+    var taken = List[NestedBlock]()  # each arm's rows, and its outcome model, where they are fitted in sets
+    var means = List[NestedHeld]()
+    if sets:
+        means = _outcome_fits(nested, source, codes, arms, taken)
+    if kind == META_T and sets:
+        for a in range(arms):  # small-loop(the arms)
+            made.models.append(means[a].take())
+        return
     if kind == META_T:
         for a in range(arms):  # driver-loop: over the arms' models
             var rows = rows_where(codes, n, Float64(a))
@@ -620,23 +763,43 @@ def meta_given_fit(route: DeviceRoute, kind: Int, nested: CausalNested, x: Int, 
         return
     var controls = rows_where(codes, n, 0.0)
     var c = len(controls)
-    var of_controls = source.take(controls)
+    var of_controls = NestedBlock()
     var control = _outcome(nested, 0, False)
-    var mu0 = _fit(control, of_controls, source.targets(controls), unweighted)  # every treatment's
+    if sets:
+        of_controls = _lent(taken[0])
+    else:
+        of_controls = source.take(controls)
+        means.append(_fit(control, of_controls, source.targets(controls), unweighted))  # every treatment's
     for j in range(1, arms):  # driver-loop: over the treatments, one learner each
         var treated = rows_where(codes, n, Float64(j))
-        var of_treated = source.take(treated)
+        var of_treated = NestedBlock()
         var outcome = _outcome(nested, j, False)
-        var mu1 = _fit(outcome, of_treated, source.targets(treated), unweighted)
+        if sets:
+            of_treated = _lent(taken[j])
+        else:
+            of_treated = source.take(treated)
+            means.append(_fit(outcome, of_treated, source.targets(treated), unweighted))
         var both = controls.copy()
         both.extend(Span(treated))
         var m = len(both)
         var arm = List[Float64](length=c, fill=0.0)  # the control's rows, then the treatment's
         arm.extend(List[Float64](length=m - c, fill=1.0))
-        var by_mu0 = _answer(route, control, mu0.fitted, of_treated, 1, crossed)
-        var by_mu1 = _answer(route, outcome, mu1.fitted, of_controls, 1, crossed)
+        var by_mu0 = _answer(route, control, means[0].fitted, of_treated, 1, crossed)
+        var by_mu1 = _answer(route, outcome, means[j].fitted, of_controls, 1, crossed)
         var effects = _effect_targets(route, source, both, c, ptr64(arm), by_mu0, by_mu1)
-        _ = mu1.fitted
+        nested_start_drop(means[j].take())  # (its last reader)
+        if sets:
+            var some = _FitSet()
+            some.add(_outcome(nested, 0, True), _lent(of_controls), _lent(effects[0]), NestedBlock())
+            some.add(_outcome(nested, j, True), _lent(of_treated), _lent(effects[1]), NestedBlock())
+            some.add_classes(_propensity(nested), source.take(both), _whole_numbers[DType.int32](ptr64(arm), m), NestedBlock(), 2)
+            _ = len(arm)
+            var held = some.fit()
+            for i in range(len(held)):  # small-loop(the treatment's three models)
+                made.models.append(held[i].take())
+            _ = len(some.x)  # each read by the fits above
+            _ = len(effects)
+            continue
         var tau0 = _fit(_outcome(nested, 0, True), of_controls, effects[0], unweighted)
         made.models.append(tau0.take())
         var tau1 = _fit(_outcome(nested, j, True), of_treated, effects[1], unweighted)
@@ -645,7 +808,8 @@ def meta_given_fit(route: DeviceRoute, kind: Int, nested: CausalNested, x: Int, 
         var g = _fit_classes(_propensity(nested), source.take(both), _whole_numbers[DType.int32](ptr64(arm), m), unweighted, 2)
         _ = len(arm)
         made.models.append(g.take())
-    _ = mu0.fitted
+    _ = len(means)
+    _ = len(taken)  # read through the blocks lent above
 
 
 def _given_form(kind: Int, control: Int, treated: Int) -> Int:

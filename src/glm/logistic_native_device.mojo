@@ -12,6 +12,8 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.neural_context import process_ctx
 from glm.impl.qn.qn_members import QN_MEMBERS_SERVED, qn_fit_members_device  # lane w1431
 from glm.qn_members_types import qn_members_at
+from glm.qn_codes_members import qn_codes_members_device  # lane w1445
+from glm.qn_members_types import qn_codes_members_at
 from glm.estimators_impl import qn_link_from_device
 from glm.py2mojo_rows import ROWS_LOG, rows_call, rows_device
 from glm.estimator import (
@@ -52,6 +54,12 @@ struct QnDeviceKernels(QnNativeKernels):
         var served = qn_fit_members_device(ctx, qn_members_at(address))
         ctx.synchronize()
         return served
+
+    @staticmethod
+    def codes_members(address: Int) raises -> Int:
+        """QN_NATIVE_CODES_MEMBERS (lane w1445; glm/qn_codes_members.mojo)."""
+        var ctx = process_ctx[_CONTEXT]()
+        return qn_codes_members_device(ctx, qn_codes_members_at(address))
 
     @staticmethod
     def fit(r: QnFitRequest) raises -> Int:

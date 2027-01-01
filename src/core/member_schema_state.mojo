@@ -661,12 +661,8 @@ struct MemberFitKept(Movable):
     # lane w1092c: the warning of a fit whose sparse X the core made dense ("" for every other fit), raised after the fit
     # (core/member_state_ops.mojo `member_state_fit_notices`); no part of the record
     var dense_copy: String
-    # lane w1443: the address of the set of nested fits this fit is one of (core/nested_start.mojo `NestedFitSet`), which the
-    # host door's member call goes through; 0, every other fit. Said by the caller of the fit; no part of the record
-    var fits: Int
 
     def __init__(out self):
-        self.fits = 0
         self.dense_copy = String("")
         self.y_matrix_set = False
         self.y_matrix = False

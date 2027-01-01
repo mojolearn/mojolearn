@@ -1,0 +1,12 @@
+diff --git a/kernel_methods/kernel_ridge_member.mojo b/kernel_methods/kernel_ridge_member.mojo
+--- a/kernel_methods/kernel_ridge_member.mojo
++++ b/kernel_methods/kernel_ridge_member.mojo
+@@ -677,7 +677,7 @@
+         return -1
+     # (lane w1443) a negative alpha or a NaN is refused by the lone fit's run (kernel_methods/estimator.mojo
+     # `_krr_validate_alpha`), and the form of one penalty a target takes its penalties as admitted: it would be fitted
+-    if not (slot[].params[5] >= 0.0):
++    if slot[].params[5] != slot[].params[5]:  # SABOTAGE w1445-krr-negative-alpha-fitted (lane w1445): a negative alpha is fitted beside its fold's members
+         return -1
+     if member_is_handoff(call[].x):
+         return _KRR_HANDED if call[].row_index.rows == 0 else -1

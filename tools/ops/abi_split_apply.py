@@ -333,10 +333,11 @@ class Tree:
 #: kinds, of which Prophet alone reads its X, the times
 READS = {
     # (lane w1431: MEMBERS is kind-exact, said on a line of its own of a live Ridge state: `_linear_member`)
-    "src/glm/linear_member.mojo": "Y_COLUMNS MEMBERS",
+    # (lane w1443: and SCORE_MEMBERS, on that line; lane w1445: of a generalized linear regressor's state too)
+    "src/glm/linear_member.mojo": "Y_COLUMNS MEMBERS SCORE_MEMBERS",
     "src/x_linear/linext_member.mojo": "Y_COLUMNS",
     # (lane w1431: MEMBERS is kind-exact, said on a line of its own of a live generalized linear regressor's state)
-    "src/x_linear/xlinear_member.mojo": "Y_COLUMNS Y_SPLIT MEMBERS",
+    "src/x_linear/xlinear_member.mojo": "Y_COLUMNS Y_SPLIT MEMBERS SCORE_MEMBERS",
     "src/decomposition/pls_member.mojo": "Y_COLUMNS INVERSE PAIR",
     "src/gbdt/gbdt_member.mojo": "Y_COLUMNS",
     "src/ensemble/forest_member_run.mojo": "Y_COLUMNS LABEL_COLUMNS",

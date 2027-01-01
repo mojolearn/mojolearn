@@ -1,7 +1,7 @@
 --- a/tensordec/tensordec_fn_entry.mojo
 +++ b/tensordec/tensordec_fn_entry.mojo
-@@ -907,3 +907,3 @@
+@@ -916,3 +916,3 @@
      ask.want_errors = q[unsafe_offset=_Q_ERRORS] != 0
 -    ask.line = q[unsafe_offset=_Q_LINE] != 0
 +    ask.line = q[unsafe_offset=_Q_LINE] > 1  # SABOTAGE w1398-slices-line-unread: linesearch is not read
-     ask.fixed = List[Bool](length=3, fill=False)
+     var signless = _modes(a, q, 3, String("nn_modes"), who)

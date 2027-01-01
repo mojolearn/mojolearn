@@ -1,11 +1,11 @@
 diff --git a/autograd/program_derive.mojo b/autograd/program_derive.mojo
 --- a/autograd/program_derive.mojo
 +++ b/autograd/program_derive.mojo
-@@ -530,6 +530,6 @@
+@@ -536,6 +536,6 @@
                      return _MARKS_OUTSIDE  # (an input of the program, or a parameter: a state from outside)
          i += 1
 -    return _MARKS_INSIDE
 +    return _MARKS_OUTSIDE  # SABOTAGE w1418-state-inside-read-outside (lane w1418): a state made inside the program is read as one from outside
 
 
- def _pull_admit(p: OpsProgram, asked: List[Int], what: String) raises:
+ def _call_varies(p: OpsProgram, k: Int) -> String:

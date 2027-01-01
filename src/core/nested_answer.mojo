@@ -16,10 +16,11 @@ from core.io.io_core import (
 
 
 def nested_answer_into(plan: MemberPlan, state: Int, name: String, operation: Int, x: Int, n: Int, d: Int, cols: Int,
-                       dst: Int) raises -> Int:
+                       dst: Int, told: Int = 0) raises -> Int:
     """The fitted `state`'s `operation` over the n x d float32 rows at `x`, written as n x cols float32 at `dst`. A slot is
     read and written by the member itself where it says so; else its words come home, or go up, once, counted. An
-    estimator (`name`) of another width than the `cols` it was fitted for is refused. Answers the call's `crossed`."""
+    estimator (`name`) of another width than the `cols` it was fitted for is refused. `told`: what the caller knows of the rows
+    (core/abi/abi_finite.mojo MEMBER_X_NONFINITE: they may hold a missing value). Answers the call's `crossed`."""
     var asked = member_call_of(plan, state)
     var k = member_outputs_of(plan, asked, operation)
     if k != cols:
@@ -27,6 +28,7 @@ def nested_answer_into(plan: MemberPlan, state: Int, name: String, operation: In
                     + " it was fitted on")
     var call = member_call_staged(plan, state)
     call.x = member_word_view(x, n, d)
+    call.flags |= told
     var mask = 0
     if x < 0 or dst < 0:
         var able = member_call_of(plan, state)
