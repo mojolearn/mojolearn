@@ -139,7 +139,7 @@ def array_spec(a, named=False):
     """An array argument, or a method's input (a scalar one is a number). `named`: of a method whose list of arrays holds each
     under the caller's own name (a conformal fit's fit_params_arrays: sample_weight), which is that argument's ("rest")."""
     return {"name": a["name"], "kind": "number" if a.get("scalar") else "array", "default": None,
-            "required": not a.get("optional"), "aliases": [], "rest": bool(named and a.get("variadic"))}
+            "required": not a.get("optional"), "aliases": [], "rest": bool((named or a.get("dict_of")) and a.get("variadic"))}
 
 
 def specs_of(manifest):
@@ -432,6 +432,11 @@ class Trace:
                 s["kind"] == "array" and s["required"] and not s.get("through") for s in (self.specs.get((cls, "")) or {}).values()):
             self.ran(node, refused)  # (lane w1415: a class whose construction takes the data fits there, kriging: what it fitted is read)
             return
+        if name == "attribute:bounds" and node in self.objects:
+            # (a kernel's `bounds` are the logarithms of the bounds it was made with: the one answer they have without a search)
+            it = self.objects[node]
+            self.credit(it["cls"], "", {k: v for k, v in it["given"].items() if k.endswith("_bounds")}, refused)
+            return
         if ":" in name or (name in MC.SHARED and self.classes.method(cls, name) is None):
             return  # (an attribute or a parameter read, a save: nothing runs)
         if name in HOLDING and not refused:
@@ -476,6 +481,8 @@ class Trace:
         values = dict(zip(order, placed)) if isinstance(placed, list) else {}
         values.update(named if isinstance(named, dict) else {})
         self.credit(owner, member, {k: keyword(v) for k, v in values.items() if not k.startswith("@")}, refused)
+        if isinstance(values.get("@new"), dict):  # (lane w1415: the settings of a class a Session constructs)
+            self.credit(path, "", {k: keyword(v) for k, v in values["@new"].items()}, refused)
         for v in values.values():
             if isinstance(v, dict) and isinstance(v.get("@make"), str):
                 self.credit(v["@make"], "", {k: keyword(x) for k, x in v.items() if k != "@make"}, refused)
