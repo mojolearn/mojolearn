@@ -21,6 +21,7 @@ from core.member_schema_types import (
     SCHEMA_VALUE_NUMBERS,
 )
 from core.member_schema_text import schema_float_repr
+from core.member_own_word import logistic_owl_qn_solver
 
 
 struct ParsnipCall(Movable):
@@ -253,8 +254,8 @@ def parsnip_translate(model: String, mode: String, keys: List[String], values: L
                     _set(k, v, "penalty", _text("elasticnet"))
                     _put(k, v, model, "l1_ratio", mixture.copy(), "mixture")
                 if not (_scalar(mixture) and _number(mixture) == 0.0) and not _has(k, v, "solver"):
-                    # an l1 part is 'saga''s, as in scikit-learn (core/schema/logistic.json solver); the caller's stands
-                    _set(k, v, "solver", _text("saga"))
+                    # parsnip names no solver: an l1 part is fitted by OWL-QN; a solver given by set_engine() stands
+                    _set(k, v, "solver", logistic_owl_qn_solver())
     elif model == "nearest_neighbor":
         _rename(k, v, model, "neighbors", "n_neighbors", True)
         var wf = _take(k, v, "weight_func")

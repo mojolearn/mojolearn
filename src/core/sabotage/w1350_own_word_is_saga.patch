@@ -1,0 +1,10 @@
+diff --git a/core/member_own_word.mojo b/core/member_own_word.mojo
+--- a/core/member_own_word.mojo
++++ b/core/member_own_word.mojo
+@@ -14,5 +14,5 @@
+ #: LogisticRegression's code of the quasi-Newton solver (core/schema/logistic.json solver "lbfgs")
+-comptime _LOGISTIC_QUASI_NEWTON = 0
++comptime _LOGISTIC_QUASI_NEWTON = 1  # SABOTAGE w1350-own-word-is-saga: the code of 'saga', both columns
+ #: "OwnWord" and a low byte of 0, the code's place
+ comptime MEMBER_OWN_WORD = Int64(0x4F776E576F726400)
+ comptime _CODE_MASK = Int64(255)

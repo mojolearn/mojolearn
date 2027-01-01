@@ -1251,6 +1251,9 @@ core/tests/core_member_smoke.mojo	core/sabotage/result_sparse_same_order.patch
 # (both columns: host words); parsnip's logistic_reg through C (mojolearn_estimator_new_framework, WIRING) and R's engine
 # C smoke: none yet (the framework entry is WIRE's); caught by test_parsnip_logistic_c
 checks/native_tests/core_params_check.mojo	core/sabotage/core_params_parsnip_inverse.patch
+# faults-w1350-own-word-is-saga: core/member_own_word.mojo: the word the library itself gives LogisticRegression's solver for
+# an l1 part packs 'saga' (both columns: host words); caught by test_parsnip_logistic_mixture
+checks/native_tests/core_params_check.mojo	core/sabotage/w1350_own_word_is_saga.patch
 # faults-core-params-block-count: core/member_call_forms.mojo:125 member_call_block_keywords counts a block keyword's
 # arrays twice (both columns: host words); Session.vjp_if / vjp_while (seeds), Session.fit (targets)
 # C smoke: none yet (the call site is WIRE's); caught by test_block_keywords
