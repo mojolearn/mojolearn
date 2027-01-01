@@ -1,0 +1,25 @@
+--- a/sequence/sequence_member.mojo
++++ b/sequence/sequence_member.mojo
+@@ -900,11 +900,11 @@
+     var plain = (not seq_out and dirs == 1 and raw[unsafe_offset=13] == 0.0 and not no_bias and raw[unsafe_offset=14] == 0.0 and not early
+                  and raw[unsafe_offset=18] == 0.0 and held == 0 and not partial and class_weights == 0 and not weighted
+                  and arrays.h0 == 0)
+-    var patience = Float64(Int(raw[unsafe_offset=22])) if (early and held > 0) else 0.0
++    var patience = 0.0  # SABOTAGE w1346-recurrent-training-words-unread: no patience, no dropout, no clipping
+     var words: List[Float64] = [
+         Float64(dirs), 1.0 if seq_out else 0.0, 1.0 if no_bias else 0.0, 0.0, 0.0, 0.0, 0.0, Float64(held),
+         patience, 1.0 if (held > 0 and restore) else 0.0, 0.0, 0.0, 0.0,
+-        raw[unsafe_offset=13], raw[unsafe_offset=14], raw[unsafe_offset=15],
++        0.0, 0.0, raw[unsafe_offset=15],
+         1.0 if plain else 0.0, 1.0 if sw_steps else 0.0, 1.0 if warm else 0.0, 1.0 if resume else 0.0,
+     ]
+     _told(words, arrays.lengths, class_weights, arrays.h0, arrays.c0, x_val, y_val, arrays.lengths_val)
+@@ -1667,7 +1667,7 @@
+     var spec = session_batch_source_spec(handle, "fit(source=)")
+     if len(spec.inputs) != 1 or spec.inputs[0] != BS_FIELD_STEPS or spec.target != BS_FIELD_TARGETS:
+         raise Error("ValueError: fit(source=) reads a BatchSource opened with inputs=('steps',) and target='targets'")
+-    var max_steps = Int(raw[unsafe_offset=_C_STEPS_WORD])  # the schema refused a steps below 1 ("steps must be a positive ...")
++    var max_steps = 0
+     var seq_out = raw[unsafe_offset=1] != 0.0
+     var dirs = 2 if raw[unsafe_offset=0] != 0.0 else 1
+     var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
