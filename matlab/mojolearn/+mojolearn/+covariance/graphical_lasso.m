@@ -1,5 +1,5 @@
 function varargout = graphical_lasso(varargin)
-%GRAPHICAL_LASSO  The graphical lasso of an empirical covariance (scikit-learn's graphical_lasso): the covariance and the sparse precision that minimize sum(emp_cov * P) - log det(P) + alpha times the sum of |P_ij| off the diagonal. Returns covariance and precision, then costs with return_costs, then n_iter with return_n_iter. The body of GraphicalLasso(covariance='precomputed').fit(emp_cov).
+%GRAPHICAL_LASSO  The graphical lasso of an empirical covariance (scikit-learn's graphical_lasso): the covariance and the sparse precision that minimize sum(emp_cov * P) - log det(P) + alpha times the sum of |P_ij| off the diagonal. Returns covariance and precision, then costs with return_costs, then n_iter with return_n_iter. The body of GraphicalLasso(covariance='precomputed').fit(emp_cov). emp_cov on a GPU is read there; the answers are the model's fitted numbers, formed on the host.
 %   [covariance, precision, costs, n_iter] = mojolearn.covariance.graphical_lasso(emp_cov, alpha, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     emp_cov: an array (F32). The empirical covariance, (n_features, n_features).

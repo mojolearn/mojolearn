@@ -13,7 +13,7 @@ classdef TransformerDecoderLayer < mojolearn.Model
 %     layer_norm_eps: The norms' epsilon (int|float|bool|str|None|tuple|list, default 1e-05).
 %     batch_first: PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value (int|float|bool|str|None|tuple|list, default false).
 %     norm_first: Normalize before each block (pre-norm) (int|float|bool|str|None|tuple|list, default false).
-%     bias: Must be True (int|float|bool|str|None|tuple|list, default true).
+%     bias: Learn the biases of the attentions, the linear layers and the layer norms; False leaves them all out (float32 models) (int|float|bool|str|None|tuple|list, default true).
 %     memory: The earlier layer the cross-attention reads (None: set by transformer_decoder) (int|float|bool|str|None|tuple|list, default null).
 %     tgt_is_causal: Mask the future positions of the self-attention (int|float|bool|str|None|tuple|list, default false).
 %     tgt_key_padding_mask: Mask the padded keys of the self-attention (int|float|bool|str|None|tuple|list, default false).

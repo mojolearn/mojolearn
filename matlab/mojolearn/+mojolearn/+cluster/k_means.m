@@ -1,5 +1,5 @@
 function varargout = k_means(varargin)
-%K_MEANS  K-means clustering (scikit-learn's k_means): the body of KMeans(n_clusters, ...).fit(X, sample_weight=sample_weight). Returns the centers, the label of each row and the inertia, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0, so an unseeded call gives the same clusters on every run.
+%K_MEANS  K-means clustering (scikit-learn's k_means): the body of KMeans(n_clusters, ...).fit(X, sample_weight=sample_weight). Returns the centers, the label of each row and the inertia, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0, so an unseeded call gives the same clusters on every run. X and sample_weight on a GPU are read there; the answers are the model's fitted numbers, formed on the host.
 %   [centroid, label, inertia, best_n_iter] = mojolearn.cluster.k_means(X, n_clusters, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32). The rows to cluster, (n_samples, n_features).

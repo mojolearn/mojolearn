@@ -24,7 +24,7 @@ from std.memory import bitcast
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceContext
 
-from glm.impl.qn.simple_mat.dense import ieee_div_f32, ieee_sub_f32
+from glm.impl.qn.simple_mat.dense import ieee_div_f32, ieee_step_f32, ieee_sub_f32
 from core.lbfgs_words import FLOAT_EPSILON
 from glm.impl.qn.qn_util import host_le_eps_times
 from checks.native_tests.kit import download_whole_into, upload_whole_into
@@ -46,6 +46,68 @@ def scalar_kernel(
         res.unsafe_store(5 * i + 2, x / y)
         res.unsafe_store(5 * i + 3, x - y)
         res.unsafe_store(5 * i + 4, Float32(1.0) if host_le_eps_times(x, abs(y)) else Float32(0.0))
+
+
+def step_kernel(
+    a: MutPointer[Float32, MutAnyOrigin],
+    b: MutPointer[Float32, MutAnyOrigin],
+    res: MutPointer[Float32, MutAnyOrigin],
+    n_in: Int32,
+):
+    """Res[i] = ieee_step(a[i], b[i])."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i < Int(n_in):
+        res.unsafe_store(i, ieee_step_f32(a.unsafe_load(i), b.unsafe_load(i)))
+
+
+def _w(word: UInt32) -> Float32:
+    return bitcast[DType.float32](word)
+
+
+def step_edges_check(ctx: DeviceContext) raises:
+    """Every pair of the edge words a conjugate gradient step can divide: a flushed sum of squares (zero, the least
+    normals, one, the largest, an infinity, a NaN) by a flushed bend > 0. A NaN answers a NaN, whatever its payload."""
+    var tops: List[UInt32] = [
+        0x00000000, 0x00800000, 0x00800001, 0x00FFFFFF, 0x01000000, 0x3F800000, 0x3FFFFFFF, 0x7F7FFFFF, 0x7F800000,
+        0x7FC00000,
+    ]
+    var bends: List[UInt32] = [
+        0x00800000, 0x00800001, 0x00FFFFFF, 0x3F800000, 0x3F800001, 0x3FFFFFFF, 0x40000000, 0x4B000000, 0x4B800000,
+        0x4C000000, 0x7F7FFFFF, 0x7F800000,
+    ]
+    var A = List[Float32]()
+    var B = List[Float32]()
+    for i in range(len(tops)):
+        for j in range(len(bends)):
+            A.append(_w(tops[i]))
+            B.append(_w(bends[j]))
+    var n = len(A)
+    var da = ctx.enqueue_create_buffer[DType.float32](n)
+    var db = ctx.enqueue_create_buffer[DType.float32](n)
+    var dres = ctx.enqueue_create_buffer[DType.float32](n)
+    upload_whole_into[DType.float32](ctx, da, A)
+    upload_whole_into[DType.float32](ctx, db, B)
+    ctx.enqueue_function[step_kernel](
+        da.unsafe_ptr(), db.unsafe_ptr(), dres.unsafe_ptr(), Int32(n),
+        grid_dim=((n + 255) // 256, 1, 1), block_dim=(256, 1, 1),
+    )
+    var h = List[Float32](length=n, fill=Float32(0.0))
+    download_whole_into[DType.float32](ctx, dres, h)
+    ctx.synchronize()
+    _ = da^
+    _ = db^
+    _ = dres^
+    var bad = 0
+    for i in range(n):
+        var host = bitcast[DType.uint32](A[i] / B[i])
+        var got = bitcast[DType.uint32](h[i])
+        var host_nan = (host & UInt32(0x7FFFFFFF)) > UInt32(0x7F800000)
+        var got_nan = (got & UInt32(0x7FFFFFFF)) > UInt32(0x7F800000)
+        if host_nan != got_nan or (not host_nan and host != got):
+            print("  step", A[i], "/", B[i], "host", host, "device", got)
+            bad += 1
+    if bad != 0:
+        raise Error("qn scalar ieee check failed: " + String(bad) + " step lengths differ from the host's")
 
 
 struct Rng:
@@ -119,6 +181,7 @@ def run_checks() raises:
         div_ok.append(False)
     var n = len(A)
     var ctx = DeviceContext()
+    step_edges_check(ctx)
     var da = ctx.enqueue_create_buffer[DType.float32](n)
     var db = ctx.enqueue_create_buffer[DType.float32](n)
     var dout = ctx.enqueue_create_buffer[DType.float32](5 * n)

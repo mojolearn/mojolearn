@@ -1,0 +1,7 @@
+--- a/tsml/bend_cells.mojo
++++ b/tsml/bend_cells.mojo
+@@ -158,3 +158,3 @@
+                         along = dadd(along, dmul(dsub(u.load(p.y + c * p.d + k), u.load(p.x + r * p.d + k)), u.load(way + k)))
+-                    acc = dadd(acc, dmul(share, along))
++                    acc = dsub(acc, dmul(share, along))  # SABOTAGE w1393-weight-turned
+             u.store(q.a2 + t, acc)

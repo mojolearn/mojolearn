@@ -1,0 +1,9 @@
+diff --git a/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo b/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo
+--- a/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo
+@@ -6985,4 +6985,4 @@
+         tree_bytes += records
+-    if traced:
++    if traced and trees < 0:  # SABOTAGE w1399-traced-groups-ask-room (audit w1399): a traced fit groups its trees by what the device has free
+         return max(1, min(cap, trees))
+     return max(1, device_room(ctx, min(cap, trees), tree_bytes))

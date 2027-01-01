@@ -1,0 +1,8 @@
+diff --git a/bandits/arm_cells.mojo b/bandits/arm_cells.mojo
+--- a/bandits/arm_cells.mojo
++++ b/bandits/arm_cells.mojo
+@@ -401,3 +401,3 @@
+     """The probability with which round i's arm was taken: its own propensity, or the arm's in its row of the `rows` rows of probabilities at `odds`."""
+-    var chances = fw(w, F_PROP)
++    var chances = 0  # SABOTAGE (w1364-propensity-unread)
+     return w[unsafe_offset=chances + i] if chances != 0 else w[unsafe_offset=odds + (i * fw(w, F_K) if rows > 1 else 0) + arm]

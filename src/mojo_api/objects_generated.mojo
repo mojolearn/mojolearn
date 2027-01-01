@@ -11,9 +11,29 @@ from mojo_api.functions_generated import FN_INTERPOLATE_BARYCENTRIC_INTERPOLATE,
 from mojo_api.values import SchemaValue
 
 # the functions that only these objects call: their paths
+comptime _FN_BANDITS_ARM_PROBABILITIES = "bandits.arm_probabilities"
+comptime _FN_BANDITS_ARM_SCORES = "bandits.arm_scores"
+comptime _FN_BANDITS_ARM_STATISTICS = "bandits.arm_statistics"
+comptime _FN_BANDITS_BEST = "bandits.best"
+comptime _FN_BANDITS_MAKE_BERNOULLI_TS = "bandits.make_bernoulli_ts"
+comptime _FN_BANDITS_MAKE_EPSILON_GREEDY = "bandits.make_epsilon_greedy"
+comptime _FN_BANDITS_MAKE_EXP3 = "bandits.make_exp3"
+comptime _FN_BANDITS_MAKE_EXP4 = "bandits.make_exp4"
+comptime _FN_BANDITS_MAKE_GAUSSIAN_TS = "bandits.make_gaussian_ts"
+comptime _FN_BANDITS_MAKE_GRADIENT_BANDIT = "bandits.make_gradient_bandit"
+comptime _FN_BANDITS_MAKE_LIN_GREEDY = "bandits.make_lin_greedy"
+comptime _FN_BANDITS_MAKE_LIN_TS = "bandits.make_lin_ts"
+comptime _FN_BANDITS_MAKE_LIN_UCB = "bandits.make_lin_ucb"
+comptime _FN_BANDITS_MAKE_LOGISTIC_TS = "bandits.make_logistic_ts"
+comptime _FN_BANDITS_MAKE_LOGISTIC_UCB = "bandits.make_logistic_ucb"
+comptime _FN_BANDITS_MAKE_SOFTMAX = "bandits.make_softmax"
+comptime _FN_BANDITS_MAKE_UCB = "bandits.make_ucb"
+comptime _FN_BANDITS_OBSERVE = "bandits.observe"
+comptime _FN_BANDITS_SUGGEST = "bandits.suggest"
 comptime _FN_BAYESOPT_ACQF_VALUE = "bayesopt.acqf_value"
 comptime _FN_BAYESOPT_BEST = "bayesopt.best"
 comptime _FN_BAYESOPT_CONSTRAINED_EXPECTED_IMPROVEMENT = "bayesopt.constrained_expected_improvement"
+comptime _FN_BAYESOPT_EXPECTED_HYPERVOLUME_IMPROVEMENT = "bayesopt.expected_hypervolume_improvement"
 comptime _FN_BAYESOPT_EXPECTED_IMPROVEMENT = "bayesopt.expected_improvement"
 comptime _FN_BAYESOPT_GP_HYPERPARAMETERS = "bayesopt.gp_hyperparameters"
 comptime _FN_BAYESOPT_KNOWLEDGE_GRADIENT = "bayesopt.knowledge_gradient"
@@ -24,9 +44,12 @@ comptime _FN_BAYESOPT_OBSERVE = "bayesopt.observe"
 comptime _FN_BAYESOPT_POSTERIOR = "bayesopt.posterior"
 comptime _FN_BAYESOPT_POSTERIOR_MEAN = "bayesopt.posterior_mean"
 comptime _FN_BAYESOPT_PROBABILITY_OF_IMPROVEMENT = "bayesopt.probability_of_improvement"
+comptime _FN_BAYESOPT_Q_EXPECTED_HYPERVOLUME_IMPROVEMENT = "bayesopt.q_expected_hypervolume_improvement"
 comptime _FN_BAYESOPT_Q_EXPECTED_IMPROVEMENT = "bayesopt.q_expected_improvement"
 comptime _FN_BAYESOPT_Q_LOG_EXPECTED_IMPROVEMENT = "bayesopt.q_log_expected_improvement"
+comptime _FN_BAYESOPT_Q_NOISY_EXPECTED_HYPERVOLUME_IMPROVEMENT = "bayesopt.q_noisy_expected_hypervolume_improvement"
 comptime _FN_BAYESOPT_Q_NOISY_EXPECTED_IMPROVEMENT = "bayesopt.q_noisy_expected_improvement"
+comptime _FN_BAYESOPT_Q_NPAREGO = "bayesopt.q_nparego"
 comptime _FN_BAYESOPT_Q_UPPER_CONFIDENCE_BOUND = "bayesopt.q_upper_confidence_bound"
 comptime _FN_BAYESOPT_SINGLE_TASK_GP = "bayesopt.single_task_gp"
 comptime _FN_BAYESOPT_SUGGEST = "bayesopt.suggest"
@@ -595,6 +618,1235 @@ comptime _FN_STATS_SAMPLING_SQUEEZE_HAT_RATIO = "stats.sampling.squeeze_hat_rati
 comptime _FN_STATS_SAMPLING_TRANSFORMED_DENSITY_REJECTION = "stats.sampling.transformed_density_rejection"
 comptime _FN_STATS_UNIFORM_DISTRIBUTION = "stats.uniform_distribution"
 
+
+struct EpsilonGreedy(Movable):
+    """An epsilon-greedy policy over n_arms arms: suggest(n_rounds) answers arms, observe(arms, rewards) takes what they earned, best() the best so far. Example: policy = EpsilonGreedy(3, epsilon=0.1); then, for each turn, arms, propensities = policy.suggest(1); policy.observe(arms, [pull(arms[0])])."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n_arms: Int, epsilon: Optional[Float64] = None, decay: Optional[Float64] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n_arms, epsilon, decay, seed, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("n_arms", named_int(n_arms))
+        if epsilon:
+            held.put("epsilon", named_float(epsilon.value()))
+        if decay:
+            held.put("decay", named_float(decay.value()))
+        if seed:
+            held.put("seed", seed.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["n_arms", "epsilon", "decay", "seed", "device"]
+        var got = held.fit(function_id(_FN_BANDITS_MAKE_EPSILON_GREEDY), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_BANDITS_SUGGEST), function_id(_FN_BANDITS_OBSERVE), function_id(_FN_BANDITS_ARM_SCORES), function_id(_FN_BANDITS_ARM_PROBABILITIES), function_id(_FN_BANDITS_ARM_STATISTICS), function_id(_FN_BANDITS_BEST)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_BANDITS_SUGGEST), function_id(_FN_BANDITS_OBSERVE), function_id(_FN_BANDITS_ARM_SCORES), function_id(_FN_BANDITS_ARM_PROBABILITIES), function_id(_FN_BANDITS_ARM_STATISTICS), function_id(_FN_BANDITS_BEST)]
+
+    def suggest(mut self, n_rounds: Optional[Int] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
+        """The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. With what the object holds."""
+        var own = HeldFit()
+        if n_rounds:
+            own.put("n_rounds", named_int(n_rounds.value()))
+        if pending:
+            own.put("pending", named_int(pending.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def observe(mut self, var arms: FunctionArray, var rewards: FunctionArray) raises -> EpsilonGreedy:
+        """The record after rounds and their rewards, what policy.observe(arms, rewards, ...) keeps. The arms need not be suggested ones. A batch is added at once, its sums and its regressions in one pass over all rounds and arms. EXP3, EXP4 and the gradient policy take every round of a batch to have been chosen by the record as it stands; rounds chosen by an earlier one bring their propensities. Policies for rewards from 0 to 1 (BernoulliTS, UCB with bound='kl', EXP3, EXP4 and the logistic ones) refuse others. On a GPU the arrays and the record stay there; the host reads the record's settings and how many rounds are out of range. In a recording mojolearn.ops Session the record carries gradients in rewards, state, contexts, arm_features, advice and propensities. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("arms", arms^)
+        own.put_array("rewards", rewards^)
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[1], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return EpsilonGreedy(wrapped=made^)
+
+    def scores(mut self, n_rounds: Optional[Int] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
+        """The number a policy judges each arm by in each round, what policy.scores(...) answers: the bound of UCB, LinUCB and LogisticUCB (infinite for an arm UCB never took), the draw of a Thompson sampler, the mean reward of EpsilonGreedy and LinGreedy, the mean over tau of SoftmaxExplorer, and the logarithm of the weight of EXP3 and GradientBandit. The logistic policies' are log-odds. In a recording mojolearn.ops Session the scores carry gradients in state, but for BernoulliTS, and those of a linear or logistic policy in contexts and arm_features, so a network that makes the contexts can be trained through them and through what observe learned from them. Takes the rounds as suggest does. The host reads the record's settings. Returns scores, (n, n_arms). With what the object holds."""
+        var own = HeldFit()
+        if n_rounds:
+            own.put("n_rounds", named_int(n_rounds.value()))
+        if pending:
+            own.put("pending", named_int(pending.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def probabilities(mut self, n_rounds: Optional[Int] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
+        """The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's have no closed form, and it is refused. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds."""
+        var own = HeldFit()
+        if n_rounds:
+            own.put("n_rounds", named_int(n_rounds.value()))
+        if pending:
+            own.put("pending", named_int(pending.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def statistics(mut self) raises -> FunctionOutputs:
+        """What a policy has learned, what policy.statistics() answers: the rounds each arm was taken and its mean reward, 0 before the first; of EXP3, EXP4 and GradientBandit the logarithms of the weights (EXP4's are the experts'); of the linear and logistic policies the coefficients, and of a hybrid one the shared ones. The host reads the record's settings. Returns counts, mean_rewards, log_weights, coef and shared_coef, the last three where the policy has them. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[4], takes, own^)
+
+    def best(mut self) raises -> FunctionOutputs:
+        """The arm with the largest mean reward so far, what policy.best() answers: of the arms that were taken, the first of equal ones. Of a contextual policy it is the best arm whatever the context. Returns arm, mean_reward and count, the rounds it was taken. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[5], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `state`."""
+        return self.held.array("state")
+
+struct UCB(Movable):
+    """An upper confidence bound policy: UCB1, and with bound='tuned' or 'kl' UCB1-Tuned or KL-UCB. Example: UCB(10, bound='kl')."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n_arms: Int, alpha: Optional[Float64] = None, bound: Optional[String] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n_arms, alpha, bound, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("n_arms", named_int(n_arms))
+        if alpha:
+            held.put("alpha", named_float(alpha.value()))
+        if bound:
+            held.put("bound", named_text(bound.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["n_arms", "alpha", "bound", "device"]
+        var got = held.fit(function_id(_FN_BANDITS_MAKE_UCB), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_BANDITS_SUGGEST), function_id(_FN_BANDITS_OBSERVE), function_id(_FN_BANDITS_ARM_SCORES), function_id(_FN_BANDITS_ARM_PROBABILITIES), function_id(_FN_BANDITS_ARM_STATISTICS), function_id(_FN_BANDITS_BEST)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_BANDITS_SUGGEST), function_id(_FN_BANDITS_OBSERVE), function_id(_FN_BANDITS_ARM_SCORES), function_id(_FN_BANDITS_ARM_PROBABILITIES), function_id(_FN_BANDITS_ARM_STATISTICS), function_id(_FN_BANDITS_BEST)]
+
+    def suggest(mut self, n_rounds: Optional[Int] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
+        """The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. With what the object holds."""
+        var own = HeldFit()
+        if n_rounds:
+            own.put("n_rounds", named_int(n_rounds.value()))
+        if pending:
+            own.put("pending", named_int(pending.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def observe(mut self, var arms: FunctionArray, var rewards: FunctionArray) raises -> UCB:
+        """The record after rounds and their rewards, what policy.observe(arms, rewards, ...) keeps. The arms need not be suggested ones. A batch is added at once, its sums and its regressions in one pass over all rounds and arms. EXP3, EXP4 and the gradient policy take every round of a batch to have been chosen by the record as it stands; rounds chosen by an earlier one bring their propensities. Policies for rewards from 0 to 1 (BernoulliTS, UCB with bound='kl', EXP3, EXP4 and the logistic ones) refuse others. On a GPU the arrays and the record stay there; the host reads the record's settings and how many rounds are out of range. In a recording mojolearn.ops Session the record carries gradients in rewards, state, contexts, arm_features, advice and propensities. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("arms", arms^)
+        own.put_array("rewards", rewards^)
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[1], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return UCB(wrapped=made^)
+
+    def scores(mut self, n_rounds: Optional[Int] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
+        """The number a policy judges each arm by in each round, what policy.scores(...) answers: the bound of UCB, LinUCB and LogisticUCB (infinite for an arm UCB never took), the draw of a Thompson sampler, the mean reward of EpsilonGreedy and LinGreedy, the mean over tau of SoftmaxExplorer, and the logarithm of the weight of EXP3 and GradientBandit. The logistic policies' are log-odds. In a recording mojolearn.ops Session the scores carry gradients in state, but for BernoulliTS, and those of a linear or logistic policy in contexts and arm_features, so a network that makes the contexts can be trained through them and through what observe learned from them. Takes the rounds as suggest does. The host reads the record's settings. Returns scores, (n, n_arms). With what the object holds."""
+        var own = HeldFit()
+        if n_rounds:
+            own.put("n_rounds", named_int(n_rounds.value()))
+        if pending:
+            own.put("pending", named_int(pending.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def probabilities(mut self, n_rounds: Optional[Int] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
+        """The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's have no closed form, and it is refused. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds."""
+        var own = HeldFit()
+        if n_rounds:
+            own.put("n_rounds", named_int(n_rounds.value()))
+        if pending:
+            own.put("pending", named_int(pending.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def statistics(mut self) raises -> FunctionOutputs:
+        """What a policy has learned, what policy.statistics() answers: the rounds each arm was taken and its mean reward, 0 before the first; of EXP3, EXP4 and GradientBandit the logarithms of the weights (EXP4's are the experts'); of the linear and logistic policies the coefficients, and of a hybrid one the shared ones. The host reads the record's settings. Returns counts, mean_rewards, log_weights, coef and shared_coef, the last three where the policy has them. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[4], takes, own^)
+
+    def best(mut self) raises -> FunctionOutputs:
+        """The arm with the largest mean reward so far, what policy.best() answers: of the arms that were taken, the first of equal ones. Of a contextual policy it is the best arm whatever the context. Returns arm, mean_reward and count, the rounds it was taken. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[5], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `state`."""
+        return self.held.array("state")
+
+struct BernoulliTS(Movable):
+    """Thompson sampling of rewards from 0 to 1 with a Beta prior. Example: BernoulliTS(10, seed=0).suggest(100) draws the arms of a hundred rounds at once."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n_arms: Int, prior_a: Optional[Float64] = None, prior_b: Optional[Float64] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n_arms, prior_a, prior_b, seed, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("n_arms", named_int(n_arms))
+        if prior_a:
+            held.put("prior_a", named_float(prior_a.value()))
+        if prior_b:
+            held.put("prior_b", named_float(prior_b.value()))
+        if seed:
+            held.put("seed", seed.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["n_arms", "prior_a", "prior_b", "seed", "device"]
+        var got = held.fit(function_id(_FN_BANDITS_MAKE_BERNOULLI_TS), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_BANDITS_SUGGEST), function_id(_FN_BANDITS_OBSERVE), function_id(_FN_BANDITS_ARM_SCORES), function_id(_FN_BANDITS_ARM_STATISTICS), function_id(_FN_BANDITS_BEST)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_BANDITS_SUGGEST), function_id(_FN_BANDITS_OBSERVE), function_id(_FN_BANDITS_ARM_SCORES), function_id(_FN_BANDITS_ARM_STATISTICS), function_id(_FN_BANDITS_BEST)]
+
+    def suggest(mut self, n_rounds: Optional[Int] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
+        """The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. With what the object holds."""
+        var own = HeldFit()
+        if n_rounds:
+            own.put("n_rounds", named_int(n_rounds.value()))
+        if pending:
+            own.put("pending", named_int(pending.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def observe(mut self, var arms: FunctionArray, var rewards: FunctionArray) raises -> BernoulliTS:
+        """The record after rounds and their rewards, what policy.observe(arms, rewards, ...) keeps. The arms need not be suggested ones. A batch is added at once, its sums and its regressions in one pass over all rounds and arms. EXP3, EXP4 and the gradient policy take every round of a batch to have been chosen by the record as it stands; rounds chosen by an earlier one bring their propensities. Policies for rewards from 0 to 1 (BernoulliTS, UCB with bound='kl', EXP3, EXP4 and the logistic ones) refuse others. On a GPU the arrays and the record stay there; the host reads the record's settings and how many rounds are out of range. In a recording mojolearn.ops Session the record carries gradients in rewards, state, contexts, arm_features, advice and propensities. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("arms", arms^)
+        own.put_array("rewards", rewards^)
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[1], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return BernoulliTS(wrapped=made^)
+
+    def scores(mut self, n_rounds: Optional[Int] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
+        """The number a policy judges each arm by in each round, what policy.scores(...) answers: the bound of UCB, LinUCB and LogisticUCB (infinite for an arm UCB never took), the draw of a Thompson sampler, the mean reward of EpsilonGreedy and LinGreedy, the mean over tau of SoftmaxExplorer, and the logarithm of the weight of EXP3 and GradientBandit. The logistic policies' are log-odds. In a recording mojolearn.ops Session the scores carry gradients in state, but for BernoulliTS, and those of a linear or logistic policy in contexts and arm_features, so a network that makes the contexts can be trained through them and through what observe learned from them. Takes the rounds as suggest does. The host reads the record's settings. Returns scores, (n, n_arms). With what the object holds."""
+        var own = HeldFit()
+        if n_rounds:
+            own.put("n_rounds", named_int(n_rounds.value()))
+        if pending:
+            own.put("pending", named_int(pending.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def statistics(mut self) raises -> FunctionOutputs:
+        """What a policy has learned, what policy.statistics() answers: the rounds each arm was taken and its mean reward, 0 before the first; of EXP3, EXP4 and GradientBandit the logarithms of the weights (EXP4's are the experts'); of the linear and logistic policies the coefficients, and of a hybrid one the shared ones. The host reads the record's settings. Returns counts, mean_rewards, log_weights, coef and shared_coef, the last three where the policy has them. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def best(mut self) raises -> FunctionOutputs:
+        """The arm with the largest mean reward so far, what policy.best() answers: of the arms that were taken, the first of equal ones. Of a contextual policy it is the best arm whatever the context. Returns arm, mean_reward and count, the rounds it was taken. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[4], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `state`."""
+        return self.held.array("state")
+
+struct GaussianTS(Movable):
+    """Thompson sampling of rewards with normal noise and a normal prior."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n_arms: Int, prior_mean: Optional[Float64] = None, prior_variance: Optional[Float64] = None, noise_variance: Optional[Float64] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n_arms, prior_mean, prior_variance, noise_variance, seed, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("n_arms", named_int(n_arms))
+        if prior_mean:
+            held.put("prior_mean", named_float(prior_mean.value()))
+        if prior_variance:
+            held.put("prior_variance", named_float(prior_variance.value()))
+        if noise_variance:
+            held.put("noise_variance", named_float(noise_variance.value()))
+        if seed:
+            held.put("seed", seed.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["n_arms", "prior_mean", "prior_variance", "noise_variance", "seed", "device"]
+        var got = held.fit(function_id(_FN_BANDITS_MAKE_GAUSSIAN_TS), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_BANDITS_SUGGEST), function_id(_FN_BANDITS_OBSERVE), function_id(_FN_BANDITS_ARM_SCORES), function_id(_FN_BANDITS_ARM_STATISTICS), function_id(_FN_BANDITS_BEST)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_BANDITS_SUGGEST), function_id(_FN_BANDITS_OBSERVE), function_id(_FN_BANDITS_ARM_SCORES), function_id(_FN_BANDITS_ARM_STATISTICS), function_id(_FN_BANDITS_BEST)]
+
+    def suggest(mut self, n_rounds: Optional[Int] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
+        """The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. With what the object holds."""
+        var own = HeldFit()
+        if n_rounds:
+            own.put("n_rounds", named_int(n_rounds.value()))
+        if pending:
+            own.put("pending", named_int(pending.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def observe(mut self, var arms: FunctionArray, var rewards: FunctionArray) raises -> GaussianTS:
+        """The record after rounds and their rewards, what policy.observe(arms, rewards, ...) keeps. The arms need not be suggested ones. A batch is added at once, its sums and its regressions in one pass over all rounds and arms. EXP3, EXP4 and the gradient policy take every round of a batch to have been chosen by the record as it stands; rounds chosen by an earlier one bring their propensities. Policies for rewards from 0 to 1 (BernoulliTS, UCB with bound='kl', EXP3, EXP4 and the logistic ones) refuse others. On a GPU the arrays and the record stay there; the host reads the record's settings and how many rounds are out of range. In a recording mojolearn.ops Session the record carries gradients in rewards, state, contexts, arm_features, advice and propensities. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("arms", arms^)
+        own.put_array("rewards", rewards^)
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[1], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return GaussianTS(wrapped=made^)
+
+    def scores(mut self, n_rounds: Optional[Int] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
+        """The number a policy judges each arm by in each round, what policy.scores(...) answers: the bound of UCB, LinUCB and LogisticUCB (infinite for an arm UCB never took), the draw of a Thompson sampler, the mean reward of EpsilonGreedy and LinGreedy, the mean over tau of SoftmaxExplorer, and the logarithm of the weight of EXP3 and GradientBandit. The logistic policies' are log-odds. In a recording mojolearn.ops Session the scores carry gradients in state, but for BernoulliTS, and those of a linear or logistic policy in contexts and arm_features, so a network that makes the contexts can be trained through them and through what observe learned from them. Takes the rounds as suggest does. The host reads the record's settings. Returns scores, (n, n_arms). With what the object holds."""
+        var own = HeldFit()
+        if n_rounds:
+            own.put("n_rounds", named_int(n_rounds.value()))
+        if pending:
+            own.put("pending", named_int(pending.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def statistics(mut self) raises -> FunctionOutputs:
+        """What a policy has learned, what policy.statistics() answers: the rounds each arm was taken and its mean reward, 0 before the first; of EXP3, EXP4 and GradientBandit the logarithms of the weights (EXP4's are the experts'); of the linear and logistic policies the coefficients, and of a hybrid one the shared ones. The host reads the record's settings. Returns counts, mean_rewards, log_weights, coef and shared_coef, the last three where the policy has them. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def best(mut self) raises -> FunctionOutputs:
+        """The arm with the largest mean reward so far, what policy.best() answers: of the arms that were taken, the first of equal ones. Of a contextual policy it is the best arm whatever the context. Returns arm, mean_reward and count, the rounds it was taken. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[4], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `state`."""
+        return self.held.array("state")
+
+struct SoftmaxExplorer(Movable):
+    """A softmax (Boltzmann) policy over the arms' mean rewards, at the temperature tau."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n_arms: Int, tau: Optional[Float64] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n_arms, tau, seed, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("n_arms", named_int(n_arms))
+        if tau:
+            held.put("tau", named_float(tau.value()))
+        if seed:
+            held.put("seed", seed.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["n_arms", "tau", "seed", "device"]
+        var got = held.fit(function_id(_FN_BANDITS_MAKE_SOFTMAX), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_BANDITS_SUGGEST), function_id(_FN_BANDITS_OBSERVE), function_id(_FN_BANDITS_ARM_SCORES), function_id(_FN_BANDITS_ARM_PROBABILITIES), function_id(_FN_BANDITS_ARM_STATISTICS), function_id(_FN_BANDITS_BEST)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_BANDITS_SUGGEST), function_id(_FN_BANDITS_OBSERVE), function_id(_FN_BANDITS_ARM_SCORES), function_id(_FN_BANDITS_ARM_PROBABILITIES), function_id(_FN_BANDITS_ARM_STATISTICS), function_id(_FN_BANDITS_BEST)]
+
+    def suggest(mut self, n_rounds: Optional[Int] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
+        """The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. With what the object holds."""
+        var own = HeldFit()
+        if n_rounds:
+            own.put("n_rounds", named_int(n_rounds.value()))
+        if pending:
+            own.put("pending", named_int(pending.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def observe(mut self, var arms: FunctionArray, var rewards: FunctionArray) raises -> SoftmaxExplorer:
+        """The record after rounds and their rewards, what policy.observe(arms, rewards, ...) keeps. The arms need not be suggested ones. A batch is added at once, its sums and its regressions in one pass over all rounds and arms. EXP3, EXP4 and the gradient policy take every round of a batch to have been chosen by the record as it stands; rounds chosen by an earlier one bring their propensities. Policies for rewards from 0 to 1 (BernoulliTS, UCB with bound='kl', EXP3, EXP4 and the logistic ones) refuse others. On a GPU the arrays and the record stay there; the host reads the record's settings and how many rounds are out of range. In a recording mojolearn.ops Session the record carries gradients in rewards, state, contexts, arm_features, advice and propensities. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("arms", arms^)
+        own.put_array("rewards", rewards^)
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[1], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return SoftmaxExplorer(wrapped=made^)
+
+    def scores(mut self, n_rounds: Optional[Int] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
+        """The number a policy judges each arm by in each round, what policy.scores(...) answers: the bound of UCB, LinUCB and LogisticUCB (infinite for an arm UCB never took), the draw of a Thompson sampler, the mean reward of EpsilonGreedy and LinGreedy, the mean over tau of SoftmaxExplorer, and the logarithm of the weight of EXP3 and GradientBandit. The logistic policies' are log-odds. In a recording mojolearn.ops Session the scores carry gradients in state, but for BernoulliTS, and those of a linear or logistic policy in contexts and arm_features, so a network that makes the contexts can be trained through them and through what observe learned from them. Takes the rounds as suggest does. The host reads the record's settings. Returns scores, (n, n_arms). With what the object holds."""
+        var own = HeldFit()
+        if n_rounds:
+            own.put("n_rounds", named_int(n_rounds.value()))
+        if pending:
+            own.put("pending", named_int(pending.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def probabilities(mut self, n_rounds: Optional[Int] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
+        """The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's have no closed form, and it is refused. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds."""
+        var own = HeldFit()
+        if n_rounds:
+            own.put("n_rounds", named_int(n_rounds.value()))
+        if pending:
+            own.put("pending", named_int(pending.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def statistics(mut self) raises -> FunctionOutputs:
+        """What a policy has learned, what policy.statistics() answers: the rounds each arm was taken and its mean reward, 0 before the first; of EXP3, EXP4 and GradientBandit the logarithms of the weights (EXP4's are the experts'); of the linear and logistic policies the coefficients, and of a hybrid one the shared ones. The host reads the record's settings. Returns counts, mean_rewards, log_weights, coef and shared_coef, the last three where the policy has them. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[4], takes, own^)
+
+    def best(mut self) raises -> FunctionOutputs:
+        """The arm with the largest mean reward so far, what policy.best() answers: of the arms that were taken, the first of equal ones. Of a contextual policy it is the best arm whatever the context. Returns arm, mean_reward and count, the rounds it was taken. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[5], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `state`."""
+        return self.held.array("state")
+
+struct EXP3(Movable):
+    """EXP3, for rewards that an adversary may choose, and with exploration='implicit' EXP3-IX. observe(arms, rewards, propensities) takes the propensities suggest answered where something was observed between."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n_arms: Int, gamma: Optional[Float64] = None, eta: Optional[Float64] = None, exploration: Optional[String] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n_arms, gamma, eta, exploration, seed, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("n_arms", named_int(n_arms))
+        if gamma:
+            held.put("gamma", named_float(gamma.value()))
+        if eta:
+            held.put("eta", named_float(eta.value()))
+        if exploration:
+            held.put("exploration", named_text(exploration.value()))
+        if seed:
+            held.put("seed", seed.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["n_arms", "gamma", "eta", "exploration", "seed", "device"]
+        var got = held.fit(function_id(_FN_BANDITS_MAKE_EXP3), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_BANDITS_SUGGEST), function_id(_FN_BANDITS_ARM_SCORES), function_id(_FN_BANDITS_ARM_PROBABILITIES), function_id(_FN_BANDITS_ARM_STATISTICS), function_id(_FN_BANDITS_BEST), function_id(_FN_BANDITS_OBSERVE)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_BANDITS_SUGGEST), function_id(_FN_BANDITS_ARM_SCORES), function_id(_FN_BANDITS_ARM_PROBABILITIES), function_id(_FN_BANDITS_ARM_STATISTICS), function_id(_FN_BANDITS_BEST), function_id(_FN_BANDITS_OBSERVE)]
+
+    def suggest(mut self, n_rounds: Optional[Int] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
+        """The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. With what the object holds."""
+        var own = HeldFit()
+        if n_rounds:
+            own.put("n_rounds", named_int(n_rounds.value()))
+        if pending:
+            own.put("pending", named_int(pending.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def scores(mut self, n_rounds: Optional[Int] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
+        """The number a policy judges each arm by in each round, what policy.scores(...) answers: the bound of UCB, LinUCB and LogisticUCB (infinite for an arm UCB never took), the draw of a Thompson sampler, the mean reward of EpsilonGreedy and LinGreedy, the mean over tau of SoftmaxExplorer, and the logarithm of the weight of EXP3 and GradientBandit. The logistic policies' are log-odds. In a recording mojolearn.ops Session the scores carry gradients in state, but for BernoulliTS, and those of a linear or logistic policy in contexts and arm_features, so a network that makes the contexts can be trained through them and through what observe learned from them. Takes the rounds as suggest does. The host reads the record's settings. Returns scores, (n, n_arms). With what the object holds."""
+        var own = HeldFit()
+        if n_rounds:
+            own.put("n_rounds", named_int(n_rounds.value()))
+        if pending:
+            own.put("pending", named_int(pending.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def probabilities(mut self, n_rounds: Optional[Int] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
+        """The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's have no closed form, and it is refused. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds."""
+        var own = HeldFit()
+        if n_rounds:
+            own.put("n_rounds", named_int(n_rounds.value()))
+        if pending:
+            own.put("pending", named_int(pending.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def statistics(mut self) raises -> FunctionOutputs:
+        """What a policy has learned, what policy.statistics() answers: the rounds each arm was taken and its mean reward, 0 before the first; of EXP3, EXP4 and GradientBandit the logarithms of the weights (EXP4's are the experts'); of the linear and logistic policies the coefficients, and of a hybrid one the shared ones. The host reads the record's settings. Returns counts, mean_rewards, log_weights, coef and shared_coef, the last three where the policy has them. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def best(mut self) raises -> FunctionOutputs:
+        """The arm with the largest mean reward so far, what policy.best() answers: of the arms that were taken, the first of equal ones. Of a contextual policy it is the best arm whatever the context. Returns arm, mean_reward and count, the rounds it was taken. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[4], takes, own^)
+
+    def observe(mut self, var arms: FunctionArray, var rewards: FunctionArray, var propensities: Optional[FunctionArray] = None) raises -> EXP3:
+        """The record after rounds and their rewards, what policy.observe(arms, rewards, ...) keeps. The arms need not be suggested ones. A batch is added at once, its sums and its regressions in one pass over all rounds and arms. EXP3, EXP4 and the gradient policy take every round of a batch to have been chosen by the record as it stands; rounds chosen by an earlier one bring their propensities. Policies for rewards from 0 to 1 (BernoulliTS, UCB with bound='kl', EXP3, EXP4 and the logistic ones) refuse others. On a GPU the arrays and the record stay there; the host reads the record's settings and how many rounds are out of range. In a recording mojolearn.ops Session the record carries gradients in rewards, state, contexts, arm_features, advice and propensities. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("arms", arms^)
+        own.put_array("rewards", rewards^)
+        if propensities:
+            own.put_array("propensities", propensities.take())
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[5], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return EXP3(wrapped=made^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `state`."""
+        return self.held.array("state")
+
+struct EXP4(Movable):
+    """EXP4: EXP3 over experts, whose advice, a probability for each arm, comes with every round. Example: EXP4(n_arms=3, n_experts=2).suggest(advice) with advice of the shape (n, 2, 3)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n_arms: Int, n_experts: Int, gamma: Optional[Float64] = None, eta: Optional[Float64] = None, exploration: Optional[String] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n_arms, n_experts, gamma, eta, exploration, seed, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("n_arms", named_int(n_arms))
+        held.put("n_experts", named_int(n_experts))
+        if gamma:
+            held.put("gamma", named_float(gamma.value()))
+        if eta:
+            held.put("eta", named_float(eta.value()))
+        if exploration:
+            held.put("exploration", named_text(exploration.value()))
+        if seed:
+            held.put("seed", seed.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["n_arms", "n_experts", "gamma", "eta", "exploration", "seed", "device"]
+        var got = held.fit(function_id(_FN_BANDITS_MAKE_EXP4), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_BANDITS_SUGGEST), function_id(_FN_BANDITS_OBSERVE), function_id(_FN_BANDITS_ARM_PROBABILITIES), function_id(_FN_BANDITS_ARM_STATISTICS), function_id(_FN_BANDITS_BEST)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_BANDITS_SUGGEST), function_id(_FN_BANDITS_OBSERVE), function_id(_FN_BANDITS_ARM_PROBABILITIES), function_id(_FN_BANDITS_ARM_STATISTICS), function_id(_FN_BANDITS_BEST)]
+
+    def suggest(mut self, var advice: FunctionArray, pending: Optional[Int] = None) raises -> FunctionOutputs:
+        """The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("advice", advice^)
+        if pending:
+            own.put("pending", named_int(pending.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def observe(mut self, var arms: FunctionArray, var rewards: FunctionArray, var advice: FunctionArray, var propensities: Optional[FunctionArray] = None) raises -> EXP4:
+        """The record after rounds and their rewards, what policy.observe(arms, rewards, ...) keeps. The arms need not be suggested ones. A batch is added at once, its sums and its regressions in one pass over all rounds and arms. EXP3, EXP4 and the gradient policy take every round of a batch to have been chosen by the record as it stands; rounds chosen by an earlier one bring their propensities. Policies for rewards from 0 to 1 (BernoulliTS, UCB with bound='kl', EXP3, EXP4 and the logistic ones) refuse others. On a GPU the arrays and the record stay there; the host reads the record's settings and how many rounds are out of range. In a recording mojolearn.ops Session the record carries gradients in rewards, state, contexts, arm_features, advice and propensities. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("arms", arms^)
+        own.put_array("rewards", rewards^)
+        own.put_array("advice", advice^)
+        if propensities:
+            own.put_array("propensities", propensities.take())
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[1], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return EXP4(wrapped=made^)
+
+    def probabilities(mut self, var advice: FunctionArray, pending: Optional[Int] = None) raises -> FunctionOutputs:
+        """The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's have no closed form, and it is refused. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("advice", advice^)
+        if pending:
+            own.put("pending", named_int(pending.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def statistics(mut self) raises -> FunctionOutputs:
+        """What a policy has learned, what policy.statistics() answers: the rounds each arm was taken and its mean reward, 0 before the first; of EXP3, EXP4 and GradientBandit the logarithms of the weights (EXP4's are the experts'); of the linear and logistic policies the coefficients, and of a hybrid one the shared ones. The host reads the record's settings. Returns counts, mean_rewards, log_weights, coef and shared_coef, the last three where the policy has them. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def best(mut self) raises -> FunctionOutputs:
+        """The arm with the largest mean reward so far, what policy.best() answers: of the arms that were taken, the first of equal ones. Of a contextual policy it is the best arm whatever the context. Returns arm, mean_reward and count, the rounds it was taken. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[4], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `state`."""
+        return self.held.array("state")
+
+struct GradientBandit(Movable):
+    """A gradient bandit: a softmax over preferences that move up the expected reward's gradient."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n_arms: Int, alpha: Optional[Float64] = None, baseline: Optional[Bool] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n_arms, alpha, baseline, seed, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("n_arms", named_int(n_arms))
+        if alpha:
+            held.put("alpha", named_float(alpha.value()))
+        if baseline:
+            held.put("baseline", named_bool(baseline.value()))
+        if seed:
+            held.put("seed", seed.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["n_arms", "alpha", "baseline", "seed", "device"]
+        var got = held.fit(function_id(_FN_BANDITS_MAKE_GRADIENT_BANDIT), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_BANDITS_SUGGEST), function_id(_FN_BANDITS_OBSERVE), function_id(_FN_BANDITS_ARM_SCORES), function_id(_FN_BANDITS_ARM_PROBABILITIES), function_id(_FN_BANDITS_ARM_STATISTICS), function_id(_FN_BANDITS_BEST)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_BANDITS_SUGGEST), function_id(_FN_BANDITS_OBSERVE), function_id(_FN_BANDITS_ARM_SCORES), function_id(_FN_BANDITS_ARM_PROBABILITIES), function_id(_FN_BANDITS_ARM_STATISTICS), function_id(_FN_BANDITS_BEST)]
+
+    def suggest(mut self, n_rounds: Optional[Int] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
+        """The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. With what the object holds."""
+        var own = HeldFit()
+        if n_rounds:
+            own.put("n_rounds", named_int(n_rounds.value()))
+        if pending:
+            own.put("pending", named_int(pending.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def observe(mut self, var arms: FunctionArray, var rewards: FunctionArray) raises -> GradientBandit:
+        """The record after rounds and their rewards, what policy.observe(arms, rewards, ...) keeps. The arms need not be suggested ones. A batch is added at once, its sums and its regressions in one pass over all rounds and arms. EXP3, EXP4 and the gradient policy take every round of a batch to have been chosen by the record as it stands; rounds chosen by an earlier one bring their propensities. Policies for rewards from 0 to 1 (BernoulliTS, UCB with bound='kl', EXP3, EXP4 and the logistic ones) refuse others. On a GPU the arrays and the record stay there; the host reads the record's settings and how many rounds are out of range. In a recording mojolearn.ops Session the record carries gradients in rewards, state, contexts, arm_features, advice and propensities. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("arms", arms^)
+        own.put_array("rewards", rewards^)
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[1], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return GradientBandit(wrapped=made^)
+
+    def scores(mut self, n_rounds: Optional[Int] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
+        """The number a policy judges each arm by in each round, what policy.scores(...) answers: the bound of UCB, LinUCB and LogisticUCB (infinite for an arm UCB never took), the draw of a Thompson sampler, the mean reward of EpsilonGreedy and LinGreedy, the mean over tau of SoftmaxExplorer, and the logarithm of the weight of EXP3 and GradientBandit. The logistic policies' are log-odds. In a recording mojolearn.ops Session the scores carry gradients in state, but for BernoulliTS, and those of a linear or logistic policy in contexts and arm_features, so a network that makes the contexts can be trained through them and through what observe learned from them. Takes the rounds as suggest does. The host reads the record's settings. Returns scores, (n, n_arms). With what the object holds."""
+        var own = HeldFit()
+        if n_rounds:
+            own.put("n_rounds", named_int(n_rounds.value()))
+        if pending:
+            own.put("pending", named_int(pending.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def probabilities(mut self, n_rounds: Optional[Int] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
+        """The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's have no closed form, and it is refused. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds."""
+        var own = HeldFit()
+        if n_rounds:
+            own.put("n_rounds", named_int(n_rounds.value()))
+        if pending:
+            own.put("pending", named_int(pending.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def statistics(mut self) raises -> FunctionOutputs:
+        """What a policy has learned, what policy.statistics() answers: the rounds each arm was taken and its mean reward, 0 before the first; of EXP3, EXP4 and GradientBandit the logarithms of the weights (EXP4's are the experts'); of the linear and logistic policies the coefficients, and of a hybrid one the shared ones. The host reads the record's settings. Returns counts, mean_rewards, log_weights, coef and shared_coef, the last three where the policy has them. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[4], takes, own^)
+
+    def best(mut self) raises -> FunctionOutputs:
+        """The arm with the largest mean reward so far, what policy.best() answers: of the arms that were taken, the first of equal ones. Of a contextual policy it is the best arm whatever the context. Returns arm, mean_reward and count, the rounds it was taken. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[5], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `state`."""
+        return self.held.array("state")
+
+struct LinUCB(Movable):
+    """LinUCB, disjoint or, with n_arm_features, hybrid: suggest(contexts, arm_features) answers an arm a row, observe(arms, rewards, contexts, arm_features) takes what they earned. Example: policy = LinUCB(n_arms=5, n_features=8); arms, _ = policy.suggest(X); policy.observe(arms, rewards, X)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n_arms: Int, n_features: Int, alpha: Optional[Float64] = None, l2_lambda: Optional[Float64] = None, n_arm_features: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n_arms, n_features, alpha, l2_lambda, n_arm_features, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("n_arms", named_int(n_arms))
+        held.put("n_features", named_int(n_features))
+        if alpha:
+            held.put("alpha", named_float(alpha.value()))
+        if l2_lambda:
+            held.put("l2_lambda", named_float(l2_lambda.value()))
+        if n_arm_features:
+            held.put("n_arm_features", named_int(n_arm_features.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["n_arms", "n_features", "alpha", "l2_lambda", "n_arm_features", "device"]
+        var got = held.fit(function_id(_FN_BANDITS_MAKE_LIN_UCB), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_BANDITS_SUGGEST), function_id(_FN_BANDITS_OBSERVE), function_id(_FN_BANDITS_ARM_SCORES), function_id(_FN_BANDITS_ARM_PROBABILITIES), function_id(_FN_BANDITS_ARM_STATISTICS), function_id(_FN_BANDITS_BEST)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_BANDITS_SUGGEST), function_id(_FN_BANDITS_OBSERVE), function_id(_FN_BANDITS_ARM_SCORES), function_id(_FN_BANDITS_ARM_PROBABILITIES), function_id(_FN_BANDITS_ARM_STATISTICS), function_id(_FN_BANDITS_BEST)]
+
+    def suggest(mut self, var contexts: Optional[FunctionArray] = None, var arm_features: Optional[FunctionArray] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
+        """The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. With what the object holds."""
+        var own = HeldFit()
+        if contexts:
+            own.put_array("contexts", contexts.take())
+        if arm_features:
+            own.put_array("arm_features", arm_features.take())
+        if pending:
+            own.put("pending", named_int(pending.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def observe(mut self, var arms: FunctionArray, var rewards: FunctionArray, var contexts: Optional[FunctionArray] = None, var arm_features: Optional[FunctionArray] = None) raises -> LinUCB:
+        """The record after rounds and their rewards, what policy.observe(arms, rewards, ...) keeps. The arms need not be suggested ones. A batch is added at once, its sums and its regressions in one pass over all rounds and arms. EXP3, EXP4 and the gradient policy take every round of a batch to have been chosen by the record as it stands; rounds chosen by an earlier one bring their propensities. Policies for rewards from 0 to 1 (BernoulliTS, UCB with bound='kl', EXP3, EXP4 and the logistic ones) refuse others. On a GPU the arrays and the record stay there; the host reads the record's settings and how many rounds are out of range. In a recording mojolearn.ops Session the record carries gradients in rewards, state, contexts, arm_features, advice and propensities. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("arms", arms^)
+        own.put_array("rewards", rewards^)
+        if contexts:
+            own.put_array("contexts", contexts.take())
+        if arm_features:
+            own.put_array("arm_features", arm_features.take())
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[1], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return LinUCB(wrapped=made^)
+
+    def scores(mut self, var contexts: Optional[FunctionArray] = None, var arm_features: Optional[FunctionArray] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
+        """The number a policy judges each arm by in each round, what policy.scores(...) answers: the bound of UCB, LinUCB and LogisticUCB (infinite for an arm UCB never took), the draw of a Thompson sampler, the mean reward of EpsilonGreedy and LinGreedy, the mean over tau of SoftmaxExplorer, and the logarithm of the weight of EXP3 and GradientBandit. The logistic policies' are log-odds. In a recording mojolearn.ops Session the scores carry gradients in state, but for BernoulliTS, and those of a linear or logistic policy in contexts and arm_features, so a network that makes the contexts can be trained through them and through what observe learned from them. Takes the rounds as suggest does. The host reads the record's settings. Returns scores, (n, n_arms). With what the object holds."""
+        var own = HeldFit()
+        if contexts:
+            own.put_array("contexts", contexts.take())
+        if arm_features:
+            own.put_array("arm_features", arm_features.take())
+        if pending:
+            own.put("pending", named_int(pending.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def probabilities(mut self, var contexts: Optional[FunctionArray] = None, var arm_features: Optional[FunctionArray] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
+        """The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's have no closed form, and it is refused. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds."""
+        var own = HeldFit()
+        if contexts:
+            own.put_array("contexts", contexts.take())
+        if arm_features:
+            own.put_array("arm_features", arm_features.take())
+        if pending:
+            own.put("pending", named_int(pending.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def statistics(mut self) raises -> FunctionOutputs:
+        """What a policy has learned, what policy.statistics() answers: the rounds each arm was taken and its mean reward, 0 before the first; of EXP3, EXP4 and GradientBandit the logarithms of the weights (EXP4's are the experts'); of the linear and logistic policies the coefficients, and of a hybrid one the shared ones. The host reads the record's settings. Returns counts, mean_rewards, log_weights, coef and shared_coef, the last three where the policy has them. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[4], takes, own^)
+
+    def best(mut self) raises -> FunctionOutputs:
+        """The arm with the largest mean reward so far, what policy.best() answers: of the arms that were taken, the first of equal ones. Of a contextual policy it is the best arm whatever the context. Returns arm, mean_reward and count, the rounds it was taken. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[5], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `state`."""
+        return self.held.array("state")
+
+struct LinTS(Movable):
+    """Thompson sampling over linear regressions, disjoint or hybrid, as LinUCB."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n_arms: Int, n_features: Int, alpha: Optional[Float64] = None, l2_lambda: Optional[Float64] = None, n_arm_features: Optional[Int] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n_arms, n_features, alpha, l2_lambda, n_arm_features, seed, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("n_arms", named_int(n_arms))
+        held.put("n_features", named_int(n_features))
+        if alpha:
+            held.put("alpha", named_float(alpha.value()))
+        if l2_lambda:
+            held.put("l2_lambda", named_float(l2_lambda.value()))
+        if n_arm_features:
+            held.put("n_arm_features", named_int(n_arm_features.value()))
+        if seed:
+            held.put("seed", seed.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["n_arms", "n_features", "alpha", "l2_lambda", "n_arm_features", "seed", "device"]
+        var got = held.fit(function_id(_FN_BANDITS_MAKE_LIN_TS), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_BANDITS_SUGGEST), function_id(_FN_BANDITS_OBSERVE), function_id(_FN_BANDITS_ARM_SCORES), function_id(_FN_BANDITS_ARM_STATISTICS), function_id(_FN_BANDITS_BEST)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_BANDITS_SUGGEST), function_id(_FN_BANDITS_OBSERVE), function_id(_FN_BANDITS_ARM_SCORES), function_id(_FN_BANDITS_ARM_STATISTICS), function_id(_FN_BANDITS_BEST)]
+
+    def suggest(mut self, var contexts: Optional[FunctionArray] = None, var arm_features: Optional[FunctionArray] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
+        """The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. With what the object holds."""
+        var own = HeldFit()
+        if contexts:
+            own.put_array("contexts", contexts.take())
+        if arm_features:
+            own.put_array("arm_features", arm_features.take())
+        if pending:
+            own.put("pending", named_int(pending.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def observe(mut self, var arms: FunctionArray, var rewards: FunctionArray, var contexts: Optional[FunctionArray] = None, var arm_features: Optional[FunctionArray] = None) raises -> LinTS:
+        """The record after rounds and their rewards, what policy.observe(arms, rewards, ...) keeps. The arms need not be suggested ones. A batch is added at once, its sums and its regressions in one pass over all rounds and arms. EXP3, EXP4 and the gradient policy take every round of a batch to have been chosen by the record as it stands; rounds chosen by an earlier one bring their propensities. Policies for rewards from 0 to 1 (BernoulliTS, UCB with bound='kl', EXP3, EXP4 and the logistic ones) refuse others. On a GPU the arrays and the record stay there; the host reads the record's settings and how many rounds are out of range. In a recording mojolearn.ops Session the record carries gradients in rewards, state, contexts, arm_features, advice and propensities. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("arms", arms^)
+        own.put_array("rewards", rewards^)
+        if contexts:
+            own.put_array("contexts", contexts.take())
+        if arm_features:
+            own.put_array("arm_features", arm_features.take())
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[1], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return LinTS(wrapped=made^)
+
+    def scores(mut self, var contexts: Optional[FunctionArray] = None, var arm_features: Optional[FunctionArray] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
+        """The number a policy judges each arm by in each round, what policy.scores(...) answers: the bound of UCB, LinUCB and LogisticUCB (infinite for an arm UCB never took), the draw of a Thompson sampler, the mean reward of EpsilonGreedy and LinGreedy, the mean over tau of SoftmaxExplorer, and the logarithm of the weight of EXP3 and GradientBandit. The logistic policies' are log-odds. In a recording mojolearn.ops Session the scores carry gradients in state, but for BernoulliTS, and those of a linear or logistic policy in contexts and arm_features, so a network that makes the contexts can be trained through them and through what observe learned from them. Takes the rounds as suggest does. The host reads the record's settings. Returns scores, (n, n_arms). With what the object holds."""
+        var own = HeldFit()
+        if contexts:
+            own.put_array("contexts", contexts.take())
+        if arm_features:
+            own.put_array("arm_features", arm_features.take())
+        if pending:
+            own.put("pending", named_int(pending.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def statistics(mut self) raises -> FunctionOutputs:
+        """What a policy has learned, what policy.statistics() answers: the rounds each arm was taken and its mean reward, 0 before the first; of EXP3, EXP4 and GradientBandit the logarithms of the weights (EXP4's are the experts'); of the linear and logistic policies the coefficients, and of a hybrid one the shared ones. The host reads the record's settings. Returns counts, mean_rewards, log_weights, coef and shared_coef, the last three where the policy has them. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def best(mut self) raises -> FunctionOutputs:
+        """The arm with the largest mean reward so far, what policy.best() answers: of the arms that were taken, the first of equal ones. Of a contextual policy it is the best arm whatever the context. Returns arm, mean_reward and count, the rounds it was taken. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[4], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `state`."""
+        return self.held.array("state")
+
+struct LinGreedy(Movable):
+    """An epsilon-greedy policy over linear regressions, disjoint or hybrid, as LinUCB."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n_arms: Int, n_features: Int, epsilon: Optional[Float64] = None, l2_lambda: Optional[Float64] = None, decay: Optional[Float64] = None, n_arm_features: Optional[Int] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n_arms, n_features, epsilon, l2_lambda, decay, n_arm_features, seed, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("n_arms", named_int(n_arms))
+        held.put("n_features", named_int(n_features))
+        if epsilon:
+            held.put("epsilon", named_float(epsilon.value()))
+        if l2_lambda:
+            held.put("l2_lambda", named_float(l2_lambda.value()))
+        if decay:
+            held.put("decay", named_float(decay.value()))
+        if n_arm_features:
+            held.put("n_arm_features", named_int(n_arm_features.value()))
+        if seed:
+            held.put("seed", seed.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["n_arms", "n_features", "epsilon", "l2_lambda", "decay", "n_arm_features", "seed", "device"]
+        var got = held.fit(function_id(_FN_BANDITS_MAKE_LIN_GREEDY), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_BANDITS_SUGGEST), function_id(_FN_BANDITS_OBSERVE), function_id(_FN_BANDITS_ARM_SCORES), function_id(_FN_BANDITS_ARM_PROBABILITIES), function_id(_FN_BANDITS_ARM_STATISTICS), function_id(_FN_BANDITS_BEST)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_BANDITS_SUGGEST), function_id(_FN_BANDITS_OBSERVE), function_id(_FN_BANDITS_ARM_SCORES), function_id(_FN_BANDITS_ARM_PROBABILITIES), function_id(_FN_BANDITS_ARM_STATISTICS), function_id(_FN_BANDITS_BEST)]
+
+    def suggest(mut self, var contexts: Optional[FunctionArray] = None, var arm_features: Optional[FunctionArray] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
+        """The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. With what the object holds."""
+        var own = HeldFit()
+        if contexts:
+            own.put_array("contexts", contexts.take())
+        if arm_features:
+            own.put_array("arm_features", arm_features.take())
+        if pending:
+            own.put("pending", named_int(pending.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def observe(mut self, var arms: FunctionArray, var rewards: FunctionArray, var contexts: Optional[FunctionArray] = None, var arm_features: Optional[FunctionArray] = None) raises -> LinGreedy:
+        """The record after rounds and their rewards, what policy.observe(arms, rewards, ...) keeps. The arms need not be suggested ones. A batch is added at once, its sums and its regressions in one pass over all rounds and arms. EXP3, EXP4 and the gradient policy take every round of a batch to have been chosen by the record as it stands; rounds chosen by an earlier one bring their propensities. Policies for rewards from 0 to 1 (BernoulliTS, UCB with bound='kl', EXP3, EXP4 and the logistic ones) refuse others. On a GPU the arrays and the record stay there; the host reads the record's settings and how many rounds are out of range. In a recording mojolearn.ops Session the record carries gradients in rewards, state, contexts, arm_features, advice and propensities. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("arms", arms^)
+        own.put_array("rewards", rewards^)
+        if contexts:
+            own.put_array("contexts", contexts.take())
+        if arm_features:
+            own.put_array("arm_features", arm_features.take())
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[1], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return LinGreedy(wrapped=made^)
+
+    def scores(mut self, var contexts: Optional[FunctionArray] = None, var arm_features: Optional[FunctionArray] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
+        """The number a policy judges each arm by in each round, what policy.scores(...) answers: the bound of UCB, LinUCB and LogisticUCB (infinite for an arm UCB never took), the draw of a Thompson sampler, the mean reward of EpsilonGreedy and LinGreedy, the mean over tau of SoftmaxExplorer, and the logarithm of the weight of EXP3 and GradientBandit. The logistic policies' are log-odds. In a recording mojolearn.ops Session the scores carry gradients in state, but for BernoulliTS, and those of a linear or logistic policy in contexts and arm_features, so a network that makes the contexts can be trained through them and through what observe learned from them. Takes the rounds as suggest does. The host reads the record's settings. Returns scores, (n, n_arms). With what the object holds."""
+        var own = HeldFit()
+        if contexts:
+            own.put_array("contexts", contexts.take())
+        if arm_features:
+            own.put_array("arm_features", arm_features.take())
+        if pending:
+            own.put("pending", named_int(pending.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def probabilities(mut self, var contexts: Optional[FunctionArray] = None, var arm_features: Optional[FunctionArray] = None, pending: Optional[Int] = None) raises -> FunctionOutputs:
+        """The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's have no closed form, and it is refused. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds."""
+        var own = HeldFit()
+        if contexts:
+            own.put_array("contexts", contexts.take())
+        if arm_features:
+            own.put_array("arm_features", arm_features.take())
+        if pending:
+            own.put("pending", named_int(pending.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def statistics(mut self) raises -> FunctionOutputs:
+        """What a policy has learned, what policy.statistics() answers: the rounds each arm was taken and its mean reward, 0 before the first; of EXP3, EXP4 and GradientBandit the logarithms of the weights (EXP4's are the experts'); of the linear and logistic policies the coefficients, and of a hybrid one the shared ones. The host reads the record's settings. Returns counts, mean_rewards, log_weights, coef and shared_coef, the last three where the policy has them. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[4], takes, own^)
+
+    def best(mut self) raises -> FunctionOutputs:
+        """The arm with the largest mean reward so far, what policy.best() answers: of the arms that were taken, the first of equal ones. Of a contextual policy it is the best arm whatever the context. Returns arm, mean_reward and count, the rounds it was taken. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[5], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `state`."""
+        return self.held.array("state")
+
+struct LogisticUCB(Movable):
+    """An upper confidence bound policy over logistic regressions, for rewards from 0 to 1."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n_arms: Int, n_features: Int, alpha: Optional[Float64] = None, l2_lambda: Optional[Float64] = None, max_iter: Optional[Int] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n_arms, n_features, alpha, l2_lambda, max_iter, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("n_arms", named_int(n_arms))
+        held.put("n_features", named_int(n_features))
+        if alpha:
+            held.put("alpha", named_float(alpha.value()))
+        if l2_lambda:
+            held.put("l2_lambda", named_float(l2_lambda.value()))
+        if max_iter:
+            held.put("max_iter", named_int(max_iter.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["n_arms", "n_features", "alpha", "l2_lambda", "max_iter", "device"]
+        var got = held.fit(function_id(_FN_BANDITS_MAKE_LOGISTIC_UCB), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_BANDITS_SUGGEST), function_id(_FN_BANDITS_OBSERVE), function_id(_FN_BANDITS_ARM_SCORES), function_id(_FN_BANDITS_ARM_PROBABILITIES), function_id(_FN_BANDITS_ARM_STATISTICS), function_id(_FN_BANDITS_BEST)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_BANDITS_SUGGEST), function_id(_FN_BANDITS_OBSERVE), function_id(_FN_BANDITS_ARM_SCORES), function_id(_FN_BANDITS_ARM_PROBABILITIES), function_id(_FN_BANDITS_ARM_STATISTICS), function_id(_FN_BANDITS_BEST)]
+
+    def suggest(mut self, var contexts: FunctionArray, pending: Optional[Int] = None) raises -> FunctionOutputs:
+        """The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("contexts", contexts^)
+        if pending:
+            own.put("pending", named_int(pending.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def observe(mut self, var arms: FunctionArray, var rewards: FunctionArray, var contexts: FunctionArray) raises -> LogisticUCB:
+        """The record after rounds and their rewards, what policy.observe(arms, rewards, ...) keeps. The arms need not be suggested ones. A batch is added at once, its sums and its regressions in one pass over all rounds and arms. EXP3, EXP4 and the gradient policy take every round of a batch to have been chosen by the record as it stands; rounds chosen by an earlier one bring their propensities. Policies for rewards from 0 to 1 (BernoulliTS, UCB with bound='kl', EXP3, EXP4 and the logistic ones) refuse others. On a GPU the arrays and the record stay there; the host reads the record's settings and how many rounds are out of range. In a recording mojolearn.ops Session the record carries gradients in rewards, state, contexts, arm_features, advice and propensities. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("arms", arms^)
+        own.put_array("rewards", rewards^)
+        own.put_array("contexts", contexts^)
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[1], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return LogisticUCB(wrapped=made^)
+
+    def scores(mut self, var contexts: FunctionArray, pending: Optional[Int] = None) raises -> FunctionOutputs:
+        """The number a policy judges each arm by in each round, what policy.scores(...) answers: the bound of UCB, LinUCB and LogisticUCB (infinite for an arm UCB never took), the draw of a Thompson sampler, the mean reward of EpsilonGreedy and LinGreedy, the mean over tau of SoftmaxExplorer, and the logarithm of the weight of EXP3 and GradientBandit. The logistic policies' are log-odds. In a recording mojolearn.ops Session the scores carry gradients in state, but for BernoulliTS, and those of a linear or logistic policy in contexts and arm_features, so a network that makes the contexts can be trained through them and through what observe learned from them. Takes the rounds as suggest does. The host reads the record's settings. Returns scores, (n, n_arms). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("contexts", contexts^)
+        if pending:
+            own.put("pending", named_int(pending.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def probabilities(mut self, var contexts: FunctionArray, pending: Optional[Int] = None) raises -> FunctionOutputs:
+        """The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's have no closed form, and it is refused. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("contexts", contexts^)
+        if pending:
+            own.put("pending", named_int(pending.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def statistics(mut self) raises -> FunctionOutputs:
+        """What a policy has learned, what policy.statistics() answers: the rounds each arm was taken and its mean reward, 0 before the first; of EXP3, EXP4 and GradientBandit the logarithms of the weights (EXP4's are the experts'); of the linear and logistic policies the coefficients, and of a hybrid one the shared ones. The host reads the record's settings. Returns counts, mean_rewards, log_weights, coef and shared_coef, the last three where the policy has them. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[4], takes, own^)
+
+    def best(mut self) raises -> FunctionOutputs:
+        """The arm with the largest mean reward so far, what policy.best() answers: of the arms that were taken, the first of equal ones. Of a contextual policy it is the best arm whatever the context. Returns arm, mean_reward and count, the rounds it was taken. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[5], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `state`."""
+        return self.held.array("state")
+
+struct LogisticTS(Movable):
+    """Thompson sampling over logistic regressions, as LogisticUCB."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, n_arms: Int, n_features: Int, alpha: Optional[Float64] = None, l2_lambda: Optional[Float64] = None, max_iter: Optional[Int] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: n_arms, n_features, alpha, l2_lambda, max_iter, seed, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("n_arms", named_int(n_arms))
+        held.put("n_features", named_int(n_features))
+        if alpha:
+            held.put("alpha", named_float(alpha.value()))
+        if l2_lambda:
+            held.put("l2_lambda", named_float(l2_lambda.value()))
+        if max_iter:
+            held.put("max_iter", named_int(max_iter.value()))
+        if seed:
+            held.put("seed", seed.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["n_arms", "n_features", "alpha", "l2_lambda", "max_iter", "seed", "device"]
+        var got = held.fit(function_id(_FN_BANDITS_MAKE_LOGISTIC_TS), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_BANDITS_SUGGEST), function_id(_FN_BANDITS_OBSERVE), function_id(_FN_BANDITS_ARM_SCORES), function_id(_FN_BANDITS_ARM_STATISTICS), function_id(_FN_BANDITS_BEST)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_BANDITS_SUGGEST), function_id(_FN_BANDITS_OBSERVE), function_id(_FN_BANDITS_ARM_SCORES), function_id(_FN_BANDITS_ARM_STATISTICS), function_id(_FN_BANDITS_BEST)]
+
+    def suggest(mut self, var contexts: FunctionArray, pending: Optional[Int] = None) raises -> FunctionOutputs:
+        """The arms a policy takes in the next rounds, what policy.suggest(...) answers, all rounds at once. A policy with n_features takes contexts, one with n_arm_features arm_features, EXP4 advice, each with a row a round; another takes n_rounds. The choice is a function of the record, the seed and the round's number alone, so it is the same on every device, and the rounds of a batch are each drawn for themselves. The record does not change: observe moves it on, and rounds that are waited for meanwhile are said by pending. On a GPU the arrays and the arms stay there; the host reads the record's settings, 24 numbers, to lay out the work. Returns arms, (n,), and propensities, (n,), the probability with which each was taken, which off-policy evaluation asks for; a Thompson sampler has none, since they have no closed form. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("contexts", contexts^)
+        if pending:
+            own.put("pending", named_int(pending.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def observe(mut self, var arms: FunctionArray, var rewards: FunctionArray, var contexts: FunctionArray) raises -> LogisticTS:
+        """The record after rounds and their rewards, what policy.observe(arms, rewards, ...) keeps. The arms need not be suggested ones. A batch is added at once, its sums and its regressions in one pass over all rounds and arms. EXP3, EXP4 and the gradient policy take every round of a batch to have been chosen by the record as it stands; rounds chosen by an earlier one bring their propensities. Policies for rewards from 0 to 1 (BernoulliTS, UCB with bound='kl', EXP3, EXP4 and the logistic ones) refuse others. On a GPU the arrays and the record stay there; the host reads the record's settings and how many rounds are out of range. In a recording mojolearn.ops Session the record carries gradients in rewards, state, contexts, arm_features, advice and propensities. Returns state. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("arms", arms^)
+        own.put_array("rewards", rewards^)
+        own.put_array("contexts", contexts^)
+        var takes: List[String] = ["device"]
+        var got = self.held.call(self._ids[1], takes, own^)
+        var keeps: List[String] = ["state"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return LogisticTS(wrapped=made^)
+
+    def scores(mut self, var contexts: FunctionArray, pending: Optional[Int] = None) raises -> FunctionOutputs:
+        """The number a policy judges each arm by in each round, what policy.scores(...) answers: the bound of UCB, LinUCB and LogisticUCB (infinite for an arm UCB never took), the draw of a Thompson sampler, the mean reward of EpsilonGreedy and LinGreedy, the mean over tau of SoftmaxExplorer, and the logarithm of the weight of EXP3 and GradientBandit. The logistic policies' are log-odds. In a recording mojolearn.ops Session the scores carry gradients in state, but for BernoulliTS, and those of a linear or logistic policy in contexts and arm_features, so a network that makes the contexts can be trained through them and through what observe learned from them. Takes the rounds as suggest does. The host reads the record's settings. Returns scores, (n, n_arms). With what the object holds."""
+        var own = HeldFit()
+        own.put_array("contexts", contexts^)
+        if pending:
+            own.put("pending", named_int(pending.value()))
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def statistics(mut self) raises -> FunctionOutputs:
+        """What a policy has learned, what policy.statistics() answers: the rounds each arm was taken and its mean reward, 0 before the first; of EXP3, EXP4 and GradientBandit the logarithms of the weights (EXP4's are the experts'); of the linear and logistic policies the coefficients, and of a hybrid one the shared ones. The host reads the record's settings. Returns counts, mean_rewards, log_weights, coef and shared_coef, the last three where the policy has them. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def best(mut self) raises -> FunctionOutputs:
+        """The arm with the largest mean reward so far, what policy.best() answers: of the arms that were taken, the first of equal ones. Of a contextual policy it is the best arm whatever the context. Returns arm, mean_reward and count, the rounds it was taken. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[4], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `state`."""
+        return self.held.array("state")
 
 struct SingleTaskGP(Movable):
     """A Gaussian process of a costly function, BoTorch's SingleTaskGP(train_X, train_Y, train_Yvar), fitted when it is made (BoTorch's fit_gpytorch_mll is part of it). A train_Y of several columns is a process a column. posterior(X) answers its mean and variance, hyperparameters() what was fitted. Example: SingleTaskGP(X, Y).posterior(X_new)."""
@@ -1169,6 +2421,191 @@ struct qNoisyExpectedImprovement(Movable):
         var fit_arrays: List[String] = ["model", "X_baseline", "X_pending", "constraints"]
         var fit_values: List[String] = ["sampler", "objective", "posterior_transform", "prune_baseline", "cache_root", "eta", "fat", "marginalize_dim", "num_samples", "seed", "objective_index", "device"]
         var got = held.fit(function_id(_FN_BAYESOPT_Q_NOISY_EXPECTED_IMPROVEMENT), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["acq_function"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_BAYESOPT_ACQF_VALUE)]
+
+    def forward(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """An acquisition function at given points, what acq_function.forward(X) answers: one number for each batch of q points, (...,), or (1,) for X of shape (q, d). In a recording mojolearn.ops Session it carries a gradient in X, so a saved program of it can be an objective of mojolearn.optimize. The functions whose names do not begin with q take q = 1. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `acq_function`."""
+        return self.held.array("acq_function")
+
+struct ExpectedHypervolumeImprovement(Movable):
+    """How much one point is expected to add to the hypervolume of a front of several outcomes, BoTorch's ExpectedHypervolumeImprovement(model, ref_point, partitioning); partitioning is moo.nondominated_partitioning(ref_point, Y). Example: optimize_acqf(ExpectedHypervolumeImprovement(model, ref_point, boxes), bounds, q=1, num_restarts=10)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var model: FunctionArray, var ref_point: FunctionArray, var partitioning: FunctionArray, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: model, ref_point, partitioning, posterior_transform, constraints, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("model", model^)
+        held.put_array("ref_point", ref_point^)
+        held.put_array("partitioning", partitioning^)
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["model", "ref_point", "partitioning"]
+        var fit_values: List[String] = ["posterior_transform", "constraints", "device"]
+        var got = held.fit(function_id(_FN_BAYESOPT_EXPECTED_HYPERVOLUME_IMPROVEMENT), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["acq_function"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_BAYESOPT_ACQF_VALUE)]
+
+    def forward(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """An acquisition function at given points, what acq_function.forward(X) answers: one number for each batch of q points, (...,), or (1,) for X of shape (q, d). In a recording mojolearn.ops Session it carries a gradient in X, so a saved program of it can be an objective of mojolearn.optimize. The functions whose names do not begin with q take q = 1. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `acq_function`."""
+        return self.held.array("acq_function")
+
+struct qExpectedHypervolumeImprovement(Movable):
+    """How much q points are expected to add to the hypervolume together, BoTorch's qExpectedHypervolumeImprovement(model, ref_point, partitioning); num_samples and seed stand for its sampler."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var model: FunctionArray, var ref_point: FunctionArray, var partitioning: FunctionArray, var X_pending: Optional[FunctionArray] = None, num_samples: Optional[Int] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: model, ref_point, partitioning, sampler, objective, constraints, X_pending, num_samples, seed, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("model", model^)
+        held.put_array("ref_point", ref_point^)
+        held.put_array("partitioning", partitioning^)
+        if X_pending:
+            held.put_array("X_pending", X_pending.take())
+        if num_samples:
+            held.put("num_samples", named_int(num_samples.value()))
+        if seed:
+            held.put("seed", seed.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["model", "ref_point", "partitioning", "X_pending"]
+        var fit_values: List[String] = ["sampler", "objective", "constraints", "num_samples", "seed", "device"]
+        var got = held.fit(function_id(_FN_BAYESOPT_Q_EXPECTED_HYPERVOLUME_IMPROVEMENT), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["acq_function"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_BAYESOPT_ACQF_VALUE)]
+
+    def forward(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """An acquisition function at given points, what acq_function.forward(X) answers: one number for each batch of q points, (...,), or (1,) for X of shape (q, d). In a recording mojolearn.ops Session it carries a gradient in X, so a saved program of it can be an objective of mojolearn.optimize. The functions whose names do not begin with q take q = 1. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `acq_function`."""
+        return self.held.array("acq_function")
+
+struct qNoisyExpectedHypervolumeImprovement(Movable):
+    """How much q points are expected to add to the hypervolume of the true outcomes at X_baseline, BoTorch's qNoisyExpectedHypervolumeImprovement(model, ref_point, X_baseline)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var model: FunctionArray, var ref_point: FunctionArray, var X_baseline: FunctionArray, var X_pending: Optional[FunctionArray] = None, prune_baseline: Optional[Bool] = None, alpha: Optional[Float64] = None, cache_pending: Optional[Bool] = None, cache_root: Optional[Value] = None, num_samples: Optional[Int] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: model, ref_point, X_baseline, sampler, objective, constraints, X_pending, prune_baseline, alpha, cache_pending, cache_root, marginalize_dim, num_samples, seed, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("model", model^)
+        held.put_array("ref_point", ref_point^)
+        held.put_array("X_baseline", X_baseline^)
+        if X_pending:
+            held.put_array("X_pending", X_pending.take())
+        if prune_baseline:
+            held.put("prune_baseline", named_bool(prune_baseline.value()))
+        if alpha:
+            held.put("alpha", named_float(alpha.value()))
+        if cache_pending:
+            held.put("cache_pending", named_bool(cache_pending.value()))
+        if cache_root:
+            held.put("cache_root", cache_root.value().named())
+        if num_samples:
+            held.put("num_samples", named_int(num_samples.value()))
+        if seed:
+            held.put("seed", seed.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["model", "ref_point", "X_baseline", "X_pending"]
+        var fit_values: List[String] = ["sampler", "objective", "constraints", "prune_baseline", "alpha", "cache_pending", "cache_root", "marginalize_dim", "num_samples", "seed", "device"]
+        var got = held.fit(function_id(_FN_BAYESOPT_Q_NOISY_EXPECTED_HYPERVOLUME_IMPROVEMENT), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["acq_function"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_BAYESOPT_ACQF_VALUE)]
+
+    def forward(mut self, var X: FunctionArray) raises -> FunctionOutputs:
+        """An acquisition function at given points, what acq_function.forward(X) answers: one number for each batch of q points, (...,), or (1,) for X of shape (q, d). In a recording mojolearn.ops Session it carries a gradient in X, so a saved program of it can be an objective of mojolearn.optimize. The functions whose names do not begin with q take q = 1. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("X", X^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `acq_function`."""
+        return self.held.array("acq_function")
+
+struct qNParEGO(Movable):
+    """The noisy expected improvement of q points in a random scalarization of several outcomes, qNParEGO(model, X_baseline): make it again with another seed for every batch."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var model: FunctionArray, var X_baseline: FunctionArray, var scalarization_weights: Optional[FunctionArray] = None, var constraints: Optional[FunctionArray] = None, var X_pending: Optional[FunctionArray] = None, eta: Optional[Float64] = None, fat: Optional[Bool] = None, prune_baseline: Optional[Bool] = None, alpha: Optional[Float64] = None, num_samples: Optional[Int] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: model, X_baseline, scalarization_weights, sampler, objective, constraints, X_pending, eta, fat, prune_baseline, alpha, num_samples, seed, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("model", model^)
+        held.put_array("X_baseline", X_baseline^)
+        if scalarization_weights:
+            held.put_array("scalarization_weights", scalarization_weights.take())
+        if constraints:
+            held.put_array("constraints", constraints.take())
+        if X_pending:
+            held.put_array("X_pending", X_pending.take())
+        if eta:
+            held.put("eta", named_float(eta.value()))
+        if fat:
+            held.put("fat", named_bool(fat.value()))
+        if prune_baseline:
+            held.put("prune_baseline", named_bool(prune_baseline.value()))
+        if alpha:
+            held.put("alpha", named_float(alpha.value()))
+        if num_samples:
+            held.put("num_samples", named_int(num_samples.value()))
+        if seed:
+            held.put("seed", seed.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["model", "X_baseline", "scalarization_weights", "constraints", "X_pending"]
+        var fit_values: List[String] = ["sampler", "objective", "eta", "fat", "prune_baseline", "alpha", "num_samples", "seed", "device"]
+        var got = held.fit(function_id(_FN_BAYESOPT_Q_NPAREGO), fit_arrays, fit_values)
         var holds: List[String] = ["device"]
         held.hold(holds)
         var keeps: List[String] = ["acq_function"]
@@ -3199,7 +4636,7 @@ struct SVI(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def init(mut self, rng_key: Optional[Int] = None) raises -> FunctionOutputs:
-        """The state of a guide's optimizer before its first step, what SVI.init(rng_key) answers: the numbers it moves (a deviation by its logarithm), moments of zero, no step taken, and the seed of every draw to come. With what the object holds."""
+        """The state of a guide's optimizer before its first step, what SVI.init(rng_key) answers: the numbers it moves (a deviation by its logarithm), moments of zero, no step taken, and the seed of every draw to come. It is formed on the host, out of the guide. With what the object holds."""
         var own = HeldFit()
         if rng_key:
             own.put("rng_key", named_int(rng_key.value()))
@@ -4440,7 +5877,7 @@ struct AAA(Movable):
         return self.held.call_with(self._ids[3], takes, uses, own^)
 
     def clean_up(mut self, cleanup_tol: Optional[Float64] = None) raises -> AAA:
-        """A rational approximation without its spurious poles, SciPy's AAA.clean_up(cleanup_tol): of each pole whose residue over its distance to the data is below cleanup_tol times the geometric mean of |y| the nearest support point is taken away, and the weights of the others are found again from the data. A warning counts them; without one the approximation comes back as it was. The support points, values and weights are read on the host: how many of them stay, the answer's length, is known only once the poles are found. With what the object holds: the changed object, this one stays as it is."""
+        """A rational approximation without its spurious poles, SciPy's AAA.clean_up(cleanup_tol): of each pole whose residue over its distance to the data is below cleanup_tol times the geometric mean of |y| the nearest support point is taken away, and the weights of the others are found again from the data. A warning counts them; without one the approximation comes back as it was. The support points, values and weights are read on the host, and the answer is formed on the host: how many of them stay, its length, is known only once the poles are found. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         if cleanup_tol:
             own.put("cleanup_tol", named_float(cleanup_tol.value()))
@@ -6984,7 +8421,7 @@ struct UnivariateSpline(Movable):
         return self.held.call(self._ids[5], takes, own^)
 
     def set_smoothing_factor(mut self, s: Float64) raises -> UnivariateSpline:
-        """The smoothing spline of one curve, what SciPy's UnivariateSpline(x, y, w, bbox, k, s) makes of its data: t, c and k for splev and the weighted sum of squared residuals. s=None is the number of data (the weights are taken as one over the data's standard deviations), s=0 the spline through the data; the fit is splrep's, with its rule for the knots. The knots are chosen on the host, which reads x and w for it: each round adds knots where the round before left the most. With what the object holds: the changed object, this one stays as it is."""
+        """The smoothing spline of one curve, what SciPy's UnivariateSpline(x, y, w, bbox, k, s) makes of its data: t, c and k for splev and the weighted sum of squared residuals. s=None is the number of data (the weights are taken as one over the data's standard deviations), s=0 the spline through the data; the fit is splrep's, with its rule for the knots. The knots t are formed on the host, which reads x and w for it: each round adds knots where the round before left the most. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put("s", named_float(s))
         var takes: List[String] = ["xb", "xe", "k", "check_finite", "task", "device"]
@@ -7014,7 +8451,7 @@ struct UnivariateSpline(Movable):
         return self.held.call_with(self._ids[8], takes, uses, own^)
 
     def roots(mut self) raises -> FunctionOutputs:
-        """The roots of a cubic spline, ascending, SciPy's sproot(tck), of one curve on [t[3], t[n]]. Each piece's roots lie one between two neighbouring roots of its derivative and are closed in by halving; a piece that is zero everywhere gives its left end and NaN. Every root is answered: mest, the room FITPACK is given for them, is a hint that changes nothing. The knots are read and the roots are gathered on the host, whatever device finds them: how many roots there are is known only once every piece has been searched. With what the object holds."""
+        """The roots of a cubic spline, ascending, SciPy's sproot(tck), of one curve on [t[3], t[n]]. Each piece's roots lie one between two neighbouring roots of its derivative and are closed in by halving; a piece that is zero everywhere gives its left end and NaN. Every root is answered: mest, the room FITPACK is given for them, is a hint that changes nothing. The knots t are read on the host and the answer is formed on the host, whatever device finds the roots: how many roots there are is known only once every piece has been searched. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["k", "device"]
         var uses: List[String] = ["t", "c"]
@@ -7122,7 +8559,7 @@ struct InterpolatedUnivariateSpline(Movable):
         return self.held.call(self._ids[5], takes, own^)
 
     def set_smoothing_factor(mut self, s: Float64) raises -> UnivariateSpline:
-        """The smoothing spline of one curve, what SciPy's UnivariateSpline(x, y, w, bbox, k, s) makes of its data: t, c and k for splev and the weighted sum of squared residuals. s=None is the number of data (the weights are taken as one over the data's standard deviations), s=0 the spline through the data; the fit is splrep's, with its rule for the knots. The knots are chosen on the host, which reads x and w for it: each round adds knots where the round before left the most. With what the object holds: the changed object, this one stays as it is."""
+        """The smoothing spline of one curve, what SciPy's UnivariateSpline(x, y, w, bbox, k, s) makes of its data: t, c and k for splev and the weighted sum of squared residuals. s=None is the number of data (the weights are taken as one over the data's standard deviations), s=0 the spline through the data; the fit is splrep's, with its rule for the knots. The knots t are formed on the host, which reads x and w for it: each round adds knots where the round before left the most. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put("s", named_float(s))
         var takes: List[String] = ["xb", "xe", "k", "check_finite", "task", "device"]
@@ -7152,7 +8589,7 @@ struct InterpolatedUnivariateSpline(Movable):
         return self.held.call_with(self._ids[8], takes, uses, own^)
 
     def roots(mut self) raises -> FunctionOutputs:
-        """The roots of a cubic spline, ascending, SciPy's sproot(tck), of one curve on [t[3], t[n]]. Each piece's roots lie one between two neighbouring roots of its derivative and are closed in by halving; a piece that is zero everywhere gives its left end and NaN. Every root is answered: mest, the room FITPACK is given for them, is a hint that changes nothing. The knots are read and the roots are gathered on the host, whatever device finds them: how many roots there are is known only once every piece has been searched. With what the object holds."""
+        """The roots of a cubic spline, ascending, SciPy's sproot(tck), of one curve on [t[3], t[n]]. Each piece's roots lie one between two neighbouring roots of its derivative and are closed in by halving; a piece that is zero everywhere gives its left end and NaN. Every root is answered: mest, the room FITPACK is given for them, is a hint that changes nothing. The knots t are read on the host and the answer is formed on the host, whatever device finds the roots: how many roots there are is known only once every piece has been searched. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["k", "device"]
         var uses: List[String] = ["t", "c"]
@@ -7261,7 +8698,7 @@ struct LSQUnivariateSpline(Movable):
         return self.held.call(self._ids[5], takes, own^)
 
     def set_smoothing_factor(mut self, s: Float64) raises -> UnivariateSpline:
-        """The smoothing spline of one curve, what SciPy's UnivariateSpline(x, y, w, bbox, k, s) makes of its data: t, c and k for splev and the weighted sum of squared residuals. s=None is the number of data (the weights are taken as one over the data's standard deviations), s=0 the spline through the data; the fit is splrep's, with its rule for the knots. The knots are chosen on the host, which reads x and w for it: each round adds knots where the round before left the most. With what the object holds: the changed object, this one stays as it is."""
+        """The smoothing spline of one curve, what SciPy's UnivariateSpline(x, y, w, bbox, k, s) makes of its data: t, c and k for splev and the weighted sum of squared residuals. s=None is the number of data (the weights are taken as one over the data's standard deviations), s=0 the spline through the data; the fit is splrep's, with its rule for the knots. The knots t are formed on the host, which reads x and w for it: each round adds knots where the round before left the most. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put("s", named_float(s))
         var takes: List[String] = ["xb", "xe", "k", "check_finite", "task", "device"]
@@ -7291,7 +8728,7 @@ struct LSQUnivariateSpline(Movable):
         return self.held.call_with(self._ids[8], takes, uses, own^)
 
     def roots(mut self) raises -> FunctionOutputs:
-        """The roots of a cubic spline, ascending, SciPy's sproot(tck), of one curve on [t[3], t[n]]. Each piece's roots lie one between two neighbouring roots of its derivative and are closed in by halving; a piece that is zero everywhere gives its left end and NaN. Every root is answered: mest, the room FITPACK is given for them, is a hint that changes nothing. The knots are read and the roots are gathered on the host, whatever device finds them: how many roots there are is known only once every piece has been searched. With what the object holds."""
+        """The roots of a cubic spline, ascending, SciPy's sproot(tck), of one curve on [t[3], t[n]]. Each piece's roots lie one between two neighbouring roots of its derivative and are closed in by halving; a piece that is zero everywhere gives its left end and NaN. Every root is answered: mest, the room FITPACK is given for them, is a hint that changes nothing. The knots t are read on the host and the answer is formed on the host, whatever device finds the roots: how many roots there are is known only once every piece has been searched. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["k", "device"]
         var uses: List[String] = ["t", "c"]
@@ -9783,14 +11220,14 @@ struct Data(Movable):
         self._ids = [function_id(_FN_ODR_DATA_Y_WEIGHTS), function_id(_FN_ODR_DATA_X_WEIGHTS)]
 
     def we(mut self) raises -> FunctionOutputs:
-        """The weights of the errors in y a Data or RealData gives the fit, what data.we answers: those given, or 1 / sy^2, or the inverses of covy, in the shape they were given in; 1 where none were. With what the object holds."""
+        """The weights of the errors in y a Data or RealData gives the fit, what data.we answers: those given, or 1 / sy^2, or the inverses of covy, in the shape they were given in; 1 where none were. The data lie in host memory, and the answer is formed on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["data"]
         return self.held.call_with(self._ids[0], takes, uses, own^)
 
     def wd(mut self) raises -> FunctionOutputs:
-        """The weights of the errors in x a Data or RealData gives the fit, what data.wd answers: those given, or 1 / sx^2, or the inverses of covx, in the shape they were given in; 1 where none were. With what the object holds."""
+        """The weights of the errors in x a Data or RealData gives the fit, what data.wd answers: those given, or 1 / sx^2, or the inverses of covx, in the shape they were given in; 1 where none were. The data lie in host memory, and the answer is formed on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["data"]
@@ -9836,14 +11273,14 @@ struct RealData(Movable):
         self._ids = [function_id(_FN_ODR_DATA_Y_WEIGHTS), function_id(_FN_ODR_DATA_X_WEIGHTS)]
 
     def we(mut self) raises -> FunctionOutputs:
-        """The weights of the errors in y a Data or RealData gives the fit, what data.we answers: those given, or 1 / sy^2, or the inverses of covy, in the shape they were given in; 1 where none were. With what the object holds."""
+        """The weights of the errors in y a Data or RealData gives the fit, what data.we answers: those given, or 1 / sy^2, or the inverses of covy, in the shape they were given in; 1 where none were. The data lie in host memory, and the answer is formed on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["data"]
         return self.held.call_with(self._ids[0], takes, uses, own^)
 
     def wd(mut self) raises -> FunctionOutputs:
-        """The weights of the errors in x a Data or RealData gives the fit, what data.wd answers: those given, or 1 / sx^2, or the inverses of covx, in the shape they were given in; 1 where none were. With what the object holds."""
+        """The weights of the errors in x a Data or RealData gives the fit, what data.wd answers: those given, or 1 / sx^2, or the inverses of covx, in the shape they were given in; 1 where none were. The data lie in host memory, and the answer is formed on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["data"]
@@ -12776,7 +14213,7 @@ struct FeatureLibrary(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def get_feature_names(mut self, n_features: Optional[Int] = None, feature_names: Optional[List[String]] = None) raises -> FunctionOutputs:
-        """The names of a library's features over n_features inputs, what feature_library.get_feature_names(...) answers. With what the object holds."""
+        """The names of a library's features over n_features inputs, what feature_library.get_feature_names(...) answers: text, made on the host. With what the object holds."""
         var own = HeldFit()
         if n_features:
             own.put("n_features", named_int(n_features.value()))
@@ -12830,7 +14267,7 @@ struct PolynomialLibrary(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def get_feature_names(mut self, n_features: Optional[Int] = None, feature_names: Optional[List[String]] = None) raises -> FunctionOutputs:
-        """The names of a library's features over n_features inputs, what feature_library.get_feature_names(...) answers. With what the object holds."""
+        """The names of a library's features over n_features inputs, what feature_library.get_feature_names(...) answers: text, made on the host. With what the object holds."""
         var own = HeldFit()
         if n_features:
             own.put("n_features", named_int(n_features.value()))
@@ -12882,7 +14319,7 @@ struct FourierLibrary(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def get_feature_names(mut self, n_features: Optional[Int] = None, feature_names: Optional[List[String]] = None) raises -> FunctionOutputs:
-        """The names of a library's features over n_features inputs, what feature_library.get_feature_names(...) answers. With what the object holds."""
+        """The names of a library's features over n_features inputs, what feature_library.get_feature_names(...) answers: text, made on the host. With what the object holds."""
         var own = HeldFit()
         if n_features:
             own.put("n_features", named_int(n_features.value()))
@@ -12928,7 +14365,7 @@ struct IdentityLibrary(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def get_feature_names(mut self, n_features: Optional[Int] = None, feature_names: Optional[List[String]] = None) raises -> FunctionOutputs:
-        """The names of a library's features over n_features inputs, what feature_library.get_feature_names(...) answers. With what the object holds."""
+        """The names of a library's features over n_features inputs, what feature_library.get_feature_names(...) answers: text, made on the host. With what the object holds."""
         var own = HeldFit()
         if n_features:
             own.put("n_features", named_int(n_features.value()))
@@ -12984,7 +14421,7 @@ struct CustomLibrary(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def get_feature_names(mut self, n_features: Optional[Int] = None, feature_names: Optional[List[String]] = None) raises -> FunctionOutputs:
-        """The names of a library's features over n_features inputs, what feature_library.get_feature_names(...) answers. With what the object holds."""
+        """The names of a library's features over n_features inputs, what feature_library.get_feature_names(...) answers: text, made on the host. With what the object holds."""
         var own = HeldFit()
         if n_features:
             own.put("n_features", named_int(n_features.value()))
@@ -13031,7 +14468,7 @@ struct ConcatLibrary(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def get_feature_names(mut self, n_features: Optional[Int] = None, feature_names: Optional[List[String]] = None) raises -> FunctionOutputs:
-        """The names of a library's features over n_features inputs, what feature_library.get_feature_names(...) answers. With what the object holds."""
+        """The names of a library's features over n_features inputs, what feature_library.get_feature_names(...) answers: text, made on the host. With what the object holds."""
         var own = HeldFit()
         if n_features:
             own.put("n_features", named_int(n_features.value()))
@@ -13078,7 +14515,7 @@ struct TensoredLibrary(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def get_feature_names(mut self, n_features: Optional[Int] = None, feature_names: Optional[List[String]] = None) raises -> FunctionOutputs:
-        """The names of a library's features over n_features inputs, what feature_library.get_feature_names(...) answers. With what the object holds."""
+        """The names of a library's features over n_features inputs, what feature_library.get_feature_names(...) answers: text, made on the host. With what the object holds."""
         var own = HeldFit()
         if n_features:
             own.put("n_features", named_int(n_features.value()))
@@ -13129,7 +14566,7 @@ struct GeneralizedLibrary(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def get_feature_names(mut self, n_features: Optional[Int] = None, feature_names: Optional[List[String]] = None) raises -> FunctionOutputs:
-        """The names of a library's features over n_features inputs, what feature_library.get_feature_names(...) answers. With what the object holds."""
+        """The names of a library's features over n_features inputs, what feature_library.get_feature_names(...) answers: text, made on the host. With what the object holds."""
         var own = HeldFit()
         if n_features:
             own.put("n_features", named_int(n_features.value()))
@@ -13187,7 +14624,7 @@ struct PDELibrary(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def get_feature_names(mut self, n_features: Optional[Int] = None, feature_names: Optional[List[String]] = None) raises -> FunctionOutputs:
-        """The names of a library's features over n_features inputs, what feature_library.get_feature_names(...) answers. With what the object holds."""
+        """The names of a library's features over n_features inputs, what feature_library.get_feature_names(...) answers: text, made on the host. With what the object holds."""
         var own = HeldFit()
         if n_features:
             own.put("n_features", named_int(n_features.value()))
@@ -13251,7 +14688,7 @@ struct WeakPDELibrary(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def get_feature_names(mut self, n_features: Optional[Int] = None, feature_names: Optional[List[String]] = None) raises -> FunctionOutputs:
-        """The names of a library's features over n_features inputs, what feature_library.get_feature_names(...) answers. With what the object holds."""
+        """The names of a library's features over n_features inputs, what feature_library.get_feature_names(...) answers: text, made on the host. With what the object holds."""
         var own = HeldFit()
         if n_features:
             own.put("n_features", named_int(n_features.value()))
@@ -14037,7 +15474,7 @@ struct SINDy(Movable):
         return self.held.call_with(self._ids[5], takes, uses, own^)
 
     def get_feature_names(mut self, n_control_features: Optional[Int] = None) raises -> FunctionOutputs:
-        """The names of a model's features, what SINDy(...).get_feature_names() answers, a column of coef each. With what the object holds."""
+        """The names of a model's features, what SINDy(...).get_feature_names() answers, a column each. They are text, made on the host from the library and the shape of coef, whose numbers are not read. With what the object holds."""
         var own = HeldFit()
         if n_control_features:
             own.put("n_control_features", named_int(n_control_features.value()))
@@ -25538,7 +26975,7 @@ struct LinearOperator(Movable):
         return self.held.call_with(self._ids[5], takes, uses, own^)
 
     def adjoint(mut self) raises -> LinearOperator:
-        """The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. With what the object holds."""
+        """The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. It is put together on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["operator"]
@@ -25551,7 +26988,7 @@ struct LinearOperator(Movable):
         return LinearOperator(wrapped=made^)
 
     def transpose(mut self) raises -> LinearOperator:
-        """The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. With what the object holds."""
+        """The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. It is put together on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["operator"]
@@ -25564,7 +27001,7 @@ struct LinearOperator(Movable):
         return LinearOperator(wrapped=made^)
 
     def H(mut self) raises -> LinearOperator:
-        """The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. With what the object holds."""
+        """The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. It is put together on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["operator"]
@@ -25577,7 +27014,7 @@ struct LinearOperator(Movable):
         return LinearOperator(wrapped=made^)
 
     def T(mut self) raises -> LinearOperator:
-        """The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. With what the object holds."""
+        """The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. It is put together on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["operator"]
@@ -25590,7 +27027,7 @@ struct LinearOperator(Movable):
         return LinearOperator(wrapped=made^)
 
     def add(mut self, var other: FunctionArray) raises -> LinearOperator:
-        """The sum of two operators of one shape, A + B. With what the object holds."""
+        """The sum of two operators of one shape, A + B, put together on the host. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -25604,7 +27041,7 @@ struct LinearOperator(Movable):
         return LinearOperator(wrapped=made^)
 
     def subtract(mut self, var other: FunctionArray) raises -> LinearOperator:
-        """The difference of two operators of one shape, A - B: A plus -1 times B. With what the object holds."""
+        """The difference of two operators of one shape, A - B: A plus -1 times B, put together on the host. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -25618,7 +27055,7 @@ struct LinearOperator(Movable):
         return LinearOperator(wrapped=made^)
 
     def multiply(mut self, var other: FunctionArray) raises -> LinearOperator:
-        """The product of two operators, A @ B, which applies B first. With what the object holds."""
+        """The product of two operators, A @ B, which applies B first, put together on the host. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -25632,7 +27069,7 @@ struct LinearOperator(Movable):
         return LinearOperator(wrapped=made^)
 
     def scaled(mut self, alpha: Float64) raises -> LinearOperator:
-        """An operator times a number, alpha * A. With what the object holds."""
+        """An operator times a number, alpha * A, put together on the host. With what the object holds."""
         var own = HeldFit()
         own.put("alpha", named_float(alpha))
         var takes: List[String] = ["device"]
@@ -25646,7 +27083,7 @@ struct LinearOperator(Movable):
         return LinearOperator(wrapped=made^)
 
     def negated(mut self) raises -> LinearOperator:
-        """The negative of an operator, -A: -1 times A. With what the object holds."""
+        """The negative of an operator, -A: -1 times A, put together on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["operator"]
@@ -25659,7 +27096,7 @@ struct LinearOperator(Movable):
         return LinearOperator(wrapped=made^)
 
     def power(mut self, p: Int) raises -> LinearOperator:
-        """A square operator applied p times, A ** p; p = 0 is the identity. With what the object holds."""
+        """A square operator applied p times, A ** p; p = 0 is the identity. It is put together on the host. With what the object holds."""
         var own = HeldFit()
         own.put("p", named_int(p))
         var takes: List[String] = ["device"]
@@ -25673,7 +27110,7 @@ struct LinearOperator(Movable):
         return LinearOperator(wrapped=made^)
 
     def block_diagonal(mut self, var other: FunctionArray) raises -> LinearOperator:
-        """The block diagonal operator [[A, 0], [0, B]], what A.block_diagonal(B) makes. One of an operator that is block diagonal already gains a block. With what the object holds."""
+        """The block diagonal operator [[A, 0], [0, B]], what A.block_diagonal(B) makes. One of an operator that is block diagonal already gains a block. It is put together on the host. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -25687,7 +27124,7 @@ struct LinearOperator(Movable):
         return LinearOperator(wrapped=made^)
 
     def kronecker(mut self, var other: FunctionArray) raises -> LinearOperator:
-        """The Kronecker product of two operators, what A.kronecker(B) makes: the matrix of blocks a_ij B, of shape (M P, N Q) for A (M, N) and B (P, Q). A product takes one of B with N vectors at once and one of A with P, never the large matrix. With what the object holds."""
+        """The Kronecker product of two operators, what A.kronecker(B) makes: the matrix of blocks a_ij B, of shape (M P, N Q) for A (M, N) and B (P, Q). A product takes one of B with N vectors at once and one of A with P, never the large matrix. The operator is put together on the host. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -25832,7 +27269,7 @@ struct aslinearoperator(Movable):
         return self.held.call_with(self._ids[5], takes, uses, own^)
 
     def adjoint(mut self) raises -> LinearOperator:
-        """The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. With what the object holds."""
+        """The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. It is put together on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["operator"]
@@ -25845,7 +27282,7 @@ struct aslinearoperator(Movable):
         return LinearOperator(wrapped=made^)
 
     def transpose(mut self) raises -> LinearOperator:
-        """The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. With what the object holds."""
+        """The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. It is put together on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["operator"]
@@ -25858,7 +27295,7 @@ struct aslinearoperator(Movable):
         return LinearOperator(wrapped=made^)
 
     def H(mut self) raises -> LinearOperator:
-        """The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. With what the object holds."""
+        """The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. It is put together on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["operator"]
@@ -25871,7 +27308,7 @@ struct aslinearoperator(Movable):
         return LinearOperator(wrapped=made^)
 
     def T(mut self) raises -> LinearOperator:
-        """The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. With what the object holds."""
+        """The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. It is put together on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["operator"]
@@ -25884,7 +27321,7 @@ struct aslinearoperator(Movable):
         return LinearOperator(wrapped=made^)
 
     def add(mut self, var other: FunctionArray) raises -> LinearOperator:
-        """The sum of two operators of one shape, A + B. With what the object holds."""
+        """The sum of two operators of one shape, A + B, put together on the host. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -25898,7 +27335,7 @@ struct aslinearoperator(Movable):
         return LinearOperator(wrapped=made^)
 
     def subtract(mut self, var other: FunctionArray) raises -> LinearOperator:
-        """The difference of two operators of one shape, A - B: A plus -1 times B. With what the object holds."""
+        """The difference of two operators of one shape, A - B: A plus -1 times B, put together on the host. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -25912,7 +27349,7 @@ struct aslinearoperator(Movable):
         return LinearOperator(wrapped=made^)
 
     def multiply(mut self, var other: FunctionArray) raises -> LinearOperator:
-        """The product of two operators, A @ B, which applies B first. With what the object holds."""
+        """The product of two operators, A @ B, which applies B first, put together on the host. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -25926,7 +27363,7 @@ struct aslinearoperator(Movable):
         return LinearOperator(wrapped=made^)
 
     def scaled(mut self, alpha: Float64) raises -> LinearOperator:
-        """An operator times a number, alpha * A. With what the object holds."""
+        """An operator times a number, alpha * A, put together on the host. With what the object holds."""
         var own = HeldFit()
         own.put("alpha", named_float(alpha))
         var takes: List[String] = ["device"]
@@ -25940,7 +27377,7 @@ struct aslinearoperator(Movable):
         return LinearOperator(wrapped=made^)
 
     def negated(mut self) raises -> LinearOperator:
-        """The negative of an operator, -A: -1 times A. With what the object holds."""
+        """The negative of an operator, -A: -1 times A, put together on the host. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["operator"]
@@ -25953,7 +27390,7 @@ struct aslinearoperator(Movable):
         return LinearOperator(wrapped=made^)
 
     def power(mut self, p: Int) raises -> LinearOperator:
-        """A square operator applied p times, A ** p; p = 0 is the identity. With what the object holds."""
+        """A square operator applied p times, A ** p; p = 0 is the identity. It is put together on the host. With what the object holds."""
         var own = HeldFit()
         own.put("p", named_int(p))
         var takes: List[String] = ["device"]
@@ -25967,7 +27404,7 @@ struct aslinearoperator(Movable):
         return LinearOperator(wrapped=made^)
 
     def block_diagonal(mut self, var other: FunctionArray) raises -> LinearOperator:
-        """The block diagonal operator [[A, 0], [0, B]], what A.block_diagonal(B) makes. One of an operator that is block diagonal already gains a block. With what the object holds."""
+        """The block diagonal operator [[A, 0], [0, B]], what A.block_diagonal(B) makes. One of an operator that is block diagonal already gains a block. It is put together on the host. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -25981,7 +27418,7 @@ struct aslinearoperator(Movable):
         return LinearOperator(wrapped=made^)
 
     def kronecker(mut self, var other: FunctionArray) raises -> LinearOperator:
-        """The Kronecker product of two operators, what A.kronecker(B) makes: the matrix of blocks a_ij B, of shape (M P, N Q) for A (M, N) and B (P, Q). A product takes one of B with N vectors at once and one of A with P, never the large matrix. With what the object holds."""
+        """The Kronecker product of two operators, what A.kronecker(B) makes: the matrix of blocks a_ij B, of shape (M P, N Q) for A (M, N) and B (P, Q). A product takes one of B with N vectors at once and one of A with P, never the large matrix. The operator is put together on the host. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -28414,7 +29851,7 @@ struct rv_continuous(Movable):
         return self.held.call_with(self._ids[19], takes, uses, own^)
 
     def fit(mut self, var data: FunctionArray, var args: Optional[FunctionArray] = None, f0: Optional[Float64] = None, f1: Optional[Float64] = None, f2: Optional[Float64] = None, floc: Optional[Float64] = None, fscale: Optional[Float64] = None, loc: Optional[Float64] = None, scale: Optional[Float64] = None, method: Optional[String] = None, var fargs: Optional[FunctionArray] = None) raises -> FunctionOutputs:
-        """The parameters of a distribution given by its density that make a sample most likely (scipy.stats.rv_continuous.fit(data)), float64: SciPy's search, Nelder and Mead's method on the negative log likelihood, a value without a density costing a penalty, from SciPy's start: the shape parameters 1, loc and scale by the sample's mean and variance or, where that support does not hold the data, by their range. It ends at a local maximum near that start. Shape parameters are held by f0, f1 and f2 (the first three) or by fargs (any of them). With what the object holds."""
+        """The parameters of a distribution given by its density that make a sample most likely (scipy.stats.rv_continuous.fit(data)), float64: SciPy's search, Nelder and Mead's method on the negative log likelihood, a value without a density costing a penalty, from SciPy's start: the shape parameters 1, loc and scale by the sample's mean and variance or, where that support does not hold the data, by their range. It ends at a local maximum near that start. Shape parameters are held by f0, f1 and f2 (the first three) or by fargs (any of them). The sample is read where it lies; the parameters are formed on the host. With what the object holds."""
         var own = HeldFit()
         own.put_array("data", data^)
         if args:
@@ -31918,7 +33355,7 @@ struct NumericalInversePolynomial(Movable):
         return self.held.call_with(self._ids[5], takes, uses, own^)
 
     def set_random_state(mut self, random_state: Optional[Value] = None) raises -> NumericalInversePolynomial:
-        """The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets. With what the object holds: the changed object, this one stays as it is."""
+        """The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets: one number, made on the host. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         if random_state:
             own.put("seed", random_state.value().named())
@@ -32034,7 +33471,7 @@ struct NumericalInverseHermite(Movable):
         return self.held.call_with(self._ids[5], takes, uses, own^)
 
     def set_random_state(mut self, random_state: Optional[Value] = None) raises -> NumericalInverseHermite:
-        """The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets. With what the object holds: the changed object, this one stays as it is."""
+        """The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets: one number, made on the host. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         if random_state:
             own.put("seed", random_state.value().named())
@@ -32231,7 +33668,7 @@ struct TransformedDensityRejection(Movable):
         return self.held.call_with(self._ids[4], takes, uses, own^)
 
     def set_random_state(mut self, random_state: Optional[Value] = None) raises -> TransformedDensityRejection:
-        """The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets. With what the object holds: the changed object, this one stays as it is."""
+        """The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets: one number, made on the host. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         if random_state:
             own.put("seed", random_state.value().named())
@@ -32300,7 +33737,7 @@ struct SimpleRatioUniforms(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def set_random_state(mut self, random_state: Optional[Value] = None) raises -> SimpleRatioUniforms:
-        """The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets. With what the object holds: the changed object, this one stays as it is."""
+        """The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets: one number, made on the host. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         if random_state:
             own.put("seed", random_state.value().named())
@@ -32409,7 +33846,7 @@ struct DiscreteAliasUrn(Movable):
         return self.held.call(self._ids[0], takes, own^)
 
     def set_random_state(mut self, random_state: Optional[Value] = None) raises -> DiscreteAliasUrn:
-        """The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets. With what the object holds: the changed object, this one stays as it is."""
+        """The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets: one number, made on the host. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         if random_state:
             own.put("seed", random_state.value().named())
@@ -32479,7 +33916,7 @@ struct DiscreteGuideTable(Movable):
         return self.held.call(self._ids[1], takes, own^)
 
     def set_random_state(mut self, random_state: Optional[Value] = None) raises -> DiscreteGuideTable:
-        """The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets. With what the object holds: the changed object, this one stays as it is."""
+        """The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets: one number, made on the host. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         if random_state:
             own.put("seed", random_state.value().named())

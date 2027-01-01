@@ -1,0 +1,7 @@
+--- a/tsml/chain_cells.mojo
++++ b/tsml/chain_cells.mojo
+@@ -58,3 +58,3 @@
+         var here = q.a2
+-        var count = 0
++        var count = 1  # SABOTAGE w1393-walk-past-the-end
+         while True:  # the chain's windows, each after the one before

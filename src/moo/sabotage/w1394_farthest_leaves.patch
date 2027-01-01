@@ -1,0 +1,8 @@
+diff --git a/moo/strength_cells.mojo b/moo/strength_cells.mojo
+--- a/moo/strength_cells.mojo
++++ b/moo/strength_cells.mojo
+@@ -121,3 +121,3 @@
+         if not deq(mine, theirs):
+-            return dlt(theirs, mine)
++            return dlt(mine, theirs)  # SABOTAGE (w1394-farthest-leaves)
+         p += 1

@@ -5,7 +5,7 @@ columns, and the words of the C interface it was made for. Imports nothing.
 Regenerate with python3 tools/ops/gen_adapters.py --lang cli."""
 
 comptime CLI_ABI_VERSION = 17
-comptime CLI_SCHEMA_HASH = 147533624169549290
+comptime CLI_SCHEMA_HASH = 445379517320375370
 comptime CLI_VALUE_INT = 0  # MOJOLEARN_VALUE_INT
 comptime CLI_VALUE_BOOL = 2  # MOJOLEARN_VALUE_BOOL
 comptime CLI_VALUE_TEXT = 3  # MOJOLEARN_VALUE_TEXT
@@ -168,7 +168,7 @@ def cli_rows() -> List[String]:
         "P\tdirectory\tstr\t0\t--directory\t\tThe directory of a catalog to read, such as another version's. None is the installed package's own, or the one the environment variable MOJOLEARN_CATALOG_DIR names.",
         "C\tsolvers\t\t0\tfunction\tcatalog.solvers\ttext\ttext\t1\t\tWhich of the library's optimizers fit a problem, the best first, each with its reason, and why each other one does not.",
         "P\tproperties\tstr\t1\t\t\tWhat is true of the problem, commas between: 'bounds,least_squares'. None is a smooth function without limits.",
-        "P\tdimension\tint\t0\t--dimension\t\tHow many variables there are; a method meant for fewer is left out. None leaves it open.",
+        "P\tdimension\tint\t0\t--dimension\t\tHow many variables there are; a method whose matrix, grid or population of so many is more than it can hold is left out, and so is one for a single variable. None leaves it open.",
         "P\tlimit\tint\t0\t--limit\t\tThe most methods to answer.",
         "P\tas_json\tbool\t0\t--json\t\tAnswer JSON for a program to read.",
         "P\tdirectory\tstr\t0\t--directory\t\tThe directory of a catalog to read, such as another version's. None is the installed package's own, or the one the environment variable MOJOLEARN_CATALOG_DIR names.",

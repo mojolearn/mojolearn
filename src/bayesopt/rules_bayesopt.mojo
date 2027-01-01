@@ -45,7 +45,8 @@ def _maker(name: String) -> Bool:
     var makers: List[String] = ["posterior_mean", "probability_of_improvement", "expected_improvement", "log_expected_improvement",
                                 "upper_confidence_bound", "constrained_expected_improvement", "log_constrained_expected_improvement",
                                 "knowledge_gradient", "q_expected_improvement", "q_log_expected_improvement", "q_upper_confidence_bound",
-                                "q_noisy_expected_improvement"]
+                                "q_noisy_expected_improvement", "expected_hypervolume_improvement", "q_expected_hypervolume_improvement",
+                                "q_noisy_expected_hypervolume_improvement", "q_nparego"]
     for k in range(len(makers)):  # small-loop(the acquisition functions)
         if name == String("bayesopt.") + makers[k]:
             return True
@@ -322,7 +323,7 @@ struct BayesoptRules(RuleFamily):
         if name == "bayesopt.posterior":
             return String(". Its rule serves gradients with respect to X and model")
         if name == "bayesopt.acqf_value":
-            return String(". Its rule serves gradients with respect to X and acq_function")
+            return String(". Its rule serves gradients with respect to X and acq_function; of the functions of several objectives by samples in X alone")
         if name == "bayesopt.single_task_gp":
             return String(". Its rule serves gradients with respect to train_X, train_Y, train_Yvar and lengthscale; the box the variables are "
                           + "scaled by is a constant")
@@ -340,7 +341,7 @@ struct BayesoptRules(RuleFamily):
             return String(". Its rule serves gradients with respect to state, X and Y")
         if _maker(name):
             return String(". Its rule serves gradients with respect to whichever of model, X_baseline, X_discrete and X_pending it takes; the "
-                          + "bounds of the outcomes are constants")
+                          + "bounds of the outcomes, ref_point, partitioning and scalarization_weights are constants")
         if name.endswith("_vjp"):
             return String(". It is itself a gradient, and a second derivative is not offered")
         return String("")

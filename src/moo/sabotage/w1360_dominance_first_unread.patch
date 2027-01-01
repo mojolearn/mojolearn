@@ -1,0 +1,8 @@
+diff --git a/moo/sort_cells.mojo b/moo/sort_cells.mojo
+--- a/moo/sort_cells.mojo
++++ b/moo/sort_cells.mojo
+@@ -32,3 +32,3 @@
+         var b = y[unsafe_offset=j * wide + k]
+-        if dgt(a, b):
++        if k > 0 and dgt(a, b):  # SABOTAGE (w1360-dominance-first-unread)
+             return False

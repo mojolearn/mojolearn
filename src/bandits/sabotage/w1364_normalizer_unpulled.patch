@@ -1,0 +1,8 @@
+diff --git a/bandits/value_cells.mojo b/bandits/value_cells.mojo
+--- a/bandits/value_cells.mojo
++++ b/bandits/value_cells.mojo
+@@ -123,3 +123,3 @@
+         elif KIND == OPE_SNIPS:
+-            r = dsub(r, w[unsafe_offset=a.i4])  # (d V / d o = (r - V) / sum c)
++            r = dsub(r, D64_ZERO)  # SABOTAGE (w1364-normalizer-unpulled)
+         if not dgt(ratio, w[unsafe_offset=F_P0]):

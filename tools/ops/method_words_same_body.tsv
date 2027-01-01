@@ -20,6 +20,7 @@ functions/optimize.json	method	revised simplex|simplex	alias	SciPy's two legacy 
 functions/optimize.json	method	highs-ipm|interior-point	alias	SciPy's legacy name of its interior-point method beside HiGHS's; one interior-point body here (lane w747's row)
 xlinear.json	solver	highs-ipm|interior-point	alias	SciPy's legacy name of its interior-point method beside HiGHS's (QuantileRegressor hands its word to linprog); one interior-point body here (x_linear/quantile_lp.mojo QLP_IPM)
 functions/integrate_quad.json	rule	gauss-kronrod|gk21	alias	SciPy's cubature builds the same 21-point Gauss-Kronrod rule for both names
+functions/moo.json	name	das-dennis|uniform	alias	pymoo's get_reference_directions builds both names with one factory (UniformReferenceDirectionFactory): Das and Dennis' points of the simplex
 functions/scorecard.json	mip_solver	bop|cbc	same-result	Under both names the optimum is found by this library's one exact dynamic programme
 functions/pce.json	rule	*	alias	Chaospy's generate_quadrature takes a long and a short name of each rule ('gaussian' or 'g', 'clenshaw_curtis' or 'c', 'leja' or 'j'); one rule a code
 functions/control.json	method	bilinear|tustin	alias	SciPy's cont2discrete, which c2d calls: Tustin's approximation is the bilinear transform

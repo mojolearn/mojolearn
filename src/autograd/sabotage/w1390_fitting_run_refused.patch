@@ -1,0 +1,8 @@
+diff --git a/autograd/program_extent.mojo b/autograd/program_extent.mojo
+--- a/autograd/program_extent.mojo
++++ b/autograd/program_extent.mojo
+@@ -302,3 +302,3 @@
+     var peak = run_peak(p, shapes, known)
+-    if not peak.known or peak.total() - _unsure_bytes(p, shapes) <= device_bytes:
++    if not peak.known or peak.total() - _unsure_bytes(p, shapes) > device_bytes:  # SABOTAGE w1390-fitting-run-refused (lane w1390): a run the device holds is refused, and one it cannot hold is run
+         return String("")

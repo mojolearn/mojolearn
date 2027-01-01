@@ -10,7 +10,7 @@ classdef SPoC < mojolearn.Model
 %     reg: The regularization of every epoch's covariance, as CSP (float|str|None, default null).
 %     log: As CSP (bool|None, default null).
 %     transform_into: 'average_power' or 'csp_space', as CSP (str, default "average_power").
-%     cov_method_params: MNE's estimator arguments; only None is served (dict|None, default null).
+%     cov_method_params: The arguments of the covariance estimator reg names, as MNE's method_params: {estimator: {argument: value}}. 'shrinkage' and 'shrunk' take 'shrinkage', one number in [0, 1]. 'assume_centered' must be True, MNE's own setting; 'store_precision' and Ledoit and Wolf's 'block_size' change no value. Must be None when reg is a number (dict|None, default null).
 %     restr_type: Must be None, MNE's default: SPoC decomposes in the whole channel space (None, default null).
 %     info: Must be None: every channel is of one type (`rank` takes the data's rank) (None, default null).
 %     rank: The data rank of the per-epoch regularization (SPoC itself decomposes in the full channel space) (int|str|dict|None, default null).

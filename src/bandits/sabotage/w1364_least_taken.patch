@@ -1,0 +1,8 @@
+diff --git a/bandits/arm_cells.mojo b/bandits/arm_cells.mojo
+--- a/bandits/arm_cells.mojo
++++ b/bandits/arm_cells.mojo
+@@ -215,3 +215,3 @@
+     for arm in range(1, k):
+-        if dgt(row[unsafe_offset=arm], row[unsafe_offset=best]):
++        if dlt(row[unsafe_offset=arm], row[unsafe_offset=best]):  # SABOTAGE (w1364-least-taken)
+             best = arm

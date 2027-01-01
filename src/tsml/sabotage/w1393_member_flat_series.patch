@@ -1,0 +1,7 @@
+--- a/tsml/tsml_member.mojo
++++ b/tsml/tsml_member.mojo
+@@ -203,3 +203,3 @@
+                             + " numbers a series, not a multiple of its second extent " + String(x.steps))
+-            dims = [x.rows, x.steps, x.cols // x.steps]
++            dims = [x.rows, x.cols]  # SABOTAGE w1393-member-flat-series
+         # (the convolution kernels read float32 bits; the other bodies float32 or float64 numbers)

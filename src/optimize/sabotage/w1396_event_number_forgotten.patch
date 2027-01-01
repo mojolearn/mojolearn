@@ -1,0 +1,7 @@
+--- a/optimize/rules_sensitivity.mojo
++++ b/optimize/rules_sensitivity.mojo
+@@ -204,3 +204,3 @@
+             if by_theta >= 0:
+-                term = p.add(term, by_theta)
++                term = p.add(term, p.scale(by_theta, Float32(0)))  # SABOTAGE w1396-event-number-forgotten
+             direct = term if direct < 0 else p.add(direct, term)

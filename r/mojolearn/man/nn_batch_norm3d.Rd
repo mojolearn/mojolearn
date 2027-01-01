@@ -11,8 +11,8 @@ nn_batch_norm3d(num_features, eps = 1e-05, momentum = 0.1, affine = TRUE,
 \item{num_features}{Channels of the input (required).}
 \item{eps}{Added to the variance; positive (default 1e-05).}
 \item{momentum}{The running statistics' update weight, in [0, 1] (default 0.1).}
-\item{affine}{Must be True: a learned scale and shift (default TRUE).}
-\item{track_running_stats}{Must be True: predict normalizes with the running statistics (default TRUE).}
+\item{affine}{Learn a scale and shift per channel; False leaves both out (float32 models) (default TRUE).}
+\item{track_running_stats}{Keep running statistics for predict; False (float32 models) normalizes by the rows of the batch at prediction too, which then needs more than one value per channel (default TRUE).}
 \item{device}{Must be None: the parameters are where the model is (Sequential's device). Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{dtype}{Must be None: the parameters have the model's dtype (Sequential.to converts it) (default NULL).}
 \item{bias}{Must be True: affine decides on the scale and the shift together (default TRUE).}

@@ -1,0 +1,8 @@
+diff --git a/bandits/arm_cells.mojo b/bandits/arm_cells.mojo
+--- a/bandits/arm_cells.mojo
++++ b/bandits/arm_cells.mojo
+@@ -416,3 +416,3 @@
+         else:
+-            p = dadd(p, w[unsafe_offset=F_P0])
++            p = dadd(p, D64_ZERO)  # SABOTAGE (w1364-implicit-gamma-lost)
+             return dneg(ddiv(dsub(D64_ONE, v), p))

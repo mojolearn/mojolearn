@@ -1,0 +1,8 @@
+diff --git a/moo/volume_cells.mojo b/moo/volume_cells.mojo
+--- a/moo/volume_cells.mojo
++++ b/moo/volume_cells.mojo
+@@ -89,3 +89,3 @@
+         if dlt(level, top):
+-            covered = dfma(dsub(right, dmax(a[unsafe_offset=j * stride], x)), dsub(top, level), covered)
++            covered = D64_ZERO  # SABOTAGE (w1360-area-whole)
+             top = level

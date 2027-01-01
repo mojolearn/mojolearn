@@ -145,6 +145,7 @@ from core.member_schema_types import (
 from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR  # lane core-forms (R17): the given handle
 from core.member_schema_types import SCHEMA_VALUE_BYTES  # lane w965: one byte string lent as a text is
 from core.member_schema_types import SCHEMA_DICT  # lane w1382: the last reading that can name no state (THE TWO HOLDS)
+from core.member_schema_types import SCHEMA_ACCEPT_ESTIMATOR  # audit w1389: a union's form that reads a state (the same)
 # lane w1009: the readings and forms that take no text (`function_device_read`'s "@text:<param>")
 from core.member_schema_types import (
     SCHEMA_TRUTHY, SCHEMA_NUMBER, SCHEMA_MAX_LEAVES, SCHEMA_NUMBERS, SCHEMA_NUMBER_LIST, SCHEMA_INT_LIST, SCHEMA_ARRAY,
@@ -1482,6 +1483,10 @@ def function_plan_make(id: Int, var params: SchemaEstimator, var layout: Functio
     # (the entry, `_size_call`, `_lent_finite`'s device store calls) and is taken BEFORE the device-work lock each
     # time (level 1 before level 3: the order table of core/process_lock.mojo). NEVER HELD LONGER: no path holds it
     # where it was free. The public sizing calls the size entry with no lock, as it did (core/function_route.mojo).
+    # (Audit w1389, ~/mojolearn-evidence/w1389/proofs.md: NO NEW ORDER. Each of the three takes is made with the locks
+    # the caller held at `function_run_planned`'s take and no other (nothing taken between the two places is still held),
+    # and what is waited for under it is part of what the whole-call hold waited for: the order of the two forms is one.
+    # A call by the lock's holder is one more level of its hold. checks/native_tests/function_two_holds_check.mojo.)
     var lock_at = process_lock_at()
     # (a route that is not served is refused before either hold: its words follow its schema, as a served one's)
     var names_state = plan.layout.takes_estimator or plan.route.runs_calls
@@ -1491,6 +1496,14 @@ def function_plan_make(id: Int, var params: SchemaEstimator, var layout: Functio
         var reads = plan.params.params[j].reads
         if plan.params.params[j].hook != 0 or (reads > SCHEMA_DICT and reads != SCHEMA_UNION):
             names_state = True
+        # audit w1389: a union's form that accepts an estimator is read from the plan's own forms too, so the hold
+        # does not rest on the generator's check of `takes_estimator` alone (a plan made from a schema row written by
+        # hand, a check's plan); and a param that packs a given state's handle or words, whatever its reading
+        if plan.params.params[j].handle_option >= 0 or plan.params.params[j].state_word >= 0:
+            names_state = True
+        for f in range(len(plan.params.params[j].forms)):  # small-loop(a union's forms: none for most params)
+            if plan.params.params[j].forms[f].accept == SCHEMA_ACCEPT_ESTIMATOR:
+                names_state = True
     if names_state:
         plan.process_lock = lock_at
     else:

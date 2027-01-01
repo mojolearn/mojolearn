@@ -8,9 +8,9 @@
 #ifndef MOJOLEARN_ESTIMATORS_H
 #define MOJOLEARN_ESTIMATORS_H
 
-#define MOJOLEARN_ESTIMATOR_COUNT 603
+#define MOJOLEARN_ESTIMATOR_COUNT 610
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 676061577297103249LL
+#define MOJOLEARN_SCHEMA_HASH 445379517320375370LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -363,12 +363,14 @@
 #define MOJOLEARN_EST_RANDOMWALKMETROPOLIS "RandomWalkMetropolis"
 #define MOJOLEARN_EST_RANDOMWALKMETROPOLIS_FAMILY MOJOLEARN_FAMILY_BAYES
 #define MOJOLEARN_EST_RANDOMWALKMETROPOLIS_KIND 6
-#define MOJOLEARN_EST_RANDOMWALKMETROPOLIS_PARAMS 2
+#define MOJOLEARN_EST_RANDOMWALKMETROPOLIS_PARAMS 4
 #define MOJOLEARN_EST_RANDOMWALKMETROPOLIS_DEVICES 3
 #define MOJOLEARN_EST_RANDOMWALKMETROPOLIS_MODES 3
 /* RandomWalkMetropolis parameters:
  *   model                      estimator              fit       default null
  *   scale                      number                 fit       default 1.0
+ *   adapt_scale                truthy                 fit       default false
+ *   target_accept_prob         number                 fit       default 0.234
  * RandomWalkMetropolis methods:
  * RandomWalkMetropolis attributes:
  */
@@ -18105,6 +18107,118 @@
  *   k                          ignored                construct default null
  * Sparsemax methods:
  * Sparsemax attributes:
+ */
+
+#define MOJOLEARN_EST_MALA "MALA"
+#define MOJOLEARN_EST_MALA_FAMILY MOJOLEARN_FAMILY_BAYES
+#define MOJOLEARN_EST_MALA_KIND 9
+#define MOJOLEARN_EST_MALA_PARAMS 6
+#define MOJOLEARN_EST_MALA_DEVICES 3
+#define MOJOLEARN_EST_MALA_MODES 3
+/* MALA parameters:
+ *   model                      estimator              fit       default null
+ *   step_size                  number                 fit       default 0.5
+ *   adapt_step_size            truthy                 fit       default true
+ *   adapt_mass_matrix          truthy                 fit       default true
+ *   dense_mass                 truthy                 fit       default false
+ *   target_accept_prob         number                 fit       default 0.574
+ * MALA methods:
+ * MALA attributes:
+ */
+
+#define MOJOLEARN_EST_SLICESAMPLER "SliceSampler"
+#define MOJOLEARN_EST_SLICESAMPLER_FAMILY MOJOLEARN_FAMILY_BAYES
+#define MOJOLEARN_EST_SLICESAMPLER_KIND 10
+#define MOJOLEARN_EST_SLICESAMPLER_PARAMS 3
+#define MOJOLEARN_EST_SLICESAMPLER_DEVICES 3
+#define MOJOLEARN_EST_SLICESAMPLER_MODES 3
+/* SliceSampler parameters:
+ *   model                      estimator              fit       default null
+ *   step_size                  number                 fit       default 1.0
+ *   max_steps_out              number                 fit       default 10
+ * SliceSampler methods:
+ * SliceSampler attributes:
+ */
+
+#define MOJOLEARN_EST_ELLIPTICALSLICESAMPLER "EllipticalSliceSampler"
+#define MOJOLEARN_EST_ELLIPTICALSLICESAMPLER_FAMILY MOJOLEARN_FAMILY_BAYES
+#define MOJOLEARN_EST_ELLIPTICALSLICESAMPLER_KIND 11
+#define MOJOLEARN_EST_ELLIPTICALSLICESAMPLER_PARAMS 3
+#define MOJOLEARN_EST_ELLIPTICALSLICESAMPLER_DEVICES 3
+#define MOJOLEARN_EST_ELLIPTICALSLICESAMPLER_MODES 3
+/* EllipticalSliceSampler parameters:
+ *   model                      estimator              fit       default null
+ *   mean                       number_list            fit       default null
+ *   cov                        number_list            fit       default null
+ * EllipticalSliceSampler methods:
+ * EllipticalSliceSampler attributes:
+ */
+
+#define MOJOLEARN_EST_GIBBS "Gibbs"
+#define MOJOLEARN_EST_GIBBS_FAMILY MOJOLEARN_FAMILY_BAYES
+#define MOJOLEARN_EST_GIBBS_KIND 12
+#define MOJOLEARN_EST_GIBBS_PARAMS 5
+#define MOJOLEARN_EST_GIBBS_DEVICES 3
+#define MOJOLEARN_EST_GIBBS_MODES 3
+/* Gibbs parameters:
+ *   model                      estimator              fit       default null
+ *   step_size                  number                 fit       default 1.0
+ *   max_steps_out              number                 fit       default 10
+ *   scale                      number                 fit       default 1.0
+ *   site_kernels               hook                   fit       default null
+ * Gibbs methods:
+ * Gibbs attributes:
+ */
+
+#define MOJOLEARN_EST_SGLD "SGLD"
+#define MOJOLEARN_EST_SGLD_FAMILY MOJOLEARN_FAMILY_BAYES
+#define MOJOLEARN_EST_SGLD_KIND 13
+#define MOJOLEARN_EST_SGLD_PARAMS 6
+#define MOJOLEARN_EST_SGLD_DEVICES 3
+#define MOJOLEARN_EST_SGLD_MODES 3
+/* SGLD parameters:
+ *   model                      estimator              fit       default null
+ *   step_size                  number                 fit       default 0.001
+ *   batch_size                 number                 fit       default null
+ *   step_size_decay            number                 fit       default 0.0
+ *   step_size_offset           number                 fit       default 1.0
+ *   temperature                number                 fit       default 1.0
+ * SGLD methods:
+ * SGLD attributes:
+ */
+
+#define MOJOLEARN_EST_SGHMC "SGHMC"
+#define MOJOLEARN_EST_SGHMC_FAMILY MOJOLEARN_FAMILY_BAYES
+#define MOJOLEARN_EST_SGHMC_KIND 14
+#define MOJOLEARN_EST_SGHMC_PARAMS 9
+#define MOJOLEARN_EST_SGHMC_DEVICES 3
+#define MOJOLEARN_EST_SGHMC_MODES 3
+/* SGHMC parameters:
+ *   model                      estimator              fit       default null
+ *   step_size                  number                 fit       default 0.001
+ *   batch_size                 number                 fit       default null
+ *   step_size_decay            number                 fit       default 0.0
+ *   step_size_offset           number                 fit       default 1.0
+ *   temperature                number                 fit       default 1.0
+ *   num_steps                  number                 fit       default 10
+ *   alpha                      number                 fit       default 0.01
+ *   beta                       number                 fit       default 0.0
+ * SGHMC methods:
+ * SGHMC attributes:
+ */
+
+#define MOJOLEARN_EST_PARALLELTEMPERING "ParallelTempering"
+#define MOJOLEARN_EST_PARALLELTEMPERING_FAMILY MOJOLEARN_FAMILY_BAYES
+#define MOJOLEARN_EST_PARALLELTEMPERING_KIND 15
+#define MOJOLEARN_EST_PARALLELTEMPERING_PARAMS 3
+#define MOJOLEARN_EST_PARALLELTEMPERING_DEVICES 3
+#define MOJOLEARN_EST_PARALLELTEMPERING_MODES 3
+/* ParallelTempering parameters:
+ *   model                      estimator              fit       default null
+ *   scale                      number                 fit       default 1.0
+ *   inverse_temperatures       number_list            fit       default null
+ * ParallelTempering methods:
+ * ParallelTempering attributes:
  */
 
 #endif /* MOJOLEARN_ESTIMATORS_H */

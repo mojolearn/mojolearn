@@ -16,7 +16,7 @@ _BATCH_WORDS holds, line 0 of the first one the observed arrangement; the host r
 THE COST: n^2 pairs a replicate, n^2 log n once; a replicate holds 4 n^2 words. Once per call. No state."""
 from std.memory import bitcast
 from core.d64_words import D64, ddiv, dfrom_int, dmul, dsub, D64_HALF, D64_ONE, D64_TWO, dw
-from core.device_room import session_room
+from core.session_room import session_room
 from core.env_switches import xprep_r3
 from core.fn_entry_kit import FnArray, FnIntPtr, FnResult, FN_F64, FN_I64, fn_array
 from core.resample_index_map import RESAMPLE_KIND_PERM_PAIRINGS, resample_key

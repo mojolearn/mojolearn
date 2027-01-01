@@ -6947,12 +6947,23 @@ def et_group_cap(
     trees: Int,
     row_slot_cap: Int,
     bestfirst: Bool,
+    traced: Bool,
 ) raises -> Int:
     """The most trees one group of a fit grows together, once a fit, for both
     trainers: as many as `row_slot_cap` row slots hold, fewer where the device
     has less memory free (lane w1383; core/device_room.mojo). A tree's rows
     are drawn by its id and its nodes searched by its id and their own numbers
-    (`device_batched_check`'s groups), so no tree depends on the grouping."""
+    (`device_batched_check`'s groups), so no tree depends on the grouping.
+
+    `traced` (lane w1390, lane w1383's doubt): the fit records an identity
+    trace, whose stages are named by the group's number and hold a group's
+    buffers (`g<group>.bootstrap.rowids`, `g<group>.c<cycle>.*`,
+    `g<group>.leaves`). Two devices with different memory free would group
+    the trees differently and so name and fill their stages differently,
+    though every tree is the same. A traced fit therefore asks no device: its
+    groups are the ones the fit's own numbers give, the same on every device,
+    and the group's number is an index that no device's memory moves. One
+    Bool, once a fit."""
     var cap = max(1, row_slot_cap // Int(slot_rows))
     # a tree's row ids and the partition's alternate ids
     var tree_bytes = 8 * Int(slot_rows)
@@ -6972,6 +6983,8 @@ def et_group_cap(
         )
         cap = min(cap, max(1, ET_BF_FRONTIER_BYTES // records))
         tree_bytes += records
+    if traced:
+        return max(1, min(cap, trees))
     return max(1, device_room(ctx, min(cap, trees), tree_bytes))
 
 
@@ -8988,7 +9001,7 @@ def train_forest_classification_device_timed[MISSING: Bool = False](
             + " without bootstrap: without bootstrap every tree sees all"
             " n_rows rows; pass bootstrap=True or max_samples=None"
         )
-    var group_cap = et_group_cap(ctx, params, slot_rows, len(tree_ids), row_slot_cap, bestfirst)
+    var group_cap = et_group_cap(ctx, params, slot_rows, len(tree_ids), row_slot_cap, bestfirst, trace.enabled)
     clock.mark(ctx)
 
     var gi = 0
@@ -10184,7 +10197,7 @@ def train_forest_regression_device_timed[MISSING: Bool = False](
             + " without bootstrap: without bootstrap every tree sees all"
             " n_rows rows; pass bootstrap=True or max_samples=None"
         )
-    var group_cap = et_group_cap(ctx, params, slot_rows, len(tree_ids), row_slot_cap, bestfirst)
+    var group_cap = et_group_cap(ctx, params, slot_rows, len(tree_ids), row_slot_cap, bestfirst, trace.enabled)
     clock.mark(ctx)
 
     var gi = 0

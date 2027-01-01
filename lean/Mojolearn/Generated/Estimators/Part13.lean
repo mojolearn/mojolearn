@@ -364,7 +364,7 @@ structure Params where
   hiddenSize : Arg := .unset
   /-- Stacked recurrent layers. Default: `1`. -/
   numLayers : Arg := .unset
-  /-- Learned biases; must be True (bias=False is refused). Default: `true`. -/
+  /-- Learn the gates' biases; False leaves them out (float32 models). Default: `true`. -/
   bias : Arg := .unset
   /-- PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, features); True: (batch, length, features). fit, predict and predict_proba take one row per sample, (n_samples, length, features), either way. Every sequence layer of one model takes the same value. Default: `false`. -/
   batchFirst : Arg := .unset
@@ -406,7 +406,7 @@ structure Params where
   hiddenSize : Arg := .unset
   /-- Stacked recurrent layers. Default: `1`. -/
   numLayers : Arg := .unset
-  /-- Learned biases; must be True (bias=False is refused). Default: `true`. -/
+  /-- Learn the gates' biases; False leaves them out (float32 models). Default: `true`. -/
   bias : Arg := .unset
   /-- PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, features); True: (batch, length, features). fit, predict and predict_proba take one row per sample, (n_samples, length, features), either way. Every sequence layer of one model takes the same value. Default: `false`. -/
   batchFirst : Arg := .unset
@@ -446,9 +446,9 @@ structure Params where
   hiddenSize : Arg := .unset
   /-- Stacked recurrent layers. Default: `1`. -/
   numLayers : Arg := .unset
-  /-- Must be 'tanh' ('relu' is refused). Default: `"tanh"`. -/
+  /-- The units' activation, 'tanh' or 'relu' (float32 models). Default: `"tanh"`. -/
   nonlinearity : Arg := .unset
-  /-- Learned biases; must be True (bias=False is refused). Default: `true`. -/
+  /-- Learn the gates' biases; False leaves them out (float32 models). Default: `true`. -/
   bias : Arg := .unset
   /-- PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, features); True: (batch, length, features). fit, predict and predict_proba take one row per sample, (n_samples, length, features), either way. Every sequence layer of one model takes the same value. Default: `false`. -/
   batchFirst : Arg := .unset
@@ -596,9 +596,9 @@ structure Params where
   dropout : Arg := .unset
   /-- Biases on the projections. Default: `true`. -/
   bias : Arg := .unset
-  /-- Must be False. Default: `false`. -/
+  /-- Learn one more key and value (bias_k, bias_v), which every query reads after the source's (float32 models). Default: `false`. -/
   addBiasKv : Arg := .unset
-  /-- Must be False. Default: `false`. -/
+  /-- Add a key and value of zeros after the source's, so a query may attend to nothing (float32 models). Default: `false`. -/
   addZeroAttn : Arg := .unset
   /-- The keys' width (with source). Default: `none`. -/
   kdim : Arg := .unset
@@ -654,7 +654,7 @@ structure Params where
   batchFirst : Arg := .unset
   /-- Normalize before each block (pre-norm). Default: `false`. -/
   normFirst : Arg := .unset
-  /-- Must be True. Default: `true`. -/
+  /-- Learn the biases of the attentions, the linear layers and the layer norms; False leaves them all out (float32 models). Default: `true`. -/
   bias : Arg := .unset
   /-- Mask the future positions. Default: `false`. -/
   isCausal : Arg := .unset
@@ -700,7 +700,7 @@ structure Params where
   batchFirst : Arg := .unset
   /-- Normalize before each block (pre-norm). Default: `false`. -/
   normFirst : Arg := .unset
-  /-- Must be True. Default: `true`. -/
+  /-- Learn the biases of the attentions, the linear layers and the layer norms; False leaves them all out (float32 models). Default: `true`. -/
   bias : Arg := .unset
   /-- The earlier layer the cross-attention reads (None: set by transformer_decoder). Default: `none`. -/
   memory : Arg := .unset
@@ -1127,7 +1127,7 @@ mojolearn_common MSELoss "MSELoss"
 
 end MSELoss
 
-/-- The cross entropy of class logits and class labels, as PyTorch's nn.CrossEntropyLoss, for Sequential.configure; label_smoothing is not served (0.0 only).
+/-- The cross entropy of class logits and class labels, as PyTorch's nn.CrossEntropyLoss, for Sequential.configure.
 
 Make it with `CrossEntropyLoss.new`. -/
 mojolearn_model CrossEntropyLoss
@@ -1146,7 +1146,7 @@ structure Params where
   reduce : Arg := .unset
   /-- 'mean' or 'sum'. Default: `"mean"`. -/
   reduction : Arg := .unset
-  /-- Must be 0.0. Default: `0.0`. -/
+  /-- The share of each target spread evenly over the classes, from 0 to 1 (float32 models). Default: `0.0`. -/
   labelSmoothing : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/

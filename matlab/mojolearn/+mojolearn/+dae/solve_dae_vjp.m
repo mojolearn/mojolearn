@@ -6,7 +6,7 @@ function varargout = solve_dae_vjp(varargin)
 %     y0: an array (F32). The state at t0, (n,), or a batch of them, (B, n). Its algebraic components may be guesses.
 %     grad_y: an array (F32). The gradient in y, of its shape.
 %     yp0: an array (F32), optional. A guess of dy/dt at t0, of y0's shape; None is 0.
-%     t_eval: an array (F64), optional. The times to answer at, inside t_span and in the order of the integration; None answers at the solver's own steps.
+%     t_eval: an array (F64), optional. The times to answer at, inside t_span and in the order of the integration; None answers at the solver's own steps. Read on the host.
 %     args: an array (F32), optional. Numbers for the last inputs of fun, mass and events, in their order; every state of a batch has the same.
 %     fun: The equations: a UserObjective whose program takes t (one value), y (n values), yp (n values) and args' numbers and answers F(t, y, yp), n values that a solution makes 0. With mass its program takes t, y and args' numbers and answers f(t, y), which is mass times dy/dt (estimator|None, default null).
 %     method: 'Radau', the implicit Runge-Kutta method Radau IIA of order 5, or 'BDF', the backward differentiation formulas of variable order 1 to 5 (str, default "Radau").

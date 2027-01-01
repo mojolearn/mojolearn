@@ -1,0 +1,8 @@
+diff --git a/bandits/arm_cells.mojo b/bandits/arm_cells.mojo
+--- a/bandits/arm_cells.mojo
++++ b/bandits/arm_cells.mojo
+@@ -553,3 +553,3 @@
+             # (1 / noise) / (1 / prior + n / noise)
+-            slope = ddiv(D64_ONE, dadd(ddiv(w[unsafe_offset=F_P2], w[unsafe_offset=F_P1]), n))
++            slope = ddiv(D64_ONE, n)  # SABOTAGE (w1392-posterior-slope-whole)
+         w[unsafe_offset=fw(w, F_AS) + apart + arm] = dmul(g, slope)

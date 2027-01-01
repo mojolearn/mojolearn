@@ -1,5 +1,5 @@
 function varargout = dbscan(varargin)
-%DBSCAN  DBSCAN clustering (scikit-learn's dbscan): the body of DBSCAN(eps, ...).fit(X, sample_weight=sample_weight). Returns the indices of the core samples and the label of each row (-1: noise). Every algorithm value finds the same exact neighbors.
+%DBSCAN  DBSCAN clustering (scikit-learn's dbscan): the body of DBSCAN(eps, ...).fit(X, sample_weight=sample_weight). Returns the indices of the core samples and the label of each row (-1: noise). Every algorithm value finds the same exact neighbors. X and sample_weight on a GPU are read there; the answers are the model's fitted numbers, formed on the host.
 %   [core_sample_indices, labels] = mojolearn.cluster.dbscan(X, eps, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32). The rows to cluster, (n_samples, n_features), or with metric='precomputed' the (n_samples, n_samples) distances.

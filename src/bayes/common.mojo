@@ -157,29 +157,6 @@ def dot4(a: F32P, b: F32P, n: Int) -> Float32:
 
 
 @always_inline
-def dot4s(a: F32P, sa: Int, b: F32P, n: Int) -> Float32:
-    """sum_i a[i * sa] * b[i] (a strided first operand: a matrix column), the same fold order."""
-    var p0 = Float32(0.0)
-    var p1 = Float32(0.0)
-    var p2 = Float32(0.0)
-    var p3 = Float32(0.0)
-    var i = 0
-    while i + 4 <= n:
-        p0 = add(p0, mul(a[i * sa], b[i]))
-        p1 = add(p1, mul(a[(i + 1) * sa], b[i + 1]))
-        p2 = add(p2, mul(a[(i + 2) * sa], b[i + 2]))
-        p3 = add(p3, mul(a[(i + 3) * sa], b[i + 3]))
-        i += 4
-    if i < n:
-        p0 = add(p0, mul(a[i * sa], b[i]))
-    if i + 1 < n:
-        p1 = add(p1, mul(a[(i + 1) * sa], b[i + 1]))
-    if i + 2 < n:
-        p2 = add(p2, mul(a[(i + 2) * sa], b[i + 2]))
-    return fold4(p0, p1, p2, p3)
-
-
-@always_inline
 def wdot4(w: F32P, a: F32P, b: F32P, n: Int) -> Float32:
     """sum_i (w[i] * a[i]) * b[i] in the stated fold order (the product w a rounded first)."""
     var p0 = Float32(0.0)

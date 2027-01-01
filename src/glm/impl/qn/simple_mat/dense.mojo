@@ -418,6 +418,19 @@ def ieee_div_f32(a: Float32, b: Float32) -> Float32:
     return bitcast[DType.float32](sign | r.cast[DType.uint32]())
 
 
+@always_inline
+def ieee_step_f32(rr: Float32, bend: Float32) -> Float32:
+    """The host's `rr / bend` for a flushed sum of squares `rr` (zero or
+    more, infinite where it overflowed, or a NaN) and a flushed `bend` > 0,
+    infinite too. The quotients of an infinity are chosen by the words, so
+    no device divides one: 0 under an infinite bend, an infinite `rr` stays
+    one, and a NaN is a NaN (the one constant where both are infinite)."""
+    var over = _bits32(rr) >= UInt32(0x7F800000)
+    if _bits32(bend) >= UInt32(0x7F800000):
+        return bitcast[DType.float32](UInt32(0x7FC00000)) if over else Float32(0.0)
+    return rr if over else ieee_div_f32(rr, bend)
+
+
 def ieee_sub_f32(a: Float32, b: Float32) -> Float32:
     """The host's `a - b` for finite `a`, `b`."""
     var r = a - b
