@@ -1,11 +1,11 @@
-MOJOLEARN-VERIFY-DATA 2 table meta 386686676027939199 ea177d80af3bc0bb88cd1ee59d0b56f7fea6ee8ec69e63807f3806ef424495a4
+MOJOLEARN-VERIFY-DATA 2 table meta 294797296207592476 4812d0eac7860ba41830af0d6a17056ec5c68bf786a813fe3bc80ad6ed0ee554
 unit 4
 meta
 layout 10
 1571747343
 lanes 3
-878
-reach 12023
+876
+reach 11934
 AdaBoostClassifier
 AdaBoostRegressor
 AdditiveChi2Sampler
@@ -434,8 +434,6 @@ identity.cov.ensemble.rfe.transform
 identity.cov.ensemble.rfecv.predict
 identity.cov.ensemble.rfecv.score
 identity.cov.ensemble.rfecv.transform
-identity.parameters.stats.bootstrap.same
-identity.parameters.stats.permutation_test.same
 ids
 ignore
 importance_getter
@@ -3503,12 +3501,6 @@ i1571747343;s35:distributed.driver_permutation_testi1;s0:i0;i0;i0;i59;t61184;i7;
 row 657
 0
 i1571747343;s30:distributed.driver_monte_carloi1;s0:i0;i0;i0;i59;t62296;i7;t60261;i8;i3;t60273;i7;s5:loweri8;i5;i2;d0;d0;i7;s5:upperi8;i5;i2;d1;d2;i7;t59571;i8;i0;i4096;i7;t891;i8;i7;i1;i0;i7;t590;i8;i0;i0;i45;t60298;i46;i32;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i0;i45;t60298;i46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s4:meani46;i32;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i0;i45;s4:meani46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s6:volumei46;i32;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i0;i45;s6:volumei46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t60283;i46;i32;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i0;i45;t60283;i46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 659
-0
-i1571747343;s40:identity.parameters.stats.bootstrap.samei1;s0:i0;i0;i0;i59;t60803;i7;t60349;i8;i3;s4:meani7;t60361;i8;i0;i64;i7;s3:rngi8;i0;i0;i7;t67852;i8;i2;i1;i11;s4:datai1;i1;i4;i1;i1;t60376;i45;t60444;i46;i1;i47;i1;i44;d3;i48;x3eb0c6f7a0b5ed8di49;s0:i50;i-1;i51;i-1;i45;t60462;i46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t60485;i46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t60511;i46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t60444;i46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t60529;i46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t60552;i46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t60564;i46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
-row 591
-0
-i1571747343;s47:identity.parameters.stats.permutation_test.samei1;s0:i0;i0;i0;i59;t61184;i7;t60349;i8;i3;t60578;i7;t60361;i8;i0;i9;i7;s3:rngi8;i0;i0;i7;t67852;i8;i2;i1;i11;s4:datai1;i1;i3;i1;i1;t60592;i11;s4:datai1;i1;i3;i1;i1;t60644;i45;t60349;i46;i1;i47;i1;i44;d-3;i48;x3eb0c6f7a0b5ed8di49;s0:i50;i-1;i51;i-1;i45;t60349;i46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s6:pvaluei46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t60696;i46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t60717;i46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t60731;i46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
 row 777
 0
 i1571747343;s44:identity.w1384.permutation-from-a-later-drawi1;s0:i0;i0;i0;i59;t61184;i7;t60349;i8;i3;t60578;i7;t67852;i8;i2;i1;i7;t60361;i8;i0;i5;i7;t60977;i8;i3;t61022;i7;t61174;i8;i0;i3;i7;s3:rngi8;i0;i0;i11;s4:datai0;i1;i1;i1;i0;h4:0000803fi11;s4:datai0;i1;i1;i1;i0;h4:0000803fi45;t60349;i46;i1;i47;i1;i44;d0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s6:pvaluei46;i1;i47;i1;i44;d1;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t60696;i46;i1;i47;i5;i44;d0;i44;d0;i44;d0;i44;d0;i44;d0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t60349;i46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;s6:pvaluei46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t60696;i46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t60717;i46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;i45;t60731;i46;i0;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.

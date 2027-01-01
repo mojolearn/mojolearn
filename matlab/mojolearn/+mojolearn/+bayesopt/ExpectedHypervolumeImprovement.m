@@ -1,5 +1,5 @@
 function o = ExpectedHypervolumeImprovement(varargin)
-%EXPECTEDHYPERVOLUMEIMPROVEMENT  How much one point is expected to add to the hypervolume of a front of several outcomes, BoTorch's ExpectedHypervolumeImprovement(model, ref_point, partitioning); partitioning is moo.nondominated_partitioning(ref_point, Y). Example: optimize_acqf(ExpectedHypervolumeImprovement(model, ref_point, boxes), bounds, q=1, num_restarts=10).
+%EXPECTEDHYPERVOLUMEIMPROVEMENT  How much one point is expected to add to the hypervolume of a front of several outcomes, BoTorch's ExpectedHypervolumeImprovement(model, ref_point, partitioning); partitioning is moo.nondominated_partitioning(ref_point, Y). Its settings are read on the host at each call, and ref_point when it is made; its arrays stay on the device. Example: optimize_acqf(ExpectedHypervolumeImprovement(model, ref_point, boxes), bounds, q=1, num_restarts=10).
 %   s = mojolearn.bayesopt.ExpectedHypervolumeImprovement(model, ref_point, partitioning, posterior_transform, constraints, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.forward(X)

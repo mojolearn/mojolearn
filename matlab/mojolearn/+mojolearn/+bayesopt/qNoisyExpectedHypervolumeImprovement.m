@@ -1,5 +1,5 @@
 function o = qNoisyExpectedHypervolumeImprovement(varargin)
-%QNOISYEXPECTEDHYPERVOLUMEIMPROVEMENT  How much q points are expected to add to the hypervolume of the true outcomes at X_baseline, BoTorch's qNoisyExpectedHypervolumeImprovement(model, ref_point, X_baseline).
+%QNOISYEXPECTEDHYPERVOLUMEIMPROVEMENT  How much q points are expected to add to the hypervolume of the true outcomes at X_baseline, BoTorch's qNoisyExpectedHypervolumeImprovement(model, ref_point, X_baseline). Its settings are read on the host at each call, and ref_point when it is made; its arrays stay on the device.
 %   s = mojolearn.bayesopt.qNoisyExpectedHypervolumeImprovement(model, ref_point, X_baseline, sampler, objective, constraints, X_pending, eta, fat, prune_baseline, alpha, cache_pending, max_iep, incremental_nehvi, cache_root, marginalize_dim, num_samples, seed, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.forward(X)

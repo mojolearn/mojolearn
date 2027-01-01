@@ -30,7 +30,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 971027692806571084;
+pub const SCHEMA_HASH: i64 = 294797296207592476;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -35440,7 +35440,7 @@ impl ClassicalMDS {
 }
 
 crate::runtime::estimator_type! {
-    /// Implicit-feedback matrix factorization by alternating least squares.
+    /// Implicit-feedback matrix factorization by alternating least squares. alpha times a stored number is the weight of its pair, whose target is 1; a pair not stored has the weight 1 and the target 0. mojolearn.recsys.als_fit solves the same least squares with the weight 1 + alpha |r| of Hu, Koren and Volinsky (2008), and takes sparse matrices and ratings.
     ///
     /// The X of `fit` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     AlternatingLeastSquares,
@@ -35452,7 +35452,7 @@ impl AlternatingLeastSquaresBuilder {
     crate::runtime::setters! {
         #[doc = " Number of latent factors. Python default: `100`."] factors(i64) c"factors" => |value| Value::Int(value);
         #[doc = " L2 regularization of the factors. Python default: `0.01`."] regularization(f64) c"regularization" => |value| Value::Float(value);
-        #[doc = " Confidence scaling of the observed interactions. Python default: `1.0`."] alpha(f64) c"alpha" => |value| Value::Float(value);
+        #[doc = " What a stored number is multiplied by to give its pair's weight (the confidence). Python default: `1.0`."] alpha(f64) c"alpha" => |value| Value::Float(value);
         #[doc = " Number of alternating sweeps. Python default: `15`."] iterations(i64) c"iterations" => |value| Value::Int(value);
         #[doc = " Solve each step by conjugate gradient instead of Cholesky. Python default: `False`."] use_cg(bool) c"use_cg" => |value| Value::Bool(value);
         #[doc = " Record the training loss of each sweep. Python default: `False`."] calculate_training_loss(bool) c"calculate_training_loss" => |value| Value::Bool(value);

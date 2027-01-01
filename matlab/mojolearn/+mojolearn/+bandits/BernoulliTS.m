@@ -1,5 +1,5 @@
 function o = BernoulliTS(varargin)
-%BERNOULLITS  Thompson sampling of rewards from 0 to 1 with a Beta prior. Example: BernoulliTS(10, seed=0).suggest(100) draws the arms of a hundred rounds at once.
+%BERNOULLITS  Thompson sampling of rewards from 0 to 1 with a Beta prior. The record's settings are read on the host at each call; its arrays stay on the device. Example: BernoulliTS(10, seed=0).suggest(100) draws the arms of a hundred rounds at once.
 %   s = mojolearn.bandits.BernoulliTS(n_arms, prior_a, prior_b, seed, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.suggest(n_rounds, pending)

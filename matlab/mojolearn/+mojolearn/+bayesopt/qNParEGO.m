@@ -1,5 +1,5 @@
 function o = qNParEGO(varargin)
-%QNPAREGO  The noisy expected improvement of q points in a random scalarization of several outcomes, qNParEGO(model, X_baseline): make it again with another seed for every batch.
+%QNPAREGO  The noisy expected improvement of q points in a random scalarization of several outcomes, qNParEGO(model, X_baseline): make it again with another seed for every batch. Its settings are read on the host at each call, and scalarization_weights when it is made; its arrays stay on the device.
 %   s = mojolearn.bayesopt.qNParEGO(model, X_baseline, scalarization_weights, sampler, objective, constraints, X_pending, eta, fat, prune_baseline, cache_root, incremental, alpha, num_samples, seed, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.forward(X)

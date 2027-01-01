@@ -1,5 +1,5 @@
 function o = LogExpectedImprovement(varargin)
-%LOGEXPECTEDIMPROVEMENT  The logarithm of the expected improvement, BoTorch's LogExpectedImprovement(model, best_f, maximize=True). Example: optimize_acqf(LogExpectedImprovement(model, best_f=Y.max()), bounds, q=1, num_restarts=10).
+%LOGEXPECTEDIMPROVEMENT  The logarithm of the expected improvement, BoTorch's LogExpectedImprovement(model, best_f, maximize=True). Its settings are read on the host at each call; its arrays stay on the device. Example: optimize_acqf(LogExpectedImprovement(model, best_f=Y.max()), bounds, q=1, num_restarts=10).
 %   s = mojolearn.bayesopt.LogExpectedImprovement(model, best_f, posterior_transform, maximize, objective_index, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.forward(X)

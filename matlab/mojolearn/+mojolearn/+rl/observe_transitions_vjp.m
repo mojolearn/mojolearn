@@ -1,5 +1,5 @@
 function varargout = observe_transitions_vjp(varargin)
-%OBSERVE_TRANSITIONS_VJP  The gradient of a number in the rewards of observe_transitions, given its gradient in the record it answered: learning_rate, and a factor 1 - learning_rate for each later transition of the same state and action. It is refused for an agent with planning_steps, whose model passes the rewards on again. Returns gradient, (n,).
+%OBSERVE_TRANSITIONS_VJP  The gradient of a number in the rewards of observe_transitions, given its gradient in the record it answered: learning_rate, and a factor 1 - learning_rate for each later transition of the same state and action. It is refused for an agent with planning_steps, whose model passes the rewards on again. The record's settings are read on the host. Returns gradient, (n,).
 %   [gradient] = mojolearn.rl.observe_transitions_vjp(state, grad_state, states, actions, rewards, next_states, terminated, next_actions, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     state: an array (F64). The agent: an object of this module, or the float64 array it holds.

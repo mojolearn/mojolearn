@@ -1,5 +1,5 @@
 function varargout = log_density_and_grad(varargin)
-%LOG_DENSITY_AND_GRAD  log_density with its gradient in the sites and in the data, what the backward of a recording Session calls. Returns (log_density, grad_sites, grad_args); grad_args is absent without args.
+%LOG_DENSITY_AND_GRAD  log_density with its gradient in the sites and in the data, what the backward of a recording Session calls. The model is read on the host; the sites and the data stay on the device. Returns (log_density, grad_sites, grad_args); grad_args is absent without args.
 %   [log_density, grad_sites, grad_args] = mojolearn.infer.log_density_and_grad(model, sites, args, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     model: an array (I32). The model: a Model, or the int32 array it holds. It is read on the host: it holds the programs and the sites that decide what a call runs.
