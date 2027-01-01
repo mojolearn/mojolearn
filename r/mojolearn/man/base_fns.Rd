@@ -7,7 +7,7 @@
 \usage{base_fns}
 \format{An environment holding:
 \itemize{
-\item clone(estimator, ..., safe = TRUE): A new unfitted estimator with the same parameters, as sklearn.base.clone (sklearn.clone): nested estimators are cloned too, and nothing learned by a fit is carried. Example: model = clone(KMeans(n_clusters=3).fit(X)) is KMeans(n_clusters=3), not fitted.
+\item clone(estimator, ..., safe = TRUE): A new unfitted estimator with the same parameters, as sklearn.base.clone (sklearn.clone): nested estimators are cloned too, and nothing learned by a fit is carried. No array is copied: the parameters are read and set on the host. Example: model = clone(KMeans(n_clusters=3).fit(X)) is KMeans(n_clusters=3), not fitted.
 }}
 \value{each function returns its outputs by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{

@@ -14,6 +14,24 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   call has no gradient in a recording `Session`: `backward` says so.
 - **`cde.cdeint`** warns, as `solve_ivp` does, where `rtol` is under the precision's own and is raised to it.
 
+### State estimation with ensembles and with your own models
+
+- **`statespace.ensemble_kalman_filter`** and **`ensemble_kalman_smoother`**, with perturbed observations (`method='enkf'`) or the symmetric
+  transform (`'etkf'`), multiplicative inflation and a localization by `gaspari_cohn`; **`ensemble_kalman_inversion`**, which finds a model's
+  parameters without its derivative; and `EnsembleKalmanFilter`, which holds a model for both. The models are saved programs, evaluated at every
+  member in one launch. All carry gradients in a recording Session.
+- **`ExtendedKalmanFilter` and `UnscentedKalmanFilter` take your own model**: `transition_functions` and `observation_functions`, the paths of two
+  saved programs, whose answers carry gradients in the observations too.
+### Fitting differential equations by multiple shooting
+
+- **`integrate.multiple_shooting`** fits the numbers of a differential equation, a network's weights among them, and the states its
+  segments start from, to observations of its solution: the time is cut into segments (`n_segments` or `segment_times`) that are integrated
+  at once and made to join by a penalty (`continuity_weight`) or exactly (`continuity='constraint'`). In a recording Session its `args` and
+  `states` carry gradients in the observations and their errors, in a given `y0` and in the bounds. One segment is single shooting, to the bit.
+  With `tr_solver='lsmr'` the memory of a fit grows as the number of its segments.
+- **`control.ilqr`, `mpc_step` and `mpc_simulate`** take `method='multiple_shooting'`, which starts from states that need not join
+  (`x_init` of `ilqr` and `mpc_step`), and so plans for a plant that runs away under the controls it starts from.
+
 ### Options of the new modules
 
 - **`rl`**: `DQN(n_steps=)`, `PPO(clip_range_vf=, target_kl=)`, `SAC(action_noise=)`, and the gradient of `observe` through A2C's and PPO's updates.
@@ -26,7 +44,10 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   R-NSGA-II's default scale is now the first front's range.
 - **`AlternatingLeastSquares`** fits a sparse `user_items` and `feedback='explicit'`, and answers `similar_users`, `recalculate_user`, `recalculate_item` and `explain`. Its `training_loss_` of a matrix with numbers below 0 weighs them by their size, as the fit does. **`geostat.vario_estimate`** takes `bin_no` and `max_dist`.
 - **`bandits.arm_probabilities`** answers for the Thompson samplers, by quadrature, for at most 256 arms (a `LinTS` with `n_arm_features` as the mean over
-  held draws of what its arms share), and `arm_probabilities_vjp` their gradients in the record and (`wrt='contexts'`) in the contexts of `LinTS` and `LogisticTS`.
+  held draws of what its arms share), and `arm_probabilities_vjp` their gradients in the record and (`wrt='contexts'`) in the contexts of `LinTS` and `LogisticTS`,
+  and (`wrt='arm_features'`) in the features of a `LinTS`' arms.
+- **`bandits`**: `suggest`, `observe`, `arm_scores`, `arm_probabilities` and their `_vjp` take `along`, a direction in the argument that
+  `along_of` names, and then answer their derivative in that direction. In a recording Session the gradients of a bandit's record carry gradients themselves.
 - **`streaming.micro_clusters_vjp`** pulls gradients in the centers, weights and radii of micro-clusters back into the model they are read from, a model with `time_gap` or `n_samples_init` too.
 - **`tensor`**: every decomposition that takes `svd` takes `'symeig_svd'` and `'randomized_svd'` too. `non_negative_parafac_hals` takes
   `sparsity_coefficients`, `exact` and a list of modes in `nn_modes`, `parafac2` takes `nn_modes` for its first and third factor, and `parafac`
@@ -38,16 +59,41 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   each tree's drawn rows, the trees that took another's place and the errors a forest weighs its trees by.
 - **`tensor.parafac2` carries gradients.** In a recording `mojolearn.ops` Session its weights, factors and projections have gradients
   in the slices, by the implicit function theorem at the fit: where the sweeps have come to rest at factors that the slices determine,
-  for at most 64 numbers in the three factors together. A fit the slices do not determine is refused in words.
+  for at most 64 numbers in the three factors together, with `nn_modes` too. A fit the slices do not determine is refused in words.
+- **The gradients of `parafac`, `non_negative_parafac` and `non_negative_parafac_hals`** go through a fit with `mask`, `sparsity` (its
+  `sparse_component` too), `sparsity_coefficients` or a list in `nn_modes`.
 - **The micro-clusters of a stream carry gradients.** In a recording Session what `streaming.micro_clusters` answers of a `CluStream` or a
   `DenStream` (centers, weights, radii) has gradients in the model, and `streaming.cluster_many` carries them on to the rows it was given
   and to the model before them, with the micro-cluster each row goes to held. The new `streaming.cluster_many_vjp` is that backward step
   by itself. The radius 0 of rows at one point has no slope and is refused in words.
 - **`BernoulliTS`' scores carry gradients to its record.** `bandits.arm_scores_vjp(wrt='state')`, and so `arm_scores` in a recording
-  Session, answers the gradient of the Beta draws in the sums of the rewards: that of the attempt the stream accepted. Between two sums at
-  which another attempt is accepted the draw moves with the sum, and there it steps. (It was refused.)
+  Session, answers the gradient of the Beta draws in the sums of the rewards: that of the quantile at each draw's level (the implicit
+  reparameterization gradient), whose mean is the gradient of a mean. (It was refused.)
+- **The probabilities of a Thompson sampler carry gradients in a recording Session,** to its record and, of `LinTS` and `LogisticTS`, to
+  the contexts.
 - **`integrate.forward_sensitivity(wrt='t0')`** answers the derivative of the solution in the time it starts at, integrated beside the
-  solution like the derivatives in `y0` and `args`: `dy` is `(n, 1, m)`. The times and states of events have it too.
+  solution like the derivatives in `y0` and `args`: `dy` is `(n, 1, m)`. The times and states of events have it too, and it carries
+  gradients in `y0` and `args`.
+- **`integrate.forward_sensitivity` takes a batch of initial states**, `y0` of shape `(B, n)` with `t_eval`, as `solve_ivp` does: `y` is
+  `(B, n, m)` and `dy` `(B, n, K, m)`, each state integrated in steps of its own, with gradients in `y0` and `args`.
+- **Gradients in what a causal estimate is adjusted by.** `causal.linear_dml_residuals`, `linear_dml_fit` and `causal_forest_fit` carry
+  gradients to `X`, `W` and `sample_weight`, the folds' models moving with them, and `causal.att_gt` to `covariates`, by each of
+  `est_method`'s three ways. The backward steps are functions by themselves: `causal.linear_dml_residuals_vjp` and `causal.att_gt_vjp`.
+- **Fitted attributes carry gradients through the fit**, and second derivatives of a prediction go through them: `KernelRidge.dual_coef_`,
+  `StandardScaler`'s `mean_`, `var_` and `scale_`, `PCA.components_`, `coef_` and `intercept_` of `Ridge` and `LinearRegression` with
+  several targets, and `dual_coef_`, `intercept_` and `support_vectors_` of `SVR` and a two-class `SVC`.
+- **`optimize.minimize`'s `hess` and `fmin_ncg`'s `fhess` take a program**, a `UserObjective` that answers the n x n values of the
+  Hessian, for every method that reads one, `dogleg` and `trust-exact` too.
+- **`differentiate.group_columns` in few passes on a device**: a band's groups are written at once, and another pattern is coloured in a
+  fixed mixed order of its columns, whose waiting chains are short. Its groups differ from the earlier ones for a pattern that is no band.
+- **`optimize.minimize_robust` takes more than 256 scenarios**: it solves for the ones that matter and adds those its solution breaks until
+  there are none. A mean, and a tail of more than 255 scenarios, are summed over all of them side by side at each point. The gradients of
+  `x` and `fun` follow, and that of `x` is no longer limited to 128 variables.
+- **`tensor.randomised_parafac` and `tensor.robust_pca` carry gradients**, those of the steps that were made, with the drawn rows and the number
+  of steps held: `tensor.randomised_parafac_vjp` and `tensor.robust_pca_vjp`. A start by the tensor's singular vectors
+  (`init='svd'`, by any of the three words of `svd`) is differentiated with the sweeps.
+- **Second derivatives of `bandits.estimate_policy_value`, `cumulative_regret` and `choose_arms`.**
+- **`streaming.micro_clusters`' weights and radii carry gradients** in a model made with `time_gap` or `n_samples_init` too.
 
 ### Uncertainty in many inputs
 

@@ -1,0 +1,8 @@
+diff --git a/assimilation/cells.mojo b/assimilation/cells.mojo
+--- a/assimilation/cells.mojo
++++ b/assimilation/cells.mojo
+@@ -275,3 +275,3 @@
+     var b = u // a.i2
+-    var x = w[unsafe_offset=a.i0 + b * a.i1 + u - b * a.i2]
++    var x = w[unsafe_offset=a.i0 + u - b * a.i2]  # SABOTAGE (s3-first-filter-twice)
+     w[unsafe_offset=a.i3 + u] = D64_ZERO if disnan(x) else x

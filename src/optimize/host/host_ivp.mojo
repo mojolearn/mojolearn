@@ -14,7 +14,7 @@ from optimize.linalg_body import PI
 from optimize.words import (
     IV_N, IV_NT, IV_NE, IV_COUNT, IV_METHOD, IV_FUN_SLOTS, IV_EVENT_SLOTS, IV_RECORD, IV_STEPS, IV_ROOM, IV_RESUME,
     IV_JAC_SLOTS, IV_NOTES, IN_STATE, IVP_RUNNING, IVP_METHOD_LSODA, IV_DENSE, IVP_METHOD_VODE,
-    IV_ASKS, IV_CONTROL, IV_PAIR, IV_RESUME_ROUND, IV_WIDE,
+    IV_ASKS, IV_CONTROL, IV_PAIR, IV_RESUME_ROUND, IV_STRIDE, IV_WIDE,
 )
 from pkpd.codes import PK_METHOD_RK45, PK_METHOD_RK23, PK_METHOD_DOP853, PK_METHOD_RADAU, PK_METHOD_BDF
 from pkpd.width_steps import WPtr
@@ -54,15 +54,16 @@ def ivp_run_host[M: Int, S: IvpStepper](a: List[Int], p: List[Int], work: Int) r
     var rec = a[3]
     var ws = a[4]
     var iw = a[5]
+    var stride = p[IV_STRIDE]  # lane S2: 0 where the states share one float block
 
     def task(u: Int) {imm y0, imm prm, imm yev, imm rec, imm ws, imm iw, imm spec, imm wide, imm count, imm words,
-                      imm ints, imm states, imm rows, imm begin, imm chunk}:
+                      imm ints, imm states, imm rows, imm begin, imm chunk, imm stride}:
         for t in range(u * chunk, min(count, (u + 1) * chunk)):  # native data loop (one host task's states)
             var own = PI(unsafe_from_address=iw).unsafe_offset(t * ints)
             var start = begin
             var fresh = True
             while start or fresh or Int(own[unsafe_offset=IN_STATE]) == IVP_RUNNING:  # driver-loop: over one state's launches
-                stepper_problem[M, S](_at[S.W](y0).unsafe_offset(t * wide), _at[S.W](prm), PI(unsafe_from_address=spec),
+                stepper_problem[M, S](_at[S.W](y0).unsafe_offset(t * wide), _at[S.W](prm).unsafe_offset(t * stride), PI(unsafe_from_address=spec),
                                       _at[S.W](ws).unsafe_offset(t * words), own, _at[S.W](yev).unsafe_offset(t * states),
                                       _at[S.W](rec).unsafe_offset(t * rows), start, fresh)
                 start = False

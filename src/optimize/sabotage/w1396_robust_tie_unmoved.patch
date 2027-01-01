@@ -1,7 +1,7 @@
 diff --git a/optimize/rules_robust.mojo b/optimize/rules_robust.mojo
 --- a/optimize/rules_robust.mojo
 +++ b/optimize/rules_robust.mojo
-@@ -370,3 +370,3 @@
+@@ -459,3 +459,3 @@
          rows.append(s.p.join(line, 1))
 -        moves.append(s.p.mul(f.on, s.p.sub(f.moving, s.hold(f.value))))
 +        moves.append(s.p.full([count, 1], Float32(0)))  # SABOTAGE (w1396-robust-tie-unmoved)

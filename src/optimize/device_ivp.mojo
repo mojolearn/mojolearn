@@ -13,6 +13,7 @@ FLOAT64 (IV_WIDE; lane S10): the same kernel over 64-bit words, `WideStepper`'s,
 from core.device_lent import answer_words, device_view
 from core.transfer import transfer_download_i32_into, transfer_upload_ptr, TRANSFER_TIER_IDENTICAL
 from max.gpu.host import DeviceBuffer, DeviceContext
+from std.sys import is_defined
 from optimize.device import OPT_TPB, _opt_ctx, _gid, _grid, _plan_i32, _up_bound, _up_words, _down_words, opt_words32
 from optimize.ivp_body import (
     IvpStepper, ProgramStepper, WideStepper, ivp_ints, ivp_record_words, ivp_words, stepper_asked, stepper_begins, stepper_problem,
@@ -20,7 +21,7 @@ from optimize.ivp_body import (
 from optimize.linalg_body import PF, PI
 from optimize.words import (
     IV_N, IV_NT, IV_NE, IV_COUNT, IV_METHOD, IV_FLOATS, IV_FUN_SLOTS, IV_EVENT_SLOTS, IV_RECORD, IV_STEPS, IV_ROOM,
-    IV_RESUME, IV_JAC_SLOTS, IV_NOTES, IN_STATE, IVP_RUNNING, IVP_FULL, IVP_METHOD_LSODA, IV_DENSE, IV_PAST,
+    IV_RESUME, IV_JAC_SLOTS, IV_NOTES, IV_STRIDE, IN_STATE, IVP_RUNNING, IVP_FULL, IVP_METHOD_LSODA, IV_DENSE, IV_PAST,
     IVP_METHOD_VODE, IV_ASKS, IV_CONTROL, IV_LEN, IV_PAIR, IV_RESUME_ROUND, OW_PLAN_BIT, OW_PLAN_INTS,
     IV_WIDE, OW_STATE_INTS, opt_lent_at,
 )
@@ -39,8 +40,8 @@ def ivp_start_kernel[M: Int, S: IvpStepper](y0: WPtr[S.W], prm: WPtr[S.W], spec:
     var n = Int(spec[unsafe_offset=IV_N])
     var ne = Int(spec[unsafe_offset=IV_NE])
     var words = ivp_words(M, n, ne, Int(spec[unsafe_offset=IV_FUN_SLOTS]), Int(spec[unsafe_offset=IV_JAC_SLOTS]), Int(spec[unsafe_offset=IV_EVENT_SLOTS]))
-    stepper_begins[M, S](y0.unsafe_offset(t * n * (1 + Int(spec[unsafe_offset=IV_PAIR]))), prm, spec, ws.unsafe_offset(t * words),
-                         iw.unsafe_offset(t * ivp_ints(M, n, ne)))
+    stepper_begins[M, S](y0.unsafe_offset(t * n * (1 + Int(spec[unsafe_offset=IV_PAIR]))),
+                         prm.unsafe_offset(t * Int(spec[unsafe_offset=IV_STRIDE])), spec, ws.unsafe_offset(t * words), iw.unsafe_offset(t * ivp_ints(M, n, ne)))
 
 
 def ivp_kernel[M: Int, S: IvpStepper, STARTS: Bool = True](y0: WPtr[S.W], prm: WPtr[S.W], spec: PI, ws: WPtr[S.W], iw: PI, yev: WPtr[S.W],
@@ -61,10 +62,25 @@ def ivp_kernel[M: Int, S: IvpStepper, STARTS: Bool = True](y0: WPtr[S.W], prm: W
                             rebind[PF](yev.unsafe_offset(t * Int(spec[unsafe_offset=IV_NT]) * (n + Int(spec[unsafe_offset=IV_NOTES])))),
                             rebind[PF](rec.unsafe_offset(t * row)), t, start != Int32(0), fresh != Int32(0))
     else:
-        stepper_problem[M, S, STARTS](y0.unsafe_offset(t * n * (1 + Int(spec[unsafe_offset=IV_PAIR]))), prm, spec, ws.unsafe_offset(t * words),
+        # (lane S2: IV_STRIDE is 0 where the states share one float block: one product a thread a launch, outside every loop)
+        stepper_problem[M, S, STARTS](y0.unsafe_offset(t * n * (1 + Int(spec[unsafe_offset=IV_PAIR]))),
+                              prm.unsafe_offset(t * Int(spec[unsafe_offset=IV_STRIDE])), spec, ws.unsafe_offset(t * words),
                               iw.unsafe_offset(t * ivp_ints(M, n, ne)),
                               yev.unsafe_offset(t * Int(spec[unsafe_offset=IV_NT]) * (n + Int(spec[unsafe_offset=IV_NOTES]))), rec.unsafe_offset(t * row), start != Int32(0),
                               fresh != Int32(0))
+
+
+#: OWED A/B (lane w1433; w1356 5): -D MOJOLEARN_OPTIMIZE_FAST_IVP_FOLDED, default off. Between two launches one word comes home,
+#: whether a state is still running, and the states' ints once, after the last; the default brings every state's ints home a
+#: launch. Measured by nothing yet: a launch and a copy more where one launch ends every state, less to copy where many follow.
+comptime IVP_RUNNING_FOLDED = is_defined["MOJOLEARN_OPTIMIZE_FAST_IVP_FOLDED"]()
+
+
+def ivp_running_kernel(iw: PI, count: Int32, own: Int32, running: PI):
+    """running[0] is 1 where state t, on thread t, has not ended (every thread that stores it stores the same word)."""
+    var t = _gid()
+    if t < Int(count) and iw[unsafe_offset=t * Int(own) + IN_STATE] == Int32(IVP_RUNNING):
+        running[unsafe_offset=0] = Int32(1)
 
 
 def _run[M: Int, OWN: Bool = False](a: List[Int], p: List[Int]) raises:
@@ -99,10 +115,11 @@ def ivp_run_device[M: Int, S: IvpStepper](a: List[Int], p: List[Int]) raises:
     var held = opt_lent_at(p, IV_LEN, 4)
     var ints_there = p[IV_LEN + OW_STATE_INTS] if len(p) > IV_LEN else 0
     var goes_on = resume
-    var block_there = False
+    # (the float block of a caller that keeps it on the device: the states' tapes, from round to round, optimize/asked_ivp.mojo; a
+    # block a state, lane S2, optimize/shooting_model.mojo)
+    var block_there = opt_lent_at(p, IV_LEN, 1)
     comptime if S.ASKS:
         goes_on = False  # (a state whose start asked begins again from y0)
-        block_there = opt_lent_at(p, IV_LEN, 1)  # (with the states' tapes, kept from round to round: optimize/asked_ivp.mojo)
     var dprm = _up_bound[S.W](ctx, a[1], p[IV_FLOATS], block_there, p, IV_LEN)
     var dy0 = _up_words[S.W](ctx, a[0], 0 if goes_on else count * n * (1 + p[IV_PAIR]), opt_lent_at(p, IV_LEN, 0))
     var drec = answer_words[S.W](ctx, a[3], rows, rec_stays)
@@ -147,6 +164,19 @@ def ivp_run_device[M: Int, S: IvpStepper](a: List[Int], p: List[Int]) raises:
             dy0.unsafe_ptr(), dprm.unsafe_ptr(), dspec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(),
             dyev.unsafe_ptr(), drec.unsafe_ptr(), Int32(count), Int32(1 if start else 0), Int32(1 if fresh else 0),
             grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
+        comptime if IVP_RUNNING_FOLDED and not S.ASKS:
+            var flag = ctx.enqueue_create_buffer[DType.int32](1)
+            flag.enqueue_fill(Int32(0))
+            ctx.enqueue_function[ivp_running_kernel](iw.unsafe_ptr(), Int32(count), Int32(own), flag.unsafe_ptr(),
+                                                     grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
+            var told = List[Int32](length=1, fill=Int32(0))
+            ctx.enqueue_copy(dst_ptr=told.unsafe_ptr(), src_buf=flag)
+            ctx.synchronize()
+            _ = flag^  # read by the copy above
+            if told[0] != Int32(0):
+                start = False
+                fresh = False
+                continue
         transfer_download_i32_into[_INT_POOL](ctx, iw, ints, host_ints)  # waits for the launch
         start = False
         fresh = False

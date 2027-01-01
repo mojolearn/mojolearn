@@ -36,11 +36,11 @@ diff --git a/optimize/quasi_strategy.mojo b/optimize/quasi_strategy.mojo
 diff --git a/optimize/robust_entry.mojo b/optimize/robust_entry.mojo
 --- a/optimize/robust_entry.mojo
 +++ b/optimize/robust_entry.mojo
-@@ -110,5 +110,4 @@
+@@ -241,5 +241,4 @@
      var p = RuledProblem(at.count)
 -    p.maxiter = q[unsafe_offset=_I_MAXITER]
 -    p.acc = f[unsafe_offset=2]
--    _side(a, q, 3, String("bounds_lower"), n, 0, p.bounds)
+-    _side(a, q, 3, String("bounds_lower"), at.n, 0, p.bounds)
 +    p.maxiter = 200  # SABOTAGE w1415-solvers-settings-unread
 +    p.acc = 1e-6  # SABOTAGE w1415-solvers-settings-unread: and no lower bound
-     _side(a, q, 4, String("bounds_upper"), n, at.count, p.bounds)
+     _side(a, q, 4, String("bounds_upper"), at.n, at.count, p.bounds)

@@ -1,0 +1,8 @@
+diff --git a/assimilation/pull.mojo b/assimilation/pull.mojo
+--- a/assimilation/pull.mojo
++++ b/assimilation/pull.mojo
+@@ -380,3 +380,3 @@
+             run.roots.turn[C](c, run.cov_r, 1, m, ENSEMBLE_BLIND_TURNS, self.dir)
+-            run.roots.give[C, 0](c, 1, m, run.numbers, self.cov_r, True)
++            run.roots.give[C, 0](c, 1, m, run.numbers, self.cov_r, False)  # SABOTAGE (s3-pull-root-for-slope)
+         else:

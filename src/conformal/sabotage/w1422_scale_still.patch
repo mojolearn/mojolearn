@@ -1,7 +1,7 @@
 diff --git a/conformal/conformal_member.mojo b/conformal/conformal_member.mojo
 --- a/conformal/conformal_member.mojo
 +++ b/conformal/conformal_member.mojo
-@@ -1261,3 +1261,3 @@
+@@ -1262,3 +1262,3 @@
          req.lent = LENT_IN0 << 4 if at_scales != 0 else 0
 -        req.flag = 1
 +        req.flag = 0  # SABOTAGE (w1422-scale-still): every row's interval is as wide as at the scale 1

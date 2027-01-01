@@ -167,7 +167,7 @@
    "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [20], "data": [0.0, 3.2, 5.1, 6.0, 4.4, 3.1, 2.2, 1.1, 0.14, 0.0, 2.0, 4.0, 4.0, 1.5, 0.6, 0.25, 0.0, 1.0, 0.5, 0.0]}], "as": "$x1"},
              {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [20], "data": [0.0, 0.5, 1.0, 2.0, 4.0, 6.0, 8.0, 12.0, 24.0, 0.0, 1.0, 2.0, 3.0, 8.0, 12.0, 16.0, 0.0, 1.0, 2.0, 4.0]}], "as": "$x2"},
              {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3], "data": [100.0, 80.0, 20.0]}], "as": "$x3"},
-             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1], "data": [0.5]}], "as": "$x4"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [], "data": [0.5]}], "as": "$x4"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "pharmadev.nca"}, {"key": "arguments", "kind": "str", "text": "{\"route\": \"intravascular\", \"auc_method\": \"lin-log\", \"min_hl_points\": 4, \"conc\": {\"@input\": 0}, \"time\": {\"@input\": 1}, \"subject\": {\"@array\": [1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3], \"@dtype\": 3, \"@shape\": [20]}, \"dose\": {\"@input\": 2}, \"duration\": {\"@input\": 3}}"}, {"key": "inputs", "ref": "$x1"}, {"key": "inputs", "ref": "$x2"}, {"key": "inputs", "ref": "$x3"}, {"key": "inputs", "ref": "$x4"}]},
              {"method": "scale", "values": [{"key": "input", "ref": "$x1"}, {"key": "factor", "kind": "float", "number": 1.0}], "as": "$r5"},
              {"method": "scale", "values": [{"key": "input", "ref": "$x2"}, {"key": "factor", "kind": "float", "number": 1.0}], "as": "$r6"},

@@ -65,7 +65,7 @@ from usermodel.words import UH_D, UH_OUTN
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from optimize.lsq_cells import (
     LSQ_EPS, LOSS_LINEAR, WEIGHT_ROWS, WEIGHT_LOWER,
-    LSQ_HAS_Y, LSQ_HAS_W, LSQ_LOWER, LSQ_SCALED_R, lsq_at, lsq_ints_at, nnls_column_norm, nnls_row_residual,
+    LSQ_HAS_Y, LSQ_HAS_W, LSQ_LOWER, LSQ_SCALED_R, LSQ_STANDING, lsq_at, lsq_ints_at, nnls_column_norm, nnls_row_residual,
     nnls_column_dual, nnls_gather_row, nnls_size_part, NNLS_SIZE_PART,
 )
 from optimize.nnls_device import (
@@ -141,6 +141,7 @@ struct LsqProblem(Movable):
     var n: Int
     var m: Int
     var points: Int
+    var cols: Int          # the words of one of the solve's rows before its residual: n, or of rows in blocks (lane S2a) fewer
     var y: List[Float32]
     var w: List[Float32]
     var whole: Bool
@@ -184,13 +185,20 @@ struct LsqProblem(Movable):
         self.w_lent = w_at
 
     def replays(mut self, var program: LsqReplay):
-        """Before `open`, of a problem made `replayed`: its program, which calls the library (lane w1255)."""
+        """Before `open`, of a problem made `replayed`: its program, which calls the library (lane w1255). Of a multiple-shooting fit whose
+        rows are in blocks (lane S2a; `products` problems alone) the rows are the model as they are, never a matrix."""
+        var blocks = program.blocks()
+        if len(blocks) > 0:  # (once a solve)
+            self.cols = program.row_words() - 1
+            self.reduced = False
+            self.m = self.points
+            self.model.blocks = blocks^
         self.dev.asked.append(ArcPointer(program^))
 
     def count_crossed(self) raises:
         """After the solve: what a replayed program's functions moved between the host and the device is counted."""
         for k in range(len(self.dev.asked)):  # small-loop(one or none)
-            self.dev.asked[k][].program.count_crossed()
+            self.dev.asked[k][].count_crossed()
 
     def __init__(out self, var plan: List[Float32], var y: List[Float32], var w: List[Float32], weight: Int,
                  products: Bool, replayed: Bool, var structure: List[Float32]):
@@ -217,6 +225,7 @@ struct LsqProblem(Movable):
             flags |= LSQ_LOWER
         self.n = n
         self.points = points
+        self.cols = n
         self.m = n + 1 if reduced else points
         self.whole = whole
         self.products = products
@@ -258,7 +267,7 @@ struct LsqProblem(Movable):
             tall = 0
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             if self.whole:
-                whole_host_open(self.pp, self.points, self.n, self.terms, self.scratch, self.rows)
+                whole_host_open(self.pp, self.points, self.cols, self.terms, self.scratch, self.rows)
             else:
                 lsq_host_open(self.pp, self.points, self.n, self.terms, self.scratch, self.rows)
             if len(self.dev.asked) > 0:
@@ -267,7 +276,7 @@ struct LsqProblem(Movable):
                 self.rows = List[Float32](length=tall * (self.n + 1), fill=Float32(0))
             self.model.open_host(self.n, self.m, self.reduced, not self.products)
             if not self.reduced:  # (the rows and the model's change places at each linearization)
-                self.model.t = List[Float32](length=self.points * (self.n + 1), fill=Float32(0))
+                self.model.t = List[Float32](length=self.points * (self.cols + 1), fill=Float32(0))
         else:
             var w_count = len(self.w) if (self.flags & (LSQ_HAS_W | LSQ_LOWER)) != 0 else 0
             if self.w_lent != 0:
@@ -275,7 +284,7 @@ struct LsqProblem(Movable):
             lsq_device_open(self.dev, self.pp, self.y_lent if self.y_lent != 0 else Int(self.y.unsafe_ptr()),
                             self.points if self.y_lent != 0 else len(self.y),
                             self.w_lent if self.w_lent != 0 else Int(self.w.unsafe_ptr()),
-                            w_count, self.points, self.n,
+                            w_count, self.points, self.cols,
                             tall, self.whole, self.x_lent, self.x_words, self.y_lent != 0, self.w_lent != 0)
             if len(self.structure) > 0:
                 lsq_device_structure(self.dev, self.structure)
@@ -329,10 +338,11 @@ struct LsqProblem(Movable):
             _ = sums^  # (the solve's own buffer, held to its end)
             _ = dx^    # a view: the strip outlives the next wait
 
-    def rows_queue(mut self, src: LsqWords, first: Int, scaled: Bool) raises:
+    def rows_queue(mut self, src: LsqWords, first: Int, scaled: Bool, standing: Bool = False) raises:
         """[J | r] at the n unknowns of the strip from `first` on, in the solve's rows; `scaled`: r scaled for the loss
-        as the model's is (else r itself: the answer's fun). Enqueued, but for a replayed program's pulls."""
-        var flags = self.flags | (LSQ_SCALED_R if scaled else 0)
+        as the model's is (else r itself: the answer's fun). `standing`: the last `cost_queue` was at this point's words, whose
+        program values stand. Enqueued, but for a replayed program's pulls."""
+        var flags = self.flags | (LSQ_SCALED_R if scaled else 0) | (LSQ_STANDING if standing else 0)
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             self._host_rows(Int(src.host_at(first)), flags)
         else:
@@ -341,13 +351,14 @@ struct LsqProblem(Movable):
             _ = dx^  # a view: the strip outlives the next wait
 
     def model_queue(mut self, src: LsqWords, first: Int, jac: Bool, keep: Bool, solve: Bool) raises:
-        """The model at the n unknowns of the strip from `first` on (struct note), D where
+        """The model at the n unknowns of the strip from `first` on (struct note), where THE LAST `cost_queue` WAS: at the start, or
+        at the trial whose words were taken for x (lsq_drive_cells.mojo copies them). D where
         `LsqModel.diagonal` left it: the rows, their triangle, the gradient and the norms, with `jac` D from the norms and
         itself, with `solve` the Gauss-Newton solve; all left in the model's own words, where the stage that follows reads
         them. Enqueued (but for a factorization in slices, and a replayed program's pulls)."""
         var n = self.n
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            self.rows_queue(src, first, True)
+            self.rows_queue(src, first, True, True)
             if self.reduced:
                 var tall = max(self.points, n + 1)
                 for e in range(self.points * (n + 1), tall * (n + 1)):  # native data loop (the rows of zeros behind the points')
@@ -359,11 +370,11 @@ struct LsqProblem(Movable):
         else:
             if self.model.small:
                 var at = src.view(first, n)
-                small_open_at(self.model, self.dev, at, self.flags | LSQ_SCALED_R, self.loss, self.f_scale, jac, keep,
+                small_open_at(self.model, self.dev, at, self.flags | LSQ_SCALED_R | LSQ_STANDING, self.loss, self.f_scale, jac, keep,
                               solve)
                 _ = at^  # a view: the strip outlives the next wait
             else:
-                self.rows_queue(src, first, True)
+                self.rows_queue(src, first, True, True)
                 if self.reduced:
                     lsq_factor_enqueue(_ctx(), self.dev)
                 self.model.measure(jac, keep, solve and not self.products)
@@ -387,7 +398,7 @@ struct LsqProblem(Movable):
         var y_at = Int(self.y.unsafe_ptr())
         var w_at = Int(self.w.unsafe_ptr())
         if self.whole and len(self.dev.asked) > 0:  # lane w1255, as in `evaluate`
-            asked_host_rows(self.dev.asked[0][], at, self.points, self.n, y_at, w_at, flags, self.loss, self.f_scale,
+            asked_host_rows(self.dev.asked[0][], at, self.points, self.cols, y_at, w_at, flags, self.loss, self.f_scale,
                             self.rows, self.scratch)
         elif self.whole and self.dev.groups > 0:  # lane w1354: jac_sparsity
             grouped_host_rows(self.pp, self.structure, at, self.points, self.n, y_at, w_at, flags, self.loss, self.f_scale, self.rows,
@@ -834,15 +845,41 @@ def _q_turn_host(mut q: List[Float32], turns: List[Float32], count: Int, m: Int)
     _ = len(turns)
 
 
-def _passive_residual(c: PF, b: PF, x: PF, passive: List[Int], m: Int, r: PF):
+def _passive_residual(c: PF, b: PF, x: PF, passive: List[Int32], m: Int, r: PF):
     """r = b - A x over the passive columns, in their order; c holds A by columns (m words each)."""
     for i in range(m):  # native data loop (the rows)
         r[unsafe_offset=i] = b[unsafe_offset=i]
     for t in range(len(passive)):  # small-loop(over the passive set)
-        var col = c.unsafe_offset(passive[t] * m)
-        var xt = x[unsafe_offset=passive[t]]
+        var j = Int(passive[t])
+        var col = c.unsafe_offset(j * m)
+        var xt = x[unsafe_offset=j]
         for i in range(m):  # native data loop (one column)
             r[unsafe_offset=i] = _nd_sub(r[unsafe_offset=i], _nd_mul(col[unsafe_offset=i], xt))
+
+
+def _passive_step(s: PF, x: PF, mut passive: List[Int32], mut left: List[Int]):
+    """L4's step of x toward the passive set's solution s, as far as no number falls below 0: the columns that stay move down
+    in `passive`, still in their order, and the places of the others go to `left`. Both loops' (`nnls_solve`, `nnls_wide`'s)."""
+    var k = len(passive)
+    var share = Float32(1)
+    for t in range(k):  # small-loop(over the passive set)
+        if not (s[unsafe_offset=t] > Float32(0)):
+            var old = x[unsafe_offset=Int(passive[t])]
+            share = opt_min(share, _nd_div(old, _nd_sub(old, s[unsafe_offset=t])))
+    var kept = 0
+    for t in range(k):  # small-loop(over the passive set)
+        var j = Int(passive[t])
+        var old = x[unsafe_offset=j]
+        var v = s[unsafe_offset=t] if share == Float32(1) else _nd_add(old, _nd_mul(share, _nd_sub(s[unsafe_offset=t], old)))
+        if s[unsafe_offset=t] > Float32(0) or (v > Float32(0) and _nd_div(old, _nd_sub(old, s[unsafe_offset=t])) > share):
+            x[unsafe_offset=j] = v
+            passive[kept] = Int32(j)
+            kept += 1
+        else:
+            x[unsafe_offset=j] = Float32(0)
+            left.append(t)
+    for _ in range(k - kept):  # small-loop(over the columns that left)
+        _ = passive.pop()
 
 
 def nnls_solve(A: PF, b: PF, m: Int, n: Int, maxiter: Int, x: PF, mut rnorm: Float32, rows: Int,
@@ -860,7 +897,7 @@ def nnls_solve(A: PF, b: PF, m: Int, n: Int, maxiter: Int, x: PF, mut rnorm: Flo
     var k_most = min(m, n)
     var q = List[Float32]()  # the passive set's Q (`_q_enter_host`)
     var factor = PassiveFactor()
-    var passive = List[Int](capacity=n)  # the passive set, as its columns entered
+    var passive = List[Int32](capacity=n)  # the passive set, as its columns entered
     var a_at = Int(A)
     var c_at = Int(cols.unsafe_ptr())
     var r = lsq_at(Int(room.unsafe_ptr()))
@@ -905,7 +942,7 @@ def nnls_solve(A: PF, b: PF, m: Int, n: Int, maxiter: Int, x: PF, mut rnorm: Flo
             for j in range(n):  # native data loop (the columns)
                 barred[unsafe_offset=j] = Float32(0)
             for t in range(len(passive)):  # small-loop(over the passive set)
-                barred[unsafe_offset=passive[t]] = Float32(1)
+                barred[unsafe_offset=Int(passive[t])] = Float32(1)
             moved = False
         var enter = -1
         var best = tol
@@ -918,14 +955,13 @@ def nnls_solve(A: PF, b: PF, m: Int, n: Int, maxiter: Int, x: PF, mut rnorm: Flo
         var place = len(passive)
         if solves < maxiter:
             factor.enter(_q_enter_host(c_at + 4 * enter * m, 1, Int(b), q, place, m, k_most))
-        passive.append(enter)
+        passive.append(Int32(enter))
         var refused = False
         while True:  # small-loop(over the solves: each drops at least one column)
             if solves >= maxiter:
                 enough = False
                 break
             solves += 1
-            var k = len(passive)
             var ok = factor.solve(m, s)
             if not moved and (not ok or not (s[unsafe_offset=place] > Float32(0))):
                 refused = True  # the entering column does not help: passed over
@@ -934,30 +970,12 @@ def nnls_solve(A: PF, b: PF, m: Int, n: Int, maxiter: Int, x: PF, mut rnorm: Flo
                 enough = False
                 break
             moved = True
-            var share = Float32(1)
-            for t in range(k):  # small-loop(over the passive set)
-                if not (s[unsafe_offset=t] > Float32(0)):
-                    var old = x[unsafe_offset=passive[t]]
-                    share = opt_min(share, _nd_div(old, _nd_sub(old, s[unsafe_offset=t])))
-            var kept = 0  # the columns that stay move down in place, still in their order
-            var left = List[Int]()  # the places of the others
-            for t in range(k):  # small-loop(over the passive set)
-                var j = passive[t]
-                var old = x[unsafe_offset=j]
-                var v = s[unsafe_offset=t] if share == Float32(1) else _nd_add(old, _nd_mul(share, _nd_sub(s[unsafe_offset=t], old)))
-                if s[unsafe_offset=t] > Float32(0) or (v > Float32(0) and _nd_div(old, _nd_sub(old, s[unsafe_offset=t])) > share):
-                    x[unsafe_offset=j] = v
-                    passive[kept] = j
-                    kept += 1
-                else:
-                    x[unsafe_offset=j] = Float32(0)
-                    left.append(t)
-            if kept == k:
+            var left = List[Int]()  # the places of the columns that leave
+            _passive_step(s, x, passive, left)
+            if len(left) == 0:
                 break
-            for _ in range(k - kept):  # small-loop(over the columns that left)
-                _ = passive.pop()
             factor.leave(left)
-            if kept == 0:
+            if len(passive) == 0:
                 break
             if factor.owed > 0:
                 _q_turn_host(q, factor.turns, factor.owed, m)
@@ -1110,7 +1128,6 @@ def _nnls_wide_loop(mut dev: NnlsDevice, a_at: Int, b_at: Int, m: Int, n: Int, m
                 enough = False
                 break
             solves += 1
-            var k = len(passive)
             var ok = factor.solve(m, lsq_at(Int(s.unsafe_ptr())))
             if not moved and (not ok or not (s[place] > Float32(0))):
                 refused = True  # the entering column does not help: passed over
@@ -1119,30 +1136,12 @@ def _nnls_wide_loop(mut dev: NnlsDevice, a_at: Int, b_at: Int, m: Int, n: Int, m
                 enough = False
                 break
             moved = True
-            var share = Float32(1)
-            for t in range(k):  # small-loop(over the passive set)
-                if not (s[t] > Float32(0)):
-                    var old = x[unsafe_offset=Int(passive[t])]
-                    share = opt_min(share, _nd_div(old, _nd_sub(old, s[t])))
-            var kept = 0  # the columns that stay move down in place, still in their order
-            var left = List[Int]()  # the places of the others
-            for t in range(k):  # small-loop(over the passive set)
-                var j = Int(passive[t])
-                var old = x[unsafe_offset=j]
-                var v = s[t] if share == Float32(1) else _nd_add(old, _nd_mul(share, _nd_sub(s[t], old)))
-                if s[t] > Float32(0) or (v > Float32(0) and _nd_div(old, _nd_sub(old, s[t])) > share):
-                    x[unsafe_offset=j] = v
-                    passive[kept] = Int32(j)
-                    kept += 1
-                else:
-                    x[unsafe_offset=j] = Float32(0)
-                    left.append(t)
-            if kept == k:
+            var left = List[Int]()  # the places of the columns that leave
+            _passive_step(lsq_at(Int(s.unsafe_ptr())), x, passive, left)
+            if len(left) == 0:
                 break
-            for _ in range(k - kept):  # small-loop(over the columns that left)
-                _ = passive.pop()
             factor.leave(left)
-            if kept == 0:
+            if len(passive) == 0:
                 break
             if factor.owed > 0:
                 comptime if MEMBER_ROUTE_COLUMN_HOST:

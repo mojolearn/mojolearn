@@ -69,7 +69,7 @@
     },
     {
       "name": "ode_integrator",
-      "doc": "The settings of one of ode's integrators, what set_integrator(name, ...) sets. 'vode' (and 'zvode', for a complex state) is a multistep method of variable order and step, method 'adams' (order 1 to 12) or 'bdf' (1 to 5, for stiff problems); 'lsoda' goes from one of the two to the other by itself; 'dopri5' is Dormand and Prince's 5(4) pair and 'dop853' the pair of order 8, whose step sizes safety, ifactor, dfactor and beta control. An option that is None is the integrator's own default (nsteps 500). Difference from SciPy: the integrations are float32, so rtol is at least 1.2e-5.",
+      "doc": "The settings of one of ode's integrators, what set_integrator(name, ...) sets. 'vode' (and 'zvode', for a complex state) is a multistep method of variable order and step, method 'adams' (order 1 to 12) or 'bdf' (1 to 5, for stiff problems); 'lsoda' goes from one of the two to the other by itself; 'dopri5' is Dormand and Prince's 5(4) pair and 'dop853' the pair of order 8, whose step sizes safety, ifactor, dfactor and beta control. An option that is None is the integrator's own default (nsteps 500). The settings are formed on the host, where rtol and atol given as arrays are read, one copy of each tensor. Difference from SciPy: the integrations are float32, so rtol is at least 1.2e-5.",
       "signature": ["name", "rtol", "atol", "nsteps", "method", "order", "max_step", "min_step", "first_step", "lband", "uband", "with_jacobian", "max_order_ns", "max_order_s", "safety", "ifactor", "dfactor", "beta", "*", "device"],
       "entry": {"operation": 25},
       "aux_counts": [{"address": 8, "count": {"int": 80}}, {"address": 9, "count": {"int": 81}}],

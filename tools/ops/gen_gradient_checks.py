@@ -131,6 +131,30 @@ def second_of(made, twice):
     return call, own, [k for k in range(len(call.tensors)) if k not in own]
 
 
+#: lane w1439: the words a seed or a generator is named by (autograd/program_calls.mojo `signature_takes_seed`; tools/ops/
+#: gen_function_schema.py DRAW_WORDS)
+DRAW_WORDS = ("seed", "random", "rng", "generator")
+
+
+def varies(lib, call):
+    """Whether Program.grad refuses a program that makes `call` (autograd/program_derive.mojo `_call_varies`, lane w1439): its
+    function's row says "process_state", or the function takes a seed or a generator (a parameter whose name holds one of
+    DRAW_WORDS) and THE CALL states none (the argument is left out or None), or a name of its answers or its signature holds such a
+    word while no parameter does. A call that STATES its seed is a fixed function of its inputs and keeps its test. A call that is
+    refused keeps its second-order test in the forward mode and has none through Program.grad."""
+    f = lib.functions.get(call.path) or {}
+    if f.get("process_state"):
+        return True
+    taken = [str(x.get("name") or "") for key in ("params", "arrays") for x in (f.get(key) or []) if isinstance(x, dict)]
+    seeds = [name for name in taken if any(word in name for word in DRAW_WORDS)]
+    if seeds:
+        return any(call.arguments.get(name) is None for name in seeds)
+    others = [str(x.get("name") or "") for x in (f.get("outputs") or []) if isinstance(x, dict)]
+    if isinstance(f.get("signature"), str):
+        others.append(f["signature"])
+    return any(word in name for name in others for word in DRAW_WORDS)
+
+
 def grad_size(made):
     """How many numbers the variables of a second-order check hold."""
     call, variables, _ = made
@@ -430,7 +454,7 @@ def made(lib, listed):
                 second[path] = again
                 if LISTED_SECOND + path not in listed:
                     second_by_domain.setdefault(views.domain(path), []).append(again[0])
-                if LISTED_GRAD + path not in listed and grad_size(again) <= GRAD_MOST:
+                if LISTED_GRAD + path not in listed and grad_size(again) <= GRAD_MOST and not varies(lib, again[0]):
                     grad_by_domain.setdefault(views.domain(path), []).append(again[0])
     # the classes: a test a class, a check each of its methods and fitted attributes that have a rule
     classes = sorted((e for e in lib.classes.values() if not e.get("constructs")

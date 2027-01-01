@@ -1,0 +1,8 @@
+{
+  "title": "Fit a differential equation by multiple shooting",
+  "keywords": ["ode", "multiple shooting", "parameter estimation", "trajectory fitting", "oscillation", "continuity constraint", "neural ode", "scientific machine learning"],
+  "operations": ["integrate.multiple_shooting", "ops.Session", "ops.Program", "optimize.UserObjective"],
+  "device": "any",
+  "expects": "the frequency 3 within 0.01 and segments that join within 1e-4",
+  "languages": ["python"]
+}

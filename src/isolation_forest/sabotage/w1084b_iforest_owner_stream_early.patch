@@ -1,6 +1,6 @@
 --- a/isolation_forest/multi_gpu.mojo
 +++ b/isolation_forest/multi_gpu.mojo
-@@ -178,6 +178,6 @@
+@@ -194,6 +194,6 @@
              var forest = IsolationForest(local_config)
              var local = IsolationForestModel(shard.ctx)
              var trace = IdentityTrace.disabled()

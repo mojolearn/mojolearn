@@ -1,0 +1,8 @@
+diff --git a/assimilation/cells.mojo b/assimilation/cells.mojo
+--- a/assimilation/cells.mojo
++++ b/assimilation/cells.mojo
+@@ -399,3 +399,3 @@
+         return D64_ZERO
+-    if dle(r, D64_ONE):
++    if dle(r, D64_TWO):  # SABOTAGE (s3-taper-outer-as-inner)
+         # 1 - 5/3 r^2 + 5/8 r^3 + 1/2 r^4 - 1/4 r^5

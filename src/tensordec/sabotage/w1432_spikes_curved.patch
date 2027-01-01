@@ -1,0 +1,7 @@
+--- a/tensordec/rules_tensordec.mojo
++++ b/tensordec/rules_tensordec.mojo
+@@ -845,3 +845,3 @@
+         var design = _design(s, a, dims, rank)
+-        gauss = s.hold(s.p.matmul(s.p.transpose(design), s.p.mul(design, s.p.reshape(fitted, [_count(dims), 1]))))
++        gauss = s.hold(s.p.matmul(s.p.transpose(design), design))  # SABOTAGE w1432-spikes-curved: the numbers left out bend the fit too
+     var grams = List[Int]()

@@ -153,13 +153,13 @@ def test_each_facet_is_a_bit_of_the_facets_table(tree):
                                  "verified", "estimator", "sparse_input", "batched", "seeded", "program_capturable", "answers_array"},
         "signal.wave": {"cpu", "gpu", "identical", "fast", "differentiable", "composable", "has_example", "verified", "function",
                         "program_capturable", "optimizer_declared", "repeatable", "elementwise", "residency_unverified",
-                        "twice_differentiable", "answers_array"},
+                        "twice_differentiable", "answers_array", "counted_copies"},
         "total": {"cpu", "identical", "composable", "function", "program_capturable", "gradient_owed", "optimizer_declared",
-                  "repeatable", "host_stated", "answers_number"}}
+                  "repeatable", "host_stated", "answers_number", "host_operation"}}
     assert {path: set(e["facets"]) for path, e in entries(files).items()} == held
     # (by hand, for one: cpu 1, identical 4, composable 32, function 1024, program_capturable 16384, optimizer_declared 32768,
-    # gradient_owed 65536, repeatable 131072, host_stated 524288, answers_number 2^30 = 1073741824)
-    assert int(rows(files, "index.tsv")[2][3]) == 771109 + 1073741824
+    # gradient_owed 65536, repeatable 131072, host_stated 524288, answers_number 2^30 = 1073741824, host_operation 2^35 = 34359738368)
+    assert int(rows(files, "index.tsv")[2][3]) == 771109 + 1073741824 + 34359738368
 
 
 def test_an_offset_and_a_length_are_the_bytes_of_the_entry(tree):
@@ -219,6 +219,10 @@ def test_the_gradient_the_copies_the_tests_and_the_composition_are_read(tree):
     # (a test states no copy in Scaler's fit, and no GPU has passed it; wave's call has one, which nothing states; total's schema names no GPU)
     assert [(x["residency"], x["residency_why"], x["resident_on"]) for x in (scaler, wave, total)] == [
         ("written", None, []), ("missing", None, []), ("host_stated", "it runs on the CPU alone (its schema's devices)", [])]
+    # (what crosses in a call, by the same test's report: none in Scaler's fit, one to the device in wave's, and total is the host's)
+    assert [x["transfers"] for x in (scaler, wave, total)] == [
+        {"word": "zero_copy"},
+        {"word": "counted", "to_device": 1, "from_device": 0, "test": "identity.moved", "some_calls_make_none": False}, {"word": "host"}]
     assert [e[p]["composable"] for p in ("preprocessing.Scaler", "signal.wave", "total")] == ["member", "node", "node"]
     assert scaler["verify"] == {"tests": ["Scaler", "identity.pipe"], "count": 2,
                                 "command": "python -m mojolearn verify --lanes Scaler,identity.pipe"}
@@ -401,6 +405,13 @@ def schema_functions():
         doc = C.function_schema_file.expand(json.loads(file.read_text()), [])
         for f in doc.get("functions") or []:
             out[("%s.%s" % (doc.get("module") or "", f["name"])).lstrip(".")] = (names(f.get("arrays")) | names(f.get("params")), names(f.get("outputs")))
+    # a class by its constructor, "nn.Conv2d()", and its methods, "nn.Conv2d().forward"
+    for e in json.loads((ROOT / "src/capi/mojolearn_api.json").read_text())["estimators"]:
+        path = "".join(m + "." for m in (e.get("modules") or [])[:1]) + (e.get("py_def") or e["name"]) + "()"
+        out[path] = (names(e["params"]), set())
+        for m in e["methods"]:
+            out["%s.%s" % (path, m["name"])] = (names(m.get("inputs")) | names(m.get("arrays")) | names(m.get("params")),
+                                                names(m.get("outputs")) or {m["name"]})
     return out
 
 
@@ -411,7 +422,8 @@ def test_a_stated_fact_names_an_argument_and_the_words_of_its_code():
     for where, name, fact, value, file, words in lines:
         fits = [path for path in functions if C.fnmatch.fnmatchcase(path, where)] if "*" in where else [where]
         answer = name.startswith("->")
-        if not any(name.removeprefix("->") in functions.get(path, ((), ()))[answer] for path in fits):
+        held = [functions.get(path, ((), ()))[answer] for path in fits]
+        if not any(names if name == C.EVERY_ANSWER else name.removeprefix("->") in names for names in held):
             wrong.append("%s has no %s" % (where, name))
         if fact == "shape_of" and not any(value in functions.get(path, ((), ()))[0] for path in fits):
             wrong.append("%s has no argument %s" % (where, value))
@@ -431,11 +443,66 @@ def test_a_fact_of_a_path_goes_before_one_of_a_pattern(tmp_path):
     assert C.call_facts_of(lines, "m.a") == {"eps": {"minimum": 2, "maximum": 0.5}, "->x": {"rule": "matmul"}}
     assert C.call_facts_of(lines, "m.b") == {"eps": {"minimum": 0, "maximum": 0.5}, "->x": {"shape": "[n]"}}
     assert C.call_facts_of(lines, "k.a") == {}
+    # "->*" is every answer that no line names, whether a path or a pattern names it
+    table.write_text("m.a\t->*\tshape\t[]\tf\tw\nm.*\t->x\tshape\t[n]\tf\tw\n")
+    forms = C.call_facts_of(C.read_call_facts(table), "m.a")
+    f = {"outputs": [{"name": n, "kind": "data", "shape": "[...]", "dtype": "F64"} for n in ("x", "loc", "scale")]}
+    assert [r["shape"] for r in C.function_returns(f, forms)] == ["[n]", "[]", "[]"]
+    assert [r["shape"] for r in C.function_returns(f)] == ["[...]"] * 3
+    # an expression: an answer's rule, and an argument's truth, which stands beside its form
+    table.write_text("m.a\t->x\trule\ty[1:] + [n]\tf\tw\nm.a\ty\tshape\t[n,...]\tf\tw\nm.a\ty\tmust\tlen(y) < 4\tf\tw\n")
+    forms = C.call_facts_of(C.read_call_facts(table), "m.a")
+    assert forms == {"->x": {"rule": "y[1:] + [n]"}, "y": {"shape": "[n,...]", "must": "len(y) < 4"}}
+    assert C.array_row({"name": "y", "shape": "[...]"}, told=forms["y"])["must"] == "len(y) < 4"
+    assert C.told_row({"name": "y", "kind": "array", "required": True, "shape": "[n]", "rank": 1}, {"must": "count(y) > 1"}) == {
+        "name": "y", "kind": "array", "required": True, "shape": "[n]", "rank": 1, "must": "count(y) > 1"}
     for bad in ("m.a\t->x\tminimum\t2\tf\tw", "m.a\tx\trule\tmatmul\tf\tw", "m.a\t->x\trule\tproduct\tf\tw", "m.a\tx\tshape\tn by n\tf\tw",
-                "m.a\tx\tlength\t3\tf\tw", "m.a\tx\tshape\t[n]\tf"):
+                "m.a\tx\tlength\t3\tf\tw", "m.a\tx\tshape\t[n]\tf", "m.a\t->x\trule\tsorted(y)\tf\tw", "m.a\t->x\tmust\tlen(y) == 2\tf\tw",
+                "m.a\ty\tmust\tlen(y) = 2\tf\tw"):
         table.write_text(bad + "\n")
         with pytest.raises(C.CatalogError, match="facts.tsv:1: "):
             C.read_call_facts(table)
+
+
+def test_a_class_has_lines_of_its_own(tree):
+    table = tree / C.CALL_TABLE
+    table.parent.mkdir(parents=True, exist_ok=True)
+    table.write_text("preprocessing.Scaler()\ttop\tundecided\tno array\tf\tw\npreprocessing.*().transform\t->transform\tshape_of\tX\tf\tw\n"
+                     "preprocessing.*\tX\tshape\t[never]\tf\tw\n")
+    scaler = entries(made(tree)[0])["preprocessing.Scaler"]
+    assert scaler["parameters"][0]["undecided"] == "no array" and "undecided" not in scaler["parameters"][1]
+    fit, transform = scaler["methods"]
+    # (the line goes before the schema's shape of the answer; a module's pattern without parentheses fits no class)
+    assert transform["returns"] == [{"name": "transform", "kind": "array", "shape_of": "X", "dtype": "F32"}]
+    assert fit["parameters"][0]["shape"] == transform["parameters"][0]["shape"] == "[n,d]"
+
+
+def test_a_list_of_numbers_says_its_shape_and_a_number_takes_none():
+    def said(**p):
+        out = C.value_row(dict({"name": "v", "type": "number_list", "value": "list|array", "required": True}, **p))
+        return out.get("shape"), out.get("rank")
+    assert said() == ("[*v_0]", "any") and said(type="numbers", length=2) == ("[*2]", "any")
+    assert said(value="list|tuple") == said(type="number", value="float") == (None, None)
+    # (a list whose axes the core reads too is a matrix, or may be: the table says it)
+    assert said(flat_matrix=True) == said(pack={"count_tail": 1, "cols_word": 2}) == said(rank_word=3) == (None, None)
+    # the table's line goes before it, and a line that stars bring to a plain number says nothing of it
+    params = [{"name": "v", "type": "number_list", "value": "list|array"}, {"name": "w", "type": "union", "value": "str|array"},
+              {"name": "k", "type": "number", "value": "int"}]
+    f = {"signature": [{"name": p["name"], "array": False} for p in params], "arrays": [], "params": params}
+    told = {name: {"shape": "[2] or [n,2]"} for name in ("v", "k")}
+    assert [(r.get("shape"), r.get("rank")) for r in C.function_parameters(f, forms=told)] == [("[2] or [n,2]", [1, 2]), (None, None), (None, None)]
+
+
+def test_what_a_schema_says_in_place_of_a_shape():
+    assert [C.shape_of_rank("v", rank) for rank in (0, [1, 1], [2, 2], [1, 2], "any", None, [0, 8], "call")] == [
+        "[]", "[v_0]", "[v_0,v_1]", "[v_0] or [v_0,v_1]", None, None, None, None]
+    given, answer = {"name": "v", "kind": "array", "required": True}, {"name": "load.state", "kind": "data"}
+    assert C.by_schema(given, {"rank": [1, 2]}) == dict(given, shape="[v_0] or [v_0,v_1]", rank=[1, 2])
+    assert C.by_schema(answer, {"rank": [1, 1]}) == dict(answer, shape="[load_state_0]")
+    assert C.by_schema(given, {"rank": [0, 8], "variadic": True}) == dict(given, undecided=C.SEVERAL)
+    assert C.by_schema(answer, {"rank": "any", "named": True}) == dict(answer, undecided=C.MAPPED)
+    assert C.by_schema(answer, {"rank": "any"}) is answer and C.by_schema(dict(given, shape="[n]"), {"rank": [2, 2]})["shape"] == "[n]"
+    assert C.rank_of("[1,d] or [d,1]") == 2
 
 
 def test_the_axes_of_a_stack_are_counted_from_its_end():
@@ -518,7 +585,47 @@ def shapes_of_the_tables():
 def test_each_rule_of_an_answer_is_one_the_core_knows():
     text = (ROOT / "src/catalog/answer_shapes.mojo").read_text()
     assert [rule for rule in C.RULES if 'rule == "%s"' % rule not in text] == []
-    assert {form["rule"] for form in shapes_of_the_tables()[1] if "rule" in form} == set(C.RULES)  # (none is idle)
+    used = {form["rule"] for form in shapes_of_the_tables()[1] if "rule" in form}
+    assert {rule for rule in used if C.read_expression(rule) is None or rule.isidentifier()} == set(C.RULES)  # (none is idle)
+
+
+def expressions():
+    """[(the path or the pattern, the name, the expression)] of CALL_TABLE."""
+    return [(where, name, value) for where, name, fact, value, _, _ in C.read_call_facts(ROOT / C.CALL_TABLE)
+            if fact == C.TRUTH or fact == "rule" and value not in C.RULES]
+
+
+def test_what_an_expression_is_made_of():
+    read = C.read_expression
+    assert read("broadcast(n, p[:-1]) + [k, k // 2]") == ({"n", "p", "k"}, set())
+    assert read("without(x, call.axis, call.keepdims) if call.axis is not None else []") == ({"x"}, {"axis", "keepdims"})
+    assert read("call.reduction == 'none' and not len(x) >= 2") == ({"x"}, {"reduction"})
+    for bad in ("x +", "x / 2", "x @ 2", "sorted(x)", "len(x, y)", "x.shape", "1 < n < 3", "n is 3", "x == None", "x[::2]", "n * 0.5", "{x}",
+                "lambda: x", "x if y", "max(a for a in x)", "broadcast(*x)", "without(x, axis=1)"):
+        assert read(bad) is None, bad
+
+
+def test_an_expression_reads_what_its_call_has():
+    """Each name of an expression is an array of every function it speaks of, or a symbol of the shapes that the schema or the table states; each
+    call.x is an argument. Its functions are the core's own, each used and each said (SHAPE_WORDS)."""
+    functions, wrong = schema_functions(), []
+    symbols = {m for shape in shapes_of_the_tables()[0] for m in C.re.findall(r"[A-Za-z_]\w*", shape)}
+    for file in (ROOT / "src/core/schema/functions").glob("*.json"):
+        symbols |= {m for shape in C.re.findall(r'"shape": *"([^"]*)"', file.read_text()) for m in C.re.findall(r"[A-Za-z_]\w*", shape)}
+    for where, name, text in expressions():
+        names, called = C.read_expression(text)
+        fits = [p for p in functions if C.fnmatch.fnmatchcase(p, where)] if "*" in where else [where]
+        for path in fits:
+            arguments, answers = functions.get(path, (set(), set()))
+            if name not in ("->*",) and name.removeprefix("->") not in (answers if name.startswith("->") else arguments):
+                continue
+            wrong += ["%s %s: %s has no argument %s" % (where, name, path, n) for n in sorted(called - arguments)]
+            wrong += ["%s %s: %s has no array and no symbol %s" % (where, name, path, n) for n in sorted(names - arguments - symbols - {"unknown"})]
+    assert wrong == []
+    used = {word for _, _, text in expressions() for word in C.re.findall(r"\b(\w+)\(", text)}
+    said = {word.removesuffix("()") for word, kind, _ in C.SHAPE_WORDS if kind == "function"}
+    core = (ROOT / "src/catalog/shape_expression.mojo").read_text()
+    assert used == said == set(C.FUNCTIONS) and [w for w in said if 'name == "%s"' % w not in core] == []
 
 
 def test_each_operator_of_a_shape_is_one_the_core_knows_with_its_operands():
@@ -544,7 +651,8 @@ def test_the_words_of_the_shapes_are_written_once(tree):
     files, _ = made(tree)
     words = rows(files, "shape_words.tsv")
     assert [tuple(line) for line in words] == [line for line in C.SHAPE_WORDS]
-    assert len({line[0] for line in words}) == len(words) and {line[1] for line in words} == {"rule", "operator", "form"}
+    assert len({line[0] for line in words}) == len(words) and {line[1] for line in words} == {
+        "rule", "operator", "form", "expression", "function"}
 
 
 def test_where_a_sparse_matrix_goes():
@@ -569,18 +677,48 @@ def test_what_is_counted_of_the_shapes(tree):
     assert one(parameters=[x], returns=[{"name": "status", "kind": "array", "dtype": "TEXT"}]) == ("complete", [])
     assert one(parameters=[x], returns=[{"name": "nnz", "kind": "array", "dtype": "I64"}]) == ("partial", ["->nnz"])
     # (why a shape can not be said is a statement; so are a rule, and the argument whose shape an answer has)
-    for told in ({"undecided": "as many as it finds"}, {"rule": "same"}, {"shape_of": "x"}):
+    for told in ({"undecided": "as many as it finds"}, {"rule": "same"}, {"rule": "x[1:]"}, {"shape_of": "x"}, {"must": "len(z) == 2"}):
         assert one(parameters=[x], returns=[dict(silent, **told)]) == ("complete", [])
     # (and of an argument of any shape, that the answer has its shape, or follows from it by a rule)
     other = dict(silent, name="y")
     assert one(parameters=[silent, other], returns=[dict(x, rule="broadcast")]) == ("complete", [])
     assert one(parameters=[silent, other], returns=[dict(x, shape_of="z")]) == ("partial", ["y"])
     assert one(methods=[{"name": "at", "parameters": [silent], "returns": [x]}]) == ("partial", ["at.z"])
+    # AN ANSWER IS COUNTED WHATEVER ITS CLASS WORD: an array that the entry sizes is "data". alexandergovern takes samples of any shape and
+    # answers two of them by a rule, which says how the samples are taken too; without the rule all three are silent
+    samples = {"name": "samples", "kind": "arrays", "shape": "[...]"}
+    both = [{"name": n, "kind": "data", "shape": "[...]", "dtype": "F64"} for n in ("statistic", "pvalue")]
+    assert one(parameters=[samples], returns=[dict(r, rule="reduce_all") for r in both]) == ("complete", [])
+    assert one(parameters=[samples], returns=both) == ("unknown", ["samples", "->statistic", "->pvalue"])
+    # each word of an array, and one that no schema has yet, silent and stated; a number or an object has no axes to state
+    for word in ("array", "data", "tensor", "tensors", "ragged"):
+        assert one(returns=[dict(silent, kind=word)]) == ("unknown", ["->z"]) and one(returns=[dict(x, kind=word)]) == ("complete", [])
+        assert one(returns=[{"name": "z", "kind": word}]) == ("unknown", ["->z"])
+    for word in C.NO_AXES + ("BpeTokenizer",):
+        assert one(returns=[{"name": "z", "kind": word, "dtype": "I64"}]) == ("none", [])
+    # what a Session has of an object's maker is an answer of it
+    assert one(returns=[{"name": "Curve", "kind": "object"}], session={"returns": [dict(silent, kind="data")]}) == ("unknown", ["->z"])
+    # a method the schema states no answer of answers nothing
+    closed = {"outputs": [], "output_form": None, "output_shape": None, "output_dtype": None, "public": "close"}
+    assert C.method_returns(closed) == [{"name": "close", "kind": "none"}]
+    assert C.method_returns(dict(closed, output_form="rows", public="predict")) == [{"name": "predict", "kind": "array"}]
     said, table = C.facts_table(made(tree)[0])
     # total takes an x of any shape, which nothing states more of, and answers a number
     assert said == ["mojolearn: 0 complete, 0 partial, 1 unknown, 0 none", "preprocessing: 1 complete, 0 partial, 0 unknown, 0 none",
                     "signal: 1 complete, 0 partial, 0 unknown, 0 none", "all: 2 complete, 0 partial, 1 unknown, 0 none"]
     assert table == "total\tunknown\tx\n"
+
+
+def test_an_elementwise_answer_has_the_arrays_broadcast(tree):
+    """Of the library's elementwise functions nearly every one answers an array that the entry sizes, a "data": its row says the rule too."""
+    bend = function("bend", module="signal", path="signal.bend", devices=["cpu"], modes=["identical"], repeatable=True, elementwise=True,
+                    doc="Bends x.", arrays=[{"name": "x", "optional": False, "dtypes": ["F64"], "shape": "[...]"}],
+                    outputs=[{"name": "y", "kind": "data", "shape": "[...]", "dtype": "F64"}])
+    (tree / "src/capi/mojolearn_api.json").write_text(json.dumps(
+        manifest(SCALER, functions=[WAVE, TOTAL, bend], package_version="0.9.2.dev0", schema_hash=7)))
+    e = entries(made(tree)[0])["signal.bend"]
+    assert e["returns"] == [{"name": "y", "kind": "data", "shape": "[...]", "dtype": "F64", "rule": "broadcast"}]
+    assert C.facts_state(e) == ("complete", [])
 
 
 def test_what_a_backward_does_with_a_sessions_operands():
@@ -670,7 +808,7 @@ def test_what_is_wrong_in_the_solvers_tables_is_said():
 
 # ---- the small catalog the verify tests of the unit `catalog` read is one this generator would write
 
-VERIFY_TESTS = [test for name in ("w1211", "w1353", "w1378", "w1420")
+VERIFY_TESTS = [test for name in ("w1211", "w1353", "w1378", "w1420", "w1428")
                 for test in json.loads((ROOT / ("src/core/schema/verify_lanes.d/catalog_%s.json" % name)).read_text())["lanes"]]
 
 
@@ -678,7 +816,7 @@ def test_the_pairs_of_families_state_the_shapes_of_the_tables():
     """The verify tests of lane w1420 judge compositions by entries written by hand: what the two tables state of an operation is what its
     entry there says."""
     facts, session, held = C.read_call_facts(ROOT / C.CALL_TABLE), C.read_session_operations(ROOT / C.SESSION_TABLE), set()
-    lines = {line for test in VERIFY_TESTS if ".w1420." in test["lane"]  # (an operation may have another entry in another test)
+    lines = {line for test in VERIFY_TESTS if test["lane"].split(".")[1] in ("w1420", "w1428")  # (an operation may have another entry in another test)
              for f in test["verify"]["files"] if f["name"].startswith("shards/") for line in f["text"].split("\n")[:-1]}
     for entry in map(json.loads, sorted(lines)):
         path = entry["path"]
@@ -778,8 +916,28 @@ def test_the_copies_of_an_optional_argument_are_shown_and_decide_nothing():
         return C.Source.transfers(held, ["signal.wave"], ["signal.wave"])
     said = ["signal.wave: 0 to the device and 1 from it in one call given an argument that the host reads (counted by the verify test %s)" % setting]
     # (the same row twice, as the test calls it twice, is said once)
-    assert transfers(there, home, home) == (True, said, ["cuda"]) and transfers(home) == (False, said, [])
+    assert transfers(there, home, home)[:3] == (True, said, ["cuda"]) and transfers(home)[:3] == (False, said, [])
     assert transfers(there, (0, 1, "identity.other"))[0] is False
+    # (and the entry names the argument beside the word of a call without it)
+    counts = transfers(there, home)[3]
+    assert counts == ([there], [("bounds", *home)])
+    assert C.Facts(residency=("resident", ""), counts=counts).transfers == {
+        "word": "zero_copy", "arguments": [{"argument": "bounds", "to_device": 0, "from_device": 1, "test": setting}]}
+
+
+def test_a_layer_has_the_copies_of_the_model_that_holds_it(tmp_path):
+    def lane(name, down, function="Sequential"):
+        made = {"function": function, "arguments": '{"layers": [{"@make": "Conv2d"}, {"@make": "Flatten"}]}'}
+        return {"lane": name, "calls": [{"method": "function", "values": [{"key": k, "text": v} for k, v in made.items()]}],
+                "expect": [{"name": "report", "text": json.dumps([{"function": function + ".forward", "uploads": 0, "downloads": down}])}]}
+    assert C.layers_said([lane("identity.stays", 0)]) == [("Conv2d", "identity.stays"), ("Flatten", "identity.stays")]
+    # (a model that copies says nothing of its layers, nor does another class's report)
+    assert C.layers_said([lane("identity.home", 1), lane("identity.other", 0, "Ridge")]) == []
+    path = tmp_path / "a.json"
+    path.write_text(json.dumps({"lanes": [lane("identity.stays", 0)]}))
+    # (what a person's test counts stays what its report names)
+    read, layers = C.lanes_and_layers(path)
+    assert read == C.lanes_read(path) and read[1] == [("Sequential.forward", 0, 0, "identity.stays")] and len(layers) == 2
 
 
 def test_the_first_sentence():

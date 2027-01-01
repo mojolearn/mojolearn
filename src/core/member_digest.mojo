@@ -426,7 +426,7 @@ def _settings(plan: MemberPlan, state: Int, e: SchemaEstimator, record: MemberSc
     if settings_path_span(e.name, packed.words, cut_start, cut_end):
         var got = member_block_view(plan, state, SETTINGS_IMPORT_CONTENT_BLOCK)
         if got.data == 0 or got.rows * got.cols != 64:
-            raise Error("RuntimeError: mojolearn core: " + e.name + " holds no content digest of its model_file")
+            raise Error("RuntimeError: mojolearn core: " + e.name + " holds no content digest of the file it was given")
         content = member_words_take_text(got.data, 0, 64)  # the member's 64 hex bytes (a view of its slot)
     # lane w876: a fitted Sequential's declared layers are its `layers_` attribute, not settings (`settings_fitted_words`)
     var n_hashed = settings_fitted_words(e.name, packed.words) if fitted else len(packed.words)

@@ -30,7 +30,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 1036404245125054809;
+pub const SCHEMA_HASH: i64 = 193162416228396011;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -2472,7 +2472,7 @@ impl BatchFeed {
 }
 
 crate::runtime::estimator_type! {
-    /// Own positive float32 learning rates indexed by absolute training step.
+    /// Own positive float32 learning rates indexed by absolute training step, held on the host.
     LearningRateTable,
     /// The builder of [`LearningRateTable`]: one setter per parameter of the Python class `LearningRateTable`.
     LearningRateTableBuilder, c"LearningRateTable", plain
@@ -2500,7 +2500,7 @@ impl LearningRateTable {
 }
 
 crate::runtime::estimator_type! {
-    /// Accepts `workers` connections, then drives `steps` lockstep steps; run() returns one row per step: the step number, every shard's loss, the agreed state hash and each worker's hash. Refuses, naming what differs, on a bad split, a different starting state or a disagreement after any step.
+    /// Accepts `workers` connections, then drives `steps` lockstep steps; run() returns one row per step: the step number, every shard's loss, the agreed state hash and each worker's hash. Refuses, naming what differs, on a bad split, a different starting state or a disagreement after any step. The gradients arrive on the host, and a GPU library adds them on its device.
     Coordinator,
     /// The builder of [`Coordinator`]: one setter per parameter of the Python class `Coordinator`.
     ///
@@ -2540,7 +2540,7 @@ impl Coordinator {
 }
 
 crate::runtime::estimator_type! {
-    /// One device's part of every step: connects to a Coordinator, computes its shards' gradients on its trainer and commits each agreed step; drain_events returns the committed metadata (losses and state hashes).
+    /// One device's part of every step: connects to a Coordinator, computes its shards' gradients on its trainer and commits each agreed step; drain_events returns the committed metadata (losses and state hashes). The gradients are sent and received on the host.
     Worker,
     /// The builder of [`Worker`]: one setter per parameter of the Python class `Worker`.
     ///
@@ -5195,7 +5195,7 @@ impl TfidfVectorizer {
 }
 
 crate::runtime::estimator_type! {
-    /// Convert a collection of text documents to a sparse matrix of hashed token occurrences. Columns and signs are scikit-learn's exactly (MurmurHash3 of each token's UTF-8 bytes, seed 0); the row norm is computed in float32 in a fixed order, so every device returns the same bits and the normalized values differ from scikit-learn's float64 ones in the last digits of a float32.
+    /// Convert a collection of text documents to a sparse matrix of hashed token occurrences. The texts are read and hashed on the host. Columns and signs are scikit-learn's exactly (MurmurHash3 of each token's UTF-8 bytes, seed 0); the row norm is computed in float32 in a fixed order, so every device returns the same bits and the normalized values differ from scikit-learn's float64 ones in the last digits of a float32.
     HashingVectorizer,
     /// The builder of [`HashingVectorizer`]: one setter per parameter of the Python class `HashingVectorizer`.
     ///
@@ -5287,7 +5287,7 @@ impl TfidfTransformer {
 }
 
 crate::runtime::estimator_type! {
-    /// Implement feature hashing, also known as the hashing trick.
+    /// Implement feature hashing, also known as the hashing trick. The names are read and hashed on the host.
     FeatureHasher,
     /// The builder of [`FeatureHasher`]: one setter per parameter of the Python class `FeatureHasher`.
     FeatureHasherBuilder, c"FeatureHasher", plain
@@ -5325,7 +5325,7 @@ impl FeatureHasher {
 }
 
 crate::runtime::estimator_type! {
-    /// Transform lists of feature-value mappings to vectors.
+    /// Transform lists of feature-value mappings to vectors. The mappings are read on the host.
     ///
     /// The X of `inverse_transform`, `restrict` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     DictVectorizer,
@@ -9081,7 +9081,7 @@ impl LinearSVR {
 }
 
 crate::runtime::estimator_type! {
-    /// Dimensions of the decoder language model: batch, sequence, layers, vocabulary.
+    /// Dimensions of the decoder language model: batch, sequence, layers, vocabulary. Numbers held on the host.
     LanguageModelConfig,
     /// The builder of [`LanguageModelConfig`]: one setter per parameter of the Python class `LanguageModelConfig`.
     LanguageModelConfigBuilder, c"LanguageModelConfig", plain
@@ -9126,7 +9126,7 @@ impl LanguageModelConfig {
 }
 
 crate::runtime::estimator_type! {
-    /// FP32 decoder language model trainer (AdamW, mean cross-entropy).
+    /// FP32 decoder language model trainer (AdamW, mean cross-entropy). The parameters and the token ids given are read on the host.
     ///
     /// The X of `loss_bits`, `train_step`, `train_steps`, `evaluate`, `logits`, `next_bytes` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     LanguageModelTrainer,
@@ -9767,7 +9767,7 @@ impl CausalLM {
 }
 
 crate::runtime::estimator_type! {
-    /// The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state, or from the layers' arrays.
+    /// The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state, or from the layers' arrays, which are read on the host.
     CausalLMState,
     /// The builder of [`CausalLMState`]: one setter per parameter of the Python class `CausalLMState`.
     ///
@@ -9867,7 +9867,7 @@ impl CausalLMState {
 }
 
 crate::runtime::estimator_type! {
-    /// A bounded, resumable continuation of a CausalLM: read(max_tokens), info(), state_dict(). Made by CausalLM.stream, stream_text and resume_generation.
+    /// A bounded, resumable continuation of a CausalLM: read(max_tokens), info(), state_dict(). Made by CausalLM.stream, stream_text and resume_generation. Each token read is a number on the host.
     GenerationStream,
     /// The builder of [`GenerationStream`]: one setter per parameter of the Python class `GenerationStream`.
     GenerationStreamBuilder, c"GenerationStream", plain
@@ -9929,7 +9929,7 @@ impl GenerationStream {
 }
 
 crate::runtime::estimator_type! {
-    /// A safetensors checkpoint: a single file, or a directory with model.safetensors.index.json and its shards. Shards are opened on first use and closed by close().
+    /// A safetensors checkpoint: a single file, or a directory with model.safetensors.index.json and its shards. Shards are opened on first use, read on the host and closed by close().
     Checkpoint,
     /// The builder of [`Checkpoint`]: one setter per parameter of the Python class `Checkpoint`.
     CheckpointBuilder, c"Checkpoint", plain
@@ -10028,7 +10028,7 @@ impl Checkpoint {
 }
 
 crate::runtime::estimator_type! {
-    /// One .safetensors file: names(), info(name), read(name); its header is read and checked when it is opened.
+    /// One .safetensors file: names(), info(name), read(name); its header is read and checked when it is opened, its tensors are read on the host.
     SafetensorsFile,
     /// The builder of [`SafetensorsFile`]: one setter per parameter of the Python class `SafetensorsFile`.
     SafetensorsFileBuilder, c"SafetensorsFile", plain
@@ -10301,7 +10301,7 @@ impl Tokenizer {
 }
 
 crate::runtime::estimator_type! {
-    /// A Hugging Face config.json as a read-only mapping: model_type, get, keys, to_dict, the path it came from.
+    /// A Hugging Face config.json as a read-only mapping: model_type, get, keys, to_dict, the path it came from. Its text is read on the host.
     HFConfig,
     /// The builder of [`HFConfig`]: one setter per parameter of the Python class `HFConfig`.
     HFConfigBuilder, c"HFConfig", plain
@@ -10689,7 +10689,7 @@ impl TokenizedCorpus {
 }
 
 crate::runtime::estimator_type! {
-    /// Training batches from a tokenized corpus: step k, row b reads the length + 1 ids starting at lo + (k * batch * length + b * length) % (hi - lo - length - 1) of the training range [lo, hi).
+    /// Training batches from a tokenized corpus: step k, row b reads the length + 1 ids starting at lo + (k * batch * length + b * length) % (hi - lo - length - 1) of the training range [lo, hi). The ids are read on the host.
     TokenBatches,
     /// The builder of [`TokenBatches`]: one setter per parameter of the Python class `TokenBatches`.
     TokenBatchesBuilder, c"TokenBatches", plain
@@ -11390,7 +11390,7 @@ impl FrozenEstimator {
 }
 
 crate::runtime::estimator_type! {
-    /// Generalized estimating equations for clustered and repeated-measures data (statsmodels' GEE with design matrices).
+    /// Generalized estimating equations for clustered and repeated-measures data (statsmodels' GEE with design matrices). The arrays given are held on the host, one copy of each tensor when the model is made, and copied to the device for a fit.
     GEE,
     /// The builder of [`GEE`]: one setter per parameter of the Python class `GEE`.
     GEEBuilder, c"GEE", plain
@@ -11469,7 +11469,7 @@ impl GEE {
 }
 
 crate::runtime::estimator_type! {
-    /// Linear mixed model for grouped data: random intercepts and slopes per group (statsmodels' MixedLM with design matrices).
+    /// Linear mixed model for grouped data: random intercepts and slopes per group (statsmodels' MixedLM with design matrices). The arrays given are held on the host, one copy of each tensor when the model is made, and copied to the device for a fit.
     MixedLM,
     /// The builder of [`MixedLM`]: one setter per parameter of the Python class `MixedLM`.
     MixedLMBuilder, c"MixedLM", plain
@@ -11547,7 +11547,7 @@ impl MixedLM {
 }
 
 crate::runtime::estimator_type! {
-    /// Generalized linear mixed model for binary and count data, fitted by the Laplace approximation.
+    /// Generalized linear mixed model for binary and count data, fitted by the Laplace approximation. The arrays given are held on the host, one copy of each tensor when the model is made, and copied to the device for a fit.
     MixedGLM,
     /// The builder of [`MixedGLM`]: one setter per parameter of the Python class `MixedGLM`.
     MixedGLMBuilder, c"MixedGLM", plain
@@ -13310,7 +13310,7 @@ impl TransformerBlock {
 }
 
 crate::runtime::estimator_type! {
-    /// Token-by-token decoding on one Mamba1Block and one Mamba1State.
+    /// Token-by-token decoding on one Mamba1Block and one Mamba1State. Weights and state stay on the device between steps; a call's input is read on the host and its output returned there, one copy each way however many tokens it decodes.
     ///
     /// The X of `step`, `decode` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     Mamba1DecodeSession,
@@ -13351,7 +13351,7 @@ impl Mamba1DecodeSession {
 }
 
 crate::runtime::estimator_type! {
-    /// Token-by-token decoding on one Mamba2Block and one Mamba2State.
+    /// Token-by-token decoding on one Mamba2Block and one Mamba2State. Weights and state stay on the device between steps; a call's input is read on the host and its output returned there, one copy each way however many tokens it decodes.
     ///
     /// The X of `step`, `decode` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     Mamba2DecodeSession,
@@ -13392,7 +13392,7 @@ impl Mamba2DecodeSession {
 }
 
 crate::runtime::estimator_type! {
-    /// Token-by-token decoding on one Mamba3Block and one Mamba3State.
+    /// Token-by-token decoding on one Mamba3Block and one Mamba3State. Weights and state stay on the device between steps; a call's input is read on the host and its output returned there, one copy each way however many tokens it decodes.
     ///
     /// The X of `step`, `decode` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     Mamba3DecodeSession,
@@ -13433,7 +13433,7 @@ impl Mamba3DecodeSession {
 }
 
 crate::runtime::estimator_type! {
-    /// Decode session on one TransformerBlock and one TransformerState.
+    /// Decode session on one TransformerBlock and one TransformerState. Weights and cache stay on the device between steps; a call's input is read on the host and its output returned there, one copy each way however many tokens it decodes.
     ///
     /// The X of `step`, `decode`, `forward` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     TransformerDecodeSession,
@@ -13544,7 +13544,7 @@ impl Mamba2State {
 }
 
 crate::runtime::estimator_type! {
-    /// Recurrent state of a Mamba3Block, owned by the caller.
+    /// Recurrent state of a Mamba3Block, owned by the caller. Its arrays are held on the host; a decode session keeps its own copy on the device.
     Mamba3State,
     /// The builder of [`Mamba3State`]: one setter per parameter of the Python class `Mamba3State`.
     Mamba3StateBuilder, c"Mamba3State", plain
@@ -13594,7 +13594,7 @@ impl Mamba3State {
 }
 
 crate::runtime::estimator_type! {
-    /// KV cache of a TransformerBlock, owned by the caller.
+    /// KV cache of a TransformerBlock, owned by the caller. Its arrays are held on the host; a decode session keeps its own copy on the device.
     TransformerState,
     /// The builder of [`TransformerState`]: one setter per parameter of the Python class `TransformerState`.
     TransformerStateBuilder, c"TransformerState", plain
@@ -21344,7 +21344,7 @@ impl ParamGroup {
 }
 
 crate::runtime::estimator_type! {
-    /// Decays the learning rate of each parameter group by gamma every step_size epochs, as torch.optim.lr_scheduler.StepLR: after `last_epoch` calls of `step()` each group's lr is its initial lr times gamma ** (last_epoch // step_size), computed in float32. The schedule holds its optimizer and writes the rate into it at construction and at every `step()`.
+    /// Decays the learning rate of each parameter group by gamma every step_size epochs, as torch.optim.lr_scheduler.StepLR: after `last_epoch` calls of `step()` each group's lr is its initial lr times gamma ** (last_epoch // step_size), computed on the host in float32. The schedule holds its optimizer and writes the rate into it at construction and at every `step()`.
     StepLR,
     /// The builder of [`StepLR`]: one setter per parameter of the Python class `StepLR`.
     StepLRBuilder, c"StepLR", plain
@@ -21435,7 +21435,7 @@ impl StepLR {
 }
 
 crate::runtime::estimator_type! {
-    /// Decays the learning rate of each parameter group by gamma every epoch, as torch.optim.lr_scheduler.ExponentialLR: after `last_epoch` steps each group's lr is its initial lr times gamma ** last_epoch, computed in float32.
+    /// Decays the learning rate of each parameter group by gamma every epoch, as torch.optim.lr_scheduler.ExponentialLR: after `last_epoch` steps each group's lr is its initial lr times gamma ** last_epoch, computed on the host in float32.
     ExponentialLR,
     /// The builder of [`ExponentialLR`]: one setter per parameter of the Python class `ExponentialLR`.
     ExponentialLRBuilder, c"ExponentialLR", plain
@@ -21524,7 +21524,7 @@ impl ExponentialLR {
 }
 
 crate::runtime::estimator_type! {
-    /// The one-cycle learning rate, as torch.optim.lr_scheduler.OneCycleLR: from max_lr / div_factor up to max_lr over pct_start of total_steps, then down to the initial rate / final_div_factor (three_phase: back to the initial rate first), each value the float32 nearest the exact one; with cycle_momentum (the default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycles inversely between max_momentum and base_momentum. Stepping past total_steps is refused.
+    /// The one-cycle learning rate, as torch.optim.lr_scheduler.OneCycleLR: from max_lr / div_factor up to max_lr over pct_start of total_steps, then down to the initial rate / final_div_factor (three_phase: back to the initial rate first), each value the float32 nearest the exact one, computed on the host; with cycle_momentum (the default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycles inversely between max_momentum and base_momentum. Stepping past total_steps is refused.
     OneCycleLR,
     /// The builder of [`OneCycleLR`]: one setter per parameter of the Python class `OneCycleLR`.
     OneCycleLRBuilder, c"OneCycleLR", plain
@@ -21633,7 +21633,7 @@ impl OneCycleLR {
 }
 
 crate::runtime::estimator_type! {
-    /// Each parameter group's learning rate after a linear warmup from 0 over warmup_steps one-based steps, as the float32 nearest the exact value: Hugging Face's constant_with_warmup schedule (get_constant_schedule_with_warmup(optimizer, num_warmup_steps)), the rate the optimizer's.
+    /// Each parameter group's learning rate after a linear warmup from 0 over warmup_steps one-based steps, as the float32 nearest the exact value: Hugging Face's constant_with_warmup schedule (get_constant_schedule_with_warmup(optimizer, num_warmup_steps)), the rate the optimizer's. The rate is computed on the host.
     ConstantWithWarmupLR,
     /// The builder of [`ConstantWithWarmupLR`]: one setter per parameter of the Python class `ConstantWithWarmupLR`.
     ConstantWithWarmupLRBuilder, c"ConstantWithWarmupLR", plain
@@ -21722,7 +21722,7 @@ impl ConstantWithWarmupLR {
 }
 
 crate::runtime::estimator_type! {
-    /// A linear warmup of each parameter group's learning rate over warmup_steps, then a linear decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t: Hugging Face's get_linear_schedule_with_warmup(optimizer, num_warmup_steps, num_training_steps), the peak rate the optimizer's.
+    /// A linear warmup of each parameter group's learning rate over warmup_steps, then a linear decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t: Hugging Face's get_linear_schedule_with_warmup(optimizer, num_warmup_steps, num_training_steps), the peak rate the optimizer's. The rate is computed on the host.
     WarmupLinearLR,
     /// The builder of [`WarmupLinearLR`]: one setter per parameter of the Python class `WarmupLinearLR`.
     WarmupLinearLRBuilder, c"WarmupLinearLR", plain
@@ -21815,7 +21815,7 @@ impl WarmupLinearLR {
 }
 
 crate::runtime::estimator_type! {
-    /// A linear warmup of each parameter group's learning rate over warmup_steps, then a cosine decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t: Hugging Face's get_cosine_schedule_with_warmup, the peak rate the optimizer's.
+    /// A linear warmup of each parameter group's learning rate over warmup_steps, then a cosine decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t: Hugging Face's get_cosine_schedule_with_warmup, the peak rate the optimizer's. The rate is computed on the host.
     WarmupCosineLR,
     /// The builder of [`WarmupCosineLR`]: one setter per parameter of the Python class `WarmupCosineLR`.
     WarmupCosineLRBuilder, c"WarmupCosineLR", plain
@@ -22958,7 +22958,7 @@ impl Sequential {
 }
 
 crate::runtime::estimator_type! {
-    /// Device tensors and the native operations that combine them: every operation takes tensors and returns a new tensor; nothing is copied back to the host until numpy, scalar or grad. An operation's tensor is its first argument, `input`, as in PyTorch's functions; a method's formula calls it x. In Python a tensor is an ops.Tensor, PyTorch-like: `(x @ w + b).relu().mean().backward()` is the session's matmul, add, relu, mean and backward, one call each.
+    /// Device tensors and the native operations that combine them: every operation takes tensors and returns a new tensor; nothing is copied back to the host until numpy, scalar or grad. An operation's tensor is its first argument, `input`, as in PyTorch's functions; a method's formula calls it x. In Python a tensor is an ops.Tensor, PyTorch-like: `(x @ w + b).relu().mean().backward()` is the session's matmul, add, relu, mean and backward, one call each. An array given to `tensor` is read on the host, one copy to the device; `numpy` is one copy back.
     Session,
     /// The builder of [`Session`]: one setter per parameter of the Python class `Session`.
     SessionBuilder, c"Session", plain
@@ -26490,7 +26490,7 @@ impl Session {
 }
 
 crate::runtime::estimator_type! {
-    /// A captured graph of a Session's operations: run it on new inputs in one call with the same output bits as the operations called one by one, train it in one call, save it.
+    /// A captured graph of a Session's operations: run it on new inputs in one call with the same output bits as the operations called one by one, train it in one call, save it. Arrays given to `run` are read on the host, one copy each to the device, and its outputs come back; what it computes between them stays on the device.
     Program,
     /// The builder of [`Program`]: one setter per parameter of the Python class `Program`.
     ProgramBuilder, c"Program", plain
@@ -26974,7 +26974,7 @@ impl Program {
 }
 
 crate::runtime::estimator_type! {
-    /// A Program read from another framework's model (mojolearn.import_model): run it on named or positional inputs.
+    /// A Program read from another framework's model (mojolearn.import_model): run it on named or positional inputs. Arrays given to `run` are read on the host, one copy each to the device, and its outputs come back.
     ImportedProgram,
     /// The builder of [`ImportedProgram`]: one setter per parameter of the Python class `ImportedProgram`.
     ImportedProgramBuilder, c"ImportedProgram", plain
@@ -27364,7 +27364,7 @@ impl ImportedProgram {
 }
 
 crate::runtime::estimator_type! {
-    /// The graph of a model file read by mojolearn.importers.onnx.read: its opset, inputs, outputs, nodes and initializers.
+    /// The graph of a model file read by mojolearn.importers.onnx.read: its opset, inputs, outputs, nodes and initializers, held on the host.
     GraphIR,
     /// The builder of [`GraphIR`]: one setter per parameter of the Python class `GraphIR`.
     GraphIRBuilder, c"GraphIR", plain
@@ -27407,7 +27407,7 @@ impl GraphIR {
 }
 
 crate::runtime::estimator_type! {
-    /// Train a captured graph with fixed logical microbatches: parameters are copied into independent native workers and optimizer buffers are partitioned among the physical devices. Made by Program.distribute or Session.load_distributed.
+    /// Train a captured graph with fixed logical microbatches: parameters are copied into independent native workers and optimizer buffers are partitioned among the physical devices. Made by Program.distribute or Session.load_distributed. The arrays it is trained on are read on the host.
     DistributedProgram,
     /// The builder of [`DistributedProgram`]: one setter per parameter of the Python class `DistributedProgram`.
     DistributedProgramBuilder, c"DistributedProgram", plain
@@ -27574,7 +27574,7 @@ impl DistributedProgram {
 }
 
 crate::runtime::estimator_type! {
-    /// A captured graph partitioned across native workers by stages and tensor shards, trained with fixed microbatches. Made by Program.partition or Session.load_partitioned.
+    /// A captured graph partitioned across native workers by stages and tensor shards, trained with fixed microbatches. Made by Program.partition or Session.load_partitioned. The arrays it is trained on are read on the host.
     PartitionedProgram,
     /// The builder of [`PartitionedProgram`]: one setter per parameter of the Python class `PartitionedProgram`.
     PartitionedProgramBuilder, c"PartitionedProgram", plain
@@ -27734,7 +27734,7 @@ impl PartitionedProgram {
 }
 
 crate::runtime::estimator_type! {
-    /// Batches streamed from a directory of batch shards, for Program.fit(source=): the batch size, order and padding are the source's, and its position moves with each fit.
+    /// Batches streamed from a directory of batch shards, for Program.fit(source=): the batch size, order and padding are the source's, and its position moves with each fit. The files are read on the host.
     BatchSource,
     /// The builder of [`BatchSource`]: one setter per parameter of the Python class `BatchSource`.
     BatchSourceBuilder, c"BatchSource", plain
@@ -29345,7 +29345,7 @@ impl Scrublet {
 }
 
 crate::runtime::estimator_type! {
-    /// A counter-based random stream with the methods of numpy.random.Generator. RandomStream(seed) draws the same values on the CPU and every GPU for one seed, stream and sequence of calls; RandomStream() with no seed is the stream of seed 0, so its draws are the same on every run, where numpy.random.default_rng() takes a new seed each time: pass a seed of your own for different draws. Successive draws from one RandomStream always differ. The draws are float32 (the integer draws int64) and the distributions are NumPy's; the numbers are this library's own stream (Philox4x32-10), never NumPy's.
+    /// A counter-based random stream with the methods of numpy.random.Generator. RandomStream(seed) draws the same values on the CPU and every GPU for one seed, stream and sequence of calls; RandomStream() with no seed is the stream of seed 0, so its draws are the same on every run, where numpy.random.default_rng() takes a new seed each time: pass a seed of your own for different draws. Successive draws from one RandomStream always differ. A GPU makes the draws and they are answered on the host, one copy. The draws are float32 (the integer draws int64) and the distributions are NumPy's; the numbers are this library's own stream (Philox4x32-10), never NumPy's.
     RandomStream,
     /// The builder of [`RandomStream`]: one setter per parameter of the Python class `RandomStream`.
     RandomStreamBuilder, c"RandomStream", plain
@@ -29433,7 +29433,7 @@ impl RandomStream {
 }
 
 crate::runtime::estimator_type! {
-    /// Sobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol. The points are float32: each coordinate is the sequence's word truncated to 24 bits (float32's precision) times 2**-24, exact, so the first 2**24 points keep their balance in every coordinate; SciPy answers float64 points of `bits` bits. The scrambling (a linear matrix scramble and a digital shift) is drawn from Mojolearn's own stream: the scrambled points are SciPy's in distribution, not in value.
+    /// Sobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol. They are answered on the host. The points are float32: each coordinate is the sequence's word truncated to 24 bits (float32's precision) times 2**-24, exact, so the first 2**24 points keep their balance in every coordinate; SciPy answers float64 points of `bits` bits. The scrambling (a linear matrix scramble and a digital shift) is drawn from Mojolearn's own stream: the scrambled points are SciPy's in distribution, not in value.
     Sobol,
     /// The builder of [`Sobol`]: one setter per parameter of the Python class `Sobol`.
     SobolBuilder, c"Sobol", plain
@@ -29475,7 +29475,7 @@ impl Sobol {
 }
 
 crate::runtime::estimator_type! {
-    /// Halton low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Halton. The points are float32: each coordinate is the exact radical inverse rounded once to float32 (24 bits). The scrambling is a random linear digit scramble drawn from Mojolearn's own stream (SciPy draws random digit permutations): the scrambled points are comparable in distribution, not equal in value.
+    /// Halton low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Halton. They are answered on the host. The points are float32: each coordinate is the exact radical inverse rounded once to float32 (24 bits). The scrambling is a random linear digit scramble drawn from Mojolearn's own stream (SciPy draws random digit permutations): the scrambled points are comparable in distribution, not equal in value.
     Halton,
     /// The builder of [`Halton`]: one setter per parameter of the Python class `Halton`.
     HaltonBuilder, c"Halton", plain
@@ -32503,7 +32503,7 @@ impl RepeatedStratifiedKFold {
 }
 
 crate::runtime::estimator_type! {
-    /// Grid of parameter combinations, iterated as dicts.
+    /// Grid of parameter combinations, iterated as dicts on the host.
     ParameterGrid,
     /// The builder of [`ParameterGrid`]: one setter per parameter of the Python class `ParameterGrid`.
     ParameterGridBuilder, c"ParameterGrid", plain
@@ -32564,7 +32564,7 @@ impl ParameterGrid {
 }
 
 crate::runtime::estimator_type! {
-    /// Random sample of parameter combinations, iterated as dicts.
+    /// Random sample of parameter combinations, iterated as dicts on the host.
     ParameterSampler,
     /// The builder of [`ParameterSampler`]: one setter per parameter of the Python class `ParameterSampler`.
     ParameterSamplerBuilder, c"ParameterSampler", plain
@@ -32796,7 +32796,7 @@ impl UnscentedKalmanFilter {
 }
 
 crate::runtime::estimator_type! {
-    /// Structural time-series model: level, trend, seasonal, cycle, autoregressive and regression components, fitted by maximum likelihood. The model has at most 16 states: one each for the level and the trend, the seasonal period less one, two for each harmonic of a frequency seasonal, two for the cycle, the autoregressive order, and one a regressor with mle_regression=False.
+    /// Structural time-series model: level, trend, seasonal, cycle, autoregressive and regression components, fitted by maximum likelihood. The model has at most 16 states: one each for the level and the trend, the seasonal period less one, two for each harmonic of a frequency seasonal, two for the cycle, the autoregressive order, and one a regressor with mle_regression=False. The observations are held on the host, one copy of a tensor when the model is made, and copied to the device for a fit.
     UnobservedComponents,
     /// The builder of [`UnobservedComponents`]: one setter per parameter of the Python class `UnobservedComponents`.
     UnobservedComponentsBuilder, c"UnobservedComponents", plain
@@ -37981,7 +37981,7 @@ impl<'p> HeldArrays for Adadelta<'p> {
 }
 
 crate::runtime::estimator_type! {
-    /// The learning rate of each parameter group multiplied by gamma at each milestone epoch, as torch.optim.lr_scheduler.MultiStepLR (initial lr times gamma ** the milestones passed, float32); Sequential.configure trains with it once per epoch.
+    /// The learning rate of each parameter group multiplied by gamma at each milestone epoch, as torch.optim.lr_scheduler.MultiStepLR (initial lr times gamma ** the milestones passed, computed on the host in float32); Sequential.configure trains with it once per epoch.
     MultiStepLR,
     /// The builder of [`MultiStepLR`]: one setter per parameter of the Python class `MultiStepLR`.
     MultiStepLRBuilder, c"MultiStepLR", plain
@@ -38059,7 +38059,7 @@ impl MultiStepLR {
 }
 
 crate::runtime::estimator_type! {
-    /// The cosine annealing eta_min + (lr - eta_min) (1 + cos(pi epoch / T_max)) / 2 of each parameter group's initial lr, as torch.optim.lr_scheduler.CosineAnnealingLR's closed form (float32).
+    /// The cosine annealing eta_min + (lr - eta_min) (1 + cos(pi epoch / T_max)) / 2 of each parameter group's initial lr, as torch.optim.lr_scheduler.CosineAnnealingLR's closed form, computed on the host in float32.
     CosineAnnealingLR,
     /// The builder of [`CosineAnnealingLR`]: one setter per parameter of the Python class `CosineAnnealingLR`.
     CosineAnnealingLRBuilder, c"CosineAnnealingLR", plain
@@ -38138,7 +38138,7 @@ impl CosineAnnealingLR {
 }
 
 crate::runtime::estimator_type! {
-    /// Cosine annealing of each parameter group's initial lr restarted every T_0 epochs (each cycle T_mult times longer), as torch.optim.lr_scheduler.CosineAnnealingWarmRestarts at whole epochs (float32).
+    /// Cosine annealing of each parameter group's initial lr restarted every T_0 epochs (each cycle T_mult times longer), as torch.optim.lr_scheduler.CosineAnnealingWarmRestarts at whole epochs, computed on the host in float32.
     CosineAnnealingWarmRestarts,
     /// The builder of [`CosineAnnealingWarmRestarts`]: one setter per parameter of the Python class `CosineAnnealingWarmRestarts`.
     CosineAnnealingWarmRestartsBuilder, c"CosineAnnealingWarmRestarts", plain
@@ -38219,7 +38219,7 @@ impl CosineAnnealingWarmRestarts {
 }
 
 crate::runtime::estimator_type! {
-    /// Reduces each parameter group's learning rate by factor when the metric given to `step(metrics)` has not improved for patience epochs, as torch.optim.lr_scheduler.ReduceLROnPlateau, with its mode ('min', 'max'), threshold_mode ('rel', 'abs'), cooldown, min_lr and eps. Sequential.configure trains with mode 'min', threshold_mode 'rel' and eps 1e-8 (PyTorch's defaults) on the epoch's loss.
+    /// Reduces each parameter group's learning rate by factor when the metric given to `step(metrics)` has not improved for patience epochs, as torch.optim.lr_scheduler.ReduceLROnPlateau, with its mode ('min', 'max'), threshold_mode ('rel', 'abs'), cooldown, min_lr and eps. Sequential.configure trains with mode 'min', threshold_mode 'rel' and eps 1e-8 (PyTorch's defaults) on the epoch's loss. The metric is compared on the host.
     ReduceLROnPlateau,
     /// The builder of [`ReduceLROnPlateau`]: one setter per parameter of the Python class `ReduceLROnPlateau`.
     ReduceLROnPlateauBuilder, c"ReduceLROnPlateau", plain
@@ -38305,7 +38305,7 @@ impl ReduceLROnPlateau {
 }
 
 crate::runtime::estimator_type! {
-    /// Each parameter group's initial lr multiplied by a factor going linearly from start_factor to end_factor over total_iters epochs, as torch.optim.lr_scheduler.LinearLR's closed form (float32).
+    /// Each parameter group's initial lr multiplied by a factor going linearly from start_factor to end_factor over total_iters epochs, as torch.optim.lr_scheduler.LinearLR's closed form, computed on the host in float32.
     LinearLR,
     /// The builder of [`LinearLR`]: one setter per parameter of the Python class `LinearLR`.
     LinearLRBuilder, c"LinearLR", plain
@@ -38386,7 +38386,7 @@ impl LinearLR {
 }
 
 crate::runtime::estimator_type! {
-    /// Each parameter group's initial lr decayed by (1 - min(epoch, total_iters) / total_iters) ** power, as torch.optim.lr_scheduler.PolynomialLR's closed form (float32).
+    /// Each parameter group's initial lr decayed by (1 - min(epoch, total_iters) / total_iters) ** power, as torch.optim.lr_scheduler.PolynomialLR's closed form, computed on the host in float32.
     PolynomialLR,
     /// The builder of [`PolynomialLR`]: one setter per parameter of the Python class `PolynomialLR`.
     PolynomialLRBuilder, c"PolynomialLR", plain
@@ -38465,7 +38465,7 @@ impl PolynomialLR {
 }
 
 crate::runtime::estimator_type! {
-    /// Each parameter group's learning rate cycling between base_lr and max_lr every step_size_up + step_size_down optimizer steps, as torch.optim.lr_scheduler.CyclicLR (float32), with cycle_momentum (the default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycling inversely between max_momentum and base_momentum. base_lr None: the optimizer's lr.
+    /// Each parameter group's learning rate cycling between base_lr and max_lr every step_size_up + step_size_down optimizer steps, as torch.optim.lr_scheduler.CyclicLR (computed on the host in float32), with cycle_momentum (the default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycling inversely between max_momentum and base_momentum. base_lr None: the optimizer's lr.
     CyclicLR,
     /// The builder of [`CyclicLR`]: one setter per parameter of the Python class `CyclicLR`.
     CyclicLRBuilder, c"CyclicLR", plain
@@ -38555,7 +38555,7 @@ impl CyclicLR {
 }
 
 crate::runtime::estimator_type! {
-    /// Each parameter group's initial lr multiplied by factor for the first total_iters epochs, then the initial lr, as torch.optim.lr_scheduler.ConstantLR's closed form (float32).
+    /// Each parameter group's initial lr multiplied by factor for the first total_iters epochs, then the initial lr, as torch.optim.lr_scheduler.ConstantLR's closed form, computed on the host in float32.
     ConstantLR,
     /// The builder of [`ConstantLR`]: one setter per parameter of the Python class `ConstantLR`.
     ConstantLRBuilder, c"ConstantLR", plain
@@ -38634,7 +38634,7 @@ impl ConstantLR {
 }
 
 crate::runtime::estimator_type! {
-    /// Runs its schedules one after another, switching at the milestone epochs, as torch.optim.lr_scheduler.SequentialLR: before milestones[0] the first schedule, from milestones[i - 1] the i-th, each restarted at its epoch 0 at its milestone.
+    /// Runs its schedules one after another, switching at the milestone epochs, as torch.optim.lr_scheduler.SequentialLR: before milestones[0] the first schedule, from milestones[i - 1] the i-th, each restarted at its epoch 0 at its milestone. The rate is computed on the host.
     SequentialLR,
     /// The builder of [`SequentialLR`]: one setter per parameter of the Python class `SequentialLR`.
     SequentialLRBuilder, c"SequentialLR", plain
@@ -38709,7 +38709,7 @@ impl SequentialLR {
 }
 
 crate::runtime::estimator_type! {
-    /// Steps all its schedules at once, as torch.optim.lr_scheduler.ChainedScheduler: each parameter group's rate is its initial rate times every schedule's factor at that schedule's epoch. For a schedule that is not multiplicative (a cosine one) the product of factors is used, where PyTorch chains each schedule's recursive update.
+    /// Steps all its schedules at once, as torch.optim.lr_scheduler.ChainedScheduler: each parameter group's rate is its initial rate times every schedule's factor at that schedule's epoch. For a schedule that is not multiplicative (a cosine one) the product of factors is used, where PyTorch chains each schedule's recursive update. The rate is computed on the host.
     ChainedScheduler,
     /// The builder of [`ChainedScheduler`]: one setter per parameter of the Python class `ChainedScheduler`.
     ChainedSchedulerBuilder, c"ChainedScheduler", plain
@@ -39586,7 +39586,7 @@ impl FeatureAgglomeration {
 }
 
 crate::runtime::estimator_type! {
-    /// BIRCH clustering: rows gathered into subclusters by a clustering feature tree, the subclusters then grouped.
+    /// BIRCH clustering: rows gathered into subclusters by a clustering feature tree, the subclusters then grouped. The tree is built on the host, one copy of a tensor X a fit: each row enters the tree that the rows before it made.
     ///
     /// The X of `fit`, `partial_fit`, `fit_predict`, `fit_transform`, `predict`, `transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     Birch,
@@ -40091,7 +40091,7 @@ impl PatchExtractor {
 }
 
 crate::runtime::estimator_type! {
-    /// Turns samples into the sparse graph of their nearest fitted samples, for an estimator that takes a neighbor graph. With mode='distance' each row of the graph holds n_neighbors + 1 entries, one more for the sample itself, which is its own nearest neighbor among the training samples.
+    /// Turns samples into the sparse graph of their nearest fitted samples, for an estimator that takes a neighbor graph. With mode='distance' each row of the graph holds n_neighbors + 1 entries, one more for the sample itself, which is its own nearest neighbor among the training samples. The fitted samples are held on the host, one copy of a tensor a fit, and the graph is written there.
     ///
     /// The X of `fit`, `transform`, `fit_transform`, `kneighbors`, `kneighbors_graph` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     KNeighborsTransformer,
@@ -40148,7 +40148,7 @@ impl KNeighborsTransformer {
 }
 
 crate::runtime::estimator_type! {
-    /// Turns samples into the sparse graph of the fitted samples within a radius of each, for an estimator that takes a neighbor graph.
+    /// Turns samples into the sparse graph of the fitted samples within a radius of each, for an estimator that takes a neighbor graph. The fitted samples are held on the host, one copy of a tensor a fit, and the graph is written there.
     ///
     /// The X of `fit`, `transform`, `fit_transform`, `radius_neighbors`, `radius_neighbors_graph` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     RadiusNeighborsTransformer,
@@ -40357,7 +40357,7 @@ impl BernoulliRBM {
 }
 
 crate::runtime::estimator_type! {
-    /// Latin hypercube samples in [0, 1)^d, as scipy.stats.qmc.LatinHypercube: of the n points of one call exactly one lies in each of the n equal intervals of every column. With strength 2 (n the square of a prime p, d at most p + 1) one also lies in each of the p x p equal squares of every two columns. The points are float32, multiples of 2**-24 that stay in their interval. The orders and the places are drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value.
+    /// Latin hypercube samples in [0, 1)^d, as scipy.stats.qmc.LatinHypercube: of the n points of one call exactly one lies in each of the n equal intervals of every column. With strength 2 (n the square of a prime p, d at most p + 1) one also lies in each of the p x p equal squares of every two columns. They are answered on the host. The points are float32, multiples of 2**-24 that stay in their interval. The orders and the places are drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value.
     LatinHypercube,
     /// The builder of [`LatinHypercube`]: one setter per parameter of the Python class `LatinHypercube`.
     LatinHypercubeBuilder, c"LatinHypercube", plain
@@ -40396,7 +40396,7 @@ impl LatinHypercube {
 }
 
 crate::runtime::estimator_type! {
-    /// Quasi-Monte Carlo samples of a multivariate normal distribution, as scipy.stats.qmc.MultivariateNormalQMC: the points of a low-discrepancy engine, each mapped to a normal vector. The samples are float64, the same on the CPU and on every GPU for one rng. Example: MultivariateNormalQMC(mean=[0, 5], cov=[[1, 0], [0, 1]]).random(8).
+    /// Quasi-Monte Carlo samples of a multivariate normal distribution, as scipy.stats.qmc.MultivariateNormalQMC: the points of a low-discrepancy engine, each mapped to a normal vector. They are answered on the host. The samples are float64, the same on the CPU and on every GPU for one rng. Example: MultivariateNormalQMC(mean=[0, 5], cov=[[1, 0], [0, 1]]).random(8).
     MultivariateNormalQMC,
     /// The builder of [`MultivariateNormalQMC`]: one setter per parameter of the Python class `MultivariateNormalQMC`.
     MultivariateNormalQMCBuilder, c"MultivariateNormalQMC", plain
@@ -40430,7 +40430,7 @@ impl MultivariateNormalQMC {
 }
 
 crate::runtime::estimator_type! {
-    /// Quasi-Monte Carlo samples of a multinomial distribution, as scipy.stats.qmc.MultinomialQMC: each sample counts how many of the next n_trials points of a one-dimensional engine fall in each category's share of [0, 1). The counts are float64, the same on the CPU and on every GPU for one rng. Example: MultinomialQMC(pvals=[0.2, 0.4, 0.4], n_trials=10).random(4).
+    /// Quasi-Monte Carlo samples of a multinomial distribution, as scipy.stats.qmc.MultinomialQMC: each sample counts how many of the next n_trials points of a one-dimensional engine fall in each category's share of [0, 1). They are answered on the host. The counts are float64, the same on the CPU and on every GPU for one rng. Example: MultinomialQMC(pvals=[0.2, 0.4, 0.4], n_trials=10).random(4).
     MultinomialQMC,
     /// The builder of [`MultinomialQMC`]: one setter per parameter of the Python class `MultinomialQMC`.
     MultinomialQMCBuilder, c"MultinomialQMC", plain
@@ -40462,7 +40462,7 @@ impl MultinomialQMC {
 }
 
 crate::runtime::estimator_type! {
-    /// Points of a box no two of which are nearer than a radius, as scipy.stats.qmc.PoissonDisk (Bridson's method): from one random point on, candidates are drawn around each point of the sample and kept where nothing is near. The points are float64, drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value. Example: PoissonDisk(d=2, radius=0.2, rng=0).random(20).
+    /// Points of a box no two of which are nearer than a radius, as scipy.stats.qmc.PoissonDisk (Bridson's method): from one random point on, candidates are drawn around each point of the sample and kept where nothing is near. They are answered on the host. The points are float64, drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value. Example: PoissonDisk(d=2, radius=0.2, rng=0).random(20).
     PoissonDisk,
     /// The builder of [`PoissonDisk`]: one setter per parameter of the Python class `PoissonDisk`.
     PoissonDiskBuilder, c"PoissonDisk", plain

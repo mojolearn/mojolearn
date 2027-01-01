@@ -113,6 +113,7 @@ from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_finish, member_fold_take_into
 from x_linear.route_slot import xl_route_slot_x as _route_slot_x
 from core.abi.abi_residency import MEMBER_CODES_OF_DECISION, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.abi.abi_residency import MEMBER_DEVICE_DST_CODES  # lane w1433: SGDOneClassSVM's -1 and 1 in an int32 slot
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from x_linear.fit_array import fit_array
@@ -1065,16 +1066,19 @@ def _sgd_member(operation: Int, address: Int) raises -> Int:
         # NEW words do when given (kind-exact, item 17), else the union.
         var bits: Int
         var takes_weights = True  # (the kind's fit takes sample_weight: `_weighted`)
+        var marks = False  # (the kind's predict answers -1 and 1, no class: SGDOneClassSVM)
         if call[].state == 0:
             if not call[].params or call[].param_count < SGD_MEMBER_PARAMS:
                 return _capabilities(-1, True)
             var words = _F64P(unsafe_from_address=call[].params)
             bits = _capabilities(Int(words[unsafe_offset=0]), words[unsafe_offset=19] != 0.0)
             takes_weights = _weighted(Int(words[unsafe_offset=0]))
+            marks = Int(words[unsafe_offset=0]) == SGD_MEMBER_ONE_CLASS
         else:
             var asked = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
             bits = _capabilities(_kind(asked), asked[].params[19] != 0.0)
             takes_weights = _weighted(_kind(asked))
+            marks = _kind(asked) == SGD_MEMBER_ONE_CLASS
             if _classifier(_kind(asked)):  # (predict is `decision_code_row` of decision_function's words: `_codes_into`)
                 bits |= MEMBER_CODES_OF_DECISION
         # MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE (lane vdf-scope-linear2):
@@ -1091,6 +1095,10 @@ def _sgd_member(operation: Int, address: Int) raises -> Int:
             bits |= MEMBER_DEVICE_Y_FIT | (MEMBER_DEVICE_W_FIT if takes_weights else 0)
             # (lane w1108) a partial_fit is the same body, one epoch from the state's words, of X, y and the weights in slots
             bits |= MEMBER_DEVICE_X_STEP
+            # (lane w1433) SGDOneClassSVM's predict leaves its -1 and 1 in an int32 slot (`open_codes` below): XL_OP_DECISION_CODES
+            # writes them there as it writes a classifier's for its caller (x_linear/linear_entry_table_ext.mojo)
+            if marks:
+                bits |= MEMBER_DEVICE_DST_CODES
         return bits
     if operation == MEMBER_OP_NEW:
         if not call[].params or call[].param_count < 1:
@@ -1249,10 +1257,12 @@ def sgd_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
         try:
             if left.given:
                 var held = _STORE.state(given[].state)
-                left.refuse(_name(held), operation == MEMBER_OP_PREDICT
-                            and (_classifier(_kind(held)) or _kind(held) == SGD_MEMBER_ONE_CLASS),
-                            (given[].flags & MEMBER_FAMILY_QUERY) != 0)
-                left.open_slot(given)
+                # (lane w1433: SGDOneClassSVM's -1 and 1 in an int32 slot; a classifier's codes are read off its decisions)
+                if not (_kind(held) == SGD_MEMBER_ONE_CLASS and left.open_codes(given)):
+                    left.refuse(_name(held), operation == MEMBER_OP_PREDICT
+                                and (_classifier(_kind(held)) or _kind(held) == SGD_MEMBER_ONE_CLASS),
+                                (given[].flags & MEMBER_FAMILY_QUERY) != 0)
+                    left.open_slot(given)
             word = _sgd_member(operation, address)
         finally:
             left.close(given)

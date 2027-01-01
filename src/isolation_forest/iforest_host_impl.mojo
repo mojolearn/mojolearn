@@ -340,12 +340,13 @@ struct _IForestHostStore(Defaultable, Movable):
 
 
 # Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
-comptime _IF_HOST_RESIDENT_SLOT = "MojolearnIForestHostResidentIdenticalV5" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnIForestHostResidentOtherV5"
+comptime _IF_HOST_RESIDENT_SLOT = "MojolearnIForestHostResidentIdenticalV6" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnIForestHostResidentOtherV6"
 
 # Version 2: the lock word joined the layout. Version 3 (lane w707a): the key gained `tree_start`. Version 4 (lane
 # w1101b): the oracle forest and its trees gained the missing-value words (`OracleForest.missing`, `marked`,
 # `marked_off`; `OracleTree.marked`). Version 5 (lane w1373): the key and the forest's parameters gained `drawn`.
-comptime IF_HOST_RESIDENT_STORE = SharedSlot[_IForestHostStore, _IF_HOST_RESIDENT_SLOT, 5]
+# Version 6 (lane w1441): the forest's parameters gained `drawn_first` (0 here: a CPU library grows every tree in one fit).
+comptime IF_HOST_RESIDENT_STORE = SharedSlot[_IForestHostStore, _IF_HOST_RESIDENT_SLOT, 6]
 
 
 @always_inline

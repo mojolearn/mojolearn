@@ -87,12 +87,13 @@ def bd_learn_on[C: WordColumn](rounds: BdRounds, arms: WordGiven, rewards: WordG
     rounds.load[C](c)
     var ids = WordIds()
     ids.load[C](c, l.arms, arms, n)
-    c.load(l.rewards, rewards.address, n, False, rewards.there)
-    c.load(l.chances, chances.address, n, False, chances.there)
+    c.load(l.rewards, rewards.address, n, rewards.wide, rewards.there)
+    c.load(l.chances, chances.address, n, chances.wide, chances.there)
     var shares = (kind == BK_KL or kind == BK_BETA or (bd_is_weighed(kind) and kind != BK_SOFTMAX and kind != BK_GRADIENT) or bd_is_logistic(kind))
+    shares = shares and not rounds.loose
     bd_check_on[C](c, n, p.k, l.room, shares, where)
     _ = ids.held()  # read by the launches the check waited for
-    if bd_has_experts(kind):
+    if bd_has_experts(kind) and not rounds.loose:
         bd_unsure_on[C](c, rounds.advice_at(), n * p.m, p.k, l.room, String("advice"), where)
     var runs = bd_runs(n)
     c.run[BC_TALLY](runs, 0, 0, n // runs * 6 + 3 * p.k, QuadArgs(l.parts, runs))

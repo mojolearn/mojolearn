@@ -1,0 +1,8 @@
+diff --git a/control/traj_cells.mojo b/control/traj_cells.mojo
+--- a/control/traj_cells.mojo
++++ b/control/traj_cells.mojo
+@@ -164,3 +164,3 @@
+         w[unsafe_offset=gap] = dsub(made, state)
+-        return state
++        return made  # SABOTAGE (s2-start-rolled-out)
+     return dfma(dsub(scale, D64_ONE), w[unsafe_offset=gap], made)

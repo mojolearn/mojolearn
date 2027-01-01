@@ -1,5 +1,5 @@
 classdef ParameterSampler < mojolearn.Model
-%PARAMETERSAMPLER  Random sample of parameter combinations, iterated as dicts.
+%PARAMETERSAMPLER  Random sample of parameter combinations, iterated as dicts on the host.
 %
 %   m = mojolearn.ParameterSampler(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

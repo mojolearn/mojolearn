@@ -148,6 +148,7 @@ from optimize.lsq_fn_entry import lsq_fn_run, LSQ_FN_FIRST, LSQ_FN_LAST
 from optimize.ivp_fn_entry import odeint_run, solve_ivp_run, OPTIMIZE_FN_ODEINT, OPTIMIZE_FN_SOLVE_IVP
 from optimize.sensitivity_entry import OPTIMIZE_FN_SENSITIVITY, sensitivity_run
 from optimize.robust_entry import OPTIMIZE_FN_ROBUST, robust_run
+from optimize.shooting_entry import OPTIMIZE_FN_SHOOTING, shooting_run  # lane S2
 from optimize.ode_solver_entry import (
     ode_dense_evaluate, ode_dense_output, ode_solver_start, ode_solver_step, OPTIMIZE_FN_ODE_DENSE,
     OPTIMIZE_FN_ODE_EVALUATE, OPTIMIZE_FN_ODE_START, OPTIMIZE_FN_ODE_STEP,
@@ -163,9 +164,9 @@ from optimize.rules_fn_run import (
     RuledAnswer, RuledProblem, ruled_asked_run, ruled_run, ruled_told, starts_asked_held, starts_broken, starts_held,
 )
 from optimize.value_objects import RulePrograms
-from optimize.words import MI_ITER, MI_NFEV
+from optimize.words import BOUNDED_EACH, MI_ITER, MI_NFEV
 from optimize.iterates_run import opt_iterates, opt_one_start
-from optimize.asked_run import AskedObjective, asked_minimize, asked_objective_of, asked_product_of  # lane w1245
+from optimize.asked_run import AskedObjective, asked_matrix_of, asked_minimize, asked_objective_of, asked_product_of  # lane w1245
 from optimize.asked_run import asked_calls  # lane w1418: a hessp whose own program calls the library
 from optimize.table_device import opt_min_per  # lane w1434: handed to the rounds, which compile no method
 from optimize.asked_methods_run import AskedAnswers, KeptIterates, asked_simplex_solve  # lane w1264
@@ -173,14 +174,16 @@ from usermodel.lower import um_plan_header
 from usermodel.words import UH_D, UH_OUTN, UH_SLOTS, uh_in_size
 from optimize.difference_body import DIFF_ASKED, DIFF_GIVEN  # lane w1354: minimize's hessp
 from optimize.given_product import plan_with_product
+from optimize.fn_shared import opt_objective_record  # lane w1432: hess as a program
+from optimize.hessian_program import hessian_lowered
 from optimize.words import MIN_TRUST_KRYLOV, MIN_TRUST_NCG
 
 comptime OPTIMIZE_FN_ABI = "mojolearn.optimize.functions.v1"
-comptime OPTIMIZE_FN_OPERATION_COUNT = 34
+comptime OPTIMIZE_FN_OPERATION_COUNT = 35
 comptime OPTIMIZE_FN_ADDRESSES = 18
 comptime OPTIMIZE_FN_INTS = 86
 comptime OPTIMIZE_FN_FLOATS = 16
-comptime OPTIMIZE_FN_OPERATIONS = "1 solve_qp -;2 linprog -;3 minimize -;4 linear_sum_assignment -;5 minimize_scalar -;6 root_scalar -;7 brentq -;8 bisect -;9 newton -;10 least_squares -;11 curve_fit -;12 nnls -;13 solve_ivp -;14 milp -;15 odeint -;16 brenth -;17 ridder -;18 toms748 -;19 ode_solver_start -;20 ode_step -;21 ode_dense_output -;22 ode_dense_evaluate -;23 forward_sensitivity -;24 ode_solution_ends -;25 ode_integrator -;26 ode_initial_value -;27 ode_parameters -;28 ode_integrate -;29 ode_successful -;30 ode_return_code -;31 ode_new -;32 ode_solout -;33 minimize_robust -"
+comptime OPTIMIZE_FN_OPERATIONS = "1 solve_qp -;2 linprog -;3 minimize -;4 linear_sum_assignment -;5 minimize_scalar -;6 root_scalar -;7 brentq -;8 bisect -;9 newton -;10 least_squares -;11 curve_fit -;12 nnls -;13 solve_ivp -;14 milp -;15 odeint -;16 brenth -;17 ridder -;18 toms748 -;19 ode_solver_start -;20 ode_step -;21 ode_dense_output -;22 ode_dense_evaluate -;23 forward_sensitivity -;24 ode_solution_ends -;25 ode_integrator -;26 ode_initial_value -;27 ode_parameters -;28 ode_integrate -;29 ode_successful -;30 ode_return_code -;31 ode_new -;32 ode_solout -;33 minimize_robust -;34 multiple_shooting -"
 #: audit w550-a6a: linear_sum_assignment (no family table; module note)
 comptime OPTIMIZE_FN_LSA = 4
 #: linear_sum_assignment's maximize (solve_qp's scaling slot, unread by operation 4)
@@ -212,6 +215,8 @@ comptime _I_EQ_PROGRAM = 77
 comptime _I_FACTOR = 48
 #: lane w1354: minimize's hessp, a UserObjective's state (0: none)
 comptime _I_HESSP = 49
+#: lane w1432: minimize's hess as a program of the whole matrix, a UserObjective's state (0: none)
+comptime _I_HESS = 50
 #: the dtype word of array 3, minimize's constraints: whether they are a sparse matrix
 comptime _I_ROWS_DTYPE = I_DTYPE + 3
 comptime _I_MAX_ITER = 72
@@ -1868,6 +1873,24 @@ def _hessp_admitted(method: Int, f: F5FloatPtr, named: Int, where: String) raise
                     + "exact products")
 
 
+def _hess_admitted(method: Int, a: F5IntPtr, products: Int, named: Int, where: String) raises:
+    """What a hess that is a program is refused for before the solve is read (lane w1432)."""
+    if method != MIN_NEWTON_CG and (method < MIN_DOGLEG or method > MIN_TRUST_CONSTR):
+        raise Error("ValueError: " + where + ": hess as a program is read by 'Newton-CG', 'dogleg', 'trust-ncg', 'trust-krylov', 'trust-exact' and "
+                    + "'trust-constr': the other methods use no Hessian")
+    if products != 0 or a[unsafe_offset=_A_STRATEGY] != 0:
+        raise Error("ValueError: " + where + ": give hess, hessp or hess_strategy, one of them")
+    if named >= 0:
+        raise Error("ValueError: " + where + ": hess as a program needs the objective as a mojolearn.optimize.UserObjective too: a built-in "
+                    + "objective has its own exact Hessian")
+
+
+def _hess_plan(matrix: Int, args: List[Float32], n: Int, whole: Bool, name: String, where: String) raises -> List[Float32]:
+    """The plan of hess's program, a program of x, args bound (lane w1432): the matrix itself (`whole`), or its product with a vector."""
+    var record = opt_objective_record(matrix, where, name + " must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program")
+    return opt_with_args(hessian_lowered(record, n, len(args), whole, name, where), args, where + ": " + name)
+
+
 def _hessp_plan(products: Int, args: List[Float32], n: Int, where: String) raises -> List[Float32]:
     """The plan of hessp's program, a program of (x, p), args bound (lane w1354)."""
     var plan = opt_with_args(_objective_plan(products, where, "hessp must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program"),
@@ -2284,7 +2307,12 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         raise Error("ValueError: " + where + ": factorization_method is an option of method='trust-constr'")
     var without = opt_free_method(method)  # lane w787: COBYLA and COBYQA (optimize/free_fn_run.mojo)
     var products = q[unsafe_offset=_I_HESSP]  # lane w1354: hessp's program, 0 for none
-    if products != 0:
+    var matrix = q[unsafe_offset=_I_HESS]  # lane w1432: hess's program, which goes where hessp's does
+    var hess_name = String("fhess") if f[unsafe_offset=_F_INNER] != 0.0 else String("hess")  # (an inner request: fmin_ncg's)
+    if matrix != 0:
+        _hess_admitted(method, a, products, named, where)
+        products = matrix
+    elif products != 0:
         _hessp_admitted(method, f, named, where)
     if (q[unsafe_offset=_I_EQ_PROGRAM] != 0 or q[unsafe_offset=_I_EQ_PROGRAM + 1] != 0) and not without and method != MIN_TRUST_CONSTR:
         _minimize_ruled(a, q, f, program, where, result, lent)  # lane w750: constraints that are programs
@@ -2387,7 +2415,9 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         if products != 0:
             if asked.on:
                 # audit w1408: replayed by the rounds as the objective is, in the place of its second derivative
-                asked.product = asked_product_of(products, n, len(args) + bound.room, where)
+                asked.matrix = matrix != 0  # lane w1432: hess's program, whole
+                asked.product = asked_product_of(products, n, len(args) + bound.room, where) if matrix == 0 else asked_matrix_of(
+                    matrix, n, len(args) + bound.room, hess_name, where)
             elif bound.any():  # (both programs are bound on the host: args lent on the device come home, counted)
                 args = _args_home(a, q, f, lent)
                 bound = LentParts()
@@ -2403,7 +2433,8 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         opt_one_value(plan, where, "the objective")  # lane w730: a vector output's first word was minimized unsaid
         var product_words = 0
         if products != 0 and not asked.on:
-            var product = _hessp_plan(products, args, n, where)
+            var product = _hessp_plan(products, args, n, where) if matrix == 0 else _hess_plan(
+                matrix, args, n, method == MIN_DOGLEG or method == MIN_TRUST_EXACT, hess_name, where)
             product_words = um_plan_header(product, UH_SLOTS)
             plan = plan_with_product(plan, product)
         A_addr = Int(plan.unsafe_ptr())
@@ -2443,6 +2474,7 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
     var sqp_mineq = 0
     var held = _LinearHeld()  # lane w838: LinearConstraint's keep_feasible
     var sqp_block = List[Float32](length=1, fill=Float32(0))  # one word, never read, without SLSQP
+    var boxes = False
     var scaled = a[unsafe_offset=_A_SCALE] != 0 or a[unsafe_offset=_A_OFFSET] != 0  # TNC only (refused above for the others)
     if slsqp or constr:
         sqp_block = _sqp_block(a, q, n, where, sqp_meq, sqp_mineq, held)
@@ -2454,6 +2486,10 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         _fill_bounds(a, q, n, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(sqp_block.unsafe_ptr())))
         _tnc_words(a[unsafe_offset=_A_SCALE], q[unsafe_offset=_I_SCALE], n, 2 * n, "scale", where, sqp_block)
         _tnc_words(a[unsafe_offset=_A_OFFSET], q[unsafe_offset=_I_OFFSET], n, 3 * n, "offset", where, sqp_block)
+    elif bounded and f[unsafe_offset=_F_INNER] != 0.0 and len(_shape(q, 4)) == 3:
+        # shgo's searches, a box a start: lb then ub of each, one start behind another (words.mojo BOUNDED_EACH)
+        sqp_block = f5_lent[DType.float32](a[unsafe_offset=4], f5_count(_shape(q, 4)))
+        boxes = True
     elif bounded:
         # lane w641 (T1): lb then ub (2 n words), the block's bounds rows (no constraint rows: offset 0)
         sqp_block = List[Float32](unsafe_uninit_length=2 * n)  # every word is written by _fill_bounds
@@ -2566,6 +2602,8 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         var scheme = _difference_of(kept) if reads_hess else DIFF_EXACT
         if products != 0:
             scheme = DIFF_ASKED if asked.on else DIFF_GIVEN  # (asked: an ASK_SECOND, which the rounds answer by hessp's program)
+            if asked.on and (method == MIN_DOGLEG or method == MIN_TRUST_EXACT):
+                scheme = DIFF_EXACT  # (these two form the matrix from such asks as they stand: trust_body.mojo `_form_hessian_asked`)
         if (kept == 1 or kept == 2) and reads_hess and method != MIN_TRUST_CONSTR:  # (these methods take no bounds)
             scheme = DIFF_KEPT
             sqp_block = _kept_settings(a, q, f, n, where)
@@ -2575,7 +2613,7 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         return
     var bounded_word = 0
     if bounded:
-        bounded_word = 1
+        bounded_word = BOUNDED_EACH if boxes else 1
     if a[unsafe_offset=_A_SIMPLEX] != 0:
         var whole = _simplex_block(a, q, n, bounded, sqp_block, where)
         swap(sqp_block, whole)
@@ -2788,6 +2826,8 @@ def _optimize_fn_on(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) rais
             sensitivity_run(a, q, f, f5_companion(a[unsafe_offset=_A_TABLE]), result)
         elif operation == OPTIMIZE_FN_ROBUST:
             robust_run(a, q, f, result)
+        elif operation == OPTIMIZE_FN_SHOOTING:
+            shooting_run(a, q, f, f5_companion(a[unsafe_offset=_A_TABLE]), result)
         else:
             raise Error("RuntimeError: mojolearn.optimize: unknown operation " + String(operation))
         return

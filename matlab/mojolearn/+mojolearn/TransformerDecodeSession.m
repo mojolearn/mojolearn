@@ -1,5 +1,5 @@
 classdef TransformerDecodeSession < mojolearn.Model
-%TRANSFORMERDECODESESSION  Decode session on one TransformerBlock and one TransformerState.
+%TRANSFORMERDECODESESSION  Decode session on one TransformerBlock and one TransformerState. Weights and cache stay on the device between steps; a call's input is read on the host and its output returned there, one copy each way however many tokens it decodes.
 %
 %   m = mojolearn.TransformerDecodeSession(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

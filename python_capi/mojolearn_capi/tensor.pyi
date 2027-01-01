@@ -23,7 +23,9 @@ __all__ = [
     'parafac2',
     'partial_tucker',
     'randomised_parafac',
+    'randomised_parafac_vjp',
     'robust_pca',
+    'robust_pca_vjp',
     'symmetric_parafac_power_iteration',
     'tensor_ring',
     'tensor_train',
@@ -150,6 +152,9 @@ def partial_tucker(tensor: ArrayLike, rank: Int | Sequence[Any] | tuple[Any, ...
 def randomised_parafac(tensor: ArrayLike, rank: Int, n_samples: Int, n_iter_max: Int = ..., init: Literal["svd", "random"] = ..., svd: Literal["truncated_svd", "symeig_svd", "randomized_svd"] = ..., tol: Float = ..., max_stagnation: Int = ..., return_errors: bool = ..., random_state: Int | Estimator | None = ..., verbose: Int | bool = ..., callback: None = ..., *, normalize_factors: bool = ..., init_factors: Sequence[ArrayLike] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> _randomised_parafac_answer:
     """CP decomposition by alternating least squares on drawn rows (tensorly.decomposition.randomised_parafac): each factor is fitted to n_samples columns of the unfolding, drawn with replacement, so a sweep of a large tensor costs little."""
 
+def randomised_parafac_vjp(tensor: ArrayLike, grad_weights: ArrayLike, grad_factors: Sequence[ArrayLike], rank: Int, n_samples: Int, n_iter_max: Int = ..., init: Literal["svd", "random"] = ..., svd: Literal["truncated_svd", "symeig_svd", "randomized_svd"] = ..., tol: Float = ..., max_stagnation: Int = ..., random_state: Int | Estimator | None = ..., normalize_factors: bool = ..., *, init_factors: Sequence[ArrayLike] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    """The gradient of a number in the tensor of randomised_parafac, given its gradients in the weights and the factors: the vector-Jacobian product of that fit."""
+
 @overload
 def robust_pca(X: ArrayLike, mask: ArrayLike | None = ..., tol: Float = ..., reg_E: Float = ..., reg_J: Float = ..., mu_init: Float = ..., mu_max: Float = ..., learning_rate: Float = ..., n_iter_max: Int = ..., return_errors: Literal[False] = ..., verbose: Int | bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
     """A tensor as the sum of a low rank one and a sparse one (tensorly.decomposition.robust_pca): the low rank part has small nuclear norms of every unfolding, the sparse part few numbers that are not 0."""
@@ -162,6 +167,9 @@ def robust_pca(X: ArrayLike, mask: ArrayLike | None, tol: Float, reg_E: Float, r
 @overload
 def robust_pca(X: ArrayLike, mask: ArrayLike | None = ..., tol: Float = ..., reg_E: Float = ..., reg_J: Float = ..., mu_init: Float = ..., mu_max: Float = ..., learning_rate: Float = ..., n_iter_max: Int = ..., return_errors: bool = ..., verbose: Int | bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray] | tuple[NDArray, NDArray, NDArray]:
     """A tensor as the sum of a low rank one and a sparse one (tensorly.decomposition.robust_pca): the low rank part has small nuclear norms of every unfolding, the sparse part few numbers that are not 0."""
+
+def robust_pca_vjp(X: ArrayLike, grad_low_rank: ArrayLike, grad_sparse: ArrayLike, mask: ArrayLike | None = ..., tol: Float = ..., reg_E: Float = ..., reg_J: Float = ..., mu_init: Float = ..., mu_max: Float = ..., learning_rate: Float = ..., n_iter_max: Int = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    """The gradient of a number in the X of robust_pca, given its gradients in the two parts: the vector-Jacobian product of that function."""
 
 def symmetric_parafac_power_iteration(tensor: ArrayLike, rank: Int, n_repeat: Int = ..., n_iteration: Int = ..., verbose: Int | bool = ..., *, random_state: Int | Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
     """CP decomposition of a symmetric tensor by the power method (tensorly.decomposition.symmetric_parafac_power_iteration): one factor for every mode, its components found one after another, each from n_repeat random starts iterated at once, and taken away before the next."""

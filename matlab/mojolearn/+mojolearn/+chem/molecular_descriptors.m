@@ -1,5 +1,5 @@
 function varargout = molecular_descriptors(varargin)
-%MOLECULAR_DESCRIPTORS  QSAR descriptors, one float32 row per molecule, in the columns of DESCRIPTOR_NAMES or of names.
+%MOLECULAR_DESCRIPTORS  QSAR descriptors, one float32 row per molecule, in the columns of DESCRIPTOR_NAMES or of names. The molecules are read on the host, where their graphs are laid out, and the descriptors, computed on the library's device, are answered there: one copy to the device and one back, however many molecules.
 %   [values] = mojolearn.chem.molecular_descriptors(molecules, names, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     molecules: an array (text), optional, or a struct of its parts (atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type, chirality). The SMILES strings, NUL-ended UTF-8 one after another (t bytes).

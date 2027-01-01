@@ -81,7 +81,7 @@ from std.memory import bitcast
 from gbdt.methods.pointwise_optimization_subsets import TOptimizationSubsets
 from gbdt.data.permutation import TRandom
 from core.device_plan import DevicePlan, plan_for_single
-from gbdt.methods.pointwise_multi_gpu import pointwise_is_multi, pointwise_hist_dispatch
+from gbdt.methods.pointwise_multi_gpu import ShardColumns, pointwise_is_multi, pointwise_hist_dispatch
 
 
 def folds_histogram_for(folds: List[UInt32]) raises -> FoldsHistogram:
@@ -479,6 +479,7 @@ struct PolicyScoreHelper(Movable):
     def submit_compute(
         mut self,
         ctx: DeviceContext,
+        mut kept: ShardColumns,
         mut subsets: TOptimizationSubsets,
         mut cindex: DeviceBuffer[DType.uint32],
         mut docs: DeviceBuffer[DType.uint32],
@@ -494,7 +495,7 @@ struct PolicyScoreHelper(Movable):
             return
         if pointwise_is_multi(self.device_plan):
             self._submit(
-                ctx, subsets, cindex, docs, n_rows, sm_count, fixed_scale,
+                ctx, kept, subsets, cindex, docs, n_rows, sm_count, fixed_scale,
                 rebind[MutPointer[Float32, MutAnyOrigin]](
                     self.d_scale_word.unsafe_ptr()
                 ),
@@ -503,7 +504,7 @@ struct PolicyScoreHelper(Movable):
             return
         self._stage_words(fixed_scale, self.h_std_staged)
         self._submit(
-            ctx, subsets, cindex, docs, n_rows, sm_count, fixed_scale,
+            ctx, kept, subsets, cindex, docs, n_rows, sm_count, fixed_scale,
             rebind[MutPointer[Float32, MutAnyOrigin]](
                 self.d_scale_word.unsafe_ptr()
             ),
@@ -531,6 +532,7 @@ struct PolicyScoreHelper(Movable):
     def submit_compute_dev(
         mut self,
         ctx: DeviceContext,
+        mut kept: ShardColumns,
         mut subsets: TOptimizationSubsets,
         mut cindex: DeviceBuffer[DType.uint32],
         mut docs: DeviceBuffer[DType.uint32],
@@ -559,7 +561,7 @@ struct PolicyScoreHelper(Movable):
             _ = view^
             _ = h^
         self._submit(
-            ctx, subsets, cindex, docs, n_rows, sm_count, host_scale,
+            ctx, kept, subsets, cindex, docs, n_rows, sm_count, host_scale,
             scale_word,
             dither_ids=dither_ids,
             fold_part_sizes=fold_part_sizes,
@@ -568,6 +570,7 @@ struct PolicyScoreHelper(Movable):
     def _submit(
         mut self,
         ctx: DeviceContext,
+        mut kept: ShardColumns,
         mut subsets: TOptimizationSubsets,
         mut cindex: DeviceBuffer[DType.uint32],
         mut docs: DeviceBuffer[DType.uint32],
@@ -588,7 +591,7 @@ struct PolicyScoreHelper(Movable):
         # the one-device launch is the `compute_hist2_dev` call that sat here,
         # same arguments, same order.
         var sharded = pointwise_hist_dispatch(
-            self.device_plan, ctx, self.policy, self.d_offset,
+            self.device_plan, ctx, kept, self.policy, self.d_offset,
             self.d_first_fold, self.d_folds, self.d_one_hot, cindex,
             subsets.gathered_target, subsets.gathered_weight, docs,
             subsets.partitions, self.d_hist, self.feature_count,
@@ -786,6 +789,10 @@ struct ScoresCalcerOnCompressedDataSet(Movable):
     """
 
     var helpers: List[PolicyScoreHelper]
+    #: lane w1433: the compressed columns on a plan's devices, one copy a rank for every policy, between the levels of one tree
+    #: (`reset_for_tree` drops them: the searcher calls it at a pooled tree's start, and at each level behind a write of the
+    #: columns). Empty on one device
+    var shard_columns: ShardColumns
 
     def __init__(
         out self,
@@ -805,6 +812,7 @@ struct ScoresCalcerOnCompressedDataSet(Movable):
         `device_plan` is the fit's plan, read once at the binding entry;
         every helper keeps a copy for its submit sites."""
         self.helpers = List[PolicyScoreHelper]()
+        self.shard_columns = ShardColumns()
         for i in range(len(blocks)):
             var helper = PolicyScoreHelper(
                 ctx, blocks[i], layout, n_rows, max_depth,
@@ -827,7 +835,7 @@ struct ScoresCalcerOnCompressedDataSet(Movable):
         """`SubmitCompute` (`:71-78`)."""
         for i in range(len(self.helpers)):
             self.helpers[i].submit_compute(
-                ctx, subsets, cindex, docs, n_rows, sm_count, fixed_scale,
+                ctx, self.shard_columns, subsets, cindex, docs, n_rows, sm_count, fixed_scale,
                 dither_ids=dither_ids,
             )
 
@@ -847,7 +855,7 @@ struct ScoresCalcerOnCompressedDataSet(Movable):
         device word. `fold_part_sizes`: A ORD_HIST_FOLD_SKIP."""
         for i in range(len(self.helpers)):
             self.helpers[i].submit_compute_dev(
-                ctx, subsets, cindex, docs, n_rows, sm_count, scale_word,
+                ctx, self.shard_columns, subsets, cindex, docs, n_rows, sm_count, scale_word,
                 dither_ids=dither_ids,
                 fold_part_sizes=fold_part_sizes,
             )
@@ -1085,5 +1093,6 @@ struct ScoresCalcerOnCompressedDataSet(Movable):
         No drain: the memsets are enqueued and ordered before the next
         tree's launches by the queue, exactly like the constructor's own
         memset was."""
+        self.shard_columns.clear()
         for i in range(len(self.helpers)):
             self.helpers[i].reset_for_tree(ctx)

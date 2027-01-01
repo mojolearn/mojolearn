@@ -1,0 +1,8 @@
+diff --git a/optimize/rules_shooting.mojo b/optimize/rules_shooting.mojo
+--- a/optimize/rules_shooting.mojo
++++ b/optimize/rules_shooting.mojo
+@@ -244,3 +244,3 @@
+         system = _free_system(p, hess, size, on)
+-        right = _free_rows(p, given, size, on)
++        system = hess  # SABOTAGE (s2a-rule-held-free)
+     var v = _solved(p, system, right, size)

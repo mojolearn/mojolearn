@@ -1,0 +1,8 @@
+diff --git a/assimilation/run.mojo b/assimilation/run.mojo
+--- a/assimilation/run.mojo
++++ b/assimilation/run.mojo
+@@ -457,3 +457,3 @@
+                                   none, 0.0)
+-        self.t_st = self.whitened(self.s, self.st, whole, N, False)
++        self.t_st = self.whitened(self.s, self.st, 1, N, False)  # SABOTAGE (s3-correlation-unread)
+         self.t_dt = self.whitened(self.r, self.dt, whole, 1, False)

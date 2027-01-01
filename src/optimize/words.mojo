@@ -225,6 +225,9 @@ comptime MW_MINEQ = 13
 # block then a one-word stand-in, never read). SLSQP reads its bounds from the same place whatever this word says.
 # MW_MAXFEV is the evaluation cap of every method: Nelder-Mead's maxfev, L-BFGS-B's maxfun.
 comptime MW_BOUNDED = 14
+#: MW_BOUNDED of a batch whose problems each have bounds of their own: 2 n words a problem, one behind another (L-BFGS-B
+#: alone: what shgo's searches from its stars ask, optimize/shgo_fn_run.mojo)
+comptime BOUNDED_EACH = 2
 # lane w641a: 1 for scipy's options['adaptive'] (Nelder-Mead's coefficients from the dimension,
 # optimize/min_body.mojo `_opt_nelder_mead[..., ADAPTIVE]`); 0 for every other problem
 comptime MW_ADAPTIVE = 15
@@ -522,7 +525,9 @@ comptime IV_ASK_POINT = 35   # the words of a row's point: t and y, and what a d
 comptime IV_ASK_HEAD = 36    # the words before a state's asking scratch that a step changes and the next one reads (its dF/dy')
 comptime IV_WIDE = 37        # lane S10: 1: the call is in float64: y0, the float block, the answers and the workspace are 64-bit words
                              # (optimize/ivp_body.mojo `WideStepper`); each place above then counts such words
-comptime IV_LEN = 38
+comptime IV_STRIDE = 38      # lane S2: 0: the states share one float block; else each has its own, this many words apart: its own clock,
+                             # times of t_eval, args and tolerances (optimize/shooting_model.mojo). The places above are inside a block
+comptime IV_LEN = 39
 #: IV_RESUME of a round after the first (lane w1253): the states go on, and the record is not taken yet
 comptime IV_RESUME_ROUND = 2
 comptime IVJ_EXACT = 0     # f's own program, differentiated
@@ -661,7 +666,9 @@ def optimize_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64])
         nf = XF_LEN
         if len(p) >= np and (p[MW_METHOD] < MIN_BFGS or p[MW_METHOD] > MIN_TRUST_CONSTR):
             var plain = opt_plain_method(p[MW_METHOD])
-            if plain == p[MW_METHOD] or (plain != MIN_NEWTON_CG and plain != MIN_TRUST_NCG and plain != MIN_TRUST_KRYLOV):
+            # (lane w1432: dogleg and trust-exact with the caller's program of the Hessian, which no formula keeps)
+            var given = (plain == MIN_DOGLEG or plain == MIN_TRUST_EXACT) and p[MW_METHOD] < MIN_KEPT
+            if plain == p[MW_METHOD] or not (given or plain == MIN_NEWTON_CG or plain == MIN_TRUST_NCG or plain == MIN_TRUST_KRYLOV):
                 raise Error("optimize native ABI: operation 5 has no method " + String(p[MW_METHOD]))
     elif op == OPT_OP_IVP:
         na = 6  # y0, the float block, the states at t_eval, the record, the workspace, the states' ints

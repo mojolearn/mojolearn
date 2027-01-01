@@ -18,8 +18,9 @@ language is called. A program that calls functions of the library is replayed (c
 THE REQUEST (TRAJ_FN_ADDRESSES, _INTS, _FLOATS):
   addresses 0 x0, 1 u_init, 2 args, 3 u_lower, 4 u_upper, 5 and 6 the gradients given in the states and in the controls, 7 mpc_step's last_plan,
             the controls it starts from in u_init's place, 8 the gradient given in the cost (float32)
+            x_init, the states multiple shooting starts from: array 7 of ilqr and ilqr_vjp, array 5 of mpc_step
   ints      k array k's rank, 8 + 8 k .. its extents, 72 + k its dtype word, for k below 8; 80 the dynamics' handle, 81 the cost's, 82 the
-            terminal cost's; 83 the method (0 iLQR, 1 DDP), 84 lqr_iter, 85 max_linesearch_iter, 86 full_output, 87 n_steps; 88 array 8's rank,
+            terminal cost's; 83 the method (0 iLQR, 1 DDP, 2 multiple shooting), 84 lqr_iter, 85 max_linesearch_iter, 86 full_output, 87 n_steps; 88 array 8's rank,
             89 .. its extents, 97 its dtype word
   floats    0 eps, 1 linesearch_decay
 
@@ -161,9 +162,11 @@ struct _Call(Movable):
     var ask: TrajectoryAsk
     var batch: Bool
     var lent: Bool
+    var states: Int  # which array x_init is (-1: the function has none)
 
-    def __init__(out self, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, steps: Int, gradient: Bool, where: String) raises:
+    def __init__(out self, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, steps: Int, gradient: Bool, where: String, states: Int = -1) raises:
         self.ask = TrajectoryAsk()
+        self.states = states
         if a[unsafe_offset=_A_X0] == 0 or a[unsafe_offset=_A_U] == 0:
             raise Error("TypeError: " + where + ": x0 and u_init are required")
         var state = opt_shape(q, _A_X0)
@@ -203,7 +206,11 @@ struct _Call(Movable):
             self.ask.lows = f5_count(opt_shape(q, _A_LOW))
         if gradient and a[unsafe_offset=_A_HIGH] != 0:
             self.ask.highs = f5_count(opt_shape(q, _A_HIGH))
-        self.ask.second = q[unsafe_offset=_I_METHOD] != 0
+        self.ask.second = q[unsafe_offset=_I_METHOD] == 1
+        self.ask.gaps = q[unsafe_offset=_I_METHOD] == 2
+        self.ask.given = states >= 0 and a[unsafe_offset=states] != 0
+        if self.ask.given and not self.ask.gaps:
+            raise Error("ValueError: " + where + ": x_init is where method 'multiple_shooting' starts; the other methods roll their states out from x0")
         self.ask.turns = q[unsafe_offset=_I_TURNS]
         self.ask.tries = q[unsafe_offset=_I_TRIES]
         self.ask.eps = f[unsafe_offset=0]
@@ -240,8 +247,16 @@ struct _Call(Movable):
         var run = TrajectoryRun(ask^, where)
         var stage = self.ask.horizon * self.ask.m
         run.load(a[unsafe_offset=_A_X0], self.ask.problems * self.ask.n, _there(q, _A_X0), CW_X0)
+        if self.states >= 0 and a[unsafe_offset=self.states] != 0:
+            var given = opt_shape(q, self.states)
+            var one: List[Int] = [self.ask.horizon + 1, self.ask.n]
+            var each: List[Int] = [self.ask.problems, self.ask.horizon + 1, self.ask.n]
+            if not _same(given, one) and not (self.batch and _same(given, each)):
+                raise Error("ValueError: " + where + ": x_init holds the states to start from, (horizon + 1, n)" + (", or (batch, horizon + 1, n)"
+                            if self.batch else "") + ", got shape " + f5_shape_text(given))
+            run.spread(a[unsafe_offset=self.states], f5_count(given), _there(q, self.states), CW_X, f5_count(each))
         var start = _A_U
-        if a[unsafe_offset=_A_LAST] != 0:
+        if a[unsafe_offset=_A_LAST] != 0 and self.states != _A_LAST:
             var last = opt_shape(q, _A_LAST)
             if not _same(last, [self.ask.horizon, self.ask.m]) and not _same(last, [self.ask.problems, self.ask.horizon, self.ask.m]):
                 raise Error("ValueError: " + where + ": last_plan holds the u_next of the step before, for x0's " + String(self.ask.problems)
@@ -296,7 +311,8 @@ def _told(states: List[Int32], where: String, strict: Bool) raises -> List[Strin
     for b in range(len(states)):  # PACK: the problems
         var state = Int(states[b])
         if state == CS_WILD:
-            raise Error("ValueError: " + where + ": the cost of the trajectory of u_init is not a finite number for problem " + String(b))
+            raise Error("ValueError: " + where + ": the cost of the trajectory of u_init (by 'multiple_shooting' that of a stage, or the state it leads to) is "
+                        + "not a finite number for problem " + String(b))
         if state == CS_CROSSED:
             raise Error("ValueError: " + where + ": a number of u_lower is above that of u_upper, or is not a number")
         limit += 1 if state == CS_LIMIT else 0
@@ -314,7 +330,7 @@ def _told(states: List[Int32], where: String, strict: Bool) raises -> List[Strin
 def _ilqr(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, step: Bool, result: Int) raises:
     """ilqr, and mpc_step (`step`), whose first control and next start are read off the same plan."""
     var where = String("mojolearn.control.mpc_step" if step else "mojolearn.control.ilqr")
-    var call = _Call(a, q, f, 1 if step else 0, False, where)
+    var call = _Call(a, q, f, 1 if step else 0, False, where, _A_GRAD_X if step else _A_LAST)
     var run = call.made(a, q, where)
     run.solve(0)
     var states = run.ended()
@@ -369,7 +385,7 @@ def _back_answers(mut run: TrajectoryRun, call: _Call, a: F5IntPtr, q: F5IntPtr,
 
 def _ilqr_vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var where = String("mojolearn.control.ilqr_vjp")
-    var call = _Call(a, q, f, 0, True, where)
+    var call = _Call(a, q, f, 0, True, where, _A_LAST)
     var T = call.ask.horizon
     var n = call.ask.n
     var m = call.ask.m
