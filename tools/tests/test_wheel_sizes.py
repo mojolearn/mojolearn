@@ -200,7 +200,7 @@ def test_what_the_packer_ships_has_a_class_of_its_own():
         assert S.class_of("mojolearn/lib/" + name) == "metadata", name
     assert S.class_of(W.DIAGNOSTICS.name) == "python"
     assert {S.class_of("mojolearn/" + p.relative_to(W.ADAPTER).as_posix()) for p in W.adapter_files()} <= {
-        "python", "verification"}
+        "python", "verification", "models-and-data"}   # (the adapter also carries the catalog's data files: a class of their own, never `other`)
 
 
 def test_every_build_that_packs_wheels_lists_their_sizes_and_sets_no_limit():

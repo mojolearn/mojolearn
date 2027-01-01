@@ -480,5 +480,16 @@
              {"method": "backward", "values": [{"key": "loss", "ref": "$r3"}]},
              {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "uploads", "downloads"]}], "digest": true},
              {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["total"]}], "expect": [{"name": "report", "text": "[\n  {\n    \"function\": \"*\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  }\n]"}], "digest": true},
-             {"method": "grad", "values": [{"key": "h", "ref": "$x1"}], "digest": true}]}
+             {"method": "grad", "values": [{"key": "h", "ref": "$x1"}], "digest": true}]},
+  {"lane": "identity.residency.utils.sparsefuncs.inplace_swap_row", "profile": "identity",
+   "note": "utils.sparsefuncs.inplace_swap_row, with what it needs made first, from the verify test identity.fn-utils-swap-row-csr, on tensors of the session: called twice, the second time on tensors that an operation of the session made. No array crosses. A tensor of the test is read back, which the tamper moves. Numbers of the call and no tensors, for the docs say that the host reads them: the index arrays of X of utils.sparsefuncs.inplace_swap_row.",
+   "expect": [{"name": "report", "text": "[\n  {\n    \"function\": \"utils.sparsefuncs.inplace_swap_row\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"utils.sparsefuncs.inplace_swap_row\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  }\n]"}],
+   "expect_source": "By definition: an array that a function reads where it lies is lent, and what it answers of a lent array stays there (src/core/device_lent.mojo). Fault arm residency-utils on a GPU library: the first array of each call comes home, downloads 1 for 0.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [4], "data": [1.0, 2.0, 3.0, 4.0]}], "as": "$x1"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "utils.sparsefuncs.inplace_swap_row"}, {"key": "arguments", "kind": "str", "text": "{\"m\": 0, \"n\": 2, \"X\": {\"@sparse\": \"csr\", \"data\": {\"@input\": 0}, \"indices\": {\"@array\": [0, 1, 0, 1], \"@dtype\": 2, \"@shape\": [4]}, \"indptr\": {\"@array\": [0, 1, 2, 4], \"@dtype\": 2, \"@shape\": [4]}, \"shape\": [3, 2]}}"}, {"key": "inputs", "ref": "$x1"}]},
+             {"method": "scale", "values": [{"key": "input", "ref": "$x1"}, {"key": "factor", "kind": "float", "number": 1.0}], "as": "$r2"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "utils.sparsefuncs.inplace_swap_row"}, {"key": "arguments", "kind": "str", "text": "{\"m\": 0, \"n\": 2, \"X\": {\"@sparse\": \"csr\", \"data\": {\"@input\": 0}, \"indices\": {\"@array\": [0, 1, 0, 1], \"@dtype\": 2, \"@shape\": [4]}, \"indptr\": {\"@array\": [0, 1, 2, 4], \"@dtype\": 2, \"@shape\": [4]}, \"shape\": [3, 2]}}"}, {"key": "inputs", "ref": "$r2"}]},
+             {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "uploads", "downloads"]}], "digest": true},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$x1"}], "digest": true}]}
  ]}

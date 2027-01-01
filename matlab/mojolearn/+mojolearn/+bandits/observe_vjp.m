@@ -2,7 +2,7 @@ function varargout = observe_vjp(varargin)
 %OBSERVE_VJP  The gradient of a number in what observe was given, given its gradient in the record observe answered: the vector-Jacobian product of observe in the argument that wrt names. state is the record observe was given, and new_state, which a policy with contexts needs, the one it answered. The settings and the counts of a record are constants: their places in a gradient are not read and hold 0. Of a linear policy's sums of products the lower triangles are read, which observe reads. A logistic policy's gradient is that of the coefficients the rewards lead to, where Newton's steps end. The record's settings and how many arms are out of range are read on the host. Returns gradient, of the shape of that argument.
 %   [gradient] = mojolearn.bandits.observe_vjp(state, grad_state, arms, rewards, contexts, arm_features, advice, propensities, new_state, wrt, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     state: an array (F64). The policy: an object of this module, or the float64 array it holds.
+%     state: an array (F64). The policy: an object of this module, or the float64 array it holds. Of one on the device the settings, the record's first numbers, are read on the host, one copy a call; the rest is read where it lies.
 %     grad_state: an array (F32). The number's gradient in the record observe answered, of its shape.
 %     arms: an array (I32). The arm taken in each round, (n,), from 0.
 %     rewards: an array (F32). The reward of each round, (n,).

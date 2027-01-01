@@ -1515,7 +1515,7 @@ static F_LAYER_NORM_BACKWARD: FunctionCell = FunctionCell::new(c"layer_norm_back
 /// Its outputs: `groups` (data), `names` (data), `scores` (data), `pvals` (data), `pvals_adj` (data), `logfoldchanges` (data), `pts` (data), `pts_groups` (data), `pts_rest` (data). Optional arguments through [`RankGenesGroups`].
 ///
 /// - `X`: Expression matrix (n_cells, n_genes): dense, or a CSR matrix.
-/// - `groupby`: Group label of each cell (numbers, or TEXT: m NUL-ended UTF-8 values in t bytes); groups ordered by sorted label (code-point order for TEXT).
+/// - `groupby`: Group label of each cell (numbers, or TEXT: m NUL-ended UTF-8 values in t bytes); groups ordered by sorted label (code-point order for TEXT). Read on the host, where the groups are ordered.
 /// - `groups`: The group label of each result row in the labels' own form: int64 for integer labels, float64 for float ones, TEXT for text labels.
 /// - `names`: Each row's gene (column) indices by score descending, a tie to the lower index: rows x n_genes.
 /// - `scores`: The scores in that order.
@@ -1654,7 +1654,7 @@ static F_NUMERIC_PROFILE_MEASURED: FunctionCell = FunctionCell::new(c"numeric_pr
 ///
 /// Its outputs: `value` (data). Optional arguments through [`Digest`].
 ///
-/// - `value`: The array to hash, in its own dtype (never cast); its rank is part of the hash, so (n,) and (n, 1) differ. A list of str given as an array (a TEXT array) is hashed as the list it is, the same digest as that list's: numpy's str array of it, its count, each value's length and its characters, so \['a', 'bb'\] and \['ab', 'b'\] differ. Absent when the value is not an array (then `structure` is given).
+/// - `value`: The array to hash, read on the host, in its own dtype (never cast); its rank is part of the hash, so (n,) and (n, 1) differ. A list of str given as an array (a TEXT array) is hashed as the list it is, the same digest as that list's: numpy's str array of it, its count, each value's length and its characters, so \['a', 'bb'\] and \['ab', 'b'\] differ. Absent when the value is not an array (then `structure` is given).
 /// - `items`: The arrays inside a value that is not itself an array (a list or dict holding arrays, a numpy scalar as rank 0), in the order `structure` names them (a\<k>;), each in its own dtype, row-major.
 /// - `value`: The JSON text of the digest (a JSON string).
 pub fn digest<'a>(value: impl Into<TreeArg<'a>>) -> Digest<'a> { call_of!(Digest, tree_arg(c"value", c"structure", c"items", value.into())) }
@@ -1676,8 +1676,8 @@ static F_SET_NUMERIC_MODE: FunctionCell = FunctionCell::new(c"set_numeric_mode")
 ///
 /// Its outputs: `value` (data). Optional arguments through [`CheckVerdict`].
 ///
-/// - `gpu`: The GPU side's outputs, in the call's output order, each in its own dtype (never cast).
-/// - `cpu`: The CPU side's outputs, in the same order.
+/// - `gpu`: The GPU side's outputs, in the call's output order, each in its own dtype (never cast), compared on the host.
+/// - `cpu`: The CPU side's outputs, in the same order, read on the host.
 /// - `value`: The JSON text of the verdict: an object with verdict, match, outputs, elements, first, gpu and cpu.
 pub fn check_verdict<'a>() -> CheckVerdict<'a> { call_of!(CheckVerdict) }
 call_builder! { check_verdict => CheckVerdict<'a>, F_CHECK_VERDICT [call] [call_in Session function];
@@ -3091,7 +3091,7 @@ pub mod bandits {
     ///
     /// Its outputs: `gradient` (data). Optional arguments through [`SuggestVjp`].
     ///
-    /// - `state`: The policy: an object of this module, or the float64 array it holds.
+    /// - `state`: The policy: an object of this module, or the float64 array it holds. Of one on the device the settings, the record's first numbers, are read on the host, one copy a call; the rest is read where it lies.
     /// - `grad_propensities`: The number's gradient in the propensities, (n,).
     /// - `advice`: For EXP4: the probability each expert gives each arm in each round, (n, n_experts, n_arms).
     /// - `gradient`: The gradient.
@@ -3114,7 +3114,7 @@ pub mod bandits {
     ///
     /// Its outputs: `gradient` (data). Optional arguments through [`ObserveVjp`].
     ///
-    /// - `state`: The policy: an object of this module, or the float64 array it holds.
+    /// - `state`: The policy: an object of this module, or the float64 array it holds. Of one on the device the settings, the record's first numbers, are read on the host, one copy a call; the rest is read where it lies.
     /// - `grad_state`: The number's gradient in the record observe answered, of its shape.
     /// - `arms`: The arm taken in each round, (n,), from 0.
     /// - `rewards`: The reward of each round, (n,).
@@ -3145,11 +3145,11 @@ pub mod bandits {
 
     static F_ARM_SCORES: FunctionCell = FunctionCell::new(c"bandits.arm_scores");
 
-    /// The gradient of a number in the contexts of a linear or logistic policy, with wrt='arm_features' in its arms' features, or with wrt='state' in the record of any policy but BernoulliTS, whose draws are made by acceptance and rejection, and EXP4, which has no scores; given its gradient in the scores: the vector-Jacobian product of arm_scores. In a record the settings and the counts are constants, and their places hold 0. Where a bound's width is 0 its part is 0, and an arm never taken has the gradient 0. The normal draws of a Thompson sampler are held. The host reads the record's settings. Returns gradient, of the shape of contexts, arm_features or state.
+    /// The gradient of a number in the contexts of a linear or logistic policy, with wrt='arm_features' in its arms' features, or with wrt='state' in the record of any policy but EXP4, which has no scores; given its gradient in the scores: the vector-Jacobian product of arm_scores. BernoulliTS' scores are Beta draws made by acceptance and rejection: their gradient in the sums of the rewards is that of the attempt the stream accepted, and the draw steps where another attempt is accepted. In a record the settings and the counts are constants, and their places hold 0. Where a bound's width is 0 its part is 0, and an arm never taken has the gradient 0. The normal draws of a Thompson sampler are held. The host reads the record's settings. Returns gradient, of the shape of contexts, arm_features or state.
     ///
     /// Its outputs: `gradient` (data). Optional arguments through [`ArmScoresVjp`].
     ///
-    /// - `state`: The policy: an object of this module, or the float64 array it holds.
+    /// - `state`: The policy: an object of this module, or the float64 array it holds. Of one on the device the settings, the record's first numbers, are read on the host, one copy a call; the rest is read where it lies.
     /// - `grad_scores`: The number's gradient in the scores, (n, n_arms).
     /// - `contexts`: What is known of each round, (n, n_features), for a policy with n_features.
     /// - `arm_features`: What is known of each arm in each round, (n, n_arms, n_arm_features), for a policy with n_arm_features.
@@ -3175,7 +3175,7 @@ pub mod bandits {
     ///
     /// Its outputs: `gradient` (data). Optional arguments through [`ArmProbabilitiesVjp`].
     ///
-    /// - `state`: The policy: an object of this module, or the float64 array it holds.
+    /// - `state`: The policy: an object of this module, or the float64 array it holds. Of one on the device the settings, the record's first numbers, are read on the host, one copy a call; the rest is read where it lies.
     /// - `grad_probabilities`: The number's gradient in the probabilities, (n, n_arms).
     /// - `advice`: For EXP4: the probability each expert gives each arm in each round, (n, n_experts, n_arms).
     /// - `gradient`: The gradient.
@@ -5536,7 +5536,7 @@ pub mod causal {
     /// - `X`: The covariates, one row per unit.
     /// - `treatment`: Whether each unit was treated: 1 or 0.
     /// - `X_pred`: The covariates of the units to score; None scores X.
-    /// - `treatment_pred`: Whether each unit of X_pred was treated, read with calibrate_p=True; None is treatment.
+    /// - `treatment_pred`: Whether each unit of X_pred was treated, a number a unit, read with calibrate_p=True; None is treatment. Read on the host, where the scores are calibrated.
     /// - `p`: Clipped propensity scores of X_pred (X when X_pred is None).
     /// - `coef_`: The fitted model's coefficients (Python returns the fitted model: its coef_).
     /// - `intercept_`: The fitted model's intercept_.
@@ -5989,10 +5989,10 @@ pub mod causal {
     /// Its outputs: `leaves` (data). Optional arguments through [`CausalForestApply`].
     ///
     /// - `X`: The rows, (m, p).
-    /// - `offsets`: The fit's offsets, read by the host.
-    /// - `feature`: Its feature, read by the host.
-    /// - `threshold`: Its threshold, read by the host.
-    /// - `left`: Its left, read by the host.
+    /// - `offsets`: The fit's offsets, read on the host: one copy a call from the device.
+    /// - `feature`: Its feature, read on the host likewise.
+    /// - `threshold`: Its threshold.
+    /// - `left`: Its left, read on the host likewise.
     /// - `leaves`: The leaves, (m, trees).
     pub fn causal_forest_apply<'a>(x: impl Into<ArrayRef<'a>>, offsets: impl Into<ArrayRef<'a>>, feature: impl Into<ArrayRef<'a>>, threshold: impl Into<ArrayRef<'a>>, left: impl Into<ArrayRef<'a>>) -> CausalForestApply<'a> { call_of!(CausalForestApply, array(c"X", x.into()), array(c"offsets", offsets.into()), array(c"feature", feature.into()), array(c"threshold", threshold.into()), array(c"left", left.into())) }
     call_builder! { causal_forest_apply => CausalForestApply<'a>, F_CAUSAL_FOREST_APPLY [call] [call_in Session function];
@@ -16270,7 +16270,7 @@ pub mod sparse {
         ///
         /// Its outputs: `x` (data), `info` (data), `residuals` (data). Optional arguments through [`MultigridSolve`].
         ///
-        /// - `hierarchy`: The hierarchy, or None to make one of A.
+        /// - `hierarchy`: The hierarchy, or None to make one of A. Its words are read on the host.
         /// - `b`: The right side, (N,) or (N, 1).
         /// - `x0`: The start, (N,) or (N, 1); None is zero.
         /// - `A`: The matrix of the system, sparse or dense, read on the host; None: the one the hierarchy was made of.
@@ -16367,7 +16367,7 @@ pub mod sparse {
         ///
         /// Its outputs: `gradient` (data). Optional arguments through [`OperatorArgsGradient`].
         ///
-        /// - `operator`: The operator: a LinearOperator, or the uint32 array it holds.
+        /// - `operator`: The operator: a LinearOperator, or the uint32 array it holds. Its words say which products are made and are read on the host; the numbers of a matrix that a session keeps on the device stay there.
         /// - `x`: The vector, or the vectors in columns.
         /// - `y`: What each product is multiplied by, in x's form.
         /// - `args`: The numbers of the programs' further inputs in place of the ones the operator holds, one operator's after another's; None keeps those. A gradient is taken in it.
@@ -18993,7 +18993,7 @@ pub mod differentiate {
     }
     static F_DIFFERENCE_VJP: FunctionCell = FunctionCell::numbered(c"differentiate.difference_vjp", &[], &[c"initial_step"]);
 
-    /// The mean and the covariance of a program's answer when its inputs are uncertain. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose inputs hold the n uncertain numbers, then args' numbers, and which answers m values; mean, (n,), and cov, (n, n), are the mean and the covariance of the uncertain ones. method='linear', the delta method: the mean is f(mean) and the covariance J cov J', J the program's own Jacobian at the mean; right to first order in the spread. 'unscented': f at 2 n + 1 points placed about the mean by the Cholesky factor of cov, weighed so that a quadratic f has its exact mean, with alpha, beta and kappa as Wan and van der Merwe name them; the defaults alpha=1, beta=2, kappa=0 keep the weights small. 'monte_carlo': f at `size` normal draws of the seed, the same draws on every device, and their mean and covariance (division by size - 1). 'pce', a polynomial chaos expansion: f of normal inputs as a sum of the orthonormal Hermite polynomials of total degree at most `order`, by projection on Gauss' rule of order + 1 nodes an input, (order + 1)^n points: the mean is the first coefficient and the covariance the sum of the others' products, exact for a polynomial f of that degree. Returns mean (m,), cov (m, m), and jac (m, n) for 'linear' or deviates for the others: the points before the factor places them, so that point k is mean + L deviates[k]; for 'pce' also coef, (terms, m), the terms by their total degree and then from the first input on, and weights, (terms, points), with coef = weights @ f(points). Computed in 64-bit arithmetic on every device. Inside a recording session the mean and the covariance have their gradients in mean, cov and args. A cov that is no covariance (an eigenvalue below 0) gives NaN. Example: the program x^2 at mean 0, cov 1 gives mean 0 and cov 0 by 'linear', whose slope there is 0, and mean 1 and cov 2, the exact ones, by 'unscented' and by 'pce'. For inputs of other laws and for what an expansion tells beyond these two see mojolearn.pce.
+    /// The mean and the covariance of a program's answer when its inputs are uncertain. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose inputs hold the n uncertain numbers, then args' numbers, and which answers m values; mean, (n,), and cov, (n, n), are the mean and the covariance of the uncertain ones. method='linear', the delta method: the mean is f(mean) and the covariance J cov J', J the program's own Jacobian at the mean; right to first order in the spread. 'unscented': f at 2 n + 1 points placed about the mean by the Cholesky factor of cov, weighed so that a quadratic f has its exact mean, with alpha, beta and kappa as Wan and van der Merwe name them; the defaults alpha=1, beta=2, kappa=0 keep the weights small. 'monte_carlo': f at `size` normal draws of the seed, the same draws on every device, and their mean and covariance (division by size - 1). 'pce', a polynomial chaos expansion: f of normal inputs as a sum of the orthonormal Hermite polynomials of total degree at most `order`, by projection on Gauss' rule of order + 1 nodes an input, (order + 1)^n points: the mean is the first coefficient and the covariance the sum of the others' products, exact for a polynomial f of that degree. In many inputs grid='smolyak' takes Smolyak's sparse grid in the place of all (order + 1)^n points: exact for the same polynomials, its points far fewer. Returns mean (m,), cov (m, m), and jac (m, n) for 'linear' or deviates for the others: the points before the factor places them, so that point k is mean + L deviates[k]; for 'pce' also coef, (terms, m), the terms by their total degree and then from the first input on, and weights, (terms, points), with coef = weights @ f(points). Computed in 64-bit arithmetic on every device. Inside a recording session the mean and the covariance have their gradients in mean, cov and args. A cov that is no covariance (an eigenvalue below 0) gives NaN. Example: the program x^2 at mean 0, cov 1 gives mean 0 and cov 0 by 'linear', whose slope there is 0, and mean 1 and cov 2, the exact ones, by 'unscented' and by 'pce'. For inputs of other laws and for what an expansion tells beyond these two see mojolearn.pce.
     ///
     /// Its outputs: `mean` (data), `cov` (data), `jac` (data), `deviates` (data), `coef` (data), `weights` (data). Optional arguments through [`Propagate`].
     ///
@@ -19026,6 +19026,8 @@ pub mod differentiate {
         kappa: f64 = value(c"kappa", Value::Float(kappa));
         /// 'pce': the greatest total degree of the expansion, 1 to 100 (default `2`).
         order: i64 = value(c"order", Value::Int(order));
+        /// 'pce': where f is evaluated. 'tensor': Gauss' rule of order + 1 nodes an input, every node beside every other, (order + 1)^n points. 'smolyak': Smolyak's sparse grid of the rules of 1 to order + 1 nodes, far fewer points in many inputs (221 for 59049 at n = 10 and order 2), some of whose weights are below 0; exact for a polynomial f of total degree at most `order` as the other is (default `'tensor'`).
+        grid: &str = value(c"grid", Value::Text(grid.to_owned()));
         /// Numeric mode of this call: None or this library's own (default `None`).
         numeric_mode: Option<&str> = value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// Where the computation runs: None uses this library's device (default `None`).
@@ -23275,7 +23277,7 @@ pub mod integrate {
     }
     static F_SOLVE_IVP: FunctionCell = FunctionCell::formed(c"integrate.solve_ivp", &[OutputForm { name: "t", nested: true, ..OutputForm::BASE }, OutputForm { name: "y", nested: true, ..OutputForm::BASE }, OutputForm { name: "t_events", nested: true, ..OutputForm::BASE }, OutputForm { name: "y_events", nested: true, ..OutputForm::BASE }]);
 
-    /// Solve an initial value problem dy/dt = f(t, y), y(t0) = y0, and, beside it, the derivative of the solution in y0 and in args at every answered time (forward sensitivity analysis). The equation of the derivative S, dS/dt = (df/dy) S + df/dargs with S(t0) = [I, 0], is written exactly from fun's own program and integrated with the solution, in the same steps: rtol and atol hold for both, so the derivative is as accurate as the solution asks. Use it where a few numbers move many values (a fit's Jacobian, an error bar on a trajectory, which parameter matters when); the gradient of one loss in many numbers is cheaper through solve_ivp in a recording mojolearn.ops Session, which also differentiates t_span, t_eval and the times of events. fun, the methods and the options are solve_ivp's, and so are events, terminal and direction. The time of an event moves with the numbers too: where its function g is differentiable and crosses 0, d t_e / dp = -(dg/dy S + dg/dp) / (dg/dt + dg/dy f) by the implicit function theorem, and the state at the event moves with S + f d t_e / dp. They are answered as dt_events and dy_events beside t_events and y_events; where g only touches 0 the divisor is 0 and they are infinite or NaN. Returns t, y (n, m), dy (n, K, m), d y_i / d p_k at [i, k, j] with the K numbers those of y0 and then those of args (wrt='y0' or 'args': those alone), and solve_ivp's counts, status, message and success. One initial state; n (1 + K) is at most 1024. In a recording Session y and dy carry gradients in y0 and args, with t_eval given, by the continuous adjoint of the joined equation, and so do t_events, y_events, dt_events and dy_events, with or without t_eval, where the event crosses 0. y0 and args given as tensors on a GPU are read there and y and dy stay there. float32. Example: y' = a y from 2 with a = -0.5 has at t = 2 y = 0.7358, d y / d y0 = 0.3679 and d y / d a = 1.4715.
+    /// Solve an initial value problem dy/dt = f(t, y), y(t0) = y0, and, beside it, the derivative of the solution in y0 and in args at every answered time (forward sensitivity analysis). The equation of the derivative S, dS/dt = (df/dy) S + df/dargs with S(t0) = [I, 0], is written exactly from fun's own program and integrated with the solution, in the same steps: rtol and atol hold for both, so the derivative is as accurate as the solution asks. Use it where a few numbers move many values (a fit's Jacobian, an error bar on a trajectory, which parameter matters when); the gradient of one loss in many numbers is cheaper through solve_ivp in a recording mojolearn.ops Session, which also differentiates t_span, t_eval and the times of events. fun, the methods and the options are solve_ivp's, and so are events, terminal and direction. The time of an event moves with the numbers too: where its function g is differentiable and crosses 0, d t_e / dp = -(dg/dy S + dg/dp) / (dg/dt + dg/dy f) by the implicit function theorem, and the state at the event moves with S + f d t_e / dp. They are answered as dt_events and dy_events beside t_events and y_events; where g only touches 0 the divisor is 0 and they are infinite or NaN. Returns t, y (n, m), dy (n, K, m), d y_i / d p_k at [i, k, j] with the K numbers those of y0 and then those of args (wrt='y0' or 'args': those alone), and solve_ivp's counts, status, message and success. With wrt='t0' the one number is t0, the time the solution starts at: the derivative obeys dS/dt = (df/dy) S from S(t0) = -f(t0, y0), which is one evaluation of fun on the host before the integration (a y0 or args on a GPU comes home for it, once). One initial state; n (1 + K) is at most 1024. In a recording Session y and dy carry gradients in y0 and args (not with wrt='t0'), with t_eval given, by the continuous adjoint of the joined equation, and so do t_events, y_events, dt_events and dy_events, with or without t_eval, where the event crosses 0. y0 and args given as tensors on a GPU are read there and y and dy stay there. float32. Example: y' = a y from 2 with a = -0.5 has at t = 2 y = 0.7358, d y / d y0 = 0.3679 and d y / d a = 1.4715.
     ///
     /// Its outputs: `t` (data), `y` (data), `dy` (data), `t_events` (data), `y_events` (data), `dt_events` (data), `dy_events` (data), `nfev` (data), `njev` (data), `nlu` (data), `status` (data), `message` (data), `success` (data). Optional arguments through [`ForwardSensitivity`].
     ///
@@ -23304,7 +23306,7 @@ pub mod integrate {
         fun: impl Into<Value> = value(c"fun", fun.into());
         /// the array `args` (F32).
         args: impl Into<ArrayRef<'a>> = array(c"args", args.into());
-        /// Which numbers the derivative is in: 'y0', 'args', or None for y0's and then args' (default `None`).
+        /// Which numbers the derivative is in: 'y0', 'args', None for y0's and then args', or 't0' for the one time the solution starts at (default `None`).
         wrt: Option<&str> = value(c"wrt", match wrt { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         /// 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF' or 'LSODA', as solve_ivp's (default `'RK45'`).
         method: &str = value(c"method", Value::Text(method.to_owned()));
@@ -23416,8 +23418,8 @@ pub mod integrate {
     ///
     /// Its outputs: `y` (data), `abserr` (data), `infodict` (data), `message` (data). Optional arguments through [`Quad`].
     ///
-    /// - `args`: Numbers for the inputs of the program after the variables of integration, in their order.
-    /// - `points`: Points where the integrand is difficult (a singularity, a jump): the range is cut there first.
+    /// - `args`: Numbers for the inputs of the program after the variables of integration, in their order. Read on the host, which hands them to every round.
+    /// - `points`: Points where the integrand is difficult (a singularity, a jump): the range is cut there first, on the host.
     /// - `wvar`: The weight's numbers: omega of 'cos' and 'sin', the pole of 'cauchy', or (alpha, beta), each above -1, of the 'alg' weights. Read on the host.
     /// - `wopts_chebmo`: The second of wopts: infodict's chebmo, (25, maxp1), a column a halving. The moments given are not made again; None: every call makes its own. Read on the host.
     /// - `y`: The integral, float64 (complex128 with complex_func).
@@ -23463,7 +23465,7 @@ pub mod integrate {
     ///
     /// Its outputs: `y` (data), `abserr` (data). Optional arguments through [`Dblquad`].
     ///
-    /// - `args`: Numbers for the inputs of the program after the variables of integration, in their order.
+    /// - `args`: Numbers for the inputs of the program after the variables of integration, in their order. Read on the host, which hands them to every round.
     /// - `y`: The integral.
     /// - `abserr`: The largest error estimate of any of the integrations.
     pub fn dblquad<'a>(a: f64, b: f64, gfun: impl Into<Value>, hfun: impl Into<Value>) -> Dblquad<'a> { call_of!(Dblquad, value(c"a", Value::Float(a)), value(c"b", Value::Float(b)), value(c"gfun", gfun.into()), value(c"hfun", hfun.into())) }
@@ -23485,7 +23487,7 @@ pub mod integrate {
     ///
     /// Its outputs: `y` (data), `abserr` (data). Optional arguments through [`Tplquad`].
     ///
-    /// - `args`: Numbers for the inputs of the program after the variables of integration, in their order.
+    /// - `args`: Numbers for the inputs of the program after the variables of integration, in their order. Read on the host, which hands them to every round.
     /// - `y`: The integral.
     /// - `abserr`: The largest error estimate of any of the integrations.
     pub fn tplquad<'a>(a: f64, b: f64, gfun: impl Into<Value>, hfun: impl Into<Value>, qfun: impl Into<Value>, rfun: impl Into<Value>) -> Tplquad<'a> { call_of!(Tplquad, value(c"a", Value::Float(a)), value(c"b", Value::Float(b)), value(c"gfun", gfun.into()), value(c"hfun", hfun.into()), value(c"qfun", qfun.into()), value(c"rfun", rfun.into())) }
@@ -23507,7 +23509,7 @@ pub mod integrate {
     ///
     /// Its outputs: `result` (data), `abserr` (data), `out_dict` (data). Optional arguments through [`Nquad`].
     ///
-    /// - `args`: Numbers for the inputs of the program after the variables of integration, in their order.
+    /// - `args`: Numbers for the inputs of the program after the variables of integration, in their order. Read on the host, which hands them to every round.
     /// - `epsabs`: Each variable's absolute tolerance, x0's first, or one number for all (SciPy's opts as a list of dicts: opts=\[{'epsabs': ...}, ...\]); None is 1.49e-8. Read on the host.
     /// - `epsrel`: Each variable's relative tolerance, x0's first, or one number for all; None is 1.49e-8. Read on the host.
     /// - `limit`: The most intervals each variable's range is cut into, x0's first, or one number for all; None is 50. Read on the host.
@@ -23549,8 +23551,8 @@ pub mod integrate {
     ///
     /// Its outputs: `res` (data), `err` (data), `info` (data). Optional arguments through [`QuadVec`].
     ///
-    /// - `points`: Points where the integrand is difficult (a singularity, a jump): the range is cut there first.
-    /// - `args`: Numbers for the inputs of the program after the variables of integration, in their order.
+    /// - `points`: Points where the integrand is difficult (a singularity, a jump): the range is cut there first, on the host.
+    /// - `args`: Numbers for the inputs of the program after the variables of integration, in their order. Read on the host, which hands them to every round.
     /// - `res`: The integrals.
     /// - `err`: The error estimate, in the norm.
     /// - `info`: With full_output: neval, success, status (0 the tolerance was met, 1 not, 2 not because of rounding, 3 a value was not finite), message, and each interval's ends (intervals, (k, 2)), integrals and errors.
@@ -23587,10 +23589,10 @@ pub mod integrate {
     ///
     /// Its outputs: `estimate` (data), `error` (data), `status` (data), `regions` (data), `subdivisions` (data), `atol` (data), `rtol` (data). Optional arguments through [`Cubature`].
     ///
-    /// - `a`: The lower limits.
-    /// - `b`: The upper limits.
-    /// - `args`: Numbers for the inputs of the program after the variables of integration, in their order.
-    /// - `points`: Points where the integrand is difficult (a singularity, a jump): the range is cut there first.
+    /// - `a`: The lower limits, read on the host.
+    /// - `b`: The upper limits, read on the host.
+    /// - `args`: Numbers for the inputs of the program after the variables of integration, in their order. Read on the host, which hands them to every round.
+    /// - `points`: Points where the integrand is difficult (a singularity, a jump): the range is cut there first, on the host.
     /// - `estimate`: The integrals, in the shape of the program's output (a number for one value).
     /// - `error`: Their error estimates.
     /// - `status`: 'converged' or 'not_converged'.
@@ -23713,8 +23715,8 @@ pub mod integrate {
     ///
     /// Its outputs: `integral` (data), `standard_error` (data). Optional arguments through [`QmcQuad`].
     ///
-    /// - `a`: The lower limits.
-    /// - `b`: The upper limits.
+    /// - `a`: The lower limits, read on the host.
+    /// - `b`: The upper limits, read on the host.
     /// - `integral`: The mean of the estimates, float64 (complex128 for the logarithm of a negative one).
     /// - `standard_error`: Its standard error; NaN for one estimate.
     pub fn qmc_quad<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> QmcQuad<'a> { call_of!(QmcQuad, array(c"a", a.into()), array(c"b", b.into())) }
@@ -33646,7 +33648,7 @@ pub mod model_selection {
     ///
     /// Its outputs: `schema` (data), `n_rows` (data), `n_features` (data), `X_sha256` (data), `y_sha256` (data), `groups_sha256` (data), `fold_assignment_sha256` (data), `n_folds` (data), `fold_sizes` (data), `sha256` (data). Optional arguments through [`SplitDescriptor`].
     ///
-    /// - `X`: The training data, in the order given to cross_val_score; hashed as given (dtype, shape, bytes).
+    /// - `X`: The training data, in the order given to cross_val_score; read on the host and hashed as given (dtype, shape, bytes).
     /// - `y`: The targets, in the same order.
     /// - `groups`: Group labels, when the splitter reads them.
     /// - `schema`: 'mojolearn.split_descriptor.v1'.
@@ -35409,7 +35411,7 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`MinimumFilter`].
     ///
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
-    /// - `footprint`: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
+    /// - `footprint`: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored. Read on the host, where the window's offsets are made of it.
     /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     pub fn minimum_filter<'a>(input: impl Into<ArrayRef<'a>>) -> MinimumFilter<'a> { call_of!(MinimumFilter, array(c"input", input.into())) }
@@ -35438,7 +35440,7 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`MaximumFilter`].
     ///
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
-    /// - `footprint`: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
+    /// - `footprint`: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored. Read on the host, where the window's offsets are made of it.
     /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     pub fn maximum_filter<'a>(input: impl Into<ArrayRef<'a>>) -> MaximumFilter<'a> { call_of!(MaximumFilter, array(c"input", input.into())) }
@@ -35467,7 +35469,7 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`RankFilter`].
     ///
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
-    /// - `footprint`: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
+    /// - `footprint`: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored. Read on the host, where the window's offsets are made of it.
     /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     pub fn rank_filter<'a>(input: impl Into<ArrayRef<'a>>, rank: i64) -> RankFilter<'a> { call_of!(RankFilter, array(c"input", input.into()), value(c"rank", Value::Int(rank))) }
@@ -35496,7 +35498,7 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`MedianFilter`].
     ///
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
-    /// - `footprint`: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
+    /// - `footprint`: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored. Read on the host, where the window's offsets are made of it.
     /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     pub fn median_filter<'a>(input: impl Into<ArrayRef<'a>>) -> MedianFilter<'a> { call_of!(MedianFilter, array(c"input", input.into())) }
@@ -35525,7 +35527,7 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`PercentileFilter`].
     ///
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
-    /// - `footprint`: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
+    /// - `footprint`: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored. Read on the host, where the window's offsets are made of it.
     /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     pub fn percentile_filter<'a>(input: impl Into<ArrayRef<'a>>, percentile: impl Into<Value>) -> PercentileFilter<'a> { call_of!(PercentileFilter, array(c"input", input.into()), value(c"percentile", percentile.into())) }
@@ -35554,8 +35556,8 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`GreyErosion`].
     ///
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
-    /// - `footprint`: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
-    /// - `structure`: The structuring element's values, added by a dilation and subtracted by an erosion.
+    /// - `footprint`: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored. Read on the host, where the window's offsets are made of it.
+    /// - `structure`: The structuring element's values, added by a dilation and subtracted by an erosion. Read on the host, with the window's offsets.
     /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     pub fn grey_erosion<'a>(input: impl Into<ArrayRef<'a>>) -> GreyErosion<'a> { call_of!(GreyErosion, array(c"input", input.into())) }
@@ -35586,8 +35588,8 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`GreyDilation`].
     ///
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
-    /// - `footprint`: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
-    /// - `structure`: The structuring element's values, added by a dilation and subtracted by an erosion.
+    /// - `footprint`: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored. Read on the host, where the window's offsets are made of it.
+    /// - `structure`: The structuring element's values, added by a dilation and subtracted by an erosion. Read on the host, with the window's offsets.
     /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     pub fn grey_dilation<'a>(input: impl Into<ArrayRef<'a>>) -> GreyDilation<'a> { call_of!(GreyDilation, array(c"input", input.into())) }
@@ -35618,8 +35620,8 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`GreyOpening`].
     ///
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
-    /// - `footprint`: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
-    /// - `structure`: The structuring element's values, added by a dilation and subtracted by an erosion.
+    /// - `footprint`: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored. Read on the host, where the window's offsets are made of it.
+    /// - `structure`: The structuring element's values, added by a dilation and subtracted by an erosion. Read on the host, with the window's offsets.
     /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     pub fn grey_opening<'a>(input: impl Into<ArrayRef<'a>>) -> GreyOpening<'a> { call_of!(GreyOpening, array(c"input", input.into())) }
@@ -35650,8 +35652,8 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`GreyClosing`].
     ///
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
-    /// - `footprint`: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
-    /// - `structure`: The structuring element's values, added by a dilation and subtracted by an erosion.
+    /// - `footprint`: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored. Read on the host, where the window's offsets are made of it.
+    /// - `structure`: The structuring element's values, added by a dilation and subtracted by an erosion. Read on the host, with the window's offsets.
     /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     pub fn grey_closing<'a>(input: impl Into<ArrayRef<'a>>) -> GreyClosing<'a> { call_of!(GreyClosing, array(c"input", input.into())) }
@@ -35682,8 +35684,8 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`MorphologicalGradient`].
     ///
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
-    /// - `footprint`: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
-    /// - `structure`: The structuring element's values, added by a dilation and subtracted by an erosion.
+    /// - `footprint`: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored. Read on the host, where the window's offsets are made of it.
+    /// - `structure`: The structuring element's values, added by a dilation and subtracted by an erosion. Read on the host, with the window's offsets.
     /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     pub fn morphological_gradient<'a>(input: impl Into<ArrayRef<'a>>) -> MorphologicalGradient<'a> { call_of!(MorphologicalGradient, array(c"input", input.into())) }
@@ -35714,8 +35716,8 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`MorphologicalLaplace`].
     ///
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
-    /// - `footprint`: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
-    /// - `structure`: The structuring element's values, added by a dilation and subtracted by an erosion.
+    /// - `footprint`: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored. Read on the host, where the window's offsets are made of it.
+    /// - `structure`: The structuring element's values, added by a dilation and subtracted by an erosion. Read on the host, with the window's offsets.
     /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     pub fn morphological_laplace<'a>(input: impl Into<ArrayRef<'a>>) -> MorphologicalLaplace<'a> { call_of!(MorphologicalLaplace, array(c"input", input.into())) }
@@ -35746,8 +35748,8 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`WhiteTophat`].
     ///
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
-    /// - `footprint`: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
-    /// - `structure`: The structuring element's values, added by a dilation and subtracted by an erosion.
+    /// - `footprint`: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored. Read on the host, where the window's offsets are made of it.
+    /// - `structure`: The structuring element's values, added by a dilation and subtracted by an erosion. Read on the host, with the window's offsets.
     /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     pub fn white_tophat<'a>(input: impl Into<ArrayRef<'a>>) -> WhiteTophat<'a> { call_of!(WhiteTophat, array(c"input", input.into())) }
@@ -35778,8 +35780,8 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`BlackTophat`].
     ///
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
-    /// - `footprint`: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
-    /// - `structure`: The structuring element's values, added by a dilation and subtracted by an erosion.
+    /// - `footprint`: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored. Read on the host, where the window's offsets are made of it.
+    /// - `structure`: The structuring element's values, added by a dilation and subtracted by an erosion. Read on the host, with the window's offsets.
     /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     pub fn black_tophat<'a>(input: impl Into<ArrayRef<'a>>) -> BlackTophat<'a> { call_of!(BlackTophat, array(c"input", input.into())) }
@@ -36186,7 +36188,7 @@ pub mod ndimage {
     }
     static F_VALUE_INDICES: FunctionCell = FunctionCell::formed(c"ndimage.value_indices", &[OutputForm { name: "indices", nested: true, ..OutputForm::BASE }]);
 
-    /// Watershed from markers by an image foresting transform (scipy.ndimage.watershed_ift): each element takes the marker it is reached from over the smallest largest step between neighbours' values. The queue that settles ties is serial, so the call runs on the CPU for every device and a call on a GPU says so in a warning. Example: watershed_ift([0, 0, 9, 0], markers=[1, 0, 0, 2]) is [1, 1, 2, 2].
+    /// Watershed from markers by an image foresting transform (scipy.ndimage.watershed_ift): each element takes the marker it is reached from over the smallest largest step between neighbours' values. The queue that settles ties is serial, so the call runs on the CPU for every device and a call on a GPU says so in a warning; input, markers and structure are read on the host. Example: watershed_ift([0, 0, 9, 0], markers=[1, 0, 0, 2]) is [1, 1, 2, 2].
     ///
     /// Its outputs: `out` (data). Optional arguments through [`WatershedIft`].
     ///
@@ -44480,7 +44482,7 @@ pub mod rl {
     ///
     /// Its outputs: `grad_states` (data), `grad_actions` (data). Optional arguments through [`StepEnvVjp`].
     ///
-    /// - `env`: The environment: an Env, one of make, or the float64 array it holds.
+    /// - `env`: The environment: an Env, one of make, or the float64 array it holds. It is read on the host: one copy a call of one that lies on the device.
     /// - `states`: The states, (n_envs, n_state + 1).
     /// - `actions`: The actions.
     /// - `grad_states`: The number's gradient in the next states.
@@ -44825,7 +44827,7 @@ pub mod rl {
     ///
     /// Its outputs: `gradient` (data). Optional arguments through [`ObserveTransitionsVjp`].
     ///
-    /// - `state`: The agent: an object of this module, or the float64 array it holds.
+    /// - `state`: The agent: a QLearning, a SARSA or an ExpectedSARSA, or the float64 array it holds. Of one on the device the settings are read on the host, one copy a call; the table is read where it lies.
     /// - `grad_state`: The number's gradient in the record, of its shape.
     /// - `states`: The state before each transition.
     /// - `actions`: The action taken.
@@ -44853,7 +44855,7 @@ pub mod rl {
     ///
     /// Its outputs: `gradient` (data). Optional arguments through [`TableValuesVjp`].
     ///
-    /// - `state`: The agent: an object of this module, or the float64 array it holds.
+    /// - `state`: The agent: a QLearning, a SARSA or an ExpectedSARSA, or the float64 array it holds. Of one on the device the settings are read on the host, one copy a call; the table is read where it lies.
     /// - `grad_q_values`: The number's gradient in q_values, (n_states, n_actions).
     /// - `grad_values`: Its gradient in values, (n_states,).
     /// - `grad_mean_return`: Its gradient in mean_return, one number.
@@ -44893,7 +44895,7 @@ pub mod rl {
     ///
     /// Its outputs: `grad_state` (data), `grad_observations` (data), `grad_actions` (data), `grad_rewards` (data), `grad_next_observations` (data). Optional arguments through [`ObserveVjp`].
     ///
-    /// - `state`: The agent: an object of this module, or the float64 array it holds.
+    /// - `state`: The agent: an object of this module, or the float64 array it holds. Of one on the device the settings and the environment are read on the host, two copies of a few hundred numbers a call; the rest is read where it lies.
     /// - `observations`: What was seen before each step, (n, n_observation).
     /// - `actions`: The actions.
     /// - `rewards`: The rewards, (n,).
@@ -44922,7 +44924,7 @@ pub mod rl {
     ///
     /// Its outputs: `gradient` (data). Optional arguments through [`PredictVjp`].
     ///
-    /// - `state`: The agent: an object of this module, or the float64 array it holds.
+    /// - `state`: The agent: an object of this module, or the float64 array it holds. Of one on the device the settings and the environment are read on the host, two copies of a few hundred numbers a call; the rest is read where it lies.
     /// - `observation`: What is seen, (n, n_observation).
     /// - `grad_actions`: The number's gradient in the actions, (n, n_action).
     /// - `gradient`: The gradient.
@@ -44939,7 +44941,7 @@ pub mod rl {
     ///
     /// Its outputs: `gradient` (data). Optional arguments through [`EvaluatePolicyVjp`].
     ///
-    /// - `state`: The agent: an object of this module, or the float64 array it holds.
+    /// - `state`: The agent: an object of this module, or the float64 array it holds. Of one on the device the settings and the environment are read on the host, two copies of a few hundred numbers a call; the rest is read where it lies.
     /// - `grad_mean_reward`: The number's gradient in mean_reward, one number.
     /// - `grad_std_reward`: Its gradient in std_reward, one number.
     /// - `grad_episode_rewards`: Its gradient in episode_rewards, (n_eval_episodes,).
@@ -44967,7 +44969,7 @@ pub mod rl {
     ///
     /// Its outputs: `gradient` (data). Optional arguments through [`GetParametersVjp`].
     ///
-    /// - `state`: The agent: an object of this module, or the float64 array it holds.
+    /// - `state`: The agent: an object of this module, or the float64 array it holds. Of one on the device the settings and the environment are read on the host, two copies of a few hundred numbers a call; the rest is read where it lies.
     /// - `grad_parameters`: The number's gradient in the parameters.
     /// - `gradient`: The gradient.
     pub fn get_parameters_vjp<'a>(state: impl Into<ArrayRef<'a>>, grad_parameters: impl Into<ArrayRef<'a>>) -> GetParametersVjp<'a> { call_of!(GetParametersVjp, array(c"state", state.into()), array(c"grad_parameters", grad_parameters.into())) }
@@ -44981,7 +44983,7 @@ pub mod rl {
     ///
     /// Its outputs: `grad_state` (data), `grad_parameters` (data). Optional arguments through [`SetParametersVjp`].
     ///
-    /// - `state`: The agent: an object of this module, or the float64 array it holds.
+    /// - `state`: The agent: an object of this module, or the float64 array it holds. Of one on the device the settings and the environment are read on the host, two copies of a few hundred numbers a call; the rest is read where it lies.
     /// - `grad_state`: The number's gradient in the record set_parameters answered, of its shape.
     /// - `grad_state`: The gradient in state.
     /// - `grad_parameters`: The gradient in parameters.
@@ -51068,7 +51070,7 @@ pub mod sindy {
     ///
     /// Its outputs: `grad_x` (data), `grad_u` (data). Optional arguments through [`LibraryTransformVjp`].
     ///
-    /// - `feature_library`: The candidate functions: a library of this module, or the uint32 array it holds. None is PolynomialLibrary(), the products up to degree 2.
+    /// - `feature_library`: The candidate functions: a library of this module, or the uint32 array it holds. None is PolynomialLibrary(), the products up to degree 2. It says which features a call makes and is read on the host.
     /// - `x`: The measured states, (samples, states), one sample a row in the order of time; (samples,) for one state; or, with a PDELibrary, a field, (places .., samples, states).
     /// - `grad`: The number's gradient in the answer, of the answer's shape.
     /// - `u`: Control inputs, (samples, controls), or (samples,) for one: inputs of the library behind the states.
@@ -51095,7 +51097,7 @@ pub mod sindy {
     ///
     /// - `theta`: The features, (samples, features), as library_transform answers them or of your own.
     /// - `y`: The targets, (samples,) or (samples, targets).
-    /// - `optimizer`: The sparse regression: an optimizer of this module, or the uint32 array it holds. None is STLSQ().
+    /// - `optimizer`: The sparse regression: an optimizer of this module, or the uint32 array it holds. None is STLSQ(). It is read on the host.
     /// - `coef`: The coefficients sparse_regression answered.
     /// - `grad`: The number's gradient in the answer, of the answer's shape.
     /// - `initial_guess`: The regression's, where it had one: SR3 and an ensemble read which features it left out.
@@ -51122,9 +51124,9 @@ pub mod sindy {
     /// - `t`: The times of the samples, (samples,), rising; or one number, the step between two of them. None is t_default. With lengths, the times of each trajectory one behind another.
     /// - `x_dot`: The derivative of the states in time, of x's shape, where it was measured. None: differentiation_method makes it from x and t.
     /// - `u`: Control inputs, (samples, controls), or (samples,) for one: inputs of the library behind the states.
-    /// - `optimizer`: The sparse regression: an optimizer of this module, or the uint32 array it holds. None is STLSQ().
-    /// - `feature_library`: The candidate functions: a library of this module, or the uint32 array it holds. None is PolynomialLibrary(), the products up to degree 2.
-    /// - `differentiation_method`: How the derivative in time is taken from the samples, whatever axis the method names: a differentiation method of this module, or the uint32 array it holds. None is FiniteDifference(), of order 2.
+    /// - `optimizer`: The sparse regression: an optimizer of this module, or the uint32 array it holds. None is STLSQ(). It is read on the host.
+    /// - `feature_library`: The candidate functions: a library of this module, or the uint32 array it holds. None is PolynomialLibrary(), the products up to degree 2. It says which features a call makes and is read on the host.
+    /// - `differentiation_method`: How the derivative in time is taken from the samples, whatever axis the method names: a differentiation method of this module, or the uint32 array it holds. None is FiniteDifference(), of order 2. It is read on the host.
     /// - `lengths`: The samples of each trajectory, where x holds several one behind another: no difference is taken across two of them. None: one trajectory.
     /// - `initial_guess`: The fit's, where it had one: SR3 and an ensemble read which features it left out.
     /// - `grad_x`: The gradient in x, of its shape.
@@ -51167,7 +51169,7 @@ pub mod sindy {
     /// - `grad`: The number's gradient in the answer, of the answer's shape.
     /// - `u`: Control inputs, (samples, controls), or (samples,) for one: inputs of the library behind the states.
     /// - `coef`: The model's coefficients, (states, features), a row an equation, as fit answers them. A model without any raises NotFittedError.
-    /// - `feature_library`: The candidate functions: a library of this module, or the uint32 array it holds. None is PolynomialLibrary(), the products up to degree 2.
+    /// - `feature_library`: The candidate functions: a library of this module, or the uint32 array it holds. None is PolynomialLibrary(), the products up to degree 2. It says which features a call makes and is read on the host.
     /// - `grad_x`: The gradient in x, of its shape.
     /// - `grad_u`: With u: the gradient in it, of its shape.
     /// - `grad_coef`: The gradient in coef, of its shape.
@@ -51196,8 +51198,8 @@ pub mod sindy {
     /// - `x_dot`: The derivative of the states in time, of x's shape, where it was measured. None: differentiation_method makes it from x and t.
     /// - `u`: Control inputs, (samples, controls), or (samples,) for one: inputs of the library behind the states.
     /// - `coef`: The model's coefficients, (states, features), a row an equation, as fit answers them. A model without any raises NotFittedError.
-    /// - `feature_library`: The candidate functions: a library of this module, or the uint32 array it holds. None is PolynomialLibrary(), the products up to degree 2.
-    /// - `differentiation_method`: How the derivative in time is taken from the samples, whatever axis the method names: a differentiation method of this module, or the uint32 array it holds. None is FiniteDifference(), of order 2.
+    /// - `feature_library`: The candidate functions: a library of this module, or the uint32 array it holds. None is PolynomialLibrary(), the products up to degree 2. It says which features a call makes and is read on the host.
+    /// - `differentiation_method`: How the derivative in time is taken from the samples, whatever axis the method names: a differentiation method of this module, or the uint32 array it holds. None is FiniteDifference(), of order 2. It is read on the host.
     /// - `lengths`: The samples of each trajectory, where x holds several one behind another: no difference is taken across two of them. None: one trajectory.
     /// - `grad_x`: The gradient in x, of its shape.
     /// - `grad_x_dot`: With x_dot: the gradient in it, of its shape.
@@ -51919,7 +51921,7 @@ pub mod spatial {
     ///
     /// Its outputs: `segments` (data), `edges` (data), `bounds` (data). Optional arguments through [`DelaunayPlot2d`].
     ///
-    /// - `points`: The points of the diagram, (npoints, 2).
+    /// - `points`: The points of the diagram, (npoints, 2), read on the host: the lines are for a plotting library there.
     /// - `simplices`: The triangles, (ntriangles, 3), as Delaunay answers them.
     /// - `segments`: The two ends of each edge, (nedges, 2, 2).
     /// - `edges`: The two points of each edge, the lesser first, in their order, (nedges, 2).
@@ -51933,7 +51935,7 @@ pub mod spatial {
     ///
     /// Its outputs: `segments` (data), `bounds` (data). Optional arguments through [`ConvexHullPlot2d`].
     ///
-    /// - `points`: The points of the diagram, (npoints, 2).
+    /// - `points`: The points of the diagram, (npoints, 2), read on the host: the lines are for a plotting library there.
     /// - `simplices`: The hull's sides, (nsides, 2), as ConvexHull answers them.
     /// - `segments`: The two ends of each side, (nsides, 2, 2).
     /// - `bounds`: The picture's limits, a row (least, greatest) for x and one for y: the points' box and a tenth of it on each side.
@@ -51946,7 +51948,7 @@ pub mod spatial {
     ///
     /// Its outputs: `finite_segments` (data), `infinite_segments` (data), `bounds` (data), `finite_ridges` (data), `infinite_ridges` (data). Optional arguments through [`VoronoiPlot2d`].
     ///
-    /// - `points`: The points of the diagram, (npoints, 2).
+    /// - `points`: The points of the diagram, (npoints, 2), read on the host: the lines are for a plotting library there.
     /// - `vertices`: The Voronoi vertices, (nvertices, 2), read on the host.
     /// - `ridge_points`: The two points each ridge lies between, (nridges, 2).
     /// - `ridge_vertices`: The vertices of the ridges, one list after another; -1 stands for one at infinity.
@@ -59588,7 +59590,7 @@ pub mod special {
     }
     static F_EVAL_HERMITENORM: FunctionCell = FunctionCell::new(c"special.eval_hermitenorm");
 
-    /// The nodes and weights of the n-point Gauss-Jacobi rule (scipy.special.roots_jacobi), float64: the sum of w f(x) is the integral of (1 - x)^alpha (1 + x)^beta f(x) over [-1, 1] for every polynomial f of degree 2 n - 1 or less. The nodes ascend. Each is found by itself, so every device gives the same bits. n up to 10^6; the work grows as n^2. The count n and the parameters are single numbers, read on the host; the points are made on the call's device. Example: roots_jacobi(2, 0.5, 0.5) gives nodes -0.5 and 0.5 and weights pi / 4.
+    /// The nodes and weights of the n-point Gauss-Jacobi rule (scipy.special.roots_jacobi), float64: the sum of w f(x) is the integral of (1 - x)^alpha (1 + x)^beta f(x) over [-1, 1] for every polynomial f of degree 2 n - 1 or less. The nodes ascend. Each is found by itself, so every device gives the same bits. n up to 10^6; the work grows as n^2. The count n, alpha and beta are single numbers, read on the host; the points are made on the call's device. Example: roots_jacobi(2, 0.5, 0.5) gives nodes -0.5 and 0.5 and weights pi / 4.
     ///
     /// Its outputs: `x` (data), `w` (data), `mu` (data). Optional arguments through [`RootsJacobi`].
     ///
@@ -59607,7 +59609,7 @@ pub mod special {
     }
     static F_ROOTS_JACOBI: FunctionCell = FunctionCell::new(c"special.roots_jacobi");
 
-    /// The nodes and weights of the n-point Gauss-Gegenbauer rule for the weight (1 - x^2)^(alpha - 1/2) on [-1, 1], alpha > -1/2 (scipy.special.roots_gegenbauer), float64; at alpha = 0 roots_chebyt's rule, as in SciPy. The nodes ascend and are symmetric about 0. As roots_jacobi. The count n and the parameter are single numbers, read on the host; the points are made on the call's device. Example: roots_gegenbauer(2, 1.0) gives nodes -0.5 and 0.5 and weights pi / 4.
+    /// The nodes and weights of the n-point Gauss-Gegenbauer rule for the weight (1 - x^2)^(alpha - 1/2) on [-1, 1], alpha > -1/2 (scipy.special.roots_gegenbauer), float64; at alpha = 0 roots_chebyt's rule, as in SciPy. The nodes ascend and are symmetric about 0. As roots_jacobi. The count n and alpha are single numbers, read on the host; the points are made on the call's device. Example: roots_gegenbauer(2, 1.0) gives nodes -0.5 and 0.5 and weights pi / 4.
     ///
     /// Its outputs: `x` (data), `w` (data), `mu` (data). Optional arguments through [`RootsGegenbauer`].
     ///
@@ -59625,7 +59627,7 @@ pub mod special {
     }
     static F_ROOTS_GEGENBAUER: FunctionCell = FunctionCell::new(c"special.roots_gegenbauer");
 
-    /// The nodes and weights of the n-point generalized Gauss-Laguerre rule for the weight x^alpha exp(-x) on [0, inf), alpha > -1 (scipy.special.roots_genlaguerre), float64. The nodes ascend; the small ones keep their relative digits, and a weight below float64's range is 0. As roots_jacobi. The count n and the parameter are single numbers, read on the host; the points are made on the call's device. Example: roots_genlaguerre(2, 1.0) gives nodes 3 - sqrt(3) and 3 + sqrt(3).
+    /// The nodes and weights of the n-point generalized Gauss-Laguerre rule for the weight x^alpha exp(-x) on [0, inf), alpha > -1 (scipy.special.roots_genlaguerre), float64. The nodes ascend; the small ones keep their relative digits, and a weight below float64's range is 0. As roots_jacobi. The count n and alpha are single numbers, read on the host; the points are made on the call's device. Example: roots_genlaguerre(2, 1.0) gives nodes 3 - sqrt(3) and 3 + sqrt(3).
     ///
     /// Its outputs: `x` (data), `w` (data), `mu` (data). Optional arguments through [`RootsGenlaguerre`].
     ///
@@ -62542,7 +62544,7 @@ pub mod stats {
     }
     static F_MONTE_CARLO_TEST: FunctionCell = FunctionCell::new(c"stats.monte_carlo_test");
 
-    /// The power of a hypothesis test, simulated (scipy.stats.power): the share of n_resamples samples drawn from a distribution, the alternative hypothesis, whose p-value is below the significance level. The distribution is given by name, the test by name or as a saved program (a function is not called back), the distribution's parameters in args and, for the second sample, args2: power('ttest_ind', 'norm', [10, 12], args2=[1.0, 1.0]) is the power of the t-test to see a shift of one deviation. An array of sizes answers for each. The sizes and the levels are read on the host, because the sizes decide how many values are drawn; the samples and their tests run on the device.
+    /// The power of a hypothesis test, simulated (scipy.stats.power): the share of n_resamples samples drawn from a distribution, the alternative hypothesis, whose p-value is below the significance level. The distribution is given by name, the test by name or as a saved program (a function is not called back), the distribution's parameters in args and, for the second sample, args2: power('ttest_ind', 'norm', [10, 12], args2=[1.0, 1.0]) is the power of the t-test to see a shift of one deviation. An array of sizes answers for each. n_observations and significance are read on the host, because the sizes decide how many values are drawn; the samples and their tests run on the device.
     ///
     /// Its outputs: `power` (data), `pvalues` (data). Optional arguments through [`Power`].
     ///
@@ -62709,7 +62711,7 @@ pub mod stats {
 
     static F_BINOMIAL_DISTRIBUTION: FunctionCell = FunctionCell::new(c"stats.binomial_distribution");
 
-    /// A distribution of this module by its name and shape parameters as a law, for the methods and the transformations of scipy.stats' new distributions: what scipy.stats.make_distribution(scipy.stats.gamma)(a=2) holds is make_distribution('gamma', 2). The shapes come in the order of the distribution's own functions; a shift and a scale are the arithmetic of the law. A law says which distribution it is and is kept on the host, so the shapes, loc and scale are read there. 'vonmises', 'hypergeom', 'levy_stable', 'nchypergeom_fisher', 'nchypergeom_wallenius' and 'poisson_binom' are refused, as SciPy's. A density of your own is rv_continuous(density=program), values with probabilities are rv_discrete(values=(xk, pk)). Example: the mean of make_distribution('gamma', 2) is 2.
+    /// A distribution of this module by its name and shape parameters as a law, for the methods and the transformations of scipy.stats' new distributions: what scipy.stats.make_distribution(scipy.stats.gamma)(a=2) holds is make_distribution('gamma', 2). The shapes come in the order of the distribution's own functions; a shift and a scale are the arithmetic of the law. Of shapes, a loc or a scale on the device the law stays there too. 'vonmises', 'hypergeom', 'levy_stable', 'nchypergeom_fisher', 'nchypergeom_wallenius' and 'poisson_binom' are refused, as SciPy's. A density of your own is rv_continuous(density=program), values with probabilities are rv_discrete(values=(xk, pk)). Example: the mean of make_distribution('gamma', 2) is 2.
     ///
     /// Its outputs: `law` (data). Optional arguments through [`MakeDistribution`].
     ///
@@ -62819,11 +62821,11 @@ pub mod stats {
 
     static F_NUM_CENSORED: FunctionCell = FunctionCell::new(c"stats.num_censored");
 
-    /// The distribution of X given that it lies between lb and ub, as scipy.stats.truncate(X, lb, ub): the density over the probability of the range, the cumulative probability less that below lb over it. A law is kept on the host, so the bounds are read there. Example: truncate(Normal(), 0) has the median 0.6745.
+    /// The distribution of X given that it lies between lb and ub, as scipy.stats.truncate(X, lb, ub): the density over the probability of the range, the cumulative probability less that below lb over it. Example: truncate(Normal(), 0) has the median 0.6745.
     ///
     /// Its outputs: `law` (data). Optional arguments through [`Truncate`].
     ///
-    /// - `X`: The distribution of the random variable X (in Python the object itself, elsewhere the `law` it holds).
+    /// - `X`: The distribution of the random variable X (in Python the object itself, elsewhere the `law` it holds). Which distribution it is (the words of its first parameters) is read on the host, one copy a call; its numbers are read where they lie.
     /// - `lb`: The lower bound (array_like); None is minus infinity.
     /// - `ub`: The upper bound (array_like); None is infinity.
     /// - `law`: The distribution.
@@ -62845,11 +62847,11 @@ pub mod stats {
     }
     static F_TRUNCATE: FunctionCell = FunctionCell::new(c"stats.truncate");
 
-    /// The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. A law is kept on the host, so r and n are read there. Example: order_statistic(Uniform(a=0, b=1), r=1, n=2) has the mean 1 / 3.
+    /// The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. Example: order_statistic(Uniform(a=0, b=1), r=1, n=2) has the mean 1 / 3.
     ///
     /// Its outputs: `law` (data). Optional arguments through [`OrderStatistic`].
     ///
-    /// - `law`: The distribution: in Python the object itself, elsewhere the `law` it holds, which a function that makes one answers.
+    /// - `law`: The distribution: in Python the object itself, elsewhere the `law` it holds, which a function that makes one answers. Which distribution it is (the words of its first parameters) is read on the host, one copy a call; its numbers are read where they lie.
     /// - `r`: The rank from below (array_like).
     /// - `n`: The number of draws (array_like).
     /// - `law`: The distribution.
@@ -62867,11 +62869,11 @@ pub mod stats {
     }
     static F_ORDER_STATISTIC: FunctionCell = FunctionCell::new(c"stats.order_statistic");
 
-    /// The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. A law is kept on the host. Example: abs(Normal()) has the density 0.7979 at 0.
+    /// The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. Example: abs(Normal()) has the density 0.7979 at 0.
     ///
     /// Its outputs: `law` (data). Optional arguments through [`Abs`].
     ///
-    /// - `law`: The distribution: in Python the object itself, elsewhere the `law` it holds, which a function that makes one answers.
+    /// - `law`: The distribution: in Python the object itself, elsewhere the `law` it holds, which a function that makes one answers. Which distribution it is (the words of its first parameters) is read on the host, one copy a call; its numbers are read where they lie.
     /// - `law`: The distribution.
     pub fn abs<'a>(law: impl Into<ArrayRef<'a>>) -> Abs<'a> { call_of!(Abs, array(c"law", law.into())) }
     call_builder! { abs => Abs<'a>, F_ABS [call_in Session function];
@@ -62887,11 +62889,11 @@ pub mod stats {
     }
     static F_ABS: FunctionCell = FunctionCell::new(c"stats.abs");
 
-    /// The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. A law is kept on the host. Example: exp(Normal()) is the standard log-normal distribution, whose median is 1.
+    /// The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. Example: exp(Normal()) is the standard log-normal distribution, whose median is 1.
     ///
     /// Its outputs: `law` (data). Optional arguments through [`Exp`].
     ///
-    /// - `law`: The distribution: in Python the object itself, elsewhere the `law` it holds, which a function that makes one answers.
+    /// - `law`: The distribution: in Python the object itself, elsewhere the `law` it holds, which a function that makes one answers. Which distribution it is (the words of its first parameters) is read on the host, one copy a call; its numbers are read where they lie.
     /// - `law`: The distribution.
     pub fn exp<'a>(law: impl Into<ArrayRef<'a>>) -> Exp<'a> { call_of!(Exp, array(c"law", law.into())) }
     call_builder! { exp => Exp<'a>, F_EXP [call_in Session function];
@@ -62907,11 +62909,11 @@ pub mod stats {
     }
     static F_EXP: FunctionCell = FunctionCell::new(c"stats.exp");
 
-    /// The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. A law is kept on the host. Example: log(Uniform(a=0, b=1)) has the mean -1.
+    /// The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. Example: log(Uniform(a=0, b=1)) has the mean -1.
     ///
     /// Its outputs: `law` (data). Optional arguments through [`Log`].
     ///
-    /// - `law`: The distribution: in Python the object itself, elsewhere the `law` it holds, which a function that makes one answers.
+    /// - `law`: The distribution: in Python the object itself, elsewhere the `law` it holds, which a function that makes one answers. Which distribution it is (the words of its first parameters) is read on the host, one copy a call; its numbers are read where they lie.
     /// - `law`: The distribution.
     pub fn log<'a>(law: impl Into<ArrayRef<'a>>) -> Log<'a> { call_of!(Log, array(c"law", law.into())) }
     call_builder! { log => Log<'a>, F_LOG [call_in Session function];
@@ -65459,67 +65461,67 @@ pub mod stats {
                 MethodCall::new(&M_UNIVARIATEDISTRIBUTION_SAMPLE, &self.0)
             }
 
-            /// The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. A law is kept on the host, so r and n are read there. With what the object holds; it answers another [`UnivariateDistribution`]: run it with `.call()`.
+            /// The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. With what the object holds; it answers another [`UnivariateDistribution`]: run it with `.call()`.
             pub fn order_statistic(&self, r: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>) -> MethodCall<'a, UnivariateDistribution<'a>> {
                 MethodCall::new(&M_UNIVARIATEDISTRIBUTION_ORDER_STATISTIC, &self.0).lend(c"r", r.into()).lend(c"n", n.into())
             }
 
-            /// The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. A law is kept on the host. With what the object holds; it answers another [`UnivariateDistribution`]: run it with `.call()`.
+            /// The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. With what the object holds; it answers another [`UnivariateDistribution`]: run it with `.call()`.
             pub fn abs(&self) -> MethodCall<'a, UnivariateDistribution<'a>> {
                 MethodCall::new(&M_UNIVARIATEDISTRIBUTION_ABS, &self.0)
             }
 
-            /// The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. A law is kept on the host. With what the object holds; it answers another [`UnivariateDistribution`]: run it with `.call()`.
+            /// The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. With what the object holds; it answers another [`UnivariateDistribution`]: run it with `.call()`.
             pub fn exp(&self) -> MethodCall<'a, UnivariateDistribution<'a>> {
                 MethodCall::new(&M_UNIVARIATEDISTRIBUTION_EXP, &self.0)
             }
 
-            /// The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. A law is kept on the host. With what the object holds; it answers another [`UnivariateDistribution`]: run it with `.call()`.
+            /// The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. With what the object holds; it answers another [`UnivariateDistribution`]: run it with `.call()`.
             pub fn log(&self) -> MethodCall<'a, UnivariateDistribution<'a>> {
                 MethodCall::new(&M_UNIVARIATEDISTRIBUTION_LOG, &self.0)
             }
 
-            /// The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms. A law is kept on the host, so other is read there. With what the object holds; it answers another [`UnivariateDistribution`]: run it with `.call()`.
+            /// The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms. With what the object holds; it answers another [`UnivariateDistribution`]: run it with `.call()`.
             pub fn add(&self, other: impl Into<ArrayRef<'a>>) -> MethodCall<'a, UnivariateDistribution<'a>> {
                 MethodCall::new(&M_UNIVARIATEDISTRIBUTION_ADD, &self.0).lend(c"other", other.into())
             }
 
-            /// The distribution of X - other, scipy.stats' `X - other`. A law is kept on the host, so other is read there. With what the object holds; it answers another [`UnivariateDistribution`]: run it with `.call()`.
+            /// The distribution of X - other, scipy.stats' `X - other`. With what the object holds; it answers another [`UnivariateDistribution`]: run it with `.call()`.
             pub fn subtract(&self, other: impl Into<ArrayRef<'a>>) -> MethodCall<'a, UnivariateDistribution<'a>> {
                 MethodCall::new(&M_UNIVARIATEDISTRIBUTION_SUBTRACT, &self.0).lend(c"other", other.into())
             }
 
-            /// The distribution of other - X, scipy.stats' `other - X`. A law is kept on the host, so other is read there. With what the object holds; it answers another [`UnivariateDistribution`]: run it with `.call()`.
+            /// The distribution of other - X, scipy.stats' `other - X`. With what the object holds; it answers another [`UnivariateDistribution`]: run it with `.call()`.
             pub fn subtract_from(&self, other: impl Into<ArrayRef<'a>>) -> MethodCall<'a, UnivariateDistribution<'a>> {
                 MethodCall::new(&M_UNIVARIATEDISTRIBUTION_SUBTRACT_FROM, &self.0).lend(c"other", other.into())
             }
 
-            /// The distribution of other X, scipy.stats' `other * X`; a negative number turns it round. A law is kept on the host, so other is read there. With what the object holds; it answers another [`UnivariateDistribution`]: run it with `.call()`.
+            /// The distribution of other X, scipy.stats' `other * X`; a negative number turns it round. With what the object holds; it answers another [`UnivariateDistribution`]: run it with `.call()`.
             pub fn multiply(&self, other: impl Into<ArrayRef<'a>>) -> MethodCall<'a, UnivariateDistribution<'a>> {
                 MethodCall::new(&M_UNIVARIATEDISTRIBUTION_MULTIPLY, &self.0).lend(c"other", other.into())
             }
 
-            /// The distribution of X / other, scipy.stats' `X / other`. A law is kept on the host, so other is read there. With what the object holds; it answers another [`UnivariateDistribution`]: run it with `.call()`.
+            /// The distribution of X / other, scipy.stats' `X / other`. With what the object holds; it answers another [`UnivariateDistribution`]: run it with `.call()`.
             pub fn divide(&self, other: impl Into<ArrayRef<'a>>) -> MethodCall<'a, UnivariateDistribution<'a>> {
                 MethodCall::new(&M_UNIVARIATEDISTRIBUTION_DIVIDE, &self.0).lend(c"other", other.into())
             }
 
-            /// The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive. A law is kept on the host, so other is read there. With what the object holds; it answers another [`UnivariateDistribution`]: run it with `.call()`.
+            /// The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive. With what the object holds; it answers another [`UnivariateDistribution`]: run it with `.call()`.
             pub fn divide_into(&self, other: impl Into<ArrayRef<'a>>) -> MethodCall<'a, UnivariateDistribution<'a>> {
                 MethodCall::new(&M_UNIVARIATEDISTRIBUTION_DIVIDE_INTO, &self.0).lend(c"other", other.into())
             }
 
-            /// The distribution of -X, scipy.stats' `-X`. A law is kept on the host. With what the object holds; it answers another [`UnivariateDistribution`]: run it with `.call()`.
+            /// The distribution of -X, scipy.stats' `-X`. With what the object holds; it answers another [`UnivariateDistribution`]: run it with `.call()`.
             pub fn negative(&self) -> MethodCall<'a, UnivariateDistribution<'a>> {
                 MethodCall::new(&M_UNIVARIATEDISTRIBUTION_NEGATIVE, &self.0)
             }
 
-            /// The distribution of X to a positive whole power, scipy.stats' `X ** power`. A law is kept on the host. With what the object holds, its own `power` by name; it answers another [`UnivariateDistribution`]: run it with `.call()`.
+            /// The distribution of X to a positive whole power, scipy.stats' `X ** power`. With what the object holds, its own `power` by name; it answers another [`UnivariateDistribution`]: run it with `.call()`.
             pub fn power(&self) -> MethodCall<'a, UnivariateDistribution<'a>> {
                 MethodCall::new(&M_UNIVARIATEDISTRIBUTION_POWER, &self.0)
             }
 
-            /// The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`. A law is kept on the host. With what the object holds, its own `base` by name; it answers another [`UnivariateDistribution`]: run it with `.call()`.
+            /// The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`. With what the object holds, its own `base` by name; it answers another [`UnivariateDistribution`]: run it with `.call()`.
             pub fn power_of(&self) -> MethodCall<'a, UnivariateDistribution<'a>> {
                 MethodCall::new(&M_UNIVARIATEDISTRIBUTION_POWER_OF, &self.0)
             }
@@ -109451,7 +109453,7 @@ pub mod stats {
         }
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.multinomial.rvs");
 
-        /// Entropy of the multinomial distribution (scipy.stats.multinomial.entropy), float64; n times the number of outcomes may be at most 1,073,741,824. The number of trials is read on the host, because it is the length of the sum; p is read where it lies. Example: stats.multinomial.entropy(1, [0.5, 0.5]) is log(2).
+        /// Entropy of the multinomial distribution (scipy.stats.multinomial.entropy), float64; n times the number of outcomes may be at most 1,073,741,824. The number of trials, n, is read on the host, because it is the length of the sum; p is read where it lies. Example: stats.multinomial.entropy(1, [0.5, 0.5]) is log(2).
         ///
         /// Its outputs: `result` (data). Optional arguments through [`Entropy`].
         ///
@@ -118177,7 +118179,7 @@ pub mod stats {
         }
         static F_MEAN: FunctionCell = FunctionCell::new(c"stats.random_table.mean");
 
-        /// Random tables with fixed margins (scipy.stats.random_table.rvs), float64, by Boyett's algorithm, which shuffles the observations' columns against their rows and counts them, or by Patefield's, which draws each cell from its distribution given the cells before it. One seed gives the same tables on every device (they are not NumPy's). The margins are read on the host, because their total is how many observations a table shuffles. Example: stats.random_table.rvs([2, 1], [1, 2], size=3, random_state=0) gives three 2 x 2 tables.
+        /// Random tables with fixed margins (scipy.stats.random_table.rvs), float64, by Boyett's algorithm, which shuffles the observations' columns against their rows and counts them, or by Patefield's, which draws each cell from its distribution given the cells before it. One seed gives the same tables on every device (they are not NumPy's). The margins, row and col, are read on the host, because their total is how many observations a table shuffles. Example: stats.random_table.rvs([2, 1], [1, 2], size=3, random_state=0) gives three 2 x 2 tables.
         ///
         /// Its outputs: `result` (data). Optional arguments through [`Rvs`].
         ///
@@ -120874,7 +120876,7 @@ pub mod stats {
         /// Its outputs: `result` (data). Optional arguments through [`NumericalInversePpf`].
         ///
         /// - `u`: The probabilities (array_like), from 0 to 1; NaN is answered for the others.
-        /// - `dist`: The distribution: one of mojolearn.stats with numbers for its parameters, such as stats.make_distribution('gamma', 2) (in Python the object itself, elsewhere the law it holds). None: the density is pdf.
+        /// - `dist`: The distribution: one of mojolearn.stats with numbers for its parameters, such as stats.make_distribution('gamma', 2) (in Python the object itself, elsewhere the law it holds). None: the density is pdf. Its few numbers are read on the host, where the sampler is set up.
         /// - `args`: Numbers for the programs' inputs after x, in their order. With dist: the distribution's shape parameters, in the place of those it was made with. Read on the host, where a sampler's table is put together.
         /// - `loc`: A shift of the numbers, one number (default 0), read on the host.
         /// - `scale`: A scale of the numbers, one number above 0 (default 1), read on the host.
@@ -120913,7 +120915,7 @@ pub mod stats {
         ///
         /// - `u`: The probabilities (array_like), from 0 to 1; NaN is answered for the others.
         /// - `grad`: The gradient in the answer of numerical_inverse_ppf, of u's shape.
-        /// - `dist`: The distribution: one of mojolearn.stats with numbers for its parameters, such as stats.make_distribution('gamma', 2) (in Python the object itself, elsewhere the law it holds). None: the density is pdf.
+        /// - `dist`: The distribution: one of mojolearn.stats with numbers for its parameters, such as stats.make_distribution('gamma', 2) (in Python the object itself, elsewhere the law it holds). None: the density is pdf. Its few numbers are read on the host, where the sampler is set up.
         /// - `args`: Numbers for the programs' inputs after x, in their order. With dist: the distribution's shape parameters, in the place of those it was made with. Read on the host, where a sampler's table is put together.
         /// - `loc`: A shift of the numbers, one number (default 0), read on the host.
         /// - `scale`: A scale of the numbers, one number above 0 (default 1), read on the host.
@@ -132816,6 +132818,22 @@ pub mod streaming {
 
     static F_MICRO_CLUSTERS: FunctionCell = FunctionCell::new(c"streaming.micro_clusters");
 
+    /// The gradient of a number in the rows X and in the model before them, given its gradient in the model cluster_many answered: the vector-Jacobian product through the micro-clusters. Which micro-cluster a row goes to, whether it begins one and which two are joined for it are decisions, held; a centre, a weight and a sum of squared distances move with the rows that reached them and with what the model held before. The settings, the kinds and the times have no gradient: 0. The rows are gone through again in their order and then backwards, by one thread of the device. The model's settings are read on the host. Returns grad_X, of X's shape, and grad_model, of the model's.
+    ///
+    /// Its outputs: `grad_X` (data), `grad_model` (data). Optional arguments through [`ClusterManyVjp`].
+    ///
+    /// - `model`: The CluStream or DenStream that cluster_many was given, or the float64 array it holds.
+    /// - `X`: The rows, in their order, (n, n_features), or one row, (n_features,).
+    /// - `grad_model`: The number's gradient in the model that cluster_many answered, of its shape.
+    /// - `grad_X`: The gradient in the rows, of X's shape.
+    /// - `grad_model`: The gradient in the model before the rows, of its shape.
+    pub fn cluster_many_vjp<'a>(model: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>, grad_model: impl Into<ArrayRef<'a>>) -> ClusterManyVjp<'a> { call_of!(ClusterManyVjp, array(c"model", model.into()), array(c"X", x.into()), array(c"grad_model", grad_model.into())) }
+    call_builder! { cluster_many_vjp => ClusterManyVjp<'a>, F_CLUSTER_MANY_VJP [call] [call_in Session function];
+        /// Where the computation runs: None uses this library's device (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_CLUSTER_MANY_VJP: FunctionCell = FunctionCell::new(c"streaming.cluster_many_vjp");
+
     static F_TREE_NODES: FunctionCell = FunctionCell::new(c"streaming.tree_nodes");
 
     /// Hoeffding's bound, range_val sqrt(ln(1 / delta) / (2 n)): with probability 1 - delta the mean of n independent numbers, each within a range of range_val, is at most this far from its own expectation. It is what a Hoeffding tree splits by, with the range of its merit. In a recording mojolearn.ops Session it carries a gradient in n. Returns bound, of n's shape. Example: hoeffding_bound([200.0], 1.0, 1e-7) is 0.2007.
@@ -133285,12 +133303,12 @@ pub mod streaming {
                 builder
             }
 
-            /// The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. Returns model and labels, the place of the micro-cluster each row went to, (n,). With what the object holds; it answers another [`CluStream`], the changed one: this one stays as it is: run it with `.call()`.
+            /// The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. In a recording mojolearn.ops Session the model carries gradients to the rows and to the model before them, with the micro-cluster each row goes to held: what micro_clusters answers of it has gradients in the rows. Returns model and labels, the place of the micro-cluster each row went to, (n,). With what the object holds; it answers another [`CluStream`], the changed one: this one stays as it is: run it with `.call()`.
             pub fn learn_many(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, CluStream<'a>> {
                 MethodCall::new(&M_CLUSTREAM_LEARN_MANY, &self.0).lend(c"X", x.into())
             }
 
-            /// The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. Returns model and labels, the place of the micro-cluster each row went to, (n,). With what the object holds; it answers another [`CluStream`], the changed one: this one stays as it is: run it with `.call()`.
+            /// The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. In a recording mojolearn.ops Session the model carries gradients to the rows and to the model before them, with the micro-cluster each row goes to held: what micro_clusters answers of it has gradients in the rows. Returns model and labels, the place of the micro-cluster each row went to, (n,). With what the object holds; it answers another [`CluStream`], the changed one: this one stays as it is: run it with `.call()`.
             pub fn learn_one(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, CluStream<'a>> {
                 MethodCall::new(&M_CLUSTREAM_LEARN_ONE, &self.0).lend(c"X", x.into())
             }
@@ -133305,7 +133323,7 @@ pub mod streaming {
                 MethodCall::new(&M_CLUSTREAM_PREDICT_ONE, &self.0).lend(c"X", x.into())
             }
 
-            /// What a CluStream or a DenStream holds, one row a place for a micro-cluster, 0 everywhere at a place without one. The clusters of the stream are made of them: cluster.KMeans(n_clusters).fit(centers, sample_weight=weights) as in CluStream, or cluster.DBSCAN(eps=2 * epsilon, min_samples=mu).fit(centers, sample_weight=weights) as in DenStream. Returns centers, weights, radii and kinds. With what the object holds: run it with `.call()`.
+            /// What a CluStream or a DenStream holds, one row a place for a micro-cluster, 0 everywhere at a place without one. The clusters of the stream are made of them: cluster.KMeans(n_clusters).fit(centers, sample_weight=weights) as in CluStream, or cluster.DBSCAN(eps=2 * epsilon, min_samples=mu).fit(centers, sample_weight=weights) as in DenStream. In a recording mojolearn.ops Session centers, weights and radii carry gradients to the model, and through cluster_many to the rows; the radius 0 of rows at one point has no slope and is refused. Returns centers, weights, radii and kinds. With what the object holds: run it with `.call()`.
             pub fn micro_clusters(&self) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_CLUSTREAM_MICRO_CLUSTERS, &self.0)
             }
@@ -133335,12 +133353,12 @@ pub mod streaming {
                 builder
             }
 
-            /// The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. Returns model and labels, the place of the micro-cluster each row went to, (n,). With what the object holds; it answers another [`DenStream`], the changed one: this one stays as it is: run it with `.call()`.
+            /// The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. In a recording mojolearn.ops Session the model carries gradients to the rows and to the model before them, with the micro-cluster each row goes to held: what micro_clusters answers of it has gradients in the rows. Returns model and labels, the place of the micro-cluster each row went to, (n,). With what the object holds; it answers another [`DenStream`], the changed one: this one stays as it is: run it with `.call()`.
             pub fn learn_many(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, DenStream<'a>> {
                 MethodCall::new(&M_DENSTREAM_LEARN_MANY, &self.0).lend(c"X", x.into())
             }
 
-            /// The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. Returns model and labels, the place of the micro-cluster each row went to, (n,). With what the object holds; it answers another [`DenStream`], the changed one: this one stays as it is: run it with `.call()`.
+            /// The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. In a recording mojolearn.ops Session the model carries gradients to the rows and to the model before them, with the micro-cluster each row goes to held: what micro_clusters answers of it has gradients in the rows. Returns model and labels, the place of the micro-cluster each row went to, (n,). With what the object holds; it answers another [`DenStream`], the changed one: this one stays as it is: run it with `.call()`.
             pub fn learn_one(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, DenStream<'a>> {
                 MethodCall::new(&M_DENSTREAM_LEARN_ONE, &self.0).lend(c"X", x.into())
             }
@@ -133355,7 +133373,7 @@ pub mod streaming {
                 MethodCall::new(&M_DENSTREAM_PREDICT_ONE, &self.0).lend(c"X", x.into())
             }
 
-            /// What a CluStream or a DenStream holds, one row a place for a micro-cluster, 0 everywhere at a place without one. The clusters of the stream are made of them: cluster.KMeans(n_clusters).fit(centers, sample_weight=weights) as in CluStream, or cluster.DBSCAN(eps=2 * epsilon, min_samples=mu).fit(centers, sample_weight=weights) as in DenStream. Returns centers, weights, radii and kinds. With what the object holds: run it with `.call()`.
+            /// What a CluStream or a DenStream holds, one row a place for a micro-cluster, 0 everywhere at a place without one. The clusters of the stream are made of them: cluster.KMeans(n_clusters).fit(centers, sample_weight=weights) as in CluStream, or cluster.DBSCAN(eps=2 * epsilon, min_samples=mu).fit(centers, sample_weight=weights) as in DenStream. In a recording mojolearn.ops Session centers, weights and radii carry gradients to the model, and through cluster_many to the rows; the radius 0 of rows at one point has no slope and is refused. Returns centers, weights, radii and kinds. With what the object holds: run it with `.call()`.
             pub fn micro_clusters(&self) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_DENSTREAM_MICRO_CLUSTERS, &self.0)
             }
@@ -134147,7 +134165,7 @@ pub mod tensor {
     }
     static F_RANDOMISED_PARAFAC: FunctionCell = FunctionCell::formed(c"tensor.randomised_parafac", &[OutputForm { name: "factors", nested: true, ..OutputForm::BASE }]);
 
-    /// PARAFAC2 decomposition of matrices that have the same columns and each its own number of rows (tensorly.decomposition.parafac2; Kiers, ten Berge and Bro 1999): slice i is near projections[i] B diag(weights A[i]) C', with factors A (I, R), B (R, R) and C (K, R), and projections[i] (J_i, R) of orthonormal columns. Returns weights, factors and projections, and with return_errors the errors. The order, the signs and the turn of B are fixed: components by descending size, the largest entry of every column of A and C positive, B upper triangular with no negative number on its diagonal. In Python the answer is a tuple (weights, factors, projections) with the attribute errors. Differences from TensorLy: whether to end is looked at every 8 sweeps; linesearch is off unless it is asked for; factors to begin with are init_factors; results are float32. Raises ValueError for a slice with fewer rows than the rank, slices whose columns differ in number, and slices of zeros. Example: the slices [[1.8, 2.4], [2.4, 3.2]] and [[0, 0], [0, 0], [7.2, 9.6]] at rank 1 with normalize_factors=True have the weight 13, A = (5, 12) / 13, C = (0.6, 0.8) and the projections (0.6, 0.8) and (0, 0, 1).
+    /// PARAFAC2 decomposition of matrices that have the same columns and each its own number of rows (tensorly.decomposition.parafac2; Kiers, ten Berge and Bro 1999): slice i is near projections[i] B diag(weights A[i]) C', with factors A (I, R), B (R, R) and C (K, R), and projections[i] (J_i, R) of orthonormal columns. Returns weights, factors and projections, and with return_errors the errors. The order, the signs and the turn of B are fixed: components by descending size, the largest entry of every column of A and C positive, B upper triangular with no negative number on its diagonal. In Python the answer is a tuple (weights, factors, projections) with the attribute errors. In a recording mojolearn.ops Session weights, factors and projections carry gradients to the slices where the sweeps have come to rest at factors that the slices determine (one slice determines one component alone; more components want more slices), for at most 64 numbers in the three factors together. Differences from TensorLy: whether to end is looked at every 8 sweeps; linesearch is off unless it is asked for; factors to begin with are init_factors; results are float32. Raises ValueError for a slice with fewer rows than the rank, slices whose columns differ in number, and slices of zeros. Example: the slices [[1.8, 2.4], [2.4, 3.2]] and [[0, 0], [0, 0], [7.2, 9.6]] at rank 1 with normalize_factors=True have the weight 13, A = (5, 12) / 13, C = (0.6, 0.8) and the projections (0.6, 0.8) and (0, 0, 1).
     ///
     /// Its outputs: `weights` (data), `factors` (data), `projections` (data), `errors` (data). Optional arguments through [`Parafac2`].
     ///

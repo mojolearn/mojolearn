@@ -9,6 +9,7 @@ from glm.linear_fit_types import (
     LF_FLAGS, LF_MODE, LF_VENDOR, LF_GRAM, LF_RIDGE_RESIDENT, LF_PREP,
     LF_RIDGE, LF_OLS, LF_OLS_RESIDENT, LF_HAS_GRAM, LF_PAIRED_MEANS, LF_FACTOR, LF_STEPS, linear_factor_at, linear_fit_check_spans,
 )
+from glm.linear_fit_types import LF_GRAM_MEMBERS  # lane w1426
 from glm.impl.ridge_steps import IP, ridge_steps_host
 from x_decomp.ops import FP
 from core.native_descriptor_abi import NativeDescriptorError
@@ -65,6 +66,9 @@ def linear_fit_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                     raise Error("linear_gram_fit: this build lacks the route (FAST)")
             elif operation == LF_RIDGE_RESIDENT or operation == LF_OLS_RESIDENT:
                 raise Error("linear fit: the host column has no FAST resident route")
+            elif operation == LF_GRAM_MEMBERS:
+                # lane w1426: never advertised here (LF_HAS_GRAM_MEMBERS): a host set's members run across the host's cores
+                raise Error("linear fit: the host column fits its members one a core, not in one request")
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = value
         return 0
     except problem:

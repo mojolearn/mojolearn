@@ -6,7 +6,7 @@ function varargout = predict_model_vjp(varargin)
 %     grad: an array (F32). The number's gradient in the answer, of the answer's shape.
 %     u: an array (F32), optional. Control inputs, (samples, controls), or (samples,) for one: inputs of the library behind the states.
 %     coef: an array (F32), optional. The model's coefficients, (states, features), a row an equation, as fit answers them. A model without any raises NotFittedError.
-%     feature_library: an array (U32), optional. The candidate functions: a library of this module, or the uint32 array it holds. None is PolynomialLibrary(), the products up to degree 2.
+%     feature_library: an array (U32), optional. The candidate functions: a library of this module, or the uint32 array it holds. None is PolynomialLibrary(), the products up to degree 2. It says which features a call makes and is read on the host.
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: grad_x, grad_u, grad_coef
 %     grad_x: The gradient in x, of its shape.

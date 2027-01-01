@@ -10,6 +10,9 @@ from glm.linear_fit_types import (
     LF_RIDGE, LF_OLS, LF_OLS_RESIDENT, LF_HAS_GRAM, LF_HAS_RIDGE_RESIDENT,
     LF_PAIRED_MEANS, LF_HAS_OLS_RESIDENT, LF_HAS_SLOT_X, LF_FACTOR, LF_STEPS, linear_factor_at, linear_fit_check_spans,
 )
+from glm.linear_fit_types import LF_GRAM_MEMBERS, LF_HAS_GRAM_MEMBERS  # lane w1426
+from glm.gram_members_types import gram_members_at
+from glm.impl.gram_members import linear_gram_fit_members_host
 from glm.impl.ridge_steps_device import ridge_steps_device
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -48,6 +51,7 @@ def _linear_fit_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: In
             # entry (glm/linear_predict_device.mojo) read a fold slot; only where LF_GRAM
             # always finishes the Ridge fit a member sends there (core/linear_fit_types.mojo).
             value += Int(LINEAR_GRAM_SOLVE and IDN_RIDGE_RESIDENT) * LF_HAS_SLOT_X
+            value += Int(LINEAR_GRAM_SOLVE) * LF_HAS_GRAM_MEMBERS  # (lane w1426: LF_GRAM_MEMBERS, below; a constant)
             # TOMBSTONE: MOJOLEARN_CLASSICAL_C02_LINEAR_PAIR (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-08-base; code recoverable at 0e69fe9c69.
             # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C02_LINEAR_PAIR.expdel2-08-base.patch; record in docs/TOMBSTONES.md.
         elif operation == LF_MODE:
@@ -106,6 +110,14 @@ def _linear_fit_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: In
                     ctx.synchronize()
                 else:
                     raise Error("ols_fit_resident: only the FAST Apple build (OLS_FAST_NORMAL_EQ) has this route")
+            elif operation == LF_GRAM_MEMBERS:
+                # lane w1426: several Ridge members' centered-Gram fits in one queue (glm/impl/gram_members.mojo). The last
+                # arm: no other operation tests it
+                comptime if LINEAR_GRAM_SOLVE:
+                    var members_plan = gram_plan_current()
+                    value = linear_gram_fit_members_host(members_plan, ctx, gram_members_at(a[unsafe_offset=0]))
+                else:
+                    raise Error("linear_gram_fit_members: this build lacks the route (FAST)")
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = value
         return 0
     except problem:

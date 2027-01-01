@@ -2,7 +2,7 @@ function varargout = dblquad(varargin)
 %DBLQUAD  Integrate func(y, x) over x from a to b and y from gfun to hfun (SciPy's dblquad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes y, x, then args' numbers, and answers one value. gfun and hfun are numbers, or UserObjectives whose program takes x and answers one value. Returns the integral and the largest error estimate of any of its integrations, float64. Each integral is quad's, and the inner ones that a round of the outer one needs run side by side. Example: the program of x y^2 for x from 0 to 2 and y from 0 to 1 gives 0.6666667. The integral is computed in 64-bit arithmetic. SciPy's IntegrationWarning texts are raised as UserWarnings, each once. The integrand is evaluated on the library's device, a thread a node of a rule; which intervals are halved next is decided on the host from each round's sums, and the answer, two numbers, is made there.
 %   [y, abserr] = mojolearn.integrate.dblquad(func, a, b, gfun, hfun, args, epsabs, epsrel, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     args: an array (F64), optional. Numbers for the inputs of the program after the variables of integration, in their order.
+%     args: an array (F64), optional. Numbers for the inputs of the program after the variables of integration, in their order. Read on the host, which hands them to every round.
 %     func: The integrand: a UserObjective whose program takes the variables of integration, then args' numbers (estimator|None, default null).
 %     a: The lower limit; it may be infinite, and above b (float, required).
 %     b: The upper limit; it may be infinite (float, required).

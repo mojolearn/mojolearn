@@ -28,6 +28,9 @@ What an answer should BE is not judged here: each operation has its own checks a
    13  ExtraTreesClassifier       three trees: depth first, best first, and bootstrapped with a class weight a tree
    14  KernelExplainer            three rows of a linear model
    15  spatial_autocorr, nhood_enrichment, ripley through their entries (their drivers: device_room_check.mojo)
+   16  GridSearchCV over four alphas of Ridge, three folds (lane w1426): the members of a fold fitted by one request, a
+       fold group a queue under the bound (glm/impl/gram_members.mojo); every split's score and the refit's predictions.
+       It fails too, as every case, where the request was never asked: then the members were fitted one by one
 
 The rooms of a driver over several devices: checks/native_tests/parallel_rooms_device.mojo. The bound is one word of the
 process, so the cases run in order. Light: no input has more than 24 values but the frequencies and 128 rows.
@@ -36,6 +39,8 @@ here. Fault arms: tools/identity_lanes/native_faults.checks, the rows of the two
 from checks.native_tests.parity_b_common import (
     Kw, pb_attr, pb_call, pb_fit, pb_fit_codes, pb_free, pb_new,
 )
+from checks.native_tests.parity_b_common import pb_field, pb_grid, pb_result  # case 16 (lane w1426)
+from core.member_schema_types import SCHEMA_VALUE_FLOAT, SchemaValue
 from checks.native_tests.parity_c_common import Block
 from checks.native_tests.parity_c_common2 import fn_call
 from checks.native_tests.testsuite_cases import check_cases_serial, require
@@ -44,7 +49,7 @@ from core.result_store import ResultArray
 from std.memory import bitcast
 
 comptime _BOTH = 8
-comptime _CASES = 16
+comptime _CASES = 17
 
 
 def _bytes_of(fields: List[ResultArray], mut kept: List[UInt8]) raises:
@@ -376,7 +381,43 @@ def _spatial(which: Int) raises -> List[UInt8]:
     return kept^
 
 
+def _searched() raises -> List[UInt8]:
+    """Case 16: six rows of two columns in three blocks of two (x1 = -1, 1; x2 = 0, 2, 4 a block; y = 3 x1 + 2 x2), so a
+    fold of KFold(3) is a block. The twelve members' scores and the refit's answers, whose words must not depend on how
+    many fold groups one queue of the device held."""
+    var x: List[Float32] = [-1.0, 0.0, 1.0, 0.0, -1.0, 2.0, 1.0, 2.0, -1.0, 4.0, 1.0, 4.0]
+    var y: List[Float32] = [-3.0, 3.0, 1.0, 7.0, 5.0, 11.0]
+    var kept = List[UInt8]()
+    var base = pb_new("Ridge", Kw())
+    try:
+        var kw = Kw()
+        kw.put_estimator("estimator", base)
+        kw.put_int("cv", 3)
+        kw.put_text("scoring", "neg_mean_squared_error")
+        var made = pb_new("GridSearchCV", kw)
+        try:
+            var alphas = List[SchemaValue]()
+            alphas.append(SchemaValue(SCHEMA_VALUE_FLOAT, 4.0, String("")))
+            alphas.append(SchemaValue(SCHEMA_VALUE_FLOAT, 12.0, String("")))
+            alphas.append(SchemaValue(SCHEMA_VALUE_FLOAT, 28.0, String("")))
+            alphas.append(SchemaValue(SCHEMA_VALUE_FLOAT, 60.0, String("")))
+            pb_grid(made, 0, "alpha", alphas)
+            pb_fit(made, x, 6, 2, y)
+            var results = pb_result(made, "cv_results_")
+            _numbers_of(pb_field(results, "split0_test_score"), kept)
+            _numbers_of(pb_field(results, "split1_test_score"), kept)
+            _numbers_of(pb_field(results, "split2_test_score"), kept)
+            _bytes_of(pb_call(made, "predict", x, 6, 2), kept)
+        finally:
+            pb_free(made)
+    finally:
+        pb_free(base)
+    return kept^
+
+
 def _answer(which: Int, part: Int) raises -> List[UInt8]:
+    if which == 16:
+        return _searched()
     if which < 6:
         return _sampled(which)
     if which < 8:

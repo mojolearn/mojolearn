@@ -2,7 +2,7 @@ function varargout = arm_probabilities_vjp(varargin)
 %ARM_PROBABILITIES_VJP  The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4 or GradientBandit, or with wrt='advice' in EXP4's advice, given its gradient in the arms' probabilities: the vector-Jacobian product of arm_probabilities. In the record it is in the logarithms of the weights, or of SoftmaxExplorer in the sums of the arms' rewards; the counts and the settings are constants, and their places hold 0. The record's settings are read on the host. Returns gradient, of the record's shape or of advice's.
 %   [gradient] = mojolearn.bandits.arm_probabilities_vjp(state, grad_probabilities, advice, wrt, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     state: an array (F64). The policy: an object of this module, or the float64 array it holds.
+%     state: an array (F64). The policy: an object of this module, or the float64 array it holds. Of one on the device the settings, the record's first numbers, are read on the host, one copy a call; the rest is read where it lies.
 %     grad_probabilities: an array (F32). The number's gradient in the probabilities, (n, n_arms).
 %     advice: an array (F32), optional. For EXP4: the probability each expert gives each arm in each round, (n, n_experts, n_arms).
 %     wrt: What the gradient is in: 'state', the record, or 'advice', of EXP4 (str, default "state").

@@ -9,7 +9,7 @@ classdef RNN < mojolearn.Model
 %     hidden_size: The size of the hidden state (int|float|bool|str|None|tuple|list, required).
 %     num_layers: Stacked recurrent layers (int|float|bool|str|None|tuple|list, default 1).
 %     nonlinearity: The units' activation, 'tanh' or 'relu' (float32 models) (int|float|bool|str|None|tuple|list, default "tanh").
-%     bias: Learn the gates' biases; False leaves them out (float32 models) (int|float|bool|str|None|tuple|list, default true).
+%     bias: Learn the units' biases; False leaves them out (float32 models) (int|float|bool|str|None|tuple|list, default true).
 %     batch_first: PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, features); True: (batch, length, features). fit, predict and predict_proba take one row per sample, (n_samples, length, features), either way. Every sequence layer of one model takes the same value (int|float|bool|str|None|tuple|list, default false).
 %     dropout: Dropout after every layer but the last, in [0, 1) (int|float|bool|str|None|tuple|list, default 0.0).
 %     bidirectional: Also run each layer backwards and join the two (int|float|bool|str|None|tuple|list, default false).
