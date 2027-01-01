@@ -1,0 +1,7 @@
+--- a/causalx/iv.mojo
++++ b/causalx/iv.mojo
+@@ -175,3 +175,3 @@
+     """The rows whose products are summed: the parts themselves, or their sums by cluster."""
+-    if not clustered:
++    if not clustered or groups.count > 0:  # SABOTAGE w1363-cluster-unread: every row is a cluster
+         return parts

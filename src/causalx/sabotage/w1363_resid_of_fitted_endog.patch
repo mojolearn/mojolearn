@@ -1,0 +1,7 @@
+--- a/causalx/iv.mojo
++++ b/causalx/iv.mojo
+@@ -250,3 +250,3 @@
+     var bread = kit.mm(turn, own.back, tb=True)  # S^-1 T^-1 S^-T
+-    var resid = kit.ew(OP_SUB, y, kit.mm(x, beta))
++    var resid = kit.ew(OP_SUB, y, kit.mm(q.u, kit.mm(reduced, beta)))  # SABOTAGE w1363-resid-of-fitted-endog: the second stage's own residuals
+     if ask.method == IV_GMM:

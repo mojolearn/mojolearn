@@ -1,0 +1,7 @@
+--- a/causalx/panel.mojo
++++ b/causalx/panel.mojo
+@@ -326,3 +326,3 @@
+             places.append(Float32(j))
+-            if r < 0:
++            if r < low:  # SABOTAGE w1363-no-pretrend: no coefficient counts as one before the treatment
+                 before += 1

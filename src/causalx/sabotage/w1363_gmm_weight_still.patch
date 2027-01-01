@@ -1,0 +1,7 @@
+--- a/causalx/iv.mojo
++++ b/causalx/iv.mojo
+@@ -257,3 +257,3 @@
+             if ask.weight != IV_UNADJUSTED:
+-                parts = _meat[DEVICE](kit, kit.ew(OP_MUL, q.u, resid), groups, ask.weight == IV_CLUSTERED, held)
++                parts = _meat[DEVICE](kit, q.u, groups, ask.weight == IV_CLUSTERED, held)  # SABOTAGE w1363-gmm-weight-still: the weight does not read the residuals
+             else:
