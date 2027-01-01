@@ -35,6 +35,7 @@ from bayes.common import (
 )
 # lane nf-usermodels (2026-12-01): MODEL_USER, a log density stated as a program (bayes/usermodel_body.mojo)
 from bayes.usermodel_body import MODEL_USER, user_logp_grad, user_constrain
+from bayes.stream import bayes_block, bayes_row, BAYES_P_BATCH
 
 comptime MODEL_MVN = 1
 comptime MODEL_LINREG = 2
@@ -204,12 +205,36 @@ def _prior(th: F32P, g: F32P, j0: Int, count: Int, inv_var: Float32) -> Float32:
     return -mul(_half(), fold4(p0, p1, p2, p3))
 
 
+@fieldwise_init
+struct Minibatch(ImplicitlyCopyable, Movable):
+    """The rows one stochastic gradient reads: `size` rows drawn with replacement, row t from word t % 4 of block
+    `block` + t // 4 of the chain's BAYES_P_BATCH stream in iteration `it` (bayes/stream.mojo `bayes_row`)."""
+    var size: Int
+    var seed_lo: UInt32
+    var seed_hi: UInt32
+    var chain: Int
+    var it: Int
+    var block: Int
+
+
 @always_inline
-def _regression(m: ModelView, th: F32P, g: F32P, logistic: Bool) -> Float32:
+def every_row() -> Minibatch:
+    """The value a whole pass over the rows is called with: it is not read."""
+    return Minibatch(0, UInt32(0), UInt32(0), 0, 0, 0)
+
+
+@always_inline
+def _regression[BATCH: Bool = False](m: ModelView, th: F32P, g: F32P, logistic: Bool, batch: Minibatch) -> Float32:
     """MODEL_LINREG and MODEL_LOGREG (module docstring). One pass over the rows in ascending order: the linear
     predictor eta_i = dot4(x_i, coef) + intercept, the residual r_i (y_i - eta_i, or y_i - sigmoid(eta_i)), the
-    row's likelihood term into partial (i mod 4), and r_i x_ij into gradient word j."""
+    row's likelihood term into partial (i mod 4), and r_i x_ij into gradient word j. BATCH: the pass is over the rows
+    of `batch`, in the order they are drawn, and every sum over them is multiplied by n / size, so its mean over the
+    draws is the sum over all n rows; the priors are added whole."""
     var n = m.n
+    var rows = n
+    var drawn = SIMD[DType.uint32, 4](0)
+    comptime if BATCH:
+        rows = batch.size
     var p = m.p
     var b = 1 if m.intercept else 0
     var x = _ptr(m.a)
@@ -224,10 +249,16 @@ def _regression(m: ModelView, th: F32P, g: F32P, logistic: Bool) -> Float32:
     var r1 = Float32(0.0)
     var r2 = Float32(0.0)
     var r3 = Float32(0.0)
-    for i in range(n):
-        var row = x.unsafe_offset(i * p)
+    for i in range(rows):
+        var at = i
+        comptime if BATCH:
+            var q = i - (i // 4) * 4
+            if q == 0:
+                drawn = bayes_block(batch.seed_lo, batch.seed_hi, batch.chain, batch.it, BAYES_P_BATCH, batch.block + i // 4)
+            at = bayes_row(drawn, q, n)
+        var row = x.unsafe_offset(at * p)
         var eta = add(dot4(row, th, p), b0)
-        var yi = y[unsafe_offset=i]
+        var yi = y[unsafe_offset=at]
         var r: Float32
         var term: Float32
         if logistic:
@@ -254,6 +285,12 @@ def _regression(m: ModelView, th: F32P, g: F32P, logistic: Bool) -> Float32:
             r3 = add(r3, r)
     var like = fold4(p0, p1, p2, p3)
     var rsum = fold4(r0, r1, r2, r3)
+    comptime if BATCH:
+        var weight = div(Float32(n), Float32(rows))
+        like = mul(like, weight)
+        rsum = mul(rsum, weight)
+        for j in range(p):
+            g[unsafe_offset=j] = mul(g[unsafe_offset=j], weight)
     if logistic:
         if m.intercept:
             g[unsafe_offset=p] = rsum
@@ -354,7 +391,102 @@ def model_logp_grad(m: ModelView, th: F32P, g: F32P) -> Float32:
         return _mvn(m, th, g)
     if m.kind == MODEL_HIER:
         return _hier(m, th, g)
-    return _regression(m, th, g, m.kind == MODEL_LOGREG)
+    return _regression[False](m, th, g, m.kind == MODEL_LOGREG, every_row())
+
+
+@always_inline
+def model_batch_grad(m: ModelView, th: F32P, g: F32P, batch: Minibatch) -> Float32:
+    """An unbiased estimate of `model_logp_grad`'s two answers from a minibatch of the rows: MODEL_LINREG and
+    MODEL_LOGREG, the models that hold rows (`model_has_rows`; the caller admits no other)."""
+    return _regression[True](m, th, g, m.kind == MODEL_LOGREG, batch)
+
+
+def model_has_rows(kind: Int) -> Bool:
+    """Whether a model's likelihood is a sum over the rows of a data matrix, which a minibatch may estimate."""
+    return kind == MODEL_LINREG or kind == MODEL_LOGREG
+
+
+def model_blocks(kind: Int, p: Int, intercept: Bool) -> List[Int]:
+    """The words of each block of unconstrained coordinates, in their order in theta (0: absent): MVN [x]; LINREG
+    [coef, intercept, log sigma]; LOGREG [coef, intercept]; HIER [mu, log tau, eta]. A user model's blocks are its
+    program's inputs, which its plan states (bayes/usermodel_body.mojo `user_site_size`)."""
+    var s = List[Int](length=MODEL_MAX_SITES, fill=0)
+    var b = 1 if intercept else 0
+    if kind == MODEL_MVN:
+        s[0] = p
+    elif kind == MODEL_LINREG:
+        s[0] = p
+        s[1] = b
+        s[2] = 1
+    elif kind == MODEL_LOGREG:
+        s[0] = p
+        s[1] = b
+    elif kind == MODEL_HIER:
+        s[0] = 1
+        s[1] = 1
+        s[2] = p
+    return s^
+
+
+def model_block_conjugate(kind: Int, t: Int) -> Bool:
+    """Whether each coordinate of block t (`model_blocks`) has a normal full conditional, so `model_curvature` is its
+    precision: the normal target; a linear regression's coefficients and intercept; the hierarchical model's mu and
+    eta. The scales' logarithms, a logistic regression and a user's density have none."""
+    if kind == MODEL_MVN:
+        return t == 0
+    if kind == MODEL_LINREG:
+        return t == 0 or t == 1
+    return kind == MODEL_HIER and (t == 0 or t == 2)
+
+
+@always_inline
+def model_curvature(m: ModelView, th: F32P, j: Int) -> Float32:
+    """-d^2 log p / d theta_j^2 of a coordinate whose log density is quadratic in it (`model_block_conjugate`), so it
+    is the precision of its full conditional and does not depend on theta_j: MVN P_jj; LINREG sum_i x_ij^2 / sigma^2 +
+    1 / s0^2 (intercept: n / sigma^2 + 1 / s1^2); HIER mu: sum_j 1 / sigma_j^2 + 1 / s1^2, eta: tau^2 / sigma_j^2 + 1.
+    The sums fold term i into partial i mod 4."""
+    if m.kind == MODEL_MVN:
+        return m.b[unsafe_offset=j * m.d + j]
+    var p0 = Float32(0.0)
+    var p1 = Float32(0.0)
+    var p2 = Float32(0.0)
+    var p3 = Float32(0.0)
+    if m.kind == MODEL_HIER:
+        var sv = _ptr(m.b)
+        if j > 0:
+            var s = sv[unsafe_offset=j - 2]
+            var tau = ex(th[unsafe_offset=1])
+            return add(div(mul(tau, tau), mul(s, s)), Float32(1.0))
+        for i in range(m.p):
+            var s = sv[unsafe_offset=i]
+            var term = div(Float32(1.0), mul(s, s))
+            var lane = i - (i // 4) * 4
+            if lane == 0:
+                p0 = add(p0, term)
+            elif lane == 1:
+                p1 = add(p1, term)
+            elif lane == 2:
+                p2 = add(p2, term)
+            else:
+                p3 = add(p3, term)
+        return add(fold4(p0, p1, p2, p3), div(Float32(1.0), mul(m.s1, m.s1)))
+    var inv_s2 = ex(mul(Float32(-2.0), th[unsafe_offset=m.d - 1]))
+    if j == m.p:
+        return add(mul(Float32(m.n), inv_s2), div(Float32(1.0), mul(m.s1, m.s1)))
+    var x = _ptr(m.a)
+    for i in range(m.n):
+        var v = x[unsafe_offset=i * m.p + j]
+        var term = mul(v, v)
+        var lane = i - (i // 4) * 4
+        if lane == 0:
+            p0 = add(p0, term)
+        elif lane == 1:
+            p1 = add(p1, term)
+        elif lane == 2:
+            p2 = add(p2, term)
+        else:
+            p3 = add(p3, term)
+    return add(mul(fold4(p0, p1, p2, p3), inv_s2), div(Float32(1.0), mul(m.s0, m.s0)))
 
 
 @always_inline

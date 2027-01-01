@@ -29,7 +29,7 @@ from bayes.schedule import Schedule, make_schedule, EVENT_WINDOW_END, EVENT_WARM
 from bayes.samplers import (
     Plan, plan_read, plan_model, init_body, segment_body, window_end_body, warmup_end_body, final_body,
     PL_COUNT, PL_WIN_LO, PL_WIN_HI, PL_WARMUP, PL_SAMPLES, PL_ADAPT_MASS, EF_COUNT, EI_COUNT, STATUS_OK, STATUS_NO_INIT, STATUS_STEP_SEARCH,
-    STATUS_BAD_INIT, STATUS_DENSE_MASS, ALGO_RWM,
+    STATUS_BAD_INIT, STATUS_DENSE_MASS, ALGO_RWM, GROUP_TRAJECTORY, GROUP_SLICE, GROUP_STOCHASTIC, GROUP_LADDER, algo_group,
 )
 
 comptime RUN_MCMC = 1
@@ -177,6 +177,24 @@ def mvn_precision(cov_addr: Int, k: Int) raises -> List[Float32]:
     return res^
 
 
+def gaussian_factor(mean: List[Float64], cov: List[Float64], d: Int) raises -> List[Float32]:
+    """The constants of an elliptical slice run (bayes/samplers.mojo PL_AUX): the mean's d words, then the lower Cholesky
+    factor of the d x d covariance (its lower triangle is read), row-major with zeros above, factored in float64 and
+    rounded. Once per call, d-sized, as `mvn_precision`. A covariance without a factor in float32 is refused."""
+    var l = cov.copy()
+    if chol_factor64(l, d, d) != 0:
+        raise Error("ValueError: EllipticalSliceSampler: cov must be symmetric positive definite")
+    var res = List[Float32](length=d + d * d, fill=Float32(0.0))
+    for i in range(d):  # small-loop(d x d: the factor's words)
+        res[i] = Float32(mean[i])
+        for j in range(i + 1):
+            res[d + i * d + j] = Float32(l[i * d + j])
+        var pivot = res[d + i * d + i]
+        if not (pivot > Float32(0.0)) or pivot - pivot != Float32(0.0):
+            raise Error("ValueError: EllipticalSliceSampler: cov is not positive definite in float32")
+    return res^
+
+
 def status_check(status: F32P, chains: Int) raises:
     """Every chain's last status word (samplers.mojo STATUS_*): the first failing chain is refused in words."""
     for c in range(chains):  # small-loop(chains: one word each)
@@ -229,14 +247,15 @@ def _density_work(pl: Plan) -> Int:
     return pl.n * (4 * pl.p + 40) + 16 * pl.d
 
 
-def _chain_segment[DENSE: Bool](pl: Plan, m: ModelView, c: Int, it0: Int, it1: Int, event: Int, w: F32P, up: F32P,
-                                efp: F32P, eip: I64P):
-    """One chain's task of a segment: its iterations, then the segment's event."""
-    segment_body[DENSE](pl, m, c, it0, it1, w, up, efp, eip)
-    if event == EVENT_WINDOW_END:
-        window_end_body[DENSE](pl, m, c, it1 - 1, w)
-    elif event == EVENT_WARMUP_END:
-        warmup_end_body(pl, w)
+def _chain_segment[DENSE: Bool, GROUP: Int](pl: Plan, m: ModelView, c: Int, it0: Int, it1: Int, event: Int, w: F32P, up: F32P,
+                                            efp: F32P, eip: I64P):
+    """One chain's task of a segment: its iterations, then the segment's event (the other groups tune nothing at one)."""
+    segment_body[DENSE, GROUP](pl, m, c, it0, it1, w, up, efp, eip)
+    comptime if GROUP == GROUP_TRAJECTORY:
+        if event == EVENT_WINDOW_END:
+            window_end_body[DENSE](pl, m, c, it1 - 1, w)
+        elif event == EVENT_WARMUP_END:
+            warmup_end_body(pl, w)
 
 
 def run_host(address: Int, count: Int) raises:
@@ -272,12 +291,15 @@ def run_host(address: Int, count: Int) raises:
         var m = plan_model_at(tp, fp(a_addr), fp(b_addr), w)
         if tp.dense:  # once per chain: the mass matrix's form is a compile-time word of the bodies
             init_body[True](tp, m, c, w, fp(initp))
+        elif algo_group(tp.algo) == GROUP_LADDER:
+            init_body[False, True](tp, m, c, w, fp(initp))
         else:
             init_body[False](tp, m, c, w, fp(initp))
 
     var density = _density_work(pl)
     host_parallelize(start, chains, 2 * chains * density)  # an initial point: a density and its gradient, or a few
-    # an iteration: a transition's densities (`nsteps` leapfrog steps; eight where the trajectory finds its length)
+    # an iteration: a transition's densities (`nsteps`, which the member writes for every sampler that knows it: leapfrog
+    # steps, a sweep's coordinates, a ladder's replicas; eight where the trajectory or the slice finds its length)
     var iteration = chains * density * (1 if pl.algo == ALGO_RWM else (pl.nsteps if pl.nsteps > 0 else 8))
     for s in range(len(sch.starts)):  # driver-loop: over the schedule's segments
         var it0 = sch.starts[s]
@@ -289,10 +311,17 @@ def run_host(address: Int, count: Int) raises:
             var tp = plan_read(i64p(planp))
             var m = plan_model_at(tp, fp(a_addr), fp(b_addr), fp(wsp).unsafe_offset(c * tp.stride))
             var w = fp(wsp).unsafe_offset(c * tp.stride)
+            var group = algo_group(tp.algo)
             if tp.dense:  # once per chain and segment
-                _chain_segment[True](tp, m, c, it0, it1, event, w, fp(up), fp(efp), i64p(eip))
+                _chain_segment[True, GROUP_TRAJECTORY](tp, m, c, it0, it1, event, w, fp(up), fp(efp), i64p(eip))
+            elif group == GROUP_TRAJECTORY:
+                _chain_segment[False, GROUP_TRAJECTORY](tp, m, c, it0, it1, event, w, fp(up), fp(efp), i64p(eip))
+            elif group == GROUP_SLICE:
+                _chain_segment[False, GROUP_SLICE](tp, m, c, it0, it1, event, w, fp(up), fp(efp), i64p(eip))
+            elif group == GROUP_STOCHASTIC:
+                _chain_segment[False, GROUP_STOCHASTIC](tp, m, c, it0, it1, event, w, fp(up), fp(efp), i64p(eip))
             else:
-                _chain_segment[False](tp, m, c, it0, it1, event, w, fp(up), fp(efp), i64p(eip))
+                _chain_segment[False, GROUP_LADDER](tp, m, c, it0, it1, event, w, fp(up), fp(efp), i64p(eip))
 
         host_parallelize(seg, chains, (it1 - it0) * iteration)
     # the outputs: the named sites of every kept draw, then the extra fields and the last state

@@ -28,7 +28,7 @@ from bayes.usermodel_view import plan_model_at  # lane nf-usermodels: a user mod
 from bayes.schedule import Schedule, EVENT_WINDOW_END, EVENT_WARMUP_END
 from bayes.samplers import (
     plan_read, plan_model, init_body, segment_body, window_end_body, warmup_end_body, final_body, PL_COUNT,
-    EF_COUNT, EI_COUNT,
+    EF_COUNT, EI_COUNT, GROUP_TRAJECTORY, GROUP_SLICE, GROUP_STOCHASTIC, GROUP_LADDER, algo_group,
 )
 from bayes.run import WordReader, McmcRequest, RUN_MCMC, request_schedule, data_b, status_check
 
@@ -52,27 +52,28 @@ def _grid(total: Int) -> Int:
 # ================================================================ kernels
 
 
-def k_init[DENSE: Bool](plan: I64P, a: F32P, b: F32P, ws: F32P, init: F32P):
+def k_init[DENSE: Bool, LADDER: Bool](plan: I64P, a: F32P, b: F32P, ws: F32P, init: F32P):
     var c = _tid()
     var pl = plan_read(plan)
     if c >= pl.chains:
         return
-    init_body[DENSE](pl,plan_model_at(pl, a, b, ws.unsafe_offset(c * pl.stride)), c, ws.unsafe_offset(c * pl.stride), init)
+    init_body[DENSE, LADDER](pl, plan_model_at(pl, a, b, ws.unsafe_offset(c * pl.stride)), c, ws.unsafe_offset(c * pl.stride), init)
 
 
-def k_segment[DENSE: Bool](plan: I64P, a: F32P, b: F32P, ws: F32P, out_u: F32P, ef: F32P, ei: I64P, it0: Int32,
-                           it1: Int32, event: Int32):
+def k_segment[DENSE: Bool, GROUP: Int](plan: I64P, a: F32P, b: F32P, ws: F32P, out_u: F32P, ef: F32P, ei: I64P, it0: Int32,
+                                       it1: Int32, event: Int32):
     var c = _tid()
     var pl = plan_read(plan)
     if c >= pl.chains:
         return
     var m = plan_model_at(pl, a, b, ws.unsafe_offset(c * pl.stride))
     var w = ws.unsafe_offset(c * pl.stride)
-    segment_body[DENSE](pl, m, c, Int(it0), Int(it1), w, out_u, ef, ei)
-    if Int(event) == EVENT_WINDOW_END:
-        window_end_body[DENSE](pl, m, c, Int(it1) - 1, w)
-    elif Int(event) == EVENT_WARMUP_END:
-        warmup_end_body(pl, w)
+    segment_body[DENSE, GROUP](pl, m, c, Int(it0), Int(it1), w, out_u, ef, ei)
+    comptime if GROUP == GROUP_TRAJECTORY:  # the other groups tune nothing at a segment's end
+        if Int(event) == EVENT_WINDOW_END:
+            window_end_body[DENSE](pl, m, c, Int(it1) - 1, w)
+        elif Int(event) == EVENT_WARMUP_END:
+            warmup_end_body(pl, w)
 
 
 def k_constrain(plan: I64P, a: F32P, b: F32P, out_u: F32P, sites: F32P, o1: Int32, o2: Int32, o3: Int32,
@@ -104,18 +105,18 @@ from core.array_copy_device import array_down, array_up  # one array of a call, 
 # ================================================================ the device column
 
 
-def _launch_chains[DENSE: Bool](ctx: DeviceContext, sch: Schedule, chains: Int, mut plan: DeviceBuffer[DType.int64],
-                                mut a: DeviceBuffer[DType.float32], mut b: DeviceBuffer[DType.float32],
-                                mut ws: DeviceBuffer[DType.float32], mut init: DeviceBuffer[DType.float32],
-                                mut out_u: DeviceBuffer[DType.float32], mut ef: DeviceBuffer[DType.float32],
-                                mut ei: DeviceBuffer[DType.int64]) raises:
+def _launch_chains[DENSE: Bool, GROUP: Int](ctx: DeviceContext, sch: Schedule, chains: Int, mut plan: DeviceBuffer[DType.int64],
+                                            mut a: DeviceBuffer[DType.float32], mut b: DeviceBuffer[DType.float32],
+                                            mut ws: DeviceBuffer[DType.float32], mut init: DeviceBuffer[DType.float32],
+                                            mut out_u: DeviceBuffer[DType.float32], mut ef: DeviceBuffer[DType.float32],
+                                            mut ei: DeviceBuffer[DType.int64]) raises:
     """Queue every chain's start, then one launch per segment. The caller owns the buffers past its waits."""
-    ctx.enqueue_function[k_init[DENSE]](
+    ctx.enqueue_function[k_init[DENSE, GROUP == GROUP_LADDER]](
         plan.unsafe_ptr(), a.unsafe_ptr(), b.unsafe_ptr(), ws.unsafe_ptr(), init.unsafe_ptr(),
         grid_dim=(_grid(chains), 1, 1), block_dim=(BAYES_TPB, 1, 1),
     )
     for s in range(len(sch.starts)):  # driver-loop: over the schedule's segments (each one launch)
-        ctx.enqueue_function[k_segment[DENSE]](
+        ctx.enqueue_function[k_segment[DENSE, GROUP]](
             plan.unsafe_ptr(), a.unsafe_ptr(), b.unsafe_ptr(), ws.unsafe_ptr(), out_u.unsafe_ptr(), ef.unsafe_ptr(),
             ei.unsafe_ptr(), Int32(sch.starts[s]), Int32(sch.ends[s]), Int32(sch.events[s]),
             grid_dim=(_grid(chains), 1, 1), block_dim=(BAYES_TPB, 1, 1),
@@ -139,17 +140,25 @@ def run_device(address: Int, count: Int) raises:
     var kept = pl.kept
     var draws = chains * kept
     var plan = array_up[DType.int64](ctx, Int(q.plan.unsafe_ptr()), PL_COUNT)
-    var a = array_up[DType.float32](ctx, q.a, model_data_words(pl.kind, pl.n, pl.p, False))
+    # (the sampler's own constants lie behind the model's words: bayes/samplers.mojo PL_AUX)
+    var a = array_up[DType.float32](ctx, q.a, model_data_words(pl.kind, pl.n, pl.p, False) + pl.aux_count)
     var b = array_up[DType.float32](ctx, b_addr, model_data_words(pl.kind, pl.n, pl.p, True))
     var init = array_up[DType.float32](ctx, q.init, chains * d if q.init != 0 else 0)
     var ws = ctx.enqueue_create_buffer[DType.float32](max(chains * pl.stride, 1))
     var out_u = ctx.enqueue_create_buffer[DType.float32](max(draws * d, 1))
     var ef = ctx.enqueue_create_buffer[DType.float32](max(EF_COUNT * draws, 1))
     var ei = ctx.enqueue_create_buffer[DType.int64](max(EI_COUNT * draws, 1))
-    if pl.dense:  # once per call: the mass matrix's form is a compile-time word of the two kernels
-        _launch_chains[True](ctx, sch, chains, plan, a, b, ws, init, out_u, ef, ei)
+    var group = algo_group(pl.algo)
+    if pl.dense:  # once per call: the mass matrix's form and the sampler's group are compile-time words of the two kernels
+        _launch_chains[True, GROUP_TRAJECTORY](ctx, sch, chains, plan, a, b, ws, init, out_u, ef, ei)
+    elif group == GROUP_TRAJECTORY:
+        _launch_chains[False, GROUP_TRAJECTORY](ctx, sch, chains, plan, a, b, ws, init, out_u, ef, ei)
+    elif group == GROUP_SLICE:
+        _launch_chains[False, GROUP_SLICE](ctx, sch, chains, plan, a, b, ws, init, out_u, ef, ei)
+    elif group == GROUP_STOCHASTIC:
+        _launch_chains[False, GROUP_STOCHASTIC](ctx, sch, chains, plan, a, b, ws, init, out_u, ef, ei)
     else:
-        _launch_chains[False](ctx, sch, chains, plan, a, b, ws, init, out_u, ef, ei)
+        _launch_chains[False, GROUP_LADDER](ctx, sch, chains, plan, a, b, ws, init, out_u, ef, ei)
     # the named outputs: one device buffer, site t at offset off[t] (draws x size_t words each)
     var off = List[Int](length=MODEL_MAX_SITES + 1, fill=0)
     for t in range(MODEL_MAX_SITES):  # small-loop(the four sites)

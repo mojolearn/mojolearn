@@ -11,9 +11,9 @@
 -                       w[m0 + _M_S0], w[m0 + _M_S1], s2, x^, y^)
 +                       10.0 if kind == BAYES_SPEC_LINREG else 2.5, 10.0, s2, x^, y^)
      var who = String("HierarchicalNormalModel")
-@@ -504,11 +504,11 @@
-     if algo == ALGO_RWM:
-         scale = w[s0 + _S_STEP]
+@@ -686,11 +686,11 @@
+     elif algo >= ALGO_SLICE:
+         eps0 = w[s0 + _S_STEP]  # (the rest of their words: `_own_words` below)
      else:
 -        eps0 = w[s0 + _S_STEP]
 +        eps0 = 1.0
@@ -24,7 +24,7 @@
 +        target = 0.8
          if algo == ALGO_NUTS:
              depth = Int(w[s0 + _S_DEPTH])
-         elif w[s0 + _S_NSTEPS_GIVEN] != 0.0:
+         elif algo == ALGO_MALA:  # one leapfrog step of sqrt(2 tau) (bayes/samplers.mojo `hmc_transition`)
 @@ -671,7 +671,7 @@
      operation BAYES_OP_DEVICE_DIAG on a GPU column: the body lane F6b's function entry calls, bayes/host_entry.mojo).
      The columns are kept per site block for the RESULT's export (FAMILY + BAYES_B_SUMMARY + block * 8 + column)."""

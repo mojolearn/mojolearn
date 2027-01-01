@@ -12,13 +12,13 @@ each column (chain c reads its own stream of the seed: the draws do not depend o
 
 THE SHAPE OF THE CLASSES. NumPyro's MCMC(sampler, ...) runs `run(rng_key, ...)`, then answers `get_samples`,
 `get_extra_fields`, `summary` and `last_state`. Here: the state is the MCMC; its `sampler` is a sampler
-specification's handle (RandomWalkMetropolis / HMC / NUTS), whose `model` is a target specification's handle
+specification's handle (one of the ten of bayes/bayes_schema.mojo), whose `model` is a target specification's handle
 (bayes/bayes_schema.mojo: the kinds and their words); `run` is the FIT (no data: the target holds it; keywords
 rng_key, init_params, extra_fields); `get_samples` and `get_extra_fields` are X-less PREDICT queries whose outputs are
 RESULT blocks named as Python's dict keys; `last_state` is a list attribute (z, step_size, inverse_mass_matrix, in
 that order).
 
-Kinds: 0 MCMC; the specifications 1-8 keep their words and nothing else (NEW only).
+Kinds: 0 MCMC; the specifications 1-15 keep their words and nothing else (NEW only).
 
 FIT (run) option words (MEMBER_FIT_OPTIONS; absent: rng_key 0, no extra field, no init_params): [0, 1] rng_key's
 low and high 32 bits (split32), [2] extra_fields' bit mask (bayes/bayes_schema.mojo BAYES_EXTRA_*), [3] init_params
@@ -57,6 +57,7 @@ here: the store's bookkeeping, the admission of the targets' arrays (one cast an
 over the host's cores by host_all_finite_f32), the request's words; the chains are the run's parallel units (host
 tasks, or device threads).
 """
+from std.math import sqrt
 from std.memory import unsafe_memcpy
 from core.abi.abi_core import (
     MemberCall, MemberMatrix, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
@@ -74,14 +75,20 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.cluster_member_words import member_words_take_f32
 from core.cluster_member_words import member_words_f32_slots, member_words_byte_slots  # lane wiring-rows (G12 W7)
-from bayes.models import MODEL_MVN, MODEL_LINREG, MODEL_LOGREG, MODEL_HIER, MODEL_MAX_SITES, model_dim, model_sites
+from bayes.models import (
+    MODEL_MVN, MODEL_LINREG, MODEL_LOGREG, MODEL_HIER, MODEL_MAX_SITES, model_block_conjugate, model_blocks, model_data_words,
+    model_dim, model_has_rows, model_sites,
+)
 from bayes.samplers import (
+    ALGO_ELLIPTICAL, ALGO_GIBBS, ALGO_MALA, ALGO_SGHMC, ALGO_SLICE, ALGO_TEMPERING, PL_ALPHA, PL_AUX, PL_AUX_COUNT,
+    PL_BATCH, PL_BETA, PL_DECAY, PL_ENERGY, PL_LANGEVIN, PL_OFFSET, PL_STEPS_OUT, PL_TEMPERATURE, SWEEP_CONJUGATE, SWEEP_SLICE,
+    ladder_depth,
     ALGO_RWM, ALGO_HMC, ALGO_NUTS, PL_ALGO, PL_KIND, PL_N, PL_P, PL_D, PL_INTERCEPT, PL_S0, PL_S1, PL_S2, PL_CHAINS,
     PL_WARMUP, PL_SAMPLES, PL_THIN, PL_KEPT, PL_SEED_LO, PL_SEED_HI, PL_EPS0, PL_ADAPT_STEP, PL_ADAPT_MASS,
     PL_TARGET, PL_DEPTH, PL_NSTEPS, PL_TRAJ, PL_SCALE, PL_HAS_INIT, PL_STRIDE, PL_DENSE, EF_COUNT, EI_COUNT,
     workspace_stride, word_of,
 )
-from bayes.run import McmcRequest, run_host
+from bayes.run import McmcRequest, gaussian_factor, run_host
 from bayes.door_run import bayes_check_labels, bayes_check_sigma, bayes_init_points
 from bayes.native_abi import BAYES_OP_DEVICE_RUN
 from bayes.usermodel_body import MODEL_USER, user_scratch_words, user_site_size
@@ -90,6 +97,8 @@ from usermodel.eval import um_header
 from usermodel.words import UH_D, UH_NIN
 from bayes.bayes_schema import (
     BAYES_KIND_MCMC, BAYES_SPEC_MVN, BAYES_SPEC_LINREG, BAYES_SPEC_LOGREG, BAYES_SPEC_HIER, BAYES_SPEC_USER,
+    BAYES_SPEC_MALA, BAYES_SPEC_SLICE, BAYES_SPEC_ELLIPTICAL, BAYES_SPEC_GIBBS, BAYES_SPEC_SGLD, BAYES_SPEC_SGHMC,
+    BAYES_EVERY_SITE,
     BAYES_SPEC_RWM, BAYES_SPEC_HMC, BAYES_SPEC_NUTS, BAYES_KIND_COUNT, BAYES_SAMPLER_SHIFT, BAYES_MCMC_HEAD,
     BAYES_USER_HEAD, bayes_is_spec, bayes_is_model, bayes_is_sampler, bayes_head,
     BAYES_SITE_COUNT, BAYES_SUMMARY_USER_NAMES, bayes_site_name, BAYES_EXTRA_ACCEPT, BAYES_EXTRA_ENERGY, BAYES_EXTRA_DIVERGING,
@@ -116,6 +125,23 @@ comptime _S_TRAJ = 7          # HMC
 comptime _S_NSTEPS_GIVEN = 8  # HMC
 comptime _S_NSTEPS = 9        # HMC
 comptime _S_DEPTH = 7         # NUTS
+comptime _R_ADAPT = 3         # RandomWalkMetropolis: adapt_scale, target_accept_prob
+comptime _R_TARGET = 4
+comptime _S_STEPS_OUT = 3     # SliceSampler, Gibbs
+comptime _G_SCALE = 4         # Gibbs: scale, site_kernels
+comptime _G_KERNELS = 5
+comptime _E_MEAN = 2          # EllipticalSliceSampler: given, count, columns of mean, then of cov
+comptime _E_COV = 5
+comptime _D_BATCH = 3         # SGLD, SGHMC: batch_size given, batch_size, the schedule, the temperature
+comptime _D_DECAY = 5
+comptime _D_OFFSET = 6
+comptime _D_TEMPERATURE = 7
+comptime _D_STEPS = 8         # SGHMC: num_steps, alpha, beta
+comptime _D_ALPHA = 9
+comptime _D_BETA = 10
+comptime _T_LADDER = 3        # ParallelTempering: given, count, columns of inverse_temperatures
+#: the most replicas of a tempering ladder: each is a whole chain's position in the chain's workspace
+comptime _LADDER_MOST = 64
 # ---- a target's words: arrays a = 0, 1 at 1 + 3 a (given, count, columns); then its scalars
 comptime _M_INTERCEPT = 7
 comptime _M_S0 = 8            # prior_scale (LinReg / LogReg)
@@ -168,7 +194,7 @@ comptime _CAPABILITIES = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPOR
     | MEMBER_IGNORES_Y | MEMBER_CAN_IMPORT)  # MEMBER_CAN_IMPORT: lane lack-a3 (`_import`)
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
-comptime _SAMPLER_TEXT = "TypeError: MCMC: sampler must be mojolearn.bayes.NUTS, HMC or RandomWalkMetropolis"
+comptime _SAMPLER_TEXT = "TypeError: MCMC: sampler must be a mojolearn.bayes sampler (NUTS, HMC, MALA, RandomWalkMetropolis, SliceSampler, EllipticalSliceSampler, Gibbs, SGLD, SGHMC or ParallelTempering)"
 comptime _MODEL_TEXT = "TypeError: MCMC: the sampler's model must be a mojolearn.bayes model (MultivariateNormalModel, LinearRegressionModel, LogisticRegressionModel, HierarchicalNormalModel, or UserModel over a saved mojolearn.ops program); a Python log-density callable is not run"
 
 
@@ -189,7 +215,21 @@ def _kind_name(kind: Int) -> String:
         return String("RandomWalkMetropolis")
     if kind == BAYES_SPEC_HMC:
         return String("HMC")
-    return String("NUTS")
+    if kind == BAYES_SPEC_NUTS:
+        return String("NUTS")
+    if kind == BAYES_SPEC_MALA:
+        return String("MALA")
+    if kind == BAYES_SPEC_SLICE:
+        return String("SliceSampler")
+    if kind == BAYES_SPEC_ELLIPTICAL:
+        return String("EllipticalSliceSampler")
+    if kind == BAYES_SPEC_GIBBS:
+        return String("Gibbs")
+    if kind == BAYES_SPEC_SGLD:
+        return String("SGLD")
+    if kind == BAYES_SPEC_SGHMC:
+        return String("SGHMC")
+    return String("ParallelTempering")
 
 
 struct BayesMemberSlot(Copyable, Movable, Defaultable):
@@ -456,6 +496,145 @@ def _site_sizes(model: _Target, mut inputs: Int) -> List[Int]:
     return sizes^
 
 
+# ---------------------------------------------------------------- the samplers' own words
+
+
+def _own_array(w: List[Float64], base: Int, start: Int, end: Int, who: String) raises -> _Arr:
+    """A sampler's array: three words at `base` (given, count, columns), its values from `start`."""
+    if w[base] == 0.0:
+        return _Arr(False, start, 0, 0)
+    var count = Int(w[base + 1])
+    if count < 0 or start + count > end:
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: " + who + "'s array overruns its words")
+    return _Arr(True, start, count, Int(w[base + 2]))
+
+
+def _finite_values(w: List[Float64], a: _Arr, who: String, name: String) raises -> List[Float64]:
+    """An array's values, refused when one is NaN or infinite."""
+    var values = List[Float64](capacity=a.count)
+    for i in range(a.count):  # small-loop(a sampler's constants, once per run)
+        var v = w[a.start + i]
+        if v - v != 0.0:
+            raise Error("ValueError: " + who + ": " + name + " must be finite (NaN or infinity found)")
+        values.append(v)
+    return values^
+
+
+def _sweep_words(w: List[Float64], s0: Int, model: _Target, d: Int) raises -> List[Float32]:
+    """Gibbs' constants (bayes/samplers.mojo PL_AUX): each coordinate's kernel, then the end of its site. The sites are the
+    blocks the sampler moves (bayes/models.mojo `model_blocks`; a program's inputs)."""
+    var sizes = model_blocks(model.kind, model.p, model.intercept)
+    if model.kind == MODEL_USER:
+        for t in range(MODEL_MAX_SITES):  # small-loop(the program's inputs, at most four)
+            sizes[t] = user_site_size(Int(model.a.unsafe_ptr()), t)
+    var given = Int(w[s0 + _G_KERNELS])
+    var every = given >= BAYES_EVERY_SITE
+    var named = given % BAYES_EVERY_SITE
+    var kernels = List[Float32](capacity=2 * d)
+    var ends = List[Float32](capacity=d)
+    var sites = 0
+    var end = 0
+    for t in range(MODEL_MAX_SITES):  # small-loop(the four blocks)
+        if sizes[t] == 0:
+            continue
+        var conjugate = model_block_conjugate(model.kind, t)
+        var kernel = SWEEP_CONJUGATE if conjugate else SWEEP_SLICE
+        if given != 0:
+            var digit = named % 8 if every else (named >> (3 * sites)) % 8
+            if digit == 0:
+                raise Error("ValueError: Gibbs: site_kernels names " + String(sites) + " kernels and the model has more sites")
+            kernel = digit - 1
+        if kernel == SWEEP_CONJUGATE and not conjugate:
+            var block = BAYES_B_ETA if model.kind == MODEL_HIER and t == 2 else _site_block(model.kind, t, 0)
+            raise Error("ValueError: Gibbs: the full conditional of " + bayes_site_name(block) + " is not normal in this "
+                + "model; use 'slice' or 'random_walk' for it")
+        end += sizes[t]
+        for _ in range(sizes[t]):  # small-loop(one word a coordinate, once per run)
+            kernels.append(Float32(kernel))
+            ends.append(Float32(end))
+        sites += 1
+    if given != 0 and not every and (named >> (3 * sites)) != 0:
+        raise Error("ValueError: Gibbs: site_kernels names more kernels than the model's " + String(sites) + " sites")
+    kernels.extend(Span(ends))
+    return kernels^
+
+
+def _ladder_words(w: List[Float64], s0: Int, tail: Int, end: Int) raises -> List[Float32]:
+    """ParallelTempering's constants: the inverse temperatures (1, 1/2, 1/4, 1/8 when none are given), then each
+    replica's proposal scale, scale / sqrt(beta)."""
+    var who = String("ParallelTempering")
+    var given = _own_array(w, s0 + _T_LADDER, tail, end, who)
+    var betas: List[Float64] = [1.0, 0.5, 0.25, 0.125]
+    if given.given:
+        betas = _finite_values(w, given, who, "inverse_temperatures")
+    if len(betas) < 1 or len(betas) > _LADDER_MOST or betas[0] != 1.0:
+        raise Error("ValueError: ParallelTempering: inverse_temperatures must be 1 to " + String(_LADDER_MOST)
+            + " values, the first of them 1")
+    var words = List[Float32](capacity=2 * len(betas))
+    for r in range(len(betas)):  # small-loop(the replicas)
+        if not (betas[r] > 0.0) or (r > 0 and not (betas[r] < betas[r - 1])):
+            raise Error("ValueError: ParallelTempering: inverse_temperatures must be positive and decrease")
+        words.append(Float32(betas[r]))
+    for r in range(len(betas)):  # small-loop(the replicas)
+        words.append(Float32(w[s0 + _S_STEP] / sqrt(betas[r])))
+    return words^
+
+
+def _own_words(w: List[Float64], s0: Int, tail: Int, s_kind: Int, d: Int, mut model: _Target, mut q: McmcRequest,
+               mut eps0: Float64, mut scale: Float64, mut nsteps: Int, mut depth: Int) raises:
+    """The plan words of the slice samplers, Gibbs, the stochastic-gradient samplers and parallel tempering from their
+    specification (bayes/bayes_schema.mojo), and their constants put behind the model's words in data buffer `a`. `tail`:
+    where the sampler's own arrays start, behind its model. Once per run."""
+    var algo = s_kind - BAYES_SAMPLER_SHIFT
+    var who = _kind_name(s_kind)
+    var constants = List[Float32]()
+    if algo == ALGO_SLICE:
+        q.plan[PL_STEPS_OUT] = Int64(Int(w[s0 + _S_STEPS_OUT]))
+    elif algo == ALGO_ELLIPTICAL:
+        eps0 = 1.0  # it has no step
+        var mean = _own_array(w, s0 + _E_MEAN, tail, len(w), who)
+        var cov = _own_array(w, s0 + _E_COV, tail + mean.count, len(w), who)
+        if mean.count != d or not _vector(mean):
+            raise Error("ValueError: EllipticalSliceSampler: mean must have shape (" + String(d)
+                + ",): one value an unconstrained parameter")
+        if cov.count != d * d or cov.cols != d:
+            raise Error("ValueError: EllipticalSliceSampler: cov must have shape (" + String(d) + ", " + String(d) + ")")
+        constants = gaussian_factor(_finite_values(w, mean, who, "mean"), _finite_values(w, cov, who, "cov"), d)
+    elif algo == ALGO_GIBBS:
+        q.plan[PL_STEPS_OUT] = Int64(Int(w[s0 + _S_STEPS_OUT]))
+        scale = w[s0 + _G_SCALE]
+        nsteps = d
+        constants = _sweep_words(w, s0, model, d)
+    elif algo == ALGO_TEMPERING:
+        scale = w[s0 + _S_STEP]
+        constants = _ladder_words(w, s0, tail, len(w))
+        nsteps = len(constants) // 2
+        depth = ladder_depth(d, nsteps)
+    else:
+        nsteps = 1
+        if w[s0 + _D_BATCH] != 0.0:
+            var size = Int(w[s0 + _D_BATCH + 1])
+            if not model_has_rows(model.kind):
+                raise Error("ValueError: " + who + ": batch_size needs a model over rows of data (LinearRegressionModel or "
+                    + "LogisticRegressionModel); pass batch_size=None")
+            if size > model.n:
+                raise Error("ValueError: " + who + ": batch_size must be at most the model's " + String(model.n) + " rows, got "
+                    + String(size))
+            q.plan[PL_BATCH] = Int64(size)
+        q.plan[PL_DECAY] = word_of(Float32(w[s0 + _D_DECAY]))
+        q.plan[PL_OFFSET] = word_of(Float32(w[s0 + _D_OFFSET]))
+        q.plan[PL_TEMPERATURE] = word_of(Float32(w[s0 + _D_TEMPERATURE]))
+        if algo == ALGO_SGHMC:
+            nsteps = Int(w[s0 + _D_STEPS])
+            if w[s0 + _D_BETA] > w[s0 + _D_ALPHA]:
+                raise Error("ValueError: SGHMC: beta must be at most alpha, the friction it is taken from")
+            q.plan[PL_ALPHA] = word_of(Float32(w[s0 + _D_ALPHA]))
+            q.plan[PL_BETA] = word_of(Float32(w[s0 + _D_BETA]))
+    q.plan[PL_AUX] = Int64(model_data_words(model.kind, model.n, model.p, False))
+    q.plan[PL_AUX_COUNT] = Int64(len(constants))
+    model.a.extend(Span(constants))
+
+
 # ---------------------------------------------------------------- MCMC.run
 
 
@@ -502,6 +681,10 @@ def _run(slot: _SlotPtr, call: _CallPtr) raises:
     var scale = 1.0
     if algo == ALGO_RWM:
         scale = w[s0 + _S_STEP]
+        adapt_step = w[s0 + _R_ADAPT] != 0.0
+        target = w[s0 + _R_TARGET]
+    elif algo >= ALGO_SLICE:
+        eps0 = w[s0 + _S_STEP]  # (the rest of their words: `_own_words` below)
     else:
         eps0 = w[s0 + _S_STEP]
         adapt_step = w[s0 + _S_ADAPT_STEP] != 0.0
@@ -510,6 +693,9 @@ def _run(slot: _SlotPtr, call: _CallPtr) raises:
         target = w[s0 + _S_TARGET]
         if algo == ALGO_NUTS:
             depth = Int(w[s0 + _S_DEPTH])
+        elif algo == ALGO_MALA:  # one leapfrog step of sqrt(2 tau) (bayes/samplers.mojo `hmc_transition`)
+            nsteps = 1
+            eps0 = sqrt(2.0 * eps0)
         elif w[s0 + _S_NSTEPS_GIVEN] != 0.0:
             nsteps = Int(w[s0 + _S_NSTEPS])
         else:
@@ -546,7 +732,11 @@ def _run(slot: _SlotPtr, call: _CallPtr) raises:
         _check_user_names(_user_names(w, m0, m0 + m_count), inputs)
     var draws = chains * kept
     var q = McmcRequest()
-    q.plan[PL_ALGO] = Int64(algo)
+    if algo >= ALGO_SLICE:
+        _own_words(w, s0, m0 + m_count, s_kind, d, model, q, eps0, scale, nsteps, depth)
+    q.plan[PL_ALGO] = Int64(ALGO_HMC if algo == ALGO_MALA else algo)
+    q.plan[PL_LANGEVIN] = Int64(1) if algo == ALGO_MALA else Int64(0)
+    q.plan[PL_ENERGY] = Int64(1) if (extra_mask & BAYES_EXTRA_ENERGY) != 0 else Int64(0)
     q.plan[PL_KIND] = Int64(model.kind)
     q.plan[PL_N] = Int64(model.n)
     q.plan[PL_P] = Int64(model.p)

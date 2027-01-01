@@ -16,9 +16,9 @@ TestSuite entry is bayes/checks/bayes_check.mojo. No external oracle: closed for
 from std.math import log, sqrt
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require
 from bayes.common import F32P, fp, i64p
-from bayes.stream import bayes_unit, bayes_normal, BAYES_P_MOMENTUM, BAYES_P_ACCEPT
+from bayes.stream import bayes_block, bayes_unit, bayes_normal, BAYES_P_MOMENTUM, BAYES_P_TRANSITION
 from bayes.models import (
-    ModelView, model_logp_grad, model_dim, model_sites, model_ptr, MODEL_MVN, MODEL_LINREG, MODEL_LOGREG, MODEL_HIER,
+    ModelView, model_curvature, model_logp_grad, model_dim, model_sites, model_ptr, MODEL_MVN, MODEL_LINREG, MODEL_LOGREG, MODEL_HIER,
     MODEL_MAX_SITES,
 )
 from bayes.schedule import window_ends
@@ -37,15 +37,19 @@ def _near(a: Float64, b: Float64, tol: Float64) -> Bool:
 
 
 def check_stream() raises:
-    var a = bayes_unit(UInt32(7), UInt32(0), 3, 11, BAYES_P_ACCEPT, 5)
-    var b = bayes_unit(UInt32(7), UInt32(0), 3, 11, BAYES_P_ACCEPT, 5)
+    var a = bayes_unit(UInt32(7), UInt32(0), 3, 11, BAYES_P_TRANSITION, 5)
+    var b = bayes_unit(UInt32(7), UInt32(0), 3, 11, BAYES_P_TRANSITION, 5)
     require(a == b, "stream: the same coordinates give the same word")
-    require(a != bayes_unit(UInt32(7), UInt32(0), 4, 11, BAYES_P_ACCEPT, 5), "stream: another chain differs")
+    require(a != bayes_unit(UInt32(7), UInt32(0), 4, 11, BAYES_P_TRANSITION, 5), "stream: another chain differs")
+    # chain 0's first transition at seed 0 reads Random123's published answer to the zero counter and key
+    var w = bayes_block(UInt32(0), UInt32(0), 0, 0, BAYES_P_TRANSITION, 0)
+    require(w[0] == UInt32(0x6627E8D5) and w[1] == UInt32(0xE169C58D) and w[2] == UInt32(0xBC57AC4C)
+            and w[3] == UInt32(0x9B00DBD8), "stream: the published block")
     var lo = Float32(1.0)
     var hi = Float32(0.0)
     var s = 0.0
     for i in range(4000):
-        var u = bayes_unit(UInt32(1), UInt32(2), 0, 0, BAYES_P_ACCEPT, i)
+        var u = bayes_unit(UInt32(1), UInt32(2), 0, 0, BAYES_P_TRANSITION, i)
         lo = min(lo, u)
         hi = max(hi, u)
         s += Float64(bayes_normal(UInt32(1), UInt32(2), 0, 0, BAYES_P_MOMENTUM, i))
@@ -103,6 +107,37 @@ def check_models() raises:
     require(_near(Float64(lp), -0.625 - log(1.04), 1e-6), "hier: log p " + String(lp))
     require(_near(Float64(g4[0]), 0.75, 1e-6) and _near(Float64(g4[1]), 1.0 - 0.08 / 1.04, 1e-6), "hier: mu, tau")
     require(g4[2] == Float32(1.0) and g4[3] == Float32(-0.25), "hier: eta")
+
+
+def check_curvature() raises:
+    """The precision of each normal full conditional, by hand. MVN: the precision's diagonal. Linear regression, X = [[1, 2],
+    [3, 4]], sigma = e^0 = 1, prior scales 2 and 5: columns 1 + 9 and 4 + 16, each plus 1/4; the intercept 2 + 1/25. The
+    hierarchical model, sigma = (1, 2), tau = 2, mu_scale 2: mu 1 + 1/4 + 1/4, eta 4/1 + 1 and 4/4 + 1."""
+    var loc: List[Float32] = [0.0, 0.0]
+    var precision: List[Float32] = [3.0, 1.0, 1.0, 7.0]
+    var at: List[Float32] = [0.5, 0.5, 0.5, 0.0]
+    var mv = _model(MODEL_MVN, loc, precision, 0, 2, False, 1.0, 1.0, 1.0)
+    var p = fp(Int(at.unsafe_ptr()))
+    require(model_curvature(mv, p, 0) == Float32(3.0) and model_curvature(mv, p, 1) == Float32(7.0), "curvature: mvn")
+    var x: List[Float32] = [1.0, 2.0, 3.0, 4.0]
+    var y: List[Float32] = [0.0, 0.0]
+    var lr = _model(MODEL_LINREG, x, y, 2, 2, True, 2.0, 5.0, 1.0)
+    require(_near(Float64(model_curvature(lr, p, 0)), 10.25, 1e-6) and _near(Float64(model_curvature(lr, p, 1)), 20.25, 1e-6)
+            and _near(Float64(model_curvature(lr, p, 2)), 2.04, 1e-6), "curvature: linreg")
+    var s: List[Float32] = [1.0, 2.0]
+    var scale: List[Float32] = [0.0, 0.6931471805599453, 0.0, 0.0]
+    var q = fp(Int(scale.unsafe_ptr()))
+    var hm = _model(MODEL_HIER, y, s, 0, 2, False, 1.0, 2.0, 1.0)
+    require(_near(Float64(model_curvature(hm, q, 0)), 1.5, 1e-6) and _near(Float64(model_curvature(hm, q, 2)), 5.0, 1e-6)
+            and _near(Float64(model_curvature(hm, q, 3)), 2.0, 1e-6), "curvature: hier")
+    # read through their addresses above
+    _ = len(loc)
+    _ = len(precision)
+    _ = len(at)
+    _ = len(x)
+    _ = len(y)
+    _ = len(s)
+    _ = len(scale)
 
 
 def check_schedule() raises:
@@ -399,6 +434,7 @@ def check_dense_step() raises:
 def run_checks() raises:
     check_stream()
     check_models()
+    check_curvature()
     check_dense_step()
     check_schedule()
     check_samplers()
