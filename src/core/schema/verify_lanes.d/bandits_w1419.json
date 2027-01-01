@@ -1,0 +1,25 @@
+{"source": "lane w1419 (2027-01-01): the gradient of BernoulliTS' scores, Beta draws, in the record they are made from (bandits/arm_cells.mojo bd_beta_back): that of the attempt the stream accepted. No number of a draw can be worked by hand, so the gradient is held beside a difference of two draws at neighbouring sums, which is 0 less it. Fault arms: tools/identity_lanes/coverage_sabotage.tsv rows w1419-beta-*.",
+ "lanes": [
+  {"lane": "identity.w1419.beta-draws-by-difference", "profile": "identity",
+   "note": "BernoulliTS with one arm and the prior Beta(2, 3) after two rewards, 1 and 1/2: the draw of Beta(3.5, 3.5) at the next round. The gradient of the draw in the record, whose only number that moves it is the sum of the rewards, against the difference of the draws after the rewards 1 and 1/2 + 1/128 and 1 and 1/2 - 1/128, the same two gamma attempts of the same stream. The tamper moves the first reward.",
+   "expect_source": "A central difference less the derivative is 0 up to the third derivative times (1/128)^2 / 6 = 1e-5 and float32's rounding of the two draws over 1/64, 8e-6; the counts and the settings of the record have no gradient, so the sum of the gradient's numbers is the one in the rewards' sum. (Where the sum crosses a value at which the stream accepts another attempt the draw steps and the difference is not a slope: at this seed and these sums it does not, which the first run shows.)",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"function": "bandits.make_bernoulli_ts", "values": [{"key": "n_arms", "kind": "int", "integer": 1}, {"key": "prior_a", "kind": "float", "number": 2.0}, {"key": "prior_b", "kind": "float", "number": 3.0}, {"key": "seed", "kind": "int", "integer": 0}], "as": "$s"},
+             {"function": "bandits.observe", "tamper": true, "digest": true, "arrays": [{"key": "rewards", "dtype": "F32", "shape": [2], "data": [1.0, 0.5]}, {"key": "state", "ref": "$s", "field": "state"}, {"key": "arms", "dtype": "I32", "shape": [2], "data": [0, 0]}], "as": "$t"},
+             {"function": "bandits.observe", "arrays": [{"key": "rewards", "dtype": "F32", "shape": [2], "data": [1.0, 0.5078125]}, {"key": "state", "ref": "$s", "field": "state"}, {"key": "arms", "dtype": "I32", "shape": [2], "data": [0, 0]}], "as": "$up"},
+             {"function": "bandits.observe", "arrays": [{"key": "rewards", "dtype": "F32", "shape": [2], "data": [1.0, 0.4921875]}, {"key": "state", "ref": "$s", "field": "state"}, {"key": "arms", "dtype": "I32", "shape": [2], "data": [0, 0]}], "as": "$down"},
+             {"function": "bandits.arm_scores", "digest": true, "arrays": [{"key": "state", "ref": "$up", "field": "state"}], "as": "$vu"},
+             {"function": "bandits.arm_scores", "digest": true, "arrays": [{"key": "state", "ref": "$down", "field": "state"}], "as": "$vd"},
+             {"function": "bandits.arm_scores_vjp", "digest": true, "values": [{"key": "wrt", "kind": "str", "text": "state"}], "arrays": [{"key": "state", "ref": "$t", "field": "state"}, {"key": "grad_scores", "dtype": "F32", "shape": [1, 1], "data": [1.0]}], "as": "$g"},
+             {"method": "tensor", "arrays": [{"key": "x", "ref": "$vu", "field": "scores"}], "as": "$tu"},
+             {"method": "tensor", "arrays": [{"key": "x", "ref": "$vd", "field": "scores"}], "as": "$td"},
+             {"method": "sub", "values": [{"key": "input", "ref": "$tu"}, {"key": "other", "ref": "$td"}], "as": "$rise"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$rise"}], "as": "$risen"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1], "data": [64.0]}], "as": "$over"},
+             {"method": "mul", "values": [{"key": "input", "ref": "$risen"}, {"key": "other", "ref": "$over"}], "as": "$slope"},
+             {"method": "tensor", "arrays": [{"key": "x", "ref": "$g", "field": "gradient"}], "as": "$tg"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$tg"}], "as": "$pull"},
+             {"method": "sub", "values": [{"key": "input", "ref": "$slope"}, {"key": "other", "ref": "$pull"}], "as": "$d"},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$d"}], "expect": [{"name": "array", "values": [0.0], "atol": 2e-4}]}]}
+ ]
+}

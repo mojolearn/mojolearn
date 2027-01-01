@@ -13,6 +13,9 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `DenStream` (centers, weights, radii) has gradients in the model, and `streaming.cluster_many` carries them on to the rows it was given
   and to the model before them, with the micro-cluster each row goes to held. The new `streaming.cluster_many_vjp` is that backward step
   by itself. The radius 0 of rows at one point has no slope and is refused in words.
+- **`BernoulliTS`' scores carry gradients to its record.** `bandits.arm_scores_vjp(wrt='state')`, and so `arm_scores` in a recording
+  Session, answers the gradient of the Beta draws in the sums of the rewards: that of the attempt the stream accepted. Between two sums at
+  which another attempt is accepted the draw moves with the sum, and there it steps. (It was refused.)
 
 ### Second derivatives through the library's functions
 
