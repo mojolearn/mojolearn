@@ -39,7 +39,7 @@ from optimize.linalg_body import PF, PI, opt_abs, opt_sqrt, opt_max, opt_min, op
 from optimize.objective_body import opt_objective
 from optimize.usermodel_objective import MIN_STATUS_ASKED, MIN_STATUS_DIVERGED  # lane w1245: `opt_min_problem[True]`
 from usermodel.asked import (
-    ASK_PENDING, ASK_RUNNING, ask_boundary, ask_hand_out, ask_keep, ask_kept, ask_load, ask_pending, ask_pending_row,
+    ASK_PENDING, ASK_RUNNING, ask_boundary, ask_ended, ask_ends, ask_hand_out, ask_keep, ask_kept, ask_load, ask_pending, ask_pending_row,
     ask_resumes, ask_run_begins, ask_skip, ask_store,
 )
 from usermodel.arith import int_word, word_int
@@ -53,7 +53,7 @@ from optimize.words import (
     MIN_LBFGS, MIN_SUCCESS, MIN_MAXFEV, MIN_MAXITER, MIN_LINE_SEARCH,
 )
 from optimize.words import MIN_SLSQP, MW_MEQ, MW_MINEQ  # lane nf-leftovers-2
-from optimize.words import MW_BOUNDED  # lane w641 (T1): the problem's bounds honoured by L-BFGS-B and Nelder-Mead
+from optimize.words import BOUNDED_EACH, MW_BOUNDED  # lane w641 (T1): the problem's bounds honoured by L-BFGS-B and Nelder-Mead
 from optimize.words import MW_ADAPTIVE, MW_EACH  # lane w641a: scipy's adaptive Nelder-Mead
 
 comptime LBFGS_C1 = Float32(1.0e-4)
@@ -856,6 +856,9 @@ def opt_min_problem[ASKS: Bool = False](bidx: Int, x0: PF, A: PF, b: PF, xo: PF,
     var x0b = x0.unsafe_offset(bidx * Int(pi[unsafe_offset=MW_SX0]))
     var Ab = A.unsafe_offset(bidx * Int(pi[unsafe_offset=MW_SA]))
     var bb = b.unsafe_offset(bidx * Int(pi[unsafe_offset=MW_SB]))
+    comptime if ASKS:
+        if ask_ended(bb):
+            return
     _copy(xb, x0b, n)
     comptime if ASKS:
         ask_run_begins(bb)  # lane w1245: once a run of a problem (a body that saved an iteration loads its own x)
@@ -863,6 +866,8 @@ def opt_min_problem[ASKS: Bool = False](bidx: Int, x0: PF, A: PF, b: PF, xo: PF,
     # rows (none for these methods: offset 0), honoured when MW_BOUNDED; the variant is chosen once per problem
     var bounded = Int(pi[unsafe_offset=MW_BOUNDED]) != 0
     var bounds_at = (Int(pi[unsafe_offset=MW_MEQ]) + Int(pi[unsafe_offset=MW_MINEQ])) * (n + 1)
+    if Int(pi[unsafe_offset=MW_BOUNDED]) == BOUNDED_EACH:
+        bounds_at += bidx * 2 * n
     var steps = Int(pi[unsafe_offset=MW_MAXITER]) + bidx * Int(pi[unsafe_offset=MW_EACH])  # Nelder-Mead's maxiter
     if Int(pi[unsafe_offset=MW_METHOD]) == MIN_SLSQP:  # lane nf-leftovers-2: Cb the constraint block, shared by the batch
         opt_slsqp(xb, n, kind, Ab, bb, m, pf[unsafe_offset=MF_ALPHA], Cb, Int(pi[unsafe_offset=MW_MEQ]), Int(pi[unsafe_offset=MW_MINEQ]), Int(pi[unsafe_offset=MW_MAXITER]),
@@ -903,3 +908,5 @@ def opt_min_problem[ASKS: Bool = False](bidx: Int, x0: PF, A: PF, b: PF, xo: PF,
             row[unsafe_offset=MI_STATUS] = Float32(MIN_STATUS_ASKED) if asked == ASK_PENDING else Float32(MIN_STATUS_DIVERGED)
             row[unsafe_offset=MI_ITER] = Float32(ask_hand_out(bb, n, jac.unsafe_offset(bidx * n)))
             row[unsafe_offset=MI_NFEV] = Float32(ask_pending_row(bb))
+        else:
+            ask_ends(bb)

@@ -13,11 +13,11 @@ from core.host_parallel import host_parallelize
 from core.launch_words import launch_tid as _gid
 from optimize.grouped_jacobian import group_seeds
 from optimize.linalg_body import PF
-from optimize.lsq_cells import LSQ_HAS_W, lsq_at
+from optimize.lsq_cells import LSQ_HAS_W, LSQ_STANDING, lsq_at
 from optimize.lsq_whole import (
-    WHOLE_TPB, _slot_of, _tasks, _values_device, whole_host_rows_behind, whole_residual_cell, whole_residual_kernel, whole_rows_behind, whole_tangent_kernel,
+    WHOLE_TPB, _slot_of, _tasks, _values_device, whole_host_outputs, whole_host_rows_behind, whole_residual_cell, whole_residual_kernel, whole_rows_behind, whole_tangent_kernel,
 )
-from usermodel.eval import um_header, um_outputs, um_tangent
+from usermodel.eval import um_header, um_tangent
 from usermodel.lower import um_plan_header
 from usermodel.words import UH_OUT, UH_SLOTS
 
@@ -62,7 +62,8 @@ def grouped_device_rows(
     rho_at: Int, flags: Int, loss: Int, f_scale: Float32,
 ) raises:
     """`whole_device_rows` by groups. Enqueued only."""
-    _values_device(ctx, plan, x, ws, units, n)
+    if (flags & LSQ_STANDING) == 0:
+        _values_device(ctx, plan, x, ws, units, n)
     ctx.enqueue_function[whole_residual_kernel](
         plan.unsafe_ptr(), ws.unsafe_ptr(), y.unsafe_ptr(), w.unsafe_ptr(), rows.unsafe_ptr(), Int64(m), Int64(n + 1),
         Int64(n), Int32(flags), grid_dim=ceildiv(max(m, 1), WHOLE_TPB), block_dim=WHOLE_TPB)
@@ -94,7 +95,7 @@ def grouped_host_rows(plan: List[Float32], structure: List[Float32], x_at: Int, 
     var tasks = min(_tasks(plan, n), max(groups, 1))  # (the scratch has room for the first count)
     var chunk = ceildiv(groups, tasks)
     var own = 2 * slots + 3 * m
-    um_outputs(lsq_at(p_at), lsq_at(s_at), lsq_at(x_at), lsq_at(s_at).unsafe_offset(own).unsafe_offset(slots))
+    whole_host_outputs(p_at, s_at, x_at, s_at + 4 * (own + slots), m, flags)
 
     def residual(e: Int) {imm s_at, imm r_at, imm y_at, imm w_at, imm own, imm slots, imm wide, imm flags}:
         lsq_at(r_at)[unsafe_offset=e * wide + wide - 1] = whole_residual_cell(lsq_at(s_at)[unsafe_offset=own + slots + e], e, lsq_at(y_at), lsq_at(w_at),

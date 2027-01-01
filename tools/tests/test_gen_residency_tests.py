@@ -81,6 +81,10 @@ def test_a_value_is_json_or_no_test_is_written():
     for kind, more in (("tree", {}), ("float", {"number": float("nan")}), ("str", {"text": "{case_dir}/x"}), ("int", {"flags": 1024})):
         with pytest.raises(R.Untested):
             R.value_json("k", kind, dict(v, **more))
+    assert Q.written(array("b", "F64", [2], [0.0, "-inf"]))["@array"] == [0.0, float("-inf")]
+    assert R.value_json("options", "dict", {"dict": {"xtol": 1, "most": "inf"}}) == {"xtol": 1, "most": float("inf")}
+    with pytest.raises(R.Untested):  # (a setting of a construction is answered as it is written: no word for a number)
+        R.construct_json({"param": "p", "kind": "numbers", "value": [1.0, "inf"]})
     assert R.construct_json({"param": "p", "kind": "bool", "value": 1}) is True
     with pytest.raises(R.Untested, match="another object|estimator"):
         R.construct_json({"param": "estimator", "kind": "estimator", "ref": "$a"})
@@ -186,6 +190,10 @@ def test_a_functions_stated_copies_are_counted():
     # an output that a setting chooses is read where the case answers it
     chosen = {"when": {"int": 1, "equals": 0}}
     assert counted("Made on the host.", expect=[{"of": "y", "finite": True}], **chosen).up
+    # the dtype and the axes that the schema leaves to the entry are the case's own to say
+    pairs = counted("Made on the host.", expect=[{"of": "y", "values": [0, 3, 3, 6], "dtype": "I64", "shape": [2, 2]}], dtype="entry", shape="[...]")
+    assert (pairs.up, pairs.reader) == (True, "cat")
+    assert Q.as_answered(dict(REAL, dtype="I64", shape="[...]"), [{"of": "y", "dtype": "I64", "shape": []}])["shape"] == "[]"
     for lost in (lambda: counted("Adds."), lambda: counted("Made on the host.", row={"device_answers": {"int": 9}}),
                  lambda: counted("Made on the host.", expect=[{"of": "y", "absent": True}]), lambda: counted("Made on the host.", **chosen),
                  lambda: counted("", [table], [array("table", "F64", [1], [0.1])])):  # (0.1 is no float32: the host would read another)
@@ -233,6 +241,19 @@ def test_an_argument_that_the_host_reads_is_counted_where_a_verify_test_gives_it
     # the arm that leaves the counts out fails it; the domain's own arm, which brings home what is lent, does not name it
     named = {r.split("\t")[0]: r.split("\t")[4] for r in R.arm_rows({"m": [test]})}
     assert named == {"residency-counted": "core:identity.residency.setting.m.f.bounds"}
+    # where the entry takes float32 itself (its "cast_from"), the nearest numbers stand for the caller's: the copies are what is counted
+    cast = dict(rows, arrays=[dict(a, cast_from=["F32"]) if a["name"] == "start" else a for a in rows["arrays"]])
+    wide = library(functions={"m.f": f}, schema={"m.f": cast}, served=lambda path, names: {"x"})
+    chains, left = R.setting_chains(wide, "m.f", given, ())
+    assert [(key, c.nodes[-1].down) for key, c in chains] == [("bounds", 1), ("start", 2)] and left == []
+    assert not Q.float32_takes(array("start", "F64", [1], [1e300]), cast["arrays"][2])
+    # an argument that no verify test gives is taken from the default-settings case, where that gives it
+    case = {"op": "function", "name": "m.f", "on": "", "as": "", "values": [], "refusal": [], "arrays": [
+        array("x", "F64", [1], [1.0]), array("bounds", "F64", [], [3.0])]}
+    record = {"estimator": None, "construct": [], "refusal": [], "files": [], "column": "any", "calls": [case]}
+    cased = library(functions={"m.f": f}, schema={"m.f": rows}, served=lambda path, names: {"x"}, records={"m.f": record})
+    chains, left = R.setting_chains(cased, "m.f", {}, {"start"})
+    assert [(key, c.source, c.nodes[-1].tensors[1].shape) for key, c in chains] == [("bounds", "its default-settings case", [])] and left == []
     # a function that is lent nothing else answers in host memory: one upload, when an operation reads the second answer
     alone = library(functions={"m.f": f}, schema={"m.f": dict(rows, arrays=rows["arrays"][1:])})
     chain = P.setting_chain(alone, P.of_lane({"lane": "identity.alone", "calls": [{"function": "m.f", "arrays": [side]}]}), "m.f", "bounds")
@@ -461,6 +482,9 @@ def test_an_optimizer_is_bound_and_steps_and_a_new_one_steps_again():
 def test_an_array_of_a_verify_test_in_either_word_for_its_extents():
     a = {"key": "x", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 2, 3, 4]}
     assert P.lane_array(a) == array("x", "F32", [2, 2], [1, 2, 3, 4]) and P.lane_array(dict(a, rows=4, cols=0))["shape"] == [4]
+    # (one number, in both words: how many zeros, an order)
+    one = P.lane_array({"key": "n", "dtype": "F64", "shape": [], "rows": 1, "cols": 0, "data": [3.0]})
+    assert one == array("n", "F64", [], [3.0]) and R.tensor_of(one, ["F32"]).shape == []
     assert P.lane_array({"key": "x", "data": [1.0, 2.0]})["shape"] == [2] and R.tensor_of(P.lane_array(a), ["F32"]).shape == [2, 2]
 
 
@@ -546,6 +570,10 @@ def test_a_record_whose_settings_are_read_on_the_host():
     chain, counts, _ = made("m.scores", make, {"function": "m.scores", "arrays": [given("$s")]})
     assert counts == [("m.make", 1, 0), ("m.scores", 0, 0), ("m.scores", 0, 1)] and chain.nodes[-1].hosted == {0: 1}
     assert made("m.observe", make, observe)[1] == [("m.make", 1, 0), ("m.observe", 0, 0), ("m.observe", 0, 1)]
+    # one that is read whole where it lies (a fit's first state, infer.svi_init's): it goes up once as a tensor, and nothing comes home
+    rows["m.scores"] = [{k: v for k, v in record.items() if k != "head_home"}]
+    chain, counts, test = made("m.scores", make, {"function": "m.scores", "arrays": [given("$s")]})
+    assert counts == [("m.make", 1, 0), ("m.scores", 0, 0), ("m.scores", 0, 0)] and "nothing of it comes home" in test["note"]
     # the same of a plain case that gives the record as numbers
     lent = lent_at([record], [array("state", "F64", [2], [1.0, 2.0])])
     assert lent.heads == 1 and R.moves(P.Chain([lent], [], ""))

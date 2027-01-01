@@ -1207,7 +1207,7 @@ class LazyConv2d(_Estimator):
     """Names of the features seen during fit (a DataFrame's string column names)."""
 
 class LazyConv3d(_Estimator):
-    """A 3-D convolution, as PyTorch's nn.LazyConv3d(out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True), for Sequential: the input channels are taken from the previous layer (Conv3d takes them explicitly)."""
+    """A 3-D convolution, as PyTorch's nn.LazyConv3d(out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True, padding_mode='zeros'), for Sequential: the input channels are taken from the previous layer (Conv3d takes them explicitly)."""
 
     out_channels: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None
     kernel_size: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None
@@ -1216,10 +1216,10 @@ class LazyConv3d(_Estimator):
     dilation: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None
     groups: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None
     bias: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None
-    padding_mode: str
+    padding_mode: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None
     device: str | None
     dtype: str | None
-    def __init__(self, out_channels: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None, kernel_size: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None, stride: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., padding: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., dilation: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., groups: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., bias: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., padding_mode: str = ..., *, device: str | None = ..., dtype: str | None = ...) -> None: ...
+    def __init__(self, out_channels: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None, kernel_size: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None, stride: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., padding: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., dilation: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., groups: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., bias: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., padding_mode: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., *, device: str | None = ..., dtype: str | None = ...) -> None: ...
     feature_names_in_: NDArray
     """Names of the features seen during fit (a DataFrame's string column names)."""
 
@@ -1719,8 +1719,8 @@ class Sequential(_SavedEstimator):
         """Append a 1-D average pool over windows of `kernel_size`, moved by `stride` (None: kernel_size), with implicit zero `padding` at both ends."""
     def adaptive_avg_pool1d(self, output_size: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ...) -> Self:
         """Append an adaptive 1-D average pool to a fixed output length `output_size`, the windows chosen from the input length."""
-    def conv3d(self, out_channels: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None, kernel_size: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None, stride: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., padding: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., dilation: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., groups: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., bias: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ...) -> Self:
-        """Append a 3-D convolution over (channels, depth, height, width) samples with `out_channels` filters of `kernel_size`, `stride`, `padding` (integers, triples, 'valid' or 'same'), `dilation`, `groups` and an optional bias."""
+    def conv3d(self, out_channels: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None, kernel_size: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None, stride: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., padding: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., dilation: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., groups: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., bias: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., padding_mode: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ...) -> Self:
+        """Append a 3-D convolution over (channels, depth, height, width) samples with `out_channels` filters of `kernel_size`, `stride`, `padding` (integers, triples, 'valid' or 'same'), `dilation`, `groups`, an optional bias and a `padding_mode`."""
     def max_pool3d(self, kernel_size: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None, stride: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., padding: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., dilation: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., return_indices: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., ceil_mode: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ...) -> Self:
         """Append a 3-D max pool over windows of `kernel_size`, moved by `stride` (None: kernel_size), with `padding` and `dilation`."""
     def avg_pool3d(self, kernel_size: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None, stride: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., padding: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., ceil_mode: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., count_include_pad: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ..., divisor_override: Int | Float | bool | str | tuple[Any, ...] | Sequence[Any] | None = ...) -> Self:

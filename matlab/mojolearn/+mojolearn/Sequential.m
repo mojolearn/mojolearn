@@ -226,7 +226,7 @@ classdef Sequential < mojolearn.Model
         end
 
         function varargout = conv3d(obj, varargin)
-            %CONV3D  The Python method conv3d (keywords: out_channels, kernel_size, stride, padding, dilation, groups, bias). Append a 3-D convolution over (channels, depth, height, width) samples with `out_channels` filters of `kernel_size`, `stride`, `padding` (integers, triples, 'valid' or 'same'), `dilation`, `groups` and an optional bias. Returns the model.
+            %CONV3D  The Python method conv3d (keywords: out_channels, kernel_size, stride, padding, dilation, groups, bias, padding_mode). Append a 3-D convolution over (channels, depth, height, width) samples with `out_channels` filters of `kernel_size`, `stride`, `padding` (integers, triples, 'valid' or 'same'), `dilation`, `groups`, an optional bias and a `padding_mode`. Returns the model.
             %   out_channels: Channels of the output (int|float|bool|str|None|tuple|list, required).
             %   kernel_size: The window: an integer or (depth, height, width) (int|float|bool|str|None|tuple|list,
             %     required).
@@ -235,6 +235,9 @@ classdef Sequential < mojolearn.Model
             %   dilation: The spacing between kernel taps (int|float|bool|str|None|tuple|list, default 1).
             %   groups: Channel groups (int|float|bool|str|None|tuple|list, default 1).
             %   bias: Add a learned bias per output channel (int|float|bool|str|None|tuple|list, default true).
+            %   padding_mode: What the padding holds, as PyTorch's: 'zeros', 'reflect' (the mirror without the edge),
+            %     'replicate' (the edge) or 'circular' (the other end) (int|float|bool|str|None|tuple|list, default
+            %     "zeros").
             [varargout{1:max(nargout, 1)}] = obj.apply_method('conv3d', varargin{:});
         end
 

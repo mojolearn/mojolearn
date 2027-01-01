@@ -1,8 +1,8 @@
-MOJOLEARN-VERIFY-DATA 2 table streaming 531462851205813394 1be1b5562a5d638b8297de457eab10b3306077100d779d23cc80006d7317929c
+MOJOLEARN-VERIFY-DATA 2 table streaming 1036404245125054809 d2c9567b23ce443f6113c18d9414c9d1216817e4e7e87fbde48a4b6104413263
 unit 9
 streaming
-layout 10
-1571747343
+layout 9
+305599832
 lanes 1
 1
 reach 49
@@ -13,6 +13,6 @@ range_val
 streaming.hoeffding_bound
 pool 40
 s9:range_valh12:0000803f000080400000c842
-row 192
+row 150
 0
-i1571747343;s25:streaming.hoeffding_boundi1;s0:i0;i0;i0;i7;t0;i8;i1;d2;i7;s5:deltai8;i1;x3fc152aaa3bf81cci11;s1:ni0;i1;i3;i1;i1;t12;i45;s5:boundi46;i64;i47;i0;i48;d0;i49;s0:i50;i-1;i51;i-1;.
+i305599832;s25:streaming.hoeffding_boundi1;s0:i0;i0;i0;i7;t0;i8;i1;d2;i7;s5:deltai8;i1;x3fc152aaa3bf81cci11;s1:ni0;i1;i3;i1;i1;t12;i85;s5:boundi64;.

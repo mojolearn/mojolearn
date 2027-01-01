@@ -32,7 +32,7 @@ from optimize.quad_words import (
     CELL_DIM, QT_NONE, QT_UP, QT_DOWN, QT_FOLD, QR_TABLE, QR_PRODUCT, QR_CELL, QUAD_RUN, RUN_WORDS, SUM_WORDS, QuadArgs,
     QC_POINTS, QC_AT, QC_SAMPLE, QC_RUN, QC_SUM, QC_LEGENDRE, QC_SPREAD, QC_TS_PAIR, QC_TS_BEGIN, QC_TS_POINT, QC_TS_RUN,
     QC_TS_STEP, QC_NS_BEGIN, QC_NS_VALUE, QC_NS_PICK, QC_NS_FOLD, QC_NS_GATHER, QC_NS_END, QC_PPOLY, QC_LOG_LIFT,
-    QC_LOG_PEAK, QC_LOGS, QC_PICKS, QC_RISING, QC_ANSWER_NUMBERS, QC_ANSWER_QMC, QC_ANSWER_SCALED, QC_ANSWER_WHOLES,
+    QC_LOG_PEAK, QC_LOGS, QC_KEPT_WEIGHT, QC_MEETS, QC_PICKS, QC_RISING, QUAD_KEPT_NODES, QUAD_MEETS_RUN, QUAD_PRODUCT_KEPT, QC_ANSWER_NUMBERS, QC_ANSWER_QMC, QC_ANSWER_SCALED, QC_ANSWER_WHOLES,
     QC_AXIS, TS_STATUS, TS_A, TS_B, TS_A0, TS_FORM, TS_FLIP, TS_MODE, TS_XR, TS_FR, TS_WR, TS_XL, TS_FL, TS_WL, TS_S1, TS_S2,
     TS_ERR, TS_NFEV, TS_NIT, TS_LEN, TSS_DONE, TSS_GOES_ON, TSS_LIMIT, TSS_VALUE, TSS_IDLE, TSF_PLAIN, TSF_LINE, TSF_UP,
     TSF_DOWN, TSM_PLAIN, TSM_NEGATED, TSM_EVEN, TS_RUN, NS_KIND, NS_A, NS_B, NS_STEP, NS_COUNT, NS_TOL, NS_FK,
@@ -179,12 +179,15 @@ def _sample[EV: Int](u: Int, a: QuadArgs, plan: PW, w: PW, x: PW, scr: PW):
 
 
 @always_inline
-def _weight(a: QuadArgs, w: PW, c: Int, j: Int, lower: Bool) -> D64:
-    """Node j's weight, or its lower rule's."""
+def _weight[MAKES: Bool = False](a: QuadArgs, w: PW, c: Int, j: Int, lower: Bool) -> D64:
+    """Node j's weight, or its lower rule's. MAKES: of a product rule the product itself, where it is kept too."""
     var n = a.i4
     if a.i6 == QR_TABLE:
         return w[unsafe_offset=a.i8 + n * a.i2 + (n if lower else 0) + j]
     if a.i6 == QR_PRODUCT:
+        comptime if QUAD_PRODUCT_KEPT and not MAKES:
+            if n <= QUAD_KEPT_NODES:
+                return w[unsafe_offset=a.i8 + 3 * a.i7 + (n if lower else 0) + j]
         var own = w.unsafe_offset(a.i8 + (2 * a.i7 if lower else a.i7))
         var rest = j
         var v = D64_ONE
@@ -196,6 +199,13 @@ def _weight(a: QuadArgs, w: PW, c: Int, j: Int, lower: Bool) -> D64:
     if a.i6 == QR_CELL:
         return w[unsafe_offset=a.i11 + (3 * c + (2 if lower else 1)) * n + j]
     return D64_ZERO if lower else D64_ONE
+
+
+@always_inline
+def _kept_weight(u: Int, a: QuadArgs, w: PW):
+    """QC_KEPT_WEIGHT. A rule's words as QC_POINTS has them (i2, i4, i6, i7, i8). Unit u < n: node u's weight; n + u: its lower
+    rule's; behind the rule's own words, where `_weight` reads them."""
+    w[unsafe_offset=a.i8 + 3 * a.i7 + u] = _weight[True](a, w, 0, u % a.i4, u >= a.i4)
 
 
 @always_inline
@@ -945,6 +955,17 @@ def _rising(u: Int, a: QuadArgs, w: PW):
     w[unsafe_offset=a.i2 + u] = rises
 
 
+@always_inline
+def _meets(u: Int, a: QuadArgs, w: PW):
+    """QC_MEETS (lane w1433). Run u, of QUAD_MEETS_RUN, of the i3 elements whose words stand at i0, i1 apart: 1 at i2 + u where
+    the word of one is i4 (i5 1) or is not (i5 0), else 0."""
+    var met = UInt64(0)
+    for e in range(u * QUAD_MEETS_RUN, min((u + 1) * QUAD_MEETS_RUN, a.i3)):  # the run's elements
+        if (w[unsafe_offset=a.i0 + e * a.i1] == UInt64(a.i4)) == (a.i5 == 1):
+            met = 1
+    w[unsafe_offset=a.i2 + u] = met
+
+
 # ---------------------------------------------------------------- the one function a launch runs
 
 
@@ -1012,6 +1033,10 @@ def quad_cell[CELL: Int, EV: Int = EV_PLAN](u: Int, a: QuadArgs, plan: PW, w: PW
         log_lift_unit(u, a, w)
     elif CELL == QC_RISING:
         _rising(u, a, w)
+    elif CELL == QC_MEETS:
+        _meets(u, a, w)
+    elif CELL == QC_KEPT_WEIGHT:
+        _kept_weight(u, a, w)
     elif CELL == QC_ANSWER_NUMBERS:
         answer_numbers_unit(u, a, w)
     elif CELL == QC_ANSWER_WHOLES:

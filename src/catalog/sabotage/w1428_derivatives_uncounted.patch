@@ -1,0 +1,8 @@
+diff --git a/catalog/answer_shapes.mojo b/catalog/answer_shapes.mojo
+--- a/catalog/answer_shapes.mojo
++++ b/catalog/answer_shapes.mojo
+@@ -993,3 +993,3 @@
+         if rule == "derivatives":
+-            dims.insert(0, call.whole("diff_n", 0, 0) + 1)
++            dims.insert(0, call.whole("diff_n", 0, 0))  # SABOTAGE (w1428-derivatives-uncounted)
+         return dims^

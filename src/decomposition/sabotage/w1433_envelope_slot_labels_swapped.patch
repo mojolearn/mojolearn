@@ -1,0 +1,12 @@
+diff --git a/decomposition/xdecomp_member.mojo b/decomposition/xdecomp_member.mojo
+--- a/decomposition/xdecomp_member.mojo
++++ b/decomposition/xdecomp_member.mojo
+@@ -3164,7 +3164,7 @@
+     if chosen >= 0 and call[].dst.data < 0:
+         var signs = MemberLeft(member_handoff_new(call[].route, rows, 1))
+         _kit_slot_out(call, kit, chosen, member_x_word(signs.slot.view()))
+-        var marks: List[Int32] = [-1, 1]
++        var marks: List[Int32] = [1, -1]  # SABOTAGE w1433-envelope-slot-labels-swapped: an inlier is -1 in a slot
+         var at: List[Int] = [Int(marks.unsafe_ptr())]
+         _ = xp_transport_call(signs.slot.store, XP_DEV_LABELS, at,
+                               [signs.slot.slot, rows, 1, 1, 2, 1, fold_x_slot(call[].dst.data)])

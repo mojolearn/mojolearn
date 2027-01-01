@@ -23,7 +23,8 @@ from autograd.function_rule_kit import RuleBuild, RuleCall, rule_mark, RULE_EQ, 
 from autograd.function_rule_state import RuleStatement
 from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
-from streaming.micro_cells import MS_GAP, MU_HEAD, MU_SPREAD, MU_STATE, MU_WEIGHT
+from autograd.function_rule_steps import _counting, _index
+from streaming.micro_cells import MS_D, MU_HEAD, MU_SPREAD, MU_STATE, MU_WEIGHT
 from streaming.words import TH_HEAD
 
 comptime STREAMING_BOUND_RULE = 23280  # this family's: 23280 .. 23299
@@ -35,6 +36,8 @@ comptime STREAMING_LEARNED_RULE = 23285
 comptime STREAMING_CLUSTERED_RULE = 23286
 comptime STREAMING_MICRO_RULE = 23287
 
+comptime _MOST_PLACES = 16777216  # 2^24: the places of a record that float32 counts
+comptime _MOST_CELLS = 4194304    # 2^22: a table of 0 and 1 of 16 MiB
 comptime _NOT_FINITE = "an answer is not finite, and has no derivative there"
 
 
@@ -67,38 +70,48 @@ def _told(call: RuleCall, mut s: RuleStatement) raises -> Int:
     if len(shape) < 1 or shape[0] < 1 or all <= TH_HEAD:
         return -1
     var q = shape[0]
-    var each: Int
     if call.output == 0:  # the features by the answer's shape, whatever stands behind the micro-clusters
-        if len(shape) != 2:
+        if len(shape) != 2 or shape[1] < 1:
             return -1
-        each = MU_HEAD + shape[1]
-    else:
-        if (all - TH_HEAD) % q != 0:
+        var d = shape[1]
+        var each = MU_HEAD + d
+        if TH_HEAD + q * each > all:
             return -1
-        each = (all - TH_HEAD) // q
-        # (neither shape says how many of a longer record's words are a micro-cluster's)
-        var behind = s.p.narrow(m, 0, MS_GAP, 2)
-        s.refuse(s.p.compare(RULE_NE, behind, s.p.number(behind, Float32(0))),
-                 String("weights and radii have no gradient in a model made with time_gap or n_samples_init; centers has one"))
-    var d = each - MU_HEAD
-    if d < 1 or TH_HEAD + q * each > all:
-        return -1
-    var body = s.p.reshape(s.p.narrow(m, 0, TH_HEAD, q * each), [q, each])
-    var state = s.p.narrow(body, 1, MU_STATE, 1)
-    var stands = s.p.compare(RULE_NE, state, s.p.number(state, Float32(0)))  # 1 where a micro-cluster stands
-    if call.output == 0:
+        var body = s.p.reshape(s.p.narrow(m, 0, TH_HEAD, q * each), [q, each])
+        var state = s.p.narrow(body, 1, MU_STATE, 1)
+        var stands = s.p.compare(RULE_NE, state, s.p.number(state, Float32(0)))  # 1 where a micro-cluster stands
         return s.p.mul(s.p.narrow(body, 1, MU_HEAD, d), stands)
+    if all >= _MOST_PLACES:
+        return -1
+    # neither shape says how wide a micro-cluster of a longer record is (time_gap, n_samples_init): the record does, and the words are read
+    # at places made of it
+    var wide = s.p.add(s.p.narrow(m, 0, MS_D, 1), s.p.full([1], Float32(MU_HEAD)))
+    var starts = s.hold(s.p.add(s.p.mul(_counting(s.p, q), wide), s.p.full([1], Float32(TH_HEAD))))
+    var state = _word_of(s, m, starts, q, MU_STATE)
+    var stands = s.p.compare(RULE_NE, state, s.p.number(state, Float32(0)))
     var one = s.p.number(state, Float32(1))
-    var n = s.p.pick(stands, s.p.narrow(body, 1, MU_WEIGHT, 1), one)
+    var n = s.p.pick(stands, _word_of(s, m, starts, q, MU_WEIGHT), one)
     if call.output == 1:
         # a DenStream's weight is faded to the last row: by what the answer is of the weight the record holds, a number of the times
-        var faded = s.hold(s.p.div(s.p.reshape(s.answer, [q, 1]), n))
-        return s.p.reshape(s.p.mul(s.p.mul(n, faded), stands), [q])
-    var spread = s.p.pick(stands, s.p.narrow(body, 1, MU_SPREAD, 1), one)
+        var faded = s.hold(s.p.div(s.p.reshape(s.answer, [q]), n))
+        return s.p.mul(s.p.mul(n, faded), stands)
+    var spread = s.p.pick(stands, _word_of(s, m, starts, q, MU_SPREAD), one)
     var flat = s.p.mul(stands, s.p.compare(RULE_EQ, spread, s.p.number(spread, Float32(0))))
     s.refuse(flat, String("a micro-cluster whose rows lie at one point has the radius 0, which has no slope"))
     var radius = s.p.sqrt(s.p.div(spread, n))
     return s.p.reshape(s.p.mul(radius, stands), [q])
+
+
+def _word_of(mut s: RuleStatement, m: Int, starts: Int, q: Int, word: Int) raises -> Int:
+    """Word `word` of each of the q micro-clusters of the record m, whose first words stand at `starts`. By the sum of the record with 0 in every
+    other place, whose gradient is differentiated again as any sum's; past _MOST_CELLS numbers by a read at the places, whose is not."""
+    var at = s.p.add(starts, s.p.full([1], Float32(word)))
+    var all = s.p.dim(m, 0)
+    if q > _MOST_CELLS // all:
+        return _index(s.p, m, [at], [q])
+    var here = s.p.compare(RULE_EQ, s.p.reshape(at, [q, 1]), s.p.reshape(_counting(s.p, all), [1, all]))
+    var alone = s.p.pick(here, s.p.reshape(m, [1, all]), s.p.full([1, 1], Float32(0)))
+    return s.p.reshape(s.p.sum(alone, [1]), [q])
 
 
 def _pulled_rows(call: RuleCall, mut r: RuleBuild, pull: String, seed: String) raises -> Bool:

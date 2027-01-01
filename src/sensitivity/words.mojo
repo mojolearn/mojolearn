@@ -10,6 +10,7 @@ group's. The groups are numbered from 0 in the order they first appear; without 
   norm       mean, standard deviation      lognorm    the same of the logarithm
   truncnorm  low, high, mean, standard deviation
 In the words the steps read, logunif's other two are the logarithm of low and that of high less it: taken once, not by every number."""
+from std.sys import is_defined
 
 comptime SP_WIDTH = 6
 comptime SP_DIST = 4
@@ -27,6 +28,12 @@ comptime SD_KINDS = 6
 comptime SENS_BLOCK = 1024
 #: the points at which analyze.delta compares two densities
 comptime SENS_GRID = 100
+#: OWED A/B (lane w1441; w1357 20): -D MOJOLEARN_SENSITIVITY_FAST_SUMS_KEPT, default off. A set grown from one trajectory keeps each
+#: trajectory's sum of distances, so one taken adds n numbers where the default adds again the n times k of all taken before.
+#: It holds n words a set, as much again as the distances, up to SENS_SUMS_MOST words; above that, none. The same words;
+#: nothing was run
+comptime SENS_SUMS_KEPT = is_defined["MOJOLEARN_SENSITIVITY_FAST_SUMS_KEPT"]()
+comptime SENS_SUMS_MOST = 134217728
 
 # ---- the steps (sensitivity/cells.mojo and the cells_*.mojo beside it), and the numbers `p` of each: whole numbers as they are, others as
 # float64 words
@@ -35,7 +42,7 @@ comptime SC_ARRANGE = 1  # the variables, the groups, the rows of a point, 1 wit
 comptime SC_ORDER = 2  # the groups, the stream's key
 comptime SC_WALK = 3  # the variables, the groups, the levels, the keys of the starts and of the directions
 comptime SC_DISTANCE = 4  # the trajectories, a trajectory's points, the variables
-comptime SC_SPREAD = 5  # the trajectories, those taken
+comptime SC_SPREAD = 5  # the trajectories, those taken, and (SENS_SUMS_KEPT) the sums a set keeps behind the members: the trajectories, or 0
 comptime SC_COMBINE = 6  # the same, the choices, a unit's choices
 comptime SC_BEST = 7  # the sets, those taken, from a set to the next
 comptime SC_ASCEND = 8  # those taken

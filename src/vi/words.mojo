@@ -132,7 +132,9 @@ comptime VO_YUP = 83          # and at the upper point of a difference
 comptime VO_GSTATE = 84       # the gradient given in the last state
 comptime VO_TAILS = 85        # with stable_update: the count and the seed's lower half before each step
 comptime VO_DEALT = 86        # the rows of a step's minibatch, int32 words
-comptime VS_LEN = 88
+comptime VO_TAPE = 87         # the Laplace approximation: the values and the adjoints of the density's program at the mode, then the prior's
+comptime VO_KEPT = 88         # a run's derivative: a row a step, its gradient (P), its two numbers VN_RATE and VN_ROOT, its flag
+comptime VS_LEN = 89
 
 # ---- a site's row, from VS_LEN on
 comptime SI_SUPPORT = 0
@@ -221,6 +223,7 @@ comptime ST_SHIFT = 47        # a parameter: the state at one of them
 comptime ST_CURVE = 48        # a number: the difference of two gradients over the points' distance, added
 comptime ST_ADD = 49          # a number: another times a weight, added
 comptime ST_DEAL = 50         # a row of the minibatch: which of the data's rows it is
+comptime ST_TAPE = 51         # a program at the mode (0 the density's, 1 the prior's): its values and adjoints, which ST_HESSIAN reads
 
 # ---------------------------------------------------------------- the packed objects, int32 words
 #: the first word of each: no other packed object of the library begins with it

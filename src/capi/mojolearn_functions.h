@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 5539
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 531462851205813394LL
+#define MOJOLEARN_FUNCTION_COUNT 5540
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 1036404245125054809LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -832,7 +832,7 @@
  */
 
 #define MOJOLEARN_FN_BANDITS_ARM_PROBABILITIES "bandits.arm_probabilities"
-/* bandits.arm_probabilities: The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms and not for a LinTS with n_arm_features, whose arms share their draws, and carry no gradient. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms).
+/* bandits.arm_probabilities: The probability with which a policy takes each arm in each round, what policy.probabilities(...) answers: what estimate_policy_value takes as action_dist. A policy that draws nothing has 1 for the arm it takes. Of SoftmaxExplorer, EXP3, EXP4 and GradientBandit they carry gradients in the record and in advice in a recording mojolearn.ops Session. A Thompson sampler's are the integral of one arm's density times the probabilities that the others draw less, by Gauss and Legendre's rule in pieces as narrow as the narrowest law; they are served for at most 256 arms. The arms of a LinTS with n_arm_features share normals: its are the mean of that integral over 512 held draws of them and their negatives, those the next rounds take, so they are off by about a hundredth, and by nothing where the arms' features move their draws alike. The others carry gradients in the record, and those of LinTS and LogisticTS in contexts. Takes the rounds as suggest does. The host reads the record's settings. Returns probabilities, (n, n_arms).
  *   devices cpu, gpu, modes identical, fast
  *   array  state                model      F64 [...]
  *   array  contexts             data       F32 [...] (optional)
@@ -845,10 +845,11 @@
  */
 
 #define MOJOLEARN_FN_BANDITS_ARM_PROBABILITIES_VJP "bandits.arm_probabilities_vjp"
-/* bandits.arm_probabilities_vjp: The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4 or GradientBandit, or with wrt='advice' in EXP4's advice, given its gradient in the arms' probabilities: the vector-Jacobian product of arm_probabilities. In the record it is in the logarithms of the weights, or of SoftmaxExplorer in the sums of the arms' rewards; the counts and the settings are constants, and their places hold 0. The record's settings are read on the host. Returns gradient, of the record's shape or of advice's.
+/* bandits.arm_probabilities_vjp: The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4, GradientBandit or a Thompson sampler, with wrt='advice' in EXP4's advice, or with wrt='contexts' in the contexts of LinTS or LogisticTS, given its gradient in the arms' probabilities: the vector-Jacobian product of arm_probabilities. In the record it is in the logarithms of the weights, of SoftmaxExplorer, BernoulliTS and GaussianTS in the sums of the arms' rewards, and of LinTS and LogisticTS in the coefficients and the inverse factors the draws are made of; the counts and the settings are constants, and their places hold 0. In a context of zeros every draw is the same point, and the gradient is 0. A Thompson sampler's is served for at most 256 arms and not for a LinTS with n_arm_features. The record's settings are read on the host. Returns gradient, of the record's shape or of advice's.
  *   devices cpu, gpu, modes identical, fast
  *   array  state                model      F64 [...]
  *   array  grad_probabilities   gradient   F32 [...]
+ *   array  contexts             data       F32 [...] (optional)
  *   array  advice               data       F32 [...] (optional)
  *   value  wrt                  enum                   construct default "state"
  *   value  device               device                 construct default null
@@ -28733,7 +28734,7 @@
  */
 
 #define MOJOLEARN_FN_SPARSE_LINALG_SPLU_SOLVE "sparse.linalg.splu_solve"
-/* sparse.linalg.splu_solve: Solve A x = rhs with the factors splu, spilu or factorized made (the solve method of scipy.sparse.linalg.SuperLU as a function, as linalg.lu_solve is for lu_factor). L, U, perm_r and perm_c are that result's fields. rhs is (N,) or (N, K); x has its shape. trans 'N' solves A x = rhs, 'T' and 'H' A^T x = rhs. The triangles are solved by levels of independent rows, in float64 arithmetic on every device, so the same bits come out on the CPU and on every GPU; x is float32 when L, U and rhs all are, float64 otherwise. Raises ValueError when a shape does not match, a permutation is not one or trans is another word, LinAlgError when L or U is not triangular or U has a zero on its diagonal. Example: with L = [[1, 0], [0.5, 1]], U = [[4, 1], [0, 2.5]] and both permutations [0, 1], splu_solve(L, U, [0, 1], [0, 1], [5, 5]) is [1, 1].
+/* sparse.linalg.splu_solve: Solve A x = rhs with the factors splu, spilu or factorized made (the solve method of scipy.sparse.linalg.SuperLU as a function, as linalg.lu_solve is for lu_factor). L, U, perm_r and perm_c are that result's fields. rhs is (N,) or (N, K); x has its shape. trans 'N' solves A x = rhs, 'T' and 'H' A^T x = rhs. The triangles are solved by levels of independent rows, in float64 arithmetic on every device, so the same bits come out on the CPU and on every GPU; x is float32 when L, U and rhs all are, float64 otherwise. Raises ValueError when a shape does not match, a permutation is not one or trans is another word, LinAlgError when L or U is not triangular or U has a zero on its diagonal. A program that solves many times with one factorization passes it as factor. Example: with L = [[1, 0], [0.5, 1]], U = [[4, 1], [0, 2.5]] and both permutations [0, 1], splu_solve(L, U, [0, 1], [0, 1], [5, 5]) is [1, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  L                    data       F32/F64 [...]
  *   array  U                    data       F32/F64 [...]
@@ -28741,6 +28742,7 @@
  *   array  perm_c               data       I32 [nc]
  *   array  rhs                  data       F32/F64 [...]
  *   value  trans                enum                   construct default "N"
+ *   value  factor               number                 construct default null
  *   value  device               device                 construct default null
  *   output x                    data   entry [...]
  */
@@ -69222,6 +69224,17 @@
  *   output grad_model           data   F32 [...]
  */
 
+#define MOJOLEARN_FN_STREAMING_MICRO_CLUSTERS_VJP "streaming.micro_clusters_vjp"
+/* streaming.micro_clusters_vjp: The gradient of a number in the model that micro_clusters was given, given its gradient in centers, weights or radii: the vector-Jacobian product, for a model with time_gap or n_samples_init as for any other. Handed to cluster_many_vjp it goes on to the rows. Which places hold a micro-cluster, the settings and the times are held: 0. A micro-cluster whose rows lie at one point has the radius 0, which has no slope: a gradient in it is refused. The model's settings and one number, whether there is such a radius, are read on the host. Returns grad_model, of the model's shape.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  model                model      F64 [...]
+ *   array  grad_centers         data       F32 [...] (optional)
+ *   array  grad_weights         data       F32 [...] (optional)
+ *   array  grad_radii           data       F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output grad_model           data   F32 [...]
+ */
+
 #define MOJOLEARN_FN_STREAMING_TREE_NODES "streaming.tree_nodes"
 /* streaming.tree_nodes: What the trees of a model look like, what model.nodes() answers, one row a tree and one column a place for a node. A branch sends a row whose feature is at most threshold to first_child and any other to the place after it; of a nominal feature the category threshold goes to first_child, or, where the node has a child for each category, category k to first_child + k. Trees that grow beside others are only counted.
  *   devices cpu, gpu, modes identical, fast
@@ -69555,7 +69568,7 @@
  *   value  random_state         union                  construct default null
  *   value  verbose              ignored                construct default 0
  *   value  return_errors        truthy                 construct default false
- *   value  sparsity             refuse_unless_default  construct default null
+ *   value  sparsity             union                  construct default null
  *   value  l2_reg               number                 construct default 0
  *   value  cvg_criterion        enum                   construct default "abs_rec_error"
  *   value  fixed_modes          int_list               construct default null
@@ -69566,6 +69579,7 @@
  *   output weights              data   F32 [...]
  *   output factors              data   F32 [...]
  *   output errors               data   F32 [...]
+ *   output sparse_component     data   F32 [...]
  */
 
 #define MOJOLEARN_FN_TENSOR_NON_NEGATIVE_PARAFAC "tensor.non_negative_parafac"
@@ -69592,7 +69606,7 @@
  */
 
 #define MOJOLEARN_FN_TENSOR_NON_NEGATIVE_PARAFAC_HALS "tensor.non_negative_parafac_hals"
-/* tensor.non_negative_parafac_hals: CP decomposition with factors that are nowhere negative, each found by nonnegative least squares, a coordinate at a time (tensorly.decomposition.non_negative_parafac_hals; hierarchical alternating least squares). It returns what parafac does, and carries gradients as it does, the zeros of a factor held. Every row of a factor is solved on its own, so a GPU solves them all at once. Differences from TensorLy: those of parafac; every mode is nonnegative. Example: the tensor [[3, 4], [6, 8]] at rank 1 with normalize_factors=True has the weight 11.1803.
+/* tensor.non_negative_parafac_hals: CP decomposition with factors that are nowhere negative, each found by nonnegative least squares, a coordinate at a time (tensorly.decomposition.non_negative_parafac_hals; hierarchical alternating least squares). It returns what parafac does, and carries gradients as it does, the zeros of a factor held. Every row of a factor is solved on its own, so a GPU solves them all at once. Differences from TensorLy: those of parafac. Example: the tensor [[3, 4], [6, 8]] at rank 1 with normalize_factors=True has the weight 11.1803.
  *   devices cpu, gpu, modes identical, fast
  *   array  tensor               data       F32 [...]
  *   array  mask                 data       F32 [...] (optional)
@@ -69603,10 +69617,10 @@
  *   value  svd                  enum                   construct default "truncated_svd"
  *   value  tol                  number                 construct default 1e-07
  *   value  random_state         union                  construct default null
- *   value  sparsity_coefficients refuse_unless_default  construct default null
+ *   value  sparsity_coefficients number_list            construct default null
  *   value  fixed_modes          int_list               construct default null
- *   value  nn_modes             refuse_unless_default  construct default "all"
- *   value  exact                refuse_unless_default  construct default false
+ *   value  nn_modes             union                  construct default "all"
+ *   value  exact                truthy                 construct default false
  *   value  normalize_factors    truthy                 construct default false
  *   value  verbose              ignored                construct default 0
  *   value  return_errors        truthy                 construct default false
@@ -69648,10 +69662,10 @@
  *   value  rank                 number                 construct default null
  *   value  n_iter_max           number                 construct default 2000
  *   value  init                 enum                   construct default "random"
- *   value  svd                  refuse_unless_default  construct default "truncated_svd"
+ *   value  svd                  enum                   construct default "truncated_svd"
  *   value  normalize_factors    truthy                 construct default false
  *   value  tol                  number                 construct default 1e-08
- *   value  nn_modes             refuse_unless_default  construct default null
+ *   value  nn_modes             int_list               construct default null
  *   value  random_state         union                  construct default null
  *   value  verbose              ignored                construct default 0
  *   value  return_errors        truthy                 construct default false
@@ -69685,7 +69699,7 @@
  *   value  n_iter_max           number                 construct default 100
  *   value  init                 enum                   construct default "svd"
  *   value  return_errors        truthy                 construct default false
- *   value  svd                  refuse_unless_default  construct default "truncated_svd"
+ *   value  svd                  enum                   construct default "truncated_svd"
  *   value  tol                  number                 construct default 0.0001
  *   value  random_state         union                  construct default null
  *   value  verbose              ignored                construct default 0
@@ -69706,7 +69720,7 @@
  *   value  n_iter_max           number                 construct default 100
  *   value  init                 enum                   construct default "svd"
  *   value  tol                  number                 construct default 0.0001
- *   value  svd                  refuse_unless_default  construct default "truncated_svd"
+ *   value  svd                  enum                   construct default "truncated_svd"
  *   value  random_state         union                  construct default null
  *   value  verbose              ignored                construct default 0
  *   value  svd_mask_repeats     ignored                construct default 5
@@ -69742,7 +69756,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  input_tensor         data       F32 [...]
  *   value  rank                 int_list               construct default null
- *   value  svd                  refuse_unless_default  construct default "truncated_svd"
+ *   value  svd                  enum                   construct default "truncated_svd"
  *   value  verbose              ignored                construct default 0
  *   value  device               device                 construct default null
  *   output factors              data   F32 [...]
@@ -69753,7 +69767,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  tensor               data       F32 [...]
  *   value  rank                 int_list               construct default null
- *   value  svd                  refuse_unless_default  construct default "truncated_svd"
+ *   value  svd                  enum                   construct default "truncated_svd"
  *   value  verbose              ignored                construct default 0
  *   value  device               device                 construct default null
  *   output factors              data   F32 [...]
@@ -69765,7 +69779,7 @@
  *   array  input_tensor         data       F32 [...]
  *   value  rank                 int_list               construct default null
  *   value  mode                 number                 construct default 0
- *   value  svd                  refuse_unless_default  construct default "truncated_svd"
+ *   value  svd                  enum                   construct default "truncated_svd"
  *   value  verbose              ignored                construct default 0
  *   value  device               device                 construct default null
  *   output factors              data   F32 [...]

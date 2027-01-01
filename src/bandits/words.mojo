@@ -86,6 +86,7 @@ comptime F_AB = 29
 comptime F_ORDER = 30        # the rounds of each arm, arm after arm
 comptime F_START = 31        # where an arm's stand, a run of rounds each
 comptime F_COUNT = 32        # how many, an arm
+comptime F_HELD = 33         # the record the sums were moved from (bandits/along.mojo; 0: none): a Beta draw is that one's, moved with them
 comptime F_LEN = 40
 
 #: the terms one thread adds up where a sum is over the rounds: the runs' sums are then added in order
@@ -168,6 +169,12 @@ comptime BC_CHANCE = 73
 comptime BC_CHANCE_BACK = 74
 comptime BC_LAW_SHARED = 75
 comptime BC_CHANCE_HELD = 76
+comptime BC_CHANCE_HELD_BACK = 77
+comptime BC_ALONG_MOST = 78  # (bandits/along.mojo, this and the next four)
+comptime BC_ALONG_STEP = 79
+comptime BC_ALONG_MOVE = 80
+comptime BC_ALONG_SLOPE = 81
+comptime BC_ALONG_TAKEN = 82
 
 # ---- the forms of BC_GAIN and BC_ADVISE (a launch's KIND): what a round adds
 comptime GF_SHARE = 0        # eta r / p

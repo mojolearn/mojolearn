@@ -1,0 +1,10 @@
+--- a/gbdt/methods/pointwise_scores_calcer.mojo
++++ b/gbdt/methods/pointwise_scores_calcer.mojo
+@@ -1093,6 +1093,6 @@
+         No drain: the memsets are enqueued and ordered before the next
+         tree's launches by the queue, exactly like the constructor's own
+         memset was."""
+-        self.shard_columns.clear()
++        _ = len(self.shard_columns.columns)  # SABOTAGE w1441-shard-columns-stale: the ranks' copies of the columns outlive a write of them
+         for i in range(len(self.helpers)):
+             self.helpers[i].reset_for_tree(ctx)

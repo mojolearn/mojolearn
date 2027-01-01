@@ -790,7 +790,7 @@
 # LEFT: Sequential.max_pool1d: Python's positional keywords (kernel_size, stride, padding) are given by name in R
 # LEFT: Sequential.avg_pool1d: Python's positional keywords (kernel_size, stride, padding) are given by name in R
 # LEFT: Sequential.adaptive_avg_pool1d: Python's positional keywords (output_size) are given by name in R
-# LEFT: Sequential.conv3d: Python's positional keywords (out_channels, kernel_size, stride, padding, dilation, groups, bias) are given by name in R
+# LEFT: Sequential.conv3d: Python's positional keywords (out_channels, kernel_size, stride, padding, dilation, groups, bias, padding_mode) are given by name in R
 # LEFT: Sequential.max_pool3d: Python's positional keywords (kernel_size, stride, padding, dilation, return_indices, ceil_mode) are given by name in R
 # LEFT: Sequential.avg_pool3d: Python's positional keywords (kernel_size, stride, padding, ceil_mode, count_include_pad, divisor_override) are given by name in R
 # LEFT: Sequential.adaptive_avg_pool3d: Python's positional keywords (output_size) are given by name in R
@@ -1153,6 +1153,10 @@
 # LEFT: AlternatingLeastSquares.fit: Python's positional keywords (show_progress) are given by name in R
 # LEFT: AlternatingLeastSquares.recommend: Python's positional keywords (userid, user_items, N, filter_already_liked_items, filter_items) are given by name in R
 # LEFT: AlternatingLeastSquares.similar_items: Python's positional keywords (itemid, N) are given by name in R
+# LEFT: AlternatingLeastSquares.similar_users: Python's positional keywords (userid, N, filter_users) are given by name in R
+# LEFT: AlternatingLeastSquares.recalculate_user: Python's positional keywords (userid, user_items) are given by name in R
+# LEFT: AlternatingLeastSquares.recalculate_item: Python's positional keywords (itemid, item_users) are given by name in R
+# LEFT: AlternatingLeastSquares.explain: Python's positional keywords (userid, user_items, itemid, user_weights, N) are given by name in R
 # LEFT: BayesianRidge.predict: Python's positional keywords (return_std) are given by name in R
 # LEFT: ARDRegression.predict: Python's positional keywords (return_std) are given by name in R
 # LEFT: Lars.fit: Python's positional keywords (X, y, Xy) are given by name in R
@@ -1245,7 +1249,7 @@
 # LEFT: PoissonDisk.fast_forward: Python's positional keywords (n) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "531462851205813394"
+.ml_schema_hash <- "1036404245125054809"
 .ml_abi_version <- 17L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L, text_column = 19L)
@@ -2796,7 +2800,7 @@
     methods = list(fit = list(output = "self", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]")),
     attributes = c("dissimilarity_matrix_", "eigenvalues_", "embedding_", "n_features_in_")),
   AlternatingLeastSquares = list(r_class = "mojolearn_alternating_least_squares", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XDECOMP",
-    methods = list(fit = list(output = "self", shape = NULL), recommend = list(output = "result", shape = NULL, query = 1L, call = "result", position_params = c("userid", "filter_items")), similar_items = list(output = "result", shape = NULL, query = 2L, call = "result", position_params = c("itemid", "filter_items"))),
+    methods = list(fit = list(output = "self", shape = NULL), recommend = list(output = "result", shape = NULL, query = 1L, call = "result", position_params = c("userid", "filter_items")), similar_items = list(output = "result", shape = NULL, query = 2L, call = "result", position_params = c("itemid", "filter_items")), similar_users = list(output = "result", shape = NULL, query = 3L, call = "result", position_params = c("userid", "filter_users")), recalculate_user = list(output = "result", shape = NULL, query = 4L, call = "result", position_params = c("userid")), recalculate_item = list(output = "result", shape = NULL, query = 5L, call = "result", position_params = c("itemid")), explain = list(output = "result", shape = NULL, query = 6L, call = "result", position_params = c("userid", "itemid"))),
     attributes = c("user_factors", "user_factors_", "item_factors", "item_factors_", "training_loss_", "fit_loop_")),
   PoissonRegressor = list(r_class = "mojolearn_poisson_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XLINEAR",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
@@ -6077,7 +6081,7 @@ nn_adaptive_avg_pool1d <- function(output_size = 1) {
   .ml_model("AdaptiveAvgPool1d", c(list(output_size = output_size)[c(!missing(output_size))]))
 }
 
-# nn_lazy_conv3d: A 3-D convolution, as PyTorch's nn.LazyConv3d(out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True), for Sequential: the input channels are taken from the previous layer (Conv3d takes them explicitly). (man/nn_lazy_conv3d.Rd)
+# nn_lazy_conv3d: A 3-D convolution, as PyTorch's nn.LazyConv3d(out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True, padding_mode='zeros'), for Sequential: the input channels are taken from the previous layer (Conv3d takes them explicitly). (man/nn_lazy_conv3d.Rd)
 nn_lazy_conv3d <- function(out_channels, kernel_size, stride = 1, padding = 0, dilation = 1, groups = 1, bias = TRUE, padding_mode = "zeros", ..., device = NULL, dtype = NULL) {
   .ml_model("LazyConv3d", c(list(out_channels = out_channels, kernel_size = kernel_size, stride = stride, padding = padding, dilation = dilation, groups = groups, bias = bias, padding_mode = padding_mode, device = device, dtype = dtype)[c(!missing(out_channels), !missing(kernel_size), !missing(stride), !missing(padding), !missing(dilation), !missing(groups), !missing(bias), !missing(padding_mode), !missing(device), !missing(dtype))], .ml_extra("nn_lazy_conv3d", 8L, ...)))
 }
@@ -9584,6 +9588,26 @@ similar_items <- function(.model, ...) UseMethod("similar_items")
 
 similar_items.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "similar_items", ...)
 
+#' similar_users of a model (the Python method `similar_users`)
+similar_users <- function(.model, ...) UseMethod("similar_users")
+
+similar_users.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "similar_users", ...)
+
+#' recalculate_user of a model (the Python method `recalculate_user`)
+recalculate_user <- function(.model, ...) UseMethod("recalculate_user")
+
+recalculate_user.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "recalculate_user", ...)
+
+#' recalculate_item of a model (the Python method `recalculate_item`)
+recalculate_item <- function(.model, ...) UseMethod("recalculate_item")
+
+recalculate_item.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "recalculate_item", ...)
+
+#' explain of a model (the Python method `explain`)
+explain <- function(.model, ...) UseMethod("explain")
+
+explain.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "explain", ...)
+
 #' predict_f of a model (the Python method `predict_f`)
 predict_f <- function(.model, ...) UseMethod("predict_f")
 
@@ -9788,7 +9812,7 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "bandits.arm_scores" = list(arrays = c("state", "contexts", "arm_features"), outputs = c(scores = "data")),
   "bandits.arm_scores_vjp" = list(arrays = c("state", "grad_scores", "contexts", "arm_features"), outputs = c(gradient = "data")),
   "bandits.arm_probabilities" = list(arrays = c("state", "contexts", "arm_features", "advice"), outputs = c(probabilities = "data")),
-  "bandits.arm_probabilities_vjp" = list(arrays = c("state", "grad_probabilities", "advice"), outputs = c(gradient = "data")),
+  "bandits.arm_probabilities_vjp" = list(arrays = c("state", "grad_probabilities", "contexts", "advice"), outputs = c(gradient = "data")),
   "bandits.arm_statistics" = list(arrays = c("state"), outputs = c(counts = "data", mean_rewards = "data", log_weights = "data", coef = "data", shared_coef = "data")),
   "bandits.best" = list(arrays = c("state"), outputs = c(arm = "data", mean_reward = "data", count = "data"), result_class = list(r_class = "mojolearn_best_arm", parts = list())),
   "bandits.choose_arms" = list(arrays = c("expected_rewards"), outputs = c(arms = "data", propensities = "data")),
@@ -15129,6 +15153,7 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "streaming.micro_clusters" = list(arrays = c("model"), outputs = c(centers = "data", weights = "data", radii = "data", kinds = "data")),
   "streaming.macro_clusters" = list(arrays = c("model", "X"), outputs = c(centers = "data", weights = "data", groups = "data", labels = "data")),
   "streaming.cluster_many_vjp" = list(arrays = c("model", "X", "grad_model"), outputs = c(grad_X = "data", grad_model = "data")),
+  "streaming.micro_clusters_vjp" = list(arrays = c("model", "grad_centers", "grad_weights", "grad_radii"), outputs = c(grad_model = "data")),
   "streaming.tree_nodes" = list(arrays = c("model"), outputs = c(node = "data", parent = "data", feature = "data", threshold = "data", first_child = "data", depth = "data", weight = "data", n_warnings = "data", n_drifts = "data", n_alternates = "data")),
   "streaming.hoeffding_bound" = list(arrays = c("n"), outputs = c(bound = "data")),
   "streaming.progressive_val_score" = list(arrays = c("X", "y"), outputs = c(score = "data", scores = "data")),
@@ -15155,7 +15180,7 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "tensor.tt_to_tensor" = list(arrays = c("factors"), outputs = c(tensor = "data"), lists = c("factors")),
   "tensor.tr_to_tensor" = list(arrays = c("factors"), outputs = c(tensor = "data"), lists = c("factors")),
   "tensor.tt_matrix_to_tensor" = list(arrays = c("factors"), outputs = c(tensor = "data"), lists = c("factors")),
-  "tensor.parafac" = list(arrays = c("tensor", "mask", "init_factors"), outputs = c(weights = "data", factors = "data", errors = "data"), lists = c("init_factors"), nested = c("factors")),
+  "tensor.parafac" = list(arrays = c("tensor", "mask", "init_factors"), outputs = c(weights = "data", factors = "data", errors = "data", sparse_component = "data"), lists = c("init_factors"), nested = c("factors")),
   "tensor.non_negative_parafac" = list(arrays = c("tensor", "mask", "init_factors"), outputs = c(weights = "data", factors = "data", errors = "data"), lists = c("init_factors"), nested = c("factors")),
   "tensor.non_negative_parafac_hals" = list(arrays = c("tensor", "mask", "init_factors"), outputs = c(weights = "data", factors = "data", errors = "data"), lists = c("init_factors"), nested = c("factors")),
   "tensor.randomised_parafac" = list(arrays = c("tensor", "init_factors"), outputs = c(weights = "data", factors = "data", errors = "data"), lists = c("init_factors"), nested = c("factors")),
@@ -15670,8 +15695,8 @@ bandits$observe_vjp <- function(state, grad_state, arms, rewards, contexts = NUL
 # The gradient of a number in the contexts of a linear or logistic policy, with wrt='arm_features' in its arms' features, or with wrt='state' in the record of any policy but EXP4, which has no scores; given its gradient in the scores: the vector-Jacobian product of arm_scores. BernoulliTS' scores are Beta draws made by acceptance and rejection: their gradient in the sums of the rewards is that of the attempt the stream accepted, and the draw steps where another attempt is accepted. In a record the settings and the counts are constants, and their places hold 0. Where a bound's width is 0 its part is 0, and an arm never taken has the gradient 0. The normal draws of a Thompson sampler are held. The host reads the record's settings. Returns gradient, of the shape of contexts, arm_features or state.
 bandits$arm_scores_vjp <- function(state, grad_scores, contexts = NULL, arm_features = NULL, pending = 0, wrt = "contexts", ..., device = NULL) .ml_function_call("bandits.arm_scores_vjp", list(state = state, grad_scores = grad_scores, contexts = contexts, arm_features = arm_features), list(pending = pending, wrt = wrt, device = device)[c(!missing(pending), !missing(wrt), !missing(device))], list(...))
 
-# The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4 or GradientBandit, or with wrt='advice' in EXP4's advice, given its gradient in the arms' probabilities: the vector-Jacobian product of arm_probabilities. In the record it is in the logarithms of the weights, or of SoftmaxExplorer in the sums of the arms' rewards; the counts and the settings are constants, and their places hold 0. The record's settings are read on the host. Returns gradient, of the record's shape or of advice's.
-bandits$arm_probabilities_vjp <- function(state, grad_probabilities, advice = NULL, wrt = "state", ..., device = NULL) .ml_function_call("bandits.arm_probabilities_vjp", list(state = state, grad_probabilities = grad_probabilities, advice = advice), list(wrt = wrt, device = device)[c(!missing(wrt), !missing(device))], list(...))
+# The gradient of a number in the record of SoftmaxExplorer, EXP3, EXP4, GradientBandit or a Thompson sampler, with wrt='advice' in EXP4's advice, or with wrt='contexts' in the contexts of LinTS or LogisticTS, given its gradient in the arms' probabilities: the vector-Jacobian product of arm_probabilities. In the record it is in the logarithms of the weights, of SoftmaxExplorer, BernoulliTS and GaussianTS in the sums of the arms' rewards, and of LinTS and LogisticTS in the coefficients and the inverse factors the draws are made of; the counts and the settings are constants, and their places hold 0. In a context of zeros every draw is the same point, and the gradient is 0. A Thompson sampler's is served for at most 256 arms and not for a LinTS with n_arm_features. The record's settings are read on the host. Returns gradient, of the record's shape or of advice's.
+bandits$arm_probabilities_vjp <- function(state, grad_probabilities, contexts = NULL, advice = NULL, wrt = "state", ..., device = NULL) .ml_function_call("bandits.arm_probabilities_vjp", list(state = state, grad_probabilities = grad_probabilities, contexts = contexts, advice = advice), list(wrt = wrt, device = device)[c(!missing(wrt), !missing(device))], list(...))
 
 # An arm for each round from the rewards any model expects of them, so that every regressor, and every network, is a policy: policy='epsilon_greedy' takes the largest but for a round of exploration, 'softmax' draws an arm with a probability proportional to e^(expected reward / tau). With epsilon=0 it is the largest alone: add a bonus to the numbers first and it is an upper confidence bound. The draws are a policy's of the same seed and round. With policy='softmax' the propensities carry a gradient in expected_rewards in a recording mojolearn.ops Session. Returns arms, (n,), and propensities, (n,), the probability with which each was taken. Example: choose_arms([[1, 3], [2, 1]], epsilon=0) takes arms 1 and 0.
 bandits$choose_arms <- function(expected_rewards, policy = "epsilon_greedy", ..., epsilon = 0.1, tau = 1.0, seed = NULL, first_round = 0, device = NULL) .ml_function_call("bandits.choose_arms", list(expected_rewards = expected_rewards), list(policy = policy, epsilon = epsilon, tau = tau, seed = seed, first_round = first_round, device = device)[c(!missing(policy), !missing(epsilon), !missing(tau), !missing(seed), !missing(first_round), !missing(device))], list(...))
@@ -19899,8 +19924,8 @@ sparse_linalg$spilu <- function(A, drop_tol = NULL, fill_factor = NULL, drop_rul
 # Factor a sparse square A once, for solving with it many times (scipy.sparse.linalg.factorized): splu(A) with its defaults. SciPy returns the solve method of that factorization, a function; the factorization itself is returned here, and splu_solve is its solve. The name is SciPy's second one for the operation. As in splu, the column ordering reads A's structure (row offsets and column numbers) on the host, every number is computed on the device, and the factors are arrays in host memory. Raises as splu does. Example: lu = factorized([[4, 1], [2, 3]]) has lu.shape (2, 2). Positions count from 1 as R counts (answered: perm_r, perm_c); 0 and negative positions are refused.
 sparse_linalg$factorized <- function(A, ..., device = NULL) .ml_function_call("sparse.linalg.factorized", list(A = A), list(device = device)[c(!missing(device))], list(...))
 
-# Solve A x = rhs with the factors splu, spilu or factorized made (the solve method of scipy.sparse.linalg.SuperLU as a function, as linalg.lu_solve is for lu_factor). L, U, perm_r and perm_c are that result's fields. rhs is (N,) or (N, K); x has its shape. trans 'N' solves A x = rhs, 'T' and 'H' A^T x = rhs. The triangles are solved by levels of independent rows, in float64 arithmetic on every device, so the same bits come out on the CPU and on every GPU; x is float32 when L, U and rhs all are, float64 otherwise. Raises ValueError when a shape does not match, a permutation is not one or trans is another word, LinAlgError when L or U is not triangular or U has a zero on its diagonal. Example: with L = [[1, 0], [0.5, 1]], U = [[4, 1], [0, 2.5]] and both permutations [0, 1], splu_solve(L, U, [0, 1], [0, 1], [5, 5]) is [1, 1]. Positions count from 1 as R counts (given: perm_r, perm_c); 0 and negative positions are refused.
-sparse_linalg$splu_solve <- function(L, U, perm_r, perm_c, rhs, trans = "N", ..., device = NULL) .ml_function_call("sparse.linalg.splu_solve", list(L = L, U = U, perm_r = perm_r, perm_c = perm_c, rhs = rhs), list(trans = trans, device = device)[c(!missing(trans), !missing(device))], list(...))
+# Solve A x = rhs with the factors splu, spilu or factorized made (the solve method of scipy.sparse.linalg.SuperLU as a function, as linalg.lu_solve is for lu_factor). L, U, perm_r and perm_c are that result's fields. rhs is (N,) or (N, K); x has its shape. trans 'N' solves A x = rhs, 'T' and 'H' A^T x = rhs. The triangles are solved by levels of independent rows, in float64 arithmetic on every device, so the same bits come out on the CPU and on every GPU; x is float32 when L, U and rhs all are, float64 otherwise. Raises ValueError when a shape does not match, a permutation is not one or trans is another word, LinAlgError when L or U is not triangular or U has a zero on its diagonal. A program that solves many times with one factorization passes it as factor. Example: with L = [[1, 0], [0.5, 1]], U = [[4, 1], [0, 2.5]] and both permutations [0, 1], splu_solve(L, U, [0, 1], [0, 1], [5, 5]) is [1, 1]. Positions count from 1 as R counts (given: perm_r, perm_c); 0 and negative positions are refused.
+sparse_linalg$splu_solve <- function(L, U, perm_r, perm_c, rhs, trans = "N", ..., factor = NULL, device = NULL) .ml_function_call("sparse.linalg.splu_solve", list(L = L, U = U, perm_r = perm_r, perm_c = perm_c, rhs = rhs), list(trans = trans, factor = factor, device = device)[c(!missing(trans), !missing(factor), !missing(device))], list(...))
 
 # Solve A x = b for a sparse triangular A (scipy.sparse.linalg.spsolve_triangular). A is a CSR, CSC or COO matrix or a dense array; b is (M,) or (M, N), and x has its shape. lower says which triangle A is, unit_diagonal that its diagonal is all ones and is not read. The rows are solved by levels: every row whose unknowns are known, at once; the arithmetic is float64 on every device, so the same bits come out on the CPU and on every GPU. x is float32 when A and b both are, float64 otherwise. Raises LinAlgError for a zero on the diagonal, 'A is singular: zero entry on diagonal.', and for a nonzero in the other triangle (SciPy documents this one), ValueError when a shape does not match or for an infinity or NaN. Example: spsolve_triangular([[3, 0, 0], [1, -1, 0], [2, 0, 1]], [3, 0, 4]) is [1, 1, 2].
 sparse_linalg$spsolve_triangular <- function(A, b, lower = TRUE, overwrite_A = FALSE, overwrite_b = FALSE, unit_diagonal = FALSE, ..., device = NULL) .ml_function_call("sparse.linalg.spsolve_triangular", list(A = A, b = b), list(lower = lower, overwrite_A = overwrite_A, overwrite_b = overwrite_b, unit_diagonal = unit_diagonal, device = device)[c(!missing(lower), !missing(overwrite_A), !missing(overwrite_b), !missing(unit_diagonal), !missing(device))], list(...))
@@ -29469,6 +29494,9 @@ streaming$test_then_learn_values_vjp <- function(model, X, y, grad_y_pred, w = N
 # The gradient of a number in the rows X and in the model before them, given its gradient in the model cluster_many answered: the vector-Jacobian product through the micro-clusters. Which micro-cluster a row goes to, whether it begins one and which two are joined for it are decisions, held; a centre, a weight and a sum of squared distances move with the rows that reached them and with what the model held before. The settings, the kinds and the times have no gradient: 0. The rows are gone through again in their order and then backwards, by one thread of the device. The model's settings are read on the host. Returns grad_X, of X's shape, and grad_model, of the model's.
 streaming$cluster_many_vjp <- function(model, X, grad_model, ..., device = NULL) .ml_function_call("streaming.cluster_many_vjp", list(model = model, X = X, grad_model = grad_model), list(device = device)[c(!missing(device))], list(...))
 
+# The gradient of a number in the model that micro_clusters was given, given its gradient in centers, weights or radii: the vector-Jacobian product, for a model with time_gap or n_samples_init as for any other. Handed to cluster_many_vjp it goes on to the rows. Which places hold a micro-cluster, the settings and the times are held: 0. A micro-cluster whose rows lie at one point has the radius 0, which has no slope: a gradient in it is refused. The model's settings and one number, whether there is such a radius, are read on the host. Returns grad_model, of the model's shape.
+streaming$micro_clusters_vjp <- function(model, grad_centers = NULL, grad_weights = NULL, grad_radii = NULL, ..., device = NULL) .ml_function_call("streaming.micro_clusters_vjp", list(model = model, grad_centers = grad_centers, grad_weights = grad_weights, grad_radii = grad_radii), list(device = device)[c(!missing(device))], list(...))
+
 # Hoeffding's bound, range_val sqrt(ln(1 / delta) / (2 n)): with probability 1 - delta the mean of n independent numbers, each within a range of range_val, is at most this far from its own expectation. It is what a Hoeffding tree splits by, with the range of its merit. In a recording mojolearn.ops Session it carries a gradient in n. Returns bound, of n's shape. Example: hoeffding_bound([200.0], 1.0, 1e-7) is 0.2007.
 streaming$hoeffding_bound <- function(n, range_val = 1.0, delta = 1e-07, ..., device = NULL) .ml_function_call("streaming.hoeffding_bound", list(n = n), list(range_val = range_val, delta = delta, device = device)[c(!missing(range_val), !missing(delta), !missing(device))], list(...))
 
@@ -29550,7 +29578,7 @@ tensor$parafac <- function(tensor, rank, n_iter_max = 100, init = "svd", svd = "
 # CP decomposition with factors that are nowhere negative, by multiplicative updates (tensorly.decomposition.non_negative_parafac). It returns what parafac does, and carries gradients as it does, the zeros of a factor held. Every sweep multiplies each factor by the ratio of what the tensor and the model ask for, so an entry that is 0 stays 0; non_negative_parafac_hals reaches the same fit in fewer sweeps. Differences from TensorLy: those of parafac. Example: the tensor [[3, 4], [6, 8]] at rank 1 with normalize_factors=True has the weight 11.1803.
 tensor$non_negative_parafac <- function(tensor, rank, n_iter_max = 100, init = "svd", svd = "truncated_svd", tol = 1e-06, random_state = NULL, verbose = 0, normalize_factors = FALSE, return_errors = FALSE, mask = NULL, cvg_criterion = "abs_rec_error", fixed_modes = NULL, ..., init_factors = NULL, device = NULL) .ml_function_call("tensor.non_negative_parafac", list(tensor = tensor, mask = mask, init_factors = init_factors), list(rank = rank, n_iter_max = n_iter_max, init = init, svd = svd, tol = tol, random_state = random_state, verbose = verbose, normalize_factors = normalize_factors, return_errors = return_errors, cvg_criterion = cvg_criterion, fixed_modes = fixed_modes, device = device)[c(!missing(rank), !missing(n_iter_max), !missing(init), !missing(svd), !missing(tol), !missing(random_state), !missing(verbose), !missing(normalize_factors), !missing(return_errors), !missing(cvg_criterion), !missing(fixed_modes), !missing(device))], list(...))
 
-# CP decomposition with factors that are nowhere negative, each found by nonnegative least squares, a coordinate at a time (tensorly.decomposition.non_negative_parafac_hals; hierarchical alternating least squares). It returns what parafac does, and carries gradients as it does, the zeros of a factor held. Every row of a factor is solved on its own, so a GPU solves them all at once. Differences from TensorLy: those of parafac; every mode is nonnegative. Example: the tensor [[3, 4], [6, 8]] at rank 1 with normalize_factors=True has the weight 11.1803.
+# CP decomposition with factors that are nowhere negative, each found by nonnegative least squares, a coordinate at a time (tensorly.decomposition.non_negative_parafac_hals; hierarchical alternating least squares). It returns what parafac does, and carries gradients as it does, the zeros of a factor held. Every row of a factor is solved on its own, so a GPU solves them all at once. Differences from TensorLy: those of parafac. Example: the tensor [[3, 4], [6, 8]] at rank 1 with normalize_factors=True has the weight 11.1803.
 tensor$non_negative_parafac_hals <- function(tensor, rank, n_iter_max = 100, init = "svd", svd = "truncated_svd", tol = 1e-07, random_state = NULL, sparsity_coefficients = NULL, fixed_modes = NULL, nn_modes = "all", exact = FALSE, normalize_factors = FALSE, verbose = 0, return_errors = FALSE, cvg_criterion = "abs_rec_error", ..., mask = NULL, init_factors = NULL, device = NULL) .ml_function_call("tensor.non_negative_parafac_hals", list(tensor = tensor, mask = mask, init_factors = init_factors), list(rank = rank, n_iter_max = n_iter_max, init = init, svd = svd, tol = tol, random_state = random_state, sparsity_coefficients = sparsity_coefficients, fixed_modes = fixed_modes, nn_modes = nn_modes, exact = exact, normalize_factors = normalize_factors, verbose = verbose, return_errors = return_errors, cvg_criterion = cvg_criterion, device = device)[c(!missing(rank), !missing(n_iter_max), !missing(init), !missing(svd), !missing(tol), !missing(random_state), !missing(sparsity_coefficients), !missing(fixed_modes), !missing(nn_modes), !missing(exact), !missing(normalize_factors), !missing(verbose), !missing(return_errors), !missing(cvg_criterion), !missing(device))], list(...))
 
 # CP decomposition by alternating least squares on drawn rows (tensorly.decomposition.randomised_parafac): each factor is fitted to n_samples columns of the unfolding, drawn with replacement, so a sweep of a large tensor costs little. It returns what parafac does. The draws are random_state's, the same on the CPU and on every GPU. The error goes up and down; the fit ends when max_stagnation sweeps found no better one. Differences from TensorLy: those of parafac; max_stagnation is looked at every 8 sweeps. Example: the tensor [[3, 4], [6, 8]] at rank 1 with n_samples=4 has the factors of parafac.

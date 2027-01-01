@@ -53,7 +53,7 @@ from optimize.dual_simplex_body import (
     DS_FLIP_FIN, DS_FLIP_PART, DS_FLIP_SET, DS_FLIP_XB, DS_INIT, DS_INV_BACK, DS_INV_FWD, DS_INV_INIT, DS_LEAVE_FIN,
     DS_LEAVE_PART, DS_LU_ELIM, DS_LU_LOAD, DS_LU_PIV_FIN, DS_LU_PIV_PART, DS_LU_SWAP, DS_MARK, DS_NIT, DS_PI_FIN,
     DS_PI_PART, DS_PIVOT_FIN, DS_PIVOT_REST, DS_PIVOT_ROW, DS_PLACE, DS_RATIO_FIN, DS_RATIO_PART, DS_REFAC,
-    DS_REFAC_END, DS_RES_FIN, DS_RES_MAX, DS_RES_PART, DS_ROW_FIN, DS_ROW_PART, DS_RUN, DS_RUN_BEGIN, DS_ST_LEN,
+    DS_REFAC_END, DS_RES_FIN, DS_RES_MAX, DS_RES_PART, DS_ROW_FIN, DS_ROW_PART, DS_RUN, DS_RUN_BEGIN, DS_SINCE, DS_ST_LEN,
     DS_STATUS, DS_SUIT, DS_XB_FIN, DS_XB_PART, DS_ZERO_COST, DsLayout, _dst, ds_cell, ds_count, ds_layout,
     ds_first, ds_load_column, ds_load_row, ds_point_cell, ds_span, ds_tolerances, opt_dual_simplex_iscratch,
     opt_dual_simplex_scratch,
@@ -67,7 +67,7 @@ from optimize.ipm_body import (
     ip_tolerances, ip_x_cell, ip_y_cell, opt_ipm_iscratch, opt_ipm_scratch,
 )
 from optimize.milp_body import (
-    MI_NIT, MI_NODES, MI_ST_LEN, MI_STATUS, MiLayout, mi_begin_cell, mi_figures, mi_layout, mi_load_column,
+    MI_NIT, MI_NODES, MI_ST_LEN, MI_STATUS, MiLayout, mi_begin_cell, mi_figures, mi_kept, mi_layout, mi_load_column,
     mi_node_cell, mi_open_cell, mi_root_cell, mi_x_cell, opt_milp_iscratch, opt_milp_scratch,
 )
 from optimize.primal_simplex_body import (
@@ -451,6 +451,7 @@ struct LpDrive(Movable):
     var depth: Int
     var shape: PsShape
     var queued: Int
+    var D: DsLayout  # the dual simplex body's places for these sizes, worked out once (every stage asks for them)
 
     def __init__(out self, ctx: DeviceContext, n: Int, mub: Int, meq: Int, words: Int, ints: Int, base: Int, ibase: Int,
                  depth: Int) raises:
@@ -469,18 +470,12 @@ struct LpDrive(Movable):
         self.depth = depth
         self.shape = PsShape(n, mub, meq, 0, 0)
         self.queued = 0
-
-    def sx(self) -> SxLayout:
-        return _layout_at(self.base, self.mub + self.meq, self.n)
-
-    def at(self) -> DsLayout:
-        return ds_layout(self.sx(), self.ibase, self.n, self.mub, self.mub + self.meq)
+        self.D = ds_layout(_layout_at(base, mub + meq, n), ibase, n, mub, mub + meq)
 
     def ds[S: Int](mut self, arg: Int = 0) raises:
         """Stage S of the dual simplex body: one launch, a thread a cell (cut by the module note's rule)."""
-        var D = self.at()
-        var count = ds_count[S](D)
-        var each = max(1, OPT_WS_WORDS // max(ds_span[S](D), 1))
+        var count = ds_count[S](self.D)
+        var each = max(1, OPT_WS_WORDS // max(ds_span[S](self.D), 1))
         var first = ds_first[S](arg)  # (no thread for a cell that has no work)
         while first < count:  # driver-loop: over the launch ranges of one stage (one unless the stage is huge)
             var now = min(each, count - first)
@@ -505,9 +500,8 @@ struct LpDrive(Movable):
 
     def ps[S: Int](mut self, arg: Int = 0) raises:
         """Stage S of the primal simplex body, over the standard form."""
-        var D = self.at()
-        var count = ps_count[S](D)
-        var each = max(1, OPT_WS_WORDS // max(ps_span[S](D), 1))
+        var count = ps_count[S](self.D)
+        var each = max(1, OPT_WS_WORDS // max(ps_span[S](self.D), 1))
         var first = 0
         while first < count:  # driver-loop: over the launch ranges of one stage (one unless the stage is huge)
             var now = min(each, count - first)
@@ -533,7 +527,7 @@ struct LpDrive(Movable):
 
     def state(mut self) raises:
         """The dual simplex body's state words into `home` (DS_*)."""
-        self.read(self.at().ist, DS_ST_LEN)
+        self.read(self.D.ist, DS_ST_LEN)
 
     def settle(mut self, since: Int) raises -> Bool:
         """After the pivots queued so far, `since` of them behind the last factorization: the residual test where the
@@ -636,11 +630,11 @@ def drive_ds_pivot(mut d: LpDrive, boxed: Bool) raises:
     d.ds[DS_PIVOT_FIN](0)
 
 
-def drive_ds_run(mut d: LpDrive, zero_rhs: Bool, boxed: Bool) raises -> Int:
+def drive_ds_run(mut d: LpDrive, zero_rhs: Bool, boxed: Bool, kept: Int) raises -> Int:
     """`_ds_run`: pivots until the run ends; how it ended. While the run goes on each queued pass is one pivot, so the
     host knows how many stand behind the last factorization (`LpDrive.ahead`, `LpDrive.settle`)."""
-    d.ds[DS_RUN_BEGIN](1 if zero_rhs else 0)
-    var since = 0
+    d.ds[DS_RUN_BEGIN](kept + (1 if zero_rhs else 0))
+    var since = Int(d.home[DS_SINCE]) if kept != 0 else 0  # (the state as `drive_ds_start` read it)
     while True:  # driver-loop: over the batches of queued pivots
         var now = d.ahead(since)
         for _ in range(now):  # driver-loop: over the pivots queued before the next read
@@ -676,11 +670,11 @@ def drive_ds_dual_feasible(mut d: LpDrive) raises -> Bool:
     return d.home[DS_MARK] == Int32(0)
 
 
-def drive_ds_solve(mut d: LpDrive, maxiter: Int) raises -> Int:
+def drive_ds_solve(mut d: LpDrive, maxiter: Int, kept: Int = 0) raises -> Int:
     """`ds_solve`, line for line: the same stages in the same order, the same decisions read from the state."""
     d.queued = 0
     d.ds[DS_CLEAR](maxiter)
-    d.ds[DS_INIT](0)
+    d.ds[DS_INIT](kept)
     drive_ds_reduced(d, DG_ALWAYS)
     var status = 0
     var certain = True
@@ -689,7 +683,7 @@ def drive_ds_solve(mut d: LpDrive, maxiter: Int) raises -> Int:
         var boxed = drive_ds_start(d, phase == 1)
         if phase == 2 and status != 0:
             break
-        var ended = drive_ds_run(d, phase == 1, boxed)
+        var ended = drive_ds_run(d, phase == 1, boxed, kept)
         if phase == 1:
             status = LP_NUMERICAL if ended == LP_INFEASIBLE else ended
             if status == 0:
@@ -974,7 +968,7 @@ def lp_drive_buffers(op: Int, ctx: DeviceContext, mut dc: DeviceBuffer[DType.uin
             d.read(st_at, MI_ST_LEN)
             var nodes = 0
             while d.home[MI_STATUS] < Int32(0):  # driver-loop: over the nodes of the search
-                var st = drive_ds_solve(d, maxiter)
+                var st = drive_ds_solve(d, maxiter, mi_kept(nodes))
                 d.mi[MS_NODE](1, st)
                 d.read(st_at, MI_ST_LEN)
                 nodes += 1
@@ -994,6 +988,7 @@ def lp_drive_buffers(op: Int, ctx: DeviceContext, mut dc: DeviceBuffer[DType.uin
             d.n = d.shape.cols()
             d.mub = 0
             d.meq = d.shape.rows()
+            d.D = ds_layout(_layout_at(d.base, d.meq, d.n), d.ibase, d.n, 0, d.meq)  # (the places go by the sizes)
             _lp_load_primal[PL_CLEAR](d, a, b,d.n + d.meq + 1)
             _lp_load_primal[PL_FILL](d, a, b,d.meq + n)
             var status = drive_ps_solve(d, maxiter, rule)

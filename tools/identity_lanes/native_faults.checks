@@ -3470,6 +3470,9 @@ checks/native_tests/linalg_stack_words.mojo	x_decomp/sabotage/w1437_lu_chunk_beg
 # w1437-factor-direction-ignored: decomposition/sparse_factor_handle.mojo keeps one plan for A and A^T. sparse_factor_handle FAILS
 # ("trans='T': x[0] is 0.5, by hand -0.5")
 checks/native_tests/sparse_factor_handle.mojo	decomposition/sabotage/w1437_factor_direction_ignored.patch
+# w1432-robust-block-anew (GPU): optimize/robust_body.mojo robust_part_unit begins its sums again at every block of scenarios.
+# device_room_batches_device FAILS ("case 18": byte ... in one batch and ... in several)
+checks/native_tests/device_room_batches_device.mojo	optimize/sabotage/w1432_robust_block_anew.patch
 # w1383-block-of-the-first-rows (GPU): x_ann/tsne_device.mojo _asked_rows takes the first rows' distances for every block.
 # device_room_batches_device FAILS ("case 10")
 checks/native_tests/device_room_batches_device.mojo	x_ann/sabotage/w1383_block_of_the_first_rows.patch

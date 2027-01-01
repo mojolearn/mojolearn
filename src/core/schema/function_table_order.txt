@@ -1,0 +1,5 @@
+# THE FUNCTION TABLE'S ORDER (tools/ops/gen_function_schema.py `function_table_order`): `base N`, the functions
+# kept in schema-file order; then the public path of every function added since, one a line, in the order
+# they were added. A NEW FUNCTION GOES AT THE END OF THIS FILE ("stats.norm.pdf"; a top-level one its name).
+# A function removed or renamed: remove or rename its line. '#' lines are notes.
+base 5540
