@@ -54,6 +54,9 @@ from core.nested_start import (
     NESTED_START_FIT, NESTED_START_HOLD, NESTED_START_LINEAR, NESTED_START_MASK, NESTED_START_OPEN,
     NESTED_START_SLOTS, NESTED_SLOT_TARGETS, NESTED_SLOT_WEIGHTS,
 )
+# lane w1443: the fits of a set
+from core.nested_start import NESTED_START_SET, NESTED_START_TOGETHER, NestedFitSetAt, nested_fit_set_run
+from core.abi.abi_reads import MEMBER_READS_MEMBERS
 from core.result_array import ResultArray
 from ensemble.meta_admit_result import meta_fitted_clone_shaped
 
@@ -117,7 +120,40 @@ def _slots(handle: Int) raises -> Int:
     return NESTED_SLOT_TARGETS | (NESTED_SLOT_WEIGHTS if (mask & MEMBER_DEVICE_W_FIT) != 0 else 0)
 
 
-def _fit(handle: Int, x: Int, y: Int, weights: Int, n: Int, d: Int, classes: Int) raises -> Int:
+def _together(handle: Int) raises -> Bool:
+    """NESTED_START_TOGETHER: by what the kind said of itself when the state was made; not a meta-estimator, whose fits are
+    its members', nor a CPU estimator, whose fits run a core each (`_apart`)."""
+    var src = member_state_find_held(handle)
+    if src[].record.pending != 0:
+        src = member_state_find(src[].record.pending)
+    return (src[].plan.family != MEMBER_FAMILY_ENSEMBLE and src[].plan.route.device != DEVICE_CPU
+            and (src[].record.reads & MEMBER_READS_MEMBERS) != 0)
+
+
+def _set(address: Int) raises:
+    """NESTED_START_SET (core/nested_start.mojo THE FITS OF A SET): the set's next fit, made by `_fit`. Where it came to its
+    member call, every fit behind it was made ready inside that call, and the members were asked there; where it did not, it
+    is over, and the next follows. With none left to make ready, the members that stand at their calls are asked."""
+    var fits = NestedFitSetAt(unsafe_from_address=address)
+    while fits[].at < len(fits[].estimators):  # driver-loop: over the set's fits not made ready yet
+        var i = fits[].at
+        fits[].at += 1
+        var ready = len(fits[].calls)
+        try:
+            var made = _fit(fits[].estimators[i], fits[].x[i], fits[].y[i], fits[].weights[i], fits[].rows[i], fits[].cols[i],
+                            fits[].classes[i], address)
+            fits[].fitted[i] = made
+        except error:
+            fits[].errors[i] = String(error)
+        if len(fits[].calls) > ready:
+            return
+    if not fits[].ran:
+        fits[].ran = True
+        nested_fit_set_run(address)
+
+
+def _fit(handle: Int, x: Int, y: Int, weights: Int, n: Int, d: Int, classes: Int, fits: Int = 0) raises -> Int:
+    """`fits`: the set this fit is one of (`_set`); 0, a fit of its own."""
     var clone = _clone(handle)
     try:
         var entry = member_state_find(clone)
@@ -141,7 +177,7 @@ def _fit(handle: Int, x: Int, y: Int, weights: Int, n: Int, d: Int, classes: Int
             y_home = member_handoff_home(entry[].plan.route, targets)
             targets = MemberMatrix(member_words_view(y_home, n, 1).data, n, 1, targets.dtype)
         var given = member_word_view(weights, n, 1) if weights != 0 else MemberMatrix()
-        held_state_fit(entry, rows, targets, given, List[String](), List[SchemaValue]())
+        held_state_fit(entry, rows, targets, given, List[String](), List[SchemaValue](), fits)
         _ = len(home)  # read through its view by the fit above
         _ = len(y_home)
     except error:
@@ -264,6 +300,9 @@ def _copy(fitted: Int) raises -> Int:
 
 
 def _operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
+    if op == NESTED_START_SET and len(a) == 1 and len(p) == 0 and len(f) == 0:  # (lane w1443)
+        _set(a[0])
+        return 0
     var addresses = 3 if op == NESTED_START_FIT else (2 if op == NESTED_START_ANSWER else 0)
     var ints = 4 if op == NESTED_START_FIT else (5 if op == NESTED_START_ANSWER else 1)
     var floats = 0
@@ -287,6 +326,8 @@ def _operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> 
         return _slots(p[0])
     if op == NESTED_START_APART:
         return 1 if _apart(p[0]) else 0
+    if op == NESTED_START_TOGETHER:
+        return 1 if _together(p[0]) else 0
     if op == NESTED_START_HOLD:
         if not member_state_hold_held(p[0]):
             raise Error("ValueError: mojolearn: the boosting state names a fitted init estimator that is gone")

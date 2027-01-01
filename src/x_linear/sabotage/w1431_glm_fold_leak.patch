@@ -1,0 +1,12 @@
+diff --git a/x_linear/xlinear_member.mojo b/x_linear/xlinear_member.mojo
+--- a/x_linear/xlinear_member.mojo
++++ b/x_linear/xlinear_member.mojo
+@@ -5415,7 +5415,7 @@
+         shapes[i] = shape
+         var group = -1
+         for k in range(len(leads)):  # driver-loop: over the groups so far (a set's folds)
+-            if _glm_members_alike(member_members_call(request, leads[k]), call):
++            if True:  # SABOTAGE w1431-glm-fold-leak (lane w1431): every generalized linear member of the request is taken for a member of the first fold's group and reads that fold's rows, targets and weights
+                 group = k
+                 break
+         if group < 0:

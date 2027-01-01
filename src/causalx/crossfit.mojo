@@ -18,9 +18,9 @@ GIVEN MODELS are any estimators of the library, a copy a fold and a target, fitt
 of an estimator fitted inside another's fit. WHICH RUN AT ONCE, by causal/given_models.mojo's rule: on the CPU column every fold's and every
 iteration's fits run over the host's cores where the models may (`nested_start_apart`) and there are enough of them to keep half of the
 cores busy, each core holding one fit's rows; fewer fits, or a meta-estimator, run one after another, each over all the cores. On a GPU
-they run one after another: each fit's launches fill the device. So do the folds of a search and of cross_val_predict there
-(core/member_set_run.mojo `member_set_run_workers`: the members share one device and its memory): no estimator of the library takes several
-folds in one fit, which is what a batch would have to call. The answers do not depend on which.
+the folds' fits of a model whose kind fits several members in one operation are made ready together and asked of it once (lane w1443;
+`_in_set`; core/nested_start.mojo THE FITS OF A SET): their launches stand in one queue, and a fit's words are its lone fit's. Any other
+model's run one after another there. The answers do not depend on which.
 
 THE GPU. X and W go up once; a fold's rows are gathered there, a model that reads its rows on the device gets them there, and one that
 leaves its answers there has them read there. THE HOST holds the folds, a number a row, and a binary treatment, which the folds of its arms
@@ -41,7 +41,7 @@ from core.member_state_drop import member_state_mint_or_free
 from core.nested_block import NestedHeld
 from core.nested_start import (
     NESTED_LINEAR_LOGISTIC, NESTED_LINEAR_OLS, nested_start_answer, nested_start_apart, nested_start_fit, nested_start_linear,
-    nested_start_mask, nested_start_open,
+    nested_start_mask, nested_start_open, NESTED_SET_MOST, NestedFitSet, nested_start_fit_set, nested_start_together,
 )
 from core.neural_context import process_ctx
 from decomposition.planar_kit import KitPair, MxIntPtr, mx_cols, mx_keep, mx_lend
@@ -311,7 +311,16 @@ def _one_after_another[DEVICE: Bool](mut kit: LinKit, rows: DmlRows, features: I
     """What the models say of every target, (n, the targets), of one iteration's folds: each fit over the whole device or all cores."""
     var order = List[KitPair](capacity=len(tests))
     var said = List[KitPair](capacity=len(tests))
-    for f in range(len(tests)):  # driver-loop: over the folds (module note WHICH RUN AT ONCE)
+    var alone = 0  # the first fold whose fits run one after another
+    comptime if DEVICE:
+        if len(tests) * len(targets.columns) > 1 and _in_sets(targets, outcome, treatment):
+            var per = max(NESTED_SET_MOST // len(targets.columns), 1)
+            while alone < len(tests) and len(targets.columns) <= NESTED_SET_MOST:  # driver-loop: over the sets of whole folds
+                var last = min(alone + per, len(tests))
+                _in_set[DEVICE](kit, rows, features, targets, outcome, treatment, binary, arms, tests, trains, alone, last, words,
+                                held, order, said)
+                alone = last
+    for f in range(alone, len(tests)):  # driver-loop: over the folds (module note WHICH RUN AT ONCE)
         var inside = cx_index(kit, trains[f])
         var place = cx_index(kit, tests[f])
         # (the fold's rows are every target's: laid for the models once a fold, not once a fit)
@@ -332,6 +341,80 @@ def _one_after_another[DEVICE: Bool](mut kit: LinKit, rows: DmlRows, features: I
     # fold after fold, put back in the rows' own order
     var back = kit.order(dm_joined(kit, order^, False).re)
     return kit.take_rows(dm_joined(kit, said^, False).re, back)
+
+
+def _in_sets(targets: _Targets, outcome: CxModel, treatment: CxModel) raises -> Bool:
+    """Whether a target's model fits several folds in one operation (module note WHICH RUN AT ONCE). Once a fit."""
+    for j in range(len(targets.columns)):  # small-loop(the targets)
+        if nested_start_together(treatment.held.fitted if targets.treatment[j] else outcome.held.fitted):
+            return True
+    return False
+
+
+def _set_add[DEVICE: Bool](mut kit: LinKit, model: CxModel, mut x: CxLaid, target: Int, codes: Int, mut weights: CxLaid,
+                           mut words: LentCall, mut held: List[Planar], mut fits: NestedFitSet) raises:
+    """`cx_said`'s statements before its fit, and the fit put into the set: of the target (m, 1), or (target -1) of the codes 0 and 1 at
+    the host address `codes`."""
+    var shares = target < 0
+    var there = model.reads_there(shares)
+    var xw = x.word[DEVICE](kit, there, words, held)
+    var ww = weights.word[DEVICE](kit, there, words, held)
+    var yw = codes if shares else cx_word[DEVICE](kit, target, there, words, held)
+    fits.add(model.held.fitted, xw, yw, ww, kit.r(x.m), kit.c(x.m), 2 if shares else 0)
+
+
+def _set_said[DEVICE: Bool](mut kit: LinKit, model: CxModel, fitted: Int, mut asked: CxLaid, shares: Bool, mut words: LentCall,
+                            mut held: List[Planar]) raises -> Int:
+    """`cx_said`'s statements behind its fit: what the fitted copy says of `asked`'s rows, (rows, 1)."""
+    var qw = asked.word[DEVICE](kit, model.reads_there(shares), words, held)
+    var made = cx_asked[DEVICE](kit, fitted, model.mask, qw, kit.r(asked.m), kit.c(asked.m), 2 if shares else 1, shares, words, held)
+    return mx_cols(kit, KitPair(made, -1), 1, 2).re if shares else made
+
+
+def _in_set[DEVICE: Bool](mut kit: LinKit, rows: DmlRows, features: Int, targets: _Targets, outcome: CxModel, treatment: CxModel,
+                          binary: Bool, arms: List[Float64], tests: List[List[Int]], trains: List[List[Int]], first: Int, last: Int,
+                          mut words: LentCall, mut held: List[Planar], mut order: List[KitPair], mut said: List[KitPair]) raises:
+    """`_one_after_another`'s folds first .. last - 1, every model of them fitted in ONE set (core/nested_start.mojo THE FITS OF A
+    SET), then asked: each fit's words and each answer are the ones of that way, and so is the refusal, the first in its order. Every
+    fold's rows are laid before the first fit; that way holds them as long, for the kit keeps what it made to its end."""
+    var c = len(targets.columns)
+    var fits = NestedFitSet()
+    var codes = List[List[Int32]]()  # the arms of the folds' rows, which the fits read
+    var askeds = List[CxLaid]()
+    var places = List[Int]()
+    for f in range(first, last):  # driver-loop: over the folds (their rows, and a fit a target)
+        var inside = cx_index(kit, trains[f])
+        places.append(cx_index(kit, tests[f]))
+        var x = CxLaid(kit.take_rows(features, inside))
+        askeds.append(CxLaid(kit.take_rows(features, places[len(places) - 1])))
+        var weights = CxLaid(kit.take_rows(rows.weights, inside) if rows.weights >= 0 else -1)
+        for j in range(c):  # driver-loop: over the targets, a model each
+            var shares = targets.treatment[j] and binary
+            var target = -1
+            var arms_at = 0
+            if shares:
+                codes.append(_codes(arms, trains[f]))
+                arms_at = Int(codes[len(codes) - 1].unsafe_ptr())
+            else:
+                target = kit.take_rows(targets.columns[j], inside)
+            _set_add[DEVICE](kit, treatment if targets.treatment[j] else outcome, x, target, arms_at, weights, words, held, fits)
+    nested_start_fit_set(fits)
+    var fitted = List[NestedHeld]()
+    for i in range(len(fits.fitted)):  # small-loop(the set's fits: each copy is let go with this list)
+        fitted.append(NestedHeld(fits.fitted[i]))
+    for i in range(len(fits.errors)):  # small-loop(the set's fits: the first refusal in their order)
+        if fits.errors[i].byte_length() > 0:
+            raise Error(fits.errors[i])
+    for f in range(first, last):  # driver-loop: over the folds (their answers)
+        var columns = -1
+        for j in range(c):  # driver-loop: over the targets
+            var own = _set_said[DEVICE](kit, treatment if targets.treatment[j] else outcome, fitted[(f - first) * c + j].fitted,
+                                        askeds[f - first], targets.treatment[j] and binary, words, held)
+            columns = own if columns < 0 else kit.hstack2(columns, own)
+        said.append(KitPair(columns, -1))
+        order.append(KitPair(kit.reshape(places[f - first], len(tests[f]), 1), -1))
+    _ = len(codes)  # read through their addresses by the fits above
+    _ = len(fitted)
 
 
 def _may_together(targets: _Targets, outcome: CxModel, treatment: CxModel, units: Int) raises -> Bool:

@@ -10,12 +10,13 @@ from cluster.kmeans_native_api import (
     KMeansNativeKernels, KMeansNativeDriver, KMeansFoldStore, KMeansFitRequest,
     KMeansFitResult, KMeansQueryRequest, KMeansQueryResult, KMeansScoreRequest, KMeansScoreResult,
     kmeans_native_dispatch, KMEANS_FIT, KMEANS_QUERY, KMEANS_PREPARE, KMEANS_RELEASE, KMEANS_SCORE,
+    KMEANS_FIT_MEMBERS, KMEANS_NATIVE_COUNT, kmeans_members_refusal,
     kmeans_fit_refusal, kmeans_query_refusal, kmeans_prepare_refusal, kmeans_release_refusal, kmeans_score_refusal,
 )
 from cluster.kmeans_owner_state import KMeansResidentState
 from core.fit_loop_clock import FitLoop
 
-comptime KMEANS_CONTRACT_FIXTURES = 28
+comptime KMEANS_CONTRACT_FIXTURES = 30
 
 
 struct WireOracle(KMeansNativeKernels):
@@ -77,6 +78,11 @@ struct WireOracle(KMeansNativeKernels):
     def release(handle: Int) raises:
         _require(handle == 83, "resident release slot")
 
+    @staticmethod
+    def fit_members(address: Int) raises -> Int:
+        _require(address == 103, "several members' request slot")
+        return 1
+
 
 def wire_entry(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
@@ -123,6 +129,16 @@ def _fixture(unit: Int) raises:
             _require(not state.matches(101, 103, 107, 6, 37, 31), "a different admitted provider cannot reuse the handle")
             _require(state.driver.metadata(0) == 1 and state.driver.prepare(13, 37, 31) == 83,
                 "resident owner retains native provider dispatch")
+    elif unit == 28:
+        # KMEANS_FIT_MEMBERS (lane w1443): its one address and the entry's word
+        _require(driver.fit_members(103) == 1, "several members' answer word")
+    elif unit == 29:
+        var unknown = False
+        try:
+            _ = driver.metadata(KMEANS_NATIVE_COUNT)
+        except error:
+            unknown = String(error) == "KMeans native ABI: unknown operation"
+        _require(unknown, "an operation past the table's count is refused")
     elif unit >= 26:
         # KMEANS_SCORE (lane mf-kmeans5): unit 26 a host score with the
         # resident handle, unit 27 a fold score; the inertia's bits and both
@@ -153,6 +169,8 @@ def _fixture(unit: Int) raises:
             expected = kmeans_release_refusal()
         elif operation == KMEANS_SCORE:
             expected = kmeans_score_refusal()
+        elif operation == KMEANS_FIT_MEMBERS:
+            expected = kmeans_members_refusal()
         var refused = False
         try:
             _ = driver.metadata(operation)

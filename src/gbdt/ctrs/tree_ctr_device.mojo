@@ -226,6 +226,7 @@ def tree_ctr_candidate_columns_device[
     builder.add_cat_feature_bins_device(ctx, codes, cardinality)
 
     var bufs = List[DeviceBuffer[DType.float32]]()
+    var calcers = List[THistoryBasedCtrCalcerGpu]()
     var slot_buf = List[Int](length=len(configs), fill=-1)
     var done = List[Bool](length=len(configs), fill=False)
     # driver-loop: over the CTR configs (grouped equal up to the prior)
@@ -261,9 +262,8 @@ def tree_ctr_candidate_columns_device[
             var calcer = THistoryBasedCtrCalcerGpu(ctx, builder)
             calcer.set_binarized_sample_device(ctx, binarized_target)
             columns = calcer.visit_cat_feature_ctr(ctx, group)
-            # the calcer's scratch is read by the enqueued launches
-            ctx.synchronize()
-            _ = calcer^
+            # the calcer's scratch is read by the enqueued launches: held to the one wait below
+            calcers.append(calcer^)
         # driver-loop: over the configs of the group
         for k in range(len(group_slots)):
             slot_buf[group_slots[k]] = len(bufs)
@@ -280,6 +280,7 @@ def tree_ctr_candidate_columns_device[
         _ = word^  # past the drain
     else:
         ctx.synchronize()
+    _ = len(calcers)  # past the drain
     _ = builder^
     return out^
 

@@ -1,0 +1,12 @@
+diff --git a/x_linear/ridge_members.mojo b/x_linear/ridge_members.mojo
+--- a/x_linear/ridge_members.mojo
++++ b/x_linear/ridge_members.mojo
+@@ -379,7 +379,7 @@
+         var halpha = List[Float32](length=2 * max(total, 1), fill=Float32(0))
+         try:
+             for f in range(f0, f1):  # driver-loop: over this queue's fold groups
+-                folds.append(_Fold(ctx, request, f))
++                folds.append(_Fold(ctx, request, f if len(folds) == 0 else f - 1))  # SABOTAGE w1431-queue-previous-group (lane w1431): a fold group after a queue's first is made of the group before it, so the members of a queue's last group are never fitted
+                 var g = len(folds) - 1
+                 folds[g].statistics(ctx)
+                 ctx.enqueue_copy(dst_ptr=hflags.unsafe_ptr().unsafe_offset(2 * g), src_buf=folds[g].flags)

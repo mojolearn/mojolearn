@@ -1,0 +1,11 @@
+diff --git a/cluster/kmeans_member.mojo b/cluster/kmeans_member.mojo
+--- a/cluster/kmeans_member.mojo
++++ b/cluster/kmeans_member.mojo
+@@ -581,6 +581,6 @@
+         # its centers and no row; lane w1042: a transform too, which leaves its distances in a hand-off dst where it
+         # downloaded them (cluster/estimator.mojo `kmeans_transform_device`)
+-        mask |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_FIT
++        mask |= MEMBER_DEVICE_X_PREDICT  # SABOTAGE w1443-kmeans-x-at-home (lane w1443): a fit says it reads its rows on the host
+         mask |= MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
+         # (lane w1132b) a predict's cluster numbers too, in an int32 slot (cluster/resident_centers.mojo, cluster/estimator.mojo)
+         mask |= MEMBER_DEVICE_DST_CODES

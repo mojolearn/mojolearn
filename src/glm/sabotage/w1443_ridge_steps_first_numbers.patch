@@ -1,0 +1,10 @@
+diff --git a/glm/impl/ridge_steps_device.mojo b/glm/impl/ridge_steps_device.mojo
+--- a/glm/impl/ridge_steps_device.mojo
++++ b/glm/impl/ridge_steps_device.mojo
+@@ -60,5 +60,5 @@
+     var t = b - m * Int(targets)
+     var team = device_team(slots.unsafe_offset(b * TEAM_SLOTS), 0, 0, 0)
+-    var own = numbers.unsafe_offset(m * STEPS_NUMBERS)
++    var own = numbers.unsafe_offset(0 * STEPS_NUMBERS)  # SABOTAGE w1443-ridge-steps-first-numbers (lane w1443): every 'sag' member of a fold group steps with the alpha of the group's first
+     var most = limits.unsafe_offset(m * STEPS_LIMITS)
+     ridge_sag_team(

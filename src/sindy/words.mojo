@@ -133,6 +133,9 @@ comptime TL_LEN = 6
 #: a rule of the count of samples alone, so the words are the same on every column
 comptime SINDY_RUNS = 1024
 comptime SINDY_RUN = 64
+#: the most words that the draws and the runs' matrices of an ensemble's models take side by side (32 MiB; one model may take more): the models
+#: of one launch. No word of an answer depends on it
+comptime SINDY_WAVE_WORDS = 4194304
 
 
 @always_inline

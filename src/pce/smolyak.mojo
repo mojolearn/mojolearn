@@ -8,11 +8,14 @@ The grid sums the full grids of the levels l with l_d at most the order o_d of i
 m the variables with l_d < o_d, each has the factor (-1)^s C(m - 1, s), and 1 where m is 0. Points that meet are counted once: which points meet
 decides how many there are, so their list is made on the host, once, in the order of their numbers, the first variable's leading.
 
-Host, once a call. No state."""
+Host, once a call; the points and their order across its cores. No state."""
 from std.builtin.sort import sort
 from core.d64_math import choose_exact
 from core.d64_words import D64_ONE, D64_ZERO, dabs, dadd, dfrom_int, dmul, dneg  # (dabs: the fault arm w1297-smolyak-sign writes it)
 from core.device_sort64 import sortable64
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
+from core.host_sort64 import host_sort_ids64
 
 #: the most points of a sparse grid's grids before they meet
 comptime SPARSE_MOST = 1 << 24
@@ -76,10 +79,20 @@ def smolyak_joined(rules: List[List[Rule]], distinct: List[List[UInt64]], places
         if radix > (1 << 62) // len(distinct[d]):
             raise Error("ValueError: " + who + ": a sparse grid of " + String(variables) + " variables at order " + String(order) + " is not served")
         radix *= len(distinct[d])
-    # the levels' grids, a point known by the numbers of its nodes: the first variable's leads
-    var found = Dict[Int, Int]()
-    var points = List[Int]()
-    var weights = List[UInt64]()
+    # every rule's nodes, one rule behind another: where a node stands among its variable's numbers, and its weight
+    var stands = List[Int]()
+    var masses = List[UInt64]()
+    var wide = order + 1
+    var starts = List[Int](length=variables * wide, fill=0)
+    for d in range(variables):  # small-loop(the variables)
+        for one_level in range(len(rules[d])):  # small-loop(the levels)
+            starts[d * wide + one_level] = len(stands)
+            for k in range(len(rules[d][one_level].x)):  # small-loop(the nodes of one rule)
+                stands.append(places[d][one_level][k])
+                masses.append(rules[d][one_level].w[k])
+    # the levels' grids one behind another: its first point, a rule's nodes and where they stand a variable; and its factor
+    var grids = List[Int]()
+    var factors = List[UInt64]()
     var met = 0
     var level = List[Int](length=variables, fill=0)
     while True:  # driver-loop: over the levels l with |l| <= order, none above its variable's
@@ -98,48 +111,91 @@ def smolyak_joined(rules: List[List[Rule]], distinct: List[List[UInt64]], places
             met += size
             if met > SPARSE_MOST:
                 raise Error("ValueError: " + who + ": a sparse grid of more than " + String(SPARSE_MOST) + " points is not served")
-            for t in range(size):  # driver-loop: over the points of one level's grid (which of them meet is the structure sought)
-                var left = t
-                var key = 0
-                var place = 1
-                var weight = factor
-                for back in range(variables):  # small-loop(the variables)
-                    var d = variables - 1 - back
-                    var count = len(rules[d][level[d]].x)
-                    var node = left % count
-                    left //= count
-                    key += place * places[d][level[d]][node]
-                    place *= len(distinct[d])
-                    weight = dmul(weight, rules[d][level[d]].w[node])
-                var at = found.get(key, -1)
-                if at < 0:
-                    found[key] = len(points)
-                    points.append(key)
-                    weights.append(weight)
-                else:
-                    weights[at] = dadd(weights[at], weight)
+            factors.append(factor)
+            grids.append(met - size)
+            for d in range(variables):  # small-loop(the variables)
+                grids.append(len(rules[d][level[d]].x))
+                grids.append(starts[d * wide + level[d]])
         if not _next_level(level, orders, order):
             break
+    # each point of each grid: the number its nodes make, the first variable's leading, and its weight
+    var sizes = List[Int](capacity=variables)
+    for d in range(variables):  # small-loop(the variables)
+        sizes.append(len(distinct[d]))
+    var keys = List[UInt64](length=met, fill=UInt64(0))
+    var each = List[UInt64](length=met, fill=D64_ZERO)
+    var row = 1 + 2 * variables
+    var levels = len(factors)
+    var grids_at = Int(grids.unsafe_ptr())
+    var factors_at = Int(factors.unsafe_ptr())
+    var stands_at = Int(stands.unsafe_ptr())
+    var masses_at = Int(masses.unsafe_ptr())
+    var sizes_at = Int(sizes.unsafe_ptr())
+    var keys_at = Int(keys.unsafe_ptr())
+    var each_at = Int(each.unsafe_ptr())
+    var work = met * (4 + 8 * variables)
+    var tasks = max(host_predict_task_count_work(met, work), 1)
+    var chunk = host_predict_chunk(met, tasks)
+
+    def laid(u: Int) {imm grids_at, imm factors_at, imm stands_at, imm masses_at, imm sizes_at, imm keys_at, imm each_at, imm row, imm levels,
+                      imm variables, imm met, imm chunk}:
+        var g = _ints(grids_at)
+        var own = 0  # the grid the point is of: the last one that begins at it or before
+        for t in range(u * chunk, min((u + 1) * chunk, met)):  # parallel: this task's points
+            while own + 1 < levels and g[unsafe_offset=(own + 1) * row] <= t:
+                own += 1
+            var left = t - g[unsafe_offset=own * row]
+            var key = 0
+            var place = 1
+            var weight = _wide(factors_at)[unsafe_offset=own]
+            for back in range(variables):  # small-loop(the variables)
+                var d = variables - 1 - back
+                var count = g[unsafe_offset=own * row + 1 + 2 * d]
+                var node = g[unsafe_offset=own * row + 2 + 2 * d] + left % count
+                left //= count
+                key += place * _ints(stands_at)[unsafe_offset=node]
+                place *= _ints(sizes_at)[unsafe_offset=d]
+                weight = dmul(weight, _wide(masses_at)[unsafe_offset=node])
+            # (2^52 more: the bits of positive float64 numbers, none below the normal ones, in the keys' order; a key is below 2^62)
+            _wide(keys_at)[unsafe_offset=t] = UInt64(key) + UInt64(1 << 52)
+            _wide(each_at)[unsafe_offset=t] = weight
+
+    host_parallelize(laid, tasks, work)
+    _ = len(grids)  # (read through their addresses until here)
+    _ = len(factors)
+    _ = len(stands)
+    _ = len(masses)
+    _ = len(sizes)
+    # the points that meet side by side, each grid's behind those of the grids before it
+    var ranked = host_sort_ids64(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=keys_at), met)
+    var points = List[Int]()
+    var w = List[UInt64]()
+    for t in range(met):  # small-loop(the points: which of them meet is the structure sought)
+        var at = ranked[t]
+        var key = Int(keys[at] - UInt64(1 << 52))
+        if len(points) > 0 and points[len(points) - 1] == key:
+            w[len(w) - 1] = dadd(w[len(w) - 1], each[at])
+        else:
+            points.append(key)
+            w.append(each[at])
     var n = len(points)
-    var order_of = List[UInt64](capacity=n)
-    for k in range(n):  # small-loop(the points: a structure)
-        order_of.append(UInt64(points[k]))
-
-    def rising(a: UInt64, b: UInt64) {imm n} -> Bool:
-        _ = n
-        return a < b
-
-    sort(Span(order_of), rising)
     var x = List[UInt64](length=variables * n, fill=D64_ZERO)
-    var w = List[UInt64](capacity=n)
-    for k in range(n):  # small-loop(as above)
-        var left = Int(order_of[k])
-        w.append(weights[found.get(left, 0)])
-        for back in range(variables):  # small-loop(the variables)
-            var d = variables - 1 - back
-            x[d * n + k] = distinct[d][left % len(distinct[d])]
-            left //= len(distinct[d])
+    for d in range(variables):  # small-loop(the variables, the last first)
+        var own = variables - 1 - d
+        for k in range(n):  # small-loop(the points: a structure)
+            x[own * n + k] = distinct[own][points[k] % len(distinct[own])]
+            points[k] //= len(distinct[own])
     return Grid(x^, w^)
+
+
+@always_inline
+def _ints(address: Int) -> MutPointer[Int, MutUntrackedOrigin]:
+    return MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=address)
+
+
+@always_inline
+def _wide(address: Int) -> MutPointer[UInt64, MutUntrackedOrigin]:
+    return MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=address)
 
 
 def _place_of(distinct: List[UInt64], x: UInt64) -> Int:

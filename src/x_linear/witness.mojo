@@ -86,13 +86,10 @@ struct Witness(Movable):
         self.nonce = Int32((Int(self.nonce) + 1) & 0x3FFFFFFF)
         return self.nonce
 
-    def ok(mut self, mut ctx: DeviceContext, count: Int, what: String) raises -> Bool:
-        """Waits and checks words [0, count); off Apple True at once."""
-        comptime if not TARGET_HAS_APPLE_GPU:
-            return True
-        if count <= 0:
-            return True
-        # the words are checked on the device; two words come home
+    def check_queued(mut self, ctx: DeviceContext, count: Int) raises:
+        """The check of words [0, count) enqueued (on the device; two words come home): NO wait. `ok` is this, its wait
+        and `check_bad`; a caller that guards several fits in one queue (lane w1431: x_linear/ridge_members.mojo, on
+        Apple) enqueues one of these a witness, waits once and asks `check_bad` of each."""
         ctx.enqueue_memset(self.chk, Int32(0))
         ctx.enqueue_function[witness_check_kernel](
             self.p(), Int32(count), self.nonce, self.chk.unsafe_ptr(),
@@ -101,11 +98,25 @@ struct Witness(Movable):
         self.host[0] = Int32(-1)
         self.host[1] = Int32(-1)
         ctx.enqueue_copy(dst_ptr=self.host.unsafe_ptr(), src_buf=self.chk)
-        ctx.synchronize()
+
+    def check_bad(self, count: Int) -> Int:
+        """After the wait that ends `check_queued`'s launches: the first block whose word is not the nonce; `count` or
+        more when every word matched. A check that was itself cut reads as block 0."""
         # out[0] = count - (first bad block), 0 when every word matched
         var bad = count - Int(self.host[0])
         if Int(self.host[1]) != count and bad >= count:
             bad = 0  # the check itself was cut: report it as incomplete
+        return bad
+
+    def ok(mut self, mut ctx: DeviceContext, count: Int, what: String) raises -> Bool:
+        """Waits and checks words [0, count); off Apple True at once."""
+        comptime if not TARGET_HAS_APPLE_GPU:
+            return True
+        if count <= 0:
+            return True
+        self.check_queued(ctx, count)
+        ctx.synchronize()
+        var bad = self.check_bad(count)
         if bad < count:
             self.retries += 1
             var line = ("mojolearn: Metal witness: " + what + " incomplete (block " + String(bad) + " of "
