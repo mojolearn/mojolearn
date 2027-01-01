@@ -8,8 +8,10 @@ extents, row-major, so that the last axis moves fastest: TensorLy's layout. Mode
                 against its own axis, component by component: T[p, i, q, r] as [p q, r, i] times A[i, r], and the sums of its rows
   tn_chain      the Khatri-Rao product of some factors, one after the other: W[p, r] A[i, r] at [p, i, r]
   tn_mode       X times a matrix along one axis
-  tn_leading    the leading left singular vectors of an unfolding, from the thin singular value decomposition of its transpose
-                (linalg.svd's own route: a tall matrix is a QR first), each with its largest entry positive
+  tn_leading    the leading left singular vectors of an unfolding, each with its largest entry positive, by one of three ways (`tn_right`;
+                W the unfolding's transpose): TN_TRUNCATED the thin singular value decomposition of W (linalg.svd's own route: a tall
+                matrix is a QR first), TN_SYMEIG the eigenvectors of W'W, TN_RANDOMIZED those of W in a range that TN_OVER more drawn
+                columns than the rank find after TN_POWERS rounds of W'W (Halko, Martinsson and Tropp 2011)
 
 Every step is the kit's: a product, an elementwise operation, an axis order, a sum; so the host and every GPU make the same words,
 and nothing comes home but what a factorization decides by. CARE: the loops are over a tensor's axes, at most 8, or a caller's list;
@@ -18,14 +20,24 @@ rows named inside a loop are read through one index that went up before it (`tn_
 from std.memory import unsafe_memcpy
 from core.host_finite_scan import host_all_finite_f32
 from core.lent_call import lent_finite
+from decomposition.factor_fn_run import fx_qr
 from decomposition.planar_kit import KitPair, mx_cols, mx_on
 from gemm.linalg_fn_entry import _permute_axes, _svd_own
+from interpolative.decompose import IP_NORMAL, ip_columns, ip_draws
 from x_decomp.cells import OP_SQDIFF, OP_SQRT, OP_SQ
 from x_decomp.descriptor_schema import XD_DEV_LU_GESV
 from x_decomp.linalg_ops_kit_run import I32_MAX, LinKit, MV_TAKE_ROWS, OP_DIV, OP_MUL
 
 #: the most axes of a tensor (core/function_call.mojo FUNCTION_RANK_MAX)
 comptime TN_AXES = 8
+#: how the singular vectors are found (the word svd)
+comptime TN_TRUNCATED = 0
+comptime TN_SYMEIG = 1
+comptime TN_RANDOMIZED = 2
+comptime TN_OVER = 5
+comptime TN_POWERS = 2
+#: the first of the streams of a range's drawn columns, a mode each
+comptime TN_RANGE_STREAM = 1 << 20
 
 
 def tn_refused(who: String, text: String) -> Error:
@@ -342,7 +354,52 @@ def tn_first(mut kit: LinKit, m: Int, k: Int) raises -> Int:
     return mx_cols(kit, KitPair(m, -1), 0, k).re
 
 
-def tn_leading(mut kit: LinKit, x: Int, dims: List[Int], mode: Int, k: Int) raises -> Int:
+def tn_eigen_last(mut kit: LinKit, gram: Int, k: Int) raises -> Int:
+    """The eigenvectors of the k largest eigenvalues of a symmetric matrix, the largest one's first."""
+    var wide = kit.r(gram)
+    var vectors = 0
+    _ = kit.eigh(gram, 1, vectors)
+    var places = List[Int32](capacity=k)
+    for c in range(k):  # small-loop(the rank)
+        places.append(Int32(wide - 1 - c))  # (the values ascend)
+    var last = ip_columns(kit, KitPair(vectors, -1), places, 0, k).re
+    return tn_signed(kit, last)
+
+
+def tn_right(mut kit: LinKit, w: Int, k: Int, svd: Int, seed: UInt64, stream: Int) raises -> Int:
+    """The k leading right singular vectors of w (k at most its smaller extent) as `svd` names the way to them (module note); `stream`: of the
+    numbers a range is drawn by."""
+    var rest = kit.r(w)
+    var wide = kit.c(w)
+    var u = 0
+    var s = 0
+    var vt = 0
+    if svd == TN_SYMEIG:
+        var gram = kit.mm(w, w, ta=True)
+        return tn_eigen_last(kit, gram, k)
+    if svd == TN_RANDOMIZED:
+        var columns = min(k + TN_OVER, min(rest, wide))
+        var drawn = ip_draws(kit, rest, columns, seed, TN_RANGE_STREAM + stream, IP_NORMAL)
+        var y = kit.mm(w, drawn, ta=True)
+        var r = 0
+        for _ in range(TN_POWERS):  # driver-loop: over the rounds
+            var q = fx_qr(kit, y, columns, columns, r)
+            var z = kit.mm(w, q)
+            var across = fx_qr(kit, z, columns, columns, r)
+            y = kit.mm(w, across, ta=True)
+        var base = fx_qr(kit, y, columns, columns, r)
+        var small = kit.mm(w, base)
+        _svd_own(kit, small, rest, columns, u, s, vt)
+        var v = kit.mm(base, vt, tb=True)
+        var first = tn_first(kit, v, k)
+        return tn_signed(kit, first)
+    _svd_own(kit, w, rest, wide, u, s, vt)
+    var v = kit.transpose(vt)
+    var some = tn_first(kit, v, k)
+    return tn_signed(kit, some)
+
+
+def tn_leading(mut kit: LinKit, x: Int, dims: List[Int], mode: Int, k: Int, svd: Int, seed: UInt64) raises -> Int:
     """The min(k, I, the others) leading left singular vectors of mode `mode`'s unfolding, (I, ..)."""
     var order = List[Int]()
     for j in range(len(dims)):  # small-loop(the tensor's axes)
@@ -352,10 +409,4 @@ def tn_leading(mut kit: LinKit, x: Int, dims: List[Int], mode: Int, k: Int) rais
     var wide = dims[mode]
     var rest = kit.n(x) // wide
     var turned = tn_permuted(kit, x, dims, order, rest, wide)
-    var u = 0
-    var s = 0
-    var vt = 0
-    _svd_own(kit, turned, rest, wide, u, s, vt)
-    var v = kit.transpose(vt)
-    var some = tn_first(kit, v, min(k, min(rest, wide)))
-    return tn_signed(kit, some)
+    return tn_right(kit, turned, min(k, min(rest, wide)), svd, seed, mode)

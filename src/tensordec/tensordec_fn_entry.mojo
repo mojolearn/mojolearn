@@ -52,13 +52,13 @@ from gemm.linalg_fn_entry import (
     LINALG_FN_ADDRESSES, LINALG_FN_CALL, LINALG_FN_DTYPE0, LINALG_FN_IN0, LINALG_FN_LENT, LINALG_FN_OWN_WORDS, _kit, _lent_call,
     linalg_fn_given, linalg_fn_mint, linalg_fn_own_words, linalg_fn_shape,
 )
-from tensordec.cp import CP_ALS, CP_SAMPLED, CpAsk, cp_fit, cp_lent, cp_symmetric
+from tensordec.cp import CP_ALS, CP_HALS, CP_PASSES_EXACT, CP_SAMPLED, CpAsk, cp_fit, cp_lent, cp_symmetric
 from tensordec.slices import s2_fit
 from tensordec.steps import (
     TN_AXES, TnArray, tn_chain, tn_count, tn_cp_whole, tn_fits, tn_folded, tn_line, tn_mode, tn_mttkrp, tn_permuted, tn_refused, tn_same,
     tn_unfolded,
 )
-from tensordec.train import RpAsk, TrMade, rpca_fit, tr_fit, tr_whole, tt_fit
+from tensordec.train import RpAsk, TrMade, TrWay, rpca_fit, tr_fit, tr_whole, tt_fit
 from tensordec.tucker import TkAsk, tk_fit, tk_times
 from x_decomp.linalg_ops_kit_run import LinKit, OP_MUL
 
@@ -124,8 +124,9 @@ comptime _Q_N_MODES = 89
 comptime _Q_N_GIVEN = 90
 comptime _Q_FORM = 91  # fixed: which member of a family
 comptime _Q_REPEATS = 92
-comptime _Q_SVD = 92  # of a CP decomposition, which repeats nothing: CP_TRUNCATED, CP_SYMEIG, CP_RANDOMIZED
+comptime _Q_SVD = 92  # of every decomposition but the symmetric one: tensordec/steps.mojo TN_TRUNCATED, TN_SYMEIG, TN_RANDOMIZED
 comptime _Q_ITERATIONS = 93
+comptime _Q_EXACT = 93  # of non_negative_parafac_hals, which has no iterations inside
 comptime _Q_RANK = 94  # of a CP decomposition: one number
 comptime _Q_LINE = 95
 # the settings' floats
@@ -659,6 +660,19 @@ def _held(a: MxIntPtr, q: MxIntPtr, modes: List[Int], n: Int, started: Bool, nam
     return held^
 
 
+def _penalties(a: MxIntPtr, q: MxIntPtr, n: Int, who: String) raises -> List[Float64]:
+    """sparsity_coefficients: a number of at least 0 for each of n modes, or one for all; none where none were given."""
+    var found = List[Float64]()
+    if a[unsafe_offset=_A_RANKS] == 0:
+        return found^
+    var words = fn_lent[DType.float64](a[unsafe_offset=_A_RANKS], q[unsafe_offset=_Q_RANKS])
+    if len(words) != 1 and len(words) != n:
+        raise tn_refused(who, "sparsity_coefficients has " + String(len(words)) + " numbers for " + String(n) + " modes: give one, or one for each")
+    for k in range(n):  # small-loop(the modes)
+        found.append(_tolerance(words[k if len(words) == n else 0], String("a number of sparsity_coefficients"), who))
+    return found^
+
+
 def _parafac(a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
     var form = q[unsafe_offset=_Q_FORM]
     var names: List[String] = [String("parafac"), String("non_negative_parafac"), String("non_negative_parafac_hals"), String("randomised_parafac")]
@@ -679,6 +693,10 @@ def _parafac(a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
     ask.criterion = q[unsafe_offset=_Q_CRITERION]
     ask.want_errors = q[unsafe_offset=_Q_ERRORS] != 0
     ask.line = q[unsafe_offset=_Q_LINE] != 0
+    if form == CP_HALS:
+        if q[unsafe_offset=_Q_EXACT] != 0:
+            ask.passes = CP_PASSES_EXACT
+        ask.penalties = _penalties(a, q, n, who)
     if form == CP_SAMPLED:
         ask.samples = _at_least(q[unsafe_offset=_Q_SAMPLES], 1, String("n_samples"), who)
         ask.stagnation = _at_least(q[unsafe_offset=_Q_STAGNATION], 0, String("max_stagnation"), who)
@@ -729,6 +747,7 @@ def _tucker(a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
     var ask = TkAsk(who, modes.copy(), ranks.copy())
     ask.most = _at_least(q[unsafe_offset=_Q_MOST], 0, String("n_iter_max"), who)
     ask.start = q[unsafe_offset=_Q_INIT]
+    ask.svd = q[unsafe_offset=_Q_SVD]
     ask.tol = _tolerance(f[unsafe_offset=_F_TOL], String("tol"), who)
     ask.seed = _seed(q, who)
     ask.want_errors = q[unsafe_offset=_Q_ERRORS] != 0
@@ -770,6 +789,7 @@ def _train(operation: Int, a: MxIntPtr, q: MxIntPtr) raises:
     var x = _input(a, _X, String("tensor") if operation == TF_TRAIN_MATRIX else String("input_tensor"), 1, who)
     var n = len(x.dims)
     var middle = List[List[Int]]()
+    var by = TrWay(q[unsafe_offset=_Q_SVD], _seed(q, who))
     if operation == TF_TRAIN_MATRIX:
         if n % 2 != 0:
             raise tn_refused(who, "the tensor has shape " + shape_text(x.dims) + ": the rows' extents and then as many of the columns'")
@@ -782,7 +802,7 @@ def _train(operation: Int, a: MxIntPtr, q: MxIntPtr) raises:
             dims.append(x.dims[k] * x.dims[half + k])
             var pair: List[Int] = [x.dims[k], x.dims[half + k]]
             middle.append(pair^)
-        var made = tt_fit(a, x, order, dims, _ends_ranks(a, q, half, False, who))
+        var made = tt_fit(a, x, order, dims, _ends_ranks(a, q, half, False, who), by)
         _cores(a, made, middle)
         _ = len(made.cores)  # lent to the kit there
         return
@@ -793,14 +813,14 @@ def _train(operation: Int, a: MxIntPtr, q: MxIntPtr) raises:
         var order = List[Int]()
         for k in range(n):  # small-loop(the modes)
             order.append(k)
-        var made = tt_fit(a, x, order, x.dims, _ends_ranks(a, q, n, False, who))
+        var made = tt_fit(a, x, order, x.dims, _ends_ranks(a, q, n, False, who), by)
         _cores(a, made, middle)
         _ = len(made.cores)  # lent to the kit there
         return
     if n < 2:
         raise tn_refused(who, "a ring has two modes or more")
     var mode = _mode(q[unsafe_offset=_Q_MODE], n, String("mode"), who)
-    var made = tr_fit(a, x, _ends_ranks(a, q, n, True, who), mode, who)
+    var made = tr_fit(a, x, _ends_ranks(a, q, n, True, who), mode, by, who)
     _cores(a, made, middle)
     _ = len(made.cores)  # lent to the kit there
 
@@ -844,11 +864,19 @@ def _slices(a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
     tn_fits(size, who)
     ask.most = _at_least(q[unsafe_offset=_Q_MOST], 1, String("n_iter_max"), who)
     ask.start = q[unsafe_offset=_Q_INIT]
+    ask.svd = q[unsafe_offset=_Q_SVD]
     ask.tol = _tolerance(f[unsafe_offset=_F_TOL], String("tol"), who)
     ask.seed = _seed(q, who)
     ask.normalize = q[unsafe_offset=_Q_NORMALIZE] != 0
     ask.want_errors = q[unsafe_offset=_Q_ERRORS] != 0
     ask.line = q[unsafe_offset=_Q_LINE] != 0
+    var signless = _modes(a, q, 3, String("nn_modes"), who)
+    if len(signless) > 0:
+        ask.signless = List[Bool](length=3, fill=False)
+    for k in range(len(signless)):  # small-loop(the modes named)
+        if signless[k] == 1:
+            raise tn_refused(who, "nn_modes names mode 1: B stands behind the projections, which decide its signs; the modes 0 and 2 can be nonnegative")
+        ask.signless[signless[k]] = True
     ask.fixed = List[Bool](length=3, fill=False)
     var ranks = List[Int](length=3, fill=ask.rank)
     ask.given = _given_start(a, size, [0, 1, 2], ranks, who)

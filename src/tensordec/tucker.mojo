@@ -20,7 +20,7 @@ from gemm.linalg_fn_entry import _kit
 from interpolative.decompose import IP_UNIFORM, ip_draws
 from tensordec.cp import CP_RANDOM, CP_START_STREAM, CpData, cp_kept, cp_lent
 from tensordec.steps import (
-    TnArray, tn_column_lengths, tn_count, tn_leading, tn_length, tn_mode, tn_over, tn_refused, tn_unfolded,
+    TN_TRUNCATED, TnArray, tn_column_lengths, tn_count, tn_leading, tn_length, tn_mode, tn_over, tn_refused, tn_unfolded,
 )
 from x_decomp.cells import OP_MUZ
 from x_decomp.linalg_ops_kit_run import LinKit, OP_ABS, OP_MUL
@@ -36,6 +36,7 @@ struct TkAsk(Movable):
     var ranks: List[Int]
     var most: Int
     var start: Int
+    var svd: Int  # steps.mojo TN_TRUNCATED, TN_SYMEIG, TN_RANDOMIZED: of the start and of every sweep
     var tol: Float64
     var seed: UInt64
     var fixed: List[Bool]
@@ -51,6 +52,7 @@ struct TkAsk(Movable):
         self.ranks = ranks^
         self.most = 100
         self.start = 0
+        self.svd = TN_TRUNCATED
         self.tol = 1e-4
         self.seed = UInt64(0)
         self.given = List[TnArray]()
@@ -99,7 +101,7 @@ def _start(mut kit: LinKit, x: Int, dims: List[Int], k: Int, ask: TkAsk) raises 
             return draws
         var r = 0
         return fx_qr(kit, draws, ask.ranks[k], ask.ranks[k], r)
-    var made = tn_leading(kit, x, dims, mode, ask.ranks[k])
+    var made = tn_leading(kit, x, dims, mode, ask.ranks[k], ask.svd, ask.seed)
     if kit.c(made) < ask.ranks[k]:
         raise tn_refused(ask.who, "mode " + String(mode) + "'s unfolding has " + String(kit.c(made)) + " singular vectors, fewer than the rank "
             + String(ask.ranks[k]))
@@ -162,7 +164,7 @@ def tk_fit(a: MxIntPtr, x: TnArray, mask: List[TnArray], ask: TkAsk) raises -> T
                         if ask.nonnegative:
                             factors[k] = _factor_up(kit, small, at, g, core_dims, factors, ask.modes, k)
                         else:
-                            factors[k] = tn_leading(kit, small, at, ask.modes[k], ask.ranks[k])
+                            factors[k] = tn_leading(kit, small, at, ask.modes[k], ask.ranks[k], ask.svd, ask.seed)
                             if kit.c(factors[k]) < ask.ranks[k]:
                                 raise tn_refused(ask.who, "the rank of one mode is larger than the product of the others'")
                     if ask.nonnegative:

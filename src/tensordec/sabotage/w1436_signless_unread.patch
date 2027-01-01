@@ -1,0 +1,7 @@
+--- a/tensordec/tensordec_fn_entry.mojo
++++ b/tensordec/tensordec_fn_entry.mojo
+@@ -878,3 +878,3 @@
+             raise tn_refused(who, "nn_modes names mode 1: B stands behind the projections, which decide its signs; the modes 0 and 2 can be nonnegative")
+-        ask.signless[signless[k]] = True
++        ask.signless[signless[k]] = False  # SABOTAGE w1436-signless-unread: nn_modes holds no factor
+     ask.fixed = List[Bool](length=3, fill=False)
