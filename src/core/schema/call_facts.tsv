@@ -3786,6 +3786,10 @@ spatial.distance_matrix	y	shape	[n,d]	spatial/distance_fn_entry.mojo	"ValueError
 spatial.procrustes	->mtx1	shape_of	data1	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("mtx1"), MEMBER_F32, ashape, first^)
 spatial.procrustes	->mtx2	shape_of	data1	gemm/linalg_fn_entry.mojo	linalg_fn_field(a, String("mtx2"), MEMBER_F32, ashape, second^)
 spatial.procrustes	->disparity	shape	[]	gemm/linalg_fn_entry.mojo	_results(a)[].append(result_words(String("disparity"), left, 0))
+spatial.Delaunay	added	shape	[more,d]	x_neighbors/graph_fn_entry.mojo	"ValueError: mojolearn.spatial: the rows added have "
+spatial.ConvexHull	added	shape	[more,d]	x_neighbors/graph_fn_entry.mojo	"ValueError: mojolearn.spatial: the rows added have "
+spatial.Voronoi	added	shape	[more,d]	x_neighbors/graph_fn_entry.mojo	"ValueError: mojolearn.spatial: the rows added have "
+spatial.HalfspaceIntersection	added	shape	[more,d + 1]	x_neighbors/graph_fn_entry.mojo	"ValueError: mojolearn.spatial: the rows added have "
 spatial.Delaunay	->simplices	shape	[simplices,d + 1]	x_neighbors/graph_fn_entry.mojo	_put_ids(a, String("simplices"), answer.simplices, stay, d + 1)
 spatial.Delaunay	->neighbors	shape	[simplices,d + 1]	x_neighbors/graph_fn_entry.mojo	_put_ids(a, String("neighbors"), answer.neighbors, stay, d + 1)
 spatial.Delaunay	->convex_hull	shape	[facets,d]	x_neighbors/graph_fn_entry.mojo	_put_ids(a, String("convex_hull"), answer.outline, stay, d)
