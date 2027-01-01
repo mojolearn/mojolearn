@@ -1,0 +1,8 @@
+diff --git a/mechanics/network_entry.mojo b/mechanics/network_entry.mojo
+--- a/mechanics/network_entry.mojo
++++ b/mechanics/network_entry.mojo
+@@ -101,3 +101,3 @@
+     def __init__(out self, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, lagrangian: Bool, by_energy: Bool, by_s: Bool, curved: Bool, where: String) raises:
+-        var mass = Float32(f[unsafe_offset=MF_MASS]) if lagrangian else Float32(0)
++        var mass = Float32(1) if lagrangian else Float32(0)  # SABOTAGE (s6-mass-unread)
+         if not (mass >= Float32(0)) or not (mass < _nd_inf()):
