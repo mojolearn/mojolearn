@@ -205,6 +205,25 @@ def _bins(device: Int, points: _Points, n: Int, d: Int, bin_no: Int, max_dist: F
     return nb
 
 
+def _asked_bins(a: _API, q: _API, f: _F64P, mut bin_no: Int, mut limit: Float32) raises:
+    """What a variogram call says of its standard bins (GSTools' **std_bins): how many, -1 as GSTools counts them, and their last edge, below 0
+    a third of the box's diagonal. A few compares, once a call."""
+    bin_no = -1
+    limit = Float32(-1.0)
+    var counted = q[unsafe_offset=9] != GEOSTAT_FN_NONE
+    var ended = f[unsafe_offset=4] != 0.0
+    if not counted and not ended:
+        return
+    var who = String("vario_estimate")
+    geo_refuse_if(a[unsafe_offset=2] != 0, who, "bin_no and max_dist make the bins that bin_edges gives: give the one or the other")
+    if counted:
+        bin_no = q[unsafe_offset=9]
+        geo_bins_check_bin_no(bin_no, who)
+    if ended:
+        limit = geo_f32(f[unsafe_offset=5])
+        geo_bins_check_max_dist(limit, who)
+
+
 def _asks(a: _API, q: _API, f: _F64P) -> Bool:
     """Whether a variogram call asks something of its points (module note THE POINTS): a few compares of request words, once."""
     return (a[unsafe_offset=_MASK] != 0 or q[unsafe_offset=_SAMPLE_SIZE] != GEOSTAT_FN_NONE or q[unsafe_offset=_LATLON] != 0
@@ -238,7 +257,10 @@ def _sizes(op: Int, a: _API, q: _API, f: _F64P) raises:
         var e = Int(s[unsafe_offset=_VARIO_E])
         if e < 0 and _asks(a, q, f):
             n = _points_read(a, q, n, Int(s[unsafe_offset=0]), "vario_estimate")
-        s[unsafe_offset=_VARIO_B] = Int64(max(e - 1, 0)) if e >= 0 else Int64(geo_bin_count(-1, n))
+        var bins = -1
+        var limit = Float32(-1.0)
+        _asked_bins(a, q, f, bins, limit)
+        s[unsafe_offset=_VARIO_B] = Int64(max(e - 1, 0)) if e >= 0 else Int64(geo_bin_count(bins, n))
         var groups = 1
         if Int(s[unsafe_offset=_VARIO_A]) >= 0:
             groups = Int(s[unsafe_offset=_VARIO_A])
@@ -294,12 +316,15 @@ def _vario(a: _API, q: _API, f: _F64P, middles: Int = 0) raises -> Int:
     var edges_at = 0
     var centers_at = 0  # the bin centres on the device
     var nb: Int
+    var bin_no = -1
+    var limit = Float32(-1.0)
+    _asked_bins(a, q, f, bin_no, limit)
     if any_there:
         # an array lent on the device: the edges and their centres stay there too, one word home says whether they rise
-        var count = geo_bin_count(-1, n) + 1 if a[unsafe_offset=2] == 0 else q[unsafe_offset=3]
+        var count = geo_bin_count(bin_no, n) + 1 if a[unsafe_offset=2] == 0 else q[unsafe_offset=3]
         if a[unsafe_offset=2] == 0:
             edges_at = rooms.room(count)
-            _ = _bins(device, rows, n, d, -1, Float32(-1.0), edges_at, GEO_LENT_EDGES)
+            _ = _bins(device, rows, n, d, bin_no, limit, edges_at, GEO_LENT_EDGES)
         elif edges_lent:
             edges_at = a[unsafe_offset=2]
             _finite(edges_at, count, "bin_edges", True)
@@ -315,9 +340,9 @@ def _vario(a: _API, q: _API, f: _F64P, middles: Int = 0) raises -> Int:
         lent |= GEO_LENT_BINS
     else:
         if a[unsafe_offset=2] == 0:
-            var nb0 = geo_bin_count(-1, n)
+            var nb0 = geo_bin_count(bin_no, n)
             edges = List[Float32](length=nb0 + 1, fill=Float32(0.0))
-            _ = _bins(device, rows, n, d, -1, Float32(-1.0), Int(edges.unsafe_ptr()))
+            _ = _bins(device, rows, n, d, bin_no, limit, Int(edges.unsafe_ptr()))
         else:
             _finite(a[unsafe_offset=2], q[unsafe_offset=3], "bin_edges")
             edges = geo_words(a[unsafe_offset=2], q[unsafe_offset=3])
@@ -529,9 +554,15 @@ def _vario_asked_there(a: _API, q: _API, f: _F64P, count: Int, scale: Float32) r
     var edges_at: Int
     var edge_count: Int
     if a[unsafe_offset=2] == 0:
-        edge_count = geo_bin_count(-1, n) + 1
+        var bin_no = -1
+        var limit = Float32(-1.0)
+        _asked_bins(a, q, f, bin_no, limit)
+        edge_count = geo_bin_count(bin_no, n) + 1
         edges_at = rooms.room(edge_count)
-        _standard_edges_there(device, pos_at, n, d, -1, latlon, scale, edges_at, GEO_LENT_EDGES)
+        if limit >= Float32(0):  # (in the edges' own unit already)
+            _ = _bins(device, _Points(), 0, 0, edge_count - 1, limit, edges_at, GEO_LENT_EDGES)
+        else:
+            _standard_edges_there(device, pos_at, n, d, bin_no, latlon, scale, edges_at, GEO_LENT_EDGES)
     else:
         edge_count = q[unsafe_offset=3]
         edges_at = _there(rooms, a[unsafe_offset=2], edge_count, q[unsafe_offset=_EDGES_DTYPE])
@@ -579,6 +610,7 @@ def _ints_of(q: _API, d: Int, n: Int, edges: Int) -> List[Int]:
     ints[1] = n
     ints[2] = n
     ints[3] = edges
+    ints[9] = GEOSTAT_FN_NONE  # (the bins are made)
     return ints^
 
 
@@ -594,11 +626,12 @@ def _addresses_of(a: _API, pos: Int, field: Int, edges: Int) -> List[Int]:
 
 
 def _floats_of(f: _F64P) -> List[Float64]:
-    """The request's float words, its missing value dealt with."""
+    """The request's float words, its missing value dealt with and its bins made."""
     var floats = List[Float64](capacity=GEOSTAT_FN_FLOATS)
     for k in range(GEOSTAT_FN_FLOATS):  # small-loop(the request's words)
         floats.append(f[unsafe_offset=k])
     floats[3] = bitcast[DType.float64](UInt64(0x7FF8000000000000))
+    floats[4] = 0.0
     return floats^
 
 
@@ -668,9 +701,16 @@ def _vario_asked(a: _API, q: _API, f: _F64P) raises -> Int:
     _finite(Int(pos.unsafe_ptr()), n * d, "pos")
     var edges: List[Float32]
     if a[unsafe_offset=2] == 0:
-        edges = _standard_edges(a[unsafe_offset=GEOSTAT_FN_DEVICE_SLOT], pos, n, d, -1, latlon)
-        if scale != Float32(1):
-            _times(edges, scale)
+        var bin_no = -1
+        var limit = Float32(-1.0)
+        _asked_bins(a, q, f, bin_no, limit)
+        if limit >= Float32(0):  # (in the edges' own unit already)
+            edges = List[Float32](length=geo_bin_count(bin_no, n) + 1, fill=Float32(0))
+            _ = _bins(a[unsafe_offset=GEOSTAT_FN_DEVICE_SLOT], _Points(), 0, 0, len(edges) - 1, limit, Int(edges.unsafe_ptr()))
+        else:
+            edges = _standard_edges(a[unsafe_offset=GEOSTAT_FN_DEVICE_SLOT], pos, n, d, bin_no, latlon)
+            if scale != Float32(1):
+                _times(edges, scale)
     else:
         edges = geo_words(a[unsafe_offset=2], q[unsafe_offset=3])
     var nb = geo_vario_check_edges(edges, who)

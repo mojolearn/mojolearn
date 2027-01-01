@@ -89,8 +89,10 @@ def _fit[E: CdeColumn](mut col: E, ask: AlsListed) raises:
     var settings = AlsAsk(weights, reg)
     var users = col.answer(ask.users, m.rows * k, False)
     var items = col.answer(ask.items, m.cols * k, False)
-    copy_words(col, col.lend(ask.users, m.rows * k, False), users)
-    copy_words(col, col.lend(ask.items, m.cols * k, False), items)
+    var first_users = col.lend(ask.users, m.rows * k, False)
+    var first_items = col.lend(ask.items, m.cols * k, False)
+    copy_words(col, first_users, users)
+    copy_words(col, first_items, items)
     var told = ask.losses != 0 and ask.passes > 0
     var losses = Words()
     if told:
@@ -107,7 +109,8 @@ def _fit[E: CdeColumn](mut col: E, ask: AlsListed) raises:
         else:
             col.cells[AlsWeights[ALS_WEIGHED]](m.rows, 0, 0, weighed, m.entries + m.rows)
         var total = col.answer(ask.weight, 1, False)
-        fold_rows(col, weighed.h, m.rows, 1, total, rs_fold_room(col, m.rows))
+        var fold = rs_fold_room(col, m.rows)
+        fold_rows(col, weighed.h, m.rows, 1, total, fold)
         col.land(total, ask.weight, False)
     var nothing = col.put_ints([0])
     _ = col.home_ints(nothing)  # waits: what stands before the clock is done
