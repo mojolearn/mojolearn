@@ -3,7 +3,7 @@ function varargout = numerical_inverse_ppf(varargin)
 %   [result] = mojolearn.stats.sampling.numerical_inverse_ppf(u, dist, args, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     u: an array (F64). The probabilities (array_like), from 0 to 1; NaN is answered for the others.
-%     dist: an array (F64), optional. The distribution: one of mojolearn.stats with numbers for its parameters, such as stats.make_distribution('gamma', 2) (in Python the object itself, elsewhere the law it holds). None: the density is pdf.
+%     dist: an array (F64), optional. The distribution: one of mojolearn.stats with numbers for its parameters, such as stats.make_distribution('gamma', 2) (in Python the object itself, elsewhere the law it holds). None: the density is pdf. Its few numbers are read on the host, where the sampler is set up.
 %     args: an array (F64), optional. Numbers for the programs' inputs after x, in their order. With dist: the distribution's shape parameters, in the place of those it was made with. Read on the host, where a sampler's table is put together.
 %     loc: an array (F64), optional. A shift of the numbers, one number (default 0), read on the host.
 %     scale: an array (F64), optional. A scale of the numbers, one number above 0 (default 1), read on the host.

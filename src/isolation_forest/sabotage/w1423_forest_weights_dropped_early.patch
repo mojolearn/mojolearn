@@ -1,10 +1,10 @@
 --- a/isolation_forest/isolation_forest_member.mojo
 +++ b/isolation_forest/isolation_forest_member.mojo
-@@ -706,5 +706,5 @@
-     if call[].weights.rows > 0:
+@@ -707,6 +707,6 @@
          _weighted_fit(slot, call)
          return
--    _fit_rows(slot, call)
--    slot[].weights = List[Float32]()  # (behind the fit: a refused one keeps the last forest, and the weights that drew it)
 +    slot[].weights = List[Float32]()  # SABOTAGE w1423-forest-weights-dropped-early: gone before the fit is known to be served
-+    _fit_rows(slot, call)
+     _fit_rows(slot, call)
+-    slot[].weights = List[Float32]()  # (behind the fit: a refused one keeps the last forest, and the weights that drew it)
+ 
+ 

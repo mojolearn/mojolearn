@@ -5585,6 +5585,7 @@ var fnStreamingClustream = &function{path: "streaming.clustream"}
 var fnStreamingDenstream = &function{path: "streaming.denstream"}
 var fnStreamingClusterMany = &function{path: "streaming.cluster_many"}
 var fnStreamingMicroClusters = &function{path: "streaming.micro_clusters"}
+var fnStreamingClusterManyVjp = &function{path: "streaming.cluster_many_vjp"}
 var fnStreamingTreeNodes = &function{path: "streaming.tree_nodes"}
 var fnStreamingHoeffdingBound = &function{path: "streaming.hoeffding_bound"}
 var fnStreamingProgressiveValScore = &function{path: "streaming.progressive_val_score"}
@@ -7329,7 +7330,9 @@ func AstroBallisticTrajectoryDeviceNone() Option { return With("device", None())
 // It returns the function's outputs by name: gradient (data).
 //
 // Arrays:
-//   - state: The policy: an object of this module, or the float64 array it holds.
+//   - state: The policy: an object of this module, or the float64 array it holds. Of one on the
+//     device the settings, the record's first numbers, are read on the host, one copy a call; the
+//     rest is read where it lies.
 //   - grad_propensities: The number's gradient in the propensities, (n,).
 //   - advice: For EXP4: the probability each expert gives each arm in each round, (n, n_experts,
 //     n_arms).
@@ -7358,7 +7361,9 @@ func BanditsSuggestVjpDeviceNone() Option { return With("device", None()) }
 // It returns the function's outputs by name: gradient (data).
 //
 // Arrays:
-//   - state: The policy: an object of this module, or the float64 array it holds.
+//   - state: The policy: an object of this module, or the float64 array it holds. Of one on the
+//     device the settings, the record's first numbers, are read on the host, one copy a call; the
+//     rest is read where it lies.
 //   - grad_state: The number's gradient in the record observe answered, of its shape.
 //   - arms: The arm taken in each round, (n,), from 0.
 //   - rewards: The reward of each round, (n,).
@@ -7388,13 +7393,15 @@ func BanditsObserveVjpDevice(v string) Option { return With("device", Str(v)) }
 // BanditsObserveVjpDeviceNone sets device to None.
 func BanditsObserveVjpDeviceNone() Option { return With("device", None()) }
 
-// BanditsArmScoresVjp is bandits.arm_scores_vjp: The gradient of a number in the contexts of a linear or logistic policy, with wrt='arm_features' in its arms' features, or with wrt='state' in the record of any policy but BernoulliTS, whose draws are made by acceptance and rejection, and EXP4, which has no scores; given its gradient in the scores: the vector-Jacobian product of arm_scores. In a record the settings and the counts are constants, and their places hold 0. Where a bound's width is 0 its part is 0, and an arm never taken has the gradient 0. The normal draws of a Thompson sampler are held. The host reads the record's settings. Returns gradient, of the shape of contexts, arm_features or state.
+// BanditsArmScoresVjp is bandits.arm_scores_vjp: The gradient of a number in the contexts of a linear or logistic policy, with wrt='arm_features' in its arms' features, or with wrt='state' in the record of any policy but EXP4, which has no scores; given its gradient in the scores: the vector-Jacobian product of arm_scores. BernoulliTS' scores are Beta draws made by acceptance and rejection: their gradient in the sums of the rewards is that of the attempt the stream accepted, and the draw steps where another attempt is accepted. In a record the settings and the counts are constants, and their places hold 0. Where a bound's width is 0 its part is 0, and an arm never taken has the gradient 0. The normal draws of a Thompson sampler are held. The host reads the record's settings. Returns gradient, of the shape of contexts, arm_features or state.
 // Its arrays: state (F64); gradScores (F32); contexts (F32, nil: not given); armFeatures (F32, nil: not given).
 // Its options: BanditsArmScoresVjpPending, BanditsArmScoresVjpWrt, BanditsArmScoresVjpDevice.
 // It returns the function's outputs by name: gradient (data).
 //
 // Arrays:
-//   - state: The policy: an object of this module, or the float64 array it holds.
+//   - state: The policy: an object of this module, or the float64 array it holds. Of one on the
+//     device the settings, the record's first numbers, are read on the host, one copy a call; the
+//     rest is read where it lies.
 //   - grad_scores: The number's gradient in the scores, (n, n_arms).
 //   - contexts: What is known of each round, (n, n_features), for a policy with n_features.
 //   - arm_features: What is known of each arm in each round, (n, n_arms, n_arm_features), for a
@@ -7424,7 +7431,9 @@ func BanditsArmScoresVjpDeviceNone() Option { return With("device", None()) }
 // It returns the function's outputs by name: gradient (data).
 //
 // Arrays:
-//   - state: The policy: an object of this module, or the float64 array it holds.
+//   - state: The policy: an object of this module, or the float64 array it holds. Of one on the
+//     device the settings, the record's first numbers, are read on the host, one copy a call; the
+//     rest is read where it lies.
 //   - grad_probabilities: The number's gradient in the probabilities, (n, n_arms).
 //   - advice: For EXP4: the probability each expert gives each arm in each round, (n, n_experts,
 //     n_arms).
@@ -8902,8 +8911,8 @@ func CatalogSolversDirectoryNone() Option { return With("directory", None()) }
 //   - X: The covariates, one row per unit.
 //   - treatment: Whether each unit was treated: 1 or 0.
 //   - X_pred: The covariates of the units to score; None scores X.
-//   - treatment_pred: Whether each unit of X_pred was treated, read with calibrate_p=True; None is
-//     treatment.
+//   - treatment_pred: Whether each unit of X_pred was treated, a number a unit, read with
+//     calibrate_p=True; None is treatment. Read on the host, where the scores are calibrated.
 //
 // Outputs:
 //   - p: Clipped propensity scores of X_pred (X when X_pred is None).
@@ -9474,10 +9483,10 @@ func CausalLinearDmlResidualsDeviceNone() Option { return With("device", None())
 //
 // Arrays:
 //   - X: The rows, (m, p).
-//   - offsets: The fit's offsets, read by the host.
-//   - feature: Its feature, read by the host.
-//   - threshold: Its threshold, read by the host.
-//   - left: Its left, read by the host.
+//   - offsets: The fit's offsets, read on the host: one copy a call from the device.
+//   - feature: Its feature, read on the host likewise.
+//   - threshold: Its threshold.
+//   - left: Its left, read on the host likewise.
 //
 // Outputs:
 //   - leaves: The leaves, (m, trees).
@@ -15948,9 +15957,9 @@ func DifferentiateDifferenceVjpDevice(v string) Option { return With("device", S
 // DifferentiateDifferenceVjpDeviceNone sets device to None.
 func DifferentiateDifferenceVjpDeviceNone() Option { return With("device", None()) }
 
-// DifferentiatePropagate is differentiate.propagate: The mean and the covariance of a program's answer when its inputs are uncertain. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose inputs hold the n uncertain numbers, then args' numbers, and which answers m values; mean, (n,), and cov, (n, n), are the mean and the covariance of the uncertain ones. method='linear', the delta method: the mean is f(mean) and the covariance J cov J', J the program's own Jacobian at the mean; right to first order in the spread. 'unscented': f at 2 n + 1 points placed about the mean by the Cholesky factor of cov, weighed so that a quadratic f has its exact mean, with alpha, beta and kappa as Wan and van der Merwe name them; the defaults alpha=1, beta=2, kappa=0 keep the weights small. 'monte_carlo': f at `size` normal draws of the seed, the same draws on every device, and their mean and covariance (division by size - 1). 'pce', a polynomial chaos expansion: f of normal inputs as a sum of the orthonormal Hermite polynomials of total degree at most `order`, by projection on Gauss' rule of order + 1 nodes an input, (order + 1)^n points: the mean is the first coefficient and the covariance the sum of the others' products, exact for a polynomial f of that degree. Returns mean (m,), cov (m, m), and jac (m, n) for 'linear' or deviates for the others: the points before the factor places them, so that point k is mean + L deviates[k]; for 'pce' also coef, (terms, m), the terms by their total degree and then from the first input on, and weights, (terms, points), with coef = weights @ f(points). Computed in 64-bit arithmetic on every device. Inside a recording session the mean and the covariance have their gradients in mean, cov and args. A cov that is no covariance (an eigenvalue below 0) gives NaN. Example: the program x^2 at mean 0, cov 1 gives mean 0 and cov 0 by 'linear', whose slope there is 0, and mean 1 and cov 2, the exact ones, by 'unscented' and by 'pce'. For inputs of other laws and for what an expansion tells beyond these two see mojolearn.pce.
+// DifferentiatePropagate is differentiate.propagate: The mean and the covariance of a program's answer when its inputs are uncertain. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose inputs hold the n uncertain numbers, then args' numbers, and which answers m values; mean, (n,), and cov, (n, n), are the mean and the covariance of the uncertain ones. method='linear', the delta method: the mean is f(mean) and the covariance J cov J', J the program's own Jacobian at the mean; right to first order in the spread. 'unscented': f at 2 n + 1 points placed about the mean by the Cholesky factor of cov, weighed so that a quadratic f has its exact mean, with alpha, beta and kappa as Wan and van der Merwe name them; the defaults alpha=1, beta=2, kappa=0 keep the weights small. 'monte_carlo': f at `size` normal draws of the seed, the same draws on every device, and their mean and covariance (division by size - 1). 'pce', a polynomial chaos expansion: f of normal inputs as a sum of the orthonormal Hermite polynomials of total degree at most `order`, by projection on Gauss' rule of order + 1 nodes an input, (order + 1)^n points: the mean is the first coefficient and the covariance the sum of the others' products, exact for a polynomial f of that degree. In many inputs grid='smolyak' takes Smolyak's sparse grid in the place of all (order + 1)^n points: exact for the same polynomials, its points far fewer. Returns mean (m,), cov (m, m), and jac (m, n) for 'linear' or deviates for the others: the points before the factor places them, so that point k is mean + L deviates[k]; for 'pce' also coef, (terms, m), the terms by their total degree and then from the first input on, and weights, (terms, points), with coef = weights @ f(points). Computed in 64-bit arithmetic on every device. Inside a recording session the mean and the covariance have their gradients in mean, cov and args. A cov that is no covariance (an eigenvalue below 0) gives NaN. Example: the program x^2 at mean 0, cov 1 gives mean 0 and cov 0 by 'linear', whose slope there is 0, and mean 1 and cov 2, the exact ones, by 'unscented' and by 'pce'. For inputs of other laws and for what an expansion tells beyond these two see mojolearn.pce.
 // Its arrays: mean (F64); cov (F64); args (F64, nil: not given).
-// Its options: DifferentiatePropagateF, DifferentiatePropagateMethod, DifferentiatePropagateSize, DifferentiatePropagateSeed, DifferentiatePropagateAlpha, DifferentiatePropagateBeta, DifferentiatePropagateKappa, DifferentiatePropagateOrder, DifferentiatePropagateNumericMode, DifferentiatePropagateDevice.
+// Its options: DifferentiatePropagateF, DifferentiatePropagateMethod, DifferentiatePropagateSize, DifferentiatePropagateSeed, DifferentiatePropagateAlpha, DifferentiatePropagateBeta, DifferentiatePropagateKappa, DifferentiatePropagateOrder, DifferentiatePropagateGrid, DifferentiatePropagateNumericMode, DifferentiatePropagateDevice.
 // It returns the function's outputs by name: mean (data), cov (data), jac (data), deviates (data), coef (data), weights (data).
 //
 // Arrays:
@@ -15995,6 +16004,9 @@ func DifferentiatePropagateKappa(v float64) Option { return With("kappa", Float(
 
 // DifferentiatePropagateOrder sets order: 'pce': the greatest total degree of the expansion, 1 to 100. Default: 2.
 func DifferentiatePropagateOrder(v int64) Option { return With("order", Int(v)) }
+
+// DifferentiatePropagateGrid sets grid: 'pce': where f is evaluated. 'tensor': Gauss' rule of order + 1 nodes an input, every node beside every other, (order + 1)^n points. 'smolyak': Smolyak's sparse grid of the rules of 1 to order + 1 nodes, far fewer points in many inputs (221 for 59049 at n = 10 and order 2), some of whose weights are below 0; exact for a polynomial f of total degree at most `order` as the other is. One of 'tensor', 'smolyak'. Default: 'tensor'.
+func DifferentiatePropagateGrid(v string) Option { return With("grid", Str(v)) }
 
 // DifferentiatePropagateNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func DifferentiatePropagateNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
@@ -22388,7 +22400,7 @@ func IntegrateSolveIvpDevice(v string) Option { return With("device", Str(v)) }
 // IntegrateSolveIvpDeviceNone sets device to None.
 func IntegrateSolveIvpDeviceNone() Option { return With("device", None()) }
 
-// IntegrateForwardSensitivity is integrate.forward_sensitivity: Solve an initial value problem dy/dt = f(t, y), y(t0) = y0, and, beside it, the derivative of the solution in y0 and in args at every answered time (forward sensitivity analysis). The equation of the derivative S, dS/dt = (df/dy) S + df/dargs with S(t0) = [I, 0], is written exactly from fun's own program and integrated with the solution, in the same steps: rtol and atol hold for both, so the derivative is as accurate as the solution asks. Use it where a few numbers move many values (a fit's Jacobian, an error bar on a trajectory, which parameter matters when); the gradient of one loss in many numbers is cheaper through solve_ivp in a recording mojolearn.ops Session, which also differentiates t_span, t_eval and the times of events. fun, the methods and the options are solve_ivp's, and so are events, terminal and direction. The time of an event moves with the numbers too: where its function g is differentiable and crosses 0, d t_e / dp = -(dg/dy S + dg/dp) / (dg/dt + dg/dy f) by the implicit function theorem, and the state at the event moves with S + f d t_e / dp. They are answered as dt_events and dy_events beside t_events and y_events; where g only touches 0 the divisor is 0 and they are infinite or NaN. Returns t, y (n, m), dy (n, K, m), d y_i / d p_k at [i, k, j] with the K numbers those of y0 and then those of args (wrt='y0' or 'args': those alone), and solve_ivp's counts, status, message and success. One initial state; n (1 + K) is at most 1024. In a recording Session y and dy carry gradients in y0 and args, with t_eval given, by the continuous adjoint of the joined equation, and so do t_events, y_events, dt_events and dy_events, with or without t_eval, where the event crosses 0. y0 and args given as tensors on a GPU are read there and y and dy stay there. float32. Example: y' = a y from 2 with a = -0.5 has at t = 2 y = 0.7358, d y / d y0 = 0.3679 and d y / d a = 1.4715.
+// IntegrateForwardSensitivity is integrate.forward_sensitivity: Solve an initial value problem dy/dt = f(t, y), y(t0) = y0, and, beside it, the derivative of the solution in y0 and in args at every answered time (forward sensitivity analysis). The equation of the derivative S, dS/dt = (df/dy) S + df/dargs with S(t0) = [I, 0], is written exactly from fun's own program and integrated with the solution, in the same steps: rtol and atol hold for both, so the derivative is as accurate as the solution asks. Use it where a few numbers move many values (a fit's Jacobian, an error bar on a trajectory, which parameter matters when); the gradient of one loss in many numbers is cheaper through solve_ivp in a recording mojolearn.ops Session, which also differentiates t_span, t_eval and the times of events. fun, the methods and the options are solve_ivp's, and so are events, terminal and direction. The time of an event moves with the numbers too: where its function g is differentiable and crosses 0, d t_e / dp = -(dg/dy S + dg/dp) / (dg/dt + dg/dy f) by the implicit function theorem, and the state at the event moves with S + f d t_e / dp. They are answered as dt_events and dy_events beside t_events and y_events; where g only touches 0 the divisor is 0 and they are infinite or NaN. Returns t, y (n, m), dy (n, K, m), d y_i / d p_k at [i, k, j] with the K numbers those of y0 and then those of args (wrt='y0' or 'args': those alone), and solve_ivp's counts, status, message and success. With wrt='t0' the one number is t0, the time the solution starts at: the derivative obeys dS/dt = (df/dy) S from S(t0) = -f(t0, y0), which is one evaluation of fun on the host before the integration (a y0 or args on a GPU comes home for it, once). One initial state; n (1 + K) is at most 1024. In a recording Session y and dy carry gradients in y0 and args (not with wrt='t0'), with t_eval given, by the continuous adjoint of the joined equation, and so do t_events, y_events, dt_events and dy_events, with or without t_eval, where the event crosses 0. y0 and args given as tensors on a GPU are read there and y and dy stay there. float32. Example: y' = a y from 2 with a = -0.5 has at t = 2 y = 0.7358, d y / d y0 = 0.3679 and d y / d a = 1.4715.
 // Its arrays: tSpan (F64); y0 (F32); args (F32, nil: not given); tEval (F64, nil: not given); terminal (F64, nil: not given); direction (F64, nil: not given).
 // Its options: IntegrateForwardSensitivityFun, IntegrateForwardSensitivityWrt, IntegrateForwardSensitivityMethod, IntegrateForwardSensitivityEvents, IntegrateForwardSensitivityFirstStep, IntegrateForwardSensitivityMaxStep, IntegrateForwardSensitivityRtol, IntegrateForwardSensitivityAtol, IntegrateForwardSensitivityNumericMode, IntegrateForwardSensitivityDevice.
 // It returns the function's outputs by name: t (data), y (data), dy (data), t_events (data), y_events (data), dt_events (data), dy_events (data), nfev (data), njev (data), nlu (data), status (data), message (data), success (data).
@@ -22432,7 +22444,7 @@ func IntegrateForwardSensitivityFun(v Estimator) Option { return With("fun", Nes
 // IntegrateForwardSensitivityFunNone sets fun to None.
 func IntegrateForwardSensitivityFunNone() Option { return With("fun", None()) }
 
-// IntegrateForwardSensitivityWrt sets wrt: Which numbers the derivative is in: 'y0', 'args', or None for y0's and then args'. One of 'y0', 'args'. Default: None.
+// IntegrateForwardSensitivityWrt sets wrt: Which numbers the derivative is in: 'y0', 'args', None for y0's and then args', or 't0' for the one time the solution starts at. One of 'y0', 'args', 't0'. Default: None.
 func IntegrateForwardSensitivityWrt(v string) Option { return With("wrt", Str(v)) }
 
 // IntegrateForwardSensitivityWrtNone sets wrt to None.
@@ -22580,9 +22592,9 @@ func IntegrateOdeintDeviceNone() Option { return With("device", None()) }
 //
 // Arrays:
 //   - args: Numbers for the inputs of the program after the variables of integration, in their
-//     order.
+//     order. Read on the host, which hands them to every round.
 //   - points: Points where the integrand is difficult (a singularity, a jump): the range is cut
-//     there first.
+//     there first, on the host.
 //   - wvar: The weight's numbers: omega of 'cos' and 'sin', the pole of 'cauchy', or (alpha, beta),
 //     each above -1, of the 'alg' weights. Read on the host.
 //   - wopts_chebmo: The second of wopts: infodict's chebmo, (25, maxp1), a column a halving. The
@@ -22662,7 +22674,7 @@ func IntegrateQuadDeviceNone() Option { return With("device", None()) }
 //
 // Arrays:
 //   - args: Numbers for the inputs of the program after the variables of integration, in their
-//     order.
+//     order. Read on the host, which hands them to every round.
 //
 // Outputs:
 //   - y: The integral.
@@ -22708,7 +22720,7 @@ func IntegrateDblquadDeviceNone() Option { return With("device", None()) }
 //
 // Arrays:
 //   - args: Numbers for the inputs of the program after the variables of integration, in their
-//     order.
+//     order. Read on the host, which hands them to every round.
 //
 // Outputs:
 //   - y: The integral.
@@ -22760,7 +22772,7 @@ func IntegrateTplquadDeviceNone() Option { return With("device", None()) }
 //
 // Arrays:
 //   - args: Numbers for the inputs of the program after the variables of integration, in their
-//     order.
+//     order. Read on the host, which hands them to every round.
 //   - epsabs: Each variable's absolute tolerance, x0's first, or one number for all (SciPy's opts
 //     as a list of dicts: opts=[{'epsabs': ...}, ...]); None is 1.49e-8. Read on the host.
 //   - epsrel: Each variable's relative tolerance, x0's first, or one number for all; None is
@@ -22817,9 +22829,9 @@ func IntegrateNquadDeviceNone() Option { return With("device", None()) }
 //
 // Arrays:
 //   - points: Points where the integrand is difficult (a singularity, a jump): the range is cut
-//     there first.
+//     there first, on the host.
 //   - args: Numbers for the inputs of the program after the variables of integration, in their
-//     order.
+//     order. Read on the host, which hands them to every round.
 //
 // Outputs:
 //   - res: The integrals.
@@ -22885,12 +22897,12 @@ func IntegrateQuadVecDeviceNone() Option { return With("device", None()) }
 // It returns the function's outputs by name: estimate (data), error (data), status (data), regions (data), subdivisions (data), atol (data), rtol (data).
 //
 // Arrays:
-//   - a: The lower limits.
-//   - b: The upper limits.
+//   - a: The lower limits, read on the host.
+//   - b: The upper limits, read on the host.
 //   - args: Numbers for the inputs of the program after the variables of integration, in their
-//     order.
+//     order. Read on the host, which hands them to every round.
 //   - points: Points where the integrand is difficult (a singularity, a jump): the range is cut
-//     there first.
+//     there first, on the host.
 //
 // Outputs:
 //   - estimate: The integrals, in the shape of the program's output (a number for one value).
@@ -23092,8 +23104,8 @@ func IntegrateNsumDeviceNone() Option { return With("device", None()) }
 // It returns the function's outputs by name: integral (data), standard_error (data).
 //
 // Arrays:
-//   - a: The lower limits.
-//   - b: The upper limits.
+//   - a: The lower limits, read on the host.
+//   - b: The upper limits, read on the host.
 //
 // Outputs:
 //   - integral: The mean of the estimates, float64 (complex128 for the logarithm of a negative
@@ -35357,8 +35369,8 @@ func MetricsPairwisePairedCosineDistancesDeviceNone() Option { return With("devi
 // It returns the function's outputs by name: schema (data), n_rows (data), n_features (data), X_sha256 (data), y_sha256 (data), groups_sha256 (data), fold_assignment_sha256 (data), n_folds (data), fold_sizes (data), sha256 (data).
 //
 // Arrays:
-//   - X: The training data, in the order given to cross_val_score; hashed as given (dtype, shape,
-//     bytes).
+//   - X: The training data, in the order given to cross_val_score; read on the host and hashed as
+//     given (dtype, shape, bytes).
 //   - y: The targets, in the same order.
 //   - groups: Group labels, when the splitter reads them.
 //
@@ -38133,7 +38145,8 @@ func NdimageMaximumFilter1dDeviceNone() Option { return With("device", None()) }
 //   - input: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the
 //     linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 //   - footprint: The elements of the window that count (a value that is not 0), one dimension for
-//     each filtered axis. Give size or footprint; with both, size is ignored.
+//     each filtered axis. Give size or footprint; with both, size is ignored. Read on the host,
+//     where the window's offsets are made of it.
 //   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
 //     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
 //     place is not taken: give an array of that dtype.
@@ -38175,7 +38188,8 @@ func NdimageMinimumFilterDeviceNone() Option { return With("device", None()) }
 //   - input: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the
 //     linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 //   - footprint: The elements of the window that count (a value that is not 0), one dimension for
-//     each filtered axis. Give size or footprint; with both, size is ignored.
+//     each filtered axis. Give size or footprint; with both, size is ignored. Read on the host,
+//     where the window's offsets are made of it.
 //   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
 //     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
 //     place is not taken: give an array of that dtype.
@@ -38217,7 +38231,8 @@ func NdimageMaximumFilterDeviceNone() Option { return With("device", None()) }
 //   - input: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the
 //     linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 //   - footprint: The elements of the window that count (a value that is not 0), one dimension for
-//     each filtered axis. Give size or footprint; with both, size is ignored.
+//     each filtered axis. Give size or footprint; with both, size is ignored. Read on the host,
+//     where the window's offsets are made of it.
 //   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
 //     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
 //     place is not taken: give an array of that dtype.
@@ -38262,7 +38277,8 @@ func NdimageRankFilterDeviceNone() Option { return With("device", None()) }
 //   - input: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the
 //     linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 //   - footprint: The elements of the window that count (a value that is not 0), one dimension for
-//     each filtered axis. Give size or footprint; with both, size is ignored.
+//     each filtered axis. Give size or footprint; with both, size is ignored. Read on the host,
+//     where the window's offsets are made of it.
 //   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
 //     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
 //     place is not taken: give an array of that dtype.
@@ -38304,7 +38320,8 @@ func NdimageMedianFilterDeviceNone() Option { return With("device", None()) }
 //   - input: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the
 //     linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 //   - footprint: The elements of the window that count (a value that is not 0), one dimension for
-//     each filtered axis. Give size or footprint; with both, size is ignored.
+//     each filtered axis. Give size or footprint; with both, size is ignored. Read on the host,
+//     where the window's offsets are made of it.
 //   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
 //     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
 //     place is not taken: give an array of that dtype.
@@ -38349,9 +38366,10 @@ func NdimagePercentileFilterDeviceNone() Option { return With("device", None()) 
 //   - input: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the
 //     linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 //   - footprint: The elements of the window that count (a value that is not 0), one dimension for
-//     each filtered axis. Give size or footprint; with both, size is ignored.
+//     each filtered axis. Give size or footprint; with both, size is ignored. Read on the host,
+//     where the window's offsets are made of it.
 //   - structure: The structuring element's values, added by a dilation and subtracted by an
-//     erosion.
+//     erosion. Read on the host, with the window's offsets.
 //   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
 //     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
 //     place is not taken: give an array of that dtype.
@@ -38393,9 +38411,10 @@ func NdimageGreyErosionDeviceNone() Option { return With("device", None()) }
 //   - input: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the
 //     linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 //   - footprint: The elements of the window that count (a value that is not 0), one dimension for
-//     each filtered axis. Give size or footprint; with both, size is ignored.
+//     each filtered axis. Give size or footprint; with both, size is ignored. Read on the host,
+//     where the window's offsets are made of it.
 //   - structure: The structuring element's values, added by a dilation and subtracted by an
-//     erosion.
+//     erosion. Read on the host, with the window's offsets.
 //   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
 //     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
 //     place is not taken: give an array of that dtype.
@@ -38437,9 +38456,10 @@ func NdimageGreyDilationDeviceNone() Option { return With("device", None()) }
 //   - input: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the
 //     linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 //   - footprint: The elements of the window that count (a value that is not 0), one dimension for
-//     each filtered axis. Give size or footprint; with both, size is ignored.
+//     each filtered axis. Give size or footprint; with both, size is ignored. Read on the host,
+//     where the window's offsets are made of it.
 //   - structure: The structuring element's values, added by a dilation and subtracted by an
-//     erosion.
+//     erosion. Read on the host, with the window's offsets.
 //   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
 //     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
 //     place is not taken: give an array of that dtype.
@@ -38481,9 +38501,10 @@ func NdimageGreyOpeningDeviceNone() Option { return With("device", None()) }
 //   - input: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the
 //     linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 //   - footprint: The elements of the window that count (a value that is not 0), one dimension for
-//     each filtered axis. Give size or footprint; with both, size is ignored.
+//     each filtered axis. Give size or footprint; with both, size is ignored. Read on the host,
+//     where the window's offsets are made of it.
 //   - structure: The structuring element's values, added by a dilation and subtracted by an
-//     erosion.
+//     erosion. Read on the host, with the window's offsets.
 //   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
 //     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
 //     place is not taken: give an array of that dtype.
@@ -38525,9 +38546,10 @@ func NdimageGreyClosingDeviceNone() Option { return With("device", None()) }
 //   - input: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the
 //     linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 //   - footprint: The elements of the window that count (a value that is not 0), one dimension for
-//     each filtered axis. Give size or footprint; with both, size is ignored.
+//     each filtered axis. Give size or footprint; with both, size is ignored. Read on the host,
+//     where the window's offsets are made of it.
 //   - structure: The structuring element's values, added by a dilation and subtracted by an
-//     erosion.
+//     erosion. Read on the host, with the window's offsets.
 //   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
 //     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
 //     place is not taken: give an array of that dtype.
@@ -38569,9 +38591,10 @@ func NdimageMorphologicalGradientDeviceNone() Option { return With("device", Non
 //   - input: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the
 //     linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 //   - footprint: The elements of the window that count (a value that is not 0), one dimension for
-//     each filtered axis. Give size or footprint; with both, size is ignored.
+//     each filtered axis. Give size or footprint; with both, size is ignored. Read on the host,
+//     where the window's offsets are made of it.
 //   - structure: The structuring element's values, added by a dilation and subtracted by an
-//     erosion.
+//     erosion. Read on the host, with the window's offsets.
 //   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
 //     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
 //     place is not taken: give an array of that dtype.
@@ -38613,9 +38636,10 @@ func NdimageMorphologicalLaplaceDeviceNone() Option { return With("device", None
 //   - input: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the
 //     linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 //   - footprint: The elements of the window that count (a value that is not 0), one dimension for
-//     each filtered axis. Give size or footprint; with both, size is ignored.
+//     each filtered axis. Give size or footprint; with both, size is ignored. Read on the host,
+//     where the window's offsets are made of it.
 //   - structure: The structuring element's values, added by a dilation and subtracted by an
-//     erosion.
+//     erosion. Read on the host, with the window's offsets.
 //   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
 //     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
 //     place is not taken: give an array of that dtype.
@@ -38657,9 +38681,10 @@ func NdimageWhiteTophatDeviceNone() Option { return With("device", None()) }
 //   - input: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the
 //     linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 //   - footprint: The elements of the window that count (a value that is not 0), one dimension for
-//     each filtered axis. Give size or footprint; with both, size is ignored.
+//     each filtered axis. Give size or footprint; with both, size is ignored. Read on the host,
+//     where the window's offsets are made of it.
 //   - structure: The structuring element's values, added by a dilation and subtracted by an
-//     erosion.
+//     erosion. Read on the host, with the window's offsets.
 //   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
 //     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
 //     place is not taken: give an array of that dtype.
@@ -39276,7 +39301,7 @@ func NdimageValueIndicesDevice(v string) Option { return With("device", Str(v)) 
 // NdimageValueIndicesDeviceNone sets device to None.
 func NdimageValueIndicesDeviceNone() Option { return With("device", None()) }
 
-// NdimageWatershedIft is ndimage.watershed_ift: Watershed from markers by an image foresting transform (scipy.ndimage.watershed_ift): each element takes the marker it is reached from over the smallest largest step between neighbours' values. The queue that settles ties is serial, so the call runs on the CPU for every device and a call on a GPU says so in a warning. Example: watershed_ift([0, 0, 9, 0], markers=[1, 0, 0, 2]) is [1, 1, 2, 2].
+// NdimageWatershedIft is ndimage.watershed_ift: Watershed from markers by an image foresting transform (scipy.ndimage.watershed_ift): each element takes the marker it is reached from over the smallest largest step between neighbours' values. The queue that settles ties is serial, so the call runs on the CPU for every device and a call on a GPU says so in a warning; input, markers and structure are read on the host. Example: watershed_ift([0, 0, 9, 0], markers=[1, 0, 0, 2]) is [1, 1, 2, 2].
 // Its arrays: input (F64/F32/I32/I64/U8); markers (F64); structure (F32, nil: not given); output (F32/F64/I32/I64/U8/U32, nil: not given).
 // Its options: NdimageWatershedIftDevice.
 // It returns the function's outputs by name: out (data).
@@ -49057,7 +49082,8 @@ func PortfolioCvarEfficientFrontierMaxIter(v int64) Option { return With("max_it
 // Arrays:
 //   - X: Expression matrix (n_cells, n_genes): dense, or a CSR matrix.
 //   - groupby: Group label of each cell (numbers, or TEXT: m NUL-ended UTF-8 values in t bytes);
-//     groups ordered by sorted label (code-point order for TEXT).
+//     groups ordered by sorted label (code-point order for TEXT). Read on the host, where the
+//     groups are ordered.
 //
 // Outputs:
 //   - groups: The group label of each result row in the labels' own form: int64 for integer labels,
@@ -50687,7 +50713,8 @@ func ResampleResampleDeviceNone() Option { return With("device", None()) }
 // It returns the function's outputs by name: grad_states (data), grad_actions (data).
 //
 // Arrays:
-//   - env: The environment: an Env, one of make, or the float64 array it holds.
+//   - env: The environment: an Env, one of make, or the float64 array it holds. It is read on the
+//     host: one copy a call of one that lies on the device.
 //   - states: The states, (n_envs, n_state + 1).
 //   - actions: The actions.
 //   - grad_states: The number's gradient in the next states.
@@ -51134,7 +51161,9 @@ func RlPolyakUpdateDeviceNone() Option { return With("device", None()) }
 // It returns the function's outputs by name: gradient (data).
 //
 // Arrays:
-//   - state: The agent: an object of this module, or the float64 array it holds.
+//   - state: The agent: a QLearning, a SARSA or an ExpectedSARSA, or the float64 array it holds. Of
+//     one on the device the settings are read on the host, one copy a call; the table is read where
+//     it lies.
 //   - grad_state: The number's gradient in the record, of its shape.
 //   - states: The state before each transition.
 //   - actions: The action taken.
@@ -51161,7 +51190,9 @@ func RlObserveTransitionsVjpDeviceNone() Option { return With("device", None()) 
 // It returns the function's outputs by name: gradient (data).
 //
 // Arrays:
-//   - state: The agent: an object of this module, or the float64 array it holds.
+//   - state: The agent: a QLearning, a SARSA or an ExpectedSARSA, or the float64 array it holds. Of
+//     one on the device the settings are read on the host, one copy a call; the table is read where
+//     it lies.
 //   - grad_q_values: The number's gradient in q_values, (n_states, n_actions).
 //   - grad_values: Its gradient in values, (n_states,).
 //   - grad_mean_return: Its gradient in mean_return, one number.
@@ -51184,7 +51215,9 @@ func RlTableValuesVjpDeviceNone() Option { return With("device", None()) }
 // It returns the function's outputs by name: grad_state (data), grad_observations (data), grad_actions (data), grad_rewards (data), grad_next_observations (data).
 //
 // Arrays:
-//   - state: The agent: an object of this module, or the float64 array it holds.
+//   - state: The agent: an object of this module, or the float64 array it holds. Of one on the
+//     device the settings and the environment are read on the host, two copies of a few hundred
+//     numbers a call; the rest is read where it lies.
 //   - observations: What was seen before each step, (n, n_observation).
 //   - actions: The actions.
 //   - rewards: The rewards, (n,).
@@ -51214,7 +51247,9 @@ func RlObserveVjpDeviceNone() Option { return With("device", None()) }
 // It returns the function's outputs by name: gradient (data).
 //
 // Arrays:
-//   - state: The agent: an object of this module, or the float64 array it holds.
+//   - state: The agent: an object of this module, or the float64 array it holds. Of one on the
+//     device the settings and the environment are read on the host, two copies of a few hundred
+//     numbers a call; the rest is read where it lies.
 //   - observation: What is seen, (n, n_observation).
 //   - grad_actions: The number's gradient in the actions, (n, n_action).
 //
@@ -51236,7 +51271,9 @@ func RlPredictVjpDeviceNone() Option { return With("device", None()) }
 // It returns the function's outputs by name: gradient (data).
 //
 // Arrays:
-//   - state: The agent: an object of this module, or the float64 array it holds.
+//   - state: The agent: an object of this module, or the float64 array it holds. Of one on the
+//     device the settings and the environment are read on the host, two copies of a few hundred
+//     numbers a call; the rest is read where it lies.
 //   - grad_mean_reward: The number's gradient in mean_reward, one number.
 //   - grad_std_reward: Its gradient in std_reward, one number.
 //   - grad_episode_rewards: Its gradient in episode_rewards, (n_eval_episodes,).
@@ -51268,7 +51305,9 @@ func RlEvaluatePolicyVjpDeviceNone() Option { return With("device", None()) }
 // It returns the function's outputs by name: gradient (data).
 //
 // Arrays:
-//   - state: The agent: an object of this module, or the float64 array it holds.
+//   - state: The agent: an object of this module, or the float64 array it holds. Of one on the
+//     device the settings and the environment are read on the host, two copies of a few hundred
+//     numbers a call; the rest is read where it lies.
 //   - grad_parameters: The number's gradient in the parameters.
 //
 // Outputs:
@@ -51289,7 +51328,9 @@ func RlGetParametersVjpDeviceNone() Option { return With("device", None()) }
 // It returns the function's outputs by name: grad_state (data), grad_parameters (data).
 //
 // Arrays:
-//   - state: The agent: an object of this module, or the float64 array it holds.
+//   - state: The agent: an object of this module, or the float64 array it holds. Of one on the
+//     device the settings and the environment are read on the host, two copies of a few hundred
+//     numbers a call; the rest is read where it lies.
 //   - grad_state: The number's gradient in the record set_parameters answered, of its shape.
 //
 // Outputs:
@@ -51443,8 +51484,9 @@ func SetNumericModeModeNone() Option { return With("mode", None()) }
 // It returns the function's outputs by name: value (data).
 //
 // Arrays:
-//   - gpu: The GPU side's outputs, in the call's output order, each in its own dtype (never cast).
-//   - cpu: The CPU side's outputs, in the same order.
+//   - gpu: The GPU side's outputs, in the call's output order, each in its own dtype (never cast),
+//     compared on the host.
+//   - cpu: The CPU side's outputs, in the same order, read on the host.
 //
 // Outputs:
 //   - value: The JSON text of the verdict: an object with verdict, match, outputs, elements, first,
@@ -59542,7 +59584,8 @@ func SignalWindowsDpssDeviceNone() Option { return With("device", None()) }
 //
 // Arrays:
 //   - feature_library: The candidate functions: a library of this module, or the uint32 array it
-//     holds. None is PolynomialLibrary(), the products up to degree 2.
+//     holds. None is PolynomialLibrary(), the products up to degree 2. It says which features a
+//     call makes and is read on the host.
 //   - x: The measured states, (samples, states), one sample a row in the order of time; (samples,)
 //     for one state; or, with a PDELibrary, a field, (places .., samples, states).
 //   - grad: The number's gradient in the answer, of the answer's shape.
@@ -59571,7 +59614,7 @@ func SindyLibraryTransformVjpDeviceNone() Option { return With("device", None())
 //   - theta: The features, (samples, features), as library_transform answers them or of your own.
 //   - y: The targets, (samples,) or (samples, targets).
 //   - optimizer: The sparse regression: an optimizer of this module, or the uint32 array it holds.
-//     None is STLSQ().
+//     None is STLSQ(). It is read on the host.
 //   - coef: The coefficients sparse_regression answered.
 //   - grad: The number's gradient in the answer, of the answer's shape.
 //   - initial_guess: The regression's, where it had one: SR3 and an ensemble read which features it
@@ -59607,12 +59650,13 @@ func SindySparseRegressionVjpDeviceNone() Option { return With("device", None())
 //   - u: Control inputs, (samples, controls), or (samples,) for one: inputs of the library behind
 //     the states.
 //   - optimizer: The sparse regression: an optimizer of this module, or the uint32 array it holds.
-//     None is STLSQ().
+//     None is STLSQ(). It is read on the host.
 //   - feature_library: The candidate functions: a library of this module, or the uint32 array it
-//     holds. None is PolynomialLibrary(), the products up to degree 2.
+//     holds. None is PolynomialLibrary(), the products up to degree 2. It says which features a
+//     call makes and is read on the host.
 //   - differentiation_method: How the derivative in time is taken from the samples, whatever axis
 //     the method names: a differentiation method of this module, or the uint32 array it holds. None
-//     is FiniteDifference(), of order 2.
+//     is FiniteDifference(), of order 2. It is read on the host.
 //   - lengths: The samples of each trajectory, where x holds several one behind another: no
 //     difference is taken across two of them. None: one trajectory.
 //   - initial_guess: The fit's, where it had one: SR3 and an ensemble read which features it left
@@ -59652,7 +59696,8 @@ func SindyFitModelVjpDeviceNone() Option { return With("device", None()) }
 //   - coef: The model's coefficients, (states, features), a row an equation, as fit answers them. A
 //     model without any raises NotFittedError.
 //   - feature_library: The candidate functions: a library of this module, or the uint32 array it
-//     holds. None is PolynomialLibrary(), the products up to degree 2.
+//     holds. None is PolynomialLibrary(), the products up to degree 2. It says which features a
+//     call makes and is read on the host.
 //
 // Outputs:
 //   - grad_x: The gradient in x, of its shape.
@@ -59686,10 +59731,11 @@ func SindyPredictModelVjpDeviceNone() Option { return With("device", None()) }
 //   - coef: The model's coefficients, (states, features), a row an equation, as fit answers them. A
 //     model without any raises NotFittedError.
 //   - feature_library: The candidate functions: a library of this module, or the uint32 array it
-//     holds. None is PolynomialLibrary(), the products up to degree 2.
+//     holds. None is PolynomialLibrary(), the products up to degree 2. It says which features a
+//     call makes and is read on the host.
 //   - differentiation_method: How the derivative in time is taken from the samples, whatever axis
 //     the method names: a differentiation method of this module, or the uint32 array it holds. None
-//     is FiniteDifference(), of order 2.
+//     is FiniteDifference(), of order 2. It is read on the host.
 //   - lengths: The samples of each trajectory, where x holds several one behind another: no
 //     difference is taken across two of them. None: one trajectory.
 //
@@ -61644,7 +61690,7 @@ func SparseLinalgMatrixPowerDeviceNone() Option { return With("device", None()) 
 // It returns the function's outputs by name: x (data), info (data), residuals (data).
 //
 // Arrays:
-//   - hierarchy: The hierarchy, or None to make one of A.
+//   - hierarchy: The hierarchy, or None to make one of A. Its words are read on the host.
 //   - b: The right side, (N,) or (N, 1).
 //   - x0: The start, (N,) or (N, 1); None is zero.
 //   - A: The matrix of the system, sparse or dense, read on the host; None: the one the hierarchy
@@ -61734,7 +61780,9 @@ func SparseLinalgOperatorDiagonalDeviceNone() Option { return With("device", Non
 // It returns the function's outputs by name: gradient (data).
 //
 // Arrays:
-//   - operator: The operator: a LinearOperator, or the uint32 array it holds.
+//   - operator: The operator: a LinearOperator, or the uint32 array it holds. Its words say which
+//     products are made and are read on the host; the numbers of a matrix that a session keeps on
+//     the device stay there.
 //   - x: The vector, or the vectors in columns.
 //   - y: What each product is multiplied by, in x's form.
 //   - args: The numbers of the programs' further inputs in place of the ones the operator holds,
@@ -63225,7 +63273,8 @@ func SpatialTsearchDeviceNone() Option { return With("device", None()) }
 // It returns the function's outputs by name: segments (data), edges (data), bounds (data).
 //
 // Arrays:
-//   - points: The points of the diagram, (npoints, 2).
+//   - points: The points of the diagram, (npoints, 2), read on the host: the lines are for a
+//     plotting library there.
 //   - simplices: The triangles, (ntriangles, 3), as Delaunay answers them.
 //
 // Outputs:
@@ -63246,7 +63295,8 @@ func SpatialDelaunayPlot2dAx(v Value) Option { return With("ax", v) }
 // It returns the function's outputs by name: segments (data), bounds (data).
 //
 // Arrays:
-//   - points: The points of the diagram, (npoints, 2).
+//   - points: The points of the diagram, (npoints, 2), read on the host: the lines are for a
+//     plotting library there.
 //   - simplices: The hull's sides, (nsides, 2), as ConvexHull answers them.
 //
 // Outputs:
@@ -63266,7 +63316,8 @@ func SpatialConvexHullPlot2dAx(v Value) Option { return With("ax", v) }
 // It returns the function's outputs by name: finite_segments (data), infinite_segments (data), bounds (data), finite_ridges (data), infinite_ridges (data).
 //
 // Arrays:
-//   - points: The points of the diagram, (npoints, 2).
+//   - points: The points of the diagram, (npoints, 2), read on the host: the lines are for a
+//     plotting library there.
 //   - vertices: The Voronoi vertices, (nvertices, 2), read on the host.
 //   - ridge_points: The two points each ridge lies between, (nridges, 2).
 //   - ridge_vertices: The vertices of the ridges, one list after another; -1 stands for one at
@@ -72719,7 +72770,7 @@ func SpecialEvalHermitenormDevice(v string) Option { return With("device", Str(v
 // SpecialEvalHermitenormDeviceNone sets device to None.
 func SpecialEvalHermitenormDeviceNone() Option { return With("device", None()) }
 
-// SpecialRootsJacobi is special.roots_jacobi: The nodes and weights of the n-point Gauss-Jacobi rule (scipy.special.roots_jacobi), float64: the sum of w f(x) is the integral of (1 - x)^alpha (1 + x)^beta f(x) over [-1, 1] for every polynomial f of degree 2 n - 1 or less. The nodes ascend. Each is found by itself, so every device gives the same bits. n up to 10^6; the work grows as n^2. The count n and the parameters are single numbers, read on the host; the points are made on the call's device. Example: roots_jacobi(2, 0.5, 0.5) gives nodes -0.5 and 0.5 and weights pi / 4.
+// SpecialRootsJacobi is special.roots_jacobi: The nodes and weights of the n-point Gauss-Jacobi rule (scipy.special.roots_jacobi), float64: the sum of w f(x) is the integral of (1 - x)^alpha (1 + x)^beta f(x) over [-1, 1] for every polynomial f of degree 2 n - 1 or less. The nodes ascend. Each is found by itself, so every device gives the same bits. n up to 10^6; the work grows as n^2. The count n, alpha and beta are single numbers, read on the host; the points are made on the call's device. Example: roots_jacobi(2, 0.5, 0.5) gives nodes -0.5 and 0.5 and weights pi / 4.
 // Its arrays: n (F32/F64); alpha (F32/F64); beta (F32/F64).
 // Its options: SpecialRootsJacobiMu, SpecialRootsJacobiDevice.
 // It returns the function's outputs by name: x (data), w (data), mu (data).
@@ -72747,7 +72798,7 @@ func SpecialRootsJacobiDevice(v string) Option { return With("device", Str(v)) }
 // SpecialRootsJacobiDeviceNone sets device to None.
 func SpecialRootsJacobiDeviceNone() Option { return With("device", None()) }
 
-// SpecialRootsGegenbauer is special.roots_gegenbauer: The nodes and weights of the n-point Gauss-Gegenbauer rule for the weight (1 - x^2)^(alpha - 1/2) on [-1, 1], alpha > -1/2 (scipy.special.roots_gegenbauer), float64; at alpha = 0 roots_chebyt's rule, as in SciPy. The nodes ascend and are symmetric about 0. As roots_jacobi. The count n and the parameter are single numbers, read on the host; the points are made on the call's device. Example: roots_gegenbauer(2, 1.0) gives nodes -0.5 and 0.5 and weights pi / 4.
+// SpecialRootsGegenbauer is special.roots_gegenbauer: The nodes and weights of the n-point Gauss-Gegenbauer rule for the weight (1 - x^2)^(alpha - 1/2) on [-1, 1], alpha > -1/2 (scipy.special.roots_gegenbauer), float64; at alpha = 0 roots_chebyt's rule, as in SciPy. The nodes ascend and are symmetric about 0. As roots_jacobi. The count n and alpha are single numbers, read on the host; the points are made on the call's device. Example: roots_gegenbauer(2, 1.0) gives nodes -0.5 and 0.5 and weights pi / 4.
 // Its arrays: n (F32/F64); alpha (F32/F64).
 // Its options: SpecialRootsGegenbauerMu, SpecialRootsGegenbauerDevice.
 // It returns the function's outputs by name: x (data), w (data), mu (data).
@@ -72774,7 +72825,7 @@ func SpecialRootsGegenbauerDevice(v string) Option { return With("device", Str(v
 // SpecialRootsGegenbauerDeviceNone sets device to None.
 func SpecialRootsGegenbauerDeviceNone() Option { return With("device", None()) }
 
-// SpecialRootsGenlaguerre is special.roots_genlaguerre: The nodes and weights of the n-point generalized Gauss-Laguerre rule for the weight x^alpha exp(-x) on [0, inf), alpha > -1 (scipy.special.roots_genlaguerre), float64. The nodes ascend; the small ones keep their relative digits, and a weight below float64's range is 0. As roots_jacobi. The count n and the parameter are single numbers, read on the host; the points are made on the call's device. Example: roots_genlaguerre(2, 1.0) gives nodes 3 - sqrt(3) and 3 + sqrt(3).
+// SpecialRootsGenlaguerre is special.roots_genlaguerre: The nodes and weights of the n-point generalized Gauss-Laguerre rule for the weight x^alpha exp(-x) on [0, inf), alpha > -1 (scipy.special.roots_genlaguerre), float64. The nodes ascend; the small ones keep their relative digits, and a weight below float64's range is 0. As roots_jacobi. The count n and alpha are single numbers, read on the host; the points are made on the call's device. Example: roots_genlaguerre(2, 1.0) gives nodes 3 - sqrt(3) and 3 + sqrt(3).
 // Its arrays: n (F32/F64); alpha (F32/F64).
 // Its options: SpecialRootsGenlaguerreMu, SpecialRootsGenlaguerreDevice.
 // It returns the function's outputs by name: x (data), w (data), mu (data).
@@ -121379,7 +121430,7 @@ func StatsMultinomialRvsDevice(v string) Option { return With("device", Str(v)) 
 // StatsMultinomialRvsDeviceNone sets device to None.
 func StatsMultinomialRvsDeviceNone() Option { return With("device", None()) }
 
-// StatsMultinomialEntropy is stats.multinomial.entropy: Entropy of the multinomial distribution (scipy.stats.multinomial.entropy), float64; n times the number of outcomes may be at most 1,073,741,824. The number of trials is read on the host, because it is the length of the sum; p is read where it lies. Example: stats.multinomial.entropy(1, [0.5, 0.5]) is log(2).
+// StatsMultinomialEntropy is stats.multinomial.entropy: Entropy of the multinomial distribution (scipy.stats.multinomial.entropy), float64; n times the number of outcomes may be at most 1,073,741,824. The number of trials, n, is read on the host, because it is the length of the sum; p is read where it lies. Example: stats.multinomial.entropy(1, [0.5, 0.5]) is log(2).
 // Its arrays: n (F64); p (F64).
 // Its options: StatsMultinomialEntropyDevice.
 // It returns the function's outputs by name: result (data).
@@ -126664,7 +126715,7 @@ func StatsMonteCarloTestDevice(v string) Option { return With("device", Str(v)) 
 // StatsMonteCarloTestDeviceNone sets device to None.
 func StatsMonteCarloTestDeviceNone() Option { return With("device", None()) }
 
-// StatsPower is stats.power: The power of a hypothesis test, simulated (scipy.stats.power): the share of n_resamples samples drawn from a distribution, the alternative hypothesis, whose p-value is below the significance level. The distribution is given by name, the test by name or as a saved program (a function is not called back), the distribution's parameters in args and, for the second sample, args2: power('ttest_ind', 'norm', [10, 12], args2=[1.0, 1.0]) is the power of the t-test to see a shift of one deviation. An array of sizes answers for each. The sizes and the levels are read on the host, because the sizes decide how many values are drawn; the samples and their tests run on the device.
+// StatsPower is stats.power: The power of a hypothesis test, simulated (scipy.stats.power): the share of n_resamples samples drawn from a distribution, the alternative hypothesis, whose p-value is below the significance level. The distribution is given by name, the test by name or as a saved program (a function is not called back), the distribution's parameters in args and, for the second sample, args2: power('ttest_ind', 'norm', [10, 12], args2=[1.0, 1.0]) is the power of the t-test to see a shift of one deviation. An array of sizes answers for each. n_observations and significance are read on the host, because the sizes decide how many values are drawn; the samples and their tests run on the device.
 // Its arrays: nObservations (F64); significance (F64, nil: not given).
 // Its options: StatsPowerTest, StatsPowerRvs, StatsPowerVectorized, StatsPowerNResamples, StatsPowerBatch, StatsPowerKwargs, StatsPowerAlternative, StatsPowerPopmean, StatsPowerArgs, StatsPowerArgs2, StatsPowerRng, StatsPowerDevice.
 // It returns the function's outputs by name: power (data), pvalues (data).
@@ -126840,7 +126891,7 @@ func StatsFitNllfDevice(v string) Option { return With("device", Str(v)) }
 // StatsFitNllfDeviceNone sets device to None.
 func StatsFitNllfDeviceNone() Option { return With("device", None()) }
 
-// StatsMakeDistribution is stats.make_distribution: A distribution of this module by its name and shape parameters as a law, for the methods and the transformations of scipy.stats' new distributions: what scipy.stats.make_distribution(scipy.stats.gamma)(a=2) holds is make_distribution('gamma', 2). The shapes come in the order of the distribution's own functions; a shift and a scale are the arithmetic of the law. A law says which distribution it is and is kept on the host, so the shapes, loc and scale are read there. 'vonmises', 'hypergeom', 'levy_stable', 'nchypergeom_fisher', 'nchypergeom_wallenius' and 'poisson_binom' are refused, as SciPy's. A density of your own is rv_continuous(density=program), values with probabilities are rv_discrete(values=(xk, pk)). Example: the mean of make_distribution('gamma', 2) is 2.
+// StatsMakeDistribution is stats.make_distribution: A distribution of this module by its name and shape parameters as a law, for the methods and the transformations of scipy.stats' new distributions: what scipy.stats.make_distribution(scipy.stats.gamma)(a=2) holds is make_distribution('gamma', 2). The shapes come in the order of the distribution's own functions; a shift and a scale are the arithmetic of the law. Of shapes, a loc or a scale on the device the law stays there too. 'vonmises', 'hypergeom', 'levy_stable', 'nchypergeom_fisher', 'nchypergeom_wallenius' and 'poisson_binom' are refused, as SciPy's. A density of your own is rv_continuous(density=program), values with probabilities are rv_discrete(values=(xk, pk)). Example: the mean of make_distribution('gamma', 2) is 2.
 // Its arrays: shape1 (F64, nil: not given); shape2 (F64, nil: not given); shape3 (F64, nil: not given); shape4 (F64, nil: not given); loc (F64, nil: not given); scale (F64, nil: not given).
 // Its options: StatsMakeDistributionDist, StatsMakeDistributionDevice.
 // It returns the StatsUnivariateDistribution that holds its outputs (Array("c")).
@@ -126936,14 +126987,15 @@ func StatsIntervalCensoredDevice(v string) Option { return With("device", Str(v)
 // StatsIntervalCensoredDeviceNone sets device to None.
 func StatsIntervalCensoredDeviceNone() Option { return With("device", None()) }
 
-// StatsTruncate is stats.truncate: The distribution of X given that it lies between lb and ub, as scipy.stats.truncate(X, lb, ub): the density over the probability of the range, the cumulative probability less that below lb over it. A law is kept on the host, so the bounds are read there. Example: truncate(Normal(), 0) has the median 0.6745.
+// StatsTruncate is stats.truncate: The distribution of X given that it lies between lb and ub, as scipy.stats.truncate(X, lb, ub): the density over the probability of the range, the cumulative probability less that below lb over it. Example: truncate(Normal(), 0) has the median 0.6745.
 // Its arrays: x (F64); lb (F64, nil: not given); ub (F64, nil: not given).
 // Its options: StatsTruncateDevice.
 // It returns the StatsUnivariateDistribution that holds its outputs (Array("c")).
 //
 // Arrays:
 //   - X: The distribution of the random variable X (in Python the object itself, elsewhere the
-//     `law` it holds).
+//     `law` it holds). Which distribution it is (the words of its first parameters) is read on the
+//     host, one copy a call; its numbers are read where they lie.
 //   - lb: The lower bound (array_like); None is minus infinity.
 //   - ub: The upper bound (array_like); None is infinity.
 //
@@ -126960,14 +127012,15 @@ func StatsTruncateDevice(v string) Option { return With("device", Str(v)) }
 // StatsTruncateDeviceNone sets device to None.
 func StatsTruncateDeviceNone() Option { return With("device", None()) }
 
-// StatsOrderStatistic is stats.order_statistic: The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. A law is kept on the host, so r and n are read there. Example: order_statistic(Uniform(a=0, b=1), r=1, n=2) has the mean 1 / 3.
+// StatsOrderStatistic is stats.order_statistic: The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. Example: order_statistic(Uniform(a=0, b=1), r=1, n=2) has the mean 1 / 3.
 // Its arrays: law (F64); r (F64); n (F64).
 // Its options: StatsOrderStatisticDevice.
 // It returns the StatsUnivariateDistribution that holds its outputs (Array("c")).
 //
 // Arrays:
 //   - law: The distribution: in Python the object itself, elsewhere the `law` it holds, which a
-//     function that makes one answers.
+//     function that makes one answers. Which distribution it is (the words of its first parameters)
+//     is read on the host, one copy a call; its numbers are read where they lie.
 //   - r: The rank from below (array_like).
 //   - n: The number of draws (array_like).
 //
@@ -126984,14 +127037,15 @@ func StatsOrderStatisticDevice(v string) Option { return With("device", Str(v)) 
 // StatsOrderStatisticDeviceNone sets device to None.
 func StatsOrderStatisticDeviceNone() Option { return With("device", None()) }
 
-// StatsAbs is stats.abs: The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. A law is kept on the host. Example: abs(Normal()) has the density 0.7979 at 0.
+// StatsAbs is stats.abs: The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. Example: abs(Normal()) has the density 0.7979 at 0.
 // Its arrays: law (F64).
 // Its options: StatsAbsDevice.
 // It returns the StatsUnivariateDistribution that holds its outputs (Array("c")).
 //
 // Arrays:
 //   - law: The distribution: in Python the object itself, elsewhere the `law` it holds, which a
-//     function that makes one answers.
+//     function that makes one answers. Which distribution it is (the words of its first parameters)
+//     is read on the host, one copy a call; its numbers are read where they lie.
 //
 // Outputs:
 //   - law: The distribution.
@@ -127006,14 +127060,15 @@ func StatsAbsDevice(v string) Option { return With("device", Str(v)) }
 // StatsAbsDeviceNone sets device to None.
 func StatsAbsDeviceNone() Option { return With("device", None()) }
 
-// StatsExp is stats.exp: The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. A law is kept on the host. Example: exp(Normal()) is the standard log-normal distribution, whose median is 1.
+// StatsExp is stats.exp: The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. Example: exp(Normal()) is the standard log-normal distribution, whose median is 1.
 // Its arrays: law (F64).
 // Its options: StatsExpDevice.
 // It returns the StatsUnivariateDistribution that holds its outputs (Array("c")).
 //
 // Arrays:
 //   - law: The distribution: in Python the object itself, elsewhere the `law` it holds, which a
-//     function that makes one answers.
+//     function that makes one answers. Which distribution it is (the words of its first parameters)
+//     is read on the host, one copy a call; its numbers are read where they lie.
 //
 // Outputs:
 //   - law: The distribution.
@@ -127028,14 +127083,15 @@ func StatsExpDevice(v string) Option { return With("device", Str(v)) }
 // StatsExpDeviceNone sets device to None.
 func StatsExpDeviceNone() Option { return With("device", None()) }
 
-// StatsLog is stats.log: The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. A law is kept on the host. Example: log(Uniform(a=0, b=1)) has the mean -1.
+// StatsLog is stats.log: The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. Example: log(Uniform(a=0, b=1)) has the mean -1.
 // Its arrays: law (F64).
 // Its options: StatsLogDevice.
 // It returns the StatsUnivariateDistribution that holds its outputs (Array("c")).
 //
 // Arrays:
 //   - law: The distribution: in Python the object itself, elsewhere the `law` it holds, which a
-//     function that makes one answers.
+//     function that makes one answers. Which distribution it is (the words of its first parameters)
+//     is read on the host, one copy a call; its numbers are read where they lie.
 //
 // Outputs:
 //   - law: The distribution.
@@ -131183,7 +131239,7 @@ func StatsRandomTableMeanDevice(v string) Option { return With("device", Str(v))
 // StatsRandomTableMeanDeviceNone sets device to None.
 func StatsRandomTableMeanDeviceNone() Option { return With("device", None()) }
 
-// StatsRandomTableRvs is stats.random_table.rvs: Random tables with fixed margins (scipy.stats.random_table.rvs), float64, by Boyett's algorithm, which shuffles the observations' columns against their rows and counts them, or by Patefield's, which draws each cell from its distribution given the cells before it. One seed gives the same tables on every device (they are not NumPy's). The margins are read on the host, because their total is how many observations a table shuffles. Example: stats.random_table.rvs([2, 1], [1, 2], size=3, random_state=0) gives three 2 x 2 tables.
+// StatsRandomTableRvs is stats.random_table.rvs: Random tables with fixed margins (scipy.stats.random_table.rvs), float64, by Boyett's algorithm, which shuffles the observations' columns against their rows and counts them, or by Patefield's, which draws each cell from its distribution given the cells before it. One seed gives the same tables on every device (they are not NumPy's). The margins, row and col, are read on the host, because their total is how many observations a table shuffles. Example: stats.random_table.rvs([2, 1], [1, 2], size=3, random_state=0) gives three 2 x 2 tables.
 // Its arrays: row (F64); col (F64).
 // Its options: StatsRandomTableRvsSize, StatsRandomTableRvsMethod, StatsRandomTableRvsRandomState, StatsRandomTableRvsDevice.
 // It returns the function's outputs by name: result (data).
@@ -134239,7 +134295,8 @@ func StatsRiceNnlfDeviceNone() Option { return With("device", None()) }
 //   - u: The probabilities (array_like), from 0 to 1; NaN is answered for the others.
 //   - dist: The distribution: one of mojolearn.stats with numbers for its parameters, such as
 //     stats.make_distribution('gamma', 2) (in Python the object itself, elsewhere the law it
-//     holds). None: the density is pdf.
+//     holds). None: the density is pdf. Its few numbers are read on the host, where the sampler is
+//     set up.
 //   - args: Numbers for the programs' inputs after x, in their order. With dist: the distribution's
 //     shape parameters, in the place of those it was made with. Read on the host, where a sampler's
 //     table is put together.
@@ -134296,7 +134353,8 @@ func StatsSamplingNumericalInversePpfDeviceNone() Option { return With("device",
 //   - grad: The gradient in the answer of numerical_inverse_ppf, of u's shape.
 //   - dist: The distribution: one of mojolearn.stats with numbers for its parameters, such as
 //     stats.make_distribution('gamma', 2) (in Python the object itself, elsewhere the law it
-//     holds). None: the density is pdf.
+//     holds). None: the density is pdf. Its few numbers are read on the host, where the sampler is
+//     set up.
 //   - args: Numbers for the programs' inputs after x, in their order. With dist: the distribution's
 //     shape parameters, in the place of those it was made with. Read on the host, where a sampler's
 //     table is put together.
@@ -148496,6 +148554,29 @@ func StreamingTestThenLearnValuesVjpDevice(v string) Option { return With("devic
 // StreamingTestThenLearnValuesVjpDeviceNone sets device to None.
 func StreamingTestThenLearnValuesVjpDeviceNone() Option { return With("device", None()) }
 
+// StreamingClusterManyVjp is streaming.cluster_many_vjp: The gradient of a number in the rows X and in the model before them, given its gradient in the model cluster_many answered: the vector-Jacobian product through the micro-clusters. Which micro-cluster a row goes to, whether it begins one and which two are joined for it are decisions, held; a centre, a weight and a sum of squared distances move with the rows that reached them and with what the model held before. The settings, the kinds and the times have no gradient: 0. The rows are gone through again in their order and then backwards, by one thread of the device. The model's settings are read on the host. Returns grad_X, of X's shape, and grad_model, of the model's.
+// Its arrays: model (F64); x (F32); gradModel (F32).
+// Its options: StreamingClusterManyVjpDevice.
+// It returns the function's outputs by name: grad_X (data), grad_model (data).
+//
+// Arrays:
+//   - model: The CluStream or DenStream that cluster_many was given, or the float64 array it holds.
+//   - X: The rows, in their order, (n, n_features), or one row, (n_features,).
+//   - grad_model: The number's gradient in the model that cluster_many answered, of its shape.
+//
+// Outputs:
+//   - grad_X: The gradient in the rows, of X's shape.
+//   - grad_model: The gradient in the model before the rows, of its shape.
+func StreamingClusterManyVjp(model Array, x Array, gradModel Array, opts ...Option) (Outputs, error) {
+	return fnStreamingClusterManyVjp.call([]fnArray{{"model", model, rankAsGiven}, {"X", x, rankAsGiven}, {"grad_model", gradModel, rankAsGiven}}, opts)
+}
+
+// StreamingClusterManyVjpDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StreamingClusterManyVjpDevice(v string) Option { return With("device", Str(v)) }
+
+// StreamingClusterManyVjpDeviceNone sets device to None.
+func StreamingClusterManyVjpDeviceNone() Option { return With("device", None()) }
+
 // StreamingHoeffdingBound is streaming.hoeffding_bound: Hoeffding's bound, range_val sqrt(ln(1 / delta) / (2 n)): with probability 1 - delta the mean of n independent numbers, each within a range of range_val, is at most this far from its own expectation. It is what a Hoeffding tree splits by, with the range of its merit. In a recording mojolearn.ops Session it carries a gradient in n. Returns bound, of n's shape. Example: hoeffding_bound([200.0], 1.0, 1e-7) is 0.2007.
 // Its arrays: n (F32).
 // Its options: StreamingHoeffdingBoundRangeVal, StreamingHoeffdingBoundDelta, StreamingHoeffdingBoundDevice.
@@ -149526,7 +149607,7 @@ func TensorRandomisedParafacDevice(v string) Option { return With("device", Str(
 // TensorRandomisedParafacDeviceNone sets device to None.
 func TensorRandomisedParafacDeviceNone() Option { return With("device", None()) }
 
-// TensorParafac2 is tensor.parafac2: PARAFAC2 decomposition of matrices that have the same columns and each its own number of rows (tensorly.decomposition.parafac2; Kiers, ten Berge and Bro 1999): slice i is near projections[i] B diag(weights A[i]) C', with factors A (I, R), B (R, R) and C (K, R), and projections[i] (J_i, R) of orthonormal columns. Returns weights, factors and projections, and with return_errors the errors. The order, the signs and the turn of B are fixed: components by descending size, the largest entry of every column of A and C positive, B upper triangular with no negative number on its diagonal. In Python the answer is a tuple (weights, factors, projections) with the attribute errors. Differences from TensorLy: whether to end is looked at every 8 sweeps; linesearch is off unless it is asked for; factors to begin with are init_factors; results are float32. Raises ValueError for a slice with fewer rows than the rank, slices whose columns differ in number, and slices of zeros. Example: the slices [[1.8, 2.4], [2.4, 3.2]] and [[0, 0], [0, 0], [7.2, 9.6]] at rank 1 with normalize_factors=True have the weight 13, A = (5, 12) / 13, C = (0.6, 0.8) and the projections (0.6, 0.8) and (0, 0, 1).
+// TensorParafac2 is tensor.parafac2: PARAFAC2 decomposition of matrices that have the same columns and each its own number of rows (tensorly.decomposition.parafac2; Kiers, ten Berge and Bro 1999): slice i is near projections[i] B diag(weights A[i]) C', with factors A (I, R), B (R, R) and C (K, R), and projections[i] (J_i, R) of orthonormal columns. Returns weights, factors and projections, and with return_errors the errors. The order, the signs and the turn of B are fixed: components by descending size, the largest entry of every column of A and C positive, B upper triangular with no negative number on its diagonal. In Python the answer is a tuple (weights, factors, projections) with the attribute errors. In a recording mojolearn.ops Session weights, factors and projections carry gradients to the slices where the sweeps have come to rest at factors that the slices determine (one slice determines one component alone; more components want more slices), for at most 64 numbers in the three factors together. Differences from TensorLy: whether to end is looked at every 8 sweeps; linesearch is off unless it is asked for; factors to begin with are init_factors; results are float32. Raises ValueError for a slice with fewer rows than the rank, slices whose columns differ in number, and slices of zeros. Example: the slices [[1.8, 2.4], [2.4, 3.2]] and [[0, 0], [0, 0], [7.2, 9.6]] at rank 1 with normalize_factors=True have the weight 13, A = (5, 12) / 13, C = (0.6, 0.8) and the projections (0.6, 0.8) and (0, 0, 1).
 // Its arrays: tensorSlices (a list of arrays, F32); initFactors (a list of arrays, F32).
 // Its options: TensorParafac2Rank, TensorParafac2NIterMax, TensorParafac2Init, TensorParafac2Svd, TensorParafac2NormalizeFactors, TensorParafac2Tol, TensorParafac2NnModes, TensorParafac2RandomState, TensorParafac2Verbose, TensorParafac2ReturnErrors, TensorParafac2NIterParafac, TensorParafac2Linesearch, TensorParafac2Device.
 // It returns the function's outputs by name: weights (data), factors (data), projections (data), errors (data). A list output's items are Items(name).
@@ -169016,7 +169097,7 @@ func NewCausalPanelOLS(dependentArg Array, exogArg Array, entityArg Array, timeA
 
 var objCausalLinearDML = &objectRow{name: "causal.LinearDML", makes: "causal.LinearDML", fit: fnCausalDmlNew, fitArrays: []heldArray{}, fitValues: []string{"device"}, keeps: []string{"params", "cov", "intercept_", "coef_", "n_treatments", "residuals_y", "residuals_t"}, numbers: []string{"n_treatments"}, takes: []string{"model_y", "model_t", "featurizer", "treatment_featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "categories", "cv", "mc_iters", "mc_agg", "random_state", "allow_missing", "enable_federation", "use_ray", "ray_remote_func_options", "cov_type", "device"}, holds: []string{"model_y", "model_t", "featurizer", "treatment_featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "categories", "cv", "mc_iters", "mc_agg", "random_state", "allow_missing", "enable_federation", "use_ray", "ray_remote_func_options", "cov_type", "device"}}
 
-// CausalLinearDMLModelY sets model_y: The model of Y by X and W: any regressor, a pipeline or a search included, of which copies are fitted. 'auto' and None: LinearRegression(), where econml's 'auto' chooses between linear and forest models; give a search for a choice. One of 'auto'. Default: None.
+// CausalLinearDMLModelY sets model_y: The model of Y by X and W: any regressor, a pipeline or a search included, of which copies are fitted. 'auto' and None: LinearRegression(), where econml's 'auto' chooses between linear and forest models; give a search for a choice. On a GPU the models of the folds are fitted one after another, each with the whole device, as the folds of a search are. One of 'auto'. Default: None.
 func CausalLinearDMLModelY(v Estimator) Option { return With("model_y", Nested(v)) }
 
 // CausalLinearDMLModelYNone sets model_y to None.
@@ -169092,7 +169173,7 @@ func NewCausalLinearDML(opts ...Option) (CausalLinearDML, error) {
 
 var objCausalSparseLinearDML = &objectRow{name: "causal.SparseLinearDML", makes: "causal.SparseLinearDML", fit: fnCausalDmlNew, fitArrays: []heldArray{}, fitValues: []string{"device"}, keeps: []string{"params", "cov", "intercept_", "coef_", "n_treatments", "residuals_y", "residuals_t"}, numbers: []string{"n_treatments"}, takes: []string{"model_y", "model_t", "alpha", "n_alphas", "alpha_cov", "n_alphas_cov", "max_iter", "tol", "n_jobs", "featurizer", "treatment_featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "categories", "cv", "mc_iters", "mc_agg", "random_state", "allow_missing", "use_ray", "ray_remote_func_options", "device"}, holds: []string{"model_y", "model_t", "alpha", "n_alphas", "alpha_cov", "n_alphas_cov", "max_iter", "tol", "n_jobs", "featurizer", "treatment_featurizer", "fit_cate_intercept", "discrete_outcome", "discrete_treatment", "categories", "cv", "mc_iters", "mc_agg", "random_state", "allow_missing", "use_ray", "ray_remote_func_options", "device"}}
 
-// CausalSparseLinearDMLModelY sets model_y: The model of Y by X and W: any regressor, a pipeline or a search included, of which copies are fitted. 'auto' and None: LinearRegression(), where econml's 'auto' chooses between linear and forest models; give a search for a choice. One of 'auto'. Default: None.
+// CausalSparseLinearDMLModelY sets model_y: The model of Y by X and W: any regressor, a pipeline or a search included, of which copies are fitted. 'auto' and None: LinearRegression(), where econml's 'auto' chooses between linear and forest models; give a search for a choice. On a GPU the models of the folds are fitted one after another, each with the whole device, as the folds of a search are. One of 'auto'. Default: None.
 func CausalSparseLinearDMLModelY(v Estimator) Option { return With("model_y", Nested(v)) }
 
 // CausalSparseLinearDMLModelYNone sets model_y to None.
@@ -169194,7 +169275,7 @@ func NewCausalSparseLinearDML(opts ...Option) (CausalSparseLinearDML, error) {
 
 var objCausalCausalForestDML = &objectRow{name: "causal.CausalForestDML", makes: "causal.CausalForestDML", fit: fnCausalDmlNew, fitArrays: []heldArray{}, fitValues: []string{"device"}, keeps: []string{"offsets", "feature", "threshold", "left", "moments", "residuals_y", "residuals_t"}, takes: []string{"model_y", "model_t", "featurizer", "treatment_featurizer", "discrete_outcome", "discrete_treatment", "categories", "cv", "mc_iters", "mc_agg", "drate", "n_estimators", "criterion", "max_depth", "min_samples_split", "min_samples_leaf", "min_weight_fraction_leaf", "min_var_fraction_leaf", "min_var_leaf_on_val", "max_features", "min_impurity_decrease", "max_samples", "min_balancedness_tol", "honest", "inference", "fit_intercept", "subforest_size", "n_jobs", "random_state", "verbose", "allow_missing", "use_ray", "ray_remote_func_options", "device"}, holds: []string{"model_y", "model_t", "featurizer", "treatment_featurizer", "discrete_outcome", "discrete_treatment", "categories", "cv", "mc_iters", "mc_agg", "drate", "n_estimators", "criterion", "max_depth", "min_samples_split", "min_samples_leaf", "min_weight_fraction_leaf", "min_var_fraction_leaf", "min_var_leaf_on_val", "max_features", "min_impurity_decrease", "max_samples", "min_balancedness_tol", "honest", "inference", "fit_intercept", "subforest_size", "n_jobs", "random_state", "verbose", "allow_missing", "use_ray", "ray_remote_func_options", "device"}}
 
-// CausalCausalForestDMLModelY sets model_y: The model of Y by X and W: any regressor, a pipeline or a search included, of which copies are fitted. 'auto' and None: LinearRegression(), where econml's 'auto' chooses between linear and forest models; give a search for a choice. One of 'auto'. Default: None.
+// CausalCausalForestDMLModelY sets model_y: The model of Y by X and W: any regressor, a pipeline or a search included, of which copies are fitted. 'auto' and None: LinearRegression(), where econml's 'auto' chooses between linear and forest models; give a search for a choice. On a GPU the models of the folds are fitted one after another, each with the whole device, as the folds of a search are. One of 'auto'. Default: None.
 func CausalCausalForestDMLModelY(v Estimator) Option { return With("model_y", Nested(v)) }
 
 // CausalCausalForestDMLModelYNone sets model_y to None.
@@ -193525,7 +193606,7 @@ func (o StatsUnivariateDistribution) Sample(opts ...Option) (Outputs, error) {
 
 var metStatsUnivariateDistributionOrderStatistic = &objectMethod{name: "order_statistic", fn: fnStatsOrderStatistic, arrays: []heldArray{{"law", rankAsGiven, false}, {"r", rankAsGiven, false}, {"n", rankAsGiven, false}}, values: []string{"device"}, answers: objStatsUnivariateDistribution, keeps: []string{"law"}}
 
-// OrderStatistic, with what the object holds: The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. A law is kept on the host, so r and n are read there. It answers another StatsUnivariateDistribution.
+// OrderStatistic, with what the object holds: The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. It answers another StatsUnivariateDistribution.
 func (o StatsUnivariateDistribution) OrderStatistic(rArg Array, nArg Array, opts ...Option) (StatsUnivariateDistribution, error) {
 	h, err := o.like(metStatsUnivariateDistributionOrderStatistic, map[string][]Array{"r": {rArg}, "n": {nArg}}, opts)
 	return StatsUnivariateDistribution{h}, err
@@ -193533,7 +193614,7 @@ func (o StatsUnivariateDistribution) OrderStatistic(rArg Array, nArg Array, opts
 
 var metStatsUnivariateDistributionAbs = &objectMethod{name: "abs", fn: fnStatsAbs, arrays: []heldArray{{"law", rankAsGiven, false}}, values: []string{"device"}, answers: objStatsUnivariateDistribution, keeps: []string{"law"}}
 
-// Abs, with what the object holds: The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. A law is kept on the host. It answers another StatsUnivariateDistribution.
+// Abs, with what the object holds: The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. It answers another StatsUnivariateDistribution.
 func (o StatsUnivariateDistribution) Abs(opts ...Option) (StatsUnivariateDistribution, error) {
 	h, err := o.like(metStatsUnivariateDistributionAbs, nil, opts)
 	return StatsUnivariateDistribution{h}, err
@@ -193541,7 +193622,7 @@ func (o StatsUnivariateDistribution) Abs(opts ...Option) (StatsUnivariateDistrib
 
 var metStatsUnivariateDistributionExp = &objectMethod{name: "exp", fn: fnStatsExp, arrays: []heldArray{{"law", rankAsGiven, false}}, values: []string{"device"}, answers: objStatsUnivariateDistribution, keeps: []string{"law"}}
 
-// Exp, with what the object holds: The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. A law is kept on the host. It answers another StatsUnivariateDistribution.
+// Exp, with what the object holds: The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. It answers another StatsUnivariateDistribution.
 func (o StatsUnivariateDistribution) Exp(opts ...Option) (StatsUnivariateDistribution, error) {
 	h, err := o.like(metStatsUnivariateDistributionExp, nil, opts)
 	return StatsUnivariateDistribution{h}, err
@@ -193549,7 +193630,7 @@ func (o StatsUnivariateDistribution) Exp(opts ...Option) (StatsUnivariateDistrib
 
 var metStatsUnivariateDistributionLog = &objectMethod{name: "log", fn: fnStatsLog, arrays: []heldArray{{"law", rankAsGiven, false}}, values: []string{"device"}, answers: objStatsUnivariateDistribution, keeps: []string{"law"}}
 
-// Log, with what the object holds: The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. A law is kept on the host. It answers another StatsUnivariateDistribution.
+// Log, with what the object holds: The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. It answers another StatsUnivariateDistribution.
 func (o StatsUnivariateDistribution) Log(opts ...Option) (StatsUnivariateDistribution, error) {
 	h, err := o.like(metStatsUnivariateDistributionLog, nil, opts)
 	return StatsUnivariateDistribution{h}, err
@@ -193557,7 +193638,7 @@ func (o StatsUnivariateDistribution) Log(opts ...Option) (StatsUnivariateDistrib
 
 var metStatsUnivariateDistributionAdd = &objectMethod{name: "add", fn: fnStatsDistributionAdd, arrays: []heldArray{{"law", rankAsGiven, false}, {"other", rankAsGiven, false}}, values: []string{"device"}, answers: objStatsUnivariateDistribution, keeps: []string{"law"}}
 
-// Add, with what the object holds: The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms. A law is kept on the host, so other is read there. It answers another StatsUnivariateDistribution.
+// Add, with what the object holds: The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms. It answers another StatsUnivariateDistribution.
 func (o StatsUnivariateDistribution) Add(otherArg Array, opts ...Option) (StatsUnivariateDistribution, error) {
 	h, err := o.like(metStatsUnivariateDistributionAdd, map[string][]Array{"other": {otherArg}}, opts)
 	return StatsUnivariateDistribution{h}, err
@@ -193565,7 +193646,7 @@ func (o StatsUnivariateDistribution) Add(otherArg Array, opts ...Option) (StatsU
 
 var metStatsUnivariateDistributionSubtract = &objectMethod{name: "subtract", fn: fnStatsDistributionSubtract, arrays: []heldArray{{"law", rankAsGiven, false}, {"other", rankAsGiven, false}}, values: []string{"device"}, answers: objStatsUnivariateDistribution, keeps: []string{"law"}}
 
-// Subtract, with what the object holds: The distribution of X - other, scipy.stats' `X - other`. A law is kept on the host, so other is read there. It answers another StatsUnivariateDistribution.
+// Subtract, with what the object holds: The distribution of X - other, scipy.stats' `X - other`. It answers another StatsUnivariateDistribution.
 func (o StatsUnivariateDistribution) Subtract(otherArg Array, opts ...Option) (StatsUnivariateDistribution, error) {
 	h, err := o.like(metStatsUnivariateDistributionSubtract, map[string][]Array{"other": {otherArg}}, opts)
 	return StatsUnivariateDistribution{h}, err
@@ -193573,7 +193654,7 @@ func (o StatsUnivariateDistribution) Subtract(otherArg Array, opts ...Option) (S
 
 var metStatsUnivariateDistributionSubtractFrom = &objectMethod{name: "subtract_from", fn: fnStatsDistributionSubtractFrom, arrays: []heldArray{{"law", rankAsGiven, false}, {"other", rankAsGiven, false}}, values: []string{"device"}, answers: objStatsUnivariateDistribution, keeps: []string{"law"}}
 
-// SubtractFrom, with what the object holds: The distribution of other - X, scipy.stats' `other - X`. A law is kept on the host, so other is read there. It answers another StatsUnivariateDistribution.
+// SubtractFrom, with what the object holds: The distribution of other - X, scipy.stats' `other - X`. It answers another StatsUnivariateDistribution.
 func (o StatsUnivariateDistribution) SubtractFrom(otherArg Array, opts ...Option) (StatsUnivariateDistribution, error) {
 	h, err := o.like(metStatsUnivariateDistributionSubtractFrom, map[string][]Array{"other": {otherArg}}, opts)
 	return StatsUnivariateDistribution{h}, err
@@ -193581,7 +193662,7 @@ func (o StatsUnivariateDistribution) SubtractFrom(otherArg Array, opts ...Option
 
 var metStatsUnivariateDistributionMultiply = &objectMethod{name: "multiply", fn: fnStatsDistributionMultiply, arrays: []heldArray{{"law", rankAsGiven, false}, {"other", rankAsGiven, false}}, values: []string{"device"}, answers: objStatsUnivariateDistribution, keeps: []string{"law"}}
 
-// Multiply, with what the object holds: The distribution of other X, scipy.stats' `other * X`; a negative number turns it round. A law is kept on the host, so other is read there. It answers another StatsUnivariateDistribution.
+// Multiply, with what the object holds: The distribution of other X, scipy.stats' `other * X`; a negative number turns it round. It answers another StatsUnivariateDistribution.
 func (o StatsUnivariateDistribution) Multiply(otherArg Array, opts ...Option) (StatsUnivariateDistribution, error) {
 	h, err := o.like(metStatsUnivariateDistributionMultiply, map[string][]Array{"other": {otherArg}}, opts)
 	return StatsUnivariateDistribution{h}, err
@@ -193589,7 +193670,7 @@ func (o StatsUnivariateDistribution) Multiply(otherArg Array, opts ...Option) (S
 
 var metStatsUnivariateDistributionDivide = &objectMethod{name: "divide", fn: fnStatsDistributionDivide, arrays: []heldArray{{"law", rankAsGiven, false}, {"other", rankAsGiven, false}}, values: []string{"device"}, answers: objStatsUnivariateDistribution, keeps: []string{"law"}}
 
-// Divide, with what the object holds: The distribution of X / other, scipy.stats' `X / other`. A law is kept on the host, so other is read there. It answers another StatsUnivariateDistribution.
+// Divide, with what the object holds: The distribution of X / other, scipy.stats' `X / other`. It answers another StatsUnivariateDistribution.
 func (o StatsUnivariateDistribution) Divide(otherArg Array, opts ...Option) (StatsUnivariateDistribution, error) {
 	h, err := o.like(metStatsUnivariateDistributionDivide, map[string][]Array{"other": {otherArg}}, opts)
 	return StatsUnivariateDistribution{h}, err
@@ -193597,7 +193678,7 @@ func (o StatsUnivariateDistribution) Divide(otherArg Array, opts ...Option) (Sta
 
 var metStatsUnivariateDistributionDivideInto = &objectMethod{name: "divide_into", fn: fnStatsDistributionDivideInto, arrays: []heldArray{{"law", rankAsGiven, false}, {"other", rankAsGiven, false}}, values: []string{"device"}, answers: objStatsUnivariateDistribution, keeps: []string{"law"}}
 
-// DivideInto, with what the object holds: The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive. A law is kept on the host, so other is read there. It answers another StatsUnivariateDistribution.
+// DivideInto, with what the object holds: The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive. It answers another StatsUnivariateDistribution.
 func (o StatsUnivariateDistribution) DivideInto(otherArg Array, opts ...Option) (StatsUnivariateDistribution, error) {
 	h, err := o.like(metStatsUnivariateDistributionDivideInto, map[string][]Array{"other": {otherArg}}, opts)
 	return StatsUnivariateDistribution{h}, err
@@ -193605,7 +193686,7 @@ func (o StatsUnivariateDistribution) DivideInto(otherArg Array, opts ...Option) 
 
 var metStatsUnivariateDistributionNegative = &objectMethod{name: "negative", fn: fnStatsDistributionNegative, arrays: []heldArray{{"law", rankAsGiven, false}}, values: []string{"device"}, answers: objStatsUnivariateDistribution, keeps: []string{"law"}}
 
-// Negative, with what the object holds: The distribution of -X, scipy.stats' `-X`. A law is kept on the host. It answers another StatsUnivariateDistribution.
+// Negative, with what the object holds: The distribution of -X, scipy.stats' `-X`. It answers another StatsUnivariateDistribution.
 func (o StatsUnivariateDistribution) Negative(opts ...Option) (StatsUnivariateDistribution, error) {
 	h, err := o.like(metStatsUnivariateDistributionNegative, nil, opts)
 	return StatsUnivariateDistribution{h}, err
@@ -193616,7 +193697,7 @@ var metStatsUnivariateDistributionPower = &objectMethod{name: "power", fn: fnSta
 // StatsUnivariateDistributionPowerPower sets power: The power, a positive whole number. Required.
 func StatsUnivariateDistributionPowerPower(v int64) Option { return With("power", Int(v)) }
 
-// Power, with what the object holds: The distribution of X to a positive whole power, scipy.stats' `X ** power`. A law is kept on the host. Its options: StatsUnivariateDistributionPowerPower. It answers another StatsUnivariateDistribution.
+// Power, with what the object holds: The distribution of X to a positive whole power, scipy.stats' `X ** power`. Its options: StatsUnivariateDistributionPowerPower. It answers another StatsUnivariateDistribution.
 func (o StatsUnivariateDistribution) Power(opts ...Option) (StatsUnivariateDistribution, error) {
 	h, err := o.like(metStatsUnivariateDistributionPower, nil, opts)
 	return StatsUnivariateDistribution{h}, err
@@ -193627,7 +193708,7 @@ var metStatsUnivariateDistributionPowerOf = &objectMethod{name: "power_of", fn: 
 // StatsUnivariateDistributionPowerOfBase sets base: The number raised, positive and not 1. Required.
 func StatsUnivariateDistributionPowerOfBase(v float64) Option { return With("base", Float(v)) }
 
-// PowerOf, with what the object holds: The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`. A law is kept on the host. Its options: StatsUnivariateDistributionPowerOfBase. It answers another StatsUnivariateDistribution.
+// PowerOf, with what the object holds: The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`. Its options: StatsUnivariateDistributionPowerOfBase. It answers another StatsUnivariateDistribution.
 func (o StatsUnivariateDistribution) PowerOf(opts ...Option) (StatsUnivariateDistribution, error) {
 	h, err := o.like(metStatsUnivariateDistributionPowerOf, nil, opts)
 	return StatsUnivariateDistribution{h}, err
@@ -194764,7 +194845,7 @@ func (o StreamingCluStream) view() (arrayView, error) { return o.heldFit.Array("
 
 var metStreamingCluStreamLearnMany = &objectMethod{name: "learn_many", fn: fnStreamingClusterMany, arrays: []heldArray{{"model", rankAsGiven, false}, {"X", rankAsGiven, false}}, values: []string{"device"}, answers: objStreamingCluStream, keeps: []string{"model", "labels"}}
 
-// LearnMany, with what the object holds: The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. Returns model and labels, the place of the micro-cluster each row went to, (n,). It answers another StreamingCluStream, the changed one: this one stays as it is.
+// LearnMany, with what the object holds: The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. In a recording mojolearn.ops Session the model carries gradients to the rows and to the model before them, with the micro-cluster each row goes to held: what micro_clusters answers of it has gradients in the rows. Returns model and labels, the place of the micro-cluster each row went to, (n,). It answers another StreamingCluStream, the changed one: this one stays as it is.
 func (o StreamingCluStream) LearnMany(xArg Array, opts ...Option) (StreamingCluStream, error) {
 	h, err := o.like(metStreamingCluStreamLearnMany, map[string][]Array{"X": {xArg}}, opts)
 	return StreamingCluStream{h}, err
@@ -194772,7 +194853,7 @@ func (o StreamingCluStream) LearnMany(xArg Array, opts ...Option) (StreamingCluS
 
 var metStreamingCluStreamLearnOne = &objectMethod{name: "learn_one", fn: fnStreamingClusterMany, arrays: []heldArray{{"model", rankAsGiven, false}, {"X", rankAsGiven, false}}, values: []string{"device"}, answers: objStreamingCluStream, keeps: []string{"model", "labels"}}
 
-// LearnOne, with what the object holds: The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. Returns model and labels, the place of the micro-cluster each row went to, (n,). It answers another StreamingCluStream, the changed one: this one stays as it is.
+// LearnOne, with what the object holds: The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. In a recording mojolearn.ops Session the model carries gradients to the rows and to the model before them, with the micro-cluster each row goes to held: what micro_clusters answers of it has gradients in the rows. Returns model and labels, the place of the micro-cluster each row went to, (n,). It answers another StreamingCluStream, the changed one: this one stays as it is.
 func (o StreamingCluStream) LearnOne(xArg Array, opts ...Option) (StreamingCluStream, error) {
 	h, err := o.like(metStreamingCluStreamLearnOne, map[string][]Array{"X": {xArg}}, opts)
 	return StreamingCluStream{h}, err
@@ -194794,7 +194875,7 @@ func (o StreamingCluStream) PredictOne(xArg Array, opts ...Option) (Outputs, err
 
 var metStreamingCluStreamMicroClusters = &objectMethod{name: "micro_clusters", fn: fnStreamingMicroClusters, arrays: []heldArray{{"model", rankAsGiven, false}}, values: []string{"device"}}
 
-// MicroClusters, with what the object holds: What a CluStream or a DenStream holds, one row a place for a micro-cluster, 0 everywhere at a place without one. The clusters of the stream are made of them: cluster.KMeans(n_clusters).fit(centers, sample_weight=weights) as in CluStream, or cluster.DBSCAN(eps=2 * epsilon, min_samples=mu).fit(centers, sample_weight=weights) as in DenStream. Returns centers, weights, radii and kinds.
+// MicroClusters, with what the object holds: What a CluStream or a DenStream holds, one row a place for a micro-cluster, 0 everywhere at a place without one. The clusters of the stream are made of them: cluster.KMeans(n_clusters).fit(centers, sample_weight=weights) as in CluStream, or cluster.DBSCAN(eps=2 * epsilon, min_samples=mu).fit(centers, sample_weight=weights) as in DenStream. In a recording mojolearn.ops Session centers, weights and radii carry gradients to the model, and through cluster_many to the rows; the radius 0 of rows at one point has no slope and is refused. Returns centers, weights, radii and kinds.
 func (o StreamingCluStream) MicroClusters(opts ...Option) (Outputs, error) {
 	return o.ask(metStreamingCluStreamMicroClusters, nil, opts)
 }
@@ -194812,7 +194893,7 @@ func (o StreamingDenStream) view() (arrayView, error) { return o.heldFit.Array("
 
 var metStreamingDenStreamLearnMany = &objectMethod{name: "learn_many", fn: fnStreamingClusterMany, arrays: []heldArray{{"model", rankAsGiven, false}, {"X", rankAsGiven, false}}, values: []string{"device"}, answers: objStreamingDenStream, keeps: []string{"model", "labels"}}
 
-// LearnMany, with what the object holds: The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. Returns model and labels, the place of the micro-cluster each row went to, (n,). It answers another StreamingDenStream, the changed one: this one stays as it is.
+// LearnMany, with what the object holds: The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. In a recording mojolearn.ops Session the model carries gradients to the rows and to the model before them, with the micro-cluster each row goes to held: what micro_clusters answers of it has gradients in the rows. Returns model and labels, the place of the micro-cluster each row went to, (n,). It answers another StreamingDenStream, the changed one: this one stays as it is.
 func (o StreamingDenStream) LearnMany(xArg Array, opts ...Option) (StreamingDenStream, error) {
 	h, err := o.like(metStreamingDenStreamLearnMany, map[string][]Array{"X": {xArg}}, opts)
 	return StreamingDenStream{h}, err
@@ -194820,7 +194901,7 @@ func (o StreamingDenStream) LearnMany(xArg Array, opts ...Option) (StreamingDenS
 
 var metStreamingDenStreamLearnOne = &objectMethod{name: "learn_one", fn: fnStreamingClusterMany, arrays: []heldArray{{"model", rankAsGiven, false}, {"X", rankAsGiven, false}}, values: []string{"device"}, answers: objStreamingDenStream, keeps: []string{"model", "labels"}}
 
-// LearnOne, with what the object holds: The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. Returns model and labels, the place of the micro-cluster each row went to, (n,). It answers another StreamingDenStream, the changed one: this one stays as it is.
+// LearnOne, with what the object holds: The micro-clusters after the rows X, in their order, what learn_many(X) of a CluStream or a DenStream keeps. Where a row goes depends on what the rows before it left, so a batch is gone through by one thread of the device, and leaves the same model, to the last bit, as its rows one by one. In a recording mojolearn.ops Session the model carries gradients to the rows and to the model before them, with the micro-cluster each row goes to held: what micro_clusters answers of it has gradients in the rows. Returns model and labels, the place of the micro-cluster each row went to, (n,). It answers another StreamingDenStream, the changed one: this one stays as it is.
 func (o StreamingDenStream) LearnOne(xArg Array, opts ...Option) (StreamingDenStream, error) {
 	h, err := o.like(metStreamingDenStreamLearnOne, map[string][]Array{"X": {xArg}}, opts)
 	return StreamingDenStream{h}, err
@@ -194842,7 +194923,7 @@ func (o StreamingDenStream) PredictOne(xArg Array, opts ...Option) (Outputs, err
 
 var metStreamingDenStreamMicroClusters = &objectMethod{name: "micro_clusters", fn: fnStreamingMicroClusters, arrays: []heldArray{{"model", rankAsGiven, false}}, values: []string{"device"}}
 
-// MicroClusters, with what the object holds: What a CluStream or a DenStream holds, one row a place for a micro-cluster, 0 everywhere at a place without one. The clusters of the stream are made of them: cluster.KMeans(n_clusters).fit(centers, sample_weight=weights) as in CluStream, or cluster.DBSCAN(eps=2 * epsilon, min_samples=mu).fit(centers, sample_weight=weights) as in DenStream. Returns centers, weights, radii and kinds.
+// MicroClusters, with what the object holds: What a CluStream or a DenStream holds, one row a place for a micro-cluster, 0 everywhere at a place without one. The clusters of the stream are made of them: cluster.KMeans(n_clusters).fit(centers, sample_weight=weights) as in CluStream, or cluster.DBSCAN(eps=2 * epsilon, min_samples=mu).fit(centers, sample_weight=weights) as in DenStream. In a recording mojolearn.ops Session centers, weights and radii carry gradients to the model, and through cluster_many to the rows; the radius 0 of rows at one point has no slope and is refused. Returns centers, weights, radii and kinds.
 func (o StreamingDenStream) MicroClusters(opts ...Option) (Outputs, error) {
 	return o.ask(metStreamingDenStreamMicroClusters, nil, opts)
 }

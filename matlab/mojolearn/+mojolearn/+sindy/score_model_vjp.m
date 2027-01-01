@@ -8,8 +8,8 @@ function varargout = score_model_vjp(varargin)
 %     x_dot: an array (F32), optional. The derivative of the states in time, of x's shape, where it was measured. None: differentiation_method makes it from x and t.
 %     u: an array (F32), optional. Control inputs, (samples, controls), or (samples,) for one: inputs of the library behind the states.
 %     coef: an array (F32), optional. The model's coefficients, (states, features), a row an equation, as fit answers them. A model without any raises NotFittedError.
-%     feature_library: an array (U32), optional. The candidate functions: a library of this module, or the uint32 array it holds. None is PolynomialLibrary(), the products up to degree 2.
-%     differentiation_method: an array (U32), optional. How the derivative in time is taken from the samples, whatever axis the method names: a differentiation method of this module, or the uint32 array it holds. None is FiniteDifference(), of order 2.
+%     feature_library: an array (U32), optional. The candidate functions: a library of this module, or the uint32 array it holds. None is PolynomialLibrary(), the products up to degree 2. It says which features a call makes and is read on the host.
+%     differentiation_method: an array (U32), optional. How the derivative in time is taken from the samples, whatever axis the method names: a differentiation method of this module, or the uint32 array it holds. None is FiniteDifference(), of order 2. It is read on the host.
 %     lengths: an array (I64), optional. The samples of each trajectory, where x holds several one behind another: no difference is taken across two of them. None: one trajectory.
 %     t_default: The step between two samples where t is not given (float, default 1.0).
 %     discrete_time: Whether the model answers the next state and not the derivative: x[k + 1] = f(x[k]) (bool, default false).

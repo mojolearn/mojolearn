@@ -2,7 +2,7 @@ function varargout = evaluate_policy_vjp(varargin)
 %EVALUATE_POLICY_VJP  The gradient of a number in an agent's record, given its gradient in what evaluate_policy answered with deterministic=True, each 0 where it is not given: one sweep back through every episode, its environment's programs and the policy, for an agent whose actions are numbers. Where an episode ends does not move. The record's settings and its environment are read on the host. Returns gradient, of state's shape.
 %   [gradient] = mojolearn.rl.evaluate_policy_vjp(state, grad_mean_reward, grad_std_reward, grad_episode_rewards, n_eval_episodes, max_episode_steps, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     state: an array (F64). The agent: an object of this module, or the float64 array it holds.
+%     state: an array (F64). The agent: an object of this module, or the float64 array it holds. Of one on the device the settings and the environment are read on the host, two copies of a few hundred numbers a call; the rest is read where it lies.
 %     grad_mean_reward: an array (F32), optional. The number's gradient in mean_reward, one number.
 %     grad_std_reward: an array (F32), optional. Its gradient in std_reward, one number.
 %     grad_episode_rewards: an array (F32), optional. Its gradient in episode_rewards, (n_eval_episodes,).
